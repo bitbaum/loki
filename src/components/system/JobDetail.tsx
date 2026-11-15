@@ -8,6 +8,8 @@ import { humanCronSchedule } from "@/lib/crons-shared";
 import { Drawer } from "@/components/ui/modal";
 import { postJson } from "@/lib/api/fetch";
 import { FEEDBACK_MEDIUM_MS } from "@/lib/constants/timings";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 export function JobDetail({
   job,
@@ -216,12 +218,14 @@ export function JobDetail({
               </span>
             )}
           </div>
-          <textarea
+          <DictationField
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
+            onValueChange={setPrompt}
             rows={14}
-            className="w-full rounded-md bg-surface-base border border-border-subtle p-3 text-xs font-mono text-text-secondary focus:outline-none focus:border-border-strong resize-y leading-relaxed"
-            spellCheck={false}
+            ariaLabel="Job prompt"
+            className="w-full"
+            inputProps={{ spellCheck: false }}
+            voice={LOKI_VOICE}
           />
         </div>
       </div>

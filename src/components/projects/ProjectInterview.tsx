@@ -27,6 +27,8 @@ import {
   interviewIntro,
   type InterviewFieldId,
 } from "@/lib/project-interview";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 type Question = {
   id: InterviewFieldId;
@@ -203,10 +205,12 @@ export function ProjectInterview({
             <span className="mt-1 block text-sm text-text-muted">{current.hint}</span>
           </label>
 
-          <textarea
+          <DictationField
             id="project-interview-answer"
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onValueChange={setDraft}
+            ariaLabel={current.question}
+            voice={LOKI_VOICE}
             onKeyDown={(event) => {
               // Enter sends, Shift+Enter breaks the line. Five questions with a
               // mouse trip between each is the form this exists to not be.
@@ -219,9 +223,9 @@ export function ProjectInterview({
             maxLength={INTERVIEW_ANSWER_MAX}
             autoFocus
             disabled={saving}
-            className="ui-input w-full min-w-0"
+            className="w-full min-w-0"
             placeholder="Type your answer…"
-            aria-describedby="project-interview-count"
+            inputProps={{ "aria-describedby": "project-interview-count" }}
           />
           {/* The limit, said out loud. `maxLength` stops the keyboard at the cap
               and says nothing, so an owner writing a considered answer watched

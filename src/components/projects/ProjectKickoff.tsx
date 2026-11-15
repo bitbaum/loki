@@ -40,6 +40,8 @@ import {
   type KickoffRun,
   type KickoffStepState,
 } from "@/lib/kickoff-run";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 export function ProjectKickoff({
   projectId,
@@ -194,14 +196,16 @@ export function ProjectKickoff({
           <label htmlFor="project-kickoff-brief" className="ui-micro-label">
             The brief — everything is written from this
           </label>
-          <textarea
+          <DictationField
             id="project-kickoff-brief"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onValueChange={setText}
             rows={5}
             disabled={running}
+            ariaLabel="The brief"
             placeholder={`What is ${projectName}, who is it for, and what should exist at the end? A paragraph is plenty — everything else is derived from it.`}
-            className="ui-input w-full text-base leading-relaxed sm:text-sm"
+            className="w-full"
+            voice={LOKI_VOICE}
           />
           <CharCount length={text.length} max={DOC_PASTE_MAX} />
           {isThinBrief(text) && (

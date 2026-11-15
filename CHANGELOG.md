@@ -6,6 +6,12 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-11-15 — Say it instead of typing it
+
+- **You can dictate into the remaining forms.** {#dictation-everywhere}
+  Goals, events, assignments, project notes and briefs, flags, prompts, the Ask
+  Loki panel and the public brief forms now have the same microphone as the chat.
+
 ## 2026-11-13 — The feedback tab says what it is
 
 - **The feedback tab on your site is easy to see and to tap.** {#feedback-tab-legible}

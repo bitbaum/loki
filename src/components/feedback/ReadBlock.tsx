@@ -10,6 +10,8 @@
 import { useState } from "react";
 import { AlertCircle, Loader2, Pencil } from "lucide-react";
 import { READ_SIZE_WORD, READ_ASK_MAX, type FeedbackRead } from "@/lib/feedback/read-report";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 export function ReadBlock({
   read,
@@ -63,14 +65,15 @@ export function ReadBlock({
         <dt className="ui-fb-decision-fact-label">The ask</dt>
         <dd className="ui-fb-decision-fact">
           {editing ? (
-            <textarea
+            <DictationField
               value={current}
-              onChange={(e) => onAsk(e.target.value)}
+              onValueChange={onAsk}
               maxLength={READ_ASK_MAX}
               rows={4}
-              className="ui-fb-read-ask"
-              aria-label="What the agent will be asked to do"
+              className="mb-1 w-full"
+              ariaLabel="What the agent will be asked to do"
               autoFocus
+              voice={LOKI_VOICE}
             />
           ) : (
             <span className="ui-fb-read-ask-text">{current}</span>

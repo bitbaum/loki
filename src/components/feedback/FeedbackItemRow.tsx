@@ -18,6 +18,8 @@ import { fleetSurfaceHref, withTerminalView } from "@/lib/fleet-context";
 import { livePageHref } from "@/lib/feedback/fix-shipping";
 import { cn } from "@/lib/utils";
 import { projectTitle } from "@/lib/project-display";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 /**
  * One feedback report, everywhere feedback renders.
@@ -326,15 +328,17 @@ export function FeedbackItemRow({
 
       {noteOpen && phase === FEEDBACK_WORK_PHASE.NOT_STARTED && (
         <div className="ui-fb-row-actions">
-          <input
-            type="text"
+          <DictationField
+            multiline={false}
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onValueChange={setNote}
             maxLength={500}
+            ariaLabel="Note for the agent"
             placeholder="For the agent, e.g. 'only fix the mobile layout'"
-            className="ui-input-compact min-w-0 flex-1"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && note.trim()) onDispatch({ note: note.trim() });
+            className="min-w-0 flex-1"
+            voice={LOKI_VOICE}
+            onSubmit={() => {
+              if (note.trim()) onDispatch({ note: note.trim() });
             }}
           />
           {build("Build it", true, note.trim() ? { note: note.trim() } : undefined)}

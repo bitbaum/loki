@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { ChatReplies } from "@bitbaum/chatkit/react";
+import { Composer } from "@/components/composer/Composer";
 import { readPageContext } from "@fleet/ai-forms/react";
 import {
   readAssistantContext,
@@ -51,10 +52,6 @@ const HISTORY_CHARS = 600;
 
 /** One line of the panel's transcript; the shape the device keeps (lib/loki/panel-thread.ts). */
 type Turn = PanelTurn;
-
-/** Ceiling for the drawer composer's auto-grow. Smaller than the full-page
- *  composer's 240px: this one floats over the page it is asking about. */
-const MAX_ASK_INPUT_PX = 160;
 
 function subscribeContext(onChange: () => void) {
   return subscribeAssistantContext(onChange);
@@ -196,16 +193,6 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
-  }, [open]);
-
-  /** Grow with the text, to a ceiling — a drawer that swallows the page is its
-   *  own problem. Matches loki/Composer.tsx rather than inventing a second
-   *  auto-grow. */
-  useEffect(() => {
-    const el = inputRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, MAX_ASK_INPUT_PX)}px`;
   }, [open]);
 
   useEffect(() => {
@@ -478,46 +465,29 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
             {askError && <p className="ui-error text-xs">{askError}</p>}
           </div>
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void ask();
-            }}
-            className="flex items-center gap-2 border-t border-border-subtle p-3"
-          >
-            {/*
-              A TEXTAREA, not an input, and the difference is data loss rather
-              than comfort.
+          {/*
+            The fleet's composer (loki/Composer.tsx → chatkit), with its
+            microphone: this is a box that sends a message in a conversation.
+            It is a multi-line box, which matters: "Plan my day" on /today
+            prefills it with a prompt joined by "\n", and the single-line
+            <input> it once was silently stripped every newline (measured
+            2026-09-18). Enter sends and Shift+Enter breaks the line.
 
-              "Plan my day" on /today prefills this control with a multi-line
-              prompt — the plan, then the day's counts from SummaryBar — joined
-              with "\n" (it was "Brief Loki" until 2026-10-04). An <input> cannot hold a newline, so
-              the browser silently stripped every one and the value arrived as
-              "Daily brief — Friday, 18 SeptemberWhat should I focus on today?".
-              Measured live on 2026-09-18: newlineCount 0. The product generated
-              a structured prompt and its own field destroyed the structure,
-              with no error and nothing to notice.
-
-              It is also the composer for the thing this product is FOR. A brief
-              is multiple sentences by nature; a single-line box that scrolls
-              horizontally shows about forty characters of it, so you cannot read
-              back what you are about to dispatch.
-
-              Enter sends and Shift+Enter breaks the line — the convention
-              everywhere else in this app, including loki/Composer.tsx, whose
-              auto-grow this mirrors.
-            */}
-            <textarea
-              ref={inputRef}
-              rows={1}
+            A send while an answer is on its way keeps the draft (`false`);
+            the box itself clears after a send, so `ask` gets the text.
+          */}
+          <div className="border-t border-border-subtle p-3">
+            <Composer
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void ask();
-                }
+              onValueChange={setInput}
+              inputRef={inputRef}
+              onSend={(text) => {
+                if (asking) return false;
+                void ask(text);
               }}
+              sending={asking}
+              attach={false}
+              density="compact"
               placeholder={
                 activeForm
                   ? `Describe or change ${activeForm.title}…`
@@ -525,17 +495,9 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
                     ? `Ask about ${context.name}…`
                     : "Ask across your fleet…"
               }
-              className="ui-input-compact min-w-0 flex-1 resize-none"
-              aria-label="Ask Loki"
+              ariaLabel="Ask Loki"
             />
-            <button
-              type="submit"
-              disabled={!input.trim() || asking}
-              className="ui-btn-primary min-h-9 px-3 text-xs"
-            >
-              Ask
-            </button>
-          </form>
+          </div>
         </div>
       )}
 

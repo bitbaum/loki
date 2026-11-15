@@ -3,8 +3,29 @@ import { useEffect, useRef, useState } from "react";
 import { STUDIO, STUDIO_REVIEW, STUDIO_STATUS } from "@/config/studio";
 import { timeAgo } from "@/lib/dates";
 import type { listStudioRequests, StudioReviewView } from "@/db/queries/studio-requests";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 type RequestList = Awaited<ReturnType<typeof listStudioRequests>>;
+
+/** A prose box inside one of the review forms: still posted by `name` and
+ *  read from the form's FormData, now with the microphone. */
+function StudioText({ name, initial, label }: { name: string; initial: string; label: string }) {
+  const [text, setText] = useState(initial);
+  return (
+    <DictationField
+      name={name}
+      value={text}
+      onValueChange={setText}
+      label={label}
+      className="text-sm text-text-secondary"
+      required
+      maxLength={2000}
+      rows={4}
+      voice={LOKI_VOICE}
+    />
+  );
+}
 export function StudioRequests({
   initialRequests,
   initialId,
@@ -66,18 +87,12 @@ export function StudioRequests({
     }
   }
   const value = (form: HTMLFormElement, name: string) => String(new FormData(form).get(name) ?? "");
-  const label = (name: string, title: string, textarea = false, initial = "") => (
-    <label className="block space-y-2 text-sm text-text-secondary">
-      {title}
-      {textarea ? (
-        <textarea
-          name={name}
-          className="ui-input min-h-28 w-full text-base"
-          required
-          maxLength={2000}
-          defaultValue={initial}
-        />
-      ) : (
+  const label = (name: string, title: string, textarea = false, initial = "") =>
+    textarea ? (
+      <StudioText name={name} initial={initial} label={title} />
+    ) : (
+      <label className="block space-y-2 text-sm text-text-secondary">
+        {title}
         <input
           name={name}
           className="ui-input w-full text-base"
@@ -85,9 +100,8 @@ export function StudioRequests({
           maxLength={2000}
           defaultValue={initial}
         />
-      )}
-    </label>
-  );
+      </label>
+    );
   // One primary action per request: "Send reply". Every form here used to
   // end in the same solid button, four on one screen (2026-11-12).
   const send = (title: string, tone: "primary" | "secondary" | "danger" = "secondary") => (
