@@ -6,6 +6,15 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-11-15 — One microphone everywhere
+
+- **The microphone in the project box, the project brief and the search
+  palette is the same one as in Loki's chat.** {#one-microphone} These three
+  places each had their own recorder. A failed recording was gone, and when the
+  browser could not record there was no fallback. They now use the shared fleet
+  microphone: a take that fails to transcribe can be sent again without saying
+  it twice, and when recording cannot work you are told why in plain words.
+
 ## 2026-11-13 — The feedback tab says what it is
 
 - **The feedback tab on your site is easy to see and to tap.** {#feedback-tab-legible}

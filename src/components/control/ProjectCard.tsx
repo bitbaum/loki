@@ -328,8 +328,7 @@ export function ProjectCard({
   // - Otherwise, add to the persistent prompt_queue so it gets injected
   //   automatically once the current task finishes (via handleAutoInject etc.).
   // This unifies "type or pick from library/history → send to queue".
-  // Works for both the textarea (Alt+Enter) and the ListPlus button, and
-  // the mic "enqueue after recording" path (via onEnqueueCustom).
+  // The box's queue button calls it (via onEnqueueCustom).
   const smartEnqueue = useCallback(
     (text: string) => {
       const trimmed = (text || "").trim();
@@ -571,7 +570,6 @@ export function ProjectCard({
             onSendIntent={sendIntent}
             onSendCustom={sendCustom}
             onEnqueueCustom={smartEnqueue}
-            onSendText={sendText}
             onSendFromQueue={handleSendFromQueue}
             onRemoveFromQueue={removeFromQueue}
             onReorderInQueue={reorderInQueue}

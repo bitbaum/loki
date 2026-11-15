@@ -4476,32 +4476,6 @@
     font-size: var(--text-micro);
     box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.04);
   }
-  /* Raised on the overlay panel, with a hairline, so it reads as a button in
-     light as well as dark (it was white at 4%: invisible on the light theme). */
-  .ui-palette-mic {
-    @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-raised text-text-tertiary transition-colors;
-    box-shadow: inset 0 0 0 1px var(--border-subtle);
-  }
-  .ui-palette-mic:hover {
-    @apply text-text-primary;
-  }
-  .ui-palette-mic:disabled {
-    @apply opacity-60;
-  }
-  .ui-palette-mic-active {
-    color: var(--accent-primary);
-    background: oklch(from var(--accent-primary) l c h / 0.16);
-    animation: ui-palette-mic-pulse 1.2s ease-in-out infinite;
-  }
-  @keyframes ui-palette-mic-pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 oklch(from var(--accent-primary) l c h / 0.35);
-    }
-    50% {
-      box-shadow: 0 0 0 4px oklch(from var(--accent-primary) l c h / 0);
-    }
-  }
   .ui-palette-voice-error {
     @apply px-4 py-2 text-xs text-status-negative;
     box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.04);
@@ -8818,7 +8792,7 @@
 /* ─── Reduced-motion catch-all ────────────────────────────────────────────────
    Respect the OS-level `prefers-reduced-motion` for every remaining animation.
    Individual components guard their own entrances above; this backstop covers
-   the infinite pulses/waves (fleet-live-pulse, ui-palette-mic-pulse, sidebar-tooltip-in) so nothing loops for users who
+   the infinite pulses/waves (fleet-live-pulse, sidebar-tooltip-in) so nothing loops for users who
    asked the platform to reduce motion. Near-zero (not 0) keeps final states. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -8896,7 +8870,6 @@
      of finding. */
   .ui-theme-cycle-btn,
   .ui-topbar-btn,
-  .ui-palette-mic,
   .ui-loki-topbar-btn,
   .ui-loki-jump {
     min-height: 2.75rem;

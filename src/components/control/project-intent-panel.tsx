@@ -3,7 +3,6 @@
 import { useState, useCallback } from "react";
 import { ChevronDown, ChevronUp, Eraser, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useMicComposer } from "@/hooks/use-mic-composer";
 import { postJson } from "@/lib/api/fetch";
 import { PRIMARY_INTENTS, ACTION_INTENTS, MORE_INTENTS } from "@/config/control-intents";
 import { PASTE_FROM_HISTORY_TITLE } from "@/config/control-labels";
@@ -15,7 +14,6 @@ import { useBuilderPresence } from "@/hooks/use-builder-presence";
 import type { OrchestrationTaskIntentId } from "@/lib/orchestration";
 import type { ProjectState } from "@/lib/control-types";
 import { PromptInput } from "./prompt-input";
-import { useAttachments } from "@/hooks/use-attachments";
 import type { Attachment } from "@/lib/loki/attachments";
 import { HostedDispatchButton } from "./HostedDispatchButton";
 import { QueueList } from "./queue-list";
@@ -103,7 +101,6 @@ export function IntentButtonPanel({
   onEditInQueue,
   onMergeQueue,
   onMergeItemsInQueue,
-  onSendText,
   onCustomChange,
   onCustomFocusChange,
   runtimeAvailable = true,
@@ -140,8 +137,6 @@ export function IntentButtonPanel({
   onEditInQueue?: (index: number, text: string) => void;
   onMergeQueue?: () => void;
   onMergeItemsInQueue?: (indices: number[]) => void;
-  // Direct-text send used when recording stops: bypasses stale `custom` state
-  onSendText?: (text: string) => void;
   onCustomChange: (value: string) => void;
   onCustomFocusChange: (focused: boolean) => void;
   /** False on the cloud app — gates buttons whose endpoints require the
@@ -166,57 +161,20 @@ export function IntentButtonPanel({
     presence: builderPresence.builderPresence,
   });
 
-  const {
-    listening,
-    processing,
-    micError,
-    toggleMic,
-    waveformBars,
-    recordingSeconds,
-    maxRecordingSeconds,
-    wrapSend,
-    wrapEnqueue,
-  } = useMicComposer({
-    custom,
-    onAppend: onCustomChange,
-    onSendAfterRecording: (text) => {
-      if (onSendText && text) {
-        onSendText(text);
-        onCustomChange("");
-      }
-    },
-    onEnqueueAfterRecording: (text) => {
-      if (onEnqueueCustom) {
-        onEnqueueCustom(text);
-        onCustomChange("");
-      }
-    },
-  });
-
-  // The controller lives here, beside the mic, because both are ways of saying
-  // the same thing: this is what I want done. Cleared only after a send is
-  // handed off, so a failed dispatch keeps the screenshot with the draft.
-  const attachments = useAttachments();
   const handleSendCustom = useCallback(
-    () =>
-      wrapSend(() => {
-        haptic();
-        onSendCustom(attachments.attachments.length ? attachments.toWire() : undefined);
-        attachments.clear();
-      }),
-    [wrapSend, onSendCustom, attachments],
+    (attachments: Attachment[]) => {
+      haptic();
+      onSendCustom(attachments.length ? attachments : undefined);
+    },
+    [onSendCustom],
   );
-  const handleEnqueue = useCallback(
-    () =>
-      wrapEnqueue(() => {
-        if (custom.trim() && onEnqueueCustom) {
-          haptic();
-          onEnqueueCustom(custom.trim());
-          onCustomChange("");
-        }
-      }),
-    [wrapEnqueue, custom, onEnqueueCustom, onCustomChange],
-  );
+  const handleEnqueue = useCallback(() => {
+    if (custom.trim() && onEnqueueCustom) {
+      haptic();
+      onEnqueueCustom(custom.trim());
+      onCustomChange("");
+    }
+  }, [custom, onEnqueueCustom, onCustomChange]);
   const handleSendIntent = useCallback(
     (id: OrchestrationTaskIntentId) => {
       haptic();
@@ -227,23 +185,15 @@ export function IntentButtonPanel({
 
   const inputProps = {
     custom,
-    listening,
-    processing,
-    micError,
     sending,
     justSent,
-    waveformBars,
-    recordingSeconds,
-    maxRecordingSeconds,
     sendError,
     onClearSendError,
     onCustomChange,
     onCustomFocusChange,
-    toggleMic,
     showQueue: !!onEnqueueCustom,
     onSendCustom: handleSendCustom,
     onEnqueue: handleEnqueue,
-    attachments,
     autoContinueEnabled,
     onToggleAutoContinue,
     // Short inline hint only — the full offline explanation + how-to-reconnect
