@@ -287,6 +287,7 @@ check(
     assert.equal(v.apps.find((a) => a.app === "Solon")?.cost, null);
     assert.match(v.headline, /went to a vendor that bills, about \$0\.01 by estimate/);
     assert.equal(dollars(0.0004), "$0.0004", "a fraction of a cent is not rounded to zero");
+    assert.equal(dollars(0.00003), "under $0.0001", "never '$0.0000' for a real cost");
     assert.equal(costLine({ costUSD: 0, unpriced: 0 }), null);
   },
 );

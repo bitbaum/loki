@@ -189,6 +189,9 @@ export function periodWords(days: number): string {
 /** "$0.0012" below a cent, "$1.40" above: a small figure is not rounded to zero. */
 export function dollars(v: number): string {
   if (v === 0) return "$0.00";
+  // Live, 2026-11-15: 66 OpenAI embedding calls came to less than $0.00005 and
+  // the card read "$0.0000", which says "nothing" about something real.
+  if (v < 0.0001) return "under $0.0001";
   return v < 0.01 ? `$${v.toFixed(4)}` : `$${v.toFixed(2)}`;
 }
 
@@ -384,7 +387,9 @@ export function fleetUsageView(input: {
   } else {
     const who = `${plural(summary.apps.length, "app")} made ${plural(summary.total.served, "answered call")} ${when}`;
     const spent =
-      summary.total.costUSD > 0 ? `, about ${dollars(summary.total.costUSD)} by estimate` : "";
+      summary.total.costUSD > 0
+        ? `, ${dollars(summary.total.costUSD).startsWith("under") ? "" : "about "}${dollars(summary.total.costUSD)} by estimate`
+        : "";
     const paidPart =
       paidAnswered > 0
         ? ` ${plural(paidAnswered, "call")} went to a vendor that bills${spent}.`
