@@ -9,7 +9,14 @@
  */
 import assert from "node:assert/strict";
 import type { UsageEvent } from "@bitbaum/ai-kit";
-import { appLabel, featureLabel, fleetUsageView, problemWords } from "@/lib/ai/fleet-usage";
+import {
+  appLabel,
+  featureLabel,
+  FLEET_VENDORS,
+  fleetUsageView,
+  periodWords,
+  problemWords,
+} from "@/lib/ai/fleet-usage";
 
 let passed = 0;
 const check = (label: string, fn: () => void) => {
@@ -212,6 +219,43 @@ check("per app: what the calls were for, when the app said (2026-11-14)", () => 
     "an app that names nothing says nothing",
   );
   assert.equal(featureLabel("statistics_explain"), "statistics explain");
+});
+
+check("a week says 'in the last 7 days', never 'today' (2026-11-15)", () => {
+  const v = fleetUsageView({
+    events: [e(3, "SOLON", "groq", "served")],
+    keysSet: keys,
+    now,
+    days: 7,
+  });
+  assert.match(v.headline, /in the last 7 days/);
+  assert.doesNotMatch(v.headline, /today/);
+  assert.match(v.coverage, /last 7 days/);
+  assert.equal(periodWords(1), "today");
+  const quiet = fleetUsageView({ events: [], keysSet: keys, now, days: 30 });
+  assert.equal(
+    quiet.vendors.find((x) => x.id === "groq")?.stateLabel,
+    "not called in the last 30 days",
+  );
+});
+
+check("every vendor that bills says where to see the bill and how to stop it", () => {
+  for (const v of FLEET_VENDORS) {
+    assert.ok(v.links.length > 0, `${v.label} has a link`);
+    for (const l of v.links) assert.match(l.url, /^https:\/\//, `${v.label}: ${l.label}`);
+  }
+  const openai = FLEET_VENDORS.find((v) => v.id === "openai");
+  assert.equal(openai?.label, "OpenAI", "not the bare id 'openai'");
+  assert.equal(openai?.paid, true);
+  assert.ok(
+    openai?.links.some((l) => /limit/i.test(l.label)),
+    "a way to cap it",
+  );
+  assert.ok(
+    FLEET_VENDORS.find((v) => v.id === "openrouter")?.links.some((l) => /credit/i.test(l.label)),
+  );
+  const google = FLEET_VENDORS.find((v) => v.id === "google");
+  assert.ok(google?.links.some((l) => /billing off/i.test(l.label)));
 });
 
 console.log(`fleet-usage: ${passed} checks passed`);
