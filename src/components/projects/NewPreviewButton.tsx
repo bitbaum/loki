@@ -8,6 +8,8 @@ import { ModalForm } from "@/components/ui/modal-form";
 import { useCreateMutation } from "@/hooks/use-create-mutation";
 import { postJson } from "@/lib/api/fetch";
 import { PREVIEW_FORM } from "@/config/ai-forms";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 /**
  * "Build a preview for…" — a first version of someone's site, made before
@@ -98,12 +100,13 @@ export function NewPreviewButton({
         hint="Links, where they are, what they do — the more, the closer the first version."
         aiTouched={form.isAiTouched("about")}
       >
-        <textarea
+        <DictationField
           value={form.text("about")}
-          onChange={(e) => form.setValue("about", e.target.value)}
+          onValueChange={(next) => form.setValue("about", next)}
+          ariaLabel="What do you know about them?"
           placeholder="e.g. DJ in Zurich, dub techno. ra.co/dj/francescotarallo"
           rows={4}
-          className="ui-input"
+          voice={LOKI_VOICE}
         />
       </Field>
       <Field

@@ -5,6 +5,8 @@ import { Loader2, Pencil } from "lucide-react";
 import { StatusBadge } from "./project-badges";
 import { useInlineEdit } from "@/hooks/use-inline-edit";
 import { cn } from "@/lib/utils";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 /** Inline-editable description (button ↔ textarea + Save/Cancel). */
 export function DescriptionEditor({
@@ -84,20 +86,19 @@ export function DescriptionEditor({
   if (ie.editing) {
     return (
       <div className="mt-1.5 space-y-1.5">
-        <textarea
+        <DictationField
           value={ie.draft}
-          onChange={(e) => ie.setDraft(e.target.value)}
+          onValueChange={ie.setDraft}
           onKeyDown={(e) => {
             if (e.key === "Escape") ie.cancel();
-            if (e.key === "Enter" && e.metaKey) commit();
           }}
+          onSubmit={commit}
           autoFocus
           rows={size === "full" ? 6 : 2}
+          ariaLabel="Project description"
           placeholder="Add a description…"
-          className={cn(
-            "ui-input-inline w-full resize-none px-2 py-1.5 text-text-primary placeholder:text-text-muted",
-            size !== "compact" ? "text-sm sm:text-base" : "text-xs",
-          )}
+          className="w-full"
+          voice={LOKI_VOICE}
         />
         <div className="flex items-center gap-2">
           <button onClick={commit} disabled={ie.saving} className="ui-btn-save">

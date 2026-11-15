@@ -18,6 +18,8 @@ import { deadlineLabel, toLocalDateStr } from "@/lib/dates";
 import { deleteJson, patchJson, throwApiError } from "@/lib/api/fetch";
 import { EVENT_STATUS } from "@/lib/constants/statuses";
 import type { EventRow } from "@/db/queries/events";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 /**
  * One event, opened from its row: what it is, when it is due, its link, and
@@ -148,11 +150,12 @@ export function EventSheet({
             />
           </Field>
           <Field label="Notes">
-            <textarea
+            <DictationField
               value={draft.description}
-              onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+              onValueChange={(next) => setDraft({ ...draft, description: next })}
+              ariaLabel="Notes"
               rows={3}
-              className="ui-input resize-none"
+              voice={LOKI_VOICE}
             />
           </Field>
           {error && <p className="ui-error-xs">{error}</p>}

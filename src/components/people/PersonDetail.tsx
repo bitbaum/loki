@@ -23,6 +23,8 @@ import { InteractionsSection } from "./PersonInteractionsSection";
 import { DetailAttrs } from "./PersonDetailAttrs";
 import { ChannelsSection } from "./PersonChannelsSection";
 import { parseAliases, formatKey, type PersonDetailData } from "./person-detail-types";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 /**
  * A person's own page (/people/[id]). One line on where things stand with
@@ -130,17 +132,18 @@ export function PersonDetail({ person }: { person: PersonDetailData }) {
       <PageSection title="Your note">
         {descEdit.editing ? (
           <div className="space-y-2">
-            <textarea
+            <DictationField
               value={descEdit.draft}
-              onChange={(e) => descEdit.setDraft(e.target.value)}
+              onValueChange={descEdit.setDraft}
               onKeyDown={(e) => {
                 if (e.key === "Escape") descEdit.cancel();
-                if (e.key === "Enter" && e.metaKey) commitDescription();
               }}
+              onSubmit={commitDescription}
               autoFocus
               rows={4}
+              ariaLabel="Your note"
               placeholder="How you know them, what they care about"
-              className="ui-input resize-none"
+              voice={LOKI_VOICE}
             />
             <div className="flex items-center gap-2">
               <button

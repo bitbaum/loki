@@ -5,6 +5,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { Modal } from "@/components/ui/modal";
 import type { ControlData } from "@/lib/control-types";
 import { PROMPT_TEMPLATES } from "@/config/prompt-library";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 type AgentEntry = ControlData["agentRegistry"]["agents"][number];
 
@@ -187,12 +189,14 @@ export function LaunchTabModal({
               </option>
             ))}
           </select>
-          <textarea
+          <DictationField
             value={initialPrompt}
-            onChange={(e) => onInitialPromptChange(e.target.value)}
+            onValueChange={onInitialPromptChange}
+            ariaLabel="What the agent should do first"
             placeholder="What should the agent do first? Injected automatically once it starts."
             rows={3}
-            className="ui-input w-full resize-none"
+            className="w-full"
+            voice={LOKI_VOICE}
           />
         </div>
       </div>
