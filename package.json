@@ -126,7 +126,7 @@
     "@auth/drizzle-adapter": "^1.11.3",
     "@better-auth/passkey": "^1.7.14",
     "@bitbaum/accountkit": "^0.32.1",
-    "@bitbaum/ai-kit": "^1.29.0",
+    "@bitbaum/ai-kit": "^1.30.0",
     "@bitbaum/bip-kit": "^0.10.0",
     "@bitbaum/chatkit": "^0.38.0",
     "@bitbaum/limitkit": "^0.2.1",
