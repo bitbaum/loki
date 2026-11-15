@@ -1,5 +1,9 @@
 # Memory map checkpoint
 
+The owner rejected this first interface after deployment. Continue from the
+[connected-workspace correction](2026-11-15-knowledge-map-redesign.md); this file
+preserves the original implementation and verification history.
+
 The owner approved building the map in Loki and clarified that WhatsApp was
 not the request. It must work for humans and agents, be beautiful and playful,
 and remain usable as it grows. Investor-facing views need a deliberate public

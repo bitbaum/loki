@@ -9,6 +9,24 @@ work that is actually moving; finished items live under "Shipped".
 
 ## Now
 
+### A connected workspace
+Understand what each project is for, how it relates to the rest, and what to do next. The [design rationale](/thoughts/a-connected-workspace-that-earns-its-place) connects the research to this work. Loki hosts the private builder view; Bitbaum owns the public explanation and portfolio; OrangeCat retains its economic and creative records.
+- [x] Owned project and memory records, observed dependencies and portable handoffs {#memory-foundation}
+- [x] Replace the dependency-first screen with a clear project overview, meaningful relationships and direct next actions {#connected-workspace}
+- [x] Make research, decisions, roadmap and delivery evidence reachable from the workspace {#workspace-rationale}
+- [ ] Walk through the result with the owner: find a project, explain a connection, take the next action
+- [ ] Add scoped calendar, commitments, decisions and capability providers through their existing owners
+- [ ] Publish approved investor/public projections through Bitbaum and OrangeCat; extract the shared experience before a second app consumes it
+
+### Execution that proves its result
+The map supplies context; reliable execution and measurement remain separate work. [Why these tracks belong together](/thoughts/a-connected-workspace-that-earns-its-place).
+- [x] Regression-derived evaluation descriptions and a ledger that separates reviewed outcomes from raw run status {#outcome-benchmark}
+- [ ] Record an honest terminal outcome when a goal remains unmet at its attempt cap
+- [ ] Capture verification output at the runner boundary, with the required runner release
+- [ ] Stop or escalate when the same stable gap returns twice
+- [ ] Match shipping gates to the consequence of undoing a change
+- [ ] Build deliberately broken replay fixtures and compare the current harness with a deliberately weakened control, including retries and human effort
+
 ### Private builders
 Your work runs in its own private space on Loki's computer, and whoever asks for a change pays for it their own way: a Loki plan, their own AI key, or their own AI subscription. Nobody's request runs on another person's subscription.
 - [x] Design note: tenant model, credential handling, what a request without an engine becomes

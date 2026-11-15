@@ -1,28 +1,41 @@
-import { and, desc, eq } from "drizzle-orm";
+import { workspaceProgramme } from "@/lib/knowledge-map/programme";
+import { PROJECT_ATTR } from "@/config/project-attrs";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { entities, entityRelations, goals, projectPackages, userProjects } from "@/db/schema";
+import {
+  entities,
+  entityRelations,
+  goals,
+  projectPackages,
+  userProjects,
+  attributes,
+} from "@/db/schema";
 import { buildKnowledgeMap } from "@/lib/knowledge-map/build";
 
 /** All inputs are owner-scoped, with defense-in-depth endpoint checks in build. */
 export async function getKnowledgeMap(userId: string) {
   const limit = 500;
-  const [projects, things, relations, ambitions, packages] = await Promise.all([
-    db
-      .select({
-        id: userProjects.id,
-        userId: userProjects.userId,
-        entityProjectId: userProjects.entityProjectId,
-        name: userProjects.name,
-        gitUrl: userProjects.gitUrl,
-        liveUrl: userProjects.liveUrl,
-        description: userProjects.description,
-        devLog: userProjects.devLog,
-        updatedAt: userProjects.updatedAt,
-      })
-      .from(userProjects)
-      .where(and(eq(userProjects.userId, userId), eq(userProjects.isActive, true)))
-      .orderBy(desc(userProjects.updatedAt))
-      .limit(limit + 1),
+  const projects = await db
+    .select({
+      id: userProjects.id,
+      userId: userProjects.userId,
+      entityProjectId: userProjects.entityProjectId,
+      name: userProjects.name,
+      gitUrl: userProjects.gitUrl,
+      liveUrl: userProjects.liveUrl,
+      description: userProjects.description,
+      devLog: userProjects.devLog,
+      updatedAt: userProjects.updatedAt,
+    })
+    .from(userProjects)
+    .where(and(eq(userProjects.userId, userId), eq(userProjects.isActive, true)))
+    .orderBy(desc(userProjects.updatedAt))
+    .limit(limit + 1);
+  const projectEntityIds = projects
+    .slice(0, limit)
+    .map((row) => row.entityProjectId)
+    .filter((id): id is string => !!id);
+  const [things, relations, ambitions, packages, profileAttributes] = await Promise.all([
     db
       .select({
         id: entities.id,
@@ -35,7 +48,10 @@ export async function getKnowledgeMap(userId: string) {
       })
       .from(entities)
       .where(eq(entities.userId, userId))
-      .orderBy(desc(entities.updatedAt))
+      .orderBy(
+        sql`case when ${projectEntityIds.length ? inArray(entities.id, projectEntityIds) : sql`false`} then 0 else 1 end`,
+        desc(entities.updatedAt),
+      )
       .limit(limit + 1),
     db
       .select({
@@ -85,6 +101,30 @@ export async function getKnowledgeMap(userId: string) {
       .where(eq(projectPackages.userId, userId))
       .orderBy(desc(projectPackages.observedAt))
       .limit(limit * 8 + 1),
+    projectEntityIds.length
+      ? db
+          .select({
+            userId: attributes.userId,
+            entityId: attributes.entityId,
+            key: attributes.key,
+            value: attributes.value,
+          })
+          .from(attributes)
+          .where(
+            and(
+              eq(attributes.userId, userId),
+              inArray(attributes.entityId, projectEntityIds),
+              inArray(attributes.key, [
+                PROJECT_ATTR.MISSION,
+                PROJECT_ATTR.NEXT_STEP,
+                PROJECT_ATTR.DEFINITION_OF_DONE,
+                PROJECT_ATTR.PROBLEM,
+                PROJECT_ATTR.SOLUTION,
+              ]),
+            ),
+          )
+          .limit(limit * 5)
+      : Promise.resolve([]),
   ]);
   const notices = [];
   if (
@@ -98,7 +138,7 @@ export async function getKnowledgeMap(userId: string) {
       "This snapshot is bounded to 500 recent projects, things and goals, 2,000 relationships and 4,000 package observations. Older records may be omitted.",
     );
   }
-  return buildKnowledgeMap(
+  const map = buildKnowledgeMap(
     userId,
     {
       projects: projects.slice(0, limit),
@@ -106,7 +146,9 @@ export async function getKnowledgeMap(userId: string) {
       relations: relations.slice(0, limit * 4),
       goals: ambitions.slice(0, limit),
       packages: packages.slice(0, limit * 8),
+      attributes: profileAttributes,
     },
     notices,
   );
+  return { ...map, programme: workspaceProgramme() };
 }

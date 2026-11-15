@@ -11,7 +11,9 @@ export function useRouter() {
   };
 }
 export function usePathname() {
-  return typeof window === "undefined" ? "/" : window.location.pathname;
+  return typeof window === "undefined"
+    ? "/"
+    : new URLSearchParams(window.location.search).get("previewPath") || window.location.pathname;
 }
 export function redirect(href: string) {
   console.log("[redirect]", href);
