@@ -69,7 +69,10 @@ export function buildKnowledgeMap(
     const id = `project:${project.id}`;
     const entity = project.entityProjectId ? ownedThings.get(project.entityProjectId) : undefined;
     if (entity) aliases.set(entity.id, id);
-    const log = [...(project.devLog ?? [])].sort((a, b) => b.date.localeCompare(a.date))[0];
+    // Entries append; when timestamps tie, the last report is the newest one.
+    const log = [...(project.devLog ?? [])]
+      .reverse()
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
     nodes.set(id, {
       id,
       kind: "project",

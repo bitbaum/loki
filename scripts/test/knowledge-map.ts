@@ -24,6 +24,14 @@ const input: MapInputs = {
       devLog: [
         {
           date: "2026-11-15",
+          done: "Earlier same-day report",
+          next: "Superseded next step",
+          tests: "Old report",
+          todos: "",
+          health: "",
+        },
+        {
+          date: "2026-11-15",
           done: "Built",
           next: "Verify",
           tests: "Reported pass",
@@ -158,6 +166,10 @@ assert(!JSON.stringify(map).includes("secret operator"));
 assert.equal(map.nodes.find((n) => n.kind === "project")?.href, `${APP_URL}/projects/e`);
 const handoff = projectHandoff(map, "project:p");
 assert(handoff.includes("Verify"));
+assert(
+  !handoff.includes("Superseded next step"),
+  "equal-date reports use append order, never an older handoff",
+);
 assert(handoff.includes("Repository: https://github.com/example/alpha"));
 assert(!handoff.includes("SECRET-TOKEN"));
 assert(handoff.includes("not independently verified"));

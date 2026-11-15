@@ -93,3 +93,14 @@ not interpreted as a request to reload the page.
 Final focused lint, type and design checks passed. The normal push hook will
 check the committed snapshot again. Publication and live evidence remain the
 next steps; this paragraph does not assert a deployment.
+
+## Published implementation and final ordering correction
+
+Implementation commit `36c9bc60` is saved on remote `feat/knowledge-map`; its
+normal push gates passed, including all 639 unit files and 130 home tests.
+Final review then found that equal-date development reports selected the first
+entry rather than the last appended report. The projection now breaks date
+ties using append order, with a regression asserting that the old next step
+cannot enter the handoff. Focused projection tests pass; this correction is
+being committed and pushed through the same normal gates before opening the
+non-draft PR. No history rewrite or force push is needed.
