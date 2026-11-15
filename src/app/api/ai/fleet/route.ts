@@ -5,6 +5,7 @@ import { getUserById } from "@/db/queries/users";
 import { FLEET_PERIODS, FLEET_VENDORS, fleetUsageView } from "@/lib/ai/fleet-usage";
 import type { UsageEvent } from "@bitbaum/ai-kit";
 import { fleetUsageDir } from "@/lib/ai/usage-dir";
+import { openRouterBalance } from "@/lib/ai/vendor-balance";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +47,14 @@ export async function GET(req: Request) {
     FLEET_VENDORS.map((v) => v.keyEnv).filter((name) => Boolean(process.env[name]?.trim())),
   );
 
+  const view = fleetUsageView({ events, keysSet, now, days });
+  const openrouter = await openRouterBalance(process.env.OPENROUTER_API_KEY, now);
+  const vendors = view.vendors.map((v) =>
+    v.id === "openrouter" ? { ...v, balance: openrouter } : v,
+  );
   return jsonOk({
-    ...fleetUsageView({ events, keysSet, now, days }),
+    ...view,
+    vendors,
     days,
     logConfigured: Boolean(dir),
   });
