@@ -38,11 +38,11 @@ importers:
         specifier: ^1.29.0
         version: 1.29.0(react@19.3.1)
       '@bitbaum/bip-kit':
-        specifier: ^0.9.1
-        version: 0.9.1(katex@0.16.47)(mermaid@11.17.2)(react@19.3.1)(shiki@4.5.0)
+        specifier: ^0.10.0
+        version: 0.10.0(katex@0.16.47)(mermaid@11.17.2)(react@19.3.1)(shiki@4.5.0)
       '@bitbaum/chatkit':
-        specifier: ^0.37.0
-        version: 0.37.0(react@19.3.1)
+        specifier: ^0.38.0
+        version: 0.38.0(react@19.3.1)
       '@bitbaum/limitkit':
         specifier: ^0.2.1
         version: 0.2.1
@@ -580,8 +580,8 @@ packages:
       react:
         optional: true
 
-  '@bitbaum/bip-kit@0.9.1':
-    resolution: {integrity: sha512-WJd55zZxuFA7HyLQOHhY7daubcgZjxnXp/cSz7QZhBb7/yCbXMyD2CKvX3gBNffnFngfP+McZyERUg95erInJg==}
+  '@bitbaum/bip-kit@0.10.0':
+    resolution: {integrity: sha512-FpU0+kC5byboj/KOga/JxaBTj8+OzIyADlAVZBlBENUEmdjL2XILdOeEMDW41BRcH5JkJq4yIg/JfkTSpqLLHA==}
     engines: {node: '>=20'}
     peerDependencies:
       katex: '>=0.16'
@@ -596,8 +596,8 @@ packages:
       shiki:
         optional: true
 
-  '@bitbaum/chatkit@0.37.0':
-    resolution: {integrity: sha512-NpP9/ixQoQjk++XCO+J8iF5FXzofJTx8jQe6eBuX7+gcY2os/U/uGDWnDjaNYpTRuY73A/gkcGMw+Tcpwn3hkg==}
+  '@bitbaum/chatkit@0.38.0':
+    resolution: {integrity: sha512-jGHkilOTOYm4TTQ44dGRDc3+jwtAfwCQet/qw8fPC0nq4OzmSV/tbqrv/i5l12tBaPFYmJuC6ZxaCHUVjrPV1A==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -6045,7 +6045,7 @@ snapshots:
     transitivePeerDependencies:
       - canvas
 
-  '@bitbaum/bip-kit@0.9.1(katex@0.16.47)(mermaid@11.17.2)(react@19.3.1)(shiki@4.5.0)':
+  '@bitbaum/bip-kit@0.10.0(katex@0.16.47)(mermaid@11.17.2)(react@19.3.1)(shiki@4.5.0)':
     dependencies:
       react: 19.3.1
     optionalDependencies:
@@ -6053,7 +6053,7 @@ snapshots:
       mermaid: 11.17.2
       shiki: 4.5.0
 
-  '@bitbaum/chatkit@0.37.0(react@19.3.1)':
+  '@bitbaum/chatkit@0.38.0(react@19.3.1)':
     dependencies:
       '@bitbaum/threadkit': 0.1.2
       pdfjs-dist: 6.4.299
