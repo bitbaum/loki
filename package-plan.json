@@ -1,5 +1,5 @@
 {
-  "scope": "Start work in an idle project from its existing session composer, including Workbench. Dispatch policy, project ownership and builder routing remain in Loki's existing server paths.",
+  "scope": "Start work in an idle project from its existing session composer, including Workbench. Dispatch policy, project ownership and builder routing remain in Loki's existing server paths. Authenticated Memory map: one scoped graph projection for people and agents, focused exploration and portable project handoffs.",
   "blocks": {
     "chat": {
       "package": "@bitbaum/chatkit",
@@ -7,9 +7,23 @@
         {
           "file": "src/components/composer/Composer.tsx",
           "symbols": ["ChatkitComposer"]
+        },
+        {
+          "file": "src/components/memory/KnowledgeMap.tsx",
+          "symbols": ["DictationField"]
         }
       ],
       "notes": "Reuse SessionComposer and its existing ChatKit wrapper for input, attachments, dictation and failed-send drafts. No new composer or transport."
+    },
+    "map-search": {
+      "package": "@bitbaum/searchkit",
+      "bindings": [
+        {
+          "file": "src/components/memory/KnowledgeMap.tsx",
+          "symbols": ["rankByQuery"]
+        }
+      ],
+      "notes": "Use the existing search wrapper. ChatKit DictationField owns typed and spoken search. The pure graph model and layout stay separate from Loki adapters; extract before a second product consumes the renderer."
     }
   }
 }

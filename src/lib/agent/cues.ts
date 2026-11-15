@@ -127,3 +127,7 @@ export const RECENCY_CUES =
  */
 export const THREAD_CUES =
   /\b(what (?:did|have) i (?:ask|asked|say|said|tell|told|send|sent)|i (?:asked|told) you|you (?:said|told me)|we (?:talked|discussed|spoke|chatted)|our (?:chats?|conversations?|threads?)|my (?:chats|threads|conversations)|other (?:chats?|threads?|conversations?)|catch me up|recap|where (?:were|was|did) (?:we|i) (?:leave|left|stop)|left off|what was i (?:doing|working on))\b/i;
+
+/** A map question retrieves recorded connections through the project source. */
+export const MAP_CONNECTION_CUES =
+  /\b(knowledge map|memory map|connections?|relationships?|depends? on|dependenc(?:y|ies)|built with|building blocks?|blast radius|connected)\b/i;

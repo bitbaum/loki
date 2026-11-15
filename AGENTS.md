@@ -584,6 +584,8 @@ address, default from the name). Full flow:
 
 ## Checkpoints
 
+Memory map work: [implementation checkpoint](docs/handoffs/2026-11-15-knowledge-map.md).
+
 Outcome benchmark work: [implementation checkpoint](docs/handoffs/2026-11-14-outcome-benchmark.md).
 
 For the work to make Loki, and a Cat bot through Loki, something the owner
