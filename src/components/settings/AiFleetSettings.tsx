@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, ChevronDown, ExternalLink, Loader2, Network } from "lucide-react";
-import type { FleetUsageView, FleetVendorView } from "@/lib/ai/fleet-usage";
+import { FLEET_PERIODS, type FleetUsageView, type FleetVendorView } from "@/lib/ai/fleet-usage";
+import { Segmented } from "@/components/ui/segmented";
 import { SettingsRefresh, SettingsSectionHeader } from "./SettingsSectionHeader";
 
 /**
@@ -14,19 +15,22 @@ import { SettingsRefresh, SettingsSectionHeader } from "./SettingsSectionHeader"
  * It exists because about $567 went to Google in two days and nobody could
  * say which app had spent it.
  */
-type FleetResponse = FleetUsageView & { logConfigured: boolean };
+type FleetResponse = FleetUsageView & { logConfigured: boolean; days?: number };
+
+const PERIOD_LABEL: Record<number, string> = { 1: "Today", 7: "7 days", 30: "30 days" };
 
 export function AiFleetSettings() {
   const [data, setData] = useState<FleetResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
+  const [days, setDays] = useState<number>(1);
 
   useEffect(() => {
     let alive = true;
     void (async () => {
       try {
-        const res = await fetch("/api/ai/fleet");
+        const res = await fetch(`/api/ai/fleet?days=${days}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const body = (await res.json()) as FleetResponse;
         if (!alive) return;
@@ -44,7 +48,7 @@ export function AiFleetSettings() {
     return () => {
       alive = false;
     };
-  }, [reloads]);
+  }, [reloads, days]);
 
   const reload = useCallback(() => {
     setLoading(true);
@@ -56,8 +60,22 @@ export function AiFleetSettings() {
       <SettingsSectionHeader
         id="fleet-ai-title"
         title="Every app on this server"
-        lede="Which AI vendor answered today, which did not and why, and which apps used it. Only you see this."
+        lede="Which AI vendor answered, which did not and why, which apps used it and for what, and where to see the bill or add credit. Only you see this."
         action={<SettingsRefresh loading={loading} onClick={reload} />}
+      />
+
+      <Segmented
+        label="Period"
+        options={FLEET_PERIODS.map((d) => ({
+          id: String(d),
+          label: PERIOD_LABEL[d] ?? `${d} days`,
+        }))}
+        value={String(days)}
+        pending={loading && data && String(data.days ?? 1) !== String(days) ? String(days) : null}
+        onChange={(id) => {
+          setLoading(true);
+          setDays(Number(id));
+        }}
       />
 
       {loading && !data && (
@@ -152,15 +170,20 @@ function VendorRow({ vendor: v }: { vendor: FleetVendorView }) {
           By model: {v.models.map((m) => `${m.model} (${m.line})`).join(" · ")}
         </p>
       )}
-      {v.consoleUrl && (
-        <a
-          className="inline-flex min-h-11 items-center gap-1 text-xs text-accent-text underline-offset-2 hover:underline"
-          href={v.consoleUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Open {v.label}&apos;s own page <ExternalLink className="h-3 w-3" aria-hidden="true" />
-        </a>
+      {v.links.length > 0 && (
+        <p className="flex flex-wrap gap-x-4">
+          {v.links.map((l) => (
+            <a
+              key={l.url}
+              className="inline-flex min-h-11 items-center gap-1 text-xs text-accent-text underline-offset-2 hover:underline"
+              href={l.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {l.label} <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
+          ))}
+        </p>
       )}
     </div>
   );

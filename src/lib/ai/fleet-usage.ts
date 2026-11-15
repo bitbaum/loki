@@ -29,8 +29,18 @@ export interface FleetVendor {
   keyEnv: string;
   /** Bills per call. Shown so a paid vendor is never mistaken for a free one. */
   paid: boolean;
-  /** Where the owner checks the bill or the limit at the vendor itself. */
-  consoleUrl: string;
+  /**
+   * Where the owner acts at the vendor itself: the bill, adding credit or
+   * upgrading, the limits. The owner's words, 2026-11-15: "an easy way to
+   * either upgrade or add credits". Every link opens the vendor's own page
+   * (OpenAI and xAI put a browser check in front of theirs).
+   */
+  links: VendorLink[];
+}
+
+export interface VendorLink {
+  label: string;
+  url: string;
 }
 
 export const FLEET_VENDORS: readonly FleetVendor[] = [
@@ -39,28 +49,63 @@ export const FLEET_VENDORS: readonly FleetVendor[] = [
     label: "Groq",
     keyEnv: "GROQ_API_KEY",
     paid: false,
-    consoleUrl: "https://console.groq.com/settings/limits",
+    links: [
+      { label: "Usage", url: "https://console.groq.com/dashboard/usage" },
+      { label: "Limits", url: "https://console.groq.com/settings/limits" },
+      { label: "Upgrade", url: "https://console.groq.com/settings/billing" },
+    ],
   },
   {
     id: "openrouter",
     label: "OpenRouter",
     keyEnv: "OPENROUTER_API_KEY",
     paid: false,
-    consoleUrl: "https://openrouter.ai/activity",
+    links: [
+      { label: "Activity", url: "https://openrouter.ai/activity" },
+      { label: "Add credits", url: "https://openrouter.ai/settings/credits" },
+    ],
+  },
+  {
+    id: "openai",
+    label: "OpenAI",
+    keyEnv: "OPENAI_API_KEY",
+    paid: true,
+    links: [
+      { label: "Usage", url: "https://platform.openai.com/usage" },
+      { label: "Monthly limit", url: "https://platform.openai.com/settings/organization/limits" },
+      {
+        label: "Billing",
+        url: "https://platform.openai.com/settings/organization/billing/overview",
+      },
+    ],
   },
   {
     id: "google",
     label: "Google Gemini",
     keyEnv: "GEMINI_API_KEY",
     paid: true,
-    consoleUrl: "https://console.cloud.google.com/billing",
+    links: [
+      { label: "What you were charged", url: "https://console.cloud.google.com/billing/reports" },
+      { label: "API keys", url: "https://aistudio.google.com/apikey" },
+      { label: "Turn billing off", url: "https://console.cloud.google.com/billing/projects" },
+    ],
   },
   {
     id: "xai",
     label: "xAI Grok",
     keyEnv: "XAI_API_KEY",
     paid: true,
-    consoleUrl: "https://console.x.ai",
+    links: [{ label: "Console and billing", url: "https://console.x.ai" }],
+  },
+  {
+    id: "anthropic",
+    label: "Anthropic",
+    keyEnv: "ANTHROPIC_API_KEY",
+    paid: true,
+    links: [
+      { label: "Usage", url: "https://console.anthropic.com/settings/usage" },
+      { label: "Billing", url: "https://console.anthropic.com/settings/billing" },
+    ],
   },
 ];
 
@@ -89,7 +134,7 @@ export interface FleetVendorView {
   consequence: string;
   apps: FleetAppRow[];
   models: { model: string; line: string }[];
-  consoleUrl: string;
+  links: VendorLink[];
 }
 
 export interface FleetAppView {
@@ -121,6 +166,14 @@ const n = (v: number) => v.toLocaleString("en-US");
 const plural = (v: number, word: string) => `${n(v)} ${word}${v === 1 ? "" : "s"}`;
 
 /** "ORANGECAT" → "OrangeCat"-ish without a name table: lower-case, underscores to spaces. */
+/** The periods the card offers, in days. */
+export const FLEET_PERIODS = [1, 7, 30] as const;
+
+/** "today", "in the last 7 days": the words the card uses for its period. */
+export function periodWords(days: number): string {
+  return days <= 1 ? "today" : `in the last ${days} days`;
+}
+
 export function appLabel(id: string): string {
   const s = id.trim().toLowerCase().replace(/_/g, " ");
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : "Unnamed app";
@@ -176,13 +229,16 @@ function tallyLine(t: UsageTally): string {
 }
 
 export function fleetUsageView(input: {
-  /** Today's events (UTC day); null when the log could not be read. */
+  /** The period's events (UTC days); null when the log could not be read. */
   events: readonly UsageEvent[] | null;
+  /** How many UTC days the events cover, ending today: 1, 7 or 30. */
+  days?: number;
   /** Names of env keys that are set on this server (never values). */
   keysSet: ReadonlySet<string>;
   now: number;
 }): FleetUsageView {
   const { events, keysSet, now } = input;
+  const when = periodWords(input.days ?? 1);
   const readable = events !== null;
   const summary = summariseUsage(events ?? []);
   const byId = new Map(summary.providers.map((p) => [p.provider, p]));
@@ -190,7 +246,7 @@ export function fleetUsageView(input: {
   const known = new Set(FLEET_VENDORS.map((v) => v.id));
   const extra: FleetVendor[] = summary.providers
     .filter((p) => !known.has(p.provider))
-    .map((p) => ({ id: p.provider, label: p.provider, keyEnv: "", paid: p.paid, consoleUrl: "" }));
+    .map((p) => ({ id: p.provider, label: p.provider, keyEnv: "", paid: p.paid, links: [] }));
 
   const vendors: FleetVendorView[] = [...FLEET_VENDORS, ...extra]
     .map((v): FleetVendorView | null => {
@@ -221,17 +277,16 @@ export function fleetUsageView(input: {
 
       let consequence: string;
       if (!keySet && used) {
-        consequence =
-          "Apps called it today, but this server no longer holds its key, so the next call will not be made.";
+        consequence = `Apps called it ${when}, but this server no longer holds its key, so the next call will not be made.`;
       } else if (paid && used && used.served > 0) {
-        consequence = `This vendor bills per call. ${plural(used.served, "call")} were answered today; check the bill at the vendor.`;
+        consequence = `This vendor bills per call. ${plural(used.served, "call")} were answered ${when}; check the bill at the vendor.`;
       } else if (state === "refusing") {
         consequence = paid
           ? "Nothing is being spent here. Apps move on to the next vendor in their chain."
           : "Until it answers again, apps move on to the next vendor in their chain.";
       } else if (state === "not-called") {
         consequence = readable
-          ? "No app has called it today, so there is no reading of what it has left."
+          ? `No app has called it ${when}, so there is no reading of what it has left.`
           : "The log could not be read, so this says nothing about what it has left.";
       } else {
         consequence =
@@ -251,8 +306,8 @@ export function fleetUsageView(input: {
               ? "not answering"
               : state === "no-key"
                 ? "no key"
-                : "not called today",
-        line: used ? tallyLine(used) : readable ? "No calls today" : "Not readable",
+                : `not called ${when}`,
+        line: used ? tallyLine(used) : readable ? `No calls ${when}` : "Not readable",
         problem,
         consequence,
         apps: (used?.apps ?? []).map((a) => ({
@@ -263,7 +318,7 @@ export function fleetUsageView(input: {
         models: (used?.models ?? [])
           .slice(0, 6)
           .map((m) => ({ model: m.model, line: tallyLine(m) })),
-        consoleUrl: v.consoleUrl,
+        links: v.links,
       };
     })
     .filter((v): v is FleetVendorView => v !== null);
@@ -292,9 +347,9 @@ export function fleetUsageView(input: {
   if (!readable) {
     headline = "The usage log could not be read just now. This says nothing about what was used.";
   } else if (summary.total.served + summary.total.failed + summary.total.refused === 0) {
-    headline = "No app has made an AI call through the shared package today.";
+    headline = `No app has made an AI call through the shared package ${when}.`;
   } else {
-    const who = `${plural(summary.apps.length, "app")} made ${plural(summary.total.served, "answered call")} today`;
+    const who = `${plural(summary.apps.length, "app")} made ${plural(summary.total.served, "answered call")} ${when}`;
     const paidPart =
       paidAnswered > 0
         ? ` ${plural(paidAnswered, "call")} went to a vendor that bills.`
@@ -308,12 +363,11 @@ export function fleetUsageView(input: {
   return {
     readable,
     headline,
-    coverage:
-      "Counted from each app's own calls since midnight UTC, on this server. An app shows up once it runs the shared AI package that writes this log; until then its calls are missing here, not zero.",
+    coverage: `Counted from each app's own calls ${input.days && input.days > 1 ? `over the last ${input.days} days (UTC)` : "since midnight UTC"}, on this server. An app shows up once it runs the shared AI package that writes this log; until then its calls are missing here, not zero.`,
     vendors,
     apps,
     ownKeyLine: summary.ownKeyCalls
-      ? `${plural(summary.ownKeyCalls, "call")} today used a person's own key. Those are billed to that person by their vendor and are not counted above.`
+      ? `${plural(summary.ownKeyCalls, "call")} ${when} used a person's own key. Those are billed to that person by their vendor and are not counted above.`
       : null,
   };
 }
