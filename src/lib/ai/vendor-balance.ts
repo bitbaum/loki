@@ -34,6 +34,13 @@ export function openRouterBalanceLines(info: OpenRouterKeyInfo): string[] {
     lines.push(
       `Free models: ${n(free.used)} of ${n(free.limit)} requests used today, ${n(left)} left.`,
     );
+    // OpenRouter's rule (same docs page, read 2026-11-15): under $10 of credits
+    // bought in all, 50 free-model requests a day; from $10, 1,000 a day.
+    if (free.limit < 1000) {
+      lines.push(
+        "Buying $10 of OpenRouter credits once raises the free models to 1,000 requests a day.",
+      );
+    }
   }
   const spent = [
     typeof info.usage_daily === "number" ? `${usd(info.usage_daily)} today` : null,
