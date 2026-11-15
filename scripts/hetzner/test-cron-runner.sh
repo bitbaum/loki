@@ -38,6 +38,7 @@ sed -i "s#http://127.0.0.1:4002#http://127.0.0.1:$PORT#" "$TMP/fc-cron.sh"
 # Same retry count, a fraction of the sleep — the retry LOGIC is under test,
 # not production's ~13s deploy-restart window.
 sed -i "s#RETRY_SLEEP_SECS=4#RETRY_SLEEP_SECS=0.2#" "$TMP/fc-cron.sh"
+sed -i "s#RESTART_WAIT_SECS=60#RESTART_WAIT_SECS=2#; s#RESTART_POLL_SECS=2#RESTART_POLL_SECS=0.2#" "$TMP/fc-cron.sh"
 chmod +x "$TMP/fc-cron.sh"
 
 # Stub app: /api/crons/ok returns a rich 200 body, anything else a 500 body.
@@ -131,7 +132,7 @@ DROP_PORT=$(free_port)
 sed "s#http://127.0.0.1:$PORT#http://127.0.0.1:$DROP_PORT#" "$TMP/fc-cron.sh" > "$TMP/fc-cron-drop.sh"
 chmod +x "$TMP/fc-cron-drop.sh"
 python3 - "$DROP_PORT" "$TMP" <<'PY' &
-import sys, http.server, os
+import sys, http.server, os, threading
 tmp = sys.argv[2]
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -139,13 +140,19 @@ class H(http.server.BaseHTTPRequestHandler):
         mark = os.path.join(tmp, f"dropped-{name}")
         if not os.path.exists(mark):
             open(mark, "w").close()
-            # "restart" the app only for the jobs that test a restart
-            if name != "no-restart":
+            # "restart" the app only for the jobs that test a restart.
+            # late-restart is the production order: the new process starts
+            # AFTER the cut, about a second later.
+            def bump():
                 path = os.path.join(tmp, "app-started")
                 with open(path) as fh:
                     started = int(fh.read().strip() or "0")
                 with open(path, "w") as fh:
                     fh.write(str(started + 1))
+            if name == "late-restart":
+                threading.Timer(1.0, bump).start()
+            elif name != "no-restart":
+                bump()
             self.close_connection = True
             return  # no response at all: curl reads an empty reply (52)
         self.send_response(200)
@@ -163,6 +170,7 @@ set +e
 DROP_OUT=$(PATH="$BIN:$PATH" "$TMP/fc-cron-drop.sh" sync-package-updates 2>&1); DROP_RC=$?
 ONCE_OUT=$(PATH="$BIN:$PATH" "$TMP/fc-cron-drop.sh" send-digest-emails 2>&1); ONCE_RC=$?
 NORE_OUT=$(PATH="$BIN:$PATH" "$TMP/fc-cron-drop.sh" no-restart 2>&1); NORE_RC=$?
+LATE_OUT=$(PATH="$BIN:$PATH" "$TMP/fc-cron-drop.sh" late-restart 2>&1); LATE_RC=$?
 set -e
 kill "$DROP_SRV" 2>/dev/null
 check "restart mid-run: the job runs once more on the new process and succeeds" \
@@ -171,6 +179,8 @@ check "restart mid-run: a send-once job is not repeated, it fails as before" \
   "$([ "$ONCE_RC" -ne 0 ] && ! grep -q 'running it once more' <<<"$ONCE_OUT" && echo 0 || echo 1)"
 check "an empty reply with no restart still fails (a real fault is not retried away)" \
   "$([ "$NORE_RC" -ne 0 ] && ! grep -q 'running it once more' <<<"$NORE_OUT" && echo 0 || echo 1)"
+check "restart that lands after the cut (production order): waits for it, then runs once more" \
+  "$(grep -q 'running it once more' <<<"$LATE_OUT" && grep -q '"converged":1' <<<"$LATE_OUT" && [ "$LATE_RC" -eq 0 ] && echo 0 || echo 1)"
 
 # The prune: a timer whose job left SCHED must leave the box. nudge-idle was
 # retired on 2026-10-10 and its timer kept calling a deleted route (HTTP 404)
