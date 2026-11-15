@@ -11,6 +11,8 @@ import {
   openSourceRepoUrl,
   type OpenSourceStarterId,
 } from "@/config/open-source-starters";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { VISITOR_VOICE } from "@/components/composer/voice";
 
 type Draft = { repo: OpenSourceStarterId; wishes: string; requestId: string };
 
@@ -151,18 +153,20 @@ export function TakeRepoBrief({
         <label htmlFor="take-brief-text" className="ui-change-brief-label">
           What yours is for
         </label>
-        <textarea
+        <DictationField
           id="take-brief-text"
-          className="ui-input min-h-24 w-full resize-y text-base"
+          className="w-full"
           rows={4}
           maxLength={TAKE.maxWishes}
+          ariaLabel="What yours is for"
           placeholder={`e.g. “A ${starter.name} for my climbing club: our name, green, and only the parts we need.”`}
           value={wishes}
           disabled={!ready || sending}
-          onChange={(e) => {
+          onValueChange={(next) => {
             requestId.current = "";
-            setWishes(e.target.value);
+            setWishes(next);
           }}
+          voice={VISITOR_VOICE}
         />
 
         {error && (

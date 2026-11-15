@@ -10,6 +10,8 @@ import { Loader2, RefreshCw, Check, X, Plus } from "lucide-react";
 import { postJson } from "@/lib/api/fetch";
 import { DOC_PASTE_MAX } from "@/lib/constants";
 import { CharCount } from "@/components/ui/char-count";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 type Update = { key: string; current: string | null; proposed: string };
 type NewAttr = { key: string; label: string; value: string };
@@ -119,13 +121,15 @@ export function ProjectDocSync({
 
       {open && !preview && (
         <div className="space-y-2 rounded-lg border border-border-subtle bg-surface-raised p-3">
-          <textarea
+          <DictationField
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onValueChange={setText}
             autoFocus
             rows={4}
+            ariaLabel="Updated concept or spec"
             placeholder="Paste the updated concept or spec. AI diffs it against the current fields and shows you exactly what would change before anything is saved."
-            className="ui-input w-full text-base leading-relaxed sm:text-xs"
+            className="w-full"
+            voice={LOKI_VOICE}
             onKeyDown={(e) => {
               if (e.key === "Escape") setOpen(false);
             }}

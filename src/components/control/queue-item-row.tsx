@@ -4,6 +4,8 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { CheckSquare, GripVertical, Pencil, Send, Square, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 /**
  * Props for a single queue row. The parent QueueList builds one of these
@@ -100,12 +102,14 @@ export function QueueItemRow({
 
       {/* Content */}
       {editing ? (
-        <textarea
+        <DictationField
           // Mounts only when this row enters edit mode — autoFocus replaces
           // the old ref + deferred .focus() (a ref may not cross render code).
           autoFocus
           value={editText}
-          onChange={(e) => onSetEditText(e.target.value)}
+          onValueChange={onSetEditText}
+          ariaLabel="Edit queued message"
+          voice={LOKI_VOICE}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
@@ -115,8 +119,7 @@ export function QueueItemRow({
           }}
           onBlur={onConfirmEdit}
           rows={2}
-          className="ui-input flex-1 resize-none text-sm"
-          style={{ fieldSizing: "content", maxHeight: "6rem" } as React.CSSProperties}
+          className="min-w-0 flex-1"
         />
       ) : (
         <button

@@ -6,8 +6,11 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
-## 2026-11-15 — One microphone everywhere
+## 2026-11-15 — Say it instead of typing it
 
+- **You can dictate into the remaining forms.** {#dictation-everywhere}
+  Goals, events, assignments, project notes and briefs, flags, prompts, the Ask
+  Loki panel and the public brief forms now have the same microphone as the chat.
 - **The microphone in the project box, the project brief and the search
   palette is the same one as in Loki's chat.** {#one-microphone} These three
   places each had their own recorder. A failed recording was gone, and when the

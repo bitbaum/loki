@@ -5,6 +5,8 @@ import { Check, Loader2, MessageSquare } from "lucide-react";
 import { patchJson } from "@/lib/api/fetch";
 import type { UserPreferencesData } from "@/db/queries/user-preferences";
 import { TOAST_SHORT_MS } from "@/lib/constants/timings";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 // Quick-start voices — fill the textarea, then the user tunes from there.
 // These are starting points, not an enum; the field is free text.
@@ -99,12 +101,14 @@ export function VoiceSettings({ initialPrefs }: Props) {
         </div>
 
         <div className="space-y-1.5">
-          <textarea
+          <DictationField
             value={voice}
-            onChange={(e) => setVoice(e.target.value.slice(0, MAX))}
+            onValueChange={(next) => setVoice(next.slice(0, MAX))}
             rows={4}
-            className="ui-input"
+            maxLength={MAX}
+            ariaLabel="How Loki should write for you"
             placeholder="e.g. Concise and direct. Lead with the answer, no preamble. Plain language, no jargon."
+            voice={LOKI_VOICE}
           />
           <p className="ui-kicker text-right">
             {voice.length}/{MAX}
