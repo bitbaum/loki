@@ -134,6 +134,12 @@ export interface FleetVendorView {
   consequence: string;
   apps: FleetAppRow[];
   models: { model: string; line: string }[];
+  /**
+   * What the paid calls cost, estimated from their tokens and the vendor's
+   * published price (ai-kit PRICE_LIST): "≈ $0.0012 (estimate)". Null for a
+   * vendor that does not bill; a sentence, never a bare number.
+   */
+  cost: string | null;
   links: VendorLink[];
   /**
    * What the vendor itself says is left, when it publishes it (vendor-balance);
@@ -151,6 +157,8 @@ export interface FleetAppView {
    * it was used up for"; until an app names its features this is null.
    */
   usedFor: string | null;
+  /** The app's share of the paid calls' estimated cost; null when it made none. */
+  cost: string | null;
   vendors: { label: string; paid: boolean; line: string }[];
 }
 
@@ -170,7 +178,6 @@ export interface FleetUsageView {
 const n = (v: number) => v.toLocaleString("en-US");
 const plural = (v: number, word: string) => `${n(v)} ${word}${v === 1 ? "" : "s"}`;
 
-/** "ORANGECAT" → "OrangeCat"-ish without a name table: lower-case, underscores to spaces. */
 /** The periods the card offers, in days. */
 export const FLEET_PERIODS = [1, 7, 30] as const;
 
@@ -179,6 +186,25 @@ export function periodWords(days: number): string {
   return days <= 1 ? "today" : `in the last ${days} days`;
 }
 
+/** "$0.0012" below a cent, "$1.40" above: a small figure is not rounded to zero. */
+export function dollars(v: number): string {
+  if (v === 0) return "$0.00";
+  return v < 0.01 ? `$${v.toFixed(4)}` : `$${v.toFixed(2)}`;
+}
+
+/**
+ * The paid calls' cost in words, or null when there is nothing to say. Calls
+ * that could not be priced (no price for the model, or no token count) are
+ * said, never counted as $0. `costUSD`/`unpriced` come from ai-kit 1.30.
+ */
+export function costLine(t: { costUSD: number; unpriced: number }): string | null {
+  const parts: string[] = [];
+  if (t.costUSD > 0) parts.push(`≈ ${dollars(t.costUSD)} (estimate)`);
+  if (t.unpriced > 0) parts.push(`${plural(t.unpriced, "paid call")} could not be priced`);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+/** "ORANGECAT" → "OrangeCat"-ish without a name table: lower-case, underscores to spaces. */
 export function appLabel(id: string): string {
   const s = id.trim().toLowerCase().replace(/_/g, " ");
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : "Unnamed app";
@@ -323,6 +349,7 @@ export function fleetUsageView(input: {
         models: (used?.models ?? [])
           .slice(0, 6)
           .map((m) => ({ model: m.model, line: tallyLine(m) })),
+        cost: used && paid ? costLine(used) : null,
         links: v.links,
       };
     })
@@ -332,6 +359,7 @@ export function fleetUsageView(input: {
   const apps: FleetAppView[] = summary.apps.map((a) => ({
     app: appLabel(a.app),
     line: tallyLine(a),
+    cost: costLine(a),
     usedFor: a.features.length
       ? a.features.map((f) => `${featureLabel(f.feature)}: ${tallyLine(f)}`).join(" · ")
       : null,
@@ -355,9 +383,11 @@ export function fleetUsageView(input: {
     headline = `No app has made an AI call through the shared package ${when}.`;
   } else {
     const who = `${plural(summary.apps.length, "app")} made ${plural(summary.total.served, "answered call")} ${when}`;
+    const spent =
+      summary.total.costUSD > 0 ? `, about ${dollars(summary.total.costUSD)} by estimate` : "";
     const paidPart =
       paidAnswered > 0
-        ? ` ${plural(paidAnswered, "call")} went to a vendor that bills.`
+        ? ` ${plural(paidAnswered, "call")} went to a vendor that bills${spent}.`
         : " None went to a vendor that bills.";
     const state = refusing.length
       ? ` ${refusing.join(" and ")} ${refusing.length === 1 ? "is" : "are"} not answering right now${answering.length ? `; ${answering.join(" and ")} ${answering.length === 1 ? "is" : "are"}` : ""}.`

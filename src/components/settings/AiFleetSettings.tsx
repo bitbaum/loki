@@ -120,6 +120,7 @@ export function AiFleetSettings() {
                       <span className="ui-quota-state">{a.line}</span>
                     </div>
                     {a.usedFor && <p className="ui-quota-detail">Used for: {a.usedFor}</p>}
+                    {a.cost && <p className="ui-quota-detail">Cost: {a.cost}</p>}
                     {a.vendors.map((p) => (
                       <p key={p.label} className="ui-quota-detail">
                         {p.label}
@@ -134,6 +135,11 @@ export function AiFleetSettings() {
 
           {data.ownKeyLine && <p className="text-xs text-text-muted">{data.ownKeyLine}</p>}
           <p className="text-xs text-text-muted">{data.coverage}</p>
+          <p className="text-xs text-text-muted">
+            Costs are estimates: the tokens each call reported, times the price on the vendor&apos;s
+            own pricing page. The vendor&apos;s bill is the final word; its link is under each
+            vendor.
+          </p>
         </>
       )}
     </section>
@@ -153,6 +159,7 @@ function VendorRow({ vendor: v }: { vendor: FleetVendorView }) {
         {v.line}
         {!v.keySet && " · no key on this server"}
       </p>
+      {v.cost && <p className="ui-quota-detail">Cost: {v.cost}</p>}
       {v.balance?.map((line) => (
         <p key={line} className="ui-quota-detail">
           {line}

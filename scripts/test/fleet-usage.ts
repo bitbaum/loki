@@ -16,6 +16,8 @@ import {
   fleetUsageView,
   periodWords,
   problemWords,
+  costLine,
+  dollars,
 } from "@/lib/ai/fleet-usage";
 
 let passed = 0;
@@ -257,5 +259,36 @@ check("every vendor that bills says where to see the bill and how to stop it", (
   const google = FLEET_VENDORS.find((v) => v.id === "google");
   assert.ok(google?.links.some((l) => /billing off/i.test(l.label)));
 });
+
+check(
+  "money: paid calls say what they cost, unpriced ones say so, free ones say nothing (2026-11-15)",
+  () => {
+    const v = fleetUsageView({
+      events: [
+        e(5, "ORANGECAT", "openai", "served", {
+          model: "text-embedding-3-small",
+          paid: true,
+          inputTokens: 500_000,
+        }),
+        e(4, "ORANGECAT", "openai", "served", { model: "text-embedding-3-small", paid: true }),
+        e(3, "SOLON", "groq", "served", { inputTokens: 9_999 }),
+      ],
+      keysSet: new Set([...keys, "OPENAI_API_KEY"]),
+      now,
+    });
+    const openai = v.vendors.find((x) => x.id === "openai");
+    assert.equal(openai?.cost, "≈ $0.01 (estimate) · 1 paid call could not be priced");
+    assert.equal(
+      v.vendors.find((x) => x.id === "groq")?.cost,
+      null,
+      "a free vendor has no cost line",
+    );
+    assert.equal(v.apps.find((a) => a.app === "Orangecat")?.cost, openai?.cost);
+    assert.equal(v.apps.find((a) => a.app === "Solon")?.cost, null);
+    assert.match(v.headline, /went to a vendor that bills, about \$0\.01 by estimate/);
+    assert.equal(dollars(0.0004), "$0.0004", "a fraction of a cent is not rounded to zero");
+    assert.equal(costLine({ costUSD: 0, unpriced: 0 }), null);
+  },
+);
 
 console.log(`fleet-usage: ${passed} checks passed`);
