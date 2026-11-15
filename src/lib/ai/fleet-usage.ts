@@ -135,6 +135,11 @@ export interface FleetVendorView {
   apps: FleetAppRow[];
   models: { model: string; line: string }[];
   links: VendorLink[];
+  /**
+   * What the vendor itself says is left, when it publishes it (vendor-balance);
+   * null when it does not, or did not answer.
+   */
+  balance?: string[] | null;
 }
 
 export interface FleetAppView {

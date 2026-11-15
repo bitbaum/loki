@@ -153,6 +153,11 @@ function VendorRow({ vendor: v }: { vendor: FleetVendorView }) {
         {v.line}
         {!v.keySet && " · no key on this server"}
       </p>
+      {v.balance?.map((line) => (
+        <p key={line} className="ui-quota-detail">
+          {line}
+        </p>
+      ))}
       {v.apps.length > 0 && (
         <p className="ui-quota-detail">
           Used by: {v.apps.map((a) => `${a.app} (${a.line})`).join(" · ")}
