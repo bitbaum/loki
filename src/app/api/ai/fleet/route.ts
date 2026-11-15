@@ -50,7 +50,18 @@ export async function GET(req: Request) {
   const view = fleetUsageView({ events, keysSet, now, days });
   const openrouter = await openRouterBalance(process.env.OPENROUTER_API_KEY, now);
   const vendors = view.vendors.map((v) =>
-    v.id === "openrouter" ? { ...v, balance: openrouter } : v,
+    v.id === "openrouter" && openrouter?.length
+      ? {
+          ...v,
+          balance: openrouter,
+          // The generic "a free vendor publishes nothing" would contradict the
+          // figures right above it.
+          consequence:
+            v.state === "answering"
+              ? "Answering. OpenRouter's own figures for this server's key are above."
+              : v.consequence,
+        }
+      : v,
   );
   return jsonOk({
     ...view,

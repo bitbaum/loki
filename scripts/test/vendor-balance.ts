@@ -35,6 +35,14 @@ async function main() {
     ]);
   });
 
+  await check("on the 50-a-day tier, the card says what lifts it (OpenRouter's rule)", () => {
+    const lines = openRouterBalanceLines({ free_model_daily_requests: { used: 30, limit: 50 } });
+    assert.deepEqual(lines, [
+      "Free models: 30 of 50 requests used today, 20 left.",
+      "Buying $10 of OpenRouter credits once raises the free models to 1,000 requests a day.",
+    ]);
+  });
+
   await check("no limit on the key, and an account that never paid", () => {
     const lines = openRouterBalanceLines({ limit_remaining: null, is_free_tier: true });
     assert.deepEqual(lines, [
