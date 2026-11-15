@@ -15,6 +15,8 @@ import {
 } from "@/config/actors";
 import { patchJson, deleteJson, throwApiError } from "@/lib/api/fetch";
 import { Field } from "@/components/ui/form";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 export function RobotProfile({ robot }: { robot: RobotWithAttributes }) {
   const router = useRouter();
@@ -142,14 +144,15 @@ export function RobotProfile({ robot }: { robot: RobotWithAttributes }) {
           </Field>
         </div>
         <Field label="Notes">
-          <textarea
+          <DictationField
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onValueChange={setDescription}
             onBlur={() => {
               if (description !== (robot.description ?? "")) void save({ description });
             }}
+            ariaLabel="Notes"
             rows={3}
-            className="ui-input"
+            voice={LOKI_VOICE}
           />
         </Field>
       </div>

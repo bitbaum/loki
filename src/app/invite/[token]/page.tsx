@@ -16,6 +16,8 @@ import {
   AuthIconBadge,
   AuthHeading,
 } from "@/components/auth/AuthShell";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { VISITOR_VOICE } from "@/components/composer/voice";
 
 export default function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
@@ -123,14 +125,17 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       {status === "valid" && (
         <AuthCard>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <AuthField label="Your name">
-              <AuthInput
-                type="text"
+            <AuthField label="Your name" htmlFor="invite-name">
+              <DictationField
+                id="invite-name"
+                multiline={false}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onValueChange={setName}
+                ariaLabel="Your name"
                 placeholder="e.g. Manu"
-                autoComplete="name"
+                inputProps={{ autoComplete: "name" }}
                 required
+                voice={VISITOR_VOICE}
               />
             </AuthField>
 

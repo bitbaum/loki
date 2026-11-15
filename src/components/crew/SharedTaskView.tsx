@@ -16,6 +16,8 @@ import {
   type AssigneeAction,
 } from "@/config/crew";
 import type { SharedTask } from "@/db/queries/human-tasks";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { VISITOR_VOICE } from "@/components/composer/voice";
 
 /**
  * What the person who was asked sees.
@@ -134,14 +136,15 @@ export function SharedTaskView({ token, initialTask }: { token: string; initialT
           <label className="ui-kicker block" htmlFor="crew-response-note">
             Anything to say back? (optional)
           </label>
-          <textarea
+          <DictationField
             id="crew-response-note"
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onValueChange={setNote}
             rows={3}
             maxLength={1000}
+            ariaLabel="Anything to say back? (optional)"
             placeholder="e.g. I can do this, but not before Thursday."
-            className="ui-input"
+            voice={VISITOR_VOICE}
           />
           <div className="flex flex-wrap gap-2">
             {task.actions.map((action) => (

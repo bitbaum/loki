@@ -3,6 +3,8 @@
 import { Loader2, Sparkles, CheckCircle, XCircle, Copy, Rocket, ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/config/brand";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 export interface Brief {
   name: string;
@@ -117,18 +119,20 @@ export function DescribeStep({
 }) {
   return (
     <>
-      <textarea
+      <DictationField
         autoFocus
         value={idea}
-        onChange={(e) => onIdeaChange(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && e.metaKey && onGenerate()}
+        onValueChange={onIdeaChange}
+        onSubmit={onGenerate}
+        ariaLabel="Your idea"
+        voice={LOKI_VOICE}
         rows={6}
         placeholder={
           "I'm building a tool that helps freelancers track invoices and get paid faster.\n" +
           "Target: solo devs and designers who forget to follow up.\n" +
           "Simple dashboard, automated reminders, Stripe payments…"
         }
-        className="ui-input w-full resize-none leading-relaxed"
+        className="w-full"
       />
       {genError && <p className="ui-error">{genError}</p>}
       <div className="flex gap-2 pt-1">

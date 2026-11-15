@@ -22,6 +22,8 @@ import {
 import { setDraft } from "@/lib/draft-storage";
 import { LinkGithubButton } from "@/components/onboarding/LinkGithubButton";
 import { PROJECT_BRIEF_MAX } from "@/config/project-brief";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 type CreateResponse = {
   ok: boolean;
@@ -371,13 +373,15 @@ function NewFromScratchForm() {
               <label className="block text-sm font-medium text-text-primary mb-1">
                 What do you want to build?
               </label>
-              <textarea
+              <DictationField
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onValueChange={setDescription}
+                ariaLabel="What do you want to build?"
                 placeholder="A peer-to-peer marketplace where cat owners find trusted sitters nearby."
                 maxLength={PROJECT_BRIEF_MAX}
                 rows={3}
-                className="ui-input w-full resize-y"
+                className="w-full"
+                voice={LOKI_VOICE}
               />
               <p className="text-xs text-text-tertiary mt-1">
                 In your own words. Loki uses this to choose how to build it and to make the first
