@@ -41,8 +41,8 @@ importers:
         specifier: ^0.9.1
         version: 0.9.1(katex@0.16.47)(mermaid@11.17.2)(react@19.3.1)(shiki@4.5.0)
       '@bitbaum/chatkit':
-        specifier: ^0.36.0
-        version: 0.36.0(react@19.3.1)
+        specifier: ^0.37.0
+        version: 0.37.0(react@19.3.1)
       '@bitbaum/limitkit':
         specifier: ^0.2.1
         version: 0.2.1
@@ -596,8 +596,8 @@ packages:
       shiki:
         optional: true
 
-  '@bitbaum/chatkit@0.36.0':
-    resolution: {integrity: sha512-7NjVRdLvzVXiH7FIbQ1raD3gGPv4dcqIktH1OzP3cG2HA3YOA7jqIiHKKcqvqnNICMQmHQ4ad0qc6TdRHZWVpg==}
+  '@bitbaum/chatkit@0.37.0':
+    resolution: {integrity: sha512-NpP9/ixQoQjk++XCO+J8iF5FXzofJTx8jQe6eBuX7+gcY2os/U/uGDWnDjaNYpTRuY73A/gkcGMw+Tcpwn3hkg==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -6053,7 +6053,7 @@ snapshots:
       mermaid: 11.17.2
       shiki: 4.5.0
 
-  '@bitbaum/chatkit@0.36.0(react@19.3.1)':
+  '@bitbaum/chatkit@0.37.0(react@19.3.1)':
     dependencies:
       '@bitbaum/threadkit': 0.1.2
       pdfjs-dist: 6.4.299
