@@ -69,6 +69,12 @@ export const USAGE_SURFACES = {
     target:
       "action id only (try-it, open-site, robot-window, site-screen, fullscreen); no URLs or text",
   },
+  "memory.map": {
+    label: "Memory map",
+    path: "/memory",
+    actions: ["shown", "tap"],
+    target: "action kind only; no private names, searches or descriptions",
+  },
 } as const satisfies Record<string, UsageSurfaceSpec>;
 
 export type UsageSurface = keyof typeof USAGE_SURFACES;
