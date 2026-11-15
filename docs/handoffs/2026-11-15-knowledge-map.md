@@ -104,3 +104,30 @@ ties using append order, with a regression asserting that the old next step
 cannot enter the handoff. Focused projection tests pass; this correction is
 being committed and pushed through the same normal gates before opening the
 non-draft PR. No history rewrite or force push is needed.
+
+## Deployment prerequisite (current)
+
+Map PR #1735 merged as `85192684b9b9993df9a5d2ee162eba1062e55542`.
+Its PR CI and merged-main CI passed. Reinstalled the merged dependency floor
+and reran the real-component browser/render checks successfully, including
+phone visual inspection. Production still serves the earlier revision.
+
+Deploy run `43733398548` built the app and bridge successfully, then both its
+first attempt and one bounded retry failed at the receipt metadata API lookup:
+GitHub's installation API quota was exhausted. This was before shipping to the
+box. Active prerequisite branch: `fix/receipt-visibility-from-event`.
+
+The existing receipt-visibility resolver now prefers the workflow event's
+matching repository name and typed private boolean, falling back to the API
+when the event cannot establish scope. The dedicated deploy reuses this same
+resolver. No hostname-based inference or permissive unknown default is added.
+Regression cases cover API failure, public/private events, mismatched repo,
+string booleans and malformed payloads; receipt staging tests also passed.
+Next: publish this prerequisite through normal hooks and a non-draft PR, follow
+its CI/sweep, then verify the served commit and private access boundary.
+
+This sandbox's Node fetch needs `NODE_USE_ENV_PROXY=1`; otherwise direct fetch
+is refused while curl works. Use that environment flag for ship:report.
+No Loki session/private PIN is configured, so authenticated production rendering
+and a private-data screenshot remain unverified. Never substitute fixture
+screenshots for that journey or publish private screenshots in public logs.
