@@ -47,6 +47,13 @@ permissions:
 
 jobs:
   sweep:
+    # A PR's CI that did not pass has nothing for the sweep to merge, and a
+    # skipped job is not billed. A sweep still runs for every other trigger and
+    # for CI on the base branch, which is where re-runs and deploys are decided.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.event != 'pull_request' ||
+      github.event.workflow_run.conclusion == 'success'
     uses: bitbaum/fleet/.github/workflows/auto-merge-sweep.yml@main
     with:
       base_branch: main
