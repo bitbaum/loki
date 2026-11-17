@@ -6,17 +6,18 @@ not the public fleet map and does not grant access across a connection.
 
 ## Layers
 
-- `src/lib/knowledge-map/model.ts`: versioned JSON contract, deterministic
-  neighborhood layout and focused Markdown handoff. No database or React.
+- `@bitbaum/knowledge-map`: versioned JSON contract, neighborhood layout and
+  Markdown handoff helpers. The root entry is framework independent.
 - `src/lib/knowledge-map/build.ts`: allowlisted projection, identity resolution
   and endpoint ownership checks. Runtime projects and their remembered entity
   appear once. No database writes or automatic relationship inference.
 - `src/db/queries/knowledge-map.ts`: owner-scoped, bounded reads. Every package
   observation is joined to an owned active project. Both relationship endpoints
   must survive the owned entity projection. Bounds are disclosed in the map.
-- `src/components/memory/KnowledgeMap.tsx`: shared SearchKit and ChatKit search,
-  a focused eight-neighbor constellation, history, relationship list and exports.
-  Search and directory pagination operate on the snapshot; no unbounded DOM graph.
+- `@bitbaum/knowledge-map/react`: renderer, styles, search ranking, navigation
+  and export controls.
+- `src/components/memory/KnowledgeMap.tsx`: Loki's adapter for ChatKit
+  dictation, existing UI controls and usage tracking.
 - `src/lib/knowledge-map/facts.ts`: the same recorded project, goal and package
   connections as grounded agent facts. Relational questions enable this through
   the existing project source, for both seed retrieval and `list_projects`.
@@ -37,9 +38,9 @@ Neither export publishes a URL or changes access.
 
 A future public or investor map needs an independently allowlisted projection
 of published project records, not a client-side filter over this private graph.
-A second product consuming the map experience should first extract the pure
-contract, navigation and renderer into a fleet package. Loki retains data and
-authorization adapters. The current bounds are a first snapshot limit; larger
+The renderer and graph contract are in the
+[knowledge-map workspace package](../../packages/knowledge-map/README.md).
+Loki retains data and authorization adapters. The current bounds are a first snapshot limit; larger
 workspaces should gain server-side search and cursor-based neighborhoods before
 raising those limits. This first slice does not claim arbitrary graph scale.
 

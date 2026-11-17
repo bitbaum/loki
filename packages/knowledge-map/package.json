@@ -1,0 +1,22 @@
+{
+  "name": "@bitbaum/knowledge-map",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/model.ts",
+    "./react": "./src/KnowledgeMap.tsx",
+    "./styles.css": "./styles.css"
+  },
+  "files": [
+    "src",
+    "styles.css"
+  ],
+  "dependencies": {
+    "@bitbaum/searchkit": "^0.2.3",
+    "lucide-react": "^1.58.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

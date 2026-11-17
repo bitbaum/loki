@@ -120,6 +120,18 @@ try {
     );
     await page.close();
   }
+  const workspace = await browser.newPage({ viewport: { width: 390, height: 900 } });
+  await workspace.goto(
+    pathToFileURL(resolve(".tmp/knowledge-map-preview/index-dark.html")).href + "?workspace=1",
+  );
+  await workspace.getByText("Shared with this workspace").waitFor();
+  await workspace.getByText("Review @example/search", { exact: true }).waitFor();
+  await workspace.getByRole("button", { name: "Explore Atlas, project", exact: true }).click();
+  await workspace.getByRole("heading", { name: "Atlas", exact: true }).waitFor();
+  assert.equal(await workspace.getByRole("button", { name: "Copy agent handoff" }).count(), 0);
+  assert.equal(await workspace.getByRole("button", { name: "Agent-readable map" }).count(), 0);
+  console.log("workspace adapter: custom lens and record action work with exports disabled");
+  await workspace.close();
 } finally {
   await browser.close();
 }

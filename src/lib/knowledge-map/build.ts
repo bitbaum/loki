@@ -1,7 +1,7 @@
 import { APP_URL } from "@/config/brand";
 import type { DevLogEntry } from "@/db/schema/user-projects";
 import { projectHeadline, projectTitle } from "@/lib/project-display";
-import type { KnowledgeMap, MapEdge, MapNode } from "./model";
+import type { KnowledgeMap, MapEdge, MapNode } from "@bitbaum/knowledge-map";
 
 type Owned = { id: string; userId: string; updatedAt: Date };
 export type MapInputs = {

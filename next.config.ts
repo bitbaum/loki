@@ -52,6 +52,7 @@ const nextConfig: NextConfig = {
   // carried it, so the box's /api/health read pictures.playwright=false from
   // the day the feature shipped until 2026-10-17 and every picture fell back
   // to a link. outputFileTracingIncludes below copies it explicitly.
+  transpilePackages: ["@bitbaum/knowledge-map"],
   serverExternalPackages: ["node-pty", "undici", "playwright"],
   env: {
     NEXT_PUBLIC_APP_VERSION: PKG_VERSION,

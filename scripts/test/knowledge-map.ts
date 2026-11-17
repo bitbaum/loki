@@ -1,12 +1,7 @@
 import { APP_URL } from "../../src/config/brand";
 import assert from "node:assert/strict";
 import { buildKnowledgeMap, type MapInputs } from "../../src/lib/knowledge-map/build";
-import {
-  connections,
-  constellation,
-  neighborhood,
-  projectHandoff,
-} from "../../src/lib/knowledge-map/model";
+import { connections, constellation, neighborhood, projectHandoff } from "@bitbaum/knowledge-map";
 import { mapConnectionFacts } from "../../src/lib/knowledge-map/facts";
 import { planRetrieval } from "../../src/lib/agent/plan";
 const at = new Date("2026-11-15T00:00:00Z");

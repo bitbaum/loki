@@ -19,11 +19,11 @@
       "package": "@bitbaum/searchkit",
       "bindings": [
         {
-          "file": "src/components/memory/KnowledgeMap.tsx",
-          "symbols": ["rankByQuery"]
+          "file": "packages/knowledge-map/src/KnowledgeMap.tsx",
+          "symbols": ["search"]
         }
       ],
-      "notes": "Use the existing search wrapper. ChatKit DictationField owns typed and spoken search. The pure graph model and layout stay separate from Loki adapters; extract before a second product consumes the renderer."
+      "notes": "The workspace knowledge-map package owns graph navigation and SearchKit ranking. Loki adapts ChatKit dictation and its existing controls."
     }
   }
 }

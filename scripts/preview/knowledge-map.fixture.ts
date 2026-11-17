@@ -1,4 +1,4 @@
-import type { KnowledgeMap } from "../../src/lib/knowledge-map/model";
+import type { KnowledgeMap } from "@bitbaum/knowledge-map";
 /** Synthetic records exercise the renderer; these are not portfolio claims. */
 const at = "2026-11-15T12:00:00.000Z";
 export const MAP_FIXTURE: KnowledgeMap = {

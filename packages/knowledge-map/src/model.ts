@@ -21,7 +21,8 @@ export type MapEdge = {
 };
 export type KnowledgeMap = {
   version: 1;
-  visibility: "private";
+  /** Describes this already-authorized projection. It does not grant access. */
+  visibility: "private" | "workspace" | "public";
   generatedAt: string;
   nodes: MapNode[];
   edges: MapEdge[];
@@ -64,7 +65,9 @@ export function projectHandoff(map: KnowledgeMap, id: string): string {
   const lines = [
     `# ${node.name} — project handoff`,
     "",
-    "Private project context. Review before sharing.",
+    map.visibility === "private"
+      ? "Private project context. Review before sharing."
+      : "Project context. Review before sharing.",
     `Snapshot: ${map.generatedAt}`,
     `Source: ${node.source}`,
     ...(node.href ? [`Project: ${node.href}`] : []),

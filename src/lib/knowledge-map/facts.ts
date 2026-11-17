@@ -1,5 +1,5 @@
 import { makeFact } from "@bitbaum/ai-kit/grounding";
-import type { KnowledgeMap } from "./model";
+import type { KnowledgeMap } from "@bitbaum/knowledge-map";
 
 /** Project context only: never walks into a contact's private neighborhood. */
 export function mapConnectionFacts(map: KnowledgeMap, message: string, limit = 12) {
