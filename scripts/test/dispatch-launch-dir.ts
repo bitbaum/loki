@@ -45,7 +45,7 @@ process.env.LOKI_BOX_DEV_ROOT = DEV_ROOT;
 process.env.LOKI_WORKTREES_ROOT = path.join(SANDBOX, "worktrees");
 
 /** The path the project was registered with, on a machine that is not this one. */
-const LAPTOP_DIR = "/home/g/dev/orangecat";
+const LAPTOP_DIR = path.join(SANDBOX, "remote-laptop", "orangecat");
 const RUN = "ef607eb7-0000-4000-8000-000000000000";
 
 let failures = 0;
@@ -132,7 +132,12 @@ async function main() {
   });
 
   await check("a project the builder cannot find or clone is refused with the reason", async () => {
-    const got = await dispatchLaunchDir("ghost~ef607eb7", "/home/g/dev/ghost", RUN, boxDeps());
+    const got = await dispatchLaunchDir(
+      "ghost~ef607eb7",
+      path.join(SANDBOX, "remote-laptop", "ghost"),
+      RUN,
+      boxDeps(),
+    );
     assert(got.kind === "refused", "launched without a checkout");
     if (got.kind !== "refused") return;
     assert(/no checkout of "ghost" on this builder/.test(got.error), got.error);
@@ -146,11 +151,16 @@ async function main() {
   await check(
     "a laptop lane for a folder not on this machine says so, and is not retried",
     async () => {
-      const got = await dispatchLaunchDir("proj~abcd1234", "/home/g/dev/proj", RUN, {
-        baseDir: async (_p, requested) => requested,
-        worktree: ensureWorktreeWorkspace,
-        worktreeEveryRun: false,
-      });
+      const got = await dispatchLaunchDir(
+        "proj~abcd1234",
+        path.join(SANDBOX, "remote-laptop", "proj"),
+        RUN,
+        {
+          baseDir: async (_p, requested) => requested,
+          worktree: ensureWorktreeWorkspace,
+          worktreeEveryRun: false,
+        },
+      );
       assert(got.kind === "refused", "launched");
       if (got.kind !== "refused") return;
       assert(/does not exist on this machine/.test(got.error), got.error);

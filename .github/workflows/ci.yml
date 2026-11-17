@@ -37,6 +37,8 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Recent successful runs complete within 16 minutes; bound a stuck test.
+    timeout-minutes: 45
 
     # A migrated Postgres, so tests that need one stop being excluded forever.
     # Six suites were on the permanent skip list for lack of a database, and
