@@ -155,26 +155,39 @@ find "$DEST" -type f \( -name '*.dump' -o -name '*.sql.gz' \) -mtime "+$KEEP_DAY
 
 # Off-box push (Phase 2 — only when configured). Pushes BOTH the DB dumps ($DEST) and the
 # config/secret snapshot ($CFG) in one encrypted snapshot.
-if [ -f /opt/backups/restic.env ]; then
-  set -a; . /opt/backups/restic.env; set +a
+RESTIC_ENV="${RESTIC_ENV:-/opt/backups/restic.env}"
+if [ -f "$RESTIC_ENV" ]; then
+  set -a; . "$RESTIC_ENV"; set +a
+  # restic's own last error line, printable and short, for the journal. Every
+  # failure here used to log only "unreachable": on 17 Nov a refused key, a
+  # down host and a leftover lock would all have read the same.
+  RLOG="$(mktemp)"; trap 'rm -f "$RLOG"' EXIT
+  # The reason logged is `snapshots`' (can the repo be read, and why not);
+  # `init` only matters for a brand-new repo and otherwise just says
+  # "already initialized".
+  restic_said(){ tail -n 1 "$RLOG" | tr -cd '[:print:]' | cut -c1-200; }
+  # A prune killed by its timeout below leaves an exclusive lock, and every
+  # later night's `snapshots` then fails as if the box were unreachable.
+  # `unlock` (without --remove-all) removes only stale locks, never a live one.
+  timeout 120 restic unlock >/dev/null 2>&1 || true
   # Bounded: an unreachable target (seen 2026-11-02) held the run for 29
   # minutes before failing. Reachable is answered in seconds; the push of a
   # night's dumps and uploads gets an hour.
-  if timeout 120 restic snapshots >/dev/null 2>&1 || timeout 120 restic init >/dev/null 2>&1; then
+  if timeout 120 restic snapshots >/dev/null 2>"$RLOG" || timeout 120 restic init >/dev/null 2>/dev/null; then
     # DB dumps + config/secrets + USER UPLOADS (medical docs, pet photos — on
     # local disk, previously NOT in any backup).
     BPATHS=("$DEST" "$CFG"); for u in /opt/*/uploads; do [ -d "$u" ] && BPATHS+=("$u"); done
-    if timeout 3600 restic backup "${BPATHS[@]}" --tag pg --host bitbaum >/dev/null 2>&1; then
+    if timeout 3600 restic backup "${BPATHS[@]}" --tag pg --host bitbaum >/dev/null 2>"$RLOG"; then
       log "restic push ok → $RESTIC_REPOSITORY"
       timeout 1800 restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune >/dev/null 2>&1 || true
     else
-      log "ERROR: restic push failed — local dump kept"; fail=1
+      log "ERROR: restic push failed — local dump kept (restic: $(restic_said))"; fail=1
     fi
   else
-    log "ERROR: restic repo unreachable — local dump kept, off-box skipped"; fail=1
+    log "ERROR: restic repo unreachable — local dump kept, off-box skipped (restic: $(restic_said))"; fail=1
   fi
 else
-  log "no /opt/backups/restic.env — LOCAL-ONLY backup (does NOT survive disk loss)"
+  log "no $RESTIC_ENV — LOCAL-ONLY backup (does NOT survive disk loss)"
 fi
 log "done: $(ls -1 "$DEST"/*-"$STAMP".* 2>/dev/null | wc -l) files; fail=$fail"
 exit $fail
