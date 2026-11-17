@@ -45,7 +45,7 @@ process.env.LOKI_BOX_DEV_ROOT = DEV_ROOT;
 process.env.LOKI_WORKTREES_ROOT = path.join(SANDBOX, "worktrees");
 
 /** The path the project was registered with, on a machine that is not this one. */
-const LAPTOP_DIR = "/home/g/dev/orangecat";
+const LAPTOP_DIR = path.join(SANDBOX, "remote-checkout", "orangecat");
 const RUN = "ef607eb7-0000-4000-8000-000000000000";
 
 let failures = 0;
