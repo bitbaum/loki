@@ -79,7 +79,7 @@ export const CLIENT_TOKENS_BLOCK = [
 export const DESIGN_BLOCK = [
   "DESIGN — designed, not generated:",
   "- First run `pnpm exec design-tokens-skill` and commit .claude/skills/bitbaum-design (if the bin is missing, `pnpm up @bitbaum/design-tokens@^1.8.0` first). Do it before any token swap below.",
-  "- Read its SKILL.md before the first screen: write the five-line brief and pick ONE direction from directions.md (`house` inside a signed-in app; client work applies the direction to the client's values).",
+  "- Read its SKILL.md before the first screen: write the five-line brief and pick ONE direction from directions.md (`house` inside a signed-in app, `frontier` for our own public pages; client work applies the direction to the client's values).",
   "- Before the handoff, screenshot every page you built with its look.mjs, score them against critique.md, fix the weakest row and shoot again. Attach the final phone and desktop shots to the pull request.",
 ].join("\n");
 
