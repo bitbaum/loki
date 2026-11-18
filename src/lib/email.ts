@@ -30,7 +30,7 @@ function logSend(to: string, subject: string, id: string | null, error: string |
 
 // Sender SSOT: RESEND_FROM (fleet env contract, read by mail-kit). Fallback is
 // the fleet-conventional sender on the one Resend-verified domain.
-function senderFrom(): string {
+export function senderFrom(): string {
   return fromAddress() ?? conventionalFrom(APP_NAME);
 }
 
