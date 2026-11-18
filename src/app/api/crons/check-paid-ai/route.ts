@@ -12,6 +12,10 @@
 // cannot remember what it told you would repeat itself every five minutes, so
 // when the state cannot be saved it sends nothing and says so in the log.
 //
+// A run that found something to tell you and could not tell you FAILS (HTTP
+// 5xx), so the systemd unit goes red and pages like the other jobs. A 200 with
+// ok:false would leave the timer green while the owner heard nothing.
+//
 // Never verify this by calling the route against the live log with the cron
 // secret and a real paid call in it: it sends the mail. The test proves the
 // decisions; scripts/test/paid-call-watch.ts.
@@ -115,7 +119,7 @@ export async function GET(req: NextRequest) {
       message: "paid AI calls found but cannot be mailed: no recipient, mail or state path",
       meta: { hasTo: !!to, mail: isMailConfigured(), hasState: !!statePath },
     });
-    return NextResponse.json({ ok: false, error: "cannot mail" });
+    return NextResponse.json({ ok: false, error: "cannot mail" }, { status: 503 });
   }
 
   // Mark as told BEFORE sending; undo if the send fails so the next run retries.
@@ -130,7 +134,7 @@ export async function GET(req: NextRequest) {
       message: `state not saved, nothing sent: ${err instanceof Error ? err.message : String(err)}`,
       meta: { statePath },
     });
-    return NextResponse.json({ ok: false, error: "state not saved" });
+    return NextResponse.json({ ok: false, error: "state not saved" }, { status: 503 });
   }
 
   const idempotencyKey = createHash("sha256")
@@ -152,7 +156,7 @@ export async function GET(req: NextRequest) {
       message: `mail failed: ${res.error}`,
       meta: { subject: mail.subject },
     });
-    return NextResponse.json({ ok: false, error: "send failed" });
+    return NextResponse.json({ ok: false, error: "send failed" }, { status: 502 });
   }
   logDebug({
     source: SOURCE,
