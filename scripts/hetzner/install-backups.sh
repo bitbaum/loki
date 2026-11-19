@@ -144,8 +144,15 @@ done
 for m in /opt/monitoring/*.sh /opt/monitoring/*.env /opt/monitoring/*.conf; do
   [ -e "$m" ] && stage "$m" "$CFG/monitoring/$(basename "$m")"
 done
+# Files only: host-check.* also matches the host-check.service.d drop-in
+# directory, which `install` refused ("omitting directory") in every nightly
+# run, so the drop-in itself was never in the snapshot. Its .conf files are
+# staged by the loop below, the same way as the apps' drop-ins.
 for u in /etc/systemd/system/host-check.* /etc/systemd/system/hcloud-availability.* /etc/systemd/system/notify-failure@.service; do
-  [ -e "$u" ] && stage "$u" "$CFG/systemd/$(basename "$u")"
+  [ -f "$u" ] && stage "$u" "$CFG/systemd/$(basename "$u")"
+done
+for d in /etc/systemd/system/host-check.service.d/*.conf /etc/systemd/system/hcloud-availability.service.d/*.conf; do
+  [ -f "$d" ] && stage "$d" "$CFG/systemd/$(basename "$(dirname "$d")").d__$(basename "$d")"
 done
 # Supabase stack topology
 for f in /opt/supabase/docker/docker-compose*.yml; do stage "$f" "$CFG/$(basename "$f")"; done
