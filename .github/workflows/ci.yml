@@ -1,8 +1,6 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
   # Load-bearing for CD: a merge made by auto-merge.yml uses the default
   # GITHUB_TOKEN, and a push made with that token does NOT trigger workflows.

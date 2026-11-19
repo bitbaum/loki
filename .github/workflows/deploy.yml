@@ -18,12 +18,8 @@
 name: Deploy
 
 on:
-  workflow_run:
-    workflows: ["CI"] # the job in ci.yml
-    types: [completed]
-    branches:
-      [main] # a PR's CI is not a ship signal — filter it out
-      # here rather than creating a run that only skips
+  push:
+    branches: [main]
   # Ships whatever is on main right now. Required, not a convenience: a CI run
   # that GITHUB_TOKEN started (the auto-merge re-arm) emits NO workflow_run
   # event, so the chain above never fires for an auto-merged PR — observed
@@ -48,11 +44,7 @@ jobs:
     # lets the workflow live on main (green PR, reviewed) WITHOUT deploying until
     # you've added HETZNER_SSH_KEY and disabled the local push-deploy hook. Unset
     # variable → '' → never runs.
-    if: >
-      vars.DEPLOY_VIA_CI == 'true' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_branch == 'main'))
+    if: vars.DEPLOY_VIA_CI == 'true'
     runs-on: ubuntu-latest
 
     # Build does DB queries during static pre-render, so give it a schema-only
@@ -78,7 +70,7 @@ jobs:
           # Chained: the exact CI-green commit. Dispatched: the tip of the ref
           # it was dispatched on. Never an empty string — that silently checks
           # out the default branch and would ship something nobody verified.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
 
       - uses: pnpm/action-setup@v6
 
