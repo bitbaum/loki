@@ -17,7 +17,7 @@ import { z } from "@/lib/api/route-helpers";
 import { getApiUserId } from "@/lib/session";
 import { getOrgProjects } from "@/db/queries/user-projects";
 import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
-import { normalizeGitHubCloneUrl } from "@/lib/git-url";
+import { normalizeGitHubCloneUrl, parseLokiCodeUrl } from "@/lib/git-url";
 import { baseProjectKey } from "@/lib/run-tab";
 
 export const runtime = "nodejs";
@@ -39,6 +39,13 @@ export async function GET(req: Request) {
   const project = projects.find((p) => p.name.toLowerCase() === name);
   if (!project) return NextResponse.json({ error: "Unknown project" }, { status: 404 });
 
+  // Loki-kept code has no remote and needs no token: the runner makes it.
+  if (parseLokiCodeUrl(project.gitUrl)) {
+    return NextResponse.json(
+      { gitUrl: project.gitUrl!.trim(), token: null, tokenSource: null },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
   const gitUrl = project.gitUrl?.trim() ? normalizeGitHubCloneUrl(project.gitUrl.trim()) : null;
   const write = gitUrl
     ? await getRepoWriteToken(userId, { lokiKept: lokiKeepsCode(project) }).catch(() => null)

@@ -32,7 +32,7 @@ import {
 // Re-exported for existing importers; the implementation is the shared pure
 // module so dispatch routing and workspace prep can never disagree.
 export { normalizeGitHubCloneUrl } from "@/lib/git-url";
-import { normalizeGitHubCloneUrl } from "@/lib/git-url";
+import { normalizeGitHubCloneUrl, parseLokiCodeUrl } from "@/lib/git-url";
 import { ensureClaudeReady } from "@/lib/agent-execution/claude-prep";
 
 /** What the control plane says a project is made of, for this account. */
@@ -95,6 +95,69 @@ function syncExistingClone(boxDir: string, token: string | null, pull: boolean):
   }
 }
 
+/**
+ * Where this runner keeps the private bare repositories of Loki-kept code
+ * (`loki://code/<slug>`): next to its dev root, in the runner user's own home,
+ * never under a co-tenant's path.
+ */
+export function lokiCodeRoot(): string {
+  return process.env.LOKI_CODE_ROOT || path.join(path.dirname(DEV_ROOT), "loki-code");
+}
+
+const LOKI_GIT_IDENTITY = ["-c", "user.name=Loki", "-c", "user.email=loki@users.noreply.loki"];
+
+/**
+ * Materialize Loki-kept code: make the private bare repository on first use,
+ * clone it into `boxDir`, and give an empty repository one commit on `main`
+ * so run branches, `origin/HEAD` and `git log` behave as on any other project.
+ */
+export function ensureLokiCodeCheckout(slug: string, boxDir: string): void {
+  const root = lokiCodeRoot();
+  const bare = path.join(root, `${slug}.git`);
+  fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+  if (!fs.existsSync(path.join(bare, "HEAD"))) {
+    console.log(`[box-prepare] making Loki-kept repository ${bare}`);
+    execFileSync("git", ["init", "--bare", "--quiet", "--initial-branch=main", bare], {
+      timeout: 30_000,
+    });
+  }
+  console.log(`[box-prepare] cloning ${slug} ← ${bare} → ${boxDir}`);
+  execFileSync("git", ["clone", "--quiet", bare, boxDir], { stdio: "inherit", timeout: 120_000 });
+  let hasCommit = true;
+  try {
+    execFileSync("git", ["-C", boxDir, "rev-parse", "--verify", "--quiet", "HEAD"], {
+      timeout: 15_000,
+      stdio: "ignore",
+    });
+  } catch {
+    hasCommit = false;
+  }
+  if (!hasCommit) {
+    const git = (...args: string[]) =>
+      execFileSync("git", [...LOKI_GIT_IDENTITY, "-C", boxDir, ...args], {
+        timeout: 60_000,
+        stdio: "ignore",
+      });
+    git("checkout", "--quiet", "-B", "main");
+    git(
+      "commit",
+      "--quiet",
+      "--allow-empty",
+      "-m",
+      "Start: a private place for the code, kept by Loki",
+    );
+    git("push", "--quiet", "origin", "main");
+  }
+  try {
+    execFileSync("git", ["-C", boxDir, "remote", "set-head", "origin", "main"], {
+      timeout: 15_000,
+      stdio: "ignore",
+    });
+  } catch {
+    // origin/HEAD is a convenience; defaultRemoteBranch falls back to main.
+  }
+}
+
 /** Resolve (and if needed create/clone) the box-local dir for a dispatched project. */
 export async function ensureBoxWorkspace(
   tab: string,
@@ -122,8 +185,14 @@ export async function ensureBoxWorkspace(
   }
 
   const gitUrlRaw = source?.gitUrl?.trim() ?? "";
-  const gitUrl = gitUrlRaw ? normalizeGitHubCloneUrl(gitUrlRaw) : null;
   fs.mkdirSync(DEV_ROOT, { recursive: true });
+  const lokiSlug = parseLokiCodeUrl(gitUrlRaw);
+  if (lokiSlug) {
+    ensureLokiCodeCheckout(lokiSlug, boxDir);
+    ensureClaudeReady(boxDir);
+    return boxDir;
+  }
+  const gitUrl = gitUrlRaw ? normalizeGitHubCloneUrl(gitUrlRaw) : null;
 
   if (gitUrl) {
     console.log(`[box-prepare] cloning ${tab} ← ${gitUrl} → ${boxDir}`);

@@ -5,6 +5,7 @@ import { upsertWidgetToken } from "@/db/queries/widget-tokens";
 import { appUrl } from "@/lib/email";
 import { planSiteCd } from "@/lib/site-cd";
 import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
+import { lokiCodeUrl, parseLokiCodeUrl } from "@/lib/git-url";
 import { CODE_CUSTODY } from "@/db/schema/user-projects";
 import { isRepoCopyProject } from "@/lib/repo-brief";
 import {
@@ -233,6 +234,34 @@ export const ProvisionBody = z.object({
   template: z.enum([...PROVISION_TEMPLATE_IDS, "auto"]).default(DEFAULT_PROVISION_TEMPLATE),
 });
 
+/** Link a new project to code Loki keeps itself (see provisionStep). */
+async function provisionLokiCode(
+  userId: string,
+  id: string,
+  name: string,
+  template: z.infer<typeof ProvisionBody>["template"],
+): Promise<StepResult> {
+  const slug = repoSlug(name);
+  const gitUrl = lokiCodeUrl(slug);
+  const dirPath = await boxDirPathFor(userId, name);
+  const up = await getUserProjectByEntityId(userId, id);
+  if (!up) {
+    return json({ error: "No user_projects row for this project — cannot record its code." }, 400);
+  }
+  await updateUserProject(up.id, userId, { gitUrl, dirPath, codeCustody: CODE_CUSTODY.LOKI });
+  await patchProject(userId, id, { gitUrl });
+  return json({
+    ok: true,
+    lokiInternal: true,
+    repo: { name: slug, full_name: `Kept privately by Loki (${slug})`, gitUrl },
+    dirPath,
+    template,
+    // Nothing to seed remotely: the first run starts from an empty checkout
+    // and builds the starter itself from the brief.
+    templateSeeded: true,
+  });
+}
+
 export async function provisionStep(
   userId: string,
   id: string,
@@ -252,6 +281,21 @@ export async function provisionStep(
       codeCustody: upBefore?.codeCustody ?? null,
     }),
   });
+  // A new project whose code Loki keeps gets a place Loki makes itself, with
+  // no GitHub repository: the runner creates a private bare repository on its
+  // own disk and clones it (git-url `loki://code/<slug>`). Only the person's
+  // OWN linked GitHub account still creates a GitHub repository here. This is
+  // what the page has always said ("Loki keeps the code privately"); until
+  // 2026-11-19 it was a repository in the bitbaum organisation, and when the
+  // organisation stopped accepting new repositories (HTTP 422) every new
+  // project stopped at this step.
+  const linkedBefore = project.gitUrl ?? upBefore?.gitUrl ?? null;
+  if (!linkedBefore && (!write || write.source === "org")) {
+    return provisionLokiCode(userId, id, project.name, input.template);
+  }
+  if (parseLokiCodeUrl(linkedBefore)) {
+    return json({ error: "Already provisioned — Loki already keeps this project's code." }, 409);
+  }
   if (!write) {
     return json({ error: NO_PLACE_FOR_CODE, hasGithub: false }, 400);
   }
@@ -409,6 +453,12 @@ export async function registerCdStep(
     return json({ error: "No repository linked — provision a repo first." }, 400);
   }
 
+  if (parseLokiCodeUrl(project.gitUrl)) {
+    return json(
+      { error: "The code is kept privately by Loki; a site deploy can be connected later." },
+      400,
+    );
+  }
   const parsed = parseGithubRepoUrl(project.gitUrl);
   if (!parsed) {
     return json({ error: "Linked repo is not a GitHub URL — cannot register bitbaum CD." }, 400);

@@ -180,9 +180,14 @@ export async function runKickoffPlan(
     const repoName =
       (body.repo as { full_name?: string } | undefined)?.full_name ?? "Repository created";
     const template = typeof body.template === "string" ? body.template : undefined;
-    // Same flow, next beat: wire Hetzner CD (or return the one box command).
-    mark("repo", "running", "Repository created — connecting the site deploy…");
-    mark("repo", "done", await registerCd(repoName, template));
+    if (body.lokiInternal === true) {
+      // No GitHub repository, so no GitHub-driven site deploy to wire yet.
+      mark("repo", "done", "Kept privately by Loki — a site deploy can be connected later");
+    } else {
+      // Same flow, next beat: wire Hetzner CD (or return the one box command).
+      mark("repo", "running", "Repository created — connecting the site deploy…");
+      mark("repo", "done", await registerCd(repoName, template));
+    }
   }
 
   async function registerCd(repoName: string, template: string | undefined): Promise<string> {
