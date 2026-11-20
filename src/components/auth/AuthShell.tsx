@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { Children, cloneElement, isValidElement, useId, type ReactElement } from "react";
 import { PublicSurface } from "@/components/public/PublicSurface";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { VISITOR_VOICE } from "@/components/composer/voice";
 
 export function AuthField({
   label,
@@ -261,14 +263,17 @@ export function CreateAccountFields({
 }) {
   return (
     <>
-      <AuthField label="Your name">
-        <AuthInput
-          type="text"
+      <AuthField label="Your name" htmlFor="auth-name">
+        <DictationField
+          id="auth-name"
+          multiline={false}
           value={name}
-          onChange={(e) => onName(e.target.value)}
+          onValueChange={onName}
+          ariaLabel="Your name"
           placeholder={namePlaceholder}
-          autoComplete="name"
+          inputProps={{ autoComplete: "name" }}
           required
+          voice={VISITOR_VOICE}
         />
       </AuthField>
 

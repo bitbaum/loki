@@ -15,7 +15,25 @@ case "$requested" in
       echo "::error::GITHUB_REPOSITORY is required when receipt visibility is auto"
       exit 1
     fi
-    visibility=$(gh api "repos/$repository" --jq '.private' 2>/dev/null || true)
+    # GitHub supplies this event for the workflow's own repository. Read its
+    # typed visibility first: a metadata API quota must not block a built release.
+    # A different repo, malformed payload or missing boolean is not evidence.
+    visibility=$(node - "$repository" <<'JS'
+const fs = require("node:fs");
+try {
+  const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH ?? "", "utf8"));
+  const repo = event.repository;
+  if (typeof repo?.full_name === "string" &&
+      repo.full_name.toLowerCase() === process.argv[2].toLowerCase() &&
+      typeof repo.private === "boolean") {
+    process.stdout.write(String(repo.private));
+  }
+} catch { /* Fall back to the authenticated repository lookup. */ }
+JS
+    )
+    if [[ "$visibility" != true && "$visibility" != false ]]; then
+      visibility=$(gh api "repos/$repository" --jq '.private' 2>/dev/null || true)
+    fi
     ;;
   *)
     echo "::error::receipt-visibility must be auto, public, or private"

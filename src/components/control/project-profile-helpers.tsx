@@ -5,6 +5,8 @@ import { Loader2, StickyNote } from "lucide-react";
 import { patchJson } from "@/lib/api/fetch";
 import type { UserProject } from "@/db/schema/user-projects";
 import { CollapsibleSection } from "./project-profile-sections";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 export function NotesSection({
   projectId,
@@ -58,13 +60,15 @@ export function NotesSection({
       }
       trailing={saving ? <Loader2 className="h-3 w-3 animate-spin text-text-muted" /> : undefined}
     >
-      <textarea
+      <DictationField
         value={value}
-        onChange={(e) => handleChange(e.target.value)}
+        onValueChange={handleChange}
         onBlur={handleBlur}
+        ariaLabel="Project notes"
         placeholder="Free-form notes, context, or reminders for this project…"
         rows={5}
-        className="w-full resize-y rounded-xl border border-border-subtle bg-surface-base px-3.5 py-2.5 text-sm leading-relaxed text-text-primary placeholder:text-text-muted focus:border-accent-primary/50 focus:outline-none focus:ring-1 focus:ring-accent-primary/20"
+        className="w-full"
+        voice={LOKI_VOICE}
       />
     </CollapsibleSection>
   );

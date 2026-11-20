@@ -1,3 +1,6 @@
+import { getKnowledgeMap } from "@/db/queries/knowledge-map";
+import { mapConnectionFacts } from "@/lib/knowledge-map/facts";
+import { MAP_CONNECTION_CUES } from "@/lib/agent/cues";
 /**
  * Loki → Fact adapters. The app-bound half of the harness: everything
  * here knows about Drizzle and Loki's schema; nothing in core/ does.
@@ -156,7 +159,13 @@ export async function projectFacts(userId: string, message = ""): Promise<Fact[]
   // operator asked about.
   const projects = rankProjectsByMessage(all, message);
   const shared = await sharedProjectFacts(userId);
+  // Same scoped projection as the human view; fetch only for relational questions.
+  // Failures propagate to the retrieval layer, never masquerade as zero links.
+  const connections = MAP_CONNECTION_CUES.test(message)
+    ? mapConnectionFacts(await getKnowledgeMap(userId), message)
+    : [];
   return [
+    ...connections,
     ...shared,
     ...projects.slice(0, PROJECT_LIMIT).map((p) =>
       makeFact({

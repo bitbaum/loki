@@ -50,6 +50,8 @@ const SKIP: Record<string, string> = {
   "mint-check-token.ts": "helper — mints the box-side check's agent token, not a test",
   "print-private-zone-cookie.ts": "helper — prints the private-zone unlock, not a test",
   "authenticated-smoke.ts": "needs a running server + LOKI_SESSION_TOKEN (pre-push/prod dogfood)",
+  "orangecat-rail-e2e.ts":
+    "drives the OrangeCat rail's browser doors on the live site with the box's own secret (orangecat-rail-check.yml)",
   "loki-loop-e2e.ts":
     "end-to-end against a real deployment + LOKI_SESSION_TOKEN (pnpm run test:e2e:loki)",
   "rag-retrieval.ts": "needs EMBEDDINGS_BASE_URL (fastembed service)",
@@ -58,6 +60,8 @@ const SKIP: Record<string, string> = {
   "approvals-db.ts":
     "needs a real Postgres it may write to (TEST_DATABASE_URL, or CI) — runs in CI as `pnpm run test:db` after the migrate step",
   "token-scope.ts":
+    "needs a real Postgres it may write to (TEST_DATABASE_URL, or CI) — runs in CI as `pnpm run test:db` after the migrate step",
+  "token-session-db.ts":
     "needs a real Postgres it may write to (TEST_DATABASE_URL, or CI) — runs in CI as `pnpm run test:db` after the migrate step",
   // push-notifications.ts was here, excluded as "needs push/web-push env —
   // run manually". It never needed env: every check is a static file read. It

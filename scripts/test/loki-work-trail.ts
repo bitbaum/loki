@@ -16,6 +16,7 @@ import {
   describeArgs,
   groupWork,
   readWork,
+  searchedFor,
   summarizeTools,
   type WorkStep,
 } from "../../src/lib/loki/work";
@@ -110,12 +111,12 @@ assert.deepEqual(
 const workspace = readFileSync("src/components/loki/LokiWorkspace.tsx", "utf8");
 assert.match(
   workspace,
-  /if \(sending && !dispatchOnly\) \{\s*queue\.add/,
-  "a send while running is queued",
+  /if \(sending && !dispatchOnly && threadId\) \{\s*queue\.add\(threadId,/,
+  "a send while running is queued, in the thread it was typed in",
 );
 assert.match(
   workspace,
-  /if \(landed\) \{\s*const next = queue\.takeNext\(\)/,
+  /if \(landed\) \{\s*sendQueued\(convoId\);/,
   "drained after a turn lands, never from an effect",
 );
 assert.match(workspace, /<QueuedMessages items=\{queue\.items\}/, "queued messages are shown");
@@ -144,5 +145,13 @@ assert.match(
   /<WorkTrail work=\{live\.work\} live \/>/,
   "the live turn shows the same list",
 );
+
+// A step shows what it looked for, never its raw arguments (2026-11-12).
+assert.equal(
+  searchedFor(describeArgs({ query: "claude not authenticated", limit: 5 })),
+  "“claude not authenticated”",
+);
+assert.equal(searchedFor(describeArgs({ state: "error", hours: 24, limit: 10 })), undefined);
+assert.equal(searchedFor(undefined), undefined);
 
 console.log("loki-work-trail: ok");

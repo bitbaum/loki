@@ -13,6 +13,8 @@ import { useState } from "react";
 import { CloudUpload, Loader2, ExternalLink } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { postJson, throwApiError } from "@/lib/api/fetch";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 type DispatchOk = { ok: true; hostedDispatchId: string; projectName: string; gitUrl: string };
 
@@ -87,14 +89,16 @@ export function HostedDispatchButton({
             </div>
           ) : (
             <>
-              <textarea
+              <DictationField
                 value={task}
-                onChange={(e) => setTask(e.target.value)}
+                onValueChange={setTask}
                 rows={5}
                 autoFocus
+                ariaLabel="The change to make"
                 placeholder="Describe the change… e.g. Add a CONTRIBUTING.md with build + test steps"
-                className="ui-input w-full resize-y"
+                className="w-full"
                 disabled={submitting}
+                voice={LOKI_VOICE}
               />
               {error && <p className="ui-error">{error}</p>}
               <div className="flex justify-end gap-2">
