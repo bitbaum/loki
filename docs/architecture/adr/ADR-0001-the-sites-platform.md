@@ -1,7 +1,7 @@
 # ADR-0001: The sites platform — a site is a row, one engine serves them all
 
 Date: 2026-11-20
-Status: Proposed
+Status: Accepted (2026-11-20); being built — see "Progress" at the end
 Builds on: orangecat ADR-0003 (Site Factory; a site must be deliverable with
 zero OrangeCat dependency), orangecat ADR-0016 D1 (building sites and apps is
 Loki's fact), `docs/architecture/prospect-previews.md`
@@ -227,8 +227,10 @@ included; existing ones keep serving. That is accepted and stated.
 
 **Let's Encrypt limits new certificates to 50 per registered domain per
 week**, and every `<slug>.orangecat.ch` is one. So a **data-site preview
-never gets a subdomain**: it is served at `sites.orangecat.ch/<slug>` (path
-routing, one certificate), and only publishing claims `<slug>.orangecat.ch`.
+never gets a subdomain**: it is served at `sites.orangecat.ch/<site id>` (path
+routing, one certificate; the id, not the slug, so an unpublished site of a
+real business cannot be found by guessing its name), and only publishing
+claims `<slug>.orangecat.ch`.
 This differs from folder previews, which `attach-preview-host.sh` gives a
 subdomain each; that stays as it is for the few that exist. If
 publishes approach ~30 a week, switch the wildcard block to one DNS-01
@@ -494,7 +496,7 @@ Each step is one PR unless marked. Step 1 needs nothing from anyone.
 5. **The wildcard block and the shared `ask`** (D3), then **camille
    switched** (D6 steps 3–4). First site served from a row.
 6. **Loki's new-site flow inserts a row** for `client-site` / `demo` (D5),
-   with preview at `sites.orangecat.ch/<slug>`, Publish, Undo and the version
+   with preview at `sites.orangecat.ch/<site id>`, Publish, Undo and the version
    history on the project page.
 7. **Own domains for data sites** (`site_domains`, DNS check, 308 from the
    free address).
@@ -536,8 +538,36 @@ Each step is one PR unless marked. Step 1 needs nothing from anyone.
   (CSS is invisible to lint and typecheck). The closed theme is the
   constraint that keeps a hundredth site as good as the first.
 
-## Open questions for George
+## Decisions taken since (2026-11-20)
 
-1. Create `bitbaum/sites`, or the in-repo fallback? (Step 3.)
-2. Per generated prospect (farmhouse, keller, farmaciadelparco,
-   zurich-sublet-…, xhiva): convert or retire? (Step 10.)
+1. **`bitbaum/sites` exists** (George, 2026-11-20). Created through the org
+   API, public, MIT, mirrored to Gitea; it deploys through the forge-ops
+   reconciler from its `deploy.yml` once its `apps.conf` row is on main.
+2. **Settings** (`lang`, an optional one-line `banner`) are their own sitekit
+   schema (`siteSettingsSchema`) and a `settings` column on `site_versions`,
+   so the engine and an export read them the same way.
+3. **Engine-internal routes live under `/_sites/`** (`ask`, `fonts`): a page
+   path cannot start with `_`, so no site page can collide with them.
+4. **The theme refuses text below AA**, and the importer moves an imported
+   token to the nearest passing shade rather than failing. Measured on
+   camille: `fg-muted` 3.15→4.53:1, the button label 3.94→4.54:1 — the only
+   two colours that changed.
+
+Still open for George: per generated prospect (farmhouse, keller,
+farmaciadelparco, zurich-sublet-…, xhiva) — convert or retire? (Step 10.)
+
+## Progress
+
+| Step | Where | State |
+|---|---|---|
+| 1 tables + address rule | bitbaum/loki#1757 | open, checks green locally (DB test 7/7 → 14/14 with later steps) |
+| 2 theme, settings, `SiteDocument` | bitbaum/kits#2 | open; **release 0.8.0 to npm needs George's npm login** (`scripts/release.sh sitekit minor` after merge) |
+| 3 engine | bitbaum/sites (`main` + bitbaum/sites#1), bitbaum/loki#1758 (`apps.conf` row, Caddy file) | built and run locally against Loki's schema; box: `sites_reader` role, its `pg_hba` line and `/opt/sites/shared/.env` in place |
+| 4 camille imported + compared | bitbaum/sites#1 | live camille vs the engine: **no differences**, 3 pages × 390/834/1440 |
+| 5 wildcard + shared ask, switch camille | bitbaum/loki#1758 (`install-sites-caddy.sh`) | validated against the box's full Caddy config; waits for the engine deploy |
+| 6 new site = a row; publish / undo / retire | bitbaum/loki#1759 | open (API; project-page buttons next) |
+| 7 own domains | bitbaum/loki#1760, bitbaum/sites#1 (308) | open; 308 checked locally |
+| 8 export | bitbaum/sites#1 | camille export builds static and matches the engine: **no differences** |
+| 9 release safety | bitbaum/sites#1 (`compare-renders.mjs`) | the check exists; wiring it into the deploy swap is next |
+| 10 migrate substrata, skif, prospects | — | after camille is switched |
+| 11 blocks | — | contact form first |
