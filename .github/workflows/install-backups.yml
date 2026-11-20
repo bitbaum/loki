@@ -18,6 +18,7 @@ on:
     branches: [main]
     paths:
       - scripts/hetzner/install-backups.sh
+      - scripts/hetzner/test-pg-backup.sh
       - .github/workflows/install-backups.yml
   workflow_dispatch: {}
 
@@ -38,6 +39,12 @@ jobs:
       HETZNER_IP: ${{ vars.HETZNER_IP }}
     steps:
       - uses: actions/checkout@v7
+
+      # The runner shipped below, run against a planted tree with restic
+      # stubbed: a failed push must say why, a stale lock must heal. Red here
+      # keeps a broken runner off the box.
+      - name: Runner regression test
+        run: bash scripts/hetzner/test-pg-backup.sh
 
       - name: SSH setup (same key and host as deploy.yml)
         run: |

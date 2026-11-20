@@ -144,8 +144,14 @@ done
 for m in /opt/monitoring/*.sh /opt/monitoring/*.env /opt/monitoring/*.conf; do
   [ -e "$m" ] && stage "$m" "$CFG/monitoring/$(basename "$m")"
 done
+# Files only: host-check.* also matches the host-check.service.d drop-in DIR,
+# which `install` refuses ("omitting directory", 2026-11-20) — its .conf files
+# are staged on their own below, so the drop-in survives a rebuild too.
 for u in /etc/systemd/system/host-check.* /etc/systemd/system/hcloud-availability.* /etc/systemd/system/notify-failure@.service; do
-  [ -e "$u" ] && stage "$u" "$CFG/systemd/$(basename "$u")"
+  [ -f "$u" ] && stage "$u" "$CFG/systemd/$(basename "$u")"
+done
+for d in /etc/systemd/system/host-check.*.d/*.conf /etc/systemd/system/hcloud-availability.*.d/*.conf /etc/systemd/system/notify-failure@.service.d/*.conf; do
+  [ -f "$d" ] && stage "$d" "$CFG/systemd/$(basename "$(dirname "$d")")__$(basename "$d")"
 done
 # Supabase stack topology
 for f in /opt/supabase/docker/docker-compose*.yml; do stage "$f" "$CFG/$(basename "$f")"; done
@@ -160,18 +166,36 @@ if [ -f /opt/backups/restic.env ]; then
   # Bounded: an unreachable target (seen 2026-11-02) held the run for 29
   # minutes before failing. Reachable is answered in seconds; the push of a
   # night's dumps and uploads gets an hour.
-  if timeout 120 restic snapshots >/dev/null 2>&1 || timeout 120 restic init >/dev/null 2>&1; then
+  # restic's own words go to the journal. "unreachable" with stderr thrown away
+  # (2026-11-20) left no way to tell a dead link from a stale lock or a wrong
+  # password — each needs a different fix.
+  RERR=$(mktemp); trap 'rm -f "$RERR"' EXIT
+  why(){ [ "$1" -eq 124 ] && echo "no answer in ${2}s" || { tail -n 3 "$RERR" | tr -s '\n' ' '; echo "(exit $1)"; }; }
+  restic_ok=0
+  timeout 120 restic snapshots >/dev/null 2>"$RERR" && restic_ok=1 || rc=$?
+  if [ "$restic_ok" -eq 0 ] && grep -qi 'locked' "$RERR"; then
+    # A lock left by a killed run or another machine (the laptop's stood 25
+    # days once). `unlock` removes only STALE locks — a live run's stays.
+    log "restic repo locked — removing stale locks and retrying: $(why "$rc" 120)"
+    timeout 120 restic unlock >/dev/null 2>&1 || true
+    timeout 120 restic snapshots >/dev/null 2>"$RERR" && restic_ok=1 || rc=$?
+  elif [ "$restic_ok" -eq 0 ] && grep -qiE 'does not exist|Is there a repository' "$RERR"; then
+    # First run against a fresh Storage Box — and only then: init on any other
+    # error spent a second timeout and buried the real reason.
+    timeout 120 restic init >/dev/null 2>"$RERR" && restic_ok=1 || rc=$?
+  fi
+  if [ "$restic_ok" -eq 1 ]; then
     # DB dumps + config/secrets + USER UPLOADS (medical docs, pet photos — on
     # local disk, previously NOT in any backup).
     BPATHS=("$DEST" "$CFG"); for u in /opt/*/uploads; do [ -d "$u" ] && BPATHS+=("$u"); done
-    if timeout 3600 restic backup "${BPATHS[@]}" --tag pg --host bitbaum >/dev/null 2>&1; then
+    if timeout 3600 restic backup "${BPATHS[@]}" --tag pg --host bitbaum >/dev/null 2>"$RERR"; then
       log "restic push ok → $RESTIC_REPOSITORY"
       timeout 1800 restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune >/dev/null 2>&1 || true
     else
-      log "ERROR: restic push failed — local dump kept"; fail=1
+      rc=$?; log "ERROR: restic push failed — local dump kept: $(why "$rc" 3600)"; fail=1
     fi
   else
-    log "ERROR: restic repo unreachable — local dump kept, off-box skipped"; fail=1
+    log "ERROR: restic repo unreachable — local dump kept, off-box skipped: $(why "$rc" 120)"; fail=1
   fi
 else
   log "no /opt/backups/restic.env — LOCAL-ONLY backup (does NOT survive disk loss)"
