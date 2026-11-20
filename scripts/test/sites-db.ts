@@ -198,6 +198,36 @@ async function main(): Promise<number> {
   });
 
   await check(
+    "own domains: verified once, refreshed on re-verify, never moved to another site",
+    async () => {
+      const a = await createSite(
+        { slug: `da-${stamp}`, projectId: project, spec, createdBy: user },
+        opts,
+      );
+      const b = await createSite(
+        { slug: `db-${stamp}`, projectId: project, spec, createdBy: user },
+        opts,
+      );
+      assert(a.ok && b.ok, "setup");
+      const host = `${stamp}.example`;
+      await q.verifySiteDomain(a.site.id, host);
+      const first = (await q.listSiteDomains(a.site.id))[0];
+      assert(first?.host === host && first.verifiedAt, "recorded with a time");
+      await q.verifySiteDomain(a.site.id, host);
+      assert((await q.listSiteDomains(a.site.id)).length === 1, "re-verify does not duplicate");
+      await q.verifySiteDomain(b.site.id, host);
+      assert(
+        (await q.siteDomainOwner(host)) === a.site.id,
+        "another site could take a verified host",
+      );
+      assert((await q.listSiteDomains(b.site.id)).length === 0, "the other site got a row");
+      assert(!(await q.removeSiteDomain(b.site.id, host)), "the other site could release it");
+      assert(await q.removeSiteDomain(a.site.id, host), "the owner releases it");
+      assert((await q.siteDomainOwner(host)) === null, "released");
+    },
+  );
+
+  await check(
     "createDataSite: project + row + preview url; a taken address leaves no project",
     async () => {
       const slug3 = `d-${stamp}`;

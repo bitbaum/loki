@@ -10,6 +10,7 @@
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  siteDomains,
   sites,
   siteVersions,
   userProjects,
@@ -245,4 +246,48 @@ export async function countSitesCreatedSince(userId: string, since: Date): Promi
     .innerJoin(userProjects, eq(userProjects.id, sites.projectId))
     .where(and(eq(userProjects.userId, userId), gte(sites.createdAt, since)));
   return row?.c ?? 0;
+}
+
+// ---------------------------------------------------------------------------
+// Own domains (ADR-0001 D3). A row here is what lets Caddy's ask issue a
+// certificate for the host and the engine serve it, so it is written only
+// after DNS was seen pointing at the box.
+// ---------------------------------------------------------------------------
+
+export async function listSiteDomains(siteId: string) {
+  return db
+    .select({ host: siteDomains.host, verifiedAt: siteDomains.verifiedAt })
+    .from(siteDomains)
+    .where(eq(siteDomains.siteId, siteId))
+    .orderBy(siteDomains.host);
+}
+
+/** Who holds this host already: another site, or nobody. */
+export async function siteDomainOwner(host: string): Promise<string | null> {
+  const [row] = await db
+    .select({ siteId: siteDomains.siteId })
+    .from(siteDomains)
+    .where(eq(siteDomains.host, host))
+    .limit(1);
+  return row?.siteId ?? null;
+}
+
+/** Record a host as verified for this site (re-verifying refreshes the time). */
+export async function verifySiteDomain(siteId: string, host: string): Promise<void> {
+  await db
+    .insert(siteDomains)
+    .values({ host, siteId, verifiedAt: new Date() })
+    .onConflictDoUpdate({
+      target: siteDomains.host,
+      set: { verifiedAt: new Date() },
+      where: eq(siteDomains.siteId, siteId),
+    });
+}
+
+export async function removeSiteDomain(siteId: string, host: string): Promise<boolean> {
+  const rows = await db
+    .delete(siteDomains)
+    .where(and(eq(siteDomains.siteId, siteId), eq(siteDomains.host, host)))
+    .returning({ host: siteDomains.host });
+  return rows.length > 0;
 }
