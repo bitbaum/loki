@@ -6,7 +6,11 @@ import {
   getLatestRunForProjectKey,
   getOrchestrationRunById,
 } from "@/db/queries/orchestration-runs";
-import { hydrateFeedbackSnapshot } from "@/lib/feedback/attach-work";
+import { getUserProjectByEntityId } from "@/db/queries/user-projects";
+import {
+  ensureRunFixShipping,
+  hydrateFeedbackSnapshot,
+} from "@/lib/feedback/attach-work";
 import { deriveFeedbackWork } from "@/lib/feedback/work-phase";
 import { FEEDBACK_STATUS } from "@/lib/constants/statuses";
 import { buildTerminalRunView } from "@/lib/terminal-run-view";
@@ -15,7 +19,9 @@ import { buildTerminalRunView } from "@/lib/terminal-run-view";
  * GET /api/terminal/run?project=X&run=Y
  *
  * Commentary for the Terminal Loki rail: the same run Watch is looking at,
- * collapsed to phase + next action. Never a run_events dump.
+ * collapsed to phase + next action, plus — once the agent finished — the fix
+ * ledger's PR / diff / CI / deploy / live preview so the captain can see the
+ * change without reading scrollback.
  */
 export async function GET(req: NextRequest) {
   const userId = await getApiUserId();
@@ -39,6 +45,15 @@ export async function GET(req: NextRequest) {
   // healthy whenever the cloud box happened to be up.
   const snap = await hydrateFeedbackSnapshot(userId, run);
 
+  const projectRow = run.projectId
+    ? await getUserProjectByEntityId(userId, run.projectId).catch(() => null)
+    : null;
+  // Refresh the ledger here too — Feedback inbox was the only caller, so a
+  // Control/Terminal custom dispatch never stamped payload.fix and the rail
+  // had nothing to show but scrollback.
+  const fix = await ensureRunFixShipping(userId, run, projectRow).catch(() => snap?.fix ?? null);
+  if (snap && fix) snap.fix = fix;
+
   const work = deriveFeedbackWork(FEEDBACK_STATUS.DISPATCHED, snap);
   const view = buildTerminalRunView({
     runId: run.id,
@@ -46,6 +61,8 @@ export async function GET(req: NextRequest) {
     work,
     lastProgressAt: snap?.lastProgressAt ?? null,
     error: snap?.error ?? null,
+    liveUrl: projectRow?.liveUrl ?? null,
+    fix,
   });
 
   return jsonOk({ view });

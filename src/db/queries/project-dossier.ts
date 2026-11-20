@@ -47,6 +47,8 @@ import {
   fetchOrangeCatFundingSummary,
   type OrangeCatFundingSummary,
 } from "@/lib/integrations/orangecat-funding";
+import { ensureRunFixShipping } from "@/lib/feedback/attach-work";
+import type { FixShipping } from "@/lib/feedback/fix-shipping";
 
 export type ProjectRunRow = typeof orchestrationRuns.$inferSelect;
 
@@ -123,6 +125,10 @@ export async function getProjectDossier(
         .catch(() => null)
     : null;
 
+  // Stamp the latest finished run's fix ledger so Done can show PR / CI /
+  // deploy without waiting for the Feedback inbox to poll first.
+  const stampedRuns = await stampLatestRunFix(ownerId, runs, userProject);
+
   return {
     detail,
     ownerId,
@@ -130,7 +136,7 @@ export async function getProjectDossier(
     canEditFeedback: canEdit,
     state,
     activity,
-    runs,
+    runs: stampedRuns,
     outcomes,
     userProject,
     orangecatLinks,
@@ -138,6 +144,29 @@ export async function getProjectDossier(
     commits,
     builtAtMs: Date.now(),
   };
+}
+
+/** Refresh at most one finished run's ledger per dossier load. */
+async function stampLatestRunFix(
+  ownerId: string,
+  runs: ProjectRunRow[],
+  userProject: UserProject | null,
+): Promise<ProjectRunRow[]> {
+  const candidate = runs.find((r) => r.finishedAt);
+  if (!candidate) return runs;
+  const fix = await ensureRunFixShipping(ownerId, candidate, userProject).catch(() => null);
+  if (!fix) return runs;
+  return runs.map((r) =>
+    r.id === candidate.id
+      ? {
+          ...r,
+          payload: {
+            ...(typeof r.payload === "object" && r.payload ? r.payload : {}),
+            fix,
+          } as ProjectRunRow["payload"],
+        }
+      : r,
+  );
 }
 
 export async function getProjectDossierByOwner(

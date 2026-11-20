@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { MarkdownText } from "@/components/ui/markdown-text";
 import { ProviderSwitch } from "@/components/agents/ProviderSwitch";
 import { presentTerminalRun, type TerminalRunView } from "@/lib/terminal-run-view";
+import { RunOutcomeArtifactsBlock } from "@/components/runs/RunOutcomeArtifacts";
 import { TerminalComposer } from "./TerminalComposer";
 
 type RunPayload = { ok?: boolean; view: TerminalRunView | null; error?: string };
@@ -123,6 +124,12 @@ export function TerminalLokiRail({
             <p className="text-xs text-text-secondary">{presented?.nextAction}</p>
             {view.stalled && view.diagnostic && view.diagnostic !== view.nextAction && (
               <p className="text-micro text-text-tertiary">{view.diagnostic}</p>
+            )}
+            {view.outcome && (
+              <div className="border-t border-border-subtle pt-2">
+                <p className="ui-micro-label mb-1.5">What changed</p>
+                <RunOutcomeArtifactsBlock artifacts={view.outcome} compact />
+              </div>
             )}
           </div>
         )}

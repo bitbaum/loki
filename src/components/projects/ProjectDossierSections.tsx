@@ -11,6 +11,9 @@ import type { DevLogEntry } from "@/db/schema/user-projects";
 import { DevLogList } from "@/components/shared/DevLogList";
 import { GoalProgressBar } from "@/components/shared/GoalProgressBar";
 import { GoalEditor } from "@/components/projects/GoalEditor";
+import { RunOutcomeArtifactsBlock } from "@/components/runs/RunOutcomeArtifacts";
+import { buildRunOutcomeArtifacts } from "@/lib/run-outcome-artifacts";
+import type { FixShipping } from "@/lib/feedback/fix-shipping";
 import { timeAgo, formatDurationMinutes } from "@/lib/dates";
 import { DOSSIER_STALE_MS, answer } from "@/lib/project-display";
 import { APP_LOCALE } from "@/lib/constants";
@@ -298,25 +301,32 @@ export function DoneSection({ dossier }: { dossier: ProjectDossier }) {
               const commit =
                 run.summary?.commit && run.summary.commit !== "none" ? run.summary.commit : null;
               const errorText = typeof run.payload?.error === "string" ? run.payload.error : null;
+              const fix = (run.payload as { fix?: FixShipping } | null)?.fix ?? null;
+              const artifacts = buildRunOutcomeArtifacts(fix, {
+                liveUrl: dossier.userProject?.liveUrl ?? null,
+              });
               return (
                 <li
                   key={run.id}
-                  className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs"
+                  className="flex flex-col gap-1 text-xs"
                 >
-                  <span className="text-text-muted tabular-nums">
-                    {run.startedAt.toLocaleDateString(APP_LOCALE, {
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </span>
-                  <span className={OUTCOME_TAG[run.outcome ?? ""] ?? "ui-tag ui-tag-neutral"}>
-                    {run.outcome ?? run.state}
-                  </span>
-                  <span className="text-text-secondary">{run.intent}</span>
-                  {commit && <span className="font-mono text-text-tertiary">{commit}</span>}
-                  {runDuration(run) && <span className="text-text-muted">{runDuration(run)}</span>}
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span className="text-text-muted tabular-nums">
+                      {run.startedAt.toLocaleDateString(APP_LOCALE, {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </span>
+                    <span className={OUTCOME_TAG[run.outcome ?? ""] ?? "ui-tag ui-tag-neutral"}>
+                      {run.outcome ?? run.state}
+                    </span>
+                    <span className="text-text-secondary">{run.intent}</span>
+                    {commit && <span className="font-mono text-text-tertiary">{commit}</span>}
+                    {runDuration(run) && <span className="text-text-muted">{runDuration(run)}</span>}
+                  </div>
+                  {artifacts && <RunOutcomeArtifactsBlock artifacts={artifacts} />}
                   {run.outcome !== "success" && errorText && (
-                    <span className="w-full truncate text-text-muted">{errorText}</span>
+                    <span className="truncate text-text-muted">{errorText}</span>
                   )}
                 </li>
               );

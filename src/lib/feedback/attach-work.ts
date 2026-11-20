@@ -198,7 +198,7 @@ function runFix(run: RunRow): FixShipping | null {
   return (run.payload as { fix?: FixShipping } | null)?.fix ?? null;
 }
 
-function runFinishedWell(run: RunRow): boolean {
+export function runFinishedWell(run: RunRow): boolean {
   const closed =
     run.state === ORCH_STATE.DONE ||
     run.state === ORCH_STATE.CLOSED ||
@@ -207,6 +207,42 @@ function runFinishedWell(run: RunRow): boolean {
     closed &&
     (run.outcome === ORCHESTRATION_OUTCOME.SUCCESS || run.outcome === ORCHESTRATION_OUTCOME.PARTIAL)
   );
+}
+
+/**
+ * Refresh (and cache) the fix ledger for one finished run.
+ *
+ * The Feedback inbox already did this for linked reports. Terminal and the
+ * project Done section look at the same runs without that path, so a custom
+ * dispatch that shipped a PR never got a ledger — and those surfaces could
+ * only show scrollback. One call, same refresher, same cache column.
+ */
+export async function ensureRunFixShipping(
+  userId: string,
+  run: RunRow,
+  project: { gitUrl?: string | null; autoShip?: boolean | null } | null | undefined,
+): Promise<FixShipping | null> {
+  if (!runFinishedWell(run)) return runFix(run);
+  const expected = resolveFixPrRef({
+    summaryDone: (run.summary as { done?: string } | null)?.done ?? null,
+    evidence: runEvidence(run),
+    gitUrl: project?.gitUrl ?? null,
+  });
+  const cached = runFix(run);
+  if (!fixNeedsRefresh(cached, { expectedPrUrl: expected?.url ?? null })) {
+    return cached;
+  }
+  return refreshFixShipping({
+    runId: run.id,
+    userId,
+    cached,
+    summaryDone: (run.summary as { done?: string } | null)?.done ?? null,
+    evidence: runEvidence(run),
+    gitUrl: project?.gitUrl ?? null,
+    runStartedAt: run.startedAt ?? null,
+    autoShip: project?.autoShip ?? null,
+    deployBroken: false,
+  });
 }
 
 /**

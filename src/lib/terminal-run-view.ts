@@ -1,9 +1,18 @@
 /**
  * Terminal right-rail commentary — phase, stall, next action — derived from
  * the same work-phase + run_events hop Watch uses. Not a log dump.
+ *
+ * When the agent finished, also carries the fix ledger's artifacts (PR, diff,
+ * CI, deploy, live preview) so the captain does not have to read scrollback
+ * or leave for GitHub to see what changed.
  */
 import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
 import { FEEDBACK_WORK_PHASE, type FeedbackWorkView } from "@/lib/feedback/work-phase";
+import {
+  buildRunOutcomeArtifacts,
+  type RunOutcomeArtifacts,
+} from "@/lib/run-outcome-artifacts";
+import type { FixShipping } from "@/lib/feedback/fix-shipping";
 
 export type TerminalRunView = {
   runId: string;
@@ -27,6 +36,8 @@ export type TerminalRunView = {
    * this flag says only whether to ask it.
    */
   quotaDeath: boolean;
+  /** Finished-run shipping artifacts — null while still working or no ledger. */
+  outcome?: RunOutcomeArtifacts | null;
 };
 
 export type TerminalRunPresentation = Pick<TerminalRunView, "label" | "stepSummary" | "nextAction">;
@@ -82,8 +93,21 @@ export function buildTerminalRunView(input: {
   work: FeedbackWorkView;
   lastProgressAt?: string | null;
   error?: string | null;
+  /** Project live URL — used for the Preview link when the ledger says look. */
+  liveUrl?: string | null;
+  /** Override fix ledger (refreshed) when the snap's cache is stale. */
+  fix?: FixShipping | null;
 }): TerminalRunView {
   const quotaDeath = isQuotaDeath({ diagnostic: input.work.diagnostic, error: input.error });
+  const fix = input.fix ?? input.work.ship ?? null;
+  const finished =
+    input.work.phase === FEEDBACK_WORK_PHASE.NEEDS_VERIFY ||
+    input.work.phase === FEEDBACK_WORK_PHASE.DONE ||
+    input.work.phase === FEEDBACK_WORK_PHASE.FAILED;
+  const outcome =
+    finished && fix
+      ? buildRunOutcomeArtifacts(fix, { liveUrl: input.liveUrl ?? null })
+      : null;
   return {
     runId: input.runId,
     projectKey: input.projectKey,
@@ -98,5 +122,6 @@ export function buildTerminalRunView(input: {
     terminalReady: input.work.terminalReady === true,
     lastProgressAt: input.lastProgressAt ?? input.work.lastActivityAt ?? null,
     quotaDeath,
+    outcome,
   };
 }
