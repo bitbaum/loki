@@ -16,6 +16,12 @@ repository is untouched: the address is hosting, not code.
 
 ## Why it works this way
 
+> **Proposed change (2026-11-20):** for sites that are pure data (sitekit),
+> `docs/architecture/adr/ADR-0001-the-sites-platform.md` replaces "one
+> repository per site" with one shared engine and a row per site, and keeps
+> the exit through an export that renders identically. Until that ADR's steps
+> ship, everything below is how it works.
+
 **One repository per site, hosted by us until handed over.** OrangeCat used to
 serve sites itself, with their own domains, and took that out on 2026-08-27
 (`orangecat/supabase/migrations/20260827130000_drop_hosted_sites_policy.sql`:
