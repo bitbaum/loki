@@ -577,4 +577,4 @@ farmaciadelparco, zurich-sublet-…, xhiva) — convert or retire? (Step 10.)
 | 8 export | bitbaum/sites#1 | camille export builds static and matches the engine: **no differences** |
 | 9 release safety | bitbaum/sites#1 (`compare-renders.mjs`) | the check exists; wiring it into the deploy swap is next |
 | 10 migrate the content-only prospects | — | substrata, skif, keller are apps and stay repos (read 2026-11-20); prospects wait for George's convert-or-retire |
-| 11 blocks | bitbaum/kits#2 (`form` section), bitbaum/sites#2 (engine + export) | contact form built and checked locally; booking, shop, gallery, map, newsletter next |
+| 11 blocks | bitbaum/kits#2 (sections), bitbaum/sites#2 (engine + export) | **contact form**, **booking request** (form with date/time/people), **gallery**, **map** (OpenStreetMap, loads only when opened), **shop v1** (card actions to where it is sold) built and checked locally at 390 px, no third-party request on load. **Newsletter v1** is a link to the provider the business uses (a card or hero action); an own list waits for a real request, as D9 says. |
