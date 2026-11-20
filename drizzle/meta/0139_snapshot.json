@@ -1,5 +1,5 @@
 {
-  "id": "5a5edde6-d935-4de5-b0ce-7b11b7cb4d63",
+  "id": "decd37a4-f5ae-4c35-9dcf-5f8a0a2a9418",
   "prevId": "5cbacd18-27a2-4cc1-9be1-d5152cb1b411",
   "version": "7",
   "dialect": "postgresql",
@@ -8011,13 +8011,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "drives_session": {
-          "name": "drives_session",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -9244,6 +9237,13 @@
         },
         "for_building": {
           "name": "for_building",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "for_orangecat": {
+          "name": "for_orangecat",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

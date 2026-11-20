@@ -6,6 +6,8 @@ import { Field } from "@/components/ui/form";
 import { DateInput } from "@/components/ui/date-input";
 import { postJson } from "@/lib/api/fetch";
 import type { EventRow } from "@/db/queries/events";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 const EMPTY = { name: "", type: "", category: "", url: "", deadline: "", description: "" };
 
@@ -118,11 +120,12 @@ export function NewEventButton({
         />
       </Field>
       <Field label="Notes">
-        <textarea
+        <DictationField
           value={draft.description}
-          onChange={set("description")}
+          onValueChange={(next) => setDraft((d) => ({ ...d, description: next }))}
+          ariaLabel="Notes"
           rows={2}
-          className="ui-input resize-none"
+          voice={LOKI_VOICE}
         />
       </Field>
     </ModalForm>

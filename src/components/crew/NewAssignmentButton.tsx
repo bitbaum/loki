@@ -9,6 +9,8 @@ import { ASSIGNMENT_FORM } from "@/config/ai-forms";
 import { TASK_CURRENCIES, type CreateHumanTaskInput } from "@/config/crew";
 import type { CrewMember } from "@/db/queries/crew";
 import { DateInput } from "@/components/ui/date-input";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 export type ProjectOption = { id: string; name: string };
 
@@ -107,22 +109,24 @@ export function NewAssignmentButton({
       </Field>
 
       <Field label="Brief — what to do, written for them" aiTouched={form.isAiTouched("brief")}>
-        <textarea
+        <DictationField
           value={form.text("brief")}
-          onChange={(e) => form.setValue("brief", e.target.value)}
+          onValueChange={(next) => form.setValue("brief", next)}
           rows={5}
+          ariaLabel="Brief: what to do, written for them"
           placeholder="Who to contact, what to say, what to bring back."
-          className="ui-input"
+          voice={LOKI_VOICE}
         />
       </Field>
 
       <Field label="Why — the half that earns a yes" aiTouched={form.isAiTouched("reason")}>
-        <textarea
+        <DictationField
           value={form.text("reason")}
-          onChange={(e) => form.setValue("reason", e.target.value)}
+          onValueChange={(next) => form.setValue("reason", next)}
           rows={3}
+          ariaLabel="Why: the half that earns a yes"
           placeholder="e.g. We need a second quote before the board meeting."
-          className="ui-input"
+          voice={LOKI_VOICE}
         />
       </Field>
 
