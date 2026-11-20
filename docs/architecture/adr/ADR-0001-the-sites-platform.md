@@ -316,20 +316,27 @@ the fallback rate is the measurement that tells us which block to build next.
 
 ### D6. Migration of existing site repositories
 
-Order, smallest risk first:
+Order, smallest risk first. **Corrected 2026-11-20 after reading each
+repository** (the first version of this list put substrata and skif second
+and third; both turned out to be apps):
 
-1. **camille-boulangerie** — fictional demo, already sitekit 0.7, already pure
-   data + tokens. Nobody real is represented.
-2. **substrata** — bitbaum's own, sitekit adopter, the biggest single saving
-   (471 MB awake, 336 MB on disk). Check first whether it has routes that are
-   not `SiteSpec` pages; those decide whether it is a site or an app.
-3. **skif** — sitekit adopter, prospect.
-4. **The generated prospects** (farmhouse, keller, farmaciadelparco,
-   zurich-sublet-compliance-concierge-service, xhiva-art-refresh-…): not
-   sitekit; each is either re-expressed as data (if a person is still waiting
-   on it) or retired. Which is George's call per prospect; most of these are
-   experiments the cleanup rule says to remove.
-5. **center-com** (archived): retire, no migration.
+1. **camille-boulangerie** — fictional demo, sitekit 0.7, pure data + tokens.
+   Imported and compared: identical to the live site (bitbaum/sites#1).
+2. **The content-only prospects**, each once George decides convert or
+   retire: farmhouse (1 page, the starter), zurich-sublet-compliance-
+   concierge-service (4 pages), farmaciadelparco (3 pages and one API route,
+   to be checked: likely the enquiry form, which the `form` block now
+   covers), xhiva-art-refresh-… (13 pages; likely needs the gallery block).
+   None is sitekit data yet, so each is a re-expression of its content as a
+   spec (an agent task with the importer's compare as the gate), not an
+   import.
+3. **center-com** (archived): retire, no migration.
+
+**Apps, not sites — they stay repositories:** substrata (accounts, chat,
+comments, crons, AI keys), skif (accounts, assessments, bookings, cases, ops),
+keller (database + 5 API routes). They use sitekit for their chrome, which is
+the right use of it, and they are exactly what the platform's "app" tier is
+for.
 
 **Not migrated now:** s-ink (real customer, seven locales, a works gallery,
 an enquiry API — sitekit has no locale or gallery; adopting would regress a
@@ -504,8 +511,8 @@ Each step is one PR unless marked. Step 1 needs nothing from anyone.
    fixture; then camille's repository is archived.
 9. **Engine release safety** (D8.3–4): render-compare on a second port before
    every swap; the canary unit once a customer site exists.
-10. **Migrate substrata, then skif**; George decides convert-or-retire for
-    each generated prospect.
+10. **Migrate the content-only prospects** George chooses to keep
+    (substrata, skif and keller are apps and stay repositories).
 11. **Blocks** in D9 order, one PR each, each with its export half.
 
 ## Alternatives considered
@@ -569,5 +576,5 @@ farmaciadelparco, zurich-sublet-…, xhiva) — convert or retire? (Step 10.)
 | 7 own domains | bitbaum/loki#1760, bitbaum/sites#1 (308) | open; 308 checked locally |
 | 8 export | bitbaum/sites#1 | camille export builds static and matches the engine: **no differences** |
 | 9 release safety | bitbaum/sites#1 (`compare-renders.mjs`) | the check exists; wiring it into the deploy swap is next |
-| 10 migrate substrata, skif, prospects | — | after camille is switched |
-| 11 blocks | — | contact form first |
+| 10 migrate the content-only prospects | — | substrata, skif, keller are apps and stay repos (read 2026-11-20); prospects wait for George's convert-or-retire |
+| 11 blocks | bitbaum/kits#2 (`form` section), bitbaum/sites#2 (engine + export) | contact form built and checked locally; booking, shop, gallery, map, newsletter next |
