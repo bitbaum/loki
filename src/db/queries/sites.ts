@@ -7,7 +7,7 @@
  * the content against sitekit (lib/sites/version.ts). A refusal says which
  * field was wrong; it is never "repaired" into something else.
  */
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   sites,
@@ -22,6 +22,9 @@ import { readAppsConf, type HostedApp } from "@/lib/register/apps-conf";
 import { sitesBaseDomain } from "@/lib/site-cd";
 import { checkSiteSlug } from "@/lib/sites/address";
 import { SITEKIT_VERSION, checkSiteSpec, type SpecIssue } from "@/lib/sites/version";
+import type { DataSiteSummary } from "@/lib/sites/summary";
+
+export type { DataSiteSummary };
 
 export type CreateSiteInput = {
   slug: string;
@@ -220,6 +223,13 @@ export async function publishSiteVersion(siteId: string, n?: number): Promise<Pu
       .set({ publishedVersionId: version.id, state: "published", updatedAt: new Date() })
       .where(eq(sites.id, siteId))
       .returning();
+    // The first publish gives the project its address, so the rest of the
+    // project page (status, links) knows where the site is. Never overwrites
+    // an address that is already set (an own domain, say).
+    await tx
+      .update(userProjects)
+      .set({ liveUrl: `https://${updated.slug}.${sitesBaseDomain()}` })
+      .where(and(eq(userProjects.id, updated.projectId), isNull(userProjects.liveUrl)));
     return { ok: true as const, site: updated, version };
   });
 }
@@ -245,4 +255,23 @@ export async function countSitesCreatedSince(userId: string, since: Date): Promi
     .innerJoin(userProjects, eq(userProjects.id, sites.projectId))
     .where(and(eq(userProjects.userId, userId), gte(sites.createdAt, since)));
   return row?.c ?? 0;
+}
+
+export async function getDataSiteSummary(projectId: string): Promise<DataSiteSummary | null> {
+  const site = await getSiteForProject(projectId);
+  if (!site) return null;
+  const versions = await listSiteVersions(site.id);
+  const nOf = (id: string | null) => versions.find((v) => v.id === id)?.n ?? null;
+  return {
+    id: site.id,
+    slug: site.slug,
+    state: site.state,
+    publishedN: nOf(site.publishedVersionId),
+    previewN: nOf(site.previewVersionId),
+    versions: versions.map((v) => ({
+      n: v.n,
+      note: v.note,
+      createdAt: v.createdAt.toISOString(),
+    })),
+  };
 }
