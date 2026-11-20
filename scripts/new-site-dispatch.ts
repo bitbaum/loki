@@ -45,6 +45,13 @@ async function main() {
     process.exit(1);
   }
 
+  if (res.mode === "data") {
+    console.log(`✓ created data site ${res.siteId} (a row; no repository, no deploy)`);
+    console.log(`  preview: ${res.previewUrl}`);
+    console.log(`  host:    https://${res.host} (answers once it is published)`);
+    process.exit(0);
+  }
+
   console.log(`✓ queued site creation ${res.commandId}`);
   console.log(`  slug:   ${res.request.slug}   title: ${res.request.title}`);
   console.log(`  kind:   ${res.request.kind}/${res.request.status}`);

@@ -19,7 +19,9 @@ process.env.DATABASE_URL = target;
 async function main(): Promise<number> {
   const { db } = await import("@/db");
   const { sql } = await import("drizzle-orm");
-  const { createSite } = await import("@/db/queries/sites");
+  const q = await import("@/db/queries/sites");
+  const { createSite } = q;
+  const { createDataSite } = await import("@/lib/sites/data-site");
   const { parseAppsConf } = await import("@/lib/register/apps-conf");
 
   let passed = 0;
@@ -134,6 +136,99 @@ async function main(): Promise<number> {
     },
   );
 
+  // ------------------------------------------------- versions, publish, undo
+  const slug2 = `v-${stamp}`;
+  const made = await createSite({ slug: slug2, projectId: project, spec, createdBy: user }, opts);
+  const siteId = made.ok ? made.site.id : "";
+
+  await check("a new version is n+1 and becomes the preview, not the published one", async () => {
+    assert(made.ok, "setup");
+    const p1 = await q.publishSiteVersion(siteId);
+    assert(p1.ok && p1.version.n === 1, `publish v1: ${JSON.stringify(p1)}`);
+    const edited = { ...spec, chrome: { ...spec.chrome, name: "Muster 2" } };
+    const v2 = await q.addSiteVersion({ siteId, spec: edited, createdBy: user, note: "rename" });
+    assert(v2.ok && v2.version.n === 2, `v2: ${JSON.stringify(v2)}`);
+    const row = await q.getSiteWithOwner(siteId);
+    assert(row?.site.previewVersionId === (v2.ok ? v2.version.id : ""), "preview moved to v2");
+    assert(row?.site.publishedVersionId === (p1.ok ? p1.version.id : ""), "published stayed on v1");
+    assert(row?.ownerId === user, "owner resolved through the project");
+  });
+
+  await check("an invalid edit is refused with its path and writes nothing", async () => {
+    const r = await q.addSiteVersion({ siteId, spec: { pages: [] }, createdBy: user });
+    assert(!r.ok && r.reason === "spec", JSON.stringify(r));
+    const vs = await q.listSiteVersions(siteId);
+    assert(vs.length === 2 && vs[0]!.n === 2, `versions: ${vs.map((v) => v.n)}`);
+  });
+
+  await check("publish takes the preview; undo points back at an earlier n", async () => {
+    const p2 = await q.publishSiteVersion(siteId);
+    assert(p2.ok && p2.version.n === 2, JSON.stringify(p2));
+    const undo = await q.publishSiteVersion(siteId, 1);
+    assert(
+      undo.ok && undo.version.n === 1 && undo.site.state === "published",
+      JSON.stringify(undo),
+    );
+    const none = await q.publishSiteVersion(siteId, 99);
+    assert(!none.ok && none.reason === "no-such-version", JSON.stringify(none));
+  });
+
+  await check("offline and back; a deleted site takes no new version", async () => {
+    assert((await q.setSiteState(siteId, "offline"))?.state === "offline", "offline");
+    assert((await q.setSiteState(siteId, "published"))?.state === "published", "restored");
+    await q.setSiteState(siteId, "deleted");
+    const r = await q.addSiteVersion({ siteId, spec, createdBy: user });
+    assert(!r.ok && r.reason === "gone", JSON.stringify(r));
+  });
+
+  await check("the daily count sees this user's new sites", async () => {
+    const since = new Date(Date.now() - 60_000);
+    const before = await q.countSitesCreatedSince(user, since);
+    const extra = await createSite(
+      { slug: `c-${stamp}`, projectId: project, spec, createdBy: user },
+      opts,
+    );
+    assert(extra.ok, "setup");
+    const after = await q.countSitesCreatedSince(user, since);
+    assert(after === before + 1, `count ${before} → ${after}`);
+    assert(
+      (await q.countSitesCreatedSince(user, new Date(Date.now() + 60_000))) === 0,
+      "future window is empty",
+    );
+  });
+
+  await check(
+    "createDataSite: project + row + preview url; a taken address leaves no project",
+    async () => {
+      const slug3 = `d-${stamp}`;
+      const r = await createDataSite(
+        user,
+        { slug: slug3, title: "Bäckerei Test" },
+        { baseDomain: "orangecat.ch" },
+      );
+      assert(r.ok && r.previewUrl.endsWith(`/${r.siteId}`), JSON.stringify(r));
+      const before = await db.execute<{ c: number }>(
+        sql`SELECT count(*)::int c FROM user_projects WHERE user_id = ${user}`,
+      );
+      const again = await createDataSite(
+        user,
+        { slug: slug3, title: "x" },
+        { baseDomain: "orangecat.ch" },
+      );
+      assert(!again.ok && again.status === 409, JSON.stringify(again));
+      const after = await db.execute<{ c: number }>(
+        sql`SELECT count(*)::int c FROM user_projects WHERE user_id = ${user}`,
+      );
+      assert(after[0]!.c === before[0]!.c, "a refused address left a project behind");
+    },
+  );
+
+  await db
+    .execute(
+      sql`DELETE FROM sites WHERE project_id IN (SELECT id FROM user_projects WHERE user_id = ${user})`,
+    )
+    .catch(() => undefined);
+  await db.execute(sql`DELETE FROM user_projects WHERE user_id = ${user}`).catch(() => undefined);
   await db.execute(sql`DELETE FROM sites WHERE project_id = ${project}`).catch(() => undefined);
   await db.execute(sql`DELETE FROM user_projects WHERE id = ${project}`).catch(() => undefined);
   await db.execute(sql`DELETE FROM users WHERE id = ${user}`).catch(() => undefined);
