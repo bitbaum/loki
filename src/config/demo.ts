@@ -103,6 +103,9 @@ export const DEMO_DENIAL_COPY: Record<DemoDenialReason, string> = {
  */
 export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialReason]> = [
   ["/api/studio-review", "content"],
+  // A data site's Publish puts a page on <slug>.orangecat.ch, the studio's
+  // own domain: a shared account must not put words there.
+  ["/api/sites", "content"],
   // — reaches the box ————————————————————————————————————————————————
   ["/api/control", "dispatch"],
   // A real shell on the builder: it IS the box. The demo account never gets one.
