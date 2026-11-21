@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { SITEKIT_VERSION, checkSiteSpec } from "@/lib/sites/version";
+import { SITEKIT_VERSION, checkSiteLook, checkSiteSpec } from "@/lib/sites/version";
 
 let pass = 0;
 let fail = 0;
@@ -93,6 +93,55 @@ const valid = {
 }
 for (const junk of [null, undefined, "site", 42, []]) {
   ok(!checkSiteSpec(junk).ok, `${JSON.stringify(junk) ?? "undefined"} is refused`);
+}
+
+// ------------------------------------------------------- the look (theme + settings)
+const theme = {
+  palette: {
+    surfacePage: "#fbf7f2",
+    surfaceRaised: "#ffffff",
+    fgPrimary: "#2b211a",
+    fgSecondary: "#4a3b2f",
+    fgTertiary: "#5e4b3c",
+    fgMuted: "#6b5646",
+    borderSubtle: "#e8ded3",
+    borderStrong: "#c9b8a6",
+    accent: "#8a3f27",
+    statusPositive: "#2f6b3a",
+    statusWarning: "#8a5a00",
+    statusNegative: "#a3261f",
+  },
+  type: { heading: "fraunces", body: "inter" },
+};
+{
+  const r = checkSiteLook({});
+  ok(
+    r.ok && r.theme === null && typeof r.settings === "object",
+    "no theme and no settings = sitekit's defaults",
+  );
+}
+{
+  const r = checkSiteLook({ theme, settings: { lang: "de-CH" } });
+  ok(
+    r.ok && r.theme !== null,
+    `a readable theme is accepted${r.ok ? "" : `: ${JSON.stringify(r.issues)}`}`,
+  );
+}
+{
+  const faint = structuredClone(theme);
+  faint.palette.fgMuted = "#d9d0c7";
+  const r = checkSiteLook({ theme: faint });
+  ok(
+    !r.ok && r.issues.some((i) => i.path.startsWith("theme.")),
+    "text below WCAG AA is refused under `theme.`",
+  );
+}
+{
+  const r = checkSiteLook({ theme, settings: { lang: 42 } });
+  ok(
+    !r.ok && r.issues.some((i) => i.path === "settings.lang"),
+    "bad settings are refused at their field",
+  );
 }
 
 // ------------------------------------------------------- the version stamp

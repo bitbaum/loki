@@ -21,7 +21,7 @@ import { isUniqueViolation } from "@/lib/api/route-helpers";
 import { readAppsConf, type HostedApp } from "@/lib/register/apps-conf";
 import { sitesBaseDomain } from "@/lib/site-cd";
 import { checkSiteSlug } from "@/lib/sites/address";
-import { SITEKIT_VERSION, checkSiteSpec, type SpecIssue } from "@/lib/sites/version";
+import { SITEKIT_VERSION, checkSiteLook, checkSiteSpec, type SpecIssue } from "@/lib/sites/version";
 import type { DataSiteSummary } from "@/lib/sites/summary";
 
 export type { DataSiteSummary };
@@ -30,6 +30,10 @@ export type CreateSiteInput = {
   slug: string;
   projectId: string;
   spec: unknown;
+  /** A sitekit SiteTheme; omitted = sitekit's default look. */
+  theme?: unknown;
+  /** A sitekit SiteSettings; omitted = `{}`. */
+  settings?: unknown;
   /** The person creating it; null when an agent run does (then pass runId). */
   createdBy: string | null;
   runId?: string | null;
@@ -55,6 +59,8 @@ export async function createSite(
 
   const spec = checkSiteSpec(input.spec);
   if (!spec.ok) return { ok: false, reason: "spec", issues: spec.issues };
+  const look = checkSiteLook(input);
+  if (!look.ok) return { ok: false, reason: "spec", issues: look.issues };
 
   try {
     return await db.transaction(async (tx) => {
@@ -68,6 +74,8 @@ export async function createSite(
           siteId: site.id,
           n: 1,
           spec: spec.spec,
+          theme: look.theme,
+          settings: look.settings,
           sitekitVersion: SITEKIT_VERSION,
           note: input.note ?? "First version",
           createdBy: input.createdBy,
