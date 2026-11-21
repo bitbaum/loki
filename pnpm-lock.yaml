@@ -56,8 +56,8 @@ importers:
         specifier: ^0.2.3
         version: 0.2.3(react@19.3.1)
       '@bitbaum/sitekit':
-        specifier: 0.7.0
-        version: 0.7.0(react@19.3.1)
+        specifier: 0.8.0
+        version: 0.8.0(react@19.3.1)
       '@bitbaum/whenkit':
         specifier: ^0.3.3
         version: 0.3.3(react@19.3.1)
@@ -640,8 +640,8 @@ packages:
       react:
         optional: true
 
-  '@bitbaum/sitekit@0.7.0':
-    resolution: {integrity: sha512-FG1CzAvhR1yXGKPtKbQdpHhK44r2ULClhWY8A5zXf94k/ub/+Mfhyb0lk/vBTdJmROu+sOM6f0xXiEFhmZHkzg==}
+  '@bitbaum/sitekit@0.8.0':
+    resolution: {integrity: sha512-P+8pTlcuMORcFwIKQZPJb+bMZckFYFkundM9VOauhgU4OF+A33Pciwu2bMMMx3ieoOTtxVdwjKi1tFsT519xhA==}
     engines: {node: '>=20'}
     peerDependencies:
       react: '>=18'
@@ -6084,7 +6084,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  '@bitbaum/sitekit@0.7.0(react@19.3.1)':
+  '@bitbaum/sitekit@0.8.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
       zod: 4.6.7
