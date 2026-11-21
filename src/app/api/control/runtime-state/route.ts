@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sanitizeLocalGitState } from "@/lib/in-flight/local-git";
+import { rememberLocalGitState } from "@/lib/in-flight/local-git-store";
 import { sanitizeInventory } from "@/lib/agents/provider-inventory";
 import {
   getProjectState,
@@ -99,6 +101,7 @@ export async function POST(req: NextRequest) {
     runnerVersion?: unknown;
     powerSource?: unknown;
     bootedAt?: unknown;
+    gitState?: unknown;
   };
   try {
     body = await req.json();
@@ -125,6 +128,11 @@ export async function POST(req: NextRequest) {
       console.error("[runtime-state] runner-restart close failed:", err),
     );
   }
+
+  // Work only this machine has (In flight). Held in memory as a heartbeat
+  // report — see lib/in-flight/local-git-store.ts for why it is not stored.
+  const gitState = sanitizeLocalGitState(body.gitState);
+  if (gitState) rememberLocalGitState(userId, gitState);
 
   if (Array.isArray(body.openTabs)) {
     const openTabs = body.openTabs.filter(

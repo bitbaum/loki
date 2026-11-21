@@ -57,7 +57,7 @@ export function composeDispatchPrompt(
    * wears. Rendered by the caller, which holds the live catalogue; this
    * function stays pure.
    */
-  extras: { builtFrom?: string } = {},
+  extras: { builtFrom?: string; pr?: number; branch?: string } = {},
 ): ComposedPrompt {
   const attrs = dossier.detail.attrs;
   const name = dossier.detail.project.name;
@@ -81,6 +81,10 @@ export function composeDispatchPrompt(
     return {
       prompt: `Fix this called-out issue on ${name}.\n\n${signal.label.toUpperCase()}: ${issue}\n\nScope: fix exactly this issue — no unrelated refactors. ${closing}`,
     };
+  }
+
+  if (kind === "fix_main" || kind === "fix_pr" || kind === "rebase_pr" || kind === "push_branch") {
+    return composeInFlightPrompt(kind, name, extras, closing);
   }
 
   if (kind === "kickoff") {
@@ -167,5 +171,38 @@ export function composeDispatchPrompt(
   if (timedOut.length === 0) return { error: "No timed-out runs to diagnose." };
   return {
     prompt: `Diagnose why dispatched agent runs for ${name} keep timing out instead of finishing:\n\n${timedOut.join("\n")}\n\nInvestigate the workspace state (does the checkout exist and build? are handoffs being written? is the agent stalling on a prompt?), identify the most likely root cause, and fix what you can. ${closing}`,
+  };
+}
+
+/**
+ * In flight's unblockers. Each names ONE change by number or branch — never
+ * free text from the page — and tells the agent to read the failure itself,
+ * because the check's own log is the evidence, not our one-line summary of it.
+ */
+function composeInFlightPrompt(
+  kind: "fix_main" | "fix_pr" | "rebase_pr" | "push_branch",
+  name: string,
+  extras: { pr?: number; branch?: string },
+  closing: string,
+): ComposedPrompt {
+  if (kind === "fix_main") {
+    return {
+      prompt: `Several open pull requests on ${name} fail their check. That is usually ONE cause: the default branch itself is red, or the check broke.\n\nFind the shared cause: run the repository's verify on the default branch, then read the failure log of two of the failing pull requests. Fix the cause once, on its own branch and pull request. Do not touch the failing pull requests themselves — once the cause is fixed they are re-checked. ${closing}`,
+    };
+  }
+  if (kind === "push_branch") {
+    if (!extras.branch) return { error: "Name the branch to push." };
+    return {
+      prompt: `The branch \`${extras.branch}\` of ${name} has commits that exist only on this computer.\n\nLook at what it contains. If it is real work: rebase it on the default branch, run verify, push it and open a pull request that says what it does. If it is an abandoned experiment, say so and push nothing. Never force-push a branch someone else may hold. ${closing}`,
+    };
+  }
+  if (!extras.pr) return { error: "Name the pull request." };
+  if (kind === "rebase_pr") {
+    return {
+      prompt: `Pull request #${extras.pr} on ${name} conflicts with the default branch.\n\nCheck out its branch, bring it up to date with the default branch, resolve the conflicts keeping the intent of both sides, run verify, and push. If the change has been made obsolete by what landed, close the pull request with a comment that says why. ${closing}`,
+    };
+  }
+  return {
+    prompt: `Pull request #${extras.pr} on ${name} failed its check.\n\nRead the check's failure log first (\`gh pr checks ${extras.pr}\` and the commit statuses on its head). Decide whether the change is wrong or the default branch moved under it. Fix exactly that on the pull request's own branch, run verify, and push. If the change is no longer wanted, close it with a comment that says why. ${closing}`,
   };
 }

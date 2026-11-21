@@ -34,7 +34,7 @@ import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { registerProjectSiteCd } from "@/lib/site-cd-register";
 import { injectPrompt } from "@/lib/inject-core";
 import { HEALTH_SIGNAL_BASE } from "@/components/projects/project-detail-types";
-import { PROJECT_DISPATCH_KINDS } from "@/lib/project-dispatch";
+import { PROJECT_DISPATCH_KINDS, SAFE_BRANCH } from "@/lib/project-dispatch";
 import { composeDispatchPrompt } from "@/lib/project-dispatch-prompt";
 import { providerChoiceFor } from "@/lib/provider-choice";
 import { routeAroundSpent, type RerouteWhy } from "@/lib/provider-switch";
@@ -467,6 +467,9 @@ export const DispatchBody = z.object({
   kind: z.enum(PROJECT_DISPATCH_KINDS),
   /** Required for fix_signal: which attention attr to fix. */
   signalKey: z.enum(HEALTH_SIGNAL_BASE.map((s) => s.key) as [string, ...string[]]).optional(),
+  /** In flight kinds: which pull request / branch the run is about. */
+  pr: z.number().int().positive().max(10_000_000).optional(),
+  branch: z.string().regex(SAFE_BRANCH).optional(),
 });
 
 export async function dispatchStep(
@@ -508,6 +511,8 @@ export async function dispatchStep(
       : null;
   const composed = composeDispatchPrompt(input.kind, input.signalKey, dossier, {
     builtFrom: kit?.applies ? renderKickoffKitBlocks(kit.plan, kit) : undefined,
+    pr: input.pr,
+    branch: input.branch,
   });
   if (composed.error) return json({ error: composed.error }, 409);
 

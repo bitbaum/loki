@@ -9947,3 +9947,116 @@
     }
   }
 }
+
+/* In flight (/in-flight): every change between written and live, in six lanes
+   ordered the way a change travels. Tones reuse the status tokens; the "you"
+   lane borrows the accent, because it is the only lane the reader acts on. */
+@layer components {
+  .ui-inflight-summary {
+    @apply flex flex-col gap-2 rounded-xl border border-border-subtle bg-surface-base px-4 py-4 sm:px-5;
+  }
+  .ui-inflight-sentence {
+    @apply text-base leading-relaxed text-text-secondary sm:text-lg;
+  }
+  .ui-inflight-sentence b {
+    @apply font-semibold tabular-nums text-text-primary;
+  }
+  .ui-inflight-sentence b.ui-inflight-bad {
+    color: var(--status-negative);
+  }
+  .ui-inflight-sentence b.ui-inflight-warn {
+    color: var(--status-warning);
+  }
+  .ui-inflight-sentence b.ui-inflight-you {
+    color: var(--accent-text);
+  }
+  .ui-inflight-next {
+    @apply flex flex-col gap-1 rounded-xl border px-4 py-4 sm:px-5;
+    border-color: color-mix(in oklch, var(--accent-primary) 35%, transparent);
+    background-color: var(--accent-muted);
+  }
+  .ui-inflight-insights {
+    @apply grid gap-2 sm:grid-cols-2;
+  }
+  .ui-inflight-insight {
+    @apply flex flex-col gap-1 rounded-xl border border-border-subtle bg-surface-base px-4 py-3;
+  }
+  .ui-inflight-count {
+    @apply ml-1 tabular-nums text-text-muted;
+  }
+  .ui-inflight-lanes {
+    @apply grid gap-2 md:grid-cols-3 xl:grid-cols-6;
+  }
+  .ui-inflight-lane {
+    @apply flex min-w-0 flex-col rounded-xl border border-border-subtle bg-surface-base md:max-h-[34rem];
+  }
+  .ui-inflight-lane-on {
+    @apply border-border-interactive;
+  }
+  .ui-inflight-lane-head {
+    @apply flex flex-col gap-1 border-b border-border-subtle px-3 py-3;
+  }
+  .ui-inflight-lane-count {
+    @apply text-xl font-semibold tabular-nums text-text-primary;
+  }
+  .ui-inflight-tone-failed {
+    color: var(--status-negative);
+  }
+  .ui-inflight-tone-local,
+  .ui-inflight-tone-merged {
+    color: var(--status-warning);
+  }
+  .ui-inflight-tone-you {
+    color: var(--accent-text);
+  }
+  .ui-inflight-owner-agent {
+    color: var(--status-warning);
+    border-color: color-mix(in oklch, var(--status-warning) 35%, transparent);
+  }
+  .ui-inflight-owner-robot {
+    @apply border-border-default text-text-tertiary;
+  }
+  .ui-inflight-owner-you {
+    color: var(--accent-text);
+    border-color: color-mix(in oklch, var(--accent-primary) 35%, transparent);
+  }
+  .ui-inflight-cards {
+    @apply flex flex-col gap-1.5 overflow-y-auto p-2;
+  }
+  .ui-inflight-card {
+    @apply flex min-h-11 w-full flex-col gap-0.5 rounded-lg border border-transparent bg-surface-raised px-2.5 py-2 text-left transition-colors hover:border-border-default focus-visible:border-border-interactive;
+  }
+  .ui-inflight-card-title {
+    @apply line-clamp-2 text-sm text-text-primary;
+  }
+  .ui-inflight-machines {
+    @apply grid gap-2 sm:grid-cols-2 lg:grid-cols-4;
+  }
+  .ui-inflight-machine {
+    @apply flex min-w-0 flex-col gap-1 rounded-xl border border-border-subtle bg-surface-base px-3 py-3;
+  }
+  .ui-inflight-path {
+    @apply flex flex-wrap gap-1;
+  }
+  .ui-inflight-path > li {
+    @apply rounded-md px-2 py-0.5 text-xs font-medium;
+  }
+  .ui-inflight-step {
+    @apply bg-surface-overlay text-text-muted;
+  }
+  .ui-inflight-step-done {
+    color: var(--status-positive);
+    background-color: var(--status-positive-subtle);
+  }
+  .ui-inflight-step-next {
+    color: var(--accent-text);
+    background-color: var(--accent-muted);
+  }
+  .ui-inflight-step-stuck {
+    color: var(--status-negative);
+    background-color: var(--status-negative-subtle);
+  }
+  .ui-inflight-glossary {
+    @apply rounded-xl border border-border-subtle bg-surface-base px-4 py-3;
+  }
+}

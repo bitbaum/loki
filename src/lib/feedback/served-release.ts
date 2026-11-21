@@ -133,10 +133,25 @@ export async function fetchServedRelease(
   liveUrl: string | null | undefined,
   deps: { fetchImpl?: FetchLike; lookup?: LookupLike } = {},
 ): Promise<ServedRelease | null> {
+  const got = await fetchSiteJson(liveUrl, RELEASE_RECEIPT_PATH, deps);
+  return got ? parseServedRelease(got.body, got.url) : null;
+}
+
+/**
+ * GET a small JSON document from a project's own public site, under the guard
+ * above. Shared by every reader of "what does this site say about itself"
+ * (the release receipt here, the health commit in lib/in-flight/live.ts) so
+ * there is one SSRF boundary, not one per caller. Never throws.
+ */
+export async function fetchSiteJson(
+  liveUrl: string | null | undefined,
+  path: string,
+  deps: { fetchImpl?: FetchLike; lookup?: LookupLike } = {},
+): Promise<{ body: unknown; url: string } | null> {
   const site = liveUrl ? normalizeWebsite(liveUrl) : null;
   if (!site) return null;
   try {
-    const url = new URL(RELEASE_RECEIPT_PATH, new URL(site).origin);
+    const url = new URL(path, new URL(site).origin);
     if (url.protocol !== "https:") return null;
     const answers = await (deps.lookup ?? defaultLookup)(url.hostname);
     if (!answers.length || answers.some((a) => isPrivateAddress(a.address))) return null;
@@ -149,7 +164,7 @@ export async function fetchServedRelease(
     if (!res.ok) return null;
     const text = await res.text();
     if (text.length > RECEIPT_MAX_BYTES) return null;
-    return parseServedRelease(JSON.parse(text), url.href);
+    return { body: JSON.parse(text), url: url.href };
   } catch {
     return null;
   }

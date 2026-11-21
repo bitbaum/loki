@@ -1,4 +1,5 @@
 import {
+  Route,
   House,
   Sun,
   Users,
@@ -66,6 +67,16 @@ export const NAV = {
     description: "What to do next, across every front — pick one and Loki starts on it",
     href: "/suggestions",
     icon: Lightbulb,
+    active: true,
+    mobile: false,
+  },
+  inFlight: {
+    id: "in-flight",
+    label: "In flight",
+    description:
+      "Every change between written and live — laptop, check, merge, site — and whose move it is",
+    href: "/in-flight",
+    icon: Route,
     active: true,
     mobile: false,
   },
@@ -458,7 +469,9 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     label: "Across your projects",
     question: "What is every project doing, and what do I tell the agents?",
     foldedByDefault: true,
-    items: [NAV.terminal, NAV.missions, NAV.activity, NAV.prompts],
+    // In flight first: it is this group's question answered in one screen —
+    // every change between written and live, and whose move it is.
+    items: [NAV.inFlight, NAV.terminal, NAV.missions, NAV.activity, NAV.prompts],
   },
   {
     id: "hood",
