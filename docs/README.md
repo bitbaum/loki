@@ -9,4 +9,5 @@ not when you merely touch one. The rule, and how to date a single fact, is in
 fact". Read it there; it is not copied here.
 
 Server facts (size, location, IP, what runs where) live in one place:
-[infrastructure/servers.md](infrastructure/servers.md).
+the "Box layout" section of
+[infrastructure/hetzner-migration.md](infrastructure/hetzner-migration.md).
