@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, MonitorSmartphone } from "lucide-react";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
+import { AGENT_SWITCH_COPY } from "@/config/terminal-copy";
 import { deriveExecutorHonestyLabel } from "@/lib/executor-honesty";
 import { useFetch } from "@/hooks/use-fetch";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
@@ -127,11 +128,35 @@ function terminalHonesty(input: {
   const channelOnline =
     source === "machine" ? presence.builderPresence?.local : presence.builderPresence?.cloud;
   const runnerConnected = channelOnline ?? tabs.length > 0;
+  // This account's own private builder is off; the fleet's runner may well be
+  // up, and "Cloud runner offline" said otherwise (lib/cloud-builder-scope).
+  if (source === "cloud" && !runnerConnected && presence.cloudScope === "private") {
+    return {
+      kind: "needs-builder",
+      label: EXECUTOR_COPY.builder.ownCloudOffline,
+      title: EXECUTOR_COPY.terminal.cloudPrivateOfflineHint,
+    };
+  }
   return deriveExecutorHonestyLabel(
     source === "machine"
       ? { runnerConnected, runtimeAvailable: false, scope: "machine" }
       : { runnerConnected, runtimeAvailable: local || presence.runtimeAvailable, scope: "cloud" },
   );
+}
+
+/** Why this session's agent cannot be switched, or null when it can. */
+function agentSwitchBlocked(tab: string | null, dir: string | null | undefined): string | null {
+  if (!tab) return AGENT_SWITCH_COPY.noSession;
+  return dir ? null : AGENT_SWITCH_COPY.noProject;
+}
+
+/**
+ * "What's going on?" is a chip above the session box. The ⋮ sheet offers it
+ * only while that chip is not on screen (raw terminal with the keys deck or
+ * full screen up), so one screen never asks the same question twice.
+ */
+function explainChipHidden(hasSession: boolean, view: string, boxCovered: boolean): boolean {
+  return hasSession && view === "terminal" && boxCovered;
 }
 
 const channelFor = (source: TerminalSource): BuilderChannel =>
@@ -151,7 +176,13 @@ function emptyStateHint(input: {
 }): string {
   const copy = COPY[input.source === "machine" ? "machine" : "cloud"];
   if (!input.offline) return input.tabHint ?? copy.emptyHint;
-  if (input.source !== "machine") return copy.offlineHint;
+  if (input.source !== "machine") {
+    // Whose builder is off: this account's own, or none it can see at all.
+    if (input.presence.cloudScope === "private")
+      return EXECUTOR_COPY.terminal.cloudPrivateOfflineHint;
+    if (input.presence.cloudScope === "none") return EXECUTOR_COPY.terminal.cloudNotYoursHint;
+    return copy.offlineHint;
+  }
   const cloud = cloudBuilderState(
     input.presence.cloudBuilderAllowed,
     input.presence.builderPresence,
@@ -503,11 +534,7 @@ export function TerminalSurface({
     dir: tabContext?.dir ?? null,
     activeAgentId,
   });
-  const agentSwitchDisabledReason = !activeTab
-    ? "Open a session first — switching swaps the CLI running in a tab."
-    : !tabContext?.dir
-      ? "This session has no project folder, so its agent cannot be changed."
-      : null;
+  const agentSwitchDisabledReason = agentSwitchBlocked(activeTab, tabContext?.dir);
   const news = useSessionStatuses(activeTab);
   const stripTabs = useMemo(
     () => buildStripTabs(tabs, context, activeTab, ta.aliases, ta.layout, news.statuses),
@@ -542,8 +569,10 @@ export function TerminalSurface({
     activeProject: tabContext?.projectName ?? fleetProject,
     channel,
     openTabs: tabs,
+    currentTab: activeTab,
     select: setUserSelection,
   });
+  const explainInMore = explainChipHidden(!!(projectKey && activeTab), view, keysOpen || immersive);
   const mobileHeader = (
     <TerminalMobileHeader
       title={headerTitle}
@@ -555,6 +584,7 @@ export function TerminalSurface({
       backHref={fleetSurfaceHref("control", projectKey ?? fleetProject)}
       onOpenSheet={() => setSheetOpen(true)}
       onOpenMore={() => setMoreOpen(true)}
+      moreHasExplain={explainInMore}
       view={view}
       onViewChange={activeTab && chatAvailable ? termView.setView : undefined}
     />
@@ -624,11 +654,12 @@ export function TerminalSurface({
       onSwitchAgent={(id) => void ta.switchAgent(id)}
       switchingAgent={ta.switchingAgent}
       agentSwitchDisabledReason={agentSwitchDisabledReason}
+      machineOffline={presence.builderPresence?.local === false}
     />
   ) : moreOpen ? (
     <TerminalMoreSheet
       onClose={() => setMoreOpen(false)}
-      onExplain={projectKey && activeTab ? explainer.ask : undefined}
+      onExplain={explainInMore ? explainer.ask : undefined}
       immersive={immersive}
       onToggleImmersive={onToggleImmersive}
       font={font}
@@ -721,8 +752,16 @@ export function TerminalSurface({
         const runsOn = TERMINAL_SOURCES.filter((s) => sources.includes(s.id));
         return (
           <div className="ui-term-nothing-open">
+            {/* The fact first. The heading was "Pick up where you left off"
+                over rows of project names, and the owner, looking at it after
+                a restart had ended every session, could not tell whether
+                anything was running (2026-11-11). */}
+            <p className="ui-page-subtitle mb-0" role="status">
+              Nothing is running right now. No agent is working on{" "}
+              {source === "machine" ? "your computer" : "the cloud builder"}.
+            </p>
             <SectionHeading
-              title="Pick up where you left off"
+              title="Start one where you left off"
               right={
                 runsOn.length > 1 ? (
                   <ChoiceMenu

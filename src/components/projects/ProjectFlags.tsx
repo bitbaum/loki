@@ -8,6 +8,8 @@ import { setAttr, removeAttr } from "@/lib/api/attrs";
 import { timeAgo } from "@/lib/dates";
 import type { AttrProvenance } from "@/lib/project-signals";
 import { signalHasExpired, signalIsLive } from "@/lib/project-signals";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 /**
  * Raise, read and clear a project's flags — the half of the lifecycle that
@@ -82,10 +84,8 @@ export function ProjectFlags({
         Flags
       </h2>
       <p className="mt-1 text-sm text-text-secondary">
-        A flag is a note someone wrote — an agent or you. Nothing here scans the project. One you
-        confirm here sorts to the top of Projects and costs a health point. A note imported from an
-        old snapshot, or one that restates a retired fact, stays on the page and does neither —
-        clear it, or rewrite it if it is still true.
+        A flag is a note someone wrote — you or an agent; nothing scans the project. Mark a problem
+        you know about: it sorts to the top of Projects and takes a point off its setup score.
       </p>
 
       <div className="mt-4 divide-y divide-border-subtle border-y border-border-subtle">
@@ -127,13 +127,15 @@ export function ProjectFlags({
 
               {isEditing ? (
                 <div className="mt-2 space-y-2">
-                  <textarea
+                  <DictationField
                     autoFocus
                     rows={3}
                     value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
+                    onValueChange={setDraft}
+                    ariaLabel={`${cfg.label}: what is wrong`}
                     placeholder={`What is wrong? e.g. ${cfg.label.toLowerCase()} on the checkout page`}
-                    className="ui-textarea w-full text-sm"
+                    className="w-full"
+                    voice={LOKI_VOICE}
                   />
                   <div className="flex flex-wrap gap-2">
                     <button

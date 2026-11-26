@@ -17,6 +17,7 @@
  * Loaded ONLY by the box-runner (LOKI_BOX_PREPARE=true), via dynamic import
  * from pty-runtime — keeps git out of the desktop Electron bundle.
  */
+import { runBranchName } from "@/lib/run-branches";
 import fs from "fs";
 import path from "path";
 import { execFileSync } from "child_process";
@@ -73,7 +74,7 @@ function scrubRemoteUrl(boxDir: string): void {
   }
 }
 
-function syncExistingClone(boxDir: string, token: string | null): void {
+function syncExistingClone(boxDir: string, token: string | null, pull: boolean): void {
   if (!fs.existsSync(path.join(boxDir, ".git"))) return;
   scrubRemoteUrl(boxDir);
   const auth = authArgs(token);
@@ -82,6 +83,7 @@ function syncExistingClone(boxDir: string, token: string | null): void {
       stdio: "inherit",
       timeout: 120_000,
     });
+    if (!pull) return;
     execFileSync("git", [...auth, "-C", boxDir, "pull", "--ff-only"], {
       stdio: "inherit",
       timeout: 120_000,
@@ -98,6 +100,14 @@ export async function ensureBoxWorkspace(
   tab: string,
   requestedDir: string,
   source: WorkspaceSource | null,
+  /**
+   * `pull: false` for a lane: the checkout is the one the project's own
+   * session may be working in right now, and `git pull --ff-only` would move
+   * its files underneath it (a run branch tracks origin's default, so it
+   * fast-forwards). A lane only needs the fetch: its worktree starts from the
+   * remote default branch (worktree-workspace laneBaseRef).
+   */
+  opts: { pull?: boolean } = {},
 ): Promise<string> {
   if (requestedDir && fs.existsSync(requestedDir)) {
     ensureClaudeReady(requestedDir);
@@ -106,7 +116,7 @@ export async function ensureBoxWorkspace(
 
   const boxDir = path.join(DEV_ROOT, sanitizeKey(tab));
   if (fs.existsSync(boxDir)) {
-    syncExistingClone(boxDir, source?.token ?? null);
+    syncExistingClone(boxDir, source?.token ?? null, opts.pull !== false);
     ensureClaudeReady(boxDir);
     return boxDir;
   }
@@ -145,13 +155,8 @@ export async function ensureBoxWorkspace(
   return boxDir;
 }
 
-/** The branch a run works on: one per run, named so it is obviously Loki's. */
-export function runBranchName(runId: string): string {
-  return `loki/run-${runId
-    .replace(/[^0-9a-zA-Z]/g, "")
-    .slice(0, 8)
-    .toLowerCase()}`;
-}
+/** The branch a run works on (lib/run-branches is the one place it is named). */
+export { runBranchName };
 
 function defaultRemoteBranch(dir: string): string {
   try {

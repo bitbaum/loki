@@ -139,13 +139,17 @@ jobs:
           pnpm run build
           pnpm -C bridge run build
 
-      - name: Stage verified public package receipt
+      - name: Resolve release receipt visibility
+        id: receipt_scope
         env:
           GH_TOKEN: ${{ github.token }}
+        run: bash scripts/hetzner/receipt-visibility.sh auto "$GITHUB_REPOSITORY"
+
+      - name: Stage verified public package receipt
         run: |
           set -euo pipefail
-          # Public scope is observed from GitHub, never inferred from a hostname.
-          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = false
+          # The resolver accepts only GitHub's matching, typed repository metadata.
+          test "${{ steps.receipt_scope.outputs.public }}" = true
           producer="$RUNNER_TEMP/fleet-receipt-producer"
           git init --quiet "$producer"
           git -C "$producer" remote add origin https://github.com/bitbaum/fleet.git

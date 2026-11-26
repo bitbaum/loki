@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Target, Check, X, Loader2 } from "lucide-react";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 /**
  * Goal-mode editor: set a project's Definition of Done (the bar the cross-model
@@ -85,14 +87,15 @@ export function GoalEditor({
         <Target className="h-3 w-3" /> Definition of done — one turn&apos;s bar, checkable from the
         handoff alone
       </dt>
-      <textarea
-        className="ui-input w-full"
+      <DictationField
+        className="w-full"
         rows={2}
         value={dod}
-        onChange={(e) => setDod(e.target.value)}
+        onValueChange={setDod}
         placeholder="e.g. `npm run verify` passes, with its real output in the handoff; work committed and pushed"
         maxLength={300}
-        aria-label="Definition of done"
+        ariaLabel="Definition of done"
+        voice={LOKI_VOICE}
       />
       <div className="flex items-center gap-2">
         <label className="text-xs font-medium text-text-muted">Stop after</label>

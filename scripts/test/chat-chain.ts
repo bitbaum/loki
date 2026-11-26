@@ -10,6 +10,7 @@
  *
  * Run: npm run test:chat-chain
  */
+import { readFileSync } from "node:fs";
 import {
   CHAT_CHAIN,
   usableChatChain,
@@ -47,8 +48,13 @@ function withEnv(vars: Record<string, string | undefined>, fn: () => void): void
   }
 }
 
-const KEYS = { GROQ_API_KEY: undefined, OPENROUTER_API_KEY: undefined } as const;
-const NO_OVERRIDES = { LOKI_GROQ_MODELS: undefined, LOKI_OPENROUTER_MODELS: undefined } as const;
+// Every key and model override the chain reads, from the chain itself: a list
+// written by hand missed GEMINI_API_KEY once Gemini joined the chain, so a
+// machine that held one failed "unkeyed provider leaked into the chain".
+const unset = (names: (string | undefined)[]): Record<string, undefined> =>
+  Object.fromEntries(names.filter((k): k is string => !!k).map((k) => [k, undefined]));
+const KEYS = unset(CHAT_CHAIN.map((p) => p.keyEnv));
+const NO_OVERRIDES = unset(CHAT_CHAIN.map((p) => p.modelsEnv));
 const groq = CHAT_CHAIN.find((p) => p.id === "groq") as ChatProvider;
 const openrouter = CHAT_CHAIN.find((p) => p.id === "openrouter") as ChatProvider;
 
@@ -175,3 +181,17 @@ check("an unknown model with NO usable chain yields nothing to call", () => {
 });
 
 console.log(`\n${passed} passed`);
+
+// The platform's Gemini key spent with no cap on 2026-11-12. Loki has no cap
+// that refuses a call, so Google is not in its chain, and the platform key is
+// not copied to the builder or to the gateway.
+{
+  if (CHAT_CHAIN.some((p) => p.id === "google")) throw new Error("google is in Loki's chain");
+  const install = readFileSync("scripts/hetzner/install-builder-agents.sh", "utf8");
+  if (/\/opt\/orangecat\/app\/\.env/.test(install))
+    throw new Error("the builder copies OrangeCat's key");
+  const gateway = readFileSync(".github/workflows/openclaw-media.yml", "utf8");
+  if (/\/opt\/orangecat\/app\/\.env/.test(gateway))
+    throw new Error("the gateway copies OrangeCat's key");
+  console.log("✓ no uncapped platform Gemini key in Loki, the builder or the gateway");
+}

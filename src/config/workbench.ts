@@ -34,8 +34,8 @@ export type WorkbenchPane = {
 export const WORKBENCH_PANES: Record<WorkbenchPaneId, WorkbenchPane> = {
   session: {
     id: "session",
-    label: "The robot",
-    description: "Say what to change; the agent at work",
+    label: "The agent",
+    description: "Tell the agent what to change",
     icon: SquareTerminal,
     pageHref: (p) => fleetSurfaceHref("terminal", p.workspaceKey),
   },

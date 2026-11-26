@@ -13,13 +13,17 @@
  * live workspace has no agent; inject fails loudly and the cloud dispatches a
  * cold start instead. There is no zellij path to fall back to.
  */
+import fs from "fs";
 import { executor } from "@/lib/agent-execution";
 import { isShellTab } from "@/lib/shell-session";
+import { agentLimitRefusal } from "@/lib/agent-session-limit";
+import { agentIdleCloseMs, idleSessionsToClose } from "@/lib/idle-sessions";
 import { provisionAgentWorkspace } from "@/lib/agent-execution/launch";
 import type { AgentOption } from "@/lib/agent-registry";
 import { missingAgentReason } from "@/lib/agents/launch-check";
 import { ensureGrokWorkspaceTrusted } from "./grok-prep";
 import { fetchWorkspaceSource, repoTokenEnv } from "./workspace-source";
+import { baseProjectKey } from "@/lib/run-tab";
 import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
 import { EXIT_SETTLE_MS, forgetTab, rememberTab } from "./tab-memory";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
@@ -89,6 +93,11 @@ export async function launchAgentPty(
     presence === "cloud" || presence === "local" ? presence : null,
   );
   if (missing) throw new Error(missing);
+  // The cloud builder runs a limited number of agents at once (27 open took
+  // every site down). Checked here because every way in ends here: a launch,
+  // a dispatch, a switch, and the tabs brought back after a restart.
+  const full = agentLimitRefusal({ channel: presence, tab, openTabs: listPtyTabs() });
+  if (full) throw new Error(full);
   let effectiveDir = dir;
   // Box-runner: the dispatch's dir is the LAPTOP path and won't exist here.
   // Resolve a box-local workspace (clone-on-demand + pre-trust for claude)
@@ -102,7 +111,9 @@ export async function launchAgentPty(
       const { ensureBoxWorkspace, startRunBranch } = await import(
         "@/lib/agent-execution/box-workspace"
       );
-      const source = await fetchWorkspaceSource(tab);
+      // The PROJECT's repository and token: a parallel run's tab
+      // ("<project>~<run>") names no project of its own.
+      const source = await fetchWorkspaceSource(baseProjectKey(tab));
       runEnv = repoTokenEnv(source);
       effectiveDir = await ensureBoxWorkspace(tab, dir, source);
       if (opts.runId) {
@@ -110,8 +121,14 @@ export async function launchAgentPty(
         if (branch) console.log(`[box-prepare] ${tab}: run ${opts.runId} starts on ${branch}`);
       }
     } catch (e) {
-      console.error(`[box-prepare] ${tab}: ${e instanceof Error ? e.message : String(e)}`);
-      // Fall through with the requested dir; provision will surface the failure.
+      const reason = e instanceof Error ? e.message : String(e);
+      console.error(`[box-prepare] ${tab}: ${reason}`);
+      // A directory that is not on this builder is another machine's path.
+      // Handing it on used to end as "Sandbox cwd does not exist:
+      // /home/g/dev/<project>", which names the laptop and hides the cause.
+      if (!effectiveDir || !fs.existsSync(effectiveDir)) {
+        throw new Error(`no checkout of "${baseProjectKey(tab)}" on this builder: ${reason}`);
+      }
     }
   }
   // Unattended-launch prep for claude on EVERY runner (not just the box):
@@ -366,6 +383,11 @@ export function capacityFailureFromScreen(
   prompt?: string,
 ): string | null {
   const echoed = prompt ? normalizeScreenText(prompt) : "";
+  // A TUI redraw often drops the spaces of an echoed line (cursor moves stand
+  // in for them), so compare without whitespace too: "ratelimiterresets" is
+  // still our own brief, not the agent's answer (2026-11-12).
+  const compact = (t: string) => t.replace(/[\s│┃|>]+/g, "");
+  const echoedCompact = compact(echoed);
   const said = screen
     .replace(ANSI_RE, "")
     .split(/\r?\n|\r/)
@@ -373,7 +395,8 @@ export function capacityFailureFromScreen(
     // Box-drawing borders and the composer's "> " marker wrap an echoed prompt.
     .map((line) => line.replace(/^[\s>│┃|]+|[\s│┃|]+$/g, ""))
     .filter((line) => line && looksLikeAgentCapacityIssue(line))
-    .filter((line) => !(echoed && echoed.includes(line)));
+    .filter((line) => !(echoed && echoed.includes(line)))
+    .filter((line) => !(echoedCompact && echoedCompact.includes(compact(line))));
   if (!said.length) return null;
   return `${agent} cannot generate because its usage limit is exhausted. Switch this project to a provider with available capacity, then Retry.`;
 }
@@ -428,6 +451,32 @@ export async function terminatePty(tab: string): Promise<void> {
   forgetTab(tab);
   await executor.terminate(runnerWorkspaceId(tab));
   agentByTab.delete(tab.toLowerCase());
+}
+
+/**
+ * Close agent sessions on the cloud builder that nobody has touched for hours
+ * (lib/idle-sessions). Returns the tabs it closed. Closed like a person closing
+ * them: forgotten, so a restart does not bring them back.
+ */
+export async function closeIdleSessions(now = Date.now()): Promise<string[]> {
+  const prefix = "runner:";
+  const sessions = executor
+    .list()
+    .filter((h) => h.status !== "exited" && h.id.startsWith(prefix))
+    .map((h) => ({ tab: h.id.slice(prefix.length), lastActivityAt: h.lastActivityAt }));
+  const tabs = idleSessionsToClose({
+    channel: (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? "local").trim(),
+    now,
+    sessions,
+    maxIdleMs: agentIdleCloseMs(),
+  });
+  for (const tab of tabs) {
+    console.log(`[idle-close] ${tab}: no input or output for hours; closing to free memory`);
+    await terminatePty(tab).catch((e) =>
+      console.warn(`[idle-close] ${tab}: ${e instanceof Error ? e.message : String(e)}`),
+    );
+  }
+  return tabs;
 }
 
 /** Tabs currently backed by a live owned PTY (for the heartbeat's open-tabs). */

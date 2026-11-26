@@ -44,6 +44,7 @@ import {
   createOrchestrationRun,
   closeRunUndelivered,
   isProjectBusy,
+  mergeRunPayload,
   stampRunDelivered,
   stampRunCommandId,
 } from "@/db/queries/orchestration-runs";
@@ -53,12 +54,23 @@ import { getProjectState, persistProjectRuntimeIfNewer } from "@/db/queries/proj
 import { deriveProjectStateKey, projectStateDescription } from "@/lib/control-states";
 import { logDebug } from "@/db/queries/debug-logs";
 import { promptFingerprint, recordControlAuditEvent } from "@/db/queries/control-audit-events";
-import { enqueueHostedDispatchCommand } from "@/db/queries/pending-commands";
+import { enqueueHostedDispatchCommand, findQueueBlockers } from "@/db/queries/pending-commands";
 import { isHostedBuilderPref } from "@/lib/constants/statuses";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
+import { queuedBehindSentence, rerouteNotice } from "@/lib/dispatch-status";
+import { builderHoldsNewWork } from "@/lib/builder-presence";
+import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
+import { BUILDER_UPDATING_SENTENCE } from "@/lib/runner-update-hold";
 import { assembleInjectPrompt } from "@/lib/inject-prompt";
 import { getOpenEscalationBlock } from "@/db/queries/run-escalations";
+import { sessionOpenUrl } from "@/lib/dispatch-card";
 import { findInjectProject } from "@/lib/inject-project";
+import {
+  agentAvoidingSpent,
+  agentRerouteSentence,
+  type AgentReroute,
+} from "@/lib/dispatch-agent-route";
+import type { DispatchSession, WhenBusy } from "@/lib/orchestration/busy-placement";
 
 type ResolvedAdapter = (typeof ORCHESTRATION_ADAPTER_IDS)[number];
 
@@ -102,6 +114,20 @@ export type InjectParams = {
    *  A prompt carrying them is always queued for a runner — typing it straight
    *  into a live PTY would leave the placeholders unresolved. */
   attachments?: AgentImage[];
+  /**
+   * What to do when the project already has a run open. Default "queue": the
+   * message waits its turn behind that run, in the project's own session.
+   * "lane" asks for a parallel run in its own worktree when one is free
+   * (LOKI_PARALLEL_DISPATCH), for work that stands apart from the open run.
+   * See orchestration/busy-placement.ts.
+   */
+  whenBusy?: WhenBusy;
+  /**
+   * "fresh": a new session in its own worktree for this one prompt, closed
+   * when it reports. Never typed into the project's shared session; refused
+   * when it cannot have a lane of its own. Default: the shared session.
+   */
+  session?: DispatchSession;
 };
 
 export type InjectResult = { status: number; body: Record<string, unknown> };
@@ -191,8 +217,10 @@ async function buildLocalPrompt(args: {
   promptKey?: string;
   customPrompt?: string;
   eventAdapter: ResolvedAdapter;
+  /** A fresh one-off: none of the shared session's notes or recovery state. */
+  oneOff?: boolean;
 }): Promise<BuiltPrompt | InjectResult> {
-  const { userId, canonical, effectiveTab, promptKey, customPrompt, eventAdapter } = args;
+  const { userId, canonical, effectiveTab, promptKey, customPrompt, eventAdapter, oneOff } = args;
   const { readPrompts, readPromptMeta } = await import("@/lib/agent-config");
 
   // Broad intents can use the project roadmap. Explicit user tasks are kept
@@ -200,8 +228,9 @@ async function buildLocalPrompt(args: {
   const [projectContext, escalationBlock] = await Promise.all([
     customPrompt ? Promise.resolve(null) : getProjectContext(userId, canonical).catch(() => null),
     // Open escalation ladder — the last failure fed back to the agent with a
-    // rung-specific instruction. Mirrors assembleInjectPrompt.
-    getOpenEscalationBlock(userId, canonical).catch(() => ""),
+    // rung-specific instruction. Mirrors assembleInjectPrompt, and like it
+    // leaves a fresh one-off out.
+    oneOff ? Promise.resolve("") : getOpenEscalationBlock(userId, canonical).catch(() => ""),
   ]);
   const contextBlock = renderProjectContextBlock(projectContext ?? undefined);
   const withContext = (body: string) =>
@@ -239,7 +268,12 @@ async function buildLocalPrompt(args: {
     ((b: string) => b);
   const meta = readPromptMeta().find((m) => m.key === promptKey);
   return {
-    prompt: withContext(enrichPrompt(base, effectiveTab, projectStateDescription(stateKey))),
+    // The enrichment is the SHARED session's: its last handoff and an
+    // instruction to update its file. A fresh one-off gets neither; the lane
+    // gives it its own file (lane-prompt promptForOneOff).
+    prompt: withContext(
+      oneOff ? base : enrichPrompt(base, effectiveTab, projectStateDescription(stateKey)),
+    ),
     promptLabel: meta ? `${meta.icon} ${meta.label}` : promptKey,
   };
 }
@@ -255,6 +289,7 @@ async function buildRemotePrompt(args: {
   customPrompt?: string;
   eventModel?: string;
   liveUrl?: string | null;
+  oneOff?: boolean;
 }): Promise<BuiltPrompt | InjectResult> {
   const assembled = await assembleInjectPrompt({
     userId: args.userId,
@@ -266,6 +301,7 @@ async function buildRemotePrompt(args: {
     customPrompt: args.customPrompt,
     model: args.eventModel,
     liveUrl: args.liveUrl,
+    oneOff: args.oneOff,
   });
   if (!assembled.ok) return { status: assembled.status, body: { error: assembled.error } };
   return { prompt: assembled.prompt, promptLabel: assembled.promptLabel };
@@ -511,7 +547,11 @@ function recordInjectFailure(
   });
   const code = (result as { code?: string }).code;
   const policyStatus =
-    code === "builder-required" ? 409 : code === "cloud-builder-private" ? 403 : 500;
+    code === "builder-required" || code === "fresh-session-unavailable"
+      ? 409
+      : code === "cloud-builder-private"
+        ? 403
+        : 500;
   return {
     status: policyStatus,
     body: {
@@ -612,9 +652,7 @@ function recordInjectSuccess(
       result.mode === "queued"
         ? (result as { runnerConnected?: boolean }).runnerConnected === false
           ? EXECUTOR_COPY.inject.queuedOfflineApi
-          : // Either builder (cloud box-runner or desktop) can claim the queued
-            // command — "local runner" was a lie whenever the box served it.
-            "Queued — a connected runner (cloud or this computer) will claim it"
+          : EXECUTOR_COPY.inject.queuedForRunner
         : "Injected into local runtime",
     promptHash: fingerprint.promptHash,
     promptPreview: fingerprint.promptPreview,
@@ -741,6 +779,8 @@ async function executeAndReport(
       // over INJECT (tab puppeting) by whether `dir` is present.
       dir: projectPath ?? coldStartWorkspaceDir(canonical, dbMatch.gitUrl),
       projectBusy,
+      whenBusy: params.whenBusy,
+      session: params.session,
       ...(pinnedChannel ? { channel: pinnedChannel } : {}),
       // Lifecycle commands act on a PTY that exists on one machine; they never
       // fall through.
@@ -759,9 +799,13 @@ async function executeAndReport(
     // (2026-10-15) an account with no builder piled up six "waiting" runs, and
     // Loki told it its work was queued when none of it ever could start.
     if (runId) {
-      await closeRunUndelivered(runId, userId, result.error, { notify: false }).catch((err) =>
-        console.error("[inject] close refused run failed:", err),
-      );
+      await closeRunUndelivered(runId, userId, result.error, {
+        notify: false,
+        // "No free lane for a fresh session" is a choice the caller can
+        // retry, not a sign the project is failing: four of them used to
+        // reach the human rung and page the owner, with no agent ever run.
+        ladder: (result as { code?: string }).code !== "fresh-session-unavailable",
+      }).catch((err) => console.error("[inject] close refused run failed:", err));
     }
     return recordInjectFailure(userId, result, outcome);
   }
@@ -826,16 +870,73 @@ async function executeAndReport(
     };
   }
 
+  const notice = rerouteNotice(channel, reroutedFrom);
+  // Queued in the project's own session behind its open run (not given a
+  // lane of its own): the claim gate holds it until that run has closed.
+  const queuedBehind = result.mode === "queued" && projectBusy && !queued?.parallelTab;
+  // Queued for a cloud runner that is behind the deploy: it holds new work
+  // until it has restarted (lib/runner-update-hold). Say so now, with the
+  // bound, instead of "starting shortly" over a task that sits for minutes.
+  // What it waits behind, said with the run, its start and its last work.
+  const blocker =
+    queuedBehind && runId
+      ? ((await findQueueBlockers([runId]).catch(() => new Map())).get(runId) ?? null)
+      : null;
+  const builderUpdating =
+    result.mode === "queued" &&
+    !queuedOffline &&
+    channel === "cloud" &&
+    builderHoldsNewWork(
+      (await getRuntimeSnapshot(userId, "cloud").catch(() => null))?.runnerVersion,
+    );
   return {
     status: 200,
     body: {
       ok: true,
       tab: effectiveTab,
+      // A reroute said in words too: a caller reading only `channel` would
+      // take a project pinned to an offline computer for one that runs on the
+      // cloud. A runner-offline message further down replaces it.
+      ...(notice ? { message: notice } : {}),
+      // Waiting behind the project's open run, or held for the runner's
+      // update: said after the reroute, in the order they will be lived.
+      ...(queuedBehind || builderUpdating
+        ? {
+            ...(queuedBehind ? { queuedBehind: true } : {}),
+            ...(blocker
+              ? {
+                  waitingOn: {
+                    runId: blocker.runId,
+                    label: blocker.label,
+                    since: blocker.startedAt.toISOString(),
+                    lastProgressAt: blocker.lastProgressAt?.toISOString() ?? null,
+                  },
+                }
+              : {}),
+            ...(builderUpdating ? { builderUpdating: true } : {}),
+            message: [
+              notice,
+              queuedBehind ? queuedBehindSentence(blocker) : null,
+              // The update hold's bound ("five minutes at the latest") is not
+              // the bound of a task that also waits behind an open run: the
+              // run is what it waits on, and promising five minutes was false.
+              builderUpdating && !queuedBehind ? BUILDER_UPDATING_SENTENCE : null,
+            ]
+              .filter(Boolean)
+              .join(" "),
+          }
+        : {}),
       mode: result.mode,
       // Which builder this went to. The operator should never have to guess
       // which machine has their work — especially when it queues.
       channel,
       ...(reroutedFrom ? { reroutedFrom } : {}),
+      // A lane of its own: the tab this run's session lives in, and whether it
+      // is a one-off that closes when it reports.
+      ...(queued?.parallelTab ? { sessionTab: queued.parallelTab } : {}),
+      ...(queued?.parallelTab && params.session === "fresh" ? { session: "fresh" } : {}),
+      // Where a person opens this session in Loki, on any device.
+      openUrl: sessionOpenUrl(queued?.parallelTab ?? effectiveTab, channel, runId ?? null),
       ...(result.mode === "queued" && {
         commandId: (result as { commandId: string }).commandId,
         runnerConnected: (result as { runnerConnected?: boolean }).runnerConnected ?? null,
@@ -860,6 +961,34 @@ async function executeAndReport(
  * /api/inject route returns. `userId` is already authenticated by the caller.
  */
 export async function injectPrompt(params: InjectParams, userId: string): Promise<InjectResult> {
+  const sink: { reroute?: AgentReroute } = {};
+  const result = await injectPromptOnce(params, userId, sink);
+  const r = sink.reroute;
+  if (!r || result.status >= 400) return result;
+  const runId = typeof result.body.runId === "string" ? result.body.runId : null;
+  if (runId) {
+    await mergeRunPayload(runId, {
+      reroutedFrom: r.from,
+      reroutedBecause: r.because,
+      reroutedWhy: r.why,
+    }).catch(() => undefined);
+  }
+  return {
+    ...result,
+    body: {
+      ...result.body,
+      agent: r.to,
+      agentReroutedFrom: r.from,
+      agentNotice: agentRerouteSentence(r),
+    },
+  };
+}
+
+async function injectPromptOnce(
+  params: InjectParams,
+  userId: string,
+  sink: { reroute?: AgentReroute },
+): Promise<InjectResult> {
   const { promptKey, customPrompt, adapter } = params;
   const runtimeAvailable = isRuntimeAvailable();
   let runId = params.runId;
@@ -878,7 +1007,19 @@ export async function injectPrompt(params: InjectParams, userId: string): Promis
   const ptyHandle = ptyExecutor ? ptyExecutor.get(ptyWorkspaceId) : null;
   const ptyBacked = !!ptyHandle && ptyHandle.status !== "exited";
 
-  const eventAdapter = resolveEventAdapter(adapter, dbMatch);
+  let eventAdapter = resolveEventAdapter(adapter, dbMatch);
+  // Nobody pinned an agent (a chat message, a voice turn): do not walk into
+  // one Loki has just watched run out (lib/dispatch-agent-route).
+  if (!adapter) {
+    const routed = await agentAvoidingSpent(userId, dbMatch, eventAdapter);
+    if (
+      routed.rerouted &&
+      (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(routed.agent)
+    ) {
+      eventAdapter = routed.agent as ResolvedAdapter;
+      sink.reroute = routed.rerouted;
+    }
+  }
 
   // Model override: a caller-supplied model (Loki's composer model picker) wins
   // over the project's stored modelPref. The runner's execute_inject auto-launch
@@ -896,6 +1037,7 @@ export async function injectPrompt(params: InjectParams, userId: string): Promis
         promptKey,
         customPrompt,
         eventAdapter,
+        oneOff: params.session === "fresh",
       })
     : await buildRemotePrompt({
         userId,
@@ -907,6 +1049,7 @@ export async function injectPrompt(params: InjectParams, userId: string): Promis
         customPrompt,
         eventModel,
         liveUrl: dbMatch.liveUrl,
+        oneOff: params.session === "fresh",
       });
   if (isInjectResult(built)) return built;
   const { prompt, promptLabel } = built;
@@ -961,7 +1104,9 @@ export async function injectPrompt(params: InjectParams, userId: string): Promis
     });
   }
 
-  if (runtimeAvailable) {
+  // The shared tab's prompt and handshake files describe the shared session.
+  // A fresh one-off runs in a lane of its own and must not touch them.
+  if (runtimeAvailable && params.session !== "fresh") {
     await writeLocalInjectSideEffects(userId, {
       effectiveTab,
       promptKey,
@@ -981,6 +1126,22 @@ export async function injectPrompt(params: InjectParams, userId: string): Promis
   const projectBusy =
     !lifecycleIntent &&
     (await isProjectBusy(userId, canonical, { excludeRunId: runId }).catch(() => false));
+
+  // The queue holds a busy project's dispatch back by its run: the claim gate
+  // releases it once it is the oldest open run (fifoEligibilitySql). A row
+  // with no run has nothing to hold it by and is claimable at once, so a
+  // message whose run could not be recorded would be typed into the session
+  // it was meant to wait for. Refuse it instead; nothing was sent.
+  if (projectBusy && trackableIntent && !runId) {
+    return {
+      status: 503,
+      body: {
+        ok: false,
+        error: `${canonical} is busy, and Loki could not record this request, so it cannot wait its turn. Nothing was sent; send it again in a moment.`,
+        code: "run-not-recorded",
+      },
+    };
+  }
 
   // Name the builder that will run this. A command with no channel is claimable
   // by EVERY runner at once, so leaving it open is a race the always-on box

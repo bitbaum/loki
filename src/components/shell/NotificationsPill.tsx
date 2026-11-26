@@ -8,8 +8,11 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { NARROW_QUERY } from "@/hooks/use-is-narrow";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
-import { splitBell } from "@/lib/alerts/relevance";
+import { groupBell, splitBell } from "@/lib/alerts/relevance";
+import { bellWords } from "@/lib/notify/intrusion-words";
 import { NotificationPanel } from "./NotificationPanel";
+import { useDialogFocus } from "@/hooks/use-dialog-focus";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import type { Alert } from "@/db/schema/alerts";
 
 /**
@@ -64,7 +67,11 @@ export function NotificationsPill() {
   // It counts only what is still news (lib/alerts/relevance): a red "9+"
   // over nudges 8, 19 and 28 days old was a number no action could lower
   // (owner, 2026-10-21). Older ones are listed under "Earlier", uncounted.
-  const totalCount = splitBell(data?.alerts ?? []).current.length;
+  // Rows that say the same thing count once, as the sheet shows them once.
+  const totalCount = groupBell(splitBell(data?.alerts ?? []).current, (a) => ({
+    title: bellWords(a).title,
+    summary: "",
+  })).length;
   const close = () => {
     setPanelOpen(false);
     // A dismissal inside the panel lowers the count when it closes.
@@ -84,7 +91,13 @@ export function NotificationsPill() {
         title={
           hasAlerts ? `${totalCount} notification${totalCount === 1 ? "" : "s"}` : "Notifications"
         }
-        aria-label={hasAlerts ? `${totalCount} notifications` : "Notifications"}
+        aria-label={
+          hasAlerts
+            ? `${totalCount > 9 ? "More than 9" : totalCount} notifications`
+            : "Notifications"
+        }
+        aria-haspopup="dialog"
+        aria-expanded={panelOpen}
       >
         <Bell className="h-5 w-5" />
         {hasAlerts && (
@@ -110,13 +123,37 @@ export function NotificationsPill() {
             document.body,
           )
         ) : (
-          <>
-            <div className="fixed inset-0 z-40" onClick={close} aria-hidden="true" />
-            <div className="ui-notification-panel">
-              <NotificationPanel onClose={close} />
-            </div>
-          </>
+          <DesktopPanel onClose={close} titleId={sheetTitleId} />
         ))}
     </>
+  );
+}
+
+/**
+ * The panel on a desk: a dialog on <body>, like the phone's sheet.
+ *
+ * It used to be drawn inside the top bar, whose backdrop blur makes the bar
+ * the containing block of anything `position: fixed` in it. So the click-away
+ * layer covered the bar's 64px and nothing else: a click on the page did not
+ * close the panel and went through to whatever was under it. Escape did
+ * nothing, and focus stayed on the bell.
+ */
+function DesktopPanel({ onClose, titleId }: { onClose: () => void; titleId: string }) {
+  const ref = useDialogFocus();
+  useEscapeToClose(onClose);
+  return createPortal(
+    <>
+      <div className="fixed inset-0 z-40" onClick={onClose} aria-hidden="true" />
+      <div
+        ref={ref}
+        tabIndex={-1}
+        role="dialog"
+        aria-labelledby={titleId}
+        className="ui-notification-panel"
+      >
+        <NotificationPanel onClose={onClose} titleId={titleId} />
+      </div>
+    </>,
+    document.body,
   );
 }

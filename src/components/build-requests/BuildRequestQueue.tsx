@@ -6,6 +6,8 @@ import { Section } from "@/components/ui/section-heading";
 import { BeforeAfter } from "@/components/public/InstantPreview";
 import { BUILD_REQUESTS } from "@/config/build-requests";
 import { compactRelativeDate } from "@/lib/dates";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 export type BuildRequestCard = {
   id: string;
@@ -95,12 +97,14 @@ function BuildRequestRow({ request: r }: { request: BuildRequestCard }) {
       {r.status === "waiting" ? (
         <div className="space-y-2">
           {declining && (
-            <textarea
-              className="ui-input min-h-20 w-full text-sm"
+            <DictationField
+              className="w-full"
+              ariaLabel="Why not (optional)"
               placeholder="Why not, in a sentence they will read (optional)"
               maxLength={BUILD_REQUESTS.noteMax}
               value={note}
-              onChange={(e) => setNote(e.target.value)}
+              onValueChange={setNote}
+              voice={LOKI_VOICE}
             />
           )}
           <div className="flex flex-wrap gap-2">

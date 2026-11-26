@@ -6,6 +6,8 @@ import { Modal } from "@/components/ui/modal";
 import { Segmented } from "@/components/ui/segmented";
 import type { Project } from "./types";
 import type { UserPromptCard } from "./UserPromptsSection";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 /** Where a save landed: a new prompt, or the identical one already saved. */
 export type Saved = { id: string; existing: boolean };
@@ -160,13 +162,14 @@ export function PromptForm({
           <label className="ui-prompt-field-label" htmlFor="prompt-body">
             The prompt
           </label>
-          <textarea
+          <DictationField
             id="prompt-body"
             value={body}
-            onChange={(e) => setBody(e.target.value)}
+            onValueChange={setBody}
+            ariaLabel="The prompt"
             placeholder="What the agent should do."
             rows={7}
-            className="ui-input font-mono text-sm"
+            voice={LOKI_VOICE}
           />
           <p className="mt-1.5 text-sm text-text-secondary">
             Write <code>{`{{name}}`}</code> for a blank to fill in when it runs.

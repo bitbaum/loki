@@ -17,9 +17,9 @@ export type FleetSite = {
 /** Ordered by name. Loki itself is absent on purpose. */
 export const FLEET_SITES: readonly FleetSite[] = [
   {
-    name: "biaslens",
+    name: "BiasLens",
     url: "https://biaslens.orangecat.ch",
-    blurb: "",
+    blurb: "Explore questions, inspect the evidence, challenge the explanations.",
   },
   {
     name: "Botsmann",
@@ -53,7 +53,7 @@ export const FLEET_SITES: readonly FleetSite[] = [
   },
   {
     name: "Hirnli",
-    url: "https://revamp-info.orangecat.ch",
+    url: "https://hirnli.orangecat.ch",
     blurb: "Die richtigen Stiftungen finden. Mit Belegen überzeugen.",
   },
   {

@@ -99,7 +99,7 @@ const searchProjectsTool = defineTool({
   name: "list_projects",
   kind: "read",
   description:
-    "List the operator's registered projects with stack, status and latest dev-log line.",
+    "List the operator's registered projects with stack, status and latest dev-log line. For connection and dependency questions, include recorded Memory map links and package observations.",
   params: z.object({}),
   example: "TOOL: list_projects\nARGS: {}",
   handler: async (_args, ctx) => {

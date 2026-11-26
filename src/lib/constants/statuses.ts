@@ -181,6 +181,21 @@ export const PROJECT_STAGE_MEANING: Record<ProjectStage, string> = {
 };
 
 /**
+ * Each stage as a person says it. The stored value is a key ("production");
+ * the Story tab printed it as-is beside a project list that calls the same
+ * state "Live" (2026-11-12).
+ */
+export const PROJECT_STAGE_WORD: Record<ProjectStage, string> = {
+  idea: "Idea",
+  blueprint: "Planned",
+  development: "Being built",
+  "pre-launch": "Almost ready",
+  production: "Live",
+  paused: "Paused",
+  archived: "Archived",
+};
+
+/**
  * Values written before the vocabulary existed, mapped to what they meant.
  *
  * Deliberately NOT a fuzzy normaliser: every entry is a value actually present
@@ -238,6 +253,7 @@ export const FEEDBACK_SOURCE_VALUES = [
   "owner",
   "client",
   "member",
+  "agent",
 ] as const;
 export type FeedbackSource = (typeof FEEDBACK_SOURCE_VALUES)[number];
 export const FEEDBACK_SOURCE = {
@@ -254,6 +270,11 @@ export const FEEDBACK_SOURCE = {
    *  or carrying their member pass. Waits for the owner's tap: whoever asks
    *  pays, and a seat is not the owner's engine (ask-in-loki.ts). */
   MEMBER: "member",
+  /** A software agent (a QA bot, a CI job) filing with its own seat's Bearer
+   *  token on POST /api/projects/[id]/feedback. Never self-asserted on the
+   *  public widget route, and not in BUILDS_UNASKED: it waits for a tap
+   *  unless the project opted in (docs/architecture/feedback-widget.md). */
+  AGENT: "agent",
 } as const satisfies Record<string, FeedbackSource>;
 /** Notes that may build with nobody looking: the owner's own words and
  *  Loki's own findings. Everything else — a visitor's note, a row older than

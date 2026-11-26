@@ -10,10 +10,57 @@ Cato 2026-09-17: one canonical status language for **Feedback, Terminal, Activit
 | **Starting** | Claimed; PTY up; prompt submitted or about to be; **not** yet generating | Machine | No |
 | **Working** | Post-prompt evidence the agent is **actually generating** (one alive bit) | Machine | Yes — only this |
 | **Needs you** | Blocked: inject-no-generate, quota, login, Runner offline, trust dialog | You — one CTA | No |
-| **Done** | Finished with evidence (PR / explicit no-change / live confirm) | Nobody | No |
+| **Done** | Finished with evidence: PR, merge, deploy and a live URL | Nobody | No |
 | **Failed** | Run ended dead; cause recorded | You — Retry or switch | No |
 
 `STUCK` in code maps to **Needs you** in the UI (same waitingOn=YOU), unless it is a pure timeout with a clear Retry CTA — still not “Working.”
+
+**In code:** `canonicalStatus(work, {liveUrl, feedbackId})` in
+`src/lib/feedback/canonical-status.ts` is the one mapper from `work.phase` to
+these six, plus `cause` (a stable code), `reason` (the cause in a sentence),
+`nextAction` (`kind`, `who`, `label`, and `request`, the exact call when there
+is one) and `evidence` (PR, merge, deploy, live URL, Loki's look). The status
+route, Watch and the reporter view read it; a surface that re-derives the word
+is wrong.
+
+Honesty rules for agent callers, pinned by `scripts/test/canonical-status.ts`:
+
+- **Failed and Needs you always say why and what next.** `reason` is a sentence
+  and `nextAction` is never `wait` or `none`; a retry carries
+  `request: POST /api/feedback/<id>/dispatch` (an offline builder:
+  `POST /api/control/reroute` with its `commandId`). No id given, no path made up.
+- **Done is earned.** It needs a pull request, its merge, a deploy seen, and a
+  live URL, all in `evidence`. A report marked done without them reads
+  **Needs you**, cause `done_unproven`, with `missing` listing which of
+  `pr merge deploy live_url` is absent and the next action to confirm the live
+  page. A pull request that is another run's is not proof. A pull request or
+  push is a run's only when it is on one of the run's own branches
+  (`lib/run-branches`: `loki/run-<id8>`, its worktree branch, and every
+  branch its runner reported the agent's checkout on); "the newest one opened
+  since the run started" is not an attribution, and `main` is never one of
+  them. The evidence finder (`lib/github-evidence`) and the delivery track's
+  own read of the repository (`lib/repo-progress`, the "Pushed: …" line and
+  the track's pull request) both apply it. The window ends 15 minutes after
+  the run finished. The fix ledger applies the same rule before it reports a
+  pull request as the run's, and only merges or drafts one that is on the
+  run's own branches; a runner too old to report branches is still credited
+  with the pull request its handoff names. Evidence recorded before it
+  carried its branch is checked with GitHub once and removed when it is
+  another branch's. Pinned by `scripts/test/run-branches.ts` and
+  `scripts/test/run-evidence-ownership.ts`.
+- **Only a feedback fix owes a change.** Any other run (a question, a
+  read-only check, a one-off) that finished well with nothing pushed is
+  **Done**, cause `finished_no_change`, next action none
+  (`canonicalStatus(..., { expectsChange: false })`, from `run-track-load`).
+  A pushed branch with no pull request still reads Needs you. Pinned by
+  `scripts/test/probe-path.ts`.
+- **An open pull request or a deploy under way is Working**, whoever's move it is.
+  Never Done, never Needs you.
+- **Closed without a change is Failed**, cause `closed_without_change`, empty
+  evidence, and a next action to reopen it by building again if it is still
+  wanted. It does not read as a successful Done.
+- The reporter's state comes from the same call with the same live URL, so a
+  reporter and an agent never read different words for one report.
 
 ## The one alive bit
 
@@ -34,8 +81,9 @@ Every surface **reads** `work.phase` (and the same run id). They do not re-deriv
 | `working` | Working — **only** if alive bit true; else demote to Needs you / Starting |
 | `stuck` / inject-no-generate | Needs you |
 | `failed` | Failed or Needs you (cause decides) |
-| `needs_verify` | Needs you (Check live / Confirm) |
-| `done` | Done |
+| `needs_verify` | Needs you (Check live / Confirm); Working while a PR is open or a deploy runs; Failed when the PR closed or the deploy failed |
+| `done` | Done only with PR + merge + deploy + live URL on record; otherwise Needs you (`done_unproven`) |
+| `archived` | Failed (`closed_without_change`) |
 
 Inbox groups stay: Needs you = YOU; Under way = MACHINE (Queued|Working only).
 
@@ -75,7 +123,15 @@ commits and the state of the checks on it (`repo-progress`), and after the
 run the fix ledger through merge, deploy and Loki's look (`run-follow`). The
 Watch route (`/api/projects/[id]/watch`) and both live-status routes the chat
 card polls (`/api/orchestration/runs/[id]`, `/api/control/commands/[id]`)
-call it and carry `track`; `components/projects/RunTrack` draws it in both
+call it and carry `track`. While the run is open, the status fields those two
+routes return beside it (`status`, `label`, `detail`, `tone`) are read from
+the track too (`track.live` and `track.summary`, through
+`alignLiveViewWithTrack` in `lib/dispatch-status`): Queued until a builder
+claims it, Starting until the agent prints after the prompt, then Working,
+or Needs you. An open run is never "Delivered to agent" on a runner's ack
+alone, and a run that went through the queue is judged by its own command
+row, not assumed executed (`scripts/test/one-run-status.ts`).
+`components/projects/RunTrack` draws the track in both
 places, and `components/projects/RunLook` shows what Loki saw (verdict,
 evidence, the page before and after) under it. Until 2026-10-17 the chat card
 had its own list (`run-milestones`: picked up → pushed → PR → checks) read

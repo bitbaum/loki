@@ -151,5 +151,6 @@ export async function closeOpenRunBySessionTab(
   const run = open.find((r) => r.userId === userId && runSessionTab(r) === sessionTab);
   if (!run) return false;
   const outcome = await tryCloseRun(run, session).catch(() => null);
+  // A one-off's tab is closed by notifyRunClosed, like every other close.
   return outcome != null;
 }
