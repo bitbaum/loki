@@ -34,6 +34,7 @@ async function loadBuildRequests(userId: string): Promise<BuildRequestCard[]> {
     look: r.look,
     status: r.status,
     previewUrl: r.previewUrl,
+    projectId: r.projectId,
     accessCode: r.accessCode,
     note: r.note,
     createdAt: r.createdAt.toISOString(),
