@@ -29,6 +29,90 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.71",
+    tag: "fleet-runner-v0.8.71",
+    date: "2026-11-12T10:00:00Z",
+    highlights: [
+      "The cloud builder closes an agent session nobody has touched for six hours, so its memory comes back. Resume picks the conversation up where it stopped.",
+      "Commits and pull requests a Loki-launched Claude makes are signed without a model name, unless you set your own attribution.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
+    version: "0.8.70",
+    tag: "fleet-runner-v0.8.70",
+    date: "2026-11-12T07:40:00Z",
+    highlights: [
+      "The builder also reports the branch a task pushes to, and the branch it is on when it stops, so a task's own pull request is found even when the agent named its branch itself.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
+    version: "0.8.69",
+    tag: "fleet-runner-v0.8.69",
+    date: "2026-11-12T07:35:00Z",
+    highlights: [
+      "A task that runs beside a busy project's own session starts from the project's main branch, in a new conversation, and no longer pulls changes into the folder the busy session is working in.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
+    version: "0.8.68",
+    tag: "fleet-runner-v0.8.68",
+    date: "2026-11-12T07:30:00Z",
+    highlights: [
+      "A task counts as delivered only once Claude Code's own conversation shows your request. If the agent is busy with something else, the task says so instead of reading as delivered.",
+      "The builder reports the moment a task reached the agent, so a quick task's report is matched to it.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
+    version: "0.8.67",
+    tag: "fleet-runner-v0.8.67",
+    date: "2026-11-12T05:30:00Z",
+    highlights: [
+      'A new session is no longer failed as "not signed in" because an older session in the same folder once was. Only what this run\'s agent says counts.',
+      "Grok, Antigravity and other agents are checked from their own output, and a sign-in error names that agent and its own fix instead of Claude's token.",
+      "A brief that talks about rate limits no longer marks Claude out of quota: only Claude's own usage-limit error counts, and a provider that finished a task since its last limit is offered again.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
+    version: "0.8.66",
+    tag: "fleet-runner-v0.8.66",
+    date: "2026-11-12T04:45:00Z",
+    highlights: [
+      "The builder reports which branch the agent is working on, so a task only shows a pull request that is really its own.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
+    version: "0.8.65",
+    tag: "fleet-runner-v0.8.65",
+    date: "2026-11-12T04:30:00Z",
+    highlights: [
+      "A second task for a busy project starts in the builder's own copy of that project. On the cloud builder it used to fail before the agent saw the task, because it was given a folder that only exists on another computer.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
+    version: "0.8.64",
+    tag: "fleet-runner-v0.8.64",
+    date: "2026-11-11T14:00:00Z",
+    highlights: [
+      "The cloud builder keeps at most eight agent sessions open at once and says so when you ask for a ninth. Your own computer is not limited.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.63",
     tag: "fleet-runner-v0.8.63",
     date: "2026-11-01T20:00:00Z",

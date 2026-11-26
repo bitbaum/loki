@@ -94,6 +94,14 @@ if [ "${1:-}" = "list-units" ]; then
     if [ "$plain" = 1 ]; then echo "$u loaded failed failed stub"
     else echo "● $u loaded failed failed stub"; fi
   done
+  # A failed unit whose file was deleted: systemd prints LOAD=not-found.
+  for u in ${NOTFOUND_UNITS:-}; do
+    if [ "$plain" = 1 ]; then echo "$u not-found failed failed $u"
+    else echo "● $u not-found failed failed $u"; fi
+  done
+fi
+if [ "${1:-}" = "reset-failed" ]; then
+  shift; printf '%s\n' "$@" >> "${RESET_LOG:-/dev/null}"
 fi
 exit 0
 STUB
@@ -357,6 +365,26 @@ run_units "run-p1-i2.service real.service"
 check "units: a real unit still pages beside a transient one, without naming it" \
   "$(grep -q 'STILL FAILING: real' "$ALERT_LOG" && ! grep -q 'run-p' "$ALERT_LOG" && echo 0 || echo 1)"
 
+# ── a failed unit whose file is gone is cleared, never paged ------------------
+# signin-wake.service: files deleted while failed, so systemd kept it as
+# not-found/failed and the sweep paged and dispatched it daily, 2026-11-05..08.
+rm -f "$TMP"/state/host_failed_* "$TMP"/state/paged_*
+export RESET_LOG="$TMP/reset.log"; : > "$RESET_LOG"
+NOTFOUND_UNITS="signin-wake.service" run_units ""
+NOTFOUND_UNITS="signin-wake.service" run_units ""
+check "units: a not-found failed unit never pages (got $(unit_alerts))" \
+  "$([ "$(unit_alerts)" -eq 0 ] && echo 0 || echo 1)"
+check "units: a not-found failed unit has its failed state cleared" \
+  "$(grep -qx 'signin-wake.service' "$RESET_LOG" && echo 0 || echo 1)"
+check "units: a not-found failed unit is never tracked as failing" \
+  "$([ ! -e "$TMP/state/host_failed_signin_wake_service" ] && echo 0 || echo 1)"
+: > "$RESET_LOG"
+NOTFOUND_UNITS="signin-wake.service" run_units "real.service"
+NOTFOUND_UNITS="signin-wake.service" run_units "real.service"
+check "units: a real failed unit still pages beside a ghost, and is not cleared" \
+  "$(grep -q 'STILL FAILING: real' "$ALERT_LOG" && ! grep -q 'STILL FAILING:.*signin-wake' "$ALERT_LOG" && ! grep -q 'real.service' "$RESET_LOG" && echo 0 || echo 1)"
+unset RESET_LOG
+
 # appcron oneshots belong to the OnFailure notifier, not the sweep
 rm -f "$TMP"/state/host_failed_* "$TMP"/state/paged_*
 run_units "appcron-substrata-sweep.service"
@@ -571,13 +599,23 @@ env_run() { # run host-check with only the env check able to say anything
     DISK_PCT=82 bash "$TMP/host-check.sh" >/dev/null 2>&1 || true
 }
 
+# `chmod 000` is how this section makes a .env unreadable, and root reads any
+# file whatever its mode. Run as root (an agent's sandbox, a container) the
+# check under test never sees a broken file, so these four cases could only
+# fail; they are reported as not run rather than as failures. CI and a
+# developer's machine run them as an ordinary user.
+unreadable_check() {
+  if [ "$(id -u)" -eq 0 ]; then printf '  – %s (not run as root: root reads a mode-000 file)\n' "$1"
+  else check "$@"; fi
+}
+
 printf 'SECRET=1\n' > "$TMP/opt/demo/shared/.env"; chmod 000 "$TMP/opt/demo/shared/.env"
 env_run
 check "env: an unreadable .env is repaired, not merely reported" \
   "$([ -r "$TMP/opt/demo/shared/.env" ] && echo 0 || echo 1)"
-check "env: the repair targets the unit's own User=, not a backup's owner" \
+unreadable_check "env: the repair targets the unit's own User=, not a backup's owner" \
   "$(grep -q "$(id -un):$(id -un) $TMP/opt/demo/shared/.env" "$CHOWN_LOG" && echo 0 || echo 1)"
-check "env: exactly one message, and it says it is already fixed (got $(sent))" \
+unreadable_check "env: exactly one message, and it says it is already fixed (got $(sent))" \
   "$([ "$(sent)" -eq 1 ] && grep -q 'FIXED (no action needed)' "$SEND_LOG" && echo 0 || echo 1)"
 
 # Healthy is silent — the repair must not become its own recurring alert.
@@ -589,7 +627,7 @@ check "env: a healthy .env says nothing at all (got $(sent))" \
 # stamp, so a second corruption is not swallowed by the first repair's cooldown.
 chmod 000 "$TMP/opt/demo/shared/.env"
 env_run
-check "env: a fresh recurrence is reported again, not muted by the last repair" \
+unreadable_check "env: a fresh recurrence is reported again, not muted by the last repair" \
   "$([ "$(sent)" -eq 1 ] && echo 0 || echo 1)"
 
 # When the repair CANNOT be made, it becomes a question — asked once, with the
@@ -601,7 +639,7 @@ rm -f "$TMP"/state/host_failed_*
 rm -f "$TMP"/state/paged_envfix_demo "$TMP"/state/paged_envbad_demo
 CHOWN_FAIL=1 APPROOT="$TMP/opt" APP_UNITS="demo-app.service" UNIT_USER="$(id -un)" \
   DISK_PCT=82 bash "$TMP/host-check.sh" >/dev/null 2>&1 || true
-check "env: an unrepairable .env asks, and carries the exact fix command" \
+unreadable_check "env: an unrepairable .env asks, and carries the exact fix command" \
   "$([ "$(sent)" -eq 1 ] && grep -q 'chown .* && systemctl restart demo-app.service' "$SEND_LOG" && echo 0 || echo 1)"
 chmod 600 "$TMP/opt/demo/shared/.env"
 

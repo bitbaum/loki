@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Loader2, MessageSquare, Pin, PinOff, SquarePen, Trash2 } from "lucide-react";
 import { LokiPaneBody } from "./LokiPaneBody";
 import { shortTimeAgo } from "@/lib/dates";
@@ -19,6 +20,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Segmented } from "@/components/ui/segmented";
 import type { ConversationSummary } from "./types";
 import { filterByQuery, type SearchSpec } from "@/lib/search";
+import { CHAT_PLACES } from "@/config/navigation";
 
 /** "Search chats": the title, then the projects a chat was about. */
 const CHAT_SEARCH_SPEC: SearchSpec<ConversationSummary> = {
@@ -52,6 +54,16 @@ export function stateInputOf(c: ConversationSummary): ThreadStateInput {
     lastNeedsProject: c.lastNeedsProject ?? null,
     lastReadAt: c.lastReadAt ?? null,
   };
+}
+
+/**
+ * The project, as the chat row's grey line names it — unless the title
+ * already starts with it ("loki · updates" over "Loki" said it twice).
+ */
+export function rowProject(title: string, project: string | null | undefined): string | null {
+  if (!project) return null;
+  const name = projectTitle({ name: project });
+  return title.trim().toLowerCase().startsWith(name.toLowerCase()) ? null : name;
 }
 
 /**
@@ -122,7 +134,7 @@ export function ThreadRail({
     const stateWord = running && c.id === busyId ? "Working" : state.label;
     const line = [
       stateWord || null,
-      project ? projectTitle({ name: project }) : null,
+      rowProject(c.title, project),
       count > 1 ? `${count} alike` : null,
     ]
       .filter(Boolean)
@@ -252,6 +264,17 @@ export function ThreadRail({
         <SquarePen className="h-5 w-5 shrink-0" aria-hidden />
         <span>New chat</span>
       </button>
+      {/* Phones only: this panel is what the chat screen's left button opens,
+          and with the tab bar hidden there it held chats and no way to any
+          other page (owner, 2026-11-11). From md up the sidebar does this. */}
+      <nav aria-label="Go to" className="md:hidden">
+        {CHAT_PLACES.map((place) => (
+          <Link key={place.id} href={place.href} className="ui-loki-rail-new">
+            <place.icon className="h-5 w-5 shrink-0" aria-hidden />
+            <span>{place.label}</span>
+          </Link>
+        ))}
+      </nav>
 
       <div className="ui-loki-rail-scroll">
         {conversations.length >= SEARCH_THRESHOLD && (

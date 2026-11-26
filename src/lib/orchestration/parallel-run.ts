@@ -1,4 +1,4 @@
-import { promptForLane } from "@/lib/orchestration/lane-prompt";
+import { promptForLane, promptForOneOff } from "@/lib/orchestration/lane-prompt";
 import { MAX_PARALLEL_LANES_PER_PROJECT, deriveRunTab } from "@/lib/run-tab";
 import { countOpenParallelLanes, mergeRunPayload } from "@/db/queries/orchestration-runs";
 
@@ -23,6 +23,10 @@ import { countOpenParallelLanes, mergeRunPayload } from "@/db/queries/orchestrat
  * watch — went through inject-core and queued behind whatever the project was
  * already doing. Measured 2026-09-17: a feedback fix waited 47 minutes behind
  * a Next Best Task before an agent saw it. Both paths now share this.
+ *
+ * A lane is for work that stands apart from the open run. A message to the
+ * project's session is not: it waits its turn. Which one a dispatch is, the
+ * caller says (busy-placement.ts); the default is to wait.
  */
 
 /** Opt-in: a worktree per run is a real cost on the builder's disk. */
@@ -50,8 +54,13 @@ export async function planParallelRun(
   userId: string,
   runId: string | null | undefined,
   ctx: { projectKey: string; prompt: string },
+  /** A fresh one-off session: asked for by name, so the server flag (which
+   *  decides what a BUSY project does unasked) does not apply. The lane limit
+   *  does. Its run is marked so the tab is closed when the run closes. */
+  oneOff?: { channel?: string | null },
 ): Promise<ParallelRunPlan | null> {
-  if (!PARALLEL_DISPATCH_ENABLED || !runId) return null;
+  if (!runId) return null;
+  if (!oneOff && !PARALLEL_DISPATCH_ENABLED) return null;
 
   const open = await countOpenParallelLanes(userId, ctx.projectKey, runId).catch(() => Infinity);
   if (open >= MAX_PARALLEL_LANES_PER_PROJECT) return null;
@@ -60,11 +69,19 @@ export async function planParallelRun(
   // The alias is what the close path matches a pushed handoff on. Without it
   // persisted, a parallel run would finish and never close — worse than
   // waiting its turn — so any failure here keeps the queue.
-  const stamped = await mergeRunPayload(runId, { sessionTab: tab }).catch((err: unknown) => {
+  const stamped = await mergeRunPayload(runId, {
+    sessionTab: tab,
+    ...(oneOff
+      ? { oneOff: true, ...(oneOff.channel ? { oneOffChannel: oneOff.channel } : {}) }
+      : {}),
+  }).catch((err: unknown) => {
     console.error("[parallel-run] sessionTab persist failed, keeping the queue:", err);
     return false;
   });
   if (!stamped) return null;
 
-  return { tab, prompt: promptForLane(ctx.prompt, tab) };
+  return {
+    tab,
+    prompt: oneOff ? promptForOneOff(ctx.prompt, tab) : promptForLane(ctx.prompt, tab),
+  };
 }

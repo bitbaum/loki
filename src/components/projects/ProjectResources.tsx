@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ExternalLink, FileText, Loader2, Plus, Trash2 } from "lucide-react";
 import type { ProjectResource } from "./project-detail-types";
 import { putJson, throwApiError } from "@/lib/api/fetch";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 const KINDS: Array<{ value: ProjectResource["kind"]; label: string }> = [
   { value: "link", label: "Link" },
@@ -226,12 +228,14 @@ export function ProjectResources({
               placeholder="URL, file path, or reference"
               className="ui-input min-h-11 w-full"
             />
-            <textarea
+            <DictationField
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onValueChange={setNotes}
+              ariaLabel="Resource notes"
               placeholder="Notes, access details, or why this matters"
               rows={3}
-              className="ui-input w-full resize-none"
+              className="w-full"
+              voice={LOKI_VOICE}
             />
             <div className="flex flex-wrap items-center gap-2">
               <button

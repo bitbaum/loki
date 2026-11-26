@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { NAV } from "@/config/navigation";
+import { CHAT_PLACES } from "@/config/navigation";
 import { openFeedback } from "@/lib/open-feedback";
 import { MobileNavSheet } from "@/components/shell/MobileNavSheet";
 import { TEMPORARY_CHAT_NOTE } from "@/lib/loki/temporary-chat";
@@ -41,7 +41,6 @@ export type ThreadChrome = {
   /** On the start screen: the next chat is temporary. In a thread: this one is. */
   temporary: boolean;
   onToggleTemporary: () => void;
-  onOpenProjects: () => void;
   onSaveContext: () => void;
   onTogglePin: (id: string, pinned: boolean) => void;
   onRename: (id: string, title: string) => void;
@@ -82,7 +81,6 @@ export function WorkspaceStartHeader({
   projects,
   onOpenHistory,
   onNewChat,
-  onOpenProjects,
   temporary,
   onToggleTemporary,
 }: ThreadChrome) {
@@ -104,10 +102,13 @@ export function WorkspaceStartHeader({
         projects={projects}
         onOpenLokis={onOpenHistory}
         onNewChat={onNewChat}
-        onOpenProjects={onOpenProjects}
         temporary={temporary}
         onToggleTemporary={onToggleTemporary}
-        onGoHome={() => router.push(NAV.control.href)}
+        places={CHAT_PLACES.map((nav) => ({
+          label: nav.label,
+          icon: nav.icon,
+          go: () => router.push(nav.href),
+        }))}
         onOpenMore={() => setMoreOpen(true)}
         onReportProblem={() => openFeedback(() => router.push("/support"))}
       />
@@ -129,7 +130,6 @@ export function WorkspaceThreadHeader({
   onOpenHistory,
   onNewChat,
   onLeaveThread,
-  onOpenProjects,
   onSaveContext,
   onTogglePin,
   onRename,
@@ -144,7 +144,6 @@ export function WorkspaceThreadHeader({
       onBack={onLeaveThread}
       onOpenLokis={onOpenHistory}
       onNewChat={onNewChat}
-      onOpenProjects={onOpenProjects}
       onSaveContext={canSaveContext ? onSaveContext : undefined}
       onReportProblem={() => openFeedback(() => router.push("/support"))}
       pinned={pinned}

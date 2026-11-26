@@ -7,6 +7,8 @@ import type { ProjectHealth, ProjectHealthCheck } from "@/lib/project-health";
 import { AI_FILLABLE_CHECKS, describeProjectHealth } from "@/lib/project-health";
 import { setAttr, removeAttr } from "@/lib/api/attrs";
 import { patchJson, postJson } from "@/lib/api/fetch";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 function scoreTone(score: number, max: number) {
   const ratio = score / max;
@@ -209,7 +211,10 @@ export function HealthScoreBar({
     </span>
   ) : (
     <>
-      <span className="ui-health-label">Profile</span>
+      {/* "Setup", not "Profile": the Story tab right under it counts its own
+          answers ("8 of 10 answered"), and "Profile 10/10" beside that read
+          as the same thing counted twice, differently (2026-11-12). */}
+      <span className="ui-health-label">Setup</span>
       {bar}
       <span className="ui-health-score">
         {score}/{health.max}
@@ -326,13 +331,15 @@ export function HealthScoreBar({
                               removes the flag from the project.
                             </p>
                           ) : check.fix.multiline ? (
-                            <textarea
+                            <DictationField
                               autoFocus
                               rows={3}
                               value={draft}
-                              onChange={(e) => setDraft(e.target.value)}
+                              onValueChange={setDraft}
+                              ariaLabel={check.label}
                               placeholder={check.fix.placeholder}
-                              className="ui-input w-full"
+                              className="w-full"
+                              voice={LOKI_VOICE}
                             />
                           ) : (
                             <input

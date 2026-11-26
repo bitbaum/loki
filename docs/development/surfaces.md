@@ -12,6 +12,25 @@ src/
 ├── app/           → Pages + API routes (thin, delegate to queries/components)
 ├── components/
 │   ├── ui/        → Shared primitives (Card, Modal, Drawer, Field, PageLayout)
+│   ├── public/    → The signed-out site. PublicSurface = the shell every
+│   │                 public and auth page renders in: a skip link, the sticky
+│   │                 header (brand, PublicNav, PublicHeaderActions), the page,
+│   │                 PublicFooter (four groups). PublicNav = the Product menu
+│   │                 (opens on a press, never on hover) and, below 1120px, the
+│   │                 menu button and its full-screen drawer (focus enters,
+│   │                 Tab stays inside, closing hands focus back).
+│   │                 HeroComposer = the homepage's ONE action: the shared
+│   │                 composer (never a second message box); what a signed-out
+│   │                 visitor says is kept in the tab (lib/first-words), shown
+│   │                 back on sign-up (auth/FirstWordsNote) and handed to the
+│   │                 new-project form at the end of onboarding or sign-in.
+│   │                 Its microphone is the browser's own recogniser
+│   │                 (composer/voice.ts VISITOR_VOICE): the server leg needs
+│   │                 a session. LoopFigure = the three drawn figures on the
+│   │                 homepage's steps, in tokens, hidden from assistive tech.
+│   │                 ProblemsSection = three rows on the homepage, all of
+│   │                 them on /why. One label per destination: sign-up is
+│   │                 "Start a project" wherever it is a button or a row link.
 │   ├── shell/     → AppShell, Sidebar, AppTopBar + AccountMenu, MobileNav,
 │   │                 AskLokiButton → /loki.
 │   │                 The sidebar NAVIGATES; the account menu acts on the
@@ -309,6 +328,6 @@ extension/         → Loki for Firefox (Android and desktop): fills a form Loki
 | Events | /events | Coming up / no date / already happened (deadline, else `date_start`), a Show menu for kinds, a sheet per event (edit, ask Loki, archive, delete) |
 | Prompts | /prompts | Your prompts and Loki's library as rows; a row opens the Run sheet with ONE Run (the project's agent — started or queued through the inject core, also for a repo-only project — or Loki, streamed, for personal prompts); repeat on a schedule from the row's menu |
 | System | /system | Gateway, memory, disk, uptime, autopilot jobs |
-| Memory | /memory | Knowledge graph stats and recent activity |
+| Memory | /memory | Private working map of owned projects, recorded relationships, active project goals and observed package dependencies; focused exploration, search and portable agent handoffs (`docs/architecture/knowledge-map.md`). Activity and data controls remain together below the map |
 | Thoughts | /thoughts | Published essays on architecture and execution systems |
 | Settings | /settings | Twelve sections: a list of rows on a phone (each opens with a back row; the back gesture returns to the list), a rail from lg. Deep links `#ai`, `#agent` open a section |

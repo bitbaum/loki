@@ -9,6 +9,8 @@ import { Field } from "@/components/ui/form";
 import { ModalForm } from "@/components/ui/modal-form";
 import { useCreateMutation } from "@/hooks/use-create-mutation";
 import { DateInput } from "@/components/ui/date-input";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 export function NewGoalButton({
   goals,
@@ -78,12 +80,13 @@ export function NewGoalButton({
       </Field>
 
       <Field label="Description" aiTouched={form.isAiTouched("description")}>
-        <textarea
+        <DictationField
           value={form.text("description")}
-          onChange={(e) => form.setValue("description", e.target.value)}
+          onValueChange={(next) => form.setValue("description", next)}
+          ariaLabel="Description"
           placeholder="Optional context or motivation"
           rows={2}
-          className="ui-input resize-none"
+          voice={LOKI_VOICE}
         />
       </Field>
 

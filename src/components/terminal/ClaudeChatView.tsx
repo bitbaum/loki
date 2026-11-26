@@ -23,6 +23,8 @@ import {
 } from "@/lib/terminal-suggestions";
 import { useAiNextSteps } from "@/hooks/use-ai-next-steps";
 import { useStableSteps } from "@/hooks/use-stable-steps";
+import { runAction, screenActions } from "@/lib/terminal-commands";
+import { LOKI_SENT_COPY } from "@/config/terminal-copy";
 import { SessionComposer } from "./SessionComposer";
 import { ReplySteps } from "./SuggestionChips";
 import { SessionInfo, sessionInfoFrom } from "./SessionInfo";
@@ -86,7 +88,7 @@ export function ClaudeChatView({
   const blocks = groupTranscript(items);
   const last = lastConversationItem(items);
   const now = useSecondTick(last?.kind === "user" || last?.kind === "tool");
-  const activity = transcriptActivity(items, now, connected);
+  const activity = transcriptActivity(items, now, connected, "Claude");
   const working = activity.working;
   const liveStatus = activity.label;
   // Claude has finished and is waiting for you: its last reply says what it
@@ -98,6 +100,14 @@ export function ClaudeChatView({
   // A usage limit is answered with Claude Code's own commands, not sentences.
   const limited = limitSteps(reply, "claude");
   const suggestions = limited.length > 0 ? limited : stable;
+  // The agent is signed out: nothing else can happen until it signs in, so
+  // that is the one thing offered. The terminal view has had this button
+  // (TerminalActions); this view, the one a session opens in, showed only the
+  // agent's own words, "Please run /login", and chips that would fail the same
+  // way (owner on a phone, 2026-11-11: could not find how to sign in).
+  const signIn = reply
+    ? (screenActions(reply.split("\n"), "claude").find((a) => a.typed === "/login") ?? null)
+    : null;
   // A reply row pressed under the answer: sent by the box, the one send path.
   const [sendRequest, setSendRequest] = useState<{ text: string; nonce: number } | null>(null);
   // How long this turn has been going, from your last message — the Claude
@@ -149,7 +159,27 @@ export function ClaudeChatView({
           ) : (
             blocks.map((block) => <Block key={blockKey(block)} block={block} />)
           )}
-          {!working && (
+          {!working && signIn && (
+            <section className="ui-term-actions" aria-label="Claude needs you to sign in">
+              <p className="ui-term-actions-why">
+                <span>
+                  Claude is signed out here, so it cannot work until you sign in again. This opens
+                  the terminal and prints a link: open it, approve, and paste the code back.
+                </span>
+              </p>
+              <button
+                type="button"
+                className="ui-btn-primary ui-tap"
+                onClick={() => {
+                  void runAction(onKey, signIn);
+                  onShowTerminal();
+                }}
+              >
+                Sign Claude in
+              </button>
+            </section>
+          )}
+          {!working && !signIn && (
             <ReplySteps
               steps={suggestions}
               onPick={(text) => setSendRequest({ text, nonce: Date.now() })}
@@ -298,22 +328,27 @@ function Block({ block }: { block: TranscriptBlock }) {
     const display = dispatchMessageDisplay(item.text);
     return (
       <div className="ui-loki-turn-user">
-        <div className="ui-loki-bubble ui-loki-bubble-user">
-          <p className="whitespace-pre-wrap break-words">{display.text}</p>
-          {display.details && (
-            <details className="ui-bubble-details group/details">
-              <summary className="ui-bubble-details-summary">
-                <ChevronRight
-                  className="h-3.5 w-3.5 shrink-0 transition-transform group-open/details:rotate-90"
-                  aria-hidden
-                />
-                Dispatch details
-              </summary>
-              <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">
-                {display.details}
-              </pre>
-            </details>
-          )}
+        <div className="ui-loki-turn-user-stack">
+          <div className="ui-loki-bubble ui-loki-bubble-user">
+            <p className="whitespace-pre-wrap break-words">{display.text}</p>
+            {display.details && (
+              <details className="ui-bubble-details group/details">
+                <summary className="ui-bubble-details-summary">
+                  <ChevronRight
+                    className="h-3.5 w-3.5 shrink-0 transition-transform group-open/details:rotate-90"
+                    aria-hidden
+                  />
+                  {LOKI_SENT_COPY.fold}
+                </summary>
+                <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">
+                  {display.details}
+                </pre>
+              </details>
+            )}
+          </div>
+          {/* Loki typed it in, not the person: said, so a task they never
+              wrote does not read as their own words. */}
+          {display.details && <span className="ui-chat-meta pr-1">{LOKI_SENT_COPY.byline}</span>}
         </div>
       </div>
     );

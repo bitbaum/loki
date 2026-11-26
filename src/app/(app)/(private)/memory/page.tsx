@@ -1,3 +1,5 @@
+import { KnowledgeMap } from "@/components/memory/KnowledgeMap";
+import { getKnowledgeMap } from "@/db/queries/knowledge-map";
 import { ArrowDownLeft, ArrowUpRight, Brain, Search } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
 import { Section } from "@/components/ui/section-heading";
@@ -9,7 +11,6 @@ import { requirePageUserId } from "@/lib/session";
 import { compactRelativeDate } from "@/lib/dates";
 import { INTERACTION_DIRECTION } from "@/lib/constants/statuses";
 import { memoryKind } from "@/config/memory";
-import { PullToRefresh } from "@/components/shared/PullToRefresh";
 import { AutoRefresh } from "@/components/shared/AutoRefresh";
 import { REFRESH_CADENCE } from "@/config/refresh";
 import { MemoryEntityList, ForgetAllMemory } from "@/components/memory/MemoryControls";
@@ -23,20 +24,15 @@ function countsSentence(things: number, connections: number): string {
   return `${t}, ${connections.toLocaleString()} ${connections === 1 ? "connection" : "connections"} between them.`;
 }
 
-/**
- * Memory — what Loki knows. Rebuilt to the design reset
- * (docs/development/design-reset-2026-10.md) as one of its two worked
- * examples: no cards, no stat tiles, no badges; a sentence for the counts,
- * then sections of rows (ListRow) under sentence-case headings, and the one
- * destructive action as the page's last row.
- */
+/** The working map owns nested scrolling; AutoRefresh keeps its snapshot fresh. */
 export default async function MemoryPage() {
   const userId = await requirePageUserId();
-  const [stats, rag, recent, activity] = await Promise.all([
+  const [stats, rag, recent, activity, map] = await Promise.all([
     getEntityStats(userId),
     getKnowledgeIndexStats(userId),
     getRecentEntities(userId, 12),
     getRecentInteractions(userId, 10),
+    getKnowledgeMap(userId),
   ]);
 
   const empty = stats.totalEntities === 0;
@@ -56,8 +52,10 @@ export default async function MemoryPage() {
         };
 
   return (
-    <PullToRefresh>
-      <PageLayout title="Memory" maxWidth="max-w-2xl">
+    <PageLayout title="Memory" maxWidth="max-w-7xl">
+      <KnowledgeMap map={map} />
+      <details className="ui-map-memory-controls">
+        <summary>Memory activity and data controls</summary>
         {empty ? (
           <EmptyState icon={Brain} title="Loki remembers people, projects and ideas as you work" />
         ) : (
@@ -128,8 +126,8 @@ export default async function MemoryPage() {
             <ForgetAllMemory />
           </Section>
         )}
-        <AutoRefresh intervalMs={REFRESH_CADENCE.memory} />
-      </PageLayout>
-    </PullToRefresh>
+      </details>
+      <AutoRefresh intervalMs={REFRESH_CADENCE.memory} />
+    </PageLayout>
   );
 }

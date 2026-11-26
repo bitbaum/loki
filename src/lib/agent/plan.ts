@@ -34,6 +34,7 @@ import {
   PEOPLE_CUES,
   PLANNING_CUES,
   PROJECT_CUES,
+  MAP_CONNECTION_CUES,
   RECENCY_CUES,
   RUN_CUES,
   WEBSITE_CUES,
@@ -199,7 +200,7 @@ export function planRetrieval(message: string): RetrievalPlan {
     push("projects");
   }
   if (KNOWLEDGE_CUES.test(m)) push("knowledge");
-  if (PROJECT_CUES.test(m)) push("projects");
+  if (PROJECT_CUES.test(m) || MAP_CONNECTION_CUES.test(m)) push("projects");
 
   const planning = PLANNING_CUES.test(m);
   const ops = OPS_CUES.test(m);

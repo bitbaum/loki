@@ -181,6 +181,12 @@ export const ALERT_TYPES = {
     action: "See details",
     producer: "src/app/api/crons/check-gateway/route.ts",
   },
+  telegram_inbox_stuck: {
+    label: "Messages to the Telegram chat bot are not reaching Loki",
+    audience: "system",
+    action: "See details",
+    producer: "src/app/api/crons/check-gateway/route.ts",
+  },
   orangecat_link_broken: {
     label: "OrangeCat rejected the account's token — publishing is paused",
     audience: "system",

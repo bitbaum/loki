@@ -65,6 +65,12 @@ assert.equal(
 );
 const impl = read("src/lib/feedback/implement.ts");
 assert.match(impl, /if \(actorUserId !== row\.ownerUserId\)/, "Implement is the owner's tap only");
+assert.match(
+  impl,
+  /grant\?\.editorsMayBuild !== true/,
+  "unless the owner granted editors, per project",
+);
+assert.match(impl, /row\.canEdit/, "and a grant reaches editors, never a client or a viewer");
 const holder = read("src/lib/feedback/pass-holder.ts");
 assert.match(holder, /return userId === site\.userId;/, "the owner pass is the owner's alone");
 assert.doesNotMatch(holder, /canEdit/);
@@ -118,8 +124,8 @@ assert.match(
 );
 assert.match(
   read("src/lib/feedback/fix-shipping-refresh.ts"),
-  /input\.keepDraft &&[\s\S]{0,200}prOpenedByRun\(pr\.createdAt, input\.runStartedAt\)[\s\S]{0,40}setDraft\(pr\.nodeId, picked\.token, true\)/,
-  "and only one this run opened",
+  /input\.keepDraft &&[\s\S]{0,200}owner\.mayAct[\s\S]{0,40}setDraft\(pr\.nodeId, picked\.token, true\)/,
+  "and only one this run opened, on its own branch (auto-ship prOwnership)",
 );
 assert.match(read("src/lib/feedback/recommend.ts"), /CLIENT\) return "Your client's request"/);
 const field = {

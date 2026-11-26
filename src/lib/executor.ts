@@ -7,12 +7,19 @@
  * Callers express intent once. The executor routes to the correct mechanism.
  */
 
+import { countOpenParallelLanes } from "@/db/queries/orchestration-runs";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import { DEFAULT_ADAPTER_ID } from "@/lib/orchestration";
 import { enqueueInjectCommand, enqueueDispatchCommand } from "@/db/queries/pending-commands";
 import type { InjectPayload, RunnerChannel } from "@/db/schema/pending-commands";
 import { resolveQueuedExecution } from "@/lib/execution-access";
 import { planParallelRun } from "@/lib/orchestration/parallel-run";
+import {
+  busyPlacement,
+  type DispatchSession,
+  type WhenBusy,
+} from "@/lib/orchestration/busy-placement";
+import { MAX_PARALLEL_LANES_PER_PROJECT } from "@/lib/run-tab";
 
 export type ExecuteResult =
   | { ok: true; mode: "direct" }
@@ -60,6 +67,14 @@ export async function executeInject(
      *  runner claims it once the project frees (claimNextPendingCommand gates on
      *  the open run). */
     projectBusy?: boolean;
+    /** What a busy project does with this dispatch: wait its turn (the
+     *  default), or take a parallel lane when one is free. Only a caller whose
+     *  work stands apart from the open run asks for a lane
+     *  (orchestration/busy-placement.ts). */
+    whenBusy?: WhenBusy;
+    /** "fresh": a one-off session in a lane of its own, never the project's
+     *  shared tab (orchestration/busy-placement.ts DispatchSession). */
+    session?: DispatchSession;
     /** Local runtime with NO live owned PTY for this tab: there is nothing to
      *  type at, so queue (a dispatch cold-starts the agent) instead of calling
      *  injectFn. The queued row is visible in Control; a guessed terminal tab
@@ -75,7 +90,9 @@ export async function executeInject(
   // queues for the runner. `projectBusy` forces the queue path locally too: a
   // 2nd same-project dispatch serializes behind the running agent instead of
   // colliding in the shared PTY. `queueOnly` is the no-live-PTY case.
-  if (runtimeAvailable && !payload.projectBusy && !payload.queueOnly) {
+  // A fresh session is never typed into the live shared PTY either.
+  const fresh = payload.session === "fresh";
+  if (runtimeAvailable && !payload.projectBusy && !payload.queueOnly && !fresh) {
     try {
       await injectFn();
       return { ok: true, mode: "direct" };
@@ -98,18 +115,40 @@ export async function executeInject(
     // Rerouted work runs in the directory the fallback builder will clone
     // into, not the path the chosen builder had.
     const dir = decision.reroutedFrom ? (payload.offlineFallback?.dir ?? payload.dir) : payload.dir;
-    // A busy project would make this dispatch wait for the run ahead of it.
-    // When a parallel lane is free, it gets its own tab and worktree instead
-    // and starts now — the case that matters is a person pressing Implement
-    // and watching. Only for a DISPATCH (it has a dir to put a worktree in);
-    // a bare inject types into an existing session and has no lane to fork.
+    // A busy project makes this dispatch wait for the run ahead of it: the
+    // queued row keeps the project's own tab, and the runner claims it when
+    // the project frees. A caller that asked for a lane (a person pressing
+    // Implement and watching) gets its own tab and worktree instead and starts
+    // now, when one is free. Only for a DISPATCH (it has a dir to put a
+    // worktree in); a bare inject types into an existing session and has no
+    // lane to fork.
+    const placement = busyPlacement({
+      projectBusy: payload.projectBusy,
+      whenBusy: payload.whenBusy,
+      hasDir: Boolean(payload.dir),
+      hasProjectKey: Boolean(payload.projectKey),
+      session: payload.session,
+    });
     const plan =
-      payload.projectBusy && payload.dir && payload.projectKey
-        ? await planParallelRun(userId, payload.runId, {
-            projectKey: payload.projectKey,
-            prompt: payload.prompt,
-          })
+      (placement === "lane" || placement === "fresh") && payload.dir && payload.projectKey
+        ? await planParallelRun(
+            userId,
+            payload.runId,
+            { projectKey: payload.projectKey, prompt: payload.prompt },
+            placement === "fresh" ? { channel: channel ?? null } : undefined,
+          )
         : null;
+    // A fresh session that cannot have a lane of its own is refused. Falling
+    // back to the queue would type the one-off into the shared session, which
+    // is the thing it was asked not to do.
+    if (placement === "fresh" && !plan) {
+      return {
+        ok: false,
+        mode: "queued",
+        code: "fresh-session-unavailable",
+        error: await freshSessionRefusal(userId, payload),
+      };
+    }
     const commandId = dir
       ? await enqueueDispatchCommand(userId, {
           tab: plan?.tab ?? payload.tab,
@@ -122,7 +161,13 @@ export async function executeInject(
           promptLabel: payload.promptLabel,
           projectKey: payload.projectKey,
           runId: payload.runId,
-          sessionId: payload.sessionId,
+          // A fresh session resumes nothing.
+          // A lane is a new agent in a new folder: it resumes nothing. The
+          // caller's sessionId is the project's own conversation (feedback
+          // Implement passes the open run's), and `claude --resume` of it in
+          // the lane either finds nothing (Claude keys logs by folder) or
+          // runs a second copy of the live conversation.
+          ...(plan ? {} : { sessionId: payload.sessionId }),
           ...(payload.attachments?.length ? { attachments: payload.attachments } : {}),
         })
       : await enqueueInjectCommand(userId, channel ? { ...payload, channel } : payload);
@@ -138,4 +183,32 @@ export async function executeInject(
   } catch (err) {
     return { ok: false, mode: "queued", error: err instanceof Error ? err.message : String(err) };
   }
+}
+
+/** Why a fresh one-off session could not start, and that nothing was sent.
+ *  The lane count is read again: planParallelRun answers null for a full
+ *  project and for a database error alike, and "wait for one to close" is
+ *  wrong advice when none is open. */
+async function freshSessionRefusal(
+  userId: string,
+  payload: {
+    dir?: string | null;
+    projectKey?: string;
+    runId?: string;
+  },
+): Promise<string> {
+  const name = payload.projectKey ?? "this project";
+  if (!payload.dir || !payload.projectKey) {
+    return `A fresh session needs a checkout of ${name} to copy, and there is none. Nothing was sent to the project's own session.`;
+  }
+  if (!payload.runId) {
+    return `A fresh session needs a tracked run, and this request has none. Nothing was sent to the project's own session.`;
+  }
+  const open = await countOpenParallelLanes(userId, payload.projectKey, payload.runId).catch(
+    () => null,
+  );
+  if (open !== null && open >= MAX_PARALLEL_LANES_PER_PROJECT) {
+    return `${name} already has ${MAX_PARALLEL_LANES_PER_PROJECT} extra sessions open; a fresh one can start when one of them closes. Nothing was sent to the project's own session.`;
+  }
+  return `Loki could not set up a fresh session for ${name} just now. Nothing was sent to the project's own session; send it again in a moment.`;
 }

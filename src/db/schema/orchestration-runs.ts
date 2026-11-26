@@ -47,6 +47,11 @@ export type OrchestrationRunPayload = {
    *  this tab; close matching keys on it (closeOpenRunBySessionTab). Absent
    *  for ordinary runs. */
   sessionTab?: string;
+  /** A fresh one-off session (inject `session: "fresh"`): its lane tab is
+   *  closed when the run closes. */
+  oneOff?: boolean;
+  /** The builder a one-off session runs on, so its tab is closed there. */
+  oneOffChannel?: string;
   /** The agent this run was MEANT for, when Loki started a different one
    *  because that agent was observed out of quota (routeAroundSpent). Absent
    *  when the run went where it was sent. */
@@ -80,10 +85,18 @@ export type OrchestrationRunPayload = {
    *  the run's window. Written by the reaper when it corrects a timeout
    *  (reap-evidence.ts) and by Watch the moment it appears (run-evidence-live.ts). */
   evidence?: { kind: string; url: string; title: string; atMs: number };
+  /** Branches the runner reported the agent's checkout on while the run was
+   *  live (lib/run-branches): what ties a pull request or push to this run. */
+  branches?: string[];
   /** The fix ledger — where the change got to AFTER the run closed: pull
    *  request, merge, deploy, Loki's look (lib/feedback/fix-shipping, written
    *  by stampRunFix). Every reader used to cast for it. */
   fix?: FixShipping;
+  /** What was said in the thread about this run's blocked pull request: for
+   *  each reason, the head commit it was said at (lib/feedback/fix-shipping
+   *  prBlockerNews). Beside `fix`, not in it: the ledger is rebuilt on every
+   *  refresh. Not `blocked`: that key is the runner's reason a session is quiet. */
+  prBlockerSaid?: Partial<Record<"conflict" | "checks_failed", string | null>>;
   /** Announce this run's outcome when it closes, on every configured channel
    *  (web push to the installed PWA, plus Telegram when a chat id is set).
    *
@@ -104,8 +117,14 @@ export type OrchestrationRunPayload = {
   kitPlan?: KitRunRecord;
   /** The runner's last progress beat (stampRunProgress, lib/run-progress). */
   lastProgressAt?: string;
+  /** ISO time of the runner's last beat of any size for this run: proof the
+   *  runner is reporting on it (db/queries/orchestration-runs runIdleSql). */
+  lastBeatAt?: string;
   /** Why a quiet agent is quiet, when the runner could tell ("auth"). */
   blocked?: string | null;
+  /** With `blocked`: the agent's question, or why it stopped, as the runner
+   *  read it off the screen (stampRunProgress). */
+  blockedQuestion?: string | null;
   /** What the agent was doing at the last beat that could read its log
    *  (lib/run-step) — the line a Control job card shows. */
   lastStep?: { text: string; at: string };

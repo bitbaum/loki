@@ -38,6 +38,8 @@ import {
 } from "./goal-card-helpers";
 import { AddMilestoneInline, MilestoneRow } from "./goal-milestone-helpers";
 import { GoalRows } from "./GoalsList";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 
 /**
  * A goal's own page (/goals/[id]). Everything the old card crammed into one
@@ -106,17 +108,18 @@ export function GoalDetail({
       <Section title="About">
         {g.descEdit.editing ? (
           <div className="space-y-2">
-            <textarea
+            <DictationField
               value={g.descEdit.draft}
-              onChange={(e) => g.descEdit.setDraft(e.target.value)}
+              onValueChange={g.descEdit.setDraft}
               onKeyDown={(e) => {
                 if (e.key === "Escape") g.descEdit.cancel();
-                if (e.key === "Enter" && e.metaKey) g.commitDesc();
               }}
+              onSubmit={g.commitDesc}
               autoFocus
               rows={3}
+              ariaLabel="Goal description"
               placeholder="What this goal is for"
-              className="ui-input resize-none"
+              voice={LOKI_VOICE}
             />
             <div className="flex items-center gap-2">
               <button

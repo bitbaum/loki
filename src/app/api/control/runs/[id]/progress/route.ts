@@ -7,11 +7,13 @@ import {
   stampRunProgress,
 } from "@/db/queries/orchestration-runs";
 import { emitRunEvent } from "@/db/queries/run-events";
+import { cleanBranchName } from "@/lib/run-branches";
 import {
   RUN_BLOCKED,
   RUN_QUESTION_MAX_CHARS,
   RUN_STEP_MAX_CHARS,
   SHIPPED_PR_URL_RE,
+  isWorkingBeat,
 } from "@/lib/run-progress";
 
 /**
@@ -32,6 +34,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     step?: unknown;
     question?: unknown;
     shipped?: unknown;
+    branch?: unknown;
+    upstream?: unknown;
   };
   const outputBytes =
     typeof body.outputBytes === "number" && Number.isFinite(body.outputBytes)
@@ -69,9 +73,30 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           .slice(0, RUN_STEP_MAX_CHARS) || null
       : null;
 
-  const live = await stampRunProgress(id, userId, blocked, step, question);
-  if (live) {
+  // The branch the agent's checkout is on: what ties a pull request to this
+  // run, instead of "the newest one opened since it started".
+  // And the remote branch it pushes to, which an agent can name differently
+  // (`git push origin HEAD:fix/x`): the pull request's head is that one.
+  const branch = cleanBranchName(body.branch);
+  const upstream = cleanBranchName(body.upstream);
+
+  // A trickle from an agent idle at its prompt is not work: it keeps the run
+  // alive (live), but does not move lastProgressAt, which is what Working,
+  // the lane and the reaper read.
+  const working = isWorkingBeat({ outputBytes, blocked });
+  const live = await stampRunProgress(
+    id,
+    userId,
+    blocked,
+    step,
+    question,
+    [branch, upstream],
+    working,
+  );
+  if (live && working) {
     void emitRunEvent(id, userId, "progress", { outputBytes, lastOutputAt });
+  }
+  if (live) {
     // Once per stretch of being blocked, not once per beat: the runner clears
     // the flag as soon as the agent prints, so a new event means a new block.
     if (blocked)
@@ -90,8 +115,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ? body.shipped
       : null;
   if (live && shipped) {
-    await closeRunShipped(id, userId, shipped);
-    return NextResponse.json({ ok: true, live: false });
+    const closed = await closeRunShipped(id, userId, shipped);
+    // `closed`: this beat closed the run, so the runner may stop the agent.
+    return NextResponse.json({ ok: true, live: false, closed: closed !== null });
   }
   if (live && blocked === RUN_BLOCKED.EXITED) {
     await closeRunAgentExited(id, userId, question ?? "its process ended");

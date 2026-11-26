@@ -11,9 +11,22 @@ import {
   type OpenShellPayload,
   type RunnerChannel,
 } from "@/db/schema/pending-commands";
-import { eq, gte, isNull, isNotNull, and, inArray, notInArray, desc, sql } from "drizzle-orm";
+import {
+  eq,
+  gte,
+  lt,
+  isNull,
+  isNotNull,
+  and,
+  or,
+  inArray,
+  notInArray,
+  desc,
+  sql,
+} from "drizzle-orm";
 import type { FailedCommand } from "@/lib/control-types";
 import { closeRunSuperseded, olderOpenRunSql } from "./orchestration-runs";
+import { closeIdleRunsAhead } from "./idle-run-close";
 import { dispatchSupersededReason } from "@/lib/dispatch-superseded";
 import { requireNotDemo } from "@/lib/demo-guard";
 import type { BrowserTaskPayload } from "@/config/browser-tasks";
@@ -201,6 +214,8 @@ export type QueueBlocker = {
   startedAt: Date;
   /** Its prompt label ("Next Best Task"), when the dispatch recorded one. */
   label: string | null;
+  /** The last time its agent printed work (lib/run-progress), when known. */
+  lastProgressAt: Date | null;
 };
 
 /**
@@ -223,11 +238,13 @@ export async function findQueueBlockers(runIds: string[]): Promise<Map<string, Q
     // and 500 /feedback whenever a run was queued behind another (2026-10-08).
     blocker_started_at: Date | string;
     blocker_label: string | null;
+    blocker_last_progress_at: string | null;
   }>(sql`
     SELECT own.id AS own_id,
            b.id AS blocker_id,
            b.started_at AS blocker_started_at,
-           b.payload->>'promptLabel' AS blocker_label
+           b.payload->>'promptLabel' AS blocker_label,
+           b.payload->>'lastProgressAt' AS blocker_last_progress_at
       FROM orchestration_runs own
       JOIN LATERAL (
         ${olderOpenRunSql(sql`(own.started_at, own.id)`, sql`own.user_id`, sql`own.project_key`)}
@@ -253,6 +270,7 @@ export async function findQueueBlockers(runIds: string[]): Promise<Map<string, Q
       runId: row.blocker_id,
       startedAt: new Date(row.blocker_started_at),
       label: row.blocker_label,
+      lastProgressAt: row.blocker_last_progress_at ? new Date(row.blocker_last_progress_at) : null,
     });
   }
   return out;
@@ -732,6 +750,13 @@ export async function claimNextPendingCommand(
   userIds: string[],
   types?: string[],
   runnerChannel?: RunnerChannel,
+  /**
+   * Types that are claimable only once a row has waited this long: the
+   * work-starters while a builder's update waits (lib/runner-update-hold).
+   * With this set, `types` is exactly the list claimable at once, so an
+   * empty list means none of them rather than all.
+   */
+  overdue?: { types: string[]; waitedMs: number },
 ) {
   if (userIds.length === 0) return null;
   await purgeStalePendingCommands(userIds);
@@ -739,12 +764,29 @@ export async function claimNextPendingCommand(
   await retireSupersededDispatches(userIds).catch((e) =>
     console.error("[pending-commands] retire superseded failed:", e),
   );
+  // Before the gate lets a task past an idle run: close that run, or the
+  // task's own handoff closes both (db/queries/idle-run-close).
+  await closeIdleRunsAhead(userIds).catch((e) =>
+    console.error("[pending-commands] close idle runs ahead failed:", e),
+  );
   const userFilter =
     userIds.length === 1
       ? eq(pendingCommands.userId, userIds[0])
       : inArray(pendingCommands.userId, userIds);
   const cleanTypes = types?.map((type) => type.trim()).filter(Boolean) ?? [];
-  const typeFilter = cleanTypes.length > 0 ? inArray(pendingCommands.type, cleanTypes) : undefined;
+  const overdueTypes = overdue?.types.map((type) => type.trim()).filter(Boolean) ?? [];
+  const atOnce = cleanTypes.length > 0 ? inArray(pendingCommands.type, cleanTypes) : undefined;
+  const typeFilter = overdue
+    ? or(
+        atOnce ?? sql`false`,
+        overdueTypes.length > 0
+          ? and(
+              inArray(pendingCommands.type, overdueTypes),
+              lt(pendingCommands.createdAt, new Date(Date.now() - overdue.waitedMs)),
+            )
+          : sql`false`,
+      )
+    : atOnce;
   const channelFilter = runnerChannel
     ? sql`(
         ${pendingCommands.payload}->>'channel' IS NULL
