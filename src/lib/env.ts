@@ -152,6 +152,21 @@ export function checkEnv(): EnvIssue[] {
     });
   }
 
+  // The notification bot must be a bot of its own. With the chat bot's token
+  // it would set a webhook on the chat bot and cut the OpenClaw gateway off
+  // from every message the owner sends there (lib/telegram/notify-bot.ts
+  // refuses it, and this says why Connect Telegram reads "not set up").
+  if (
+    present("TELEGRAM_NOTIFY_BOT_TOKEN") &&
+    process.env.TELEGRAM_NOTIFY_BOT_TOKEN?.trim() === process.env.TELEGRAM_BOT_TOKEN?.trim()
+  ) {
+    issues.push({
+      level: "warn",
+      key: "TELEGRAM_NOTIFY_BOT_TOKEN",
+      msg: "is the same token as TELEGRAM_BOT_TOKEN — ignored, because a webhook on the chat bot would stop the gateway receiving the owner's messages. Create a separate bot with @BotFather for notifications",
+    });
+  }
+
   return issues;
 }
 
