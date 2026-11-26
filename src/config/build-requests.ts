@@ -17,6 +17,10 @@ export const BUILD_REQUESTS = {
   pagePath: (id: string) => `/change/requests/${id}`,
   /** Where the operator decides. */
   reviewPath: "/approvals#build-requests",
+  /** Where the operator watches an approved build's agent work. */
+  watchPath: (projectId: string) => `/projects/${projectId}/watch`,
+  /** Where the operator sees who is on it (the requester is, as client). */
+  peoplePath: (projectId: string) => `/projects/${projectId}#people`,
   /** A before/after picture as it arrives from the instant preview (data URL). */
   lookMaxChars: 400_000,
   summaryMax: 240,
