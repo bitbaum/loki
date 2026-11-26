@@ -18,8 +18,17 @@ import { APP_URL } from "@/config/brand";
 
 const API = "https://api.telegram.org";
 
+/**
+ * The notification bot's token — never the chat bot's. If both variables hold
+ * the same token, ensureWebhook would point the owner's chat bot at Loki, and
+ * Telegram refuses long polling while a webhook is set: the OpenClaw gateway
+ * would stop receiving the owner's messages, pictures included, with nothing
+ * failing loudly. So the same token counts as "not configured" (env.ts warns).
+ */
 export function notifyBotToken(): string | null {
-  return process.env.TELEGRAM_NOTIFY_BOT_TOKEN?.trim() || null;
+  const token = process.env.TELEGRAM_NOTIFY_BOT_TOKEN?.trim() || null;
+  if (token && token === process.env.TELEGRAM_BOT_TOKEN?.trim()) return null;
+  return token;
 }
 
 export function notifyBotUsername(): string | null {
@@ -70,17 +79,38 @@ export async function callBot<T = unknown>(
 
 let webhookReady = false;
 
+/**
+ * Whether the webhook must be (re)registered. A matching URL is not enough:
+ * the secret Telegram sends is derived from AUTH_SECRET, and after a rotation
+ * every update is refused with 403 while the URL still matches — the bot
+ * looks connected and nothing reaches Loki. Telegram reports that refusal as
+ * last_error_message, so a 401/403 there means "send the current secret".
+ */
+export function webhookNeedsSet(
+  info: { url?: string; last_error_message?: string } | undefined,
+  url: string,
+): "none" | "register" | "resecret" {
+  if (info?.url !== url) return "register";
+  if (/\b(401|403)\b|forbidden|unauthori[sz]ed/i.test(info.last_error_message ?? "")) {
+    return "resecret";
+  }
+  return "none";
+}
+
 /** Point the bot at Loki once per process; cheap to call before every link. */
 export async function ensureWebhook(): Promise<boolean> {
   if (webhookReady) return true;
   const url = `${APP_URL}/api/telegram/webhook`;
-  const info = await callBot<{ url?: string }>("getWebhookInfo", {});
-  if (info.ok && info.result?.url === url) return (webhookReady = true);
+  const info = await callBot<{ url?: string; last_error_message?: string }>("getWebhookInfo", {});
+  const need = info.ok ? webhookNeedsSet(info.result, url) : "register";
+  if (need === "none") return (webhookReady = true);
   const set = await callBot("setWebhook", {
     url,
     secret_token: webhookSecret(),
     allowed_updates: ["message", "my_chat_member"],
-    drop_pending_updates: true,
+    // A first registration drops whatever queued before Loki was listening; a
+    // secret repair keeps it, so messages refused with 403 are delivered now.
+    drop_pending_updates: need === "register",
   });
   webhookReady = set.ok;
   return set.ok;

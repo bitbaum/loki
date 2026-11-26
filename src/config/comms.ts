@@ -147,4 +147,12 @@ export const COMMS_COPY = {
     downTelegram: (detail: string) =>
       `🔌 Loki: the gateway behind WhatsApp and the Telegram chat is down (${detail}). Messages to Loki there are not being read until it is restarted.`,
   },
+  /** The gateway answers, but the chat bot's messages never reach it (2026-11-23: a screenshot vanished). */
+  telegramInbox: {
+    downTitle: "Messages to the Telegram chat are not reaching Loki",
+    downBody: (detail: string) =>
+      `The gateway is up, but Telegram says ${detail}. Pictures and messages you send the chat bot are not read or acted on. On the box: bash ~/dev/loki/scripts/hetzner/doctor-messaging.sh 24 shows the bot's webhook and the gateway's Telegram errors.`,
+    downTelegram: (detail: string) =>
+      `📭 Loki: what you send this chat is not reaching me — ${detail}. Nothing sent here since is being read or booked.`,
+  },
 } as const;
