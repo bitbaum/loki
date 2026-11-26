@@ -65,8 +65,15 @@ transition() {
 }
 
 # 1) Listeners reachable from the network.
-if lst=$(ss -tulnH 2>/dev/null); then
-  printf '%s\n' "$lst" | awk '$5 !~ /^(127\.|\[::1\]|\[::ffff:127)/ {split($5,a,":"); print $1 ":" a[length(a)]}' | sort -u > "$S/ports.cur"
+if lst=$(ss -tulnHp 2>/dev/null); then
+  # Ports >= 32768 are ephemeral: programs like kdeconnectd pick a fresh one on
+  # every restart, so the NUMBER is noise (16 pages in a day). Key those by the
+  # owning program instead ("udp:ephemeral(kdeconnectd)") — a NEW program still
+  # alerts, a re-roll of the same program's port does not.
+  printf '%s\n' "$lst" | awk '$5 !~ /^(127\.|\[::1\]|\[::ffff:127)/ {
+      n=split($5,a,":"); port=a[n]; proc="?";
+      if (match($0,/\(\("[^"]+"/)) proc=substr($0,RSTART+3,RLENGTH-4);
+      if (port+0 >= 32768) print $1 ":ephemeral(" proc ")"; else print $1 ":" port }' | sort -u > "$S/ports.cur"
   new=$(set_diff "$S/ports" "$S/ports.cur")
   [ -n "$new" ] && findings+=("🔌 laptop: NEW PORT open to the network: $(echo "$new" | tr '\n' ' '). Find it: ss -tulnp | grep <port>")
 fi
