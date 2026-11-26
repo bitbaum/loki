@@ -44,8 +44,16 @@ process.env.HOME = SANDBOX;
 process.env.LOKI_BOX_DEV_ROOT = DEV_ROOT;
 process.env.LOKI_WORKTREES_ROOT = path.join(SANDBOX, "worktrees");
 
-/** The path the project was registered with, on a machine that is not this one. */
-const LAPTOP_DIR = "/home/g/dev/orangecat";
+/**
+ * The path the project was registered with, on a machine that is not this one.
+ * Production's was `/home/g/dev/orangecat`, but that path EXISTS on the laptop,
+ * which also runs this suite (the Gitea merge check, since GitHub stopped
+ * running Actions): the test refused to run there and failed every loki PR.
+ * A home that exists on no machine keeps the case — "a directory from another
+ * machine" — true wherever the suite runs.
+ */
+const OTHER_HOME = "/home/not-this-machine";
+const LAPTOP_DIR = `${OTHER_HOME}/dev/orangecat`;
 const RUN = "ef607eb7-0000-4000-8000-000000000000";
 
 let failures = 0;
@@ -116,7 +124,10 @@ async function main() {
       assert(got.primaryDir === checkout, `primary was ${got.primaryDir}`);
       assert(got.isolated && got.dir !== checkout, "the lane shares the checkout");
       assert(fs.existsSync(path.join(got.dir, "app.ts")), `${got.dir} is not a worktree of it`);
-      assert(!got.dir.startsWith("/home/g/"), `the laptop path reached the launch: ${got.dir}`);
+      assert(
+        !got.dir.startsWith(`${OTHER_HOME}/`),
+        `the laptop path reached the launch: ${got.dir}`,
+      );
       assert(fs.existsSync(got.dir), "the launch directory does not exist");
     },
   );
@@ -132,7 +143,12 @@ async function main() {
   });
 
   await check("a project the builder cannot find or clone is refused with the reason", async () => {
-    const got = await dispatchLaunchDir("ghost~ef607eb7", "/home/g/dev/ghost", RUN, boxDeps());
+    const got = await dispatchLaunchDir(
+      "ghost~ef607eb7",
+      `${OTHER_HOME}/dev/ghost`,
+      RUN,
+      boxDeps(),
+    );
     assert(got.kind === "refused", "launched without a checkout");
     if (got.kind !== "refused") return;
     assert(/no checkout of "ghost" on this builder/.test(got.error), got.error);
@@ -146,7 +162,7 @@ async function main() {
   await check(
     "a laptop lane for a folder not on this machine says so, and is not retried",
     async () => {
-      const got = await dispatchLaunchDir("proj~abcd1234", "/home/g/dev/proj", RUN, {
+      const got = await dispatchLaunchDir("proj~abcd1234", `${OTHER_HOME}/dev/proj`, RUN, {
         baseDir: async (_p, requested) => requested,
         worktree: ensureWorktreeWorkspace,
         worktreeEveryRun: false,
