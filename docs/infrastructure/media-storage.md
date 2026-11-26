@@ -17,8 +17,7 @@ and not on the box's disk, and the database gets cleaned up.
 `~/.loki/attachments` stays on disk: it is where the runner writes a
 screenshot for the agent to open, on the machine the agent runs on.
 
-Every key above is relative to Loki's private prefix: `private/loki/` in the
-photos bucket, or `loki/` in `MEDIA_PRIVATE_S3_BUCKET` when that is set. Code:
+Every key above is relative to `loki/` in `MEDIA_PRIVATE_S3_BUCKET`. Code:
 `src/lib/media/r2.ts` (the client, signed by hand, no SDK),
 `src/lib/media/objects.ts` (keys, verified writes),
 `src/lib/media/private-cache.ts` (the picture caches),
@@ -34,26 +33,29 @@ and `/api/feedback/<id>/screenshot/<n>`, `/api/orangecat/shot/<token>`,
 `/api/fleet/private/shot/<slug>`, and the preview's own pages behind its
 access code.
 
-The photos bucket that Solon and Heidi use may be publicly readable (a custom
-domain or r2.dev on it). If it is, `private/` in it is readable by anyone who
-has a key. Every key therefore has a part nobody else can know: a random id,
-the owner's own row id, or a keyed hash (`opaqueName`, keyed with
-`AUTH_SECRET`) where the name would otherwise be a slug or a page address.
-That is a second line of defence, not the first one: set
-`MEDIA_PRIVATE_S3_BUCKET` to a bucket with no public access at all.
+The photos bucket that Solon and Heidi use (`fleet-media`) will have a public
+domain, so a private picture never goes into it. The private store is
+`MEDIA_PRIVATE_S3_BUCKET`, a bucket with no public access, and it is
+required: unset, or the same name as `PHOTOS_S3_BUCKET`, means there is no
+private store and pictures stay in Postgres. Every key also has a part nobody
+else can know (a random id, the owner's own row id, or a keyed hash,
+`opaqueName`, keyed with `AUTH_SECRET`, where the name would otherwise be a
+slug or a page address), as a second line of defence.
 
 ## Settings
 
-The four `PHOTOS_S3_*` names, all or none (`.env.example`, "Pictures"). Loki
-reads them from its environment: `/opt/fleet/env`, which every app's launch
-script sources, or the app's own `.env`. With three of the four set, the boot
-check (`src/lib/env.ts`, counted on `/api/health`) warns, and every picture
-stays in Postgres.
+The four `PHOTOS_S3_*` names (the R2 account, all or none) and
+`MEDIA_PRIVATE_S3_BUCKET` (`.env.example`, "Pictures"). Loki reads them from
+its environment: `/opt/fleet/env`, which every app's launch script sources,
+or the app's own `.env`. The boot check (`src/lib/env.ts`, counted on
+`/api/health`) warns in one line when three of the four are set, or when the
+account is set but `MEDIA_PRIVATE_S3_BUCKET` is unset or names the photos
+bucket. In each of those cases every picture stays in Postgres.
 
-Without a bucket, everything works exactly as before: new pictures go to
-Postgres and the folders, and nothing is moved.
+Without the private store, everything works exactly as before: new pictures
+go to Postgres and the folders, and nothing is moved.
 
-## What happens on deploy
+## What happens on deploy, once `MEDIA_PRIVATE_S3_BUCKET` is set
 
 1. The deploy applies `drizzle/0140_pictures_in_the_bucket.sql`: one nullable
    column on each table, and `conversation_images.data` may now be null.

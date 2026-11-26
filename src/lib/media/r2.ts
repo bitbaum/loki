@@ -10,14 +10,12 @@
  * Everything Loki keeps here is PRIVATE: a chat picture, a report's
  * screenshot, a photograph of a signed-in page. Nothing here is ever given a
  * public address; the app reads the object and serves it behind its own
- * authenticated routes. They live in `MEDIA_PRIVATE_S3_BUCKET` when that is
- * set, and otherwise under `private/` in the photos bucket. A photos bucket
- * that is publicly readable (a custom domain or r2.dev on it) makes that
- * prefix readable by anyone who knows a key, which is why every key carries a
- * random or keyed part: see docs/infrastructure/media-storage.md.
- *
- * Unset settings mean no bucket: `mediaBucket()` is null and every caller
- * behaves exactly as it did before (Postgres, or a folder on disk).
+ * authenticated routes. They live ONLY in `MEDIA_PRIVATE_S3_BUCKET`, a bucket
+ * of their own: the photos bucket has a public domain, so a private picture
+ * must never fall back into it. Without that bucket (unset, or the same name
+ * as PHOTOS_S3_BUCKET) there is no private store: `mediaBucket()` is null and
+ * every caller behaves exactly as it did before (Postgres, or a folder on
+ * disk). See docs/infrastructure/media-storage.md.
  */
 import { createHash, createHmac } from "node:crypto";
 
@@ -27,7 +25,7 @@ export interface MediaSettings {
   accessKeyId: string;
   secretAccessKey: string;
   region: string;
-  /** Prepended to every key: `private/loki/` in the shared photos bucket, `loki/` in a private one. */
+  /** Prepended to every key: `loki/` in the private bucket. */
   prefix: string;
 }
 
@@ -62,23 +60,41 @@ const NAMES = [
   "PHOTOS_S3_SECRET_ACCESS_KEY",
 ] as const;
 
-/** The bucket's settings, or null unless all four PHOTOS_S3_* are set. */
+/**
+ * The private store's settings, or null. It needs all four PHOTOS_S3_* (the
+ * account) AND `MEDIA_PRIVATE_S3_BUCKET`, a bucket other than the photos
+ * bucket: that one has a public domain, and a private picture never goes there.
+ */
 export function mediaSettings(
   env: Record<string, string | undefined> = process.env,
 ): MediaSettings | null {
   const [endpoint, photos, accessKeyId, secretAccessKey] = NAMES.map((n) => env[n]?.trim());
   if (!endpoint || !photos || !accessKeyId || !secretAccessKey) return null;
   const own = env.MEDIA_PRIVATE_S3_BUCKET?.trim();
+  if (!own || own === photos) return null;
   return {
     endpoint: endpoint.replace(/\/+$/, ""),
-    bucket: own || photos,
+    bucket: own,
     accessKeyId,
     secretAccessKey,
     region: env.PHOTOS_S3_REGION?.trim() || "auto",
-    // The photos bucket is shared with Solon and Heidi: Loki's private
-    // objects get their own corner of it.
-    prefix: own ? "loki/" : "private/loki/",
+    prefix: "loki/",
   };
+}
+
+/**
+ * Why the private store is off although the account is set, or null: the
+ * env check's one line (src/lib/env.ts).
+ */
+export function privateBucketProblem(
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  if (!NAMES.every((n) => env[n]?.trim())) return null;
+  const own = env.MEDIA_PRIVATE_S3_BUCKET?.trim();
+  if (!own) return "MEDIA_PRIVATE_S3_BUCKET is unset — private pictures stay in Postgres";
+  if (own === env.PHOTOS_S3_BUCKET?.trim())
+    return "MEDIA_PRIVATE_S3_BUCKET is the public photos bucket — private pictures stay in Postgres";
+  return null;
 }
 
 /** The PHOTOS_S3_* names that are set while others are not (a half-configured bucket). */

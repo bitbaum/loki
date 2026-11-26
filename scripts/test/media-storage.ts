@@ -15,6 +15,7 @@ import { join } from "node:path";
 import {
   halfSetMediaSettings,
   mediaSettings,
+  privateBucketProblem,
   signRequest,
   type MediaBucket,
   type MediaHead,
@@ -136,11 +137,11 @@ async function main() {
     },
     "GET",
     null,
-    { query: { prefix: "private/loki/chat/", "list-type": "2" } },
+    { query: { prefix: "loki/chat/", "list-type": "2" } },
   );
   check(
     "a query is signed in canonical order and encoded",
-    listed.url === "https://e.example/b?list-type=2&prefix=private%2Floki%2Fchat%2F",
+    listed.url === "https://e.example/b?list-type=2&prefix=loki%2Fchat%2F",
   );
 
   console.log("settings");
@@ -157,22 +158,41 @@ async function main() {
     halfSetMediaSettings({ ...four, PHOTOS_S3_BUCKET: "" }).join() === "PHOTOS_S3_BUCKET",
   );
   check("none set is not a half-set", halfSetMediaSettings({}).length === 0);
-  const shared = mediaSettings(four)!;
   check(
-    "in the shared photos bucket, Loki's pictures are under private/loki/",
-    shared.bucket === "photos" && shared.prefix === "private/loki/",
+    "the account alone is no private store: the photos bucket is public",
+    mediaSettings(four) === null,
   );
-  const own = mediaSettings({ ...four, MEDIA_PRIVATE_S3_BUCKET: "loki-private" })!;
   check(
-    "MEDIA_PRIVATE_S3_BUCKET takes them out of the photos bucket",
+    "…and the env check says why, in one line",
+    /MEDIA_PRIVATE_S3_BUCKET is unset/.test(privateBucketProblem(four) ?? ""),
+  );
+  const same = { ...four, MEDIA_PRIVATE_S3_BUCKET: "photos" };
+  check(
+    "the photos bucket named as the private one is no private store",
+    mediaSettings(same) === null,
+  );
+  check(
+    "…and the env check says so",
+    /is the public photos bucket/.test(privateBucketProblem(same) ?? ""),
+  );
+  const full = { ...four, MEDIA_PRIVATE_S3_BUCKET: "loki-private" };
+  const own = mediaSettings(full)!;
+  check(
+    "with a bucket of their own, Loki's pictures go there and only there",
     own.bucket === "loki-private" && own.prefix === "loki/",
   );
-  check("the endpoint loses its trailing slash", shared.endpoint === "https://acct.r2.example");
-  check("the drain wants a bucket and a database", !drainWanted({ ...four }));
-  check("…and runs with both", drainWanted({ ...four, DATABASE_URL: "postgres://x" }));
+  check("…and the env check is quiet", privateBucketProblem(full) === null);
+  check("no account at all: nothing to warn about", privateBucketProblem({}) === null);
+  check("the endpoint loses its trailing slash", own.endpoint === "https://acct.r2.example");
+  check("the drain wants a private bucket and a database", !drainWanted({ ...full }));
+  check(
+    "…and never runs without the private bucket",
+    !drainWanted({ ...four, DATABASE_URL: "postgres://x" }),
+  );
+  check("…and runs with both", drainWanted({ ...full, DATABASE_URL: "postgres://x" }));
   check(
     "IMAGE_DRAIN=0 is the kill switch",
-    !drainWanted({ ...four, DATABASE_URL: "postgres://x", IMAGE_DRAIN: "0" }),
+    !drainWanted({ ...full, DATABASE_URL: "postgres://x", IMAGE_DRAIN: "0" }),
   );
 
   console.log("verify before anything is dropped");

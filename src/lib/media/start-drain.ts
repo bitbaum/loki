@@ -91,7 +91,6 @@ export function mediaHealth() {
   const s = mediaSettings();
   return {
     bucket: Boolean(s),
-    ownPrivateBucket: Boolean(process.env.MEDIA_PRIVATE_S3_BUCKET?.trim()),
     drain: drainStatus(),
   };
 }
