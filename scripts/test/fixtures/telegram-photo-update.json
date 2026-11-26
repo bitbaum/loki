@@ -1,0 +1,43 @@
+{
+  "update_id": 900000001,
+  "message": {
+    "message_id": 4242,
+    "from": {
+      "id": 100000001,
+      "is_bot": false,
+      "first_name": "Owner",
+      "username": "owner_example"
+    },
+    "chat": {
+      "id": 100000001,
+      "first_name": "Owner",
+      "username": "owner_example",
+      "type": "private"
+    },
+    "date": 1795414440,
+    "photo": [
+      {
+        "file_id": "AgACAgQAAxkBAAIQ-small",
+        "file_unique_id": "AQADsmall",
+        "file_size": 1180,
+        "width": 90,
+        "height": 67
+      },
+      {
+        "file_id": "AgACAgQAAxkBAAIQ-medium",
+        "file_unique_id": "AQADmedium",
+        "file_size": 15960,
+        "width": 320,
+        "height": 240
+      },
+      {
+        "file_id": "AgACAgQAAxkBAAIQ-large",
+        "file_unique_id": "AQADlarge",
+        "file_size": 91234,
+        "width": 1280,
+        "height": 960
+      }
+    ],
+    "caption": "Geburtstags-Rave, Photobastei"
+  }
+}
