@@ -54,9 +54,17 @@ export const TERMINAL_SOURCES: TerminalModeOption<TerminalSource>[] = [
  * default: 80-column TUI cells are not readable at arm's length); `terminal`
  * is the raw PTY. Same session, same keystrokes, either way.
  */
-export type TerminalViewMode = "chat" | "terminal";
+export type TerminalViewMode = "chat" | "terminal" | "browser";
+
+/** How the SESSION itself is shown when the browser is not in front. */
+export type TerminalSessionView = "chat" | "terminal";
 
 export const TERMINAL_VIEW_STORAGE_KEY = "loki:terminal-view";
+
+/** Whether the builder's browser (the Screen, lib/screen-session.ts) is open
+ *  beside the session — a third view, like a coding agent's browser pane:
+ *  beside the conversation on a wide screen, in its place on a phone. */
+export const TERMINAL_BROWSER_STORAGE_KEY = "loki:terminal-browser";
 
 /** Only Claude Code writes the session log the chat view reads. */
 export function chatViewSupported(agentId: string | null | undefined): boolean {
