@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { spotOf, viewOf, type RobotTarget, type Spot } from "@/lib/inspection/robot-view";
 import { cn } from "@/lib/utils";
+import { tapOnPicture } from "@/lib/bot-browser-live-rules";
 
 /* eslint-disable @next/next/no-img-element -- Loki's own browser evidence, already-encoded JPEG served by this app; it must not pass through a public image optimizer. */
 
@@ -34,6 +35,7 @@ export function RobotBrowser({
   live,
   fit,
   onOpen,
+  onTap,
   label,
 }: {
   frame: RobotFrame;
@@ -41,6 +43,9 @@ export function RobotBrowser({
   fit: "contain" | "width";
   /** A tap opens the real page. */
   onOpen?: () => void;
+  /** A tap presses the page itself, at this point in page pixels (the
+   *  screen of a bot's browser, taken over). Wins over onOpen. */
+  onTap?: (point: { x: number; y: number }) => void;
   label?: string;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -97,6 +102,17 @@ export function RobotBrowser({
             height={frame.height}
             alt={label ?? `Loki's browser on ${frame.url}: ${frame.action}`}
             draggable={false}
+            onClick={
+              onTap
+                ? (e) => {
+                    // The drawn rect already carries the lean and the slide.
+                    const r = e.currentTarget.getBoundingClientRect();
+                    const p = tapOnPicture(e.clientX - r.left, e.clientY - r.top, r, frame);
+                    if (p) onTap(p);
+                  }
+                : undefined
+            }
+            className={onTap ? "cursor-pointer" : undefined}
           />
           {pressing && (
             // Keyed by the picture: each new press draws its ring again.
@@ -133,7 +149,7 @@ export function RobotBrowser({
       className={cn("ui-robot", fit === "contain" && "ui-robot-fill")}
       data-live={live || undefined}
     >
-      {onOpen ? (
+      {onOpen && !onTap ? (
         <button
           type="button"
           className={cn("ui-robot-open", fit === "contain" && "ui-robot-fill")}
