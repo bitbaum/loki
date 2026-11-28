@@ -58,7 +58,7 @@ export LC_ALL=C
 umask 077
 STAMP="$(date +%Y%m%d-%H%M%S)"
 DEST=/opt/backups/pg
-KEEP_DAYS="${KEEP_DAYS:-14}"
+KEEP_DAYS="${KEEP_DAYS:-3}"  # off-site restic keeps the history; local is only for a fast restore
 mkdir -p "$DEST"
 log(){ echo "[pg-backup $STAMP] $*"; }
 
@@ -71,7 +71,13 @@ log "dumping ${#DBS[@]} databases"
 fail=0
 for db in "${DBS[@]}"; do
   [ -z "$db" ] && continue
-  if sudo -u postgres pg_dump -Fc "$db" > "$DEST/${db}-$STAMP.dump" 2>/dev/null; then
+  # -Z0: uncompressed, so restic can de-duplicate night to night and compress
+  # itself. A pre-compressed dump looks entirely new every night: Solon alone
+  # added ~2.3 GB/night and filled the off-site store (2026-11-16).
+  # Solon's place_photo_bytes is a cache of public Wikimedia Commons images the
+  # app re-reads on demand (src/lib/places/photo-store.ts): schema yes, rows no.
+  extra=(); [ "$db" = solon ] && extra=(--exclude-table-data=place_photo_bytes)
+  if sudo -u postgres pg_dump -Fc -Z0 "${extra[@]}" "$db" > "$DEST/${db}-$STAMP.dump" 2>/dev/null; then
     log "ok $db ($(du -h "$DEST/${db}-$STAMP.dump" | cut -f1))"
   else
     log "FAIL $db"; rm -f "$DEST/${db}-$STAMP.dump"; fail=1
@@ -84,7 +90,7 @@ done
 # stub). Dump the container DBs too.
 if docker ps --format "{{.Names}}" 2>/dev/null | grep -qx supabase-db; then
   for sdb in postgres _supabase; do
-    if docker exec supabase-db pg_dump -U postgres -Fc "$sdb" > "$DEST/supabase-${sdb}-$STAMP.dump" 2>/dev/null; then
+    if docker exec supabase-db pg_dump -U postgres -Fc -Z0 "$sdb" > "$DEST/supabase-${sdb}-$STAMP.dump" 2>/dev/null; then
       log "ok supabase/$sdb ($(du -h "$DEST/supabase-${sdb}-$STAMP.dump" | cut -f1))"
     else
       log "FAIL supabase/$sdb"; rm -f "$DEST/supabase-${sdb}-$STAMP.dump"; fail=1
@@ -163,7 +169,7 @@ if [ -f /opt/backups/restic.env ]; then
   if timeout 120 restic snapshots >/dev/null 2>&1 || timeout 120 restic init >/dev/null 2>&1; then
     # DB dumps + config/secrets + USER UPLOADS (medical docs, pet photos — on
     # local disk, previously NOT in any backup).
-    BPATHS=("$DEST" "$CFG"); for u in /opt/*/uploads; do [ -d "$u" ] && BPATHS+=("$u"); done
+    BPATHS=("$DEST" "$CFG"); for u in /opt/*/uploads /opt/supabase/docker/volumes/storage; do [ -d "$u" ] && BPATHS+=("$u"); done  # Supabase storage = OrangeCat/Botsmann/Printcraft uploaded files
     if timeout 3600 restic backup "${BPATHS[@]}" --tag pg --host bitbaum >/dev/null 2>&1; then
       log "restic push ok → $RESTIC_REPOSITORY"
       timeout 1800 restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune >/dev/null 2>&1 || true
