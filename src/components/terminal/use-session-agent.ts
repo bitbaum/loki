@@ -14,7 +14,12 @@ import { useTerminalView } from "./use-terminal-view";
 export function useSessionAgent(
   context: TerminalContext | null | undefined,
   activeTab: string | null,
+  /** Where the session runs, for the browser — a third view of a session
+   *  (Chat | Terminal | Browser; lib/bot-browser): offered where the account
+   *  builds in the cloud (the server checks again), never inside a shell. */
+  browser?: { channel: string; isShell: boolean },
 ) {
+  const browserAvailable = Boolean(browser && browser.channel === "cloud" && !browser.isShell);
   const agents = useMemo(
     () => (context?.agents.agents ?? []).filter((a) => a.switchable),
     [context],
@@ -26,6 +31,6 @@ export function useSessionAgent(
     pref: tabContext?.agentPref,
     fallback: context?.agents.defaultAgent,
   });
-  const termView = useTerminalView(activeAgentId);
+  const termView = useTerminalView(activeAgentId, browserAvailable);
   return { agents, tabContext, activeAgentId, termView };
 }
