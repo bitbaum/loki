@@ -19,7 +19,7 @@ export const BOT_BROWSER_VIEWPORT = { width: 1280, height: 800 } as const;
 export const BOT_BROWSER_TEXT_MAX = 2_000;
 export const BOT_BROWSER_ELEMENTS_MAX = 40;
 
-const KEYS = [
+export const BOT_BROWSER_KEYS = [
   "Enter",
   "Tab",
   "Escape",
@@ -48,7 +48,7 @@ export const BotBrowserAction = z.discriminatedUnion("do", [
       submit: z.boolean().optional(),
     })
     .strict(),
-  z.object({ do: z.literal("press"), key: z.enum(KEYS) }).strict(),
+  z.object({ do: z.literal("press"), key: z.enum(BOT_BROWSER_KEYS) }).strict(),
   z.object({ do: z.literal("scroll"), by: z.enum(["down", "up"]) }).strict(),
   z.object({ do: z.literal("back") }).strict(),
   z.object({ do: z.literal("look") }).strict(),
