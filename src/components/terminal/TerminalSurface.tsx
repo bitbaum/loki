@@ -31,7 +31,6 @@ import { TerminalSessionBar, TerminalSourceBar } from "./TerminalModeBar";
 import { SessionComposer } from "./SessionComposer";
 import { TerminalIdleSession } from "./TerminalIdleSession";
 import { idleProjectFor, resolveProjectToTab } from "@/lib/terminal-project-selection";
-import { TerminalResume } from "./TerminalResume";
 import { TerminalNewSessionSheet } from "./TerminalNewSessionSheet";
 import { sessionLaunchProps } from "./session-launch";
 import { TerminalSessionNotice } from "./TerminalSessionNotice";
@@ -62,14 +61,15 @@ import { TerminalOfflineActions } from "./TerminalOfflineActions";
 import { cloudBuilderState } from "@/lib/builder-way-forward";
 import type { BuilderPresenceSnapshot } from "@/hooks/use-builder-presence";
 import { TerminalPaneActions } from "./TerminalPaneActions";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { projectTitle } from "@/lib/project-display";
 import { useScreenSuggestions } from "./use-screen-suggestions";
 import { TerminalActions } from "./TerminalActions";
 import { useTerminalTabs } from "./use-terminal-tabs";
 import { useSessionAgent } from "./use-session-agent";
+import { BrowserBeside, BrowserSessionBox, sessionLayout } from "./session-layout";
+import { ScreenPane } from "@/components/screen/ScreenPane";
+import { TerminalNothingOpen } from "./TerminalNothingOpen";
 import { useTerminalTabActions } from "./use-terminal-tab-actions";
 
 /** Per-source copy. Cloud and machine differ only in wording, so the strings
@@ -511,19 +511,24 @@ export function TerminalSurface({
 
   const honesty = terminalHonesty({ source, gatedMessage, presence, tabs, local });
 
-  const { agents, tabContext, activeAgentId, termView } = useSessionAgent(context, activeTab);
+  const { agents, tabContext, activeAgentId, termView } = useSessionAgent(context, activeTab, {
+    channel,
+    isShell,
+  });
   // Sessions whose builder never sends the conversation: shown as the terminal
   // and offered no conversation toggle, without touching the saved preference
   // (the next session, on a newer runner, still opens as a conversation).
   const [noTranscript, setNoTranscript] = useState<ReadonlySet<string>>(() => new Set());
   const transcriptMissing = activeTab !== null && noTranscript.has(activeTab);
   const chatAvailable = termView.chatAvailable && !transcriptMissing && !isShell;
-  const view = transcriptMissing || isShell ? "terminal" : termView.view;
+  const layout = sessionLayout(termView, transcriptMissing || isShell, chatAvailable, railFits);
+  // `pane` is what the main column draws; `view` is what the switch says.
+  const { view, bodyView: pane, browserBeside, switchViews, canSwitchView } = layout;
   // A shell has no project: no Loki rail, no fleet context, no screen read by a model.
   const projectKey = isShell ? null : (tabContext?.projectName ?? activeTab ?? initialTab ?? null);
   const screenNext = useScreenSuggestions(
     readScreenRef,
-    Boolean(activeTab) && view === "terminal" && !isShell,
+    Boolean(activeTab) && pane === "terminal" && !isShell,
     projectKey,
     false,
     activeAgentId,
@@ -572,7 +577,7 @@ export function TerminalSurface({
     currentTab: activeTab,
     select: setUserSelection,
   });
-  const explainInMore = explainChipHidden(!!(projectKey && activeTab), view, keysOpen || immersive);
+  const explainInMore = explainChipHidden(!!(projectKey && activeTab), pane, keysOpen || immersive);
   const mobileHeader = (
     <TerminalMobileHeader
       title={headerTitle}
@@ -586,7 +591,8 @@ export function TerminalSurface({
       onOpenMore={() => setMoreOpen(true)}
       moreHasExplain={explainInMore}
       view={view}
-      onViewChange={activeTab && chatAvailable ? termView.setView : undefined}
+      onViewChange={activeTab && canSwitchView ? termView.setView : undefined}
+      viewOptions={switchViews}
     />
   );
 
@@ -743,43 +749,18 @@ export function TerminalSurface({
       // Profile/Chat/Control/Terminal strip is showing directly above them.
       const emptyStateProject = initialTab ?? fleetProject;
       if (!gatedMessage && !offline) {
-        // Allowed and connected, nothing open: what you had, one tap from
-        // each — not a form that read as if it never existed.
-        // One line and a row per project; where they run is a menu on the
-        // line, only when there is a choice. It said "Nothing is open on the
-        // cloud builder. Pick up where you left off:" over a boxed list, under
-        // a second header naming the builder (owner, 2026-10-21).
-        const runsOn = TERMINAL_SOURCES.filter((s) => sources.includes(s.id));
         return (
-          <div className="ui-term-nothing-open">
-            {/* The fact first. The heading was "Pick up where you left off"
-                over rows of project names, and the owner, looking at it after
-                a restart had ended every session, could not tell whether
-                anything was running (2026-11-11). */}
-            <p className="ui-page-subtitle mb-0" role="status">
-              Nothing is running right now. No agent is working on{" "}
-              {source === "machine" ? "your computer" : "the cloud builder"}.
-            </p>
-            <SectionHeading
-              title="Start one where you left off"
-              right={
-                runsOn.length > 1 ? (
-                  <ChoiceMenu
-                    label="On"
-                    value={source}
-                    options={runsOn.map((s) => ({ value: s.id, label: s.label, hint: s.hint }))}
-                    onChange={setSource}
-                  />
-                ) : undefined
-              }
-            />
-            <TerminalResume
-              {...resume}
-              activeProject={emptyStateProject}
-              onAllProjects={launchProps && !quiet ? () => setNewSessionOpen(true) : undefined}
-            />
-            {!quiet && <ShellEntryRows shell={plainShell} heading="No project needed" />}
-          </div>
+          <TerminalNothingOpen
+            source={source}
+            sources={sources}
+            onSourceChange={setSource}
+            resume={resume}
+            activeProject={emptyStateProject}
+            onAllProjects={launchProps && !quiet ? () => setNewSessionOpen(true) : undefined}
+            quiet={quiet}
+            plainShell={plainShell}
+            browser={termView.browserAvailable ? termView : null}
+          />
         );
       }
       return (
@@ -807,7 +788,8 @@ export function TerminalSurface({
       );
     }
     if (shellLocked) return <ShellLockedPanel shell={plainShell} />;
-    if (view === "chat") {
+    if (pane === "browser") return <ScreenPane />;
+    if (pane === "chat") {
       return (
         <ClaudeChatView
           key={`chat:${channel}:${activeTab}`}
@@ -849,6 +831,16 @@ export function TerminalSurface({
     );
   };
 
+  const sessionBox = {
+    channel,
+    onKey: sendReported,
+    live: liveState === "live",
+    agent: activeAgentId,
+    agentLabel: headerAgent ?? "the agent",
+    project: projectKey,
+    draft: sessionDraft,
+    focusRequest,
+  };
   return (
     <div className="flex h-full min-h-0 flex-col gap-2" style={rootStyle}>
       {!quiet && sourceBar}
@@ -884,7 +876,8 @@ export function TerminalSurface({
             switchingAgent={ta.switchingAgent}
             agentSwitchDisabledReason={agentSwitchDisabledReason}
             view={view}
-            onViewChange={chatAvailable ? termView.setView : undefined}
+            onViewChange={canSwitchView ? termView.setView : undefined}
+            viewOptions={switchViews}
             agentSwitch={!quiet}
           />
         </div>
@@ -894,14 +887,18 @@ export function TerminalSurface({
         <div className="ui-term-split-pty">{body()}</div>
         {/* Expanded means the session gets the whole screen — the rail is
             one click away again on the way out. */}
-        {railShown && (
-          <div className="ui-term-split-rail" aria-label="Loki comments and inject">
-            {renderLokiRail("rail")}
-          </div>
+        {browserBeside ? (
+          <BrowserBeside />
+        ) : (
+          railShown && (
+            <div className="ui-term-split-rail" aria-label="Loki comments and inject">
+              {renderLokiRail("rail")}
+            </div>
+          )
         )}
       </div>
 
-      {activeTab && view === "terminal" && !isShell && (
+      {activeTab && pane === "terminal" && !isShell && (
         <TerminalActions readScreenRef={readScreenRef} agent={activeAgentId} onKey={sendKey} />
       )}
 
@@ -912,7 +909,8 @@ export function TerminalSurface({
           conversation view shows. Microphone, screenshots and the prompt
           library are in it; "What's going on?" is the first chip above it;
           the keys a phone lacks are one button in its tool row. */}
-      {activeTab && view === "terminal" && !isShell && (
+      {activeTab && pane === "browser" && <BrowserSessionBox tab={activeTab} {...sessionBox} />}
+      {activeTab && pane === "terminal" && !isShell && (
         <TerminalMobileDock
           onKey={sendKey}
           keysOpen={keysOpen}
@@ -922,21 +920,14 @@ export function TerminalSurface({
           box={(tools) => (
             <SessionComposer
               tab={activeTab}
-              channel={channel}
-              onKey={sendReported}
-              live={liveState === "live"}
-              agent={activeAgentId}
-              agentLabel={headerAgent ?? "the agent"}
+              {...sessionBox}
               // Keys open is a person driving the screen: the next-step row
               // steps aside so the terminal keeps its lines (it was three
               // rows tall under the deck, the chips and the box).
               // At most two, so the row stays one line above the box.
               suggestions={keysOpen ? [] : screenNext.steps.slice(0, 2)}
               offerFeedback={!keysOpen && screenNext.asksForFeedback}
-              project={projectKey}
               onExplain={projectKey && !keysOpen ? explainer.ask : undefined}
-              draft={sessionDraft}
-              focusRequest={focusRequest}
               density={immersive ? "compact" : "comfortable"}
               tools={tools}
               onOpenKeys={() => setKeysOpen(true)}
