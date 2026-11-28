@@ -238,6 +238,19 @@ export const KIT_FEATURES: Readonly<Record<string, KitFeature>> = {
   },
 };
 
+/**
+ * The KIT_FEATURES key for a package name as a repository spells it. Five
+ * packages moved under @bitbaum/ in November 2026 (listkit, threadkit,
+ * limitkit, ai-forms, bip-kit); a site installed before that still depends on
+ * the bare name, and it is the same package.
+ */
+export function kitKey(name: string): string {
+  if (KIT_FEATURES[name]) return name;
+  const scoped = `@bitbaum/${name}`;
+  if (!name.startsWith("@") && KIT_FEATURES[scoped]) return scoped;
+  return name;
+}
+
 /** The plan reaches a prompt in at most this many characters. */
 export const KIT_PLAN_BLOCK_MAX_CHARS = 1_800;
 
