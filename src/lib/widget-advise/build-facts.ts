@@ -12,7 +12,7 @@
  * kit_plan) — so the advisor gets it, along with the conventions every build
  * is held to.
  */
-import { KIT_FEATURES } from "@/config/kit-plan";
+import { KIT_FEATURES, kitKey } from "@/config/kit-plan";
 import { renderBuildConventions } from "@/config/build-conventions";
 
 export type WidgetBuildFacts = {
@@ -33,7 +33,7 @@ export const BUILD_FACTS_MAX = 2_000;
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 function described(name: string): string {
-  const use = KIT_FEATURES[name]?.use;
+  const use = KIT_FEATURES[kitKey(name)]?.use;
   return use ? `${name} — ${use}` : name;
 }
 
@@ -49,7 +49,7 @@ export function renderBuildFacts(facts: WidgetBuildFacts | null): string {
         ? "- It has a repository Loki builds from."
         : "- It has no repository yet; Loki builds it directly.",
     );
-    const seen = new Set((facts.observed ?? []).map((p) => p.name));
+    const seen = new Set((facts.observed ?? []).map((p) => kitKey(p.name)));
     if (facts.observed === null) {
       lines.push(
         "- Its code has not been read for the fleet's shared packages yet, so which ones it uses is not known — say exactly that if asked; never guess.",
@@ -66,7 +66,7 @@ export function renderBuildFacts(facts: WidgetBuildFacts | null): string {
         ),
       );
     }
-    const missing = facts.planned.filter((n) => !seen.has(n));
+    const missing = facts.planned.filter((n) => !seen.has(kitKey(n)));
     if (facts.observed !== null && missing.length) {
       lines.push(
         `- Planned at the start but not found in its code: ${missing.map(described).join("; ")}.`,
