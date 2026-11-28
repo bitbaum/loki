@@ -180,8 +180,11 @@ async function main() {
     ]) {
       assert.ok(brief.includes(needle), `missing: ${needle}`);
     }
-    // Compact: a brief, not a dump of SHARED.md (≈ a thousand tokens at most).
-    assert.ok(brief.length < 4_500, `brief is ${brief.length} chars`);
+    // Compact: a brief, not a dump of SHARED.md (≈ 1.2k tokens at most). The
+    // register grew from 16 to 18 packages in November 2026; below
+    // MAX_BRIEF_CHARS (5 000) so a growing register fails here before the
+    // renderer starts cutting the package list.
+    assert.ok(brief.length < 4_800, `brief is ${brief.length} chars`);
   });
 
   // ── degrades, never fails ───────────────────────────────────────────────
