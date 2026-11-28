@@ -110,6 +110,9 @@ export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialRea
   ["/api/control", "dispatch"],
   // A real shell on the builder: it IS the box. The demo account never gets one.
   ["/api/shell", "dispatch"],
+  // A browser of the account's own on the box (lib/bot-browser): a few
+  // hundred megabytes of the box and the open web. The demo account never gets one.
+  ["/api/browser", "dispatch"],
   ["/api/agents", "dispatch"],
   // Queues a form for Fleet Runner's browser window on the owner's machine.
   ["/api/browser-task", "dispatch"],
