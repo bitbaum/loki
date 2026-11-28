@@ -68,7 +68,7 @@ export const KIT_FEATURES: Readonly<Record<string, KitFeature>> = {
     avoid: "search or fuzzy matching",
     triggers: ["search", "searchable", "look up", "lookup", "suche", "suchen", "recherche"],
   },
-  listkit: {
+  "@bitbaum/listkit": {
     plain: "browsable lists",
     use: "every list people browse: filters, sort order and paging, kept in the URL",
     avoid: "filter, sort or paging logic",
@@ -150,7 +150,7 @@ export const KIT_FEATURES: Readonly<Record<string, KitFeature>> = {
     avoid: "chat screen",
     triggers: ["chat", "live chat", "chatbot", "ai assistant", "virtual assistant"],
   },
-  threadkit: {
+  "@bitbaum/threadkit": {
     plain: "discussions",
     use: "threads between people: who may read them, unread per person",
     avoid: "message threads or their permissions",
@@ -186,7 +186,7 @@ export const KIT_FEATURES: Readonly<Record<string, KitFeature>> = {
       "translate",
     ],
   },
-  "ai-forms": {
+  "@bitbaum/ai-forms": {
     plain: "smart forms",
     use: "every form: filled from a sentence, then changed by talking to it",
     avoid: "AI form filling",
@@ -201,7 +201,7 @@ export const KIT_FEATURES: Readonly<Record<string, KitFeature>> = {
       "quote request",
     ],
   },
-  limitkit: {
+  "@bitbaum/limitkit": {
     plain: "spam protection",
     use: "rate limits on every public form and every route that sends mail or calls a model",
     avoid: "rate limiter",
@@ -224,7 +224,7 @@ export const KIT_FEATURES: Readonly<Record<string, KitFeature>> = {
       "nearby",
     ],
   },
-  "bip-kit": {
+  "@bitbaum/bip-kit": {
     plain: "news pages",
     use: "blog, roadmap and changelog pages written in markdown",
     avoid: "markdown blog renderer",
