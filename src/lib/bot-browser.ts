@@ -26,6 +26,14 @@ import path from "node:path";
 import { privateNetworkGuard, serverChromium } from "@/lib/feedback/page-picture";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import {
+  TAKEN_OVER,
+  describeBotAction,
+  type BrowserClosedReason,
+  type BrowserControl,
+  type BrowserLastAction,
+  type BrowserPicker,
+} from "@/lib/bot-browser-live-rules";
+import {
   BOT_BROWSER_ELEMENTS_MAX,
   BOT_BROWSER_MAX_SESSIONS,
   BOT_BROWSER_TEXT_MAX,
@@ -42,8 +50,11 @@ type Browser = import("playwright").Browser;
 type Context = import("playwright").BrowserContext;
 type Page = import("playwright").Page;
 
-type Session = {
+export type Session = {
   key: string;
+  /** Whose browser: the account, and which of its bots. */
+  userId: string;
+  botId: string;
   browser: Browser;
   context: Context;
   page: Page;
@@ -52,6 +63,19 @@ type Session = {
   lastUsedAt: number;
   /** One action at a time per session. */
   queue: Promise<unknown>;
+  // ── The screen (lib/bot-browser-live): what a watching person sees. ──
+  /** Who has the wheel: while the person drives, the bot is refused. */
+  control: BrowserControl;
+  /** The bot stopped at something only the owner does: why. */
+  asking: string | null;
+  last: BrowserLastAction | null;
+  picker: BrowserPicker | null;
+  dialog: string | null;
+  /** Where the person took the wheel, for the bot's first look after. */
+  tookOverAt: string | null;
+  handedBack: { from: string; to: string } | null;
+  mb: number | null;
+  peakMb: number | null;
 };
 
 export type PageElement = { n: number; kind: string; name: string };
@@ -65,6 +89,10 @@ export type BotBrowserView = {
   elements: PageElement[];
   /** JPEG of the viewport, base64. */
   screenshot?: string;
+  /** "person" while the owner has taken over (every step is refused then). */
+  control?: BrowserControl;
+  /** The first look after the owner handed back: where they took it, where they left it. */
+  handedBack?: { from: string; to: string };
 };
 
 export type BotBrowserResult =
@@ -77,8 +105,44 @@ export type BotBrowserResult =
       view?: BotBrowserView;
     };
 
-const store = globalThis as unknown as { __lokiBotBrowsers?: Map<string, Session> };
+const store = globalThis as unknown as {
+  __lokiBotBrowsers?: Map<string, Session>;
+  __lokiBotBrowserListeners?: Set<SessionListener>;
+};
 const sessions = (store.__lokiBotBrowsers ??= new Map<string, Session>());
+
+/** The screen listens here: a session changed (a step, a takeover) or ended. */
+export type SessionListener = (
+  key: string,
+  session: Session | null,
+  closed?: { reason: BrowserClosedReason; peakMb: number | null },
+) => void;
+const listeners = (store.__lokiBotBrowserListeners ??= new Set<SessionListener>());
+
+export function onBotBrowserChange(fn: SessionListener): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function announce(s: Session): void {
+  for (const fn of listeners) fn(s.key, s);
+}
+
+/** One account's open browsers, the most recently used first. */
+export function botBrowsersOf(userId: string): Session[] {
+  return [...sessions.values()]
+    .filter((s) => s.userId === userId)
+    .sort((a, b) => b.lastUsedAt - a.lastUsedAt);
+}
+
+/** Every open browser on this server (the memory watch measures them all). */
+export function allBotBrowsers(): Session[] {
+  return [...sessions.values()];
+}
+
+export function botBrowserByKey(key: string): Session | null {
+  return sessions.get(key) ?? null;
+}
 
 const ACTION_TIMEOUT_MS = 12_000;
 const NAV_TIMEOUT_MS = 30_000;
@@ -101,8 +165,13 @@ export function botBrowserKey(userId: string, botId: string): string {
   return createHash("sha256").update(`${userId}\n${botId}`).digest("hex").slice(0, 32);
 }
 
-async function closeSession(s: Session): Promise<void> {
+export async function closeSession(
+  s: Session,
+  reason: BrowserClosedReason = "closed",
+): Promise<void> {
+  if (!sessions.has(s.key)) return;
   sessions.delete(s.key);
+  for (const fn of listeners) fn(s.key, null, { reason, peakMb: s.peakMb });
   await s.context.storageState({ path: s.stateFile }).catch(() => undefined);
   await chmod(s.stateFile, 0o600).catch(() => undefined);
   await s.browser.close().catch(() => undefined);
@@ -116,7 +185,7 @@ async function sweep(now: number): Promise<void> {
   }));
   for (const key of sessionsToClose(ages, now)) {
     const s = sessions.get(key);
-    if (s) await closeSession(s);
+    if (s) await closeSession(s, "idle");
   }
 }
 
@@ -134,8 +203,9 @@ function ensureSweeper(): void {
   sweeper.unref?.();
 }
 
-async function openSession(
+export async function openSession(
   key: string,
+  owner: { userId: string; botId: string },
 ): Promise<{ ok: true; session: Session } | Extract<BotBrowserResult, { ok: false }>> {
   const now = Date.now();
   await sweep(now);
@@ -190,8 +260,28 @@ async function openSession(
       s.page = next;
       void old.close().catch(() => undefined);
     });
+    // A dialog is not in the picture: it is said, and answered the safe way
+    // (an alert acknowledged, a confirm or a prompt declined).
+    page.on("dialog", (d) => {
+      const s = sessions.get(key);
+      if (s) {
+        s.dialog = `The page said: ${d.message().slice(0, 200)}`;
+        announce(s);
+      }
+      void (d.type() === "alert" ? d.accept() : d.dismiss()).catch(() => undefined);
+    });
     const session: Session = {
       key,
+      ...owner,
+      control: "bot",
+      asking: null,
+      last: null,
+      picker: null,
+      dialog: null,
+      tookOverAt: null,
+      handedBack: null,
+      mb: null,
+      peakMb: null,
       browser,
       context,
       page,
@@ -377,7 +467,7 @@ async function perform(
       case "look":
         break;
       case "close":
-        await closeSession(s);
+        await closeSession(s, "closed");
         return { ok: true, closed: true };
     }
     // A click may have opened a new tab; the session follows it.
@@ -416,12 +506,17 @@ export async function botBrowserStep(
           "This bot has no page open (a browser closes after three idle minutes). Open an address first.",
       };
     }
-    const opened = await openSession(key);
+    const opened = await openSession(key, { userId, botId });
     if (!opened.ok) return opened;
     session = opened.session;
   }
   const s = session;
+  // While the owner drives, the bot is still and blind: no step, no look.
+  if (s.control === "person" && action.do !== "close") {
+    return { ok: false, reason: "stopped", detail: TAKEN_OVER };
+  }
   s.lastUsedAt = Date.now();
+  const target = await targetOf(s.page, action);
   const run = s.queue.then(() => perform(s, action, opts.screenshot !== false));
   s.queue = run.catch(() => undefined);
   const result = await run.catch((e: unknown): BotBrowserResult => ({
@@ -430,9 +525,52 @@ export async function botBrowserStep(
     detail: firstLine(e),
   }));
   s.lastUsedAt = Date.now();
+  noteBotStep(s, action, result, target);
   if (sessions.has(key)) {
     await s.context.storageState({ path: s.stateFile }).catch(() => undefined);
     await chmod(s.stateFile, 0o600).catch(() => undefined);
   }
   return result;
+}
+
+/** Where on the page a bot's click or typing lands, before it happens. */
+async function targetOf(page: Page, action: BotBrowserAction) {
+  const n = action.do === "click" || action.do === "type" ? action.n : undefined;
+  if (!n) return undefined;
+  const box = await page
+    .locator(`[data-loki-n="${n}"]`)
+    .first()
+    .boundingBox({ timeout: 1_000 })
+    .catch(() => null);
+  return box ?? undefined;
+}
+
+/** What a watching person sees of a bot's step: the caption, the pointer, a
+ *  question when the bot stopped at something only the owner does. */
+function noteBotStep(
+  s: Session,
+  action: BotBrowserAction,
+  result: BotBrowserResult,
+  target: { x: number; y: number; width: number; height: number } | undefined,
+): void {
+  if (!sessions.has(s.key)) return;
+  if (!result.ok && result.reason === "stopped") s.asking = result.detail;
+  else if (result.ok) s.asking = null;
+  if (action.do !== "look") {
+    s.last = {
+      by: "bot",
+      caption: describeBotAction(action),
+      at: Date.now(),
+      ...(target ? { target } : {}),
+    };
+  }
+  const view = "view" in result ? result.view : undefined;
+  if (view) {
+    view.control = s.control;
+    if (s.handedBack) {
+      view.handedBack = s.handedBack;
+      s.handedBack = null;
+    }
+  }
+  announce(s);
 }
