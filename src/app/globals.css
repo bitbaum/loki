@@ -3389,6 +3389,74 @@
   .ui-term-split-rail {
     @apply hidden min-h-0 w-80 shrink-0 lg:flex xl:w-96;
   }
+  /* The builder's browser beside the session (Terminal → Browser, lg+): the
+     pane a coding agent's app opens beside the conversation. Phone-shaped
+     page, so a fixed reading width; the conversation keeps the rest. */
+  .ui-term-split-browser {
+    @apply hidden min-h-0 w-96 shrink-0 lg:flex xl:w-[26rem];
+  }
+
+  /* The Screen (components/screen/ScreenPane): browser chrome on top, the page
+     filling what is left, the wheel floating on the page. */
+  .ui-screen {
+    @apply flex h-full min-h-0 w-full flex-col gap-2;
+  }
+  .ui-screen-center {
+    @apply flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center;
+  }
+  .ui-screen-chrome {
+    @apply flex h-12 shrink-0 items-center gap-1 rounded-xl border border-border-subtle bg-surface-raised pl-3 pr-0.5;
+  }
+  .ui-screen-address {
+    @apply h-full min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-secondary;
+  }
+  .ui-screen-chrome-btn {
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:text-text-primary active:bg-surface-overlay;
+  }
+  .ui-screen-dot,
+  .ui-screen-dot-agent,
+  .ui-screen-dot-you {
+    @apply h-2 w-2 shrink-0 rounded-full bg-text-tertiary;
+  }
+  .ui-screen-dot-agent {
+    @apply bg-status-positive;
+  }
+  .ui-screen-dot-you {
+    @apply bg-status-warning;
+  }
+  /* The page fills what is left, drawn by RobotBrowser (which leans in so a
+     desktop page reads on a phone); the wheel and the caption float on it. */
+  .ui-screen-stage {
+    @apply relative flex min-h-0 flex-1 flex-col;
+  }
+  .ui-screen-live {
+    @apply relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-xl border border-border-subtle bg-surface-raised;
+  }
+  .ui-screen-wheel,
+  .ui-screen-wheel-you {
+    @apply absolute right-2 top-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium shadow-lg transition-colors;
+  }
+  .ui-screen-wheel {
+    @apply border border-border-default bg-surface-overlay text-text-primary;
+  }
+  .ui-screen-wheel-you {
+    @apply bg-accent-primary text-on-accent;
+  }
+  .ui-screen-caption {
+    @apply pointer-events-none absolute inset-x-2 bottom-2 truncate rounded-full bg-surface-overlay px-3 py-1.5 text-xs text-text-secondary shadow-sm;
+  }
+  .ui-screen-tools {
+    @apply flex shrink-0 flex-col gap-2;
+  }
+  .ui-screen-steps {
+    @apply shrink-0 text-sm;
+  }
+  .ui-screen-steps > summary {
+    @apply flex min-h-11 cursor-pointer items-center gap-2 text-text-secondary;
+  }
+  .ui-screen-meta {
+    @apply ml-auto text-xs text-text-tertiary;
+  }
   /* The Loki-panel / expand controls in the terminal's status row. */
   .ui-term-pane-btn {
     @apply inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md border border-border-subtle px-2 text-micro text-text-secondary transition-colors hover:border-border-default hover:text-text-primary;

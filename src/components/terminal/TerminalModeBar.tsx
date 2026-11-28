@@ -11,7 +11,7 @@ import {
 import { AgentSwitcherPopover, type AgentEntry } from "@/components/control/agent-switcher-popover";
 import { ExecutorHonestyChip } from "@/components/executor/ExecutorHonestyChip";
 import type { ExecutorHonestyLabel } from "@/lib/executor-honesty";
-import { TerminalViewSwitch } from "./TerminalViewSwitch";
+import { TerminalViewSwitch, type ViewOptions } from "./TerminalViewSwitch";
 
 /** One segmented control. Kept local — the chip classes it composes are
  *  already the design-system SSOT. */
@@ -109,6 +109,7 @@ export function TerminalSessionBar({
   agentSwitchDisabledReason,
   view,
   onViewChange,
+  viewOptions,
   agentSwitch = true,
 }: {
   agents: AgentEntry[];
@@ -118,8 +119,9 @@ export function TerminalSessionBar({
   /** Non-null when switching cannot work right now — shown as the button title. */
   agentSwitchDisabledReason: string | null;
   view: TerminalViewMode;
-  /** Omitted when the agent has no conversation view. */
+  /** Omitted when there is nothing to switch between. */
   onViewChange?: (view: TerminalViewMode) => void;
+  viewOptions?: ViewOptions;
   /** The agent's name and the menu that changes it. Off on the workbench,
    *  where the row is the view switch alone: the agent is named in the
    *  session's own chip, and changed from its box. */
@@ -138,6 +140,7 @@ export function TerminalSessionBar({
             view={view}
             onViewChange={onViewChange}
             agentLabel={activeAgent?.label ?? null}
+            {...viewOptions}
           />
         )}
         {agentSwitch && (

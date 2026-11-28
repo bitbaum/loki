@@ -182,11 +182,22 @@ async function main() {
   // ── A real bash, through the runner's owned PTY ──────────────────────────────
   process.env.LOKI_RUNNER_PRESENCE_CHANNEL = "local";
   process.env.LOKI_SHELL_DIR = tmpdir();
+  // Hermetic: the shell is a bash LOGIN shell, so it reads the host user's
+  // ~/.profile and ~/.bash_profile, and the runner reads LOKI_SHELL /
+  // LOKI_EXECUTOR from the environment. On the laptop verify runner (a
+  // machine that also hosts agent sessions) this test failed on every PR from
+  // 2026-11-26 while passing elsewhere. The test proves Loki's PTY path, not
+  // that machine's dotfiles or switches: give it an empty home and the
+  // default switches.
+  delete process.env.LOKI_SHELL;
+  delete process.env.LOKI_EXECUTOR;
+  process.env.HOME = mkdtempSync(join(tmpdir(), "plain-shell-home-"));
   const { executor } = await import("../../src/lib/agent-execution");
   const { openShellPty, openShellCount } = await import("../../desktop/src/main/shell-runtime");
   const { writeRawKey, injectPty, terminatePty, runnerWorkspaceId } =
     await import("../../desktop/src/main/pty-runtime");
-  const waitFor = async (id: string, needle: string, ms = 8000) => {
+  // Generous: it returns as soon as the text arrives; only a loaded runner waits.
+  const waitFor = async (id: string, needle: string, ms = 20_000) => {
     let seen = "";
     const unsub = executor.subscribe(id, 0, (e) => {
       if (e.kind === "output" && e.data) seen += e.data;
