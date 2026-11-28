@@ -6,7 +6,7 @@ import type { TerminalViewMode } from "@/config/terminal-modes";
 import { cn } from "@/lib/utils";
 import { SESSION_STATUS_WORDS, type SessionStatus } from "@/lib/terminal-session-status";
 import { SESSION_STATUS_DOT } from "./session-status-dot";
-import { TerminalViewSwitch } from "./TerminalViewSwitch";
+import { TerminalViewSwitch, type ViewOptions } from "./TerminalViewSwitch";
 
 export type TerminalLiveState = "live" | "connecting" | "stalled" | "idle";
 
@@ -51,6 +51,7 @@ export function TerminalMobileHeader({
   moreHasExplain = false,
   view,
   onViewChange,
+  viewOptions,
 }: {
   title: string;
   agent?: string | null;
@@ -73,6 +74,8 @@ export function TerminalMobileHeader({
    *  conversation view. */
   view?: TerminalViewMode;
   onViewChange?: (view: TerminalViewMode) => void;
+  /** Which views the switch offers (TerminalViewSwitch). */
+  viewOptions?: ViewOptions;
 }) {
   const dotWords = state === "live" && status ? SESSION_STATUS_WORDS[status] : STATE_LABEL[state];
   const others = sessionCount > 1 ? `${sessionCount} sessions` : null;
@@ -139,7 +142,12 @@ export function TerminalMobileHeader({
         )}
       </div>
       {onViewChange && view && (
-        <TerminalViewSwitch view={view} onViewChange={onViewChange} agentLabel={agent} />
+        <TerminalViewSwitch
+          view={view}
+          onViewChange={onViewChange}
+          agentLabel={agent}
+          {...viewOptions}
+        />
       )}
       {/* No feedback button here: the widget's own edge tab is on this page
           (data-fc-place="tab" in (app)/terminal/page.tsx), and a second way to

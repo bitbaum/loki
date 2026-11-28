@@ -77,7 +77,7 @@ check("a bakery shop: sign-in, search, lists, payments, pick-up times, email", (
   assert.deepEqual(names(BAKERY), [
     "@bitbaum/accountkit",
     "@bitbaum/searchkit",
-    "listkit",
+    "@bitbaum/listkit",
     "@bitbaum/paykit",
     "@bitbaum/whenkit",
     "@bitbaum/mail-kit",
@@ -90,9 +90,9 @@ check("a consultancy with booking: dates, email, forms, spam protection, blog â€
   assert.deepEqual(names(CONSULTANCY), [
     "@bitbaum/whenkit",
     "@bitbaum/mail-kit",
-    "ai-forms",
-    "limitkit",
-    "bip-kit",
+    "@bitbaum/ai-forms",
+    "@bitbaum/limitkit",
+    "@bitbaum/bip-kit",
   ]);
 });
 
@@ -101,7 +101,7 @@ check("a community forum with chat: sign-in, search, chat, threads, map â€” no p
     "@bitbaum/accountkit",
     "@bitbaum/searchkit",
     "@bitbaum/chatkit",
-    "threadkit",
+    "@bitbaum/threadkit",
     "@bitbaum/geo-kit",
   ]);
 });

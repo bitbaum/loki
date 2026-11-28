@@ -2,8 +2,8 @@
 
 ---
 created_date: 2026-05-21
-last_modified_date: 2026-10-12
-last_modified_summary: "This computer" is per account, not per device — from a second computer an account with the cloud builder is offered the cloud, never a download (lib/builder-way-forward).
+last_modified_date: 2026-11-26
+last_modified_summary: Terminal → Browser — the screen of a bot's browser (lib/bot-browser), watched live and taken over from a phone (docs/architecture/screen.md).
 ---
 
 Loki is a **hybrid** product: the hosted web app (cloud control plane) owns auth, the database, and the UI. Agents run via the **builder** — the cloud service on Hetzner (box-runner) and/or the optional desktop app on your computer.
@@ -163,6 +163,15 @@ by the builder — never by the web app. Operator-only, behind the PIN with a
 tenant's or sealed builder. On the cloud builder it runs in the runner's own
 sandbox (no `sudo`, other apps' directories hidden, no secrets in its
 environment). Threat model and what it does not do: `docs/architecture/plain-shell.md`.
+
+### Browser (Terminal → Browser)
+
+A third view of a session, beside Chat and Terminal: the screen of the account's
+bot browser (`lib/bot-browser`, the one Cat Bot and Loki's agents drive), live.
+Watch an agent use it, take over with a tap (the agent is paused and blind
+until you hand back), and it closes itself when idle. Agents drive it with
+their token through `POST /api/browser/step`. Design and limits:
+`docs/architecture/screen.md`.
 
 ### Environment-gated (optional features)
 
