@@ -80,3 +80,4 @@ desktop/resources/bin/
 /extension/artifacts/
 
 /public/inspection-worker.mjs
+.screen-test-*/

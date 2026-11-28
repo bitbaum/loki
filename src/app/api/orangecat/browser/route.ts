@@ -19,6 +19,7 @@ import { getUserByOrangeCatActorId } from "@/db/queries/users";
 import { botBrowserStep, type BotBrowserView } from "@/lib/bot-browser";
 import { BotBrowserAction } from "@/lib/bot-browser-rules";
 import { saveShot, shotUrl } from "@/lib/bot-shots";
+import { ensureMemoryWatch } from "@/lib/bot-browser-live";
 import { isFreshIssuedAt } from "@/lib/integrations/orangecat-actor-status";
 import { readSignedOrangeCatBody } from "@/lib/integrations/orangecat-webhook";
 
@@ -69,6 +70,7 @@ export async function POST(req: NextRequest) {
     const result = await botBrowserStep(user.id, data.botId, data.action, {
       screenshot: data.screenshot !== false,
     });
+    ensureMemoryWatch();
     const view = await withPictureUrl("view" in result ? result.view : undefined, APP_URL);
     const body = result.ok
       ? { ok: true, done: true, closed: result.closed === true, ...(view ? { view } : {}) }
