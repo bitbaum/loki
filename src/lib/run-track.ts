@@ -102,6 +102,13 @@ export type RunTrackInput = {
   /** Which builder has it, in words ("the cloud builder", "this computer"). */
   builderLabel: string | null;
   /**
+   * The run is open, but the runner no longer has an agent for it
+   * (lib/run-status runAgentAlive): why, in a sentence. The working stage
+   * fails with it, and the run has no live status: nothing is listening for
+   * an answer, so it is never "needs you" or "working".
+   */
+  agentGone?: string | null;
+  /**
    * Why the job is still on the queue, when Loki knows: the cloud runner is
    * taking an update and starts new work after it (lib/runner-update-hold).
    * Without it a held job read "usually under a minute", then "none is online".
@@ -425,6 +432,12 @@ function workingStage(f: Facts): TrackStage {
           { at: f.input.run?.finishedAt ?? null, facts },
         );
   if (!f.started) return stage("working", `${p} makes the change`, "next");
+  if (f.input.agentGone)
+    return stage("working", `${p} stopped without answering`, "failed", {
+      note: f.input.agentGone,
+      at: f.input.lastProgressAt ?? f.startedWorkAt,
+      facts,
+    });
   if (f.input.needsYou || f.lastKind === "blocked")
     return stage("working", `${p} needs you`, "attention", {
       note: f.input.needsYou ?? "It is waiting for an answer.",
@@ -591,7 +604,7 @@ function liveStage(f: Facts): TrackStage {
  * "delivered" / "working" above a track that said "Waiting for a runner".
  */
 function liveStatusOf(f: Facts, builder: TrackStage, work: TrackStage): RunLiveStatus | null {
-  if (f.finished) return null;
+  if (f.finished || work.state === "failed") return null;
   if (work.state === "attention" || builder.state === "attention") return "needs_you";
   if (f.working || f.generated) return "working";
   if (f.started) return "starting";
@@ -639,6 +652,7 @@ function summaryOf(f: Facts, builder: TrackStage, work: TrackStage): string {
         ? `${p} finished, but no pull request was found.`
         : `${p} finished — checking where the change is.`;
   if (f.finished) return f.input.failure ?? `${p} stopped before the change shipped.`;
+  if (work.state === "failed") return `${p} stopped without answering — try again.`;
   if (work.state === "attention") return work.note ?? `${p} needs you.`;
   if (!f.started && f.input.queueNote) return f.input.queueNote;
   if (builder.state === "attention") return "Sent, but no computer has started it yet.";

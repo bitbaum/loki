@@ -1,5 +1,6 @@
 import type { RunFollow, RunHandoff } from "@/lib/run-handoff";
 import type { RunTrack } from "@/lib/run-track";
+import type { CanonicalStatus } from "@/lib/feedback/canonical-status";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 import type { StatusTone, BuilderChannel } from "@/lib/constants/statuses";
 import { ORCH_STATE } from "@/lib/orchestration/contract";
@@ -595,13 +596,30 @@ export function deriveMultiDispatchView(attempts: MultiDispatchAttempt[]): Multi
  *
  * A settled view is left as it is: a refused or unconfirmed command and a
  * finished run are facts of their own, not a stage of the road.
+ *
+ * And the run's own status (lib/run-track-load `canonical`, reconciled with the
+ * runner by lib/run-status) has the last word on an open view: an open run
+ * whose agent is gone is Failed there, so it is Failed here too, and this
+ * route can no longer say "Needs you" beside a session list that says Failed.
  */
 export function alignLiveViewWithTrack(
   view: DispatchLiveView,
   track: RunTrack | null | undefined,
   /** The command row: a runner holds it (claimed, not yet answered). */
   command?: { claimed: boolean; executed: boolean } | null,
+  status?: Pick<CanonicalStatus, "state" | "label" | "reason"> | null,
 ): DispatchLiveView {
+  if (!view.terminal && (status?.state === "failed" || status?.state === "done")) {
+    const failed = status.state === "failed";
+    return {
+      ...view,
+      status: failed ? "failed" : "completed",
+      label: status.label,
+      detail: status.reason ?? track?.summary ?? null,
+      tone: failed ? "negative" : "positive",
+      terminal: true,
+    };
+  }
   if (view.terminal || !track?.live) return view;
   const detail = track.summary;
   // A runner has claimed the command and is starting the agent: it holds the
