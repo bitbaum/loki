@@ -50,6 +50,30 @@ run() { SCENARIO="$1"; rm -f "$STATE"/*; : > "$ALERTS"; check "site" "https://si
 SCENARIO=timeout; rm -f "$STATE"/*; : > "$ALERTS"; check site u; SCENARIO=ok200; check site u
 grep -q "RECOVERED: site" "$ALERTS" && ok "coming back up says RECOVERED" || no "no RECOVERED after the outage"
 
+# A hung app is restarted: twice without an answer, once per gap, never on a 4xx.
+RESTARTS="$TMP/restarts"; : > "$RESTARTS"
+systemctl() {
+  case "$1" in
+    cat) [ "$2" = "site-app" ] ;;            # only "site" has an app unit
+    restart) echo "$2" >> "$RESTARTS" ;;
+  esac
+}
+SCENARIO=timeout; rm -f "$STATE"/*; : > "$ALERTS"; : > "$RESTARTS"
+check site u
+[ ! -s "$RESTARTS" ] && ok "one miss is not a restart (a deploy restarts the app too)" || no "restarted after one miss"
+check site u
+[ "$(cat "$RESTARTS")" = "site-app" ] && grep -q "RESTARTED: site-app" "$ALERTS" \
+  && ok "two misses in a row restart <label>-app and say so" || no "a hung app was not restarted"
+check site u
+[ "$(wc -l < "$RESTARTS")" -eq 1 ] && ok "no second restart inside the gap (no restart loop)" || no "restarted again inside the gap"
+SCENARIO=ok200; check site u; SCENARIO=timeout; rm -f "$STATE"/restarted-site; check site u
+[ "$(wc -l < "$RESTARTS")" -eq 1 ] && ok "an answer resets the count" || no "the count survived an answer"
+SCENARIO=bad502; rm -f "$STATE"/*; : > "$RESTARTS"; check other u; check other u
+[ ! -s "$RESTARTS" ] && ok "a target without an app unit is never restarted" || no "restarted a unit that does not exist"
+curl() { printf '404'; return 0; }
+rm -f "$STATE"/*; : > "$RESTARTS"; check site u; check site u
+[ ! -s "$RESTARTS" ] && ok "a 4xx is the app answering: no restart" || no "restarted on a 4xx"
+
 for f in scripts/deploy-hetzner.sh .github/workflows/selfhost-deploy.yml scripts/hetzner/install-watchdog.sh; do
   grep -q 'http_code}.*|| echo 000' "$HERE/../../$f" \
     && no "$f still appends a second 000 to curl's own" \

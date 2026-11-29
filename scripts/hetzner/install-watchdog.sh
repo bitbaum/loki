@@ -152,6 +152,34 @@ check() {  # label url   (targets.conf 3rd field is ignored — redirects are fo
   fi
   local now="down"; { [ "$code" -ge 200 ] && [ "$code" -lt 400 ]; } && now="up"
   local prev="up"; [ -f "$sf" ] && prev=$(cat "$sf")
+  # A hung app is restarted, not only reported. Solon stopped answering twice
+  # on 2026-11-28 (09:15 for ~2 h, 18:05) while its systemd unit stayed
+  # "active", and nothing brought it back until a redeploy. After
+  # RESTART_AFTER checks in a row with no answer (000) or a gateway error
+  # (502/503/504) from an app with a <label>-app unit, restart it — at most
+  # once per RESTART_GAP_S, so a release that cannot start is not restarted
+  # in a loop, and never a 4xx/500 (the app answered; a restart fixes nothing).
+  local nf="$sf.misses" n=0
+  if [ "$now" = "down" ]; then
+    n=$(( $(cat "$nf" 2>/dev/null || echo 0) + 1 )); printf '%s' "$n" > "$nf"
+  else
+    rm -f "$nf"
+  fi
+  if [ "$now" = "down" ] && [ "$n" -ge "${RESTART_AFTER:-2}" ]; then
+    case "$code" in
+      000|502|503|504)
+        local unit="${label}-app" stamp="$STATE/restarted-${label}" last=0
+        [ -f "$stamp" ] && last=$(cat "$stamp")
+        if systemctl cat "$unit" >/dev/null 2>&1 && [ $(( $(date +%s) - last )) -ge "${RESTART_GAP_S:-1800}" ]; then
+          date +%s > "$stamp"
+          if systemctl restart "$unit"; then
+            alert "🔁" "RESTARTED: ${unit} — ${n} checks in a row without an answer (HTTP ${code})"
+          else
+            alert "🔴" "RESTART FAILED: ${unit} (HTTP ${code})"
+          fi
+        fi ;;
+    esac
+  fi
   if [ "$now" != "$prev" ]; then
     if [ "$now" = "down" ]; then
       alert "🔴" "DOWN: ${label} (${url}) → HTTP ${code}"
