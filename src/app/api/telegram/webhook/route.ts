@@ -5,20 +5,32 @@
  *  - "/start <code>" from the "Connect Telegram" link: link this chat to the
  *    person who asked for the code, and say so with a button to their choices;
  *  - "/stop", or the person blocking the bot: forget the chat;
- *  - anything else: one line saying where Loki lives. A picture gets a line
- *    saying it was NOT read, and the arrival is recorded — this bot does not
- *    book what is in a screenshot; the owner's chat bot does.
+ *  - anything else, from a LINKED chat: handed to the person's Cat on
+ *    OrangeCat (lib/telegram/cat-bridge.ts). Telegram is answered at once and
+ *    the hand-over runs after the response; the Cat's answer comes back
+ *    through /api/orangecat/telegram-reply, and a message that cannot reach
+ *    the Cat gets one line saying why — never silence;
+ *  - anything else, from a chat nobody linked: one line saying where Loki
+ *    lives. A picture gets a line saying it was NOT read, and the arrival is
+ *    recorded.
  * Refuses any call without Telegram's secret-token header, and records the
  * refusal (a rotated AUTH_SECRET once made every update a silent 403).
  * Always answers 200 to Telegram for an authentic call, so a bad update is
  * not retried forever.
  */
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { APP_URL } from "@/config/brand";
-import { linkChatByCode, unlinkChat } from "@/db/queries/telegram-links";
+import { getLinkedChatOwner, linkChatByCode, unlinkChat } from "@/db/queries/telegram-links";
 import { logDebug } from "@/db/queries/debug-logs";
-import { callBot, webhookSecret } from "@/lib/telegram/notify-bot";
+import { postSignedToOrangeCat } from "@/lib/integrations/orangecat-signed-post";
+import {
+  bridgeTarget,
+  bridgeToCat,
+  downloadTelegramImage,
+  type BridgeMessage,
+} from "@/lib/telegram/cat-bridge";
+import { callBot, notifyBotToken, webhookSecret } from "@/lib/telegram/notify-bot";
 import {
   classifyNotifyUpdate,
   PICTURE_REPLY,
@@ -46,6 +58,38 @@ async function reply(chatId: number, text: string, button?: { text: string; url:
     link_preview_options: { is_disabled: true },
   });
   if (!sent.ok) throw new Error(`sendMessage failed: ${sent.description ?? "no reason given"}`);
+}
+
+/** After the response: hand one message to the person's Cat, or say why it did not go. */
+async function forwardToCat(chatId: number, actorId: string | null, message: BridgeMessage) {
+  try {
+    const outcome = await bridgeToCat(
+      { actorId, message },
+      {
+        typing: () => callBot("sendChatAction", { chat_id: chatId, action: "typing" }),
+        download: (ref) => downloadTelegramImage(ref, { token: notifyBotToken(), callBot }),
+        post: (path, payload) => postSignedToOrangeCat(path, payload),
+      },
+    );
+    if (outcome.kind === "failed") {
+      await reply(chatId, outcome.reply, outcome.button);
+      void logDebug({
+        source: "telegram/webhook",
+        level: "warn",
+        message: `a message to the Cat did not go: ${outcome.reply}`,
+      });
+    }
+  } catch (err) {
+    void logDebug({
+      source: "telegram/webhook",
+      level: "error",
+      message: `a message to the Cat failed: ${err instanceof Error ? err.message : String(err)}`,
+    });
+    await reply(
+      chatId,
+      "Something went wrong on Loki, so your Cat did not get this. Send it again.",
+    ).catch(() => undefined);
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -93,6 +137,23 @@ export async function POST(req: NextRequest) {
         await reply(intent.chatId, "Disconnected. Loki will not message you here.");
         break;
       case "picture":
+      case "other": {
+        // A linked chat talks to the person's Cat. Telegram gets its 200 now;
+        // the hand-over (a picture download, OrangeCat) runs after it.
+        const message = update.message;
+        const owner = await bridgeTarget(message, () => getLinkedChatOwner(String(intent.chatId)));
+        if (message && owner) {
+          after(() => forwardToCat(intent.chatId, owner.orangecatActorId, message));
+          break;
+        }
+        if (intent.kind === "other") {
+          await reply(
+            intent.chatId,
+            "This chat only delivers Loki's notices. To connect, open Loki → Settings → Notifications.",
+            { text: "Open Settings", url: SETTINGS_URL },
+          );
+          break;
+        }
         // Recorded before replying, so the arrival is on file even if the reply fails.
         await logDebug({
           source: "telegram/webhook",
@@ -101,13 +162,7 @@ export async function POST(req: NextRequest) {
         });
         await reply(intent.chatId, PICTURE_REPLY, { text: "Open Loki", url: APP_URL });
         break;
-      case "other":
-        await reply(
-          intent.chatId,
-          "This chat only delivers Loki's notices. To connect, open Loki → Settings → Notifications.",
-          { text: "Open Settings", url: SETTINGS_URL },
-        );
-        break;
+      }
     }
   } catch (err) {
     void logDebug({
