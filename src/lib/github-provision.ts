@@ -172,6 +172,64 @@ export type ProvisionResult =
   | { ok: true; repo: ProvisionedRepo; templateSeeded: boolean }
   | { ok: false; status: number; error: string; detail?: string };
 
+/** The description Loki stamps on every repository it creates for a project. */
+export function lokiRepoDescription(projectName: string): string {
+  return `Started from Loki · ${projectName}`;
+}
+
+/** GitHub's answer when the org already has a repository by that name. */
+export function isNameTakenRefusal(status: number, detail: string | undefined): boolean {
+  return status === 422 && /already exists/i.test(detail ?? "");
+}
+
+/**
+ * Pure: is this existing repository one Loki itself created for a project of
+ * this name? It must sit in the fleet's organisation, under the exact slug
+ * Loki would have used, and carry the description Loki stamps at create time.
+ * Anything else — a person's hand-made repo, another name — is not ours to take.
+ */
+export function isLokiStartedRepo(
+  repo: Pick<ProvisionedRepo, "name" | "owner"> & { description?: string | null },
+  projectName: string,
+  owner: string = GITHUB_REPO_OWNER,
+): boolean {
+  return (
+    repo.owner.login.toLowerCase() === owner.toLowerCase() &&
+    repo.name.toLowerCase() === repoSlug(projectName) &&
+    (repo.description ?? "") === lokiRepoDescription(projectName)
+  );
+}
+
+/**
+ * After a 422 "name already exists": the repository a previous provision of
+ * this same project created, or null. A create that succeeded on GitHub but
+ * never got linked (Loki restarted mid-step, 2026-11-19, bitbaum/hendlar)
+ * left the project unable to provision forever; reading the repo back lets
+ * the caller link it instead. Never throws; unknown is null.
+ */
+export async function findLokiStartedRepo(
+  token: string,
+  projectName: string,
+): Promise<ProvisionedRepo | null> {
+  const name = repoSlug(projectName);
+  if (!name) return null;
+  try {
+    const res = await fetch(`${GITHUB_API_BASE}/repos/${GITHUB_REPO_OWNER}/${name}`, {
+      signal: AbortSignal.timeout(HTTP_TIMEOUT_SHORT_MS),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+    });
+    if (!res.ok) return null;
+    const repo = (await res.json()) as ProvisionedRepo & { description?: string | null };
+    return isLokiStartedRepo(repo, projectName) ? repo : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The message a person can act on when the org refuses the create. GitHub
  * answers 404 (not 403) when an OAuth token has no access to an org, so the
@@ -214,7 +272,7 @@ export async function provisionGithubRepo(
       error: "Name must contain at least one alphanumeric character",
     };
 
-  const description = opts.description ?? `Started from Loki · ${opts.name}`;
+  const description = opts.description ?? lokiRepoDescription(opts.name);
   let res: Response;
   try {
     res = await fetch(`${GITHUB_API_BASE}/orgs/${GITHUB_REPO_OWNER}/repos`, {
