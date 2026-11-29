@@ -100,6 +100,18 @@ if [ "${1:-}" = "list-units" ]; then
     else echo "● $u not-found failed failed $u"; fi
   done
 fi
+if [ "${1:-}" = "is-enabled" ]; then
+  # A sleeping site's wake socket is enabled. Offline retire disables it and
+  # leaves the proxy unit failed; SOCKET_DISABLED names those sockets.
+  unit="${2:-}"
+  for s in ${SOCKET_DISABLED:-}; do
+    if [ "$unit" = "$s" ]; then echo disabled; exit 1; fi
+  done
+  case "$unit" in
+    *.socket) echo enabled; exit 0 ;;
+    *) echo static; exit 0 ;;
+  esac
+fi
 if [ "${1:-}" = "reset-failed" ]; then
   shift; printf '%s\n' "$@" >> "${RESET_LOG:-/dev/null}"
 fi
@@ -383,6 +395,28 @@ NOTFOUND_UNITS="signin-wake.service" run_units "real.service"
 NOTFOUND_UNITS="signin-wake.service" run_units "real.service"
 check "units: a real failed unit still pages beside a ghost, and is not cleared" \
   "$(grep -q 'STILL FAILING: real' "$ALERT_LOG" && ! grep -q 'STILL FAILING:.*signin-wake' "$ALERT_LOG" && ! grep -q 'real.service' "$RESET_LOG" && echo 0 || echo 1)"
+unset RESET_LOG
+
+# ── a failed wake proxy whose socket is off is cleared, never paged ----------
+# keller was taken offline on 2026-11-01. Offline keeps the unit files, so
+# the not-found sweep does not apply, and the failed proxy paged with an
+# empty journal. The socket is what would start it; disabled means nothing will.
+rm -f "$TMP"/state/host_failed_* "$TMP"/state/paged_*
+export RESET_LOG="$TMP/reset.log"; : > "$RESET_LOG"
+SOCKET_DISABLED="keller-wake.socket" run_units "keller-wake.service"
+SOCKET_DISABLED="keller-wake.socket" run_units "keller-wake.service"
+check "units: a wake proxy with a disabled socket never pages (got $(unit_alerts))" \
+  "$([ "$(unit_alerts)" -eq 0 ] && echo 0 || echo 1)"
+check "units: a wake proxy with a disabled socket has its failed state cleared" \
+  "$(grep -qx 'keller-wake.service' "$RESET_LOG" && echo 0 || echo 1)"
+check "units: a wake proxy with a disabled socket is never tracked as failing" \
+  "$([ ! -e "$TMP/state/host_failed_keller_wake_service" ] && echo 0 || echo 1)"
+: > "$RESET_LOG"
+unset SOCKET_DISABLED
+run_units "nap-wake.service"
+run_units "nap-wake.service"
+check "units: a wake proxy whose socket is still enabled still pages, and is not cleared" \
+  "$(grep -q 'STILL FAILING: nap-wake' "$ALERT_LOG" && ! grep -q 'nap-wake.service' "$RESET_LOG" && echo 0 || echo 1)"
 unset RESET_LOG
 
 # appcron oneshots belong to the OnFailure notifier, not the sweep
