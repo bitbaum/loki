@@ -13,9 +13,20 @@ import {
 } from "@/db/schema";
 import { FEEDBACK_STATUS, type FeedbackStatus } from "@/lib/constants/statuses";
 import { getProjectAccess } from "@/db/queries/project-access";
+import { placeScreenshots, screenshotDataUrls } from "@/lib/feedback/screenshots";
+import { forgetMedia } from "@/lib/media/r2";
+
+/** Whether a row has screenshots, in the bucket or in the row (lib/feedback/screenshots.ts). */
+const hasScreenshotsSql = () => sql<boolean>`(
+  (${siteFeedback.screenshotKeys} IS NOT NULL AND jsonb_array_length(${siteFeedback.screenshotKeys}) > 0)
+  OR (${siteFeedback.screenshots} IS NOT NULL AND jsonb_array_length(${siteFeedback.screenshots}) > 0)
+)`;
 
 export async function insertSiteFeedback(values: NewSiteFeedback): Promise<SiteFeedback | null> {
-  const [created] = await db.insert(siteFeedback).values(values).returning();
+  const [created] = await db
+    .insert(siteFeedback)
+    .values(await placeScreenshots(values))
+    .returning();
   return created ?? null;
 }
 
@@ -38,8 +49,11 @@ export async function findFeedbackByIdempotencyKey(
 export async function insertAgentFeedback(
   values: NewSiteFeedback & { idempotencyKey: string },
 ): Promise<{ row: SiteFeedback; replayed: boolean } | null> {
-  const [created] = await db.insert(siteFeedback).values(values).onConflictDoNothing().returning();
+  const placed = await placeScreenshots(values);
+  const [created] = await db.insert(siteFeedback).values(placed).onConflictDoNothing().returning();
   if (created) return { row: created, replayed: false };
+  // A replay: the winner's row keeps its own screenshots; these are nobody's.
+  void forgetMedia({ keys: placed.screenshotKeys ?? [] });
   const existing = await findFeedbackByIdempotencyKey(values.projectId, values.idempotencyKey);
   return existing ? { row: existing, replayed: true } : null;
 }
@@ -87,7 +101,11 @@ async function reporterRows(
   where: ReturnType<typeof eq>,
   limit: number,
 ): Promise<ReporterFeedbackListItem[]> {
-  const { screenshots: _screenshots, ...cols } = getTableColumns(siteFeedback);
+  const {
+    screenshots: _screenshots,
+    screenshotKeys: _keys,
+    ...cols
+  } = getTableColumns(siteFeedback);
   const rows = await db
     .select({
       ...cols,
@@ -184,7 +202,7 @@ export async function bumpDuplicateFeedbackByNotice(
 
 /** Inbox row: everything except the screenshot bytes (kept out of list
  *  payloads), plus a flag so the UI can offer the images on demand. */
-export type FeedbackListItem = Omit<SiteFeedback, "screenshots"> & {
+export type FeedbackListItem = Omit<SiteFeedback, "screenshots" | "screenshotKeys"> & {
   hasScreenshots: boolean;
   /** The person who reported it, when they are a Loki account that claimed
    *  the report — and their role on the project, so the owner can tell a
@@ -210,12 +228,9 @@ export async function listProjectFeedback(
     where: and(eq(siteFeedback.userId, userId), eq(siteFeedback.projectId, projectId)),
     orderBy: [desc(siteFeedback.createdAt)],
     limit,
-    columns: { screenshots: false },
+    columns: { screenshots: false, screenshotKeys: false },
     extras: {
-      hasScreenshots:
-        sql<boolean>`(${siteFeedback.screenshots} IS NOT NULL AND jsonb_array_length(${siteFeedback.screenshots}) > 0)`.as(
-          "has_screenshots",
-        ),
+      hasScreenshots: hasScreenshotsSql().as("has_screenshots"),
       liveUrl: sql<string | null>`(
         SELECT ${userProjects.liveUrl} FROM ${userProjects}
         WHERE ${userProjects.entityProjectId} = ${siteFeedback.projectId}
@@ -312,15 +327,29 @@ export async function setFeedbackFeatured(
   return !!updated;
 }
 
-/** The screenshot bytes for one row (owner-scoped) — the ONLY reader of the
- *  screenshots column. */
+/** The screenshots for one row (owner-scoped), as data URLs, from the bucket
+ *  or the row — the ONLY reader of the screenshots columns. Throws when they
+ *  are in the bucket and it cannot be read. */
 export async function getFeedbackScreenshots(userId: string, id: string): Promise<string[] | null> {
   const [row] = await db
-    .select({ screenshots: siteFeedback.screenshots })
+    .select({ screenshots: siteFeedback.screenshots, screenshotKeys: siteFeedback.screenshotKeys })
     .from(siteFeedback)
     .where(and(eq(siteFeedback.id, id), eq(siteFeedback.userId, userId)))
     .limit(1);
-  return row?.screenshots ?? null;
+  return row ? screenshotDataUrls(row) : null;
+}
+
+/** The kept screenshots of one row (owner-scoped), for reading one of them. */
+export async function getFeedbackScreenshotRefs(
+  userId: string,
+  id: string,
+): Promise<{ screenshots: string[] | null; screenshotKeys: string[] | null } | null> {
+  const [row] = await db
+    .select({ screenshots: siteFeedback.screenshots, screenshotKeys: siteFeedback.screenshotKeys })
+    .from(siteFeedback)
+    .where(and(eq(siteFeedback.id, id), eq(siteFeedback.userId, userId)))
+    .limit(1);
+  return row ?? null;
 }
 
 /** Cross-project inbox row: the list shape plus which project it belongs to. */
@@ -338,14 +367,15 @@ export async function listUserFeedback(
   userId: string,
   limit = 400,
 ): Promise<UserFeedbackListItem[]> {
-  const { screenshots: _screenshots, ...cols } = getTableColumns(siteFeedback);
+  const {
+    screenshots: _screenshots,
+    screenshotKeys: _keys,
+    ...cols
+  } = getTableColumns(siteFeedback);
   return db
     .select({
       ...cols,
-      hasScreenshots:
-        sql<boolean>`(${siteFeedback.screenshots} IS NOT NULL AND jsonb_array_length(${siteFeedback.screenshots}) > 0)`.as(
-          "has_screenshots",
-        ),
+      hasScreenshots: hasScreenshotsSql().as("has_screenshots"),
       projectName: entities.name,
       reporterName: sql<string | null>`(
         SELECT COALESCE(${users.name}, ${users.username}) FROM ${users}
