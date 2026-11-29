@@ -164,6 +164,10 @@ genuinely intended, do it deliberately and out-of-band:
 This keeps "the automated deploy never runs a `DROP`" as an invariant while
 still allowing intentional, reviewed, supervised destructive changes.
 
+One such change is pending: dropping `conversation_images.data` and
+`site_feedback.screenshots` once the picture drain has emptied them. Its
+preconditions and order are in [media-storage.md](media-storage.md).
+
 ### Script / doc changes — status
 
 Small, mechanical, close the footgun:
