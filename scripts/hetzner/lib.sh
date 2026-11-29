@@ -95,6 +95,11 @@ listening_ports() {
 # key is the CI deploy key — whose public half is what authorizes CI. Without
 # naming it, ssh offers nothing and the box refuses itself ("Permission denied
 # (publickey)"), which is how sync-infra failed on velokiosk-sep10.
+# render_launch <port> — an app's launch.sh, from the one template. sync-infra.sh
+# writes it when an app is set up; deploy.sh writes it again on every deploy, so
+# a change to the template reaches each app with its next release.
+render_launch() { sed "s|__PORT__|$1|g" "$HERE/launch.sh.tmpl"; }
+
 box() {
   if [ -r "${DEPLOY_KEY_PATH:-}" ]; then
     ssh -n -o BatchMode=yes -i "$DEPLOY_KEY_PATH" "$BOX" "$@"
