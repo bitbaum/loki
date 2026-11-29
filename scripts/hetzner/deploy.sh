@@ -234,6 +234,15 @@ if [ -n "$PREV" ]; then
     box "cp -p /opt/$NAME/shared/launch.sh.prev /opt/$NAME/shared/launch.sh" && echo "launch.sh put back as it was"
   fi
   box "ln -sfn '$PREV' /opt/$NAME/app.new && mv -T /opt/$NAME/app.new /opt/$NAME/app && sudo systemctl restart $NAME-app"
+  # The failed release goes, and the one the site is back on becomes the
+  # newest by date. The box's hourly disk GC keeps the newest two releases by
+  # date: with failed ones left beside it, the live release was the oldest and
+  # was deleted an hour later (solon, 2026-11-29 15:59 UTC, down until the next
+  # good deploy). disk-gc.sh now protects the live release itself; this keeps
+  # the box safe before that copy of it is installed, and frees the space.
+  case "$RELDIR" in
+    /opt/"$NAME"/releases/?*) box "rm -rf '$RELDIR'; touch '$PREV'" || true ;;
+  esac
   sleep 4
   rb=$(box "systemctl is-active $NAME-app || true")
   echo "ROLLBACK $NAME: systemd=$rb → $PREV"
