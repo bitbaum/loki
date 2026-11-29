@@ -47,6 +47,8 @@ const SCAN_EXT = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs", ".py", ".sh"]);
  *  handled by middleware. Each needs a reason: an entry without one rots. */
 const KNOWN_NON_APP_PATHS: Record<string, string> = {
   "/api/auth": "NextAuth catch-all — mounted by the [...nextauth] handler",
+  "/api/integrations/loki":
+    "OrangeCat's routes for Loki's signed calls (orangecat src/app/api/integrations/loki), not Loki's",
 };
 
 /**
