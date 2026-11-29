@@ -22,7 +22,13 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
  * open. The message carries only the path: /api/conversations/[id]/images/[imageId].
  *
  * Deleted with the conversation (cascade), so removing a chat removes its
- * pictures.
+ * pictures (and deleteConversation removes their objects from the bucket).
+ *
+ * Where the bytes are: in the R2 bucket under `objectKey` when this
+ * deployment has one (lib/media/r2.ts), and `data` is null. Rows written
+ * before the bucket, or while it could not be reached, still hold `data`;
+ * the drain (lib/media/drain.ts) moves them and nulls it. `data` is dropped
+ * by hand once no row holds bytes (docs/infrastructure/media-storage.md).
  */
 export const conversationImages = pgTable(
   "conversation_images",
@@ -36,7 +42,9 @@ export const conversationImages = pgTable(
       .references(() => conversations.id, { onDelete: "cascade" }),
     mimeType: text("mime_type").notNull(),
     name: text("name").notNull(),
-    data: bytea("data").notNull(),
+    data: bytea("data"),
+    /** The picture in the bucket, relative to Loki's private prefix (lib/media/objects.ts). */
+    objectKey: text("object_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("idx_conversation_images_conversation").on(t.conversationId)],

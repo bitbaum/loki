@@ -45,6 +45,15 @@ export async function register() {
     console.warn("[instrumentation] trigger setup failed:", e),
   );
 
+  // Pictures still in Postgres move to the bucket, slowly, when there is one
+  // (lib/media/drain.ts). A no-op without PHOTOS_S3_* or with IMAGE_DRAIN=0.
+  try {
+    const { startImageDrain } = await import("@/lib/media/start-drain");
+    startImageDrain();
+  } catch (e) {
+    console.warn("[instrumentation] image drain not started:", e);
+  }
+
   if (process.env.RUNTIME_AVAILABLE === "true") {
     const { startSentinelWatcher } = await import("@/lib/sentinel-watcher");
     startSentinelWatcher();
