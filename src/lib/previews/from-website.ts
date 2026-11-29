@@ -13,6 +13,8 @@ import { takePagePicture } from "@/lib/feedback/page-picture";
 import { withInFlight } from "@/lib/in-flight";
 import { createPreview } from "@/lib/previews/create";
 import { pictureFile } from "@/lib/previews/pictures";
+import { pictureName } from "@/lib/previews/picture-store";
+import { readCached, writeCached } from "@/lib/media/private-cache";
 import { previewsRoot } from "@/lib/previews/root";
 import { tourForBrief } from "@/lib/site-consult/advice";
 import { consultSite } from "@/lib/site-consult/consult-site";
@@ -72,12 +74,14 @@ const BEFORE_PICTURES = 6;
 async function takeBeforePictures(dir: string, pages: readonly string[]): Promise<void> {
   for (const url of pages.slice(0, BEFORE_PICTURES)) {
     const file = pictureFile(dir, "before", url);
-    if (existsSync(file)) continue;
+    // In the private bucket when there is one (lib/previews/picture-store.ts).
+    const name = pictureName(file);
+    if (name ? await readCached(name, null) : existsSync(file)) continue;
     const shot = await takePagePicture(url).catch(() => null);
     if (!shot?.ok) continue;
-    const { mkdir, writeFile } = await import("fs/promises");
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, Buffer.from(shot.base64, "base64"));
+    const bytes = Buffer.from(shot.base64, "base64");
+    // No name: not under the previews root, so only the disk applies.
+    await writeCached(name ?? { key: "", file }, bytes, "image/jpeg", name ? undefined : null);
   }
 }
 
