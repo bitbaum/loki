@@ -174,8 +174,15 @@ fi
 
 case "$MODE" in
   offline|delete)
-    plan "stop and disable $UNIT and its wake socket, if any (the app stops answering, the port is let go)"
-    run "sudo systemctl disable --now $SLUG-wake.socket 2>/dev/null || true; sudo systemctl stop $SLUG-wake.service 2>/dev/null || true; sudo systemctl disable --now $UNIT 2>/dev/null || true"
+    # reset-failed is part of the stop, not a courtesy. Offline keeps the unit
+    # files (delete is what removes them). A proxy that was already failed, or
+    # whose stop systemd recorded as a failure, stays in the failed set forever:
+    # the file is still there, so the not-found sweep does not see it, and the
+    # socket is disabled so nothing will ever start it again. keller-wake.service
+    # was that record — taken offline on 2026-11-01, still dispatching with an
+    # empty journal. Clearing the failed state does not start anything.
+    plan "stop and disable $UNIT and its wake socket, if any, and clear their failed state (the app stops answering, the port is let go, and a leftover failed wake unit does not page)"
+    run "sudo systemctl disable --now $SLUG-wake.socket 2>/dev/null || true; sudo systemctl stop $SLUG-wake.service 2>/dev/null || true; sudo systemctl disable --now $UNIT 2>/dev/null || true; sudo systemctl reset-failed $SLUG-wake.socket $SLUG-wake.service $UNIT 2>/dev/null || true"
     plan "remove $VHOST and reload Caddy ($HOST stops being served)"
     run "sudo rm -f $VHOST && sudo caddy validate --config /etc/caddy/Caddyfile >/dev/null && sudo systemctl reload caddy"
     ;;
