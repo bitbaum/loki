@@ -149,6 +149,41 @@ check "negative control: hard-coded HOSTNAME ignores BIND_HOST" "127.0.0.1" \
       "$(hostname_seen launch-hardcoded.sh)"
 rm -f "$work/releases/r1/.env" "$work/shared/.env"
 
+# --- 6. Node's heap limit follows the unit's memory. ---
+# The stub node reports the NODE_OPTIONS it would be started with. A fake
+# cgroup tree stands in for the unit's: /proc/self/cgroup names the path, and
+# memory.high / memory.max hold the unit's limits in bytes ("max" = none).
+cat > "$stub/node" <<'STUB'
+#!/usr/bin/env bash
+echo "NODE_OPTIONS_SEEN=${NODE_OPTIONS-}"
+STUB
+chmod +x "$stub/node"
+cg="$work/cgroup"; mkdir -p "$cg/system.slice/x-app.service"
+printf '0::/system.slice/x-app.service\n' > "$work/proc-cgroup"
+opts_seen() { # extra env assignments as arguments
+  env -u NODE_OPTIONS -u NODE_HEAP_MB LAUNCH_CGROUP_ROOT="$cg" LAUNCH_PROC_CGROUP="$work/proc-cgroup" "$@" \
+    PATH="$stub:$PATH" bash "$work/app/launch-test.sh" 2>&1 | sed -n 's/^NODE_OPTIONS_SEEN=//p'
+}
+limits() { printf '%s\n' "$1" > "$cg/system.slice/x-app.service/memory.high"; printf '%s\n' "$2" > "$cg/system.slice/x-app.service/memory.max"; }
+
+limits 805306368 1073741824
+check "MemoryHigh=768M, MemoryMax=1G -> a 499 MB heap (65 % of the lower)" \
+      "--max-old-space-size=499" "$(opts_seen)"
+limits max 1073741824
+check "no MemoryHigh -> 65 % of MemoryMax" "--max-old-space-size=665" "$(opts_seen)"
+limits max max
+check "a unit with no limit gets no flag" "" "$(opts_seen)"
+limits 104857600 max
+check "never below a heap an app can start in" "--max-old-space-size=256" "$(opts_seen)"
+limits 805306368 1073741824
+check "NODE_HEAP_MB is the app's own number" "--max-old-space-size=700" "$(opts_seen NODE_HEAP_MB=700)"
+check "an app's own --max-old-space-size is left alone" "--max-old-space-size=900" \
+      "$(opts_seen NODE_OPTIONS=--max-old-space-size=900)"
+check "other NODE_OPTIONS are kept" "--enable-source-maps --max-old-space-size=499" \
+      "$(opts_seen NODE_OPTIONS=--enable-source-maps)"
+printf '12:memory:/x\n11:cpu:/x\n' > "$work/proc-cgroup"
+check "no cgroup v2 line (an old kernel, a laptop) -> no flag, and it still starts" "" "$(opts_seen)"
+
 if [ "$fails" -gt 0 ]; then
   echo "launch.sh.tmpl: $fails check(s) FAILED" >&2
   exit 1
