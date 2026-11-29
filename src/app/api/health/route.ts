@@ -6,6 +6,7 @@ import { checkEnv, envHealthy } from "@/lib/env";
 import { getAIHealth } from "@/lib/ai/health";
 import { browserStatus } from "@/lib/feedback/page-picture";
 import { APP_SLUG } from "@/config/brand";
+import { mediaHealth } from "@/lib/media/start-drain";
 
 /**
  * The commit this build was made from, stamped into the artifact by
@@ -80,6 +81,10 @@ export async function GET(req: NextRequest) {
       // (the fix walkthrough's before/after, a preview's tour). A missing
       // browser must be visible here, not only as a link where a picture was.
       pictures: await browserStatus(),
+      // Informational: whether pictures go to the private bucket, and how far
+      // the drain of the old ones out of Postgres has got (lib/media/drain.ts).
+      // Counts and states only — no key, no address.
+      media: mediaHealth(),
     },
     { status: healthy ? 200 : 503 },
   );

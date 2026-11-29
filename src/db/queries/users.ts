@@ -1,5 +1,7 @@
 import type { BuildEngineChoice } from "@/db/schema/users";
 import { db } from "@/db";
+import { accountPrefixes } from "@/lib/media/objects";
+import { forgetMedia } from "@/lib/media/r2";
 import { users, invitations } from "@/db/schema";
 import { eq, count, desc, sql } from "drizzle-orm";
 import type { Plan, PlanStatus } from "@/db/schema/users";
@@ -217,4 +219,7 @@ export async function deleteUserAccount(userId: string): Promise<void> {
     await tx.update(invitations).set({ usedBy: null }).where(eq(invitations.usedBy, userId));
     await tx.delete(users).where(eq(users.id, userId));
   });
+  // Their pictures in the bucket (chat, reports' screenshots, commands') go
+  // with them, by prefix: no row is left to name them.
+  await forgetMedia({ prefixes: accountPrefixes(userId) });
 }
