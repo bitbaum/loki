@@ -13,6 +13,7 @@ import { getFeedbackByRunId } from "@/db/queries/site-feedback";
 import { fetchFixNote } from "@/lib/feedback/fix-note-fetch";
 import { projectUpdatesThreadId } from "@/lib/loki/updates-thread";
 import { feedbackScreenshotPath } from "@/lib/loki/update-images";
+import { screenshotCount } from "@/lib/feedback/screenshots";
 import type { OrchestrationRun } from "@/db/schema/orchestration-runs";
 
 /**
@@ -79,14 +80,15 @@ export async function postRunOutcomeToConversation(run: OrchestrationRun): Promi
       liveUrl: project?.liveUrl ?? null,
       note,
       asked: feedback?.suggestion ?? null,
-      images: feedback?.screenshots?.length
-        ? [
-            {
-              src: feedbackScreenshotPath(feedback.id, 0),
-              caption: "What it looked like when it was reported",
-            },
-          ]
-        : [],
+      images:
+        feedback && screenshotCount(feedback)
+          ? [
+              {
+                src: feedbackScreenshotPath(feedback.id, 0),
+                caption: "What it looked like when it was reported",
+              },
+            ]
+          : [],
     });
     if (!message) return;
     await addMessage(conversationId, {
