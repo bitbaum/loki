@@ -14,6 +14,12 @@
  *  (ORANGECAT_API_BASE / ORANGECAT_OAUTH_ISSUER). */
 export const ORANGECAT_BASE_FALLBACK = "https://orangecat.ch";
 
+/** Where Loki calls OrangeCat's server-to-server routes (the signed rail).
+ *  ORANGECAT_API_BASE, the variable the API client already reads. */
+export const ORANGECAT_API_ORIGIN = (
+  process.env.ORANGECAT_API_BASE ?? ORANGECAT_BASE_FALLBACK
+).replace(/\/+$/, "");
+
 /** The public OrangeCat origin for links a person clicks (nav, project
  *  pages). NEXT_PUBLIC_ so the client bundle agrees with the server. */
 export const ORANGECAT_PUBLIC_ORIGIN = (
