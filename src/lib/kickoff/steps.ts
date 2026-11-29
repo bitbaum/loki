@@ -9,14 +9,22 @@ import { CODE_CUSTODY } from "@/db/schema/user-projects";
 import { isRepoCopyProject } from "@/lib/repo-brief";
 import {
   disableGithubActions,
+  findLokiStartedRepo,
+  isNameTakenRefusal,
+  lokiRepoDescription,
   parseGithubRepoUrl,
   provisionGithubRepo,
   repoHasStarterFiles,
   repoSlug,
   seedTemplate,
+  type ProvisionResult,
 } from "@/lib/github-provision";
 import { getProjectCore, patchProject } from "@/db/queries/projects";
-import { getUserProjectByEntityId, updateUserProject } from "@/db/queries/user-projects";
+import {
+  findProjectByRepo,
+  getUserProjectByEntityId,
+  updateUserProject,
+} from "@/db/queries/user-projects";
 import { fetchAttributesByEntityIds } from "@/db/queries/utils";
 import { createGoal } from "@/db/queries/goals";
 import { getProjectAccess } from "@/db/queries/project-access";
@@ -340,12 +348,36 @@ export async function provisionStep(
     );
   }
 
-  const result = await provisionGithubRepo(token, {
+  let result: ProvisionResult = await provisionGithubRepo(token, {
     name: project.name,
     visibility: input.visibility,
     template,
     feedback,
   });
+  // "Name already exists" is often our own earlier create: GitHub made the repo,
+  // then Loki stopped before linking it (a restart mid-step), and every retry
+  // since hit this 422. Link that repo instead of failing — but only one Loki
+  // stamped for a project of this name, and only if no project links it yet.
+  if (!result.ok && isNameTakenRefusal(result.status, result.detail)) {
+    const existing = await findLokiStartedRepo(token, project.name);
+    const claimed = existing ? await findProjectByRepo(existing.full_name) : null;
+    if (existing && !claimed) {
+      let templateSeeded =
+        template === "bare" ||
+        (await repoHasStarterFiles(token, existing.owner.login, existing.name, template));
+      if (!templateSeeded) {
+        templateSeeded = await seedTemplate(
+          token,
+          existing.owner.login,
+          existing.name,
+          template,
+          { name: project.name, description: lokiRepoDescription(project.name) },
+          feedback,
+        );
+      }
+      result = { ok: true, repo: existing, templateSeeded };
+    }
+  }
   if (!result.ok) {
     return json({ error: result.error, detail: result.detail }, result.status === 422 ? 409 : 502);
   }
