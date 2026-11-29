@@ -4,8 +4,11 @@
  * another's thread). Messages are reached only through a conversation the
  * caller owns, so message writes verify ownership first.
  */
+import { randomUUID } from "node:crypto";
 import { and, desc, eq, asc, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { chatImageKey, chatPrefix, placeNew } from "@/lib/media/objects";
+import { forgetMedia, mediaBucket } from "@/lib/media/r2";
 import { conversationImages } from "@/db/schema/conversation-images";
 import {
   conversations,
@@ -130,7 +133,8 @@ export async function deleteStaleEphemeralConversations(before: Date): Promise<n
   const rows = await db
     .delete(conversations)
     .where(and(eq(conversations.ephemeral, true), lt(conversations.updatedAt, before)))
-    .returning({ id: conversations.id });
+    .returning({ id: conversations.id, userId: conversations.userId });
+  void forgetMedia({ prefixes: rows.map((r) => chatPrefix(r.userId, r.id)) });
   return rows.length;
 }
 
@@ -238,6 +242,8 @@ export async function deleteConversation(userId: string, id: string): Promise<bo
     .delete(conversations)
     .where(and(eq(conversations.id, id), eq(conversations.userId, userId)))
     .returning({ id: conversations.id });
+  // The rows cascade; their pictures in the bucket go by prefix, best effort.
+  if (deleted.length > 0) void forgetMedia({ prefixes: [chatPrefix(userId, id)] });
   return deleted.length > 0;
 }
 
@@ -283,6 +289,10 @@ export async function getOrCreateChannelConversation(
  * Keep the pictures a person sent with a message (schema/conversation-images.ts).
  * Returns their ids in order. Callers MUST have verified the conversation is
  * the user's (getConversationWithMessages).
+ *
+ * With a bucket (lib/media/r2.ts) the bytes go there and the row keeps only
+ * the key; a picture the bucket would not take is kept in the row instead,
+ * for the drain to move later. Nothing a person sent is lost to an outage.
  */
 export async function saveConversationImages(
   userId: string,
@@ -290,29 +300,46 @@ export async function saveConversationImages(
   images: { name: string; mimeType: string; dataBase64: string }[],
 ): Promise<string[]> {
   if (images.length === 0) return [];
-  const rows = await db
-    .insert(conversationImages)
-    .values(
-      images.map((img) => ({
+  const bucket = mediaBucket();
+  const values = await Promise.all(
+    images.map(async (img) => {
+      const id = randomUUID();
+      const bytes = Buffer.from(img.dataBase64, "base64");
+      const key = chatImageKey(userId, conversationId, id, img.mimeType);
+      const objectKey = await placeNew(bucket, key, bytes, img.mimeType);
+      return {
+        id,
         userId,
         conversationId,
         name: img.name,
         mimeType: img.mimeType,
-        data: Buffer.from(img.dataBase64, "base64"),
-      })),
-    )
-    .returning({ id: conversationImages.id });
-  return rows.map((r) => r.id);
+        objectKey,
+        data: objectKey ? null : bytes,
+      };
+    }),
+  );
+  try {
+    await db.insert(conversationImages).values(values);
+    return values.map((v) => v.id);
+  } catch (e) {
+    void forgetMedia({ keys: values.map((v) => v.objectKey) });
+    throw e;
+  }
 }
 
-/** One stored picture, only if it is the user's and belongs to that thread. */
+/** One stored picture, only if it is the user's and belongs to that thread.
+ *  `objectKey` when it is in the bucket, `data` while the row still holds it. */
 export async function getConversationImage(
   userId: string,
   conversationId: string,
   imageId: string,
-): Promise<{ mimeType: string; data: Buffer } | null> {
+): Promise<{ mimeType: string; data: Buffer | null; objectKey: string | null } | null> {
   const [row] = await db
-    .select({ mimeType: conversationImages.mimeType, data: conversationImages.data })
+    .select({
+      mimeType: conversationImages.mimeType,
+      data: conversationImages.data,
+      objectKey: conversationImages.objectKey,
+    })
     .from(conversationImages)
     .where(
       and(
