@@ -66,6 +66,20 @@ this chat.
 | Run outcome of a run that did NOT succeed, with **Open \<project\> on Home** (Retry and the provider switch live there). A success is posted to the thread that asked and to push, not Telegram | An orchestration run with `notifyOnClose` closes | `src/lib/orchestration/notify-close.ts`, `src/lib/orchestration/gate-and-close.ts` (⏸ goal stopped, **Decide on Control**) |
 | Morning brief (its prompt is reviewed in `scripts/openclaw/day-plan/morning-brief.md` and installed by `.github/workflows/openclaw-day-plan.yml`, which also switches off jobs that only post machine warnings, appends `scripts/openclaw/day-plan/contract.md` to every other enabled job (send only what has one link that does it, otherwise `NO_REPLY`) and `digest-contract.md` to the summaries he asked for (at most five lines, each with its link), puts the same contract on the OpenClaw heartbeat (`HEARTBEAT.md`), silences `workspace/tools/health-guardian.sh` (it keeps healing the gateway; its `openclaw message send` becomes a no-op, backup kept), and lists, by path, every file on the box that calls the Telegram API — `scripts/openclaw/day-plan/install.sh` only searches for that string, it sends nothing), evening wrap, weekly reflection, Monday digest, email deadlines, financial scan, life scorecard | Loki's scheduled jobs — schedules live in their own SSOT: `/home/openclaw/.openclaw/cron/jobs.json` on bitbaum (edit via Loki, not here) | off-repo: OpenClaw cron |
 
+## The Cat, in the notification bot's chat (2026-11-24)
+
+The owner talks to his bots through ONE Telegram chat: this bot's, once it is
+linked. These are answers to what the person just wrote there, not notices,
+so they do not go through `deliverNotice` (no caps, no quiet nights — the
+person is waiting); each still carries a button or is a reply in the chat the
+person is typing in.
+
+| What arrives | Trigger | Source |
+|---|---|---|
+| The Cat's answer, with **Open in OrangeCat** (the conversation) | The person writes or sends a photo in their linked chat; the webhook hands it, signed, to OrangeCat (`POST /api/integrations/loki/telegram-inbound`), the Cat answers in their direct conversation, and OrangeCat posts the answer back, signed, to `POST /api/orangecat/telegram-reply`, which sends it to that person's own linked chat (`sendToLinkedChat`) | `src/app/api/orangecat/telegram-reply/route.ts` |
+| "typing…" while the message goes to OrangeCat, and the picture fetched through the bot (`getFile` + the file URL) | Same hand-over; nothing is sent but the chat action | `src/lib/telegram/cat-bridge.ts` |
+| One line saying why a message did not reach the Cat (OrangeCat not connected, with **Connect OrangeCat**; a sticker or voice note; a picture over 2 MB; Telegram not handing the picture over; OrangeCat refusing, with its reason, or not answering in time) | Same hand-over, when any step fails — never silence | `src/app/api/telegram/webhook/route.ts` (`forwardToCat`), lines in `src/lib/telegram/cat-bridge.ts` |
+
 ## Incidents (something is broken; a fix agent is already dispatched)
 
 Every box row below now goes through `lib-alert.sh` → `POST /api/notify/box`:
@@ -160,6 +174,7 @@ Loki is multi-tenant, so Telegram is each person's own, set up in
 | Any token holder (OpenClaw jobs, scripts) | `POST /api/notify` · `loki.sh notify "<title>" "<button>" "<url>"` | `src/app/api/notify/route.ts`, `scripts/openclaw/loki-skill/scripts/loki.sh` |
 | The box | `POST /api/notify/box` from `lib-alert.sh` | `src/app/api/notify/box/route.ts`, `src/lib/notify/box.ts` |
 | OrangeCat's bots | `POST /api/orangecat/notify`, signed | `src/app/api/orangecat/notify/route.ts` |
+| OrangeCat's Cat, answering a message from the person's linked chat | `POST /api/orangecat/telegram-reply`, signed — to that person's own chat only | `src/app/api/orangecat/telegram-reply/route.ts` |
 | A notice asking for a voice note | `voice: true` — paid plans hear it; others get the text and a monthly "voice notes come with Personal" notice | `src/lib/notify/deliver.ts`, `src/lib/notify/voice.ts` |
 
 ## Off-repo senders (registered here, owned elsewhere)
