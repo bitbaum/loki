@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/db";
 import { notificationPreferences } from "@/db/schema/notification-preferences";
+import { users } from "@/db/schema/users";
 import type { NotifyCategory, NotifyChoices } from "@/config/notify-categories";
 
 /**
@@ -56,6 +57,23 @@ export async function getTelegramTarget(
     .where(eq(notificationPreferences.userId, userId))
     .limit(1);
   return { chatId: row?.chatId ?? null, choices: row?.choices ?? {} };
+}
+
+/**
+ * Who a chat is linked to, and their OrangeCat actor (null when OrangeCat is
+ * not connected) — what the webhook needs to hand a message to their Cat.
+ * Null for a chat nobody linked.
+ */
+export async function getLinkedChatOwner(
+  chatId: string,
+): Promise<{ userId: string; orangecatActorId: string | null } | null> {
+  const [row] = await db
+    .select({ userId: notificationPreferences.userId, orangecatActorId: users.orangecatActorId })
+    .from(notificationPreferences)
+    .innerJoin(users, eq(users.id, notificationPreferences.userId))
+    .where(eq(notificationPreferences.telegramChatId, chatId))
+    .limit(1);
+  return row ?? null;
 }
 
 /** A fresh one-time code for t.me/<bot>?start=<code>. Telegram allows [A-Za-z0-9_-]{1,64}. */

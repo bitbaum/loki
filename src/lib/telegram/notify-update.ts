@@ -12,12 +12,13 @@
 
 export type NotifyUpdate = {
   message?: {
+    message_id?: number;
     text?: string;
     caption?: string;
     chat?: { id?: number; type?: string };
     from?: { username?: string };
     photo?: Array<{ file_id?: string; file_size?: number; width?: number; height?: number }>;
-    document?: { file_id?: string; mime_type?: string; file_name?: string };
+    document?: { file_id?: string; mime_type?: string; file_name?: string; file_size?: number };
   };
   my_chat_member?: {
     chat?: { id?: number };
