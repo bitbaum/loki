@@ -37,6 +37,7 @@ import type { FixShipping } from "@/lib/feedback/fix-shipping";
 import { tidyFixNote } from "@/lib/feedback/fix-note";
 import { appUrl } from "@/lib/email";
 import { buildPageHref } from "@/config/build-paths";
+import { screenshotDataUrls } from "@/lib/feedback/screenshots";
 import { PALETTE } from "@/lib/palette";
 import { TOUR_OUTLINE_MAX, type TourOutlineItem, type TourStep } from "../../../../../widget/tour";
 
@@ -269,8 +270,9 @@ export async function POST(req: NextRequest) {
   const before =
     audience === "viewer"
       ? null
-      : ((f.screenshots ?? []).find((src) => /^data:image\/(png|jpeg|webp);base64,/.test(src)) ??
-        null);
+      : ((await screenshotDataUrls(f).catch(() => [] as string[])).find((src) =>
+          /^data:image\/(png|jpeg|webp);base64,/.test(src),
+        ) ?? null);
   const end = endCard(audience, f.projectId, req.headers.get("origin"));
   return corsJson({
     ok: true,
