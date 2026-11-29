@@ -558,6 +558,43 @@ mapfile -t failed_units < <(systemctl list-units --type=service --state=failed -
   | sed 's/^[^A-Za-z0-9]*//' | awk '$2 != "not-found" {print $1}' | grep -E '\.service$' | grep -v '^notify-failure@' \
   | grep -vE '^run-p[0-9]+-i[0-9]+\.service$' \
   | grep -v '^appcron-')
+# A FAILED WAKE PROXY WHOSE SOCKET IS OFF IS A RECORD, NOT AN OUTAGE.
+# <name>-wake.service is started only by <name>-wake.socket. Taking a site
+# offline disables that socket and stops the proxy, and KEEPS both unit files
+# (retire-site.sh --mode offline; delete is what removes them). If the proxy
+# was already failed, systemd leaves it failed: the file is still there, so
+# the not-found sweep above does not see it, and the disabled socket means
+# nothing will start it again. keller-wake.service was that record — keller
+# was taken offline on 2026-11-01, and the sweep dispatched it with an empty
+# journal long after the original log lines were gone. Clear it. A wake proxy
+# whose socket is still enabled is a real outage (the port is held, the last
+# wake failed) and still pages. The watchdog probes a site that should answer.
+kept=()
+for u in ${failed_units[@]+"${failed_units[@]}"}; do
+  case "$u" in
+    *-wake.service)
+      sock="${u%.service}.socket"
+      en=$(systemctl is-enabled "$sock" 2>/dev/null || true)
+      case "$en" in
+        enabled|enabled-runtime)
+          kept+=("$u")
+          ;;
+        *)
+          systemctl reset-failed "$u" >/dev/null 2>&1 || true
+          logger -t watchdog "sweep: ${u} failed but ${sock} is ${en:-not-found}, failed state cleared, not paging"
+          ;;
+      esac
+      ;;
+    *)
+      kept+=("$u")
+      ;;
+  esac
+done
+failed_units=()
+for u in ${kept[@]+"${kept[@]}"}; do
+  failed_units+=("$u")
+done
+unset kept
 # appcron-* are oneshot jobs. A failed oneshot STAYS failed until its next run
 # (a day, for most), so a sweep over the failed set re-announced one failure for
 # hours — "STILL FAILING: appcron-substrata-sweep" at 00:01, "…auto-updates" at
