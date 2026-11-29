@@ -173,9 +173,19 @@ if ! done_yet; then
   before=$(usedk); n=0
   for reldir in "$OPT_ROOT"/*/releases; do
     [ -d "$reldir" ] || continue
+    # The release the site runs from is never stale, however old it is. After a
+    # failed deploy is rolled back, app points at a release OLDER than the
+    # failed ones beside it; keeping "the newest two" then deleted the live
+    # one (solon, 2026-11-29: launch.sh gone, 570 restarts, down until the
+    # next good deploy).
+    live="$(readlink -f "$(dirname "$reldir")/app" 2>/dev/null || true)"
     # Newest first; anything past the keep-count is a stale rollback target.
     ls -1t "$reldir" 2>/dev/null | tail -n +$((KEEP_RELEASES + 1)) | while read -r old; do
       [ -n "$old" ] || continue
+      if [ -n "$live" ] && [ "$(readlink -f "$reldir/$old" 2>/dev/null)" = "$live" ]; then
+        logger -t disk-gc "kept release $reldir/$old: the app runs from it"
+        continue
+      fi
       safe_rm "$reldir/$old" "$OPT_ROOT" && logger -t disk-gc "removed release $reldir/$old"
     done
     done_yet && break
