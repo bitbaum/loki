@@ -133,6 +133,11 @@ echo "→ a sleeping site's wake socket goes with it (it holds the port and wake
 out=$(retire demo-site --mode offline); has "$out" "wake socket"
 out=$(retire demo-site --mode delete --repo keep); has "$out" "demo-site-wake.socket"
 grep -q 'disable --now $SLUG-wake.socket' "$SCRIPT" && ok 0 "" || ok 1 "the wake socket is not disabled"
+# Offline keeps the unit files. Without reset-failed a proxy that was already
+# failed stays in the failed set and pages forever (keller-wake.service,
+# taken offline 2026-11-01, empty journal).
+grep -q 'reset-failed $SLUG-wake.socket $SLUG-wake.service $UNIT' "$SCRIPT" && ok 0 "" || ok 1 "offline must clear a failed wake unit"
+has "$out" "clear their failed state"
 
 echo "→ delete removes the row from the box's own register, not only this copy"
 has "$out" "remove the row from the box's register"
