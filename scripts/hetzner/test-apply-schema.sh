@@ -138,6 +138,10 @@ allows "a tagged dollar-quote is handled too" \
   'CREATE FUNCTION f() RETURNS void AS $body$\nBEGIN\n  TRUNCATE t;\nEND;\n$body$ LANGUAGE plpgsql;\n'
 blocks "the guard resumes after the body closes" \
   'CREATE FUNCTION f() RETURNS void AS $$\nBEGIN\n  DELETE FROM inner_only;\nEND;\n$$ LANGUAGE plpgsql;\nDROP TABLE after_body;\n'
+allows "a comment that names DROP COLUMN is not a statement (held loki's 0140 from 2026-11-26)" \
+  '-- Dropping a.data is a manual step: apply-schema.sh refuses DROP COLUMN, on purpose.\nALTER TABLE "a" ALTER COLUMN "data" DROP NOT NULL;--> statement-breakpoint\nALTER TABLE "a" ADD COLUMN "k" text;\n'
+blocks "a statement before a trailing comment still blocks" \
+  'ALTER TABLE a DROP COLUMN b; -- cleanup\n'
 allows "additive DDL is never destructive" \
   'CREATE TABLE IF NOT EXISTS a(id uuid PRIMARY KEY);\nCREATE INDEX i ON a(id);\n'
 
