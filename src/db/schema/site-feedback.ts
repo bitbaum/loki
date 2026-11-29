@@ -113,6 +113,11 @@ export const siteFeedback = pgTable(
      *  client-downscaled, max 5). EXCLUDED from list queries — fetched only via
      *  GET /api/feedback/[id]/screenshots. */
     screenshots: jsonb("screenshots").$type<string[]>(),
+    /** The same screenshots in the R2 bucket, in order (lib/media/objects.ts):
+     *  written instead of `screenshots` when the deployment has a bucket, and
+     *  by the drain for rows written before it. Never both on one row once
+     *  the move is done. Read through lib/feedback/screenshots.ts. */
+    screenshotKeys: jsonb("screenshot_keys").$type<string[]>(),
     /** Loki's read of the report before anyone builds it — what the person
      *  means, the impact, the size, the risk, and the ask it would give the
      *  agent (lib/feedback/read-report). Written once by POST /read. */

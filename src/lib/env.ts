@@ -16,6 +16,7 @@
  */
 
 import { envAlias } from "./brand-env";
+import { halfSetMediaSettings, privateBucketProblem } from "@/lib/media/r2";
 
 export type EnvIssue = { level: "fatal" | "error" | "warn"; key: string; msg: string };
 
@@ -107,6 +108,21 @@ export function checkEnv(): EnvIssue[] {
         msg: "unset — falls back to the fleet-conventional sender (mail-kit conventionalFrom)",
       });
     }
+  }
+
+  // The picture bucket (lib/media/r2.ts) is four names or none. Three of four
+  // silently keeps every picture in Postgres, which is what it is meant to end.
+  const bucketMissing = halfSetMediaSettings(process.env);
+  if (bucketMissing.length > 0) {
+    issues.push({
+      level: "warn",
+      key: "PHOTOS_S3_*",
+      msg: `picture bucket half-configured (missing ${bucketMissing.join(", ")}) — pictures stay in Postgres`,
+    });
+  }
+  const privateProblem = privateBucketProblem(process.env);
+  if (privateProblem) {
+    issues.push({ level: "warn", key: "MEDIA_PRIVATE_S3_BUCKET", msg: privateProblem });
   }
 
   // 5. Non-fatal capability gaps: the app runs fine without these, but the

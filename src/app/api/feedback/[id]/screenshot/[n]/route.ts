@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/api/route-helpers";
 import { isValidUuid } from "@/lib/utils";
 import { getSessionUserId } from "@/lib/session";
-import { getFeedbackScreenshots, getFeedbackWithProject } from "@/db/queries/site-feedback";
+import { getFeedbackScreenshotRefs, getFeedbackWithProject } from "@/db/queries/site-feedback";
+import { screenshotAt } from "@/lib/feedback/screenshots";
 
 /**
  * One visitor-attached screenshot as an image, for an <img> in a chat update
@@ -10,7 +11,6 @@ import { getFeedbackScreenshots, getFeedbackWithProject } from "@/db/queries/sit
  * inbox. Same gate: /api/feedback is excluded from the auth middleware for
  * the public ingest, so the session + ownership check here is the ONLY gate.
  */
-const DATA_URL = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/;
 
 export async function GET(
   _req: Request,
@@ -23,13 +23,16 @@ export async function GET(
 
   const row = await getFeedbackWithProject(userId, id);
   if (!row) return jsonError("Feedback not found", 404);
-  const shot = (await getFeedbackScreenshots(row.ownerUserId, id))?.[Number(n)];
-  const m = shot?.match(DATA_URL);
-  if (!m) return jsonError("No such screenshot", 404);
+  const refs = await getFeedbackScreenshotRefs(row.ownerUserId, id);
+  const shot = refs ? await screenshotAt(refs, Number(n)).catch(() => undefined) : null;
+  if (shot === undefined)
+    return jsonError("This screenshot cannot be loaded right now — try again", 503);
+  if (!shot || !/^image\/(png|jpeg|webp)$/.test(shot.mimeType))
+    return jsonError("No such screenshot", 404);
 
-  return new NextResponse(Buffer.from(m[2], "base64"), {
+  return new NextResponse(new Uint8Array(shot.bytes), {
     headers: {
-      "Content-Type": m[1],
+      "Content-Type": shot.mimeType,
       // Owner-only and immutable per row.
       "Cache-Control": "private, max-age=86400",
       "X-Content-Type-Options": "nosniff",
