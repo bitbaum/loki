@@ -56,10 +56,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     : null;
   return NextResponse.json({
     // One status: while the run is open, the word is the track's.
-    ...alignLiveViewWithTrack(view, loaded?.track, {
-      claimed: Boolean(command.claimedAt),
-      executed: Boolean(command.executedAt),
-    }),
+    ...alignLiveViewWithTrack(
+      view,
+      loaded?.track,
+      { claimed: Boolean(command.claimedAt), executed: Boolean(command.executedAt) },
+      loaded?.canonical,
+    ),
     handoff: runHandoff(run?.finishedAt ? run.summary : null),
     follow: view.terminal ? (loaded?.follow ?? null) : null,
     track: loaded?.track ?? null,
