@@ -1,3 +1,5 @@
+Last verified: 2026-11-23
+
 # Exit Vercel/Supabase/Neon — everything on the Hetzner box
 
 2026-06-12: full exit completed. Trigger was the Vercel team block (all prods
@@ -6,12 +8,19 @@ Neon entirely. Every real app and every database now lives on the `bitbaum`
 box. Hosted accounts are kept frozen for 14 days as a fallback, then deleted
 (see Decommission below).
 
-## Box layout (bitbaum)
+## Box layout
 
-> SUPERSEDED 2026-11-23 — see docs/infrastructure/servers.md
-> ([servers.md](servers.md)). It is the one place for the box's size,
-> location and IP. The spec that used to be here, with its 2026-06 and
-> 2026-09 history, is in this file's git history.
+The Hetzner Cloud servers. Sizes and locations change; check the Hetzner
+console (or `/api/system/hetzner` for bitbaum) before planning against them.
+
+- **gitea** — 188.245.155.231, Nuremberg, 2 vCPU / 4 GB RAM / 40 GB disk,
+  €5.93/mo (verified 2026-11-23 via Hetzner console). Runs the forge
+  git.orangecat.ch and its runner `nbg-host-1`. Too small to run the loki and
+  orangecat `verify` jobs, so heavy verify moved to the laptop runner
+  `g-latitudee7470`.
+- **bitbaum** — 167.233.22.31, Falkenstein. Runs the apps below and the Loki
+  cloud builder. Size not verified since 2026-09-04, when it measured as a
+  CX33 (4 vCPU / 8 GB).
 
 The table below is the stack as migrated. The current app list (ports, hosts,
 repos, databases — including later additions such as solon, substrata, heidi)
