@@ -60,15 +60,19 @@ schema_from_db() {
   esac
 }
 
-# strip_bodies <file> — echo the file with dollar-quoted bodies blanked, line
-# numbers preserved. Pure. Used by the destructive-statement guard below, and
-# tested by test-apply-schema.sh.
+# strip_bodies <file> — echo the file with dollar-quoted bodies and `--`
+# comments blanked, line numbers preserved. Pure. Used by the
+# destructive-statement guard below, and tested by test-apply-schema.sh.
+# Comments: loki's 0140 (additive: two ADD COLUMNs and a DROP NOT NULL) said in
+# its header that "apply-schema.sh refuses DROP COLUMN, on purpose", and that
+# sentence alone held every loki deploy from 2026-11-26.
 strip_bodies() {
   awk '
     { line = $0; was_in = in_body
       n = gsub(/\$[A-Za-z_0-9]*\$/, "&", line)
       if (n % 2 == 1) in_body = !in_body
-      print was_in ? "" : $0 }
+      out = $0; sub(/--.*$/, "", out)
+      print was_in ? "" : out }
   ' "$1"
 }
 
