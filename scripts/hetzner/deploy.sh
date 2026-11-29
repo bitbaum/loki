@@ -163,6 +163,39 @@ for attempt in 1 2 3; do
   [ "$attempt" = 3 ] && { echo "ERROR: rsync failed after 3 attempts"; exit 1; }
 done
 
+# launch.sh follows its template with every deploy. sync-infra.sh wrote it when
+# the app was set up and nothing wrote it again, so a change to the template
+# (the heap limit, 2026-11-29) reached no running app until someone ran
+# sync-infra on the box by hand. This is the generator's own rendering
+# (lib.sh render_launch), not a patch of its output, and it keeps the port the
+# box's copy has: sync-infra decides that (a site that sleeps when idle listens
+# on an inner port). Written beside the old file and checked with bash -n
+# before it replaces it; anything unexpected leaves the old file in place. The
+# old file is kept as launch.sh.prev and put back if this release is rolled
+# back: every release starts through the one shared launch.sh, so a rollback
+# that kept a new launch script would not be a rollback.
+launch_refreshed=0
+launch_port=$(box "sed -n 's/^export NODE_ENV=production PORT=\([0-9][0-9]*\) .*/\1/p' /opt/$NAME/shared/launch.sh 2>/dev/null | head -1" || true)
+if [[ "$launch_port" =~ ^[0-9]+$ ]]; then
+  launch=$(render_launch "$launch_port")
+  if box "set -e
+cat > /opt/$NAME/shared/launch.sh.new <<'LAUNCH_EOF'
+$launch
+LAUNCH_EOF
+bash -n /opt/$NAME/shared/launch.sh.new
+chmod +x /opt/$NAME/shared/launch.sh.new
+cp -p /opt/$NAME/shared/launch.sh /opt/$NAME/shared/launch.sh.prev
+mv /opt/$NAME/shared/launch.sh.new /opt/$NAME/shared/launch.sh"; then
+    launch_refreshed=1
+    echo "launch.sh refreshed from its template (port $launch_port)"
+  else
+    box "rm -f /opt/$NAME/shared/launch.sh.new" || true
+    echo "WARNING: launch.sh not refreshed — the release starts with the box's copy"
+  fi
+else
+  echo "launch.sh left as it is (no shared/launch.sh with a port on the box)"
+fi
+
 # Wire shared files into the release, remember the current target for
 # rollback, then swap ATOMICALLY (ln to temp name + rename over) and restart.
 PREV=$(box "readlink /opt/$NAME/app 2>/dev/null || true")
@@ -197,6 +230,9 @@ fi
 # Unhealthy — auto-rollback to the previous release if one exists.
 if [ -n "$PREV" ]; then
   echo "DEPLOY UNHEALTHY — rolling back to $PREV"
+  if [ "$launch_refreshed" = 1 ]; then
+    box "cp -p /opt/$NAME/shared/launch.sh.prev /opt/$NAME/shared/launch.sh" && echo "launch.sh put back as it was"
+  fi
   box "ln -sfn '$PREV' /opt/$NAME/app.new && mv -T /opt/$NAME/app.new /opt/$NAME/app && sudo systemctl restart $NAME-app"
   sleep 4
   rb=$(box "systemctl is-active $NAME-app || true")

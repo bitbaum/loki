@@ -62,6 +62,39 @@ unset __usage_dir __app
 # the app ports are not reachable publicly (verified for :4004 and :4018).
 # Open an app port in ufw and this override becomes a public bind.
 export NODE_ENV=production PORT=__PORT__ HOSTNAME="${BIND_HOST:-127.0.0.1}"
+# Node's heap limit follows the memory this unit is given. The unit has
+# MemoryHigh (sync-infra.sh: 768M), above which the kernel slows the process
+# down instead of stopping it. Node does not read that: it sizes its heap from
+# the whole machine and lets garbage pile up far past 768M before collecting.
+# Measured on Solon's production build, 930 requests eight at a time: 775 MB at
+# the peak with no limit, 585 MB with a 512 MB heap, same answers, same speed,
+# 364 MB idle either way. On 2026-11-28 solon stopped answering three times
+# while its unit stayed "active" and a favicon took 4 s; substrata, heidi and
+# sites each had such a spell within a day. So: 65 % of the lower of
+# memory.high and memory.max, the rest left for what is not heap. An app sets
+# NODE_HEAP_MB in its .env for a number of its own, or a whole NODE_OPTIONS
+# with its own --max-old-space-size; a unit with no limit gets no flag.
+if [[ " ${NODE_OPTIONS-} " != *max-old-space-size* ]]; then
+  __heap="${NODE_HEAP_MB-}"
+  if [ -z "$__heap" ]; then
+    __cg="${LAUNCH_CGROUP_ROOT:-/sys/fs/cgroup}$(sed -n 's/^0:://p' "${LAUNCH_PROC_CGROUP:-/proc/self/cgroup}" 2>/dev/null | head -1)"
+    __low=""
+    for __f in memory.high memory.max; do
+      __v="$(cat "$__cg/$__f" 2>/dev/null || true)"
+      if [[ "$__v" =~ ^[0-9]+$ ]]; then
+        if [ -z "$__low" ] || [ "$__v" -lt "$__low" ]; then __low="$__v"; fi
+      fi
+    done
+    if [ -n "$__low" ]; then
+      __heap=$(( __low * 65 / 100 / 1048576 ))
+      if [ "$__heap" -lt 256 ]; then __heap=256; fi
+    fi
+  fi
+  if [[ "$__heap" =~ ^[0-9]+$ ]]; then
+    export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=$__heap"
+  fi
+fi
+unset __heap __cg __low __f __v
 SERVER_JS=$(find "$HERE" -maxdepth 4 -name server.js -not -path "*node_modules*" | head -1)
 if [ -n "$SERVER_JS" ]; then exec /usr/bin/node "$SERVER_JS"; fi
 # Non-Next services define their own entrypoint via START_CMD in .env
