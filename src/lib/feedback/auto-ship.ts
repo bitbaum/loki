@@ -220,11 +220,10 @@ export function autoShipHoldNote(hold: AutoShipHold): string | null {
  * Whose pull request is this, for the ledger of one run. Pure.
  *
  * `runs`: the ledger may report it as this run's change. Not when it was
- * opened before the run, and not when it is on a branch that is not one of
- * the run's own. A runner too old to report branches knows only the two names
- * Loki gives a run, so for its runs a pull request the handoff names in words
- * is still taken as the run's; one found any other way (the time-window
- * evidence of old) is not. 2026-11-12: run 70d1a78d was shown loki#1636, which
+ * opened before the run. On one of the run's own branches it is; elsewhere,
+ * only when the agent named it in its handoff and it was opened during the
+ * run (or the runner is too old to report branches). One found any other way
+ * (the time-window evidence of old) is not. 2026-11-12: run 70d1a78d was shown loki#1636, which
  * a person had opened on another branch while the run was open.
  *
  * `mayAct`: Loki may change it on GitHub (merge it, put it back into draft).
@@ -241,6 +240,16 @@ export function prOwnership(input: {
 }): { runs: boolean; mayAct: boolean } {
   const onRunBranch = refBelongsToRun(input.headRef, input.runBranches.own);
   const predates = prPredatesRun(input.prCreatedAt, input.runStartedAt);
-  const runs = !predates && (onRunBranch || (!input.runBranches.reported && input.namedInHandoff));
+  // Named in the handoff and opened while the run was on: the run's, even on a
+  // branch its runner never saw. The runner reports the branch of the
+  // session's checkout, and an agent that works in a worktree of its own (the
+  // fleet's rule for agents) pushes from another one: run 57632eae opened
+  // loki#1747 from fix/wake-proxy-requires-socket, named it in its handoff,
+  // and its track said "Nothing reached GitHub" (2026-11-19). Shown, never
+  // acted on: `mayAct` still needs the run's own branch.
+  const namedAndNew =
+    input.namedInHandoff &&
+    (!input.runBranches.reported || prOpenedByRun(input.prCreatedAt, input.runStartedAt));
+  const runs = !predates && (onRunBranch || namedAndNew);
   return { runs, mayAct: onRunBranch && prOpenedByRun(input.prCreatedAt, input.runStartedAt) };
 }

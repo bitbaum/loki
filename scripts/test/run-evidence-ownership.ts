@@ -109,13 +109,29 @@ async function main() {
     }
   });
 
-  await check("a runner that reports branches: the named pull request must be on them", () => {
+  await check(
+    "the agent's own worktree: a pull request it named and opened during the run is its own, never merged by Loki",
+    () => {
+      // Run 57632eae (2026-11-19): loki#1747 from fix/wake-proxy-requires-socket,
+      // a worktree branch the runner never saw; the track said "Nothing reached GitHub".
+      const got = prOwnership({
+        prCreatedAt: "2026-11-12T04:05:00Z",
+        headRef: "fix/wake-proxy-requires-socket",
+        runStartedAt: STARTED,
+        runBranches: fresh,
+        namedInHandoff: true,
+      });
+      assert(got.runs && !got.mayAct, JSON.stringify(got));
+    },
+  );
+
+  await check("a runner that reports branches: an unnamed pull request must be on them", () => {
     const got = prOwnership({
       prCreatedAt: "2026-11-12T04:05:00Z",
       headRef: "feature/x",
       runStartedAt: STARTED,
       runBranches: fresh,
-      namedInHandoff: true,
+      namedInHandoff: false,
     });
     assert(!got.runs, "reported as the run's");
   });
