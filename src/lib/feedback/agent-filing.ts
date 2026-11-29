@@ -17,6 +17,7 @@ import {
   insertAgentFeedback,
   insertSiteFeedback,
 } from "@/db/queries/site-feedback";
+import { screenshotCount } from "@/lib/feedback/screenshots";
 import { getRunsByIdsForReporter } from "@/db/queries/orchestration-runs";
 import type { ProjectAccess } from "@/db/queries/project-access";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
@@ -153,11 +154,11 @@ export async function readFeedbackStatus(
   const { feedback } = row;
 
   if (row.canEdit) {
-    const { screenshots, ...rest } = feedback;
+    const { screenshots: _screenshots, screenshotKeys: _keys, ...rest } = feedback;
     const [item] = await attachFeedbackWork(row.ownerUserId, [
       {
         ...rest,
-        hasScreenshots: Boolean(screenshots?.length),
+        hasScreenshots: screenshotCount(feedback) > 0,
         liveUrl: row.liveUrl,
         runnable: row.hasWorkspace,
       },
