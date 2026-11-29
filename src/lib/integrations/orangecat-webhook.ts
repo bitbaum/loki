@@ -15,13 +15,23 @@ import type { z, ZodType } from "zod";
  * function was copy-pasted into both route files, so a change to one could
  * silently drift from the other.
  */
+/**
+ * The rail's signature over the exact body string: hex HMAC-SHA256 with the
+ * shared ORANGECAT_WEBHOOK_SECRET. The one place it is computed on this side —
+ * the check below and Loki's own signed calls to OrangeCat
+ * (orangecat-signed-post.ts, `x-loki-signature: sha256=<hex>`) both use it.
+ */
+export function signOrangeCatRail(raw: string, secret: string): string {
+  return createHmac("sha256", secret).update(raw).digest("hex");
+}
+
 export function verifyOrangeCatWebhookSignature(
   raw: string,
   header: string | null,
   secret: string,
 ): boolean {
   if (!header) return false;
-  const expected = createHmac("sha256", secret).update(raw).digest("hex");
+  const expected = signOrangeCatRail(raw, secret);
   const got = header.startsWith("sha256=") ? header.slice(7) : header;
   let a: Buffer;
   try {
