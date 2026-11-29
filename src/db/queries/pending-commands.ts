@@ -31,6 +31,7 @@ import { dispatchSupersededReason } from "@/lib/dispatch-superseded";
 import { requireNotDemo } from "@/lib/demo-guard";
 import type { BrowserTaskPayload } from "@/config/browser-tasks";
 import { shellCommandRefusal } from "@/lib/shell-session";
+import { withAttachmentBytes } from "@/lib/media/command-images";
 
 export async function getCommandById(id: string) {
   const [row] = await db.select().from(pendingCommands).where(eq(pendingCommands.id, id)).limit(1);
@@ -569,7 +570,13 @@ export async function retryFailedCommand(
           return { ...rest, agent };
         })()
       : row.payload;
-  return enqueuePendingCommand({ userId, type: row.type, payload });
+  // A command that ran had its screenshots moved to the bucket
+  // (lib/media/command-images.ts); a runner needs the bytes again.
+  return enqueuePendingCommand({
+    userId,
+    type: row.type,
+    payload: await withAttachmentBytes(payload),
+  });
 }
 
 // Atomically claims the next unclaimed command for one or more already

@@ -9,6 +9,8 @@ import { handlePreviewGet, handlePreviewPost, type PreviewDeps } from "@/lib/pre
 import { appUrl } from "@/lib/email";
 import { takePagePicture } from "@/lib/feedback/page-picture";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { readCached, writeCached } from "@/lib/media/private-cache";
+import { pictureName } from "@/lib/previews/picture-store";
 
 /**
  * A prospect preview: a site Loki built for someone who is not a customer yet,
@@ -17,8 +19,8 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
  *
  * Public in src/proxy.ts (`p/`): the person it was built for has no account.
  * The code is checked on every request, pages and files alike. Behaviour lives
- * in src/lib/previews/handle.ts (tested); this file wires in the database and
- * the disk. Design: docs/architecture/prospect-previews.md.
+ * in src/lib/previews/handle.ts (tested); this file wires in the database, the
+ * disk, and the private bucket for the tour's pictures. Design: docs/architecture/prospect-previews.md.
  */
 
 type Params = { params: Promise<{ slug: string; path?: string[] }> };
@@ -58,11 +60,22 @@ const deps: PreviewDeps = {
     return value;
   },
   async readFile(file) {
+    // A tour picture may be in the private bucket (lib/previews/picture-store.ts).
+    const picture = pictureName(file);
+    if (picture) {
+      const kept = await readCached(picture, null);
+      return kept ? new Uint8Array(kept) : null;
+    }
     const info = await stat(file).catch(() => null);
     if (!info?.isFile()) return null;
     return new Uint8Array(await readFile(file));
   },
   async writeFile(file, bytes) {
+    const picture = pictureName(file);
+    if (picture) {
+      await writeCached(picture, Buffer.from(bytes), "image/jpeg");
+      return;
+    }
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, bytes);
   },
