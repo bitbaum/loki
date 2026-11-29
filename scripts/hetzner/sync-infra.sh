@@ -35,7 +35,7 @@ for app in "${apps[@]}"; do
     echo "    sleeps when idle (status $STATUS): socket :$PORT -> app :$LISTEN"
   fi
 
-  launch=$(sed "s|__PORT__|$LISTEN|g" "$(dirname "${BASH_SOURCE[0]}")/launch.sh.tmpl")
+  launch=$(render_launch "$LISTEN")
 
   # Unquoted heredoc on purpose ($NAME expands). That makes every backtick in
   # it a command substitution run HERE: two comments once quoted "systemctl
