@@ -1,4 +1,3 @@
-import { mkdir, readFile, stat, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import path from "path";
 import { getProjectPreviewCode } from "@/db/queries/preview-code";
@@ -13,16 +12,21 @@ import { loadFleetMap } from "@/lib/register/load-map";
 import { privatePortfolio, type PrivatePortfolioEntry } from "@/lib/register/private-portfolio";
 import { isAccessGate, TILE_SHOT_TTL_MS, tileShotPlan } from "@/lib/register/private-shot";
 import { studioOwnerCheck } from "@/lib/register/studio-owner";
+import { readCached, sweepCached, writeCached, type CachedName } from "@/lib/media/private-cache";
+import { opaqueName } from "@/lib/media/r2";
 
 /**
  * GET /api/fleet/private/shot/<slug> — the screenshot on a private project's
  * tile, for the studio owner only (an <img> on bitbaum.orangecat.ch/private/,
  * which carries the Loki session cookie: the two hosts are the same site).
  * A 404 is what the tile turns into a text tile. Logic: lib/register/private-shot.
+ * Kept in the private bucket when there is one (lib/media/private-cache.ts),
+ * else in a folder under the system's temp directory.
  */
 export const dynamic = "force-dynamic";
 
 const SHOTS_DIR = path.join(tmpdir(), "loki-private-shots");
+const SHOTS_PREFIX = "cache/private-shots/";
 const GATE_CHECK_MS = 5_000;
 const NO_STORE = { "Cache-Control": "no-store", Vary: "Cookie" };
 
@@ -54,10 +58,9 @@ function jpeg(bytes: Uint8Array) {
   });
 }
 
-async function fresh(file: string): Promise<Uint8Array | null> {
-  const info = await stat(file).catch(() => null);
-  if (!info?.isFile() || Date.now() - info.mtimeMs > TILE_SHOT_TTL_MS) return null;
-  return new Uint8Array(await readFile(file));
+async function fresh(name: CachedName): Promise<Uint8Array | null> {
+  const kept = await readCached(name, TILE_SHOT_TTL_MS);
+  return kept ? new Uint8Array(kept) : null;
 }
 
 async function previewCookie(slug: string, ownerId: string): Promise<string | null> {
@@ -88,7 +91,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     appOrigin: new URL(appUrl()).origin,
     previewCookie: await previewCookie(slug, owner.userId),
   });
-  const file = path.join(SHOTS_DIR, `${plan.key}.jpg`);
+  // The key is keyed-hashed: a site's slug is no secret, its picture is.
+  const file: CachedName = {
+    key: `${SHOTS_PREFIX}${opaqueName(`private-shot:${plan.key}`)}.jpg`,
+    file: path.join(SHOTS_DIR, `${plan.key}.jpg`),
+  };
   const kept = await fresh(file);
   if (kept) return jpeg(kept);
 
@@ -101,8 +108,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     if (!shot?.ok)
       return none(404, shot ? `${shot.reason}${shot.detail ? `: ${shot.detail}` : ""}` : "failed");
     const bytes = new Uint8Array(Buffer.from(shot.base64, "base64"));
-    await mkdir(SHOTS_DIR, { recursive: true }).catch(() => undefined);
-    await writeFile(file, bytes).catch(() => undefined);
+    await writeCached(file, Buffer.from(bytes), "image/jpeg").catch(() => undefined);
+    void sweepCached(SHOTS_PREFIX, TILE_SHOT_TTL_MS);
     return jpeg(bytes);
   });
 }
