@@ -138,6 +138,21 @@ check "releases beyond keep-count removed" \
   "$([ ! -d "$FAKE_FS/opt/someapp/releases/rel-1" ] && echo 0 || echo 1)"
 check "newest 2 releases kept" \
   "$([ -d "$FAKE_FS/opt/someapp/releases/rel-4" ] && [ -d "$FAKE_FS/opt/someapp/releases/rel-3" ] && echo 0 || echo 1)"
+# The live release is never a "stale rollback target", however old it is. After
+# a deploy fails its health check, deploy.sh points app back at the previous
+# release, which is then OLDER than the failed ones beside it. The hourly GC
+# kept the newest two by date and deleted the one the site was running from:
+# solon, 2026-11-29 15:59 UTC, "Unable to locate executable
+# /opt/solon/app/launch.sh", 570 restarts, down until the next good deploy.
+seed
+ln -s "$FAKE_FS/opt/someapp/releases/rel-1" "$FAKE_FS/opt/someapp/app"
+gc DISK_GC_HIGH_PCT=20 DISK_GC_TARGET_PCT=1
+check "the release app points at survives, though it is the oldest" \
+  "$([ -d "$FAKE_FS/opt/someapp/releases/rel-1" ] && echo 0 || echo 1)"
+check "a stale release beside it is still removed" \
+  "$([ ! -d "$FAKE_FS/opt/someapp/releases/rel-2" ] && echo 0 || echo 1)"
+rm -f "$FAKE_FS/opt/someapp/app"
+
 check "reports what it freed — to the journal" \
   "$(grep -q 'DISK GC: freed' "$ALERT_LOG" && echo 0 || echo 1)"
 # A successful nightly GC that leaves the disk healthy asks nothing of anyone.

@@ -61,6 +61,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         queued
           ? { claimed: Boolean(queued.claimedAt), executed: Boolean(queued.executedAt) }
           : null,
+        loaded?.canonical,
       ),
       handoff: runHandoff(run.finishedAt ? run.summary : null),
       follow: view.terminal ? (loaded?.follow ?? null) : null,

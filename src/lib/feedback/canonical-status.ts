@@ -68,6 +68,11 @@ export const CANONICAL_CAUSE = {
    * cause nothing_shipped (2026-11-12).
    */
   FINISHED_NO_CHANGE: "finished_no_change",
+  /**
+   * The run is open, but the runner no longer has an agent for it: it exited
+   * without answering. Set by lib/run-status reconcileRunStatus, never here.
+   */
+  AGENT_GONE: "agent_gone",
 } as const;
 export type CanonicalCause = (typeof CANONICAL_CAUSE)[keyof typeof CANONICAL_CAUSE];
 
@@ -246,6 +251,7 @@ const REASON: Record<CanonicalCause, string> = {
   closed_without_change: "The report was closed and no change was made for it.",
   done_unproven: "Marked done, but the proof Done needs is not on record.",
   finished_no_change: "The agent finished and reported back; it pushed no change.",
+  agent_gone: "The agent is no longer running on the builder, and it exited without answering.",
 };
 
 /** The dispatch call: a retry, or the first start. */

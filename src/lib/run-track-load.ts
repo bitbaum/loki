@@ -35,9 +35,16 @@ import { FIX_SHIP_STATE, type FixShipping } from "@/lib/feedback/fix-shipping";
 import { buildTerminalRunView, type TerminalRunView } from "@/lib/terminal-run-view";
 import { humanizeRunFailure } from "@/lib/project-watch";
 import { buildRunTrack, type RunTrack } from "@/lib/run-track";
-import { builderHoldsNewWork } from "@/lib/builder-presence";
+import { builderHoldsNewWork, isHeartbeatFresh } from "@/lib/builder-presence";
 import { BUILDER_UPDATING_SENTENCE } from "@/lib/runner-update-hold";
-import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
+import { getRuntimeSnapshot, getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
+import { isRuntimeAvailable } from "@/lib/runtime";
+import {
+  AGENT_GONE_REASON,
+  reconcileRunStatus,
+  runAgentAlive,
+  type RunnerTabs,
+} from "@/lib/run-status";
 import { isProjectBusy } from "@/db/queries/orchestration-runs";
 import { queuedBehindLabel, queuedBehindSentence } from "@/lib/dispatch-status";
 import { findQueueBlockers } from "@/db/queries/pending-commands";
@@ -74,6 +81,7 @@ export type TrackableRun = {
     beforePicture?: string;
     reroutedFrom?: string | null;
     sessionTab?: string | null;
+    oneOffChannel?: string | null;
   } | null;
 };
 
@@ -250,6 +258,23 @@ export async function loadRunTrack(
   const blocker = waitingBehind
     ? ((await findQueueBlockers([run.id]).catch(() => new Map())).get(run.id) ?? null)
     : null;
+  // Is an agent still there for this open run? The runner's own list of what
+  // it runs is the answer (lib/run-status); unknown when it cannot tell.
+  const runTab = run.payload?.sessionTab ?? run.projectKey;
+  const agentAlive = finished
+    ? null
+    : runAgentAlive({
+        tab: runTab,
+        deliveredAt: snap?.deliveredAt ?? null,
+        blocked: snap?.blocked ?? null,
+        ...(await runnerTabsFor(
+          userId,
+          runTab,
+          snap?.builderChannel ?? run.payload?.oneOffChannel ?? null,
+          now,
+        )),
+      });
+  const agentGone = agentAlive === false;
   const track = buildRunTrack({
     queueLabel: waitingBehind ? queuedBehindLabel(blocker, new Date(now)) : null,
     queueNote: waitingBehind
@@ -277,6 +302,7 @@ export async function loadRunTrack(
             ? `It stopped: ${snap.blockedQuestion?.trim() || "the agent process ended"}`
             : null,
     builderLabel: BUILDER_WORDS[snap?.builderChannel ?? ""] ?? null,
+    agentGone: agentGone ? AGENT_GONE_REASON : null,
     evidence,
     repo,
     fix: fix
@@ -321,15 +347,55 @@ export async function loadRunTrack(
     // Only a feedback fix is asked to ship a change; any other run that
     // finished well with nothing pushed is Done (a read-only probe was
     // "Needs you, nothing shipped").
-    canonical: canonicalStatus(work, {
-      liveUrl: project?.liveUrl ?? null,
-      expectsChange: Boolean(feedbackFix),
-    }),
+    // Reconciled with the runner: a finished run, or an open one whose agent
+    // is gone, is never Working or Needs you (lib/run-status).
+    canonical: reconcileRunStatus(
+      canonicalStatus(work, {
+        liveUrl: project?.liveUrl ?? null,
+        expectsChange: Boolean(feedbackFix),
+      }),
+      { finished, finishedWell, agentAlive },
+    ),
     prompt,
     project: project ? { id: project.id, gitUrl, liveUrl: project.liveUrl ?? null } : null,
     provider,
     error,
     failed,
+  };
+}
+
+/**
+ * What the runner that has this run says it is running. The run's builder's
+ * own row when known, otherwise every fresh row together (the oldest report
+ * decides how recent the answer is). In-process (a dev box), the PTYs here.
+ */
+async function runnerTabsFor(
+  userId: string,
+  tab: string,
+  channel: string | null,
+  now: number,
+): Promise<{ runner: RunnerTabs | null; fresh: boolean }> {
+  if (isRuntimeAvailable()) {
+    // Loaded here only: the PTY module is native, and every reader of this
+    // loader (the session list, the API routes, their tests) would load it.
+    const { listOwnedTabs } = await import("@/lib/agent-execution/owned");
+    return {
+      runner: { openTabs: listOwnedTabs(userId, [tab]), observedAt: new Date(now) },
+      fresh: true,
+    };
+  }
+  const rows = await getRuntimeSnapshots(userId).catch(() => []);
+  const fresh = rows.filter(
+    (r) => isHeartbeatFresh(r.observedAt, now) && (!channel || r.channel === channel),
+  );
+  if (!fresh.length) return { runner: null, fresh: false };
+  const oldest = fresh.reduce(
+    (min, r) => (r.observedAt! < min ? r.observedAt! : min),
+    fresh[0].observedAt!,
+  );
+  return {
+    runner: { openTabs: fresh.flatMap((r) => r.openTabs ?? []), observedAt: oldest },
+    fresh: true,
   };
 }
 

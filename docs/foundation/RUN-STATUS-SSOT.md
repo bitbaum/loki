@@ -72,6 +72,12 @@ Every surface **reads** `work.phase` (and the same run id). They do not re-deriv
 - peek SSE connected with no frames,
 - Activity rows from a *previous* Failed run.
 
+**Working and Needs you need an agent that is there** (`src/lib/run-status.ts`, applied once in `lib/run-track-load`, so `/api/control/sessions`, Watch, and the run and command routes read the same word):
+
+- A **finished** run is Done or Failed. What is left to do with its change (review the pull request, look at the live page) stays in `nextAction` and on the track.
+- An **open** run whose agent the runner no longer has (a fresh runtime snapshot, taken after the prompt was delivered, does not list the run's tab; or the runner reported the agent process ended) is **Failed**, cause `agent_gone`, next action "Agent exited without answering; Retry".
+- When the runner cannot tell (stale or older snapshot), nothing changes.
+
 ## Mapping (code today → SSOT)
 
 | Code phase (`work-phase`) | SSOT label |
