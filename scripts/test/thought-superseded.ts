@@ -18,7 +18,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { monthOf, supersededNotice } from "@/lib/thought-superseded";
-import { listThoughts } from "@/lib/thoughts-content";
+import { getThought, listThoughts } from "@/lib/thoughts-content";
 import { SupersededNotice } from "@/components/thoughts/SupersededNotice";
 
 let failures = 0;
@@ -98,7 +98,12 @@ check("every supersededBy resolves to a notice and an existing page", () => {
     const notice = supersededNotice(e);
     assert.ok(notice, `${e.slug}: supersededBy "${e.supersededBy}" yields no notice`);
     const route = new URL(`../../src/app${notice.href}/page.tsx`, import.meta.url);
-    assert.ok(existsSync(route), `${e.slug}: ${notice.href} is not a page`);
+    const slug = /^\/thoughts\/([a-z0-9-]+)$/.exec(notice.href)?.[1];
+    const dynamicThought =
+      slug &&
+      getThought(slug) &&
+      existsSync(new URL("../../src/app/thoughts/[slug]/page.tsx", import.meta.url));
+    assert.ok(existsSync(route) || dynamicThought, `${e.slug}: ${notice.href} is not a page`);
   }
 });
 

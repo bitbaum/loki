@@ -584,6 +584,8 @@ address, default from the name). Full flow:
 
 ## Checkpoints
 
+Connected workspace correction: [redesign checkpoint](docs/handoffs/2026-11-15-knowledge-map-redesign.md).
+
 Memory map work: [implementation checkpoint](docs/handoffs/2026-11-15-knowledge-map.md).
 
 Outcome benchmark work: [implementation checkpoint](docs/handoffs/2026-11-14-outcome-benchmark.md).
