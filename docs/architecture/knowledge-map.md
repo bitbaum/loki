@@ -6,8 +6,7 @@ not the public fleet map and does not grant access across a connection.
 
 ## Layers
 
-- `src/lib/knowledge-map/model.ts`: versioned JSON contract, deterministic
-  neighborhood layout and focused Markdown handoff. No database or React.
+- `src/lib/knowledge-map/model.ts`: versioned JSON contract and focused Markdown handoff. No database or React.
 - `src/lib/knowledge-map/build.ts`: allowlisted projection, identity resolution
   and endpoint ownership checks. Runtime projects and their remembered entity
   appear once. No database writes or automatic relationship inference.
@@ -15,8 +14,16 @@ not the public fleet map and does not grant access across a connection.
   observation is joined to an owned active project. Both relationship endpoints
   must survive the owned entity projection. Bounds are disclosed in the map.
 - `src/components/memory/KnowledgeMap.tsx`: shared SearchKit and ChatKit search,
-  a focused eight-neighbor constellation, history, relationship list and exports.
-  Search and directory pagination operate on the snapshot; no unbounded DOM graph.
+  a project-first overview, canonical ecosystem roles, purpose, next action and
+  focused detail drawers with history. Infrastructure is secondary. Search and
+  directory pagination operate on the snapshot; no unbounded DOM graph.
+- `src/lib/knowledge-map/projects.ts`: recorded project relationships are separate
+  from package intersections. Shared code is technical reuse, never inferred
+  integration or ownership. Next actions prefer the project profile, then the
+  latest development report, then an active linked goal.
+- `src/lib/knowledge-map/programme.ts`: projects the two active work tracks from
+  canonical `ROADMAP.md`, also shipped in standalone output. Public rationale
+  and verification articles are reachable from the workspace and its exports.
 - `src/lib/knowledge-map/facts.ts`: the same recorded project, goal and package
   connections as grounded agent facts. Relational questions enable this through
   the existing project source, for both seed retrieval and `list_projects`.
@@ -46,8 +53,7 @@ raising those limits. This first slice does not claim arbitrary graph scale.
 ## Design references
 
 [Obsidian's Graph view](https://github.com/obsidianmd/obsidian-help/blob/master/en/Plugins/Graph%20view.md)
-documents local graphs and interactive filtering. The local neighborhood
-informs the focus view here. [React Flow's performance guidance](https://reactflow.dev/learn/advanced-use/performance)
+documents local graphs and interactive filtering. The initial neighborhood view proved too technical in owner feedback; project purpose and action now lead. [React Flow's performance guidance](https://reactflow.dev/learn/advanced-use/performance)
 recommends memoization, collapsing large trees and simple node/edge styles.
 The renderer uses those principles without adding a diagram editor dependency.
 
