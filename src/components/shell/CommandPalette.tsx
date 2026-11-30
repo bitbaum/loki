@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Highlight } from "@bitbaum/searchkit/react";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 import {
   Search,
   ArrowRight,
@@ -10,14 +12,11 @@ import {
   FolderOpen,
   FolderKanban,
   History as HistoryIcon,
-  Mic,
-  MicOff,
   Loader2,
   Sparkles,
 } from "lucide-react";
 import { useFetch } from "@/hooks/use-fetch";
 import { useCommandPalette } from "@/hooks/use-command-palette";
-import { useVoiceInput } from "@/hooks/use-voice-input";
 import { useOverlayLock } from "@/hooks/use-overlay-lock";
 import type { AgentPrompt } from "@/app/api/prompts/agent/route";
 import {
@@ -41,7 +40,7 @@ const RECENT_LIMIT = 6;
 export function CommandPalette() {
   const { open, setOpen } = useCommandPalette();
   const router = useRouter();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
@@ -90,13 +89,6 @@ export function CommandPalette() {
   // jumps straight to /control with that project focused. Only fetched while
   // the palette is open (saves one network round-trip per page load).
   const { data: projects } = useFetch<UserProjectLite[]>(open ? "/api/user-projects" : null);
-
-  const onTranscript = useCallback((text: string) => {
-    setQuery(text);
-    setHighlight(0);
-    inputRef.current?.focus();
-  }, []);
-  const voice = useVoiceInput({ onTranscript });
 
   // Active project names — the candidate set the resolver matches against.
   const projectNames = useMemo(
@@ -222,52 +214,27 @@ export function CommandPalette() {
       >
         <div className="ui-palette-input-row">
           <Search className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
-          <input
-            ref={inputRef}
+          {/* chatkit's field: its microphone is the same one as every other box. */}
+          <DictationField
+            inputRef={inputRef}
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
+            onValueChange={(next) => {
+              setQuery(next);
               setHighlight(0);
               setChosen(false);
             }}
             onKeyDown={onKeyDown}
-            placeholder={
-              voice.status === "recording"
-                ? "Listening…"
-                : pending
-                  ? "Pick a project (type to filter)…"
-                  : "Search projects and pages"
-            }
+            multiline={false}
+            ariaLabel="Search Loki"
+            placeholder={pending ? "Pick a project (type to filter)…" : "Search projects and pages"}
             className="ui-palette-input"
-            spellCheck={false}
-            autoComplete="off"
-            disabled={voice.status === "transcribing" || busy}
+            inputProps={{ spellCheck: false, autoComplete: "off" }}
+            disabled={busy}
+            voice={LOKI_VOICE}
           />
-          {voice.isSupported && (
-            <button
-              type="button"
-              onClick={voice.status === "recording" ? voice.stop : () => voice.start()}
-              disabled={voice.status === "transcribing"}
-              className={cn(
-                "ui-palette-mic",
-                voice.status === "recording" && "ui-palette-mic-active",
-              )}
-              aria-label={voice.status === "recording" ? "Stop recording" : "Voice input"}
-              title={voice.status === "recording" ? "Stop" : "Voice (mic)"}
-            >
-              {voice.status === "transcribing" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : voice.status === "recording" ? (
-                <MicOff className="h-3.5 w-3.5" />
-              ) : (
-                <Mic className="h-3.5 w-3.5" />
-              )}
-            </button>
-          )}
           {/* No Escape key on a phone: the hint is for keyboards only. */}
           <kbd className="ui-palette-kbd hidden md:inline-flex">esc</kbd>
         </div>
-        {voice.error && <div className="ui-palette-voice-error">{voice.error}</div>}
         {note && <div className="ui-palette-voice-error">{note}</div>}
         {!note && (busy || pending) && (
           <div className="ui-palette-status">
