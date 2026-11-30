@@ -39,6 +39,7 @@ import {
 } from "../../src/lib/kit-plan/brief";
 import {
   CLIENT_TOKENS_BLOCK,
+  DESIGN_BLOCK,
   KIT_PLAN_HEADING,
   renderKickoffKitBlocks,
   renderKitPlanBlock,
@@ -271,6 +272,15 @@ check("the dispatch step renders the plan into the kickoff (not another kind)", 
   assert.match(steps, /recordKitPlan\(/);
 });
 
+check("every kickoff carries the design method, before any token swap", () => {
+  const ours = renderKickoffKitBlocks(plan(BAKERY), { clientTokens: false });
+  const client = renderKickoffKitBlocks(plan(BAKERY), { clientTokens: true });
+  assert.ok(ours.includes(DESIGN_BLOCK));
+  assert.ok(client.indexOf(DESIGN_BLOCK) < client.indexOf(CLIENT_TOKENS_BLOCK));
+  assert.match(DESIGN_BLOCK, /design-tokens-skill/);
+  assert.match(DESIGN_BLOCK, /look\.mjs/);
+});
+
 // ── 4. client work wears the client's tokens ─────────────────────────────────
 check("client work is told to swap the fleet's tokens, keeping their structure", () => {
   const block = renderKickoffKitBlocks(plan(BAKERY), { clientTokens: true });
@@ -294,10 +304,10 @@ check("client work is told to swap the fleet's tokens, keeping their structure",
   ]) {
     assert.ok(tw.includes(name), `${name} is a name the starter's preset maps`);
   }
-  // A client brief with nothing to plan still gets the tokens instruction.
+  // A client brief with nothing to plan still gets the design method and the tokens instruction.
   assert.equal(
     renderKickoffKitBlocks({ kits: [], sharedWith: 0 }, { clientTokens: true }),
-    CLIENT_TOKENS_BLOCK,
+    `${DESIGN_BLOCK}\n\n${CLIENT_TOKENS_BLOCK}`,
   );
   const prompt = composeDispatchPrompt("kickoff", undefined, dossier(), {
     builtFrom: block,
