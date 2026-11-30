@@ -1,58 +1,39 @@
 "use client";
 
+import { WorkspaceReading, WorkspacePlan } from "./WorkspaceProgramme";
+import { ProjectCard } from "./ProjectCard";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Box,
-  Check,
-  Compass,
-  Copy,
-  Download,
-  Network,
-  Package,
-  Sparkles,
-  Target,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Copy, Download, Layers, Network } from "lucide-react";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { LOKI_VOICE } from "@/components/composer/voice";
 import { Segmented } from "@/components/ui/segmented";
+import { Drawer } from "@/components/ui/modal";
 import { List, ListRow } from "@/components/ui/list-row";
 import { rankByQuery, type SearchSpec } from "@/lib/search";
 import {
   connections,
-  constellation,
-  neighborhood,
   projectHandoff,
   type KnowledgeMap as MapData,
   type MapNode,
 } from "@/lib/knowledge-map/model";
+import { nextMove, projectConnections } from "@/lib/knowledge-map/projects";
 import { trackUsage } from "@/lib/usage/track";
 
 const SEARCH: SearchSpec<MapNode> = {
   fields: [
     { name: "name", get: (node) => node.name },
-    { name: "description", get: (node) => node.description },
-    { name: "kind", get: (node) => node.kind },
+    { name: "purpose", get: (node) => node.description },
   ],
 };
-const LENSES = [
-  { id: "project", label: "Projects" },
-  { id: "package", label: "Building blocks" },
-  { id: "all", label: "Everything" },
+const VIEWS = [
+  { id: "overview", label: "Overview" },
+  { id: "projects", label: "All projects" },
+  { id: "technical", label: "Technical" },
 ];
-const ICONS = { package: Package, goal: Target, project: Box };
-const icon = (kind: string) => ICONS[kind as keyof typeof ICONS] ?? Network;
-function NodeIcon({ kind }: { kind: string }) {
-  if (kind === "package") return <Package aria-hidden />;
-  if (kind === "goal") return <Target aria-hidden />;
-  if (kind === "project") return <Box aria-hidden />;
-  return <Network aria-hidden />;
-}
-
-function saveFile(text: string, name: string, mime: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+function saveFile(text: string, name: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -60,395 +41,285 @@ function saveFile(text: string, name: string, mime: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Renderer consumes only the portable contract; it never fetches or infers edges. */
+/** Project-first workspace: context and action precede the infrastructure view. */
 export function KnowledgeMap({ map }: { map: MapData }) {
-  const center = useRef<HTMLDivElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState("overview");
   const [query, setQuery] = useState("");
-  const [lens, setLens] = useState("project");
-  const [selectedId, setSelectedId] = useState(
-    map.nodes.find((node) => node.kind === "project")?.id ?? map.nodes[0]?.id ?? "",
-  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [trail, setTrail] = useState<string[]>([]);
-  const [limit, setLimit] = useState(30);
+  const [limit, setLimit] = useState(12);
   const [message, setMessage] = useState("");
   const [exporting, setExporting] = useState(false);
   const byId = useMemo(() => new Map(map.nodes.map((node) => [node.id, node])), [map.nodes]);
-  const selected = byId.get(selectedId) ?? map.nodes[0];
-  const degree = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const edge of map.edges) {
-      counts.set(edge.from, (counts.get(edge.from) ?? 0) + 1);
-      counts.set(edge.to, (counts.get(edge.to) ?? 0) + 1);
-    }
-    return counts;
-  }, [map.edges]);
+  const projects = useMemo(
+    () =>
+      map.nodes
+        .filter((node) => node.kind === "project")
+        .sort(
+          (a, b) => (a.role?.order ?? 99) - (b.role?.order ?? 99) || a.name.localeCompare(b.name),
+        ),
+    [map.nodes],
+  );
+  const core = projects
+    .filter((node) => node.role)
+    .filter(
+      (node, i, rows) => rows.findIndex((item) => item.role?.order === node.role?.order) === i,
+    );
   const matches = useMemo(
     () =>
       rankByQuery(
-        map.nodes.filter((node) => lens === "all" || node.kind === lens),
+        view === "technical" ? map.nodes.filter((node) => node.kind === "package") : projects,
         SEARCH,
         query,
       ),
-    [map.nodes, lens, query],
+    [map.nodes, projects, query, view],
   );
-  const nearby = useMemo(
-    () => (selected ? neighborhood(map, selected.id, 8) : { nodes: [], total: 0, edges: [] }),
+  const selected = selectedId ? byId.get(selectedId) : undefined;
+  const related = useMemo(
+    () => (selected ? projectConnections(map, selected.id) : null),
     [map, selected],
   );
-  const positions = useMemo(() => constellation(nearby.nodes), [nearby.nodes]);
+  const move = selected ? nextMove(map, selected) : null;
+  const goals = selected
+    ? connections(map, selected.id).flatMap((edge) => {
+        const node = byId.get(edge.to);
+        return node?.kind === "goal" ? [node] : [];
+      })
+    : [];
   useEffect(() => {
-    trackUsage({ surface: "memory.map", action: "shown", target: "map" });
+    trackUsage({ surface: "memory.map", action: "shown", target: "overview" });
   }, []);
-
-  function choose(id: string, remember = true) {
-    if (remember && selected && id !== selected.id)
-      setTrail((previous) => [...previous.slice(-19), selected.id]);
+  useEffect(() => {
+    detail.current?.focus({ preventScroll: true });
+    if (detail.current) detail.current.scrollTop = 0;
+  }, [selectedId]);
+  function choose(id: string) {
+    if (selectedId && selectedId !== id)
+      setTrail((previous) => [...previous.slice(-19), selectedId]);
     setSelectedId(id);
     setMessage("");
-    setExporting(false);
-    center.current?.focus({ preventScroll: true });
-    center.current?.scrollIntoView({
-      block: "center",
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
-    });
-    trackUsage({ surface: "memory.map", action: "tap", target: "select" });
+    trackUsage({ surface: "memory.map", action: "tap", target: "project" });
   }
-  async function copyHandoff() {
+  function close() {
+    setSelectedId(null);
+    setTrail([]);
+    setMessage("");
+  }
+  async function handoff() {
     if (!selected) return;
     const text = projectHandoff(map, selected.id);
     try {
       await navigator.clipboard.writeText(text);
-      setMessage("Project handoff copied. Review before sharing with another agent.");
+      setMessage("Brief copied. Review its private context before sharing.");
     } catch {
       saveFile(text, "project-handoff.md", "text/markdown");
-      setMessage("Clipboard unavailable. Your handoff was downloaded instead.");
+      setMessage("Brief downloaded. Review before sharing.");
     }
     trackUsage({ surface: "memory.map", action: "tap", target: "handoff" });
   }
-
-  if (!selected)
-    return (
-      <div className="ui-map-empty">
-        <Compass aria-hidden />
-        <h2>Your map starts with a project</h2>
-        <p>Connect your work, then explore what belongs together.</p>
-        <Link href="/projects" className="ui-btn-primary">
-          Open projects <ArrowUpRight aria-hidden />
-        </Link>
-      </div>
-    );
-  const connectedEdges = connections(map, selected.id);
   return (
     <section
-      className="ui-knowledge-map"
-      aria-label="Your knowledge map"
+      className="ui-memory-workspace"
       data-testid="knowledge-map"
+      aria-label="Connected workspace"
     >
-      <header className="ui-map-heading">
+      <div className="ui-memory-intro">
         <div>
-          <span className="ui-map-eyebrow">
-            <Compass aria-hidden /> Your connected world
-          </span>
-          <h2>See how it all fits.</h2>
-          <p>Follow a connection. Find your next move.</p>
+          <p className="ui-memory-kicker">Your connected workspace</p>
+          <h2>Your ecosystem, explained.</h2>
+          <p>Projects, their purpose and the context to keep moving.</p>
         </div>
-        <span className="ui-map-privacy">Private · only your records</span>
-      </header>
-      {map.notices.map((notice) => (
-        <p className="ui-map-notice" key={notice}>
-          {notice}
-        </p>
-      ))}
-      <div className="ui-map-workspace">
-        <aside className="ui-map-directory" aria-label="Find something in your map">
-          <Segmented
-            label="Explore by kind"
-            options={LENSES}
-            value={lens}
-            onChange={(value) => {
-              setLens(value);
-              setLimit(30);
-            }}
-          />
-          <DictationField
-            value={query}
-            onValueChange={(value) => {
-              setQuery(value);
-              setLimit(30);
-            }}
-            ariaLabel="Search your map"
-            placeholder="Find a project, idea, connection…"
-            multiline={false}
-            voice={LOKI_VOICE}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setQuery("");
-            }}
-          />
-          <div className="ui-map-results" aria-label="Map results">
-            {matches.slice(0, limit).map((node) => {
-              const Icon = icon(node.kind);
-              return (
-                <button
-                  key={node.id}
-                  type="button"
-                  className="ui-map-result"
-                  aria-pressed={selected.id === node.id}
-                  onClick={() => choose(node.id)}
-                >
-                  <Icon aria-hidden />
-                  <span>
-                    <strong>{node.name}</strong>
-                    <small>
-                      {node.kind} · {degree.get(node.id) ?? 0} connections
-                    </small>
-                  </span>
-                  <ArrowUpRight aria-hidden />
-                </button>
-              );
-            })}
-            {matches.length === 0 && (
-              <div className="ui-map-no-results">
-                <p>No matches in this view.</p>
-                <button
-                  type="button"
-                  className="ui-btn-ghost"
-                  onClick={() => {
-                    setLens("all");
-                    setQuery("");
-                  }}
-                >
-                  Show everything
-                </button>
-              </div>
-            )}
-            {matches.length > limit && (
+        <span className="ui-memory-private">Private</span>
+      </div>
+      <WorkspaceReading />
+      <div className="ui-memory-tools">
+        <Segmented
+          label="Workspace view"
+          options={VIEWS}
+          value={view}
+          onChange={(value) => {
+            setView(value);
+            setQuery("");
+            setLimit(12);
+          }}
+        />
+        <DictationField
+          value={query}
+          onValueChange={(value) => {
+            setQuery(value);
+            setLimit(12);
+          }}
+          ariaLabel="Find a project"
+          placeholder={
+            view === "technical" ? "Find a building block…" : "Find a project by name or purpose…"
+          }
+          multiline={false}
+          voice={LOKI_VOICE}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setQuery("");
+          }}
+        />
+      </div>
+      {view === "overview" && !query && core.length > 0 && (
+        <section className="ui-memory-ecosystem" aria-label="How the ecosystem fits together">
+          <div className="ui-memory-section-head">
+            <div>
+              <h3>How the ecosystem fits together</h3>
+              <p>Different roles. Select a product to see its work and connections.</p>
+            </div>
+            <Link
+              href="/thoughts/a-connected-workspace-that-earns-its-place"
+              className="ui-btn-ghost"
+            >
+              Read the reasoning <ArrowUpRight aria-hidden />
+            </Link>
+          </div>
+          <div className="ui-memory-pillars">
+            {core.map((node) => (
               <button
                 type="button"
-                className="ui-btn-ghost w-full"
-                onClick={() => setLimit((value) => value + 30)}
+                key={node.id}
+                className="ui-memory-pillar"
+                onClick={() => choose(node.id)}
+                aria-label={`Explore ${node.name}`}
               >
-                Show 30 more · {matches.length - limit} remaining
+                <span className="ui-memory-role">{node.role!.label}</span>
+                <strong>{node.name}</strong>
+                <p>{node.description || node.role!.description}</p>
+                <span className="ui-memory-pillar-action">
+                  See purpose, connections & next work <ArrowRight aria-hidden />
+                </span>
               </button>
-            )}
+            ))}
           </div>
-        </aside>
-        <div className="ui-map-explorer">
-          <span className="sr-only" role="status">
-            Exploring {selected.name}, {nearby.total} neighbors
-          </span>
-          <div className="ui-map-canvas-toolbar">
-            <button
-              type="button"
-              className="ui-btn-ghost"
-              disabled={!trail.length}
-              onClick={() => {
-                const previous = trail.at(-1);
-                setTrail((value) => value.slice(0, -1));
-                if (previous) choose(previous, false);
-              }}
-            >
-              <ArrowLeft aria-hidden />
-              Back
-            </button>
-            <span>One connection away</span>
-            <button
-              type="button"
-              className="ui-btn-ghost"
-              disabled={!nearby.nodes.length}
-              onClick={() => {
-                const next = nearby.nodes[Math.floor(Math.random() * nearby.nodes.length)];
-                if (next) choose(next.id);
-              }}
-            >
-              <Sparkles aria-hidden />
-              Explore
-            </button>
-          </div>
-          <div className="ui-map-canvas" aria-label={`Connections around ${selected.name}`}>
-            <svg
-              className="ui-map-lines"
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              {positions.map(({ node, x, y }) => (
-                <path key={node.id} d={`M 50 50 C 50 ${y}, ${x} 50, ${x} ${y}`} />
-              ))}
-            </svg>
-            <div className="ui-map-orbit" aria-hidden />
-            <div
-              className="ui-map-center"
-              ref={center}
-              tabIndex={-1}
-              role="group"
-              aria-label={`Selected ${selected.name}`}
-            >
-              <span className="ui-map-node-symbol" data-kind={selected.kind}>
-                <NodeIcon kind={selected.kind} />
-              </span>
-              <strong>{selected.name}</strong>
-              <small>{selected.kind}</small>
+          <p className="ui-memory-source-note">
+            Roles describe the ecosystem design. Recorded integrations and shared infrastructure are
+            shown separately inside each project.
+          </p>
+        </section>
+      )}
+      {(view !== "overview" || query || matches.length > core.length || core.length === 0) && (
+        <section
+          aria-label={view === "technical" ? "Shared infrastructure" : "Projects in your workspace"}
+        >
+          <div className="ui-memory-section-head">
+            <div>
+              <h3>
+                {view === "technical"
+                  ? "Shared infrastructure"
+                  : query
+                    ? "Matching projects"
+                    : "Projects in your workspace"}
+              </h3>
+              <p>
+                {view === "technical"
+                  ? "Inspect technical reuse and the projects affected by a component. Shared code does not establish a business relationship."
+                  : "Choose a project to understand it, continue its work or prepare a brief for another agent."}
+              </p>
             </div>
-            {positions.map(({ node, x, y }) => {
-              const Icon = icon(node.kind);
-              return (
-                <button
-                  type="button"
-                  key={node.id}
-                  className="ui-map-satellite"
-                  style={{ left: `${x}%`, top: `${y}%` }}
-                  onClick={() => choose(node.id)}
-                  aria-label={`Explore ${node.name}, ${node.kind}`}
-                >
-                  <span className="ui-map-node-symbol" data-kind={node.kind}>
-                    <Icon aria-hidden />
-                  </span>
-                  <strong>{node.name}</strong>
-                  <small>{node.kind}</small>
-                </button>
-              );
-            })}
-            {!nearby.total && <p className="ui-map-island">No connections recorded yet.</p>}
-          </div>
-          <div className="ui-map-caption">
-            <span>
-              {nearby.total > 8
-                ? `Showing 8 of ${nearby.total} neighbors · full list below`
-                : `${nearby.total} ${nearby.total === 1 ? "neighbor" : "neighbors"}`}
+            <span className="ui-memory-count">
+              {matches.length} {view === "technical" ? "components" : "projects"}
             </span>
-            <span>Lines represent recorded links</span>
           </div>
-          <div className="ui-map-detail" key={selected.id}>
-            <div className="ui-map-detail-heading">
-              <div>
-                <span className="ui-map-eyebrow">{selected.kind}</span>
-                <h3>{selected.name}</h3>
-              </div>
-              {selected.href && (
-                <Link href={selected.href} className="ui-btn-secondary">
-                  Open <ArrowUpRight aria-hidden />
+          {view === "technical" ? (
+            <List aria-label="Technical components">
+              {matches.slice(0, limit).map((node) => (
+                <ListRow
+                  key={node.id}
+                  title={node.name}
+                  secondary="See which projects use this component"
+                  icon={Layers}
+                  onClick={() => choose(node.id)}
+                  chevron
+                />
+              ))}
+            </List>
+          ) : (
+            <div className="ui-memory-projects">
+              {matches
+                .filter(
+                  (node) =>
+                    view !== "overview" || query || !core.some((item) => item.id === node.id),
+                )
+                .slice(0, view === "overview" && !query ? 6 : limit)
+                .map((node) => (
+                  <ProjectCard key={node.id} node={node} map={map} onSelect={choose} />
+                ))}
+            </div>
+          )}
+          {matches.length === 0 && (
+            <div className="ui-memory-empty">
+              <p>
+                {query
+                  ? "No project matches that search."
+                  : "Start with a project and give it a clear purpose."}
+              </p>
+              {query ? (
+                <button type="button" className="ui-btn-secondary" onClick={() => setQuery("")}>
+                  Clear search
+                </button>
+              ) : (
+                <Link href="/projects" className="ui-btn-primary">
+                  Open projects <ArrowUpRight aria-hidden />
                 </Link>
               )}
             </div>
-            <p className="ui-map-description">
-              {selected.description || "No description recorded."}
-            </p>
-            {!!selected.links?.length && (
-              <div className="ui-map-actions">
-                {selected.links.map((link) => (
-                  <a
-                    key={link.label}
-                    href={link.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="ui-btn-ghost"
-                  >
-                    {link.label}
-                    <ArrowUpRight aria-hidden />
-                  </a>
-                ))}
-              </div>
-            )}
-            <p className="ui-map-provenance">
-              {selected.source} · updated {new Date(selected.updatedAt).toISOString().slice(0, 10)}
-            </p>
-            {selected.work && (
-              <div className="ui-map-next">
-                <span className="ui-map-eyebrow">Next recorded move</span>
-                <p>{selected.work.next || "No next step recorded."}</p>
-                <small>Development log · {selected.work.date} · reported work</small>
-              </div>
-            )}
-            {selected.kind === "project" && (
-              <div className="ui-map-actions">
-                <button type="button" className="ui-btn-secondary" onClick={copyHandoff}>
-                  {message ? <Check aria-hidden /> : <Copy aria-hidden />}Copy agent handoff
-                </button>
-                <button
-                  type="button"
-                  className="ui-btn-ghost"
-                  onClick={() =>
-                    saveFile(
-                      projectHandoff(map, selected.id),
-                      "project-handoff.md",
-                      "text/markdown",
-                    )
-                  }
-                >
-                  <Download aria-hidden />
-                  Markdown
-                </button>
-              </div>
-            )}
-            <p role="status" className="ui-map-status">
-              {message}
-            </p>
-            <h4 className="ui-map-connections-heading">
-              {selected.kind === "package" ? "Projects built with this" : "Recorded connections"}
-            </h4>
-            <List aria-label="Recorded connections">
-              {connectedEdges.slice(0, 100).map((edge) => {
-                const outgoing = edge.from === selected.id;
-                const neighbor = byId.get(outgoing ? edge.to : edge.from);
-                if (!neighbor) return null;
-                return (
-                  <ListRow
-                    key={edge.id}
-                    onClick={() => choose(neighbor.id)}
-                    icon={icon(neighbor.kind)}
-                    title={neighbor.name}
-                    secondary={`${outgoing ? "→" : "←"} ${edge.label}${edge.detail ? ` · ${edge.detail}` : ""} · ${edge.source} · ${edge.observedAt.slice(0, 10)}`}
-                    chevron
-                  />
-                );
-              })}
-            </List>
-            {connectedEdges.length > 100 && (
-              <p className="ui-map-provenance">
-                Showing 100 relationships. Export JSON for the full snapshot.
-              </p>
-            )}
-            {!connectedEdges.length && (
-              <p className="ui-map-provenance">
-                No recorded links. Similar names alone do not establish a connection.
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-      <footer className="ui-map-footer">
-        <p>
-          {map.nodes.length} things · {map.edges.length} recorded links · snapshot{" "}
-          {map.generatedAt.slice(0, 10)}
-        </p>
+          )}
+          {view === "overview" && !query && matches.length > core.length + 6 ? (
+            <button type="button" className="ui-btn-secondary" onClick={() => setView("projects")}>
+              See all {projects.length} projects <ArrowRight aria-hidden />
+            </button>
+          ) : (
+            matches.length > limit && (
+              <button
+                type="button"
+                className="ui-btn-secondary"
+                onClick={() => setLimit((value) => value + 12)}
+              >
+                Show 12 more
+              </button>
+            )
+          )}
+        </section>
+      )}
+      <WorkspacePlan programme={map.programme} />
+      <footer className="ui-memory-footer">
+        <details>
+          <summary>Sources and coverage</summary>
+          <p>
+            Project profiles, active goals, remembered relationships and observed package uses.
+            Snapshot {map.generatedAt.slice(0, 10)}.
+          </p>
+          {map.notices.map((notice) => (
+            <p key={notice}>{notice}</p>
+          ))}
+        </details>
         <button
           type="button"
           className="ui-btn-ghost"
           onClick={() => setExporting((value) => !value)}
         >
           <Download aria-hidden />
-          Agent-readable map
+          Export for agents
         </button>
       </footer>
       {exporting && (
-        <div className="ui-map-export">
+        <div className="ui-memory-export">
           <p>
-            This JSON contains your private map, including remembered people and ideas. Share only
-            with an agent you trust. Use a project handoff for narrower context.
+            The full JSON contains private remembered people and ideas. For one project, use its
+            focused agent brief. Share only with an agent you trust.
           </p>
           <button
             type="button"
             className="ui-btn-secondary"
-            onClick={() => {
+            onClick={() =>
               saveFile(
                 JSON.stringify(map, null, 2),
                 "private-knowledge-map.json",
                 "application/json",
-              );
-              trackUsage({ surface: "memory.map", action: "tap", target: "export-json" });
-            }}
+              )
+            }
           >
             Download private JSON
           </button>
@@ -456,6 +327,220 @@ export function KnowledgeMap({ map }: { map: MapData }) {
             Cancel
           </button>
         </div>
+      )}
+      {selected && (
+        <Drawer title={selected.name} onClose={close} size="xl">
+          <div
+            className="ui-memory-detail"
+            ref={detail}
+            tabIndex={-1}
+            role="group"
+            aria-label={`${selected.name} context`}
+          >
+            <div className="ui-memory-breadcrumb">
+              <button type="button" className="ui-btn-ghost" onClick={close}>
+                <Network aria-hidden />
+                Ecosystem overview
+              </button>
+              {trail.length > 0 && (
+                <button
+                  type="button"
+                  className="ui-btn-ghost"
+                  onClick={() => {
+                    const previous = trail.at(-1);
+                    setTrail((items) => items.slice(0, -1));
+                    if (previous) {
+                      setSelectedId(previous);
+                      setMessage("");
+                    }
+                  }}
+                >
+                  <ArrowLeft aria-hidden />
+                  Back to {byId.get(trail.at(-1)!)?.name}
+                </button>
+              )}
+            </div>
+            {selected.role && (
+              <div className="ui-memory-role-note">
+                <strong>{selected.role.label}</strong>
+                <p>{selected.role.description}</p>
+                <span>Declared ecosystem role</span>
+              </div>
+            )}
+            <section>
+              <h3>What it does</h3>
+              <p>
+                {selected.description ||
+                  "Purpose not recorded yet. Open the project and add a short explanation of who it helps and what it does."}
+              </p>
+            </section>
+            {selected.kind === "project" && (
+              <>
+                <section className="ui-memory-next-move">
+                  <p className="ui-memory-kicker">Next move</p>
+                  <h3>{move?.text || "Record the next observable step."}</h3>
+                  <p>
+                    {move?.source ||
+                      "The project needs a next step before an agent can continue reliably."}
+                  </p>
+                  {selected.profile?.doneWhen && (
+                    <p>
+                      <strong>Done when:</strong> {selected.profile.doneWhen}
+                    </p>
+                  )}
+                </section>
+                <div className="ui-memory-actions">
+                  {selected.href && (
+                    <Link href={selected.href} className="ui-btn-primary">
+                      Open project workspace <ArrowUpRight aria-hidden />
+                    </Link>
+                  )}
+                  <button type="button" className="ui-btn-secondary" onClick={handoff}>
+                    <Copy aria-hidden />
+                    Copy agent brief
+                  </button>
+                  <button
+                    type="button"
+                    className="ui-btn-ghost"
+                    onClick={() =>
+                      saveFile(
+                        projectHandoff(map, selected.id),
+                        "project-handoff.md",
+                        "text/markdown",
+                      )
+                    }
+                  >
+                    <Download aria-hidden />
+                    Download brief
+                  </button>
+                </div>
+                <p role="status" className="ui-memory-status">
+                  {message}
+                </p>
+                {related && related.direct.length > 0 && (
+                  <section>
+                    <h3>Recorded project relationships</h3>
+                    <List>
+                      {related.direct.map(({ node, edge }) => (
+                        <ListRow
+                          key={edge.id}
+                          title={node.name}
+                          secondary={`${edge.from === selected.id ? selected.name : node.name} ${edge.label} ${edge.to === selected.id ? selected.name : node.name} · ${edge.source} · ${edge.observedAt.slice(0, 10)}`}
+                          onClick={() => choose(node.id)}
+                          chevron
+                        />
+                      ))}
+                    </List>
+                  </section>
+                )}
+                {goals.length > 0 && (
+                  <section>
+                    <h3>What this project is working toward</h3>
+                    <List>
+                      {goals.map((goal) => (
+                        <ListRow
+                          key={goal.id}
+                          title={goal.name}
+                          secondary={goal.description}
+                          href={goal.href}
+                          chevron
+                        />
+                      ))}
+                    </List>
+                  </section>
+                )}
+                {related && related.shared.length > 0 && (
+                  <section>
+                    <h3>Where work can be reused</h3>
+                    <p>
+                      These projects share building blocks. This is evidence of technical reuse, not
+                      proof of integration or ownership.
+                    </p>
+                    <List>
+                      {related.shared.slice(0, 12).map(({ node, capabilities, packages }) => (
+                        <ListRow
+                          key={node.id}
+                          title={node.name}
+                          secondary={
+                            capabilities.length
+                              ? `Shared ${capabilities.slice(0, 4).join(", ")}${capabilities.length > 4 ? "…" : ""}`
+                              : `${packages.length} shared building ${packages.length === 1 ? "block" : "blocks"}`
+                          }
+                          onClick={() => choose(node.id)}
+                          chevron
+                        />
+                      ))}
+                    </List>
+                  </section>
+                )}
+                <details className="ui-memory-technical">
+                  <summary>Technical dependencies & source records</summary>
+                  <List>
+                    {related?.packages.map((pkg) => (
+                      <ListRow
+                        key={pkg.id}
+                        title={pkg.name}
+                        secondary="Observed package use"
+                        onClick={() => choose(pkg.id)}
+                        chevron
+                      />
+                    ))}
+                  </List>
+                  <p>
+                    {selected.source} · updated {selected.updatedAt.slice(0, 10)}
+                  </p>
+                  {selected.work && (
+                    <p>
+                      Last reported work: {selected.work.done || "Not recorded"}. Tests are
+                      reported, not independently verified: {selected.work.tests || "Not recorded"}.
+                    </p>
+                  )}
+                </details>
+              </>
+            )}
+            {selected.kind === "package" && (
+              <section>
+                <h3>Projects using this component</h3>
+                <List>
+                  {connections(map, selected.id).map((edge) => {
+                    const node = byId.get(edge.from);
+                    return node ? (
+                      <ListRow
+                        key={edge.id}
+                        title={node.name}
+                        secondary={`${edge.detail || "Version not recorded"} · observed ${edge.observedAt.slice(0, 10)}`}
+                        onClick={() => choose(node.id)}
+                        chevron
+                      />
+                    ) : null;
+                  })}
+                </List>
+              </section>
+            )}
+            {!!selected.links?.length && (
+              <div className="ui-memory-links">
+                {selected.links.map((link) => (
+                  <a
+                    href={link.href}
+                    key={link.label}
+                    className="ui-btn-ghost"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {link.label}
+                    <ArrowUpRight aria-hidden />
+                  </a>
+                ))}
+              </div>
+            )}
+            <Link
+              href="/thoughts/a-connected-workspace-that-earns-its-place"
+              className="ui-btn-ghost"
+            >
+              Why this is in Loki <ArrowUpRight aria-hidden />
+            </Link>
+          </div>
+        </Drawer>
       )}
     </section>
   );

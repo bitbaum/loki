@@ -6,10 +6,37 @@ export const MAP_FIXTURE: KnowledgeMap = {
   visibility: "private",
   generatedAt: at,
   notices: [],
+  programme: {
+    available: true,
+    tracks: [
+      {
+        title: "A connected workspace",
+        description: "Synthetic roadmap projection",
+        steps: [
+          { title: "Recorded foundation", done: true },
+          { title: "Owner walkthrough", done: false },
+        ],
+      },
+      {
+        title: "Execution that proves its result",
+        description: "Synthetic roadmap projection",
+        steps: [{ title: "Capture real verification", done: false }],
+      },
+    ],
+  },
   nodes: [
     {
       id: "project:atlas",
       name: "Atlas",
+      role: {
+        label: "Work & agents",
+        description: "Synthetic execution product: build and verify work privately.",
+        order: 1,
+      },
+      profile: {
+        nextStep: "Review the first guided project walkthrough with a customer.",
+        doneWhen: "A person can find a project, understand it and continue its work.",
+      },
       kind: "project",
       description: "A place to turn scattered ideas into a clear next step.",
       href: "/projects/11111111-1111-4111-8111-111111111111",
@@ -25,11 +52,26 @@ export const MAP_FIXTURE: KnowledgeMap = {
     {
       id: "project:canvas",
       name: "Canvas",
+      role: {
+        label: "Economy & identity",
+        description: "Synthetic creative and economic product.",
+        order: 0,
+      },
       kind: "project",
       description: "A creative workspace for teams.",
       href: "/projects",
       source: "Project profile",
       updatedAt: at,
+    },
+    {
+      id: "project:council",
+      name: "Council",
+      kind: "project",
+      description: "Shared decisions with a clear record.",
+      source: "Project profile",
+      updatedAt: at,
+      role: { label: "Shared decisions", description: "Synthetic governance product.", order: 2 },
+      href: "/projects",
     },
     {
       id: "package:search",
@@ -126,7 +168,7 @@ export const BUSY_MAP: KnowledgeMap = {
   ...MAP_FIXTURE,
   nodes: [
     ...MAP_FIXTURE.nodes,
-    ...Array.from({ length: 494 }, (_, i) => ({
+    ...Array.from({ length: 493 }, (_, i) => ({
       id: `project:fixture-${i}`,
       name: `Example project ${i}`,
       kind: "project",
@@ -137,7 +179,7 @@ export const BUSY_MAP: KnowledgeMap = {
   ],
   edges: [
     ...MAP_FIXTURE.edges,
-    ...Array.from({ length: 494 }, (_, i) => ({
+    ...Array.from({ length: 493 }, (_, i) => ({
       id: `fixture-edge-${i}`,
       from: "project:atlas",
       to: `project:fixture-${i}`,
