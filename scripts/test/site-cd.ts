@@ -12,8 +12,10 @@ import {
   DEPLOY_WORKFLOW_PATH,
   RESERVED_SITE_SLUGS,
   deployWorkflowYaml,
+  firstAdminSubject,
   isValidSiteSlug,
   planSiteCd,
+  registerSiteArgs,
   registerSiteCommand,
   siteCdLiveUrl,
   siteCdSlug,
@@ -216,6 +218,66 @@ ok(
     describeSiteDeployment([], "sha", { dispatch: false, workflowMissing: true }).reason,
   ),
   "a missing workflow names its own fix",
+);
+
+// The first admin of a new site (bitbaum/fleet AGENTS.md, "The back office").
+// The subject reaches register-site.sh as one argv entry, and only when it is
+// a plain account id.
+const SUB = "3f2b8c1e-9a4d-4e6f-8b1a-0c2d3e4f5a6b";
+const site = { slug: "time-capsule", repoFullName: "bitbaum/time-capsule", title: "Time Capsule" };
+eq(firstAdminSubject(SUB), SUB, "a uuid subject is accepted");
+eq(firstAdminSubject("usr_Ab3-9Z"), "usr_Ab3-9Z", "an opaque id of the same alphabet is accepted");
+for (const bad of [
+  null,
+  undefined,
+  "",
+  "abc12",
+  "a".repeat(65),
+  "-rf--no-preserve",
+  "abc def123",
+  "abc123;id",
+  "abc123$(id)",
+  "abc123`id`",
+  "abc123\nPORT=1",
+  "abc123\n",
+  "a@b.example",
+  "abc,def123",
+]) {
+  eq(firstAdminSubject(bad), null, `not a subject: ${JSON.stringify(bad)}`);
+}
+eq(
+  registerSiteArgs({ ...site, firstAdmin: SUB }),
+  [
+    "time-capsule",
+    "--repo",
+    "bitbaum/time-capsule",
+    "--title",
+    "Time Capsule",
+    "--first-admin",
+    SUB,
+    "--no-deploy",
+  ],
+  "a known subject is passed as --first-admin",
+);
+const without = [
+  "time-capsule",
+  "--repo",
+  "bitbaum/time-capsule",
+  "--title",
+  "Time Capsule",
+  "--no-deploy",
+];
+eq(registerSiteArgs({ ...site, firstAdmin: null }), without, "no OrangeCat subject: no flag");
+eq(registerSiteArgs(site), without, "subject not given: no flag");
+eq(
+  registerSiteArgs({ ...site, firstAdmin: "abc123; rm -rf /" }),
+  without,
+  "a subject that fails the pattern is dropped, and the site is still registered",
+);
+const shown = planSiteCd({ projectName: "Time Capsule", repoFullName: "bitbaum/time-capsule" });
+ok(
+  shown.ok && !/first-admin/.test(shown.command),
+  "the command shown to a person never carries anybody's subject",
 );
 
 console.log(`${fail === 0 ? "✓" : "✗"} site-cd: ${pass} passed, ${fail} failed`);

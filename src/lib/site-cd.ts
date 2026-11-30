@@ -118,6 +118,45 @@ export function registerSiteCommand(input: RegisterSiteCommandInput): string {
   return `bash scripts/hetzner/register-site.sh ${input.slug} --repo ${input.repo} --title '${title}'`;
 }
 
+/**
+ * The OrangeCat subject of the person a new site is for, when it is safe to
+ * hand to register-site.sh as `--first-admin`; null otherwise.
+ *
+ * A uuid (OrangeCat's `sub` today) or another opaque id of the same alphabet.
+ * Nothing else passes: the value ends up as a line in the site's runtime env
+ * on the box, and both shell scripts on the way check the same pattern again
+ * (register-site.sh, first-admin-on-box.sh).
+ */
+const FIRST_ADMIN_SUBJECT = /^[A-Za-z0-9][A-Za-z0-9_-]{5,63}$/;
+export function firstAdminSubject(value: string | null | undefined): string | null {
+  return typeof value === "string" && FIRST_ADMIN_SUBJECT.test(value) ? value : null;
+}
+
+/**
+ * The arguments register-site.sh is spawned with (an argv, never a shell
+ * string). `firstAdmin` is passed only when it is a plain subject; anything
+ * else is dropped here, so the site is registered without a first admin
+ * rather than not registered.
+ */
+export function registerSiteArgs(input: {
+  slug: string;
+  repoFullName: string;
+  title: string;
+  firstAdmin?: string | null;
+}): string[] {
+  const firstAdmin = firstAdminSubject(input.firstAdmin);
+  return [
+    input.slug,
+    "--repo",
+    input.repoFullName,
+    "--title",
+    input.title,
+    ...(firstAdmin ? ["--first-admin", firstAdmin] : []),
+    // CI owns builds. Dispatch only after registration, secret and env exist.
+    "--no-deploy",
+  ];
+}
+
 export type SiteCdPlan =
   | {
       ok: true;
