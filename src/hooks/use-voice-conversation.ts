@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { pollTranscriptionResult } from "@/hooks/use-whisper-mic";
 import { plainTextForSpeech } from "@/lib/loki/speech-text";
 import { createSynthSpeaker, type Speaker } from "@/lib/voice/speaker";
 import {
@@ -159,21 +158,14 @@ export function useVoiceConversation({
 
   const transcribe = useCallback(async (blob: Blob, mimeType: string) => {
     setPhase("transcribing");
-    const stoppedAt = Date.now();
     const form = new FormData();
     form.append("audio", new File([blob], "turn.webm", { type: mimeType }));
     let text = "";
     try {
       const res = await fetch(TRANSCRIBE_URL, { method: "POST", body: form });
-      const data = (await res.json().catch(() => ({}))) as {
-        text?: string;
-        transcriptionId?: string;
-        error?: string;
-      };
+      const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
       if (!res.ok) setError(data.error ?? "Couldn't transcribe that.");
       else if (data.text) text = data.text;
-      else if (data.transcriptionId)
-        text = (await pollTranscriptionResult(data.transcriptionId, stoppedAt)) ?? "";
     } catch {
       setError("Couldn't reach the transcriber.");
     }
