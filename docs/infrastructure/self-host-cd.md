@@ -140,6 +140,33 @@ put a kickoff repo on the same CD path:
 `register-site.sh` is the CD half of `new-site.sh` without scaffolding: apps.conf
 row, deploy secret, sync-infra. Prefer it over a parallel host.
 
+### The first admin of a new site
+
+bitbaum/fleet `AGENTS.md`, "The back office", rule 2: the first admin is named
+when the product is deployed, as the OrangeCat identity of the person it is
+for. On the auto-register path Loki does that:
+
+- `registerProjectSiteCd` (`src/lib/site-cd-register.ts`) reads the project
+  owner's OrangeCat subject from their `accounts` row (`provider = orangecat`,
+  `getOrangeCatSubject`) and passes it to `register-site.sh` as
+  `--first-admin <subject>`. No linked OrangeCat account: one log line, no
+  flag, and the site is registered as before.
+- `register-site.sh` calls `scripts/hetzner/first-admin-on-box.sh` only in the
+  run that CREATES `/opt/<slug>/shared/.env`. A site whose env already exists
+  (every site registered before, and every re-run) is not touched.
+- `first-admin-on-box.sh` appends `OWNER_ACTOR_IDS=<subject>` when the file has
+  no `OWNER_ACTOR_IDS` line of any kind, and otherwise changes nothing.
+- The subject must match `^[A-Za-z0-9][A-Za-z0-9_-]{5,63}$` (a uuid passes) in
+  `src/lib/site-cd.ts` and again in both scripts. It is never printed, and it
+  is not part of the command shown to a person when auto-register cannot run.
+
+`OWNER_ACTOR_IDS` is the variable heidi's owner gate already reads
+(`heidi: lib/domain/owner/gate.ts`). A product has to read it for the line to
+mean anything: the fleet starter (`scripts/site-template`) has no back office
+and does not, so for a starter site it is an unused line in the env.
+`new-site.sh` (the operator's own scaffold) names nobody. Tests:
+`scripts/hetzner/test-first-admin.sh` and `scripts/test/site-cd.ts`.
+
 ## Auto-register on the studio box
 
 `POST /api/projects/[id]/register-cd` (also called from **Make it happen** after

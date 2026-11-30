@@ -5,6 +5,7 @@
 #   register-site.sh <slug> --repo OWNER/NAME [--title "Name"]
 #                     [--owner X] [--kind K] [--status S]
 #                     [--plan P] [--price N]
+#                     [--first-admin SUBJECT]
 #                     [--no-deploy] [--dry-run]
 #
 # This is the CD half of new-site.sh without scaffolding a new repo.
@@ -17,6 +18,11 @@
 # not fail as "already exists". deploy.yml is added/repaired when missing;
 # secret set is overwrite-safe.
 #
+# --first-admin names the person the site is for, by their OrangeCat subject
+# (bitbaum/fleet AGENTS.md, "The back office"). It is written to the runtime
+# env only in the run that CREATES that env, and never over a line already
+# there (first-admin-on-box.sh); on any later run the flag changes nothing.
+#
 # Prints the live URL on success (and always ends with a summary block).
 set -euo pipefail
 
@@ -27,6 +33,7 @@ SECRET_OK=0
 SLUG=""; REPO_REF=""; TITLE=""; OWNER="bitbaum"; KIND="client-site"; STATUS="prospect"
 DEPLOY=1; DRY=0
 PLAN="-"; PRICE="-"
+FIRST_ADMIN=""
 BASE_DOMAIN="$SITES_BASE_DOMAIN"
 # Prefer the durable studio checkout for apps.conf — writing the /opt release
 # copy is lost on the next loki deploy.
@@ -61,6 +68,7 @@ while [ $# -gt 0 ]; do
     --status) STATUS="$2"; shift 2 ;;
     --plan)   PLAN="$2"; shift 2 ;;
     --price)  PRICE="$2"; shift 2 ;;
+    --first-admin) FIRST_ADMIN="${2:-}"; shift 2 ;;
     --no-deploy) DEPLOY=0; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
@@ -72,6 +80,12 @@ done
 [ -n "$SLUG" ] || { echo "usage: register-site.sh <slug> --repo OWNER/NAME" >&2; exit 2; }
 [ -n "$REPO_REF" ] || { echo "usage: register-site.sh <slug> --repo OWNER/NAME" >&2; exit 2; }
 [ -n "$TITLE" ] || TITLE="$SLUG"
+# Refused before anything is touched. The value is identity data, so the
+# message does not repeat it. Same pattern as first-admin-on-box.sh.
+if [ -n "$FIRST_ADMIN" ] && ! [[ "$FIRST_ADMIN" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{5,63}$ ]]; then
+  echo "✗ --first-admin is not a plain account id (letters, digits, _ and -, 6 to 64)" >&2
+  exit 2
+fi
 # Child tools must read the exact canonical register we update, even when the
 # executable comes from the current release and the register is durable.
 export MANIFEST
@@ -216,13 +230,27 @@ fi
 echo "→ runtime env"
 if [ "$DRY" = 1 ]; then
   say "DRY  would ensure /opt/$SLUG/shared/.env (NODE_ENV=production, PORT=$PORT)"
+  [ -z "$FIRST_ADMIN" ] || say "DRY  would name the first admin (OWNER_ACTOR_IDS) if this run creates that env"
 else
-  box "sudo mkdir -p /opt/$SLUG/shared && sudo chown -R ubuntu:ubuntu /opt/$SLUG
+  # "created" is printed only by the branch that writes a brand-new env.
+  ENV_STATE=$(box "sudo mkdir -p /opt/$SLUG/shared && sudo chown -R ubuntu:ubuntu /opt/$SLUG
     if [ ! -f /opt/$SLUG/shared/.env ]; then
       if [ -f /opt/$SLUG/app/.env ]; then cp -p /opt/$SLUG/app/.env /opt/$SLUG/shared/.env
-      else (umask 077; printf 'NODE_ENV=production\nPORT=$PORT\n' > /opt/$SLUG/shared/.env); fi
-    fi"
+      else (umask 077; printf 'NODE_ENV=production\nPORT=$PORT\n' > /opt/$SLUG/shared/.env); echo created; fi
+    fi")
   say "/opt/$SLUG/shared/.env present"
+  # The first admin is named in the run that creates the env and in no other:
+  # a site that already has an env is never given an admin by a re-run.
+  # Non-fatal: a site without the line deploys and runs as it did before.
+  if [ -z "$FIRST_ADMIN" ]; then
+    :
+  elif [ "$ENV_STATE" != created ]; then
+    say "the env was already there — first admin left as it is"
+  elif bash "$HERE/first-admin-on-box.sh" "$SLUG" "$FIRST_ADMIN"; then
+    say "first admin named in /opt/$SLUG/shared/.env (OWNER_ACTOR_IDS)"
+  else
+    say "⚠ could not name the first admin — the site still deploys, without one"
+  fi
 fi
 
 # ------------------------------------------------------- database + secrets
