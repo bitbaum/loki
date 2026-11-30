@@ -328,6 +328,6 @@ extension/         → Loki for Firefox (Android and desktop): fills a form Loki
 | Events | /events | Coming up / no date / already happened (deadline, else `date_start`), a Show menu for kinds, a sheet per event (edit, ask Loki, archive, delete) |
 | Prompts | /prompts | Your prompts and Loki's library as rows; a row opens the Run sheet with ONE Run (the project's agent — started or queued through the inject core, also for a repo-only project — or Loki, streamed, for personal prompts); repeat on a schedule from the row's menu |
 | System | /system | Gateway, memory, disk, uptime, autopilot jobs |
-| Memory | /memory | Private working map of owned projects, recorded relationships, active project goals and observed package dependencies; focused exploration, search and portable agent handoffs (`docs/architecture/knowledge-map.md`). Activity and data controls remain together below the map |
+| Memory | /memory | Private connected workspace: ecosystem roles, project purposes and next actions; research articles and canonical roadmap; recorded relationships and reusable foundations, with technical dependencies secondary; search and portable agent handoffs (`docs/architecture/knowledge-map.md`). Activity and data controls remain together below the map |
 | Thoughts | /thoughts | Published essays on architecture and execution systems |
 | Settings | /settings | Twelve sections: a list of rows on a phone (each opens with a back row; the back gesture returns to the list), a rail from lg. Deep links `#ai`, `#agent` open a section |
