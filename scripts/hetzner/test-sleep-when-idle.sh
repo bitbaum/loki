@@ -55,10 +55,10 @@ grep -qx "KillSignal=SIGKILL" <<<"$(sed -n '/^\[Service\]/,$p' <<<"$U")" \
 ok "app unit: bound to its proxy, waits until it listens, naps cleanly, not enabled at boot"
 S=$(wake_socket_unit skif 4027); P=$(wake_proxy_unit skif 24027)
 grep -qx "ListenStream=127.0.0.1:4027" <<<"$S" && grep -qx "WantedBy=sockets.target" <<<"$S" || fail "socket: $S"
-grep -qx "Requires=skif-app.service" <<<"$P" && grep -qx "After=skif-app.service" <<<"$P" \
+grep -qx "Requires=skif-wake.socket skif-app.service" <<<"$P" && grep -qx "After=skif-wake.socket skif-app.service" <<<"$P" \
   && grep -qx "ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=$SLEEP_IDLE_TIME 127.0.0.1:24027" <<<"$P" \
   || fail "proxy: $P"
-ok "socket holds the public port; proxy starts the app and exits after $SLEEP_IDLE_TIME idle"
+ok "socket holds the public port; proxy brings its socket up first, starts the app and exits after $SLEEP_IDLE_TIME idle"
 
 # ------------------------------------------------------------- end to end
 mkdir -p "$TMP/bin" "$TMP/h"
