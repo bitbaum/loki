@@ -110,7 +110,7 @@ const nextConfig: NextConfig = {
       // so the browser never prompts and getUserMedia rejects immediately with
       // NotAllowedError. That would silently kill speak-to-report in the
       // dogfood widget (widget/voice.ts) and the app's own dictation
-      // (src/hooks/use-whisper-mic.ts, src/hooks/use-voice-input.ts).
+      // (chatkit's Composer and DictationField microphones, voice mode).
       // orangecat.ch shipped the empty form once and had to undo it for exactly
       // this reason. camera and geolocation stay fully denied — nothing here
       // uses them.
