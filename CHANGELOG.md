@@ -6,6 +6,15 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-11-30 — A new site knows who it is for
+
+- **A site Loki registers for you is told you are its first admin.** {#first-admin-at-deploy}
+  When you are signed in with OrangeCat and Loki puts a new site on its own
+  address, the site's settings now name your OrangeCat account as the first
+  admin. This happens once, when the site is created, and a site that already
+  exists is not changed. The starter that new sites are made from has no
+  management screens yet, so today nothing looks different there.
+
 ## 2026-11-15 — Understand the work, then continue it
 
 - **Memory starts with projects and their purpose.** {#connected-workspace}

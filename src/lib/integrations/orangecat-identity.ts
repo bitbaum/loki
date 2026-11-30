@@ -201,6 +201,20 @@ async function markLinkBroken(userId: string): Promise<void> {
   }
 }
 
+/**
+ * The user's OrangeCat subject (the OIDC `sub`), or null when they never
+ * linked OrangeCat. Reads the stored link and nothing else: a link whose
+ * tokens have gone stale still says who the person is, and no token is
+ * refreshed for a question that needs none.
+ */
+export async function getOrangeCatSubject(userId: string): Promise<string | null> {
+  const account = await db.query.accounts.findFirst({
+    where: and(eq(accounts.userId, userId), eq(accounts.provider, "orangecat")),
+    columns: { providerAccountId: true },
+  });
+  return account?.providerAccountId ?? null;
+}
+
 /** True when the user has a linked OrangeCat actor (cheap column check). */
 export async function isOrangeCatLinked(userId: string): Promise<boolean> {
   const row = await db.query.users.findFirst({
