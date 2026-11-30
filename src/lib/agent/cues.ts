@@ -130,4 +130,4 @@ export const THREAD_CUES =
 
 /** A map question retrieves recorded connections through the project source. */
 export const MAP_CONNECTION_CUES =
-  /\b(knowledge map|memory map|connections?|relationships?|depends? on|dependenc(?:y|ies)|built with|building blocks?|blast radius|connected)\b/i;
+  /\b(knowledge map|memory map|connected workspace|ecosystem|connections?|relationships?|depends? on|dependenc(?:y|ies)|built with|building blocks?|blast radius|connected)\b/i;
