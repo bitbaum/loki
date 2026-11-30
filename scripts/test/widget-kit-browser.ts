@@ -155,9 +155,10 @@ async function main() {
     // citation chips, the layered figure, the thinking row — the shapes the
     // conversation is there to draw), and 41 KB on chatkit 0.26 (the agent
     // mark, the paperclip's sources, dictation's sign-in and busy problems,
-    // no mic where the page's policy refuses one). The budget leaves room,
-    // not a blank cheque.
-    ok(kb(b.chat) <= 42, `the chat chunk stays small (${kb(b.chat)} KB gzipped, budget 42)`);
+    // no mic where the page's policy refuses one). 42.01 KB on chatkit 0.42,
+    // 42.55 KB on 0.45 (DictationField fitting any form, shared with the
+    // composer's typing code). The budget leaves room, not a blank cheque.
+    ok(kb(b.chat) <= 43, `the chat chunk stays small (${kb(b.chat)} KB gzipped, budget 43)`);
   }
 
   try {
