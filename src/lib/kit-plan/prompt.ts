@@ -70,9 +70,22 @@ export const CLIENT_TOKENS_BLOCK = [
   "- Then remove @bitbaum/design-tokens from package.json: a client's site must never install it (fleet SHARED.md, design-tokens row). Use the client's colours and faces; where none are given yet, choose neutral ones and say so in your handoff.",
 ].join("\n");
 
-/** Everything the kit plan adds to a kickoff prompt: the plan, then the client's tokens. */
+/**
+ * Every site the builder starts gets a point of view, not the generated
+ * default. The skill ships in @bitbaum/design-tokens (skills/bitbaum-design,
+ * from 1.8.0) and is copied into the repo first, so client work keeps it after
+ * the package itself is removed: it carries method, never our brand.
+ */
+export const DESIGN_BLOCK = [
+  "DESIGN — designed, not generated:",
+  "- First run `pnpm exec design-tokens-skill` and commit .claude/skills/bitbaum-design (if the bin is missing, `pnpm up @bitbaum/design-tokens@^1.8.0` first). Do it before any token swap below.",
+  "- Read its SKILL.md before the first screen: write the five-line brief and pick ONE direction from directions.md (`house` inside a signed-in app, `frontier` for our own public pages; client work applies the direction to the client's values).",
+  "- Before the handoff, screenshot every page you built with its look.mjs, score them against critique.md, fix the weakest row and shoot again. Attach the final phone and desktop shots to the pull request.",
+].join("\n");
+
+/** Everything the kit plan adds to a kickoff prompt: the plan, the design method, then the client's tokens. */
 export function renderKickoffKitBlocks(plan: KitPlan, opts: { clientTokens: boolean }): string {
-  return [renderKitPlanBlock(plan), opts.clientTokens ? CLIENT_TOKENS_BLOCK : ""]
+  return [renderKitPlanBlock(plan), DESIGN_BLOCK, opts.clientTokens ? CLIENT_TOKENS_BLOCK : ""]
     .filter(Boolean)
     .join("\n\n");
 }
