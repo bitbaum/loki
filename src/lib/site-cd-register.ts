@@ -19,10 +19,13 @@ import { HTTP_TIMEOUT_SHORT_MS } from "@/lib/constants/time";
 import { setProjectLiveUrl } from "@/db/queries/atlas";
 import { fetchAttributesByEntityIds, upsertEntityAttribute } from "@/db/queries/utils";
 import { PROJECT_ATTR } from "@/config/project-attrs";
+import { getOrangeCatSubject } from "@/lib/integrations/orangecat-identity";
 import {
   DEPLOY_WORKFLOW_PATH,
   isRegistrationNextStep,
+  firstAdminSubject,
   planSiteCd,
+  registerSiteArgs,
   type SiteCdPlan,
 } from "@/lib/site-cd";
 import {
@@ -141,6 +144,7 @@ function runRegisterSiteScript(args: {
   scriptPath: string;
   deployKeyPath: string;
   githubToken: string;
+  firstAdmin: string | null;
 }): Promise<{ ok: boolean; output: string }> {
   const script = args.scriptPath;
   const repoRoot = studioRepoRoot();
@@ -150,13 +154,12 @@ function runRegisterSiteScript(args: {
       "bash",
       [
         script,
-        args.slug,
-        "--repo",
-        args.repoFullName,
-        "--title",
-        args.title,
-        // CI owns builds. Dispatch only after registration, secret and env exist.
-        "--no-deploy",
+        ...registerSiteArgs({
+          slug: args.slug,
+          repoFullName: args.repoFullName,
+          title: args.title,
+          firstAdmin: args.firstAdmin,
+        }),
       ],
       {
         detached: true,
@@ -269,7 +272,18 @@ export async function registerProjectSiteCd(input: {
     };
   }
 
+  // The first admin of the new site is the person it is for, by their
+  // OrangeCat subject (bitbaum/fleet AGENTS.md, "The back office"). The script
+  // writes it only in the run that creates the site's env, so registering
+  // again changes nothing. No linked OrangeCat account: no first admin, and
+  // the site is registered all the same. The subject itself is never logged.
+  const firstAdmin = firstAdminSubject(await getOrangeCatSubject(input.userId).catch(() => null));
+  if (!firstAdmin) {
+    console.info(`[site-cd] ${plan.slug}: no OrangeCat identity to name as first admin; skipped`);
+  }
+
   const ran = await runRegisterSiteScript({
+    firstAdmin,
     slug: plan.slug,
     repoFullName: input.repoFullName,
     title: input.projectName,
