@@ -8,6 +8,8 @@ export type MapNode = {
   links?: { label: string; href: string }[];
   updatedAt: string;
   source: string;
+  role?: { label: string; description: string; order: number };
+  profile?: { nextStep?: string; doneWhen?: string; problem?: string; solution?: string };
   work?: { date: string; done: string; next: string; tests: string };
 };
 export type MapEdge = {
@@ -20,6 +22,11 @@ export type MapEdge = {
   detail?: string;
 };
 export type KnowledgeMap = {
+  programme?: {
+    available: boolean;
+    links?: { label: string; href: string }[];
+    tracks: { title: string; description: string; steps: { title: string; done: boolean }[] }[];
+  };
   version: 1;
   visibility: "private";
   generatedAt: string;
@@ -31,29 +38,6 @@ export type KnowledgeMap = {
 
 export function connections(map: KnowledgeMap, id: string): MapEdge[] {
   return map.edges.filter((edge) => edge.from === id || edge.to === id);
-}
-
-/** Stable focus + one hop: rendering stays bounded independently of graph size. */
-export function neighborhood(map: KnowledgeMap, id: string, limit = 12) {
-  const byId = new Map(map.nodes.map((node) => [node.id, node]));
-  const edges = connections(map, id);
-  const ids = [...new Set(edges.map((edge) => (edge.from === id ? edge.to : edge.from)))];
-  const nodes = ids.map((key) => byId.get(key)).filter((node): node is MapNode => !!node);
-  nodes.sort(
-    (a, b) =>
-      a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-  );
-  return { nodes: nodes.slice(0, limit), total: nodes.length, edges };
-}
-
-/** Deterministic two-column constellation. Native buttons carry the semantics. */
-export function constellation(nodes: readonly MapNode[]) {
-  return nodes.map((node, index) => {
-    const side = index % 2;
-    const count = Math.ceil((nodes.length - side) / 2);
-    const row = Math.floor(index / 2);
-    return { node, x: side ? 81 : 19, y: 16 + (count === 1 ? 34 : (row * 68) / (count - 1)) };
-  });
 }
 
 /** Deliberately narrow, reviewable brief; never serializes the database record. */
@@ -72,6 +56,12 @@ export function projectHandoff(map: KnowledgeMap, id: string): string {
     "",
     "## Purpose",
     node.description || "No purpose recorded yet.",
+    "",
+    "## Next action",
+    node.profile?.nextStep ||
+      node.work?.next ||
+      "Open the project and record its next observable step.",
+    ...(node.profile?.doneWhen ? [`Acceptance: ${node.profile.doneWhen}`] : []),
     "",
     "## Last recorded work",
     ...(node.work
@@ -97,6 +87,13 @@ export function projectHandoff(map: KnowledgeMap, id: string): string {
   }
   lines.push(
     "",
+    ...(map.programme?.links?.length
+      ? [
+          "## Programme and research",
+          ...map.programme.links.map((link) => `- ${link.label}: ${link.href}`),
+          "",
+        ]
+      : []),
     "## Continue safely",
     "Read the repository's AGENTS.md and current handoff. Inspect the working tree and verify the current state. A recorded connection grants no permission to read or change another project.",
   );

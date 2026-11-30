@@ -175,6 +175,7 @@ const nextConfig: NextConfig = {
     // `desktop/`. Nothing does. The "*" key applies the exclusion to
     // every route bundle.
     "*": [
+      "./ROADMAP.md",
       "./next.config.ts",
       "./desktop/**",
       // The v0.6 event bridge is its own Node service that runs on the box

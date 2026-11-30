@@ -1,3 +1,7 @@
+import { PILLARS } from "@/lib/register/map";
+import { parseGithubRepo } from "@/lib/github-repo-ref";
+import { GITHUB_REPO_OWNER } from "@/config/github-owner";
+import { PROJECT_ATTR } from "@/config/project-attrs";
 import { APP_URL } from "@/config/brand";
 import type { DevLogEntry } from "@/db/schema/user-projects";
 import { projectHeadline, projectTitle } from "@/lib/project-display";
@@ -27,6 +31,7 @@ export type MapInputs = {
     status: string | null;
     progress: number | null;
   })[];
+  attributes?: { userId: string; entityId: string; key: string; value: string }[];
   packages: {
     userId: string;
     projectId: string;
@@ -73,11 +78,41 @@ export function buildKnowledgeMap(
     const log = [...(project.devLog ?? [])]
       .reverse()
       .sort((a, b) => b.date.localeCompare(a.date))[0];
+    const profile = Object.fromEntries(
+      (input.attributes ?? [])
+        .filter((row) => row.userId === userId && row.entityId === entity?.id)
+        .map((row) => [row.key, row.value.trim()]),
+    );
+    const repo = parseGithubRepo(project.gitUrl);
+    const pillar =
+      repo?.owner.toLowerCase() === GITHUB_REPO_OWNER.toLowerCase()
+        ? PILLARS.find((item) => item.slug === repo.repo.toLowerCase())
+        : undefined;
+    const roleLabels: Record<string, string> = {
+      economic: "Economy & identity",
+      execution: "Work & agents",
+      governance: "Shared decisions",
+    };
     nodes.set(id, {
       id,
       kind: "project",
+      ...(pillar
+        ? {
+            role: {
+              label: roleLabels[pillar.layer] ?? pillar.layer,
+              description: pillar.role,
+              order: PILLARS.indexOf(pillar),
+            },
+          }
+        : {}),
+      profile: {
+        nextStep: profile[PROJECT_ATTR.NEXT_STEP],
+        doneWhen: profile[PROJECT_ATTR.DEFINITION_OF_DONE],
+        problem: profile[PROJECT_ATTR.PROBLEM],
+        solution: profile[PROJECT_ATTR.SOLUTION],
+      },
       name: projectTitle(entity ?? project),
-      description: projectHeadline(project.description) ?? "",
+      description: projectHeadline(profile[PROJECT_ATTR.MISSION] || project.description) ?? "",
       href: entity ? `${APP_URL}/projects/${entity.id}` : `${APP_URL}/projects`,
       links: [
         { label: "Repository", href: webLink(project.gitUrl) },

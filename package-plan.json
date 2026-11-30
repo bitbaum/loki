@@ -1,5 +1,5 @@
 {
-  "scope": "Start work in an idle project from its existing session composer, including Workbench. Dispatch policy, project ownership and builder routing remain in Loki's existing server paths. Authenticated Memory map: one scoped graph projection for people and agents, focused exploration and portable project handoffs.",
+  "scope": "Start work in an idle project from its existing session composer, including Workbench. Dispatch policy, project ownership and builder routing remain in Loki's existing server paths. Authenticated Memory map: one scoped graph projection for people and agents, focused exploration and portable project handoffs. Redesign correction: project-first ecosystem overview with plain-language relationships, canonical roadmap and research links; technical dependencies are secondary.",
   "blocks": {
     "chat": {
       "package": "@bitbaum/chatkit",

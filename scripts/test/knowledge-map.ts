@@ -1,12 +1,7 @@
 import { APP_URL } from "../../src/config/brand";
 import assert from "node:assert/strict";
 import { buildKnowledgeMap, type MapInputs } from "../../src/lib/knowledge-map/build";
-import {
-  connections,
-  constellation,
-  neighborhood,
-  projectHandoff,
-} from "../../src/lib/knowledge-map/model";
+import { connections, projectHandoff } from "../../src/lib/knowledge-map/model";
 import { mapConnectionFacts } from "../../src/lib/knowledge-map/facts";
 import { planRetrieval } from "../../src/lib/agent/plan";
 const at = new Date("2026-11-15T00:00:00Z");
@@ -189,14 +184,11 @@ assert.equal(
   "a foreign entity FK never becomes an open-project link",
 );
 const facts = mapConnectionFacts(map, "Alpha connections");
-assert.equal(facts.length, 3);
+assert.equal(facts.length, 4);
 assert(!JSON.stringify(facts).includes("Private contact"));
-assert(facts.slice(1).every((fact) => fact.fields.excerpt?.includes("not a permission grant")));
+assert(facts.slice(1, 3).every((fact) => fact.fields.excerpt?.includes("not a permission grant")));
 assert(planRetrieval("Show my knowledge map connections").sources.includes("projects"));
-assert.equal(neighborhood(map, "project:p", 1).nodes.length, 1);
-assert.equal(neighborhood(map, "project:p", 1).total, 3);
 assert.equal(connections(map, "package:@example/kit").length, 1);
-assert.deepEqual(constellation(map.nodes), constellation(map.nodes));
 const bounded = buildKnowledgeMap("alice", input, ["Older records omitted"], at);
 assert(projectHandoff(bounded, "project:p").includes("Older records omitted"));
 console.log(

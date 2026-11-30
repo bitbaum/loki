@@ -6,6 +6,16 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-11-15 — Understand the work, then continue it
+
+- **Memory starts with projects and their purpose.** {#connected-workspace}
+  Explore a project to see its next recorded action, acceptance criteria,
+  related projects and a portable agent brief. Shared code is explained as
+  reuse, with technical package details available separately.
+- **The reasoning and roadmap are part of the workspace.**
+  Read why it belongs in Loki, how the supplied research informs the work,
+  and which execution and evaluation improvements remain planned.
+
 ## 2026-11-15 — Say it instead of typing it
 
 - **You can dictate into the remaining forms.** {#dictation-everywhere}
