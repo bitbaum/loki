@@ -21,6 +21,12 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 - **You can dictate into the remaining forms.** {#dictation-everywhere}
   Goals, events, assignments, project notes and briefs, flags, prompts, the Ask
   Loki panel and the public brief forms now have the same microphone as the chat.
+- **The microphone in the project box, the project brief and the search
+  palette is the same one as in Loki's chat.** {#one-microphone} These three
+  places each had their own recorder. A failed recording was gone, and when the
+  browser could not record there was no fallback. They now use the shared fleet
+  microphone: a take that fails to transcribe can be sent again without saying
+  it twice, and when recording cannot work you are told why in plain words.
 
 ## 2026-11-13 — The feedback tab says what it is
 
