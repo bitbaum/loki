@@ -61,7 +61,7 @@ locale and no schema version** in the spec. Adopters (fleet
 fleet, loki, skif, substrata.
 
 **Camille is already a site-as-data in a repository costume.** Its whole site
-is `src/config/site-content.ts` plus one catch-all route
+is one `site-content.ts` config file in the camille-boulangerie repository plus one catch-all route
 (`src/app/[[...path]]/page.tsx`: masthead, page header, `SiteSections`,
 footer), a 70-line `globals.css` of its own token values, a `DemoBanner`,
 `noindex`, and the Loki widget. Everything specific to the bakery is data or
