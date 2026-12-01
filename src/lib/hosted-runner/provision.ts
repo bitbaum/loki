@@ -18,7 +18,7 @@ import {
 } from "@/db/queries/pending-commands";
 import { validateNewSiteRequest, type NewSiteRequest } from "@/lib/hosted-runner/new-site";
 import { validateRetireSiteRequest, type RetireSiteRequest } from "@/lib/hosted-runner/retire-site";
-import { createDataSite, isDataSiteKind } from "@/lib/sites/data-site";
+import { createDataSite, dataSitesEnabled, isDataSiteKind } from "@/lib/sites/data-site";
 
 export type ProvisionSiteResult =
   /** An app: a repository, a process and a deploy, queued (minutes). */
@@ -58,7 +58,7 @@ export async function requestNewSite(
   }
   const req = parsed.value;
   const baseDomain = opts.baseDomain ?? "orangecat.ch";
-  if (isDataSiteKind(req.kind)) {
+  if (isDataSiteKind(req.kind) && dataSitesEnabled()) {
     const made = await createDataSite(userId, { slug: req.slug, title: req.title }, { baseDomain });
     if (!made.ok) return made;
     return { ...made, mode: "data", request: req };

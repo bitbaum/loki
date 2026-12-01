@@ -2,7 +2,7 @@
 // Run: npx tsx scripts/test/sites-skeleton.ts
 import { checkSiteSpec } from "@/lib/sites/version";
 import { skeletonSpec } from "@/lib/sites/skeleton";
-import { DATA_SITE_KINDS, isDataSiteKind, previewUrl } from "@/lib/sites/kinds";
+import { DATA_SITE_KINDS, dataSitesEnabled, isDataSiteKind, previewUrl } from "@/lib/sites/kinds";
 
 let pass = 0;
 let fail = 0;
@@ -20,6 +20,9 @@ for (const k of ["client-app", "product", "infra", "library"] as const) {
 }
 ok(DATA_SITE_KINDS.length === 2, "exactly two data kinds");
 ok(previewUrl("abc") === "https://sites.orangecat.ch/abc", "preview url on the preview host");
+ok(!dataSitesEnabled({}), "rows are off until LOKI_DATA_SITES=1 (engine live first)");
+ok(!dataSitesEnabled({ LOKI_DATA_SITES: "true" }), "only the exact value 1 turns rows on");
+ok(dataSitesEnabled({ LOKI_DATA_SITES: " 1 " }), "LOKI_DATA_SITES=1 turns rows on");
 
 console.log(`sites-skeleton: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

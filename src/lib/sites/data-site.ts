@@ -21,7 +21,7 @@ import { checkSiteSlug } from "@/lib/sites/address";
 import { skeletonSpec } from "@/lib/sites/skeleton";
 import { previewUrl } from "@/lib/sites/kinds";
 
-export { DATA_SITE_KINDS, isDataSiteKind, previewUrl } from "@/lib/sites/kinds";
+export { DATA_SITE_KINDS, dataSitesEnabled, isDataSiteKind, previewUrl } from "@/lib/sites/kinds";
 
 export type CreateDataSiteResult =
   | { ok: true; siteId: string; projectId: string; previewUrl: string; host: string }
