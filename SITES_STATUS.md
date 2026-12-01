@@ -5,6 +5,32 @@ has been pushed**: this session ran under a GitHub freeze. Design:
 [ADR-0001](docs/architecture/adr/ADR-0001-the-sites-platform.md), merged into
 this branch from the unmerged `docs/sites-platform-adr`.
 
+## ⚠ Session 2 (2026-12-01): nothing re-verified, the box's disk is full
+
+The continuation session started at `25426c0b` (push URL still
+`no-push://github-freeze-2026-12-01-ask-G`) and **re-ran nothing**. The first
+`sites-local.sh up --engine ~/dev/sites` failed with `ENOSPC`. `df` shows
+`/home/ubuntu` (a 9p host mount, 150G) at **100%, 25M free**. Visible usage
+under `~` is about 30G (`~/.local/share` 8.2G, `~/.loki/worktrees` 5.1G,
+`~/dev` 14G); the other ~114G is outside what an agent's sandbox can see.
+Starting PGlite plus the engine's `next dev` (and `tsc`, tests, builds) writes
+tens to hundreds of MB to a disk that may share space with production, so they
+were not run. The "What works" section below is from **session 1** and was not
+repeated.
+
+**Needs G's yes / G's hands** (outside the sandbox):
+
+```bash
+df -h /home/ubuntu /opt /var
+sudo du -xsh /opt/* /var/* /home/* 2>/dev/null | sort -h | tail -15
+sudo journalctl --disk-usage
+```
+
+Then free space where the box's owner decides. Agents can't see `/opt`, and
+deleting caches they can see (`~/.cache`, `~/.local/share`) is not theirs to
+decide either. Once there are a few GB free, resume with the three commands
+under "Run it locally".
+
 ## What the branch holds
 
 | Piece | From | State |
@@ -19,7 +45,7 @@ this branch from the unmerged `docs/sites-platform-adr`.
 | Caddy without touching the global `ask` | this branch | `install-sites-caddy.sh --keep-ask [host …]`; a bare run no longer swaps the ask (that takes `--swap-ask`) |
 | Local harness | this branch | `scripts/dev/sites-local.sh` (PGlite-backed Postgres + engine) |
 
-## What works (verified locally, 2026-12-01)
+## What works (verified locally in session 1, 2026-12-01; not re-run in session 2)
 
 Run against a throwaway PGlite Postgres on 127.0.0.1 holding Loki's full
 schema (98 tables), with the bitbaum/sites engine (`a034e64`, read-only clone
