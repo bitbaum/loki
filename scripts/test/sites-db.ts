@@ -1,6 +1,6 @@
 /**
  * A data site is created as one site row plus its version 1, or not at all
- * (src/db/queries/sites.ts), against a real Postgres with migration 0140.
+ * (src/db/queries/sites.ts), against a real Postgres with migration 0141.
  *
  * Same rules as lane-and-reaper: TEST_DATABASE_URL, or DATABASE_URL in CI.
  */
@@ -22,6 +22,7 @@ async function main(): Promise<number> {
   const q = await import("@/db/queries/sites");
   const { createSite } = q;
   const { createDataSite } = await import("@/lib/sites/data-site");
+  const { SITEKIT_VERSION } = await import("@/lib/sites/version");
   const { parseAppsConf } = await import("@/lib/register/apps-conf");
 
   let passed = 0;
@@ -69,7 +70,7 @@ async function main(): Promise<number> {
     assert(r.site.publishedVersionId === null, "nothing is published yet");
     assert(r.site.previewVersionId === r.version.id, "preview points at version 1");
     assert(r.version.n === 1, `n ${r.version.n}`);
-    assert(r.version.sitekitVersion === "0.7.0", r.version.sitekitVersion);
+    assert(r.version.sitekitVersion === SITEKIT_VERSION, r.version.sitekitVersion);
     assert(r.version.createdBy === user, "created_by");
   });
 
@@ -171,6 +172,61 @@ async function main(): Promise<number> {
     );
     const none = await q.publishSiteVersion(siteId, 99);
     assert(!none.ok && none.reason === "no-such-version", JSON.stringify(none));
+  });
+
+  const theme = {
+    palette: {
+      surfacePage: "#ffffff",
+      surfaceRaised: "#f4f4f2",
+      fgPrimary: "#111111",
+      fgSecondary: "#333333",
+      fgTertiary: "#444444",
+      fgMuted: "#555555",
+      borderSubtle: "#dddddd",
+      borderStrong: "#888888",
+      accent: "#1a4d8f",
+      statusPositive: "#1b5e20",
+      statusWarning: "#7a4f00",
+      statusNegative: "#8b1a1a",
+    },
+    type: { heading: "fraunces", body: "inter" },
+  };
+  const versionRow = async (n: number) => {
+    const rows = await db.execute<{ spec: { chrome: { name: string } }; theme: unknown }>(
+      sql`SELECT spec, theme FROM site_versions WHERE site_id = ${siteId} AND n = ${n}`,
+    );
+    return rows[0]!;
+  };
+
+  await check("a new look keeps the words; new words keep the look; null resets it", async () => {
+    const v3 = await q.addSiteVersion({ siteId, theme, createdBy: user, note: "new look" });
+    assert(v3.ok && v3.version.n === 3, `v3: ${JSON.stringify(v3)}`);
+    const r3 = await versionRow(3);
+    assert(r3.spec.chrome.name === "Muster 2", `words carried: ${r3.spec.chrome.name}`);
+    assert(JSON.stringify(r3.theme).includes("#1a4d8f"), "the look was stored");
+    const edited = { ...spec, chrome: { ...spec.chrome, name: "Muster 4" } };
+    const v4 = await q.addSiteVersion({ siteId, spec: edited, createdBy: user });
+    assert(v4.ok && v4.version.n === 4, `v4: ${JSON.stringify(v4)}`);
+    const r4 = await versionRow(4);
+    assert(r4.spec.chrome.name === "Muster 4", "new words");
+    assert(JSON.stringify(r4.theme) === JSON.stringify(r3.theme), "the look carried over");
+    const v5 = await q.addSiteVersion({ siteId, theme: null, createdBy: user });
+    assert(v5.ok && v5.version.n === 5, `v5: ${JSON.stringify(v5)}`);
+    const r5 = await versionRow(5);
+    assert(r5.theme === null && r5.spec.chrome.name === "Muster 4", "reset look, kept words");
+  });
+
+  await check("an unreadable look and an empty edit are refused and write nothing", async () => {
+    const grey = { ...theme, palette: { ...theme.palette, fgPrimary: "#eeeeee" } };
+    const bad = await q.addSiteVersion({ siteId, theme: grey, createdBy: user });
+    assert(
+      !bad.ok && bad.reason === "spec" && bad.issues.some((i) => i.path.startsWith("theme")),
+      JSON.stringify(bad),
+    );
+    const empty = await q.addSiteVersion({ siteId, createdBy: user });
+    assert(!empty.ok && empty.reason === "spec", JSON.stringify(empty));
+    const vs = await q.listSiteVersions(siteId);
+    assert(vs[0]!.n === 5, `versions: ${vs.map((v) => v.n)}`);
   });
 
   await check("offline and back; a deleted site takes no new version", async () => {

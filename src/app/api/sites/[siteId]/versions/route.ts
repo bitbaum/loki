@@ -1,7 +1,9 @@
 /**
  * POST /api/sites/[siteId]/versions — a new working version.
  *
- * The spec is checked against sitekit; a refusal carries each field's path so
+ * `spec` changes the words, `theme` the look (`null` resets it to sitekit's
+ * default); either may be left out and carries over from the current preview.
+ * Both are checked against sitekit; a refusal carries each field's path so
  * the editor (a person or an agent) can fix exactly that field. The new
  * version becomes the preview. What the public sees does not change until
  * Publish.
@@ -13,10 +15,15 @@ import { addSiteVersion } from "@/db/queries/sites";
 import { previewUrl } from "@/lib/sites/data-site";
 import { requireSiteOwner } from "@/lib/sites/owner";
 
-const Body = z.object({
-  spec: z.unknown(),
-  note: z.string().trim().max(280).optional(),
-});
+const Body = z
+  .object({
+    spec: z.unknown().optional(),
+    theme: z.unknown().optional(),
+    note: z.string().trim().max(280).optional(),
+  })
+  .refine((b) => b.spec !== undefined || b.theme !== undefined, {
+    message: "send spec (the words), theme (the look), or both",
+  });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ siteId: string }> }) {
   const owned = await requireSiteOwner(params);
@@ -27,6 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ sit
   const added = await addSiteVersion({
     siteId: owned.site.id,
     spec: body.spec,
+    theme: body.theme,
     createdBy: owned.userId,
     note: body.note,
   });

@@ -22,7 +22,12 @@ import { isUniqueViolation } from "@/lib/api/route-helpers";
 import { readAppsConf, type HostedApp } from "@/lib/register/apps-conf";
 import { sitesBaseDomain } from "@/lib/site-cd";
 import { checkSiteSlug } from "@/lib/sites/address";
-import { SITEKIT_VERSION, checkSiteSpec, type SpecIssue } from "@/lib/sites/version";
+import {
+  SITEKIT_VERSION,
+  checkSiteSpec,
+  checkSiteTheme,
+  type SpecIssue,
+} from "@/lib/sites/version";
 import type { DataSiteSummary } from "@/lib/sites/summary";
 
 export type { DataSiteSummary };
@@ -148,13 +153,31 @@ export type AddVersionResult =
  */
 export async function addSiteVersion(input: {
   siteId: string;
-  spec: unknown;
+  /** The words. Left out: the current preview's words carry over (a look-only edit). */
+  spec?: unknown;
+  /** The look. Left out: carried over. `null`: back to sitekit's default look. */
+  theme?: unknown;
   createdBy: string | null;
   runId?: string | null;
   note?: string;
 }): Promise<AddVersionResult> {
-  const spec = checkSiteSpec(input.spec);
-  if (!spec.ok) return { ok: false, reason: "spec", issues: spec.issues };
+  if (input.spec === undefined && input.theme === undefined) {
+    return {
+      ok: false,
+      reason: "spec",
+      issues: [
+        { path: "", message: "a new version changes the words (spec), the look (theme), or both" },
+      ],
+    };
+  }
+  const specCheck = input.spec === undefined ? null : checkSiteSpec(input.spec);
+  if (specCheck && !specCheck.ok) return { ok: false, reason: "spec", issues: specCheck.issues };
+  const themeCheck = input.theme == null ? null : checkSiteTheme(input.theme);
+  if (themeCheck && !themeCheck.ok) {
+    return { ok: false, reason: "spec", issues: themeCheck.issues };
+  }
+  const newSpec = specCheck?.ok ? specCheck.spec : null;
+  const newTheme = themeCheck?.ok ? themeCheck.theme : null;
   return db.transaction(async (tx) => {
     // Lock the site row so two concurrent edits cannot both take n+1.
     const [site] = await tx
@@ -167,21 +190,28 @@ export async function addSiteVersion(input: {
       .select({ max: sql<number>`coalesce(max(${siteVersions.n}), 0)::int` })
       .from(siteVersions)
       .where(eq(siteVersions.siteId, input.siteId));
-    // The theme and settings carry over from the current preview: an edit to
-    // the words does not reset the look.
+    // Whatever this edit does not name carries over from the current preview:
+    // an edit to the words does not reset the look, and a new look keeps the words.
     const [prev] = await tx
-      .select({ theme: siteVersions.theme, settings: siteVersions.settings })
+      .select({
+        spec: siteVersions.spec,
+        theme: siteVersions.theme,
+        settings: siteVersions.settings,
+      })
       .from(siteVersions)
       .innerJoin(sites, eq(sites.previewVersionId, siteVersions.id))
       .where(eq(sites.id, input.siteId))
       .limit(1);
+    // A look-only edit needs words to keep; a site always has a preview, but
+    // refuse rather than write a version with no spec.
+    if (!newSpec && !prev) return { ok: false as const, reason: "gone" as const };
     const [version] = await tx
       .insert(siteVersions)
       .values({
         siteId: input.siteId,
         n: max + 1,
-        spec: spec.spec,
-        theme: prev?.theme ?? null,
+        spec: newSpec ?? prev.spec,
+        theme: input.theme === undefined ? (prev?.theme ?? null) : newTheme,
         settings: prev?.settings ?? {},
         sitekitVersion: SITEKIT_VERSION,
         note: input.note ?? null,

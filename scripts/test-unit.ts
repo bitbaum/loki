@@ -63,6 +63,8 @@ const SKIP: Record<string, string> = {
     "needs a real Postgres it may write to (TEST_DATABASE_URL, or CI) — runs in CI as `pnpm run test:db` after the migrate step",
   "sites-db.ts":
     "needs a real Postgres it may write to (TEST_DATABASE_URL, or CI) — runs in CI as `pnpm run test:db` after the migrate step",
+  "sites-engine-e2e.ts":
+    "needs a throwaway Postgres (TEST_DATABASE_URL) AND a running bitbaum/sites engine on it (SITES_ENGINE_URL) — pnpm run test:sites-e2e, see SITES_STATUS.md",
   // push-notifications.ts was here, excluded as "needs push/web-push env —
   // run manually". It never needed env: every check is a static file read. It
   // was failing because scripts/agent-hook-bridge.sh was deleted on 2026-06-11
