@@ -202,7 +202,7 @@ untouched. **Only names with no block of their own reach the engine.**
 1. `RESERVED_SITE_SLUGS` (infrastructure and impersonation labels, as today);
 2. every label in the `domains` column of `apps.conf` (heidi, solon, causius,
    diplodoctor, vita, aoz, …);
-3. the handcrafted hosts outside `apps.conf` (bridge, loki, fleetcrown,
+3. the handcrafted hosts outside `apps.conf` (bridge, loki, the retired product's redirect,
    orangecat, www, evig, revampit — the 4001–4004 services);
 4. names with their own DNS record elsewhere (`git` → Nuremberg).
 
