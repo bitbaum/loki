@@ -71,6 +71,7 @@ const GUARDS = [
   "entityAttrHandlers", // → requirePrivateApiAccess, in src/lib/api/entity-attrs.ts
   "ownerRequest", // → getWidgetTokenByToken + origin allowlist + owner pass, in src/lib/widget/owner-request.ts
   "studioOwnerCheck", // → getApiUserId + the studio owner only, in src/lib/register/studio-owner.ts
+  "requireSiteOwner", // → getSessionUserId + owns the site's project, in src/lib/sites/owner.ts
 ] as const;
 
 /**

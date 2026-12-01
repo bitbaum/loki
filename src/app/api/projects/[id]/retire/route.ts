@@ -22,6 +22,7 @@ import { readIdParam, readJsonBody } from "@/lib/api/route-helpers";
 import { getCommandById } from "@/db/queries/pending-commands";
 import { getProjectCore } from "@/db/queries/projects";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
+import { getSiteForProject, setSiteState } from "@/db/queries/sites";
 import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
 import { deprovisionGithubRepo, repoSlug, setGithubRepoVisibility } from "@/lib/github-provision";
 import { requestRetireSite } from "@/lib/hosted-runner/provision";
@@ -35,6 +36,18 @@ const Body = z.object({
   /** Without this it is a plan and nothing happens. */
   confirm: z.boolean().optional(),
 });
+
+/**
+ * What each retire mode means for a site that is a row: offline = not served,
+ * private = back to preview only (the preview address, never indexed),
+ * restore = published again, delete = released (versions are kept).
+ */
+const DATA_SITE_STATE = {
+  offline: "offline",
+  private: "preview",
+  restore: "published",
+  delete: "deleted",
+} as const;
 
 /**
  * Which site this project is. The live URL is authoritative when we have one —
@@ -63,6 +76,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const project = await getProjectCore(userId, idOrResp);
   if (!project) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const userProject = await getUserProjectByEntityId(userId, idOrResp).catch(() => null);
+
+  // A data site (ADR-0001 D5) has no unit, vhost or port to take down: its
+  // state IS its presence on the internet. Plan mode describes, confirm acts.
+  const dataSite = userProject ? await getSiteForProject(userProject.id) : null;
+  if (dataSite) {
+    const next = DATA_SITE_STATE[dataOrResp.mode];
+    if (next === "published" && !dataSite.publishedVersionId) {
+      return NextResponse.json({ error: "nothing has been published to restore" }, { status: 400 });
+    }
+    if (!dataOrResp.confirm) {
+      return NextResponse.json({
+        ok: true,
+        confirmed: false,
+        plan: [`site ${dataSite.slug}: ${dataSite.state} → ${next}`, "nothing on the box changes"],
+      });
+    }
+    const site = await setSiteState(dataSite.id, next);
+    return NextResponse.json({ ok: true, confirmed: true, state: site?.state ?? next });
+  }
 
   const mode = dataOrResp.mode;
   const repoAction = dataOrResp.repo ?? defaultRepoAction(mode);
