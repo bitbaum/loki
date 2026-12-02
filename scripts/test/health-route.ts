@@ -18,8 +18,36 @@ async function main() {
   const { getAIHealth, recordAIHealthFailure, resetAIHealth } =
     await import("../../src/lib/ai/health");
 
-  function get() {
-    return GET(new NextRequest("http://localhost/api/health"));
+  // The detail is for the control bearer; a stranger gets ok/status/app only.
+  const SECRET = "test-cron-secret";
+  process.env.CRON_SECRET = SECRET;
+  function get(authed = true) {
+    return GET(
+      new NextRequest("http://localhost/api/health", {
+        headers: authed ? { authorization: `Bearer ${SECRET}` } : {},
+      }),
+    );
+  }
+
+  // ── Signed out: a plain ok/status, no commit, no path, no detail ──────────
+  {
+    const res = await get(false);
+    const body = await res.json();
+    assert.deepEqual(
+      Object.keys(body).sort(),
+      ["app", "ok", "status"],
+      "the public health answer must be exactly ok, status and app",
+    );
+    assert.equal(body.status, body.ok ? "ok" : "degraded");
+    assert.equal(res.status, body.ok ? 200 : 503, "the status code still carries the verdict");
+    const text = JSON.stringify(body);
+    assert.ok(!/[0-9a-f]{40}/.test(text), "no commit hash in the public answer");
+    assert.ok(!text.includes("/"), "no filesystem path in the public answer");
+    const wrong = await GET(
+      new NextRequest("http://localhost/api/health", { headers: { authorization: "Bearer nope" } }),
+    );
+    assert.deepEqual(Object.keys(await wrong.json()).sort(), ["app", "ok", "status"]);
+    console.log("  ✓ public health is ok/status/app only");
   }
 
   resetAIHealth();
@@ -47,8 +75,8 @@ async function main() {
   );
 
   resetAIHealth();
-  console.log("  ✓ ai field is present and status-code-neutral");
-  console.log(`\n1 passed`);
+  console.log("  ✓ ai field is present and status-code-neutral (authed)");
+  console.log(`\n2 passed`);
 }
 
 main().catch((err) => {

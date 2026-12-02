@@ -15,8 +15,8 @@
  * deployed and checked live") skipped because checking took tooling nobody
  * had wired together. This wires it together. One command, three answers:
  *
- *   1. IS IT LIVE — /api/health reports the commit the box is running
- *      (scripts/record-build-ref.sh stamps it at build time). Compared with
+ *   1. IS IT LIVE — the release receipt (/.well-known/fleet-release.json)
+ *      reports the commit the box is running. Compared with
  *      the commit you shipped, never guessed from a timestamp.
  *   2. WHAT DOES IT LOOK LIKE — the real deployed page, phone first (390px,
  *      the width the operator reads on) and desktop, plus the one section
@@ -98,11 +98,30 @@ function expectedCommit(explicit) {
   }
 }
 
+/** The commit the running site serves, from its public release receipt. */
+async function readReceiptCommit() {
+  try {
+    const res = await fetch(`${BASE}/.well-known/fleet-release.json`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const body = await res.json().catch(() => null);
+    const commit = typeof body?.commit === "string" ? body.commit.trim().toLowerCase() : "";
+    return /^[0-9a-f]{40}$/.test(commit) ? commit : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Is the site up (/api/health), and which commit does it serve? The commit
+ * comes from the release receipt: /api/health names it only to a caller with
+ * the control bearer, which this script does not hold.
+ */
 async function readHealth() {
   try {
     const res = await fetch(`${BASE}/api/health`, { cache: "no-store" });
     const body = await res.json().catch(() => null);
-    return { status: res.status, commit: body?.commit ?? null, app: body?.app ?? null };
+    const commit = (await readReceiptCommit()) ?? body?.commit ?? null;
+    return { status: res.status, commit, app: body?.app ?? null };
   } catch (err) {
     return { status: 0, commit: null, app: null, error: String(err?.message ?? err) };
   }
@@ -244,7 +263,7 @@ function renderReport({ args, live, shots, token, outDir }) {
     );
   } else if (live.state === "unknown") {
     lines.push(
-      `**Deployed:** cannot tell — ${BASE} reports no build commit (dev server, or a build without .build-ref).`,
+      `**Deployed:** cannot tell — ${BASE} reports no build commit (dev server, or a build without a release receipt).`,
     );
   } else {
     lines.push(
