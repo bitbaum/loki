@@ -7574,6 +7574,14 @@
   .ui-term-updating {
     @apply pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-pulse bg-text-muted;
   }
+  /* Claude Code compacted the conversation: its summary is a quiet centred
+     line that opens on demand, never a wall in the person's own bubble. */
+  .ui-claude-compaction {
+    @apply flex flex-col;
+  }
+  .ui-claude-compaction-summary {
+    @apply flex min-h-11 cursor-pointer list-none items-center justify-center gap-1.5 text-xs text-text-muted [&::-webkit-details-marker]:hidden;
+  }
   /* Claude Code's own answer to a model or effort change, in the
      conversation where it happened: a quiet centred line, not a message. */
   .ui-claude-setting {

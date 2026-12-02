@@ -135,3 +135,23 @@ console.log(
   assert.deepEqual(splitDiagnostics(only), { text: only, details: null }, "nothing else: keep it");
 }
 console.log("✓ a feedback note folds its technical details away");
+
+{
+  // An idle session whose newest log line is Claude Code's compaction
+  // summary is the person's turn, not a stalled one (live, 2026-12-01).
+  const answered: TranscriptItem = {
+    id: "a",
+    at: new Date(now - 30 * 60_000).toISOString(),
+    kind: "assistant",
+    text: "All done.",
+  };
+  const summary: TranscriptItem = {
+    id: "c",
+    at: new Date(now - 25 * 60_000).toISOString(),
+    kind: "user",
+    text: "This session is being continued from a previous conversation that ran out of context.",
+  };
+  const after = transcriptActivity([answered, summary], now, true, "Claude");
+  assert.equal(after.working, false, "a compaction summary is not a turn in progress");
+  assert.equal(after.quiet, false, "…so it never reads as no recent update");
+}

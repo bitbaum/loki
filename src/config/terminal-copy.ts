@@ -18,6 +18,8 @@ export const TERMINAL_CHAT_COPY = {
   yourTurn: "Done. Waiting for your reply",
   reconnecting: "Reconnecting to the session…",
   stopped: "Stopped",
+  /** Claude Code compacted the conversation: its summary, folded to a line. */
+  compacted: "Earlier conversation summarised",
 } as const;
 
 /**

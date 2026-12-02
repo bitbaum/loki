@@ -24,7 +24,7 @@ import {
 import { useAiNextSteps } from "@/hooks/use-ai-next-steps";
 import { useStableSteps } from "@/hooks/use-stable-steps";
 import { runAction, screenActions } from "@/lib/terminal-commands";
-import { LOKI_SENT_COPY } from "@/config/terminal-copy";
+import { LOKI_SENT_COPY, TERMINAL_CHAT_COPY } from "@/config/terminal-copy";
 import { SessionComposer } from "./SessionComposer";
 import { ReplySteps } from "./SuggestionChips";
 import { SessionInfo, sessionInfoFrom } from "./SessionInfo";
@@ -315,6 +315,19 @@ function blockKey(block: TranscriptBlock): string {
 
 function Block({ block }: { block: TranscriptBlock }) {
   if (block.type === "tools") return <ToolRun tools={block.items} />;
+  if (block.type === "compaction")
+    return (
+      <details className="ui-claude-compaction group/compaction">
+        <summary className="ui-claude-compaction-summary">
+          <ChevronRight
+            className="h-3.5 w-3.5 shrink-0 transition-transform group-open/compaction:rotate-90"
+            aria-hidden
+          />
+          {TERMINAL_CHAT_COPY.compacted}
+        </summary>
+        <pre className="ui-claude-tool-result">{block.item.text}</pre>
+      </details>
+    );
   if (block.type === "setting")
     return (
       <p className={block.item.value ? "ui-claude-setting" : "ui-claude-setting ui-error"}>
