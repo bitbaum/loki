@@ -1,0 +1,18 @@
+{
+  "reason": "QUARANTINED (no Chromium in sandbox)",
+  "note": "Agent sandboxes cannot launch Chromium. Exactly these files are skipped by `pnpm run test:unit` off CI; CI (CI=true) runs every one of them. Remove this list when the redesign lane makes headless Chromium work in lanes. Do not add files without an owner decision.",
+  "files": [
+    "client-seat-browser.ts",
+    "inspection-takeover-browser.ts",
+    "inspection-worker-browser.ts",
+    "inspection-workspace-browser.ts",
+    "instant-preview-browser.ts",
+    "mobile-flow-browser.ts",
+    "project-workspace-browser.ts",
+    "terminal-clean-browser.ts",
+    "terminal-idle-browser.ts",
+    "terminal-tabs-browser.ts",
+    "widget-browse-voice-browser.ts",
+    "widget-walk-read-browser.ts"
+  ]
+}
