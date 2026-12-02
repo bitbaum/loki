@@ -26,7 +26,7 @@ work is never public. Link a project and record consent there.
 | Surface | How |
 |---|---|
 | `/api/fleet/map` (bitbaum.orangecat.ch, the OrangeCat Cat, substrata) | `buildFleetRegister` defaults to `audience: "public"` and drops unconsented client work. Consented entries carry `client: { consentedAt }`; our own carry `client: null` |
-| `/api/fleet/register`, `/fleet`, the public widget chat, the knowledge index's public half | same register, public audience |
+| `/fleet`, the signed-out `/api/fleet/register`, the public widget chat, the knowledge index's public half | same register, public audience. `/fleet` and the signed-out API share one loader (`src/lib/register/load-fleet-page.ts`): listed rows only, `/fleet`'s fields only, no description. The owner's full register needs the owner's session or token, or the control bearer |
 | `/u/<owner>`, `/fleet` listing, landing showcase | `withoutPrivateClientWork` (`src/lib/register/portfolio.ts`) on the projects-table queries |
 | Footer `FLEET_SITES` | generated from `apps.conf`, static, cannot read consent, so it lists our own products only |
 | Operator views (`FleetRegisterNote`, owner-only reindex) | `audience: "operator"`: everything |
