@@ -14,9 +14,16 @@ export const TERMINAL_CHAT_COPY = {
   working: (agent: string) => `${agent} is working`,
   /** Mid-turn, but nothing new for a while. */
   quiet: "No recent update from the agent",
-  /** The agent answered and nothing is running: it is the person's turn. */
-  yourTurn: "Done. Waiting for your reply",
+  /** The agent answered and nothing is running: it is the person's turn.
+   *  Not "Done": Done is the run-status SSOT's word for a change that is
+   *  merged, deployed and live, which a finished turn does not prove. */
+  yourTurn: "Your turn — reply below",
+  /** The agent's answer ends by asking the person something (Needs you). */
+  asking: (agent: string) => `${agent} is asking you — reply below`,
   reconnecting: "Reconnecting to the session…",
+  /** The conversation on screen is the last one received; a fresh one is on
+   *  its way. Said beside the state, never instead of it. */
+  catchingUp: "reconnecting",
   stopped: "Stopped",
   /** Claude Code compacted the conversation: its summary, folded to a line. */
   compacted: "Earlier conversation summarised",
@@ -47,3 +54,8 @@ export const AGENT_SWITCH_COPY = {
 export const RUNS_ON_COPY = {
   machineOffline: "Offline: open Fleet Runner on it",
 } as const;
+
+/** The session list's request failed or timed out and nothing is kept from
+ *  an earlier visit: said instead of "nothing is running", which it does not
+ *  know (lib/terminal-tabs-fallback). */
+export const TERMINAL_LIST_RETRYING = "The server is slow to answer — trying again…";

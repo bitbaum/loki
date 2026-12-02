@@ -2,6 +2,7 @@
 import { extractOperatorTask, isOperatorEnvelope, stripAutopilotPreamble } from "./activity-status";
 import { lastConversationItem, type TranscriptItem } from "./claude-transcript";
 import { TERMINAL_CHAT_COPY } from "@/config/terminal-copy";
+import type { SessionCanonicalState } from "./session-primary-action";
 
 export function isTranscriptInterruption(text: string): boolean {
   return /^\[Request interrupted by user(?: for tool use)?\]\s*$/i.test(text.trim());
@@ -107,4 +108,46 @@ export function toolWasInterrupted(tool: Extract<TranscriptItem, { kind: "tool" 
     tool.status === "error" &&
     /Request interrupted by user|tool use (?:was )?rejected/i.test(tool.result ?? "")
   );
+}
+
+/**
+ * The line over the conversation's box, from the session's canonical state
+ * (lib/session-primary-action) — the same value the header, the terminal's
+ * status row and the primary button read, so Chat can never say "Claude is
+ * working" while the terminal says something else (owner, 2026-12-02).
+ *
+ * A dropped connection no longer replaces the line: the conversation on
+ * screen is the last one received, the state keeps its word, and
+ * `reconnecting` adds a quiet note beside it. "Reconnecting to the session…"
+ * is said alone only when there is nothing else to say.
+ */
+export function sessionLiveLine(input: {
+  state: SessionCanonicalState;
+  /** transcriptActivity's reading, for the details only the log knows. */
+  activity: { label: string | null; quiet: boolean };
+  connected: boolean;
+  /** The newest conversation item's kind, if any. */
+  lastKind: TranscriptItem["kind"] | null;
+  agentLabel: string;
+}): { label: string | null; spinner: boolean; reconnecting: boolean } {
+  const { state, activity, connected, lastKind, agentLabel } = input;
+  const reconnecting = !connected;
+  const quiet = connected && activity.quiet;
+  if (state === "working")
+    return {
+      label: quiet ? TERMINAL_CHAT_COPY.quiet : TERMINAL_CHAT_COPY.working(agentLabel),
+      spinner: !quiet,
+      reconnecting,
+    };
+  if (activity.label === TERMINAL_CHAT_COPY.stopped)
+    return { label: TERMINAL_CHAT_COPY.stopped, spinner: false, reconnecting };
+  if (state === "needs_you")
+    return { label: TERMINAL_CHAT_COPY.asking(agentLabel), spinner: false, reconnecting };
+  if (lastKind === "assistant")
+    return { label: TERMINAL_CHAT_COPY.yourTurn, spinner: false, reconnecting };
+  return {
+    label: reconnecting ? TERMINAL_CHAT_COPY.reconnecting : null,
+    spinner: false,
+    reconnecting: false,
+  };
 }

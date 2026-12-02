@@ -88,9 +88,36 @@ const read = (f: string) => readFileSync(join(process.cwd(), "src/components/ter
   // SessionComposer, and nothing makes a person pick Type, Prompt or Voice.
   const surface = read("TerminalSurface.tsx");
   const chat = read("ClaudeChatView.tsx");
-  ok(surface.includes("<SessionComposer"), "the terminal view writes through the session box");
-  ok(chat.includes("<SessionComposer"), "the conversation view writes through the same box");
-  ok(!/<Composer\b/.test(chat), "the conversation view has no message box of its own");
+  // One INSTANCE, not one component used twice: the page renders the box
+  // once, under every view, so a draft survives Chat ↔ Terminal and the box
+  // cannot differ between them (live, 2026-12-01: "Queue a message" + Stop
+  // in Chat, "Message Claude" + Send in Terminal, for one session).
+  ok(
+    (surface.match(/<SessionDock\b/g) ?? []).length === 1 &&
+      !surface.includes("<SessionComposer") &&
+      (read("use-session-reading.tsx").match(/<SessionComposer\b/g) ?? []).length === 1,
+    "the page renders exactly one session box",
+  );
+  ok(
+    !/<SessionComposer\b|<Composer\b/.test(chat),
+    "the conversation view has no message box of its own",
+  );
+  ok(
+    !read("session-layout.tsx").includes("SessionComposer"),
+    "the browser view has no box of its own",
+  );
+  ok(
+    /<SessionDock[\s\S]*?view=\{pane\}/.test(surface) &&
+      /<TerminalMobileDock[\s\S]*?view=\{view\}/.test(read("use-session-reading.tsx")),
+    "the box's dock stays mounted across the views",
+  );
+  ok(
+    read("use-session-reading.tsx").includes("state={reading.state}") &&
+      surface.includes("sessionState={reading.state}") &&
+      read("TerminalMobileHeader.tsx").includes("sessionState") &&
+      read("TerminalModeBar.tsx").includes("sessionStateWord"),
+    "the button, the phone header and the desktop toolbar read one canonical state",
+  );
   for (const f of [
     "TerminalSurface.tsx",
     "TerminalMobileDock.tsx",
@@ -104,7 +131,9 @@ const read = (f: string) => readFileSync(join(process.cwd(), "src/components/ter
     "Loki's panel only asks; words for the agent go in the box",
   );
   ok(
-    surface.includes("suggestions={keysOpen ? [] : screenNext.steps.slice(0, 2)}"),
+    read("use-session-reading.tsx").includes(
+      "suggestions={terminal && !keysOpen ? screenNext.steps.slice(0, 2) : []}",
+    ),
     "keys open: the next-step row steps aside so the terminal keeps its lines",
   );
   const box = read("SessionComposer.tsx");

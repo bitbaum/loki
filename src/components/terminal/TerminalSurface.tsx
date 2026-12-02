@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, MonitorSmartphone } from "lucide-react";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
-import { AGENT_SWITCH_COPY } from "@/config/terminal-copy";
+import { AGENT_SWITCH_COPY, TERMINAL_LIST_RETRYING } from "@/config/terminal-copy";
 import { deriveExecutorHonestyLabel } from "@/lib/executor-honesty";
 import { useFetch } from "@/hooks/use-fetch";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
@@ -28,7 +28,6 @@ import type { TerminalContext } from "@/app/api/terminal/context/route";
 import { TerminalView } from "./TerminalView";
 import { TerminalLokiSheet, useTerminalExplain } from "./TerminalExplain";
 import { TerminalSessionBar, TerminalSourceBar } from "./TerminalModeBar";
-import { SessionComposer } from "./SessionComposer";
 import { TerminalIdleSession } from "./TerminalIdleSession";
 import { idleProjectFor, resolveProjectToTab } from "@/lib/terminal-project-selection";
 import { TerminalNewSessionSheet } from "./TerminalNewSessionSheet";
@@ -41,7 +40,6 @@ import { TerminalMobileHeader, type TerminalLiveState } from "./TerminalMobileHe
 import { TerminalSessionSheet } from "./TerminalSessionSheet";
 import { TerminalMoreSheet } from "./TerminalMoreSheet";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
-import { TerminalMobileDock } from "./TerminalMobileDock";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
 import { buildStripTabs, agentName } from "./terminal-strip-tabs";
 import { SESSION_STATUS_WORDS } from "@/lib/terminal-session-status";
@@ -57,6 +55,8 @@ import {
 } from "./PlainShell";
 import { isShellTab } from "@/lib/shell-session";
 import { ClaudeChatView } from "./ClaudeChatView";
+import { SessionDock, useSessionReading } from "./use-session-reading";
+import { sessionStateWord } from "@/lib/session-primary-action";
 import { TerminalOfflineActions } from "./TerminalOfflineActions";
 import { cloudBuilderState } from "@/lib/builder-way-forward";
 import type { BuilderPresenceSnapshot } from "@/hooks/use-builder-presence";
@@ -67,7 +67,7 @@ import { useScreenSuggestions } from "./use-screen-suggestions";
 import { TerminalActions } from "./TerminalActions";
 import { useTerminalTabs } from "./use-terminal-tabs";
 import { useSessionAgent } from "./use-session-agent";
-import { BrowserBeside, BrowserSessionBox, sessionLayout } from "./session-layout";
+import { BrowserBeside, sessionLayout } from "./session-layout";
 import { ScreenPane } from "@/components/screen/ScreenPane";
 import { TerminalNothingOpen } from "./TerminalNothingOpen";
 import { useTerminalTabActions } from "./use-terminal-tab-actions";
@@ -249,7 +249,9 @@ function resumeProjects<T extends { name: string }>(all: T[], only: string | nul
   return only ? all.filter((p) => p.name === only) : all;
 }
 
-/** The builder picker, from md up (a phone picks in its sheet). */
+/** The builder picker, from md up (a phone picks in its sheet). With a
+ *  session open it sits at the end of the session's toolbar instead of on a
+ *  row of its own above the strip. */
 function SourceBar(props: React.ComponentProps<typeof TerminalSourceBar>) {
   return (
     <div className="hidden md:block">
@@ -390,7 +392,7 @@ export function TerminalSurface({
 
   const channel = channelFor(source);
   const copy = COPY[source === "machine" ? "machine" : "cloud"];
-  const { tabs, loading, gatedMessage, offline, presence } =
+  const { tabs, loading, unreachable, gatedMessage, offline, presence } =
     source === primarySource ? primaryTabs : otherSourceTabs;
 
   // Use context for the active source
@@ -546,6 +548,17 @@ export function TerminalSurface({
     [tabs, activeTab, context, ta.aliases, ta.layout, news.statuses],
   );
 
+  // ONE reading of the attached session for every view (use-session-reading).
+  const reading = useSessionReading({
+    tab: activeTab,
+    agent: activeAgentId,
+    pane,
+    channel,
+    readScreenRef,
+    stream: activeTab ? (news.statuses[activeTab] ?? null) : null,
+    onKey: sendReported,
+  });
+
   // Where the sessions run, in the words the session sheet uses ("Cloud",
   // "Your computer") — never "Cloud builder" on a person's screen.
   const sourceLabel = TERMINAL_SOURCES.find((s) => s.id === source)?.label ?? "Cloud";
@@ -583,7 +596,7 @@ export function TerminalSurface({
       title={headerTitle}
       agent={headerAgent}
       state={headerState}
-      status={activeStrip?.status ?? null}
+      sessionState={reading.state}
       builder={source === "shell" ? null : sourceLabel}
       sessionCount={source === "shell" ? 0 : stripTabs.length}
       backHref={fleetSurfaceHref("control", projectKey ?? fleetProject)}
@@ -729,10 +742,10 @@ export function TerminalSurface({
         />
       );
     }
-    if (loading && tabs.length === 0) {
+    if ((loading || unreachable) && tabs.length === 0) {
       return (
-        <div className="flex items-center gap-2 p-6 text-sm text-text-muted">
-          <Loader2 className="ui-spinner" /> {copy.loading}
+        <div className="flex items-center gap-2 p-6 text-sm text-text-muted" role="status">
+          <Loader2 className="ui-spinner" /> {unreachable ? TERMINAL_LIST_RETRYING : copy.loading}
         </div>
       );
     }
@@ -794,13 +807,13 @@ export function TerminalSurface({
         <ClaudeChatView
           key={`chat:${channel}:${activeTab}`}
           tab={activeTab}
-          channel={channel}
+          transcript={reading.transcript}
           onLive={setLiveState}
           onKey={sendReported}
           onShowTerminal={termView.showTerminal}
-          onExplain={projectKey ? explainer.ask : undefined}
-          draft={sessionDraft}
-          project={projectKey}
+          onPick={reading.send}
+          follow={reading.follow}
+          state={reading.state}
           onUnavailable={() =>
             setNoTranscript((prev) => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)))
           }
@@ -827,6 +840,7 @@ export function TerminalSurface({
         actions={paneActions}
         readScreenRef={readScreenRef}
         onShowChat={chatAvailable ? () => termView.setView("chat") : undefined}
+        sessionWord={sessionStateWord(reading.state)}
       />
     );
   };
@@ -843,7 +857,7 @@ export function TerminalSurface({
   };
   return (
     <div className="flex h-full min-h-0 flex-col gap-2" style={rootStyle}>
-      {!quiet && sourceBar}
+      {!quiet && (!activeTab || isShell) && sourceBar}
       {/* With nothing open the app's own top bar names the page, and the
           list below is the way in: a second header saying "Cloud runner ·
           4 sessions" over it was a second title (owner, 2026-10-21). */}
@@ -879,6 +893,8 @@ export function TerminalSurface({
             onViewChange={canSwitchView ? termView.setView : undefined}
             viewOptions={switchViews}
             agentSwitch={!quiet}
+            sessionState={reading.state}
+            where={quiet ? undefined : { source, onSourceChange: setSource, sources, honesty }}
           />
         </div>
       )}
@@ -899,40 +915,24 @@ export function TerminalSurface({
       </div>
 
       {activeTab && pane === "terminal" && !isShell && (
-        <TerminalActions readScreenRef={readScreenRef} agent={activeAgentId} onKey={sendKey} />
+        <TerminalActions actions={reading.screenActs} onKey={sendKey} />
       )}
 
       {isShell && !shellLocked && (
         <ShellKeys onKey={sendKey} open={keysOpen} onOpenChange={setKeysOpen} />
       )}
-      {/* ONE box for the agent, at every width — the same SessionComposer the
-          conversation view shows. Microphone, screenshots and the prompt
-          library are in it; "What's going on?" is the first chip above it;
-          the keys a phone lacks are one button in its tool row. */}
-      {activeTab && pane === "browser" && <BrowserSessionBox tab={activeTab} {...sessionBox} />}
-      {activeTab && pane === "terminal" && !isShell && (
-        <TerminalMobileDock
+      {activeTab && !isShell && (
+        <SessionDock
+          view={pane}
+          reading={reading}
+          box={{ tab: activeTab, ...sessionBox }}
+          screenNext={screenNext}
+          onExplain={projectKey ? explainer.ask : undefined}
           onKey={sendKey}
           keysOpen={keysOpen}
           onKeysOpenChange={setKeysOpen}
           immersive={immersive}
-          session={{ tab: activeTab, channel, agent: activeAgentId, onKey: sendReported }}
-          box={(tools) => (
-            <SessionComposer
-              tab={activeTab}
-              {...sessionBox}
-              // Keys open is a person driving the screen: the next-step row
-              // steps aside so the terminal keeps its lines (it was three
-              // rows tall under the deck, the chips and the box).
-              // At most two, so the row stays one line above the box.
-              suggestions={keysOpen ? [] : screenNext.steps.slice(0, 2)}
-              offerFeedback={!keysOpen && screenNext.asksForFeedback}
-              onExplain={projectKey && !keysOpen ? explainer.ask : undefined}
-              density={immersive ? "compact" : "comfortable"}
-              tools={tools}
-              onOpenKeys={() => setKeysOpen(true)}
-            />
-          )}
+          onShowTerminal={termView.showTerminal}
         />
       )}
 

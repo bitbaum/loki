@@ -108,8 +108,17 @@ const buffer = (rows: string[]): ScreenBuffer => ({
   eq(
     read("src/components/terminal/TerminalSurface.tsx").match(/readScreenRef=\{readScreenRef\}/g)
       ?.length,
-    3,
-    "the screen reader reaches the view, the rail and the strip of things to type",
+    2,
+    "the screen reader reaches the view and the rail",
+  );
+  // The strip of things to type is read once, by the page, which also turns
+  // the primary button into Reply while the screen asks.
+  eq(
+    read("src/components/terminal/use-session-reading.tsx").includes(
+      "useScreenActions(readScreenRef, agent)",
+    ),
+    true,
+    "the page reads what the screen needs typed, once",
   );
   eq(
     read("src/components/terminal/TerminalView.tsx").includes(

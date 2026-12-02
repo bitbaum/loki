@@ -74,7 +74,11 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
   // row and Keys on the terminal's corner — never a bar of modes to choose
   // between before saying anything.
   const dock = read("src/components/terminal/TerminalMobileDock.tsx");
-  ok(dock.includes("{box(<TerminalSessionInfo"), "the dock shows the session box");
+  ok(dock.includes("{box(tools)}"), "the dock shows the session box, the model chip in its row");
+  ok(
+    !read("src/components/terminal/SessionInfo.tsx").includes("useClaudeTranscript"),
+    "the chip reads the page's one conversation stream, not one of its own",
+  );
   ok(
     !/Type|Prompt|TerminalInputSwitch/.test(dock.replace(/\/\*[\s\S]*?\*\//g, "")),
     "no Type / Prompt switch",

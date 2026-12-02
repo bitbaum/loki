@@ -1,6 +1,13 @@
 "use client";
 
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
+import {
+  parseKeptList,
+  SESSION_LIST_TIMEOUT_MS,
+  sessionList,
+  sessionListKey,
+} from "@/lib/terminal-tabs-fallback";
 
 import { usePoll } from "@/hooks/use-poll";
 import { useBuilderPresence, type BuilderPresenceSnapshot } from "@/hooks/use-builder-presence";
@@ -9,6 +16,9 @@ import type { BuilderChannel } from "@/lib/event-stream-types";
 export type TerminalTabsState = {
   tabs: string[];
   loading: boolean;
+  /** No answer yet, none kept, and the last try failed: the page says it is
+   *  retrying rather than that nothing is running. */
+  unreachable: boolean;
   /** Set when the account may not use this builder at all. */
   gatedMessage: string | null;
   /** True when this builder is allowed but not currently connected. */
@@ -30,12 +40,32 @@ export type TerminalTabsState = {
  * a working fleet look broken.
  */
 export function useTerminalTabs(channel: BuilderChannel): TerminalTabsState {
-  const { data, loading } = usePoll<{
+  const { data, loading, error } = usePoll<{
     tabs: string[];
     unavailable?: { code: string; message: string };
-  }>(`/api/control/open-tabs?channel=${channel}`, 5000);
+  }>(`/api/control/open-tabs?channel=${channel}`, 5000, { timeoutMs: SESSION_LIST_TIMEOUT_MS });
   const presence = useBuilderPresence();
-  const tabs = data?.tabs ?? [];
+  // The list this browser tab last received, shown while the server is slow
+  // (lib/terminal-tabs-fallback). Read through useSyncExternalStore so the
+  // server render (nothing kept) and the first client render agree.
+  const key = sessionListKey(channel);
+  const keptRaw = useSyncExternalStore(
+    noSubscribe,
+    () => readKept(key),
+    () => null,
+  );
+  const kept = useMemo(() => parseKeptList(keptRaw), [keptRaw]);
+  const liveTabs = data?.tabs ?? null;
+  useEffect(() => {
+    if (!liveTabs) return;
+    try {
+      window.sessionStorage.setItem(key, JSON.stringify(liveTabs));
+    } catch {
+      /* full or unavailable: the page still has the live list */
+    }
+  }, [key, liveTabs]);
+  const list = sessionList({ live: liveTabs, cached: kept, loading, error: Boolean(error) });
+  const tabs = list.tabs;
   const connected =
     channel === "cloud" ? presence.builderPresence?.cloud : presence.builderPresence?.local;
   // Presence unknown (still loading) is not offline — claiming "Cloud builder
@@ -53,9 +83,20 @@ export function useTerminalTabs(channel: BuilderChannel): TerminalTabsState {
 
   return {
     tabs,
-    loading,
+    loading: list.loading,
+    unreachable: list.unreachable,
     gatedMessage,
     offline,
     presence,
   };
+}
+
+const noSubscribe = () => () => {};
+
+function readKept(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }

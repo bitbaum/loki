@@ -4,33 +4,32 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ChevronRight, Loader2, MessageCircle, TerminalSquare } from "lucide-react";
 import { AnswerActions } from "@/components/loki/AnswerActions";
 import { MarkdownText } from "@/components/ui/markdown-text";
-import { useClaudeTranscript } from "@/hooks/use-claude-transcript";
+import type { ClaudeTranscriptState } from "@/hooks/use-claude-transcript";
 import {
   describeToolRun,
   describeToolStep,
   groupTranscript,
+  isCompactionSummary,
   lastConversationItem,
   turnElapsedLabel,
   type TranscriptBlock,
   type TranscriptItem,
 } from "@/lib/claude-transcript";
-import type { BuilderChannel } from "@/lib/constants/statuses";
-import {
-  asksForFeedback,
-  limitSteps,
-  stepLabel,
-  suggestFromReply,
-} from "@/lib/terminal-suggestions";
+import { limitSteps, stepLabel, suggestFromReply } from "@/lib/terminal-suggestions";
 import { useAiNextSteps } from "@/hooks/use-ai-next-steps";
 import { useStableSteps } from "@/hooks/use-stable-steps";
 import { runAction, screenActions } from "@/lib/terminal-commands";
+import {
+  replyAsks,
+  sessionCanonicalState,
+  type SessionCanonicalState,
+} from "@/lib/session-primary-action";
 import { LOKI_SENT_COPY, TERMINAL_CHAT_COPY } from "@/config/terminal-copy";
-import { SessionComposer } from "./SessionComposer";
 import { ReplySteps } from "./SuggestionChips";
-import { SessionInfo, sessionInfoFrom } from "./SessionInfo";
 import {
   dispatchMessageDisplay,
   isTranscriptInterruption,
+  sessionLiveLine,
   transcriptActivity,
   toolWasInterrupted,
 } from "@/lib/terminal-conversation";
@@ -42,59 +41,103 @@ const FOLLOW_THRESHOLD_PX = 120;
 type ToolItem = Extract<TranscriptItem, { kind: "tool" }>;
 
 /**
+ * What the conversation says about the turn — read once from the log, by the
+ * view that draws it AND by the page's one primary button, so "Claude is
+ * working" over the thread and Stop in the box can never disagree.
+ */
+export function useConversationTurn(transcript: ClaudeTranscriptState, agentLabel = "Claude") {
+  const { items, connected } = transcript;
+  const last = lastConversationItem(items);
+  const now = useSecondTick(last?.kind === "user" || last?.kind === "tool");
+  const activity = transcriptActivity(items, now, connected, agentLabel);
+  const reply = last?.kind === "assistant" ? last.text : null;
+  // How long this turn has been going, from your last message — the Claude
+  // app's "✳ 13 s". A run with no clock reads the same at second 2 and
+  // minute 20, which is how a stuck turn hides.
+  const turnStart = activity.working
+    ? ([...items].reverse().find((i) => i.kind === "user" && !isCompactionSummary(i))?.at ?? null)
+    : null;
+  return {
+    ...activity,
+    last,
+    reply,
+    elapsed: turnElapsedLabel(turnStart, now),
+    /** The answer ends by asking the person something (Reply, not Send). */
+    asking: !activity.working && replyAsks(reply),
+  };
+}
+
+/**
  * The live Claude Code session as a conversation — the same session the
  * terminal view shows, read from Claude Code's own log instead of its screen.
  *
  * Built to be the place you work all day from a phone: your messages as
  * bubbles, Claude's answers as readable text, every run of tool calls folded
  * into one tappable line, and Claude's permission questions answered with
- * buttons rather than by reading a TUI and pressing digits. Typing goes into
- * the very same PTY (as a bracketed paste, so newlines do not send early);
- * the raw terminal stays one tap away.
+ * buttons rather than by reading a TUI and pressing digits.
+ *
+ * It has no message box of its own. The page holds ONE box under every view
+ * (TerminalSurface), so a draft survives Chat ↔ Terminal and the box looks
+ * and acts the same in both; this view hands it the reply rows it offers
+ * (`onPick`) and follows the newest message when the box sends (`follow`).
  */
 export function ClaudeChatView({
   tab,
-  channel,
+  transcript,
   onKey,
   onShowTerminal,
   onUnavailable,
   onLive,
-  onExplain,
-  draft,
-  project = null,
+  onPick,
+  follow = 0,
+  state,
 }: {
-  /** The project's name in Loki — whose records the box can attach. */
-  project?: string | null;
-  /** "What's going on?" — Loki explains the session (first chip above the box). */
-  onExplain?: () => void;
-  /** Words for the box from Loki's summary, for the person to check and send. */
-  draft?: { text: string; nonce: number } | null;
-  onLive?: (state: "live" | "connecting" | "stalled") => void;
+  /** What the session is doing, from the page's one reading of it
+   *  (useSessionReading). The line over the box says this, so Chat never
+   *  answers differently from the terminal's row or the header. Left out
+   *  (a fixture), the conversation's own reading stands in. */
+  state?: SessionCanonicalState;
+  /** The session's tab — whose next steps the fast model is asked for. */
   tab: string;
-  channel: BuilderChannel;
-  /** Write raw bytes into the session's PTY (TerminalSurface's sendKey).
-   *  Resolves once the bytes have left, so Enter can follow a long paste. */
+  /** The session's conversation, held by the page (useClaudeTranscript). */
+  transcript: ClaudeTranscriptState;
+  onLive?: (state: "live" | "connecting" | "stalled") => void;
+  /** Write raw bytes into the session's PTY (TerminalSurface's sendKey). */
   onKey: (bytes: string) => void | Promise<void>;
   onShowTerminal: () => void;
+  /** A reply row under the answer was pressed: the page's box sends it. */
+  onPick: (text: string) => void;
+  /** Bumped when the box sent something: scroll to the newest message. */
+  follow?: number;
   /** The builder is connected but never sends this session's conversation
    *  (an older Fleet Runner). The caller shows the terminal instead — a
    *  screen explaining runner versions is a dead end, not a view. */
   onUnavailable?: () => void;
 }) {
-  const { items, connected, received, sessionId } = useClaudeTranscript(tab, channel);
+  const { items, connected, received, sessionId } = transcript;
   useEffect(() => {
     onLive?.(!received ? "connecting" : connected ? "live" : "stalled");
   }, [connected, received, onLive]);
   const blocks = groupTranscript(items);
-  const last = lastConversationItem(items);
-  const now = useSecondTick(last?.kind === "user" || last?.kind === "tool");
-  const activity = transcriptActivity(items, now, connected, "Claude");
-  const working = activity.working;
-  const liveStatus = activity.label;
+  const turn = useConversationTurn(transcript);
+  const { last, reply, working } = turn;
+  const live = sessionLiveLine({
+    state:
+      state !== undefined
+        ? state
+        : sessionCanonicalState({
+            stream: null,
+            transcript: { working: turn.working, asking: turn.asking },
+          }),
+    activity: turn,
+    connected,
+    lastKind: last?.kind ?? null,
+    agentLabel: "Claude",
+  });
+  const liveStatus = live.label;
   // Claude has finished and is waiting for you: its last reply says what it
   // is waiting on, so the next step is one tap. The rules answer at once; the
   // fast model reads the whole reply and its steps lead once they arrive.
-  const reply = last?.kind === "assistant" ? last.text : null;
   const aiSteps = useAiNextSteps(reply, "reply", tab, "claude");
   const stable = useStableSteps(reply, aiSteps, reply ? suggestFromReply(reply) : []);
   // A usage limit is answered with Claude Code's own commands, not sentences.
@@ -108,15 +151,6 @@ export function ClaudeChatView({
   const signIn = reply
     ? (screenActions(reply.split("\n"), "claude").find((a) => a.typed === "/login") ?? null)
     : null;
-  // A reply row pressed under the answer: sent by the box, the one send path.
-  const [sendRequest, setSendRequest] = useState<{ text: string; nonce: number } | null>(null);
-  // How long this turn has been going, from your last message — the Claude
-  // app's "✳ 13 s". A run with no clock reads the same at second 2 and
-  // minute 20, which is how a stuck turn hides.
-  const turnStart = working
-    ? ([...items].reverse().find((i) => i.kind === "user")?.at ?? null)
-    : null;
-  const elapsed = turnElapsedLabel(turnStart, now);
 
   const [silent, setSilent] = useState(false);
   useEffect(() => {
@@ -135,6 +169,11 @@ export function ClaudeChatView({
   const scrollRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const [following, setFollowing] = useState(true);
+  const [followed, setFollowed] = useState(follow);
+  if (follow !== followed) {
+    setFollowed(follow);
+    setFollowing(true);
+  }
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
@@ -180,11 +219,7 @@ export function ClaudeChatView({
             </section>
           )}
           {!working && !signIn && (
-            <ReplySteps
-              steps={suggestions}
-              onPick={(text) => setSendRequest({ text, nonce: Date.now() })}
-              label={(s) => stepLabel(s, "claude")}
-            />
+            <ReplySteps steps={suggestions} onPick={onPick} label={(s) => stepLabel(s, "claude")} />
           )}
           <div ref={endRef} />
         </div>
@@ -204,17 +239,20 @@ export function ClaudeChatView({
         </button>
       )}
 
-      <div className="ui-claude-chat-dock">
-        {liveStatus && (
+      {liveStatus && (
+        <div className="ui-claude-chat-dock">
           <div className="ui-claude-live" role="status" aria-live="polite">
-            {working && !activity.quiet && (
-              <Loader2 className="ui-spinner h-4 w-4 shrink-0" aria-hidden />
+            {live.spinner && <Loader2 className="ui-spinner h-4 w-4 shrink-0" aria-hidden />}
+            <span className="min-w-0 flex-1">
+              {liveStatus}
+              {live.reconnecting && (
+                <span className="ui-claude-live-time"> · {TERMINAL_CHAT_COPY.catchingUp}</span>
+              )}
+            </span>
+            {live.spinner && turn.elapsed && (
+              <span className="ui-claude-live-time">{turn.elapsed}</span>
             )}
-            <span className="min-w-0 flex-1">{liveStatus}</span>
-            {working && !activity.quiet && elapsed && (
-              <span className="ui-claude-live-time">{elapsed}</span>
-            )}
-            {(activity.quiet || last?.kind === "tool") && (
+            {(turn.quiet || last?.kind === "tool") && (
               <button
                 type="button"
                 className="ui-btn-ghost ui-tap shrink-0"
@@ -224,30 +262,8 @@ export function ClaudeChatView({
               </button>
             )}
           </div>
-        )}
-        {/* THE session box — the same one the terminal view shows, so a
-            message is written the same way in either view. A message written
-            mid-run is QUEUED by Claude Code; Stop is Esc. */}
-        <SessionComposer
-          tab={tab}
-          channel={channel}
-          onKey={onKey}
-          live={connected}
-          agent="claude"
-          agentLabel="Claude"
-          project={project}
-          sendRequest={sendRequest}
-          offerFeedback={asksForFeedback(reply)}
-          onExplain={onExplain}
-          draft={draft}
-          working={working}
-          onShowTerminal={onShowTerminal}
-          onSent={() => setFollowing(true)}
-          tools={
-            <SessionInfo {...sessionInfoFrom(items)} tab={tab} channel={channel} onKey={onKey} />
-          }
-        />
-      </div>
+        </div>
+      )}
     </div>
   );
 }

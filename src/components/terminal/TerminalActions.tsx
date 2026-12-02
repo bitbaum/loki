@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState, type MutableRefObject } from "react";
+import { useEffect, useState } from "react";
 import { Lightbulb, SquareTerminal } from "lucide-react";
 import { commandsFor } from "@/config/agent-commands";
 import { runAction, type TerminalAction } from "@/lib/terminal-commands";
 import { typeCommand } from "@/lib/session-keystrokes";
-import { useScreenActions } from "./use-screen-actions";
 
 /**
  * "Typed /login into the terminal" — said for a moment after a click, so the
@@ -51,17 +50,14 @@ function ActionButton({
  * themselves next time.
  */
 export function TerminalActions({
-  readScreenRef,
-  agent,
+  actions,
   onKey,
 }: {
-  /** The attached session's rendered screen (TerminalView). */
-  readScreenRef: MutableRefObject<((rows: number) => string[]) | null>;
-  /** The CLI in the tab — whose commands may be offered. */
-  agent: string | null;
+  /** What the screen needs typed (useScreenActions, read once by the page,
+   *  which also turns the primary button into Reply while it asks). */
+  actions: readonly TerminalAction[];
   onKey: (bytes: string) => void;
 }) {
-  const actions = useScreenActions(readScreenRef, agent);
   const [typed, setTyped] = useTypedNotice();
   if (actions.length === 0 && !typed) return null;
   const run = (a: TerminalAction) => {
