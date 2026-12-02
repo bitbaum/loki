@@ -18,15 +18,10 @@ import { PublicSurface } from "@/components/public/PublicSurface";
 import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
 import { FinalCta } from "@/components/public/FinalCta";
 import { getSessionUserId } from "@/lib/session";
-import { getPubliclyListedProjects } from "@/db/queries/user-projects";
-import { projectTitle } from "@/lib/project-display";
 import { getSelfImprovementTarget } from "@/db/queries/frontier";
-import { readAppsConf } from "@/lib/register/apps-conf";
 import { publicProfilePath } from "@/lib/register/map";
-import { buildFleetRegister, commerce, summarize, type RegisterRow } from "@/lib/register/build";
-import { registerInput } from "@/lib/register/project-input";
-import { solonClaims } from "@/lib/register/solon";
-import { orangecatProjectsThatResolve } from "@/lib/register/orangecat";
+import { commerce, summarize, type RegisterRow } from "@/lib/register/build";
+import { loadFleetPage } from "@/lib/register/load-fleet-page";
 import {
   fleetListFor,
   groupOf,
@@ -63,31 +58,22 @@ type Params = Promise<Record<string, string | string[] | undefined>>;
 export default async function FleetRegisterPage({ searchParams }: { searchParams: Params }) {
   const params = await searchParams;
   const owner = await getSelfImprovementTarget();
+  const viewerId = await getSessionUserId();
+  const viewerIsOwner = !!owner && viewerId === owner.userId;
+  const canOpenProjects = !!viewerId;
   // Consent, not ownership. This page used to read the projects table for a
   // single chosen account — whichever owns the oldest entity named "loki" — and
   // publish every row it got back, because the row existed rather than because
   // anyone agreed. `owner` survives only to decide whether the VIEWER gets the
   // owner's editing affordances below; it no longer selects what is shown.
   // scripts/test/public-catalogue-consent.ts pins that.
-  const projects = await getPubliclyListedProjects();
-  const solon = await solonClaims();
-  const apps = readAppsConf();
-  const viewerId = await getSessionUserId();
-  const viewerIsOwner = !!owner && viewerId === owner.userId;
-  const canOpenProjects = !!viewerId;
-
-  const rows = buildFleetRegister(
-    projects.map(registerInput),
-    apps,
-    solon.claims,
-    // A hosted site with no project here is the OPERATOR's to-do item, not a
-    // public listing. apps.conf describes one box; letting it mint rows on a
-    // multi-tenant page published that box's inventory as "the fleet".
-    // Always the PUBLIC audience, the operator included: this page is what the
-    // internet sees, so client work without the client's consent is not on it
-    // for anyone (src/lib/register/client-work.ts).
-    { includeUnlinkedSites: viewerIsOwner, audience: "public" },
-  );
+  //
+  // One loader for this page and the signed-out /api/fleet/register
+  // (src/lib/register/load-fleet-page.ts), so the data link at the bottom of
+  // this page can never serve a row the page does not show. A hosted site with
+  // no project here is the OPERATOR's to-do item, so it appears only for the
+  // owner; client work without the client's consent is on it for nobody.
+  const { apps, solon, rows, orangecatLive, titleOf } = await loadFleetPage({ viewerIsOwner });
 
   const spec = fleetListFor(rows);
   const query = parseQuery(params, spec);
@@ -96,11 +82,6 @@ export default async function FleetRegisterPage({ searchParams }: { searchParams
   const result = applyQuery(rows, spec, query);
   const s = summarize(rows);
   const money = viewerIsOwner ? commerce(apps) : null;
-  // A project's own title, never its folder name ("loki", "datacat-web").
-  const titles = new Map(projects.map((p) => [p.id, projectTitle(p)]));
-  const oc = await orangecatProjectsThatResolve(
-    rows.map((r) => r.orangecat?.projectId).filter((id): id is string => !!id),
-  );
 
   /** The same page with one thing about the query changed. */
   const href = (next: ListQuery) => `/fleet?${writeQuery(params, next, spec, query)}`;
@@ -311,12 +292,10 @@ export default async function FleetRegisterPage({ searchParams }: { searchParams
                 <Row
                   key={r.slug}
                   r={r}
-                  title={
-                    (r.loki && titles.get(r.loki.id)) || projectTitle({ name: r.name || r.slug })
-                  }
+                  title={titleOf(r)}
                   solonChecked={solon.checked}
                   canOpenProjects={canOpenProjects}
-                  orangecatLive={oc.live}
+                  orangecatLive={orangecatLive}
                 />
               ))}
             </ol>
