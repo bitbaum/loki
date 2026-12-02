@@ -4,8 +4,8 @@ import Link from "next/link";
 import { ChevronDown, ChevronLeft, MoreVertical } from "lucide-react";
 import type { TerminalViewMode } from "@/config/terminal-modes";
 import { cn } from "@/lib/utils";
-import { SESSION_STATUS_WORDS, type SessionStatus } from "@/lib/terminal-session-status";
-import { SESSION_STATUS_DOT } from "./session-status-dot";
+import { sessionStateWord, type SessionCanonicalState } from "@/lib/session-primary-action";
+import { CANONICAL_STATE_DOT } from "./session-status-dot";
 import { TerminalViewSwitch, type ViewOptions } from "./TerminalViewSwitch";
 
 export type TerminalLiveState = "live" | "connecting" | "stalled" | "idle";
@@ -20,7 +20,10 @@ const DOT_CLASS: Record<TerminalLiveState, string> = {
 const STATE_LABEL: Record<TerminalLiveState, string> = {
   live: "live",
   connecting: "connecting",
-  stalled: "not responding",
+  // The view's stream is late (the screen, or the conversation shown from
+  // its last copy); what the session is doing is `sessionState`, which wins
+  // whenever it is known.
+  stalled: "reconnecting",
   idle: "no session",
 };
 
@@ -42,7 +45,7 @@ export function TerminalMobileHeader({
   title,
   agent,
   state,
-  status = null,
+  sessionState = null,
   builder,
   sessionCount = 0,
   backHref,
@@ -56,8 +59,9 @@ export function TerminalMobileHeader({
   title: string;
   agent?: string | null;
   state: TerminalLiveState;
-  /** What the session is doing, once the connection to it is live. */
-  status?: SessionStatus | null;
+  /** What the session is doing, in the run-status SSOT's words — the same
+   *  value the primary button follows (lib/session-primary-action). */
+  sessionState?: SessionCanonicalState;
   /** Where it runs, as the sheet names it ("Cloud builder"). */
   builder?: string | null;
   /** Sessions open here, this one included. */
@@ -77,7 +81,8 @@ export function TerminalMobileHeader({
   /** Which views the switch offers (TerminalViewSwitch). */
   viewOptions?: ViewOptions;
 }) {
-  const dotWords = state === "live" && status ? SESSION_STATUS_WORDS[status] : STATE_LABEL[state];
+  const word = sessionStateWord(sessionState);
+  const dotWords = word ?? STATE_LABEL[state];
   const others = sessionCount > 1 ? `${sessionCount} sessions` : null;
   // The count before the builder: at 320px the line truncates, and that
   // there are other sessions is the part a person cannot otherwise see.
@@ -88,8 +93,12 @@ export function TerminalMobileHeader({
   // second line says so — the words that used to float over the output.
   // What it is doing comes right after who runs it, in words: the dot alone
   // left "is anything running?" to anyone who knew the colours (2026-11-12).
-  const doing = state === "live" && status ? SESSION_STATUS_WORDS[status] : null;
-  const subtitle = (state === "connecting" ? [agent, "connecting…"] : [agent, doing, others, where])
+  const doing = word;
+  // A known state is said even while the view connects: one answer to "is it
+  // working?" in every view, never "connecting…" here and "Working" there.
+  const subtitle = (
+    state === "connecting" && !doing ? [agent, "connecting…"] : [agent, doing, others, where]
+  )
     .filter(Boolean)
     .join(" · ");
   return (
@@ -112,7 +121,7 @@ export function TerminalMobileHeader({
           <span className="ui-term-mhead-name">
             <span
               className={cn(
-                state === "live" && status ? SESSION_STATUS_DOT[status] : DOT_CLASS[state],
+                sessionState ? CANONICAL_STATE_DOT[sessionState] : DOT_CLASS[state],
                 "shrink-0",
               )}
               aria-hidden="true"

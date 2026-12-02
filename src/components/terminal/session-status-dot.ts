@@ -1,4 +1,5 @@
 import type { SessionStatus } from "@/lib/terminal-session-status";
+import type { SessionCanonicalState } from "@/lib/session-primary-action";
 
 /**
  * One dot per session, the same on the phone's row and the desktop strip:
@@ -11,4 +12,11 @@ export const SESSION_STATUS_DOT: Record<SessionStatus, string> = {
   "needs-you": "ui-term-live-dot ui-term-live-dot-warn",
   done: "ui-term-live-dot ui-term-live-dot-on",
   idle: "ui-term-live-dot",
+};
+
+/** The attached session's dot, by the canonical state the header and the
+ *  primary button share: the same pulse and amber as the strip's. */
+export const CANONICAL_STATE_DOT: Record<NonNullable<SessionCanonicalState>, string> = {
+  working: SESSION_STATUS_DOT.working,
+  needs_you: SESSION_STATUS_DOT["needs-you"],
 };

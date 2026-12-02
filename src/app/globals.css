@@ -652,6 +652,12 @@
     width: min(100%, var(--shell-max));
     @apply mx-auto px-4 py-5 sm:px-5 sm:py-6 md:px-8 md:py-8;
   }
+  /* /terminal: the session is the page. Every row of padding is a row of the
+     terminal, so the page keeps a thin gutter at every width and nothing
+     above the session but its own strip. Declared after .app-page so it wins. */
+  .app-page-terminal {
+    @apply px-3 pb-2 pt-2 sm:px-4 md:px-5 md:pb-3 md:pt-3;
+  }
   .ui-mobile-nav {
     bottom: calc(var(--mobile-nav-offset) + var(--mobile-safe-bottom));
     height: var(--mobile-nav-height);
@@ -3183,8 +3189,9 @@
   .ui-term-linkbar-label {
     @apply mt-0.5 shrink-0 text-micro font-semibold text-text-muted;
   }
+  /* Opened, the list scrolls in a few rows; it never takes the terminal's. */
   .ui-term-linkbar-list {
-    @apply flex min-w-0 flex-1 flex-col gap-1;
+    @apply flex max-h-28 min-w-0 flex-1 flex-col gap-1 overflow-y-auto;
   }
   .ui-term-linkbar-row {
     @apply flex min-w-0 items-center gap-1.5;
@@ -3713,6 +3720,11 @@
   .ui-term-dock {
     @apply relative flex shrink-0 flex-col gap-2 pt-1;
   }
+  /* The same box under the conversation keeps the conversation's reading
+     column, so the words and the box line up. */
+  .ui-term-dock[data-view="chat"] {
+    @apply mx-auto w-full max-w-3xl;
+  }
   /* Full screen's only chrome under the terminal: Keys / Write open a panel
      above it on demand; Esc and Enter stay so a "Continue?" is one tap. */
   /* The prompt library opens upward over whatever it serves — on /terminal,
@@ -3769,10 +3781,11 @@
      it is not repeated over the box (the terminal view keeps it, as its
      screen does not explain itself). */
   @media (width < 48rem) {
-    .ui-claude-chat li:has(> .ui-term-suggest-why) {
+    .ui-term-dock[data-view="chat"] li:has(> .ui-term-suggest-why) {
       display: none;
     }
-    .ui-claude-chat .ui-term-suggests:not(:has(> li:nth-child(2))):has(.ui-term-suggest-why) {
+    .ui-term-dock[data-view="chat"]
+      .ui-term-suggests:not(:has(> li:nth-child(2))):has(.ui-term-suggest-why) {
       display: none;
     }
   }
@@ -9142,6 +9155,33 @@
 /* The session box: "+" is the one way to add anything (SessionPicker), so
    chatkit's own paperclip is hidden — but stays mounted: "Photo or
    screenshot" presses it, and its sheet, paste and strip stay chatkit's. */
+/* The session's ONE primary button says what a press does — Send, Stop or
+   Reply (lib/session-primary-action) — beside its icon, in the slot that
+   never moves. An unlabelled arrow that turned into a square on one view and
+   stayed an arrow on the other was the opposite of "press this to move on"
+   (live, 2026-12-01). The words are the button's own accessible name, so the
+   label read and the label heard are one string. */
+.ui-session-box .ck-submit > .ck-send {
+  gap: 0.375rem;
+  padding-inline: 0.875rem 1rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  box-shadow: var(--shadow-panel);
+}
+.ui-session-box .ck-submit > .ck-send::after {
+  content: attr(aria-label);
+}
+/* Stop, and Send/Reply with nothing written yet, keep the primary colour
+   (chatkit greys them): the slot is always the loudest thing on the page, so
+   the eye lands on the next step before anything else. Empty, it takes the
+   cursor. Not red for Stop — colour here means status, not a verb. */
+.ui-session-box .ck-submit > .ck-send-stop,
+.ui-session-box .ck-submit > .ck-send-empty {
+  border-color: transparent;
+  background: var(--ck-accent);
+  color: var(--ck-on-accent);
+}
 .ui-session-box .ck-tools > .ck-icon-btn[aria-haspopup="dialog"]:not(.ui-box-plus) {
   display: none;
 }

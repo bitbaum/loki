@@ -39,6 +39,11 @@ export function FleetSurfaceGuide() {
   // project was opened last ("substrata") as if the page were about it, while
   // the page below listed all thirty (owner, 2026-10-18).
   if (pathname === "/control" || pathname.startsWith("/control/")) return null;
+  // The terminal is one session, full height, named by its own strip and
+  // header. Above it this strip's "Chat | Terminal" sat over the session's
+  // own "Chat | Terminal | Browser": two navigations with the same words
+  // meaning different things, one page (live, 2026-12-01).
+  if (pathname === "/terminal" || pathname.startsWith("/terminal/")) return null;
 
   // No project, no strip.
   //
