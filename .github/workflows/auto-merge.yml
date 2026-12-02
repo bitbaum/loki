@@ -62,8 +62,10 @@ jobs:
       # main's tip at trigger time, so on 2026-09-25 run 36135832127 shipped
       # f2f6206 while labelled 4622869, and the sweep believed 4622869 was live
       # and never dispatched it. An unreachable or malformed answer counts as
-      # not deployed.
-      live_commit_url: https://loki.orangecat.ch/api/health
+      # not deployed. The release receipt, not /api/health: since 2026-12-02 the
+      # health route tells a caller without the control bearer only ok/status,
+      # and the receipt is the fleet's public answer to "which commit is live".
+      live_commit_url: https://loki.orangecat.ch/.well-known/fleet-release.json
     secrets:
       # GITHUB_TOKEN cannot merge a PR that touches .github/workflows, so every
       # Dependabot `github_actions` bump stalls forever: the sweep tries, the

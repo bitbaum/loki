@@ -39,18 +39,44 @@ export const dynamic = "force-dynamic";
 
 // Health + config gate. Returns 503 when the env sanity check finds a
 // fatal/error issue, so the post-deploy assertion (and `npm run smoke`) go red
-// instead of shipping a silently-broken auth/email config. Detailed issue
-// messages are gated behind CRON_SECRET (the deploy has it); the public
-// response is booleans only.
+// instead of shipping a silently-broken auth/email config.
+//
+// PUBLIC answer: `ok`, `status` and `app`, nothing else. It used to carry the
+// commit, the package version and the state of every subsystem to anyone who
+// asked; none of that is a stranger's business, and the subsystem fields are
+// where a server path or a vendor's error text would one day leak. The status
+// CODE is unchanged, so every probe that reads only 200/503 keeps working.
+//
+// FULL answer (everything below, as before) for the control bearer
+// (CRON_SECRET). The commit the box serves is public on purpose elsewhere:
+// /.well-known/fleet-release.json, the fleet's release receipt, which the
+// auto-merge reconciler, scripts/ship-report.mjs and the deploy's live check
+// read. scripts/test/health-route.ts pins both answers.
 export async function GET(req: NextRequest) {
   const issues = checkEnv();
   const healthy = envHealthy(issues);
   const cronSecret = process.env.CRON_SECRET?.trim();
   const authed = Boolean(cronSecret) && req.headers.get("authorization") === `Bearer ${cronSecret}`;
+  const status = healthy ? 200 : 503;
+  const headers = { "Cache-Control": "no-store" };
+
+  if (!authed) {
+    return NextResponse.json(
+      {
+        ok: healthy,
+        status: healthy ? "ok" : "degraded",
+        // WHICH app answered: the pre-push smoke identifies Loki by this
+        // (.husky/pre-push). It names the product, nothing about the server.
+        app: APP_SLUG,
+      },
+      { status, headers },
+    );
+  }
 
   return NextResponse.json(
     {
       ok: healthy,
+      status: healthy ? "ok" : "degraded",
       // WHICH app answered. Every app in the fleet serves /api/health from the
       // same template, so "it responded, and the payload has a commit field"
       // identifies a shape, not a product — and the pre-push smoke used
@@ -66,7 +92,7 @@ export async function GET(req: NextRequest) {
       env: {
         healthy,
         issueCount: issues.length,
-        ...(authed ? { issues } : {}),
+        issues,
       },
       // Informational only — NEVER folded into `healthy`/the status code below.
       // The chat/tool/vision chains in groq.ts, agent/llm.ts and vision.ts
@@ -86,6 +112,6 @@ export async function GET(req: NextRequest) {
       // Counts and states only — no key, no address.
       media: mediaHealth(),
     },
-    { status: healthy ? 200 : 503 },
+    { status, headers },
   );
 }
