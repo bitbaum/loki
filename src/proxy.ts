@@ -173,7 +173,8 @@ export const config = {
      *   widget-chat\.js          – its chat chunk (widget/chat/), loaded when the panel opens
      *   import-from-local\.sh      – public bash one-liner users curl-pipe into their terminal
      *                                to scan ~/dev and POST detected repos to /api/projects/import-from-local
-     *   fleet, api/fleet/register  – the public fleet register (which projects exist and where);
+     *   fleet, api/fleet/register  – the public fleet register (listed projects only; the route
+     *                                gates the owner's full register itself);
      *   api/fleet/map              – the public fleet MAP (the register plus purpose, layer, state,
      *                                last movement); bitbaum renders it, Cat reads it, the
      *                                knowledge index embeds it — same public-by-design reason.

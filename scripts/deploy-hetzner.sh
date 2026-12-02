@@ -386,25 +386,28 @@ echo "  ✓ schema: all $(printf '%s\n' "$DECLARED" | grep -c .) declared tables
 # rsync, a rotated-back app dir, or a second deploy landing behind this one all
 # leave a green verification and the wrong code serving — which is exactly how
 # the same build got rolled back three times without anyone noticing. The
-# marker comes from scripts/record-build-ref.sh via /api/health.
+# answer comes from the release receipt the running app serves
+# (/.well-known/fleet-release.json, staged by scripts/hetzner/stage-release-
+# receipt.sh). /api/health no longer names the commit to a caller without the
+# control bearer, and this script does not hold that secret.
 SHIPPED_SHA="$(git -C "$PROJECT_DIR" rev-parse "${REF:-HEAD}" 2>/dev/null || echo "")"
-LIVE_SHA="$(ssh "$HOST" "curl -s --max-time 5 http://127.0.0.1:4002/api/health" 2>/dev/null \
-  | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p')"
+LIVE_SHA="$(ssh "$HOST" "curl -s --max-time 5 http://127.0.0.1:4002/.well-known/fleet-release.json" 2>/dev/null \
+  | sed -n 's/.*"commit": *"\([0-9a-f]*\)".*/\1/p' | head -n 1 || true)"
 if [ -z "$LIVE_SHA" ]; then
   # Pre-marker builds report no commit. Warn, never block: a deploy that is
   # otherwise verified must not fail because the PREVIOUS build lacked a stamp.
-  echo "  ⚠ live build reports no commit — build-ref marker absent (pre-#279 build?)"
+  echo "  ⚠ live build reports no commit — no release receipt served (hand-built deploy?)"
 elif [ "$LIVE_SHA" != "$SHIPPED_SHA" ]; then
   # Loud, but NOT a rollback. The realistic cause is another deploy landing
   # behind this one — and reverting to app.prev would then throw away the newer
   # build, turning a benign race into the exact incident this check exists to
   # catch. The app is up and healthy; what was missing before was ever being
   # TOLD that the box is serving something else. Now it says so, and
-  # /api/health answers it afterwards without an ssh session.
+  # the release receipt answers it afterwards without an ssh session.
   echo "  ⚠ live build is ${LIVE_SHA:0:12}, but this deploy shipped ${SHIPPED_SHA:0:12}" >&2
   echo "    The box is not serving what was just built — another deploy raced this one," >&2
   echo "    or the rsync did not take. Confirm before trusting prod:" >&2
-  echo "      curl -s https://loki.orangecat.ch/api/health" >&2
+  echo "      curl -s https://loki.orangecat.ch/.well-known/fleet-release.json" >&2
   echo "      git log --oneline -1 ${LIVE_SHA:0:12}" >&2
 else
   echo "  ✓ live build is ${LIVE_SHA:0:12} — the commit this deploy shipped"
