@@ -9,7 +9,7 @@
 // Environment-independent by construction: every test listed here passes with
 // NO DATABASE_URL and no running server (verified), so it behaves identically
 // on a laptop and in CI. Run: npx tsx scripts/test-unit.ts
-import { readdirSync, existsSync } from "fs";
+import { readdirSync, existsSync, readFileSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { createRequire } from "module";
@@ -155,6 +155,28 @@ function nodePtyLoadError(): string | null {
 if (PTY_UNLOADABLE) {
   console.log(`↷ node-pty does not load on this machine: ${PTY_UNLOADABLE}`);
   console.log("    tests that fail only on that are reported as skipped; CI runs them\n");
+}
+
+/**
+ * The 12 browser tests an agent sandbox cannot run (no Chromium), as an
+ * EXPLICIT tracked list: scripts/test/quarantine-browser.json. Not an
+ * auto-detect: a new browser test that fails is still a failure here, and
+ * only the named files step aside. Off CI only; CI (CI=true) runs all of them,
+ * so what CI gates is unchanged. Each skip is printed, loudly, every run.
+ * TODO(docs/development/quarantined-browser-tests.md): delete this block and
+ * the list when the redesign lane makes headless Chromium work in lanes.
+ */
+if (!process.env.CI) {
+  const quarantine = JSON.parse(
+    readFileSync(join(TEST_DIR, "quarantine-browser.json"), "utf8"),
+  ) as { reason: string; files: string[] };
+  for (const f of quarantine.files) {
+    if (existsSync(join(TEST_DIR, f))) {
+      SKIP[f] = quarantine.reason;
+      console.log(`QUARANTINED (no Chromium in sandbox): ${f}`);
+    }
+  }
+  console.log("");
 }
 
 const MAX_PARALLEL = Number(process.env.TEST_UNIT_PARALLEL ?? 2);

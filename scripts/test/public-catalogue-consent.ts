@@ -30,7 +30,14 @@ function ok(cond: boolean, label: string) {
   }
 }
 
-const fleetPage = readFileSync(join(ROOT, "src/app/fleet/page.tsx"), "utf8");
+// /fleet loads its rows through the shared loader (also the signed-out
+// /api/fleet/register), so the consent rules are read from page + loader together.
+const fleetPage =
+  readFileSync(join(ROOT, "src/app/fleet/page.tsx"), "utf8") +
+  "\n" +
+  readFileSync(join(ROOT, "src/lib/register/load-fleet-page.ts"), "utf8") +
+  "\n" +
+  readFileSync(join(ROOT, "src/lib/register/public-register.ts"), "utf8");
 const projectsQuery = readFileSync(join(ROOT, "src/db/queries/user-projects.ts"), "utf8");
 const schema = readFileSync(join(ROOT, "src/db/schema/user-projects.ts"), "utf8");
 const registerNote = readFileSync(
