@@ -26,7 +26,14 @@ async function main() {
     SSE_TICKET_TTL_SECONDS,
   } = await import("../../src/lib/sse-ticket");
   const bridgeTicket = await import("../../bridge/src/ticket");
-  const { authenticateSse, validateTicket } = await import("../../bridge/src/auth");
+  const {
+    authenticateSse,
+    validateTicket,
+    legacyQueryTokenAllowed,
+    legacyQueryTokenUseCount,
+    resetLegacyQueryTokenUses,
+    LEGACY_QUERY_TOKEN_UNTIL,
+  } = await import("../../bridge/src/auth");
   const { resolveMcpCallerWith } = await import("../../src/lib/mcp/auth");
   const { validateAgentToken } = await import("../../src/db/queries/agent-tokens");
 
@@ -118,14 +125,67 @@ async function main() {
   const ck = "ck_" + "a".repeat(64);
   const agentRow = { id: "a1", user_id: "u9", expires_at: null };
 
-  await check("bridge refuses ?token=ck_ in the query, even a valid one", async () => {
+  const before = new Date("2026-12-10T00:00:00Z");
+  const after = new Date("2026-12-18T00:00:00Z");
+
+  await check("legacy window: one hard-coded date, pure function", () => {
+    assert.equal(LEGACY_QUERY_TOKEN_UNTIL.toISOString(), "2026-12-18T00:00:00.000Z");
+    assert.equal(legacyQueryTokenAllowed(new Date("2026-12-17T23:59:59Z")), true);
+    assert.equal(legacyQueryTokenAllowed(after), false);
+    assert.equal(legacyQueryTokenAllowed(new Date("2027-01-01T00:00:00Z")), false);
+  });
+
+  await check("before the date a valid ?token=ck_ is accepted and counted", async () => {
+    resetLegacyQueryTokenUses();
     const f = fakePool({ agentTokens: { [ck]: agentRow } });
-    const r = await authenticateSse(f.pool, url(`?token=${ck}`), {});
+    const r = await authenticateSse(f.pool, url(`?token=${ck}`), {}, before);
+    assert.deepEqual(r.ok && r.userId, "u9");
+    assert.equal(legacyQueryTokenUseCount(), 1);
+    // an invalid legacy token is not a use
+    const bad = await authenticateSse(f.pool, url(`?token=ck_${"b".repeat(64)}`), {}, before);
+    assert.equal(bad.ok, false);
+    assert.equal(legacyQueryTokenUseCount(), 1);
+    assert.equal(typeof legacyQueryTokenUseCount(), "number");
+  });
+
+  await check("from the date on ?token=ck_ is refused, never looked up or counted", async () => {
+    resetLegacyQueryTokenUses();
+    const f = fakePool({ agentTokens: { [ck]: agentRow } });
+    const r = await authenticateSse(f.pool, url(`?token=${ck}`), {}, after);
     assert.deepEqual(r, { ok: false, reason: "token-in-query" });
     assert.equal(f.queries.length, 0, "the value must not even be looked up");
-    // ...and it cannot ride along with a good ticket either
-    const r2 = await authenticateSse(f.pool, url(`?ticket=${ticket}&token=${ck}`), {});
+    assert.equal(legacyQueryTokenUseCount(), 0);
+  });
+
+  await check("?token= never rides along with a ticket or a Bearer header", async () => {
+    resetLegacyQueryTokenUses();
+    const f = fakePool({
+      agentTokens: { [ck]: agentRow },
+      tickets: { [hashSseTicket(ticket)]: goodRow },
+    });
+    const r1 = await authenticateSse(f.pool, url(`?ticket=${ticket}&token=${ck}`), {}, before);
+    assert.equal(r1.ok, false);
+    const r2 = await authenticateSse(
+      f.pool,
+      url(`?token=${ck}`),
+      { authorization: `Bearer ${ck}` },
+      before,
+    );
     assert.equal(r2.ok, false);
+    assert.equal(legacyQueryTokenUseCount(), 0);
+  });
+
+  await check("?ticket= and Bearer are unaffected by the date", async () => {
+    const f = fakePool({
+      agentTokens: { [ck]: agentRow },
+      tickets: { [hashSseTicket(ticket)]: goodRow },
+    });
+    for (const now of [before, after]) {
+      const t = await authenticateSse(f.pool, url(`?ticket=${ticket}`), {}, now);
+      assert.equal(t.ok, true);
+      const h = await authenticateSse(f.pool, url(""), { authorization: `Bearer ${ck}` }, now);
+      assert.equal(h.ok, true);
+    }
   });
 
   await check("bridge accepts Authorization: Bearer ck_ (desktop)", async () => {
@@ -209,7 +269,8 @@ async function main() {
 
   await check("no client file builds an SSE URL with token= or ck_", () => {
     const offenders: string[] = [];
-    for (const f of [...walk("src"), ...walk("desktop/src"), ...walk("extension/src")]) {
+    // desktop/src is checked on fix/desktop-sse-ticket (it still sends ?token= until that release).
+    for (const f of [...walk("src"), ...walk("extension/src")]) {
       const src = strip(read(f));
       if (!/EventSource|BRIDGE_URL|bridgeUrl|sseUrl|sseBase/.test(src)) continue;
       if (/searchParams\.set\(\s*["']token["']/.test(src) || /[?&]token=/.test(src))
@@ -219,6 +280,18 @@ async function main() {
     assert.deepEqual(offenders, []);
     const es = strip(read("src/lib/event-stream.ts"));
     assert.ok(es.includes('searchParams.set("ticket"') && !es.includes('"token"'));
+  });
+
+  await check("the bridge exposes and logs only the count, never the token or URL", () => {
+    const server = strip(read("bridge/src/server.ts"));
+    const auth = strip(read("bridge/src/auth.ts"));
+    assert.ok(/legacyQueryTokenUses:\s*legacyQueryTokenUseCount\(\)/.test(server));
+    for (const src of [server, auth]) {
+      for (const m of src.matchAll(/console\.\w+\(([\s\S]*?)\);/g)) {
+        const body = m[1]!.replace(/\?token=|\?ticket=/g, "");
+        assert.ok(!/\$\{[^}]*\b(token|ticket|url|req|rawToken)\b/.test(body), body);
+      }
+    }
   });
 
   console.log(`sse-ticket: ${passed} checks passed`);

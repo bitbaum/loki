@@ -11,7 +11,7 @@
 import { createServer, IncomingMessage, ServerResponse } from "http";
 import { Pool } from "pg";
 import { URL } from "url";
-import { authenticateSse } from "./auth.js";
+import { authenticateSse, legacyQueryTokenUseCount, LEGACY_QUERY_TOKEN_UNTIL } from "./auth.js";
 import { ListenLoop } from "./listen.js";
 import * as subs from "./subscriptions.js";
 import * as presence from "./presence.js";
@@ -162,7 +162,16 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/healthz") {
       const { users, connections } = subs.stats();
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ ok: true, users, connections, eventLogSize: eventLog.length }));
+      res.end(
+        JSON.stringify({
+          ok: true,
+          users,
+          connections,
+          eventLogSize: eventLog.length,
+          // Count only. Remove with the ?token= fallback (see auth.ts).
+          legacyQueryTokenUses: legacyQueryTokenUseCount(),
+        }),
+      );
       return;
     }
     if (req.method === "GET" && url.pathname === "/sse") {
@@ -216,6 +225,21 @@ server.listen(PORT, () => {
     .resetAll(pool)
     .catch((err) => console.warn(`[presence] boot resetAll failed: ${(err as Error).message}`));
 });
+
+// Count-only log line for the legacy ?token= window, printed when the count
+// moves. Never the token, never the URL. Remove with the fallback (auth.ts).
+let lastLegacyLogged = 0;
+setInterval(
+  () => {
+    const n = legacyQueryTokenUseCount();
+    if (n === lastLegacyLogged) return;
+    lastLegacyLogged = n;
+    console.log(
+      `[sse] legacy ?token= accepted ${n} time(s) since start; refused from ${LEGACY_QUERY_TOKEN_UNTIL.toISOString()}`,
+    );
+  },
+  10 * 60 * 1000,
+).unref();
 
 // Fire-and-forget — start() runs forever (or until stop()).
 listenLoop.start().catch((err) => {
