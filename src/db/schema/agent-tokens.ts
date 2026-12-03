@@ -6,7 +6,13 @@ export const agentTokens = pgTable(
   "agent_tokens",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    token: text("token").notNull().unique(), // ck_<32 random bytes hex>
+    // Plaintext ck_<32 random bytes hex>. NULL once hashed (migration 0143): only
+    // rows written by an old app instance mid-deploy still carry it, and the app
+    // nulls it on first use. New mints never write it.
+    token: text("token").unique(),
+    tokenHash: text("token_hash").unique(), // sha256 hex of the full token
+    tokenPrefix: text("token_prefix"), // first 8 chars, for display only
+    scope: text("scope").notNull().default("legacy"), // lib/agent-token-scope.ts
     label: text("label").notNull(), // e.g. "macbook-pro" or "hetzner-vps"
     userId: uuid("user_id")
       .notNull()

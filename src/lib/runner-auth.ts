@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { getDefaultUser } from "@/db/queries/users";
 import { validateAgentToken } from "@/db/queries/agent-tokens";
+import { SURFACE_SCOPES } from "./agent-token-scope";
 import { envAlias, envAliasBool } from "./brand-env";
 
 function extractBearer(req: NextRequest): string | null {
@@ -28,7 +29,7 @@ export async function getBearerUserId(req: NextRequest): Promise<string | null> 
   if (!bearer) return null;
 
   if (bearer.startsWith("ck_")) {
-    const result = await validateAgentToken(bearer);
+    const result = await validateAgentToken(bearer, SURFACE_SCOPES.runner);
     return result?.userId ?? null;
   }
 

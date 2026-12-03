@@ -1,25 +1,23 @@
 import { createHash, randomBytes } from "crypto";
-import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { agentTokens, tokenSessions } from "@/db/schema";
+import { lookupAgentToken } from "@/db/queries/agent-tokens";
+import { SURFACE_SCOPES } from "@/lib/agent-token-scope";
+import { tokenUsableHere } from "@/lib/agent-token-lookup";
 
 const hashCode = (code: string) => createHash("sha256").update(code).digest("hex");
 
-/** A live `ck_` token's id and user, or null. Does not touch last_used_at. */
+/**
+ * A live `ck_` token's id and user, or null. Only a token of a scope the
+ * exchange accepts (SURFACE_SCOPES.tokenSession). Does not touch last_used_at.
+ */
 export async function findLiveAgentToken(
   token: string,
 ): Promise<{ id: string; userId: string } | null> {
-  const [row] = await db
-    .select({ id: agentTokens.id, userId: agentTokens.userId })
-    .from(agentTokens)
-    .where(
-      and(
-        eq(agentTokens.token, token),
-        or(isNull(agentTokens.expiresAt), gt(agentTokens.expiresAt, new Date())),
-      ),
-    )
-    .limit(1);
-  return row ?? null;
+  const row = await lookupAgentToken(token);
+  if (!row || !tokenUsableHere(row, SURFACE_SCOPES.tokenSession)) return null;
+  return { id: row.id, userId: row.userId };
 }
 
 /** Mint a single-use link code for a token. The plaintext code is returned once and never stored. */

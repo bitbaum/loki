@@ -116,7 +116,7 @@ async function main() {
   });
 
   const ck = "ck_" + "a".repeat(64);
-  const agentRow = { id: "a1", user_id: "u9", expires_at: null };
+  const agentRow = { id: "a1", user_id: "u9", scope: "runner", expires_at: null };
 
   await check("bridge refuses ?token=ck_ in the query, even a valid one", async () => {
     const f = fakePool({ agentTokens: { [ck]: agentRow } });

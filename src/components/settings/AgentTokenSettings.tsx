@@ -24,6 +24,7 @@ type NewToken = { token: string; id: string; label: string };
 
 export function AgentTokenSettings() {
   const [label, setLabel] = useState("");
+  const [scope, setScope] = useState<"runner" | "mcp" | "session">("runner");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
   const [tokens, setTokens] = useState<TokenMeta[]>([]);
@@ -56,7 +57,7 @@ export function AgentTokenSettings() {
     setAutoPaired(null);
     setAutoPairError(null);
     try {
-      const res = await postJson("/api/agent-tokens", { label: label.trim() });
+      const res = await postJson("/api/agent-tokens", { label: label.trim(), scope });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to create token");
       setRevealed({ token: data.token, id: data.id, label: data.label });
@@ -165,6 +166,16 @@ export function AgentTokenSettings() {
           placeholder="Label, e.g. macbook-pro"
           className="ui-input flex-1"
         />
+        <select
+          value={scope}
+          onChange={(e) => setScope(e.target.value as "runner" | "mcp" | "session")}
+          aria-label="What the token is for"
+          className="ui-input"
+        >
+          <option value="runner">Runner or agent (180 days)</option>
+          <option value="mcp">MCP client (90 days)</option>
+          <option value="session">Open a browser session (1 day)</option>
+        </select>
         <button
           onClick={create}
           disabled={creating || !label.trim()}
@@ -300,7 +311,7 @@ export function AgentTokenSettings() {
                   {t.prefix && (
                     <code
                       className="rounded bg-surface-raised px-1.5 py-0.5 font-mono text-micro text-text-tertiary shrink-0"
-                      title="Token prefix — match this against the ck_… in your .env to identify the right token"
+                      title="First characters of the token — match them against the ck_… in your .env to identify the right one"
                     >
                       {t.prefix}
                     </code>

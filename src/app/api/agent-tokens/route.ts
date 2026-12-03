@@ -2,10 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/session";
 import { createAgentToken, listAgentTokens, deleteAgentToken } from "@/db/queries/agent-tokens";
 import { getOwnerOrgId } from "@/db/queries/orgs";
+import { DEFAULT_MINT_SCOPE, MINTABLE_SCOPES } from "@/lib/agent-token-scope";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 
 const CreateBody = z.object({
   label: z.string().trim().min(1).max(80),
+  // What the token is for; sets its expiry. Defaults to the runner.
+  scope: z.enum(MINTABLE_SCOPES).optional(),
 });
 
 const DeleteBody = z.object({
@@ -17,13 +20,12 @@ export async function GET() {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const tokens = await listAgentTokens(userId);
-  // Never expose the token value in list — only show metadata. Surface a short
-  // prefix (industry convention; GitHub PATs do the same) so the user can match
-  // a row here to the ck_… string in their daemon.env / .env.local and revoke
-  // the right one without guessing.
-  const safe = tokens.map(({ token, ...rest }) => ({
+  // Never expose the token (or its hash) in the list — only metadata and the
+  // 8-character prefix (industry convention; GitHub PATs do the same) so the
+  // user can match a row to the ck_… in their daemon.env and revoke the right one.
+  const safe = tokens.map(({ token: _token, tokenHash: _hash, tokenPrefix, ...rest }) => ({
     ...rest,
-    prefix: token.slice(0, 12) + "…",
+    prefix: tokenPrefix ? tokenPrefix + "…" : null,
   }));
   return NextResponse.json({ tokens: safe });
 }
@@ -34,10 +36,10 @@ export async function POST(req: NextRequest) {
 
   const dataOrResp = await readJsonBody(req, CreateBody);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
-  const { label } = dataOrResp;
+  const { label, scope = DEFAULT_MINT_SCOPE } = dataOrResp;
 
   const orgId = await getOwnerOrgId(userId);
-  const { token, record } = await createAgentToken(userId, label, orgId);
+  const { token, record } = await createAgentToken(userId, label, orgId, scope);
 
   // Return the plaintext token exactly once — caller must store it. Also send
   // the prefix so the client can optimistically render the new row in the list
@@ -46,8 +48,10 @@ export async function POST(req: NextRequest) {
     token,
     id: record.id,
     label: record.label,
+    scope: record.scope,
+    expiresAt: record.expiresAt,
     createdAt: record.createdAt,
-    prefix: token.slice(0, 12) + "…",
+    prefix: record.tokenPrefix + "…",
   });
 }
 

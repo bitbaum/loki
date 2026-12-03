@@ -7,10 +7,9 @@
 // surface is genuinely shared — there is no separate auth system that
 // can drift.
 //
-// IMPORTANT: tokens are stored in plaintext in the `token` column today,
-// keyed by the token itself rather than a hash. That's the existing
-// scheme; we mirror it. When the cloud rotates to hashed storage (a
-// follow-up), this validator updates in lockstep.
+// Tokens are stored as SHA-256 (agent_tokens.token_hash) with a scope and an
+// optional expiry; see src/lib/agent-token-scope.ts. The bridge accepts the
+// scopes in BRIDGE_TOKEN_SCOPES only.
 //
 // Two ways in, and only two:
 //   1. `?ticket=sst_…`: a ~5 minute, SSE-only ticket the web app mints from the
@@ -34,17 +33,30 @@ export interface AuthResult {
 
 export interface AuthFail {
   ok: false;
-  reason: "missing" | "malformed" | "not-found" | "expired" | "token-in-query";
+  reason: "missing" | "malformed" | "not-found" | "expired" | "token-in-query" | "wrong-scope";
 }
 
 /** The part of pg's Pool the validators use, so tests can pass a fake. */
 export type Queryable = Pick<Pool, "query">;
 
+/** Scopes the bridge's Bearer path accepts. Mirrors SURFACE_SCOPES.bridge (src/lib/agent-token-scope.ts). */
+export const BRIDGE_TOKEN_SCOPES: readonly string[] = ["legacy", "runner"];
+
+interface TokenRow {
+  id: string;
+  user_id: string;
+  scope: string;
+  expires_at: string | null;
+}
+
 /**
- * Validate a plaintext ck_* token and return the bound user_id.
+ * Validate a plaintext ck_* token (Authorization: Bearer) and return the bound
+ * user_id. Looked up by SHA-256 (agent_tokens.token_hash); a plaintext fallback
+ * exists only for rows whose token_hash is still null (written by an old app
+ * instance mid-deploy), which it backfills. Expired tokens and scopes the
+ * bridge does not accept are refused.
  *
- * Best-effort updates `last_used_at` for visibility; never blocks the
- * response on it.
+ * Best-effort updates `last_used_at`; never blocks the response on it.
  */
 export async function validateToken(
   pool: Queryable,
@@ -53,20 +65,38 @@ export async function validateToken(
   if (!rawToken) return { ok: false, reason: "missing" };
   if (!TOKEN_RE.test(rawToken)) return { ok: false, reason: "malformed" };
 
-  const { rows } = await pool.query<{ id: string; user_id: string; expires_at: string | null }>(
-    `SELECT id, user_id, expires_at
+  const byHash = await pool.query<TokenRow>(
+    `SELECT id, user_id, scope, expires_at
        FROM agent_tokens
-      WHERE token = $1
+      WHERE token_hash = $1
       LIMIT 1`,
-    [rawToken],
+    [hashTicket(rawToken)],
   );
-
-  if (rows.length === 0) return { ok: false, reason: "not-found" };
-  const row = rows[0]!;
+  let row = byHash.rows[0];
+  if (!row) {
+    const legacy = await pool.query<TokenRow>(
+      `SELECT id, user_id, scope, expires_at
+         FROM agent_tokens
+        WHERE token_hash IS NULL AND token = $1
+        LIMIT 1`,
+      [rawToken],
+    );
+    row = legacy.rows[0];
+    if (row) {
+      pool
+        .query(
+          `UPDATE agent_tokens SET token_hash = $2, token_prefix = $3, token = NULL WHERE id = $1`,
+          [row.id, hashTicket(rawToken), rawToken.slice(0, 8)],
+        )
+        .catch(() => {});
+    }
+  }
+  if (!row) return { ok: false, reason: "not-found" };
 
   if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) {
     return { ok: false, reason: "expired" };
   }
+  if (!BRIDGE_TOKEN_SCOPES.includes(row.scope)) return { ok: false, reason: "wrong-scope" };
 
   // Touch last_used_at without blocking the auth response.
   pool

@@ -31,6 +31,7 @@ import {
 } from "@/config/mcp";
 import { createJwksResolver, verifyAccessToken, type KeyResolver } from "@/lib/mcp/jwt";
 import type { McpCaller } from "@/lib/mcp/types";
+import { SURFACE_SCOPES } from "@/lib/agent-token-scope";
 import { isSseTicket } from "@/lib/sse-ticket";
 
 export type McpAuthResult =
@@ -166,7 +167,7 @@ function defaultKeys(): KeyResolver {
 export async function resolveMcpCaller(req: Request): Promise<McpAuthResult> {
   return resolveMcpCallerWith(req.headers.get("authorization"), {
     validateAgentToken: async (t) =>
-      (await import("@/db/queries/agent-tokens")).validateAgentToken(t),
+      (await import("@/db/queries/agent-tokens")).validateAgentToken(t, SURFACE_SCOPES.mcp),
     userIdForActor: async (actorId) => {
       const { getUserByOrangeCatActorId } = await import("@/db/queries/users");
       return (await getUserByOrangeCatActorId(actorId))?.id ?? null;

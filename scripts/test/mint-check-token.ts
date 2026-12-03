@@ -19,7 +19,7 @@
  * never revoked is not a standing credential. Nothing is printed but the
  * token (stdout) or a reason (stderr); the caller must not log stdout.
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { config } from "dotenv";
 
 config({ path: ".env.local", quiet: true });
@@ -53,8 +53,9 @@ async function main() {
     await sql`DELETE FROM agent_tokens WHERE label = ${CHECK_TOKEN_LABEL}`;
     const token = `ck_${randomBytes(32).toString("hex")}`;
     await sql`
-      INSERT INTO agent_tokens (token, label, user_id, expires_at)
-      VALUES (${token}, ${CHECK_TOKEN_LABEL}, ${userId},
+      INSERT INTO agent_tokens (token_hash, token_prefix, scope, label, user_id, expires_at)
+      VALUES (${createHash("sha256").update(token).digest("hex")}, ${token.slice(0, 8)}, 'runner',
+              ${CHECK_TOKEN_LABEL}, ${userId},
               NOW() + (${LIFETIME_MINUTES} * INTERVAL '1 minute'))
     `;
     process.stdout.write(token);
