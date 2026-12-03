@@ -2300,7 +2300,10 @@
      gradients a tile, laid back in perspective and fading at its far and near
      edges, so it is a pool of lit floor under the statement and not a strip. */
   .ui-home-final {
-    @apply relative isolate overflow-hidden pb-40 sm:pb-64;
+    @apply relative isolate overflow-hidden bg-background pb-40 text-text-primary sm:pb-64;
+    /* `--on-accent` is derived at :root, so it arrives here already resolved
+       to the page's theme; derive it again from this screen's night tokens. */
+    --on-accent: var(--text-inverted);
   }
   .ui-home-floor {
     --tile: 58px;

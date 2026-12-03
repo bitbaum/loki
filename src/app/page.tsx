@@ -323,8 +323,10 @@ export default async function LandingPage({
         </section>
 
         {/* The shared closing block, not a hand-copied variant of it, standing
-            on the studio's chevron floor. */}
-        <div className="ui-home-final">
+            on the studio's chevron floor. `dark` scopes the night tokens to
+            this screen: the floor is bone on ink in both themes, so the room
+            it lies in is night in both, and the light page ends on it. */}
+        <div className="ui-home-final dark">
           <div className="ui-home-floor" aria-hidden="true" />
           <FinalCta signedIn={signedIn} />
         </div>
