@@ -13,7 +13,8 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   than the screen and turning slowly. Along the foot of that screen are the
   real counts of what is on Loki now. Below it each part of the page is one
   large statement over its rows, with more room around it, and the page ends
-  on a full screen with the one way to start.
+  on a full screen with the one way to start, standing on the studio's
+  chevron floor, the one bitbaum's own site is built on.
 
 ## 2026-11-30 — A new site knows who it is for
 

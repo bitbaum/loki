@@ -194,6 +194,10 @@
 /* ─── Light mode ──────────────────────────────────────────────────────────── */
 :root {
   --background: oklch(0.98 0 0);
+  /* The studio's chevron floor (bitbaum.orangecat.ch): bone on ink, the same
+     pair in both themes, because a floor does not change with the lights. */
+  --lodge-bone: oklch(0.92 0.02 90);
+  --lodge-ink: oklch(0.07 0 0);
   --foreground: oklch(0.1 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.1 0 0);
@@ -2291,6 +2295,43 @@
   .ui-home-final .ui-public-section {
     @apply flex flex-col items-center justify-center py-24 sm:py-40;
     min-height: 72svh;
+  }
+  /* The floor the closing screen stands on: the studio's chevron floor, four
+     gradients a tile, laid back in perspective and fading at its far and near
+     edges, so it is a pool of lit floor under the statement and not a strip. */
+  .ui-home-final {
+    @apply relative isolate overflow-hidden pb-40 sm:pb-64;
+  }
+  .ui-home-floor {
+    --tile: 58px;
+    @apply pointer-events-none absolute bottom-0 -z-10;
+    left: -30%;
+    right: -30%;
+    height: 30svh;
+    transform-origin: 50% 100%;
+    transform: perspective(540px) rotateX(64deg);
+    background:
+      linear-gradient(135deg, var(--lodge-bone) 25%, transparent 25%) calc(var(--tile) / -2) 0 /
+        var(--tile) var(--tile),
+      linear-gradient(225deg, var(--lodge-bone) 25%, transparent 25%) calc(var(--tile) / -2) 0 /
+        var(--tile) var(--tile),
+      linear-gradient(315deg, var(--lodge-bone) 25%, transparent 25%) 0 0 / var(--tile) var(--tile),
+      linear-gradient(45deg, var(--lodge-bone) 25%, transparent 25%) 0 0 / var(--tile) var(--tile),
+      var(--lodge-ink);
+    mask-image:
+      linear-gradient(to top, transparent 0, black 22%, black 55%, transparent 100%),
+      linear-gradient(to right, transparent 0, black 16%, black 84%, transparent 100%);
+    mask-composite: intersect;
+    -webkit-mask-image:
+      linear-gradient(to top, transparent 0, black 22%, black 55%, transparent 100%),
+      linear-gradient(to right, transparent 0, black 16%, black 84%, transparent 100%);
+    -webkit-mask-composite: source-in;
+  }
+  @media (min-width: 640px) {
+    .ui-home-floor {
+      --tile: 96px;
+      height: 42svh;
+    }
   }
   .ui-home-final .ui-public-display-lg {
     @apply font-heading;

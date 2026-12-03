@@ -322,8 +322,10 @@ export default async function LandingPage({
           </div>
         </section>
 
-        {/* The shared closing block, not a hand-copied variant of it. */}
+        {/* The shared closing block, not a hand-copied variant of it, standing
+            on the studio's chevron floor. */}
         <div className="ui-home-final">
+          <div className="ui-home-floor" aria-hidden="true" />
           <FinalCta signedIn={signedIn} />
         </div>
       </div>
