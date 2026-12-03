@@ -2188,6 +2188,116 @@
       animation: none;
     }
   }
+  /* ── Homepage (app/page.tsx) ──────────────────────────────────────────
+     A first screen that fills the window, then chapters. The page
+     uses the same public classes as /why and /build; `.ui-home` only raises
+     their voice: display-size statements and more air.
+     Movement only, never opacity (see ui-public-rise): nothing here can be
+     invisible on a slow phone or in a screenshot. */
+  .ui-home-hero {
+    @apply relative isolate flex flex-col overflow-hidden;
+    min-height: calc(100svh - 4.25rem);
+  }
+  /* The mark at horizon size (components/public/HomeDisc.tsx): wider than
+     the screen, centred behind the statement, turning once in four minutes. */
+  .ui-home-disc {
+    @apply pointer-events-none absolute -z-10 text-text-primary;
+    width: max(150vw, 130svh);
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    animation: ui-home-turn 240s linear infinite;
+  }
+  /* A pool of plain page behind the words, so the statement is read on the
+     surface and the coil shows around it. */
+  .ui-home-hero::before {
+    content: "";
+    @apply pointer-events-none absolute inset-0 -z-10;
+    background: radial-gradient(
+      ellipse 62% 48% at 50% 46%,
+      var(--background) 0%,
+      color-mix(in oklab, var(--background) 82%, transparent) 48%,
+      transparent 100%
+    );
+    z-index: -5;
+  }
+  @keyframes ui-home-turn {
+    to {
+      rotate: 360deg;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-home-disc {
+      animation: none;
+    }
+  }
+  .ui-home-hero-fold {
+    @apply flex-1 sm:pb-12 sm:pt-12;
+    min-height: 0;
+  }
+  /* The fleet's counts along the foot of the first screen: figure over label,
+     ruled off from the statement above. */
+  .ui-home-readout {
+    @apply relative z-10 mx-auto grid w-full max-w-6xl grid-cols-3 gap-x-4 border-t border-border-default px-4 text-left sm:flex sm:items-end sm:gap-x-0 sm:px-6;
+  }
+  .ui-home-readout-name {
+    @apply col-span-3 pt-4 text-sm text-text-tertiary sm:flex-1 sm:self-center sm:py-6;
+  }
+  .ui-home-readout-cell {
+    @apply flex min-w-0 flex-col-reverse justify-end gap-1 pb-5 pt-2 sm:w-52 sm:border-l sm:border-border-subtle sm:py-6 sm:pl-6;
+  }
+  .ui-home-readout-figure {
+    @apply font-heading text-3xl font-semibold leading-none text-text-primary sm:text-5xl;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-home-readout-label {
+    @apply text-sm leading-snug text-text-secondary;
+  }
+  .ui-home-console {
+    @apply mx-0 max-w-3xl sm:mt-12;
+  }
+
+  .ui-home .ui-public-section {
+    @apply py-16 sm:py-28 lg:py-32;
+  }
+  .ui-home .ui-public-h2 {
+    @apply max-w-4xl font-heading font-semibold;
+    font-size: clamp(2rem, 5.6vw, 4rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  .ui-home .ui-public-section-lede {
+    @apply mt-5 sm:mt-6;
+  }
+  .ui-home .ui-public-section-gap {
+    @apply mt-10 sm:mt-14 lg:mt-16;
+  }
+  .ui-home .ui-public-loop-frame {
+    @apply sm:h-44;
+  }
+  .ui-home .ui-public-howto-title,
+  .ui-home .ui-public-start-card-title,
+  .ui-home .ui-public-surface-card-title {
+    @apply sm:text-2xl;
+    letter-spacing: -0.02em;
+  }
+  .ui-home .ui-public-howto-step,
+  .ui-home .ui-public-start-card,
+  .ui-home .ui-public-surface-card {
+    @apply border-border-default py-6 sm:py-8;
+  }
+  /* The last screen: the closing action with the room of the first. */
+  .ui-home-final .ui-public-section {
+    @apply flex flex-col items-center justify-center py-24 sm:py-40;
+    min-height: 72svh;
+  }
+  .ui-home-final .ui-public-display-lg {
+    @apply font-heading;
+    font-size: clamp(2.75rem, 10vw, 6.5rem);
+    line-height: 0.95;
+    letter-spacing: -0.045em;
+  }
   .ui-public-band {
     @apply border-t border-border-subtle;
   }

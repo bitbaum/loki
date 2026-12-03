@@ -6,6 +6,15 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-03 — A new first screen
+
+- **The home page opens on one screen that fills the window.** {#home-first-screen}
+  The promise and the box you say it in sit over Loki's own mark, drawn wider
+  than the screen and turning slowly. Along the foot of that screen are the
+  real counts of what is on Loki now. Below it each part of the page is one
+  large statement over its rows, with more room around it, and the page ends
+  on a full screen with the one way to start.
+
 ## 2026-11-30 — A new site knows who it is for
 
 - **A site Loki registers for you is told you are its first admin.** {#first-admin-at-deploy}
