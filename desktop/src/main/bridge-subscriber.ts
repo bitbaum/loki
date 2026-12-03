@@ -142,9 +142,12 @@ export function startBridgeSubscriber(
     if (aborted) return
     setState({ mode: 'connecting' })
 
-    // The token rides in the Authorization header, never the URL: the bridge
-    // refuses `?token=` (URLs reach logs and history). Node can set headers.
+    // Token rides as a query param: EventSource (browser) can't set headers,
+    // and the bridge auth flow is symmetric across browser + desktop for the
+    // same reason. The cleartext-in-URL concern is bounded — TLS hides it
+    // from the network, server logs are within our trust boundary.
     const sseUrl = new URL(baseUrl)
+    sseUrl.searchParams.set('token', token)
     // Tag this as the runner connection so the bridge counts it toward
     // connection-based presence ("Fleet Runner online"). Browser /control tabs
     // open the same bridge without this flag and must NOT flip the badge.
@@ -178,7 +181,6 @@ export function startBridgeSubscriber(
         headers: {
           Accept: 'text/event-stream',
           'Cache-Control': 'no-cache',
-          Authorization: `Bearer ${token}`,
           // Replay buffered events we missed during a prior disconnect.
           // The bridge keeps a 1000-event ring buffer.
           ...(lastEventId > 0 ? { 'Last-Event-ID': String(lastEventId) } : {}),

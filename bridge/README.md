@@ -68,10 +68,17 @@ Two credentials, nothing else:
 - **Node clients (desktop / Fleet Runner): `Authorization: Bearer ck_...`**,
   looked up in `agent_tokens` as before.
 
-`?token=` in the query string is **refused** (401, logged without the value):
-URLs end up in proxy logs and history, and a ck_ token does not expire.
-Desktop builds from before this change still send `?token=` and get a 401;
-they fall back to polling until updated.
+`?token=ck_...` in the query string is a **legacy path with an expiry date**:
+accepted (alone, never next to a ticket or header) only until
+`LEGACY_QUERY_TOKEN_UNTIL` = 2026-12-18T00:00:00Z (`bridge/src/auth.ts`), then
+refused with 401 on its own, no deploy needed. URLs end up in proxy logs and
+history, which is why it is going. Each accepted legacy use only increments a
+counter, shown as `legacyQueryTokenUses` on `/healthz` and in a count-only log
+line; the token and URL are never logged. Fleet Runner builds that still send
+`?token=` keep working until then, and fall back to polling after it.
+
+**Remove the `?token=` fallback when legacy uses reach 0 or on 2026-12-18,
+whichever comes first.**
 
 ## Last-Event-ID replay
 

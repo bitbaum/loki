@@ -29,18 +29,6 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
-    version: "0.8.72",
-    tag: "fleet-runner-v0.8.72",
-    date: "2026-12-03T22:00:00Z",
-    highlights: [
-      "Fleet Runner now sends its token in a request header when it connects to the live-update service, not in the web address, so it never lands in a log.",
-    ],
-    breaking: [
-      "Older Fleet Runner builds are refused by the live-update service and fall back to checking for changes every few seconds until updated.",
-    ],
-    notes: "",
-  },
-  {
     version: "0.8.71",
     tag: "fleet-runner-v0.8.71",
     date: "2026-11-12T10:00:00Z",

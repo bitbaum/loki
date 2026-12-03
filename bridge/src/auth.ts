@@ -17,13 +17,41 @@
 //      browser uses, because EventSource cannot set headers.
 //   2. `Authorization: Bearer ck_…`: an agent token, for Node clients (the
 //      desktop runner) that can set headers.
-// A token in the query string (`?token=ck_…`) is refused: URLs end up in proxy
-// logs, history and referrers, and a ck_ token never expires on its own.
+// A token in the query string (`?token=ck_…`) is a LEGACY path, honoured only
+// until LEGACY_QUERY_TOKEN_UNTIL so Fleet Runner builds that predate the header
+// keep their live updates while they update. URLs end up in proxy logs, history
+// and referrers, so after that date it is refused (401) with no deploy needed.
 
 import type { Pool } from "pg";
 import { TICKET_RE, hashTicket } from "./ticket.js";
 
 const TOKEN_RE = /^ck_[a-f0-9]{48,}$/;
+
+/**
+ * The single source of truth for the legacy `?token=ck_*` window: 14 days after
+ * the planned merge. After this instant the bridge refuses ?token= on its own.
+ *
+ * Remove the ?token= fallback (this constant, legacyQueryTokenAllowed, the
+ * counter and the legacy branch in authenticateSse) when legacy uses reach 0 or
+ * on 2026-12-18, whichever comes first.
+ */
+export const LEGACY_QUERY_TOKEN_UNTIL = new Date("2026-12-18T00:00:00Z");
+
+/** Is the legacy ?token= fallback still switched on at `now`? Pure. */
+export function legacyQueryTokenAllowed(now: Date | number = new Date()): boolean {
+  return new Date(now).getTime() < LEGACY_QUERY_TOKEN_UNTIL.getTime();
+}
+
+// Count-only: how many times a legacy ?token= was accepted since this process
+// started. Never holds, and is never logged next to, the token or the URL.
+let legacyQueryTokenUses = 0;
+export function legacyQueryTokenUseCount(): number {
+  return legacyQueryTokenUses;
+}
+/** Test hook. */
+export function resetLegacyQueryTokenUses(): void {
+  legacyQueryTokenUses = 0;
+}
 
 export interface AuthResult {
   ok: true;
@@ -130,21 +158,33 @@ export async function validateTicket(
 
 /**
  * Authenticate an /sse request from its URL and headers.
- * `?token=` is refused outright (reason "token-in-query"), whatever its value.
+ * `?token=` is accepted only while legacyQueryTokenAllowed(now) and only on its
+ * own (never alongside a ticket or Bearer header); otherwise it is refused with
+ * reason "token-in-query", whatever its value.
  */
 export async function authenticateSse(
   pool: Queryable,
   url: URL,
   headers: { authorization?: string | string[] | undefined },
+  now: Date | number = new Date(),
 ): Promise<AuthResult | AuthFail> {
-  if (url.searchParams.has("token")) return { ok: false, reason: "token-in-query" };
-
   const ticket = url.searchParams.get("ticket");
-  if (ticket) return validateTicket(pool, ticket);
-
   const header = Array.isArray(headers.authorization)
     ? headers.authorization[0]
     : headers.authorization;
+
+  if (url.searchParams.has("token")) {
+    // Legacy: only alone, only before the cut-off date.
+    if (!legacyQueryTokenAllowed(now) || ticket || header) {
+      return { ok: false, reason: "token-in-query" };
+    }
+    const r = await validateToken(pool, url.searchParams.get("token"));
+    if (r.ok) legacyQueryTokenUses++;
+    return r;
+  }
+
+  if (ticket) return validateTicket(pool, ticket);
+
   if (header && /^Bearer /i.test(header)) {
     return validateToken(pool, header.slice(7).trim());
   }
