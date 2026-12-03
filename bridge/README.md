@@ -9,9 +9,9 @@ over Server-Sent Events. The piece that lets v0.6 replace polling with push.
 ```
                                          ┌───────────────────┐
                                          │  this service     │
-   Browser ─────── /sse?token=ck_* ──────┤  (bridge/)        │
+   Browser ─────── /sse?ticket=sst_* ────┤  (bridge/)        │
                                          │                   │
-   Fleet Runner ── /sse?token=ck_* ──────┤   one HTTP+SSE    │
+   Fleet Runner ── /sse + Bearer ck_* ───┤   one HTTP+SSE    │
                                          │   server, one     │
                                          │   pg LISTEN       │
                                          │                   │
@@ -52,22 +52,32 @@ npm run build && npm start
 
 Health: `curl http://localhost:4001/healthz` → `{ok:true, users, connections, eventLogSize}`
 
-SSE: `curl -N "http://localhost:4001/sse?token=ck_..."` (replace with a real
-ck_* token from your `agent_tokens` table). Watch as `event: change`
+SSE: `curl -N -H "Authorization: Bearer ck_..." http://localhost:4001/sse`
+(replace with a real ck_* token from your `agent_tokens` table). Watch as `event: change`
 frames arrive whenever a row owned by that user changes.
 
 ## Auth model
 
-Tokens are looked up in the same `agent_tokens` table the cloud API uses.
-Plaintext lookup (matches the existing scheme; see `src/db/queries/agent-tokens.ts`).
-The token is passed as `?token=ck_...` in the SSE URL because EventSource
-does not let JavaScript set custom request headers. Mitigated by HTTPS-only
-deploy + scrubbing query strings from access logs.
+Two credentials, nothing else:
+
+- **Browser: `?ticket=sst_...`.** EventSource cannot set headers, so the web
+  app mints a short-lived (~5 min), SSE-only ticket from the signed-in session
+  (`/api/event-stream-token`). Only its SHA-256 is stored (`sse_tickets`). The
+  browser mints a fresh one on every reconnect. The ticket is useless outside
+  the bridge: agent-token, MCP and runner auth all refuse the `sst_` prefix.
+- **Node clients (desktop / Fleet Runner): `Authorization: Bearer ck_...`**,
+  looked up in `agent_tokens` as before.
+
+`?token=` in the query string is **refused** (401, logged without the value):
+URLs end up in proxy logs and history, and a ck_ token does not expire.
+Desktop builds from before this change still send `?token=` and get a 401;
+they fall back to polling until updated.
 
 ## Last-Event-ID replay
 
 Clients that disconnect briefly (sleep, wifi drop, deploy) reconnect with
-`Last-Event-ID: <last_id>` in their headers. The bridge replays any
+`Last-Event-ID: <last_id>` in their headers (or `?last_event_id=` when a
+browser opens a fresh stream with a new ticket). The bridge replays any
 buffered events with a higher id, filtered to the user's scope. Buffer
 size is 1000 events — anything older requires a full re-fetch from the
 cloud snapshot endpoint.

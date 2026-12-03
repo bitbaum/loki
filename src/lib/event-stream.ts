@@ -24,7 +24,7 @@ export type EventStreamState =
   | { mode: "connecting" }
   | { mode: "connected"; serverTime: number }
   | { mode: "reconnecting"; lastError: string | null }
-  | { mode: "no-token" }; // user not signed in to a flow that exposes a ck_* token
+  | { mode: "no-token" }; // user not signed in, so no stream ticket
 
 /**
  * Open a long-lived SSE connection to the bridge for the duration of the
@@ -33,9 +33,8 @@ export type EventStreamState =
  * Returns the current connection state for the caller to show a small
  * indicator if it wants to ("live"/"reconnecting"/etc).
  *
- * The token is read from a fetch to /api/event-stream-token (a thin
- * server-side endpoint that picks the caller's most-recent agent token).
- * That keeps ck_* values out of client-side state and storage.
+ * Auth is a short-lived SSE ticket from /api/event-stream-token (minted from
+ * the session cookie). No agent token (ck_*) ever reaches client code or a URL.
  */
 export function useEventStream(opts: {
   /** Fired for every change event the bridge sends for this user. */
@@ -59,39 +58,59 @@ export function useEventStream(opts: {
     let es: EventSource | null = null;
     let cancelled = false;
     let lastEventId = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let backoffMs = 1_000;
+
+    function scheduleReconnect() {
+      if (cancelled || retryTimer) return;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        backoffMs = Math.min(backoffMs * 2, 30_000);
+        void connect();
+      }, backoffMs);
+    }
 
     async function connect() {
-      // Mint or look up an SSE-safe token via the server. The server
-      // returns the plaintext ck_* exactly once per fresh mint; the
-      // browser holds it in this closure for the lifetime of the
-      // EventSource and discards it on tab close.
-      let token: string | null = null;
+      // Ask the server for a short-lived, SSE-only ticket (sst_*, ~5 minutes,
+      // stored hashed). It is not an agent token and is useless anywhere but
+      // the bridge. EventSource's own auto-reconnect would replay the same URL
+      // after the ticket has expired, so every reconnect closes the stream and
+      // mints a fresh ticket here instead.
+      let ticket: string | null = null;
       try {
-        const resp = await fetch("/api/event-stream-token", { credentials: "include" });
+        const resp = await fetch("/api/event-stream-token", {
+          credentials: "include",
+          cache: "no-store",
+        });
         if (resp.ok) {
-          const body = (await resp.json()) as { token?: string };
-          token = body.token ?? null;
+          const body = (await resp.json()) as { ticket?: string };
+          ticket = body.ticket ?? null;
+        } else if (resp.status === 401) {
+          if (!cancelled) setState({ mode: "no-token" });
+          return; // signed out: nothing to retry
         }
       } catch {
-        // If the token endpoint isn't deployed yet, fall through to no-token.
+        // Network blip or endpoint not deployed: retry below.
       }
-      if (!token) {
-        if (!cancelled) setState({ mode: "no-token" });
+      if (cancelled) return;
+      if (!ticket) {
+        setState({ mode: "reconnecting", lastError: "no stream ticket" });
+        scheduleReconnect();
         return;
       }
 
       const sseUrl = new URL(sseBase);
-      sseUrl.searchParams.set("token", token);
-      // EventSource doesn't support setting Last-Event-ID via constructor;
-      // it sets it automatically based on the most recent received `id:`
-      // line. We track it manually too so that any error → reconnect cycle
-      // can pick up from where we left off if EventSource forgets.
+      sseUrl.searchParams.set("ticket", ticket);
+      // A fresh EventSource does not send Last-Event-ID on its own, so carry
+      // the last id we saw as a query param; the bridge replays from there.
       if (lastEventId > 0) sseUrl.searchParams.set("last_event_id", String(lastEventId));
 
-      es = new EventSource(sseUrl.toString(), { withCredentials: false });
+      const source = new EventSource(sseUrl.toString(), { withCredentials: false });
+      es = source;
 
-      es.addEventListener("hello", (msg) => {
+      source.addEventListener("hello", (msg) => {
         if (cancelled) return;
+        backoffMs = 1_000;
         try {
           const body = JSON.parse((msg as MessageEvent).data) as { serverTime: number };
           setState({ mode: "connected", serverTime: body.serverTime });
@@ -100,7 +119,7 @@ export function useEventStream(opts: {
         }
       });
 
-      es.addEventListener("change", (msg) => {
+      source.addEventListener("change", (msg) => {
         if (cancelled) return;
         const evt = msg as MessageEvent;
         if (evt.lastEventId) {
@@ -111,16 +130,17 @@ export function useEventStream(opts: {
           const payload = JSON.parse(evt.data) as BridgeChangeEvent;
           onChangeRef.current(payload);
         } catch {
-          // Malformed payload — silently skip. The bridge shouldn't emit
-          // anything malformed, and a parse error here is not actionable
-          // on the client side.
+          // Malformed payload: skip; not actionable client-side.
         }
       });
 
-      es.onerror = () => {
-        // EventSource auto-reconnects on its own. Just surface the state.
+      source.onerror = () => {
         if (cancelled) return;
         setState({ mode: "reconnecting", lastError: "stream interrupted" });
+        // Drop this stream and reopen with a new ticket (with backoff).
+        source.close();
+        if (es === source) es = null;
+        scheduleReconnect();
       };
     }
 
@@ -128,6 +148,10 @@ export function useEventStream(opts: {
 
     return () => {
       cancelled = true;
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
       if (es) {
         es.close();
         es = null;

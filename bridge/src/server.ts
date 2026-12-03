@@ -6,12 +6,12 @@
 // subscriber owned by the same user_id.
 //
 // Listens on PORT (default 4001). Connection string from DATABASE_URL.
-// Health endpoint at /healthz; SSE at /sse?token=ck_*.
+// Health endpoint at /healthz; SSE at /sse?ticket=sst_* (browser) or Authorization: Bearer ck_* (desktop).
 
 import { createServer, IncomingMessage, ServerResponse } from "http";
 import { Pool } from "pg";
 import { URL } from "url";
-import { validateToken } from "./auth.js";
+import { authenticateSse } from "./auth.js";
 import { ListenLoop } from "./listen.js";
 import * as subs from "./subscriptions.js";
 import * as presence from "./presence.js";
@@ -63,10 +63,15 @@ function replayFor(userId: string, sinceId: number, res: ServerResponse): number
 
 async function handleSse(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
-  const token = url.searchParams.get("token");
 
-  const auth = await validateToken(pool, token).catch(() => null);
+  const auth = await authenticateSse(pool, url, req.headers).catch(() => null);
   if (!auth || !auth.ok) {
+    // Never log the credential itself, only why it failed.
+    if (auth && auth.reason === "token-in-query") {
+      console.warn(
+        "[sse] refused ?token= in the query string (use ?ticket= or an Authorization header)",
+      );
+    }
     res.writeHead(401, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ error: "Unauthorized" }));
     return;
@@ -89,7 +94,9 @@ async function handleSse(req: IncomingMessage, res: ServerResponse): Promise<voi
   );
 
   // Replay buffered events if the client sent Last-Event-ID.
-  const lastIdHeader = req.headers["last-event-id"];
+  // A reconnect that opens a fresh EventSource (new ticket) carries the id in
+  // `last_event_id`, since the browser only sends the header on its own retry.
+  const lastIdHeader = req.headers["last-event-id"] ?? url.searchParams.get("last_event_id");
   const sinceId = lastIdHeader
     ? parseInt(Array.isArray(lastIdHeader) ? lastIdHeader[0]! : lastIdHeader, 10)
     : 0;
@@ -167,7 +174,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(204, {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET, OPTIONS",
-        "Access-Control-Allow-Headers": "Last-Event-ID",
+        "Access-Control-Allow-Headers": "Last-Event-ID, Authorization",
         "Access-Control-Max-Age": "86400",
       });
       res.end();
@@ -200,7 +207,7 @@ const listenLoop = new ListenLoop(DATABASE_URL, (event) => {
 
 server.listen(PORT, () => {
   console.log(`[bridge] listening on http://localhost:${PORT}`);
-  console.log(`[bridge] SSE endpoint: /sse?token=ck_*`);
+  console.log(`[bridge] SSE endpoint: /sse?ticket=sst_* | Authorization: Bearer ck_*`);
   console.log(`[bridge] health: /healthz`);
   // This fresh process holds zero connections, so clear any presence rows a
   // previous (possibly crashed) bridge left as connected before clients

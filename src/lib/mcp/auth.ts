@@ -31,6 +31,7 @@ import {
 } from "@/config/mcp";
 import { createJwksResolver, verifyAccessToken, type KeyResolver } from "@/lib/mcp/jwt";
 import type { McpCaller } from "@/lib/mcp/types";
+import { isSseTicket } from "@/lib/sse-ticket";
 
 export type McpAuthResult =
   | { ok: true; caller: McpCaller }
@@ -98,6 +99,16 @@ export async function resolveMcpCallerWith(
     return { ok: false, status: 401, tokenPresented: false, description: "No bearer token" };
   }
   const token = match[1];
+
+  // An SSE ticket is a bridge-only credential: never an agent token, never MCP.
+  if (isSseTicket(token)) {
+    return {
+      ok: false,
+      status: 401,
+      tokenPresented: true,
+      description: "Unknown or revoked token",
+    };
+  }
 
   if (token.startsWith("ck_")) {
     const agent = await deps.validateAgentToken(token);

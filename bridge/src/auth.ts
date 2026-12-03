@@ -12,14 +12,17 @@
 // scheme; we mirror it. When the cloud rotates to hashed storage (a
 // follow-up), this validator updates in lockstep.
 //
-// Why query param instead of Authorization header: EventSource (the
-// browser API for SSE) does not let JavaScript set custom request
-// headers. The token-in-URL is the established workaround used by every
-// SSE auth pattern in the wild (GitHub Actions logs, Datadog live tail,
-// etc.). Mitigated by: HTTPS-only deploy and
-// stripping query strings from access logs.
+// Two ways in, and only two:
+//   1. `?ticket=sst_…`: a ~5 minute, SSE-only ticket the web app mints from the
+//      signed-in session (sse_tickets, stored as a SHA-256). This is what a
+//      browser uses, because EventSource cannot set headers.
+//   2. `Authorization: Bearer ck_…`: an agent token, for Node clients (the
+//      desktop runner) that can set headers.
+// A token in the query string (`?token=ck_…`) is refused: URLs end up in proxy
+// logs, history and referrers, and a ck_ token never expires on its own.
 
 import type { Pool } from "pg";
+import { TICKET_RE, hashTicket } from "./ticket.js";
 
 const TOKEN_RE = /^ck_[a-f0-9]{48,}$/;
 
@@ -31,8 +34,11 @@ export interface AuthResult {
 
 export interface AuthFail {
   ok: false;
-  reason: "missing" | "malformed" | "not-found" | "expired";
+  reason: "missing" | "malformed" | "not-found" | "expired" | "token-in-query";
 }
+
+/** The part of pg's Pool the validators use, so tests can pass a fake. */
+export type Queryable = Pick<Pool, "query">;
 
 /**
  * Validate a plaintext ck_* token and return the bound user_id.
@@ -41,7 +47,7 @@ export interface AuthFail {
  * response on it.
  */
 export async function validateToken(
-  pool: Pool,
+  pool: Queryable,
   rawToken: string | undefined | null,
 ): Promise<AuthResult | AuthFail> {
   if (!rawToken) return { ok: false, reason: "missing" };
@@ -68,4 +74,49 @@ export async function validateToken(
     .catch(() => {});
 
   return { ok: true, userId: row.user_id, tokenId: row.id };
+}
+
+/** Validate a `?ticket=sst_…` value against sse_tickets (hash lookup, not expired). */
+export async function validateTicket(
+  pool: Queryable,
+  rawTicket: string | undefined | null,
+): Promise<AuthResult | AuthFail> {
+  if (!rawTicket) return { ok: false, reason: "missing" };
+  if (!TICKET_RE.test(rawTicket)) return { ok: false, reason: "malformed" };
+
+  const { rows } = await pool.query<{ id: string; user_id: string; expires_at: string }>(
+    `SELECT id, user_id, expires_at
+       FROM sse_tickets
+      WHERE ticket_hash = $1
+        AND scope = 'sse'
+      LIMIT 1`,
+    [hashTicket(rawTicket)],
+  );
+  if (rows.length === 0) return { ok: false, reason: "not-found" };
+  const row = rows[0]!;
+  if (new Date(row.expires_at).getTime() <= Date.now()) return { ok: false, reason: "expired" };
+  return { ok: true, userId: row.user_id, tokenId: row.id };
+}
+
+/**
+ * Authenticate an /sse request from its URL and headers.
+ * `?token=` is refused outright (reason "token-in-query"), whatever its value.
+ */
+export async function authenticateSse(
+  pool: Queryable,
+  url: URL,
+  headers: { authorization?: string | string[] | undefined },
+): Promise<AuthResult | AuthFail> {
+  if (url.searchParams.has("token")) return { ok: false, reason: "token-in-query" };
+
+  const ticket = url.searchParams.get("ticket");
+  if (ticket) return validateTicket(pool, ticket);
+
+  const header = Array.isArray(headers.authorization)
+    ? headers.authorization[0]
+    : headers.authorization;
+  if (header && /^Bearer /i.test(header)) {
+    return validateToken(pool, header.slice(7).trim());
+  }
+  return { ok: false, reason: "missing" };
 }
