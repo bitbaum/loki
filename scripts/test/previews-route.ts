@@ -427,6 +427,53 @@ async function main() {
   ok(res.status === 200, "with no server code at all, the owner's code is enough");
   process.env.LOKI_PREVIEW_CODE = envWas;
 
+  // ---- a preview with a code of its own, and its owner's code beside it ----
+  const clientDeps = () =>
+    deps({
+      findProject: async (dir) =>
+        dir === DIR
+          ? {
+              name: "Francesco Tarallo",
+              widgetToken: "fcw_abc123",
+              code: "xptzkj",
+              ownerCode: "Cat",
+            }
+          : null,
+      allowAttempt: () => true,
+    });
+  res = await handlePreviewPost(post("xptzkj"), "francesco-tarallo", "198.51.100.2", clientDeps());
+  const clientCookie = (res.headers.get("set-cookie") ?? "").split(";")[0];
+  ok(res.status === 200, "the preview's own code opens it (what the client was sent)");
+  res = await handlePreviewPost(post("cat"), "francesco-tarallo", "198.51.100.2", clientDeps());
+  const ownerCookie = (res.headers.get("set-cookie") ?? "").split(";")[0];
+  ok(res.status === 200, "…and so does the owner's code, which opens all of theirs");
+  for (const [who, cookie] of [
+    ["the client", clientCookie],
+    ["the owner", ownerCookie],
+  ] as const) {
+    res = await handlePreviewGet(
+      get("/index.html", { headers: { cookie } }),
+      "francesco-tarallo",
+      seg("index.html"),
+      clientDeps(),
+    );
+    ok(res.status === 200, `…and ${who} gets the page with the cookie they were given`);
+  }
+  res = await handlePreviewPost(
+    post("aaaaaa11"),
+    "francesco-tarallo",
+    "198.51.100.2",
+    clientDeps(),
+  );
+  ok(res.status === 401, "…while the server's code and any other still do not");
+  res = await handlePreviewGet(
+    get("/index.html", { headers: { cookie: clientCookie } }),
+    "francesco-tarallo",
+    seg("index.html"),
+    ownDeps(),
+  );
+  ok(res.status === 401, "a cookie for one preview's own code opens no other preview");
+
   // ---- the code changes ----
   process.env.LOKI_PREVIEW_CODE = "newcode22";
   res = await handlePreviewGet(
