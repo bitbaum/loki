@@ -3,9 +3,10 @@ import { db } from "@/db";
 import { entities } from "@/db/schema";
 import type { SiteFeedback } from "@/db/schema";
 import { deliverDecision, type DecisionNotice } from "@/lib/notify/decision";
+import { feedbackEditUrl, feedbackLinkUrl } from "@/lib/feedback/decision-link";
+import { cardWords } from "@/lib/feedback/card-words";
 import { logDebug } from "@/db/queries/debug-logs";
 import { PUSH_TAG_PREFIX } from "@/config/brand-storage";
-import { APP_URL } from "@/config/brand";
 import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
 import { refreshOrInsertActiveAlert } from "@/db/queries/alerts";
 
@@ -60,13 +61,36 @@ export async function decisionNoticeFor(
       : row.suggestion;
   const where = row.page ?? row.url;
   const inboxPath = `/feedback?project=${encodeURIComponent(projectName)}`;
+  const large = row.read?.size === "large";
   return {
     feedbackId: row.id,
     source: "feedback",
     category: "people",
-    title: `📨 New feedback on ${projectName}${where ? ` (${where})` : ""}`,
-    body: `“${excerpt}”`,
-    actions: [{ label: "Triage it", url: `${APP_URL}${inboxPath}`, trusted: true }],
+    ...cardWords({
+      projectName,
+      excerpt,
+      where,
+      handle: row.source === FEEDBACK_SOURCE.CLIENT ? "client" : "visitor",
+      meaning: row.read?.meaning ?? null,
+      size: row.read?.size ?? null,
+      risk: row.read?.risk ?? null,
+      people: row.duplicateCount,
+    }),
+    // Exactly the three buttons (policy MAX_ACTIONS): Approve, Edit, Decline.
+    // Large: Approve stays, with its label saying so (the page confirms).
+    actions: [
+      {
+        label: large ? "✅ Approve (large)" : "✅ Approve and build",
+        url: feedbackLinkUrl({ feedbackId: row.id, userId: row.userId, verb: "approve" }),
+        trusted: true,
+      },
+      { label: "✏️ Edit", url: feedbackEditUrl(projectName, row.id), trusted: true },
+      {
+        label: "✕ Decline",
+        url: feedbackLinkUrl({ feedbackId: row.id, userId: row.userId, verb: "decline" }),
+        trusted: true,
+      },
+    ],
     key: `feedback:${row.id}`,
     listed: false,
     push: {

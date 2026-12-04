@@ -341,6 +341,40 @@ export function projectInviteTemplate(input: {
   return { subject, html, text };
 }
 
+/** A status mail to the person who sent a report, in their language (config/feedback-status.ts). */
+export function feedbackStatusTemplate(input: {
+  subject: string;
+  heading: string;
+  body: string;
+  reason?: string | null;
+  reasonLabel: string;
+  excerpt: string;
+  openLabel: string;
+  openUrl: string;
+  deleteLabel: string;
+  deleteUrl: string;
+}) {
+  const html = emailShell(`
+    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">${escapeHtml(input.heading)}</h2>
+    ${p(escapeHtml(input.body))}
+    ${input.reason ? p(`${escapeHtml(input.reasonLabel)}: ${escapeHtml(input.reason)}`) : ""}
+    ${p(`“${escapeHtml(input.excerpt)}”`)}
+    ${btn(escapeHtml(input.openUrl), escapeHtml(input.openLabel))}
+    ${small(`<a href="${escapeHtml(input.deleteUrl)}" style="color:${EMAIL_THEME.muted};">${escapeHtml(input.deleteLabel)}</a>`)}
+  `);
+  const text = [
+    input.heading,
+    input.body,
+    input.reason ? `${input.reasonLabel}: ${input.reason}` : "",
+    `“${input.excerpt}”`,
+    `${input.openLabel}: ${input.openUrl}`,
+    `${input.deleteLabel}: ${input.deleteUrl}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject: input.subject, html, text };
+}
+
 /**
  * A decision notice by mail — the third channel when push has no device and
  * Telegram is held or unlinked (lib/notify/decision.ts). The same signed
