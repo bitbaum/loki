@@ -16,6 +16,7 @@ import { logDebug } from "@/db/queries/debug-logs";
 import { cleanupStaleOrchestrationRuns } from "@/db/queries/orchestration-runs";
 import { closeStaleAgentTurns } from "@/db/queries/agent-sessions";
 import { emitRunEvent } from "@/db/queries/run-events";
+import { reconcileBuildingRequests } from "@/lib/build-requests/reconcile";
 import { closeOpenRunsFromPushedState } from "@/lib/orchestration/close-sweep";
 
 export async function GET(req: NextRequest) {
@@ -74,8 +75,17 @@ export async function GET(req: NextRequest) {
     return 0;
   });
 
+  // Last, so a run closed above already counts: approved build requests whose
+  // runs have ended (or never began) get their verdict and their email, with
+  // nobody needing to open the request page (lib/build-requests/reconcile).
+  const buildRequestsSettled = await reconcileBuildingRequests().catch((e) => {
+    console.error("[reap-stale-runs] build request sweep failed:", e);
+    return 0;
+  });
+
   return NextResponse.json({
     ok: true,
+    buildRequestsSettled,
     closed: swept.closed.length,
     reaped: reaped.length,
     partial,

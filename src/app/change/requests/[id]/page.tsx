@@ -7,6 +7,7 @@ import { BUILD_REQUEST_COPY, BUILD_REQUESTS } from "@/config/build-requests";
 import { COMMISSION } from "@/config/commission";
 import { getOwnBuildRequest } from "@/db/queries/build-requests";
 import { getProjectAccess } from "@/db/queries/project-access";
+import { reconcileBuildRequest } from "@/lib/build-requests/reconcile";
 import { siteName } from "@/lib/previews/from-website";
 import { getSessionUserId } from "@/lib/session";
 import { isValidUuid } from "@/lib/utils";
@@ -18,8 +19,9 @@ export const metadata: Metadata = { title: "Your request", robots: { index: fals
 
 /**
  * One build request from /change, as the person who filed it sees it
- * (config/build-requests): waiting for a person, being built — with the
- * preview's own address and code — or not started, with the reason. Theirs
+ * (config/build-requests): waiting for a person, being built, ready — with
+ * the preview's own address and code — or not started / not finished, with
+ * the reason. Theirs
  * only; anyone else gets a 404, never a hint the request exists.
  */
 export default async function BuildRequestPage({ params }: { params: Promise<{ id: string }> }) {
@@ -28,8 +30,10 @@ export default async function BuildRequestPage({ params }: { params: Promise<{ i
   const userId = await getSessionUserId();
   if (!userId)
     redirect(`${ROUTES.SIGN_IN}?callbackUrl=${encodeURIComponent(BUILD_REQUESTS.pagePath(id))}`);
-  const row = await getOwnBuildRequest(userId, id);
-  if (!row) notFound();
+  const found = await getOwnBuildRequest(userId, id);
+  if (!found) notFound();
+  // A build that has ended says so now, not at the next hourly sweep.
+  const row = await reconcileBuildRequest(found);
   const copy = BUILD_REQUEST_COPY[row.status];
   // Their seat on the site made for them (lib/build-requests/decide.ts).
   const seat = row.projectId
@@ -47,7 +51,7 @@ export default async function BuildRequestPage({ params }: { params: Promise<{ i
             <p className="mt-3 text-base text-text-secondary">{copy.body}</p>
           </div>
 
-          {row.status === "building" && row.previewUrl && (
+          {row.status === "ready" && row.previewUrl && (
             <section className="ui-change-brief" aria-label="Your new version">
               <a
                 className="ui-btn-primary min-h-11 inline-flex"
@@ -75,7 +79,7 @@ export default async function BuildRequestPage({ params }: { params: Promise<{ i
             </section>
           )}
 
-          {row.status === "declined" && row.note && (
+          {(row.status === "declined" || row.status === "failed") && row.note && (
             <blockquote className="ui-change-brief text-sm text-text-secondary">
               {row.note}
             </blockquote>
@@ -97,7 +101,7 @@ export default async function BuildRequestPage({ params }: { params: Promise<{ i
             )}
           </section>
 
-          {row.status === "declined" && (
+          {(row.status === "declined" || row.status === "failed") && (
             <Link className="ui-public-link text-sm" href={COMMISSION.path}>
               Start a new request
             </Link>

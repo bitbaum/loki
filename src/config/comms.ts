@@ -4,6 +4,7 @@
  * Transport stays in lib/email.ts.
  */
 import { APP_NAME } from "@/config/brand";
+import { BUILD_REQUEST_COPY, type BuildRequestStatus } from "@/config/build-requests";
 import { PALETTE } from "@/lib/palette";
 import { type DigestCadence } from "@/db/schema/notification-preferences";
 
@@ -95,9 +96,11 @@ export function mailSubject(kind: MailKind, extra?: string): string {
         ? "The bitbaum studio answered your builder application"
         : "The bitbaum studio answered your request";
     case "build_request":
-      return extra === "building"
-        ? "Your new version is being built"
-        : `About your request on ${APP_NAME}`;
+      // The subject is the status's own (config/build-requests).
+      return (
+        BUILD_REQUEST_COPY[extra as BuildRequestStatus]?.mail?.subject ??
+        `About your request on ${APP_NAME}`
+      );
   }
 }
 

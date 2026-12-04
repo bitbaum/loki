@@ -19,13 +19,18 @@ import {
   BuildRequestQueue,
   type BuildRequestCard,
 } from "@/components/build-requests/BuildRequestQueue";
+import { reconcileBuildRequest } from "@/lib/build-requests/reconcile";
 import { listBuildRequests } from "@/db/queries/build-requests";
 import { isSiteOperator } from "@/db/queries/users";
 
 /** New accounts' build requests — the operator's alone to decide. */
 async function loadBuildRequests(userId: string): Promise<BuildRequestCard[]> {
   if (!(await isSiteOperator(userId).catch(() => false))) return [];
-  const rows = await listBuildRequests().catch(() => []);
+  const listed = await listBuildRequests().catch(() => []);
+  // Builds that have ended are shown as ended (lib/build-requests/reconcile).
+  const rows = await Promise.all(
+    listed.map(async (r) => ({ ...(await reconcileBuildRequest(r)), email: r.email })),
+  );
   return rows.map((r) => ({
     id: r.id,
     website: r.website,

@@ -3,6 +3,7 @@ import { ROLE_LABELS } from "@/lib/project-capabilities";
 import type { ProjectRole } from "@/db/schema/project-memberships";
 import { ROUTES } from "@/config/auth";
 import { APP_NAME, APP_TAGLINE, LOCAL_DEV_URL } from "@/config/brand";
+import { BUILD_REQUEST_COPY, type BuildRequestStatus } from "@/config/build-requests";
 import { EMAIL_THEME, mailSubject } from "@/config/comms";
 import { escapeHtml, escapeHtmlWithBreaks } from "@/lib/escape-html";
 
@@ -268,32 +269,26 @@ Open it with the private link from the first mail we sent you. Lost that link? $
  * website are user-authored or operator-authored text, so both are escaped.
  */
 export function buildRequestTemplate(input: {
-  status: "building" | "declined";
+  status: Exclude<BuildRequestStatus, "waiting">;
   website: string;
   pageUrl: string;
   previewUrl?: string | null;
   accessCode?: string | null;
+  /** The operator's reason when declined; why it failed when failed. */
   note?: string | null;
 }) {
+  const copy = BUILD_REQUEST_COPY[input.status];
   const subject = mailSubject("build_request", input.status);
-  const site = escapeHtml(input.website);
+  const heading = copy.mail!.heading(input.website);
   const note = input.note?.trim();
-  const body =
-    input.status === "building"
-      ? `
-    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">Your new version of ${site} is being built</h2>
-    ${p("A person read your request and started it. Loki's agents are building it now; it is ready in a few minutes. Your live site is not touched.")}
-    ${input.previewUrl ? p(`Open it at <a href="${escapeHtml(input.previewUrl)}" style="color:${EMAIL_THEME.ink};">${escapeHtml(input.previewUrl)}</a>${input.accessCode ? ` with the code <strong>${escapeHtml(input.accessCode)}</strong>` : ""}.`) : ""}
-    ${small(`Everything about it, as it happens: <a href="${input.pageUrl}" style="color:${EMAIL_THEME.muted};">your request</a>.`)}`
-      : `
-    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">About your request for ${site}</h2>
-    ${p("A person read it and did not start a build this time.")}
+  const opens = input.status === "ready" && input.previewUrl;
+  const body = `
+    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">${escapeHtml(heading)}</h2>
+    ${p(escapeHtml(copy.body))}
     ${note ? p(escapeHtmlWithBreaks(note)) : ""}
+    ${opens ? p(`Open it at <a href="${escapeHtml(input.previewUrl!)}" style="color:${EMAIL_THEME.ink};">${escapeHtml(input.previewUrl!)}</a>${input.accessCode ? ` with the code <strong>${escapeHtml(input.accessCode)}</strong>` : ""}.`) : ""}
     ${small(`Your request: <a href="${input.pageUrl}" style="color:${EMAIL_THEME.muted};">${input.pageUrl}</a>`)}`;
-  const text =
-    input.status === "building"
-      ? `Your new version of ${input.website} is being built. It is ready in a few minutes; your live site is not touched.${input.previewUrl ? `\n\nOpen it: ${input.previewUrl}${input.accessCode ? ` (code: ${input.accessCode})` : ""}` : ""}\n\nYour request: ${input.pageUrl}`
-      : `About your request for ${input.website}: a person read it and did not start a build this time.${note ? `\n\n${note}` : ""}\n\nYour request: ${input.pageUrl}`;
+  const text = `${heading}. ${copy.body}${note ? `\n\n${note}` : ""}${opens ? `\n\nOpen it: ${input.previewUrl}${input.accessCode ? ` (code: ${input.accessCode})` : ""}` : ""}\n\nYour request: ${input.pageUrl}`;
   return { subject, html: emailShell(body), text };
 }
 

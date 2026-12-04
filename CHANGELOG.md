@@ -6,6 +6,19 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-04 — A build request now ends
+
+- **An approved build request ends as ready or failed, never "building" forever.** {#build-requests-end}
+  Until now approving a request set it to "being built" and nothing ever moved
+  it again. It now becomes ready when the agent's run finishes well, and failed
+  when the run stops early or no agent started within 30 minutes of the
+  approval, with the reason. The request page, the approvals row and the email
+  say the same thing from one place, and none of them promises a time.
+- **Requests can become a site straight away.** {#build-requests-sites-engine}
+  With the sites engine switched on, an approved request creates the site and
+  its first version from the brief and is ready within seconds, with a preview
+  link and no agent run. With it off, the build works as before.
+
 ## 2026-12-04 — Your code opens every preview you have
 
 - **Your own access code opens every private preview of yours.** {#owner-code-opens-previews}

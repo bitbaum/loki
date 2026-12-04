@@ -1,16 +1,18 @@
-import { BUILD_REQUESTS } from "@/config/build-requests";
 import {
   claimBuildRequest,
   recordBuildRequestPreview,
   reopenBuildRequest,
+  settleBuildRequest,
 } from "@/db/queries/build-requests";
 import { getProjectPreviewCode } from "@/db/queries/preview-code";
 import { upsertProjectMember } from "@/db/queries/project-access";
-import { getUserById } from "@/db/queries/users";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
 import type { BuildRequest } from "@/db/schema/build-requests";
-import { appUrl, buildRequestTemplate, sendEmailFire } from "@/lib/email";
+import { buildFromBriefAsSite } from "@/lib/build-requests/site-path";
+import { tellBuildRequest } from "@/lib/build-requests/tell";
 import { newAccessCode, startWebsitePreview } from "@/lib/previews/from-website";
+import { sitesBaseDomain } from "@/lib/site-cd";
+import { createDataSite, dataSitesEnabled } from "@/lib/sites/data-site";
 import { WebsiteBuildBody } from "@/lib/website-brief";
 
 export type BuildDecision = { decision: "approve" } | { decision: "decline"; note: string | null };
@@ -28,6 +30,11 @@ const PROJECT_PATH = /^\/projects\/([\da-f-]{36})\/watch$/;
  * behind a code of its own, so the visitor is never handed the code that
  * opens every other preview. If the build cannot start, the request goes back
  * to waiting with the reason, so nothing is lost and nobody is told a lie.
+ *
+ * With LOKI_DATA_SITES on, the request becomes a site row and version 1 from
+ * its brief and is `ready` before this returns (ADR-0001; no agent). Otherwise
+ * it stays `building` until its agent run ends or never starts, and
+ * lib/build-requests/reconcile gives it `ready` or `failed`.
  */
 export async function decideBuildRequest(
   operatorId: string,
@@ -37,7 +44,7 @@ export async function decideBuildRequest(
   if (decision.decision === "decline") {
     const row = await claimBuildRequest(id, "declined", decision.note?.trim() || null);
     if (!row) return { ok: false, status: 409, error: "That request was already decided." };
-    void tell(row);
+    void tellBuildRequest(row);
     return { ok: true, row };
   }
 
@@ -54,6 +61,7 @@ export async function decideBuildRequest(
       error: "The brief in this request no longer reads; ask them to send it again.",
     };
   }
+  if (dataSitesEnabled()) return decideAsSite(operatorId, row);
   const ownCode = newAccessCode();
   let started;
   try {
@@ -86,22 +94,32 @@ export async function decideBuildRequest(
   // are theirs, and each goes to the operator to build.
   if (projectId) await upsertProjectMember(projectId, row.userId, "client").catch(() => null);
   const done = { ...row, ...preview };
-  void tell(done);
+  void tellBuildRequest(done);
   return { ok: true, row: done };
 }
 
-/** Mail the visitor the decision, at their account's address. */
-async function tell(row: BuildRequest): Promise<void> {
-  const user = await getUserById(row.userId).catch(() => null);
-  const to = user?.email?.trim();
-  if (!to || row.status === "waiting") return;
-  const mail = buildRequestTemplate({
-    status: row.status,
-    website: row.website,
-    pageUrl: `${appUrl()}${BUILD_REQUESTS.pagePath(row.id)}`,
-    previewUrl: row.previewUrl,
-    accessCode: row.accessCode,
-    note: row.note,
-  });
-  sendEmailFire(to, mail.subject, mail.html, mail.text);
+/** The sites engine path: the row is the build, so it ends in `ready` here. */
+async function decideAsSite(operatorId: string, row: BuildRequest): Promise<DecideResult> {
+  let made;
+  try {
+    made = await buildFromBriefAsSite(operatorId, row, {
+      createDataSite,
+      baseDomain: sitesBaseDomain(),
+    });
+  } catch (e) {
+    await reopenBuildRequest(row.id);
+    throw e;
+  }
+  if (!made.ok) {
+    await reopenBuildRequest(row.id);
+    return { ok: false, status: made.status, error: made.error };
+  }
+  const preview = { projectId: made.projectId, previewUrl: made.previewUrl, accessCode: null };
+  await recordBuildRequestPreview(row.id, preview);
+  await upsertProjectMember(made.projectId, row.userId, "client").catch(() => null);
+  const ready = await settleBuildRequest(row.id, "ready", null);
+  // Not building any more (settled by someone else): report what is stored.
+  const done = ready ?? { ...row, ...preview, status: "ready" as const };
+  void tellBuildRequest(done);
+  return { ok: true, row: done };
 }
