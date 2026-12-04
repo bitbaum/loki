@@ -8,13 +8,12 @@ import {
   TENANT_DEV_ROOT_RE,
 } from "@/lib/agent-execution/box-workspace-path";
 import { isPreviewDir } from "@/lib/previews/root";
+import { EXECUTION_STATUS } from "@/lib/execution-status";
 import path from "path";
 
-const CLOUD_BUILDER_PRIVATE_MESSAGE =
-  "Cloud runner access is private for this account. Connect Fleet Runner on a computer you control to run agent work.";
+const CLOUD_BUILDER_PRIVATE_MESSAGE = EXECUTION_STATUS["cloud-builder-private"].line;
 
-const BUILDER_REQUIRED_MESSAGE =
-  "No runner is connected for this account. Open Fleet Runner on your connected computer, then dispatch again.";
+const BUILDER_REQUIRED_MESSAGE = EXECUTION_STATUS["queued-for-loki"].line;
 
 /**
  * May this account act as the FLEET — the org GitHub token that creates

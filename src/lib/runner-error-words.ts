@@ -15,5 +15,10 @@ const OPERATOR_NOTE = /\s*Check the builder \([^)]*\)\.?\s*$/i;
 export function runnerErrorForPerson(error: string): string {
   const cause = error.replace(PREAMBLE, "").replace(OPERATOR_NOTE, "").trim();
   if (!cause) return "The agent opened but never answered.";
+  // The stall timer's own sentence ("5s hung or idle") is bookkeeping, not a
+  // reason a person can act on.
+  if (/\b(?:hung|idle)\b/i.test(cause) && cause.length < 80) {
+    return "The agent stopped responding. Try again.";
+  }
   return cause.charAt(0).toUpperCase() + cause.slice(1);
 }

@@ -1,0 +1,77 @@
+import {
+  getProjectAccess,
+  transferProjectOwnership,
+  upsertProjectMember,
+} from "@/db/queries/project-access";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { userProjects } from "@/db/schema/user-projects";
+import { logDebug } from "@/db/queries/debug-logs";
+import { dismissActiveAlertsByType } from "@/db/queries/alerts";
+import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
+import { dispatchStep } from "@/lib/kickoff/steps";
+
+export type TakeOverResult =
+  | { ok: true; alreadyOwner: boolean; started: boolean; error?: string }
+  | { ok: false; status: number; error: string };
+
+/**
+ * The operator takes a queued project over and starts its build.
+ *
+ * Existing paths only: the project moves into the operator's account through
+ * transferProjectOwnership (the call the studio's client hand-over uses), which
+ * leaves the person on it with an editor seat — their co-developer role. The
+ * operator is made a member first because that call hands a project to a
+ * member. Then "Start build" re-sends the saved kickoff as the operator's OWN
+ * work, which routes to the operator's normal sandboxed cloud lane.
+ * Owner-only, audited in debug_logs, idempotent: a project already the
+ * operator's is not moved again, and starting twice is the usual "queued".
+ */
+export async function takeOverQueuedProject(
+  operatorId: string,
+  projectId: string,
+): Promise<TakeOverResult> {
+  if (!(await isFleetInfrastructureAllowed(operatorId))) {
+    return { ok: false, status: 403, error: "Only the owner can take a project over." };
+  }
+  // The operator has no access yet, so read the owner from the row itself.
+  const mine = await getProjectAccess(operatorId, projectId);
+  let alreadyOwner = mine?.role === "owner";
+  if (!alreadyOwner) {
+    const [row] = await db
+      .select({ owner: userProjects.userId })
+      .from(userProjects)
+      .where(and(eq(userProjects.entityProjectId, projectId), eq(userProjects.isActive, true)))
+      .limit(1);
+    if (!row) return { ok: false, status: 404, error: "Project not found." };
+    await upsertProjectMember(projectId, operatorId, "editor");
+    const moved = await transferProjectOwnership(projectId, row.owner, operatorId);
+    if (!moved.ok) {
+      return { ok: false, status: 409, error: `Could not take it over (${moved.refusal}).` };
+    }
+    void logDebug({
+      source: "kickoff/take-over",
+      level: "info",
+      message: "Operator took over a queued project",
+      meta: { projectId, from: row.owner, to: operatorId },
+    });
+    alreadyOwner = false;
+  }
+
+  const started = await dispatchStep(operatorId, projectId, { kind: "kickoff" });
+  await dismissActiveAlertsByType(operatorId, "queued_build").catch(() => 0);
+  const ok = started.body.ok === true;
+  return {
+    ok: true,
+    alreadyOwner,
+    started: ok,
+    ...(ok
+      ? {}
+      : {
+          error:
+            typeof started.body.error === "string"
+              ? started.body.error
+              : "The build did not start.",
+        }),
+  };
+}
