@@ -165,7 +165,9 @@ export function installWatch(opts: {
   // dead-tap rule below files a fix; this one is a remark).
   let pendingTap: { what: string; timer: ReturnType<typeof setTimeout> } | null = null;
   const tapObserver = new MutationObserver((records) => {
-    if (records.some((r) => !isOurNode(r.target, opts.host))) settleTap("the page changed");
+    // The page answered; that is the end of the wait, not a line to log —
+    // "the page changed" under every press was the noise of the whole list.
+    if (records.some((r) => !isOurNode(r.target, opts.host))) settleTap(null);
   });
   const settleTap = (result: string | null) => {
     if (!pendingTap) return;
@@ -219,8 +221,10 @@ export function installWatch(opts: {
     (e) => {
       if (e.composedPath().includes(opts.host)) return;
       const target = e.target instanceof Element ? e.target : null;
-      const el =
-        target?.closest("button,a,[role=button],input,select,textarea,label,summary") ?? target;
+      const control = target?.closest(
+        "button,a,[role=button],input,select,textarea,label,summary",
+      );
+      const el = control ?? target;
       if (!el) return;
       const tap = describeControl({
         tag: el.tagName,
@@ -228,12 +232,15 @@ export function installWatch(opts: {
         type: el.getAttribute("type"),
         label: el.getAttribute("aria-label"),
         // Text of a control, never the value of a field.
+        // A press on bare page content (no control around it) has no text
+        // of its own to name: the whole block's words are not a label.
         text:
-          el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+          !control || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
             ? null
             : controlText(el),
         placeholder: el.getAttribute("placeholder"),
       });
+      if (!tap) return;
       add("tap", tap);
       lastTap = { at: e.timeStamp, what: tap };
       if (!opts.isActive()) return;
@@ -1010,9 +1017,14 @@ function controlText(el: Element): string {
   return text || counts.join(" ");
 }
 
-/** Is this URL one the widget itself calls (send a note, boot, its own API)? */
+/** Is this URL one the widget itself calls (send a note, boot, its own API, or
+ *  Loki's voice: speech and turns are Loki's own traffic, never the site's). */
 export function isWidgetCall(url: string, apiBase: string): boolean {
   if (!url.startsWith(apiBase)) return false;
   const rest = url.slice(apiBase.length);
-  return /^\/api\/feedback(?:[?#]|$)/.test(rest) || /^\/api\/widget/.test(rest);
+  return (
+    /^\/api\/feedback(?:[?#]|$)/.test(rest) ||
+    /^\/api\/widget/.test(rest) ||
+    /^\/api\/voice(?:\/|[?#]|$)/.test(rest)
+  );
 }
