@@ -8,7 +8,8 @@ import { FeedbackReportText } from "./FeedbackReportText";
 import { ReportedTime } from "./ReportedTime";
 import { GoLiveButton } from "./GoLiveButton";
 import { SenderStepper } from "./SenderStepper";
-import { stageWords } from "@/config/feedback-status";
+import { MORNING_NOTE, stageWords } from "@/config/feedback-status";
+import { isQuietHour } from "@/lib/notify/policy";
 
 /**
  * One report as the person who wrote it sees it: their words, where it has
@@ -53,6 +54,10 @@ export function ReporterFeedbackCard({
       <SenderStepper stage={row.stage} lang={row.lang} />
       <p className="text-sm text-text-secondary">{words.body}</p>
       {words.reason && <p className="text-sm text-text-secondary">{words.reason}</p>}
+      {/* Written at night: it waits for the morning (the owner is not pinged until 07:00). */}
+      {row.stage === "received" && isQuietHour(row.createdAt.getTime()) && (
+        <p className="text-xs text-text-tertiary">{MORNING_NOTE[row.lang]}</p>
+      )}
 
       {row.status.goLive && <GoLiveButton feedbackId={row.id} />}
       {row.status.action && (

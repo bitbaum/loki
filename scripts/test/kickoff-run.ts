@@ -95,7 +95,8 @@ async function main() {
     const { call } = script({ dispatch: ok({ mode: "queued", warning: "runner-offline" }) });
     const run = await runKickoffPlan({ ...base, plan: ["dispatch"] }, call, () => {});
     assert(run.dispatch === "queued-offline", `offline laundered: ${run.dispatch}`);
-    assert(/no runner/i.test(run.steps[0]!.note ?? ""), "note does not say why it waits");
+    // Said without "runner" (dle8): saved, and starts when a builder is free.
+    assert(/builder is free/i.test(run.steps[0]!.note ?? ""), "note does not say why it waits");
   });
 
   await check("a failed repository step does not dispatch", async () => {

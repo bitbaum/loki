@@ -106,7 +106,7 @@ assert.ok(
 const mail = read("src/lib/feedback/receipt-mail.ts");
 assert.match(mail, /row\.source !== FEEDBACK_SOURCE\.VISITOR\) return;/, "visitors only");
 assert.match(mail, /RECEIPTS_PER_ADDRESS_PER_DAY = 3/, "the form cannot fill someone's inbox");
-assert.match(ingest, /if \(!fromOwner\) void mailReceiptToVisitor\(created\);/);
+assert.match(ingest, /if \(!fromOwner && !spam\) void mailReceiptToVisitor\(created\);/);
 const received = feedbackReceivedTemplate({
   site: "Bakery",
   excerpt: "<script>x</script>",
@@ -120,8 +120,12 @@ assert.match(
 );
 assert.match(
   read("src/lib/feedback/close-loop.ts"),
-  /trackUrl: `\$\{appUrl\(\)\}\$\{feedbackClaimPath\(row\.id\)\}`/,
+  /tellSender\(row\.id, "live"\)/, // the live mail is the status mail: it carries the same claim link
 );
-assert.match(read("widget/conversation.ts"), /Your email, to hear when it's fixed \(optional\)/);
+assert.match(
+  read("src/lib/feedback/sender-updates.ts"),
+  /openUrl: `\$\{appUrl\(\)\}\$\{feedbackClaimPath\(row\.id\)\}`/,
+);
+assert.match(read("widget/conversation.ts"), /Your email, for updates \(optional\)/);
 
 console.log("✓ seat on the site, approved requesters seated, notes followed without an account");
