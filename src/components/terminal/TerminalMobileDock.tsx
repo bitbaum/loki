@@ -3,8 +3,6 @@
 import { useState, type ReactNode } from "react";
 import { Keyboard, MessageSquare } from "lucide-react";
 import { TERMINAL_KEYS } from "@/config/terminal-keys";
-import type { BuilderChannel } from "@/lib/constants/statuses";
-import { TerminalSessionInfo } from "./SessionInfo";
 import { KeyCap, TerminalKeyDeck } from "./TerminalKeyDeck";
 
 /**
@@ -27,27 +25,27 @@ import { KeyCap, TerminalKeyDeck } from "./TerminalKeyDeck";
 export function TerminalMobileDock({
   onKey,
   box,
-  session,
+  tools,
+  view,
   keysOpen,
   onKeysOpenChange,
   immersive,
 }: {
   /** Verbatim bytes into the session. */
   onKey: (bytes: string) => void;
-  /** The session box (SessionComposer), given the tools for its row: the
-   *  model chip, and Keys on a phone. */
+  /** The session box (SessionComposer), given the tools for its row. */
   box: (tools: ReactNode) => ReactNode;
-  /** Whose model the chip reads and changes. */
-  session: {
-    tab: string;
-    channel: BuilderChannel;
-    agent: string | null;
-    onKey: (bytes: string) => void | Promise<void>;
-  };
+  /** The tool row's session chip (model, effort, mode). */
+  tools: ReactNode;
+  /** Which view is above. The dock — and the ONE box in it — stays mounted
+   *  across Chat, Terminal and Browser, so a half-written message survives a
+   *  switch; only the terminal gets the keys a phone lacks. */
+  view: "chat" | "terminal" | "browser";
   keysOpen: boolean;
   onKeysOpenChange: (open: boolean) => void;
   immersive: boolean;
 }) {
+  const keysOffered = view === "terminal";
   const [writing, setWriting] = useState(!immersive);
   // Entering full screen is a request to watch; leaving it, to write again.
   const [layout, setLayout] = useState(immersive);
@@ -56,27 +54,30 @@ export function TerminalMobileDock({
     setWriting(!immersive);
   }
 
-  const keys = keysOpen && (
+  const keys = keysOffered && keysOpen && (
     <TerminalKeyDeck onKey={onKey} onClose={() => onKeysOpenChange(false)} />
   );
 
-  if (writing) {
+  // Full screen is a terminal thing; the other views always write.
+  if (writing || !keysOffered) {
     return (
-      <div className="ui-term-dock">
+      <div className="ui-term-dock" data-view={view}>
         {/* On the terminal's corner, not in the box: the keys act on the
             screen, and in the box's row they left the model's name three
             letters ("Op…") — the row is now the same in both views. */}
-        <span className="md:hidden">
-          <KeysToggle open={keysOpen} onOpenChange={onKeysOpenChange} floating />
-        </span>
+        {keysOffered && (
+          <span className="md:hidden">
+            <KeysToggle open={keysOpen} onOpenChange={onKeysOpenChange} floating />
+          </span>
+        )}
         {keys}
-        {box(<TerminalSessionInfo {...session} />)}
+        {box(tools)}
       </div>
     );
   }
 
   return (
-    <div className="ui-term-dock">
+    <div className="ui-term-dock" data-view={view}>
       {keys}
       <div className="ui-term-watchbar" role="toolbar" aria-label="Session controls">
         <button type="button" className="ui-chip-toggle gap-1.5" onClick={() => setWriting(true)}>

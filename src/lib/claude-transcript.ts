@@ -28,6 +28,9 @@ export type TranscriptItem =
       /** Claude Code's permission mode when this message was sent
        *  (`permissionMode` on the log line). Absent from older runners/logs. */
       mode?: string;
+      /** Not the person's words: Claude Code's summary after it compacted
+       *  the conversation (`isCompactSummary`). See isCompactionSummary. */
+      compacted?: true;
     }
   | {
       id: string;
@@ -99,6 +102,8 @@ type Line = {
   timestamp?: string;
   isSidechain?: boolean;
   isMeta?: boolean;
+  /** Claude Code's summary of the conversation it just compacted. */
+  isCompactSummary?: boolean;
   permissionMode?: string;
   effort?: string;
   message?: { role?: string; model?: string; content?: string | Block[] };
@@ -158,6 +163,22 @@ function isHarnessText(text: string): boolean {
     t.startsWith("<system-reminder>") ||
     t.startsWith("Caveat: The messages below were generated")
   );
+}
+
+/**
+ * Claude Code's own summary of a conversation it compacted, written to the log
+ * as a USER message ("This session is being continued from a previous
+ * conversation that ran out of context…") thousands of words long. Read as a
+ * message it was a wall the size of the screen in the person's own bubble,
+ * and, being the newest "user" line, it read as a turn in progress: "No
+ * recent update from the agent" over an idle session (live, 2026-12-01).
+ * Matched by its words too, so a runner that drops the log's flag still
+ * folds it.
+ */
+const COMPACTION_RE = /^\s*This session is being continued from a previous conversation/i;
+
+export function isCompactionSummary(item: TranscriptItem): boolean {
+  return item.kind === "user" && (item.compacted === true || COMPACTION_RE.test(item.text));
 }
 
 // ESC [ … m — Claude Code bolds the model name in its confirmation.
@@ -234,11 +255,17 @@ export function reduceTranscriptLine(state: TranscriptState, raw: string): Trans
     model && typeof line.effort === "string" && /^[a-z]{2,12}$/.test(line.effort)
       ? line.effort
       : undefined;
+  const compacted = line.type === "user" && line.isCompactSummary === true;
   const text = (kind: "user" | "assistant", id: string, body: string): TranscriptItem =>
     kind === "user"
-      ? mode
-        ? { id, at, kind, text: clip(body, TEXT_CHARS), mode }
-        : { id, at, kind, text: clip(body, TEXT_CHARS) }
+      ? {
+          id,
+          at,
+          kind,
+          text: clip(body, TEXT_CHARS),
+          ...(mode ? { mode } : {}),
+          ...(compacted ? { compacted: true as const } : {}),
+        }
       : {
           id,
           at,
@@ -323,6 +350,8 @@ export function mergeTranscriptItems(
  *  into one line ("Ran 3 commands") the way a chat app folds its work log. */
 export type TranscriptBlock =
   | { type: "message"; item: Extract<TranscriptItem, { kind: "user" | "assistant" }> }
+  /** Claude Code compacted the conversation here: one quiet folded line. */
+  | { type: "compaction"; item: Extract<TranscriptItem, { kind: "user" }> }
   | { type: "setting"; item: Extract<TranscriptItem, { kind: "setting" }> }
   | { type: "tools"; id: string; items: Extract<TranscriptItem, { kind: "tool" }>[] };
 
@@ -335,6 +364,8 @@ export function groupTranscript(items: TranscriptItem[]): TranscriptBlock[] {
       else out.push({ type: "tools", id: item.id, items: [item] });
     } else if (item.kind === "setting") {
       out.push({ type: "setting", item });
+    } else if (item.kind === "user" && isCompactionSummary(item)) {
+      out.push({ type: "compaction", item });
     } else {
       out.push({ type: "message", item });
     }
@@ -394,9 +425,13 @@ export function lastSetting(
   return null;
 }
 
-/** The newest item that is part of the conversation — not a settings line. */
+/** The newest item that is part of the conversation — not a settings line,
+ *  and not Claude Code's compaction summary (which is no one's turn). */
 export function lastConversationItem(items: TranscriptItem[]): TranscriptItem | undefined {
-  for (let i = items.length - 1; i >= 0; i--) if (items[i]!.kind !== "setting") return items[i];
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i]!;
+    if (item.kind !== "setting" && !isCompactionSummary(item)) return item;
+  }
   return undefined;
 }
 

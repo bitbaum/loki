@@ -3,6 +3,7 @@ import {
   dispatchMessageDisplay,
   splitDiagnostics,
   isTranscriptInterruption,
+  sessionLiveLine,
   transcriptActivity,
   toolWasInterrupted,
 } from "../../src/lib/terminal-conversation";
@@ -85,7 +86,7 @@ assert.equal(
     now,
     true,
   ).label,
-  "Done. Waiting for your reply",
+  "Your turn — reply below",
 );
 assert.equal(transcriptActivity([], now, true).label, null, "an empty session claims nothing");
 assert.equal(stale.working, true, "a quiet command may still need Stop; silence is not completion");
@@ -135,3 +136,72 @@ console.log(
   assert.deepEqual(splitDiagnostics(only), { text: only, details: null }, "nothing else: keep it");
 }
 console.log("✓ a feedback note folds its technical details away");
+
+{
+  // An idle session whose newest log line is Claude Code's compaction
+  // summary is the person's turn, not a stalled one (live, 2026-12-01).
+  const answered: TranscriptItem = {
+    id: "a",
+    at: new Date(now - 30 * 60_000).toISOString(),
+    kind: "assistant",
+    text: "All done.",
+  };
+  const summary: TranscriptItem = {
+    id: "c",
+    at: new Date(now - 25 * 60_000).toISOString(),
+    kind: "user",
+    text: "This session is being continued from a previous conversation that ran out of context.",
+  };
+  const after = transcriptActivity([answered, summary], now, true, "Claude");
+  assert.equal(after.working, false, "a compaction summary is not a turn in progress");
+  assert.equal(after.quiet, false, "…so it never reads as no recent update");
+}
+
+{
+  // One state, every view: the line over Chat's box follows the canonical
+  // state the header and the terminal read (owner, 2026-12-02: Chat said
+  // "Claude is working" while the terminal said "not responding").
+  const base = { activity: { label: null, quiet: false }, agentLabel: "Claude" };
+  assert.deepEqual(
+    sessionLiveLine({ ...base, state: "working", connected: true, lastKind: "tool" }),
+    { label: "Claude is working", spinner: true, reconnecting: false },
+  );
+  assert.deepEqual(
+    sessionLiveLine({ ...base, state: "working", connected: false, lastKind: "tool" }),
+    { label: "Claude is working", spinner: true, reconnecting: true },
+    "a dropped stream keeps the state's word and adds a quiet note",
+  );
+  assert.equal(
+    sessionLiveLine({
+      ...base,
+      activity: { label: null, quiet: true },
+      state: "working",
+      connected: true,
+      lastKind: "tool",
+    }).label,
+    "No recent update from the agent",
+  );
+  assert.equal(
+    sessionLiveLine({ ...base, state: "needs_you", connected: true, lastKind: "assistant" }).label,
+    "Claude is asking you — reply below",
+  );
+  assert.equal(
+    sessionLiveLine({ ...base, state: null, connected: true, lastKind: "assistant" }).label,
+    "Your turn — reply below",
+  );
+  assert.deepEqual(
+    sessionLiveLine({ ...base, state: null, connected: false, lastKind: null }),
+    { label: "Reconnecting to the session…", spinner: false, reconnecting: false },
+    "said alone only when there is nothing else to say",
+  );
+  assert.equal(
+    sessionLiveLine({
+      ...base,
+      activity: { label: "Stopped", quiet: false },
+      state: null,
+      connected: true,
+      lastKind: "user",
+    }).label,
+    "Stopped",
+  );
+}

@@ -1,0 +1,11 @@
+# LOKI_FRICTION — terminal page UX pass (2026-12-02)
+
+One line per friction hit while doing this task, each with a suggested fix.
+
+- Playwright's Chromium cannot start on the Loki box (gVisor, no libglib/libnss/libX11; `apt-get download` finds no candidates without an index refresh), so every `*-browser.ts` unit test fails locally and no screenshot can be taken before CI — fix: ship the headless-shell's shared libs in the box image (or a `pnpm run browser:deps` that unpacks them under ~/.cache), and have `test-unit.ts` skip browser tests with a loud reason when Chromium cannot launch instead of failing them.
+- CI runs the browser fixtures but uploads none of their screenshots (`.tmp/mobile-final-review/*.png` are written and thrown away), so an unattended agent cannot see its own UI change before merge — fix: `actions/upload-artifact` for `.tmp/**/*.png` in ci.yml.
+- Many terminal tests pin UI by grepping source strings (`surface.includes("suggestions={keysOpen ? [] : …}")`), so any restructure breaks them for reasons unrelated to behaviour — fix: assert rendered behaviour (renderToStaticMarkup / fixtures) or exported pure decisions instead of exact JSX text.
+- `max-lines-per-function` (510) on `TerminalSurface`/`TerminalView` forces unrelated extractions whenever one prop is added to a 500-line component — fix: split `TerminalSurface` into its source/tabs controller and its session body once, so ordinary changes fit.
+- `usePoll` had no request timeout, so one hung `/api/control/open-tabs` under memory pressure froze `/terminal` on "Loading sessions…" with no retry (the next tick waits for the response) — fix (done here for this page): opt-in `timeoutMs`; consider making a timeout the default for every poller.
+- Two sessions sharing a 15 GB box with prod run heavy steps (verify, browser tests) concurrently and the OOM killer takes one — fix: put the `heavy-step.lock` wrapper into `pnpm run verify` itself (or a `scripts/with-heavy-lock.sh`) so no agent has to remember it.
+- The live screenshots that drove the addendum (768px, Heidi lane) are not attachable to the session, so the 768px height bug had to be reasoned from code — fix: let Loki attach the owner's screenshots to the dispatch as files, like feedback reports.

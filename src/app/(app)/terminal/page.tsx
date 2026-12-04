@@ -17,17 +17,22 @@ export default function TerminalPage() {
     // report anything but the account menu.)
     <div
       data-fc-place="tab"
-      className="app-page app-page-compact app-viewport-pane flex flex-col gap-3 md:gap-4"
+      className="app-page app-page-terminal app-viewport-pane flex flex-col gap-2"
     >
-      {/* The page's one title, named as the nav names it. On a phone the top
-          bar already says it, so it is read there, not drawn. It
-          used to be "Live Terminal – AI Agent Sessions" over a sentence
-          explaining the page (design reset rules 1 and 2). */}
-      <PageHead title={NAV.terminal.label} onlyTitle>
-        <div className="ui-page-header">
-          <PageTitle title={NAV.terminal.label} />
-        </div>
-      </PageHead>
+      {/* The page's one title, named as the nav names it, read but not drawn:
+          the session strip and the session's own header say what is on
+          screen, and every row above the terminal is a row the terminal does
+          not get. A visible "Terminal" over "Chat | Terminal | Browser", under
+          the app's own "Chat | Terminal" strip, read as two navigations
+          stacked on one page (live, 2026-12-01). It was "Live Terminal – AI
+          Agent Sessions" over a sentence before that (design reset 1 and 2). */}
+      <div className="sr-only">
+        <PageHead title={NAV.terminal.label} onlyTitle>
+          <div className="ui-page-header">
+            <PageTitle title={NAV.terminal.label} />
+          </div>
+        </PageHead>
+      </div>
       <Suspense
         fallback={<div className="ui-empty-page text-sm text-text-muted">Loading sessions…</div>}
       >

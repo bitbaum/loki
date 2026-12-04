@@ -12,6 +12,8 @@ import { AgentSwitcherPopover, type AgentEntry } from "@/components/control/agen
 import { ExecutorHonestyChip } from "@/components/executor/ExecutorHonestyChip";
 import type { ExecutorHonestyLabel } from "@/lib/executor-honesty";
 import { TerminalViewSwitch, type ViewOptions } from "./TerminalViewSwitch";
+import { sessionStateWord, type SessionCanonicalState } from "@/lib/session-primary-action";
+import { CANONICAL_STATE_DOT } from "./session-status-dot";
 
 /** One segmented control. Kept local — the chip classes it composes are
  *  already the design-system SSOT. */
@@ -58,6 +60,7 @@ export function TerminalSourceBar({
   onSourceChange,
   sources,
   honesty,
+  inline = false,
 }: {
   source: TerminalSource;
   onSourceChange: (source: TerminalSource) => void;
@@ -66,6 +69,8 @@ export function TerminalSourceBar({
   /** null when there is nothing worth saying — a healthy local runtime needs no
    *  chip, and the bar must not invent one. */
   honesty: ExecutorHonestyLabel | null;
+  /** In the session toolbar's row: the choice without its caption. */
+  inline?: boolean;
 }) {
   const sourceOptions = TERMINAL_SOURCES.filter((s) => sources.includes(s.id));
   if (sourceOptions.length <= 1 && !honesty) return null;
@@ -74,7 +79,7 @@ export function TerminalSourceBar({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {sourceOptions.length > 1 && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="ui-micro-label">Sessions and direct starts</span>
+          {!inline && <span className="ui-micro-label">Sessions and direct starts</span>}
           <Segment
             options={sourceOptions}
             value={source}
@@ -111,6 +116,8 @@ export function TerminalSessionBar({
   onViewChange,
   viewOptions,
   agentSwitch = true,
+  sessionState = null,
+  where,
 }: {
   agents: AgentEntry[];
   activeAgentId: string | null;
@@ -126,6 +133,12 @@ export function TerminalSessionBar({
    *  where the row is the view switch alone: the agent is named in the
    *  session's own chip, and changed from its box. */
   agentSwitch?: boolean;
+  /** What the session is doing, in the run-status SSOT's words — the value
+   *  the primary button under the session follows. Null says nothing. */
+  sessionState?: SessionCanonicalState;
+  /** The row's far end: where the sessions run (the source picker), on this
+   *  row instead of one of its own above the strip. */
+  where?: Omit<Parameters<typeof TerminalSourceBar>[0], "inline">;
 }) {
   const [agentOpen, setAgentOpen] = useState(false);
   const activeAgent = agents.find((a) => a.id === activeAgentId);
@@ -171,6 +184,23 @@ export function TerminalSessionBar({
                 onClose={() => setAgentOpen(false)}
               />
             )}
+          </div>
+        )}
+        {sessionState && (
+          <span
+            className={cn(
+              "ui-tag",
+              sessionState === "needs_you" ? "ui-tag-warning" : "ui-tag-neutral",
+            )}
+            role="status"
+          >
+            <span className={CANONICAL_STATE_DOT[sessionState]} aria-hidden="true" />
+            {sessionStateWord(sessionState)}
+          </span>
+        )}
+        {where && (
+          <div className="ml-auto">
+            <TerminalSourceBar {...where} inline />
           </div>
         )}
       </div>

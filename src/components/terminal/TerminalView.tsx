@@ -1,6 +1,7 @@
 "use client";
 
 import { stripTerminalReports } from "@/lib/terminal-reports";
+import { screenRowLabel } from "@/lib/session-primary-action";
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import {
   AlertTriangle,
@@ -71,7 +72,9 @@ function extractUrlsFromBuffer(term: import("@xterm/xterm").Terminal): string[] 
  *  terminal height. */
 function LinkBar({ links, onDismiss }: { links: string[]; onDismiss: () => void }) {
   const [copied, setCopied] = useState<string | null>(null);
-  // Collapsed by default on phones. Four detected URLs render as four rows of
+  // Collapsed by default at every width (it was phones only: from 768px up a
+  // session full of PR links listed every one as a row and left the terminal
+  // ~140px tall, owner 2026-12-02). Four detected URLs render as four rows of
   // url + Copy + Open — ~190px measured, taken from a terminal that only had
   // ~300px to begin with. A link you might want later must not outrank the
   // session you are watching now.
@@ -90,7 +93,7 @@ function LinkBar({ links, onDismiss }: { links: string[]; onDismiss: () => void 
     <>
       <button
         type="button"
-        className="ui-term-linkbar-toggle md:hidden"
+        className="ui-term-linkbar-toggle"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
@@ -102,7 +105,7 @@ function LinkBar({ links, onDismiss }: { links: string[]; onDismiss: () => void 
           <ChevronUp className="ml-auto h-3.5 w-3.5" aria-hidden="true" />
         )}
       </button>
-      <div className={open ? "ui-term-linkbar" : "ui-term-linkbar hidden md:flex"}>
+      <div className={open ? "ui-term-linkbar" : "ui-term-linkbar hidden"}>
         <span className="ui-term-linkbar-label">Links</span>
         <div className="ui-term-linkbar-list">
           {links.map((url) => (
@@ -206,12 +209,24 @@ function OldestKept({ onShowChat }: { onShowChat?: () => void }) {
 
 /** Honest overlay for a connected-but-silent stream: the source said it was
  *  ready but never streamed the screen. Replaces the black "live" pane. */
-function TerminalStalledOverlay({ message }: { message: string }) {
+function TerminalStalledOverlay({
+  message,
+  onShowChat,
+}: {
+  message: string;
+  /** The session's conversation, which does not wait for the screen. */
+  onShowChat?: () => void;
+}) {
   return (
     <div className="absolute inset-0 flex items-center justify-center p-4">
       <div className="ui-card-shell-raised flex max-w-md flex-col items-center gap-2 px-4 py-3 text-center">
         <AlertTriangle className="h-5 w-5 text-status-warning" aria-hidden="true" />
         <p className="text-sm text-text-secondary">{message}</p>
+        {onShowChat && (
+          <button type="button" className="ui-btn-secondary ui-btn-sm" onClick={onShowChat}>
+            Show the chat
+          </button>
+        )}
       </div>
     </div>
   );
@@ -257,7 +272,9 @@ function PaneOverlay({
   jumpToLive,
   atOldest,
   onShowChat,
+  sessionWord,
 }: {
+  sessionWord?: string | null;
   stalled: boolean;
   stalledHint?: string;
   opened: OpenState;
@@ -266,6 +283,15 @@ function PaneOverlay({
   atOldest: boolean;
   onShowChat?: () => void;
 }) {
+  // The session is known to be working or waiting on you: only the screen
+  // is late, and the words say exactly that.
+  if (stalled && sessionWord)
+    return (
+      <TerminalStalledOverlay
+        message={`${sessionWord}. The screen is reconnecting; it appears here as soon as it arrives.`}
+        onShowChat={onShowChat}
+      />
+    );
   if (stalled)
     return (
       <TerminalStalledOverlay
@@ -351,8 +377,16 @@ export function TerminalView({
   onActivate,
   autoFocus = false,
   onShowChat,
+  sessionWord = null,
 }: {
   transport: TerminalTransport;
+  /** What the SESSION is doing, in the run-status SSOT's words ("Working",
+   *  "Needs you"), from the page's one reading of it. This view only knows
+   *  whether its SCREEN stream is arriving; it never says more about the
+   *  session than that. "Claude is working" in Chat beside "not responding"
+   *  here, for one session, was two answers to one question (owner,
+   *  2026-12-02). */
+  sessionWord?: string | null;
   /** Where the whole conversation is, offered when a swipe runs out of
    *  terminal (the session's Chat view). */
   onShowChat?: () => void;
@@ -869,6 +903,7 @@ export function TerminalView({
   const paneOverlay = (
     <PaneOverlay
       {...{ stalled, stalledHint, opened, scrolledBack, jumpToLive, atOldest, onShowChat }}
+      sessionWord={sessionWord}
     />
   );
 
@@ -896,17 +931,16 @@ export function TerminalView({
     }
   };
 
-  const statusLabel = stalled
-    ? "not responding"
-    : opened === "cached"
-      ? "last screen · updating…"
-      : connected
-        ? interactive
-          ? `live · ${press.verb} to focus, type directly`
-          : onActivate
-            ? `live · ${press.verb} the screen to type`
-            : "live"
-        : "connecting…";
+  // The screen's own state, led by the session's word when the page has one,
+  // so the row never answers "is it working?" differently from Chat.
+  const statusLabel = screenRowLabel({
+    sessionWord,
+    stalled,
+    cached: opened === "cached",
+    connected,
+    verb: press.verb,
+    typing: interactive ? "direct" : onActivate ? "tap" : null,
+  });
   // Below the target the grid is narrower than the screen the agent drew, so
   // wide output WILL wrap oddly. Saying which is which costs one chip and turns
   // "the agent is broken" back into "my phone is 390px wide".
@@ -920,7 +954,7 @@ export function TerminalView({
           same thing is exactly the kind of stacking that left the phone with
           four visible terminal rows. */}
       <div className="ui-term-statusrow hidden md:flex">
-        <span className={`ui-micro-label ${stalled ? "text-status-warning" : ""}`}>
+        <span className={`ui-micro-label ${stalled && !sessionWord ? "text-status-warning" : ""}`}>
           {statusLabel}
         </span>
         {geometry && geometry.cols > 0 && (

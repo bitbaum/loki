@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useState, type ReactNode, type RefObject } from "react";
+import { useContext, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { SessionContext } from "next-auth/react";
 import { Composer as ChatkitComposer } from "@bitbaum/chatkit/react";
 import { ModelPicker } from "@/components/loki/ModelPicker";
@@ -62,6 +62,10 @@ export type ComposerProps = {
   trailing?: ReactNode;
   footer?: ReactNode;
   hint?: string;
+  /** The send and stop buttons' words (their accessible names and titles). */
+  labels?: ComponentProps<typeof ChatkitComposer>["labels"];
+  /** What the send slot does with nothing written, instead of a dead arrow. */
+  emptyAction?: ComponentProps<typeof ChatkitComposer>["emptyAction"];
 };
 
 /**

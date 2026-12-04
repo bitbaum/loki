@@ -27,7 +27,15 @@ export type PollState<T> = {
  * Kept separate from `useFetch` on purpose — that hook has dozens of call sites
  * whose timing this would change.
  */
-export function usePoll<T>(url: string | null, intervalMs: number): PollState<T> {
+export function usePoll<T>(
+  url: string | null,
+  intervalMs: number,
+  /** `timeoutMs`: give up on one request after this long and poll again on
+   *  schedule. Without it a request the server never answers (out of memory,
+   *  restarting) holds the chain forever: no result, no next try. Off by
+   *  default so existing callers keep their timing. */
+  { timeoutMs = 0 }: { timeoutMs?: number } = {},
+): PollState<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,18 +60,31 @@ export function usePoll<T>(url: string | null, intervalMs: number): PollState<T>
     if (!url) return;
     let cancelled = false;
     let timer = 0;
+    let inflight: AbortController | null = null;
 
     const tick = async () => {
       if (cancelled) return;
+      inflight = timeoutMs > 0 ? new AbortController() : null;
+      const giveUp = inflight ? window.setTimeout(() => inflight?.abort(), timeoutMs) : 0;
       try {
-        const json = await getJson<T>(urlRef.current!);
+        const json = await getJson<T>(
+          urlRef.current!,
+          inflight ? { signal: inflight.signal } : undefined,
+        );
         if (cancelled) return;
         setData(json);
         setError(null);
       } catch (e) {
         if (cancelled) return;
-        setError(e instanceof Error ? e.message : "Failed to load");
+        setError(
+          e instanceof DOMException && e.name === "AbortError"
+            ? `Timed out after ${Math.round(timeoutMs / 1000)}s`
+            : e instanceof Error
+              ? e.message
+              : "Failed to load",
+        );
       } finally {
+        window.clearTimeout(giveUp);
         if (!cancelled) {
           setLoading(false);
           // Scheduled only after the response — never overlapping.
@@ -76,8 +97,9 @@ export function usePoll<T>(url: string | null, intervalMs: number): PollState<T>
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      inflight?.abort();
     };
-  }, [url, intervalMs, revision]);
+  }, [url, intervalMs, revision, timeoutMs]);
 
   return { data, loading, error, refetch };
 }

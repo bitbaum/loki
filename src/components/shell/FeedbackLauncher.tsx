@@ -48,8 +48,11 @@ export function FeedbackLauncher({ enabled }: { enabled: boolean }) {
   if (!enabled || !isFeedbackWidgetRoute(pathname ?? "") || hidden === true) return null;
 
   const { owner, watching, unread } = status;
+  // The dot is the widget's Watching mode on THIS page, nothing else. It
+  // said "Loki is paused", and over /terminal, with agents running in every
+  // session, that read as the fleet being stopped (owner, 2026-12-02).
   const label = owner
-    ? `Loki${watching ? " is watching this page" : " is paused"}${unread ? `, ${unread} new` : ""}`
+    ? `${watching ? "Loki is watching this page" : "Loki is not watching this page"}${unread ? `, ${unread} new` : ""}`
     : "Feedback on this page";
 
   return (

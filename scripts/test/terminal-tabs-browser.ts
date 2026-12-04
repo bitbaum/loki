@@ -52,7 +52,7 @@ async function main() {
           window.__active=active;
           return <main className="app-page app-page-compact">
             <TerminalMobileHeader title={sessions.find(s=>s.id===active).label} agent="Claude" state="live"
-              status={sessions.find(s=>s.id===active).status} builder="Cloud runner" sessionCount={sessions.length}
+              sessionState={{working:'working','needs-you':'needs_you'}[sessions.find(s=>s.id===active).status]??null} builder="Cloud runner" sessionCount={sessions.length}
               backHref="/control" onOpenSheet={()=>setSheet(true)} onOpenMore={()=>{}}
               view="chat" onViewChange={()=>{}}/>
             {sheet&&<TerminalSessionSheet onClose={()=>setSheet(false)} source="cloud" sources={['cloud','machine']}
@@ -131,7 +131,7 @@ async function main() {
       await mount("?n=1");
       assert.equal(
         await page.locator(".ui-term-mhead-sub").textContent(),
-        "Claude · working · cloud runner",
+        "Claude · Working · cloud runner",
       );
       assert.equal(await overflow(), false);
       await page.screenshot({ path: path.join(shots, `${width}-one.png`) });
@@ -141,7 +141,7 @@ async function main() {
       assert.ok((await headRows()) <= 48, "the header stays one row with four sessions");
       assert.equal(
         await page.locator(".ui-term-mhead-sub").textContent(),
-        "Claude · working · 4 sessions · cloud runner",
+        "Claude · Working · 4 sessions · cloud runner",
       );
       assert.equal(await overflow(), false, "nothing pushes the page sideways");
       const title = await page

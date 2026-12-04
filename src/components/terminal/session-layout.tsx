@@ -1,9 +1,7 @@
 "use client";
 
-import type { ComponentProps } from "react";
 import type { TerminalSessionView, TerminalViewMode } from "@/config/terminal-modes";
 import { ScreenPane } from "@/components/screen/ScreenPane";
-import { SessionComposer } from "./SessionComposer";
 import type { useTerminalView } from "./use-terminal-view";
 import type { ViewOptions } from "./TerminalViewSwitch";
 
@@ -44,14 +42,6 @@ export function sessionLayout(
     },
     canSwitchView: chatAvailable || termView.browserAvailable,
   };
-}
-
-/** Under the browser on a phone, the session's own box: you tell the agent
- *  what to do there and watch it happen above. */
-export function BrowserSessionBox(
-  props: Omit<ComponentProps<typeof SessionComposer>, "suggestions" | "density">,
-) {
-  return <SessionComposer {...props} suggestions={[]} density="compact" />;
 }
 
 /** The browser in the column beside the session (lg+). */

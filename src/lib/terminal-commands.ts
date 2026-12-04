@@ -149,6 +149,15 @@ export function screenActions(
   return out;
 }
 
+/**
+ * Whether what the screen shows is the agent waiting on the person: a menu
+ * to answer, a sign-in, a used-up limit. A memory that is merely getting full
+ * is advice, not a question — the agent can carry on without an answer.
+ */
+export function screenWaitsOnYou(actions: readonly TerminalAction[]): boolean {
+  return actions.some((a) => !(a.typed && /\/compact\b/.test(a.typed)));
+}
+
 /** Same actions → same array, so a poll does not re-render for nothing. */
 export function sameActions(a: readonly TerminalAction[], b: readonly TerminalAction[]): boolean {
   return a.length === b.length && a.every((x, i) => x.id === b[i]?.id && x.why === b[i]?.why);

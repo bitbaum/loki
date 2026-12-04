@@ -13,7 +13,6 @@ import {
   commandsFor,
 } from "@/config/agent-commands";
 import { Segmented } from "@/components/ui/segmented";
-import { useClaudeTranscript } from "@/hooks/use-claude-transcript";
 import {
   CYCLE_MODE_KEY,
   lastSetting,
@@ -65,45 +64,6 @@ export function sessionInfoFrom(items: TranscriptItem[]) {
     effortReply: lastSetting(items, "effort"),
     mode: sessionMode(items),
   };
-}
-
-/**
- * The model chip in the TERMINAL view, the same one the conversation view
- * shows. It existed only in the conversation, so a person watching the
- * terminal had no way to change the model but typing `/model` on a phone
- * keyboard (owner, 2026-10-19: "why can't I just easily switch between the
- * models?"). For Claude Code it reads the log itself, since the terminal
- * view has no conversation loaded; any other agent gets the chip with its
- * own command. Nothing until the agent is known — Claude's choices typed
- * into another CLI would be an error on its screen.
- */
-export function TerminalSessionInfo({
-  tab,
-  channel,
-  agent,
-  onKey,
-}: {
-  tab: string;
-  channel: BuilderChannel;
-  agent: string | null;
-  onKey: (bytes: string) => void | Promise<void>;
-}) {
-  if (!agent) return null;
-  if (agent === "claude") return <ClaudeLogInfo tab={tab} channel={channel} onKey={onKey} />;
-  return <SessionInfo model={null} mode={null} onKey={onKey} agent={agent} />;
-}
-
-function ClaudeLogInfo({
-  tab,
-  channel,
-  onKey,
-}: {
-  tab: string;
-  channel: BuilderChannel;
-  onKey: (bytes: string) => void | Promise<void>;
-}) {
-  const { items } = useClaudeTranscript(tab, channel);
-  return <SessionInfo {...sessionInfoFrom(items)} tab={tab} channel={channel} onKey={onKey} />;
 }
 
 /**

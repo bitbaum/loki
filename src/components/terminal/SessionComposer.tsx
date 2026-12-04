@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertCircle, Plus, X } from "lucide-react";
+import { AlertCircle, ArrowUp, Plus, X } from "lucide-react";
 import { postJson } from "@/lib/api/fetch";
 import { Composer } from "@/components/composer/Composer";
 import type { Attachment } from "@/components/loki/types";
@@ -16,6 +16,11 @@ import { LokiFiles } from "./LokiFiles";
 import { SessionPicker } from "./SessionPicker";
 import { useLokiAttachments } from "./use-loki-attachments";
 import { projectTitle } from "@/lib/project-display";
+import {
+  PRIMARY_LABEL,
+  primaryAction,
+  type SessionCanonicalState,
+} from "@/lib/session-primary-action";
 
 const SCREENSHOT_ONLY = "Look at the attached screenshot and fix what is wrong.";
 /** chatkit's own attach button. Hidden in this box (globals.css) — "+" is the
@@ -62,7 +67,7 @@ export function SessionComposer({
   onExplain,
   draft,
   focusRequest = 0,
-  working = false,
+  state = null,
   tools,
   onShowTerminal,
   onSent,
@@ -101,8 +106,11 @@ export function SessionComposer({
   draft?: { text: string; nonce: number } | null;
   /** A new value takes the cursor (the screen above was pressed). */
   focusRequest?: number;
-  /** The agent is mid-turn: the send slot becomes Stop (Esc) while empty. */
-  working?: boolean;
+  /** What the session is doing, in the run-status SSOT's words
+   *  (lib/session-primary-action) — the same value the header reads. It
+   *  decides the ONE primary button: Stop (Esc) while the agent works and the
+   *  box is empty, Reply while it asks, Send otherwise. */
+  state?: SessionCanonicalState;
   /** Extra controls in the tool row (the Keys toggle, Claude Code's mode). */
   tools?: ReactNode;
   /** Offered beside a send error: look at the raw terminal before retrying. */
@@ -340,6 +348,13 @@ export function SessionComposer({
   // Attached files ARE part of the message, so they stay inside the box.
   const header = <LokiFiles loki={loki} />;
 
+  // The one button, in a slot that never moves. Its label is drawn beside the
+  // icon (globals.css, .ui-session-box .ck-send), so it says what a press
+  // does; with nothing written it takes the cursor instead of sitting dead.
+  const action = primaryAction(state, Boolean(text.trim()));
+  const working = state === "working";
+  const focusBox = () => inputRef.current?.focus();
+
   return (
     <div ref={boxRef} className="ui-session-box relative shrink-0">
       {pickerOpen && (
@@ -387,16 +402,29 @@ export function SessionComposer({
         onValueChange={setText}
         inputRef={inputRef}
         placeholder={
-          working
-            ? `Queue a message for ${agentLabel}…`
-            : live
-              ? `Message ${agentLabel}…`
-              : `Describe a task for ${projectLabel}…`
+          action === "reply"
+            ? `Reply to ${agentLabel}…`
+            : working
+              ? `Queue a message for ${agentLabel}…`
+              : live
+                ? `Message ${agentLabel}…`
+                : `Describe a task for ${projectLabel}…`
         }
         ariaLabel={`Message ${agentLabel} in ${projectLabel}`}
         attachmentOnlyText={SCREENSHOT_ONLY}
-        sending={working && !text.trim()}
-        onStop={working ? () => void Promise.resolve(onKey(ESC)).catch(() => {}) : undefined}
+        sending={action === "stop"}
+        onStop={
+          action === "stop" ? () => void Promise.resolve(onKey(ESC)).catch(() => {}) : undefined
+        }
+        labels={{
+          send: PRIMARY_LABEL[action === "reply" ? "reply" : "send"],
+          stop: PRIMARY_LABEL.stop,
+        }}
+        emptyAction={{
+          label: PRIMARY_LABEL[action === "reply" ? "reply" : "send"],
+          icon: <ArrowUp className="h-5 w-5" aria-hidden="true" />,
+          onPress: focusBox,
+        }}
         onEmptySlash={openPicker}
         density={density}
         above={above}
