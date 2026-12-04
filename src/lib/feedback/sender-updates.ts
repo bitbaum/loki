@@ -47,6 +47,8 @@ export async function tellSender(feedbackId: string, stage: FeedbackStage): Prom
     if (row.source && row.source !== "visitor" && row.source !== "client") return false;
     const to = senderEmail(row);
     if (!to) return false;
+    // Once per report and stage (the resolve path and the ship notice both say "live").
+    if (!checkRateLimit(`feedback:stage-mail:${row.id}:${stage}`, 1, 7 * DAY_MS)) return false;
     if (!checkRateLimit(`feedback:status-mail:${to}`, STATUS_MAILS_PER_ADDRESS_PER_DAY, DAY_MS))
       return false;
     const [project] = await db

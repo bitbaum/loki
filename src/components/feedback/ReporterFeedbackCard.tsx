@@ -7,6 +7,8 @@ import type { ReporterFeedbackRow } from "@/lib/feedback/attach-reporter-view";
 import { FeedbackReportText } from "./FeedbackReportText";
 import { ReportedTime } from "./ReportedTime";
 import { GoLiveButton } from "./GoLiveButton";
+import { SenderStepper } from "./SenderStepper";
+import { stageWords } from "@/config/feedback-status";
 
 /**
  * One report as the person who wrote it sees it: their words, where it has
@@ -25,6 +27,8 @@ export function ReporterFeedbackCard({
   /** What only some readers get (the owner's own way forward). */
   children?: ReactNode;
 }) {
+  // The sender's own language and the one status table (config/feedback-status.ts).
+  const words = stageWords(row.stage, row.lang, row.declineReason);
   return (
     <article className={bare ? "space-y-3" : "ui-card-shell space-y-2 p-4"}>
       {/* The report leads, alone and clamped — same order as the operator
@@ -35,7 +39,7 @@ export function ReporterFeedbackCard({
         {/* In a sheet the status is the sheet's own title. */}
         {!bare && (
           <span className={cn("ui-tag shrink-0", reporterToneClass(row.status.tone))}>
-            {row.status.label}
+            {words.title}
           </span>
         )}
         {/* Labelled, because an unlabelled project name sat exactly where a
@@ -46,7 +50,9 @@ export function ReporterFeedbackCard({
         </span>
       </p>
 
-      <p className="text-sm text-text-secondary">{row.status.detail}</p>
+      <SenderStepper stage={row.stage} lang={row.lang} />
+      <p className="text-sm text-text-secondary">{words.body}</p>
+      {words.reason && <p className="text-sm text-text-secondary">{words.reason}</p>}
 
       {row.status.goLive && <GoLiveButton feedbackId={row.id} />}
       {row.status.action && (

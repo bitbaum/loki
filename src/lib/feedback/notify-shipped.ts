@@ -20,6 +20,7 @@
  * correction. It can never re-announce "deploy failed": healing only moves
  * away from that state, and deployed is never recomputed.
  */
+import { tellSender } from "@/lib/feedback/sender-updates";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { entities } from "@/db/schema";
@@ -83,6 +84,8 @@ export async function notifyFixShipped(input: {
         : `${byFleet ? "Merged automatically and deployed" : "Merged and deployed"}. Watch the fix and confirm: ${what}`
       : `${input.fix.deploy?.name ?? "The deploy"} failed on the merge commit, so the site still shows the old version. ${what}`;
 
+    // The sender hears it too, once, in their language (when they left an address).
+    if (live) void tellSender(input.feedbackId, "live");
     const [pushResult, telegram] = await Promise.all([
       pushToUser(input.userId, {
         title,

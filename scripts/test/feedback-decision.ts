@@ -13,6 +13,7 @@ import {
   verifyFeedbackLinkToken,
 } from "@/lib/feedback/decision-link";
 import { cardWords, stripLinks } from "@/lib/feedback/card-words";
+import { isFinalStage, senderStage } from "@/lib/feedback/sender-stage";
 import {
   DECLINE_REASON_WORDS,
   detectLang,
@@ -176,6 +177,35 @@ check(
   detectLang("ok", "it-CH,it;q=0.9") === "it",
 );
 check("an unsupported language is English", detectLang("ok", "ja-JP") === "en");
+
+// The stepper's stage, from the work phase.
+const st = (phase: never, shipState: string | null = null, archiveReason: string | null = null) =>
+  senderStage({ phase, shipState, archiveReason });
+check("not started = received", st("not_started" as never) === "received");
+check(
+  "queued = approved, working = building",
+  st("queued" as never) === "approved" && st("working" as never) === "building",
+);
+check(
+  "a stuck or failed build says delayed, never failed",
+  st("stuck" as never) === "delayed" && st("failed" as never) === "delayed",
+);
+check(
+  "an open PR is ready to see; deployed is live",
+  st("needs_verify" as never, "pr_open") === "ready" &&
+    st("needs_verify" as never, "deployed") === "live",
+);
+check(
+  "declined wins over any phase",
+  st("archived" as never, null, "declined:not-now") === "declined",
+);
+check(
+  "only live and declined stop the refresh",
+  isFinalStage("live") &&
+    isFinalStage("declined") &&
+    !isFinalStage("building") &&
+    !isFinalStage("delayed"),
+);
 
 if (failures) {
   console.log(`\n  ${failures} failure(s)`);

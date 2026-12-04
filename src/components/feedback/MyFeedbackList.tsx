@@ -1,5 +1,6 @@
 "use client";
 
+import { stageWords } from "@/config/feedback-status";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { MessageSquare, X } from "lucide-react";
@@ -45,7 +46,7 @@ export function MyFeedbackList({
             onClick={() => setOpenId(row.id)}
             title={oneLine(row.suggestion)}
             status={row.status.tone === "warning" ? "warning" : undefined}
-            secondary={`${row.status.label} · ${projectTitle({ name: row.projectName })}`}
+            secondary={`${stageWords(row.stage, row.lang).title} · ${projectTitle({ name: row.projectName })}`}
             trailing={compactRelativeDate(row.createdAt)}
           />
         ))}
@@ -60,7 +61,9 @@ export function MyFeedbackList({
             className="flex flex-col"
           >
             <div className="ui-prompt-sheet-head">
-              <h2 className="ui-prompt-sheet-title">{opened.status.label}</h2>
+              <h2 className="ui-prompt-sheet-title">
+                {stageWords(opened.stage, opened.lang).title}
+              </h2>
               <button
                 type="button"
                 onClick={() => setOpenId(null)}
