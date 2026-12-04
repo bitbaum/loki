@@ -63,8 +63,23 @@ export function runAgentAlive(input: {
   const seen = input.runner?.observedAt?.getTime();
   if (!input.runner || !input.fresh || seen == null || !Number.isFinite(delivered)) return null;
   if (seen < delivered + ALIVE_SNAPSHOT_MARGIN_MS) return null;
-  const want = normalizeTabName(input.tab);
-  return input.runner.openTabs.some((t) => normalizeTabName(t) === want);
+  return tabListed(input.tab, input.runner);
+}
+
+/** Is `tab` among the tabs the runner lists? The match both readers share. */
+function tabListed(tab: string, runner: RunnerTabs): boolean {
+  const want = normalizeTabName(tab);
+  return runner.openTabs.some((t) => normalizeTabName(t) === want);
+}
+
+/**
+ * Is a tab's agent up NOW, by the runner's own list? True or false only when
+ * the runner has reported recently; null (unknown) otherwise, so a runner that
+ * is merely slow or offline never makes a live session read as ended.
+ */
+export function tabAlive(tab: string, runner: RunnerTabs | null, fresh: boolean): boolean | null {
+  if (!runner || !fresh) return null;
+  return tabListed(tab, runner);
 }
 
 /** The sentence and the move when the agent went away without answering. */

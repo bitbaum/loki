@@ -4,6 +4,8 @@ import { getUserProjects, getOrgProjects } from "@/db/queries/user-projects";
 import { mergeVisibleProjects } from "@/lib/visible-projects";
 import { getProjectStatesByUserId } from "@/db/queries/project-states";
 import { getRecentOutcomesByProjectKeys } from "@/db/queries/orchestration-runs";
+import { runnerTabsFor } from "@/lib/runner-tabs";
+import { tabAlive } from "@/lib/run-status";
 
 /**
  * Lean fleet status for Loki (the `loki_fleet_status` tool) — token-authed
@@ -20,6 +22,13 @@ export async function GET() {
     getProjectStatesByUserId(userId).catch(() => []),
   ]);
   const projects = mergeVisibleProjects(own, org);
+  // The runner's own list of what it runs is the one source for "is an agent
+  // up": a project_states row that still says "working" after its tab closed
+  // is the stale half (Heidi read "working" long after her run was done).
+  const { runner, fresh } = await runnerTabsFor(userId, "", null, Date.now()).catch(() => ({
+    runner: null,
+    fresh: false,
+  }));
   const stateByKey = new Map(states.map((s) => [s.projectKey.toLowerCase(), s]));
   const outcomes = await getRecentOutcomesByProjectKeys(
     userId,
@@ -27,7 +36,19 @@ export async function GET() {
   ).catch(() => new Map<string, string[]>());
 
   const fleet = projects.map((p) => {
-    const s = stateByKey.get(p.name.toLowerCase());
+    const recorded = stateByKey.get(p.name.toLowerCase());
+    // Known to be gone: nothing is running, open, or being worked on.
+    const gone = tabAlive(p.name, runner, fresh) === false;
+    const s =
+      gone && recorded
+        ? {
+            ...recorded,
+            agentRunning: false,
+            tabOpen: false,
+            sessionStatus: null,
+            currentPromptLabel: null,
+          }
+        : recorded;
     return {
       name: p.name,
       dir: p.dirPath ?? null,

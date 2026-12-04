@@ -6,6 +6,36 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-04 — Quieter voice and watch, truer sessions
+
+- **Loki no longer reads out a working-folder name.** {#voice-unnamed-session}
+  A session that belongs to no project of yours used to be spoken as its
+  folder ("interesting wescoff 5d67c4"). It is now "an unnamed session", and a
+  parallel lane of a project is spoken as the project.
+- **The watch log keeps what means something.** {#watch-log-quiet}
+  A press on something with no label is no longer written as "You pressed
+  div", "the page changed" no longer follows every press, and Loki's own voice
+  calls are never reported as slow.
+- **The round button stays off the tab bar.** {#round-button-clear}
+  Dragged near the bottom of a phone it stops above the tab bar and the home
+  indicator; a long answer in the voice screen scrolls instead of being cut at
+  four lines, and the button steps around it.
+- **The studio-voice notice is the admin's, and closes for good.** {#studio-notice-admin}
+  Only the admin is shown (or told) that Groq needs its terms accepted, and
+  "Got it" keeps it closed on that device.
+- **"Changes need you" counts what you asked for.** {#changes-need-you-asked}
+  Notes Watch filed on its own and AI-review rows are listed but no longer
+  counted, so the number matches the list.
+- **A ready request says "link and code" only when there is a code.** {#ready-copy-code}
+  A preview made by the sites engine has none, so its page and email say "the
+  link".
+- **Session states tell the truth.** {#session-state-honest}
+  "Online" now means the agent is up this minute, the builder is the one it runs
+  on, and the fleet's session status no longer says "working" after the tab
+  closed. A prompt sent to a tab with no running agent is answered 409
+  `session-ended` with what to do, and a screen read of one fails at once,
+  instead of a queued reply that failed later.
+
 ## 2026-12-04 — A build request now ends
 
 - **An approved build request ends as ready or failed, never "building" forever.** {#build-requests-end}
