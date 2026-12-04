@@ -13,6 +13,7 @@ import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
 import { ProblemsSection } from "@/components/public/ProblemsSection";
 import { HOME_PROBLEMS, PROBLEMS_SECTION } from "@/config/problems-we-solve";
 import { HeroComposer } from "@/components/public/HeroComposer";
+import { HomeDisc } from "@/components/public/HomeDisc";
 import { LoopFigure, type LoopFigureKind } from "@/components/public/LoopFigure";
 import { FinalCta } from "@/components/public/FinalCta";
 import {
@@ -100,61 +101,82 @@ export default async function LandingPage({
   // The evidence line under the hero: counts that are not zero.
   const proof = fleet.metrics.filter((m) => String(m.value) !== "0");
 
-  // One page, read top to bottom on a phone: the promise and the one action,
-  // the evidence, then each section a plain heading over rows — no eyebrow
-  // labels, no cards inside bands, and orange only on the one action
+  // One page, read top to bottom on a phone: a first screen that fills the
+  // window (the promise, the one action, the evidence along its foot), then
+  // chapters, each a statement over rows — no eyebrow labels, no
+  // cards inside bands, and orange only on the one action
   // (docs/development/design-reset-2026-10.md). "Who it is for" was cut: its
   // three doors (start a project, change a website, already use agents)
   // repeated the problems list and the build paths word for word.
   return (
     <PublicSurface right={<PublicHeaderActions />}>
-      <div className="ui-public-hero-fold">
-        <div className="w-full max-w-5xl">
-          <p className="ui-public-hero-badge">
-            <span className="sm:hidden">{MARKETING_POSITIONING_SHORT}</span>
-            <span className="hidden sm:inline">{MARKETING_POSITIONING}</span>
-          </p>
-
-          <h1 className="ui-public-hero-title">
-            <span className="block">{MARKETING_HERO_PRIMARY}</span>
-            <span className="ui-public-hero-title-dim block">{MARKETING_HERO_SECONDARY}</span>
-          </h1>
-
-          <p className="ui-public-hero-lede">{MARKETING_TAGLINE}</p>
-
-          {/* One primary action: say it. The other way in is a plain link
-              under it — two full-width buttons read as two equal choices. */}
-          <HeroComposer signedIn={signedIn} />
-          <p className="mt-4">
-            <Link href={COMMISSION.path} className="ui-public-text-link">
-              Or change a website you have →
-            </Link>
-          </p>
-
-          {/* Hero product visual — a REAL snapshot of the FLEET, fetched
-              server-side: the showcase tier (owner consented AND operator
-              featured) plus fleet-wide counts. Public-safe fields only; "Agent
-              working" shows only when an agent is actually running. Hidden if
-              there's no fleet data, so we never render an empty/fake box. */}
-          {/* With nothing showcased the box held three counters and a "Beta"
-              pill: a frame around "0 agents running". Then it is one quiet
-              line of the same real numbers, zeros left out. */}
-          {fleet.projects.length === 0 && proof.length > 0 && (
-            <p className="ui-public-hero-proof">
-              {HOME_HERO_CONSOLE.label}: {proof.map((m) => `${m.value} ${m.label}`).join(" · ")}
+      {/* The first screen fills the window: the promise and the one action
+          over the mark turning at the size of a horizon, and along its foot
+          the fleet's real counts. */}
+      <div className="ui-home-hero">
+        <HomeDisc />
+        <div className="ui-public-hero-fold ui-home-hero-fold">
+          <div className="w-full max-w-5xl">
+            <p className="ui-public-hero-badge">
+              <span className="sm:hidden">{MARKETING_POSITIONING_SHORT}</span>
+              <span className="hidden sm:inline">{MARKETING_POSITIONING}</span>
             </p>
-          )}
-          {fleet.projects.length > 0 && fleet.metrics.length > 0 && (
-            <div className="ui-public-hero-console">
-              <div className="ui-public-hero-console-bar">
-                <span className="ui-public-hero-console-label">{HOME_HERO_CONSOLE.label}</span>
-                <span
-                  className={`ui-public-hero-console-live${fleet.isLive ? "" : " ui-public-hero-console-live-idle"}`}
-                >
-                  {fleet.isLive ? HOME_HERO_CONSOLE.busy : HOME_HERO_CONSOLE.idle}
-                </span>
+
+            <h1 className="ui-public-hero-title">
+              <span className="block">{MARKETING_HERO_PRIMARY}</span>
+              <span className="ui-public-hero-title-dim block">{MARKETING_HERO_SECONDARY}</span>
+            </h1>
+
+            <p className="ui-public-hero-lede">{MARKETING_TAGLINE}</p>
+
+            {/* One primary action: say it. The other way in is a plain link
+                under it — two full-width buttons read as two equal choices. */}
+            <HeroComposer signedIn={signedIn} />
+            <p className="mt-4">
+              <Link href={COMMISSION.path} className="ui-public-text-link">
+                Or change a website you have →
+              </Link>
+            </p>
+          </div>
+        </div>
+
+        {/* The evidence: counts that are not zero, read from the fleet at
+            request time. Absent when there is nothing to count, so the foot
+            of the screen never holds a row of noughts. */}
+        {proof.length > 0 && (
+          <dl className="ui-home-readout" aria-label={HOME_HERO_CONSOLE.label}>
+            <div className="ui-home-readout-name">{HOME_HERO_CONSOLE.label}</div>
+            {proof.map((m) => (
+              <div key={m.label} className="ui-home-readout-cell">
+                <dt className="ui-home-readout-label">{m.label}</dt>
+                <dd className="ui-home-readout-figure">{m.value}</dd>
               </div>
-              {fleet.projects.length > 0 && (
+            ))}
+          </dl>
+        )}
+      </div>
+
+      <div className="ui-home">
+        {/* Showcased projects — a REAL snapshot of the FLEET, fetched
+          server-side: the showcase tier (owner consented AND operator
+          featured). Public-safe fields only; "Agent working" shows only when
+          an agent is actually running. Absent when nothing is showcased, so
+          the page never draws an empty or invented box. */}
+        {fleet.projects.length > 0 && (
+          <section className="ui-public-band ui-public-section" aria-labelledby="now-title">
+            <div className="ui-public-container">
+              <h2 id="now-title" className="ui-public-h2">
+                {HOME_HERO_CONSOLE.label}
+              </h2>
+              <div className="ui-public-hero-console ui-home-console">
+                <div className="ui-public-hero-console-bar">
+                  <span className="ui-public-hero-console-label">{HOME_HERO_CONSOLE.label}</span>
+                  <span
+                    className={`ui-public-hero-console-live${fleet.isLive ? "" : " ui-public-hero-console-live-idle"}`}
+                  >
+                    {fleet.isLive ? HOME_HERO_CONSOLE.busy : HOME_HERO_CONSOLE.idle}
+                  </span>
+                </div>
                 <div className="ui-public-hero-console-rows">
                   {fleet.projects.map((project) => (
                     <div key={project.name} className="ui-public-hero-console-row">
@@ -168,9 +190,9 @@ export default async function LandingPage({
                         <span className="ui-public-hero-console-note">{project.note}</span>
                       )}
                       {/* Whose work this is. A showcased project belongs to a
-                          tenant; printing it unattributed would read as "our
-                          projects". Linked when they have a handle, so being
-                          credited is worth something to them. */}
+                        tenant; printing it unattributed would read as "our
+                        projects". Linked when they have a handle, so being
+                        credited is worth something to them. */}
                       {project.by &&
                         (project.by.href ? (
                           <Link href={project.by.href} className="ui-public-hero-console-by">
@@ -182,138 +204,133 @@ export default async function LandingPage({
                     </div>
                   ))}
                 </div>
-              )}
-              <div
-                className={
-                  fleet.projects.length > 0
-                    ? "ui-public-hero-console-metrics"
-                    : "ui-public-hero-console-metrics ui-public-hero-console-metrics-flush"
-                }
-              >
-                {fleet.metrics.map((metric) => (
-                  <div key={metric.label}>
-                    <div className="ui-public-hero-console-metric-num">{metric.value}</div>
-                    <div className="ui-public-hero-console-metric-label">{metric.label}</div>
-                  </div>
-                ))}
               </div>
             </div>
-          )}
-        </div>
-      </div>
+          </section>
+        )}
 
-      {/* 1 — How it works, in a newcomer's words. */}
-      <section className="ui-public-band ui-public-section" id="how" aria-labelledby="how-title">
-        <div className="ui-public-container">
-          <h2 id="how-title" className="ui-public-h2">
-            From a sentence to a working site.
-          </h2>
-          <ol className="ui-public-section-gap ui-public-howto">
-            {HOME_STEPS.map((step, i) => (
-              <li key={step.number} className="ui-public-howto-step">
-                <LoopFigure kind={LOOP_FIGURES[i]} />
-                <span className="ui-public-howto-num" aria-hidden="true">
-                  {step.number}
-                </span>
-                <h3 className="ui-public-howto-title">{step.title}</h3>
-                <p className="ui-public-howto-body">{step.body}</p>
-              </li>
-            ))}
-          </ol>
-          <p className="ui-public-howto-note">{HOME_SAFETY_NOTE}</p>
-        </div>
-      </section>
+        {/* 1 — How it works, in a newcomer's words. */}
+        <section className="ui-public-band ui-public-section" id="how" aria-labelledby="how-title">
+          <div className="ui-public-container">
+            <h2 id="how-title" className="ui-public-h2">
+              From a sentence to a working site.
+            </h2>
+            <ol className="ui-public-section-gap ui-public-howto">
+              {HOME_STEPS.map((step, i) => (
+                <li key={step.number} className="ui-public-howto-step">
+                  <LoopFigure kind={LOOP_FIGURES[i]} />
+                  <span className="ui-public-howto-num" aria-hidden="true">
+                    {step.number}
+                  </span>
+                  <h3 className="ui-public-howto-title">{step.title}</h3>
+                  <p className="ui-public-howto-body">{step.body}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="ui-public-howto-note">{HOME_SAFETY_NOTE}</p>
+          </div>
+        </section>
 
-      {/* What it solves — concrete problems, a person's first, then society's.
+        {/* What it solves — concrete problems, a person's first, then society's.
           Right after "how it works" so the mechanism is followed by what it
           is for. Copy: config/problems-we-solve.ts. */}
-      <ProblemsSection featured={HOME_PROBLEMS} />
+        <ProblemsSection featured={HOME_PROBLEMS} />
 
-      {/* 2 — Proof: real fixes that shipped because someone asked. */}
-      {shipped.entries.length > 0 && (
-        <section className="ui-public-band ui-public-section" aria-labelledby="shipped-title">
+        {/* 2 — Proof: real fixes that shipped because someone asked. */}
+        {shipped.entries.length > 0 && (
+          <section className="ui-public-band ui-public-section" aria-labelledby="shipped-title">
+            <div className="ui-public-container">
+              <h2 id="shipped-title" className="ui-public-h2">
+                Notes in, fixes out.
+              </h2>
+              <p className="ui-public-section-lede mt-3">
+                Real notes left through the Loki button on a site, fixed by an agent and put online
+                {shipped.resolvedCount > 0 && ` — ${shipped.resolvedCount} so far`}.
+              </p>
+              <ul className="ui-public-section-gap ui-public-rows">
+                {shipped.entries.map((entry) => (
+                  <li
+                    key={`${entry.project}-${entry.resolvedAt}`}
+                    className="ui-public-surface-card"
+                  >
+                    <div className="ui-public-surface-card-label">
+                      {/* No raw page path ("/pricing"), and the year: "fixed Jul 31"
+                        read as this summer's news in November (2026-11-12). */}
+                      {entry.project} · fixed{" "}
+                      {new Date(entry.resolvedAt).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </div>
+                    <p className="ui-public-surface-card-body">“{entry.excerpt}”</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+
+        {/* 3 — Three ways to get it built: yourself, with a partner, or by the
+          studio. One list (config/build-paths.ts), the same rows /build shows. */}
+        <section className="ui-public-band ui-public-section" aria-labelledby="paths-title">
           <div className="ui-public-container">
-            <h2 id="shipped-title" className="ui-public-h2">
-              Notes in, fixes out.
+            <h2 id="paths-title" className="ui-public-h2">
+              {BUILD_PAGE.title}
+            </h2>
+            <BuildPaths className="ui-public-section-gap" signedIn={signedIn} />
+          </div>
+        </section>
+
+        {/* 4 — What is inside, for a visitor who wants a look first. */}
+        <section className="ui-public-band ui-public-section" aria-labelledby="inside-title">
+          <div className="ui-public-container">
+            <h2 id="inside-title" className="ui-public-h2">
+              You stay in charge.
             </h2>
             <p className="ui-public-section-lede mt-3">
-              Real notes left through the Loki button on a site, fixed by an agent and put online
-              {shipped.resolvedCount > 0 && ` — ${shipped.resolvedCount} so far`}.
+              {APP_NAME} doesn&rsquo;t write code itself. It runs the AI coding agents that do — and
+              shows you what they are doing, what they changed, and what went online.
             </p>
-            <ul className="ui-public-section-gap ui-public-rows">
-              {shipped.entries.map((entry) => (
-                <li key={`${entry.project}-${entry.resolvedAt}`} className="ui-public-surface-card">
-                  <div className="ui-public-surface-card-label">
-                    {/* No raw page path ("/pricing"), and the year: "fixed Jul 31"
-                        read as this summer's news in November (2026-11-12). */}
-                    {entry.project} · fixed{" "}
-                    {new Date(entry.resolvedAt).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
-                  </div>
-                  <p className="ui-public-surface-card-body">“{entry.excerpt}”</p>
+            <ul className="ui-public-section-gap ui-public-rows ui-public-rows-2">
+              {HOME_PRODUCT_SURFACES.map((surface) => (
+                <li key={surface.label} className="ui-public-surface-card">
+                  <div className="ui-public-surface-card-label">{surface.label}</div>
+                  <h3 className="ui-public-surface-card-title">{surface.title}</h3>
+                  <p className="ui-public-surface-card-body">{surface.body}</p>
                 </li>
               ))}
             </ul>
-          </div>
-        </section>
-      )}
-
-      {/* 3 — Three ways to get it built: yourself, with a partner, or by the
-          studio. One list (config/build-paths.ts), the same rows /build shows. */}
-      <section className="ui-public-band ui-public-section" aria-labelledby="paths-title">
-        <div className="ui-public-container">
-          <h2 id="paths-title" className="ui-public-h2">
-            {BUILD_PAGE.title}
-          </h2>
-          <BuildPaths className="ui-public-section-gap" signedIn={signedIn} />
-        </div>
-      </section>
-
-      {/* 4 — What is inside, for a visitor who wants a look first. */}
-      <section className="ui-public-band ui-public-section" aria-labelledby="inside-title">
-        <div className="ui-public-container">
-          <h2 id="inside-title" className="ui-public-h2">
-            You stay in charge.
-          </h2>
-          <p className="ui-public-section-lede mt-3">
-            {APP_NAME} doesn&rsquo;t write code itself. It runs the AI coding agents that do — and
-            shows you what they are doing, what they changed, and what went online.
-          </p>
-          <ul className="ui-public-section-gap ui-public-rows ui-public-rows-2">
-            {HOME_PRODUCT_SURFACES.map((surface) => (
-              <li key={surface.label} className="ui-public-surface-card">
-                <div className="ui-public-surface-card-label">{surface.label}</div>
-                <h3 className="ui-public-surface-card-title">{surface.title}</h3>
-                <p className="ui-public-surface-card-body">{surface.body}</p>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2">
-            <Link href="/compare" className="ui-public-text-link">
-              How Loki compares with Claude Code, Codex, Lovable and others →
-            </Link>
-          </p>
-          {/* Where the work runs, honest about who can use the cloud. It was
+            <p className="mt-2">
+              <Link href="/compare" className="ui-public-text-link">
+                How Loki compares with Claude Code, Codex, Lovable and others →
+              </Link>
+            </p>
+            {/* Where the work runs, honest about who can use the cloud. It was
               a section of its own (a heading, a paragraph and two cards, most
               of a phone screen) for one sentence and two links. */}
-          <p className="ui-public-howto-note">{PROBLEMS_SECTION.closer.note}</p>
-          <p className="mt-1 flex flex-wrap gap-x-6">
-            {WHERE_IT_RUNS.options
-              .filter((option) => !(insideRunner && option.cta.href === "/download"))
-              .map((option) => (
-                <Link key={option.label} href={option.cta.href} className="ui-public-text-link">
-                  {option.cta.label} →
-                </Link>
-              ))}
-          </p>
-        </div>
-      </section>
+            <p className="ui-public-howto-note">{PROBLEMS_SECTION.closer.note}</p>
+            <p className="mt-1 flex flex-wrap gap-x-6">
+              {WHERE_IT_RUNS.options
+                .filter((option) => !(insideRunner && option.cta.href === "/download"))
+                .map((option) => (
+                  <Link key={option.label} href={option.cta.href} className="ui-public-text-link">
+                    {option.cta.label} →
+                  </Link>
+                ))}
+            </p>
+          </div>
+        </section>
 
-      {/* The shared closing block, not a hand-copied variant of it. */}
-      <FinalCta signedIn={signedIn} />
+        {/* The shared closing block, not a hand-copied variant of it, standing
+            on the studio's chevron floor. `dark` scopes the night tokens to
+            this screen: the floor is bone on ink in both themes, so the room
+            it lies in is night in both, and the light page ends on it. */}
+        <div className="ui-home-final dark">
+          <div className="ui-home-floor" aria-hidden="true" />
+          <FinalCta signedIn={signedIn} />
+        </div>
+      </div>
     </PublicSurface>
   );
 }

@@ -194,6 +194,10 @@
 /* ─── Light mode ──────────────────────────────────────────────────────────── */
 :root {
   --background: oklch(0.98 0 0);
+  /* The studio's chevron floor (bitbaum.orangecat.ch): bone on ink, the same
+     pair in both themes, because a floor does not change with the lights. */
+  --lodge-bone: oklch(0.92 0.02 90);
+  --lodge-ink: oklch(0.07 0 0);
   --foreground: oklch(0.1 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.1 0 0);
@@ -2187,6 +2191,156 @@
     .ui-journey-stop[data-here] .ui-journey-marker::after {
       animation: none;
     }
+  }
+  /* ── Homepage (app/page.tsx) ──────────────────────────────────────────
+     A first screen that fills the window, then chapters. The page
+     uses the same public classes as /why and /build; `.ui-home` only raises
+     their voice: display-size statements and more air.
+     Movement only, never opacity (see ui-public-rise): nothing here can be
+     invisible on a slow phone or in a screenshot. */
+  .ui-home-hero {
+    @apply relative isolate flex flex-col overflow-hidden;
+    min-height: calc(100svh - 4.25rem);
+  }
+  /* The mark at horizon size (components/public/HomeDisc.tsx): wider than
+     the screen, centred behind the statement, turning once in four minutes. */
+  .ui-home-disc {
+    @apply pointer-events-none absolute -z-10 text-text-primary;
+    width: max(150vw, 130svh);
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    animation: ui-home-turn 240s linear infinite;
+  }
+  /* A pool of plain page behind the words, so the statement is read on the
+     surface and the coil shows around it. */
+  .ui-home-hero::before {
+    content: "";
+    @apply pointer-events-none absolute inset-0 -z-10;
+    background: radial-gradient(
+      ellipse 62% 48% at 50% 46%,
+      var(--background) 0%,
+      color-mix(in oklab, var(--background) 82%, transparent) 48%,
+      transparent 100%
+    );
+    z-index: -5;
+  }
+  @keyframes ui-home-turn {
+    to {
+      rotate: 360deg;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-home-disc {
+      animation: none;
+    }
+  }
+  .ui-home-hero-fold {
+    @apply flex-1 sm:pb-12 sm:pt-12;
+    min-height: 0;
+  }
+  /* The fleet's counts along the foot of the first screen: figure over label,
+     ruled off from the statement above. */
+  .ui-home-readout {
+    @apply relative z-10 mx-auto grid w-full max-w-6xl grid-cols-3 gap-x-4 border-t border-border-default px-4 text-left sm:flex sm:items-end sm:gap-x-0 sm:px-6;
+  }
+  .ui-home-readout-name {
+    @apply col-span-3 pt-4 text-sm text-text-tertiary sm:flex-1 sm:self-center sm:py-6;
+  }
+  .ui-home-readout-cell {
+    @apply flex min-w-0 flex-col-reverse justify-end gap-1 pb-5 pt-2 sm:w-52 sm:border-l sm:border-border-subtle sm:py-6 sm:pl-6;
+  }
+  .ui-home-readout-figure {
+    @apply font-heading text-3xl font-semibold leading-none text-text-primary sm:text-5xl;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-home-readout-label {
+    @apply text-sm leading-snug text-text-secondary;
+  }
+  .ui-home-console {
+    @apply mx-0 max-w-3xl sm:mt-12;
+  }
+
+  .ui-home .ui-public-section {
+    @apply py-16 sm:py-28 lg:py-32;
+  }
+  .ui-home .ui-public-h2 {
+    @apply max-w-4xl font-heading font-semibold;
+    font-size: clamp(2rem, 5.6vw, 4rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  .ui-home .ui-public-section-lede {
+    @apply mt-5 sm:mt-6;
+  }
+  .ui-home .ui-public-section-gap {
+    @apply mt-10 sm:mt-14 lg:mt-16;
+  }
+  .ui-home .ui-public-loop-frame {
+    @apply sm:h-44;
+  }
+  .ui-home .ui-public-howto-title,
+  .ui-home .ui-public-start-card-title,
+  .ui-home .ui-public-surface-card-title {
+    @apply sm:text-2xl;
+    letter-spacing: -0.02em;
+  }
+  .ui-home .ui-public-howto-step,
+  .ui-home .ui-public-start-card,
+  .ui-home .ui-public-surface-card {
+    @apply border-border-default py-6 sm:py-8;
+  }
+  /* The last screen: the closing action with the room of the first. */
+  .ui-home-final .ui-public-section {
+    @apply flex flex-col items-center justify-center py-24 sm:py-40;
+    min-height: 72svh;
+  }
+  /* The floor the closing screen stands on: the studio's chevron floor, four
+     gradients a tile, laid back in perspective and fading at its far and near
+     edges, so it is a pool of lit floor under the statement and not a strip. */
+  .ui-home-final {
+    @apply relative isolate overflow-hidden bg-background pb-40 text-text-primary sm:pb-64;
+    /* `--on-accent` is derived at :root, so it arrives here already resolved
+       to the page's theme; derive it again from this screen's night tokens. */
+    --on-accent: var(--text-inverted);
+  }
+  .ui-home-floor {
+    --tile: 58px;
+    @apply pointer-events-none absolute bottom-0 -z-10;
+    left: -30%;
+    right: -30%;
+    height: 30svh;
+    transform-origin: 50% 100%;
+    transform: perspective(540px) rotateX(64deg);
+    background:
+      linear-gradient(135deg, var(--lodge-bone) 25%, transparent 25%) calc(var(--tile) / -2) 0 /
+        var(--tile) var(--tile),
+      linear-gradient(225deg, var(--lodge-bone) 25%, transparent 25%) calc(var(--tile) / -2) 0 /
+        var(--tile) var(--tile),
+      linear-gradient(315deg, var(--lodge-bone) 25%, transparent 25%) 0 0 / var(--tile) var(--tile),
+      linear-gradient(45deg, var(--lodge-bone) 25%, transparent 25%) 0 0 / var(--tile) var(--tile),
+      var(--lodge-ink);
+    mask-image:
+      linear-gradient(to top, transparent 0, black 22%, black 55%, transparent 100%),
+      linear-gradient(to right, transparent 0, black 16%, black 84%, transparent 100%);
+    mask-composite: intersect;
+    -webkit-mask-image:
+      linear-gradient(to top, transparent 0, black 22%, black 55%, transparent 100%),
+      linear-gradient(to right, transparent 0, black 16%, black 84%, transparent 100%);
+    -webkit-mask-composite: source-in;
+  }
+  @media (min-width: 640px) {
+    .ui-home-floor {
+      --tile: 96px;
+      height: 42svh;
+    }
+  }
+  .ui-home-final .ui-public-display-lg {
+    @apply font-heading;
+    font-size: clamp(2.75rem, 10vw, 6.5rem);
+    line-height: 0.95;
+    letter-spacing: -0.045em;
   }
   .ui-public-band {
     @apply border-t border-border-subtle;
