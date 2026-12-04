@@ -15,6 +15,8 @@ import {
   parseLoginOutput,
   providerAuth,
 } from "@/lib/agents/provider-auth";
+import { startProviderLogin } from "@/lib/agents/provider-login-run";
+import { PENDING_COMMAND_TYPES, FLEET_RUNNER_COMMAND_TYPES } from "@/lib/pending-command-contract";
 import { readLoginExpiry, sanitizeInventory } from "@/lib/agents/provider-inventory";
 
 let failures = 0;
@@ -141,8 +143,101 @@ check("routes are owner-only server side; login never starts a vendor call", () 
   }
 });
 
-if (failures) {
-  console.log(`\nprovider-auth: ${failures} failed`);
-  process.exit(1);
+const fakeChild = (chunks: string[]) => {
+  const { EventEmitter } = require("events") as typeof import("events");
+  const out = new EventEmitter();
+  const err = new EventEmitter();
+  const child = new EventEmitter() as any;
+  child.stdout = out;
+  child.stderr = err;
+  child.kill = () => {};
+  setTimeout(() => chunks.forEach((c) => out.emit("data", Buffer.from(c))), 5);
+  return child;
+};
+
+async function checkAsync(name: string, fn: () => Promise<void>) {
+  try {
+    await fn();
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    failures++;
+    console.log(`  ✗ ${name}\n    ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
-console.log("\nprovider-auth: all passed");
+
+check("provider_login is a runner command; the runner leg is gated", () => {
+  assert((PENDING_COMMAND_TYPES as readonly string[]).includes("provider_login"), "pending");
+  assert((FLEET_RUNNER_COMMAND_TYPES as readonly string[]).includes("provider_login"), "fleet");
+  assert(/LOKI_PROVIDER_LOGIN/.test(read("src/app/api/control/providers/login/route.ts")), "gate");
+  assert(
+    /'claude', 'codex', 'gemini'/.test(read("desktop/src/main/command-validator.ts")),
+    "validator",
+  );
+});
+
+async function loginTests() {
+  await checkAsync("fake codex: only code + link come back; key env removed", async () => {
+    let seenEnv: NodeJS.ProcessEnv = {};
+    let seenArgs: string[] = [];
+    const r = await startProviderLogin("codex", {
+      resolveBin: () => "/fake/codex",
+      env: { OPENAI_API_KEY: SECRET, CODEX_API_KEY: SECRET, PATH: "/bin" },
+      spawnFn: (_b, args, o) => {
+        seenEnv = o.env;
+        seenArgs = args;
+        return fakeChild([
+          `Visit https://auth.openai.com/codex/device\nAPI token ${SECRET}\n`,
+          "Enter code ABCD-12345\n",
+        ]);
+      },
+    });
+    assert(
+      r.ok && r.url === "https://auth.openai.com/codex/device" && r.code === "ABCD-12345",
+      JSON.stringify(r),
+    );
+    assert(!JSON.stringify(r).includes(SECRET), "secret in result");
+    assert(seenArgs.join(" ") === "login --device-auth", seenArgs.join(" "));
+    assert(!seenEnv.OPENAI_API_KEY && !seenEnv.CODEX_API_KEY, "key env reached the child");
+  });
+  await checkAsync("fake gemini: keys and project unset", async () => {
+    let env: NodeJS.ProcessEnv = {};
+    const r = await startProviderLogin("gemini", {
+      resolveBin: () => "/fake/gemini",
+      env: {
+        GEMINI_API_KEY: SECRET,
+        GOOGLE_API_KEY: SECRET,
+        GOOGLE_CLOUD_PROJECT: "p",
+        PATH: "/bin",
+      },
+      spawnFn: (_b, _a, o) => {
+        env = o.env;
+        return fakeChild(["Open https://accounts.google.com/o/oauth2/auth?x=1\n"]);
+      },
+    });
+    assert(r.ok, JSON.stringify(r));
+    assert(
+      !env.GEMINI_API_KEY && !env.GOOGLE_API_KEY && !env.GOOGLE_CLOUD_PROJECT,
+      "env reached child",
+    );
+  });
+  await checkAsync("locked, not installed, and silent CLIs fail honestly", async () => {
+    const g = await startProviderLogin("grok", { resolveBin: () => "/x" });
+    assert(!g.ok, "grok started");
+    const n = await startProviderLogin("claude", { resolveBin: () => null });
+    assert(!n.ok && /Not installed/.test(n.error), "not installed");
+    const s = await startProviderLogin("claude", {
+      resolveBin: () => "/fake/claude",
+      waitMs: 50,
+      spawnFn: () => fakeChild([`only a token ${SECRET}`]),
+    });
+    assert(!s.ok && !JSON.stringify(s).includes(SECRET), "silent");
+  });
+}
+
+loginTests().then(() => {
+  if (failures) {
+    console.log(`\nprovider-auth: ${failures} failed`);
+    process.exit(1);
+  }
+  console.log("\nprovider-auth: all passed");
+});

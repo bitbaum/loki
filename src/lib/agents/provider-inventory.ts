@@ -183,7 +183,7 @@ function nvmBins(): string[] {
   }
 }
 
-function findBin(bins: string[]): string | null {
+export function findBin(bins: string[]): string | null {
   const dirs = [
     ...(process.env.PATH ?? "").split(":"),
     path.join(HOME, ".local/bin"),
