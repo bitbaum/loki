@@ -2,7 +2,8 @@ import type { RunnerChannel } from "@/db/schema/pending-commands";
 
 /**
  * A fresh one-off session (inject `session: "fresh"`) is closed when its run
- * closes, however it closes.
+ * closes, however it closes, EXCEPT a successful one: that stays open idle
+ * (ONE_OFF_IDLE_TIMEOUT_MS, below).
  *
  * It was closed only when its own handoff closed the run. A one-off that never
  * reported, was reaped, ended on a refused ack or a runner restart kept its
@@ -13,6 +14,21 @@ import type { RunnerChannel } from "@/db/schema/pending-commands";
  * Called from notifyRunClosed, which every close path calls once per closed
  * run (the funnel, the reaper, refusals, the runner's own reports).
  */
+
+/**
+ * Idle lanes: a one-off that FINISHED SUCCESSFULLY stays open, idle, so its
+ * session can be read and followed up. It closes on POST /api/control/close-tab
+ * or after this long (swept hourly by crons/reap-stale-runs). Failed runs close
+ * with their run. An idle lane holds no run row that counts as open, so it is
+ * not a working lane against the lane cap; the agent is at its prompt, running
+ * nothing heavy.
+ */
+export const ONE_OFF_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+
+/** A run's tab closes with the run unless the run succeeded. Pure. */
+export function closesWithRun(outcome: unknown): boolean {
+  return outcome !== "success";
+}
 
 /** The tab to close and the builder it is on, for a closed one-off run. Pure. */
 export function oneOffTabToClose(
@@ -42,10 +58,15 @@ export function closeChannelFor(
 }
 
 /** Queue close_tab for a closed one-off run. Best effort; never throws. */
-export async function closeOneOffSession(run: {
-  userId: string;
-  payload: unknown;
-}): Promise<boolean> {
+export async function closeOneOffSession(
+  run: {
+    userId: string;
+    payload: unknown;
+    outcome?: unknown;
+  },
+  opts: { force?: boolean } = {},
+): Promise<boolean> {
+  if (!opts.force && !closesWithRun(run.outcome)) return false;
   const target = oneOffTabToClose(run.payload);
   if (!target) return false;
   try {
@@ -67,5 +88,38 @@ export async function closeOneOffSession(run: {
   } catch (err) {
     console.error("[one-off-close] close_tab failed:", err);
     return false;
+  }
+}
+
+/**
+ * Close one-offs that finished successfully and have sat idle past
+ * ONE_OFF_IDLE_TIMEOUT_MS. The window is bounded (one hour wide) so an hourly
+ * sweep reaches each once or twice; closing a closed tab is a no-op.
+ */
+export async function sweepIdleOneOffs(now = Date.now()): Promise<number> {
+  try {
+    const { db } = await import("@/db");
+    const { orchestrationRuns } = await import("@/db/schema/orchestration-runs");
+    const { and, eq, gt, lt, sql } = await import("drizzle-orm");
+    const rows = await db
+      .select()
+      .from(orchestrationRuns)
+      .where(
+        and(
+          eq(orchestrationRuns.outcome, "success"),
+          sql`${orchestrationRuns.payload} ->> 'oneOff' = 'true'`,
+          lt(orchestrationRuns.finishedAt, new Date(now - ONE_OFF_IDLE_TIMEOUT_MS)),
+          gt(
+            orchestrationRuns.finishedAt,
+            new Date(now - ONE_OFF_IDLE_TIMEOUT_MS - 60 * 60 * 1000),
+          ),
+        ),
+      );
+    let n = 0;
+    for (const r of rows) if (await closeOneOffSession(r, { force: true })) n++;
+    return n;
+  } catch (err) {
+    console.error("[one-off-close] idle sweep failed:", err);
+    return 0;
   }
 }

@@ -17,6 +17,7 @@ import { cleanupStaleOrchestrationRuns } from "@/db/queries/orchestration-runs";
 import { closeStaleAgentTurns } from "@/db/queries/agent-sessions";
 import { emitRunEvent } from "@/db/queries/run-events";
 import { reconcileBuildingRequests } from "@/lib/build-requests/reconcile";
+import { sweepIdleOneOffs } from "@/lib/orchestration/one-off-close";
 import { closeOpenRunsFromPushedState } from "@/lib/orchestration/close-sweep";
 
 export async function GET(req: NextRequest) {
@@ -83,8 +84,11 @@ export async function GET(req: NextRequest) {
     return 0;
   });
 
+  const idleOneOffsClosed = await sweepIdleOneOffs();
+
   return NextResponse.json({
     ok: true,
+    idleOneOffsClosed,
     buildRequestsSettled,
     closed: swept.closed.length,
     reaped: reaped.length,

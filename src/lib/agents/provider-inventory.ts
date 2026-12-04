@@ -161,6 +161,8 @@ export type ProviderInventoryEntry = {
   auth: AuthState;
   /** Name of the env var or file that authenticates it — never its value. */
   authVia: string | null;
+  /** When the login expires (ISO), read from the credential's metadata only. */
+  expiresAt?: string | null;
   probe: { ok: boolean; at: string; detail: string } | null;
   /** True only when a real probe answered within PROBE_FRESH_MS. */
   healthy: boolean;
@@ -250,6 +252,26 @@ export function authOf(
   return { auth: "none", via: null };
 }
 
+/**
+ * Expiry of a login, from the credential's metadata field only. Reads the
+ * file, returns one ISO date or null; the content never leaves this function.
+ */
+export function readLoginExpiry(id: string, home = HOME): string | null {
+  const spec: Record<string, { file: string; pick: (j: any) => unknown }> = {
+    claude: { file: ".claude/.credentials.json", pick: (j) => j?.claudeAiOauth?.expiresAt },
+    gemini: { file: ".gemini/oauth_creds.json", pick: (j) => j?.expiry_date },
+  };
+  const s = spec[id];
+  if (!s) return null;
+  try {
+    const v = s.pick(JSON.parse(fs.readFileSync(path.join(home, s.file), "utf8")));
+    const t = typeof v === "number" ? v : typeof v === "string" ? Date.parse(v) : NaN;
+    return Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The exact next thing a person has to do, or null when there is nothing. */
 export function nextActionFor(
   spec: ProviderSpec,
@@ -325,6 +347,7 @@ export async function probeProviderInventory(
       version,
       auth,
       authVia: via,
+      expiresAt: auth === "login" ? readLoginExpiry(spec.id) : null,
       probe,
       healthy,
       nextAction: null as string | null,
@@ -398,6 +421,10 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
       version: typeof e.version === "string" ? maskSecrets(e.version) : null,
       auth: e.auth === "key" || e.auth === "login" ? e.auth : "none",
       authVia: typeof e.authVia === "string" ? e.authVia.slice(0, 80) : null,
+      expiresAt:
+        typeof e.expiresAt === "string" && Number.isFinite(Date.parse(e.expiresAt))
+          ? new Date(e.expiresAt).toISOString()
+          : null,
       probe:
         e.probe && typeof e.probe === "object"
           ? {
