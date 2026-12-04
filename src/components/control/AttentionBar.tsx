@@ -45,7 +45,7 @@ function groupConsecutive(items: FailedCommand[]): FailureGroup[] {
 /** What the failed command was trying to do, in words a person would use. */
 function failureTitle(f: FailedCommand): string {
   const where = f.tab !== "unknown" ? projectTitle({ name: f.tab }) : "a project";
-  if (f.unverified) return `Sent to ${where}, but the agent did not start`;
+  if (f.unverified) return `${where} has not started yet`;
   if (f.type === "dispatch") return `Couldn't start work in ${where}`;
   if (f.type === "launch_agent") return `Couldn't open a session in ${where}`;
   if (f.type === "switch_agent") return `Couldn't change the agent in ${where}`;

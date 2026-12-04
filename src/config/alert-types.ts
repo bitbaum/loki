@@ -156,6 +156,12 @@ export const ALERT_TYPES = {
     action: "Review",
     producer: "src/lib/build-requests/notify.ts",
   },
+  queued_build: {
+    label: "A new account's build is waiting for Loki to start it",
+    audience: "operator",
+    action: "Open the project",
+    producer: "src/lib/kickoff/queued-for-loki.ts",
+  },
   fix_live: {
     label: "A visitor's fix reached the live site",
     audience: "operator",

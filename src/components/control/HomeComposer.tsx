@@ -17,6 +17,9 @@ export type HomeProject = { tab: string; detail?: string };
 /** The chip's value for "build this somewhere new". */
 const NEW_PROJECT = "\u0000new";
 
+/** Past this many projects the Build-in sheet gets a search box. */
+const SEARCH_FROM = 7;
+
 /**
  * The top of Home: say what to build, in which project. Codex and ChatGPT
  * open on the box; so does this.
@@ -42,6 +45,11 @@ export function HomeComposer({
   const [chosen, setChosen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const matches = needle
+    ? projects.filter((p) => projectTitle({ name: p.tab }).toLowerCase().includes(needle))
+    : projects;
   const known = (tab: string | null) =>
     tab ? (projects.find((p) => p.tab.toLowerCase() === tab.toLowerCase())?.tab ?? null) : null;
   const isNew = chosen === NEW_PROJECT || projects.length === 0;
@@ -63,7 +71,7 @@ export function HomeComposer({
       const result = await onSend(project, text, attachments);
       setSaid(
         result.mode === "queued" && result.runnerConnected === false
-          ? `Saved for ${shown}. It starts when the runner is back.`
+          ? `Saved for ${shown}. It starts as soon as a builder is free.`
           : `Sent to ${shown}. It shows under "Being built" in a moment.`,
       );
       return true;
@@ -127,28 +135,41 @@ export function HomeComposer({
             <h2 id="home-project-title" className="ui-sheet-label">
               Build in
             </h2>
-            <OptionRow
-              title="New project"
-              detail="Something that belongs in none of these — a new folder of its own"
-              active={!project}
-              onSelect={() => {
-                setChosen(NEW_PROJECT);
-                setPicking(false);
-              }}
-            />
-            {projects.map((p) => (
+            {projects.length > SEARCH_FROM && (
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Find a project"
+                aria-label="Find a project"
+                className="ui-input shrink-0"
+              />
+            )}
+            <div className="flex shrink-0 flex-col gap-1">
               <OptionRow
-                key={p.tab}
-                title={projectTitle({ name: p.tab })}
-                detail={p.detail}
-                active={p.tab === project}
+                title="New project"
+                detail="Something that belongs in none of these — a new folder of its own"
+                active={!project}
                 onSelect={() => {
-                  setChosen(p.tab);
-                  rememberFleetProject(p.tab);
+                  setChosen(NEW_PROJECT);
                   setPicking(false);
                 }}
               />
-            ))}
+              {matches.map((p) => (
+                <OptionRow
+                  key={p.tab}
+                  title={projectTitle({ name: p.tab })}
+                  detail={p.detail}
+                  active={p.tab === project}
+                  onSelect={() => {
+                    setChosen(p.tab);
+                    rememberFleetProject(p.tab);
+                    setPicking(false);
+                  }}
+                />
+              ))}
+              {matches.length === 0 && <p className="ui-sheet-empty">No project matches.</p>}
+            </div>
           </div>
         </Modal>
       )}

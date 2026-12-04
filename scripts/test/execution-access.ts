@@ -3,6 +3,8 @@
  * Run: npx tsx scripts/test/execution-access.ts
  */
 import { readFileSync } from "node:fs";
+import { EXECUTION_STATUS, describeExecutionStatus } from "@/lib/execution-status";
+import { runnerErrorForPerson } from "@/lib/runner-error-words";
 import {
   decideQueuedExecution,
   offlineFallbackChannel,
@@ -168,3 +170,42 @@ console.log("✓ execution-access tests passed");
     throw new Error("the answer must say in a sentence that another builder took the work");
 }
 console.log("✓ execution-access offline fallback");
+
+// DLE-8: a refused account reads one calm line — no operator vocabulary — and
+// the owner-only detail never reaches a non-owner.
+{
+  const operatorWords = /fleet runner|runner|register-site|studio|private_builder|\bCD\b|\bbox\b/i;
+  const refused = decideQueuedExecution(access({ cloudBuilderAllowed: false }), {
+    defaultChannel: "cloud",
+  });
+  if (refused.ok || operatorWords.test(refused.message))
+    throw new Error(
+      `a refused account must read plain words, got: ${!refused.ok && refused.message}`,
+    );
+  for (const s of Object.values(EXECUTION_STATUS))
+    if (operatorWords.test(s.line)) throw new Error(`${s.code}: operator words in the line`);
+  if (describeExecutionStatus("queued-for-loki", { isOwner: false }).detail !== undefined)
+    throw new Error("owner detail leaked to a non-owner");
+  if (!describeExecutionStatus("queued-for-loki", { isOwner: true }).detail)
+    throw new Error("the owner must get the detail");
+  if (/hung|idle/i.test(runnerErrorForPerson("5s hung or idle")))
+    throw new Error("the stall timer's words must not reach a person");
+}
+console.log("✓ execution-access: one status, owner-only detail");
+
+// DLE-8: take-over is owner-only, goes through the existing ownership
+// transfer (the person stays as an editor), and the kickoff refusal is a
+// queue state, not a failure.
+{
+  const take = readFileSync("src/lib/kickoff/take-over.ts", "utf8");
+  if (!/isFleetInfrastructureAllowed\(operatorId\)/.test(take))
+    throw new Error("take-over must be owner-only");
+  if (!/transferProjectOwnership\(/.test(take) || !/logDebug\(/.test(take))
+    throw new Error("take-over must use the existing transfer and be audited");
+  const route = readFileSync("src/app/api/admin/queued-builds/route.ts", "utf8");
+  if (!/isFleetInfrastructureAllowed\(userId\)/.test(route))
+    throw new Error("the queued-builds route must be owner-only");
+  const steps = readFileSync("src/lib/kickoff/steps.ts", "utf8");
+  if (!/queuedForLoki: true/.test(steps)) throw new Error("kickoff refusal must queue, not fail");
+}
+console.log("✓ execution-access: take-over wiring");
