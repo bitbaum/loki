@@ -29,7 +29,7 @@ export type CreateDataSiteResult =
 
 export async function createDataSite(
   userId: string,
-  req: { slug: string; title: string },
+  req: { slug: string; title: string; spec?: unknown; note?: string },
   opts: { baseDomain: string },
 ): Promise<CreateDataSiteResult> {
   // Refuse a bad or taken address BEFORE a project exists, so a refusal
@@ -48,9 +48,9 @@ export async function createDataSite(
   const created = await createSite({
     slug: slug.slug,
     projectId: project.id,
-    spec: skeletonSpec(req.title),
+    spec: req.spec ?? skeletonSpec(req.title),
     createdBy: userId,
-    note: "Started",
+    note: req.note ?? "Started",
   });
   if (!created.ok) {
     // Lost a race for the address between the check and the insert.
