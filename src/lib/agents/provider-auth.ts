@@ -137,7 +137,6 @@ export function loginPlan(id: string): LoginPlan | null {
  * can approve on a phone. Everything else (tokens, paths) is dropped.
  */
 export function parseLoginOutput(raw: string): { code: string | null; url: string | null } {
-  // eslint-disable-next-line no-control-regex
   const text = raw.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "");
   const url = text.match(/https:\/\/[^\s"'<>)]+/)?.[0] ?? null;
   const code =

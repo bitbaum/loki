@@ -256,8 +256,9 @@ export function authOf(
  * Expiry of a login, from the credential's metadata field only. Reads the
  * file, returns one ISO date or null; the content never leaves this function.
  */
+type CredMeta = { claudeAiOauth?: { expiresAt?: unknown }; expiry_date?: unknown };
 export function readLoginExpiry(id: string, home = HOME): string | null {
-  const spec: Record<string, { file: string; pick: (j: any) => unknown }> = {
+  const spec: Record<string, { file: string; pick: (j: CredMeta) => unknown }> = {
     claude: { file: ".claude/.credentials.json", pick: (j) => j?.claudeAiOauth?.expiresAt },
     gemini: { file: ".gemini/oauth_creds.json", pick: (j) => j?.expiry_date },
   };
