@@ -81,6 +81,18 @@ const FAILURES: Record<TtsFailureReason, Omit<TtsFailure, "reason">> = {
   },
 };
 
+/**
+ * Whether the studio-voice notice is shown (or said): the steps are Groq's
+ * admin steps, so only the admin is told, and not again once they closed it.
+ */
+export function studioNoticeShown(
+  isAdmin: boolean,
+  failure: TtsFailure | null,
+  dismissed: readonly string[],
+): boolean {
+  return isAdmin && failure !== null && !dismissed.includes(failure.reason);
+}
+
 export function ttsFailure(reason: TtsFailureReason): TtsFailure {
   return { reason, ...FAILURES[reason] };
 }
