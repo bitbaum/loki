@@ -163,6 +163,8 @@ export type ProviderInventoryEntry = {
   authVia: string | null;
   /** When the login expires (ISO), read from the credential's metadata only. */
   expiresAt?: string | null;
+  /** Gemini only: the CLI's selected auth type (an enum word from settings.json, never a key). */
+  authMode?: string | null;
   probe: { ok: boolean; at: string; detail: string } | null;
   /** True only when a real probe answered within PROBE_FRESH_MS. */
   healthy: boolean;
@@ -273,6 +275,23 @@ export function readLoginExpiry(id: string, home = HOME): string | null {
   }
 }
 
+/**
+ * Gemini's selected auth type — one enum word ("oauth-personal",
+ * "gemini-api-key", …) from settings.json, nothing else from the file.
+ */
+export function readGeminiAuthMode(home = HOME): string | null {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(home, ".gemini/settings.json"), "utf8")) as {
+      security?: { auth?: { selectedType?: unknown } };
+      selectedAuthType?: unknown;
+    };
+    const v = j?.security?.auth?.selectedType ?? j?.selectedAuthType;
+    return typeof v === "string" && /^[a-z0-9-]{1,40}$/i.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The exact next thing a person has to do, or null when there is nothing. */
 export function nextActionFor(
   spec: ProviderSpec,
@@ -349,6 +368,7 @@ export async function probeProviderInventory(
       auth,
       authVia: via,
       expiresAt: auth === "login" ? readLoginExpiry(spec.id) : null,
+      authMode: spec.id === "gemini" ? readGeminiAuthMode() : null,
       probe,
       healthy,
       nextAction: null as string | null,
@@ -426,6 +446,8 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
         typeof e.expiresAt === "string" && Number.isFinite(Date.parse(e.expiresAt))
           ? new Date(e.expiresAt).toISOString()
           : null,
+      authMode:
+        typeof e.authMode === "string" && /^[a-z0-9-]{1,40}$/i.test(e.authMode) ? e.authMode : null,
       probe:
         e.probe && typeof e.probe === "object"
           ? {

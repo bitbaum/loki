@@ -81,8 +81,9 @@ export function ProviderSignInPanel() {
               {row.label}{" "}
               <span className={row.warn ? "text-danger" : "text-text-muted"}>
                 {row.locked ? row.lockedNote : row.label_status}
-                {row.warn ? " — sign in again soon" : ""}
+                {row.warn && row.id === "claude" ? " — sign in again soon" : ""}
               </span>
+              {row.note && <span className="block text-danger">{row.note}</span>}
             </span>
             {!row.locked && (
               <button

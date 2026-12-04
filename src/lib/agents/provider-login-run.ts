@@ -8,9 +8,10 @@
  * removed from the child so a key cannot stand in for the login, and Gemini
  * is pointed at neither a key nor a Cloud project.
  */
-import { spawn, type ChildProcess } from "child_process";
-import { loginPlan, parseLoginOutput } from "@/lib/agents/provider-auth";
-import { PROVIDERS, findBin } from "@/lib/agents/provider-inventory";
+import os from "os";
+import { execFile, spawn, type ChildProcess } from "child_process";
+import { GEMINI_API_KEY_REFUSAL, loginPlan, parseLoginOutput } from "@/lib/agents/provider-auth";
+import { PROVIDERS, findBin, readGeminiAuthMode } from "@/lib/agents/provider-inventory";
 
 export const LOGIN_WAIT_FOR_LINK_MS = 30_000;
 export const LOGIN_LIFETIME_MS = 15 * 60_000;
@@ -24,6 +25,14 @@ export type SpawnLike = (
   opts: { env: NodeJS.ProcessEnv },
 ) => Pick<ChildProcess, "stdout" | "stderr" | "kill" | "on">;
 
+/** `npm i -g <pkg> --prefix ~/.local`: the runner user's own prefix, no PATH edit. */
+function defaultInstall(argv: string[]): Promise<boolean> {
+  const args = argv.slice(1).map((a) => (a === "~/.local" ? `${os.homedir()}/.local` : a));
+  return new Promise((resolve) => {
+    execFile(argv[0], args, { timeout: 240_000 }, (err) => resolve(!err));
+  });
+}
+
 const live = new Map<string, Pick<ChildProcess, "kill">>();
 
 export async function startProviderLogin(
@@ -31,6 +40,9 @@ export async function startProviderLogin(
   deps: {
     spawnFn?: SpawnLike;
     resolveBin?: (id: string) => string | null;
+    /** Runs the plan's install step (user-local). Tests pass a fake. */
+    installFn?: (argv: string[]) => Promise<boolean>;
+    geminiAuthMode?: () => string | null;
     env?: NodeJS.ProcessEnv;
     waitMs?: number;
     lifetimeMs?: number;
@@ -40,7 +52,15 @@ export async function startProviderLogin(
   if (!plan) return { ok: false, error: "This provider's sign-in is locked." };
   const spec = PROVIDERS.find((p) => p.id === id);
   const resolveBin = deps.resolveBin ?? (() => (spec ? findBin(spec.bins) : null));
-  const bin = resolveBin(id);
+  // Gemini: OAuth only. API-key mode is refused, never used.
+  if (id === "gemini" && /api-?key/i.test((deps.geminiAuthMode ?? readGeminiAuthMode)() ?? ""))
+    return { ok: false, error: GEMINI_API_KEY_REFUSAL };
+  let bin = resolveBin(id);
+  if (!bin && plan.install) {
+    const install = deps.installFn ?? defaultInstall;
+    if (!(await install(plan.install))) return { ok: false, error: "The install did not finish." };
+    bin = resolveBin(id);
+  }
   if (!bin) return { ok: false, error: "Not installed on this runner." };
 
   const env: NodeJS.ProcessEnv = {

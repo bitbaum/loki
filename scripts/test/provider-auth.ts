@@ -17,7 +17,11 @@ import {
 } from "@/lib/agents/provider-auth";
 import { startProviderLogin } from "@/lib/agents/provider-login-run";
 import { PENDING_COMMAND_TYPES, FLEET_RUNNER_COMMAND_TYPES } from "@/lib/pending-command-contract";
-import { readLoginExpiry, sanitizeInventory } from "@/lib/agents/provider-inventory";
+import {
+  readGeminiAuthMode,
+  readLoginExpiry,
+  sanitizeInventory,
+} from "@/lib/agents/provider-inventory";
 
 let failures = 0;
 function check(name: string, fn: () => void) {
@@ -53,7 +57,7 @@ check("rows: Claude, Codex, Gemini, Grok, Cursor; the last two locked with no si
   assert(rows.map((r) => r.id).join() === "claude,codex,gemini,grok,cursor", "order");
   for (const id of ["grok", "cursor"]) {
     const r = rows.find((x) => x.id === id)!;
-    assert(r.locked && !r.canSignIn && r.lockedNote === "Needs the owner's yes", id);
+    assert(r.locked && !r.canSignIn && r.lockedNote === "off, needs G's yes", id);
     assert(loginPlan(id) === null, `${id} has a login plan`);
   }
 });
@@ -175,7 +179,77 @@ check("provider_login is a runner command; the runner leg is gated", () => {
   );
 });
 
+check(
+  "prod facts: codex not installed gets an install-then-login button; gemini off PATH has none; api-key is refused",
+  () => {
+    const inv = [
+      { id: "codex", installed: false, auth: "none" },
+      { id: "gemini", installed: false, auth: "login", authMode: "gemini-api-key" },
+      { id: "claude", installed: true, auth: "login", expiresAt: "2026-12-09T01:45:00Z" },
+    ] as never;
+    const rows = buildPanel(inv, Date.parse("2026-12-07T00:00:00Z"));
+    const by = (id: string) => rows.find((r) => r.id === id)!;
+    assert(by("codex").status.state === "not_installed" && by("codex").canSignIn, "codex button");
+    assert(
+      loginPlan("codex")!.install?.join(" ").includes("@openai/codex") === true,
+      "install step",
+    );
+    assert(
+      by("gemini").note === "API-key mode is refused; sign in with Google OAuth" &&
+        !by("gemini").canSignIn,
+      "gemini api-key",
+    );
+    const off = buildPanel([{ id: "gemini", installed: false, auth: "none" }] as never).find(
+      (r) => r.id === "gemini",
+    )!;
+    assert(off.note === "Needs G's OK to switch on" && !off.canSignIn, "gemini off");
+    assert(
+      by("claude").warn && by("claude").label_status === "expires 2026-12-09",
+      "claude warns with the date",
+    );
+    assert(by("grok").locked && by("cursor").locked, "locked");
+    const home = mkdtempSync(join(tmpdir(), "gm-"));
+    mkdirSync(join(home, ".gemini"));
+    writeFileSync(
+      join(home, ".gemini/settings.json"),
+      JSON.stringify({ security: { auth: { selectedType: "gemini-api-key" } }, apiKey: SECRET }),
+    );
+    const mode = readGeminiAuthMode(home);
+    assert(
+      mode === "gemini-api-key" &&
+        !JSON.stringify(
+          sanitizeInventory([{ id: "gemini", label: "g", kind: "cli", authMode: mode }]),
+        ).includes(SECRET),
+      "auth mode only",
+    );
+  },
+);
+
 async function loginTests() {
+  await checkAsync(
+    "gemini in api-key mode refuses to start; codex installs first when missing",
+    async () => {
+      const g = await startProviderLogin("gemini", {
+        resolveBin: () => "/fake/gemini",
+        geminiAuthMode: () => "gemini-api-key",
+      });
+      assert(!g.ok && /API-key mode is refused/.test(g.error), JSON.stringify(g));
+      let installed = false;
+      let calls = 0;
+      const r = await startProviderLogin("codex", {
+        resolveBin: () => (installed ? "/fake/codex" : null),
+        installFn: async (argv) => {
+          installed = argv.join(" ").includes("@openai/codex");
+          return installed;
+        },
+        spawnFn: () => {
+          calls++;
+          return fakeChild(["https://auth.openai.com/d ABCD-12345\n"]);
+        },
+      });
+      assert(installed && calls === 1 && r.ok, JSON.stringify(r));
+    },
+  );
   await checkAsync("fake codex: only code + link come back; key env removed", async () => {
     let seenEnv: NodeJS.ProcessEnv = {};
     let seenArgs: string[] = [];

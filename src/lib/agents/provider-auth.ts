@@ -21,7 +21,10 @@ export type ProviderAuthState =
 
 /** The one helper: signed_in | signed_out | expires <date> | not_installed. */
 export function providerAuth(
-  entry: Pick<ProviderInventoryEntry, "installed" | "auth" | "expiresAt"> | null | undefined,
+  entry:
+    | Pick<ProviderInventoryEntry, "installed" | "auth" | "expiresAt" | "authMode">
+    | null
+    | undefined,
 ): ProviderAuthState {
   if (!entry || !entry.installed) return { state: "not_installed" };
   if (entry.auth === "none") return { state: "signed_out" };
@@ -68,11 +71,16 @@ export const PANEL_ROWS: readonly PanelRow[] = [
   { id: "claude", label: "Claude", locked: false },
   { id: "codex", label: "Codex", locked: false },
   { id: "gemini", label: "Gemini", locked: false },
-  { id: "grok", label: "Grok", locked: true, lockedNote: "Needs the owner's yes" },
-  { id: "cursor", label: "Cursor", locked: true, lockedNote: "Needs the owner's yes" },
+  { id: "grok", label: "Grok", locked: true, lockedNote: "off, needs G's yes" },
+  { id: "cursor", label: "Cursor", locked: true, lockedNote: "off, needs G's yes" },
 ];
 
+export const GEMINI_API_KEY_REFUSAL = "API-key mode is refused; sign in with Google OAuth";
+export const GEMINI_OFF_NOTE = "Needs G's OK to switch on";
+
 export type PanelRowView = PanelRow & {
+  /** A line under the row: why there is no button, or a warning. */
+  note?: string;
   status: ProviderAuthState;
   label_status: string;
   warn: boolean;
@@ -87,18 +95,30 @@ export function buildPanel(
   return PANEL_ROWS.map((row) => {
     const entry = inventory?.find((e) => e.id === row.id) ?? null;
     const status = providerAuth(entry);
+    // Codex's button installs it first (user-local), so not_installed is fine.
+    // Gemini is off PATH until G says so: no button, and API-key mode is refused.
+    const geminiOff = row.id === "gemini" && status.state === "not_installed";
+    const apiKey = row.id === "gemini" && /api-?key/i.test(entry?.authMode ?? "");
+    const note = apiKey ? GEMINI_API_KEY_REFUSAL : geminiOff ? GEMINI_OFF_NOTE : undefined;
     return {
       ...row,
+      ...(note ? { note } : {}),
       status,
       label_status: providerAuthLabel(status),
-      warn: row.id === "claude" && expiryWarning(status, now),
-      canSignIn: !row.locked && status.state !== "not_installed",
+      warn: (row.id === "claude" && expiryWarning(status, now)) || apiKey,
+      canSignIn:
+        !row.locked &&
+        !geminiOff &&
+        !apiKey &&
+        (row.id === "codex" || status.state !== "not_installed"),
     };
   });
 }
 
 /** What a sign-in runs. Never the vendor call in tests: see `loginPlan`. */
 export type LoginPlan = {
+  /** Run first, only if the binary is missing. User-local: no host-wide change, no PATH edit. */
+  install?: string[];
   argv: string[];
   /** Env names removed from the child so no API key can stand in for the login. */
   unsetEnv: string[];
@@ -113,6 +133,7 @@ export function loginPlan(id: string): LoginPlan | null {
       };
     case "codex":
       return {
+        install: ["npm", "i", "-g", "@openai/codex", "--prefix", "~/.local"],
         argv: ["codex", "login", "--device-auth"],
         unsetEnv: ["OPENAI_API_KEY", "CODEX_API_KEY"],
       };

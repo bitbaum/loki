@@ -26,6 +26,10 @@ export async function POST(req: Request) {
     return NextResponse.json({
       dryRun: true,
       provider: id,
+      steps: [
+        ...(plan.install ? [`if missing: ${plan.install.join(" ")}`] : []),
+        plan.argv.join(" "),
+      ],
       command: plan.argv.join(" "),
       unsetEnv: plan.unsetEnv,
     });
