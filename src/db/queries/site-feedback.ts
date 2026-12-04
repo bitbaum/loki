@@ -13,6 +13,7 @@ import {
 } from "@/db/schema";
 import { FEEDBACK_STATUS, type FeedbackStatus } from "@/lib/constants/statuses";
 import { isStale, STALE_DAYS } from "@/lib/feedback/waiting";
+import { isNearDuplicate } from "@/lib/feedback/ingest-kind";
 import { getProjectAccess } from "@/db/queries/project-access";
 import { placeScreenshots, screenshotDataUrls } from "@/lib/feedback/screenshots";
 import { forgetMedia } from "@/lib/media/r2";
@@ -174,6 +175,39 @@ export async function bumpDuplicateFeedback(
     )
     .returning({ id: siteFeedback.id });
   return bumped?.id ?? null;
+}
+
+/**
+ * A near-duplicate of an OPEN request on the same page (lib/feedback/ingest-kind):
+ * the second sender follows the first request. Looks only at the project's
+ * newest 30 open rows for that page; null when none is close.
+ */
+export async function bumpNearDuplicateFeedback(
+  projectId: string,
+  page: string | null,
+  text: string,
+): Promise<string | null> {
+  if (!page) return null;
+  const open = await db
+    .select({ id: siteFeedback.id, suggestion: siteFeedback.suggestion })
+    .from(siteFeedback)
+    .where(
+      and(
+        eq(siteFeedback.projectId, projectId),
+        eq(siteFeedback.page, page),
+        inArray(siteFeedback.status, [FEEDBACK_STATUS.NEW, FEEDBACK_STATUS.DISPATCHED]),
+        sql`(${siteFeedback.source} is null or ${siteFeedback.source} in ('visitor','client','member'))`,
+      ),
+    )
+    .orderBy(desc(siteFeedback.createdAt))
+    .limit(30);
+  const hit = open.find((r) => isNearDuplicate(r.suggestion, text));
+  if (!hit) return null;
+  await db
+    .update(siteFeedback)
+    .set({ duplicateCount: sql`${siteFeedback.duplicateCount} + 1` })
+    .where(eq(siteFeedback.id, hit.id));
+  return hit.id;
 }
 
 /**

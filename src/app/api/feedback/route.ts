@@ -1,3 +1,4 @@
+import { classifyKind } from "@/lib/feedback/ingest-kind";
 import { judgeIngest, NOTICES_PER_HOUR, spamReason } from "@/lib/feedback/spam-guard";
 import { FeedbackAttachmentsSchema } from "@/lib/feedback/attachment-schema";
 import { NextRequest, NextResponse } from "next/server";
@@ -14,6 +15,7 @@ import {
 import { getWidgetTokenByToken } from "@/db/queries/widget-tokens";
 import {
   bumpDuplicateFeedback,
+  bumpNearDuplicateFeedback,
   insertSiteFeedback,
   bumpDuplicateFeedbackByNotice,
 } from "@/db/queries/site-feedback";
@@ -202,9 +204,14 @@ export async function POST(req: NextRequest) {
   // carries (the watched steps differ every time): the owner pressing "Fix
   // this" on a finding already being fixed lands on that row.
   const noticeKey = fromOwner && data.noticeKey ? data.noticeKey : null;
+  const spam = verdict.kind === "spam" ? verdict.why : null;
   const bumped =
     (noticeKey ? await bumpDuplicateFeedbackByNotice(token.projectId, noticeKey) : null) ??
-    (await bumpDuplicateFeedback(token.projectId, contentHash));
+    (await bumpDuplicateFeedback(token.projectId, contentHash)) ??
+    // Not the same words, but the same ask on the same page: follow that one.
+    (fromOwner || spam || verdict.kind !== "ok"
+      ? null
+      : await bumpNearDuplicateFeedback(token.projectId, data.page ?? null, data.suggestion));
   if (bumped) {
     // The owner saying the same thing again means "do it": a failed attempt
     // starts again, one already running answers "already on it". Answering as
@@ -238,7 +245,6 @@ export async function POST(req: NextRequest) {
   }
 
   // A bot's row is kept (persist first) but filed away and never announced.
-  const spam = verdict.kind === "spam" ? verdict.why : null;
   const created = await insertSiteFeedback({
     ...(spam ? { status: FEEDBACK_STATUS.ARCHIVED, archiveReason: spamReason(spam) } : {}),
     projectId: token.projectId,
@@ -271,8 +277,11 @@ export async function POST(req: NextRequest) {
   // Duplicate bumps above stay silent — the row announced when first filed.
   // Spam never pings; a flood from one address announces five times an hour,
   // then lands on Home quietly.
+  // A question is listed quietly: no card, no push.
   const announce =
-    !spam && checkRateLimit(`feedback:notice:${ip}:${token.id}`, NOTICES_PER_HOUR, 3_600_000);
+    !spam &&
+    classifyKind(data.suggestion) === "change" &&
+    checkRateLimit(`feedback:notice:${ip}:${token.id}`, NOTICES_PER_HOUR, 3_600_000);
   if (announce) void notifyFeedbackReceived(created);
   // Left their email: the link back to it, in their inbox (no account).
   if (!fromOwner && !spam) void mailReceiptToVisitor(created);
