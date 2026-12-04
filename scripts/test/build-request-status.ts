@@ -11,6 +11,7 @@ import {
   BUILD_REQUESTS,
   buildRequestSourcesOf,
   canMoveBuildRequest,
+  buildRequestBody,
 } from "@/config/build-requests";
 import { judgeBuild } from "@/lib/build-requests/judge";
 import { buildFromBriefAsSite, type SitePathDeps } from "@/lib/build-requests/site-path";
@@ -104,6 +105,23 @@ async function main() {
     assert.ok(!/ready/i.test(BUILD_REQUEST_COPY.building.body.replace("when it is ready", "")));
   });
 
+  await t("ready copy says 'link and code' only when there is a code", () => {
+    const mail = (accessCode: string | null) =>
+      buildRequestTemplate({
+        status: "ready",
+        website: "https://example.ch/",
+        pageUrl: "https://loki.test/change/requests/x",
+        previewUrl: "https://sites.orangecat.ch/abc",
+        accessCode,
+      }).text;
+    assert.match(mail("kmtpqr"), /link and code/);
+    assert.match(mail("kmtpqr"), /code: kmtpqr/);
+    assert.doesNotMatch(mail(null), /code/i, "the sites path has no code, so none is promised");
+    assert.match(mail(null), /Open it with the link below/);
+    assert.equal(buildRequestBody("failed", false), BUILD_REQUEST_COPY.failed.body);
+    assert.equal(buildRequestBody("ready", true), BUILD_REQUEST_COPY.ready.body);
+  });
+
   await t("failed and declined copy: the page's strings are the email's strings", () => {
     for (const status of ["failed", "declined", "ready", "building"] as const) {
       const mail = buildRequestTemplate({
@@ -114,7 +132,7 @@ async function main() {
         accessCode: "kmtpqr",
         note: status === "failed" ? "No agent started." : "Not this time.",
       });
-      assert.ok(mail.text.includes(BUILD_REQUEST_COPY[status].body), `${status} body in mail`);
+      assert.ok(mail.text.includes(buildRequestBody(status, true)), `${status} body in mail`);
       assert.equal(mail.subject, mailSubject("build_request", status));
       assert.equal(mail.subject, BUILD_REQUEST_COPY[status].mail!.subject);
       // The link and code are for a build that is ready; no other state hands them out.

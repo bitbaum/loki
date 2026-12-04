@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { ROUTES } from "@/config/auth";
-import { BUILD_REQUEST_COPY, BUILD_REQUESTS } from "@/config/build-requests";
+import { BUILD_REQUEST_COPY, BUILD_REQUESTS, buildRequestBody } from "@/config/build-requests";
 import { COMMISSION } from "@/config/commission";
 import { getOwnBuildRequest } from "@/db/queries/build-requests";
 import { getProjectAccess } from "@/db/queries/project-access";
@@ -48,7 +48,9 @@ export default async function BuildRequestPage({ params }: { params: Promise<{ i
           <div>
             <div className="ui-public-eyebrow">Your request · {siteName(row.website)}</div>
             <h1 className="ui-public-display-md mt-3">{copy.title}</h1>
-            <p className="mt-3 text-base text-text-secondary">{copy.body}</p>
+            <p className="mt-3 text-base text-text-secondary">
+              {buildRequestBody(row.status, !!row.accessCode)}
+            </p>
           </div>
 
           {row.status === "ready" && row.previewUrl && (

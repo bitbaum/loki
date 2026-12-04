@@ -103,6 +103,9 @@ export const BUILD_REQUEST_COPY = {
   ready: {
     title: "Your new version is ready",
     body: "Open it with the link and code below. Your live site is not touched.",
+    // A preview served by the sites engine has no access code to hand out
+    // (lib/build-requests/site-path.ts): the words must not promise one.
+    bodyNoCode: "Open it with the link below. Your live site is not touched.",
     operator: "Ready. The preview is open to the person who asked.",
     mail: {
       subject: "Your new version is ready",
@@ -132,7 +135,19 @@ export const BUILD_REQUEST_COPY = {
   {
     title: string;
     body: string;
+    /** The body for a preview that has no code, where that differs. */
+    bodyNoCode?: string;
     operator: string;
     mail: { subject: string; heading: (site: string) => string } | null;
   }
 >;
+
+/**
+ * The one sentence a request's page and its email say about the state, given
+ * whether the preview has an access code. Only "ready" differs: the sites path
+ * has no code, so it never says "link and code".
+ */
+export function buildRequestBody(status: BuildRequestStatus, hasCode: boolean): string {
+  const copy: { body: string; bodyNoCode?: string } = BUILD_REQUEST_COPY[status];
+  return !hasCode && copy.bodyNoCode ? copy.bodyNoCode : copy.body;
+}
