@@ -43,9 +43,13 @@ import {
 
 export type PreviewDeps = {
   /** The project a preview folder belongs to (by folder path). */
-  findProject(
-    dir: string,
-  ): Promise<{ name: string; widgetToken: string | null; code?: string | null } | null>;
+  findProject(dir: string): Promise<{
+    name: string;
+    widgetToken: string | null;
+    code?: string | null;
+    /** The owner's own code, when the preview has a code of its own beside it. */
+    ownerCode?: string | null;
+  } | null>;
   /** A file's bytes, or null when it is missing or not a file. */
   readFile(file: string): Promise<Uint8Array | null>;
   /** Keep a picture Loki took (creates the folder it goes in). */
@@ -99,6 +103,19 @@ async function locate(slug: string, deps: PreviewDeps) {
   return dir && project ? { dir, project } : null;
 }
 
+/**
+ * The codes that open one preview: its own (or its owner's, or the server's),
+ * and the owner's beside a code of its own. A client is handed the preview's
+ * own code and it opens only that preview; the owner's opens all of theirs.
+ */
+function acceptedCodes(project: { code?: string | null; ownerCode?: string | null }): string[] {
+  const codes = [
+    previewCodeFor(project.code),
+    project.ownerCode ? previewCodeFor(project.ownerCode) : null,
+  ];
+  return [...new Set(codes.filter((c): c is string => Boolean(c)))];
+}
+
 const gateFor = (req: Request, slug: string, error?: string) =>
   previewGatePage({ postUrl: isRooted(req) ? "/" : `${PREVIEWS.routePrefix}/${slug}`, error });
 
@@ -119,13 +136,17 @@ export async function handlePreviewGet(
       headers: { Location: new URL(previewEntryPath(slug), req.url).toString() },
     });
   }
-  const code = previewCodeFor(found.project.code);
-  if (!code) return htmlResponse(previewsOffPage(), 503);
+  const codes = acceptedCodes(found.project);
+  if (codes.length === 0) return htmlResponse(previewsOffPage(), 503);
 
   const file = resolvePreviewFile(found.dir, segments);
   const type = file ? previewContentType(file) : null;
 
-  if (!verifyPreviewAccessCookie(readCookie(req, PREVIEWS.cookie), Date.now(), code)) {
+  // The code this visitor's cookie was issued for: everything signed further
+  // down is signed for the same one, so it keeps opening for them.
+  const cookieValue = readCookie(req, PREVIEWS.cookie);
+  const code = codes.find((c) => verifyPreviewAccessCookie(cookieValue, Date.now(), c));
+  if (!code) {
     // Pages get the gate; files get nothing, so a photo cannot be fetched by
     // guessing its path.
     const wantsPage =
@@ -334,8 +355,8 @@ export async function handlePreviewPost(
 ): Promise<Response> {
   const found = await locate(slug, deps);
   if (!found) return htmlResponse(previewNotFoundPage(), 404);
-  const code = previewCodeFor(found.project.code);
-  if (!code) return htmlResponse(previewsOffPage(), 503);
+  const codes = acceptedCodes(found.project);
+  if (codes.length === 0) return htmlResponse(previewsOffPage(), 503);
 
   const json = (req.headers.get("content-type") ?? "").includes("application/json");
   const fail = (error: string, status: number) =>
@@ -346,7 +367,10 @@ export async function handlePreviewPost(
   if (!deps.allowAttempt(clientKey)) {
     return fail("Too many tries. Wait a few minutes and try again.", 429);
   }
-  if (!previewCodeMatches(await readCode(req), code)) {
+  const typed = await readCode(req);
+  // Every accepted code is compared, so the time taken says nothing about which.
+  const code = codes.filter((c) => previewCodeMatches(typed, c))[0];
+  if (!code) {
     return fail("That code does not open this preview. Check it and try again.", 401);
   }
   const cookie = createPreviewAccessCookie(Date.now(), code);
