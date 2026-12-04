@@ -221,9 +221,7 @@ export function installWatch(opts: {
     (e) => {
       if (e.composedPath().includes(opts.host)) return;
       const target = e.target instanceof Element ? e.target : null;
-      const control = target?.closest(
-        "button,a,[role=button],input,select,textarea,label,summary",
-      );
+      const control = target?.closest("button,a,[role=button],input,select,textarea,label,summary");
       const el = control ?? target;
       if (!el) return;
       const tap = describeControl({

@@ -8135,11 +8135,12 @@
     @apply max-w-xs text-sm text-text-tertiary;
   }
   .ui-voice-heard {
-    @apply mt-2 line-clamp-3 max-w-sm text-sm text-text-secondary;
+    @apply mt-2 max-h-[40dvh] max-w-sm overflow-y-auto overscroll-contain text-sm text-text-secondary;
   }
-  /* What Loki is reading aloud — the answer, readable along, not a caption. */
+  /* What Loki is reading aloud — the answer, readable along, not a caption.
+     Voice text is never cut to N lines: it scrolls when it is long. */
   .ui-voice-saying {
-    @apply line-clamp-6 max-w-sm text-base leading-relaxed text-text-primary;
+    @apply max-h-[40dvh] max-w-sm overflow-y-auto overscroll-contain text-base leading-relaxed text-text-primary;
   }
   .ui-voice-bottom {
     @apply flex justify-center;
@@ -8156,7 +8157,7 @@
     @apply text-2xl;
   }
   .ui-voice-said {
-    @apply mt-1 line-clamp-4 max-w-sm text-sm text-text-tertiary;
+    @apply mt-1 max-h-[40dvh] max-w-sm overflow-y-auto overscroll-contain text-sm text-text-tertiary;
   }
   /* The start screen (NoScreenStart): one line and Start, centred, then
      the choices as titled sections of rows — the shape of every other page. */

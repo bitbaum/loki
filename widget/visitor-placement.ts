@@ -155,21 +155,62 @@ export function writeMinimized(token: string, on: boolean): void {
 export const SNAP_MARGIN = 16;
 
 /**
+ * The band the launcher's TOP may sit in, in px from the top of the viewport.
+ * Widest it is the viewport less the margin; narrower where the page has a bar
+ * the button must not cover (a bottom tab bar, a top bar) or a device has a
+ * notch or home indicator (safe-area insets).
+ */
+export type DragRange = { minTop: number; maxTop: number };
+
+/**
+ * The launcher's vertical band at `height`, kept clear of the safe areas and of
+ * every `clear` rectangle: one in the lower half of the screen caps how far
+ * down the button goes, one in the upper half how far up. Total: a screen too
+ * short for the band gives one position, never a negative room.
+ */
+export function dragRange(
+  viewportHeight: number,
+  height: number,
+  clear: Array<{ top: number; bottom: number }> = [],
+  insets: { top: number; bottom: number } = { top: 0, bottom: 0 },
+): DragRange {
+  let minTop = SNAP_MARGIN + Math.max(0, insets.top);
+  let maxTop = viewportHeight - height - SNAP_MARGIN - Math.max(0, insets.bottom);
+  for (const r of clear) {
+    if (r.bottom <= r.top) continue;
+    if ((r.top + r.bottom) / 2 >= viewportHeight / 2)
+      maxTop = Math.min(maxTop, r.top - height - SNAP_MARGIN);
+    else minTop = Math.max(minTop, r.bottom + SNAP_MARGIN);
+  }
+  return { minTop, maxTop: Math.max(minTop, maxTop) };
+}
+
+const fullRange = (viewportHeight: number, height: number): DragRange =>
+  dragRange(viewportHeight, height);
+
+/**
  * Snap a dropped launcher to the nearest left/right edge at the height it was
- * dropped. `rect` is the button where the pointer let go.
+ * dropped. `rect` is the button where the pointer let go. `range` keeps the
+ * remembered height inside the band the page allows (dragRange).
  */
 export function snapToEdge(
   rect: { left: number; top: number; width: number; height: number },
   viewport: { width: number; height: number },
+  range: DragRange = fullRange(viewport.height, rect.height),
 ): DragPosition {
   const side = rect.left + rect.width / 2 < viewport.width / 2 ? "left" : "right";
-  const room = viewport.height - rect.height - 2 * SNAP_MARGIN;
-  const y = room <= 0 ? 1 : (rect.top - SNAP_MARGIN) / room;
+  const room = range.maxTop - range.minTop;
+  const y = room <= 0 ? 1 : (rect.top - range.minTop) / room;
   return { side, y: Math.min(1, Math.max(0, y)) };
 }
 
-/** The top (px) of a launcher of `height` at drag position `pos`. */
-export function dragTop(pos: DragPosition, height: number, viewportHeight: number): number {
-  const room = Math.max(0, viewportHeight - height - 2 * SNAP_MARGIN);
-  return Math.round(SNAP_MARGIN + pos.y * room);
+/** The top (px) of a launcher at drag position `pos`, inside `range`. */
+export function dragTop(
+  pos: DragPosition,
+  height: number,
+  viewportHeight: number,
+  range: DragRange = fullRange(viewportHeight, height),
+): number {
+  const room = Math.max(0, range.maxTop - range.minTop);
+  return Math.round(range.minTop + pos.y * room);
 }

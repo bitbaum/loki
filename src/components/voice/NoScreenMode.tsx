@@ -397,8 +397,18 @@ export function NoScreenMode() {
           {settings.music ? " · music on" : ""}
           {settings.bargeIn ? " · talk to interrupt" : " · press to interrupt"}
         </p>
-        {voice.heard && <p className="ui-voice-heard">“{voice.heard}”</p>}
-        {lastSaid && <p className="ui-voice-said">{lastSaid}</p>}
+        {voice.heard && (
+          <p className="ui-voice-heard" data-fc-avoid>
+            “{voice.heard}”
+          </p>
+        )}
+        {/* The whole of what was said, scrolling when it is long — the widget's
+            handle steps around it (data-fc-avoid) rather than covering it. */}
+        {lastSaid && (
+          <p className="ui-voice-said" data-fc-avoid tabIndex={0}>
+            {lastSaid}
+          </p>
+        )}
         {voice.error && <p className="ui-error text-center">{voice.error}</p>}
         {studio.failure && settings.voice !== "phone" && (
           <div className="mt-2 w-full max-w-sm">
