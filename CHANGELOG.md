@@ -6,6 +6,14 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-04 — Your code opens every preview you have
+
+- **Your own access code opens every private preview of yours.** {#owner-code-opens-previews}
+  A preview built from someone's request has a code of its own, which is what
+  that person is sent. Until now only that code opened it, so the code you use
+  everywhere was refused on your own site. Both open it now; the code sent to
+  a client still opens only their preview.
+
 ## 2026-12-03 — A new first screen
 
 - **The home page opens on one screen that fills the window.** {#home-first-screen}

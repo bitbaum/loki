@@ -56,3 +56,22 @@ export async function setProjectPreviewCode(entityId: string, code: string): Pro
     .set({ metadata: sql`coalesce(${entities.metadata}, '{}'::jsonb) || ${patch}::jsonb` })
     .where(eq(entities.id, entityId));
 }
+
+/**
+ * The owner's own code for a preview that also has a code of its own, else
+ * null. The gate opens for either (lib/previews/handle.ts): the preview's own
+ * code is what a client is handed, and it opens that one preview; the owner's
+ * code opens every preview they have, this one included. Without this the
+ * owner typed the code they use everywhere and was told it was wrong
+ * (hometownvalor-inspired, 2026-12-04).
+ */
+export async function getOwnerPreviewCode(project: {
+  userId: string;
+  entityProjectId: string | null;
+}): Promise<string | null> {
+  const [code, owner] = await Promise.all([
+    getProjectPreviewCode(project),
+    getPreviewCode(project.userId),
+  ]);
+  return owner && owner !== code ? owner : null;
+}
