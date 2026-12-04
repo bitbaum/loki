@@ -8,13 +8,12 @@ import { cardWords } from "@/lib/feedback/card-words";
 import { logDebug } from "@/db/queries/debug-logs";
 import { PUSH_TAG_PREFIX } from "@/config/brand-storage";
 import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
-import { refreshOrInsertActiveAlert } from "@/db/queries/alerts";
+import { raiseReportAlert } from "@/db/queries/report-alerts";
 
 /** Longest suggestion excerpt a new-feedback notification carries. */
 const EXCERPT_MAX_CHARS = 160;
 
 /** Alert type for new feedback — must match config/alert-types.ts. */
-const ALERT_TYPE = "new_feedback";
 
 /**
  * Tell the operator a visitor just filed feedback.
@@ -116,16 +115,13 @@ export async function notifyFeedbackReceived(row: SiteFeedback): Promise<void> {
     };
     await Promise.all([
       deliverDecision(row.userId, notice),
-      (async () => {
-        await refreshOrInsertActiveAlert({
-          userId: row.userId,
-          type: ALERT_TYPE,
-          severity: "info",
-          title: "New feedback needs triage",
-          description: `${projectName}: "${excerpt}"`,
-          actionUrl: inboxPath,
-        });
-      })(),
+      raiseReportAlert({
+        userId: row.userId,
+        feedbackId: row.id,
+        projectName,
+        excerpt,
+        inboxPath,
+      }),
     ]);
   } catch (e) {
     void logDebug({

@@ -142,7 +142,7 @@ export const ALERT_TYPES = {
     audience: "operator",
     restates: "feedback",
     action: "Open Feedback",
-    producer: "src/lib/feedback/notify-new.ts",
+    producer: "src/db/queries/report-alerts.ts",
   },
   feedback_no_channel: {
     label: "Reports from visitors or clients reached no channel (push, Telegram, email)",

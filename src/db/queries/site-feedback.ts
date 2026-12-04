@@ -12,6 +12,7 @@ import {
   type NewSiteFeedback,
 } from "@/db/schema";
 import { FEEDBACK_STATUS, type FeedbackStatus } from "@/lib/constants/statuses";
+import { isStale, STALE_DAYS } from "@/lib/feedback/waiting";
 import { getProjectAccess } from "@/db/queries/project-access";
 import { placeScreenshots, screenshotDataUrls } from "@/lib/feedback/screenshots";
 import { forgetMedia } from "@/lib/media/r2";
@@ -423,7 +424,28 @@ export type ProjectFeedbackSummary = {
   /** new + dispatched — what the Control strip keys on so a project doesn't
    *  vanish mid-watch the moment its last NEW item is implemented. */
   openCount: number;
+  /** New reports older than STALE_DAYS: offered for archive, never counted as waiting. */
+  staleCount: number;
   latestAt: string;
+};
+
+/** One report waiting for the owner, as the Home list shows it. */
+export type WaitingReport = {
+  id: string;
+  projectId: string;
+  projectName: string;
+  text: string;
+  page: string | null;
+  source: string | null;
+  createdAt: string;
+  /** Older than STALE_DAYS: shown under "archive?", not counted. */
+  stale: boolean;
+  /** People who sent the same ask (duplicate_count). */
+  people: number;
+  /** Loki's read, when it has one. */
+  size: string | null;
+  meaning: string | null;
+  risk: string | null;
 };
 
 /**
@@ -440,7 +462,10 @@ export async function listFeedbackSummary(userId: string): Promise<ProjectFeedba
     .select({
       projectId: siteFeedback.projectId,
       projectName: entities.name,
-      newCount: sql<number>`count(*) filter (where ${siteFeedback.status} = ${FEEDBACK_STATUS.NEW})::int`,
+      // Waiting = new, filed by a person (not an AI review), and fresh: the one
+      // rule in lib/feedback/waiting.ts, said in SQL.
+      newCount: sql<number>`count(*) filter (where ${siteFeedback.status} = ${FEEDBACK_STATUS.NEW} and (${siteFeedback.source} is null or ${siteFeedback.source} in ('visitor','client','member')) and ${siteFeedback.createdAt} > now() - interval '${sql.raw(String(STALE_DAYS))} days')::int`,
+      staleCount: sql<number>`count(*) filter (where ${siteFeedback.status} = ${FEEDBACK_STATUS.NEW} and (${siteFeedback.source} is null or ${siteFeedback.source} in ('visitor','client','member')) and ${siteFeedback.createdAt} <= now() - interval '${sql.raw(String(STALE_DAYS))} days')::int`,
       openCount: count(siteFeedback.id),
       latestAt: max(siteFeedback.createdAt),
     })
@@ -464,7 +489,58 @@ export async function listFeedbackSummary(userId: string): Promise<ProjectFeedba
     projectName: r.projectName,
     newCount: Number(r.newCount),
     openCount: Number(r.openCount),
+    staleCount: Number(r.staleCount),
     latestAt: (r.latestAt ?? new Date()).toISOString(),
+  }));
+}
+
+/**
+ * The reports waiting for the owner, one row each, fresh first — the Home
+ * list. Same rule and same access as the summary (waiting.ts).
+ */
+export async function listWaitingReports(userId: string, limit = 40): Promise<WaitingReport[]> {
+  const rows = await db
+    .select({
+      id: siteFeedback.id,
+      projectId: siteFeedback.projectId,
+      projectName: entities.name,
+      text: siteFeedback.suggestion,
+      page: siteFeedback.page,
+      source: siteFeedback.source,
+      createdAt: siteFeedback.createdAt,
+      people: siteFeedback.duplicateCount,
+      read: siteFeedback.read,
+    })
+    .from(siteFeedback)
+    .innerJoin(entities, eq(siteFeedback.projectId, entities.id))
+    .where(
+      and(
+        sql`(${siteFeedback.userId} = ${userId} OR EXISTS (
+          SELECT 1 FROM ${projectMemberships}
+          WHERE ${projectMemberships.projectId} = ${siteFeedback.projectId}
+            AND ${projectMemberships.userId} = ${userId}
+            AND ${projectMemberships.role} = 'editor'
+        ))`,
+        eq(siteFeedback.status, FEEDBACK_STATUS.NEW),
+        sql`(${siteFeedback.source} is null or ${siteFeedback.source} in ('visitor','client','member'))`,
+      ),
+    )
+    .orderBy(desc(siteFeedback.createdAt))
+    .limit(limit);
+  const now = Date.now();
+  return rows.map((r) => ({
+    id: r.id,
+    projectId: r.projectId,
+    projectName: r.projectName,
+    text: r.text.length > 400 ? `${r.text.slice(0, 400)}…` : r.text,
+    page: r.page,
+    source: r.source,
+    createdAt: r.createdAt.toISOString(),
+    stale: isStale(r.createdAt, now),
+    people: r.people,
+    size: r.read?.size ?? null,
+    meaning: r.read?.meaning ?? null,
+    risk: r.read?.risk ?? null,
   }));
 }
 

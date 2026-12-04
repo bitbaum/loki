@@ -34,6 +34,7 @@ import type { WidgetCoverageItem } from "@/db/queries/widget-tokens";
 import { FAILURE_REMEDY, REMEDY_LABEL } from "@/lib/failure-remedy";
 import { NEEDS_YOU_LABELS } from "@/lib/needs-you";
 import { projectTitle } from "@/lib/project-display";
+import { WaitingReports } from "@/components/control/WaitingReports";
 
 /**
  * One inbox for every small thing that wants doing.
@@ -94,8 +95,16 @@ export function ControlInbox({ inbox }: { inbox: ControlInboxState }) {
   const [openGroup, setOpenGroup] = useState<GroupId | null>(null);
   const [openProjectId, setOpenProjectId] = useState<string | null>(null);
 
-  const { summary, needsWidget, feedbackCount, inProgressCount, total, loadFailed, settling } =
-    inbox;
+  const {
+    summary,
+    waiting,
+    needsWidget,
+    feedbackCount,
+    inProgressCount,
+    total,
+    loadFailed,
+    settling,
+  } = inbox;
 
   // Silence is the correct rendering of an empty queue. An "Inbox (0)" panel is
   // a permanent reminder that a feature exists, which is not the same as being
@@ -165,6 +174,7 @@ export function ControlInbox({ inbox }: { inbox: ControlInboxState }) {
           open={openGroup === "feedback"}
           onToggle={() => toggle("feedback")}
         >
+          <WaitingReports reports={waiting} onChanged={inbox.refetch} />
           <div className="ui-inbox-projects ui-scroll-fade-right">
             {summary.map((s) => (
               <button
@@ -186,7 +196,11 @@ export function ControlInbox({ inbox }: { inbox: ControlInboxState }) {
                 {s.newCount > 0 ? (
                   <span className="ui-inbox-project-count">{s.newCount}</span>
                 ) : (
-                  <span className="ui-inbox-project-state">in progress</span>
+                  <span className="ui-inbox-project-state">
+                    {s.openCount - s.newCount - s.staleCount > 0 || s.staleCount === 0
+                      ? "in progress"
+                      : "older"}
+                  </span>
                 )}
               </button>
             ))}
