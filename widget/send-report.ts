@@ -19,6 +19,8 @@ export type ReportFields = {
   intent?: "note" | "fix";
   capture?: FeedbackCapture;
   contact?: string;
+  /** When the person started this note (ms); the page load when unknown. */
+  openedAt?: number;
   scope: "element" | "page" | "site";
   screenshots?: string[];
   selectedElements?: SelectedEl[];
@@ -45,6 +47,27 @@ export type ReportAnswer = {
   say?: string;
 };
 
+/** When this page loaded the widget: the form cannot have been read faster than this. */
+const LOADED_AT = Date.now();
+/** The hidden field's value: a person never fills it (lib/feedback/spam-guard.ts). */
+let honeypot = "";
+function setHoneypot(v: string) {
+  honeypot = v.slice(0, 200);
+}
+
+/** The honeypot input: out of sight and out of the tab order, so only a bot fills it. */
+export function makeHoneypot(): HTMLInputElement {
+  const trap = document.createElement("input");
+  trap.type = "text";
+  trap.name = "website";
+  trap.tabIndex = -1;
+  trap.autocomplete = "off";
+  trap.setAttribute("aria-hidden", "true");
+  trap.style.cssText = "position:absolute;left:-9999px;width:1px;height:1px;opacity:0;";
+  trap.addEventListener("input", () => setHoneypot(trap.value));
+  return trap;
+}
+
 /** File a report about the page the person is on. Throws the server's own
  *  words when it refuses, so the panel can show them. */
 export async function sendReport(apiBase: string, fields: ReportFields): Promise<ReportAnswer> {
@@ -56,6 +79,8 @@ export async function sendReport(apiBase: string, fields: ReportFields): Promise
       ...report,
       context: capture?.diagnostics,
       contact: fields.contact?.trim().slice(0, 200) || undefined,
+      website: honeypot || undefined,
+      elapsedMs: Math.max(0, Date.now() - (fields.openedAt ?? LOADED_AT)),
       page: capture?.page ?? location.pathname.slice(0, 300),
       url: capture?.url ?? location.href.slice(0, 1000),
       pageTitle: (capture?.title ?? document.title.slice(0, 300)) || undefined,
