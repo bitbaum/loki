@@ -341,6 +341,32 @@ export function projectInviteTemplate(input: {
   return { subject, html, text };
 }
 
+/**
+ * A decision notice by mail — the third channel when push has no device and
+ * Telegram is held or unlinked (lib/notify/decision.ts). The same signed
+ * buttons as the Telegram card, as links; nothing else to sign in to.
+ */
+export function decisionMailTemplate(input: {
+  subject: string;
+  lines: string[];
+  buttons: { label: string; url: string }[];
+}) {
+  const subject = input.subject;
+  const buttons = input.buttons
+    .map(
+      (b, i) =>
+        `<a href="${escapeHtml(b.url)}" style="display:inline-block;margin:0 8px 8px 0;padding:10px 16px;border-radius:8px;background:${i === 0 ? EMAIL_THEME.button : "transparent"};color:${i === 0 ? EMAIL_THEME.buttonInk : EMAIL_THEME.ink};border:1px solid ${EMAIL_THEME.ink};font-size:14px;font-weight:600;text-decoration:none;">${escapeHtmlWithBreaks(b.label)}</a>`,
+    )
+    .join("");
+  const html = emailShell(`
+    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">${escapeHtmlWithBreaks(subject)}</h2>
+    ${input.lines.map((l) => p(escapeHtmlWithBreaks(l))).join("")}
+    <div style="margin:20px 0 0 0;">${buttons}</div>
+  `);
+  const text = `${input.lines.join("\n\n")}\n\n${input.buttons.map((b) => `${b.label}: ${b.url}`).join("\n")}`;
+  return { subject, html, text };
+}
+
 /** Operator-approved outbound mail — same chrome as every other Loki email. */
 export function operatorMailTemplate(input: { subject: string; body: string }) {
   const subject = mailSubject("operator", input.subject);

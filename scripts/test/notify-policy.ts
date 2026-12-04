@@ -5,8 +5,11 @@
  * Run: npx tsx scripts/test/notify-policy.ts
  */
 import {
+  DECISION_PER_DAY,
   decideDelivery,
   formatNotice,
+  msUntilQuietEnds,
+  SIGNIN_BURST_MS,
   isQuietHour,
   PER_DAY,
   PER_SOURCE_PER_HOUR,
@@ -143,6 +146,47 @@ check("03:00 Zurich is a quiet hour, noon is not", isQuietHour(NIGHT) && !isQuie
 check(
   "the message carries no machine name, only what happened",
   formatNotice({ ...base, source: "orangecat-cat" }) === "orangecat is down",
+);
+
+// 2026-12-04 — a client's report must never be the 13th message.
+const decision: NoticeRequest = {
+  ...base,
+  source: "feedback",
+  urgency: "today",
+  class: "decision",
+};
+const capFull = { ...none, lastDay: PER_DAY, sourceLastHour: PER_SOURCE_PER_HOUR };
+check("a decision notice passes a full daily cap", decideDelivery(decision, capFull, NOON).deliver);
+check(
+  "…but has a safety cap of its own",
+  !decideDelivery(decision, { ...none, decisionsLastDay: DECISION_PER_DAY }, NOON).deliver,
+);
+const night = decideDelivery(decision, none, NIGHT);
+check(
+  "at night it is queued until 07:00, not dropped",
+  !night.deliver && night.reason === "quiet-hours" && (night.retryAfterMs ?? 0) > 0,
+);
+check(
+  "03:00 Zurich waits 4 h for the morning",
+  msUntilQuietEnds(NIGHT) === 4 * 3600_000 && msUntilQuietEnds(NOON) === 0,
+);
+const signin: NoticeRequest = { ...base, key: "box:signin", class: "signin" };
+const burst = decideDelivery(
+  signin,
+  { ...none, lastForKey: { at: NOON - 60_000, count: 1 } },
+  NOON,
+);
+check(
+  "a second sign-in a minute later folds into the first",
+  !burst.deliver && burst.reason === "burst",
+);
+check(
+  "after 10 minutes the next sign-in is news again (no 30 min ladder)",
+  decideDelivery(
+    signin,
+    { ...none, lastForKey: { at: NOON - SIGNIN_BURST_MS - 1000, count: 3 } },
+    NOON,
+  ).deliver,
 );
 
 if (failures) {

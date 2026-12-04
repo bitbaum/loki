@@ -144,6 +144,12 @@ export const ALERT_TYPES = {
     action: "Open Feedback",
     producer: "src/lib/feedback/notify-new.ts",
   },
+  feedback_no_channel: {
+    label: "Reports from visitors or clients reached no channel (push, Telegram, email)",
+    audience: "operator",
+    action: "Open Home",
+    producer: "src/lib/notify/decision.ts",
+  },
   studio_request: {
     label: "A studio request or builder application needs a person",
     audience: "operator",
