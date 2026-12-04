@@ -54,7 +54,7 @@ keep_ask_block() {
         return 1
         ;;
     esac
-    printf '%s' "$h" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' \
+    grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' <<<"$h" \
       || { echo "refusing host '$h': not a hostname" >&2; return 1; }
     [ "$h" = "$PREVIEW_HOST" ] && continue
     list="${list:+$list, }$h"
