@@ -84,7 +84,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Command not found" }, { status: 404 });
   }
   if (!command.executedAt) return NextResponse.json({ state: "pending", tab: HOME_TAB });
-  const result = (command.result ?? null) as { ok?: unknown; error?: unknown; text?: unknown } | null;
+  const result = (command.result ?? null) as {
+    ok?: unknown;
+    error?: unknown;
+    text?: unknown;
+  } | null;
   if (result?.ok !== true) {
     return NextResponse.json({
       state: "failed",

@@ -208,11 +208,19 @@ check("a lock taken by hand keeps no heartbeat, so it is not taken over on one",
   // 40 minutes old, stale window 60 s: a script-written lock would be taken.
   const out = spawnSync("timeout", ["3", "sh", "scripts/heavy-step.sh", "x", "--", "echo", "ran"], {
     encoding: "utf8",
-    env: { ...process.env, LOKI_HEAVY_LOCK: lock, LOKI_HEAVY_LOCK_STALE_S: "60", LOKI_HEAVY_MIN_FREE_MB: "0" },
+    env: {
+      ...process.env,
+      LOKI_HEAVY_LOCK: lock,
+      LOKI_HEAVY_LOCK_STALE_S: "60",
+      LOKI_HEAVY_MIN_FREE_MB: "0",
+    },
   });
   assert.notEqual(out.status, 0, "still waiting when the test stops it");
   assert.doesNotMatch(out.stdout, /ran/);
-  assert.equal(readFileSync(join(lock, "owner"), "utf8"), "Heidi~8ff7d94e DHE-21 PR1 final verify\n");
+  assert.equal(
+    readFileSync(join(lock, "owner"), "utf8"),
+    "Heidi~8ff7d94e DHE-21 PR1 final verify\n",
+  );
 });
 
 rmSync(dir, { recursive: true, force: true });
