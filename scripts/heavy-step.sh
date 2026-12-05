@@ -20,6 +20,16 @@
 # Waits for the lock and for memory are waits, not work: callers that keep a
 # watchdog (the pre-push hook) read HEAVY_STEP_WAITED from the file named in
 # HEAVY_STEP_WAIT_FILE and do not count them.
+#
+# A session that waits says so too:
+#
+#   ~/.loki/heavy-step.waiting/<tab>.<pid>   tab=<tab> pid=<pid> at=<iso> what=<what>
+#
+# touched every 20 s while it waits and removed when it gets the lock or
+# gives up. A waiting session prints nothing, which is exactly what an idle
+# one looks like from outside: on 2026-12-05 a lane with 144 uncommitted files
+# was closed as idle while it waited here. The runner reads these records and
+# never closes a session that has a fresh one (lib/session-keep).
 set -u
 LOCK="${LOKI_HEAVY_LOCK:-$HOME/.loki/heavy-step.lock}"
 LOG="$(dirname "$LOCK")/heavy-step.log"
@@ -34,6 +44,12 @@ if [ "$#" -eq 0 ]; then
 fi
 who="${LOKI_TAB:-${LOKI_SESSION_TAB:-$(basename "$(dirname "$PWD")" 2>/dev/null)}}"
 note() { printf '%s %s %s\n' "$(date -u +%FT%TZ)" "$who" "$1" >> "$LOG" 2>/dev/null || :; }
+WAITING="$(dirname "$LOCK")/heavy-step.waiting"
+# A tab is a project name, or project~runid: nothing that is a path.
+waiter="$WAITING/$(printf '%s' "$who" | tr -c 'A-Za-z0-9._~-' '_').$$"
+stop_waiting() { rm -f "$waiter" 2>/dev/null || :; }
+trap stop_waiting EXIT
+trap 'exit 130' INT TERM
 
 lock_is_stale() {
   _owner="$LOCK/owner"
@@ -65,10 +81,18 @@ until mkdir "$LOCK" 2>/dev/null; do
     rmdir "$LOCK" 2>/dev/null || :
     continue
   fi
-  [ "$waited" -eq 0 ] && echo "→ heavy-step: waiting for $(cat "$LOCK/owner" 2>/dev/null | tr '\n' ' ')"
-  sleep 20
+  if [ "$waited" -eq 0 ]; then
+    echo "→ heavy-step: waiting for $(cat "$LOCK/owner" 2>/dev/null | tr '\n' ' ')"
+    mkdir -p "$WAITING" 2>/dev/null || :
+    printf 'tab=%s pid=%s at=%s what=%s\n' "$who" "$$" "$(date -u +%FT%TZ)" "$what" > "$waiter" 2>/dev/null || :
+  else
+    # The record's mtime is the waiter's heartbeat.
+    touch "$waiter" 2>/dev/null || :
+  fi
+  sleep "${LOKI_HEAVY_WAIT_STEP_S:-20}"
   waited=$(( waited + 20 ))
 done
+stop_waiting
 printf 'tab=%s pid=%s at=%s what=%s\n' "$who" "$$" "$(date -u +%FT%TZ)" "$what" > "$LOCK/owner"
 note "lock taken ($what)"
 (
@@ -76,6 +100,7 @@ note "lock taken ($what)"
 ) </dev/null >/dev/null 2>&1 &
 beat=$!
 release() {
+  stop_waiting
   kill "$beat" 2>/dev/null || :
   # Only a lock this process took is removed.
   if grep -q "pid=$$ " "$LOCK/owner" 2>/dev/null; then

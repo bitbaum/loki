@@ -11,7 +11,8 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { parseHeavyLockOwner, type HeavyLockOwner } from '@/lib/heavy-lock'
+import { sanitizeRunKey } from '@/lib/run-branches'
+import { freshHeavyLockWaiters, parseHeavyLockOwner, type HeavyLockOwner } from '@/lib/heavy-lock'
 
 /** pid → parent pid, for every process the host shows. */
 export function readParentPids(procRoot = '/proc'): Map<number, number> {
@@ -74,21 +75,57 @@ export function readHeavyLock(home = os.homedir()): HeavyLockOwner | null {
   }
 }
 
+export const heavyLockWaitingDir = (home = os.homedir()) => path.join(home, '.loki', 'heavy-step.waiting')
+
+/**
+ * The sessions waiting for the heavy-step lock now (scripts/heavy-step.sh
+ * keeps one record each and touches it while it waits). Records left by a
+ * waiter that was killed are older than the freshness window and not listed.
+ * A file works where a process list does not: the host sees no process of a
+ * sealed session, but it sees the file the session wrote.
+ */
+export function readHeavyLockWaiters(home = os.homedir(), now = Date.now()): HeavyLockOwner[] {
+  const dir = heavyLockWaitingDir(home)
+  let names: string[] = []
+  try {
+    names = fs.readdirSync(dir)
+  } catch {
+    return []
+  }
+  const waiters: HeavyLockOwner[] = []
+  for (const name of names) {
+    try {
+      const file = path.join(dir, name)
+      const beat = fs.statSync(file).mtime
+      const owner = parseHeavyLockOwner(fs.readFileSync(file, 'utf8'), { since: beat, heartbeatAt: beat })
+      // A record without its own fields still names its tab: "<tab>.<pid>".
+      waiters.push(owner.tab ? owner : { ...owner, tab: name.replace(/\.\d+$/, '') || null })
+    } catch {
+      // gone mid-scan: it got the lock
+    }
+  }
+  return freshHeavyLockWaiters(waiters, now)
+}
+
 /** The liveness facts for one session, given its agent's pid (0 = unseen). */
 export function sessionLiveness(
   tab: string,
   pid: number,
   parents: ReadonlyMap<number, number>,
   lock: HeavyLockOwner | null,
-): { children?: number; heavyLockSince?: string } {
-  const out: { children?: number; heavyLockSince?: string } = {}
+  waiters: readonly HeavyLockOwner[] = [],
+): { children?: number; heavyLockSince?: string; heavyLockWaitSince?: string } {
+  const out: { children?: number; heavyLockSince?: string; heavyLockWaitSince?: string } = {}
   const kids = pid > 0 ? descendantsOf(pid, parents) : null
   if (kids) out.children = kids.length
-  if (lock) {
-    const mine =
-      (lock.tab && lock.tab.toLowerCase() === tab.toLowerCase()) ||
-      (lock.pid !== null && kids !== null && (lock.pid === pid || kids.includes(lock.pid)))
-    if (mine) out.heavyLockSince = lock.since
-  }
+  // heavy-step.sh names a session by its work folder when nothing tells it
+  // the tab, and the folder is the tab made safe for a path ("loki-f12a2a6c"
+  // for "loki~f12a2a6c"): both spellings are the same session.
+  const mine = (o: HeavyLockOwner) =>
+    Boolean(o.tab && sanitizeRunKey(o.tab) === sanitizeRunKey(tab)) ||
+    (o.pid !== null && kids !== null && (o.pid === pid || kids.includes(o.pid)))
+  if (lock && mine(lock)) out.heavyLockSince = lock.since
+  const waiting = waiters.find(mine)
+  if (waiting && !out.heavyLockSince) out.heavyLockWaitSince = waiting.since
   return out
 }

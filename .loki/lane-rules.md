@@ -13,6 +13,12 @@ test run is a heavy step, and only one runs on the box at a time.
   `scripts/heavy-step.sh "<what>" -- <command>`
   It waits its turn, records who holds the lock (tab, pid, time, what), keeps a
   heartbeat while the command runs, and releases the lock when it ends.
+- A commit is not a heavy step and never waits for the lock: commit as soon
+  as a piece of work stands, in small logical commits, and push when the task
+  says so. Work that is only in your folder is lost if the session ends.
+- While you wait for the lock, or hold it, Loki keeps your session open: the
+  script records that you are waiting, and Loki does not close a session that
+  is at the lock or has uncommitted or unpushed work.
 - Never take or remove `~/.loki/heavy-step.lock` by hand. If the lock looks
   stuck, `cat ~/.loki/heavy-step.lock/owner` says who holds it; the script takes
   over a lock whose holder is gone.

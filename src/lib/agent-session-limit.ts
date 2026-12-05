@@ -63,8 +63,9 @@ export const PARK_MIN_IDLE_MS = 3 * 60_000;
  * in place from the Terminal or the next prompt for it.
  *
  * Never a shell, never one still printing, never one that is asking a person
- * something (its question would be lost), never one still running a process
- * or holding the heavy-step lock.
+ * something (its question would be lost), and never one the builder says must
+ * stay (`busy`, lib/session-keep): waiting for or holding the heavy-step
+ * lock, or holding uncommitted or unpushed work in its own folder.
  */
 export function sessionToPark(input: {
   now: number;

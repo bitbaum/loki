@@ -56,3 +56,21 @@ export function heavyLockIsStale(
   if (holderAlive === true) return false;
   return quiet > (holderAlive === false ? HEAVY_LOCK_STALE_MS : HEAVY_LOCK_STALE_MS * 2);
 }
+
+/**
+ * A session waiting for the lock keeps a record beside it
+ * (`~/.loki/heavy-step.waiting/<tab>.<pid>`, same fields as the owner file)
+ * and touches it every 20 seconds. A record this fresh means the session is
+ * waiting NOW; an older one was left by a waiter that was killed.
+ */
+export const HEAVY_LOCK_WAIT_FRESH_MS = 2 * 60_000;
+
+/** The waiters that are still waiting, oldest first. Pure. */
+export function freshHeavyLockWaiters(
+  waiters: readonly HeavyLockOwner[],
+  now = Date.now(),
+): HeavyLockOwner[] {
+  return waiters
+    .filter((w) => now - Date.parse(w.heartbeatAt) < HEAVY_LOCK_WAIT_FRESH_MS)
+    .sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
+}

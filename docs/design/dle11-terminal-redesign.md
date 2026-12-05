@@ -2,7 +2,7 @@
 
 Design pass, written before the code (5 Dec 2026). Scope: the 15 items of the
 DLE-11 brief, the 8 slices of the session-steering brief, QA items 16–21 and
-the lane-driving frictions 22–25. "As built" at the end says what the code
+the lane-driving frictions 22–27. "As built" at the end says what the code
 does where it differs from the plan.
 
 ## Rules
@@ -154,6 +154,24 @@ Decisions made while building:
 - **The heavy-step lock has one door.** `scripts/heavy-step.sh` takes it,
   records the owner, keeps a heartbeat and takes over a lock whose holder is
   gone. The pre-push hook and the lane rules both use it.
+- **Loki never closes a session that is at work or holds unshipped work.**
+  Four places close a session without a person asking: a one-off's tab when
+  its run closes, a finished one-off after its idle timeout, any session quiet
+  for hours, and the longest-idle one when the builder is full. All four ask
+  one rule first (`src/lib/session-keep.ts`, facts from the builder in
+  `desktop/src/main/session-work.ts`): a session waiting for the heavy-step
+  lock, holding it, or with uncommitted or unpushed work in its own work
+  folder stays open. The close is remembered and done once the session is
+  free and has been quiet for 30 minutes. A person's close is never asked.
+  `scripts/heavy-step.sh` keeps a waiter record
+  (`~/.loki/heavy-step.waiting/<tab>.<pid>`) while it waits, because a waiting
+  session prints nothing and looked idle; the run's beat carries
+  `busy: lock-wait | lock-held`, so the run is not closed as "gone quiet"
+  either. This is the fault that ended the first DLE-11 lane with 144
+  uncommitted files (item 27).
+- **A commit never takes the heavy-step lock.** The pre-commit hook lints the
+  staged files only; the lock is for typecheck, lint of the whole tree, builds
+  and test runs.
 - **node-pty loads when a terminal opens**, not at import, so tests that only
   import the runner's modules run in a lane's sandbox.
 

@@ -99,6 +99,11 @@ export type TabPayload = {
   /** With `peek_tab`: read the end of the session's conversation from the
    *  CLI's own log file instead of capturing its screen. */
   transcript?: { last: number; provider?: string; dir?: string };
+  /** With `close_tab`: Loki's own close (a run closed, a one-off sat idle),
+   *  not a person's. The builder keeps a session that is at the heavy-step
+   *  lock or holds uncommitted or unpushed work, and closes it later
+   *  (lib/session-keep). */
+  auto?: boolean;
 };
 
 /** A plain shell (lib/shell-session.ts). The tab is minted by the server. */

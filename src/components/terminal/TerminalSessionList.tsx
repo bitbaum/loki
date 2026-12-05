@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { SESSION_STATE_LABEL, type SessionState } from "@/lib/execution-status";
 import type { SessionIndexRow } from "@/lib/session-index-load";
+import { SESSION_KEEP_LINE } from "@/lib/session-keep";
 import { readableTabName } from "./terminal-tab-order";
 
 const STATE_DOT: Record<SessionState, string> = {
@@ -105,7 +106,13 @@ export function TerminalSessionList({
             SESSION_STATE_LABEL[s.state],
             s.model,
             MACHINE_LABEL[s.machine] ?? s.machine,
-            s.heavyLockSince ? "running a heavy step" : null,
+            s.heavyLockSince
+              ? SESSION_KEEP_LINE["lock-held"]
+              : s.heavyLockWaitSince
+                ? SESSION_KEEP_LINE["lock-wait"]
+                : s.keptOpen
+                  ? SESSION_KEEP_LINE[s.keptOpen]
+                  : null,
           ]
             .filter(Boolean)
             .join(" · ")}

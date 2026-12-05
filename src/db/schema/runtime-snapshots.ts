@@ -2,6 +2,7 @@ import { pgTable, uuid, text, timestamp, jsonb, primaryKey } from "drizzle-orm/p
 import { users } from "./users";
 import type { RunnerChannel } from "./pending-commands";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
+import { isSessionKeepReason } from "@/lib/session-keep";
 
 /**
  * One row per owned PTY the runner observed in the last heartbeat — a
@@ -43,6 +44,12 @@ export type PaneRecord = {
   children?: number;
   /** This session holds the builder's heavy-step lock, since when (ISO). */
   heavyLockSince?: string;
+  /** This session is waiting its turn for that lock, since when (ISO). A
+   *  waiting session prints nothing; this is what tells it from an idle one. */
+  heavyLockWaitSince?: string;
+  /** Loki meant to close this session and did not, and why (lib/session-keep):
+   *  it is at the lock, or holds work that is nowhere else. */
+  keptOpen?: string;
 };
 
 /** The pane facts a session-aware runner adds, validated on the way in. */
@@ -69,6 +76,9 @@ export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<
     out.children = Math.max(0, Math.min(999, Math.floor(obj.children)));
   const heavyLockSince = iso(obj.heavyLockSince);
   if (heavyLockSince) out.heavyLockSince = heavyLockSince;
+  const heavyLockWaitSince = iso(obj.heavyLockWaitSince);
+  if (heavyLockWaitSince) out.heavyLockWaitSince = heavyLockWaitSince;
+  if (isSessionKeepReason(obj.keptOpen)) out.keptOpen = obj.keptOpen;
   return out;
 }
 

@@ -59,9 +59,27 @@ export const RUN_IDLE_RELEASE_MINUTES = 30;
 /** What a run closed for going quiet says (the reaper's note). */
 export const RUN_WENT_QUIET_SENTENCE = `The session went quiet: no work printed for ${RUN_IDLE_RELEASE_MINUTES} minutes, so this run was closed and the next task in line could start.`;
 
-/** Whether a beat is work (lastProgressAt moves) or only a sign of life. */
-export function isWorkingBeat(beat: { outputBytes: number; blocked: string | null }): boolean {
-  return beat.blocked !== null || beat.outputBytes >= RUN_PROGRESS_MIN_BYTES;
+/**
+ * Whether a beat is work (lastProgressAt moves) or only a sign of life.
+ *
+ * A session at the builder's heavy-step lock is at work though it prints
+ * nothing: it is waiting its turn for a typecheck or a test run, or running
+ * one whose output goes to a file. Its run read as "gone quiet" after half an
+ * hour and was closed, and the close took the session with it (2026-12-05).
+ */
+export function isWorkingBeat(beat: {
+  outputBytes: number;
+  blocked: string | null;
+  busy?: string | null;
+}): boolean {
+  return Boolean(beat.busy) || beat.blocked !== null || beat.outputBytes >= RUN_PROGRESS_MIN_BYTES;
+}
+
+/** Why a session that prints nothing is at work all the same. */
+export const RUN_BUSY = { LOCK_WAIT: "lock-wait", LOCK_HELD: "lock-held" } as const;
+export type RunBusy = (typeof RUN_BUSY)[keyof typeof RUN_BUSY];
+export function isRunBusy(v: unknown): v is RunBusy {
+  return v === RUN_BUSY.LOCK_WAIT || v === RUN_BUSY.LOCK_HELD;
 }
 
 /**
@@ -96,6 +114,8 @@ export type RunProgressBeat = {
   blocked?: RunBlocked | null;
   /** With blocked=permission: the question the agent is asking, one line. */
   question?: string | null;
+  /** Set when the session is at the heavy-step lock: quiet, and at work. */
+  busy?: RunBusy | null;
   /** What the agent is doing now, in a few words (lib/run-step), when the
    *  runner can read its session log. */
   step?: string;
@@ -143,14 +163,21 @@ export function shouldDiagnoseSilence(
 }
 
 export function shouldBeat(
-  s: { bytesSinceBeat: number; lastBeatAt: number; startedAt: number; blocked?: RunBlocked | null },
+  s: {
+    bytesSinceBeat: number;
+    lastBeatAt: number;
+    startedAt: number;
+    blocked?: RunBlocked | null;
+    busy?: RunBusy | null;
+  },
   now = Date.now(),
 ): "beat" | "wait" | "stop" {
   if (now - s.startedAt > RUN_PROGRESS_MAX_MS) return "stop";
   // A blocked agent prints nothing, so the "no output, no beat" rule would
   // suppress exactly the beat that carries the reason. Silence is the message
-  // here — send it, still no more than once per window.
-  if (s.bytesSinceBeat <= 0 && !s.blocked) return "wait";
+  // here — send it, still no more than once per window. The same for one at
+  // the heavy-step lock: it is quiet because it waits its turn.
+  if (s.bytesSinceBeat <= 0 && !s.blocked && !s.busy) return "wait";
   if (now - s.lastBeatAt < RUN_PROGRESS_BEAT_MS) return "wait";
   return "beat";
 }

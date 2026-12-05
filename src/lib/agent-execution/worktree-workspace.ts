@@ -264,26 +264,57 @@ export function primaryCheckoutOf(dir: string): string | null {
   }
 }
 
+/** The folder's changed and new paths (`git status --porcelain`), without the
+ *  artifact symlinks WE created (node_modules, .env*): they are recreatable,
+ *  not work — and in repos that don't gitignore them they show as untracked,
+ *  which would block cleanup forever. */
+function uncommittedLines(wtDir: string): string[] {
+  return git(wtDir, ["status", "--porcelain"])
+    .split("\n")
+    .filter((line) => {
+      if (!line) return false;
+      const p = line.slice(3).replace(/\/$/, "");
+      if (!line.startsWith("??") || !LINKED_ARTIFACTS.includes(p)) return true;
+      try {
+        return !fs.lstatSync(path.join(wtDir, p)).isSymbolicLink();
+      } catch {
+        return true;
+      }
+    });
+}
+
+/** A session's own work folder: one Loki made for it under the worktrees
+ *  root. A shared checkout is not: what lies in it is not one session's. */
+export function isSessionWorktree(dir: string, root: string = WORKTREES_ROOT): boolean {
+  const rel = path.relative(root, dir);
+  return Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+/**
+ * The work a folder holds that exists nowhere else: paths not committed, and
+ * commits no remote has. Null when git cannot say (not a repository, or the
+ * folder is gone); a caller that guards work treats that as "cannot tell".
+ * A repository with no remote at all has nowhere to push, so its commits are
+ * not "unpushed" (a preview folder is that by design).
+ */
+export function worktreeWork(dir: string): { uncommitted: number; unpushed: number } | null {
+  try {
+    const uncommitted = uncommittedLines(dir).length;
+    const hasRemote = git(dir, ["remote"]).length > 0;
+    const unpushed = hasRemote
+      ? Number(git(dir, ["rev-list", "--count", "HEAD", "--not", "--remotes"]))
+      : 0;
+    return { uncommitted, unpushed: Number.isFinite(unpushed) ? unpushed : 0 };
+  } catch {
+    return null;
+  }
+}
+
 /** True when the worktree has no uncommitted changes and no commits that exist
  *  only locally (unpushed and unmerged into any other ref). */
 function isWorktreeClean(wtDir: string): boolean {
   try {
-    // Disregard the artifact symlinks WE created (node_modules, .env*): they
-    // are recreatable, not work — and in repos that don't gitignore them they
-    // show as untracked, which would block cleanup forever.
-    const status = git(wtDir, ["status", "--porcelain"])
-      .split("\n")
-      .filter((line) => {
-        if (!line) return false;
-        const p = line.slice(3).replace(/\/$/, "");
-        if (!line.startsWith("??") || !LINKED_ARTIFACTS.includes(p)) return true;
-        try {
-          return !fs.lstatSync(path.join(wtDir, p)).isSymbolicLink();
-        } catch {
-          return true;
-        }
-      });
-    if (status.length > 0) return false;
+    if (uncommittedLines(wtDir).length > 0) return false;
     // Commits reachable from HEAD but from no OTHER ref = work that would be
     // lost on removal. NB: `--not --all` is a trap here — --all includes the
     // worktree's own branch, so the count would always be 0. Exclude only the

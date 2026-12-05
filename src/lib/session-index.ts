@@ -24,6 +24,7 @@ import {
 import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
 import { isShellTab } from "@/lib/shell-session";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
+import { isSessionKeepReason, type SessionKeepReason } from "@/lib/session-keep";
 
 export type SessionOrigin = "loki_pty" | "hook_reported";
 
@@ -52,6 +53,10 @@ export type SessionRecord = {
   children: number | null;
   /** Holding the builder's heavy-step lock since (ISO), or null. */
   heavyLockSince: string | null;
+  /** Waiting its turn for that lock since (ISO), or null. */
+  heavyLockWaitSince: string | null;
+  /** Why Loki did not close it when it meant to (lib/session-keep), or null. */
+  keptOpen: SessionKeepReason | null;
 };
 
 export type IndexSnapshot = {
@@ -147,7 +152,9 @@ export function buildSessionIndex(input: {
       const { state, waitingReason } = sessionStateOf({
         live: true,
         waitingReason: waiting,
-        turnInProgress: Boolean(pane?.children),
+        // At the heavy-step lock (waiting its turn, or running under it) is
+        // at work, however quiet the screen is.
+        turnInProgress: Boolean(pane?.children || pane?.heavyLockSince || pane?.heavyLockWaitSince),
         run: run
           ? {
               finished: run.finishedAt !== null,
@@ -184,6 +191,8 @@ export function buildSessionIndex(input: {
         lastOutputAt: pane?.lastOutputAt ?? null,
         children: pane?.children ?? null,
         heavyLockSince: pane?.heavyLockSince ?? null,
+        heavyLockWaitSince: pane?.heavyLockWaitSince ?? null,
+        keptOpen: isSessionKeepReason(pane?.keptOpen) ? pane.keptOpen : null,
       });
     }
   }
@@ -225,6 +234,8 @@ export function buildSessionIndex(input: {
       lastOutputAt: null,
       children: null,
       heavyLockSince: null,
+      heavyLockWaitSince: null,
+      keptOpen: null,
     });
   }
 
@@ -252,6 +263,8 @@ export function buildSessionIndex(input: {
       lastOutputAt: null,
       children: null,
       heavyLockSince: null,
+      heavyLockWaitSince: null,
+      keptOpen: null,
     });
   }
 
@@ -348,6 +361,8 @@ export function longestIdleSession(
           r.origin === "loki_pty" &&
           (r.state === "idle" || r.state === "done") &&
           !r.heavyLockSince &&
+          !r.heavyLockWaitSince &&
+          !r.keptOpen &&
           !r.children,
       )
       .sort((a, b) => (a.lastActivityAt ?? "").localeCompare(b.lastActivityAt ?? ""))[0] ?? null

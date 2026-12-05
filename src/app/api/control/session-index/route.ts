@@ -11,7 +11,9 @@
  * Each row says what the session is (title, model, provider and whether that
  * provider is signed in), where (machine, folder, tab), and how it is doing:
  * `state`, `waitingReason`, `lastOutputAt`, `children` (processes it still
- * runs) and `heavyLockSince`. A plain shell is never a row.
+ * runs), `heavyLockSince`, `heavyLockWaitSince` (waiting its turn for the
+ * builder's heavy-step lock) and `keptOpen` (why Loki did not close it when it
+ * meant to). A plain shell is never a row.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getApiActor } from "@/lib/session";

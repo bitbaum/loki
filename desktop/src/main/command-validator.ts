@@ -52,6 +52,10 @@ export interface TabCommand {
   type: 'close_tab'
   payload: {
     tab: string
+    /** Loki's own close (a run closed, a one-off sat idle), not a person's:
+     *  the builder keeps a session that is at the heavy-step lock or holds
+     *  work that is nowhere else (lib/session-keep). */
+    auto?: boolean
   }
 }
 
@@ -376,7 +380,7 @@ function validateTab(type: 'close_tab', payload: Record<string, unknown>): Valid
   if (typeof tab !== 'string' || tab.trim().length === 0) {
     return { ok: false, error: `${type} payload missing required string 'tab'` }
   }
-  return { ok: true, command: { type, payload: { tab } } }
+  return { ok: true, command: { type, payload: { tab, ...(payload.auto === true ? { auto: true } : {}) } } }
 }
 
 function validateOpenShell(payload: Record<string, unknown>): ValidationResult {

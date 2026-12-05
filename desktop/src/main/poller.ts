@@ -52,6 +52,7 @@ import {
   ptyAgentForTab,
   shouldReplacePtyAgent,
   terminatePty,
+  autoClosePty,
   waitForPtyReady,
   peekPtyBuffer,
   writeRawKey,
@@ -585,8 +586,21 @@ async function handleCommand(
         break
       }
       case 'close_tab': {
-        const { tab } = validation.command.payload
-        if (isPtyBacked(tab)) {
+        const { tab, auto } = validation.command.payload
+        if (isPtyBacked(tab) && auto) {
+          // Loki's own decision (the run closed, the one-off sat idle), not a
+          // person's: a session at the heavy-step lock, or one holding work
+          // that is nowhere else, stays open and is closed later
+          // (lib/session-keep). Said in the result, so nothing reads "closed".
+          const kept = await autoClosePty(tab)
+          if (kept) {
+            text = `kept open (${kept}): ${SESSION_KEEP_LINE[kept]}`
+            warning = 'kept-open'
+            ok = true
+            break
+          }
+          clearHandoffSentinel(tab)
+        } else if (isPtyBacked(tab)) {
           await terminatePty(tab)
           clearHandoffSentinel(tab)
         } else {

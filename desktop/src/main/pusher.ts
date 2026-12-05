@@ -46,12 +46,13 @@ import {
   peekPtyBuffer,
   ptyAgentForTab,
   ptyDirForTab,
+  ptyKeptOpen,
   ptyLastOutputAt,
   ptyStartedForTab,
   runnerWorkspaceId,
 } from './pty-runtime'
 import { detectSessionWaiting } from '@/lib/agents/session-steering'
-import { readHeavyLock, readParentPids, sessionLiveness } from './session-liveness'
+import { readHeavyLock, readHeavyLockWaiters, readParentPids, sessionLiveness } from './session-liveness'
 import { fleetSessionsDir, legacyClaudeSessionsDir } from '@/lib/session-paths'
 
 // Runner version is reported in the runtime-state heartbeat. The desktop sets
@@ -247,6 +248,7 @@ function buildPaneTopology(openTabs: string[]): PaneRecord[] {
 
   const parents = readParentPids()
   const lock = readHeavyLock()
+  const waiters = readHeavyLockWaiters()
   const byTab = new Map<string, typeof agentProcesses>()
   for (const p of agentProcesses) {
     const confEntry = conf.find(({ dir }) => p.cwd === dir || p.cwd.startsWith(`${dir}/`))
@@ -273,7 +275,7 @@ function buildPaneTopology(openTabs: string[]): PaneRecord[] {
           agentCli: p.agentId,
           cwd: p.cwd,
           // The first pane is the session Loki started in this tab.
-          ...(i === 0 ? sessionFacts(tab, p.agentId, p.pid, parents, lock) : {}),
+          ...(i === 0 ? sessionFacts(tab, p.agentId, p.pid, parents, lock, waiters) : {}),
         })
       })
   }
@@ -291,6 +293,7 @@ function sessionFacts(
   pid: number,
   parents: ReadonlyMap<number, number>,
   lock: ReturnType<typeof readHeavyLock>,
+  waiters: ReturnType<typeof readHeavyLockWaiters>,
 ): Partial<PaneRecord> {
   if (!isPtyBacked(tab)) return {}
   const started = ptyStartedForTab(tab)
@@ -302,7 +305,9 @@ function sessionFacts(
     ...(started?.sessionId ? { sessionId: started.sessionId } : {}),
     ...(waiting ? { waiting } : {}),
     ...(lastOutput ? { lastOutputAt: new Date(lastOutput).toISOString() } : {}),
-    ...sessionLiveness(tab, pid, parents, lock),
+    ...sessionLiveness(tab, pid, parents, lock, waiters),
+    // Loki put off closing it (it is at the lock, or holds unshipped work).
+    ...(ptyKeptOpen(tab) ? { keptOpen: ptyKeptOpen(tab)! } : {}),
   }
 }
 

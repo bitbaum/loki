@@ -18,7 +18,9 @@ import { executor } from "@/lib/agent-execution";
 import { isShellTab } from "@/lib/shell-session";
 import { agentLimitRefusal, sessionToPark } from "@/lib/agent-session-limit";
 import { detectSessionWaiting } from "@/lib/agents/session-steering";
-import { readHeavyLock, readParentPids, sessionLiveness } from "./session-liveness";
+import { readHeavyLock, readHeavyLockWaiters } from "./session-liveness";
+import { forgetSessionFolderWork, sessionKeep } from "./session-work";
+import { deferredClosesDue, type SessionKeepReason } from "@/lib/session-keep";
 import { agentIdleCloseMs, idleSessionsToClose } from "@/lib/idle-sessions";
 import { provisionAgentWorkspace } from "@/lib/agent-execution/launch";
 import type { AgentOption } from "@/lib/agent-registry";
@@ -180,7 +182,10 @@ export async function launchAgentPty(
     sessionId,
     // Agents that find their own newest conversation (Codex).
     resumeLatest: resumeLatest && agent !== "claude",
-    ...(Object.keys(runEnv).length ? { env: runEnv } : {}),
+    // The session knows its own tab: scripts/heavy-step.sh writes it into the
+    // lock's owner and waiter records, which is how the builder knows this
+    // session is at a heavy step and not idle (lib/session-keep).
+    env: { ...runEnv, LOKI_TAB: tab },
     workspaceId: runnerWorkspaceId(tab),
   });
   agentByTab.set(tab.toLowerCase(), agent);
@@ -485,6 +490,81 @@ export async function terminatePty(tab: string): Promise<void> {
   agentByTab.delete(tab.toLowerCase());
   startedByTab.delete(tab.toLowerCase());
   lastOutputByTab.delete(tab.toLowerCase());
+  deferredClose.delete(tab.toLowerCase());
+}
+
+/**
+ * Sessions Loki meant to close but did not, because closing would have
+ * stopped work or stranded it (lib/session-keep): tab → why, and since when.
+ * They are closed once nothing holds them and they have been quiet
+ * (closeDeferredSessions). Lost on a builder restart, when the hours-idle
+ * close below is what remains.
+ */
+const deferredClose = new Map<string, { tab: string; reason: SessionKeepReason; since: number }>();
+
+/** Why Loki may not close this session by itself now, or null. */
+export function ptyKeepReason(tab: string, opts: { withWork?: boolean } = {}): SessionKeepReason | null {
+  if (isShellTab(tab) || !isPtyBacked(tab)) return null;
+  return sessionKeep({
+    tab,
+    dir: ptyDirForTab(tab),
+    lock: readHeavyLock(),
+    waiters: readHeavyLockWaiters(),
+    withWork: opts.withWork,
+  });
+}
+
+/** Why this session's automatic close was put off, while it still is. */
+export function ptyKeptOpen(tab: string): SessionKeepReason | null {
+  return deferredClose.get(tab.toLowerCase())?.reason ?? null;
+}
+
+/**
+ * Close a session because Loki decided to (its run closed, it sat idle), not
+ * because a person asked. Refused while the session is at the heavy-step lock
+ * or holds work that is nowhere else; the close is then remembered and done
+ * later. Returns the reason it was kept, or null when it was closed.
+ */
+export async function autoClosePty(tab: string): Promise<SessionKeepReason | null> {
+  // Asked fresh: a decision to end a session is not made on a minute-old read.
+  forgetSessionFolderWork(ptyDirForTab(tab));
+  const keep = ptyKeepReason(tab);
+  if (keep) {
+    const known = deferredClose.get(tab.toLowerCase());
+    deferredClose.set(tab.toLowerCase(), { tab, reason: keep, since: known?.since ?? Date.now() });
+    console.log(`[auto-close] ${tab}: kept open (${keep}); closing later, when it is free and quiet`);
+    return keep;
+  }
+  await terminatePty(tab);
+  return null;
+}
+
+/** Close the put-off sessions that are free and quiet now. Returns them. */
+export async function closeDeferredSessions(now = Date.now()): Promise<string[]> {
+  if (deferredClose.size === 0) return [];
+  const prefix = "runner:";
+  const activity = new Map(
+    executor
+      .list()
+      .filter((h) => h.status !== "exited" && h.id.startsWith(prefix))
+      .map((h) => [h.id.slice(prefix.length).toLowerCase(), h.lastActivityAt] as const),
+  );
+  const deferred = [...deferredClose.values()].map((d) => {
+    const keep = ptyKeepReason(d.tab);
+    // What holds it can change (the lock wait ends, the work is still there).
+    if (keep) deferredClose.set(d.tab.toLowerCase(), { ...d, reason: keep });
+    return { tab: d.tab, keep, lastActivityAt: activity.get(d.tab.toLowerCase()) };
+  });
+  // A session that is gone needs no closing.
+  for (const d of deferred) if (!activity.has(d.tab.toLowerCase())) deferredClose.delete(d.tab.toLowerCase());
+  const due = deferredClosesDue({ now, deferred });
+  for (const tab of due) {
+    console.log(`[auto-close] ${tab}: free and quiet now; closing as planned`);
+    await terminatePty(tab).catch((e) =>
+      console.warn(`[auto-close] ${tab}: ${e instanceof Error ? e.message : String(e)}`),
+    );
+  }
+  return due;
 }
 
 /**
@@ -498,19 +578,25 @@ export async function closeIdleSessions(now = Date.now()): Promise<string[]> {
     .list()
     .filter((h) => h.status !== "exited" && h.id.startsWith(prefix))
     .map((h) => ({ tab: h.id.slice(prefix.length), lastActivityAt: h.lastActivityAt }));
-  const tabs = idleSessionsToClose({
+  const quiet = idleSessionsToClose({
     channel: (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? "local").trim(),
     now,
     sessions,
     maxIdleMs: agentIdleCloseMs(),
   });
-  for (const tab of tabs) {
-    console.log(`[idle-close] ${tab}: no input or output for hours; closing to free memory`);
-    await terminatePty(tab).catch((e) =>
-      console.warn(`[idle-close] ${tab}: ${e instanceof Error ? e.message : String(e)}`),
-    );
+  const tabs: string[] = [];
+  for (const tab of quiet) {
+    // Quiet is not idle: a session waiting for the heavy-step lock prints
+    // nothing, and one with work nobody else has must not lose its agent.
+    const kept = await autoClosePty(tab).catch((e) => {
+      console.warn(`[idle-close] ${tab}: ${e instanceof Error ? e.message : String(e)}`);
+      return "error" as const;
+    });
+    if (kept) continue;
+    console.log(`[idle-close] ${tab}: no input or output for hours; closed to free memory`);
+    tabs.push(tab);
   }
-  return tabs;
+  return [...tabs, ...(await closeDeferredSessions(now))];
 }
 
 /**
@@ -526,20 +612,19 @@ export async function ensureAgentSlot(tab: string): Promise<string | null> {
     const refusal = agentLimitRefusal({ channel, tab, openTabs: listPtyTabs() });
     if (!refusal) return null;
     const prefix = "runner:";
-    const lock = readHeavyLock();
-    const parents = readParentPids();
     const sessions = executor
       .list()
       .filter((h) => h.status !== "exited" && h.id.startsWith(prefix))
       .map((h) => {
         const open = h.id.slice(prefix.length);
         const agent = agentByTab.get(open.toLowerCase());
-        const live = sessionLiveness(open, 0, parents, lock);
         return {
           tab: open,
           lastActivityAt: h.lastActivityAt,
           waiting: Boolean(detectSessionWaiting(agent?.id, peekPtyBuffer(open)?.slice(-6000))),
-          busy: Boolean(live.heavyLockSince),
+          // At the heavy-step lock, or holding work nobody else has: never
+          // parked (lib/session-keep).
+          busy: Boolean(ptyKeepReason(open)),
         };
       });
     const park = sessionToPark({ now: Date.now(), sessions });
