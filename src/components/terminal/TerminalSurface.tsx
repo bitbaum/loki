@@ -5,7 +5,6 @@ import { Loader2, MonitorSmartphone } from "lucide-react";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { AGENT_SWITCH_COPY } from "@/config/terminal-copy";
 import { deriveExecutorHonestyLabel } from "@/lib/executor-honesty";
-import { useFetch } from "@/hooks/use-fetch";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { useTerminalInput } from "@/hooks/use-terminal-input";
 import { useTerminalFont } from "@/hooks/use-terminal-font";
@@ -13,24 +12,19 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { useTerminalDeck } from "@/hooks/use-terminal-deck";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { fleetSurfaceHref, rememberFleetProject } from "@/lib/fleet-context";
-import { useFleetProject } from "@/hooks/use-fleet-project";
 import { resolveTabAttachment, type PtyGeometry } from "@/lib/terminal-viewport";
-import type { BuilderChannel } from "@/lib/event-stream-types";
-import { resolveTerminalSource } from "@/lib/terminal-deep-link";
 import {
-  TERMINAL_MODE_STORAGE_KEY,
   TERMINAL_RAIL_QUERY,
   TERMINAL_RAIL_STORAGE_KEY,
   TERMINAL_SOURCES,
   type TerminalSource,
 } from "@/config/terminal-modes";
-import type { TerminalContext } from "@/app/api/terminal/context/route";
 import { TerminalView } from "./TerminalView";
 import { TerminalLokiSheet, useTerminalExplain } from "./TerminalExplain";
 import { TerminalSessionBar, TerminalToolbar } from "./TerminalModeBar";
 import { SessionComposer } from "./SessionComposer";
 import { TerminalIdleSession } from "./TerminalIdleSession";
-import { idleProjectFor, resolveProjectToTab } from "@/lib/terminal-project-selection";
+import { idleProjectFor } from "@/lib/terminal-project-selection";
 import { TerminalNewSessionSheet } from "./TerminalNewSessionSheet";
 import { sessionLaunchProps } from "./session-launch";
 import { TerminalSessionNotice } from "./TerminalSessionNotice";
@@ -58,8 +52,8 @@ import {
   ShellPinSheet,
 } from "./PlainShell";
 import { isShellTab } from "@/lib/shell-session";
-import { HOME_TAB, isHomeTab } from "@/lib/home-terminal";
-import { useHomeTerminal } from "./use-home-terminal";
+import { isHomeTab } from "@/lib/home-terminal";
+import { useHomeFront } from "./use-home-terminal";
 import { HomeTerminalBar, HomeTerminalOpening } from "./HomeTerminalBar";
 import { ClaudeChatView } from "./ClaudeChatView";
 import { TerminalOfflineActions } from "./TerminalOfflineActions";
@@ -70,7 +64,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { projectTitle } from "@/lib/project-display";
 import { useScreenSuggestions } from "./use-screen-suggestions";
 import { TerminalActions } from "./TerminalActions";
-import { useTerminalTabs } from "./use-terminal-tabs";
+import { useTerminalSource } from "./use-terminal-source";
 import { useSessionAgent } from "./use-session-agent";
 import { BrowserBeside, BrowserSessionBox, sessionLayout } from "./session-layout";
 import { ScreenPane } from "@/components/screen/ScreenPane";
@@ -164,9 +158,6 @@ function explainChipHidden(hasSession: boolean, view: string, boxCovered: boolea
   return hasSession && view === "terminal" && boxCovered;
 }
 
-const channelFor = (source: TerminalSource): BuilderChannel =>
-  source === "machine" ? "local" : "cloud";
-
 /**
  * The line under an empty terminal. The machine source's offline copy names
  * "here" — the device reading the page — which from a second computer is the
@@ -197,25 +188,10 @@ function emptyStateHint(input: {
   return copy.offlineHint;
 }
 
-// The stored value once also held an input mode (Type / Prompt / Voice). There
-// is one session box now; an old stored `input` is simply ignored.
-type TerminalMode = { source: TerminalSource };
-
-const DEFAULT_MODE: TerminalMode = { source: "cloud" };
-
 // Module-level so their identity is stable across renders — useLocalStorageState
 // keeps them in effect dependency arrays.
-const serializeMode = (mode: TerminalMode) => JSON.stringify(mode);
 const serializeRail = (open: boolean) => (open ? "1" : "0");
 const deserializeRail = (raw: string) => raw !== "0";
-const deserializeMode = (raw: string): TerminalMode => {
-  try {
-    const parsed = JSON.parse(raw) as Partial<TerminalMode>;
-    return { source: parsed.source ?? DEFAULT_MODE.source };
-  } catch {
-    return DEFAULT_MODE;
-  }
-};
 
 /**
  * The terminal — one shell, three substrates.
@@ -306,111 +282,21 @@ export function TerminalSurface({
   /** Page-level chips for the toolbar (who is signed in). */
   toolbarExtra?: React.ReactNode;
 }) {
-  // "shell" — a Loki-owned bash PTY — is only offered where one can
-  // actually be provisioned. On the hosted control plane it is absent rather
-  // than present-and-broken.
-  const sources: TerminalSource[] = local ? ["cloud", "machine", "shell"] : ["cloud", "machine"];
-
-  const [mode, setMode] = useLocalStorageState<TerminalMode>(
-    TERMINAL_MODE_STORAGE_KEY,
-    DEFAULT_MODE,
-    serializeMode,
-    deserializeMode,
-  );
-
-  // Precedence: what the user just clicked > the deep link that opened the page
-  // > the remembered mode. Reading the deep link on every render instead would
-  // pin the source forever — arriving via ?source=cloud made the toggle inert,
-  // because each click was immediately overruled by the unchanged URL.
-  const [pickedSource, setPickedSource] = useState<TerminalSource | null>(null);
-
-  // Auto-switch preparation: poll both sources to see which has the requested tab
-  // A deep link that names a PROJECT can never mean the shell source.
-  //
-  // The shell is a plain Loki-owned bash PTY with no concept of project tabs —
-  // `stripTabs` is not even passed when source === "shell". But the source here
-  // fell back to `mode.source`, which is REMEMBERED IN LOCALSTORAGE, so anyone
-  // who had once picked Shell got sent to a bash prompt by every "Watch" and
-  // "Open terminal" link on Control. Measured 2026-09-13: dispatching to
-  // truthseeker-tmp, clicking the "Watch" link on the resulting Queued banner
-  // landed on an unrelated bash session showing a week-old panic message. The
-  // agent was running the whole time; the page just opened somewhere else.
-  //
-  // An EXPLICIT ?source=shell is still honoured — that is the reader asking.
-  // Only the remembered value is overridden, and only when a project was named.
-  const desiredSourceFromUrl = resolveTerminalSource({
-    fromUrl: initialSource,
-    remembered: mode.source,
-    projectRequested: Boolean(initialTab),
-    available: sources,
-  });
-  const primarySource: TerminalSource = sources.includes(desiredSourceFromUrl)
-    ? desiredSourceFromUrl
-    : "cloud";
-  const primaryChannel = channelFor(primarySource);
-  const primaryTabs = useTerminalTabs(primaryChannel);
-
-  // The project the operator is looking at, independent of whether a PTY is
-  // attached. The empty state needs exactly this: `activeTab` is null there by
-  // definition, so anything derived from it silently loses the scope that the
-  // tab strip above is still showing.
-  const fleetProject = useFleetProject();
-
-  const otherSource: TerminalSource | null =
-    primarySource === "machine" && sources.includes("cloud")
-      ? "cloud"
-      : primarySource === "cloud" && sources.includes("machine")
-        ? "machine"
-        : null;
-  const otherChannel = otherSource ? channelFor(otherSource) : null;
-  const otherSourceTabs = useTerminalTabs(otherChannel ?? primaryChannel);
-
-  // Fetch context to map project names to tab names (must happen before resolving initialTab)
-  const primaryContext = useFetch<TerminalContext>(
-    `/api/terminal/context?channel=${primaryChannel}`,
-    { intervalMs: 15000 },
-  );
-  const otherContext = useFetch<TerminalContext>(
-    otherChannel ? `/api/terminal/context?channel=${otherChannel}` : null,
-    { intervalMs: 15000 },
-  );
-
-  // Resolve initialTab on BOTH sources to determine auto-switch
-  const resolvedOnPrimary = resolveProjectToTab(initialTab, primaryContext.data);
-  const resolvedOnOther = resolveProjectToTab(initialTab, otherContext.data);
-
-  // Auto-switch when: resolved tab not on primary source, but IS on other source
-  const shouldUseOtherSource =
-    resolvedOnPrimary &&
-    !primaryTabs.loading &&
-    !primaryTabs.tabs.some((t) => t.toLowerCase() === resolvedOnPrimary.toLowerCase()) &&
-    otherSource &&
-    !otherSourceTabs.loading &&
-    otherSourceTabs.tabs.some((t) => t.toLowerCase() === (resolvedOnOther ?? "").toLowerCase());
-
-  // Final source decision: user click > auto-switch > deep link > remembered mode
-  const source: TerminalSource =
-    pickedSource && sources.includes(pickedSource)
-      ? pickedSource
-      : shouldUseOtherSource
-        ? otherSource!
-        : primarySource;
-
-  const channel = channelFor(source);
+  const {
+    sources,
+    source,
+    setSource,
+    channel,
+    tabs,
+    loading,
+    gatedMessage,
+    offline,
+    presence,
+    context,
+    resolvedInitialTab,
+    fleetProject,
+  } = useTerminalSource({ local, initialSource, initialTab });
   const copy = COPY[source === "machine" ? "machine" : "cloud"];
-  const { tabs, loading, gatedMessage, offline, presence } =
-    source === primarySource ? primaryTabs : otherSourceTabs;
-
-  // Use context for the active source
-  const context = source === primarySource ? primaryContext.data : otherContext.data;
-
-  // Final resolved tab for the active source
-  const resolvedInitialTab = resolveProjectToTab(initialTab, context);
-
-  const setSource = (next: TerminalSource) => {
-    setPickedSource(next);
-    setMode((m) => ({ ...m, source: next }));
-  };
 
   // Separate user's manual selection from the deep-linked/resolved initial tab.
   // This way, selected automatically updates when resolvedInitialTab changes
@@ -422,16 +308,8 @@ export function TerminalSurface({
   // to a session keep what they name.
   const homeWanted =
     !quiet && !initialTab && source !== "shell" && !gatedMessage && !offline && !loading;
-  const home = useHomeTerminal(channel, homeWanted);
-  const homeOpen = tabs.some((t) => isHomeTab(t));
-  const selected =
-    userSelection ?? resolvedInitialTab ?? (homeWanted && homeOpen ? HOME_TAB : null);
-  // Until the builder has opened it, nothing else is put in its place.
-  const homePending =
-    homeWanted &&
-    !userSelection &&
-    !homeOpen &&
-    (home.state === "opening" || home.state === "open" || home.state === "failed");
+  const { home, homeTab, homePending } = useHomeFront(channel, homeWanted, tabs, userSelection);
+  const selected = userSelection ?? resolvedInitialTab ?? homeTab;
   const plainShell = usePlainShell(channel, tabs, setUserSelection);
   // A ?tab= deep link that matched nothing must not quietly attach to whatever
   // else is running — see resolveTabAttachment for the incident this encodes.
@@ -540,7 +418,7 @@ export function TerminalSurface({
 
   const { agents, tabContext, activeAgentId, termView } = useSessionAgent(context, activeTab, {
     channel,
-    rawTab,
+    isShell: rawTab,
   });
   // Sessions whose builder never sends the conversation: shown as the terminal
   // and offered no conversation toggle, without touching the saved preference

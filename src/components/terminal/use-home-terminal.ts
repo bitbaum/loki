@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/api/fetch";
 import type { BuilderChannel } from "@/lib/event-stream-types";
-import type { HomeMux } from "@/lib/home-terminal";
+import { HOME_TAB, isHomeTab, type HomeMux } from "@/lib/home-terminal";
 
 export type HomeTerminalState =
   /** Not asked for (a project was named, or the builder is not there). */
@@ -91,4 +91,26 @@ export function useHomeTerminal(
     ? (byChannel[channel] ?? { state: "opening" })
     : { state: "off" };
   return { ...current, retry };
+}
+
+/**
+ * The home terminal as the page's front: asked for when no project was named,
+ * selected once the builder has it open, and until then nothing else is put
+ * in its place (a person's own choice of tab always wins).
+ */
+export function useHomeFront(
+  channel: BuilderChannel,
+  wanted: boolean,
+  tabs: readonly string[],
+  userSelection: string | null,
+) {
+  const home = useHomeTerminal(channel, wanted);
+  const homeOpen = tabs.some((t) => isHomeTab(t));
+  const homeTab = wanted && homeOpen ? HOME_TAB : null;
+  const homePending =
+    wanted &&
+    !userSelection &&
+    !homeOpen &&
+    (home.state === "opening" || home.state === "open" || home.state === "failed");
+  return { home, homeTab, homePending };
 }

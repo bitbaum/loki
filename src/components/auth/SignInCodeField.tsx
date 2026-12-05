@@ -59,7 +59,7 @@ export function SignInCodeField({
   // the field continues with the code instead.
   return (
     <div className="space-y-3">
-      <AuthField label={L.codePrompt} htmlFor="acct-sign-in-code">
+      <AuthField label={L.codePrompt ?? "Code from the email"} htmlFor="acct-sign-in-code">
         <AuthInput
           id="acct-sign-in-code"
           value={code}

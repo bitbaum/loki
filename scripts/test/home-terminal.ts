@@ -251,9 +251,10 @@ check("the page opens on it, raw, with one line of chrome", () => {
   const surface = src("src/components/terminal/TerminalSurface.tsx");
   // No project named → the home terminal; a project's page and a link keep theirs.
   assert.match(surface, /const homeWanted =\s*!quiet && !initialTab && source !== "shell"/);
+  assert.match(surface, /const selected = userSelection \?\? resolvedInitialTab \?\? homeTab;/);
   assert.match(
-    surface,
-    /userSelection \?\? resolvedInitialTab \?\? \(homeWanted && homeOpen \? HOME_TAB : null\)/,
+    src("src/components/terminal/use-home-terminal.ts"),
+    /const homeTab = wanted && homeOpen \? HOME_TAB : null;/,
   );
   // Raw: keys straight to the screen, no prompt box, no conversation, no panel.
   assert.match(surface, /const rawTab = isShell \|\| isHome;/);
