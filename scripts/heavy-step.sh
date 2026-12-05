@@ -53,7 +53,13 @@ trap 'exit 130' INT TERM
 
 lock_is_stale() {
   _owner="$LOCK/owner"
-  _beat=$(stat -c %Y "$_owner" 2>/dev/null || stat -c %Y "$LOCK" 2>/dev/null || echo 0)
+  # A lock that is gone is not stale, it is free: the holder released it
+  # between our mkdir and this look. Its age read as "since 1970", so a lane
+  # that takes the lock once per test group had a one-second-old lock taken
+  # from under it, and two heavy steps ran at once (2026-12-05 21:42 UTC).
+  # What cannot be read is never judged old.
+  _beat=$(stat -c %Y "$_owner" 2>/dev/null || stat -c %Y "$LOCK" 2>/dev/null || echo "")
+  case "$_beat" in '' | *[!0-9]*) return 1 ;; esac
   _age=$(( $(date +%s) - _beat ))
   _pid=$(sed -n 's/.*pid[= ]\([0-9][0-9]*\).*/\1/p' "$_owner" 2>/dev/null | head -1)
   # A holder whose process we can see alive is never stale. One we cannot see
@@ -74,9 +80,12 @@ lock_is_stale() {
 waited=0
 mkdir -p "$(dirname "$LOCK")" 2>/dev/null || :
 until mkdir "$LOCK" 2>/dev/null; do
-  if lock_is_stale; then
-    note "stale lock taken over (was: $(cat "$LOCK/owner" 2>/dev/null | tr '\n' ' '))"
-    echo "→ heavy-step: the lock's holder is gone ($(cat "$LOCK/owner" 2>/dev/null | tr '\n' ' ')); taking it over"
+  # The lock that is judged is the lock that is taken over: if its owner
+  # record changed while we looked, somebody else holds it now.
+  _seen=$(cat "$LOCK/owner" 2>/dev/null | tr '\n' ' ')
+  if lock_is_stale && [ "$(cat "$LOCK/owner" 2>/dev/null | tr '\n' ' ')" = "$_seen" ]; then
+    note "stale lock taken over (was: $_seen)"
+    echo "→ heavy-step: the lock's holder is gone ($_seen); taking it over"
     rm -f "$LOCK/owner" 2>/dev/null
     rmdir "$LOCK" 2>/dev/null || :
     continue

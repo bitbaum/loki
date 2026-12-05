@@ -223,5 +223,57 @@ check("a lock taken by hand keeps no heartbeat, so it is not taken over on one",
   );
 });
 
+check("a lock released while it is looked at is free, not stale: nobody's lock is taken", () => {
+  // A lane that takes the lock once per test group: held, released, taken
+  // again at once. On 2026-12-05 21:42 UTC the script failed its mkdir, the
+  // lane released, the script read the missing lock's age as "since 1970",
+  // called it stale, and removed the lock the lane had just taken again.
+  // Replayed exactly: a `stat` that releases the lock the moment the script
+  // looks at it, and takes it again right after the look.
+  const base = join(dir, "d");
+  const lock = join(base, "heavy-step.lock");
+  const bin = join(base, "bin");
+  mkdirSync(lock, { recursive: true });
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(lock, "owner"), "Heidi~99b320a4 one test group\n");
+  const realStat = spawnSync("sh", ["-c", "command -v stat"], { encoding: "utf8" }).stdout.trim();
+  writeFileSync(
+    join(bin, "stat"),
+    `#!/bin/sh
+n=$(( $(cat "$BASE/looks" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$BASE/looks"
+[ "$n" -eq 1 ] && rm -rf "$LOCK"
+"${realStat}" "$@"; rc=$?
+if [ "$n" -eq 2 ]; then
+  mkdir "$LOCK" && echo "Heidi~99b320a4 next test group" > "$LOCK/owner"
+  ( sleep 1
+    if grep -q "^Heidi" "$LOCK/owner" 2>/dev/null; then rm -rf "$LOCK"; else echo stolen > "$BASE/stolen"; fi
+  ) </dev/null >/dev/null 2>&1 &
+fi
+exit $rc
+`,
+    { mode: 0o755 },
+  );
+  const out = spawnSync("sh", ["scripts/heavy-step.sh", "verify", "--", "echo", "ran"], {
+    encoding: "utf8",
+    timeout: 30_000,
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      BASE: base,
+      LOCK: lock,
+      LOKI_TAB: "test-lane",
+      LOKI_HEAVY_LOCK: lock,
+      LOKI_HEAVY_MIN_FREE_MB: "0",
+      LOKI_HEAVY_WAIT_STEP_S: "0.2",
+    },
+  });
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /waiting for Heidi~99b320a4[\s\S]*ran/, "it waited its turn");
+  const log = readFileSync(join(base, "heavy-step.log"), "utf8");
+  assert.doesNotMatch(log, /stale lock taken over/, "a lock that is gone is free, not stale");
+  assert.equal(existsSync(join(base, "stolen")), false, "the lane's new lock was left alone");
+  assert.equal(existsSync(lock), false);
+});
+
 rmSync(dir, { recursive: true, force: true });
 console.log(`heavy-lock: ${n} checks ok`);
