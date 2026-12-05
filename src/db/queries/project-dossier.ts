@@ -16,6 +16,7 @@
  * not similar. getProjectContext uses this same assembly so the page a human
  * reads and the exact context an agent receives cannot drift apart.
  */
+import { getDataSiteSummary, type DataSiteSummary } from "@/db/queries/sites";
 import { listReporterFeedback } from "@/db/queries/site-feedback";
 import { attachReporterView } from "@/lib/feedback/attach-reporter-view";
 import { resolveProjectDetailWithOrgFallback, type ProjectDetail } from "./projects";
@@ -78,6 +79,8 @@ export type ProjectDossier = {
   outcomes: RecentOutcome[];
   /** The runtime row (devLog lives on detail; this adds gitUrl/dirPath/OC link). */
   userProject: UserProject | null;
+  /** The site this project IS, when it is a data site (ADR-0001): state and versions. */
+  dataSite: DataSiteSummary | null;
   /** Typed public/economic edges into OrangeCat. */
   orangecatLinks: OrangeCatEntityLink[];
   orangecatFunding: OrangeCatFundingSummary | null;
@@ -154,6 +157,7 @@ export async function getProjectDossier(
     orangecatLinks.find((link) => link.role === "public_profile") ??
     orangecatLinks[0];
   const orangecatFunding = await fetchOrangeCatFundingSummary(fundingLink);
+  const dataSite = userProject ? await getDataSiteSummary(userProject.id).catch(() => null) : null;
   const commits = gitUrl
     ? await getGithubToken(ownerId)
         .then((token) => (token ? fetchRecentGithubCommits(gitUrl, token) : null))
@@ -173,6 +177,7 @@ export async function getProjectDossier(
     runs,
     outcomes,
     userProject,
+    dataSite,
     orangecatLinks,
     orangecatFunding,
     commits,

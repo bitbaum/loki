@@ -14,6 +14,11 @@ import { requireCronAuth } from "@/lib/cron-auth";
 import { logDebug } from "@/db/queries/debug-logs";
 import { syncFeedbackNeedsYou } from "@/lib/feedback/notify-needs-you";
 import { autoRetryStuckFeedbackQueues } from "@/lib/feedback/retry-queued";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { siteFeedback } from "@/db/schema";
+import { decisionNoticeFor } from "@/lib/feedback/notify-new";
+import { retryHeldDecisions, syncAllNoChannelAlerts } from "@/lib/notify/decision";
 import { followChatRuns } from "@/lib/run-follow-notify";
 
 export async function GET(req: NextRequest) {
@@ -21,13 +26,21 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
 
   const retry = await autoRetryStuckFeedbackQueues();
+  // Decision notices a cap or a quiet night held: send them now. Only notices
+  // the new code marked pending are looked at, so no old row is re-sent.
+  const held = await retryHeldDecisions(Date.now(), async (id) => {
+    const [row] = await db.select().from(siteFeedback).where(eq(siteFeedback.id, id)).limit(1);
+    return row ? decisionNoticeFor(row, { requireNew: true }) : null;
+  }).catch(() => ({ looked: 0, retried: 0, dropped: 0 }));
   const result = await syncFeedbackNeedsYou();
+  await syncAllNoChannelAlerts();
   // The same clock follows chat builds to live: a task sent from the chat
   // was otherwise told "pull request opened" and nothing after it unless its
   // card stayed open (lib/run-follow-notify). GitHub and the site's release
   // receipt only; no model.
   const followed = await followChatRuns().catch(() => ({ looked: 0, announced: 0 }));
   const didSomething =
+    held.retried > 0 ||
     retry.retried > 0 ||
     result.raised > 0 ||
     result.pinged > 0 ||
@@ -37,7 +50,7 @@ export async function GET(req: NextRequest) {
     source: "crons/check-feedback-needs-you",
     level: didSomething ? "warn" : "info",
     message: `users ${result.users}: raised ${result.raised}, pinged ${result.pinged}, cleared ${result.cleared}`,
-    meta: { ...result, retry, followed },
+    meta: { ...result, retry, held, followed },
   });
-  return NextResponse.json({ ok: true, ...result, retry, followed });
+  return NextResponse.json({ ok: true, ...result, retry, held, followed });
 }

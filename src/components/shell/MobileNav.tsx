@@ -37,8 +37,9 @@ export function MobileNav() {
           nothing floats over the content; when a page hides the top bar but
           keeps this bar, the slim edge tab comes back. It is never "hidden":
           this bar once carried that, and it took the launcher off every page.
-          An open dialog still wins (widget/placement.ts). */}
-      <nav className="ui-mobile-nav" aria-label="Primary" data-fc-place="tab">
+          An open dialog still wins (widget/placement.ts). data-fc-avoid: the round
+          button is draggable, and never onto this bar (widget/launcher.ts). */}
+      <nav className="ui-mobile-nav" aria-label="Primary" data-fc-place="tab" data-fc-avoid>
         {MOBILE_NAV_ITEMS.map((item) => {
           const isActive = isCurrentPath(pathname, item.href);
           const Icon = item.icon;

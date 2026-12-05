@@ -5,6 +5,8 @@ import { enqueuePendingCommand } from "@/db/queries/pending-commands";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import { mayPeekTab } from "@/lib/peek-access";
+import { sessionEndedResponse } from "@/lib/session-ended";
+import { tabHasEnded } from "@/lib/runner-tabs";
 
 const PeekTabBody = z.object({
   tab: z.string().trim().min(1).max(120),
@@ -30,6 +32,9 @@ export async function POST(req: NextRequest) {
       { status: 403 },
     );
   }
+
+  // A tab nobody runs has no screen: fail now, not a capture that stays pending.
+  if (await tabHasEnded(actor.userId, tab)) return sessionEndedResponse(tab, "peek");
 
   const peekId = await enqueuePendingCommand({
     userId: actor.userId,

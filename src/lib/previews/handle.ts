@@ -34,6 +34,7 @@ import {
   type PictureSide,
 } from "@/lib/previews/pictures";
 import { previewDirFor } from "@/lib/previews/root";
+import { draftDirFor } from "@/lib/previews/draft";
 import {
   injectPreviewWidget,
   isHtmlFile,
@@ -236,6 +237,21 @@ async function lokiPage(
   code: string,
   deps: PreviewDeps,
 ): Promise<Response> {
+  // A draft of a change, served from its own worktree beside the folder; the
+  // live folder is not touched until Publish (lib/previews/draft.ts).
+  if (rest[0] === "draft" && rest.length >= 2) {
+    const dir = draftDirFor(slug, rest[1]);
+    const file = dir ? resolvePreviewFile(dir, rest.length === 2 ? [] : rest.slice(2)) : null;
+    const type = file ? previewContentType(file) : null;
+    const bytes = file && type ? await deps.readFile(file) : null;
+    if (!file || !type || !bytes) return htmlResponse(previewNotFoundPage(), 404);
+    if (!isHtmlFile(file))
+      return new Response(bytes as BodyInit, {
+        headers: { ...PRIVATE_HEADERS, "Content-Type": type, "Cache-Control": "no-store" },
+      });
+    // No widget on a draft: it is the owner's to judge, not a page to comment on.
+    return pageResponse(req, utf8(bytes) ?? "", null, deps);
+  }
   if (rest.length !== 1) return htmlResponse(previewNotFoundPage(), 404);
   if (rest[0] === "before-after") {
     const [source, improvements, rows] = await Promise.all([

@@ -141,7 +141,10 @@ async function answer(req: NextRequest) {
   // One rule for where a row's tap goes (owner-view ownerTap). A failed
   // attempt opens THAT run's Watch page through the stable watch-fix address.
   const tap = (item: (typeof withWork)[number], tour: boolean) => {
-    const status = ownerStatusFor(item.work, item.requiresReview);
+    const status = ownerStatusFor(item.work, item.requiresReview, {
+      source: item.source,
+      noticeKey: item.noticeKey,
+    });
     const liveHref = livePageHref(item.liveUrl, item.url, item.page);
     const { to, action } = ownerTap(status, !!item.dispatchedRunId);
     const href =

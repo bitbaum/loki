@@ -1,74 +1,43 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { siteFeedback } from "@/db/schema";
+import { alerts, siteFeedback } from "@/db/schema";
 import { FEEDBACK_STATUS } from "@/lib/constants/statuses";
-import { refreshOrInsertActiveAlert, dismissActiveAlertsByType } from "@/db/queries/alerts";
 
-/** Alert type for feedback needing attention — must match config/alert-types.ts. */
+/** Alert type for a waiting report — must match config/alert-types.ts. */
 const ALERT_TYPE = "new_feedback";
 
 /**
- * Sync alerts with feedback that needs the operator.
- *
- * Creates/refreshes one alert when open feedback exists, clears it when the
- * inbox is empty. The notification panel fetches and displays individual
- * feedback items directly; this alert just ensures the bell badges.
- *
- * Designed to run periodically via cron (every 15 minutes) or on-demand when
- * feedback status changes.
+ * Keep the per-report alerts honest (db/queries/report-alerts.ts): a report's
+ * row closes when nobody is waiting on it any more (approved, declined,
+ * resolved, archived), and the old one-row-per-user summary — which kept its
+ * first date and named no project — is retired. Runs on the 15-minute cron.
  */
 export async function syncFeedbackAlerts(): Promise<{ synced: number; cleared: number }> {
-  // Get all users with open feedback (new or dispatched)
-  const usersWithFeedback = await db
-    .selectDistinct({
-      userId: siteFeedback.userId,
+  const open = await db
+    .select({ id: alerts.id, metadata: alerts.metadata })
+    .from(alerts)
+    .where(and(eq(alerts.type, ALERT_TYPE), eq(alerts.dismissed, false)));
+  const ids = open
+    .map((a) => (a.metadata as { feedbackId?: string } | null)?.feedbackId)
+    .filter((v): v is string => Boolean(v));
+  const rows = ids.length
+    ? await db
+        .select({ id: siteFeedback.id, status: siteFeedback.status })
+        .from(siteFeedback)
+        .where(inArray(siteFeedback.id, ids))
+    : [];
+  const waiting = new Set(rows.filter((r) => r.status === FEEDBACK_STATUS.NEW).map((r) => r.id));
+  const close = open
+    .filter((a) => {
+      const id = (a.metadata as { feedbackId?: string } | null)?.feedbackId;
+      return !id || !waiting.has(id);
     })
-    .from(siteFeedback)
-    .where(inArray(siteFeedback.status, [FEEDBACK_STATUS.NEW, FEEDBACK_STATUS.DISPATCHED]));
-
-  let synced = 0;
-  for (const { userId } of usersWithFeedback) {
-    // Count open feedback
-    const [countResult] = await db
-      .select({
-        count: sql<number>`count(*)::int`,
-      })
-      .from(siteFeedback)
-      .where(
-        and(
-          eq(siteFeedback.userId, userId),
-          inArray(siteFeedback.status, [FEEDBACK_STATUS.NEW, FEEDBACK_STATUS.DISPATCHED]),
-        ),
-      );
-
-    const count = countResult?.count ?? 0;
-    if (count === 0) continue;
-
-    const title =
-      count === 1 ? "1 feedback item needs triage" : `${count} feedback items need triage`;
-
-    await refreshOrInsertActiveAlert({
-      userId,
-      type: ALERT_TYPE,
-      severity: "info",
-      title,
-      description: "Click to review feedback awaiting triage",
-      actionUrl: "/feedback",
-    });
-
-    synced++;
+    .map((a) => a.id);
+  if (close.length > 0) {
+    await db
+      .update(alerts)
+      .set({ dismissed: true, dismissedAt: new Date() })
+      .where(inArray(alerts.id, close));
   }
-
-  // Clear alerts for users with no open feedback
-  const allUsers = await db.selectDistinct({ userId: siteFeedback.userId }).from(siteFeedback);
-
-  let cleared = 0;
-  for (const { userId } of allUsers) {
-    if (!usersWithFeedback.find((u) => u.userId === userId)) {
-      const count = await dismissActiveAlertsByType(userId, ALERT_TYPE);
-      cleared += count;
-    }
-  }
-
-  return { synced, cleared };
+  return { synced: open.length - close.length, cleared: close.length };
 }

@@ -469,28 +469,18 @@ function KickoffNextStep({
     );
   }
 
-  if (needsBuilder) {
-    // Refused, not queued: nothing waits anywhere, so the copy must not say it
-    // starts by itself. The way forward is the person's own computer — or a
-    // private builder on Loki's cloud, which the operator switches on per
-    // account (docs/architecture/private-builders.md).
+  if (needsBuilder || outcome === "queued-for-loki") {
+    // Saved, not refused: Loki starts it. Nothing to install, nothing to do.
     return (
       <div className="space-y-2 border-t border-border-subtle pt-3">
-        <p className="text-sm font-medium text-text-primary">
-          Connect your computer to start the build.
-        </p>
+        <p className="text-sm font-medium text-text-primary">Loki will start this for you.</p>
         <p className="text-xs leading-relaxed text-text-secondary">
-          Your account has no runner on Loki&apos;s cloud yet — the operator switches one on per
-          account — so the agent runs on your own computer. Install Fleet Runner, then press Try
-          again here; everything above is saved.
+          Your request and everything above is saved. We email you when the build begins.
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/download" className="ui-btn-primary">
-            Connect your computer
+          <Link href={`/projects/${projectId}/watch`} className="ui-btn-primary">
+            Watch for it
           </Link>
-          <button type="button" onClick={onRetry} className="ui-btn-secondary gap-2">
-            <Zap className="h-4 w-4" aria-hidden="true" /> Try again
-          </button>
           {dismiss}
         </div>
       </div>
@@ -501,17 +491,14 @@ function KickoffNextStep({
     return (
       <div className="space-y-2 border-t border-border-subtle pt-3">
         <p className="text-sm font-medium text-text-primary">
-          Your agent is queued, waiting for a runner.
+          Your build is saved and will start soon.
         </p>
         <p className="text-xs leading-relaxed text-text-secondary">
-          No runner is connected right now, so nothing is running yet — the work is saved and starts
-          by itself the moment the cloud runner or your computer comes online.
+          Nothing is running yet — the work is saved and starts by itself as soon as a builder is
+          free.
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/download" className="ui-btn-primary">
-            Connect your computer
-          </Link>
-          <Link href={`/projects/${projectId}/watch`} className="ui-btn-secondary">
+          <Link href={`/projects/${projectId}/watch`} className="ui-btn-primary">
             Watch for it
           </Link>
           {dismiss}

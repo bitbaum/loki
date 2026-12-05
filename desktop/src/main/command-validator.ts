@@ -116,6 +116,13 @@ export interface InstallCliCommand {
   }
 }
 
+export interface ProviderLoginCommand {
+  type: 'provider_login'
+  payload: {
+    provider: string
+  }
+}
+
 export interface PeekTabCommand {
   type: 'peek_tab'
   payload: {
@@ -148,6 +155,7 @@ export type ValidatedCommand =
   | SwitchAgentCommand
   | AutoContinueCommand
   | InstallCliCommand
+  | ProviderLoginCommand
   | PeekTabCommand
   | PeekStreamCommand
   | BrowserTaskCommand
@@ -204,6 +212,8 @@ export function validateCommand(raw: unknown): ValidationResult {
       return validateAutoContinue(payload)
     case 'install_cli':
       return validateInstallCli(payload)
+    case 'provider_login':
+      return validateProviderLogin(payload)
     case 'peek_tab':
       return validatePeekTab(payload)
     case 'peek_start':
@@ -419,6 +429,17 @@ function validateAutoContinue(payload: Record<string, unknown>): ValidationResul
     return { ok: false, error: "auto_continue payload missing required boolean 'enabled'" }
   }
   return { ok: true, command: { type: 'auto_continue', payload: { tab, enabled } } }
+}
+
+// Only the three providers whose sign-in may start from the panel. Grok and
+// Cursor are locked: the runner refuses them even if a row names one.
+const LOGIN_PROVIDERS = ['claude', 'codex', 'gemini']
+function validateProviderLogin(payload: Record<string, unknown>): ValidationResult {
+  const provider = payload.provider
+  if (typeof provider !== 'string' || !LOGIN_PROVIDERS.includes(provider)) {
+    return { ok: false, error: "provider_login payload 'provider' must be claude, codex or gemini" }
+  }
+  return { ok: true, command: { type: 'provider_login', payload: { provider } } }
 }
 
 function validateInstallCli(payload: Record<string, unknown>): ValidationResult {

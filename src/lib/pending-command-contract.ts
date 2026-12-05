@@ -24,6 +24,10 @@ export const PENDING_COMMAND_TYPES = [
   // A plain shell on a builder (lib/shell-session.ts): a bash login shell in a
   // PTY the builder owns, no project, no agent. Queued only by /api/shell/open.
   "open_shell",
+  // The provider sign-in panel's Sign in button (lib/agents/provider-login-run.ts):
+  // the runner spawns the CLI's own device/OAuth login and answers with only
+  // the user code and approval link. Owner-only; queued by /api/control/providers/login.
+  "provider_login",
 ] as const;
 
 export type PendingCommandType = (typeof PENDING_COMMAND_TYPES)[number];
@@ -41,6 +45,7 @@ export const FLEET_RUNNER_COMMAND_TYPES = [
   "peek_stop",
   "browser_task",
   "open_shell",
+  "provider_login",
 ] as const satisfies readonly PendingCommandType[];
 
 export type FleetRunnerCommandType = (typeof FLEET_RUNNER_COMMAND_TYPES)[number];

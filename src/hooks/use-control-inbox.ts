@@ -1,7 +1,7 @@
 "use client";
 
 import { useFetch } from "@/hooks/use-fetch";
-import type { ProjectFeedbackSummary } from "@/db/queries/site-feedback";
+import type { ProjectFeedbackSummary, WaitingReport } from "@/db/queries/site-feedback";
 import type { WidgetCoverageItem } from "@/db/queries/widget-tokens";
 import { feedbackAwaitingTriage, feedbackInProgress } from "@/lib/feedback/queue-counts";
 
@@ -24,6 +24,8 @@ import { feedbackAwaitingTriage, feedbackInProgress } from "@/lib/feedback/queue
 export type ControlInboxState = {
   summary: ProjectFeedbackSummary[];
   needsWidget: WidgetCoverageItem[];
+  /** Reports waiting for a decision, one row each, fresh first (stale flagged, not counted). */
+  waiting: WaitingReport[];
   feedbackCount: number;
   /** Reports an agent already holds. Shown, never counted as needing you. */
   inProgressCount: number;
@@ -38,6 +40,7 @@ export type ControlInboxState = {
 
 export function useControlInbox(): ControlInboxState {
   const feedback = useFetch<{ summary: ProjectFeedbackSummary[] }>("/api/feedback/summary");
+  const waitingList = useFetch<{ reports: WaitingReport[] }>("/api/feedback/waiting");
   const widget = useFetch<{ coverage: WidgetCoverageItem[]; needsAttention: WidgetCoverageItem[] }>(
     "/api/feedback/widget-coverage",
   );
@@ -53,6 +56,7 @@ export function useControlInbox(): ControlInboxState {
   return {
     summary,
     needsWidget,
+    waiting: waitingList.data?.reports ?? [],
     feedbackCount,
     inProgressCount: feedbackInProgress(summary),
     total: feedbackCount + needsWidget.length,
@@ -63,6 +67,7 @@ export function useControlInbox(): ControlInboxState {
     settling: feedback.loading || widget.loading,
     refetch: () => {
       feedback.refetch();
+      waitingList.refetch();
       widget.refetch();
     },
   };

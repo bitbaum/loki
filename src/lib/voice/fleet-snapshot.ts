@@ -18,6 +18,7 @@ import { isPrivateZoneLocked } from "@/lib/private-zone";
 import { ORCH_STATE } from "@/lib/orchestration/contract";
 import { DAY_MS, MINUTE_MS } from "@/lib/constants/time";
 import type { FleetSnapshot } from "@/lib/voice/briefing";
+import { voiceProjectName } from "@/lib/voice/session-name";
 
 const RECENT_RUNS = 10;
 
@@ -43,20 +44,23 @@ export async function loadFleetSnapshot(userId: string, now = Date.now()): Promi
 
   // One entry per project: several open turns on one project (worktrees) are
   // one agent "working" to a listener.
+  const names = projects.map((p) => p.name);
+  const said = (key: string) => voiceProjectName(key, names);
   const workingByProject = new Map<string, number>();
   for (const t of turns) {
     const min = minutesSince(t.startedAt, now);
-    const prev = workingByProject.get(t.projectKey);
-    workingByProject.set(t.projectKey, prev === undefined ? min : Math.max(prev, min));
+    const name = said(t.projectKey);
+    const prev = workingByProject.get(name);
+    workingByProject.set(name, prev === undefined ? min : Math.max(prev, min));
   }
 
   return {
     at: new Date(now).toISOString(),
     builderOnline: builder,
-    projects: projects.map((p) => p.name),
+    projects: names,
     working: [...workingByProject].map(([project, sinceMin]) => ({ project, sinceMin })),
     waitingForBuilder: waiting.map((r) => ({
-      project: r.projectKey,
+      project: said(r.projectKey),
       sinceMin: minutesSince(r.startedAt, now),
     })),
     recentRuns: ended.map((r) => {
@@ -64,7 +68,7 @@ export async function loadFleetSnapshot(userId: string, now = Date.now()): Promi
         r.state === ORCH_STATE.ERROR || r.outcome === "error" || r.outcome === "timeout";
       return {
         id: r.id,
-        project: r.projectKey,
+        project: said(r.projectKey),
         failed,
         finishedAt: r.finishedAt ? r.finishedAt.toISOString() : null,
         note: failed ? (r.error ?? r.note ?? null) : (r.summaryDone ?? r.note ?? null),

@@ -49,6 +49,10 @@ check(() => {
     "email field “Your email”",
   );
   assert.equal(describeControl({ tag: "div", role: "button" }), "button");
+  // A press on a bare element with no label is dropped, not logged as "div".
+  assert.equal(describeControl({ tag: "DIV" }), null);
+  assert.equal(describeControl({ tag: "div", text: "  " }), null);
+  assert.equal(describeControl({ tag: "li", label: "Menu" }), "li “Menu”");
 });
 check(() => {
   assert.equal(

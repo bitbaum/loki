@@ -142,7 +142,13 @@ export const ALERT_TYPES = {
     audience: "operator",
     restates: "feedback",
     action: "Open Feedback",
-    producer: "src/lib/feedback/notify-new.ts",
+    producer: "src/db/queries/report-alerts.ts",
+  },
+  feedback_no_channel: {
+    label: "Reports from visitors or clients reached no channel (push, Telegram, email)",
+    audience: "operator",
+    action: "Open Home",
+    producer: "src/lib/notify/decision.ts",
   },
   studio_request: {
     label: "A studio request or builder application needs a person",
@@ -155,6 +161,12 @@ export const ALERT_TYPES = {
     audience: "operator",
     action: "Review",
     producer: "src/lib/build-requests/notify.ts",
+  },
+  queued_build: {
+    label: "A new account's build is waiting for Loki to start it",
+    audience: "operator",
+    action: "Open the project",
+    producer: "src/lib/kickoff/queued-for-loki.ts",
   },
   fix_live: {
     label: "A visitor's fix reached the live site",

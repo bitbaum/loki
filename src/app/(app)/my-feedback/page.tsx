@@ -3,6 +3,8 @@ import { listReporterFeedback } from "@/db/queries/site-feedback";
 import { attachReporterView } from "@/lib/feedback/attach-reporter-view";
 import { PageLayout } from "@/components/ui/page-layout";
 import { MyFeedbackList } from "@/components/feedback/MyFeedbackList";
+import { AutoRefresh } from "@/components/feedback/AutoRefresh";
+import { isFinalStage } from "@/lib/feedback/sender-stage";
 import { getProjectAccess } from "@/db/queries/project-access";
 
 export const metadata = { title: "My feedback" };
@@ -37,6 +39,7 @@ export default async function MyFeedbackPage() {
 
   return (
     <PageLayout title="My feedback" maxWidth="max-w-2xl">
+      <AutoRefresh active={rows.some((r) => !isFinalStage(r.stage))} />
       <MyFeedbackList
         rows={rows}
         ownProjectIds={[...canEdit].filter(([, own]) => own).map(([id]) => id)}

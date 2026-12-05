@@ -17,6 +17,7 @@
  */
 import { FEEDBACK_WORK_PHASE, type FeedbackWorkView } from "@/lib/feedback/work-phase";
 import { FIX_SHIP_STATE } from "@/lib/feedback/fix-shipping";
+import { FEEDBACK_SOURCE } from "@/lib/constants/statuses";
 
 export type OwnerChangeTone = "neutral" | "accent" | "warning" | "positive";
 
@@ -41,7 +42,28 @@ const ON_THE_WAY: ReadonlySet<string> = new Set([
   FIX_SHIP_STATE.DEPLOYING,
 ]);
 
-export function ownerStatusFor(work: FeedbackWorkView, requiresReview = false): OwnerChangeStatus {
+/** Who filed a row, as far as "does it need the owner" is concerned. */
+export type OwnerChangeOrigin = { source?: string | null; noticeKey?: string | null };
+
+/**
+ * Did a PERSON ask for this change — the owner, typing or saying it? A note
+ * Watch filed on its own (it carries the notice key it was found under) and
+ * an AI review's or the synthesizer's rows are Loki's own observations: they
+ * are listed, and they build or wait without the owner, so they never count
+ * as "needs you" — not even when an attempt fails. "50 changes need you" was
+ * mostly those (owner, 2026-12-04). One rule, used by the list and the count.
+ */
+export function askedByOwner(origin: OwnerChangeOrigin | undefined): boolean {
+  if (!origin) return true;
+  return origin.source === FEEDBACK_SOURCE.OWNER && !origin.noticeKey;
+}
+
+export function ownerStatusFor(
+  work: FeedbackWorkView,
+  requiresReview = false,
+  origin?: OwnerChangeOrigin,
+): OwnerChangeStatus {
+  const asked = askedByOwner(origin);
   const base = { live: false, settled: false, needsYou: false };
   if (requiresReview && work.phase === FEEDBACK_WORK_PHASE.NOT_STARTED)
     return {
@@ -49,7 +71,7 @@ export function ownerStatusFor(work: FeedbackWorkView, requiresReview = false): 
       label: "Review note",
       tone: "neutral",
       detail: "Saved as an observation. Choose whether to request a fix in Loki.",
-      needsYou: true,
+      needsYou: asked,
     };
   switch (work.phase) {
     case FEEDBACK_WORK_PHASE.NOT_STARTED:
@@ -58,7 +80,7 @@ export function ownerStatusFor(work: FeedbackWorkView, requiresReview = false): 
         label: "Waiting",
         tone: "neutral",
         detail: "Saved in Loki. Nothing has started on it yet.",
-        needsYou: true,
+        needsYou: asked,
       };
     case FEEDBACK_WORK_PHASE.QUEUED:
       // Waiting behind another change on the same project is not "Starting":
@@ -83,6 +105,13 @@ export function ownerStatusFor(work: FeedbackWorkView, requiresReview = false): 
     case FEEDBACK_WORK_PHASE.FAILED:
       // The way into Loki is the row's link (ownerTap), never a sentence that
       // says "open it" with nothing to press (2026-10-20).
+      if (!asked)
+        return {
+          ...base,
+          label: "Didn't finish",
+          tone: "neutral",
+          detail: "The attempt did not finish. It was Loki's own note, so nothing waits on you.",
+        };
       return {
         ...base,
         label: "Needs you",
