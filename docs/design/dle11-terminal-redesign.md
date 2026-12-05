@@ -241,6 +241,31 @@ Decisions made while building:
   `busy: lock-wait | lock-held`, so the run is not closed as "gone quiet"
   either. This is the fault that ended the first DLE-11 lane with 144
   uncommitted files (item 27).
+- **A session running a command it started is at work too (item 27b).** The
+  second lane was closed at 21:15 UTC while its full verify ran as a
+  background job: nothing printed, the run was closed as "gone quiet". The
+  builder cannot see a sealed session's processes, so the session says it
+  itself: its launch line starts a small watcher (`src/lib/session-watch.ts`,
+  bash and `/proc` only) that writes every 20 seconds how many shells the
+  agent has running to `~/.loki/session-live/<tab>`. A fresh record with a
+  command running is the keep reason `command-running` and the run's
+  `busy: command-running`; a command older than six hours no longer counts
+  (a dev server left on). No record, or a stale one, is unknown, never
+  "nothing running". The watcher ends with the session and removes its
+  record.
+- **The salvage pushes to the lane's real branch and says what went wrong
+  (item 27b).** When an agent's process ends with work left, the runner
+  commits it, pushes and opens a draft pull request
+  (`desktop/src/main/salvage-ship.ts`). It pushed the local branch name
+  (`dle11-work`); it now pushes the branch the checkout is set to ship as
+  (`branch.<name>.merge`, unless that is the default branch), else the local
+  name. Every failure goes to the journal with git's or gh's own stderr and
+  the branch and commit the work is on, and the run's closing reason says
+  "kept on the builder on branch … not pushed: …". A remote whose push
+  address is a stop sign (`no-push://github-freeze-…`) is obeyed: the work is
+  committed and kept, the push is not sent by another address. Pushing by
+  the explicit repository address during the freeze needs the owner's word
+  (open question in the pull request).
 - **A commit never takes the heavy-step lock.** The pre-commit hook lints the
   staged files only; the lock is for typecheck, lint of the whole tree, builds
   and test runs.

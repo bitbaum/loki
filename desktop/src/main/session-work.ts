@@ -1,7 +1,8 @@
 /**
  * Whether a session on this builder may be closed by Loki itself, asked with
- * what only the builder can see: the heavy-step lock, who waits for it, and
- * the session's own work folder (lib/session-keep is the rule).
+ * what only the builder can see: the heavy-step lock, who waits for it, the
+ * session's own record of the commands it is running, and its own work
+ * folder (lib/session-keep is the rule).
  *
  * The lock and its waiters are files, so this works for a sealed session the
  * host sees no process of. The folder is asked through git, which is slow on
@@ -10,6 +11,15 @@
 import { isSessionWorktree, worktreeWork } from '@/lib/agent-execution/worktree-workspace'
 import type { HeavyLockOwner } from '@/lib/heavy-lock'
 import { sessionKeepReason, type SessionKeepFacts, type SessionKeepReason } from '@/lib/session-keep'
+import {
+  parseSessionCommands,
+  sessionCommandRunning,
+  sessionWatchName,
+  type SessionCommands,
+} from '@/lib/session-watch'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
 import { sessionLiveness } from './session-liveness'
 
 const WORK_CACHE_MS = 60_000
@@ -35,6 +45,22 @@ export function forgetSessionFolderWork(dir?: string | null): void {
   else workCache.clear()
 }
 
+export const sessionWatchDir = (home = os.homedir()) => path.join(home, '.loki', 'session-live')
+
+/** Where a session's own watcher writes what it is running (lib/session-watch). */
+export const sessionWatchFile = (tab: string, home = os.homedir()) =>
+  path.join(sessionWatchDir(home), sessionWatchName(tab))
+
+/** What the session's watcher last said, or null when nothing is known. */
+export function readSessionCommands(tab: string, home = os.homedir(), now = Date.now()): SessionCommands | null {
+  const file = sessionWatchFile(tab, home)
+  try {
+    return parseSessionCommands(fs.readFileSync(file, 'utf8'), fs.statSync(file).mtimeMs, now)
+  } catch {
+    return null
+  }
+}
+
 /** The facts for one session. `withWork: false` skips git (the heartbeat). */
 export function sessionKeepFacts(input: {
   tab: string
@@ -45,6 +71,8 @@ export function sessionKeepFacts(input: {
   worktreesRoot?: string
   read?: typeof worktreeWork
   now?: number
+  /** The home the watcher's record is under (tests). */
+  home?: string
 }): SessionKeepFacts {
   const live = sessionLiveness(input.tab, 0, new Map(), input.lock, input.waiters)
   const work =
@@ -54,6 +82,7 @@ export function sessionKeepFacts(input: {
   return {
     holdsLock: Boolean(live.heavyLockSince),
     waitingForLock: Boolean(live.heavyLockWaitSince),
+    commandRunning: sessionCommandRunning(readSessionCommands(input.tab, input.home, input.now), input.now),
     uncommitted: work?.uncommitted ?? 0,
     unpushed: work?.unpushed ?? 0,
   }

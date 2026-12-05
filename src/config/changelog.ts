@@ -38,6 +38,8 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
       "A full cloud builder parks the session that has been idle longest and starts the new work; it no longer asks you to close a session.",
       "Each session reports when it last printed, what it is still running, and whether it is asking you something.",
       "The builder never closes, by itself, a session that is waiting for or running a heavy step, or that has uncommitted or unpushed work in its own folder. It closes it later, once it is free and quiet.",
+      "A session that is running a command it started, such as a test run in the background, is not closed as idle either.",
+      "When a session ends with work left, the builder pushes it to the branch the session ships as, and says in the run's reason where the work is when the push fails.",
     ],
     breaking: [],
     notes:

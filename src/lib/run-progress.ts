@@ -75,11 +75,20 @@ export function isWorkingBeat(beat: {
   return Boolean(beat.busy) || beat.blocked !== null || beat.outputBytes >= RUN_PROGRESS_MIN_BYTES;
 }
 
-/** Why a session that prints nothing is at work all the same. */
-export const RUN_BUSY = { LOCK_WAIT: "lock-wait", LOCK_HELD: "lock-held" } as const;
+/**
+ * Why a session that prints nothing is at work all the same: it is at the
+ * heavy-step lock, or a command it started is still running (a verify in the
+ * background printed nothing for an hour and its run was closed as quiet,
+ * 2026-12-05 21:15 UTC).
+ */
+export const RUN_BUSY = {
+  LOCK_WAIT: "lock-wait",
+  LOCK_HELD: "lock-held",
+  COMMAND: "command-running",
+} as const;
 export type RunBusy = (typeof RUN_BUSY)[keyof typeof RUN_BUSY];
 export function isRunBusy(v: unknown): v is RunBusy {
-  return v === RUN_BUSY.LOCK_WAIT || v === RUN_BUSY.LOCK_HELD;
+  return v === RUN_BUSY.LOCK_WAIT || v === RUN_BUSY.LOCK_HELD || v === RUN_BUSY.COMMAND;
 }
 
 /**
@@ -114,7 +123,8 @@ export type RunProgressBeat = {
   blocked?: RunBlocked | null;
   /** With blocked=permission: the question the agent is asking, one line. */
   question?: string | null;
-  /** Set when the session is at the heavy-step lock: quiet, and at work. */
+  /** Set when the session is at the heavy-step lock or runs a command of its
+   *  own: quiet, and at work. */
   busy?: RunBusy | null;
   /** What the agent is doing now, in a few words (lib/run-step), when the
    *  runner can read its session log. */

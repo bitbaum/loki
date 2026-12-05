@@ -11,6 +11,7 @@ import { peekPtyBuffer, ptyAgentForTab, ptyKeepReason, runnerWorkspaceId, termin
 import { HEAVY_STEP_PROGRESS } from '@/lib/session-keep'
 import { detectAuthFailure } from './agent-auth'
 import { findShippedPr, salvageShip } from './salvage-ship'
+import { salvageSentence } from '@/lib/salvage-plan'
 import { newestLog, readRange } from './transcript-streamer'
 import { newTranscriptState, reduceTranscriptLine, type TranscriptItem } from '@/lib/claude-transcript'
 import { latestRunStep } from '@/lib/run-step'
@@ -108,7 +109,7 @@ export function startRunProgress(
       // one beat closes the run as Failed with the cause and the PR.
       void salvageShip(tab, dir, runId)
         .catch(() => null)
-        .then((url) => beat(url ? `${why}; Loki opened ${url} with its changes` : why))
+        .then((outcome) => beat(salvageSentence(why, outcome)))
       return
     }
     if (e.kind !== 'output' || !e.data) return
@@ -184,8 +185,9 @@ async function tick(base: string, token: string, runId: string): Promise<void> {
     t.question = null
   }
   // Quiet at the heavy-step lock is work: waiting its turn for a typecheck or
-  // a test run prints nothing for as long as another session's takes. Lock
-  // and waiter records are files, so this costs two reads (no git).
+  // a test run prints nothing for as long as another session's takes. So is
+  // quiet while a command of its own runs (a verify in the background). Lock,
+  // waiter and watcher records are files, so this costs three reads (no git).
   const keep = ptyKeepReason(t.tab, { withWork: false })
   t.busy = isRunBusy(keep) ? keep : null
   // Done is the agent's own PR, open, at exactly what it left checked out,

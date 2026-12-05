@@ -19,6 +19,9 @@ test run is a heavy step, and only one runs on the box at a time.
 - While you wait for the lock, or hold it, Loki keeps your session open: the
   script records that you are waiting, and Loki does not close a session that
   is at the lock or has uncommitted or unpushed work.
+- A command you started that is still running (a verify in the background)
+  also keeps your session open, for up to six hours. Loki sees it by itself;
+  there is nothing to do.
 - Never take or remove `~/.loki/heavy-step.lock` by hand. If the lock looks
   stuck, `cat ~/.loki/heavy-step.lock/owner` says who holds it; the script takes
   over a lock whose holder is gone.
@@ -40,6 +43,12 @@ test run is a heavy step, and only one runs on the box at a time.
 ## Git
 
 - Work on your lane's branch. Never commit to `main`.
+- When your local branch is not the name you will push (another folder holds
+  that name), say where it ships, once:
+  `git config branch.$(git branch --show-current).remote origin` and
+  `git config branch.$(git branch --show-current).merge refs/heads/<remote-branch>`.
+  If your session dies, Loki pushes your work to that branch and not to a
+  second one named after the local branch.
 - To catch up with `main`: `git fetch origin && git merge origin/main`. Never
   rebase a branch that has been pushed.
 - Never force-push. Never `git push --no-verify`. If the pre-push hook is

@@ -20,7 +20,7 @@ import { isHomeTab, isPersonTab } from "@/lib/home-terminal";
 import { agentLimitRefusal, sessionToPark } from "@/lib/agent-session-limit";
 import { detectSessionWaiting } from "@/lib/agents/session-steering";
 import { readHeavyLock, readHeavyLockWaiters } from "./session-liveness";
-import { forgetSessionFolderWork, sessionKeep } from "./session-work";
+import { forgetSessionFolderWork, sessionKeep, sessionWatchFile } from "./session-work";
 import { deferredClosesDue, type SessionKeepReason } from "@/lib/session-keep";
 import { agentIdleCloseMs, idleSessionsToClose } from "@/lib/idle-sessions";
 import { provisionAgentWorkspace } from "@/lib/agent-execution/launch";
@@ -187,6 +187,10 @@ export async function launchAgentPty(
     // lock's owner and waiter records, which is how the builder knows this
     // session is at a heavy step and not idle (lib/session-keep).
     env: { ...runEnv, LOKI_TAB: tab },
+    // And it says what it is running: a verify in the background prints
+    // nothing, and only the session itself can see its own processes when it
+    // is sealed (lib/session-watch).
+    watchRecord: sessionWatchFile(tab),
     workspaceId: runnerWorkspaceId(tab),
   });
   agentByTab.set(tab.toLowerCase(), agent);

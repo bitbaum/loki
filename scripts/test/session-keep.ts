@@ -53,6 +53,15 @@ import {
 } from "../../src/lib/run-progress";
 import { buildSessionIndex, longestIdleSession } from "../../src/lib/session-index";
 import { sanitizePaneSessionFacts } from "../../src/db/schema/runtime-snapshots";
+import {
+  SESSION_COMMAND_MAX_MS,
+  SESSION_WATCH_FRESH_MS,
+  SESSION_WATCH_SCRIPT,
+  parseSessionCommands,
+  sessionCommandRunning,
+  sessionWatchPrefix,
+} from "../../src/lib/session-watch";
+import { readSessionCommands, sessionWatchFile } from "../../desktop/src/main/session-work";
 
 let n = 0;
 const check = async (name: string, fn: () => void | Promise<void>) => {
@@ -444,6 +453,143 @@ async function main() {
     // And it is never the one Loki would park.
     assert.equal(longestIdleSession(rows, "cloud")?.tab, "kivvi");
   });
+
+  await check("the rule: a session running a command it started is kept", () => {
+    assert.equal(sessionKeepReason({ commandRunning: true }), "command-running");
+    // The lock is the more exact reason; work held is the one that stays.
+    assert.equal(sessionKeepReason({ commandRunning: true, holdsLock: true }), "lock-held");
+    assert.equal(sessionKeepReason({ commandRunning: true, uncommitted: 3 }), "command-running");
+    assert.equal(isRunBusy("command-running"), true);
+    assert.equal(
+      isWorkingBeat({ outputBytes: 0, blocked: null, busy: RUN_BUSY.COMMAND }),
+      true,
+      "a run whose session waits on its own verify is not quiet",
+    );
+    const t = Date.parse("2026-12-05T21:15:00Z");
+    assert.equal(
+      shouldBeat(
+        {
+          bytesSinceBeat: 0,
+          lastBeatAt: t - RUN_PROGRESS_BEAT_MS - 1,
+          startedAt: t - 3_600_000,
+          busy: RUN_BUSY.COMMAND,
+        },
+        t,
+      ),
+      "beat",
+      "silence with a reason is still reported",
+    );
+  });
+
+  await check("the watcher's record: fresh counts, stale or malformed is unknown", () => {
+    const now = Date.parse("2026-12-05T21:15:00Z");
+    const since = Math.round((now - 40 * 60_000) / 1000);
+    const text = `commands=2 since=${since} at=${Math.round(now / 1000)}\n`;
+    assert.deepEqual(parseSessionCommands(text, now - 20_000, now), {
+      commands: 2,
+      since: since * 1000,
+    });
+    assert.equal(sessionCommandRunning(parseSessionCommands(text, now - 20_000, now), now), true);
+    // The watcher stopped touching it: the session is gone, nothing is known.
+    assert.equal(parseSessionCommands(text, now - SESSION_WATCH_FRESH_MS - 1, now), null);
+    assert.equal(parseSessionCommands("garbage", now, now), null);
+    assert.deepEqual(parseSessionCommands("commands=0 since=0 at=1", now, now), {
+      commands: 0,
+      since: null,
+    });
+    assert.equal(sessionCommandRunning({ commands: 0, since: null }, now), false);
+    assert.equal(sessionCommandRunning(null, now), false, "unknown is not running");
+    // A dev server left on for hours is not work in progress.
+    assert.equal(
+      sessionCommandRunning({ commands: 1, since: now - SESSION_COMMAND_MAX_MS - 1 }, now),
+      false,
+    );
+    assert.doesNotMatch(SESSION_WATCH_SCRIPT, /'/, "the launch line passes it in single quotes");
+  });
+
+  await check("the builder reads the record; a session with a command running is kept", () => {
+    const wHome = join(dir, "watch-home");
+    const tab = "loki~f12a2a6c";
+    const file = sessionWatchFile(tab, wHome);
+    assert.equal(file, join(wHome, ".loki", "session-live", "loki-f12a2a6c"));
+    assert.equal(readSessionCommands(tab, wHome), null, "no record: unknown");
+    const facts = { tab, dir: null, lock: null, waiters: [], withWork: false, home: wHome };
+    assert.equal(sessionKeep(facts), null);
+    mkdirSync(join(wHome, ".loki", "session-live"), { recursive: true });
+    const nowS = Math.round(Date.now() / 1000);
+    writeFileSync(file, `commands=1 since=${nowS - 600} at=${nowS}\n`);
+    assert.equal(sessionKeep(facts), "command-running");
+    writeFileSync(file, `commands=0 since=0 at=${nowS}\n`);
+    assert.equal(sessionKeep(facts), null);
+    // Left by a session that was killed: old, so it says nothing.
+    writeFileSync(file, `commands=1 since=${nowS - 600} at=${nowS}\n`);
+    const old = new Date(Date.now() - SESSION_WATCH_FRESH_MS - 5_000);
+    utimesSync(file, old, old);
+    assert.equal(sessionKeep(facts), null);
+  });
+
+  await check("every session the builder starts has the watcher on its launch line", () => {
+    const launch = readFileSync("src/lib/agent-execution/launch.ts", "utf8");
+    assert.match(launch, /sessionWatchPrefix\(args\.watchRecord\) \+ launchCommand/);
+    const runtime = readFileSync("desktop/src/main/pty-runtime.ts", "utf8");
+    assert.match(runtime, /watchRecord: sessionWatchFile\(tab\)/);
+    // The run's beat asks the same rule, so a run whose session runs a
+    // command is not closed as gone quiet.
+    const beat = readFileSync("desktop/src/main/run-progress.ts", "utf8");
+    assert.match(beat, /ptyKeepReason\(t\.tab, \{ withWork: false \}\)/);
+    assert.match(beat, /isRunBusy\(keep\) \? keep : null/);
+    const prefix = sessionWatchPrefix("/home/u/.loki/session-live/loki-x");
+    assert.match(prefix, /^\{ bash -c '/);
+    assert.match(
+      prefix,
+      /' _ "\$\$" '\/home\/u\/\.loki\/session-live\/loki-x' 20 <\/dev\/null >\/dev\/null 2>&1 & disown; \} 2>\/dev\/null; $/,
+    );
+  });
+
+  if (existsSync("/proc/self/stat")) {
+    await check("the watcher sees a background command, and ends with the session", async () => {
+      const wDir = join(dir, "watch-run");
+      mkdirSync(wDir, { recursive: true });
+      const record = join(wDir, "live", "record");
+      // The agent: quiet, then a command of its own in a shell, then quiet.
+      const agent = join(wDir, "agent");
+      writeFileSync(agent, "#!/bin/bash\nsleep 2\nbash -c 'sleep 3; true'\nsleep 3\n", {
+        mode: 0o755,
+      });
+      const prefix = sessionWatchPrefix(record, 1);
+      const child = spawn("bash", ["-c", `${prefix}cd '${wDir}' && ./agent; echo ended`], {
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      let out = "";
+      child.stdout.on("data", (b) => (out += String(b)));
+      child.stderr.on("data", (b) => (out += String(b)));
+      const exited = new Promise<void>((r) => child.on("exit", () => r()));
+      const seen = new Set<number>();
+      const readNow = () => {
+        try {
+          return parseSessionCommands(readFileSync(record, "utf8"), Date.now());
+        } catch {
+          return null;
+        }
+      };
+      const until = Date.now() + 20_000;
+      let done = false;
+      void exited.then(() => (done = true));
+      while (!done && Date.now() < until) {
+        const r = readNow();
+        if (r) seen.add(r.commands);
+        await sleep(200);
+      }
+      assert.ok(done, "the session ended");
+      assert.equal(out.trim(), "ended", "the watcher prints nothing into the session");
+      assert.ok(seen.has(1), `the command was seen running (saw ${[...seen].join(",")})`);
+      assert.ok(seen.has(0), "and the quiet before or after it was seen as quiet");
+      // The watcher ends with the session and takes its record with it.
+      const gone = Date.now() + 5_000;
+      while (existsSync(record) && Date.now() < gone) await sleep(200);
+      assert.equal(existsSync(record), false, "no record is left behind");
+    });
+  }
 
   await check("a commit never waits for the heavy-step lock", () => {
     const preCommit = readFileSync(".husky/pre-commit", "utf8");
