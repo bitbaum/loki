@@ -5,6 +5,7 @@
 // matches what the person builds outranks demand that does not; a brand-new
 // account gets starters instead of an empty row; refresh rotates the window.
 // Run: npx tsx scripts/test/build-suggestions.ts
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import {
   rankBuildSuggestions,
@@ -237,3 +238,36 @@ assert(
     (s) => s.kind === "continue" && s.why.includes("2026-10-13") && !s.why.includes("T08"),
   ),
 );
+
+// ---- nothing to say, nothing drawn (owner's QA, 2026-12-05) ----
+// A commitment or goal saved without words became a row with an icon and no
+// text: an empty bar under "Build next". No suggestion without a label leaves
+// the ranking, and the section draws nothing over an empty list.
+{
+  const blank = rankBuildSuggestions({
+    ...empty,
+    projects: [project({ name: "heidi" })],
+    commitmentsDue: [
+      { description: "   ", due: "2026-12-10" },
+      { description: "", due: "soon" },
+    ],
+    stuckGoals: [{ title: " ", projectName: null }],
+  });
+  assert.ok(
+    blank.suggestions.every((s) => s.label.trim().length > 0),
+    "a suggestion with no label reached the list",
+  );
+  assert.ok(!blank.suggestions.some((s) => s.kind === "deadline" || s.kind === "goal"));
+  assert.equal(blank.total, blank.suggestions.length, "the count includes rows that are not drawn");
+
+  const section = readFileSync("src/components/loki/BuildSuggestions.tsx", "utf8");
+  assert.match(
+    section,
+    /if \(suggestions\.length === 0\) return null;/,
+    "Build next draws its heading over an empty list again",
+  );
+  assert.ok(
+    section.indexOf("if (suggestions.length === 0) return null;") < section.indexOf("<section"),
+    "the empty check must come before anything is drawn",
+  );
+}

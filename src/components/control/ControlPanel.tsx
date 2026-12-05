@@ -52,6 +52,9 @@ import { MissingCLIsBanner } from "@/components/desktop/MissingCLIsBanner";
 import { useAutomationPolicy } from "@/hooks/use-automation-policy";
 import { TonightCard } from "./TonightCard";
 import { HomeComposer } from "./HomeComposer";
+import { HomeQueued } from "./HomeQueued";
+import { homeFailureNotices, homeQueuedCard, showsBuilderSetup } from "@/lib/home-notices";
+import { useFetch } from "@/hooks/use-fetch";
 import type { AutoInjectMode } from "@/config/beacon";
 import type { SharedProject } from "@/db/queries/project-access";
 import { SharedProjectsCard } from "@/components/projects/SharedProjectsCard";
@@ -195,6 +198,10 @@ export function ControlPanel({
   // One read, two consumers: the hero headline and the "Needs you" panel. See
   // use-control-inbox.ts for why this cannot live inside the panel.
   const inbox = useControlInbox();
+  // This account's work that is saved for Loki to start. Its own read: such
+  // an account often has no project Home can list, so there is no run on the
+  // page to learn it from.
+  const queuedWork = useFetch<{ queued: { projectName: string }[] }>("/api/me/queued-work");
   const dashboard = pageState?.dashboard ?? null;
   const attention = pageState?.attention ?? [];
   // Truthful hero headline: what the fleet is actually doing, from live
@@ -352,6 +359,19 @@ export function ControlPanel({
       <HomeLoading />
     );
 
+  // Queued for Loki, from the status model: the saved runs, plus a refusal
+  // that came back in the last minutes and has no run yet. One card; and while
+  // it shows, an account with no builder of its own is not told to get one.
+  const queuedCard = homeQueuedCard([
+    ...(queuedWork.data?.queued ?? []).map((q) => q.projectName),
+    ...homeFailureNotices(data.failedCommands ?? []).queuedProjects,
+  ]);
+  const builderSetup = showsBuilderSetup({
+    queuedForLoki: queuedCard !== null,
+    cloudBuilderAllowed: data.cloudBuilderAllowed,
+    runnerNeverSeen,
+  });
+
   return (
     <div className="ui-home-page space-y-6">
       {/* Tier 0, only after a "back in 30 minutes": what happened while they
@@ -409,7 +429,9 @@ export function ControlPanel({
           </button>
         </div>
       )}
+      <HomeQueued card={queuedCard} />
       {!onlyShared &&
+        builderSetup &&
         !(data && data.projects.length === 0 && runnerNeverSeen && !runnerOffline) && (
           <RunnerStatusBanner
             runnerNeverSeen={runnerNeverSeen}
@@ -427,7 +449,9 @@ export function ControlPanel({
           Fleet Runner (no IPC) and when all expected tools are present. */}
       <MissingCLIsBanner />
 
-      {data && data.projects.length === 0 && !onlyShared && (
+      {/* Not beside the queued card: "isn't connected to its code yet" and the
+          setup cards are the builder's business, and Loki is starting this. */}
+      {data && data.projects.length === 0 && !onlyShared && builderSetup && (
         <ControlEmptyState
           registeredCount={data.inventory?.trackedProjectCount ?? 0}
           onAddManual={() => setNewProjectOpen(true)}

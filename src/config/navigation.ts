@@ -535,17 +535,6 @@ export const SITE_NAV_ITEMS: NavItem[] = [
 // AppTopBar would have titled /control "Agents".
 export const NAV_ITEMS: NavItem[] = Object.values(NAV);
 
-// ─── Fleet workspace tabs ─────────────────────────────────────────────────────
-// These are four views of the same active project. The catalog stays the fleet
-// index; a project profile is the persistent context beside the three execution
-// surfaces. FleetSurfaceGuide preserves the project between every view.
-export const FLEET_SURFACES = [
-  { id: "profile", href: NAV.projects.href, label: "Profile" },
-  { id: "chat", href: NAV.loki.href, label: "Chat" },
-  { id: "control", href: NAV.control.href, label: NAV.control.label },
-  { id: "terminal", href: NAV.terminal.href, label: NAV.terminal.label },
-] as const;
-
 /**
  * The places named on the phone's chat screen, where the tab bar is hidden
  * (useImmersiveChat): in its menu and at the top of its chats panel. One list,

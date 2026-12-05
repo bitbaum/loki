@@ -185,12 +185,6 @@ async function auditProfile(page, viewport, expectedId) {
     sectionLinks: [
       ...document.querySelectorAll('nav[aria-label="Project profile sections"] a'),
     ].map((el) => (el.textContent || "").trim()),
-    workspaceLinks: [
-      ...document.querySelectorAll('nav[aria-label="Project workspace views"] a'),
-    ].map((el) => ({
-      label: (el.textContent || "").trim(),
-      href: el.getAttribute("href"),
-    })),
     sectionIds: ["overview", "context", "plan", "activity"].filter((id) =>
       document.getElementById(id),
     ),
@@ -210,53 +204,12 @@ async function auditProfile(page, viewport, expectedId) {
     `${viewport.tag}: profile has horizontal overflow`,
   );
   check(content.sectionIds.length === 4, `${viewport.tag}: profile is missing anchored sections`);
-  check(
-    content.workspaceLinks.length === 4,
-    `${viewport.tag}: workspace switcher does not have four views`,
-  );
   check(content.name.length > 0, `${viewport.tag}: project profile has no name`);
   return { ...layout, ...content };
 }
 
 function locationPath(page) {
   return new URL(page.url()).pathname;
-}
-
-async function verifyWorkspaceLinks(page, projectName, projectId) {
-  const nav = page.getByRole("navigation", { name: "Project workspace views" });
-
-  await nav.getByRole("link", { name: "Chat" }).click();
-  await page.waitForURL(
-    (url) => url.pathname === "/loki" && url.searchParams.get("project") === projectName,
-    { timeout: 30_000 },
-  );
-  await page.waitForTimeout(500);
-
-  await page
-    .getByRole("navigation", { name: "Project workspace views" })
-    .getByRole("link", { name: "Control" })
-    .click();
-  await page.waitForURL(
-    (url) => url.pathname === "/control" && url.searchParams.get("focus") === projectName,
-    { timeout: 30_000 },
-  );
-  await page.waitForTimeout(500);
-
-  await page
-    .getByRole("navigation", { name: "Project workspace views" })
-    .getByRole("link", { name: "Terminal" })
-    .click();
-  await page.waitForURL(
-    (url) => url.pathname === "/terminal" && url.searchParams.get("tab") === projectName,
-    { timeout: 30_000 },
-  );
-  await page.waitForTimeout(500);
-
-  await page
-    .getByRole("navigation", { name: "Project workspace views" })
-    .getByRole("link", { name: "Profile" })
-    .click();
-  await page.waitForURL((url) => url.pathname === `/projects/${projectId}`, { timeout: 30_000 });
 }
 
 const browser = await chromium.launch({
@@ -313,10 +266,6 @@ try {
 
     await page.goto(`${base}/projects?open=${projectId}`, { waitUntil: "load", timeout: 60_000 });
     await page.waitForURL((url) => url.pathname === `/projects/${projectId}`, { timeout: 30_000 });
-
-    if (viewport.tag === "mobile-390" || viewport.tag === "desktop") {
-      await verifyWorkspaceLinks(page, projectName, projectId);
-    }
 
     report.viewports.push({
       viewport: viewport.tag,
