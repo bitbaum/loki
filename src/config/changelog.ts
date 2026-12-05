@@ -29,15 +29,26 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.73",
+    tag: "fleet-runner-v0.8.73",
+    date: "2026-12-05T20:00:00Z",
+    highlights: [
+      "A session starts on the model it was asked for and under its own title, and a model change is applied at the session's next idle point. Nothing types a model command into a running session.",
+      "A session that ended can be resumed in its own work folder, and its conversation can still be read after its terminal is gone.",
+      "A full cloud builder parks the session that has been idle longest and starts the new work; it no longer asks you to close a session.",
+      "Each session reports when it last printed, what it is still running, and whether it is asking you something.",
+      "The builder never closes, by itself, a session that is waiting for or running a heavy step, or that has uncommitted or unpushed work in its own folder. It closes it later, once it is free and quiet.",
+    ],
+    breaking: [],
+    notes:
+      "On 5 December a session with unsaved work was closed while it waited its turn for a test run. A waiting session prints nothing, which looked idle. The builder now knows the difference.",
+  },
+  {
     version: "0.8.72",
     tag: "fleet-runner-v0.8.72",
     date: "2026-12-04T12:00:00Z",
     highlights: [
       "The builder can start a coding tool's own sign-in when the owner asks from Loki, and sends back only the sign-in link and code.",
-      "A session starts on the model it was asked for and under its own title, and a model change is applied at the session's next idle point. Nothing types a model command into a running session.",
-      "A session that ended can be resumed in its own work folder, and its conversation can still be read after its terminal is gone.",
-      "A full cloud builder parks the session that has been idle longest and starts the new work; it no longer asks you to close a session.",
-      "Each session reports when it last printed, what it is still running, and whether it is asking you something.",
     ],
     breaking: [],
     notes: "",
