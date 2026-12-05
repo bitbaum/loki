@@ -31,6 +31,7 @@ import { authFailureMessage, claudeReportedCapacityWall, detectAuthFailure } fro
 import { startRunProgress } from './run-progress'
 import { getAgentInstallCommand, listAgentRegistry, type AgentOption } from '@/lib/agent-registry'
 import { executor } from '@/lib/agent-execution'
+import { SESSION_KEEP_LINE } from '@/lib/session-keep'
 import { resolveRunnerWorkspaceDir } from '@/lib/agent-execution/box-workspace-path'
 import {
   readClaudeLiveSessions,

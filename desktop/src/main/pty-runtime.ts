@@ -623,7 +623,7 @@ export async function ensureAgentSlot(tab: string): Promise<string | null> {
         return {
           tab: open,
           lastActivityAt: h.lastActivityAt,
-          waiting: Boolean(detectSessionWaiting(agent?.id, peekPtyBuffer(open)?.slice(-6000))),
+          waiting: Boolean(detectSessionWaiting(agent, peekPtyBuffer(open)?.slice(-6000))),
           // At the heavy-step lock, or holding work nobody else has: never
           // parked (lib/session-keep).
           busy: Boolean(ptyKeepReason(open)),
