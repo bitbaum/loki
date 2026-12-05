@@ -28,9 +28,19 @@
  *  4. NO BOMBARDMENT, WHATEVER A SENDER'S BUG. At most 3 deliveries per source
  *     per hour and 12 per day across all sources; past that, notices go to the
  *     list only. A sender with a loop costs the owner nothing.
+ *     TWO KINDS ARE NOT NOISE (2026-12-04, a client's report was the 13th
+ *     message of the day and was swallowed, after ten "someone signed in"
+ *     notices had used the cap): a DECISION notice (a person is waiting for
+ *     the owner's yes) is outside both caps and counts toward neither, with
+ *     its own safety cap of DECISION_PER_DAY; a SIGN-IN notice from the box
+ *     counts toward nothing and a burst of them within SIGNIN_BURST_MS is one
+ *     message. A decision that cannot go out now (quiet night, safety cap) is
+ *     HELD AND RETRIED, never dropped (lib/notify/retry-held.ts).
  *  5. QUIET NIGHTS. Only `urgency: "now"` makes a sound, and between 22:00
  *     and 07:00 (owner's time zone) nothing does — a "now" notice still
- *     arrives, silently, and the morning plan leads with it.
+ *     arrives, silently, and the morning plan leads with it. A decision notice
+ *     waits for 07:00 instead (it can wait; a night ping for it cannot be
+ *     undone) and shows on Home meanwhile.
  */
 
 import type { NotifyCategory } from "@/config/notify-categories";
@@ -75,7 +85,18 @@ export type NoticeRequest = {
    * not show the same thing twice.
    */
   listed?: boolean;
+  /**
+   * "decision": a person is waiting for the owner's yes (a client's or
+   * visitor's report, a build that is ready or failed) — outside the caps,
+   * held and retried rather than dropped.
+   * "signin": the box saw a sign-in — counts toward no cap, bursts collapse.
+   */
+  class?: NoticeClass;
+  /** For a decision notice: the site_feedback row it is about (the retry reads it). */
+  feedbackId?: string;
 };
+
+export type NoticeClass = "decision" | "signin";
 
 /** The kind of a notice: its own, else by who sent it. */
 export function categoryOf(n: Pick<NoticeRequest, "category" | "source">): NotifyCategory {
@@ -91,6 +112,10 @@ export const MAX_TITLE = 140;
 export const MAX_BODY = 600;
 export const PER_SOURCE_PER_HOUR = 3;
 export const PER_DAY = 12;
+/** Decision notices have no share of the 12, but a loop cannot run away either. */
+export const DECISION_PER_DAY = 30;
+/** Sign-ins from the box within this window are one message ("4 sign-ins"). */
+export const SIGNIN_BURST_MS = 10 * 60_000;
 export const BASE_REMINDER_MS = 30 * 60_000;
 export const MAX_REMINDER_MS = 24 * 60 * 60_000;
 export const QUIET_FROM_HOUR = 22;
@@ -179,13 +204,19 @@ export type DeliveryHistory = {
   lastForKey: { at: number; count: number } | null;
   /** Deliveries from this source in the last hour. */
   sourceLastHour: number;
-  /** Deliveries from every source in the last 24 hours. */
+  /** Deliveries from every source in the last 24 hours (decisions and sign-ins not counted). */
   lastDay: number;
+  /** Decision notices delivered in the last 24 hours. */
+  decisionsLastDay?: number;
 };
 
 export type Decision =
   | { deliver: true; ring: boolean }
-  | { deliver: false; reason: "held-reminder" | "source-cap" | "daily-cap"; retryAfterMs?: number };
+  | {
+      deliver: false;
+      reason: "held-reminder" | "source-cap" | "daily-cap" | "quiet-hours" | "burst";
+      retryAfterMs?: number;
+    };
 
 /** Wait before the next reminder about the same key: 30 min, ×4 each time, capped at a day. */
 export function reminderWaitMs(deliveredCount: number): number {
@@ -203,6 +234,16 @@ export function ownerHour(now: number, timeZone = OWNER_TIME_ZONE): number {
   return Number(h) % 24;
 }
 
+/** Milliseconds from `now` until the quiet night ends (07:00 in the owner's zone); 0 outside it. */
+export function msUntilQuietEnds(now: number, timeZone = OWNER_TIME_ZONE): number {
+  if (!isQuietHour(now, timeZone)) return 0;
+  // Step in minutes: robust across DST without date arithmetic in a zone.
+  for (let m = 1; m <= 12 * 60; m += 1) {
+    if (!isQuietHour(now + m * 60_000, timeZone)) return m * 60_000;
+  }
+  return 12 * 60 * 60_000;
+}
+
 export function isQuietHour(now: number, timeZone = OWNER_TIME_ZONE): boolean {
   const h = ownerHour(now, timeZone);
   return h >= QUIET_FROM_HOUR || h < QUIET_UNTIL_HOUR;
@@ -215,6 +256,32 @@ export function decideDelivery(
   now: number,
 ): Decision {
   if (history.lastForKey && notice.once) return { deliver: false, reason: "held-reminder" };
+  if (notice.class === "signin" && history.lastForKey) {
+    // A burst is one message, not a reminder ladder: after the window the next
+    // sign-in is news again.
+    const age = now - history.lastForKey.at;
+    if (age < SIGNIN_BURST_MS) {
+      return { deliver: false, reason: "burst", retryAfterMs: SIGNIN_BURST_MS - age };
+    }
+    return { deliver: true, ring: notice.urgency === "now" && !isQuietHour(now) };
+  }
+  if (notice.class === "decision") {
+    // Outside the 12 and the hourly share; only the safety cap and the night apply.
+    if (isQuietHour(now)) {
+      return { deliver: false, reason: "quiet-hours", retryAfterMs: msUntilQuietEnds(now) };
+    }
+    if ((history.decisionsLastDay ?? 0) >= DECISION_PER_DAY) {
+      return { deliver: false, reason: "daily-cap", retryAfterMs: 60 * 60_000 };
+    }
+    // A key already delivered is a reminder only when asked for again; a new
+    // report has a new key and always passes.
+    if (history.lastForKey) {
+      const wait = reminderWaitMs(history.lastForKey.count);
+      const age = now - history.lastForKey.at;
+      if (age < wait) return { deliver: false, reason: "held-reminder", retryAfterMs: wait - age };
+    }
+    return { deliver: true, ring: notice.urgency === "now" };
+  }
   if (history.lastForKey) {
     const wait = reminderWaitMs(history.lastForKey.count);
     const age = now - history.lastForKey.at;

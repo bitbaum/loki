@@ -29,6 +29,16 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.72",
+    tag: "fleet-runner-v0.8.72",
+    date: "2026-12-04T12:00:00Z",
+    highlights: [
+      "The builder can start a coding tool's own sign-in when the owner asks from Loki, and sends back only the sign-in link and code.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.71",
     tag: "fleet-runner-v0.8.71",
     date: "2026-11-12T10:00:00Z",

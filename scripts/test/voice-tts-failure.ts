@@ -8,6 +8,7 @@ import {
   GROQ_VOICE_TERMS_URL,
   classifyTtsFailure,
   readTtsFailure,
+  studioNoticeShown,
   studioVoiceOffSentence,
   ttsFailure,
 } from "../../src/lib/voice/tts-failure";
@@ -94,6 +95,21 @@ check(() => {
     "Studio voices are off: Groq needs its voice terms accepted once before it will speak. Until then Loki reads with your phone's voice, so every voice sounds the same.",
   );
   assert.match(studioVoiceOffSentence(ttsFailure("no-key")), /^Studio voices are off: this server/);
+});
+
+// The notice is Groq's admin steps: only the admin sees it, and not again once
+// they closed it for that reason.
+check(() => {
+  const terms = ttsFailure("terms");
+  assert.equal(studioNoticeShown(true, terms, []), true);
+  assert.equal(studioNoticeShown(false, terms, []), false, "not for anyone but the admin");
+  assert.equal(studioNoticeShown(true, terms, ["terms"]), false, "dismissed for good");
+  assert.equal(
+    studioNoticeShown(true, ttsFailure("limit"), ["terms"]),
+    true,
+    "a new cause is news",
+  );
+  assert.equal(studioNoticeShown(true, null, []), false);
 });
 
 console.log(`voice-tts-failure: ${n} checks ok`);

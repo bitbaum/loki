@@ -326,4 +326,44 @@ assert.match(main, /changes\.start\(\)/, "asked for on arrival");
   );
 }
 
+// ---- "N changes need you" counts only what a person asked for ----
+// Watch's own notes (they carry the notice key they were found under), AI
+// review rows and the synthesizer's are Loki's observations: listed, never
+// counted — not unstarted, not saved as a review note, not failed.
+{
+  const asked = { source: "owner", noticeKey: null };
+  const watcher = { source: "owner", noticeKey: "page:/pricing:overlap" };
+  const aiReview = { source: "ai_review", noticeKey: null };
+  const synth = { source: "synthesizer", noticeKey: null };
+  const phases = [
+    FEEDBACK_WORK_PHASE.NOT_STARTED,
+    FEEDBACK_WORK_PHASE.STUCK,
+    FEEDBACK_WORK_PHASE.FAILED,
+  ];
+  for (const p of phases) {
+    assert.equal(ownerStatusFor(view(p), false, asked).needsYou, true, `asked, ${p}`);
+    for (const o of [watcher, aiReview, synth])
+      assert.equal(
+        ownerStatusFor(view(p), false, o).needsYou,
+        false,
+        `${o.source}/${o.noticeKey}, ${p}`,
+      );
+  }
+  assert.equal(ownerStatusFor(view(FEEDBACK_WORK_PHASE.NOT_STARTED), true, asked).needsYou, true);
+  const note = ownerStatusFor(view(FEEDBACK_WORK_PHASE.NOT_STARTED), true, watcher);
+  assert.equal(note.label, SAVED_NOTE_LABEL, "still a saved note in the list");
+  assert.equal(note.needsYou, false, "but not one that needs the owner");
+  const failedOwn = ownerStatusFor(view(FEEDBACK_WORK_PHASE.FAILED), false, aiReview);
+  assert.notEqual(failedOwn.label, "Needs you");
+  assert.equal(ownerTap(failedOwn, true).to, "run", "it can still be watched, not nagged about");
+  // No origin given: the owner's own, as before.
+  assert.equal(ownerStatusFor(view(FEEDBACK_WORK_PHASE.NOT_STARTED)).needsYou, true);
+  // The route hands the same origin to the one rule the list and count share.
+  const route = readFileSync("src/app/api/widget/owner/changes/route.ts", "utf8");
+  assert.match(
+    route,
+    /ownerStatusFor\(item\.work, item\.requiresReview, \{\s*source: item\.source,\s*noticeKey: item\.noticeKey/,
+  );
+}
+
 console.log("widget-changes: ok");

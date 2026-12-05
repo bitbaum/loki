@@ -25,6 +25,7 @@
  */
 import { CHAT_SVG, h, PENCIL_SVG, spiralMark } from "./dom";
 import {
+  dragRange,
   dragTop,
   readDragPosition,
   readMinimized,
@@ -34,6 +35,7 @@ import {
   writeMinimized,
   writeVisitorPlacement,
   type DragPosition,
+  type DragRange,
 } from "./visitor-placement";
 import {
   chooseSlot,
@@ -299,6 +301,34 @@ export function createLauncher(opts: {
       pressTimer = 0;
     }
   };
+  // ---- where a drag may go: clear of bars and safe areas ----
+  // The round button was draggable onto the page's own tab bar (and under a
+  // notch or home indicator) and stayed there, covering the controls under it.
+  // A bar is any `data-fc-avoid` element that spans most of the width — the
+  // host's way of saying "never cover this" — and the safe areas are read off
+  // the device with env(); both are measured on each drag and placement, so a
+  // keyboard or rotation changes nothing stale.
+  const inset = h("div");
+  inset.style.cssText =
+    "position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;" +
+    "padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)";
+  root.appendChild(inset);
+  const dragBand = (height: number): DragRange => {
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const bars = Array.from(document.querySelectorAll("[data-fc-avoid]"))
+      .filter((el) => !host.contains(el))
+      .map((el) => el.getBoundingClientRect())
+      .filter(
+        (r) => r.width >= vw * 0.6 && r.bottom > 0 && r.top < window.innerHeight && r.height > 0,
+      )
+      .map((r) => ({ top: r.top, bottom: r.bottom }));
+    const style = getComputedStyle(inset);
+    return dragRange(window.innerHeight, height, bars, {
+      top: parseFloat(style.paddingTop) || 0,
+      bottom: parseFloat(style.paddingBottom) || 0,
+    });
+  };
+
   // ---- drag: press, move past a small threshold, let go → snap to an edge ----
   //
   // Pointer events cover mouse, pen and touch in one path. Under the
@@ -340,7 +370,8 @@ export function createLauncher(opts: {
     const w = fab.offsetWidth;
     const hgt = fab.offsetHeight;
     const left = Math.min(window.innerWidth - w, Math.max(0, e.clientX - drag.dx));
-    const top = Math.min(window.innerHeight - hgt, Math.max(0, e.clientY - drag.dy));
+    const band = dragBand(hgt);
+    const top = Math.min(band.maxTop, Math.max(band.minTop, e.clientY - drag.dy));
     fab.style.right = fab.style.bottom = "auto";
     fab.style.left = `${left}px`;
     fab.style.top = `${top}px`;
@@ -360,6 +391,7 @@ export function createLauncher(opts: {
     dragged = snapToEdge(
       { left: r.left, top: r.top, width: r.width, height: r.height },
       { width: window.innerWidth, height: window.innerHeight },
+      dragBand(r.height),
     );
     writeDragPosition(token, dragged);
     fab.classList.remove("dragging");
@@ -431,7 +463,7 @@ export function createLauncher(opts: {
     setTab(false);
     const w = fab.offsetWidth;
     const hgt = fab.offsetHeight;
-    const top = dragTop(pos, hgt, window.innerHeight);
+    const top = dragTop(pos, hgt, window.innerHeight, dragBand(hgt));
     const left = pos.side === "left" ? SNAP_MARGIN : window.innerWidth - w - SNAP_MARGIN;
     fab.style.right = fab.style.bottom = "auto";
     fab.style.left = `${left}px`;
@@ -519,7 +551,9 @@ export function createLauncher(opts: {
       placeTab(
         tabSide,
         scanner,
-        dragged ? dragTop(dragged, fab.offsetHeight, window.innerHeight) : undefined,
+        dragged
+          ? dragTop(dragged, fab.offsetHeight, window.innerHeight, dragBand(fab.offsetHeight))
+          : undefined,
       );
       return;
     }

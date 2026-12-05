@@ -29,6 +29,16 @@ export const INTRUSION = [
   /SENSITIVE FILE.*(authorized_keys|sudoers|\/shadow|pam\.d|ld\.so\.preload)/,
 ];
 
+/**
+ * A plain sign-in ("🔑 SSH LOGIN …", most often an agent on the box): worth
+ * one message, never ten. A PASSWORD login is a different alarm and stays its
+ * own notice.
+ */
+export function isSignIn(text: string): boolean {
+  const t = text.trim();
+  return /SSH LOGIN/.test(t) && !/SSH PASSWORD LOGIN/.test(t);
+}
+
 export function isIntrusion(text: string): boolean {
   return INTRUSION.some((re) => re.test(text.trim()));
 }
@@ -66,6 +76,18 @@ export function boxNotice(text: string, appUrl: string): NoticeRequest {
   const [head, ...rest] = t.split(": ");
   const title = (rest.length ? head : t).slice(0, 140);
   const body = rest.length ? rest.join(": ").slice(0, 600) : undefined;
+  if (isSignIn(t)) {
+    // Bursts collapse: one key, counted toward no cap (lib/notify/policy.ts).
+    return {
+      source: "box",
+      title: (intrusionTitle(t) ?? `${BOX_NAME}: ${title}`).slice(0, 140),
+      body: intrusionBody(t).slice(0, 600),
+      actions: [{ label: "See what happened", url: `${appUrl}/today` }],
+      urgency: "now",
+      key: "box:signin",
+      class: "signin",
+    };
+  }
   if (isIntrusion(t)) {
     // Keyed on the whole line: a second login from another address, or a
     // second suspicious process, is a new sign, not a reminder of the first.

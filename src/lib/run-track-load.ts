@@ -35,16 +35,11 @@ import { FIX_SHIP_STATE, type FixShipping } from "@/lib/feedback/fix-shipping";
 import { buildTerminalRunView, type TerminalRunView } from "@/lib/terminal-run-view";
 import { humanizeRunFailure } from "@/lib/project-watch";
 import { buildRunTrack, type RunTrack } from "@/lib/run-track";
-import { builderHoldsNewWork, isHeartbeatFresh } from "@/lib/builder-presence";
+import { builderHoldsNewWork } from "@/lib/builder-presence";
+import { runnerTabsFor } from "@/lib/runner-tabs";
 import { BUILDER_UPDATING_SENTENCE } from "@/lib/runner-update-hold";
-import { getRuntimeSnapshot, getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
-import { isRuntimeAvailable } from "@/lib/runtime";
-import {
-  AGENT_GONE_REASON,
-  reconcileRunStatus,
-  runAgentAlive,
-  type RunnerTabs,
-} from "@/lib/run-status";
+import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
+import { AGENT_GONE_REASON, reconcileRunStatus, runAgentAlive } from "@/lib/run-status";
 import { isProjectBusy } from "@/db/queries/orchestration-runs";
 import { queuedBehindLabel, queuedBehindSentence } from "@/lib/dispatch-status";
 import { findQueueBlockers } from "@/db/queries/pending-commands";
@@ -361,41 +356,6 @@ export async function loadRunTrack(
     provider,
     error,
     failed,
-  };
-}
-
-/**
- * What the runner that has this run says it is running. The run's builder's
- * own row when known, otherwise every fresh row together (the oldest report
- * decides how recent the answer is). In-process (a dev box), the PTYs here.
- */
-async function runnerTabsFor(
-  userId: string,
-  tab: string,
-  channel: string | null,
-  now: number,
-): Promise<{ runner: RunnerTabs | null; fresh: boolean }> {
-  if (isRuntimeAvailable()) {
-    // Loaded here only: the PTY module is native, and every reader of this
-    // loader (the session list, the API routes, their tests) would load it.
-    const { listOwnedTabs } = await import("@/lib/agent-execution/owned");
-    return {
-      runner: { openTabs: listOwnedTabs(userId, [tab]), observedAt: new Date(now) },
-      fresh: true,
-    };
-  }
-  const rows = await getRuntimeSnapshots(userId).catch(() => []);
-  const fresh = rows.filter(
-    (r) => isHeartbeatFresh(r.observedAt, now) && (!channel || r.channel === channel),
-  );
-  if (!fresh.length) return { runner: null, fresh: false };
-  const oldest = fresh.reduce(
-    (min, r) => (r.observedAt! < min ? r.observedAt! : min),
-    fresh[0].observedAt!,
-  );
-  return {
-    runner: { openTabs: fresh.flatMap((r) => r.openTabs ?? []), observedAt: oldest },
-    fresh: true,
   };
 }
 

@@ -3,6 +3,11 @@ import { ROLE_LABELS } from "@/lib/project-capabilities";
 import type { ProjectRole } from "@/db/schema/project-memberships";
 import { ROUTES } from "@/config/auth";
 import { APP_NAME, APP_TAGLINE, LOCAL_DEV_URL } from "@/config/brand";
+import {
+  BUILD_REQUEST_COPY,
+  buildRequestBody,
+  type BuildRequestStatus,
+} from "@/config/build-requests";
 import { EMAIL_THEME, mailSubject } from "@/config/comms";
 import { escapeHtml, escapeHtmlWithBreaks } from "@/lib/escape-html";
 
@@ -268,32 +273,27 @@ Open it with the private link from the first mail we sent you. Lost that link? $
  * website are user-authored or operator-authored text, so both are escaped.
  */
 export function buildRequestTemplate(input: {
-  status: "building" | "declined";
+  status: Exclude<BuildRequestStatus, "waiting">;
   website: string;
   pageUrl: string;
   previewUrl?: string | null;
   accessCode?: string | null;
+  /** The operator's reason when declined; why it failed when failed. */
   note?: string | null;
 }) {
+  const copy = BUILD_REQUEST_COPY[input.status];
   const subject = mailSubject("build_request", input.status);
-  const site = escapeHtml(input.website);
+  const heading = copy.mail!.heading(input.website);
+  const said = buildRequestBody(input.status, !!input.accessCode);
   const note = input.note?.trim();
-  const body =
-    input.status === "building"
-      ? `
-    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">Your new version of ${site} is being built</h2>
-    ${p("A person read your request and started it. Loki's agents are building it now; it is ready in a few minutes. Your live site is not touched.")}
-    ${input.previewUrl ? p(`Open it at <a href="${escapeHtml(input.previewUrl)}" style="color:${EMAIL_THEME.ink};">${escapeHtml(input.previewUrl)}</a>${input.accessCode ? ` with the code <strong>${escapeHtml(input.accessCode)}</strong>` : ""}.`) : ""}
-    ${small(`Everything about it, as it happens: <a href="${input.pageUrl}" style="color:${EMAIL_THEME.muted};">your request</a>.`)}`
-      : `
-    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">About your request for ${site}</h2>
-    ${p("A person read it and did not start a build this time.")}
+  const opens = input.status === "ready" && input.previewUrl;
+  const body = `
+    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">${escapeHtml(heading)}</h2>
+    ${p(escapeHtml(said))}
     ${note ? p(escapeHtmlWithBreaks(note)) : ""}
+    ${opens ? p(`Open it at <a href="${escapeHtml(input.previewUrl!)}" style="color:${EMAIL_THEME.ink};">${escapeHtml(input.previewUrl!)}</a>${input.accessCode ? ` with the code <strong>${escapeHtml(input.accessCode)}</strong>` : ""}.`) : ""}
     ${small(`Your request: <a href="${input.pageUrl}" style="color:${EMAIL_THEME.muted};">${input.pageUrl}</a>`)}`;
-  const text =
-    input.status === "building"
-      ? `Your new version of ${input.website} is being built. It is ready in a few minutes; your live site is not touched.${input.previewUrl ? `\n\nOpen it: ${input.previewUrl}${input.accessCode ? ` (code: ${input.accessCode})` : ""}` : ""}\n\nYour request: ${input.pageUrl}`
-      : `About your request for ${input.website}: a person read it and did not start a build this time.${note ? `\n\n${note}` : ""}\n\nYour request: ${input.pageUrl}`;
+  const text = `${heading}. ${said}${note ? `\n\n${note}` : ""}${opens ? `\n\nOpen it: ${input.previewUrl}${input.accessCode ? ` (code: ${input.accessCode})` : ""}` : ""}\n\nYour request: ${input.pageUrl}`;
   return { subject, html: emailShell(body), text };
 }
 
@@ -338,6 +338,66 @@ export function projectInviteTemplate(input: {
     ${p(`The link works for this email address only, and expires in ${input.expiresDays} days.`)}
   `);
   const text = `${who} invited you to ${input.projectName} on ${APP_NAME}, so you can ${can}.\n\nAccept: ${input.inviteUrl}\n\nYou sign in with your OrangeCat account (create one on the way if needed). The link works for this email address only and expires in ${input.expiresDays} days.`;
+  return { subject, html, text };
+}
+
+/** A status mail to the person who sent a report, in their language (config/feedback-status.ts). */
+export function feedbackStatusTemplate(input: {
+  subject: string;
+  heading: string;
+  body: string;
+  reason?: string | null;
+  reasonLabel: string;
+  excerpt: string;
+  openLabel: string;
+  openUrl: string;
+  deleteLabel: string;
+  deleteUrl: string;
+}) {
+  const html = emailShell(`
+    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">${escapeHtml(input.heading)}</h2>
+    ${p(escapeHtml(input.body))}
+    ${input.reason ? p(`${escapeHtml(input.reasonLabel)}: ${escapeHtml(input.reason)}`) : ""}
+    ${p(`“${escapeHtml(input.excerpt)}”`)}
+    ${btn(escapeHtml(input.openUrl), escapeHtml(input.openLabel))}
+    ${small(`<a href="${escapeHtml(input.deleteUrl)}" style="color:${EMAIL_THEME.muted};">${escapeHtml(input.deleteLabel)}</a>`)}
+  `);
+  const text = [
+    input.heading,
+    input.body,
+    input.reason ? `${input.reasonLabel}: ${input.reason}` : "",
+    `“${input.excerpt}”`,
+    `${input.openLabel}: ${input.openUrl}`,
+    `${input.deleteLabel}: ${input.deleteUrl}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject: input.subject, html, text };
+}
+
+/**
+ * A decision notice by mail — the third channel when push has no device and
+ * Telegram is held or unlinked (lib/notify/decision.ts). The same signed
+ * buttons as the Telegram card, as links; nothing else to sign in to.
+ */
+export function decisionMailTemplate(input: {
+  subject: string;
+  lines: string[];
+  buttons: { label: string; url: string }[];
+}) {
+  const subject = input.subject;
+  const buttons = input.buttons
+    .map(
+      (b, i) =>
+        `<a href="${escapeHtml(b.url)}" style="display:inline-block;margin:0 8px 8px 0;padding:10px 16px;border-radius:8px;background:${i === 0 ? EMAIL_THEME.button : "transparent"};color:${i === 0 ? EMAIL_THEME.buttonInk : EMAIL_THEME.ink};border:1px solid ${EMAIL_THEME.ink};font-size:14px;font-weight:600;text-decoration:none;">${escapeHtmlWithBreaks(b.label)}</a>`,
+    )
+    .join("");
+  const html = emailShell(`
+    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">${escapeHtmlWithBreaks(subject)}</h2>
+    ${input.lines.map((l) => p(escapeHtmlWithBreaks(l))).join("")}
+    <div style="margin:20px 0 0 0;">${buttons}</div>
+  `);
+  const text = `${input.lines.join("\n\n")}\n\n${input.buttons.map((b) => `${b.label}: ${b.url}`).join("\n")}`;
   return { subject, html, text };
 }
 

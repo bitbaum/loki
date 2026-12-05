@@ -10,7 +10,12 @@
  */
 import { readFileSync } from "fs";
 import { join } from "path";
-import { closeChannelFor, oneOffTabToClose } from "@/lib/orchestration/one-off-close";
+import {
+  ONE_OFF_IDLE_TIMEOUT_MS,
+  closeChannelFor,
+  closesWithRun,
+  oneOffTabToClose,
+} from "@/lib/orchestration/one-off-close";
 
 let failures = 0;
 function check(name: string, fn: () => void) {
@@ -120,6 +125,15 @@ check("a refused fresh session says the real reason", () => {
     "the lane limit is assumed, not read",
   );
   assert(/could not set up a fresh session for \$\{name\} just now/.test(src), "no other reason");
+});
+
+check("a successful one-off stays open idle; failed ones close with the run", () => {
+  assert(!closesWithRun("success"), "a successful one-off closed with its run");
+  for (const o of ["error", "partial", "timeout", "hang", "user_abort", "unconfirmed", null])
+    assert(closesWithRun(o), `${String(o)} stayed open`);
+  assert(ONE_OFF_IDLE_TIMEOUT_MS === 30 * 60 * 1000, "idle timeout is not 30 min");
+  const src = read("src/app/api/crons/reap-stale-runs/route.ts");
+  assert(/sweepIdleOneOffs\(\)/.test(src), "the idle sweep is not on the reaper");
 });
 
 if (failures) {

@@ -43,6 +43,9 @@ import { KitPlanPreview } from "./KitPlanPreview";
 import { ProjectPlannedKits } from "./ProjectPlannedKits";
 import { answer, cleanDescription, plainWords, projectTitle } from "@/lib/project-display";
 import { formatBtc } from "@/lib/format";
+import { SitePublishPanel } from "./SitePublishPanel";
+import { previewUrl as sitePreviewUrl } from "@/lib/sites/kinds";
+import { sitesBaseDomain } from "@/lib/site-cd";
 
 export function ProjectWorkspaceView({
   dossier,
@@ -326,6 +329,15 @@ export function ProjectWorkspaceView({
                     setupNeeded={showKickoff}
                     hasNextStep={Boolean(nextStep)}
                   />
+                  {/* A site that is a row: what is public, Publish, Undo. Owner only —
+                      the /api/sites routes refuse anyone else anyway. */}
+                  {dossier.dataSite && !dossier.readonly && (
+                    <SitePublishPanel
+                      site={dossier.dataSite}
+                      previewUrl={sitePreviewUrl(dossier.dataSite.id)}
+                      publicUrl={`https://${dossier.dataSite.slug}.${sitesBaseDomain()}`}
+                    />
+                  )}
                   {/* While it builds, "Building now · View progress" already
                       answers what happens next; a second answer under it
                       is the same question twice. */}

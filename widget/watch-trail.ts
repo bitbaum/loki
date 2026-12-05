@@ -75,17 +75,22 @@ export function describeControl(c: {
   label?: string | null;
   text?: string | null;
   placeholder?: string | null;
-}): string {
+}): string | null {
   const tag = c.tag.toLowerCase();
-  const kind =
+  const control =
     c.role === "button" || tag === "button"
       ? "button"
       : tag === "a"
         ? "link"
         : tag === "input" || tag === "textarea" || tag === "select"
           ? `${c.type && tag === "input" ? `${c.type} ` : ""}field`
-          : tag;
+          : null;
   const name = (c.label || c.text || c.placeholder || "").replace(/\s+/g, " ").trim();
+  // A press names what was pressed — its label, or at least what kind of
+  // control it was. A bare element with neither ("You pressed div") says
+  // nothing the owner can use: it is dropped, not logged.
+  if (!control && !name) return null;
+  const kind = control ?? tag;
   return name ? `${kind} “${name.slice(0, TEXT_MAX)}”` : kind;
 }
 

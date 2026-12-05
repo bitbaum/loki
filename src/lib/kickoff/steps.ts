@@ -55,6 +55,7 @@ import { recordKitPlan } from "@/lib/kit-plan/record";
 import { renderKickoffKitBlocks } from "@/lib/kit-plan/prompt";
 import { projectIsClientWork } from "@/lib/register/portfolio";
 import { readAppsConf } from "@/lib/register/apps-conf";
+import { tellOwnerQueuedForLoki } from "@/lib/kickoff/queued-for-loki";
 
 /**
  * The project setup steps, callable without an HTTP request.
@@ -527,15 +528,20 @@ export async function registerCdStep(
     return json({ ok: false, error: "Unexpected register result" }, 500);
   }
 
+  // The register command and its gate reason are the operator's. Anyone else
+  // is told, in plain words, that Loki puts the site online.
   return json({
     ok: true,
     registered: result.registered,
     liveUrl: result.liveUrl,
     predictedLiveUrl: result.plan.liveUrl,
     slug: result.plan.slug,
-    command: result.command,
-    reason: result.reason,
-    gate: result.gate,
+    ...(fleet
+      ? { command: result.command, reason: result.reason }
+      : result.registered
+        ? {}
+        : { reason: "Loki puts the site online once the build is done." }),
+    gate: fleet ? result.gate : undefined,
     deployYmlSeeded: result.deployYmlSeeded,
     alreadyLive: false,
     deploymentStatus: result.deploymentStatus,
@@ -628,6 +634,16 @@ export async function dispatchStep(
     },
     owner,
   );
+  const refusal = result.body.code;
+  if (
+    input.kind === "kickoff" &&
+    (refusal === "builder-required" || refusal === "cloud-builder-private")
+  ) {
+    // A new account with no builder of its own: not a failure, not "install
+    // something". Saved, and put at the top of the owner's alerts.
+    await tellOwnerQueuedForLoki(access.ownerUserId, id, dossier.detail.project.name);
+    return json({ ok: true, queuedForLoki: true, code: "queued-for-loki" });
+  }
   const runId = typeof result.body.runId === "string" ? result.body.runId : null;
   if (runId && rerouted) {
     await mergeRunPayload(runId, {

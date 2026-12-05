@@ -14,6 +14,7 @@ import {
   sessionHref,
   waitingLine,
 } from "@/components/control/control-now";
+import { humanStep } from "@/lib/execution-status";
 import type { ProjectOperationsSnapshot } from "@/components/control/control-presenter";
 import type { ProjectState } from "@/lib/control-types";
 
@@ -93,6 +94,34 @@ const stale = snap("a", "working", {
 ok(
   buildNowJobs([stale], NOW)[0]?.status === "Working on it",
   "a step from 30 minutes ago is not 'now'",
+);
+
+// 2026-12-04: "Being built" showed a bash loop. A raw tool call is never a status.
+for (const raw of [
+  "for i in $(seq 1 50); do sleep 10; done",
+  "pnpm run verify 2>&1 | tail -40",
+  "cat /home/ubuntu/dev/loki/src/app/page.tsx",
+  "Bash: git status --short",
+  "5s hung or idle",
+  "src/lib/notify/policy.ts",
+]) {
+  const raw1 = snap("raw", "working", {
+    latestOrchestrationRun: run({ lastProgressAt: ago(1), lastStep: { text: raw, at: ago(1) } }),
+  });
+  ok(
+    buildNowJobs([raw1], NOW)[0]?.status === "Working on it",
+    `"${raw.slice(0, 24)}…" is not shown`,
+  );
+  const noProgress = snap("raw2", "working", {
+    latestOrchestrationRun: run({ lastStep: { text: raw, at: ago(1) } }),
+  });
+  const st = buildNowJobs([noProgress], NOW)[0]?.status ?? "Starting";
+  ok(!/seq|sleep|pnpm|\/home|git |hung|policy\.ts/.test(st), `nor on a row still starting: ${st}`);
+}
+ok(humanStep("Editing Header.tsx") === "Editing Header.tsx", "a sentence stays");
+ok(
+  humanStep("Checking the page in a browser") === "Checking the page in a browser",
+  "so does a plain step",
 );
 
 // Waiting on you leads, and says so.

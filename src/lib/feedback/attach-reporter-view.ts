@@ -24,6 +24,9 @@ import { deriveFeedbackWork, FEEDBACK_WORK_PHASE } from "@/lib/feedback/work-pha
 import { livePageHref } from "@/lib/feedback/fix-shipping";
 import { reporterStatusFor, type ReporterStatus } from "@/lib/feedback/reporter-view";
 import { createTourToken, tourSiteUrl } from "@/lib/feedback/tour-token";
+import { detectLang, type FeedbackLang, type FeedbackStage } from "@/config/feedback-status";
+import { parseDeclined, type DeclineReason } from "@/lib/feedback/decision-link";
+import { senderStage } from "@/lib/feedback/sender-stage";
 import type { ReporterFeedbackListItem } from "@/db/queries/site-feedback";
 
 export type ReporterFeedbackRow = {
@@ -38,6 +41,12 @@ export type ReporterFeedbackRow = {
   suggestion: string;
   createdAt: Date;
   status: ReporterStatus;
+  /** Where it stands, in the shared stages (config/feedback-status.ts). */
+  stage: FeedbackStage;
+  /** The sender's language, read from their own note. */
+  lang: FeedbackLang;
+  /** The reason chip the owner tapped when declining, if any. */
+  declineReason: DeclineReason | null;
 };
 
 /**
@@ -71,6 +80,13 @@ export async function attachReporterView(
       projectName: item.projectName,
       suggestion: item.suggestion,
       createdAt: item.createdAt,
+      stage: senderStage({
+        phase: work.phase,
+        shipState: work.ship?.state ?? null,
+        archiveReason: item.archiveReason ?? null,
+      }),
+      lang: detectLang(item.suggestion),
+      declineReason: parseDeclined(item.archiveReason ?? null).reason,
       status: reporterStatusFor(work, {
         liveHref,
         tourHref,

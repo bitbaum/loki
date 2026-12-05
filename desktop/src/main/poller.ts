@@ -921,6 +921,24 @@ async function handleCommand(
         ok = true
         break
       }
+      case 'provider_login': {
+        // Sign-in panel: spawn the CLI's own login, answer with ONLY the user
+        // code and approval link. The CLI keeps waiting for approval on its
+        // own; the credential it writes shows as signed in on the next heartbeat.
+        const { startProviderLogin } = await import('@/lib/agents/provider-login-run')
+        const started = await startProviderLogin(validation.command.payload.provider)
+        await ackCommand(
+          base,
+          token,
+          command,
+          started.ok
+            ? { ok: true, text: JSON.stringify({ code: started.code, url: started.url }) }
+            : { ok: false, error: started.error },
+        )
+        console.log(`[poller] handled ${command.type} command ${command.id}`)
+        updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
+        return
+      }
       case 'peek_tab': {
         const { tab } = validation.command.payload
         // Owned PTY → its in-memory buffer (non-blocking). No PTY, no screen:

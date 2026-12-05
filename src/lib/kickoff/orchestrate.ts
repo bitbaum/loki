@@ -9,13 +9,15 @@
  */
 import type { KickoffStepId } from "@/lib/project-kickoff";
 import type { ProvisionTemplateId } from "@/config/project-templates";
+import { EXECUTION_STATUS } from "@/lib/execution-status";
 import type { SiteDeployment } from "@/hooks/use-site-deployment";
 
 export type KickoffStepState = "pending" | "running" | "done" | "failed";
 export type KickoffStepRun = { id: KickoffStepId; state: KickoffStepState; note?: string };
 
 /** Where the agent ended up, so every surface sends people to the right page. */
-export type KickoffDispatchOutcome = "running" | "queued-offline" | "not-sent" | "failed";
+export type KickoffDispatchOutcome =
+  "running" | "queued-offline" | "queued-for-loki" | "not-sent" | "failed";
 
 export type KickoffRunState = {
   projectId: string;
@@ -202,9 +204,10 @@ export async function runKickoffPlan(
       }
       set({ ...run, deployment: cd });
       if (cd.registered && cd.liveUrl) return `${repoName} · live ${cd.liveUrl}`;
+      // The server only sends a reason/command to the owner; whatever arrives
+      // is already in the viewer's words.
       const why = cd.reason?.trim();
-      const cmd = cd.command?.trim();
-      if (why || cmd) return `${repoName} · ${why && cmd ? `${why} — ${cmd}` : why || cmd}`;
+      if (why) return `${repoName} · ${why}`;
       if (cd.predictedLiveUrl) return `${repoName} · site will be ${cd.predictedLiveUrl}`;
       return repoName;
     } catch {
@@ -224,12 +227,14 @@ export async function runKickoffPlan(
     mark("dispatch", "failed", "Not sent — you were typing in that session. Try again.");
     return finish("not-sent");
   }
+  if (dispatched.queuedForLoki) {
+    // Saved and waiting for Loki itself — one calm line, nothing for the
+    // person to install or do (lib/execution-status).
+    mark("dispatch", "done", EXECUTION_STATUS["queued-for-loki"].line);
+    return finish("queued-for-loki");
+  }
   if (dispatched.warning === "runner-offline") {
-    mark(
-      "dispatch",
-      "done",
-      "Queued — no runner is online yet, so the agent starts the moment one connects.",
-    );
+    mark("dispatch", "done", "Saved — it starts as soon as a builder is free.");
     return finish("queued-offline");
   }
   mark(
@@ -237,7 +242,7 @@ export async function runKickoffPlan(
     "done",
     dispatched.mode === "direct"
       ? "Agent is working now."
-      : "Sent to the runner — the session opens in Sessions within a minute.",
+      : "Started — the session opens in Sessions within a minute.",
   );
   return finish("running");
 }

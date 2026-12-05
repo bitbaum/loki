@@ -4,7 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Section } from "@/components/ui/section-heading";
 import { BeforeAfter } from "@/components/public/InstantPreview";
-import { BUILD_REQUESTS } from "@/config/build-requests";
+import {
+  BUILD_REQUEST_COPY,
+  BUILD_REQUESTS,
+  type BuildRequestStatus,
+} from "@/config/build-requests";
 import { compactRelativeDate } from "@/lib/dates";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { LOKI_VOICE } from "@/components/composer/voice";
@@ -15,7 +19,7 @@ export type BuildRequestCard = {
   email: string | null;
   words: string;
   look: { before: string; after: string; summary: string | null } | null;
-  status: "waiting" | "building" | "declined";
+  status: BuildRequestStatus;
   previewUrl: string | null;
   projectId: string | null;
   accessCode: string | null;
@@ -144,10 +148,13 @@ function BuildRequestRow({ request: r }: { request: BuildRequestCard }) {
             </p>
           )}
         </div>
-      ) : r.status === "building" ? (
-        <ApprovedBuild request={r} />
+      ) : r.status === "declined" ? (
+        <p className="text-sm text-text-secondary">
+          {BUILD_REQUEST_COPY.declined.operator}
+          {r.note ? ` “${r.note}”` : ""}
+        </p>
       ) : (
-        <p className="text-sm text-text-secondary">Declined{r.note ? `: “${r.note}”` : "."}</p>
+        <ApprovedBuild request={r} />
       )}
     </div>
   );
@@ -163,7 +170,8 @@ function ApprovedBuild({ request: r }: { request: BuildRequestCard }) {
   return (
     <div className="flex flex-col gap-2 text-sm text-text-secondary">
       <p>
-        Approved. Loki’s agent is building it now.
+        {BUILD_REQUEST_COPY[r.status].operator}
+        {r.status === "failed" && r.note ? ` ${r.note}` : ""}
         {r.email ? (
           <>
             {" "}
@@ -172,7 +180,7 @@ function ApprovedBuild({ request: r }: { request: BuildRequestCard }) {
           </>
         ) : null}
       </p>
-      {r.previewUrl && (
+      {r.status !== "failed" && r.previewUrl && (
         <p>
           Preview:{" "}
           <a className="underline" href={r.previewUrl} target="_blank" rel="noreferrer">

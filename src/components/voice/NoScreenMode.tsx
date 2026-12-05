@@ -75,7 +75,7 @@ type Armed = { ctx: AudioContext; speech: AudioNode };
  * is read aloud. A question goes with this screen's state, so Loki can answer
  * one about itself truthfully (lib/voice/self).
  */
-export function NoScreenMode() {
+export function NoScreenMode({ isAdmin = false }: { isAdmin?: boolean }) {
   const [on, setOn] = useState(false);
   const [answer, setAnswer] = useState<{ id: string; text: string } | null>(null);
   const [lastSaid, setLastSaid] = useState("");
@@ -86,7 +86,7 @@ export function NoScreenMode() {
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
-  const studio = useStudioVoiceStatus();
+  const studio = useStudioVoiceStatus(isAdmin);
   const { report: reportStudioOff, clear: clearStudioOff } = studio;
 
   const snapshotRef = useRef<FleetSnapshot | null>(null);
@@ -165,7 +165,7 @@ export function NoScreenMode() {
     // The new speaker is in place before the answer is read, so the answer
     // is the first thing heard in the new voice.
     setSpeaker(makeSpeaker(next));
-    const off = studio.failureRef.current;
+    const off = studio.told(studio.failureRef.current);
     reply(composeVoiceSwitched(next, off && next !== "phone" ? studioVoiceOffSentence(off) : null));
   };
 
@@ -196,7 +196,7 @@ export function NoScreenMode() {
       return;
     }
     const s = settingsRef.current;
-    const off = studio.failureRef.current;
+    const off = studio.told(studio.failureRef.current);
     const mode: VoiceModeState = {
       voice: s.voice,
       music: s.music,
@@ -351,7 +351,8 @@ export function NoScreenMode() {
       <NoScreenStart
         settings={settings}
         update={update}
-        studioOff={studio.failure}
+        studioOff={studio.notice}
+        onDismissStudioOff={studio.dismiss}
         error={voice.error}
         onStart={start}
       />
@@ -397,12 +398,22 @@ export function NoScreenMode() {
           {settings.music ? " · music on" : ""}
           {settings.bargeIn ? " · talk to interrupt" : " · press to interrupt"}
         </p>
-        {voice.heard && <p className="ui-voice-heard">“{voice.heard}”</p>}
-        {lastSaid && <p className="ui-voice-said">{lastSaid}</p>}
+        {voice.heard && (
+          <p className="ui-voice-heard" data-fc-avoid>
+            “{voice.heard}”
+          </p>
+        )}
+        {/* The whole of what was said, scrolling when it is long — the widget's
+            handle steps around it (data-fc-avoid) rather than covering it. */}
+        {lastSaid && (
+          <p className="ui-voice-said" data-fc-avoid tabIndex={0}>
+            {lastSaid}
+          </p>
+        )}
         {voice.error && <p className="ui-error text-center">{voice.error}</p>}
-        {studio.failure && settings.voice !== "phone" && (
+        {studio.notice && settings.voice !== "phone" && (
           <div className="mt-2 w-full max-w-sm">
-            <StudioVoiceNotice failure={studio.failure} />
+            <StudioVoiceNotice failure={studio.notice} onDismiss={studio.dismiss} />
           </div>
         )}
       </div>

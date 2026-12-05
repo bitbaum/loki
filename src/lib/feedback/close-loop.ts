@@ -1,9 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { entities, siteFeedback } from "@/db/schema";
+import { siteFeedback } from "@/db/schema";
 import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
-import { appUrl, feedbackShippedTemplate, sendEmailFire } from "@/lib/email";
-import { feedbackClaimPath } from "@/lib/feedback/claim-token";
+import { tellSender } from "@/lib/feedback/sender-updates";
 
 /**
  * Close the feedback loop honestly.
@@ -18,8 +17,6 @@ import { feedbackClaimPath } from "@/lib/feedback/claim-token";
  * (merged PR / deploy stamp). Do not call it from a bare SUCCESS close.
  */
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 type ShippableRow = {
   id: string;
   contact: string | null;
@@ -30,26 +27,11 @@ type ShippableRow = {
 };
 
 async function emailVisitorShipped(row: ShippableRow): Promise<void> {
-  // Only real visitors get the "your feedback shipped" email — agent-filed
-  // rows (AI review / synthesizer) have no one to notify. Explicit guard;
-  // the EMAIL_RE check below also catches the legacy contact strings.
-  if (row.source && row.source !== FEEDBACK_SOURCE.VISITOR) return;
-  const contact = row.contact?.trim();
-  if (!contact || !EMAIL_RE.test(contact)) return;
-  const [project] = await db
-    .select({ name: entities.name })
-    .from(entities)
-    .where(eq(entities.id, row.projectId))
-    .limit(1);
-  const site = project?.name ?? "the site";
-  const excerpt = row.suggestion.length > 140 ? `${row.suggestion.slice(0, 140)}…` : row.suggestion;
-  const mail = feedbackShippedTemplate({
-    site,
-    excerpt,
-    page: row.page,
-    trackUrl: `${appUrl()}${feedbackClaimPath(row.id)}`,
-  });
-  sendEmailFire(contact, mail.subject, mail.html, mail.text);
+  // Same single status mail as every other stage, in the sender's language
+  // (lib/feedback/sender-updates.ts). Agent-filed rows have no one to tell.
+  if (row.source && row.source !== FEEDBACK_SOURCE.VISITOR && row.source !== FEEDBACK_SOURCE.CLIENT)
+    return;
+  await tellSender(row.id, "live");
 }
 
 /** Operator (or evidence) marked the row resolved — tell the visitor once. */

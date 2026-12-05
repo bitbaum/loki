@@ -34,7 +34,7 @@ async function main() {
       import {ReporterFeedbackCard} from './src/components/feedback/ReporterFeedbackCard';
       import {PreviewShareCard} from './src/components/projects/PreviewShareCard';
       const q=new URLSearchParams(location.search); const owner=q.has('owner');
-      const track=<ReporterFeedbackCard row={{id:"${READY}",projectId:"${ID}",canStart:false,projectName:"Bakery",suggestion:"The opening hours on the home page are wrong on Sundays — it says closed but you open at 9.",createdAt:new Date(Date.now()-3600e3),status:{label:"Fix is live",tone:"positive",detail:"A fix shipped. Have a look and tell us if it is still wrong.",action:{href:"https://bakery.example/",label:"Watch your fix"}}}}/>;
+      const track=<ReporterFeedbackCard row={{id:"${READY}",projectId:"${ID}",canStart:false,stage:"live",lang:"en",declineReason:null,projectName:"Bakery",suggestion:"The opening hours on the home page are wrong on Sundays — it says closed but you open at 9.",createdAt:new Date(Date.now()-3600e3),status:{label:"Fix is live",tone:"positive",detail:"A fix shipped. Have a look and tell us if it is still wrong.",action:{href:"https://bakery.example/",label:"Watch your fix"}}}}/>;
       const share=<PreviewShareCard projectId="${ID}" name="Bakery" previewUrl="https://bakery.orangecat.ch" ownerUrl="https://bakery.orangecat.ch/#loki-owner=x" code="sun-42" tourUrl={null}/>;
       createRoot(document.getElementById('app')).render(<main className="app-main"><div className="app-page space-y-5">{q.has('track') ? track : q.has('share') ? share : owner
         ? <ProjectMembersPanel projectId="${ID}" projectName="Bakery" defaultRole="client"/>
@@ -146,7 +146,9 @@ async function main() {
       // The visitor's own page, from the link in their mail: no account asked.
       await page.goto("http://seat.fixture/claim-feedback?track");
       await page.addScriptTag({ content: bundle.outputFiles[0].text });
-      await page.getByText("Fix is live").waitFor();
+      // The card speaks through the one status table: its stage words and stepper.
+      await page.getByText("The change is on the live site now.").waitFor();
+      await page.getByRole("list", { name: "Progress" }).waitFor();
       await page.getByRole("link", { name: "Watch your fix" }).waitFor();
       await noSideways("tracking page");
       await page.screenshot({ path: path.join(out, `track-${width}.png`), fullPage: true });

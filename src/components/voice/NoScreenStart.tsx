@@ -27,12 +27,14 @@ export function NoScreenStart({
   settings,
   update,
   studioOff,
+  onDismissStudioOff,
   error,
   onStart,
 }: {
   settings: NoScreenSettings;
   update: (patch: Partial<NoScreenSettings>) => void;
   studioOff: TtsFailure | null;
+  onDismissStudioOff: () => void;
   error: string;
   onStart: () => void;
 }) {
@@ -81,7 +83,9 @@ export function NoScreenStart({
         {/* Seven names are a menu, not a grid: 4 + 3 never lines up, and one
             scrolling chip row cut the fifth off at the screen's edge. */}
         {voiceNote && <p className="ui-settings-lede">{voiceNote}</p>}
-        {studioOff && settings.voice !== "phone" && <StudioVoiceNotice failure={studioOff} />}
+        {studioOff && settings.voice !== "phone" && (
+          <StudioVoiceNotice failure={studioOff} onDismiss={onDismissStudioOff} />
+        )}
       </Section>
 
       <Section title="While you listen">

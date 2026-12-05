@@ -17,6 +17,7 @@
  * Model output is rendered as TEXT, never HTML: it is shown on someone else's
  * site. Links come from the server's map and only http(s) become anchors.
  */
+import { makeHoneypot } from "./send-report";
 import { h, spiralMark, keepInViewOnFocus, micIcon } from "./dom";
 import { createAboutBar } from "./about-bar";
 import { answerLinks, richBody } from "./rich-text";
@@ -470,11 +471,11 @@ export function createConversation(opts: {
     el.append(...noteExtras(draft, () => model.useExactWords()));
     const contact = h("input");
     contact.type = "text";
-    contact.placeholder = "Your email, to hear when it's fixed (optional)";
+    contact.placeholder = "Your email, for updates (optional)";
     contact.maxLength = 200;
     contact.autocomplete = "off";
     // Loki already knows who the owner is.
-    if (!owner()) el.appendChild(contact);
+    if (!owner()) el.append(contact, makeHoneypot());
     const diag = draft.diagnostics;
     const extras = [
       (draft.capture?.selected ?? opts.picker.selected()).length

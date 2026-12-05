@@ -5,7 +5,7 @@
  * Run: npx tsx scripts/test/notify-box.ts
  */
 import { readFileSync } from "node:fs";
-import { boxKey, boxNotice, isIntrusion } from "@/lib/notify/box";
+import { boxKey, boxNotice, isIntrusion, isSignIn } from "@/lib/notify/box";
 import { validateNotice } from "@/lib/notify/policy";
 import { bellWords } from "@/lib/notify/intrusion-words";
 
@@ -105,6 +105,18 @@ check(
   ]) {
     check(`lib-alert's fallback list names ${probe}`, fn.includes(probe));
   }
+}
+{
+  const a = boxNotice("🔑 SSH LOGIN as root from 1.2.3.4", APP);
+  const b = boxNotice("🔑 SSH LOGIN as root from 5.6.7.8", APP);
+  check(
+    "plain sign-ins share one key and count toward no cap",
+    a.key === b.key && a.class === "signin",
+  );
+  check(
+    "a password login is its own alarm, not folded",
+    !isSignIn("🚨 SSH PASSWORD LOGIN ACCEPTED for root from 1.2.3.4"),
+  );
 }
 check("a suspicious process is an intrusion", isIntrusion("☠️ SUSPICIOUS PROCESS: /tmp/x (pid 1)"));
 check("a disk warning is not", !isIntrusion("💾 DISK 87% on / (>85%)"));
