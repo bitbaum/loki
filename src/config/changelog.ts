@@ -34,6 +34,10 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     date: "2026-12-04T12:00:00Z",
     highlights: [
       "The builder can start a coding tool's own sign-in when the owner asks from Loki, and sends back only the sign-in link and code.",
+      "A session starts on the model it was asked for and under its own title, and a model change is applied at the session's next idle point. Nothing types a model command into a running session.",
+      "A session that ended can be resumed in its own work folder, and its conversation can still be read after its terminal is gone.",
+      "A full cloud builder parks the session that has been idle longest and starts the new work; it no longer asks you to close a session.",
+      "Each session reports when it last printed, what it is still running, and whether it is asking you something.",
     ],
     breaking: [],
     notes: "",

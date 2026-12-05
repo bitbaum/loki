@@ -1,7 +1,9 @@
 # DLE-11: Terminal and sessions redesign
 
 Design pass, written before the code (5 Dec 2026). Scope: the 15 items of the
-DLE-11 brief, the 8 slices of the session-steering brief, and QA items 16–21.
+DLE-11 brief, the 8 slices of the session-steering brief, QA items 16–21 and
+the lane-driving frictions 22–25. "As built" at the end says what the code
+does where it differs from the plan.
 
 ## Rules
 
@@ -119,3 +121,39 @@ branch); cache a green result by tree SHA; take the heavy-step lock with an
 owner record (tab, pid, heartbeat); waits for the lock or for load do not
 count against the watchdog; `LOKI_PREPUSH_OVERRIDE=<reason>` is the audited
 way past it.
+
+## As built
+
+Session API (browser session or agent token):
+
+| Call | What it does |
+| --- | --- |
+| `GET /api/control/session-index` | Every session, paged (`limit`, `cursor`), filtered by `machine`, `provider`, `state`, `project`, `live=1` |
+| `GET /api/control/session-index/<id>` | One session: state, liveness, title, model, `lastOutputAt`, `children`, `heavyLockSince` |
+| `PATCH /api/control/session-index/<id>` `{title}` | Rename a session; its tab shows the title |
+| `GET /api/control/session-index/<id>/transcript?last=N` | The end of its conversation, from the CLI's log; kept after the PTY is gone |
+| `POST /api/inject` | Also takes `model`, `title` (or `name`), `sessionId`; answers `model`, `title`, `statusUrl` |
+| `POST /api/control/tab-inject` | Also takes `model`, `title`, `session: "resume"`; a lane tab is delivered to, resumed in place, refused with 409 `session-waiting`, or 409 `session-ended` |
+| `GET /api/control/commands/<id>` | `held` (`builder-full` with a queue position, or `next-idle`), and `rejected` with the builder's reason |
+
+Decisions made while building:
+
+- **Liveness travels in the heartbeat.** The runner adds to each pane: model,
+  label, waiting reason, last output time, child-process count and whether the
+  session holds the heavy-step lock. No new table and no migration.
+- **Resumable is the server's best knowledge.** A lane is listed
+  `ended_resumable` for 14 days after it ended; the builder has the last word
+  and answers `session-ended` when the work folder is gone.
+- **A full builder holds work, it does not refuse it.** The runner parks the
+  session idle longest (never one asking, printing, or holding the lock). If
+  none can be parked, the command goes back to the queue and is tried again
+  every 45 seconds for up to six hours.
+- **A model change waits for idle.** A named model for a live session reopens
+  the same conversation on that model when the session is idle; mid-task the
+  command is held the same way. Nothing types `/model`.
+- **The heavy-step lock has one door.** `scripts/heavy-step.sh` takes it,
+  records the owner, keeps a heartbeat and takes over a lock whose holder is
+  gone. The pre-push hook and the lane rules both use it.
+- **node-pty loads when a terminal opens**, not at import, so tests that only
+  import the runner's modules run in a lane's sandbox.
+
