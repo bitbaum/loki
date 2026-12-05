@@ -4,6 +4,7 @@
  */
 import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
 import { FEEDBACK_WORK_PHASE, type FeedbackWorkView } from "@/lib/feedback/work-phase";
+import { SESSION_STATE_LABEL, sessionStateOf } from "@/lib/execution-status";
 
 export type TerminalRunView = {
   runId: string;
@@ -37,6 +38,10 @@ export type TerminalPtyState = "live" | "connecting" | "stalled" | "idle";
 
 export const SESSION_LOST_LABEL = "Not responding";
 
+/** Under a live session whose project has a task waiting behind it. */
+export const LIVE_WHILE_QUEUED_SUMMARY =
+  "This session is open. The next task for this project starts when the current one is done.";
+
 /** A durable run row can outlive its PTY (runner restart, crash, or manual
  * stop). The terminal knows whether bytes can actually flow, so it must not
  * repeat the run ledger's old "Working / generating" claim when the session
@@ -52,6 +57,19 @@ export function presentTerminalRun(
   view: TerminalRunView,
   pty: TerminalPtyState,
 ): TerminalRunPresentation {
+  // The run ledger says "queued" while this tab's session is on the screen
+  // and answering: the panel read "Queued for a runner" under "Cloud runner
+  // online" beside a live agent (owner, 2026-12-05). The ledger's row is the
+  // project's NEXT task; the session in this tab is open. One status model
+  // (lib/execution-status sessionStateOf): queued is impossible while live.
+  if (pty === "live" && view.phase === FEEDBACK_WORK_PHASE.QUEUED) {
+    const { state } = sessionStateOf({ live: true, run: null });
+    return {
+      label: SESSION_STATE_LABEL[state],
+      stepSummary: LIVE_WHILE_QUEUED_SUMMARY,
+      nextAction: LIVE_WHILE_QUEUED_SUMMARY,
+    };
+  }
   if (pty !== "stalled" || view.phase !== FEEDBACK_WORK_PHASE.WORKING) {
     return view;
   }
@@ -112,7 +130,7 @@ export function nextActionForWork(work: FeedbackWorkView, quotaDeath = false): s
   if (work.detail) return work.detail;
   if (work.phase === FEEDBACK_WORK_PHASE.WORKING) return WORKING_NEXT_ACTION;
   if (work.phase === FEEDBACK_WORK_PHASE.QUEUED) {
-    return work.stepSummary ?? "Waiting for the runner.";
+    return work.stepSummary ?? "Queued. It starts by itself.";
   }
   return work.label;
 }

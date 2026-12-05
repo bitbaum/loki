@@ -105,6 +105,10 @@ export function classifyExecutionFailure(
   text: string | null | undefined,
 ): ExecutionStatusCode | null {
   if (!text) return null;
+  // A code is its own answer: a message stores `meta.status`, a route answers
+  // `code`, and both are read back through here.
+  if (Object.hasOwn(EXECUTION_STATUS, text)) return text as ExecutionStatusCode;
+  if (text === "builder-required") return "queued-for-loki";
   return FAILURE_WORDINGS.find((w) => w.test.test(text))?.code ?? null;
 }
 

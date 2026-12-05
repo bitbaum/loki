@@ -101,3 +101,49 @@ assert.equal(noticeAudience("The agent exited (code 1)"), "person");
 assert.equal(noticeAudience(""), "person");
 
 console.log("✓ execution-status: wordings classified, session states, notice audience");
+
+{
+  // One calm line everywhere for a person whose work waits for Loki: the chat
+  // card, the thread list and the chip read the same model, and none of them
+  // says dispatch, injection or runner.
+  const { presentDispatchCard } =
+    require("../../src/lib/dispatch-card") as typeof import("../../src/lib/dispatch-card");
+  const { deriveThreadState } =
+    require("../../src/lib/loki/thread-state") as typeof import("../../src/lib/loki/thread-state");
+  const { deriveExecutorHonestyLabel } =
+    require("../../src/lib/executor-honesty") as typeof import("../../src/lib/executor-honesty");
+  const q = EXECUTION_STATUS["queued-for-loki"];
+  assert.equal(classifyExecutionFailure("queued-for-loki"), "queued-for-loki");
+  assert.equal(classifyExecutionFailure("builder-required"), "queued-for-loki");
+  const card = presentDispatchCard({
+    live: null,
+    staticLabel: "Couldn't start",
+    warn: false,
+    failed: true,
+    channel: null,
+    project: "my-idea",
+    projectCount: 1,
+    canResend: true,
+    statusCode: "queued-for-loki",
+  });
+  assert.equal(card.headline, q.label);
+  assert.equal(card.detail, q.line);
+  assert.equal(card.primary, null, "nothing to press: the person has nothing to do");
+  assert.equal(card.tone, "neutral");
+  const thread = deriveThreadState({
+    lastRole: "assistant",
+    lastKind: "dispatch",
+    lastAt: new Date().toISOString(),
+    lastOk: false,
+    lastOutcome: null,
+    lastNeedsProject: null,
+    lastReadAt: null,
+    lastStatus: "queued-for-loki",
+  });
+  assert.deepEqual(thread, { kind: "running", label: q.label });
+  const chip = deriveExecutorHonestyLabel({ runnerConnected: false, lokiStartsIt: true });
+  assert.equal(chip?.label, q.label);
+  const words = JSON.stringify([card, thread, chip]);
+  assert.doesNotMatch(words, /dispatch|inject|runner/i);
+  console.log("✓ queued for Loki reads the same on the card, the thread list and the chip");
+}

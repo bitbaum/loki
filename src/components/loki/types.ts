@@ -14,6 +14,8 @@ export type ConversationSummary = Pick<Conversation, "id" | "title" | "projectKe
   lastKind?: string | null;
   lastAt?: string | null;
   lastOk?: boolean | null;
+  /** dispatch: the status model's code when the work waits for Loki. */
+  lastStatus?: string | null;
   lastOutcome?: string | null;
   lastNeedsProject?: boolean | null;
   lastReadAt?: string | null;

@@ -25,8 +25,12 @@ const QUEUED_LIKES = executionFailureLikes(["queued-for-loki", "cloud-builder-pr
  * run ended with one of the status's own wordings, and the project still belongs to the
  * account that asked. Newest attempt per project, with the prompt it saved.
  * No table of its own — the run IS the record.
+ *
+ * With `userId`, only that account's own: what its Home says is queued
+ * (/api/me/queued-work). Without, every account's, for the owner's take-over
+ * list.
  */
-export async function listQueuedBuilds(): Promise<QueuedBuild[]> {
+export async function listQueuedBuilds(opts: { userId?: string } = {}): Promise<QueuedBuild[]> {
   const since = new Date(Date.now() - WINDOW_DAYS * 86_400_000);
   const rows = await db
     .select({
@@ -51,6 +55,7 @@ export async function listQueuedBuilds(): Promise<QueuedBuild[]> {
     .where(
       and(
         isNotNull(orchestrationRuns.projectId),
+        opts.userId ? eq(orchestrationRuns.userId, opts.userId) : undefined,
         gte(orchestrationRuns.startedAt, since),
         eq(orchestrationRuns.state, "error"),
         sql`${users.isDefault} IS NOT TRUE`,

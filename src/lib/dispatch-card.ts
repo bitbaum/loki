@@ -13,6 +13,7 @@
  * the thing it waits on, open it in Control when it failed. Everything else is
  * one quiet secondary link.
  */
+import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
 import { APP_URL } from "@/config/brand";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { NAV } from "@/config/navigation";
@@ -71,6 +72,8 @@ export type DispatchCardInput = {
   cloud?: CloudBuilderState;
   /** The words that were sent are known, so the card can send them again. */
   canResend?: boolean;
+  /** The status model's code, when the message recorded one (meta.status). */
+  statusCode?: string | null;
 };
 
 /** The terminal that can show THIS dispatch — not one per builder. */
@@ -132,6 +135,21 @@ export function presentDispatchCard(input: DispatchCardInput): DispatchCardView 
       tone: "neutral",
       primary: again("Send it again") ?? control,
       secondary: [],
+    };
+  }
+
+  // Saved and waiting for Loki: one calm line, nothing to press. Not "Couldn't
+  // start" with "Try again" — trying again changes nothing, and the person
+  // has nothing to do (lib/execution-status, the one status model).
+  const queuedCode =
+    classifyExecutionFailure(input.statusCode) ?? classifyExecutionFailure(live?.detail);
+  if (queuedCode && (input.failed || live?.tone === "negative" || live?.status === "queued")) {
+    return {
+      headline: EXECUTION_STATUS[queuedCode].label,
+      detail: EXECUTION_STATUS[queuedCode].line,
+      tone: "neutral",
+      primary: null,
+      secondary: only(),
     };
   }
 

@@ -8,8 +8,15 @@
  * archive instead (never deleted), so a pile of old rows cannot bury the
  * client who wrote this morning (2026-12-04: 6 of 13 "to read" were over a
  * week old).
+ *
+ * And it is a report: it has words, and they are a person's. A row with no
+ * text, the loop check's own filings, Loki's bot browser walking the site and
+ * the owner trying their own widget all counted as "visitor reports to read"
+ * (owner's QA, 2026-12-05). `isReportToRead` is that rule; the count and the
+ * list both go through it (db/queries/site-feedback), so they cannot disagree.
  */
 import { FEEDBACK_SOURCE } from "@/lib/constants/statuses";
+import { hasProbeMarker } from "@/lib/loki/probe-conversations";
 
 export const STALE_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -41,4 +48,67 @@ export function ageWords(createdAt: Date | string, now = Date.now()): string {
   if (min < 60) return `${min} min ago`;
   if (min < 48 * 60) return `${Math.round(min / 60)} h ago`;
   return `${Math.round(min / 1440)} d ago`;
+}
+
+/**
+ * Browsers that are not a person's: Loki's own bot browser (lib/bot-browser,
+ * which signs itself "Loki bot browser"), a headless or scripted Chrome, and a
+ * script posting without a browser at all.
+ */
+const INTERNAL_USER_AGENT =
+  /Loki bot browser|HeadlessChrome|Playwright|Puppeteer|^node(?:-fetch)?\b|^undici\b|^curl\/|^python-requests\//i;
+
+/** What the rule reads of a row. */
+export type ReportToRead = {
+  text: string | null | undefined;
+  userAgent?: string | null;
+  /** The account that filed it, when it was signed in. */
+  reporterUserId?: string | null;
+  /** The project's owner (site_feedback.user_id). */
+  ownerUserId?: string | null;
+};
+
+/** Filed by Loki's own checks, its bot browser, or the owner trying the widget. */
+export function isInternalReport(r: ReportToRead): boolean {
+  if (hasProbeMarker(r.text)) return true;
+  if (r.userAgent && INTERNAL_USER_AGENT.test(r.userAgent.trim())) return true;
+  return Boolean(r.reporterUserId && r.ownerUserId && r.reporterUserId === r.ownerUserId);
+}
+
+/** A report with words in it, from someone outside: the only kind that waits. */
+export function isReportToRead(r: ReportToRead): boolean {
+  return Boolean(r.text?.trim()) && !isInternalReport(r);
+}
+
+/** Fresh and stale reports to read: the two numbers a project's summary shows. */
+export function waitingCounts<T extends ReportToRead & { createdAt: Date | string }>(
+  rows: T[],
+  now = Date.now(),
+): { fresh: number; stale: number } {
+  let fresh = 0;
+  let stale = 0;
+  for (const r of rows) {
+    if (!isReportToRead(r)) continue;
+    if (isStale(r.createdAt, now)) stale += 1;
+    else fresh += 1;
+  }
+  return { fresh, stale };
+}
+
+const sameWords = (a: string, b: string) =>
+  a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * What a waiting report's row says: the visitor's own words first, and Loki's
+ * reading of them underneath only when it says something else. The row showed
+ * the reading IN PLACE of the words, so the owner approved a paraphrase
+ * without seeing what was asked (owner's QA, 2026-12-05).
+ */
+export function reportWords(r: { text: string; meaning?: string | null }): {
+  text: string;
+  reading: string | null;
+} {
+  const text = r.text.trim();
+  const reading = r.meaning?.trim() || null;
+  return { text, reading: reading && !sameWords(reading, text) ? reading : null };
 }
