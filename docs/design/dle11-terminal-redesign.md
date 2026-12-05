@@ -5,6 +5,78 @@ DLE-11 brief, the 8 slices of the session-steering brief, QA items 16–21 and
 the lane-driving frictions 22–27. "As built" at the end says what the code
 does where it differs from the plan.
 
+## Goal 1 (5 Dec, 20:47): the Terminal is the real terminal
+
+This outranks everything below. Where the two differ, this section wins.
+
+**What the owner asked for.** Press Terminal and see the terminal: Claude
+Code itself, every key passed through, the same on every device. Left arrow
+shows the sessions that are running; Enter opens one; Esc goes back. Bots
+start named sessions that appear in that list, and hand back a link.
+
+**What was found.** Claude Code already keeps that list. Every session on the
+machine, whoever started it, is in its agent view (`claude agents`): the ones
+Loki starts in its own terminals included, by the name Loki gave them
+(`claude --name`). So the list does not have to be built. What was missing is
+a way to stand in front of it: Loki showed one project's screen at a time,
+wrapped in its own tabs, box and side panel, and never the list.
+
+**Design.**
+
+1. **One home terminal per machine.** A reserved tab, `loki-home`, holds one
+   Claude Code that is not tied to a project. It runs inside a terminal
+   multiplexer session named `loki`, as the builder's own user:
+   `zellij attach --create loki` where Zellij is installed, `tmux new-session
+   -A -s loki` where only tmux is, and plain `claude` where neither is (then
+   it lives as long as the builder does, and cannot be attached from
+   outside). The builder says which of the three it got; the page never
+   claims an attach command that would not work.
+2. **The Terminal page opens on it.** No project named in the link: the home
+   terminal, full height, raw. No prompt box, no side panel, no conversation
+   view: keys go to the screen as typed (arrows, Esc, Ctrl, Enter). The bar
+   above it is one line: which machine, the attach command to copy
+   (`ssh <user>@<host> -t zellij attach loki`), who is signed in, and the
+   list of sessions. "Your computer" opens the same thing on the laptop, with
+   no project to pick first.
+3. **Bots start named sessions.** `/api/inject` starts each piece of work as
+   its own session (`session: "fresh"`), named from the request (`title`),
+   on the model asked for. That session is in the native list under that
+   name, and the `openUrl` in the answer opens the Terminal on exactly that
+   session's screen. Project tabs stay for sessions that are running (nothing
+   Loki did not start is closed), behind the session list rather than as the
+   page's front.
+4. **Nothing types into the home terminal but a person.** `inject`,
+   `dispatch` and `tab-inject` refuse the home tab, as they refuse a shell:
+   a sentence a bot wrote must not land in the owner's own Claude.
+5. **Ops work is labelled and apart.** An incident dispatch (a failed unit on
+   the box) starts its own session named `ops · <unit> failed`, never in a
+   project's shared session. It is still the same Claude account, so it is in
+   the native list, under that name; a list of its own needs a second Claude
+   sign-in on the box, which is the owner's to make (see "Open, with owner").
+6. **Kept:** the session index and its API, model and title at launch, resume
+   in place, the hook and lock work, and item 27 (the home terminal is never
+   closed or parked by Loki, and does not count against the session limit).
+   **Dropped as the front of the page:** the tab strip of projects, the prompt
+   box and the conversation view. They remain for a project's own session.
+
+**Who may open it.** The same people who may open an agent session on that
+builder (lib/execution-access). It is not behind the shell's PIN: it has the
+reach of an agent session on that builder, not more.
+
+**Open, with owner.**
+
+- Zellij is not installed on the box, and this lane's sandbox may not install
+  it. One command, as `ubuntu`, no root: download the release's
+  `zellij-x86_64-unknown-linux-musl` binary into `~/.local/bin`. Until then
+  the home terminal runs plain `claude` and says so.
+- Whether `ssh … zellij attach loki` sees the session depends on the builder's
+  unit: a multiplexer started inside the builder's sandbox keeps its socket
+  there. If the attach finds no session, the builder unit needs
+  `ZELLIJ_SOCKET_DIR` on a path both share. Not testable from a lane.
+- A truly separate ops list needs its own `CLAUDE_CONFIG_DIR` and sign-in.
+
+**keller-wake.service.** See `docs/design/dle11-keller-wake.md`.
+
 ## Rules
 
 - A terminal looks like a terminal. The conversation view is the same session,
