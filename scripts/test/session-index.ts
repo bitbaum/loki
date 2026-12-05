@@ -1,0 +1,325 @@
+/**
+ * The session index and what steers by it (DLE-11): one list of sessions
+ * across machines, one meaning of "live", lanes that resume in place, a model
+ * chosen at spawn, and a full builder that parks an idle session instead of
+ * asking a person to close one.
+ */
+import assert from "node:assert/strict";
+import {
+  buildSessionIndex,
+  filterSessionIndex,
+  longestIdleSession,
+  pageSessionIndex,
+  workingSessionCount,
+  type IndexRun,
+} from "../../src/lib/session-index";
+import { planLaneSteer, SESSION_WAITING_CODE } from "../../src/lib/session-steer";
+import { chooseSessionModel, claudeModelsOf, sessionTitleFor } from "../../src/lib/session-model";
+import {
+  agentLimitRefusal,
+  sessionToPark,
+  PARK_MIN_IDLE_MS,
+} from "../../src/lib/agent-session-limit";
+import { classifyExecutionFailure } from "../../src/lib/execution-status";
+import { sanitizePaneSessionFacts } from "../../src/db/schema/runtime-snapshots";
+import { newlyAskingTabs } from "../../src/lib/session-waiting-events";
+
+let n = 0;
+const check = (name: string, fn: () => void) => {
+  fn();
+  n++;
+  console.log(`  ✓ ${name}`);
+};
+
+const now = Date.parse("2026-12-05T18:00:00Z");
+const fresh = new Date(now - 5_000);
+const run = (over: Partial<IndexRun>): IndexRun => ({
+  id: "8ff7d94e-0000-4000-8000-000000000001",
+  projectKey: "Heidi",
+  adapter: "claude",
+  startedAt: new Date(now - 3_600_000),
+  finishedAt: null,
+  outcome: null,
+  sessionTab: null,
+  channel: null,
+  model: null,
+  title: null,
+  error: null,
+  delivered: true,
+  folder: null,
+  lastProgressAt: null,
+  ...over,
+});
+
+const lane = run({
+  sessionTab: "Heidi~8ff7d94e",
+  title: "drills, articles & verb forms",
+  model: "fable",
+});
+const endedLane = run({
+  id: "b1d5bd70-0000-4000-8000-000000000002",
+  sessionTab: "Heidi~b1d5bd70",
+  finishedAt: new Date(now - 18 * 60_000),
+  outcome: "success",
+  title: "fix the login page",
+});
+const oldLane = run({
+  id: "aaaaaaaa-0000-4000-8000-000000000003",
+  sessionTab: "Heidi~aaaaaaaa",
+  startedAt: new Date(now - 40 * 86_400_000),
+  finishedAt: new Date(now - 40 * 86_400_000),
+  outcome: "success",
+});
+
+const rows = buildSessionIndex({
+  now,
+  snapshots: [
+    {
+      channel: "cloud",
+      observedAt: fresh,
+      openTabs: ["Heidi", "Heidi~8ff7d94e", "loki-shell-0a1b2c3d"],
+      panes: [
+        {
+          tab: "Heidi~8ff7d94e",
+          paneIndex: 0,
+          agentCli: "claude",
+          cwd: "/w/Heidi~8ff7d94e/x",
+          model: "fable",
+          label: "drills",
+          waiting: "permission",
+          lastOutputAt: new Date(now - 60_000).toISOString(),
+          children: 3,
+          heavyLockSince: new Date(now - 30_000).toISOString(),
+        },
+        { tab: "Heidi", paneIndex: 0, agentCli: "claude", cwd: "/w/Heidi" },
+      ],
+    },
+    // A stale heartbeat proves nothing: its tabs are not live.
+    { channel: "local", observedAt: new Date(now - 3_600_000), openTabs: ["old"], panes: [] },
+  ],
+  runs: [lane, endedLane, oldLane],
+  hookSessions: [
+    {
+      sessionId: "s-laptop",
+      projectKey: "kivvi",
+      cwd: "/Users/g/dev/kivvi",
+      agent: "claude",
+      startedAt: new Date(now - 600_000),
+      endedAt: null,
+      updatedAt: new Date(now - 10_000),
+    },
+    // The hook row of the live lane's own folder is that lane, not a second row.
+    {
+      sessionId: "s-lane",
+      projectKey: "Heidi",
+      cwd: "/w/Heidi~8ff7d94e/x",
+      agent: "claude",
+      startedAt: new Date(now - 600_000),
+      endedAt: null,
+      updatedAt: new Date(now - 10_000),
+    },
+  ],
+});
+const byId = (id: string) => rows.find((r) => r.id === id)!;
+
+check("one row per session: live PTYs, ended lanes, hook sessions; never a shell", () => {
+  assert.deepEqual(
+    rows.map((r) => r.id).sort(),
+    [
+      "cloud:Heidi",
+      "cloud:Heidi~8ff7d94e",
+      "cloud:Heidi~aaaaaaaa",
+      "cloud:Heidi~b1d5bd70",
+      "hook:s-laptop",
+    ].sort(),
+  );
+});
+
+check("a lane in a fresh heartbeat is live, with its title, model and liveness", () => {
+  const r = byId("cloud:Heidi~8ff7d94e");
+  assert.equal(r.liveness, "live_pty");
+  assert.equal(r.projectKey, "Heidi");
+  assert.equal(r.title, "drills, articles & verb forms");
+  assert.equal(r.model, "fable");
+  assert.equal(r.state, "waiting");
+  assert.equal(r.waitingReason, "permission");
+  assert.equal(r.children, 3);
+  assert.ok(r.heavyLockSince && r.lastOutputAt);
+});
+
+check("an ended lane is resumable for two weeks, then just ended", () => {
+  assert.equal(byId("cloud:Heidi~b1d5bd70").liveness, "ended_resumable");
+  assert.equal(byId("cloud:Heidi~b1d5bd70").state, "done");
+  assert.equal(byId("cloud:Heidi~aaaaaaaa").liveness, "ended");
+});
+
+check("what asks the person comes first; filters and pages have no cap", () => {
+  assert.equal(rows[0]!.id, "cloud:Heidi~8ff7d94e");
+  assert.equal(filterSessionIndex(rows, { live: true }).length, 2);
+  assert.equal(filterSessionIndex(rows, { machine: "local" }).length, 1);
+  assert.equal(filterSessionIndex(rows, { project: "heidi" }).length, 4);
+  const many = Array.from({ length: 130 }, (_, i) => ({ ...rows[0]!, id: `cloud:t${i}` }));
+  const first = pageSessionIndex(many, null);
+  assert.equal(first.sessions.length, 50);
+  assert.equal(first.total, 130);
+  const last = pageSessionIndex(many, "100");
+  assert.equal(last.sessions.length, 30);
+  assert.equal(last.nextCursor, null);
+});
+
+check("the cap counts sessions at work; the longest-idle one is the one to park", () => {
+  assert.equal(workingSessionCount(rows, "cloud"), 1);
+  assert.equal(longestIdleSession(rows, "cloud")?.id, "cloud:Heidi");
+});
+
+check(
+  "a lane tab: deliver when live, refuse while asking, resume when ended, else session-ended",
+  () => {
+    const live = byId("cloud:Heidi~8ff7d94e");
+    const asking = planLaneSteer({ tab: live.tab!, session: live });
+    assert.equal(asking.kind, "refuse");
+    assert.equal(asking.kind === "refuse" && asking.body.code, SESSION_WAITING_CODE);
+    assert.deepEqual(
+      planLaneSteer({
+        tab: live.tab!,
+        session: { ...live, state: "working", waitingReason: null },
+      }),
+      { kind: "deliver", midTurn: true },
+    );
+    // Waiting on its own CI is working, not a question: deliver.
+    assert.equal(
+      planLaneSteer({ tab: live.tab!, session: { ...live, state: "working", waitingReason: "ci" } })
+        .kind,
+      "deliver",
+    );
+    const ended = byId("cloud:Heidi~b1d5bd70");
+    assert.deepEqual(planLaneSteer({ tab: ended.tab!, session: ended }), {
+      kind: "resume",
+      resumeOf: endedLane.id,
+      project: "Heidi",
+      provider: "claude",
+      machine: "cloud",
+    });
+    const gone = planLaneSteer({ tab: "Heidi~aaaaaaaa", session: byId("cloud:Heidi~aaaaaaaa") });
+    assert.equal(gone.kind === "refuse" && gone.body.code, "session-ended");
+    assert.equal(planLaneSteer({ tab: "Heidi~cccccccc", session: null }).kind, "refuse");
+    assert.equal(planLaneSteer({ tab: "Heidi", session: null }).kind, "not-a-lane");
+  },
+);
+
+check("the model is chosen at spawn: asked, then the project's, then the owner's strongest", () => {
+  const cli = ["sonnet", "opus", "fable"];
+  assert.deepEqual(
+    chooseSessionModel({ adapter: "claude", asked: "sonnet", isOwner: true, cliModels: cli }),
+    { model: "sonnet", source: "asked" },
+  );
+  assert.equal(
+    chooseSessionModel({ adapter: "claude", projectPref: "opus", isOwner: true, cliModels: cli })
+      .source,
+    "project",
+  );
+  const owner = chooseSessionModel({ adapter: "claude", isOwner: true, cliModels: cli });
+  assert.equal(owner.source, "owner-strongest");
+  assert.equal(owner.model, "fable", "the strongest the CLI offers, not a hard-coded default");
+  assert.deepEqual(chooseSessionModel({ adapter: "claude", isOwner: false, cliModels: cli }), {
+    model: undefined,
+    source: "cli-default",
+  });
+  // Something that is not a model name never reaches a shell.
+  assert.equal(
+    chooseSessionModel({ adapter: "claude", asked: "opus; rm -rf /", isOwner: false }).model,
+    undefined,
+  );
+  assert.deepEqual(
+    claudeModelsOf(
+      [
+        { channel: "local", providerInventory: [{ id: "claude", models: ["sonnet"] }] },
+        { channel: "cloud", providerInventory: [{ id: "claude", models: cli }] },
+      ],
+      "cloud",
+    ),
+    cli,
+  );
+});
+
+check("a session is called by its title or its request, never its tab id", () => {
+  assert.equal(
+    sessionTitleFor({ title: "Heidi · drills, articles & verb forms" }),
+    "Heidi · drills, articles & verb forms",
+  );
+  assert.equal(
+    sessionTitleFor({
+      request: "NOTE: you are in a worktree\n\nFix the login page spacing.\nMore.",
+    }),
+    "Fix the login page spacing.",
+  );
+  assert.equal(sessionTitleFor({}), undefined);
+});
+
+check("a full builder parks its longest-idle session; nobody is asked to close one", () => {
+  const open = ["a", "b", "c", "d", "e"];
+  const refusal = agentLimitRefusal({ channel: "cloud", tab: "f", openTabs: open, max: 5 });
+  assert.ok(refusal);
+  assert.doesNotMatch(refusal!, /close one/i);
+  assert.equal(classifyExecutionFailure(refusal), "builder-full");
+  const t = 1_000_000_000;
+  assert.equal(
+    sessionToPark({
+      now: t,
+      sessions: [
+        { tab: "a", lastActivityAt: t - 10_000 }, // at work
+        { tab: "b", lastActivityAt: t - 9 * 60_000, waiting: true }, // asking: keep
+        { tab: "c", lastActivityAt: t - 8 * 60_000, busy: true }, // heavy step: keep
+        { tab: "d", lastActivityAt: t - 7 * 60_000 },
+        { tab: "e", lastActivityAt: t - 5 * 60_000 },
+        { tab: "loki-shell-0a1b2c3d", lastActivityAt: t - 60 * 60_000 },
+      ],
+    }),
+    "d",
+  );
+  assert.equal(
+    sessionToPark({ now: t, sessions: [{ tab: "a", lastActivityAt: t - PARK_MIN_IDLE_MS + 1 }] }),
+    null,
+    "every session at work: none is parked, the new work is held in the queue",
+  );
+});
+
+check("the heartbeat's session facts are validated on the way in", () => {
+  assert.deepEqual(
+    sanitizePaneSessionFacts({
+      model: "fable",
+      label: "  drills  ",
+      waiting: "permission",
+      children: 2.9,
+      lastOutputAt: "2026-12-05T18:00:00Z",
+      heavyLockSince: "nonsense",
+      sessionId: "abc-123",
+    }),
+    {
+      model: "fable",
+      label: "drills",
+      waiting: "permission",
+      children: 2,
+      lastOutputAt: "2026-12-05T18:00:00.000Z",
+      sessionId: "abc-123",
+    },
+  );
+  assert.deepEqual(
+    sanitizePaneSessionFacts({ model: "x y; z", waiting: "bored", children: "3" }),
+    {},
+  );
+});
+
+check("a session that starts asking is one blocked hop, not one per heartbeat", () => {
+  const pane = (tab: string, waiting?: string) => ({ tab, paneIndex: 0, waiting });
+  assert.deepEqual(newlyAskingTabs([pane("a")], [pane("a", "permission"), pane("b", "ci")]), [
+    { tab: "a", reason: "permission" },
+  ]);
+  assert.deepEqual(newlyAskingTabs([pane("A", "permission")], [pane("a", "permission")]), []);
+  assert.deepEqual(newlyAskingTabs([pane("a", "permission")], [pane("a", "question")]), [
+    { tab: "a", reason: "question" },
+  ]);
+  assert.deepEqual(newlyAskingTabs(null, null), []);
+});
+
+console.log(`session-index: ${n} checks ok`);

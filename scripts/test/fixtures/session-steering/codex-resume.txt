@@ -1,0 +1,2 @@
+  Updated      Session                                  Directory                 Conversation
+  2 hours ago  0199aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee     /home/ubuntu/dev/heidi    add the drills page
