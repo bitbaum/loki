@@ -13,6 +13,7 @@ import path from 'path'
 import { executor } from '@/lib/agent-execution'
 import {
   HOME_INNER_SCRIPT,
+  HOME_SEALED_LINE,
   HOME_TAB,
   homeAttachCommand,
   homeLaunchCommand,
@@ -84,8 +85,13 @@ export async function openHomePty(
   opts: { cols?: number; rows?: number } = {},
 ): Promise<HomeTerminalInfo> {
   if (!isHomeTab(tab)) throw new Error('not the home terminal')
+  // A sealed builder starts everything inside a sandbox, and a terminal in a
+  // sandbox is not the machine's: no ssh attach, not the same list. Opening
+  // one on the machine itself from a sealed builder is a way out of the seal,
+  // which a sealed builder's shell is refused for too (lib/shell-session):
+  // the owner's decision, not made here. Said in words the page can show.
   if (process.env.LOKI_EXECUTOR === 'sandbox') {
-    throw new Error('this builder runs sealed builds only and has no terminal of its own')
+    throw new Error(HOME_SEALED_LINE)
   }
   const id = runnerWorkspaceId(HOME_TAB)
   const live = executor.get(id)

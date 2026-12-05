@@ -65,6 +65,19 @@ reach of an agent session on that builder, not more.
 
 **Open, with owner.**
 
+- **The box's builder is sealed, so today it does not open the home terminal
+  at all.** Every session of the builder on bitbaum runs in a sandbox
+  (`LOKI_EXECUTOR=sandbox`). A terminal started there would be inside a
+  sandbox: not the machine's Claude Code, not reachable by `ssh … attach`.
+  Starting it on the machine itself from a sealed builder gives a web session
+  a way out of the seal (leaving Claude lands in a login shell as `ubuntu`,
+  on the box that serves the live sites), which is what a sealed builder's
+  shell is refused for. So the builder answers "runs its sessions sealed …
+  the owner has to allow that first" and the page shows that sentence. The
+  owner decides: allow the founder's home terminal to run unsealed on the
+  box (then it should sit behind the shell's PIN), or keep the cloud Terminal
+  on project sessions and use the home terminal on the laptop only. Found by
+  the third lane; the code change is a second executor for that one tab.
 - Zellij is not installed on the box, and this lane's sandbox may not install
   it. One command, as `ubuntu`, no root: download the release's
   `zellij-x86_64-unknown-linux-musl` binary into `~/.local/bin`. Until then

@@ -118,6 +118,10 @@ export function parseHomeTerminalInfo(text: unknown): HomeTerminalInfo | null {
 export const HOME_NO_MUX_LINE =
   "Zellij is not installed on this machine, so this terminal cannot be opened from another computer yet.";
 
+/** What a sealed builder answers instead of opening one. */
+export const HOME_SEALED_LINE =
+  "This builder runs its sessions sealed, so it cannot open a terminal on the machine itself. The owner has to allow that first.";
+
 /**
  * The only queued commands that may name the home tab. Anything else — an
  * inject, a dispatch, an agent switch — would type words a bot wrote into the

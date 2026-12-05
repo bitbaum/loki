@@ -11,6 +11,7 @@ import {
   HOME_COMMAND_TYPES,
   HOME_INNER_SCRIPT,
   HOME_MUX_SESSION,
+  HOME_SEALED_LINE,
   HOME_TAB,
   homeAttachCommand,
   homeCommandRefusal,
@@ -246,6 +247,15 @@ check(
     assert.equal(statSync(file).mtimeMs, before);
   },
 );
+
+check("a sealed builder does not open one on the machine, and says so in words", () => {
+  const builder = src("desktop/src/main/home-terminal.ts");
+  assert.match(builder, /LOKI_EXECUTOR === 'sandbox'\) \{\s*throw new Error\(HOME_SEALED_LINE\)/);
+  assert.match(HOME_SEALED_LINE, /sealed/);
+  assert.match(HOME_SEALED_LINE, /owner/);
+  // The page shows the builder's own sentence (api/terminal/home, 300 chars).
+  assert.ok(HOME_SEALED_LINE.length < 300);
+});
 
 check("the page opens on it, raw, with one line of chrome", () => {
   const surface = src("src/components/terminal/TerminalSurface.tsx");
