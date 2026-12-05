@@ -12,7 +12,11 @@
  * Everything that is not "how the process is born" lives in PtyExecutor, which
  * SandboxExecutor shares. All this class owns is the spawn.
  */
-import { spawn, type IPty } from "node-pty";
+// node-pty is loaded when a terminal is opened, not when this file is
+// imported. Its native binary is built where `pnpm install` ran, and a lane's
+// sandbox with an older glibc cannot load it — which used to fail every test
+// that merely imported the runner's modules, though it opened no terminal.
+import type { IPty } from "node-pty";
 import { agentEnvironment } from "./agent-env";
 import { PtyExecutor } from "./pty-executor";
 import type { WorkspaceSpec } from "./types";
@@ -21,6 +25,7 @@ export { MAX_BUFFERED_EVENTS } from "./pty-executor";
 
 export class LocalPtyExecutor extends PtyExecutor {
   protected async launch(spec: WorkspaceSpec): Promise<{ pty: IPty; meta: undefined }> {
+    const { spawn } = await import("node-pty");
     const pty = spawn(spec.command, spec.args ?? [], {
       name: "xterm-color",
       cwd: spec.cwd,
