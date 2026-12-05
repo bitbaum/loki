@@ -31,6 +31,7 @@ import { dispatchSupersededReason } from "@/lib/dispatch-superseded";
 import { requireNotDemo } from "@/lib/demo-guard";
 import type { BrowserTaskPayload } from "@/config/browser-tasks";
 import { shellCommandRefusal } from "@/lib/shell-session";
+import { homeCommandRefusal } from "@/lib/home-terminal";
 import { withAttachmentBytes } from "@/lib/media/command-images";
 
 export async function getCommandById(id: string) {
@@ -319,6 +320,10 @@ export async function enqueuePendingCommand(
   // refuses them again).
   const refusal = shellCommandRefusal(command.type, command.payload);
   if (refusal) throw new Error(refusal);
+  // The same for the home terminal: it is the owner's own Claude, and only a
+  // person types into it (lib/home-terminal).
+  const homeRefusal = homeCommandRefusal(command.type, command.payload);
+  if (homeRefusal) throw new Error(homeRefusal);
 
   const [row] = await db
     .insert(pendingCommands)

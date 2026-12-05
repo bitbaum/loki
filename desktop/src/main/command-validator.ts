@@ -22,6 +22,7 @@
  */
 
 import { isShellCommandType, isShellTab } from '@/lib/shell-session'
+import { homeCommandRefusal } from '@/lib/home-terminal'
 import { isFleetRunnerCommandType } from '@/lib/pending-command-contract'
 import { parseAgentImages, type AgentImage } from '@/lib/agent-attachments'
 import { resolveBrowserTask, type BrowserTask } from '@/config/browser-tasks'
@@ -71,6 +72,8 @@ export interface LaunchAgentCommand {
     initialPrompt?: string
     /** Continue the project's last Claude conversation instead of a new one. */
     resume?: boolean
+    /** Open the home terminal (lib/home-terminal), not a project's agent. */
+    home?: boolean
   }
 }
 
@@ -211,6 +214,11 @@ export function validateCommand(raw: unknown): ValidationResult {
   if (typeof payload.tab === 'string' && isShellTab(payload.tab) && !isShellCommandType(type)) {
     return { ok: false, error: `'${type}' cannot target a shell tab` }
   }
+
+  // The home terminal is the owner's own Claude: opened, closed and shown,
+  // never typed into by a queued command (lib/home-terminal).
+  const homeRefusal = homeCommandRefusal(type, payload)
+  if (homeRefusal) return { ok: false, error: homeRefusal }
 
   switch (type) {
     case 'inject':
@@ -423,6 +431,7 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
         name: payload.name as string | undefined,
         initialPrompt: payload.initialPrompt as string | undefined,
         resume: payload.resume === true ? true : undefined,
+        ...(payload.home === true ? { home: true } : {}),
       },
     },
   }

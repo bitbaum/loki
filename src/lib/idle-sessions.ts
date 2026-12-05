@@ -11,7 +11,7 @@
  * Quiet means no output and no input. An agent at work prints as it goes, and
  * one waiting on a person is closed only after the same long window.
  */
-import { isShellTab } from "@/lib/shell-session";
+import { isPersonTab } from "@/lib/home-terminal";
 
 export const AGENT_IDLE_CLOSE_HOURS_DEFAULT = 6;
 
@@ -29,7 +29,8 @@ export interface OpenSession {
   lastActivityAt?: number;
 }
 
-/** Tabs to close now. Shells have their own lock and are never closed here. */
+/** Tabs to close now. A shell has its own lock, and the home terminal is the
+ *  owner's own screen: neither is ever closed here. */
 export function idleSessionsToClose(input: {
   channel: string | null | undefined;
   now: number;
@@ -40,7 +41,7 @@ export function idleSessionsToClose(input: {
   return input.sessions
     .filter(
       (s) =>
-        !isShellTab(s.tab) &&
+        !isPersonTab(s.tab) &&
         typeof s.lastActivityAt === "number" &&
         input.now - s.lastActivityAt >= input.maxIdleMs,
     )

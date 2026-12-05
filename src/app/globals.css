@@ -3471,6 +3471,14 @@
   .ui-term-shellbar strong {
     @apply font-medium text-text-primary;
   }
+  /* One line above the home terminal: the command that attaches to the same
+     screen from another computer. */
+  .ui-term-homebar {
+    @apply flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-border-subtle bg-surface-raised px-3 text-sm text-text-secondary;
+  }
+  .ui-term-homebar code {
+    @apply font-mono text-text-primary;
+  }
   /* The PIN asked for again: the screen is not drawn until it is entered. */
   .ui-term-shell-locked {
     @apply mx-auto flex h-full min-h-0 w-full max-w-sm flex-col justify-center gap-4 p-4;

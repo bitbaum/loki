@@ -126,6 +126,9 @@ export type LaunchAgentPayload = {
   initialPrompt?: string;
   /** Continue the project's last Claude conversation (`claude --resume`). */
   resume?: boolean;
+  /** Open the home terminal (lib/home-terminal): `tab` is HOME_TAB, and no
+   *  project, folder or agent choice applies. */
+  home?: boolean;
 };
 
 /**

@@ -60,6 +60,7 @@ import {
   ptyDirForTab,
 } from './pty-runtime'
 import { pushNow } from './pusher'
+import { openHomePty } from './home-terminal'
 import { trackRunUsage } from './usage-reporter'
 import { startBridgeSubscriber } from './bridge-subscriber'
 import {
@@ -623,7 +624,15 @@ async function handleCommand(
         break
       }
       case 'launch_agent': {
-        const { tab, dir, agent, model, initialPrompt, resume, name } = validation.command.payload
+        const { tab, dir, agent, model, initialPrompt, resume, name, home } = validation.command.payload
+        if (home) {
+          // The home terminal: Claude Code that belongs to no project, in the
+          // machine's multiplexer session. The answer says which one it got
+          // and how to attach from elsewhere (lib/home-terminal).
+          text = JSON.stringify(await openHomePty(tab))
+          ok = true
+          break
+        }
         assertKnownLaunchAgent(agent)
         const prompt = initialPrompt?.trim()
         // A second session of a project (the terminal's "+") is a lane tab and

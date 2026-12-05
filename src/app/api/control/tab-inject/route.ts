@@ -34,6 +34,7 @@ import { injectPrompt } from "@/lib/inject-core";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import type { UserProject } from "@/db/schema";
 import { isShellTab } from "@/lib/shell-session";
+import { isHomeTab } from "@/lib/home-terminal";
 import { sessionEndedBody, sessionEndedResponse } from "@/lib/session-ended";
 import { tabHasEnded } from "@/lib/runner-tabs";
 import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
@@ -294,6 +295,18 @@ export async function POST(req: NextRequest) {
   if (isShellTab(tab)) {
     return NextResponse.json(
       { error: "A shell takes keys from its owner's unlocked browser, not prompts." },
+      { status: 403 },
+    );
+  }
+  // Nor the home terminal: it is the owner's own Claude. Work for a bot starts
+  // a session of its own (POST /api/inject), which the home terminal lists.
+  if (isHomeTab(tab)) {
+    return NextResponse.json(
+      {
+        error:
+          "The home terminal takes keys from its owner, not prompts. Start a session with POST /api/inject; it appears in the terminal's session list.",
+        code: "home-terminal",
+      },
       { status: 403 },
     );
   }

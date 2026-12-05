@@ -22,7 +22,7 @@ import {
   type SessionWaitingReason,
 } from "@/lib/execution-status";
 import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
-import { isShellTab } from "@/lib/shell-session";
+import { isPersonTab } from "@/lib/home-terminal";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isSessionKeepReason, type SessionKeepReason } from "@/lib/session-keep";
 
@@ -145,7 +145,7 @@ export function buildSessionIndex(input: {
     if (!isHeartbeatFresh(snap.observedAt, now)) continue;
     freshMachines.add(snap.channel);
     for (const tab of snap.openTabs ?? []) {
-      if (isShellTab(tab)) continue;
+      if (isPersonTab(tab)) continue;
       const pane = (snap.panes ?? []).find((p) => lower(p.tab) === lower(tab) && p.paneIndex === 0);
       const run = runForTab(tab, input.runs);
       const waiting = (pane?.waiting ?? null) as SessionWaitingReason;

@@ -9,7 +9,7 @@
  *
  * Only the cloud builder: a person's own computer is theirs to fill.
  */
-import { isShellTab } from "@/lib/shell-session";
+import { isPersonTab } from "@/lib/home-terminal";
 
 /**
  * Five sessions. Eight was sized at 0.4 GB a session; a sealed session
@@ -29,7 +29,7 @@ export function agentMaxOpen(env: Record<string, string | undefined> = process.e
 
 /** Open agent sessions among a runner's open tabs (shells have their own cap). */
 export function openAgentCount(openTabs: readonly string[]): number {
-  return openTabs.filter((tab) => !isShellTab(tab)).length;
+  return openTabs.filter((tab) => !isPersonTab(tab)).length;
 }
 
 /**
@@ -82,7 +82,7 @@ export function sessionToPark(input: {
     input.sessions
       .filter(
         (s) =>
-          !isShellTab(s.tab) &&
+          !isPersonTab(s.tab) &&
           !s.waiting &&
           !s.busy &&
           typeof s.lastActivityAt === "number" &&

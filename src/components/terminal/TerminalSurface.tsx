@@ -58,6 +58,9 @@ import {
   ShellPinSheet,
 } from "./PlainShell";
 import { isShellTab } from "@/lib/shell-session";
+import { HOME_TAB, isHomeTab } from "@/lib/home-terminal";
+import { useHomeTerminal } from "./use-home-terminal";
+import { HomeTerminalBar, HomeTerminalOpening } from "./HomeTerminalBar";
 import { ClaudeChatView } from "./ClaudeChatView";
 import { TerminalOfflineActions } from "./TerminalOfflineActions";
 import { cloudBuilderState } from "@/lib/builder-way-forward";
@@ -414,7 +417,21 @@ export function TerminalSurface({
   // (e.g., when context loads and maps "loki" → "Bitbaum"), without
   // needing an effect that triggers cascading renders.
   const [userSelection, setUserSelection] = useState<string | null>(null);
-  const selected = userSelection ?? resolvedInitialTab;
+  // No project named: the page opens on the machine's home terminal (Claude
+  // Code itself, lib/home-terminal). A project's own page (`quiet`) and a link
+  // to a session keep what they name.
+  const homeWanted =
+    !quiet && !initialTab && source !== "shell" && !gatedMessage && !offline && !loading;
+  const home = useHomeTerminal(channel, homeWanted);
+  const homeOpen = tabs.some((t) => isHomeTab(t));
+  const selected =
+    userSelection ?? resolvedInitialTab ?? (homeWanted && homeOpen ? HOME_TAB : null);
+  // Until the builder has opened it, nothing else is put in its place.
+  const homePending =
+    homeWanted &&
+    !userSelection &&
+    !homeOpen &&
+    (home.state === "opening" || home.state === "open" || home.state === "failed");
   const plainShell = usePlainShell(channel, tabs, setUserSelection);
   // A ?tab= deep link that matched nothing must not quietly attach to whatever
   // else is running — see resolveTabAttachment for the incident this encodes.
@@ -445,9 +462,14 @@ export function TerminalSurface({
   // watching IS the fleet's active project — Control, Loki and the project
   // profile follow you here instead of resetting.
   const isShell = isShellTab(activeTab);
+  // The home terminal is Claude Code itself, raw: its own keys (Left arrow for
+  // its session list, Esc, Enter) must reach it as typed, so it gets no
+  // prompt box, no conversation view and no side panel — like a shell.
+  const isHome = isHomeTab(activeTab);
+  const rawTab = isShell || isHome;
   useEffect(() => {
-    if (activeTab && !isShell) rememberFleetProject(activeTab);
-  }, [activeTab, isShell]);
+    if (activeTab && !rawTab) rememberFleetProject(activeTab);
+  }, [activeTab, rawTab]);
 
   // One transport per attached session, shared by the view that renders it and
   // the key deck that writes into it. Both need the same PTY; making it here
@@ -518,22 +540,22 @@ export function TerminalSurface({
 
   const { agents, tabContext, activeAgentId, termView } = useSessionAgent(context, activeTab, {
     channel,
-    isShell,
+    rawTab,
   });
   // Sessions whose builder never sends the conversation: shown as the terminal
   // and offered no conversation toggle, without touching the saved preference
   // (the next session, on a newer runner, still opens as a conversation).
   const [noTranscript, setNoTranscript] = useState<ReadonlySet<string>>(() => new Set());
   const transcriptMissing = activeTab !== null && noTranscript.has(activeTab);
-  const chatAvailable = termView.chatAvailable && !transcriptMissing && !isShell;
-  const layout = sessionLayout(termView, transcriptMissing || isShell, chatAvailable, railFits);
+  const chatAvailable = termView.chatAvailable && !transcriptMissing && !rawTab;
+  const layout = sessionLayout(termView, transcriptMissing || rawTab, chatAvailable, railFits);
   // `pane` is what the main column draws; `view` is what the switch says.
   const { view, bodyView: pane, browserBeside, switchViews, canSwitchView } = layout;
   // A shell has no project: no Loki rail, no fleet context, no screen read by a model.
-  const projectKey = isShell ? null : (tabContext?.projectName ?? activeTab ?? initialTab ?? null);
+  const projectKey = rawTab ? null : (tabContext?.projectName ?? activeTab ?? initialTab ?? null);
   const screenNext = useScreenSuggestions(
     readScreenRef,
-    Boolean(activeTab) && pane === "terminal" && !isShell,
+    Boolean(activeTab) && pane === "terminal" && !rawTab,
     projectKey,
     false,
     activeAgentId,
@@ -602,7 +624,7 @@ export function TerminalSurface({
     source === "shell"
       ? "Shell"
       : (activeStrip?.label ?? (activeTab ? projectTitle({ name: activeTab }) : "Sessions"));
-  const agentShown = source === "shell" || !activeTab || isShell ? null : activeAgentId;
+  const agentShown = source === "shell" || !activeTab || rawTab ? null : activeAgentId;
   const headerAgent =
     agentShown && agentName(activeStrip?.badge, context?.agents.agents, agentShown);
   const headerState: TerminalLiveState = !activeTab && source !== "shell" ? "idle" : liveState;
@@ -693,7 +715,7 @@ export function TerminalSurface({
           : undefined
       }
       onNewShell={source !== "shell" && canOpenShell ? plainShell.start : undefined}
-      agents={isShell ? [] : agents}
+      agents={rawTab ? [] : agents}
       activeAgentId={activeAgentId}
       onSwitchAgent={(id) => void ta.switchAgent(id)}
       switchingAgent={ta.switchingAgent}
@@ -708,9 +730,9 @@ export function TerminalSurface({
       onToggleImmersive={onToggleImmersive}
       font={font}
       columns={geometry?.cols ?? null}
-      liveKeys={isShell || deck.liveKeys}
+      liveKeys={rawTab || deck.liveKeys}
       onLiveKeysChange={deck.setLiveKeys}
-      liveKeysFixed={isShell}
+      liveKeysFixed={rawTab}
     />
   ) : null;
 
@@ -753,6 +775,7 @@ export function TerminalSurface({
     // second computer, 2026-10-12: "classic dead end").
     if (idleProject)
       return <TerminalIdleSession project={idleProject} channel={channel} offline={offline} />;
+    if (homePending) return <HomeTerminalOpening home={home} onRetry={home.retry} />;
     if (deepLinkMiss && !offline && !gatedMessage) {
       return (
         <TerminalSessionMiss
@@ -854,10 +877,10 @@ export function TerminalSurface({
         // Live keystrokes (on by default on a computer, off on a phone, where
         // a soft keyboard fights a terminal canvas): pressing the screen gives
         // it the keyboard. Off, pressing it puts the cursor in the session box.
-        interactive={isShell || deck.liveKeys}
+        interactive={rawTab || deck.liveKeys}
         // A shell wants raw input: the keyboard comes up with the screen.
-        autoFocus={isShell}
-        onActivate={isShell || deck.liveKeys ? undefined : writeToSession}
+        autoFocus={rawTab}
+        onActivate={rawTab || deck.liveKeys ? undefined : writeToSession}
         compactChrome={immersive}
         stalledHint={copy.stalledHint}
         font={font}
@@ -888,7 +911,7 @@ export function TerminalSurface({
       <Toolbar
         {...(quiet ? { ...scope, sources: [], honesty: null, extra: undefined } : scope)}
         session={
-          activeTab && !isShell ? (
+          activeTab && !rawTab ? (
             <TerminalSessionBar
               agents={agents}
               activeAgentId={activeAgentId}
@@ -908,7 +931,7 @@ export function TerminalSurface({
           list below is the way in: a second header saying "Cloud runner ·
           4 sessions" over it was a second title (owner, 2026-10-21). */}
       {activeTab && <div className="md:hidden">{mobileHeader}</div>}
-      {!quiet && (
+      {!quiet && !isHome && !homePending && (
         <TerminalAgentTabs
           tabs={stripTabs}
           activeTab={activeTab}
@@ -928,6 +951,7 @@ export function TerminalSurface({
       )}
       <TerminalSessionNotice news={news} tabs={stripTabs} onOpen={setUserSelection} />
       {isShell && <ShellBanner channel={channel} onLock={() => void plainShell.lock()} />}
+      {isHome && <HomeTerminalBar home={home} />}
       <div className="ui-term-split">
         <div className="ui-term-split-pty">{body()}</div>
         {/* Expanded means the session gets the whole screen — the rail is
@@ -943,11 +967,11 @@ export function TerminalSurface({
         )}
       </div>
 
-      {activeTab && pane === "terminal" && !isShell && (
+      {activeTab && pane === "terminal" && !rawTab && (
         <TerminalActions readScreenRef={readScreenRef} agent={activeAgentId} onKey={sendKey} />
       )}
 
-      {isShell && !shellLocked && (
+      {rawTab && !shellLocked && (
         <ShellKeys onKey={sendKey} open={keysOpen} onOpenChange={setKeysOpen} />
       )}
       {/* ONE box for the agent, at every width — the same SessionComposer the
@@ -955,7 +979,7 @@ export function TerminalSurface({
           library are in it; "What's going on?" is the first chip above it;
           the keys a phone lacks are one button in its tool row. */}
       {activeTab && pane === "browser" && <BrowserSessionBox tab={activeTab} {...sessionBox} />}
-      {activeTab && pane === "terminal" && !isShell && (
+      {activeTab && pane === "terminal" && !rawTab && (
         <TerminalMobileDock
           onKey={sendKey}
           keysOpen={keysOpen}

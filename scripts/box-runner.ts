@@ -32,6 +32,7 @@ import { homedir } from "os";
 import { enableTabMemory, restoreTabs } from "../desktop/src/main/tab-memory";
 import { closeIdleSessions, isPtyBacked, launchAgentPty } from "../desktop/src/main/pty-runtime";
 import { openShellPty } from "../desktop/src/main/shell-runtime";
+import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
 import { newestGeminiSessionId } from "../desktop/src/main/session-transcript-read";
 
@@ -124,9 +125,12 @@ function main(): void {
     launch: (tab, dir, agent, sessionId, started) =>
       agent === "shell"
         ? openShellPty(tab, { restored: true })
-        : launchAgentPty(tab, dir, agent, started?.model, sessionId, agent === "codex", {
-            name: started?.name,
-          }),
+        : agent === "home"
+          ? // The home terminal: attach to its session again (it outlived us).
+            openHomePty(tab).then(() => undefined)
+          : launchAgentPty(tab, dir, agent, started?.model, sessionId, agent === "codex", {
+              name: started?.name,
+            }),
     sessionFor: async (dir, agent) => {
       if (agent === "gemini") return newestGeminiSessionId(dir);
       const log = await newestLog(dir);

@@ -16,6 +16,7 @@
 import fs from "fs";
 import { executor } from "@/lib/agent-execution";
 import { isShellTab } from "@/lib/shell-session";
+import { isHomeTab, isPersonTab } from "@/lib/home-terminal";
 import { agentLimitRefusal, sessionToPark } from "@/lib/agent-session-limit";
 import { detectSessionWaiting } from "@/lib/agents/session-steering";
 import { readHeavyLock, readHeavyLockWaiters } from "./session-liveness";
@@ -254,6 +255,7 @@ export function injectPty(tab: string, text: string): void {
   // Last line of defence: prompts are for agents. Nothing types an agent's
   // prompt into a plain shell, whatever queued it.
   if (isShellTab(tab)) throw new Error('refusing to inject a prompt into a shell')
+  if (isHomeTab(tab)) throw new Error('refusing to inject a prompt into the home terminal')
   const id = runnerWorkspaceId(tab);
   const body = text.replace(/[\r\n]+$/, "");
   // Explicit bracketed paste (ESC[200~ … ESC[201~): the TUI ingests the whole
@@ -504,7 +506,7 @@ const deferredClose = new Map<string, { tab: string; reason: SessionKeepReason; 
 
 /** Why Loki may not close this session by itself now, or null. */
 export function ptyKeepReason(tab: string, opts: { withWork?: boolean } = {}): SessionKeepReason | null {
-  if (isShellTab(tab) || !isPtyBacked(tab)) return null;
+  if (isPersonTab(tab) || !isPtyBacked(tab)) return null;
   return sessionKeep({
     tab,
     dir: ptyDirForTab(tab),

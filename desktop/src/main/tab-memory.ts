@@ -26,7 +26,7 @@ import type { AgentOption } from "@/lib/agent-registry";
 
 /** `shell` is a plain shell (lib/shell-session.ts): it comes back as a fresh
  *  login shell in the same folder, never as a conversation. */
-export type RememberedAgent = AgentOption | 'shell';
+export type RememberedAgent = AgentOption | 'shell' | 'home';
 export type RememberedTab = {
   tab: string;
   dir: string;

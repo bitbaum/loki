@@ -1,6 +1,7 @@
 import type { TerminalContext } from "@/app/api/terminal/context/route";
 import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
 import { isShellTab } from "@/lib/shell-session";
+import { HOME_TAB_LABEL, isHomeTab } from "@/lib/home-terminal";
 
 /** 2 for a project's first extra session, 3 for the next, in the order the
  *  runner reports them (oldest first), so a number does not jump when the
@@ -65,7 +66,9 @@ export function buildStripTabs(
     const titled = session?.title ? `${name} · ${clipTitle(session.title)}` : null;
     const derived = titled ?? (isDerivedRunTab(tab) ? `${name} ${laneNumber(tabs, tab)}` : name);
     const shellLabel = shells.length > 1 ? `Shell ${shells.indexOf(tab) + 1}` : "Shell";
-    const label = aliases[tab] ?? (isShellTab(tab) ? shellLabel : derived);
+    const label = isHomeTab(tab)
+      ? HOME_TAB_LABEL
+      : (aliases[tab] ?? (isShellTab(tab) ? shellLabel : derived));
     return {
       id: tab,
       label,
