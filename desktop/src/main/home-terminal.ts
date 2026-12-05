@@ -13,7 +13,6 @@ import path from 'path'
 import { executor } from '@/lib/agent-execution'
 import {
   HOME_INNER_SCRIPT,
-  HOME_SEALED_LINE,
   HOME_TAB,
   homeAttachCommand,
   homeLaunchCommand,
@@ -72,8 +71,15 @@ function sshHost(): string {
   return (process.env.LOKI_HOME_SSH_HOST ?? '').trim() || os.hostname()
 }
 
+const SEALED = process.env.LOKI_EXECUTOR === 'sandbox'
+
 function info(mux: HomeMux): HomeTerminalInfo {
-  return { tab: HOME_TAB, mux, attach: homeAttachCommand(mux, os.userInfo().username, sshHost()) }
+  return {
+    tab: HOME_TAB,
+    mux,
+    attach: SEALED ? null : homeAttachCommand(mux, os.userInfo().username, sshHost()),
+    ...(SEALED ? { sealed: true } : {}),
+  }
 }
 
 /**
@@ -85,18 +91,15 @@ export async function openHomePty(
   opts: { cols?: number; rows?: number } = {},
 ): Promise<HomeTerminalInfo> {
   if (!isHomeTab(tab)) throw new Error('not the home terminal')
-  // A sealed builder starts everything inside a sandbox, and a terminal in a
-  // sandbox is not the machine's: no ssh attach, not the same list. Opening
-  // one on the machine itself from a sealed builder is a way out of the seal,
-  // which a sealed builder's shell is refused for too (lib/shell-session):
-  // the owner's decision, not made here. Said in words the page can show.
-  if (process.env.LOKI_EXECUTOR === 'sandbox') {
-    throw new Error(HOME_SEALED_LINE)
-  }
   const id = runnerWorkspaceId(HOME_TAB)
   const live = executor.get(id)
   if (live && live.status !== 'exited' && opened) return info(opened)
-  const mux = pickHomeMux((bin) => hasProgram(bin))
+  // A sealed builder starts everything in a sandbox, this terminal too: the
+  // same Claude Code and the same session list, without a multiplexer (it
+  // and its socket would be inside the sandbox, where ssh cannot reach).
+  // Starting it on the machine itself from a sealed builder would be a way
+  // out of the seal; that is the owner's decision (lib/home-terminal).
+  const mux = SEALED ? 'none' : pickHomeMux((bin) => hasProgram(bin))
   const inner = ensureHomeInnerScript()
   await executor.provision({
     id,
@@ -120,6 +123,6 @@ export async function openHomePty(
       setTimeout(() => forgetTab(HOME_TAB, gen), EXIT_SETTLE_MS).unref()
     }),
   )
-  console.log(`[home-terminal] open (${mux === 'none' ? 'plain claude, no multiplexer' : mux})`)
+  console.log(`[home-terminal] open (${SEALED ? 'sealed, plain claude' : mux === 'none' ? 'plain claude, no multiplexer' : mux})`)
   return info(mux)
 }

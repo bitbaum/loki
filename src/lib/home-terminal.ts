@@ -98,6 +98,8 @@ export type HomeTerminalInfo = {
   mux: HomeMux;
   /** `ssh … attach`, or null when there is nothing to attach to. */
   attach: string | null;
+  /** It runs inside the builder's seal (HOME_SEALED_LINE). */
+  sealed?: boolean;
 };
 
 export function parseHomeTerminalInfo(text: unknown): HomeTerminalInfo | null {
@@ -108,7 +110,13 @@ export function parseHomeTerminalInfo(text: unknown): HomeTerminalInfo | null {
     const mux: HomeMux = v.mux === "zellij" || v.mux === "tmux" ? v.mux : "none";
     const attach =
       typeof v.attach === "string" && /^ssh [A-Za-z0-9._@ -]+$/.test(v.attach) ? v.attach : null;
-    return { tab: HOME_TAB, mux, attach: mux === "none" ? null : attach };
+    const sealed = v.sealed === true;
+    return {
+      tab: HOME_TAB,
+      mux: sealed ? "none" : mux,
+      attach: mux === "none" || sealed ? null : attach,
+      ...(sealed ? { sealed } : {}),
+    };
   } catch {
     return null;
   }
@@ -118,9 +126,19 @@ export function parseHomeTerminalInfo(text: unknown): HomeTerminalInfo | null {
 export const HOME_NO_MUX_LINE =
   "Zellij is not installed on this machine, so this terminal cannot be opened from another computer yet.";
 
-/** What a sealed builder answers instead of opening one. */
+/**
+ * A sealed builder (every session in a sandbox) opens the home terminal
+ * inside the seal, like its other sessions: Claude Code itself, every key
+ * passed through, the machine's whole session list. Two things differ from
+ * one on the machine, and the page says them: no ssh attach (the multiplexer
+ * and its socket would be inside the sandbox), and Enter opens only sessions
+ * started in this terminal (Claude Code's background sessions are reached
+ * through a socket of the sandbox they run in; the others are listed, with
+ * their state, and open in their own tab). Running it on the machine itself
+ * from a sealed builder is the owner's decision.
+ */
 export const HOME_SEALED_LINE =
-  "This builder runs its sessions sealed, so it cannot open a terminal on the machine itself. The owner has to allow that first.";
+  "This terminal runs sealed on this machine: it cannot be opened over ssh, and sessions started elsewhere are listed here and open in their own tab.";
 
 /**
  * The only queued commands that may name the home tab. Anything else — an

@@ -77,7 +77,9 @@ export async function provisionAgentWorkspace(
     command: "bash",
     args: [
       "-lic",
-      args.watchRecord ? sessionWatchPrefix(args.watchRecord) + launchCommand : launchCommand,
+      args.watchRecord
+        ? sessionWatchPrefix(args.watchRecord, undefined, args.dir) + launchCommand
+        : launchCommand,
     ],
     ...(args.env ? { env: args.env } : {}),
     cols: args.cols,

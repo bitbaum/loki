@@ -530,7 +530,10 @@ async function main() {
 
   await check("every session the builder starts has the watcher on its launch line", () => {
     const launch = readFileSync("src/lib/agent-execution/launch.ts", "utf8");
-    assert.match(launch, /sessionWatchPrefix\(args\.watchRecord\) \+ launchCommand/);
+    assert.match(
+      launch,
+      /sessionWatchPrefix\(args\.watchRecord, undefined, args\.dir\) \+ launchCommand/,
+    );
     const runtime = readFileSync("desktop/src/main/pty-runtime.ts", "utf8");
     assert.match(runtime, /watchRecord: sessionWatchFile\(tab\)/);
     // The run's beat asks the same rule, so a run whose session runs a
@@ -538,11 +541,12 @@ async function main() {
     const beat = readFileSync("desktop/src/main/run-progress.ts", "utf8");
     assert.match(beat, /ptyKeepReason\(t\.tab, \{ withWork: false \}\)/);
     assert.match(beat, /isRunBusy\(keep\) \? keep : null/);
-    const prefix = sessionWatchPrefix("/home/u/.loki/session-live/loki-x");
+    const prefix = sessionWatchPrefix("/home/u/.loki/session-live/loki-x", undefined, "/w/lane");
     assert.match(prefix, /^\{ bash -c '/);
-    assert.match(
-      prefix,
-      /' _ "\$\$" '\/home\/u\/\.loki\/session-live\/loki-x' 20 <\/dev\/null >\/dev\/null 2>&1 & disown; \} 2>\/dev\/null; $/,
+    assert.ok(
+      prefix.endsWith(
+        `' _ "$$" '/home/u/.loki/session-live/loki-x' 20 '/w/lane' </dev/null >/dev/null 2>&1 & disown; } 2>/dev/null; `,
+      ),
     );
   });
 
@@ -553,10 +557,14 @@ async function main() {
       const record = join(wDir, "live", "record");
       // The agent: quiet, then a command of its own in a shell, then quiet.
       const agent = join(wDir, "agent");
-      writeFileSync(agent, "#!/bin/bash\nsleep 2\nbash -c 'sleep 3; true'\nsleep 3\n", {
-        mode: 0o755,
-      });
-      const prefix = sessionWatchPrefix(record, 1);
+      // The command is two processes below the agent, as a background
+      // session's is (agent, its daemon, the session, the shell).
+      writeFileSync(
+        agent,
+        "#!/bin/bash\nsleep 2\nenv sh -c \"env bash -c 'sleep 3; true'; true\"\nsleep 3\n",
+        { mode: 0o755 },
+      );
+      const prefix = sessionWatchPrefix(record, 1, join(wDir, "lane"));
       const child = spawn("bash", ["-c", `${prefix}cd '${wDir}' && ./agent; echo ended`], {
         stdio: ["ignore", "pipe", "pipe"],
       });
@@ -582,12 +590,47 @@ async function main() {
       }
       assert.ok(done, "the session ended");
       assert.equal(out.trim(), "ended", "the watcher prints nothing into the session");
-      assert.ok(seen.has(1), `the command was seen running (saw ${[...seen].join(",")})`);
+      assert.ok(
+        [...seen].some((c) => c >= 1),
+        `the command was seen running (saw ${[...seen].join(",")})`,
+      );
       assert.ok(seen.has(0), "and the quiet before or after it was seen as quiet");
       // The watcher ends with the session and takes its record with it.
       const gone = Date.now() + 5_000;
       while (existsSync(record) && Date.now() < gone) await sleep(200);
       assert.equal(existsSync(record), false, "no record is left behind");
+    });
+  }
+
+  if (existsSync("/proc/self/stat")) {
+    await check("a command in the session's own folder counts, whoever started it", async () => {
+      // Off a sealed machine a background session runs under Claude Code's
+      // daemon, which the launch shell did not start: its shells are told by
+      // where they work.
+      const wDir = join(dir, "watch-cwd");
+      const lane = join(wDir, "lane");
+      mkdirSync(lane, { recursive: true });
+      const record = join(wDir, "live", "record");
+      const prefix = sessionWatchPrefix(record, 1, lane);
+      const session = spawn("bash", ["-c", `${prefix}sleep 6; echo ended`], { stdio: "ignore" });
+      const elsewhere = spawn("bash", ["-c", "sleep 4; true"], {
+        cwd: lane,
+        detached: true,
+        stdio: "ignore",
+      });
+      let saw = 0;
+      const until = Date.now() + 5_000;
+      while (Date.now() < until && saw === 0) {
+        try {
+          saw = parseSessionCommands(readFileSync(record, "utf8"), Date.now())?.commands ?? 0;
+        } catch {
+          // not written yet
+        }
+        await sleep(200);
+      }
+      elsewhere.kill();
+      await new Promise<void>((r) => session.on("exit", () => r()));
+      assert.ok(saw >= 1, "the shell working in the session's folder was counted");
     });
   }
 

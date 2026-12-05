@@ -9,7 +9,7 @@ export type HomeTerminalState =
   /** Not asked for (a project was named, or the builder is not there). */
   | { state: "off" }
   | { state: "opening" }
-  | { state: "open"; mux: HomeMux; attach: string | null }
+  | { state: "open"; mux: HomeMux; attach: string | null; sealed?: boolean }
   /** This account has no home terminal on this machine: show its sessions. */
   | { state: "refused" }
   | { state: "failed"; error: string };
@@ -60,10 +60,16 @@ export function useHomeTerminal(
             state?: string;
             mux?: HomeMux;
             attach?: string | null;
+            sealed?: boolean;
             error?: string;
           };
           if (answer.state === "open") {
-            return set({ state: "open", mux: answer.mux ?? "none", attach: answer.attach ?? null });
+            return set({
+              state: "open",
+              mux: answer.mux ?? "none",
+              attach: answer.attach ?? null,
+              ...(answer.sealed === true ? { sealed: true } : {}),
+            });
           }
           if (answer.state === "failed") {
             return set({ state: "failed", error: answer.error ?? "The terminal did not open." });

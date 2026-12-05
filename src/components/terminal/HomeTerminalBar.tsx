@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { Check, Copy, Loader2 } from "lucide-react";
-import { HOME_NO_MUX_LINE } from "@/lib/home-terminal";
+import { HOME_NO_MUX_LINE, HOME_SEALED_LINE } from "@/lib/home-terminal";
 import type { HomeTerminalState } from "./use-home-terminal";
 
 /**
  * One line above the home terminal: the command that opens this same screen
- * from another computer, to copy. Where the machine has no multiplexer it
- * says so instead of showing a command that would not work.
+ * from another computer, to copy. Where the machine has no multiplexer, or
+ * the terminal runs sealed, it says so instead of showing a command that
+ * would not work.
  */
 export function HomeTerminalBar({ home }: { home: HomeTerminalState }) {
   const [copied, setCopied] = useState(false);
@@ -16,7 +17,7 @@ export function HomeTerminalBar({ home }: { home: HomeTerminalState }) {
   if (!home.attach) {
     return (
       <p className="ui-term-homebar" role="note">
-        {HOME_NO_MUX_LINE}
+        {home.sealed ? HOME_SEALED_LINE : HOME_NO_MUX_LINE}
       </p>
     );
   }

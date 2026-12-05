@@ -14,12 +14,17 @@ Code itself, every key passed through, the same on every device. Left arrow
 shows the sessions that are running; Enter opens one; Esc goes back. Bots
 start named sessions that appear in that list, and hand back a link.
 
-**What was found.** Claude Code already keeps that list. Every session on the
-machine, whoever started it, is in its agent view (`claude agents`): the ones
-Loki starts in its own terminals included, by the name Loki gave them
-(`claude --name`). So the list does not have to be built. What was missing is
-a way to stand in front of it: Loki showed one project's screen at a time,
-wrapped in its own tabs, box and side panel, and never the list.
+**What was found.** Claude Code already keeps that list: its session view
+(Left arrow) shows the machine's sessions under "Needs input", "Working" and
+"Completed". Measured with Claude Code 2.1.337 in a terminal on the box
+(5 Dec, 22:20 UTC): **only its background sessions are in that view.** A
+session started plainly with `claude --name` is listed by `claude agents
+--json` and is not shown there, so the sessions Loki started were never in
+the list the owner looks at. A session started with `claude --bg --name` is
+there under its name at once, Enter opens it, Esc returns, and `claude attach
+<id>` opens it in any terminal. What was also missing is a way to stand in
+front of the list: Loki showed one project's screen at a time, wrapped in
+its own tabs, box and side panel.
 
 **Design.**
 
@@ -38,13 +43,18 @@ wrapped in its own tabs, box and side panel, and never the list.
    (`ssh <user>@<host> -t zellij attach loki`), who is signed in, and the
    list of sessions. "Your computer" opens the same thing on the laptop, with
    no project to pick first.
-3. **Bots start named sessions.** `/api/inject` starts each piece of work as
-   its own session (`session: "fresh"`), named from the request (`title`),
-   on the model asked for. That session is in the native list under that
-   name, and the `openUrl` in the answer opens the Terminal on exactly that
-   session's screen. Project tabs stay for sessions that are running (nothing
-   Loki did not start is closed), behind the session list rather than as the
-   page's front.
+3. **Bots start named background sessions.** `/api/inject` starts each piece
+   of work as its own session (`session: "fresh"`), named from the request
+   (`title`), on the model asked for. The builder starts it as one of Claude
+   Code's own background sessions (`claude --bg --name … --model …`) and the
+   session's tab attaches to it (`claude attach <id>`): the tab's screen and
+   keys are the session's, so the prompt is typed into it as before, and it
+   is in the native list under its name from its first second. The `openUrl`
+   in the answer opens the Terminal on exactly that tab. Closing the tab
+   stops the session (it stays readable under "Completed"). A Claude Code
+   without `--bg` gets the plain launch. Project tabs stay for sessions that
+   are running (nothing Loki did not start is closed), behind the session
+   list rather than as the page's front.
 4. **Nothing types into the home terminal but a person.** `inject`,
    `dispatch` and `tab-inject` refuse the home tab, as they refuse a shell:
    a sentence a bot wrote must not land in the owner's own Claude.
@@ -65,23 +75,27 @@ reach of an agent session on that builder, not more.
 
 **Open, with owner.**
 
-- **The box's builder is sealed, so today it does not open the home terminal
-  at all.** Every session of the builder on bitbaum runs in a sandbox
-  (`LOKI_EXECUTOR=sandbox`). A terminal started there would be inside a
-  sandbox: not the machine's Claude Code, not reachable by `ssh … attach`.
-  Starting it on the machine itself from a sealed builder gives a web session
-  a way out of the seal (leaving Claude lands in a login shell as `ubuntu`,
-  on the box that serves the live sites), which is what a sealed builder's
-  shell is refused for. So the builder answers "runs its sessions sealed …
-  the owner has to allow that first" and the page shows that sentence. The
-  owner decides: allow the founder's home terminal to run unsealed on the
-  box (then it should sit behind the shell's PIN), or keep the cloud Terminal
-  on project sessions and use the home terminal on the laptop only. Found by
-  the third lane; the code change is a second executor for that one tab.
-- Zellij is not installed on the box, and this lane's sandbox may not install
-  it. One command, as `ubuntu`, no root: download the release's
-  `zellij-x86_64-unknown-linux-musl` binary into `~/.local/bin`. Until then
-  the home terminal runs plain `claude` and says so.
+- **Sealed or on the machine: the owner's choice, and it works either way.**
+  The builder on bitbaum runs every session in a sandbox
+  (`LOKI_EXECUTOR=sandbox`). Until the owner says otherwise the home terminal
+  runs there too, **inside the seal**: Claude Code itself, every key passed
+  through, the machine's whole session list (the list is kept in the user's
+  `~/.claude`, which every sandbox shares; seen from a sandbox on 5 Dec).
+  Two things differ from a terminal on the machine, and the page says them
+  in one line: there is no `ssh … attach` (the multiplexer and its socket
+  would be inside the sandbox), and Enter opens only sessions started in
+  that terminal (a background session is reached through a socket of the
+  sandbox it runs in; the others are listed with their state and open in
+  their own tab, which is what a dispatch's link does). **On the machine**
+  (an unsealed builder, a laptop): Zellij session `loki`, the attach command
+  on the page, one daemon, so Enter opens every session. To have that on the
+  box the owner allows the founder's home terminal to run unsealed there:
+  leaving Claude lands in a login shell as `ubuntu` on the box that serves
+  the live sites, which is why it is not switched on by a lane and should
+  sit behind the shell's PIN. The code change is a second executor for that
+  one tab; nothing else in the design moves.
+- Zellij is on the box (`/usr/local/bin/zellij`), tmux too. Neither is in the
+  sealed image, and neither is needed there.
 - Whether `ssh … zellij attach loki` sees the session depends on the builder's
   unit: a multiplexer started inside the builder's sandbox keeps its socket
   there. If the attach finds no session, the builder unit needs

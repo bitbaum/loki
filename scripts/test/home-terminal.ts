@@ -248,13 +248,42 @@ check(
   },
 );
 
-check("a sealed builder does not open one on the machine, and says so in words", () => {
+check("a sealed builder opens it inside the seal, and the page says what differs", () => {
   const builder = src("desktop/src/main/home-terminal.ts");
-  assert.match(builder, /LOKI_EXECUTOR === 'sandbox'\) \{\s*throw new Error\(HOME_SEALED_LINE\)/);
+  // No refusal any more, no multiplexer, no attach command, and it says so.
+  assert.doesNotMatch(builder, /throw new Error\(HOME_SEALED_LINE\)|sealed builds only/);
+  assert.match(builder, /const mux = SEALED \? 'none' : pickHomeMux/);
+  assert.match(builder, /attach: SEALED \? null : homeAttachCommand/);
+  assert.match(builder, /SEALED \? \{ sealed: true \} : \{\}/);
+  assert.equal(
+    homeLaunchCommand("none", "/home/ubuntu/.loki/bin/loki-home-shell"),
+    "exec '/home/ubuntu/.loki/bin/loki-home-shell'",
+  );
+  // What the builder answered is read back: sealed never carries an attach.
+  assert.deepEqual(
+    parseHomeTerminalInfo(
+      JSON.stringify({
+        tab: HOME_TAB,
+        mux: "zellij",
+        attach: "ssh ubuntu@bitbaum -t zellij attach loki",
+        sealed: true,
+      }),
+    ),
+    { tab: HOME_TAB, mux: "none", attach: null, sealed: true },
+  );
+  assert.deepEqual(
+    parseHomeTerminalInfo(JSON.stringify({ tab: HOME_TAB, mux: "none", attach: null })),
+    {
+      tab: HOME_TAB,
+      mux: "none",
+      attach: null,
+    },
+  );
   assert.match(HOME_SEALED_LINE, /sealed/);
-  assert.match(HOME_SEALED_LINE, /owner/);
-  // The page shows the builder's own sentence (api/terminal/home, 300 chars).
-  assert.ok(HOME_SEALED_LINE.length < 300);
+  assert.match(HOME_SEALED_LINE, /ssh/);
+  const bar = src("src/components/terminal/HomeTerminalBar.tsx");
+  assert.match(bar, /home\.sealed \? HOME_SEALED_LINE : HOME_NO_MUX_LINE/);
+  assert.match(src("src/components/terminal/use-home-terminal.ts"), /answer\.sealed === true/);
 });
 
 check("the page opens on it, raw, with one line of chrome", () => {

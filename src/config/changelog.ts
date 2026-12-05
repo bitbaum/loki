@@ -39,6 +39,8 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
       "Each session reports when it last printed, what it is still running, and whether it is asking you something.",
       "The builder never closes, by itself, a session that is waiting for or running a heavy step, or that has uncommitted or unpushed work in its own folder. It closes it later, once it is free and quiet.",
       "A session that is running a command it started, such as a test run in the background, is not closed as idle either.",
+      "A named session is started as one of Claude Code's own background sessions, so it is in Claude Code's session list (Left arrow) under its name, and its tab attaches to it.",
+      "On a sealed builder the Terminal opens Claude Code inside the seal instead of refusing.",
       "When a session ends with work left, the builder pushes it to the branch the session ships as, and says in the run's reason where the work is when the push fails.",
     ],
     breaking: [],

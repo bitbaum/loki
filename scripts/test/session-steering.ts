@@ -7,7 +7,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { claudeAdapter } from "@/lib/agents/claude";
+import { execFileSync } from "node:child_process";
+import { CLAUDE_BG_ID_SED, claudeAdapter } from "@/lib/agents/claude";
 import { codexAdapter } from "@/lib/agents/codex";
 import { geminiAdapter } from "@/lib/agents/gemini";
 import {
@@ -52,7 +53,38 @@ const launch = claudeAdapter.buildLaunchCommand({
   model: "opus",
   name: "DHE-21 drills",
 });
-assert.match(launch, /claude --model 'opus' --name 'DHE-21 drills'$/);
+// A named session is one of Claude Code's own background sessions, and the
+// terminal attaches to it: only those are in its session view (Left arrow).
+assert.ok(
+  launch.endsWith(
+    `cd '/home/ubuntu/dev/heidi' && { LOKI_BG=$(claude --bg --model 'opus' --name 'DHE-21 drills' </dev/null 2>/dev/null | sed -n 's/.*claude attach \\([0-9a-f]\\{8\\}\\).*/\\1/p' | head -n 1); ` +
+      `if [ -n "$LOKI_BG" ]; then loki_bg_end() { [ -n "$LOKI_BG" ] && claude stop "$LOKI_BG" >/dev/null 2>&1; LOKI_BG=; }; ` +
+      `trap loki_bg_end EXIT; trap 'loki_bg_end; exit 129' HUP TERM; claude attach "$LOKI_BG"; ` +
+      `else claude --model 'opus' --name 'DHE-21 drills'; fi; }`,
+  ),
+  launch,
+);
+// The id is read out of what \`claude --bg\` prints.
+{
+  const printed =
+    "backgrounded · 88437455 · DHE-21 drills (idle — send a prompt to start)\n  claude agents             list sessions\n  claude attach 88437455    open in this terminal\n  claude logs 88437455      show recent output\n";
+  const read = (text: string) =>
+    execFileSync("sh", ["-c", `${CLAUDE_BG_ID_SED} | head -n 1`], {
+      input: text,
+      encoding: "utf8",
+    }).trim();
+  assert.equal(read(printed), "88437455");
+  assert.equal(
+    read("error: unknown option '--bg'\n"),
+    "",
+    "an older Claude Code: the plain launch runs",
+  );
+}
+// Resumed under its name, it is a background session again.
+assert.match(
+  claudeAdapter.buildLaunchCommand({ dir: "/d", sessionId: "abc", name: "DHE-21 drills" }),
+  /claude --bg --resume 'abc' --name 'DHE-21 drills' <\/dev\/null/,
+);
 assert.doesNotMatch(launch, /\/model/);
 assert.match(
   claudeAdapter.buildLaunchCommand({ dir: "/d", sessionId: "abc", model: "gpt-5.4" }),
