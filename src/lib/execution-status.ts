@@ -1,32 +1,54 @@
 /**
- * The ONE typed answer to "why is this work not running yet?" for a refusal
- * or a queue state: a stable code, a line any person can read, and the
- * operator's detail kept apart. Surfaces show `line`; only the owner/admin
- * ever sees `ownerDetail` (behind a disclosure). Do not write a second copy
- * of these sentences — add a code here.
+ * The ONE status model. Three questions, each answered here and nowhere else:
+ *
+ *  1. Why is this work not running yet? (`EXECUTION_STATUS`,
+ *     `classifyExecutionFailure`) — a stable code, a line any person can read,
+ *     and the operator's detail kept apart. Surfaces show `line`; only the
+ *     owner/admin ever sees `ownerDetail`.
+ *  2. What is this session doing? (`sessionStateOf`) — one of five states from
+ *     the run and whether its screen is live.
+ *  3. Who is a notice for? (`noticeAudience`) — a person's Home shows what the
+ *     person can act on; the operator's plumbing stays out of it.
+ *
+ * Do not write a second copy of these sentences, and do not match a failure's
+ * text in a component — add a code or a pattern here.
  */
-export type ExecutionStatusCode = "queued-for-loki" | "cloud-builder-private";
+export type ExecutionStatusCode = "queued-for-loki" | "cloud-builder-private" | "builder-full";
 
 export type ExecutionStatus = {
   code: ExecutionStatusCode;
+  /** Two or three words for a chip, a sidebar row, a card title. */
+  label: string;
   /** Plain words for the person who asked. No tooling names, no commands. */
   line: string;
   /** What the operator needs to know or do. Never sent to non-owners. */
   ownerDetail: string;
 };
 
+const QUEUED_LINE =
+  "Loki will start this for you. Your request is saved — you do not need to do anything.";
+
 export const EXECUTION_STATUS: Record<ExecutionStatusCode, ExecutionStatus> = {
   "queued-for-loki": {
     code: "queued-for-loki",
-    line: "Loki will start this for you. Your request is saved — you do not need to do anything.",
+    label: "Queued for Loki",
+    line: QUEUED_LINE,
     ownerDetail:
       "This account has no builder of its own (users.private_builder is off and no Fleet Runner is connected), so nothing was started. Take it over or add the person as a co-developer from the project's People tab.",
   },
   "cloud-builder-private": {
     code: "cloud-builder-private",
-    line: "Loki will start this for you. Your request is saved — you do not need to do anything.",
+    label: "Queued for Loki",
+    line: QUEUED_LINE,
     ownerDetail:
       "A cloud builder was requested for an account without private_builder. Only the founder's unit runs there.",
+  },
+  "builder-full": {
+    code: "builder-full",
+    label: "Queued",
+    line: "Loki is busy with other work and starts this as soon as a place is free. You do not need to do anything.",
+    ownerDetail:
+      "The cloud builder had as many agent sessions open as it runs at once. Loki parks the longest-idle session and the queued work starts on the next pass.",
   },
 };
 
@@ -34,9 +56,171 @@ export const EXECUTION_STATUS: Record<ExecutionStatusCode, ExecutionStatus> = {
 export function describeExecutionStatus(
   code: ExecutionStatusCode,
   viewer: { isOwner: boolean },
-): { code: ExecutionStatusCode; line: string; detail?: string } {
+): { code: ExecutionStatusCode; label: string; line: string; detail?: string } {
   const s = EXECUTION_STATUS[code];
-  return viewer.isOwner ? { code, line: s.line, detail: s.ownerDetail } : { code, line: s.line };
+  const base = { code, label: s.label, line: s.line };
+  return viewer.isOwner ? { ...base, detail: s.ownerDetail } : base;
+}
+
+/**
+ * Every wording a refusal has been stored under, by the code it means. A run
+ * keeps the text it failed with for ever, and the text has changed: before
+ * 2026-12-05 an account without a builder was refused with "No runner is
+ * connected for this account…", so /approvals (which matched the new line
+ * only) never offered those runs for take-over. The old wordings are
+ * classified here instead of rewriting the rows.
+ *
+ * `like` is the SQL LIKE fragment for the same wording, so a query and the
+ * classifier cannot drift (see `executionFailureLikes`).
+ */
+const FAILURE_WORDINGS: ReadonlyArray<{
+  code: ExecutionStatusCode;
+  test: RegExp;
+  like: string;
+}> = [
+  {
+    code: "queued-for-loki",
+    test: /Loki will start this for you/i,
+    like: "%Loki will start this for you%",
+  },
+  {
+    code: "queued-for-loki",
+    test: /No runner is connected for this account/i,
+    like: "%No runner is connected for this account%",
+  },
+  {
+    code: "cloud-builder-private",
+    test: /Cloud runner access is private for this account/i,
+    like: "%Cloud runner access is private for this account%",
+  },
+  {
+    code: "builder-full",
+    test: /as many as it runs at once|agent sessions are already open/i,
+    like: "%as many as it runs at once%",
+  },
+];
+
+/** The code a stored failure text means, or null when it is a real failure. */
+export function classifyExecutionFailure(
+  text: string | null | undefined,
+): ExecutionStatusCode | null {
+  if (!text) return null;
+  return FAILURE_WORDINGS.find((w) => w.test.test(text))?.code ?? null;
+}
+
+/** True when the text is "saved, Loki starts it", under any wording. */
+export function isQueuedForLoki(text: string | null | undefined): boolean {
+  const code = classifyExecutionFailure(text);
+  return code === "queued-for-loki" || code === "cloud-builder-private";
+}
+
+/** True when the text is a queue state at all: nothing failed, nothing to retry. */
+export function isQueuedNotFailed(text: string | null | undefined): boolean {
+  return classifyExecutionFailure(text) !== null;
+}
+
+/** The SQL LIKE fragments for the given codes: one per stored wording. */
+export function executionFailureLikes(codes: readonly ExecutionStatusCode[]): string[] {
+  return FAILURE_WORDINGS.filter((w) => codes.includes(w.code)).map((w) => w.like);
+}
+
+/**
+ * What a person reads in place of a refusal: the status's line, with every
+ * operator prefix a hop added on the way up dropped ("Could not dispatch to
+ * x: Injection failed: Dispatch failed before the prompt reached the agent:
+ * …"). Null when the text is not a queue state, so the caller keeps its own
+ * failure wording.
+ */
+export function executionLineFor(text: string | null | undefined): string | null {
+  const code = classifyExecutionFailure(text);
+  return code ? EXECUTION_STATUS[code].line : null;
+}
+
+// ── What a session is doing ─────────────────────────────────────────────────
+
+export type SessionState = "working" | "idle" | "waiting" | "done" | "failed" | "queued";
+export type SessionWaitingReason = "permission" | "dialog" | "question" | "ci" | "sign_in" | null;
+export type SessionLiveness = "live_pty" | "ended_resumable" | "ended";
+
+export const SESSION_STATE_LABEL: Record<SessionState, string> = {
+  working: "Working",
+  idle: "Open",
+  waiting: "Asking you",
+  done: "Finished",
+  failed: "Failed",
+  queued: "Queued",
+};
+
+/**
+ * One state for one session.
+ *
+ * `live` is whether its screen is up NOW (a fresh heartbeat lists the tab).
+ * The rules that used to be broken, in order:
+ *  - a live screen is never "queued": the side panel said "Queued for a
+ *    runner" beside "Cloud runner online" because the run row alone was read;
+ *  - an open dialog outranks everything: "Done. Waiting for your reply" was
+ *    drawn over a permission prompt;
+ *  - waiting on CI is working, not waiting on the person;
+ *  - a finished run whose screen is gone is done/failed, never working.
+ */
+export function sessionStateOf(input: {
+  live: boolean;
+  /** The agent has an open question on its screen. */
+  waitingReason?: SessionWaitingReason;
+  /** A turn is in progress (prompt delivered, no answer yet). */
+  turnInProgress?: boolean;
+  /** The session's run, when it has one. */
+  run?: {
+    finished: boolean;
+    outcome?: string | null;
+    delivered?: boolean;
+    error?: string | null;
+  } | null;
+}): { state: SessionState; waitingReason: SessionWaitingReason } {
+  const reason = input.waitingReason ?? null;
+  const run = input.run ?? null;
+  if (input.live) {
+    if (reason && reason !== "ci") return { state: "waiting", waitingReason: reason };
+    if (input.turnInProgress || reason === "ci") return { state: "working", waitingReason: reason };
+    if (run && !run.finished) return { state: "working", waitingReason: null };
+    if (run?.finished)
+      return { state: run.outcome === "success" ? "done" : "idle", waitingReason: null };
+    return { state: "idle", waitingReason: null };
+  }
+  if (!run) return { state: "done", waitingReason: null };
+  if (!run.finished) {
+    // Not live and not finished: saved and waiting for a place, unless it was
+    // already delivered — then the screen went away under it.
+    return { state: run.delivered ? "failed" : "queued", waitingReason: null };
+  }
+  if (run.outcome === "success") return { state: "done", waitingReason: null };
+  if (isQueuedNotFailed(run.error)) return { state: "queued", waitingReason: null };
+  return { state: "failed", waitingReason: null };
+}
+
+// ── Who a notice is for ─────────────────────────────────────────────────────
+
+/**
+ * Text only the operator's tooling can act on. Home showed these to the owner
+ * as "needs you" cards (2026-12-05): a lane's note that its pre-push hook
+ * cannot pass in the sandbox, the builder's own session cap, a refusal that is
+ * a queue state. None of them is something a person on Home can do anything
+ * about, so none of them is theirs to read.
+ */
+const OPERATOR_NOTICE =
+  /--no-verify|pre-push|husky|sandbox|gvisor|heavy-step|OOM|exit(?:ed with)? code 137|LD_LIBRARY_PATH|FONTCONFIG|node-pty|worktree|classifier/i;
+
+export type NoticeAudience = "person" | "operator" | "nobody";
+
+/**
+ * `person`: show it. `operator`: keep it for the owner's details, never a
+ * card. `nobody`: a queue state — nothing failed, and the surface that owns
+ * the work already says "queued".
+ */
+export function noticeAudience(text: string | null | undefined): NoticeAudience {
+  if (!text?.trim()) return "person";
+  if (isQueuedNotFailed(text)) return "nobody";
+  return OPERATOR_NOTICE.test(text) ? "operator" : "person";
 }
 
 /**

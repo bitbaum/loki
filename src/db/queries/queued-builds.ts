@@ -1,10 +1,10 @@
-import { and, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNotNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { orchestrationRuns } from "@/db/schema/orchestration-runs";
 import { promptHistory } from "@/db/schema/prompt-history";
 import { userProjects } from "@/db/schema/user-projects";
 import { users } from "@/db/schema/users";
-import { EXECUTION_STATUS } from "@/lib/execution-status";
+import { executionFailureLikes, isQueuedForLoki } from "@/lib/execution-status";
 
 export type QueuedBuild = {
   projectId: string;
@@ -15,12 +15,14 @@ export type QueuedBuild = {
   at: string;
 };
 
-const WINDOW_DAYS = 14;
+/** A saved request does not expire after two weeks of nobody starting it. */
+const WINDOW_DAYS = 45;
+const QUEUED_LIKES = executionFailureLikes(["queued-for-loki", "cloud-builder-private"]);
 
 /**
  * Projects whose owner's first build was saved for Loki to start
  * (execution-status "queued-for-loki") and that no one has taken over yet: the
- * run ended with the status's own line, and the project still belongs to the
+ * run ended with one of the status's own wordings, and the project still belongs to the
  * account that asked. Newest attempt per project, with the prompt it saved.
  * No table of its own — the run IS the record.
  */
@@ -52,7 +54,10 @@ export async function listQueuedBuilds(): Promise<QueuedBuild[]> {
         gte(orchestrationRuns.startedAt, since),
         eq(orchestrationRuns.state, "error"),
         sql`${users.isDefault} IS NOT TRUE`,
-        sql`${orchestrationRuns.payload}->>'error' LIKE ${`%${EXECUTION_STATUS["queued-for-loki"].line}%`}`,
+        // Every wording the refusal has been stored under (the status model
+        // owns the list): runs refused before the line changed are the same
+        // queue state and were never offered here.
+        or(...QUEUED_LIKES.map((like) => sql`${orchestrationRuns.payload}->>'error' LIKE ${like}`)),
       ),
     )
     .orderBy(desc(orchestrationRuns.startedAt))
@@ -63,6 +68,16 @@ export async function listQueuedBuilds(): Promise<QueuedBuild[]> {
   for (const r of rows) {
     if (!r.projectId || seen.has(r.projectId)) continue;
     seen.add(r.projectId);
+    // Still waiting only while nothing has run for the project since: a later
+    // run that was not itself queued means someone already started it.
+    const later = await db
+      .select({ error: sql<string | null>`${orchestrationRuns.payload}->>'error'` })
+      .from(orchestrationRuns)
+      .where(
+        and(eq(orchestrationRuns.projectId, r.projectId), gt(orchestrationRuns.startedAt, r.at)),
+      )
+      .limit(20);
+    if (later.some((l) => !isQueuedForLoki(l.error))) continue;
     const [p] = await db
       .select({ prompt: promptHistory.customPrompt })
       .from(promptHistory)
