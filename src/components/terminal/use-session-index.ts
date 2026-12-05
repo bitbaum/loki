@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useMemo } from "react";
+import { usePoll } from "@/hooks/use-poll";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 
 const REFRESH_MS = 15_000;
+const NONE: SessionIndexRow[] = [];
 
 /**
  * Every session of this account, from the one session index
@@ -11,25 +13,14 @@ const REFRESH_MS = 15_000;
  * list, and the side panel's status all read this one answer.
  */
 export function useSessionIndex(): { sessions: SessionIndexRow[]; refresh: () => void } {
-  const [sessions, setSessions] = useState<SessionIndexRow[]>([]);
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch("/api/control/session-index?limit=200", { cache: "no-store" });
-      if (!res.ok) return;
-      const body = (await res.json()) as { sessions?: SessionIndexRow[] };
-      if (Array.isArray(body.sessions)) setSessions(body.sessions);
-    } catch {
-      // Offline for a moment: keep what we have.
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [load]);
-  return { sessions, refresh: () => void load() };
+  // usePoll keeps the last answer through a failed read: offline for a moment
+  // does not empty the list.
+  const { data, refetch } = usePoll<{ sessions?: SessionIndexRow[] }>(
+    "/api/control/session-index?limit=200",
+    REFRESH_MS,
+  );
+  const sessions = useMemo(() => (Array.isArray(data?.sessions) ? data.sessions : NONE), [data]);
+  return { sessions, refresh: refetch };
 }
 
 /** The session in a tab on a machine, when the index knows it. */

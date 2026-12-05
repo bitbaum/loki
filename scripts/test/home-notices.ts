@@ -177,7 +177,8 @@ assert.match(bar, /attentionErrorForPerson\(/);
 
 const panel = readFileSync("src/components/control/ControlPanel.tsx", "utf8");
 assert.match(panel, /<HomeQueued card=\{queuedCard\} \/>/, "Home does not draw the queued card");
-assert.match(panel, /homeQueuedCard\(/);
+assert.match(panel, /useHomeQueued\(data, runnerNeverSeen\)/);
+assert.match(readFileSync("src/components/control/HomeQueued.tsx", "utf8"), /homeQueuedCard\(/);
 assert.match(
   panel,
   /builderSetup &&\s*!\(data && data\.projects\.length === 0 && runnerNeverSeen/,
