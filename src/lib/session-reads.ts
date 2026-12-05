@@ -24,6 +24,8 @@ import {
 } from "@/db/queries/orchestration-runs";
 import { enqueuePeekCommand } from "@/db/queries/pending-commands";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
+import { runnerTabsFor } from "@/lib/runner-tabs";
+import { tabAlive } from "@/lib/run-status";
 import {
   SESSIONS_DEFAULT_ITEMS,
   SESSIONS_MAX_PROJECTS,
@@ -55,6 +57,8 @@ const SNAPSHOT_POLL_MS = 300;
 const SNAPSHOT_SETTLE_MS = 600;
 
 type Presence = SessionRowInput["presence"];
+/** The runner's tab list for a builder, read once per request and shared by its rows. */
+type RunnerFor = (channel: BuilderChannel) => ReturnType<typeof runnerTabsFor>;
 type RunRow = TrackableRun & { projectKey: string };
 type ProjectRef = {
   name: string;
@@ -104,15 +108,22 @@ async function rowFor(
   run: RunRow | null,
   presence: Presence,
   ownerView: boolean,
+  runnerFor?: RunnerFor,
 ): Promise<{ row: SessionRow; tab: string; channel: BuilderChannel }> {
   const loaded = run ? await loadRunTrack(userId, run, { ownerView }).catch(() => null) : null;
   const tab = run?.payload?.sessionTab ?? run?.projectKey ?? project.name;
   const channel = sessionChannel(run, loaded?.snap?.builderChannel, project);
   const pr = loaded?.fix && !loaded.fix.foreignPr ? (loaded.fix.pr?.url ?? null) : null;
+  // Is the agent up now? The runner's own list answers, not "a builder is
+  // connected": every row, finished lanes too, used to read online.
+  const { runner, fresh } = await (runnerFor ?? ((c) => runnerTabsFor(userId, tab, c, Date.now())))(
+    channel,
+  );
   const row = shapeSessionRow({
     project: project.name,
     builderPref: project.builderPref ?? null,
     presence,
+    agentAlive: tabAlive(tab, runner, fresh),
     run:
       run && !loaded
         ? runWithoutTrack(run)
@@ -295,10 +306,18 @@ export async function readSessions(userId: string, query: SessionsQuery): Promis
 
   // The list never reaches GitHub or spends the owner's budget: ownerView
   // is off, so each row is the run's own facts and its cached ledger.
+  const runnerReads = new Map<BuilderChannel, ReturnType<typeof runnerTabsFor>>();
+  const runnerFor: RunnerFor = (channel) => {
+    const had = runnerReads.get(channel);
+    if (had) return had;
+    const read = runnerTabsFor(userId, "", channel, Date.now());
+    runnerReads.set(channel, read);
+    return read;
+  };
   const rows = await Promise.all(
     projects.map(async (project) => {
       const latest = await getLatestRunForProjectKey(userId, project.name).catch(() => null);
-      return (await rowFor(userId, project, latest, presence, false)).row;
+      return (await rowFor(userId, project, latest, presence, false, runnerFor)).row;
     }),
   );
   // At most SESSIONS_MAX_PROJECTS rows, what needs the person first; `total`

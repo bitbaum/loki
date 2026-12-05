@@ -2,19 +2,18 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { entities } from "@/db/schema";
 import type { SiteFeedback } from "@/db/schema";
-import { notifyPerson } from "@/lib/notify/person";
+import { deliverDecision, type DecisionNotice } from "@/lib/notify/decision";
+import { feedbackEditUrl, feedbackLinkUrl } from "@/lib/feedback/decision-link";
+import { cardWords } from "@/lib/feedback/card-words";
 import { logDebug } from "@/db/queries/debug-logs";
-import { pushToUser } from "@/lib/push-fanout";
 import { PUSH_TAG_PREFIX } from "@/config/brand-storage";
-import { APP_URL } from "@/config/brand";
-import { FEEDBACK_SOURCE } from "@/lib/constants/statuses";
-import { refreshOrInsertActiveAlert } from "@/db/queries/alerts";
+import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
+import { raiseReportAlert } from "@/db/queries/report-alerts";
 
 /** Longest suggestion excerpt a new-feedback notification carries. */
 const EXCERPT_MAX_CHARS = 160;
 
 /** Alert type for new feedback — must match config/alert-types.ts. */
-const ALERT_TYPE = "new_feedback";
 
 /**
  * Tell the operator a visitor just filed feedback.
@@ -38,59 +37,92 @@ const ANNOUNCED_SOURCES: ReadonlySet<string> = new Set([
   FEEDBACK_SOURCE.MEMBER,
 ]);
 
+/**
+ * The decision notice for one report, or null when nobody is waiting on it
+ * any more (the retry cron rebuilds it from the row, so a report G already
+ * acted on is never announced late).
+ */
+export async function decisionNoticeFor(
+  row: SiteFeedback,
+  opts: { requireNew?: boolean } = {},
+): Promise<DecisionNotice | null> {
+  if (row.source && !ANNOUNCED_SOURCES.has(row.source)) return null;
+  if (opts.requireNew && row.status !== FEEDBACK_STATUS.NEW) return null;
+  const [project] = await db
+    .select({ name: entities.name })
+    .from(entities)
+    .where(eq(entities.id, row.projectId))
+    .limit(1);
+  const projectName = project?.name ?? "a project";
+  const excerpt =
+    row.suggestion.length > EXCERPT_MAX_CHARS
+      ? `${row.suggestion.slice(0, EXCERPT_MAX_CHARS)}…`
+      : row.suggestion;
+  const where = row.page ?? row.url;
+  const inboxPath = `/feedback?project=${encodeURIComponent(projectName)}`;
+  const large = row.read?.size === "large";
+  return {
+    feedbackId: row.id,
+    source: "feedback",
+    category: "people",
+    ...cardWords({
+      projectName,
+      excerpt,
+      where,
+      handle: row.source === FEEDBACK_SOURCE.CLIENT ? "client" : "visitor",
+      meaning: row.read?.meaning ?? null,
+      size: row.read?.size ?? null,
+      risk: row.read?.risk ?? null,
+      people: row.duplicateCount,
+    }),
+    // Exactly the three buttons (policy MAX_ACTIONS): Approve, Edit, Decline.
+    // Large: Approve stays, with its label saying so (the page confirms).
+    actions: [
+      {
+        label: large ? "✅ Approve (large)" : "✅ Approve and build",
+        url: feedbackLinkUrl({ feedbackId: row.id, userId: row.userId, verb: "approve" }),
+        trusted: true,
+      },
+      { label: "✏️ Edit", url: feedbackEditUrl(projectName, row.id), trusted: true },
+      {
+        label: "✕ Decline",
+        url: feedbackLinkUrl({ feedbackId: row.id, userId: row.userId, verb: "decline" }),
+        trusted: true,
+      },
+    ],
+    key: `feedback:${row.id}`,
+    listed: false,
+    push: {
+      title: `${projectName} · new feedback`,
+      body: excerpt,
+      url: inboxPath,
+      tag: `${PUSH_TAG_PREFIX}feedback-${row.projectId}`,
+    },
+    emailSubject: `${projectName}: new request, approve in one tap`,
+    // For the Home row below.
+    ...({ projectName, excerpt, inboxPath } as object),
+  };
+}
+
 export async function notifyFeedbackReceived(row: SiteFeedback): Promise<void> {
   try {
-    // A seat's ask waits for the owner, so it announces like a visitor's.
-    if (row.source && !ANNOUNCED_SOURCES.has(row.source)) return;
-
-    const [project] = await db
-      .select({ name: entities.name })
-      .from(entities)
-      .where(eq(entities.id, row.projectId))
-      .limit(1);
-    const projectName = project?.name ?? "a project";
-
-    const excerpt =
-      row.suggestion.length > EXCERPT_MAX_CHARS
-        ? `${row.suggestion.slice(0, EXCERPT_MAX_CHARS)}…`
-        : row.suggestion;
-    const where = row.page ?? row.url;
-    const inboxPath = `/feedback?project=${encodeURIComponent(projectName)}`;
-    const [pushResult, telegram] = await Promise.all([
-      pushToUser(row.userId, {
-        title: `${projectName} · new feedback`,
-        body: excerpt,
-        url: inboxPath,
-        tag: `${PUSH_TAG_PREFIX}feedback-${row.projectId}`,
+    const notice = await decisionNoticeFor(row);
+    if (!notice) return;
+    const { projectName, excerpt, inboxPath } = notice as unknown as {
+      projectName: string;
+      excerpt: string;
+      inboxPath: string;
+    };
+    await Promise.all([
+      deliverDecision(row.userId, notice),
+      raiseReportAlert({
+        userId: row.userId,
+        feedbackId: row.id,
+        projectName,
+        excerpt,
+        inboxPath,
       }),
-      notifyPerson(row.userId, {
-        source: "feedback",
-        category: "people",
-        text: `📨 New feedback on ${projectName}${where ? ` (${where})` : ""}:\n“${excerpt}”`,
-        buttons: [[{ text: "Triage it", url: `${APP_URL}${inboxPath}` }]],
-        key: `feedback:${row.id}`,
-      }).catch(() => ({ ok: false as const })),
-      (async () => {
-        await refreshOrInsertActiveAlert({
-          userId: row.userId,
-          type: ALERT_TYPE,
-          severity: "info",
-          title: "New feedback needs triage",
-          description: `${projectName}: "${excerpt}"`,
-          actionUrl: inboxPath,
-        });
-      })(),
     ]);
-
-    // Same contract as notify-close: an announcement that reached NOBODY is a
-    // product failure worth a log line, not a silent no-op.
-    if (pushResult.sent === 0 && !telegram.ok) {
-      void logDebug({
-        source: "feedback/notify-new",
-        level: "warn",
-        message: `feedback ${row.id} arrived with no reachable channel (push: ${pushResult.reason ?? "none"}, telegram: not sent)`,
-      });
-    }
   } catch (e) {
     void logDebug({
       source: "feedback/notify-new",

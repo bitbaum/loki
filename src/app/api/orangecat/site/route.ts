@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getUserByOrangeCatActorId } from "@/db/queries/users";
 import { countRecentNewSiteCommands } from "@/db/queries/pending-commands";
+import { countSitesCreatedSince } from "@/db/queries/sites";
 import { logDebug } from "@/db/queries/debug-logs";
 import { readSignedOrangeCatBody } from "@/lib/integrations/orangecat-webhook";
 import { requestNewSite } from "@/lib/hosted-runner/provision";
@@ -106,12 +107,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const recent = await countRecentNewSiteCommands(user.id, new Date(Date.now() - DAY_MS));
+  // Both kinds of site count: queued apps (commands) and data sites (rows).
+  const since = new Date(Date.now() - DAY_MS);
+  const recent =
+    (await countRecentNewSiteCommands(user.id, since)) +
+    (await countSitesCreatedSince(user.id, since));
   if (recent >= DAILY_SITE_LIMIT) {
     return NextResponse.json(
       {
         error: "daily site limit reached",
-        detail: `This account has already requested ${recent} sites in the last 24 hours. Each one creates a repository, a subdomain and a certificate, so the limit is ${DAILY_SITE_LIMIT} per day.`,
+        detail: `This account has already requested ${recent} sites in the last 24 hours. Each one claims a subdomain (and an app also a repository), so the limit is ${DAILY_SITE_LIMIT} per day.`,
       },
       { status: 429 },
     );
@@ -128,8 +133,31 @@ export async function POST(req: NextRequest) {
     source: "orangecat/site",
     level: "info",
     message: "site provisioning requested from OrangeCat",
-    meta: { actorId, userId: user.id, slug, kind, originUrl, commandId: result.commandId },
+    meta: {
+      actorId,
+      userId: user.id,
+      slug,
+      kind,
+      originUrl,
+      ...(result.mode === "data" ? { siteId: result.siteId } : { commandId: result.commandId }),
+    },
   }).catch(() => {});
+
+  // A content-only site exists the moment this returns: 201 with the preview,
+  // which the engine already answers. The free address answers on publish.
+  if (result.mode === "data") {
+    return NextResponse.json(
+      {
+        ok: true,
+        siteId: result.siteId,
+        previewUrl: result.previewUrl,
+        host: result.host,
+        url: `https://${result.host}`,
+        status: FORCED_STATUS,
+      },
+      { status: 201 },
+    );
+  }
 
   // 202, not 200: the repo, box sync and deploy take minutes, so nothing has
   // been built when this returns. The caller polls the command id.

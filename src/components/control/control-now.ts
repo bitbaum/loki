@@ -11,6 +11,7 @@
  *
  * Pure: snapshots in, view model out. ControlNow renders it.
  */
+import { humanStep } from "@/lib/execution-status";
 import { STATE_DEFINITIONS } from "@/lib/control-states";
 import { CANONICAL_LABEL, CANONICAL_STATE } from "@/lib/feedback/canonical-status";
 import { describeRunShipping } from "@/lib/control-run-shipping";
@@ -112,7 +113,8 @@ export function buildNowJobs(
       (project.liveAgentTurns ? parseMs(project.liveAgentTurns.startedAt) : null) ??
       (project.currentPrompt?.startedAt ? project.currentPrompt.startedAt * 1000 : null);
     const fresh = isRunProgressFresh(openRun?.lastProgressAt, nowMs);
-    const step = openRun?.lastStep?.text;
+    // Never the raw tool call: only a step that is already a sentence is a status.
+    const step = humanStep(openRun?.lastStep?.text);
     // Silent or never picked up: the shared rule Activity reads too.
     const openState = openRun
       ? openRunState(

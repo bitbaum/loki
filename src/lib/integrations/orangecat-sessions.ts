@@ -35,9 +35,13 @@ export type SessionState =
 
 export interface SessionRow {
   project: string;
-  /** The builder the project prefers ("cloud" | "local"), or null when unset. */
+  /** The builder the session runs on ("cloud" | "local"): the one its run is
+   *  on, else the one the project prefers; null only when neither is known. */
   builder: string | null;
-  /** That builder (or, when unset, any builder) can take work right now. */
+  /** The agent's PTY is up now, by the runner's own list of what it runs.
+   *  False when it is not there or the runner has not reported lately: it is
+   *  never a claim made from "a builder is connected" (4 Dec 2026: every row,
+   *  finished lanes included, said true). */
   online: boolean;
   state: SessionState;
   label: string;
@@ -69,6 +73,12 @@ export interface SessionRowInput {
   project: string;
   builderPref: string | null;
   presence: { cloud: boolean; local: boolean; any: boolean };
+  /**
+   * Is the session's agent up now (lib/run-status tabAlive): true, false, or
+   * null when the runner cannot tell. Absent only for a caller that has not
+   * read the runner; then `online` falls back to builder presence.
+   */
+  agentAlive?: boolean | null;
   /** Null when the project has never had a run. */
   run: {
     id: string;
@@ -126,7 +136,12 @@ export function shapeSessionRow(input: SessionRowInput): SessionRow {
   const { run, presence } = input;
   const builder =
     input.builderPref === "cloud" || input.builderPref === "local" ? input.builderPref : null;
-  const online = builder ? presence[builder] : presence.any;
+  const online =
+    input.agentAlive !== undefined
+      ? input.agentAlive === true
+      : builder
+        ? presence[builder]
+        : presence.any;
   const state: SessionState = run && STATES.has(run.state) ? (run.state as SessionState) : "idle";
   const lastActivityAt =
     input.transcriptAt != null
@@ -134,7 +149,7 @@ export function shapeSessionRow(input: SessionRowInput): SessionRow {
       : (run?.lastProgressAt ?? null);
   return {
     project: input.project,
-    builder,
+    builder: input.channel ?? builder,
     online,
     state,
     label: run && state !== "idle" ? run.label : "Idle",

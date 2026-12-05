@@ -257,7 +257,7 @@ async function main() {
       await t.p.locator(`${root} .change-send`).first().click();
       await t.p.locator(`${root} .fc-kit-after .sendcard`).waitFor({ timeout: 3000 });
       ok(true, "Send to builder opens the confirmation card after the last turn");
-      await t.p.locator(`${root} .sendcard input`).fill("ann@example.com");
+      await t.p.locator(`${root} .sendcard input:not([name="website"])`).fill("ann@example.com");
       await t.p.locator(`${root} .sendcard .go`).click();
       await t.p.waitForTimeout(400);
       ok(t.reports.length === 1, "the card files the report");

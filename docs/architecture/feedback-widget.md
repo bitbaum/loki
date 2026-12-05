@@ -596,6 +596,16 @@ matters):
 - The Control strip's "Full inbox" deep-links to `/feedback?project=…`; the
   sidebar Feedback item carries a NEW-count badge from `/api/feedback/summary`.
 
+## Approval flow (2026-12-04)
+
+A client's report was the 13th Telegram message of a day and was swallowed by the 12/day cap that ten box sign-in notices had used. Now: a **decision notice** (`lib/notify/decision.ts`) is outside the cap with its own safety cap of 30/day, is held through the quiet night until 07:00 and retried by `check-feedback-needs-you` (only notices carrying the `pending` marker the new code writes, so no old row is re-sent after a deploy), goes by mail through the existing sender when push and Telegram do not reach the owner, and raises "N reports reached no channel" on Home when nothing does. Box sign-ins count toward no cap and a 10-minute burst is one notice.
+
+Each waiting report has its own alert and its own Home row (fresh first; over 14 days offered for archive and not counted — `lib/feedback/waiting.ts` is the one rule). Telegram card and Home row carry exactly **Approve / Edit / Decline**. Approve and Decline are signed one-tap links (`/f/<token>`, `lib/feedback/decision-link.ts`, namespaced apart from `/a/`, one report and one verb, 30 days, first tap wins, "Already approved by G, 14:12"). Approve calls `implementFeedback`; Decline archives with `archive_reason = declined:<reason>` — no migration. The sender sees one status table in their language (`config/feedback-status.ts`, en/de/it/fr): Received → Approved → Building → Ready → Live, or Declined; a failed build reads "taking longer than expected". Ingest drops bots by honeypot and fill time (`lib/feedback/spam-guard.ts`): the row is kept archived as `spam:<why>` and never pings.
+
+### Drafts for folder previews (Option A)
+
+A folder preview IS the served site, so approval cannot edit it in place. The change is a git branch `draft/<feedbackId>` in a worktree at `<previews root>/.drafts/<slug>/<id>`, served behind the preview's own code at `/p/<slug>/_loki/draft/<id>/`. Publish = fast-forward the folder + tag `published/<id>` (undo = one `git revert`); Discard removes worktree and branch and leaves live untouched. The app only reads drafts; the git moves (`lib/previews/draft.ts`, tested on a real repo) run on the box by the builder. Sites-engine sites: draft version → Publish; repo sites: the existing draft PR + Make it live.
+
 ## Out of scope
 
 - Reading anything through the widget token (write-only by construction).

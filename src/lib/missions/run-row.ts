@@ -7,6 +7,7 @@
  * (2026-11-12). The owner's question is "is anything running, and can I
  * watch it": each row now answers it, and opens the run on Watch.
  */
+import { humanStep } from "@/lib/execution-status";
 import { ORCH_STATE } from "@/lib/orchestration/contract";
 import { getIntentLabel } from "@/config/control-intents";
 import { timeAgo } from "@/lib/dates";
@@ -51,7 +52,7 @@ export function missionRunRow(run: MissionRunInput, projectId: string): MissionR
   const href = `/projects/${projectId}/watch?run=${run.id}`;
   const title =
     firstLine(run.summary?.done) ??
-    firstLine(run.payload?.lastStep?.text) ??
+    firstLine(humanStep(run.payload?.lastStep?.text)) ??
     getIntentLabel(run.intent);
   const when = timeAgo(run.startedAt.getTime());
   if (!run.finishedAt) {

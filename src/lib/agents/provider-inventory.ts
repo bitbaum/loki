@@ -161,6 +161,10 @@ export type ProviderInventoryEntry = {
   auth: AuthState;
   /** Name of the env var or file that authenticates it — never its value. */
   authVia: string | null;
+  /** When the login expires (ISO), read from the credential's metadata only. */
+  expiresAt?: string | null;
+  /** Gemini only: the CLI's selected auth type (an enum word from settings.json, never a key). */
+  authMode?: string | null;
   probe: { ok: boolean; at: string; detail: string } | null;
   /** True only when a real probe answered within PROBE_FRESH_MS. */
   healthy: boolean;
@@ -181,7 +185,7 @@ function nvmBins(): string[] {
   }
 }
 
-function findBin(bins: string[]): string | null {
+export function findBin(bins: string[]): string | null {
   const dirs = [
     ...(process.env.PATH ?? "").split(":"),
     path.join(HOME, ".local/bin"),
@@ -248,6 +252,44 @@ export function authOf(
   const file = spec.loginFiles.find((f) => fs.existsSync(path.join(home, f)));
   if (file) return { auth: "login", via: `~/${file}` };
   return { auth: "none", via: null };
+}
+
+/**
+ * Expiry of a login, from the credential's metadata field only. Reads the
+ * file, returns one ISO date or null; the content never leaves this function.
+ */
+type CredMeta = { claudeAiOauth?: { expiresAt?: unknown }; expiry_date?: unknown };
+export function readLoginExpiry(id: string, home = HOME): string | null {
+  const spec: Record<string, { file: string; pick: (j: CredMeta) => unknown }> = {
+    claude: { file: ".claude/.credentials.json", pick: (j) => j?.claudeAiOauth?.expiresAt },
+    gemini: { file: ".gemini/oauth_creds.json", pick: (j) => j?.expiry_date },
+  };
+  const s = spec[id];
+  if (!s) return null;
+  try {
+    const v = s.pick(JSON.parse(fs.readFileSync(path.join(home, s.file), "utf8")));
+    const t = typeof v === "number" ? v : typeof v === "string" ? Date.parse(v) : NaN;
+    return Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Gemini's selected auth type — one enum word ("oauth-personal",
+ * "gemini-api-key", …) from settings.json, nothing else from the file.
+ */
+export function readGeminiAuthMode(home = HOME): string | null {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(home, ".gemini/settings.json"), "utf8")) as {
+      security?: { auth?: { selectedType?: unknown } };
+      selectedAuthType?: unknown;
+    };
+    const v = j?.security?.auth?.selectedType ?? j?.selectedAuthType;
+    return typeof v === "string" && /^[a-z0-9-]{1,40}$/i.test(v) ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The exact next thing a person has to do, or null when there is nothing. */
@@ -325,6 +367,8 @@ export async function probeProviderInventory(
       version,
       auth,
       authVia: via,
+      expiresAt: auth === "login" ? readLoginExpiry(spec.id) : null,
+      authMode: spec.id === "gemini" ? readGeminiAuthMode() : null,
       probe,
       healthy,
       nextAction: null as string | null,
@@ -398,6 +442,12 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
       version: typeof e.version === "string" ? maskSecrets(e.version) : null,
       auth: e.auth === "key" || e.auth === "login" ? e.auth : "none",
       authVia: typeof e.authVia === "string" ? e.authVia.slice(0, 80) : null,
+      expiresAt:
+        typeof e.expiresAt === "string" && Number.isFinite(Date.parse(e.expiresAt))
+          ? new Date(e.expiresAt).toISOString()
+          : null,
+      authMode:
+        typeof e.authMode === "string" && /^[a-z0-9-]{1,40}$/i.test(e.authMode) ? e.authMode : null,
       probe:
         e.probe && typeof e.probe === "object"
           ? {

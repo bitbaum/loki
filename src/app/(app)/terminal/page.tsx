@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ProviderSignInPanel } from "@/components/terminal/ProviderSignInPanel";
 import { TerminalPageClient } from "@/components/terminal/TerminalPageClient";
 import { PageHead, PageTitle } from "@/components/ui/page-title";
 import { isRuntimeAvailable } from "@/lib/runtime";
@@ -28,6 +29,7 @@ export default function TerminalPage() {
           <PageTitle title={NAV.terminal.label} />
         </div>
       </PageHead>
+      <ProviderSignInPanel />
       <Suspense
         fallback={<div className="ui-empty-page text-sm text-text-muted">Loading sessions…</div>}
       >

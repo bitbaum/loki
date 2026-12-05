@@ -19,6 +19,7 @@
  *    minutes while nothing happened. Past a short grace window, an open run
  *    with no fresh runtime observation is a dispatch that nobody picked up.
  */
+import { humanStep } from "@/lib/execution-status";
 import type { ProjectState } from "@/db/schema/project-states";
 import type { RepoCommit } from "@/lib/github-commits";
 import { isRuntimeObservationFresh } from "@/lib/project-session";
@@ -141,7 +142,7 @@ export function deriveBuildStatus(input: {
         question: `The agent stopped: ${q || "its process ended"}`,
       };
     if (typeof p.lastProgressAt === "string" && isRunProgressFresh(p.lastProgressAt, nowMs)) {
-      const step = typeof p.lastStep?.text === "string" ? p.lastStep.text : null;
+      const step = typeof p.lastStep?.text === "string" ? humanStep(p.lastStep.text) : null;
       return { kind: "building", sinceMs, label: step };
     }
     // A request that reached an agent which then went silent is not one

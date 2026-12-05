@@ -4,6 +4,8 @@ import { ReporterFeedbackCard } from "@/components/feedback/ReporterFeedbackCard
 import { PageLayout } from "@/components/ui/page-layout";
 import { getReporterFeedbackById } from "@/db/queries/site-feedback";
 import { attachReporterView } from "@/lib/feedback/attach-reporter-view";
+import { AutoRefresh } from "@/components/feedback/AutoRefresh";
+import { isFinalStage } from "@/lib/feedback/sender-stage";
 import { verifyFeedbackClaimToken } from "@/lib/feedback/claim-token";
 
 export const metadata = { title: "Your note", robots: { index: false } };
@@ -35,6 +37,7 @@ export default async function ClaimFeedbackPage({
     <PageLayout title="Your note" maxWidth="max-w-xl">
       {row ? (
         <div className="space-y-4">
+          <AutoRefresh active={!isFinalStage(row.stage)} />
           <ReporterFeedbackCard row={row} />
           <section className="ui-card space-y-3 p-5" aria-label="Keep your notes together">
             <p className="text-sm text-text-secondary">

@@ -1,0 +1,317 @@
+/**
+ * Provider sign-in panel: status words, locked rows, failover order, expiry
+ * warning, login plans, no secret in any response. No vendor call is made.
+ * Run: npx tsx scripts/test/provider-auth.ts
+ */
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
+import {
+  CLAUDE_EXPIRY_WARN_DAYS,
+  FAILOVER_ORDER,
+  buildPanel,
+  expiryWarning,
+  loginPlan,
+  parseLoginOutput,
+  providerAuth,
+} from "@/lib/agents/provider-auth";
+import { startProviderLogin } from "@/lib/agents/provider-login-run";
+import { PENDING_COMMAND_TYPES, FLEET_RUNNER_COMMAND_TYPES } from "@/lib/pending-command-contract";
+import {
+  readGeminiAuthMode,
+  readLoginExpiry,
+  sanitizeInventory,
+} from "@/lib/agents/provider-inventory";
+
+let failures = 0;
+function check(name: string, fn: () => void) {
+  try {
+    fn();
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    failures++;
+    console.log(`  ✗ ${name}\n    ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+function assert(c: boolean, m: string) {
+  if (!c) throw new Error(m);
+}
+const read = (r: string) => readFileSync(join(process.cwd(), r), "utf8");
+const SECRET = "sk-ant-oat01-FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE";
+
+check("status words", () => {
+  assert(providerAuth({ installed: false, auth: "none" }).state === "not_installed", "ni");
+  assert(providerAuth({ installed: true, auth: "none" }).state === "signed_out", "out");
+  assert(providerAuth({ installed: true, auth: "login" }).state === "signed_in", "in");
+  const e = providerAuth({ installed: true, auth: "login", expiresAt: "2026-12-08T10:00:00Z" });
+  assert(e.state === "expires" && e.expiresAt.startsWith("2026-12-08"), "expires");
+  assert(providerAuth(null).state === "not_installed", "null");
+});
+
+check("failover order is Claude -> Codex -> Gemini, never Grok/Cursor", () => {
+  assert(FAILOVER_ORDER.join(">") === "claude>codex>gemini", FAILOVER_ORDER.join());
+});
+
+check("rows: Claude, Codex, Gemini, Grok, Cursor; the last two locked with no sign-in", () => {
+  const rows = buildPanel([]);
+  assert(rows.map((r) => r.id).join() === "claude,codex,gemini,grok,cursor", "order");
+  for (const id of ["grok", "cursor"]) {
+    const r = rows.find((x) => x.id === id)!;
+    assert(r.locked && !r.canSignIn && r.lockedNote === "off, needs G's yes", id);
+    assert(loginPlan(id) === null, `${id} has a login plan`);
+  }
+});
+
+check("expiry warning N days before", () => {
+  const now = Date.parse("2026-12-05T00:00:00Z");
+  const soon = providerAuth({ installed: true, auth: "login", expiresAt: "2026-12-07T00:00:00Z" });
+  const far = providerAuth({ installed: true, auth: "login", expiresAt: "2026-12-30T00:00:00Z" });
+  assert(CLAUDE_EXPIRY_WARN_DAYS === 3, "constant");
+  assert(expiryWarning(soon, now) && !expiryWarning(far, now), "window");
+  assert(
+    buildPanel(
+      [
+        {
+          id: "claude",
+          installed: true,
+          auth: "login",
+          expiresAt: "2026-12-07T00:00:00Z",
+        } as never,
+      ],
+      now,
+    )[0].warn,
+    "row warn",
+  );
+});
+
+check("login plans: codex device auth; gemini never sees keys or a project", () => {
+  assert(loginPlan("codex")!.argv.join(" ") === "codex login --device-auth", "codex");
+  const g = loginPlan("gemini")!;
+  for (const k of ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_CLOUD_PROJECT"])
+    assert(g.unsetEnv.includes(k), k);
+});
+
+check("login output keeps only code and link", () => {
+  const out = parseLoginOutput(
+    `\x1b[1mOpen https://auth.openai.com/device and enter ABCD-12345\x1b[0m token=${SECRET}`,
+  );
+  assert(
+    out.url === "https://auth.openai.com/device" && out.code === "ABCD-12345",
+    JSON.stringify(out),
+  );
+  assert(!JSON.stringify(out).includes(SECRET), "secret leaked");
+});
+
+check("expiry is read from metadata; the token never leaves", () => {
+  const home = mkdtempSync(join(tmpdir(), "pa-"));
+  mkdirSync(join(home, ".claude"));
+  writeFileSync(
+    join(home, ".claude/.credentials.json"),
+    JSON.stringify({
+      claudeAiOauth: {
+        accessToken: SECRET,
+        refreshToken: SECRET,
+        expiresAt: Date.parse("2026-12-08T00:00:00Z"),
+      },
+    }),
+  );
+  const exp = readLoginExpiry("claude", home);
+  assert(exp === "2026-12-08T00:00:00.000Z", String(exp));
+  const inv = sanitizeInventory([
+    {
+      id: "claude",
+      label: "Claude Code",
+      kind: "cli",
+      installed: true,
+      auth: "login",
+      expiresAt: exp,
+      authVia: "~/.claude/.credentials.json",
+    },
+  ]);
+  const panel = buildPanel(inv);
+  assert(!JSON.stringify([inv, panel]).includes(SECRET), "secret in response");
+  assert(readLoginExpiry("claude", join(home, "none")) === null, "missing file");
+});
+
+check("routes are owner-only server side; login never starts a vendor call", () => {
+  for (const f of [
+    "src/app/api/control/providers/auth/route.ts",
+    "src/app/api/control/providers/login/route.ts",
+  ]) {
+    const s = read(f);
+    assert(
+      /isFleetInfrastructureAllowed/.test(s) && /status: 403/.test(s) && /status: 401/.test(s),
+      `${f} guard`,
+    );
+    assert(!/execFile|spawn|exec\(/.test(s), `${f} runs a process`);
+  }
+});
+
+const fakeChild = (chunks: string[]) => {
+  const { EventEmitter } = require("events") as typeof import("events");
+  const out = new EventEmitter();
+  const err = new EventEmitter();
+  const child = new EventEmitter() as any;
+  child.stdout = out;
+  child.stderr = err;
+  child.kill = () => {};
+  setTimeout(() => chunks.forEach((c) => out.emit("data", Buffer.from(c))), 5);
+  return child;
+};
+
+async function checkAsync(name: string, fn: () => Promise<void>) {
+  try {
+    await fn();
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    failures++;
+    console.log(`  ✗ ${name}\n    ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+check("provider_login is a runner command; the runner leg is gated", () => {
+  assert((PENDING_COMMAND_TYPES as readonly string[]).includes("provider_login"), "pending");
+  assert((FLEET_RUNNER_COMMAND_TYPES as readonly string[]).includes("provider_login"), "fleet");
+  assert(/LOKI_PROVIDER_LOGIN/.test(read("src/app/api/control/providers/login/route.ts")), "gate");
+  assert(
+    /'claude', 'codex', 'gemini'/.test(read("desktop/src/main/command-validator.ts")),
+    "validator",
+  );
+});
+
+check(
+  "prod facts: codex not installed gets an install-then-login button; gemini off PATH has none; api-key is refused",
+  () => {
+    const inv = [
+      { id: "codex", installed: false, auth: "none" },
+      { id: "gemini", installed: false, auth: "login", authMode: "gemini-api-key" },
+      { id: "claude", installed: true, auth: "login", expiresAt: "2026-12-09T01:45:00Z" },
+    ] as never;
+    const rows = buildPanel(inv, Date.parse("2026-12-07T00:00:00Z"));
+    const by = (id: string) => rows.find((r) => r.id === id)!;
+    assert(by("codex").status.state === "not_installed" && by("codex").canSignIn, "codex button");
+    assert(
+      loginPlan("codex")!.install?.join(" ").includes("@openai/codex") === true,
+      "install step",
+    );
+    assert(
+      by("gemini").note === "API-key mode is refused; sign in with Google OAuth" &&
+        !by("gemini").canSignIn,
+      "gemini api-key",
+    );
+    const off = buildPanel([{ id: "gemini", installed: false, auth: "none" }] as never).find(
+      (r) => r.id === "gemini",
+    )!;
+    assert(off.note === "Needs G's OK to switch on" && !off.canSignIn, "gemini off");
+    assert(
+      by("claude").warn && by("claude").label_status === "expires 2026-12-09",
+      "claude warns with the date",
+    );
+    assert(by("grok").locked && by("cursor").locked, "locked");
+    const home = mkdtempSync(join(tmpdir(), "gm-"));
+    mkdirSync(join(home, ".gemini"));
+    writeFileSync(
+      join(home, ".gemini/settings.json"),
+      JSON.stringify({ security: { auth: { selectedType: "gemini-api-key" } }, apiKey: SECRET }),
+    );
+    const mode = readGeminiAuthMode(home);
+    assert(
+      mode === "gemini-api-key" &&
+        !JSON.stringify(
+          sanitizeInventory([{ id: "gemini", label: "g", kind: "cli", authMode: mode }]),
+        ).includes(SECRET),
+      "auth mode only",
+    );
+  },
+);
+
+async function loginTests() {
+  await checkAsync(
+    "gemini in api-key mode refuses to start; codex installs first when missing",
+    async () => {
+      const g = await startProviderLogin("gemini", {
+        resolveBin: () => "/fake/gemini",
+        geminiAuthMode: () => "gemini-api-key",
+      });
+      assert(!g.ok && /API-key mode is refused/.test(g.error), JSON.stringify(g));
+      let installed = false;
+      let calls = 0;
+      const r = await startProviderLogin("codex", {
+        resolveBin: () => (installed ? "/fake/codex" : null),
+        installFn: async (argv) => {
+          installed = argv.join(" ").includes("@openai/codex");
+          return installed;
+        },
+        spawnFn: () => {
+          calls++;
+          return fakeChild(["https://auth.openai.com/d ABCD-12345\n"]);
+        },
+      });
+      assert(installed && calls === 1 && r.ok, JSON.stringify(r));
+    },
+  );
+  await checkAsync("fake codex: only code + link come back; key env removed", async () => {
+    let seenEnv: NodeJS.ProcessEnv = {};
+    let seenArgs: string[] = [];
+    const r = await startProviderLogin("codex", {
+      resolveBin: () => "/fake/codex",
+      env: { OPENAI_API_KEY: SECRET, CODEX_API_KEY: SECRET, PATH: "/bin" },
+      spawnFn: (_b, args, o) => {
+        seenEnv = o.env;
+        seenArgs = args;
+        return fakeChild([
+          `Visit https://auth.openai.com/codex/device\nAPI token ${SECRET}\n`,
+          "Enter code ABCD-12345\n",
+        ]);
+      },
+    });
+    assert(
+      r.ok && r.url === "https://auth.openai.com/codex/device" && r.code === "ABCD-12345",
+      JSON.stringify(r),
+    );
+    assert(!JSON.stringify(r).includes(SECRET), "secret in result");
+    assert(seenArgs.join(" ") === "login --device-auth", seenArgs.join(" "));
+    assert(!seenEnv.OPENAI_API_KEY && !seenEnv.CODEX_API_KEY, "key env reached the child");
+  });
+  await checkAsync("fake gemini: keys and project unset", async () => {
+    let env: NodeJS.ProcessEnv = {};
+    const r = await startProviderLogin("gemini", {
+      resolveBin: () => "/fake/gemini",
+      env: {
+        GEMINI_API_KEY: SECRET,
+        GOOGLE_API_KEY: SECRET,
+        GOOGLE_CLOUD_PROJECT: "p",
+        PATH: "/bin",
+      },
+      spawnFn: (_b, _a, o) => {
+        env = o.env;
+        return fakeChild(["Open https://accounts.google.com/o/oauth2/auth?x=1\n"]);
+      },
+    });
+    assert(r.ok, JSON.stringify(r));
+    assert(
+      !env.GEMINI_API_KEY && !env.GOOGLE_API_KEY && !env.GOOGLE_CLOUD_PROJECT,
+      "env reached child",
+    );
+  });
+  await checkAsync("locked, not installed, and silent CLIs fail honestly", async () => {
+    const g = await startProviderLogin("grok", { resolveBin: () => "/x" });
+    assert(!g.ok, "grok started");
+    const n = await startProviderLogin("claude", { resolveBin: () => null });
+    assert(!n.ok && /Not installed/.test(n.error), "not installed");
+    const s = await startProviderLogin("claude", {
+      resolveBin: () => "/fake/claude",
+      waitMs: 50,
+      spawnFn: () => fakeChild([`only a token ${SECRET}`]),
+    });
+    assert(!s.ok && !JSON.stringify(s).includes(SECRET), "silent");
+  });
+}
+
+loginTests().then(() => {
+  if (failures) {
+    console.log(`\nprovider-auth: ${failures} failed`);
+    process.exit(1);
+  }
+  console.log("\nprovider-auth: all passed");
+});

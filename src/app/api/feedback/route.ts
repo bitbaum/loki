@@ -1,3 +1,5 @@
+import { classifyKind } from "@/lib/feedback/ingest-kind";
+import { judgeIngest, NOTICES_PER_HOUR, spamReason } from "@/lib/feedback/spam-guard";
 import { FeedbackAttachmentsSchema } from "@/lib/feedback/attachment-schema";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -7,11 +9,13 @@ import {
   FEEDBACK_SCOPE_VALUES,
   FEEDBACK_SELF_ASSERTED_SOURCES,
   FEEDBACK_SOURCE,
+  FEEDBACK_STATUS,
   WIDGET_TOKEN_STATUS,
 } from "@/lib/constants/statuses";
 import { getWidgetTokenByToken } from "@/db/queries/widget-tokens";
 import {
   bumpDuplicateFeedback,
+  bumpNearDuplicateFeedback,
   insertSiteFeedback,
   bumpDuplicateFeedbackByNotice,
 } from "@/db/queries/site-feedback";
@@ -61,6 +65,10 @@ const FeedbackBody = z.object({
   /** Owner review notes are saved; only an explicit fix request starts work. */
   intent: z.enum(["note", "fix"]).optional(),
   contact: z.string().max(200).optional(),
+  /** Honeypot: a field a person never sees (lib/feedback/spam-guard.ts). */
+  website: z.string().max(200).optional(),
+  /** Milliseconds the form was open before it was sent. */
+  elapsedMs: z.number().int().min(0).max(86_400_000).optional(),
   page: z.string().max(300).optional(),
   url: z.string().max(1000).optional(),
   pageTitle: z.string().max(300).optional(),
@@ -135,6 +143,14 @@ export async function POST(req: NextRequest) {
     return corsError("Too many submissions, try again later", 429);
   }
 
+  // Honeypot, timing, empty / link-only text (lib/feedback/spam-guard.ts).
+  const verdict = judgeIngest({
+    text: data.suggestion,
+    honeypot: data.website,
+    elapsedMs: data.elapsedMs,
+  });
+  if (verdict.kind === "refuse") return corsError("Please write what you would like changed.", 400);
+
   // A note proven by the owner's pass: same project, issued to its owner
   // (lib/feedback/pass-holder.ts). Anything else is a visitor or a seat, and
   // waits for the owner.
@@ -188,9 +204,14 @@ export async function POST(req: NextRequest) {
   // carries (the watched steps differ every time): the owner pressing "Fix
   // this" on a finding already being fixed lands on that row.
   const noticeKey = fromOwner && data.noticeKey ? data.noticeKey : null;
+  const spam = verdict.kind === "spam" ? verdict.why : null;
   const bumped =
     (noticeKey ? await bumpDuplicateFeedbackByNotice(token.projectId, noticeKey) : null) ??
-    (await bumpDuplicateFeedback(token.projectId, contentHash));
+    (await bumpDuplicateFeedback(token.projectId, contentHash)) ??
+    // Not the same words, but the same ask on the same page: follow that one.
+    (fromOwner || spam || verdict.kind !== "ok"
+      ? null
+      : await bumpNearDuplicateFeedback(token.projectId, data.page ?? null, data.suggestion));
   if (bumped) {
     // The owner saying the same thing again means "do it": a failed attempt
     // starts again, one already running answers "already on it". Answering as
@@ -223,7 +244,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // A bot's row is kept (persist first) but filed away and never announced.
   const created = await insertSiteFeedback({
+    ...(spam ? { status: FEEDBACK_STATUS.ARCHIVED, archiveReason: spamReason(spam) } : {}),
     projectId: token.projectId,
     userId: token.userId,
     tokenId: token.id,
@@ -252,9 +275,16 @@ export async function POST(req: NextRequest) {
   // Persist-first, announce second (the doc's "optional notification later",
   // finally): fire-and-forget so a notify hiccup can never fail the ingest.
   // Duplicate bumps above stay silent — the row announced when first filed.
-  void notifyFeedbackReceived(created);
+  // Spam never pings; a flood from one address announces five times an hour,
+  // then lands on Home quietly.
+  // A question is listed quietly: no card, no push.
+  const announce =
+    !spam &&
+    classifyKind(data.suggestion) === "change" &&
+    checkRateLimit(`feedback:notice:${ip}:${token.id}`, NOTICES_PER_HOUR, 3_600_000);
+  if (announce) void notifyFeedbackReceived(created);
   // Left their email: the link back to it, in their inbox (no account).
-  if (!fromOwner) void mailReceiptToVisitor(created);
+  if (!fromOwner && !spam) void mailReceiptToVisitor(created);
 
   // The owner said what to change; saying it IS the decision. Start the fix
   // now, through the same path as the Implement button, and tell the widget

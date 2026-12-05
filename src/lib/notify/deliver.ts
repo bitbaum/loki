@@ -10,6 +10,7 @@
 import { APP_URL } from "@/config/brand";
 import {
   closeNotice,
+  countDecisionDeliveries,
   countDeliveries,
   findOpenNotice,
   insertNotice,
@@ -45,7 +46,14 @@ export type DeliverResult = {
   rang: boolean;
   /** Why it did not go to the phone, when it did not. */
   why?: string;
+  /** A decision notice that is waiting (quiet night, safety cap) and will be retried. */
+  held?: boolean;
 };
+
+/** The one line a burst of box sign-ins becomes. */
+export function signinTitle(count: number): string {
+  return count <= 1 ? "Someone signed in to bitbaum" : `${count} sign-ins to bitbaum`;
+}
 
 /**
  * Record a notice and, when the policy allows, send it. Never throws: a bot
@@ -78,6 +86,7 @@ async function deliver(userId: string, input: NoticeRequest, now: number): Promi
   // One row per incident: a repeat raises the count on the open row instead of a new line.
   const open = await findOpenNotice(userId, type, key);
   const prev = (open?.metadata ?? {}) as NoticeMeta;
+  const isDecision = notice.class === "decision";
   const meta: NoticeMeta = {
     ...prev,
     source: notice.source,
@@ -85,6 +94,11 @@ async function deliver(userId: string, input: NoticeRequest, now: number): Promi
     urgency: notice.urgency,
     actions: notice.actions,
     seen: (prev.seen ?? 0) + 1,
+    ...(notice.class ? { class: notice.class } : {}),
+    // The marker the retry looks for. Only this code writes it, so a notice
+    // recorded before it can never be re-sent after a deploy.
+    ...(isDecision && !prev.deliveredAt ? { pending: true } : {}),
+    ...(notice.feedbackId ? { feedbackId: notice.feedbackId } : {}),
   };
   const row = {
     title: notice.title.slice(0, 200),
@@ -122,13 +136,31 @@ async function deliver(userId: string, input: NoticeRequest, now: number): Promi
       lastForKey: prev.deliveredAt ? { at: prev.deliveredAt, count: prev.delivered ?? 1 } : null,
       sourceLastHour: await countDeliveries(userId, hourAgo, notice.source),
       lastDay: await countDeliveries(userId, dayAgo),
+      decisionsLastDay: isDecision ? await countDecisionDeliveries(userId, dayAgo) : 0,
     },
     now,
   );
   if (!decision.deliver) {
-    if (alertId)
-      await updateNotice(alertId, { metadata: { ...meta, heldBecause: decision.reason } });
-    return { alertId, sent: false, rang: false, why: decision.reason };
+    if (alertId) {
+      const burst = decision.reason === "burst" ? (prev.burst ?? 1) + 1 : undefined;
+      await updateNotice(alertId, {
+        ...(burst ? { title: signinTitle(burst) } : {}),
+        metadata: {
+          ...meta,
+          heldBecause: decision.reason,
+          // A held decision is retried, with the time it can go.
+          ...(isDecision && decision.retryAfterMs ? { retryAt: now + decision.retryAfterMs } : {}),
+          ...(burst ? { burst } : {}),
+        },
+      });
+    }
+    return {
+      alertId,
+      sent: false,
+      rang: false,
+      why: decision.reason,
+      held: isDecision && decision.reason !== "held-reminder",
+    };
   }
 
   const text = formatNotice(valid.notice);
@@ -171,6 +203,10 @@ async function deliver(userId: string, input: NoticeRequest, now: number): Promi
         delivered: (prev.delivered ?? 0) + 1,
         deliveredAt: now,
         heldBecause: undefined,
+        retryAt: undefined,
+        pending: false,
+        burst: notice.class === "signin" ? 1 : undefined,
+        reached: isDecision ? ["telegram"] : undefined,
       },
     });
   }

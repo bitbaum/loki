@@ -234,13 +234,15 @@ export async function registerProjectSiteCd(input: {
   // predictedLiveUrl rides the API/UI response; next_step holds the command.
 
   if (!input.cloudBuilderAllowed) {
-    const reason =
-      "Shared bitbaum CD is studio-only. Connect Fleet Runner for local work, or run the register command on the box.";
+    // Not the fleet: the person is never shown the operator's command or the
+    // word "studio". The command is still returned for the (owner-only) caller
+    // to decide on; the stored next step is in the person's words.
+    const reason = "Loki puts the site online once the build is done.";
     await upsertEntityAttribute(
       input.userId,
       input.entityProjectId,
       PROJECT_ATTR.NEXT_STEP,
-      `Register CD on the studio box: ${plan.command}`,
+      "Loki puts the site online once the build is done.",
     );
     return {
       plan,

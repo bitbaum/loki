@@ -34,6 +34,8 @@ import { injectPrompt } from "@/lib/inject-core";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import type { UserProject } from "@/db/schema";
 import { isShellTab } from "@/lib/shell-session";
+import { sessionEndedResponse } from "@/lib/session-ended";
+import { tabHasEnded } from "@/lib/runner-tabs";
 
 const Body = z.object({
   tab: z.string().trim().min(1).max(120),
@@ -275,6 +277,15 @@ export async function POST(req: NextRequest) {
       userId,
     );
     return NextResponse.json(status === 200 ? await withHold(body) : body, { status });
+  }
+
+  // A tab that is no registered project (a lane tab such as Heidi~b1d5bd70) can
+  // only be typed into an agent that already runs: there is no folder to
+  // start one in. When the runner says it has none, say so now — 409, with
+  // what to do — instead of a queued 200 the runner fails minutes later with
+  // `no running agent` (lib/session-ended).
+  if (!project) {
+    if (await tabHasEnded(userId, tab)) return sessionEndedResponse(tab, "send");
   }
 
   // The project's own builder is off and the cloud runner can clone it: the

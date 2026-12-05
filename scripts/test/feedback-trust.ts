@@ -99,7 +99,7 @@ for (const f of [
   // as that person (lib/notify/person.ts), never to a chat chosen here.
   assert.match(
     src,
-    /notifyPerson\(/,
+    /notifyPerson\(|deliverDecision\(/,
     `${f}: Telegram only through the gateway, as the account's person`,
   );
   assert.doesNotMatch(src, /sendTelegramMessage\(/, `${f}: no direct Telegram send`);

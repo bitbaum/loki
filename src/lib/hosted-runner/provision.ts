@@ -18,17 +18,34 @@ import {
 } from "@/db/queries/pending-commands";
 import { validateNewSiteRequest, type NewSiteRequest } from "@/lib/hosted-runner/new-site";
 import { validateRetireSiteRequest, type RetireSiteRequest } from "@/lib/hosted-runner/retire-site";
+import { createDataSite, dataSitesEnabled, isDataSiteKind } from "@/lib/sites/data-site";
 
 export type ProvisionSiteResult =
-  | { ok: true; commandId: string; request: NewSiteRequest; host: string }
+  /** An app: a repository, a process and a deploy, queued (minutes). */
+  | { ok: true; mode: "repo"; commandId: string; request: NewSiteRequest; host: string }
+  /**
+   * A site that is content only: a row the sites engine serves, created now
+   * (ADR-0001 D5). The preview answers at once; the free host answers once
+   * the owner publishes.
+   */
+  | {
+      ok: true;
+      mode: "data";
+      siteId: string;
+      projectId: string;
+      previewUrl: string;
+      request: NewSiteRequest;
+      host: string;
+    }
   | { ok: false; status: number; error: string };
 
 /**
- * Queue a site for creation.
+ * Create a site.
  *
- * Returns the command id rather than waiting: provisioning runs a repo
- * creation, a box sync and a deploy, which takes minutes. The caller polls the
- * command (or watches Activity); it does not hold a request open.
+ * A content-only site (`client-site`, `demo`) is created here and now as a
+ * row. Anything with code of its own is queued: provisioning runs a repo
+ * creation, a box sync and a deploy, which takes minutes, so the caller polls
+ * the command (or watches Activity) rather than holding a request open.
  */
 export async function requestNewSite(
   userId: string,
@@ -40,6 +57,12 @@ export async function requestNewSite(
     return { ok: false, status: 400, error: parsed.reason };
   }
   const req = parsed.value;
+  const baseDomain = opts.baseDomain ?? "orangecat.ch";
+  if (isDataSiteKind(req.kind) && dataSitesEnabled()) {
+    const made = await createDataSite(userId, { slug: req.slug, title: req.title }, { baseDomain });
+    if (!made.ok) return made;
+    return { ...made, mode: "data", request: req };
+  }
   const commandId = await enqueueHostedNewSiteCommand(userId, {
     slug: req.slug,
     title: req.title,
@@ -48,9 +71,10 @@ export async function requestNewSite(
   });
   return {
     ok: true,
+    mode: "repo",
     commandId,
     request: req,
-    host: `${req.slug}.${opts.baseDomain ?? "orangecat.ch"}`,
+    host: `${req.slug}.${baseDomain}`,
   };
 }
 
