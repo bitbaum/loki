@@ -15,6 +15,17 @@ import { arrangeTabs, readableTabName, type TabLayout } from "./terminal-tab-ord
 import type { TerminalTab } from "./TerminalTabStrip";
 import { SESSION_STATUS_DOT } from "./session-status-dot";
 import { SESSION_STATUS_WORDS, type SessionStatus } from "@/lib/terminal-session-status";
+import { SESSION_STATE_LABEL, type SessionState } from "@/lib/execution-status";
+
+/** The part of a session-index row the strip draws. */
+export type TabSession = { title: string | null; model: string | null; state: SessionState };
+
+/** Tabs are narrow: a title is cut at a word, with the whole of it in the tooltip. */
+function clipTitle(title: string, max = 28): string {
+  if (title.length <= max) return title;
+  const cut = title.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 10)).trimEnd()}…`;
+}
 
 /**
  * The strip tells the truth about each tab: the project it resolves to (by
@@ -30,6 +41,8 @@ export function buildStripTabs(
   aliases: TabAliases,
   layout: TabLayout,
   statuses: Readonly<Record<string, SessionStatus>> = {},
+  /** What the session index knows about each tab: its title, model, state. */
+  sessions: Readonly<Record<string, TabSession>> = {},
 ): TerminalTab[] {
   const projectOf = (tab: string) =>
     context?.tabs.find((t) => t.tab === tab)?.projectName ?? baseProjectKey(tab);
@@ -46,7 +59,11 @@ export function buildStripTabs(
     // 2", the way a terminal names a second tab: a run-id fragment told nobody
     // anything. The full alias stays in the tooltip.
     const name = readableTabName(project);
-    const derived = isDerivedRunTab(tab) ? `${name} ${laneNumber(tabs, tab)}` : name;
+    // A session with a title says it: "Heidi · drills and verb forms". The
+    // number ("Heidi 2") is what is left when nobody said what it is for.
+    const session = sessions[tab.toLowerCase()];
+    const titled = session?.title ? `${name} · ${clipTitle(session.title)}` : null;
+    const derived = titled ?? (isDerivedRunTab(tab) ? `${name} ${laneNumber(tabs, tab)}` : name);
     const shellLabel = shells.length > 1 ? `Shell ${shells.indexOf(tab) + 1}` : "Shell";
     const label = aliases[tab] ?? (isShellTab(tab) ? shellLabel : derived);
     return {
@@ -56,8 +73,11 @@ export function buildStripTabs(
       badge,
       title:
         [
+          session?.title ?? null,
           label !== tab ? tab : null,
           badge,
+          session?.model ?? null,
+          session ? SESSION_STATE_LABEL[session.state] : null,
           statuses[tab] ? SESSION_STATUS_WORDS[statuses[tab]] : null,
         ]
           .filter(Boolean)

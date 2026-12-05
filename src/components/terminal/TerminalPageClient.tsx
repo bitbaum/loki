@@ -3,11 +3,12 @@
 import { useSearchParams } from "next/navigation";
 import { TerminalMobileShell } from "@/components/terminal/TerminalMobileShell";
 import { TerminalSurface } from "@/components/terminal/TerminalSurface";
+import { ProviderSignInPanel } from "@/components/terminal/ProviderSignInPanel";
 import type { TerminalSource } from "@/config/terminal-modes";
 import { isValidUuid } from "@/lib/utils";
 
 /** Legacy deep links used `source=server` for the cloud builder. Kept mapping
- *  so existing links (push notifications, FleetSurfaceGuide, bookmarks) still
+ *  so existing links (push notifications, bookmarks) still
  *  land on the right source after the rename to the mode SSOT. */
 function parseSource(value: string | null): TerminalSource | undefined {
   if (value === "machine") return "machine";
@@ -44,6 +45,7 @@ export function TerminalPageClient({ local }: { local: boolean }) {
           initialRunId={initialRunId}
           initialExplain={searchParams.get("explain") === "1"}
           initialPrompt={initialPrompt}
+          toolbarExtra={<ProviderSignInPanel />}
         />
       )}
     </TerminalMobileShell>

@@ -27,7 +27,7 @@ import {
 import type { TerminalContext } from "@/app/api/terminal/context/route";
 import { TerminalView } from "./TerminalView";
 import { TerminalLokiSheet, useTerminalExplain } from "./TerminalExplain";
-import { TerminalSessionBar, TerminalSourceBar } from "./TerminalModeBar";
+import { TerminalSessionBar, TerminalToolbar } from "./TerminalModeBar";
 import { SessionComposer } from "./SessionComposer";
 import { TerminalIdleSession } from "./TerminalIdleSession";
 import { idleProjectFor, resolveProjectToTab } from "@/lib/terminal-project-selection";
@@ -43,7 +43,9 @@ import { TerminalMoreSheet } from "./TerminalMoreSheet";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
-import { buildStripTabs, agentName } from "./terminal-strip-tabs";
+import { buildStripTabs, agentName, type TabSession } from "./terminal-strip-tabs";
+import { sessionOfTab, useSessionIndex } from "./use-session-index";
+import { TerminalSessionList } from "./TerminalSessionList";
 import { SESSION_STATUS_WORDS } from "@/lib/terminal-session-status";
 import { TerminalAgentTabs } from "./TerminalAgentTabs";
 import { runnerTransport } from "./terminal-transport";
@@ -249,11 +251,11 @@ function resumeProjects<T extends { name: string }>(all: T[], only: string | nul
   return only ? all.filter((p) => p.name === only) : all;
 }
 
-/** The builder picker, from md up (a phone picks in its sheet). */
-function SourceBar(props: React.ComponentProps<typeof TerminalSourceBar>) {
+/** The one line of chrome, from md up (a phone has its header and sheet). */
+function Toolbar(props: React.ComponentProps<typeof TerminalToolbar>) {
   return (
     <div className="hidden md:block">
-      <TerminalSourceBar {...props} />
+      <TerminalToolbar {...props} />
     </div>
   );
 }
@@ -269,6 +271,7 @@ export function TerminalSurface({
   initialPrompt = null,
   rail,
   quiet = false,
+  toolbarExtra,
 }: {
   local: boolean;
   immersive?: boolean;
@@ -297,6 +300,8 @@ export function TerminalSurface({
    *  rows. The view switch and the agent stay: they are how the robot is
    *  seen two ways. */
   quiet?: boolean;
+  /** Page-level chips for the toolbar (who is signed in). */
+  toolbarExtra?: React.ReactNode;
 }) {
   // "shell" — a Loki-owned bash PTY — is only offered where one can
   // actually be provisioned. On the hosted control plane it is absent rather
@@ -541,9 +546,23 @@ export function TerminalSurface({
   });
   const agentSwitchDisabledReason = agentSwitchBlocked(activeTab, tabContext?.dir);
   const news = useSessionStatuses(activeTab);
+  // The one session index: titles and model on the tabs, the session list,
+  // and the model chip all read the same rows.
+  const index = useSessionIndex();
+  const tabSessions = useMemo(() => {
+    const out: Record<string, TabSession> = {};
+    for (const s of index.sessions) {
+      if (s.tab && s.machine === source) {
+        out[s.tab.toLowerCase()] = { title: s.title, model: s.model, state: s.state };
+      }
+    }
+    return out;
+  }, [index.sessions, source]);
+  const activeSession = sessionOfTab(index.sessions, activeTab, source);
   const stripTabs = useMemo(
-    () => buildStripTabs(tabs, context, activeTab, ta.aliases, ta.layout, news.statuses),
-    [tabs, activeTab, context, ta.aliases, ta.layout, news.statuses],
+    () =>
+      buildStripTabs(tabs, context, activeTab, ta.aliases, ta.layout, news.statuses, tabSessions),
+    [tabs, activeTab, context, ta.aliases, ta.layout, news.statuses, tabSessions],
   );
 
   // Where the sessions run, in the words the session sheet uses ("Cloud",
@@ -552,9 +571,28 @@ export function TerminalSurface({
 
   // Constant across substrates: scope on top, then the tab strip, then the
   // controls that act on the selected tab.
-  const sourceBar = (
-    <SourceBar source={source} onSourceChange={setSource} sources={sources} honesty={honesty} />
-  );
+  const scope = {
+    source,
+    onSourceChange: setSource,
+    sources,
+    honesty,
+    extra: (
+      <>
+        <TerminalSessionList
+          sessions={index.sessions}
+          onOpen={(s) => {
+            if (s.machine !== source && sources.includes(s.machine as TerminalSource)) {
+              setSource(s.machine as TerminalSource);
+            }
+            if (s.tab) setUserSelection(s.tab);
+          }}
+          onChanged={index.refresh}
+        />
+        {toolbarExtra}
+      </>
+    ),
+  };
+  const sourceBar = <Toolbar {...scope} />;
 
   // The phone's one header row. What it names is what changes: which session,
   // what is running in it, whether it is alive. Everything else is one tap
@@ -792,6 +830,7 @@ export function TerminalSurface({
     if (pane === "chat") {
       return (
         <ClaudeChatView
+          waitingReason={activeSession?.waitingReason ?? null}
           key={`chat:${channel}:${activeTab}`}
           tab={activeTab}
           channel={channel}
@@ -843,7 +882,28 @@ export function TerminalSurface({
   };
   return (
     <div className="flex h-full min-h-0 flex-col gap-2" style={rootStyle}>
-      {!quiet && sourceBar}
+      {/* ONE line: where it runs, who is signed in, and — for the session you
+          are in — its view and its agent. The workbench keeps the session's
+          switches only (which builder runs a project is a stored decision). */}
+      <Toolbar
+        {...(quiet ? { ...scope, sources: [], honesty: null, extra: undefined } : scope)}
+        session={
+          activeTab && !isShell ? (
+            <TerminalSessionBar
+              agents={agents}
+              activeAgentId={activeAgentId}
+              onSwitchAgent={(id) => void ta.switchAgent(id)}
+              switchingAgent={ta.switchingAgent}
+              agentSwitchDisabledReason={agentSwitchDisabledReason}
+              view={view}
+              onViewChange={canSwitchView ? termView.setView : undefined}
+              viewOptions={switchViews}
+              agentSwitch={!quiet}
+              model={activeSession?.model ?? null}
+            />
+          ) : undefined
+        }
+      />
       {/* With nothing open the app's own top bar names the page, and the
           list below is the way in: a second header saying "Cloud runner ·
           4 sessions" over it was a second title (owner, 2026-10-21). */}
@@ -867,21 +927,6 @@ export function TerminalSurface({
         />
       )}
       <TerminalSessionNotice news={news} tabs={stripTabs} onOpen={setUserSelection} />
-      {activeTab && !isShell && (
-        <div className="hidden md:block">
-          <TerminalSessionBar
-            agents={agents}
-            activeAgentId={activeAgentId}
-            onSwitchAgent={(id) => void ta.switchAgent(id)}
-            switchingAgent={ta.switchingAgent}
-            agentSwitchDisabledReason={agentSwitchDisabledReason}
-            view={view}
-            onViewChange={canSwitchView ? termView.setView : undefined}
-            viewOptions={switchViews}
-            agentSwitch={!quiet}
-          />
-        </div>
-      )}
       {isShell && <ShellBanner channel={channel} onLock={() => void plainShell.lock()} />}
       <div className="ui-term-split">
         <div className="ui-term-split-pty">{body()}</div>
