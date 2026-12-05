@@ -186,7 +186,13 @@ export function getAgentInstallCommand(agent: AgentOption): string {
 
 /** AgentOption-typed variant — accepts both Agent and "openclaw". */
 export function buildAgentOptionLaunchCommand(
-  config: { agent: AgentOption; model?: string; sessionId?: string; resumeLatest?: boolean },
+  config: {
+    agent: AgentOption;
+    model?: string;
+    name?: string;
+    sessionId?: string;
+    resumeLatest?: boolean;
+  },
   dir: string,
 ): string {
   const adapter = findAdapter(config.agent);
@@ -198,6 +204,7 @@ export function buildAgentOptionLaunchCommand(
   return adapter.buildLaunchCommand({
     dir,
     model: config.model,
+    name: config.name,
     sessionId: config.sessionId,
     resumeLatest: config.resumeLatest,
   });

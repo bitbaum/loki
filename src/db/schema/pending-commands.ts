@@ -54,6 +54,10 @@ export type InjectPayload = {
    * /api/inject can honor user_projects.modelPref end-to-end.
    */
   model?: string;
+  /** The caller named `model`: see DispatchPayload.applyModel. */
+  applyModel?: boolean;
+  /** The session's label when this has to start one (`claude --name`). */
+  name?: string;
   projectId?: string | null;
   projectKey?: string;
   /**
@@ -92,6 +96,9 @@ export type TabPayload = {
   tab: string;
   /** Optional runner target. When set, only that builder channel may claim it. */
   channel?: RunnerChannel;
+  /** With `peek_tab`: read the end of the session's conversation from the
+   *  CLI's own log file instead of capturing its screen. */
+  transcript?: { last: number; provider?: string; dir?: string };
 };
 
 /** A plain shell (lib/shell-session.ts). The tab is minted by the server. */
@@ -109,6 +116,8 @@ export type LaunchAgentPayload = {
   dir: string;
   agent: string;
   model?: string;
+  /** The session's label, shown by the CLI and on its tab (`claude --name`). */
+  name?: string;
   initialPrompt?: string;
   /** Continue the project's last Claude conversation (`claude --resume`). */
   resume?: boolean;
@@ -137,6 +146,26 @@ export type DispatchPayload = {
   runId?: string;
   /** Native Claude session to resume if no live PTY already owns the project. */
   sessionId?: string;
+  /** The session's label, shown by the CLI and on its tab (`claude --name`). */
+  name?: string;
+  /**
+   * Resume in place: the tab's session has ended but its worktree is still on
+   * the builder. The runner reopens the SAME worktree on the same branch and
+   * continues the conversation that was written there (no second copy), then
+   * delivers the prompt. Refused with "session-ended" when the worktree or
+   * the conversation is gone.
+   */
+  resume?: boolean;
+  /** With `resume`: the run whose worktree is reopened (worktrees are keyed by
+   *  the run that made them; `runId` is the new run this prompt is tracked as). */
+  resumeOf?: string;
+  /**
+   * The caller asked for `model` by name. A live session on another model is
+   * reopened on it (same conversation, same folder) at its next idle point;
+   * mid-task the command is held and tried again. Without this, `model` only
+   * applies when the dispatch has to start a session.
+   */
+  applyModel?: boolean;
   /** When this row was handed to another builder (lib/reroute-queue). The
    *  stall clock starts here, not at created_at: the new builder has had the
    *  row for seconds, not for as long as the old one ignored it. */

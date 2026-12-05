@@ -13,6 +13,8 @@
  * the canonical one (the symlink target picks it up automatically).
  */
 
+import { claudeSteering } from "./session-steering";
+import { claudeModelArg, sessionNameArg } from "./claude-models";
 import fs from "fs";
 import path from "path";
 import { HOME } from "@/lib/constants";
@@ -38,6 +40,7 @@ export const claudeAdapter: AgentAdapter = {
   defaultModel: "sonnet",
   modelSuggestions: ["sonnet", "haiku", "opus"],
   switchable: true,
+  steering: claudeSteering,
   quitCommand: "/exit",
   directActivitySource: "hooks",
   capabilities: {
@@ -61,13 +64,19 @@ export const claudeAdapter: AgentAdapter = {
     return readModelFromSettings(SETTINGS_FILE) ?? readModelFromSettings(DOTFILES_SETTINGS_FILE);
   },
 
-  buildLaunchCommand({ dir, sessionId }: AgentRuntimeConfig): string {
+  buildLaunchCommand({ dir, sessionId, model, name }: AgentRuntimeConfig): string {
     // Plain launch. Unattended hosts (the box-runner) run claude without
     // prompts via a settings.json permissions allow-list seeded by
     // box-workspace — NOT --dangerously-skip-permissions, which has its own
     // one-time interactive "Yes, I accept" gate that would hang the agent.
     const resume = sessionId ? ` --resume ${shellEscape(sessionId)}` : "";
-    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && claude${resume}`;
+    // The model and the label are given at spawn. Typing `/model` afterwards
+    // would rewrite the shared default for every other session (claude-models).
+    const modelArg = claudeModelArg(model);
+    const withModel = modelArg ? ` --model ${shellEscape(modelArg)}` : "";
+    const nameArg = sessionNameArg(name);
+    const withName = nameArg ? ` --name ${shellEscape(nameArg)}` : "";
+    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && claude${resume}${withModel}${withName}`;
   },
 
   syncSelectedModel(model: string): void {

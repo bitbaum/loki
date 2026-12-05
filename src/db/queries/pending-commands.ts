@@ -810,6 +810,8 @@ export async function claimNextPendingCommand(
           typeFilter,
           channelFilter,
           isNull(pendingCommands.claimedAt),
+          // Held for a place on a full builder: not before its next try.
+          sql`(${pendingCommands.payload}->>'notBefore' IS NULL OR (${pendingCommands.payload}->>'notBefore')::timestamptz <= now())`,
           // A busy project's rows are skipped so a different project's row is
           // claimed → cross-project parallelism intact. Runs INSIDE the FOR
           // UPDATE SKIP LOCKED tx (correct under concurrent pollers). Full gate
@@ -1011,4 +1013,94 @@ export async function getInjectAcksByRunIds(
     });
   }
   return out;
+}
+
+/**
+ * The newest transcript read of a session (a `peek_tab` carrying
+ * `transcript`), answered or not. Its result is the durable copy of the
+ * session's conversation: it still answers after the PTY is gone.
+ */
+export async function getLatestTranscriptRead(
+  userId: string,
+  tab: string,
+  opts: { answeredOnly?: boolean } = {},
+) {
+  const [row] = await db
+    .select()
+    .from(pendingCommands)
+    .where(
+      and(
+        eq(pendingCommands.userId, userId),
+        eq(pendingCommands.type, "peek_tab"),
+        sql`lower(${pendingCommands.payload}->>'tab') = lower(${tab})`,
+        sql`${pendingCommands.payload}->'transcript' IS NOT NULL`,
+        opts.answeredOnly ? sql`${pendingCommands.result}->>'ok' = 'true'` : undefined,
+      ),
+    )
+    .orderBy(desc(pendingCommands.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** How long a command held for a place waits before the builder tries again. */
+export const SLOT_HOLD_SECONDS = 45;
+/** After this long without a place, the hold ends and the refusal stands. */
+export const SLOT_HOLD_MAX_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * The builder was full: put the command back in the queue instead of failing
+ * it. It is claimed again after SLOT_HOLD_SECONDS, and starts on the first
+ * try that finds a place. False when it has waited SLOT_HOLD_MAX_MS — then
+ * the caller records the refusal as a failure.
+ */
+export async function holdCommandForSlot(
+  id: string,
+  userId: string,
+  reason: string,
+  heldFor: "builder-full" | "next-idle" = "builder-full",
+) {
+  const rows = await db
+    .update(pendingCommands)
+    .set({
+      claimedAt: null,
+      payload: sql`${pendingCommands.payload}
+        || jsonb_build_object(
+          'notBefore', to_char(now() + interval '1 second' * ${SLOT_HOLD_SECONDS}, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+          'heldFor', ${heldFor}::text,
+          'heldReason', ${reason}::text,
+          'heldSince', coalesce(${pendingCommands.payload}->>'heldSince', to_char(now(), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+        )`,
+    })
+    .where(
+      and(
+        eq(pendingCommands.id, id),
+        eq(pendingCommands.userId, userId),
+        isNull(pendingCommands.executedAt),
+        inArray(pendingCommands.type, ["dispatch", "launch_agent"]),
+        sql`coalesce((${pendingCommands.payload}->>'heldSince')::timestamptz, now()) > now() - interval '1 millisecond' * ${SLOT_HOLD_MAX_MS}`,
+      ),
+    )
+    .returning({ id: pendingCommands.id });
+  return rows.length > 0;
+}
+
+/** Where a held command stands: how many held or waiting starts are ahead of
+ *  it on the same builder (1 = next). */
+export async function slotQueuePosition(userId: string, id: string): Promise<number | null> {
+  const [row] = await db
+    .select({
+      position: sql<number>`(
+        SELECT count(*)::int + 1 FROM pending_commands o
+        WHERE o.user_id = ${userId}
+          AND o.executed_at IS NULL
+          AND o.type IN ('dispatch', 'launch_agent')
+          AND o.payload->>'heldFor' IS NOT NULL
+          AND o.created_at < ${pendingCommands.createdAt}
+          AND coalesce(o.payload->>'channel', '') = coalesce(${pendingCommands.payload}->>'channel', '')
+      )`,
+    })
+    .from(pendingCommands)
+    .where(and(eq(pendingCommands.id, id), eq(pendingCommands.userId, userId)))
+    .limit(1);
+  return row?.position ?? null;
 }

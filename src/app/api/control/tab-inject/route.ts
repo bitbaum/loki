@@ -34,8 +34,14 @@ import { injectPrompt } from "@/lib/inject-core";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import type { UserProject } from "@/db/schema";
 import { isShellTab } from "@/lib/shell-session";
-import { sessionEndedResponse } from "@/lib/session-ended";
+import { sessionEndedBody, sessionEndedResponse } from "@/lib/session-ended";
 import { tabHasEnded } from "@/lib/runner-tabs";
+import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
+import { findSession } from "@/lib/session-index-load";
+import { planLaneSteer, type LaneSteerPlan } from "@/lib/session-steer";
+import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
+import type { AgentImage } from "@/lib/agent-attachments";
+import type { RunnerChannel } from "@/db/schema/pending-commands";
 
 const Body = z.object({
   tab: z.string().trim().min(1).max(120),
@@ -43,6 +49,13 @@ const Body = z.object({
   /** Screenshots and text files staged in the composer — see
    *  lib/composer-attachments for why an image becomes text before it ships. */
   attachments: AttachmentsField,
+  /** The model a session started for this prompt runs on (`--model` at spawn;
+   *  a live session keeps the one it has). */
+  model: z.string().trim().min(1).max(80).optional(),
+  /** What the session is called on its tab. */
+  title: z.string().trim().min(1).max(80).optional(),
+  /** "resume": reopen the tab's ended session in its own work folder. */
+  session: z.enum(["resume"]).optional(),
 });
 
 // Every successful tab-inject dispatch enters the same activity ledger as
@@ -162,13 +175,119 @@ async function withHold(body: Record<string, unknown>): Promise<Record<string, u
   };
 }
 
+/**
+ * Resume a lane in place: a new tracked run in the SAME lane (same tab, same
+ * work folder, same conversation), queued for the builder that has the
+ * folder. The builder answers `session-ended` if the folder is gone.
+ */
+async function resumeLane(
+  userId: string,
+  input: {
+    tab: string;
+    plan: Extract<LaneSteerPlan, { kind: "resume" }>;
+    projects: UserProject[];
+    prompt: string;
+    label: string;
+    images: AgentImage[];
+    askedModel?: string;
+    title: string | null;
+    model: string | null;
+    /** The lane is live: reopen it on the asked model at its next idle point. */
+    applyModel?: boolean;
+  },
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const { tab, plan } = input;
+  const project = input.projects.find((p) => p.name.toLowerCase() === plan.project.toLowerCase());
+  const dir = project
+    ? (project.dirPath ?? coldStartWorkspaceDir(project.name, project.gitUrl))
+    : null;
+  if (!project || !dir) return { status: 409, body: sessionEndedBody(tab, "send") };
+  const adapter = (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(plan.provider)
+    ? (plan.provider as AdapterId)
+    : DEFAULT_ADAPTER_ID;
+  const channel = (plan.machine === "local" ? "local" : "cloud") as RunnerChannel;
+  // A resumed conversation keeps its model unless the caller names another.
+  const model =
+    (await sessionModelFor(userId, { adapter, asked: input.askedModel ?? input.model, channel }))
+      .model ?? undefined;
+  const sessionTitle = sessionTitleFor({ title: input.title, request: input.label });
+  const promptLabel = input.label.slice(0, 40);
+  const projectId = project.entityProjectId ?? null;
+  const run = await createOrchestrationRun({
+    userId,
+    projectId,
+    adapter,
+    intent: "custom",
+    state: ORCH_STATE.WAITING,
+    projectKey: project.name,
+    projectPath: dir,
+    payload: {
+      projectId,
+      projectKey: project.name,
+      projectPath: dir,
+      sessionTab: tab,
+      resumeOf: plan.resumeOf,
+      ...(model ? { model } : {}),
+      ...(sessionTitle ? { sessionTitle } : {}),
+    },
+  });
+  void emitRunEvent(run.id, userId, "dispatched", {
+    intent: "custom",
+    projectKey: project.name,
+    promptLabel,
+  });
+  insertPromptHistory(userId, {
+    projectId,
+    projectKey: project.name,
+    projectPath: dir,
+    adapter,
+    intent: "custom",
+    customPrompt: input.label,
+    resolvedPrompt: input.prompt,
+    runId: run.id,
+  }).catch((err) => console.error("[tab-inject] db write failed:", err));
+  const commandId = await enqueueDispatchCommand(userId, {
+    tab,
+    channel,
+    dir,
+    agent: adapter,
+    prompt: input.prompt,
+    ...(input.images.length > 0 ? { attachments: input.images } : {}),
+    promptLabel,
+    ...(model ? { model } : {}),
+    ...(sessionTitle ? { name: sessionTitle } : {}),
+    projectKey: project.name,
+    runId: run.id,
+    resume: true,
+    resumeOf: plan.resumeOf,
+    ...(input.applyModel ? { applyModel: true } : {}),
+  });
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      mode: input.applyModel ? "model-change" : "resume",
+      message: input.applyModel
+        ? `The session is reopened on ${model ?? "the asked model"} at its next idle point, in its own conversation; the prompt is delivered then.`
+        : "The session is being reopened in its own work folder; the prompt is delivered when it is up.",
+      commandId,
+      statusUrl: `/api/control/commands/${commandId}`,
+      tab,
+      channel,
+      runId: run.id,
+      resumeOf: plan.resumeOf,
+      openUrl: sessionOpenUrl(tab, channel, run.id),
+    },
+  };
+}
+
 export async function POST(req: NextRequest) {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const dataOrResp = await readJsonBody(req, Body);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
-  const { tab, prompt, attachments: rawAttachments } = dataOrResp;
+  const { tab, prompt, attachments: rawAttachments, model: askedModel, title } = dataOrResp;
   // A plain shell takes keys from a signed-in, unlocked person only
   // (tab-inject-raw); a prompt for one was queued here, answered 200, and then
   // refused by the runner, so the caller was told it worked.
@@ -279,12 +398,49 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(status === 200 ? await withHold(body) : body, { status });
   }
 
-  // A tab that is no registered project (a lane tab such as Heidi~b1d5bd70) can
-  // only be typed into an agent that already runs: there is no folder to
-  // start one in. When the runner says it has none, say so now — 409, with
-  // what to do — instead of a queued 200 the runner fails minutes later with
-  // `no running agent` (lib/session-ended).
-  if (!project) {
+  // A lane tab (Heidi~b1d5bd70) is a session of a project, not a project:
+  // deliver to it when it is live, resume it in place when its PTY is gone
+  // but its work folder is not, refuse while its agent is asking something,
+  // and say `session-ended` only when there is nothing left (session-steer).
+  let laneNote: string | null = null;
+  if (!project && isDerivedRunTab(tab)) {
+    const session = await findSession(userId, tab).catch(() => null);
+    const plan = planLaneSteer({ tab, session, openUrl: session?.openUrl });
+    if (plan.kind === "refuse") return NextResponse.json(plan.body, { status: plan.status });
+    // A model named for a live lane goes the same road as a resume: one
+    // dispatch that reopens the lane's own conversation on that model when
+    // it is idle, then delivers.
+    const reopen =
+      plan.kind === "deliver" && askedModel && session?.runId && session.provider
+        ? ({
+            kind: "resume",
+            resumeOf: session.runId,
+            project: baseProjectKey(tab),
+            provider: session.provider,
+            machine: session.machine,
+          } as const)
+        : null;
+    if (plan.kind === "resume" || reopen) {
+      const resumed = await resumeLane(userId, {
+        tab,
+        plan: reopen ?? (plan as Extract<LaneSteerPlan, { kind: "resume" }>),
+        applyModel: Boolean(reopen),
+        projects,
+        prompt: promptWithAttachments,
+        label: prompt,
+        images: staged.images,
+        askedModel,
+        title: title ?? session?.title ?? null,
+        model: session?.model ?? null,
+      });
+      return NextResponse.json(resumed.body, { status: resumed.status });
+    }
+    if (plan.kind === "deliver" && plan.midTurn) {
+      laneNote = "The agent is mid-task; it takes this at its next idle point.";
+    }
+  } else if (!project) {
+    // Any other tab that is no registered project can only be typed into an
+    // agent that already runs: there is no folder to start one in.
     if (await tabHasEnded(userId, tab)) return sessionEndedResponse(tab, "send");
   }
 
@@ -328,7 +484,18 @@ export async function POST(req: NextRequest) {
       prompt: promptToSend,
       ...attachments,
       promptLabel,
-      model: project.modelPref ?? undefined,
+      model: (
+        await sessionModelFor(userId, {
+          adapter,
+          asked: askedModel,
+          projectPref: project.modelPref,
+          channel: execution.channel ?? null,
+        })
+      ).model,
+      name: sessionTitleFor({ title, request: prompt }),
+      // Named by the caller: a live session on another model is reopened on
+      // it at its next idle point (the builder holds the command meanwhile).
+      ...(askedModel ? { applyModel: true } : {}),
       projectKey: tab,
       ...(runId ? { runId } : {}),
     });
@@ -337,6 +504,7 @@ export async function POST(req: NextRequest) {
         ok: true,
         mode: "dispatch",
         commandId,
+        statusUrl: `/api/control/commands/${commandId}`,
         tab,
         // Which builder has it, and in a sentence when that is not the one the
         // project is set to: nobody should have to guess where their work went.
@@ -365,6 +533,9 @@ export async function POST(req: NextRequest) {
       ok: true,
       mode: "queued",
       commandId,
+      // Whether the builder took it is read here; a refusal there is not a 200.
+      statusUrl: `/api/control/commands/${commandId}`,
+      ...(laneNote ? { message: laneNote, deliversAt: "next-idle" } : {}),
       tab,
       openUrl: sessionOpenUrl(tab, execution.channel ?? null, runId ?? null),
       ...(runId ? { runId } : {}),

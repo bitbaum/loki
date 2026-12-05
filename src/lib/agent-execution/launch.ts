@@ -23,6 +23,8 @@ export interface ProvisionAgentArgs {
   /** A validated agent id (caller must have checked isAgentId / the registry). */
   agent: AgentOption;
   model?: string;
+  /** The session's display name, for a CLI that shows one. */
+  name?: string;
   sessionId?: string;
   /** Continue the folder's newest conversation (adapters that support it). */
   resumeLatest?: boolean;
@@ -52,6 +54,7 @@ export async function provisionAgentWorkspace(
     {
       agent: args.agent,
       model: args.model,
+      name: args.name,
       sessionId: args.sessionId,
       resumeLatest: args.resumeLatest,
     },

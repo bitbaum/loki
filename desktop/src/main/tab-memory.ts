@@ -27,7 +27,15 @@ import type { AgentOption } from "@/lib/agent-registry";
 /** `shell` is a plain shell (lib/shell-session.ts): it comes back as a fresh
  *  login shell in the same folder, never as a conversation. */
 export type RememberedAgent = AgentOption | 'shell';
-export type RememberedTab = { tab: string; dir: string; agent: RememberedAgent };
+export type RememberedTab = {
+  tab: string;
+  dir: string;
+  agent: RememberedAgent;
+  /** What the session was started with, so a restart reopens the same model
+   *  under the same label instead of the builder's default and a bare tab. */
+  model?: string;
+  name?: string;
+};
 
 /** How long an exit must stand before it counts as the session ending. A
  *  restart signals the agents and the builder at once; the builder is gone
@@ -101,8 +109,15 @@ export function forgetTab(tab: string, gen?: number): void {
  */
 export async function restoreTabs(opts: {
   isLive: (tab: string) => boolean;
-  launch: (tab: string, dir: string, agent: RememberedAgent, sessionId?: string) => Promise<void>;
-  sessionFor: (dir: string) => Promise<string | null>;
+  launch: (
+    tab: string,
+    dir: string,
+    agent: RememberedAgent,
+    sessionId?: string,
+    started?: { model?: string; name?: string },
+  ) => Promise<void>;
+  /** The conversation to resume in `dir`, for an agent resumed by id. */
+  sessionFor: (dir: string, agent: RememberedAgent) => Promise<string | null>;
   log?: (line: string) => void;
 }): Promise<string[]> {
   const restored: string[] = [];
@@ -110,8 +125,11 @@ export async function restoreTabs(opts: {
     if (opts.isLive(t.tab)) continue;
     try {
       if (!fs.existsSync(t.dir)) throw new Error(`folder ${t.dir} is gone`);
-      const sessionId = t.agent === "claude" ? ((await opts.sessionFor(t.dir)) ?? undefined) : undefined;
-      await opts.launch(t.tab, t.dir, t.agent, sessionId);
+      // Claude and Gemini are resumed by id; Gemini used to come back as a
+      // fresh session with the conversation gone.
+      const byId = t.agent === "claude" || t.agent === "gemini";
+      const sessionId = byId ? ((await opts.sessionFor(t.dir, t.agent)) ?? undefined) : undefined;
+      await opts.launch(t.tab, t.dir, t.agent, sessionId, { model: t.model, name: t.name });
       restored.push(t.tab);
       opts.log?.(`reopened ${t.tab} (${t.agent}${sessionId ? `, resumed ${sessionId}` : ""})`);
     } catch (e) {

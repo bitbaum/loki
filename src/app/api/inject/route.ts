@@ -35,6 +35,23 @@ const InjectBody = z
     // on one of them. Unknown keys are dropped silently by zod, so a caller
     // asking for cloud used to get the stored builder without a word.
     builderChannel: z.enum(BUILDER_CHANNELS).optional(),
+    // The model the session starts on: given to the CLI at spawn (`--model`),
+    // never typed as `/model`, which rewrites the builder's shared default.
+    // Absent: the project's stored choice, then — for the owner — the
+    // strongest model the builder offers (lib/session-model).
+    model: z.string().trim().min(1).max(80).optional(),
+    // What the session is called on its tab ("Heidi · drills and verb
+    // forms"). `name` is the same thing under its CLI spelling.
+    title: z.string().trim().min(1).max(80).optional(),
+    name: z.string().trim().min(1).max(80).optional(),
+    // The CLI's own conversation to continue, when the caller knows it.
+    sessionId: z
+      .string()
+      .trim()
+      .min(8)
+      .max(80)
+      .regex(/^[0-9a-z-]+$/i)
+      .optional(),
   })
   .refine((d) => d.promptKey || d.customPrompt, { message: "promptKey or customPrompt required" });
 
@@ -43,6 +60,8 @@ export async function POST(req: NextRequest) {
   if (dataOrResp instanceof NextResponse) return dataOrResp;
   const { tab, promptKey, adapter, runId, notifyOnClose, attachments, session, builderChannel } =
     dataOrResp;
+  const { model, sessionId } = dataOrResp;
+  const title = dataOrResp.title ?? dataOrResp.name;
   // Screenshots become text before anything downstream sees the prompt, so the
   // agent, prompt history and Activity all record the same instruction.
   const customPrompt = dataOrResp.customPrompt
@@ -92,6 +111,9 @@ export async function POST(req: NextRequest) {
       notifyOnClose: announce,
       session,
       ...(builderChannel ? { builderChannel } : {}),
+      ...(model ? { model } : {}),
+      ...(title ? { title } : {}),
+      ...(sessionId ? { sessionId } : {}),
     },
     userId,
   );

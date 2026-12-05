@@ -16,7 +16,9 @@
 import fs from "fs";
 import { executor } from "@/lib/agent-execution";
 import { isShellTab } from "@/lib/shell-session";
-import { agentLimitRefusal } from "@/lib/agent-session-limit";
+import { agentLimitRefusal, sessionToPark } from "@/lib/agent-session-limit";
+import { detectSessionWaiting } from "@/lib/agents/session-steering";
+import { readHeavyLock, readParentPids, sessionLiveness } from "./session-liveness";
 import { agentIdleCloseMs, idleSessionsToClose } from "@/lib/idle-sessions";
 import { provisionAgentWorkspace } from "@/lib/agent-execution/launch";
 import type { AgentOption } from "@/lib/agent-registry";
@@ -33,8 +35,17 @@ const agentByTab = new Map<string, AgentOption>();
 /** The directory each tab's agent was actually launched in (after box
  *  workspace resolution) — where Claude Code writes its session log. */
 const dirByTab = new Map<string, string>();
+/** What each tab's agent was started with (model, label, resumed id). */
+const startedByTab = new Map<string, { model?: string; name?: string; sessionId?: string }>();
 /** The exit watch on each tab's current PTY (tab-memory). */
 const exitWatch = new Map<string, () => void>();
+/** When each tab's screen last printed anything (epoch ms). */
+const lastOutputByTab = new Map<string, number>();
+
+/** When the session's screen last printed, or null before its first byte. */
+export function ptyLastOutputAt(tab: string): number | null {
+  return lastOutputByTab.get(tab.toLowerCase()) ?? null;
+}
 
 /** The launch cwd of this tab's live agent, or null when none was launched. */
 export function ptyDirForTab(tab: string): string | null {
@@ -82,7 +93,7 @@ export async function launchAgentPty(
   /** Continue the newest Claude conversation in the folder (Resume). */
   resumeLatest = false,
   /** A new run: start the box checkout on a fresh branch off the default. */
-  opts: { runId?: string } = {},
+  opts: { runId?: string; name?: string } = {},
 ): Promise<void> {
   // Refuse a CLI this builder does not have before opening a terminal for it:
   // otherwise the shell says "command not found" and the run reads as an agent
@@ -96,7 +107,7 @@ export async function launchAgentPty(
   // The cloud builder runs a limited number of agents at once (27 open took
   // every site down). Checked here because every way in ends here: a launch,
   // a dispatch, a switch, and the tabs brought back after a restart.
-  const full = agentLimitRefusal({ channel: presence, tab, openTabs: listPtyTabs() });
+  const full = await ensureAgentSlot(tab);
   if (full) throw new Error(full);
   let effectiveDir = dir;
   // Box-runner: the dispatch's dir is the LAPTOP path and won't exist here.
@@ -165,6 +176,7 @@ export async function launchAgentPty(
     dir: effectiveDir,
     agent,
     model,
+    name: opts.name,
     sessionId,
     // Agents that find their own newest conversation (Codex).
     resumeLatest: resumeLatest && agent !== "claude",
@@ -176,15 +188,35 @@ export async function launchAgentPty(
   // Written down so a builder restart reopens it (tab-memory). Crossed off
   // only when the agent exits AND the builder is still here a moment later:
   // a restart ends both at once, and that is not the session ending.
-  const gen = rememberTab({ tab, dir: effectiveDir, agent });
+  startedByTab.set(tab.toLowerCase(), {
+    model: model?.trim() || undefined,
+    name: opts.name?.trim() || undefined,
+    sessionId: sessionId || undefined,
+  });
+  const gen = rememberTab({
+    tab,
+    dir: effectiveDir,
+    agent,
+    ...(model?.trim() ? { model: model.trim() } : {}),
+    ...(opts.name?.trim() ? { name: opts.name.trim() } : {}),
+  });
   exitWatch.get(tab.toLowerCase())?.();
   exitWatch.set(
     tab.toLowerCase(),
     executor.subscribe(runnerWorkspaceId(tab), 0, (e) => {
+      if (e.kind === "output") lastOutputByTab.set(tab.toLowerCase(), Date.now());
       if (e.kind !== "exit") return;
       setTimeout(() => forgetTab(tab, gen), EXIT_SETTLE_MS).unref();
     }),
   );
+}
+
+/** What a session was started with: its model, label and resumed
+ *  conversation. Reported in the heartbeat so the session list can say them. */
+export function ptyStartedForTab(
+  tab: string,
+): { model?: string; name?: string; sessionId?: string } | null {
+  return startedByTab.get(tab.toLowerCase()) ?? null;
 }
 
 export function ptyAgentForTab(tab: string): AgentOption | null {
@@ -451,6 +483,8 @@ export async function terminatePty(tab: string): Promise<void> {
   forgetTab(tab);
   await executor.terminate(runnerWorkspaceId(tab));
   agentByTab.delete(tab.toLowerCase());
+  startedByTab.delete(tab.toLowerCase());
+  lastOutputByTab.delete(tab.toLowerCase());
 }
 
 /**
@@ -477,6 +511,45 @@ export async function closeIdleSessions(now = Date.now()): Promise<string[]> {
     );
   }
   return tabs;
+}
+
+/**
+ * Room for one more agent session, or why there is none. When the builder is
+ * full, the longest-idle session is parked (its PTY ended; its conversation
+ * and work folder kept) and the new one takes its place — nobody is asked to
+ * close anything. Only when every session is at work is the new one refused,
+ * in the words the queue holds it on (`builder-full`).
+ */
+export async function ensureAgentSlot(tab: string): Promise<string | null> {
+  const channel = (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? "local").trim();
+  for (let pass = 0; pass < 3; pass++) {
+    const refusal = agentLimitRefusal({ channel, tab, openTabs: listPtyTabs() });
+    if (!refusal) return null;
+    const prefix = "runner:";
+    const lock = readHeavyLock();
+    const parents = readParentPids();
+    const sessions = executor
+      .list()
+      .filter((h) => h.status !== "exited" && h.id.startsWith(prefix))
+      .map((h) => {
+        const open = h.id.slice(prefix.length);
+        const agent = agentByTab.get(open.toLowerCase());
+        const live = sessionLiveness(open, 0, parents, lock);
+        return {
+          tab: open,
+          lastActivityAt: h.lastActivityAt,
+          waiting: Boolean(detectSessionWaiting(agent?.id, peekPtyBuffer(open)?.slice(-6000))),
+          busy: Boolean(live.heavyLockSince),
+        };
+      });
+    const park = sessionToPark({ now: Date.now(), sessions });
+    if (!park) return refusal;
+    console.log(`[agent-slot] builder full: parking idle session ${park} to start ${tab}`);
+    await terminatePty(park).catch((e) =>
+      console.warn(`[agent-slot] ${park}: ${e instanceof Error ? e.message : String(e)}`),
+    );
+  }
+  return agentLimitRefusal({ channel, tab, openTabs: listPtyTabs() });
 }
 
 /** Tabs currently backed by a live owned PTY (for the heartbeat's open-tabs). */

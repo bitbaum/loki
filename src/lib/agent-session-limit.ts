@@ -47,5 +47,46 @@ export function agentLimitRefusal(input: {
   if (input.openTabs.some((open) => open.toLowerCase() === tab)) return null;
   const max = input.max ?? agentMaxOpen();
   if (openAgentCount(input.openTabs) < max) return null;
-  return `${max} agent sessions are already open on the cloud builder, which is as many as it runs at once. Close one you are not using, then try again.`;
+  // Classified as `builder-full` by lib/execution-status: the work is held
+  // in the queue and starts when a place frees. Nobody is asked to close
+  // anything — Loki parks an idle session itself (sessionToPark).
+  return `${max} agent sessions are already open on the cloud builder, which is as many as it runs at once, and all of them are working. This starts when one of them finishes.`;
+}
+
+/** A session quiet for this long may be parked to make room for new work. */
+export const PARK_MIN_IDLE_MS = 3 * 60_000;
+
+/**
+ * The session Loki parks when the builder is full: the one that has been
+ * quiet longest, if any has been quiet long enough. Parking ends the PTY
+ * only; the conversation and its work folder stay, and the session resumes
+ * in place from the Terminal or the next prompt for it.
+ *
+ * Never a shell, never one still printing, never one that is asking a person
+ * something (its question would be lost), never one still running a process
+ * or holding the heavy-step lock.
+ */
+export function sessionToPark(input: {
+  now: number;
+  sessions: ReadonlyArray<{
+    tab: string;
+    lastActivityAt?: number;
+    waiting?: boolean;
+    busy?: boolean;
+  }>;
+  minIdleMs?: number;
+}): string | null {
+  const minIdle = input.minIdleMs ?? PARK_MIN_IDLE_MS;
+  return (
+    input.sessions
+      .filter(
+        (s) =>
+          !isShellTab(s.tab) &&
+          !s.waiting &&
+          !s.busy &&
+          typeof s.lastActivityAt === "number" &&
+          input.now - s.lastActivityAt >= minIdle,
+      )
+      .sort((a, b) => a.lastActivityAt! - b.lastActivityAt!)[0]?.tab ?? null
+  );
 }

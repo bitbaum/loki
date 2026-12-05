@@ -1,0 +1,96 @@
+/**
+ * Which model a new agent session starts on, and what it is called.
+ *
+ * The model is given to the CLI at spawn (`claude --model`), so every session
+ * Loki starts says what it runs on instead of inheriting whatever the last
+ * `/model` left in the builder's shared settings.
+ *
+ * Order: what the caller asked for, then the project's stored choice, then —
+ * for the owner's own asks — the strongest model the builder's CLI offers
+ * (read from `claude --help` by the runner, lib/agents/claude-models). Owner
+ * work used to start on the CLI's default, and the chip read "Sonnet" on work
+ * the owner expected the strongest model for (2026-12-05). Anyone else keeps
+ * the CLI's default: their plan, their choice.
+ */
+import { claudeModelArg, sessionNameArg, strongestClaudeModel } from "@/lib/agents/claude-models";
+
+export type SessionModelSource = "asked" | "project" | "owner-strongest" | "cli-default";
+
+/** Pure: the model and why. `cliModels` is what the builder's CLI reported. */
+export function chooseSessionModel(input: {
+  adapter: string;
+  asked?: string | null;
+  projectPref?: string | null;
+  isOwner: boolean;
+  cliModels?: readonly string[] | null;
+}): { model: string | undefined; source: SessionModelSource } {
+  const usable = (m: string | null | undefined) =>
+    input.adapter === "claude" ? (claudeModelArg(m) ?? undefined) : m?.trim() || undefined;
+  const asked = usable(input.asked);
+  if (asked) return { model: asked, source: "asked" };
+  const project = usable(input.projectPref);
+  if (project) return { model: project, source: "project" };
+  if (input.adapter === "claude" && input.isOwner) {
+    return { model: strongestClaudeModel(input.cliModels), source: "owner-strongest" };
+  }
+  return { model: undefined, source: "cli-default" };
+}
+
+/** The models a builder's Claude CLI offers, most capable first. */
+export function claudeModelsOf(
+  snapshots: ReadonlyArray<{
+    channel: string;
+    providerInventory?: ReadonlyArray<{ id: string; models?: string[] }> | null;
+  }>,
+  channel?: string | null,
+): string[] {
+  const ordered = channel
+    ? [...snapshots].sort((a, b) => Number(b.channel === channel) - Number(a.channel === channel))
+    : snapshots;
+  for (const snap of ordered) {
+    const models = snap.providerInventory?.find((p) => p.id === "claude")?.models;
+    if (models?.length) return models;
+  }
+  return [];
+}
+
+/** The model for a session this account starts now (reads the database). */
+export async function sessionModelFor(
+  userId: string,
+  input: {
+    adapter: string;
+    asked?: string | null;
+    projectPref?: string | null;
+    channel?: string | null;
+  },
+): Promise<{ model: string | undefined; source: SessionModelSource }> {
+  const first = chooseSessionModel({ ...input, isOwner: false });
+  if (first.model || input.adapter !== "claude") return first;
+  const { isFleetInfrastructureAllowed } = await import("@/lib/execution-access");
+  if (!(await isFleetInfrastructureAllowed(userId).catch(() => false))) return first;
+  const { getRuntimeSnapshots } = await import("@/db/queries/runtime-snapshots");
+  const snapshots = await getRuntimeSnapshots(userId).catch(() => []);
+  return chooseSessionModel({
+    ...input,
+    isOwner: true,
+    cliModels: claudeModelsOf(snapshots, input.channel),
+  });
+}
+
+/**
+ * A session's title: what its tab and the CLI's own header say. The caller's
+ * words when it gave some (`title`, or the older `name`); otherwise the
+ * request itself, cut to a line — never the tab's id ("Heidi~8ff7d94e").
+ */
+export function sessionTitleFor(input: {
+  title?: string | null;
+  request?: string | null;
+}): string | undefined {
+  const given = sessionNameArg(input.title);
+  if (given) return given;
+  const firstLine = input.request
+    ?.split("\n")
+    .map((l) => l.trim())
+    .find((l) => l && !/^(?:#|<|\[|NOTE:|This is a one-off session)/i.test(l));
+  return sessionNameArg(firstLine) ?? undefined;
+}
