@@ -72,6 +72,7 @@ const GUARDS = [
   "ownerRequest", // → getWidgetTokenByToken + origin allowlist + owner pass, in src/lib/widget/owner-request.ts
   "studioOwnerCheck", // → getApiUserId + the studio owner only, in src/lib/register/studio-owner.ts
   "requireSiteOwner", // → getSessionUserId + owns the site's project, in src/lib/sites/owner.ts
+  "handleOpsAuth", // → resolveSessionCaller (browser session only) + the operator's user id, in src/lib/ops-auth.ts
 ] as const;
 
 /**

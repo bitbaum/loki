@@ -22,7 +22,10 @@ import { TOKEN_SESSION_WRITE_HEADER } from "@/lib/auth/token-session";
  * auth layer signed into the JWT, so it carries the same trust as the id.
  * OAuth JWTs that briefly carry a non-UUID provider id recover the same way.
  */
-async function resolveSessionCaller(): Promise<{ userId: string; viaToken: boolean } | null> {
+export async function resolveSessionCaller(): Promise<{
+  userId: string;
+  viaToken: boolean;
+} | null> {
   const session = await auth();
   if (!session?.user) return null;
   const viaToken = session.user.viaToken === true;
