@@ -456,16 +456,23 @@ function KeyButton({
 }
 
 /** The way in with no session open: one row, the plain shell's anatomy. */
-export function BrowserEntryRow({ onOpen }: { onOpen: () => void }) {
+export function BrowserEntryRow({
+  onOpen,
+  shown = false,
+}: {
+  onOpen: () => void;
+  /** Already open beside the list: the row hides it. */
+  shown?: boolean;
+}) {
   return (
     <List aria-label="Browser" className="mt-2">
       <ListRow
         icon={Globe}
         title="Browser"
-        secondary="Your agents' and bots' browser — watch them use it, or use it yourself"
+        secondary={shown ? "Open beside this list" : "Open any page, or watch your agents use it"}
         onClick={onOpen}
-        label="Open the browser"
-        trailing={<span className="ui-term-resume-go">Open</span>}
+        label={shown ? "Hide the browser" : "Open the browser"}
+        trailing={<span className="ui-term-resume-go">{shown ? "Hide" : "Open"}</span>}
       />
     </List>
   );

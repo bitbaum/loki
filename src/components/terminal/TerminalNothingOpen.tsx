@@ -5,7 +5,12 @@ import Link from "next/link";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { BrowserEntryRow, ScreenPane } from "@/components/screen/ScreenPane";
-import { TERMINAL_SOURCES, type TerminalSource } from "@/config/terminal-modes";
+import {
+  TERMINAL_RAIL_QUERY,
+  TERMINAL_SOURCES,
+  type TerminalSource,
+} from "@/config/terminal-modes";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { TerminalResume } from "./TerminalResume";
 import { ShellEntryRows } from "./PlainShell";
 import type { PlainShellControl } from "./use-plain-shell";
@@ -43,7 +48,19 @@ export function TerminalNothingOpen({
   /** The view state, when the builder offers its browser here. */
   browser: ReturnType<typeof useTerminalView> | null;
 }) {
-  if (browser?.view === "browser") {
+  // Where there is room the page draws the browser in the column beside this
+  // (sessionLayout's browserBeside): the list stays, and the row hides it.
+  // Drawn here as well, a wide screen showed two browsers side by side (walk,
+  // 6 Dec 2026).
+  const wide = useMediaQuery(TERMINAL_RAIL_QUERY);
+  const browserBeside = wide && browser?.view === "browser";
+  const browserRow = !quiet && browser && (
+    <BrowserEntryRow
+      shown={browserBeside}
+      onOpen={browserBeside ? browser.closeBrowser : () => browser.setView("browser")}
+    />
+  );
+  if (browser?.view === "browser" && !browserBeside) {
     return (
       <div className="flex h-full min-h-0 flex-col gap-2">
         <button
@@ -87,7 +104,7 @@ export function TerminalNothingOpen({
         </Link>
         {!quiet && <ShellEntryRows shell={plainShell} heading="No project needed" />}
         {/* The browser needs no project either: a first visit could not reach it. */}
-        {!quiet && browser && <BrowserEntryRow onOpen={() => browser.setView("browser")} />}
+        {browserRow}
       </div>
     );
   }
@@ -117,7 +134,7 @@ export function TerminalNothingOpen({
       />
       <TerminalResume {...resume} activeProject={activeProject} onAllProjects={onAllProjects} />
       {!quiet && <ShellEntryRows shell={plainShell} heading="No project needed" />}
-      {!quiet && browser && <BrowserEntryRow onOpen={() => browser.setView("browser")} />}
+      {browserRow}
     </div>
   );
 }
