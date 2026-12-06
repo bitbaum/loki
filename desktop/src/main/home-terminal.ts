@@ -27,19 +27,25 @@ import { runnerWorkspaceId } from './pty-runtime'
 const exitWatch = new Map<string, () => void>()
 let opened: HomeMux | null = null
 
+/** System dirs looked in besides PATH and the user's own bin dirs. */
+export const SYSTEM_PROGRAM_DIRS: readonly string[] = ['/usr/local/bin']
+
 /** Whether `bin` can be run: on PATH, or where a user's own installs go (a
- *  builder started by systemd does not load the login profile's PATH). */
+ *  builder started by systemd does not load the login profile's PATH).
+ *  `systemDirs` defaults to the real ones; a test passes its own so the
+ *  answer does not depend on what this machine has installed. */
 export function hasProgram(
   bin: string,
   env: NodeJS.ProcessEnv = process.env,
   home = os.homedir(),
+  systemDirs: readonly string[] = SYSTEM_PROGRAM_DIRS,
 ): boolean {
   const dirs = [
     ...(env.PATH ?? '').split(path.delimiter),
     path.join(home, '.local', 'bin'),
     path.join(home, 'bin'),
     path.join(home, '.cargo', 'bin'),
-    '/usr/local/bin',
+    ...systemDirs,
   ].filter(Boolean)
   return dirs.some((dir) => {
     try {
