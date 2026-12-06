@@ -11,13 +11,13 @@ import {
 } from "@/components/auth/AuthShell";
 import { ROUTES } from "@/config/auth";
 import {
+  WAITLIST_HONEYPOT_FIELD,
   WAITLIST_COPY as COPY,
   WAITLIST_PRIVACY_HREF,
   WAITLIST_PRIVACY_LINE,
   type WaitlistLocale,
 } from "@/config/waitlist";
 import { postJson } from "@/lib/api/fetch";
-import { WAITLIST_HONEYPOT_FIELD } from "@/lib/waitlist";
 
 /**
  * "Sign-up is paused, join the waitlist": one heading, one sentence, an email,

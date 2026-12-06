@@ -9,6 +9,13 @@
 
 export const WAITLIST_PRIVACY_HREF = "/privacy#waitlist";
 
+/**
+ * The honeypot's field name: a plausible field a person never sees. Here, not
+ * in lib/waitlist.ts, because the form (a client component) needs it and that
+ * file imports node:crypto, which a browser bundle cannot take.
+ */
+export const WAITLIST_HONEYPOT_FIELD = "website";
+
 /** Under the form. The link text closes the sentence. */
 export const WAITLIST_PRIVACY_LINE = {
   en: {

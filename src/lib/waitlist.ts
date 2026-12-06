@@ -15,6 +15,7 @@
  */
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { z } from "zod";
+import { WAITLIST_HONEYPOT_FIELD } from "@/config/waitlist";
 
 export const WAITLIST_UNCONFIRMED_DAYS = 30;
 export const WAITLIST_RETENTION_MONTHS = 12;
@@ -26,8 +27,7 @@ export const WAITLIST_RATE_WINDOW_MS = 60 * 60 * 1000;
 /** Rate-limit rows older than this are deleted. */
 export const WAITLIST_RATE_ROW_TTL_MS = 24 * 60 * 60 * 1000;
 
-/** The honeypot's field name: a plausible field a person never sees. */
-export const WAITLIST_HONEYPOT_FIELD = "website";
+export { WAITLIST_HONEYPOT_FIELD };
 
 export const WaitlistJoinBody = z.object({
   email: z.string().trim().toLowerCase().email("Please enter a valid email address.").max(254),
