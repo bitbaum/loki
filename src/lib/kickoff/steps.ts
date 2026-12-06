@@ -6,7 +6,9 @@ import { appUrl } from "@/lib/email";
 import { planSiteCd } from "@/lib/site-cd";
 import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
 import { hitActionRateLimit } from "@/db/queries/action-rate-limits";
+import { isSiteOperator } from "@/db/queries/users";
 import {
+  REPO_CREATE_OPERATOR_ONLY_MESSAGE,
   REPO_CREATE_LIMIT,
   REPO_CREATE_LIMITED_MESSAGE,
   REPO_CREATE_WINDOW_MS,
@@ -257,6 +259,13 @@ export async function provisionStep(
   const project = await getProjectCore(userId, id);
   if (!project) return json({ error: "Not found" }, 404);
 
+  // A NEW repository in the fleet's organisation is the operator's alone,
+  // whichever token would make it, the org's or the person's own
+  // (lib/repo-create-gate.ts). Refused before any token is looked up, so a
+  // non-operator is not first told to connect GitHub only to be refused after.
+  const operator = await isSiteOperator(userId);
+  if (!project.gitUrl && !operator) return json({ error: REPO_CREATE_OPERATOR_ONLY_MESSAGE }, 403);
+
   // The org token serves anyone for a repository Loki already keeps; a NEW
   // repository is made with it only for the operator (lib/repo-create-gate.ts:
   // getRepoWriteToken grants the operator the org token by entitlement), and
@@ -359,6 +368,9 @@ export async function provisionStep(
     );
   }
 
+  // The one place a repository is created: the operator only, checked again
+  // here whatever path led to it.
+  if (!operator) return json({ error: REPO_CREATE_OPERATOR_ONLY_MESSAGE }, 403);
   // A new repository costs something real: a DB-backed limit per account.
   if (
     !(await hitActionRateLimit(repoCreateKey(userId), REPO_CREATE_LIMIT, REPO_CREATE_WINDOW_MS))
