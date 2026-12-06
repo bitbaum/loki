@@ -23,7 +23,7 @@ function subscribe(onStoreChange: () => void) {
  * The project the operator is currently looking at — route first, then the
  * remembered one.
  *
- * Extracted from FleetSurfaceGuide rather than copied, because the second
+ * Extracted from the workspace strip (since removed) rather than copied, because the second
  * reader is the reason this exists: the Terminal's empty state had its own
  * idea of the active project (the attached tab), which is null precisely when
  * the empty state renders. So the page's tab strip linked to

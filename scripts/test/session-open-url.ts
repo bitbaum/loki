@@ -40,8 +40,8 @@ assert.ok(APP_URL.startsWith("https://"), "a link a person can open");
 const inject = read("src/app/api/control/tab-inject/route.ts");
 assert.equal(
   (inject.match(/openUrl: sessionOpenUrl\(/g) ?? []).length,
-  3,
-  "tab-inject: the live, dispatch and queued answers all carry openUrl",
+  4,
+  "tab-inject: the live, dispatch, queued and resumed answers all carry openUrl",
 );
 assert.match(
   read("src/lib/inject-core.ts"),

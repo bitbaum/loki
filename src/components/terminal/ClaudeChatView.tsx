@@ -62,7 +62,10 @@ export function ClaudeChatView({
   onExplain,
   draft,
   project = null,
+  waitingReason = null,
 }: {
+  /** Why the session's screen is waiting on the person, when it is. */
+  waitingReason?: string | null;
   /** The project's name in Loki — whose records the box can attach. */
   project?: string | null;
   /** "What's going on?" — Loki explains the session (first chip above the box). */
@@ -88,7 +91,7 @@ export function ClaudeChatView({
   const blocks = groupTranscript(items);
   const last = lastConversationItem(items);
   const now = useSecondTick(last?.kind === "user" || last?.kind === "tool");
-  const activity = transcriptActivity(items, now, connected, "Claude");
+  const activity = transcriptActivity(items, now, connected, "Claude", waitingReason);
   const working = activity.working;
   const liveStatus = activity.label;
   // Claude has finished and is waiting for you: its last reply says what it

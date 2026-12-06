@@ -1,0 +1,122 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { postJson } from "@/lib/api/fetch";
+import type { BuilderChannel } from "@/lib/event-stream-types";
+import { HOME_TAB, isHomeTab, type HomeMux } from "@/lib/home-terminal";
+
+export type HomeTerminalState =
+  /** Not asked for (a project was named, or the builder is not there). */
+  | { state: "off" }
+  | { state: "opening" }
+  | { state: "open"; mux: HomeMux; attach: string | null; sealed?: boolean }
+  /** This account has no home terminal on this machine: show its sessions. */
+  | { state: "refused" }
+  | { state: "failed"; error: string };
+
+const POLL_MS = 1200;
+const GIVE_UP_MS = 30_000;
+
+/**
+ * Ask a machine's builder for its home terminal (lib/home-terminal) and say
+ * how that went. Asked once per machine each time the page is shown; the
+ * builder answers "already open" when it is, so asking again costs nothing.
+ */
+export function useHomeTerminal(
+  channel: BuilderChannel,
+  wanted: boolean,
+): HomeTerminalState & { retry: () => void } {
+  const [byChannel, setByChannel] = useState<Partial<Record<BuilderChannel, HomeTerminalState>>>(
+    {},
+  );
+  const asked = useRef(new Set<BuilderChannel>());
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!wanted || asked.current.has(channel)) return;
+    asked.current.add(channel);
+    let gone = false;
+    const set = (next: HomeTerminalState) =>
+      !gone && setByChannel((all) => ({ ...all, [channel]: next }));
+    set({ state: "opening" });
+    void (async () => {
+      try {
+        const res = await postJson("/api/terminal/home", { channel });
+        const body = (await res.json().catch(() => ({}))) as {
+          commandId?: string;
+          error?: string;
+        };
+        if (res.status === 403) return set({ state: "refused" });
+        if (!res.ok || !body.commandId) {
+          return set({ state: "failed", error: body.error ?? "The terminal did not open." });
+        }
+        const until = Date.now() + GIVE_UP_MS;
+        while (!gone && Date.now() < until) {
+          await new Promise((r) => setTimeout(r, POLL_MS));
+          const poll = await fetch(`/api/terminal/home?command=${body.commandId}`, {
+            cache: "no-store",
+          });
+          const answer = (await poll.json().catch(() => ({}))) as {
+            state?: string;
+            mux?: HomeMux;
+            attach?: string | null;
+            sealed?: boolean;
+            error?: string;
+          };
+          if (answer.state === "open") {
+            return set({
+              state: "open",
+              mux: answer.mux ?? "none",
+              attach: answer.attach ?? null,
+              ...(answer.sealed === true ? { sealed: true } : {}),
+            });
+          }
+          if (answer.state === "failed") {
+            return set({ state: "failed", error: answer.error ?? "The terminal did not open." });
+          }
+        }
+        set({
+          state: "failed",
+          error: "The builder did not answer. It may be updating; try again in a minute.",
+        });
+      } catch {
+        set({ state: "failed", error: "The terminal did not open. Check your connection." });
+      }
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [channel, wanted, attempt]);
+
+  const retry = useCallback(() => {
+    asked.current.delete(channel);
+    setAttempt((n) => n + 1);
+  }, [channel]);
+
+  const current: HomeTerminalState = wanted
+    ? (byChannel[channel] ?? { state: "opening" })
+    : { state: "off" };
+  return { ...current, retry };
+}
+
+/**
+ * The home terminal as the page's front: asked for when no project was named,
+ * selected once the builder has it open, and until then nothing else is put
+ * in its place (a person's own choice of tab always wins).
+ */
+export function useHomeFront(
+  channel: BuilderChannel,
+  wanted: boolean,
+  tabs: readonly string[],
+  userSelection: string | null,
+) {
+  const home = useHomeTerminal(channel, wanted);
+  const homeOpen = tabs.some((t) => isHomeTab(t));
+  const homeTab = wanted && homeOpen ? HOME_TAB : null;
+  const homePending =
+    wanted &&
+    !userSelection &&
+    !homeOpen &&
+    (home.state === "opening" || home.state === "open" || home.state === "failed");
+  return { home, homeTab, homePending };
+}

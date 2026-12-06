@@ -159,6 +159,8 @@ export function IntentButtonPanel({
     runnerConnected: builderPresence.runnerConnected,
     runtimeAvailable: runtimeAvailable || builderPresence.runtimeAvailable,
     presence: builderPresence.builderPresence,
+    lokiStartsIt:
+      builderPresence.cloudBuilderAllowed === false && builderPresence.runnerConnected !== true,
   });
 
   const handleSendCustom = useCallback(

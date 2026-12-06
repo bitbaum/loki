@@ -9,6 +9,8 @@
  *
  * This path is autopilot-critical — keep it behavior-preserving.
  */
+import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
+import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
 import { ensureUserProjectEntityLinks, getOrgProjects } from "@/db/queries/user-projects";
 import type { UserProject } from "@/db/schema";
 import { resolveImageTokens, type AgentImage } from "@/lib/agent-attachments";
@@ -97,6 +99,9 @@ export type InjectParams = {
   conversationId?: string;
   /** Claude's native session identity. Tabs remain transport only. */
   sessionId?: string;
+  /** What the session is called: its tab's label and the CLI's own header
+   *  (`claude --name`). Without one the request's first line is used. */
+  title?: string;
   /**
    * Prefer this builder when the project is not locus-locked. Phone Implement
    * passes "cloud" so work lands on the always-on box-runner instead of a
@@ -323,6 +328,8 @@ async function openTrackedRun(
     eventAdapter: ResolvedAdapter;
     eventIntent?: OrchestrationTaskIntentId;
     eventModel?: string;
+    /** The session's title, kept on the run so every list can say it. */
+    sessionTitle?: string;
     promptLabel: string;
     /** Which engine pays for this run (lib/build-engine/allowance.ts). */
     engine?: string;
@@ -342,6 +349,7 @@ async function openTrackedRun(
         projectKey: ctx.canonical,
         projectPath: ctx.resolvedProjectPath,
         model: ctx.eventModel,
+        ...(ctx.sessionTitle ? { sessionTitle: ctx.sessionTitle } : {}),
         ...(ctx.engine ? { engine: ctx.engine } : {}),
         ...(params.notifyOnClose ? { notifyOnClose: true } : {}),
         ...(params.conversationId ? { conversationId: params.conversationId } : {}),
@@ -476,6 +484,8 @@ type OutcomeContext = {
   eventAdapter: ResolvedAdapter;
   eventIntent?: OrchestrationTaskIntentId;
   eventModel?: string;
+  /** The session's title: the tab's label and the CLI's `--name`. */
+  sessionTitle?: string;
   promptKey?: string;
   promptLabel: string;
   customPrompt?: string;
@@ -546,6 +556,7 @@ function recordInjectFailure(
     },
   });
   const code = (result as { code?: string }).code;
+  const queued = classifyExecutionFailure(result.error) ?? classifyExecutionFailure(code);
   const policyStatus =
     code === "builder-required" || code === "fresh-session-unavailable"
       ? 409
@@ -555,8 +566,10 @@ function recordInjectFailure(
   return {
     status: policyStatus,
     body: {
-      error: `Injection failed: ${result.error}`,
-      ...(code ? { code } : {}),
+      // Waiting for Loki is said in the status model's one line, with its
+      // code; any other failure says what happened, without a tooling prefix.
+      error: queued ? EXECUTION_STATUS[queued].line : `It did not start: ${result.error}`,
+      ...(queued ? { code: queued, label: EXECUTION_STATUS[queued].label } : code ? { code } : {}),
     },
   };
 }
@@ -754,6 +767,7 @@ async function executeAndReport(
     projectId,
     eventAdapter,
     eventModel,
+    sessionTitle,
     promptKey,
     promptLabel,
     prompt,
@@ -770,6 +784,9 @@ async function executeAndReport(
       promptLabel,
       adapter: eventAdapter,
       model: eventModel,
+      // Named by the caller: applied to a live session at its next idle point.
+      ...(params.model?.trim() && eventModel ? { applyModel: true } : {}),
+      name: sessionTitle,
       projectId,
       projectKey: canonical,
       runId,
@@ -934,11 +951,18 @@ async function executeAndReport(
       // A lane of its own: the tab this run's session lives in, and whether it
       // is a one-off that closes when it reports.
       ...(queued?.parallelTab ? { sessionTab: queued.parallelTab } : {}),
+      // What the session starts on and is called, so a caller need not read
+      // a tab id to know which is which.
+      ...(eventModel ? { model: eventModel } : {}),
+      ...(sessionTitle ? { title: sessionTitle } : {}),
       ...(queued?.parallelTab && params.session === "fresh" ? { session: "fresh" } : {}),
       // Where a person opens this session in Loki, on any device.
       openUrl: sessionOpenUrl(queued?.parallelTab ?? effectiveTab, channel, runId ?? null),
       ...(result.mode === "queued" && {
         commandId: (result as { commandId: string }).commandId,
+        // "Queued" is not "the builder took it": whether it started, or was
+        // refused there, is read here.
+        statusUrl: `/api/control/commands/${(result as { commandId: string }).commandId}`,
         runnerConnected: (result as { runnerConnected?: boolean }).runnerConnected ?? null,
       }),
       // Fail loud, not silent: a dispatch that queued with no live runner says so,
@@ -1026,7 +1050,17 @@ async function injectPromptOnce(
   // reads payload.model and prefers it over the conf-file model, so a project
   // pinned to "opus" launches Claude with opus and a one-off dispatch pinned to
   // "gpt-5" gets gpt-5 instead of the runner's hardcoded gpt-5.4 default.
-  const eventModel = params.model?.trim() || dbMatch.modelPref?.trim() || undefined;
+  // Given to the CLI at spawn (`--model`), never typed as `/model`. The owner's
+  // own asks default to the strongest model the builder offers (session-model).
+  const eventModel = (
+    await sessionModelFor(userId, {
+      adapter: eventAdapter,
+      asked: params.model,
+      projectPref: dbMatch.modelPref,
+      channel: params.builderChannel ?? null,
+    })
+  ).model;
+  const sessionTitle = sessionTitleFor({ title: params.title, request: customPrompt });
 
   const effectiveTab = canonical;
   const built = runtimeAvailable
@@ -1100,6 +1134,7 @@ async function injectPromptOnce(
       eventAdapter,
       eventIntent,
       eventModel,
+      sessionTitle,
       promptLabel,
     });
   }
@@ -1197,6 +1232,7 @@ async function injectPromptOnce(
       eventAdapter,
       eventIntent,
       eventModel,
+      sessionTitle,
       promptKey,
       promptLabel,
       customPrompt,

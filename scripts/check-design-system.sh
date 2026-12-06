@@ -126,8 +126,8 @@ check_paired() {
 # Styling the active nav item without announcing it means the highlight exists
 # only for people who can see it. This shape is not hypothetical: a fleet-wide
 # nav audit found the desktop sidebar here styling `ui-nav-item-active` and
-# staying silent, while MobileNav, MobileNavSheet and FleetSurfaceGuide all set
-# aria-current correctly. Four surfaces right, one wrong, is what applying a
+# staying silent, while MobileNav and MobileNavSheet set aria-current
+# correctly. Two surfaces right, one wrong, is what applying a
 # rule by hand looks like — so the rule stops being applied by hand.
 check_paired "active nav styling without aria-current" \
   'ui-nav-item-active' 'aria-current' \

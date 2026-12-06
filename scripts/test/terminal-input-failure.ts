@@ -24,10 +24,26 @@ async function main() {
       channel: "cloud",
     });
     await assert.rejects(workspaceTransport("workspace").sendKey("hello"), /503/);
+    // No response at all: tried once more on a fresh connection, then said
+    // in words (not the browser's "Failed to fetch").
+    let attempts = 0;
+    globalThis.fetch = async () => {
+      attempts++;
+      throw new Error("network down");
+    };
+    await assert.rejects(runnerTransport("petvity").sendKey("hello"), /Could not reach Loki/);
+    assert.equal(attempts, 2, "a dropped send is retried once, not more");
+    // A send that only the first try dropped arrives, and nobody is told.
+    attempts = 0;
+    globalThis.fetch = async () => {
+      if (++attempts === 1) throw new Error("connection reset");
+      return new Response("{}", { status: 200 });
+    };
+    await runnerTransport("petvity").sendKey("hello");
+    assert.equal(attempts, 2);
     globalThis.fetch = async () => {
       throw new Error("network down");
     };
-    await assert.rejects(runnerTransport("petvity").sendKey("hello"), /network down/);
     runnerTransport("petvity").sendResize(80, 24);
     await new Promise((r) => setTimeout(r, 0));
     globalThis.fetch = async () => new Response("{}", { status: 200 });

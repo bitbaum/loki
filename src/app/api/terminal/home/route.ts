@@ -1,0 +1,106 @@
+/**
+ * The home terminal (lib/home-terminal): Claude Code that belongs to no
+ * project, one per machine.
+ *
+ * POST /api/terminal/home {channel}  — ask that machine's builder to open it
+ *   (or say it is open already). Answers the tab and a commandId.
+ * GET  /api/terminal/home?command=<id> — what the builder answered: `open`
+ *   with the multiplexer it runs in and the command that attaches to the same
+ *   screen from another computer; `pending`; or `failed` with the reason.
+ *
+ * A browser session only: this is a person's own screen, and no token opens
+ * or reads it. On the cloud builder it is the founder's alone — a tenant's
+ * unit runs sealed builds and has no terminal of its own. On a person's
+ * computer it is whoever's Fleet Runner that is.
+ */
+import { NextRequest, NextResponse } from "next/server";
+import { z, readJsonBody } from "@/lib/api/route-helpers";
+import { getSessionUserId } from "@/lib/session";
+import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
+import { isValidUuid } from "@/lib/utils";
+import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
+import { getBuilderPresence } from "@/db/queries/runner-presence";
+import { enqueueLaunchAgentCommand, getCommandById } from "@/db/queries/pending-commands";
+import { HOME_TAB, isHomeTab, parseHomeTerminalInfo } from "@/lib/home-terminal";
+
+export const runtime = "nodejs";
+
+const Body = z.object({ channel: z.enum(BUILDER_CHANNELS) });
+
+export async function POST(req: NextRequest) {
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const body = await readJsonBody(req, Body);
+  if (body instanceof NextResponse) return body;
+  const { channel } = body;
+  if (channel === "cloud" && !(await isFleetInfrastructureAllowed(userId))) {
+    return NextResponse.json(
+      {
+        error: "The cloud terminal is the owner's. Yours opens on your own computer.",
+        code: "home-terminal-owner",
+      },
+      { status: 403 },
+    );
+  }
+  const presence = await getBuilderPresence(userId).catch(() => null);
+  if (!presence?.[channel]) {
+    return NextResponse.json(
+      {
+        error:
+          channel === "cloud"
+            ? "The cloud builder is not connected right now."
+            : "Your computer is not connected. Open Fleet Runner on it.",
+        code: "offline",
+      },
+      { status: 409 },
+    );
+  }
+  const commandId = await enqueueLaunchAgentCommand(userId, {
+    tab: HOME_TAB,
+    channel,
+    // No project, no folder and no agent to choose: the builder opens Claude
+    // Code in its own user's home. These two fields are the command's shape.
+    dir: "~",
+    agent: "claude",
+    home: true,
+  });
+  return NextResponse.json({ ok: true, tab: HOME_TAB, channel, commandId });
+}
+
+export async function GET(req: NextRequest) {
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const id = req.nextUrl.searchParams.get("command") ?? "";
+  if (!isValidUuid(id)) return NextResponse.json({ error: "Invalid command" }, { status: 400 });
+  const command = await getCommandById(id);
+  const payload = (command?.payload ?? null) as { tab?: unknown; home?: unknown } | null;
+  if (
+    !command ||
+    command.userId !== userId ||
+    command.type !== "launch_agent" ||
+    payload?.home !== true ||
+    !isHomeTab(typeof payload.tab === "string" ? payload.tab : null)
+  ) {
+    return NextResponse.json({ error: "Command not found" }, { status: 404 });
+  }
+  if (!command.executedAt) return NextResponse.json({ state: "pending", tab: HOME_TAB });
+  const result = (command.result ?? null) as {
+    ok?: unknown;
+    error?: unknown;
+    text?: unknown;
+  } | null;
+  if (result?.ok !== true) {
+    return NextResponse.json({
+      state: "failed",
+      tab: HOME_TAB,
+      error:
+        typeof result?.error === "string" && result.error
+          ? result.error.slice(0, 300)
+          : "The builder could not open the terminal.",
+    });
+  }
+  // A builder that predates the home terminal opens plain Claude Code under
+  // this tab and answers no details: open, and nothing to attach to.
+  const info = parseHomeTerminalInfo(result.text) ?? { tab: HOME_TAB, mux: "none", attach: null };
+  return NextResponse.json({ state: "open", ...info });
+}

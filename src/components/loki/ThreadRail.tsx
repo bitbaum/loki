@@ -50,6 +50,7 @@ export function stateInputOf(c: ConversationSummary): ThreadStateInput {
     lastKind: c.lastKind ?? null,
     lastAt: c.lastAt ?? null,
     lastOk: c.lastOk ?? null,
+    lastStatus: c.lastStatus ?? null,
     lastOutcome: c.lastOutcome ?? null,
     lastNeedsProject: c.lastNeedsProject ?? null,
     lastReadAt: c.lastReadAt ?? null,

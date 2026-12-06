@@ -27,7 +27,10 @@ assert.equal(agentLimitRefusal({ channel: "cloud", tab: "new", openTabs: tabs(7)
 // Full: refused, in words that say what to do.
 const refusal = agentLimitRefusal({ channel: "cloud", tab: "new", openTabs: tabs(8), max: 8 });
 assert.match(refusal ?? "", /^8 agent sessions are already open on the cloud builder/);
-assert.match(refusal ?? "", /Close one/);
+// Nobody is asked to close anything: Loki parks an idle session itself, and
+// this wording is what the queue holds the work on (scripts/test/session-index).
+assert.doesNotMatch(refusal ?? "", /Close one/);
+assert.match(refusal ?? "", /starts when one of them finishes/);
 // Full of shells is not full of agents.
 assert.equal(
   agentLimitRefusal({ channel: "cloud", tab: "new", openTabs: [...tabs(7), shell], max: 8 }),

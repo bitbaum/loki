@@ -182,6 +182,9 @@ function candidates(inputs: SuggestionInputs): BuildSuggestion[] {
   }
 
   for (const c of inputs.commitmentsDue) {
+    // A commitment or a goal saved without words is not something to offer:
+    // it drew a row with an icon and nothing beside it under "Build next".
+    if (!c.description.trim()) continue;
     out.push({
       id: `deadline:${c.description}`,
       kind: "deadline",
@@ -197,6 +200,7 @@ function candidates(inputs: SuggestionInputs): BuildSuggestion[] {
   }
 
   for (const g of inputs.stuckGoals) {
+    if (!g.title.trim()) continue;
     const project = g.projectName ? (byLowerName.get(g.projectName.toLowerCase()) ?? null) : null;
     out.push({
       id: `goal:${g.title}`,
@@ -266,7 +270,11 @@ function candidates(inputs: SuggestionInputs): BuildSuggestion[] {
     });
   }
 
-  return out.map((s) => ({ ...s, label: clip(s.label, LABEL_MAX) }));
+  // Whatever the source, a suggestion with no label never reaches a screen:
+  // the heading and its list render only over rows that say something.
+  return out
+    .map((s) => ({ ...s, label: clip(s.label, LABEL_MAX) }))
+    .filter((s) => s.label.length > 0);
 }
 
 /**

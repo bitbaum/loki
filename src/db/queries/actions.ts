@@ -19,6 +19,7 @@ import {
 import { ACTION_STATUS, type ActionType } from "@/lib/constants/statuses";
 import { BOOK_ACTION_TYPES } from "@/config/book";
 import { CHECKIN_TITLE_PREFIX } from "@/lib/actions/checkin-proposal";
+import { isDraftDecidable } from "@/lib/actions/decidable";
 
 export type ActionRow = typeof actions.$inferSelect;
 
@@ -336,8 +337,17 @@ export async function getActionById(userId: string, id: string): Promise<ActionR
   return row ?? null;
 }
 
-export async function getPendingActions(userId: string) {
-  return db
+/**
+ * The proposals this person can still decide, newest first — the one reader
+ * behind every count of them and the queue itself (ActionQueueCard), so the
+ * number a page states and the list it opens cannot disagree.
+ *
+ * A draft past its `expiresAt`, or older than DRAFT_MAX_AGE_DAYS, is no longer
+ * a question: the cron retires it, but until it has run the row is still
+ * `draft`, and it was being counted and listed (lib/actions/decidable).
+ */
+export async function getPendingActions(userId: string, now: Date = new Date()) {
+  const drafts = await db
     .select()
     .from(actions)
     .where(
@@ -348,6 +358,7 @@ export async function getPendingActions(userId: string) {
       ),
     )
     .orderBy(desc(actions.createdAt));
+  return drafts.filter((draft) => isDraftDecidable(draft, now));
 }
 
 /** Every action this user proposed since `since`, whatever its status. */

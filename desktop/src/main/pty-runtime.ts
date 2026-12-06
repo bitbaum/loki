@@ -16,7 +16,12 @@
 import fs from "fs";
 import { executor } from "@/lib/agent-execution";
 import { isShellTab } from "@/lib/shell-session";
-import { agentLimitRefusal } from "@/lib/agent-session-limit";
+import { isHomeTab, isPersonTab } from "@/lib/home-terminal";
+import { agentLimitRefusal, sessionToPark } from "@/lib/agent-session-limit";
+import { detectSessionWaiting } from "@/lib/agents/session-steering";
+import { readHeavyLock, readHeavyLockWaiters } from "./session-liveness";
+import { forgetSessionFolderWork, sessionKeep, sessionWatchFile } from "./session-work";
+import { deferredClosesDue, type SessionKeepReason } from "@/lib/session-keep";
 import { agentIdleCloseMs, idleSessionsToClose } from "@/lib/idle-sessions";
 import { provisionAgentWorkspace } from "@/lib/agent-execution/launch";
 import type { AgentOption } from "@/lib/agent-registry";
@@ -33,8 +38,17 @@ const agentByTab = new Map<string, AgentOption>();
 /** The directory each tab's agent was actually launched in (after box
  *  workspace resolution) — where Claude Code writes its session log. */
 const dirByTab = new Map<string, string>();
+/** What each tab's agent was started with (model, label, resumed id). */
+const startedByTab = new Map<string, { model?: string; name?: string; sessionId?: string }>();
 /** The exit watch on each tab's current PTY (tab-memory). */
 const exitWatch = new Map<string, () => void>();
+/** When each tab's screen last printed anything (epoch ms). */
+const lastOutputByTab = new Map<string, number>();
+
+/** When the session's screen last printed, or null before its first byte. */
+export function ptyLastOutputAt(tab: string): number | null {
+  return lastOutputByTab.get(tab.toLowerCase()) ?? null;
+}
 
 /** The launch cwd of this tab's live agent, or null when none was launched. */
 export function ptyDirForTab(tab: string): string | null {
@@ -82,7 +96,7 @@ export async function launchAgentPty(
   /** Continue the newest Claude conversation in the folder (Resume). */
   resumeLatest = false,
   /** A new run: start the box checkout on a fresh branch off the default. */
-  opts: { runId?: string } = {},
+  opts: { runId?: string; name?: string } = {},
 ): Promise<void> {
   // Refuse a CLI this builder does not have before opening a terminal for it:
   // otherwise the shell says "command not found" and the run reads as an agent
@@ -96,7 +110,7 @@ export async function launchAgentPty(
   // The cloud builder runs a limited number of agents at once (27 open took
   // every site down). Checked here because every way in ends here: a launch,
   // a dispatch, a switch, and the tabs brought back after a restart.
-  const full = agentLimitRefusal({ channel: presence, tab, openTabs: listPtyTabs() });
+  const full = await ensureAgentSlot(tab);
   if (full) throw new Error(full);
   let effectiveDir = dir;
   // Box-runner: the dispatch's dir is the LAPTOP path and won't exist here.
@@ -165,10 +179,18 @@ export async function launchAgentPty(
     dir: effectiveDir,
     agent,
     model,
+    name: opts.name,
     sessionId,
     // Agents that find their own newest conversation (Codex).
     resumeLatest: resumeLatest && agent !== "claude",
-    ...(Object.keys(runEnv).length ? { env: runEnv } : {}),
+    // The session knows its own tab: scripts/heavy-step.sh writes it into the
+    // lock's owner and waiter records, which is how the builder knows this
+    // session is at a heavy step and not idle (lib/session-keep).
+    env: { ...runEnv, LOKI_TAB: tab },
+    // And it says what it is running: a verify in the background prints
+    // nothing, and only the session itself can see its own processes when it
+    // is sealed (lib/session-watch).
+    watchRecord: sessionWatchFile(tab),
     workspaceId: runnerWorkspaceId(tab),
   });
   agentByTab.set(tab.toLowerCase(), agent);
@@ -176,15 +198,35 @@ export async function launchAgentPty(
   // Written down so a builder restart reopens it (tab-memory). Crossed off
   // only when the agent exits AND the builder is still here a moment later:
   // a restart ends both at once, and that is not the session ending.
-  const gen = rememberTab({ tab, dir: effectiveDir, agent });
+  startedByTab.set(tab.toLowerCase(), {
+    model: model?.trim() || undefined,
+    name: opts.name?.trim() || undefined,
+    sessionId: sessionId || undefined,
+  });
+  const gen = rememberTab({
+    tab,
+    dir: effectiveDir,
+    agent,
+    ...(model?.trim() ? { model: model.trim() } : {}),
+    ...(opts.name?.trim() ? { name: opts.name.trim() } : {}),
+  });
   exitWatch.get(tab.toLowerCase())?.();
   exitWatch.set(
     tab.toLowerCase(),
     executor.subscribe(runnerWorkspaceId(tab), 0, (e) => {
+      if (e.kind === "output") lastOutputByTab.set(tab.toLowerCase(), Date.now());
       if (e.kind !== "exit") return;
       setTimeout(() => forgetTab(tab, gen), EXIT_SETTLE_MS).unref();
     }),
   );
+}
+
+/** What a session was started with: its model, label and resumed
+ *  conversation. Reported in the heartbeat so the session list can say them. */
+export function ptyStartedForTab(
+  tab: string,
+): { model?: string; name?: string; sessionId?: string } | null {
+  return startedByTab.get(tab.toLowerCase()) ?? null;
 }
 
 export function ptyAgentForTab(tab: string): AgentOption | null {
@@ -217,6 +259,7 @@ export function injectPty(tab: string, text: string): void {
   // Last line of defence: prompts are for agents. Nothing types an agent's
   // prompt into a plain shell, whatever queued it.
   if (isShellTab(tab)) throw new Error('refusing to inject a prompt into a shell')
+  if (isHomeTab(tab)) throw new Error('refusing to inject a prompt into the home terminal')
   const id = runnerWorkspaceId(tab);
   const body = text.replace(/[\r\n]+$/, "");
   // Explicit bracketed paste (ESC[200~ … ESC[201~): the TUI ingests the whole
@@ -451,6 +494,83 @@ export async function terminatePty(tab: string): Promise<void> {
   forgetTab(tab);
   await executor.terminate(runnerWorkspaceId(tab));
   agentByTab.delete(tab.toLowerCase());
+  startedByTab.delete(tab.toLowerCase());
+  lastOutputByTab.delete(tab.toLowerCase());
+  deferredClose.delete(tab.toLowerCase());
+}
+
+/**
+ * Sessions Loki meant to close but did not, because closing would have
+ * stopped work or stranded it (lib/session-keep): tab → why, and since when.
+ * They are closed once nothing holds them and they have been quiet
+ * (closeDeferredSessions). Lost on a builder restart, when the hours-idle
+ * close below is what remains.
+ */
+const deferredClose = new Map<string, { tab: string; reason: SessionKeepReason; since: number }>();
+
+/** Why Loki may not close this session by itself now, or null. */
+export function ptyKeepReason(tab: string, opts: { withWork?: boolean } = {}): SessionKeepReason | null {
+  if (isPersonTab(tab) || !isPtyBacked(tab)) return null;
+  return sessionKeep({
+    tab,
+    dir: ptyDirForTab(tab),
+    lock: readHeavyLock(),
+    waiters: readHeavyLockWaiters(),
+    withWork: opts.withWork,
+  });
+}
+
+/** Why this session's automatic close was put off, while it still is. */
+export function ptyKeptOpen(tab: string): SessionKeepReason | null {
+  return deferredClose.get(tab.toLowerCase())?.reason ?? null;
+}
+
+/**
+ * Close a session because Loki decided to (its run closed, it sat idle), not
+ * because a person asked. Refused while the session is at the heavy-step lock
+ * or holds work that is nowhere else; the close is then remembered and done
+ * later. Returns the reason it was kept, or null when it was closed.
+ */
+export async function autoClosePty(tab: string): Promise<SessionKeepReason | null> {
+  // Asked fresh: a decision to end a session is not made on a minute-old read.
+  forgetSessionFolderWork(ptyDirForTab(tab));
+  const keep = ptyKeepReason(tab);
+  if (keep) {
+    const known = deferredClose.get(tab.toLowerCase());
+    deferredClose.set(tab.toLowerCase(), { tab, reason: keep, since: known?.since ?? Date.now() });
+    console.log(`[auto-close] ${tab}: kept open (${keep}); closing later, when it is free and quiet`);
+    return keep;
+  }
+  await terminatePty(tab);
+  return null;
+}
+
+/** Close the put-off sessions that are free and quiet now. Returns them. */
+export async function closeDeferredSessions(now = Date.now()): Promise<string[]> {
+  if (deferredClose.size === 0) return [];
+  const prefix = "runner:";
+  const activity = new Map(
+    executor
+      .list()
+      .filter((h) => h.status !== "exited" && h.id.startsWith(prefix))
+      .map((h) => [h.id.slice(prefix.length).toLowerCase(), h.lastActivityAt] as const),
+  );
+  const deferred = [...deferredClose.values()].map((d) => {
+    const keep = ptyKeepReason(d.tab);
+    // What holds it can change (the lock wait ends, the work is still there).
+    if (keep) deferredClose.set(d.tab.toLowerCase(), { ...d, reason: keep });
+    return { tab: d.tab, keep, lastActivityAt: activity.get(d.tab.toLowerCase()) };
+  });
+  // A session that is gone needs no closing.
+  for (const d of deferred) if (!activity.has(d.tab.toLowerCase())) deferredClose.delete(d.tab.toLowerCase());
+  const due = deferredClosesDue({ now, deferred });
+  for (const tab of due) {
+    console.log(`[auto-close] ${tab}: free and quiet now; closing as planned`);
+    await terminatePty(tab).catch((e) =>
+      console.warn(`[auto-close] ${tab}: ${e instanceof Error ? e.message : String(e)}`),
+    );
+  }
+  return due;
 }
 
 /**
@@ -464,19 +584,63 @@ export async function closeIdleSessions(now = Date.now()): Promise<string[]> {
     .list()
     .filter((h) => h.status !== "exited" && h.id.startsWith(prefix))
     .map((h) => ({ tab: h.id.slice(prefix.length), lastActivityAt: h.lastActivityAt }));
-  const tabs = idleSessionsToClose({
+  const quiet = idleSessionsToClose({
     channel: (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? "local").trim(),
     now,
     sessions,
     maxIdleMs: agentIdleCloseMs(),
   });
-  for (const tab of tabs) {
-    console.log(`[idle-close] ${tab}: no input or output for hours; closing to free memory`);
-    await terminatePty(tab).catch((e) =>
-      console.warn(`[idle-close] ${tab}: ${e instanceof Error ? e.message : String(e)}`),
+  const tabs: string[] = [];
+  for (const tab of quiet) {
+    // Quiet is not idle: a session waiting for the heavy-step lock prints
+    // nothing, and one with work nobody else has must not lose its agent.
+    const kept = await autoClosePty(tab).catch((e) => {
+      console.warn(`[idle-close] ${tab}: ${e instanceof Error ? e.message : String(e)}`);
+      return "error" as const;
+    });
+    if (kept) continue;
+    console.log(`[idle-close] ${tab}: no input or output for hours; closed to free memory`);
+    tabs.push(tab);
+  }
+  return [...tabs, ...(await closeDeferredSessions(now))];
+}
+
+/**
+ * Room for one more agent session, or why there is none. When the builder is
+ * full, the longest-idle session is parked (its PTY ended; its conversation
+ * and work folder kept) and the new one takes its place — nobody is asked to
+ * close anything. Only when every session is at work is the new one refused,
+ * in the words the queue holds it on (`builder-full`).
+ */
+export async function ensureAgentSlot(tab: string): Promise<string | null> {
+  const channel = (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? "local").trim();
+  for (let pass = 0; pass < 3; pass++) {
+    const refusal = agentLimitRefusal({ channel, tab, openTabs: listPtyTabs() });
+    if (!refusal) return null;
+    const prefix = "runner:";
+    const sessions = executor
+      .list()
+      .filter((h) => h.status !== "exited" && h.id.startsWith(prefix))
+      .map((h) => {
+        const open = h.id.slice(prefix.length);
+        const agent = agentByTab.get(open.toLowerCase());
+        return {
+          tab: open,
+          lastActivityAt: h.lastActivityAt,
+          waiting: Boolean(detectSessionWaiting(agent, peekPtyBuffer(open)?.slice(-6000))),
+          // At the heavy-step lock, or holding work nobody else has: never
+          // parked (lib/session-keep).
+          busy: Boolean(ptyKeepReason(open)),
+        };
+      });
+    const park = sessionToPark({ now: Date.now(), sessions });
+    if (!park) return refusal;
+    console.log(`[agent-slot] builder full: parking idle session ${park} to start ${tab}`);
+    await terminatePty(park).catch((e) =>
+      console.warn(`[agent-slot] ${park}: ${e instanceof Error ? e.message : String(e)}`),
     );
   }
-  return tabs;
+  return agentLimitRefusal({ channel, tab, openTabs: listPtyTabs() });
 }
 
 /** Tabs currently backed by a live owned PTY (for the heartbeat's open-tabs). */

@@ -1,3 +1,4 @@
+import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
 import { isBareConfirmation, offeredCommand } from "@/lib/loki/confirmation";
 import { holdBuildLine } from "@/lib/loki/build-line";
 import { nameThreadSoon } from "@/lib/loki/name-thread";
@@ -225,13 +226,21 @@ async function persistDispatch(opts: DispatchOpts): Promise<ConversationMessage>
   // tracks the underlying orchestration run.
   const commandId = typeof inject.body.commandId === "string" ? inject.body.commandId : null;
   const runId = typeof inject.body.runId === "string" ? inject.body.runId : null;
+  // Saved and waiting for Loki is not a failure, and is said in the one
+  // sentence every surface uses (lib/execution-status) — never "Could not
+  // dispatch… Injection failed…" to a person who did nothing wrong.
+  const injectError = typeof inject.body.error === "string" ? inject.body.error : null;
+  const queuedCode = ok
+    ? null
+    : (classifyExecutionFailure(injectError) ??
+      classifyExecutionFailure(typeof inject.body.code === "string" ? inject.body.code : null));
   const content = ok
     ? dispatchAssistantContent(opts.projectKey, dispatchInput) +
       (typeof inject.body.agentNotice === "string" ? `\n\n${inject.body.agentNotice}` : "") +
       (opts.projectNote ? `\n\n${opts.projectNote}` : "")
-    : `Could not dispatch to ${opts.projectKey}: ${
-        typeof inject.body.error === "string" ? inject.body.error : "dispatch failed"
-      }`;
+    : queuedCode
+      ? `${EXECUTION_STATUS[queuedCode].label}. ${EXECUTION_STATUS[queuedCode].line}`
+      : `Could not start ${opts.projectKey}: ${injectError ?? "it did not start"}`;
   const assistant = await addMessage(opts.conversationId, {
     role: "assistant",
     kind: "dispatch",
@@ -240,6 +249,7 @@ async function persistDispatch(opts: DispatchOpts): Promise<ConversationMessage>
       projectKey: opts.projectKey,
       intentId: opts.intentId,
       ok,
+      ...(queuedCode ? { status: queuedCode } : {}),
       mode: dispatchInput.mode,
       warning: dispatchInput.warning,
       runnerConnected: dispatchInput.runnerConnected,

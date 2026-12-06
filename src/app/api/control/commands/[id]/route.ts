@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCommandById, markCommandExecuted } from "@/db/queries/pending-commands";
+import {
+  getCommandById,
+  holdCommandForSlot,
+  markCommandExecuted,
+  slotQueuePosition,
+} from "@/db/queries/pending-commands";
+import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
+import { isSessionEndedError } from "@/lib/session-steer";
+import { SESSION_ENDED_CODE } from "@/lib/session-ended";
 import {
   closeRunUndelivered,
   getOrchestrationRunById,
@@ -54,7 +62,38 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const loaded = run
     ? await loadRunTrack(userId, run, { known: { claimed: command.claimedAt } }).catch(() => null)
     : null;
+  // Held for a place on a full builder: said as a queue position, in the
+  // status model's words, so a caller polls nothing else to know it waits.
+  const heldFor = (command.payload as { heldFor?: unknown } | null)?.heldFor;
+  const held =
+    !command.executedAt && heldFor === "builder-full"
+      ? {
+          code: "builder-full" as const,
+          line: EXECUTION_STATUS["builder-full"].line,
+          position: await slotQueuePosition(userId, id).catch(() => null),
+        }
+      : !command.executedAt && heldFor === "next-idle"
+        ? {
+            code: "next-idle" as const,
+            line: "The session is mid-task. This is applied at its next idle point.",
+            position: null,
+          }
+        : null;
   return NextResponse.json({
+    ...(held ? { held } : {}),
+    // A refusal on the builder is said as one, with its reason — never as ok.
+    ...(command.executedAt && (command.result as { ok?: boolean } | null)?.ok === false
+      ? {
+          rejected: true,
+          rejectedReason:
+            (command.result as { error?: string } | null)?.error ?? "The builder refused it.",
+          // A resume whose work folder is gone: the same code the route gives
+          // when it knows at once (lib/session-ended).
+          ...(isSessionEndedError((command.result as { error?: string } | null)?.error)
+            ? { code: SESSION_ENDED_CODE }
+            : {}),
+        }
+      : {}),
     // One status: while the run is open, the word is the track's.
     ...alignLiveViewWithTrack(
       view,
@@ -88,6 +127,26 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // The runner's own injection time. It acks only after checking the agent is
   // generating (up to 8s), so ack time is too late a floor for fast tasks.
   const deliveredAt = typeof body.deliveredAt === "string" ? body.deliveredAt : undefined;
+
+  // A full builder is not a failure: the work goes back in the queue and
+  // starts when a place frees (lib/execution-status `builder-full`). The
+  // caller is not asked to try again, and nobody is asked to close a session.
+  // The same for a model change that waits for its session to go idle: held,
+  // tried again, applied at the next idle point — and failed honestly only
+  // when the session never goes idle inside the hold's limit.
+  const heldFor =
+    ok || !error
+      ? null
+      : classifyExecutionFailure(error) === "builder-full"
+        ? ("builder-full" as const)
+        : error.startsWith("next-idle:")
+          ? ("next-idle" as const)
+          : null;
+  if (heldFor) {
+    if (await holdCommandForSlot(id, userId, error ?? heldFor, heldFor).catch(() => false)) {
+      return NextResponse.json({ ok: true, held: heldFor });
+    }
+  }
 
   const updated = await markCommandExecuted(id, userId, {
     ok,

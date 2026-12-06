@@ -13,6 +13,8 @@
  * the canonical one (the symlink target picks it up automatically).
  */
 
+import { claudeSteering } from "./session-steering";
+import { claudeModelArg, sessionNameArg } from "./claude-models";
 import fs from "fs";
 import path from "path";
 import { HOME } from "@/lib/constants";
@@ -31,6 +33,9 @@ function readModelFromSettings(file: string): string | null {
   }
 }
 
+/** Reads the id out of what `claude --bg` prints ("claude attach 88437455"). */
+export const CLAUDE_BG_ID_SED = String.raw`sed -n 's/.*claude attach \([0-9a-f]\{8\}\).*/\1/p'`;
+
 export const claudeAdapter: AgentAdapter = {
   id: "claude",
   label: "Claude",
@@ -38,6 +43,7 @@ export const claudeAdapter: AgentAdapter = {
   defaultModel: "sonnet",
   modelSuggestions: ["sonnet", "haiku", "opus"],
   switchable: true,
+  steering: claudeSteering,
   quitCommand: "/exit",
   directActivitySource: "hooks",
   capabilities: {
@@ -61,13 +67,42 @@ export const claudeAdapter: AgentAdapter = {
     return readModelFromSettings(SETTINGS_FILE) ?? readModelFromSettings(DOTFILES_SETTINGS_FILE);
   },
 
-  buildLaunchCommand({ dir, sessionId }: AgentRuntimeConfig): string {
+  buildLaunchCommand({ dir, sessionId, model, name }: AgentRuntimeConfig): string {
     // Plain launch. Unattended hosts (the box-runner) run claude without
     // prompts via a settings.json permissions allow-list seeded by
     // box-workspace — NOT --dangerously-skip-permissions, which has its own
     // one-time interactive "Yes, I accept" gate that would hang the agent.
     const resume = sessionId ? ` --resume ${shellEscape(sessionId)}` : "";
-    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && claude${resume}`;
+    // The model and the label are given at spawn. Typing `/model` afterwards
+    // would rewrite the shared default for every other session (claude-models).
+    const modelArg = claudeModelArg(model);
+    const withModel = modelArg ? ` --model ${shellEscape(modelArg)}` : "";
+    const nameArg = sessionNameArg(name);
+    const withName = nameArg ? ` --name ${shellEscape(nameArg)}` : "";
+    const args = `${resume}${withModel}${withName}`;
+    const enter = `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && `;
+    if (!nameArg) return `${enter}claude${args}`;
+    // A named session is started as one of Claude Code's own background
+    // sessions and this terminal attaches to it. Only background sessions
+    // are in Claude Code's session view (Left arrow); one started plainly
+    // with --name is listed by `claude agents` and never shown there
+    // (measured with 2.1.337, 2026-12-05). Attached, the screen and the keys
+    // are the session's, so a prompt typed here lands in it as before, and
+    // the session outlives this terminal. `--bg` prints "claude attach <id>";
+    // a Claude Code without `--bg` prints no id, and the plain launch runs.
+    //
+    // The session ends with its terminal, as it always has: closing the tab
+    // (or the builder stopping) hangs up this shell, and it stops the
+    // session on its way out. Without that a closed tab's session would go
+    // on working under Claude Code's daemon with nothing showing it.
+    return (
+      `${enter}{ LOKI_BG=$(claude --bg${args} </dev/null 2>/dev/null | ${CLAUDE_BG_ID_SED} | head -n 1); ` +
+      `if [ -n "$LOKI_BG" ]; then ` +
+      `loki_bg_end() { [ -n "$LOKI_BG" ] && claude stop "$LOKI_BG" >/dev/null 2>&1; LOKI_BG=; }; ` +
+      `trap loki_bg_end EXIT; trap 'loki_bg_end; exit 129' HUP TERM; ` +
+      `claude attach "$LOKI_BG"; ` +
+      `else claude${args}; fi; }`
+    );
   },
 
   syncSelectedModel(model: string): void {

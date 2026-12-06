@@ -24,6 +24,7 @@ import { AlertCircle, Check, Loader2, Rocket, Zap } from "lucide-react";
 import { useSiteDeployment } from "@/hooks/use-site-deployment";
 import { SiteDeploymentStatus } from "./SiteDeploymentStatus";
 import { DOC_PASTE_MAX } from "@/lib/constants";
+import { EXECUTION_STATUS } from "@/lib/execution-status";
 import { CharCount } from "@/components/ui/char-count";
 import { LinkGithubButton } from "@/components/onboarding/LinkGithubButton";
 import { kickoffAutoHref } from "@/lib/integrations/orangecat-handoff-mode";
@@ -42,6 +43,10 @@ import {
 } from "@/lib/kickoff-run";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { LOKI_VOICE } from "@/components/composer/voice";
+
+/** "Saved, Loki starts it", in the status model's words: the same label and
+ *  line as Home's card, the chat and /approvals. */
+const QUEUED_FOR_LOKI = EXECUTION_STATUS["queued-for-loki"];
 
 export function ProjectKickoff({
   projectId,
@@ -473,9 +478,9 @@ function KickoffNextStep({
     // Saved, not refused: Loki starts it. Nothing to install, nothing to do.
     return (
       <div className="space-y-2 border-t border-border-subtle pt-3">
-        <p className="text-sm font-medium text-text-primary">Loki will start this for you.</p>
+        <p className="text-sm font-medium text-text-primary">{QUEUED_FOR_LOKI.label}</p>
         <p className="text-xs leading-relaxed text-text-secondary">
-          Your request and everything above is saved. We email you when the build begins.
+          {QUEUED_FOR_LOKI.line} We email you when the build begins.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Link href={`/projects/${projectId}/watch`} className="ui-btn-primary">

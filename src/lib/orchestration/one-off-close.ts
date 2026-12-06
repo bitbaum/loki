@@ -57,6 +57,21 @@ export function closeChannelFor(
   return commandChannel === "cloud" || commandChannel === "local" ? commandChannel : recorded;
 }
 
+/**
+ * What the builder is told when Loki closes a one-off by itself. `auto` is
+ * the difference from a person's close: the builder does not end a session
+ * that is waiting for the heavy-step lock, holds it, or has uncommitted or
+ * unpushed work in its own folder; it closes it later, once it is free and
+ * quiet (lib/session-keep). On 2026-12-05 this close ended a lane with 144
+ * uncommitted files while it waited for another lane's verify. Pure.
+ */
+export function oneOffClosePayload(
+  tab: string,
+  channel: RunnerChannel | undefined,
+): { tab: string; auto: true; channel?: RunnerChannel } {
+  return { tab, auto: true, ...(channel ? { channel } : {}) };
+}
+
 /** Queue close_tab for a closed one-off run. Best effort; never throws. */
 export async function closeOneOffSession(
   run: {
@@ -80,10 +95,7 @@ export async function closeOneOffSession(
         : undefined,
       target.channel,
     );
-    await enqueueTabCommand(run.userId, "close_tab", {
-      tab: target.tab,
-      ...(channel ? { channel } : {}),
-    });
+    await enqueueTabCommand(run.userId, "close_tab", oneOffClosePayload(target.tab, channel));
     return true;
   } catch (err) {
     console.error("[one-off-close] close_tab failed:", err);

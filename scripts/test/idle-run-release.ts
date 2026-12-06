@@ -95,7 +95,7 @@ assert.match(runs, /payload->>'blocked'\) IS NULL/, "a run asking a person keeps
 assert.match(runs, /payload->>'lastProgressAt'\) IS NOT NULL/, "unknown is not idle");
 
 const progress = read("src/app/api/control/runs/[id]/progress/route.ts");
-assert.match(progress, /isWorkingBeat\(\{ outputBytes, blocked \}\)/);
+assert.match(progress, /isWorkingBeat\(\{ outputBytes, blocked, busy \}\)/);
 assert.match(progress, /\[branch, upstream\],\s*working,\s*\)/);
 
 const inject = read("src/lib/inject-core.ts");

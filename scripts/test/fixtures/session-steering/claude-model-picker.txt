@@ -1,0 +1,4 @@
+ Select model
+ ❯ 1. Default (recommended)   Opus 5.5
+   2. Sonnet                  Sonnet 5.5
+ Enter to confirm · Esc to exit

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MOBILE_NAV_ITEMS, SIDEBAR_SECTIONS, FLEET_SURFACES } from "../../src/config/navigation";
+import { MOBILE_NAV_ITEMS, SIDEBAR_SECTIONS } from "../../src/config/navigation";
 import { fleetSurfaceHref } from "../../src/lib/fleet-context";
 import { isCurrentPath, isProjectPagePath, isProjectWorkspacePath } from "../../src/lib/navigation";
 
@@ -18,8 +18,8 @@ assert.equal(isProjectPagePath("/projects/"), false);
 
 // ─── How many things are telling the user where they are? ────────────────────
 // Loki ran six navigation surfaces at once: the sidebar, the top bar, the
-// Profile/Chat/Control/Terminal strip (FleetSurfaceGuide), the mobile bottom
-// bar, the Menu sheet, and the command palette. On a phone at /control, four
+// Profile/Chat/Control/Terminal strip, the mobile bottom bar, the Menu sheet,
+// and the command palette. On a phone at /control, four
 // of them were on screen simultaneously and three of them were answering the
 // same question.
 //
@@ -29,47 +29,41 @@ assert.equal(isProjectPagePath("/projects/"), false);
 const here = dirname(fileURLToPath(import.meta.url));
 const src = (p: string) => readFileSync(join(here, "..", "..", "src", p), "utf8");
 
-// ─── 1. The project strip is worthless without a project ─────────────────────
-// FleetSurfaceGuide's whole claim is that its four tabs are views of ONE
-// project and moving between them preserves it. With no project,
-// fleetSurfaceHref falls back to the bare routes — which are sidebar entries.
-for (const surface of FLEET_SURFACES) {
-  const bare = fleetSurfaceHref(surface.id, null);
-  const inSidebar = SIDEBAR_SECTIONS.some((s) => s.items.some((i) => i.href === bare));
+// ─── 1. The project strip is gone ────────────────────────────────────────────
+// Profile / Chat / Home / Terminal sat as a row of pills above Terminal and
+// Projects. All four are sidebar entries (and three are the phone's bottom
+// bar), so the strip said nothing the menu beside it did not; it had already
+// been hidden on a phone, on /loki, on Control and on a project's own page,
+// one complaint at a time (owner's QA, 2026-12-05: drop it). A link that
+// carries the project is still one call away (fleetSurfaceHref), on the
+// control that needs it.
+assert.equal(
+  existsSync(join(here, "..", "..", "src", "components/shell/FleetSurfaceGuide.tsx")),
+  false,
+  "the Profile/Chat/Home/Terminal strip is back as a component",
+);
+assert.equal(
+  /FleetSurfaceGuide|Project workspace views/.test(src("components/shell/AppShell.tsx")),
+  false,
+  "the app shell mounts the workspace strip again — it repeats the sidebar above every page",
+);
+assert.equal(
+  /FLEET_SURFACES/.test(src("config/navigation.ts")),
+  false,
+  "FLEET_SURFACES is back: a second list of the sidebar's own destinations",
+);
+// What the strip was for still works without it: every project-scoped link
+// carries the project, and with none it is the plain sidebar destination.
+for (const id of ["profile", "chat", "control", "terminal"] as const) {
+  const bare = fleetSurfaceHref(id, null);
   assert.ok(
-    inSidebar,
-    `fleetSurfaceHref("${surface.id}", null) = ${bare}, which is NOT a sidebar ` +
-      `destination. If that ever stops being true this test is the wrong guard — ` +
-      `but while it holds, a projectless strip is pure duplication.`,
+    SIDEBAR_SECTIONS.some((s) => s.items.some((i) => i.href === bare)),
+    `fleetSurfaceHref("${id}", null) = ${bare}, which is not a sidebar destination`,
   );
-}
-const guide = src("components/shell/FleetSurfaceGuide.tsx");
-assert.ok(
-  /if\s*\(!project\)\s*return null;/.test(guide),
-  "FleetSurfaceGuide must render nothing without an active project — otherwise " +
-    "it is four sidebar links shown a second time above every Control, Terminal " +
-    "and Projects page.",
-);
-
-// Never on a phone, where the bottom bar is the menu; never on Control, which
-// is every project at once and so is not a view of the one the strip names.
-assert.ok(
-  /className=\{cn\(\s*"max-md:hidden"/.test(guide),
-  "FleetSurfaceGuide must not render below md: the bottom bar is the phone's menu",
-);
-assert.ok(
-  /pathname === "\/control"[^\n]*return null;/.test(guide),
-  "FleetSurfaceGuide must not render on /control: it named one project above a page about all of them",
-);
-
-// With a project, every tab must actually carry it. A strip that drops the
-// project on one tab is worse than no strip: it silently changes context.
-for (const surface of FLEET_SURFACES) {
-  const href = fleetSurfaceHref(surface.id, "printcraft");
   assert.notEqual(
-    href,
-    fleetSurfaceHref(surface.id, null),
-    `the "${surface.id}" tab must carry the active project, not fall back to the bare route`,
+    fleetSurfaceHref(id, "printcraft"),
+    bare,
+    `a "${id}" link must carry the active project, not fall back to the bare route`,
   );
 }
 
@@ -154,6 +148,6 @@ assert.equal(
 );
 
 console.log(
-  `✓ nav surfaces: strip is project-gated, top bar names every page (${MOBILE_NAV_ITEMS.length} tabs ` +
+  `✓ nav surfaces: no workspace strip, top bar names every page (${MOBILE_NAV_ITEMS.length} tabs ` +
     `and ${nonTab.length} other destinations) with one h1`,
 );

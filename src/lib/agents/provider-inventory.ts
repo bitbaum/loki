@@ -10,6 +10,7 @@
  * Failover (#1367) reads `usableAgents()` from this instead of "is it on
  * PATH": an agent with no credential at all is not somewhere to fail over to.
  */
+import { parseClaudeModelAliases } from "./claude-models";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -169,6 +170,15 @@ export type ProviderInventoryEntry = {
   /** True only when a real probe answered within PROBE_FRESH_MS. */
   healthy: boolean;
   nextAction: string | null;
+  /**
+   * The CLI is on this machine but switched off on purpose: its binary was
+   * renamed aside (`gemini.disabled-2026-12-01-…`). Not "not installed" — it
+   * is there, and switching it on is the owner's decision.
+   */
+  disabled?: boolean;
+  /** The model aliases this CLI can be started with, most capable first,
+   *  read from the CLI's own help (Claude: lib/agents/claude-models). */
+  models?: string[];
 };
 
 export const PROBE_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -185,8 +195,8 @@ function nvmBins(): string[] {
   }
 }
 
-export function findBin(bins: string[]): string | null {
-  const dirs = [
+function binDirs(): string[] {
+  return [
     ...(process.env.PATH ?? "").split(":"),
     path.join(HOME, ".local/bin"),
     path.join(HOME, ".npm-global/bin"),
@@ -198,6 +208,10 @@ export function findBin(bins: string[]): string | null {
     // launches reach it through ~/.bashrc).
     ...nvmBins(),
   ].filter(Boolean);
+}
+
+export function findBin(bins: string[]): string | null {
+  const dirs = binDirs();
   for (const b of bins)
     for (const d of dirs) {
       const p = path.join(d, b);
@@ -209,6 +223,39 @@ export function findBin(bins: string[]): string | null {
       }
     }
   return null;
+}
+
+/**
+ * True when one of `bins` sits in a bin folder under a "switched off" name:
+ * `<bin>.disabled`, `<bin>.disabled-<anything>`, `<bin>.off`. Only the file's
+ * name is read. A CLI parked this way used to read "not installed", which
+ * sent the owner looking for an install that was already there.
+ */
+export function findDisabledBin(bins: string[], dirs: string[] = binDirs()): boolean {
+  for (const d of dirs) {
+    let names: string[];
+    try {
+      names = fs.readdirSync(d);
+    } catch {
+      continue;
+    }
+    if (names.some((n) => bins.some((b) => n.startsWith(`${b}.disabled`) || n === `${b}.off`)))
+      return true;
+  }
+  return false;
+}
+
+/** `claude --help`, read once per CLI version, for the model list. */
+const modelsByVersion = new Map<string, string[]>();
+async function claudeModels(bin: string, version: string | null): Promise<string[] | undefined> {
+  const key = `${bin}@${version ?? "?"}`;
+  const known = modelsByVersion.get(key);
+  if (known) return known;
+  const help = await run(bin, ["--help"], 8000);
+  const models = help.ok ? parseClaudeModelAliases(help.out) : [];
+  if (!models.length) return undefined;
+  modelsByVersion.set(key, models);
+  return models;
 }
 
 function run(
@@ -358,7 +405,11 @@ export async function probeProviderInventory(
     const probe = cache[spec.id] ?? null;
     const fresh = probe ? now - Date.parse(probe.at) < PROBE_FRESH_MS : false;
     const healthy = Boolean(probe?.ok && fresh && installed && auth !== "none");
+    const disabled = spec.kind === "cli" && !bin && findDisabledBin(spec.bins);
+    const models = spec.id === "claude" && bin ? await claudeModels(bin, version) : undefined;
     const entry = {
+      ...(disabled ? { disabled: true } : {}),
+      ...(models ? { models } : {}),
       id: spec.id,
       label: spec.label,
       kind: spec.kind,
@@ -458,5 +509,13 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
           : null,
       healthy: e.healthy === true,
       nextAction: typeof e.nextAction === "string" ? e.nextAction.slice(0, 200) : null,
+      ...(e.disabled === true ? { disabled: true } : {}),
+      ...(Array.isArray(e.models)
+        ? {
+            models: e.models
+              .filter((m): m is string => typeof m === "string" && /^[a-z][a-z0-9-]{1,30}$/.test(m))
+              .slice(0, 12),
+          }
+        : {}),
     }));
 }

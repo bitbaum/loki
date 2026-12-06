@@ -9,54 +9,25 @@ import { attentionWords } from "@/lib/attention-words";
 import { remedyForFailure, FAILURE_REMEDY, REMEDY_LABEL } from "@/lib/failure-remedy";
 import type { AttentionItem } from "./control-presenter";
 import type { FailedCommand } from "@/lib/control-types";
+import { executionLineFor } from "@/lib/execution-status";
+import {
+  attentionErrorForPerson,
+  failureTitle,
+  homeFailureNotices,
+  type FailureGroup,
+} from "@/lib/home-notices";
 import { timeAgo } from "@/lib/dates";
 import { postJson } from "@/lib/api/fetch";
 import { CONTROL_DISMISSED_FAILURES_KEY } from "@/config/brand-storage";
 
-/** Group consecutive failures that match on (type, tab, error). Stops the
- *  "three identical error rows" stacking that happens when the user clicks
- *  Send → fail → Send → fail. Each group keeps the most recent id (so
- *  dismiss still works) and a count of how many failures collapsed into it. */
-type FailureGroup = {
-  representative: FailedCommand;
-  count: number;
-  dismissIds: string[];
-};
-
-function groupConsecutive(items: FailedCommand[]): FailureGroup[] {
-  const groups: FailureGroup[] = [];
-  for (const item of items) {
-    const last = groups[groups.length - 1];
-    if (
-      last &&
-      last.representative.type === item.type &&
-      last.representative.tab === item.tab &&
-      last.representative.error === item.error
-    ) {
-      last.count++;
-      last.dismissIds.push(item.id);
-    } else {
-      groups.push({ representative: item, count: 1, dismissIds: [item.id] });
-    }
-  }
-  return groups;
-}
-
-/** What the failed command was trying to do, in words a person would use. */
-function failureTitle(f: FailedCommand): string {
-  const where = f.tab !== "unknown" ? projectTitle({ name: f.tab }) : "a project";
-  if (f.unverified) return `${where} has not started yet`;
-  if (f.type === "dispatch") return `Couldn't start work in ${where}`;
-  if (f.type === "launch_agent") return `Couldn't open a session in ${where}`;
-  if (f.type === "switch_agent") return `Couldn't change the agent in ${where}`;
-  if (/inject/.test(f.type)) return `Couldn't send your message to ${where}`;
-  return `Something didn't run in ${where}`;
-}
-
 /** The error, without the advice the buttons below already give. */
 function failureBody(error: string): string {
-  return runnerErrorForPerson(
-    error.replace(/\s*Switch this project to an agent installed there[\s\S]*$/, "").trim(),
+  return (
+    // A queue state reads in the status model's words, whatever was stored.
+    executionLineFor(error) ??
+    runnerErrorForPerson(
+      error.replace(/\s*Switch this project to an agent installed there[\s\S]*$/, "").trim(),
+    )
   );
 }
 
@@ -144,10 +115,27 @@ export function AttentionBar({
     });
   };
 
-  const visibleFailures = (failedCommands ?? []).filter((f) => !dismissed.has(f.id));
-  const groupedFailures = useMemo(() => groupConsecutive(visibleFailures), [visibleFailures]);
+  // What is a card at all, and which rows are one card, is decided by
+  // lib/home-notices from the status model: no operator notice, no queue
+  // state, and the same thing about the same project once.
+  const groupedFailures = useMemo(
+    () => homeFailureNotices((failedCommands ?? []).filter((f) => !dismissed.has(f.id))).cards,
+    [failedCommands, dismissed],
+  );
+  const shownItems = useMemo(
+    () =>
+      items.flatMap((item) => {
+        const health = item.project.session?.health?.toLowerCase() ?? "";
+        const forPerson = attentionErrorForPerson(
+          item.project.latestOrchestrationRun?.payload?.error,
+          health === "critical" || health.includes("attention"),
+        );
+        return forPerson.show ? [{ project: item.project, error: forPerson.error }] : [];
+      }),
+    [items],
+  );
 
-  if (items.length === 0 && groupedFailures.length === 0) return null;
+  if (shownItems.length === 0 && groupedFailures.length === 0) return null;
 
   // Rows, like everything else on Home (design reset, 2026-10): what went
   // wrong, why on the grey line, and the fix as the row's one button — never
@@ -211,7 +199,7 @@ export function AttentionBar({
           );
         })}
 
-        {items.map(({ project }) => (
+        {shownItems.map(({ project, error }) => (
           <ListRow
             key={project.tab}
             icon={CircleAlert}
@@ -222,7 +210,7 @@ export function AttentionBar({
               sessionHealth: project.session?.health,
               runHealth: project.latestOrchestrationRun?.summary?.health,
               outcome: project.latestOrchestrationRun?.outcome,
-              error: project.latestOrchestrationRun?.payload?.error,
+              error,
               blockReason: project.latestOrchestrationRun?.summary?.["block-reason"],
               next: project.latestOrchestrationRun?.summary?.next,
             })}

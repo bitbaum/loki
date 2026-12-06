@@ -3471,6 +3471,14 @@
   .ui-term-shellbar strong {
     @apply font-medium text-text-primary;
   }
+  /* One line above the home terminal: the command that attaches to the same
+     screen from another computer. */
+  .ui-term-homebar {
+    @apply flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-border-subtle bg-surface-raised px-3 text-sm text-text-secondary;
+  }
+  .ui-term-homebar code {
+    @apply font-mono text-text-primary;
+  }
   /* The PIN asked for again: the screen is not drawn until it is entered. */
   .ui-term-shell-locked {
     @apply mx-auto flex h-full min-h-0 w-full max-w-sm flex-col justify-center gap-4 p-4;
@@ -3527,11 +3535,56 @@
      is a fixed reading width and only appears where there is room for both
      (lg+); below that it is a sheet, and on any width it can be closed or the
      pane expanded to the whole screen. */
+  /* The Terminal page: the session owns the viewport. Less page padding than
+     a reading page, and one line of chrome (TerminalToolbar) above the tabs. */
+  .ui-term-page {
+    @apply py-2 md:py-3;
+  }
+  .ui-term-toolbar {
+    @apply flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-1.5;
+  }
+  .ui-term-toolbar-scope {
+    @apply flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5;
+  }
+  .ui-term-toolbar-session {
+    @apply flex flex-wrap items-center gap-x-2 gap-y-1.5;
+  }
+  /* Who is signed in, opened from its chip: one grid so name, status and
+     button each keep a column whatever note a row carries. */
+  .ui-term-providers {
+    @apply left-0 right-auto w-max min-w-72 max-w-[min(28rem,calc(100vw-2rem))] p-3;
+  }
+  /* Every session, opened from its chip: a dot, two lines, one action. */
+  .ui-term-sessions {
+    @apply left-0 right-auto max-h-[70dvh] w-[min(30rem,calc(100vw-2rem))] overflow-y-auto py-2;
+  }
+  .ui-term-sessions-head {
+    @apply px-3 pb-1 pt-2 text-xs font-medium text-text-tertiary;
+  }
+  .ui-term-session-row {
+    @apply grid items-center gap-x-3 px-3 py-1.5;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .ui-term-providers-grid {
+    @apply grid items-center gap-x-4 gap-y-2;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
   .ui-term-split {
     @apply flex min-h-0 flex-1 flex-col lg:flex-row lg:gap-2;
   }
   .ui-term-split-pty {
     @apply min-h-0 min-w-0 flex-1;
+  }
+  /* On a computer the session never collapses to a strip: in a short window
+     the page scrolls before the terminal loses its lines. (A phone's session
+     is sized by its keyboard and dock instead.) */
+  @media (min-width: 48rem) {
+    .ui-term-page {
+      overflow-y: auto;
+    }
+    .ui-term-page .ui-term-split {
+      min-height: min(24rem, 62dvh);
+    }
   }
   /* The raw terminal on a phone keeps clear of the feedback edge tab
      (data-fc-place="tab", widget/theme.ts: 28px wide at the screen edge).
@@ -5997,6 +6050,14 @@
   .ui-inbox-row-detail {
     @apply mt-1 text-xs leading-snug text-text-secondary;
   }
+  /* What the person wrote, in their words (WaitingReports): set apart from
+     the row's name and date by a rule on its left, never run into them. */
+  .ui-inbox-row-quote {
+    @apply mt-2 whitespace-pre-line break-words border-l-2 border-border-default pl-3 text-sm leading-snug text-text-primary;
+  }
+  .ui-inbox-row-quote-old {
+    @apply line-clamp-2 text-text-secondary;
+  }
   .ui-inbox-row-blocked {
     @apply mt-1 text-xs leading-snug text-status-negative;
   }
@@ -7121,6 +7182,11 @@
   }
   .ui-home-failure .ui-listrow-secondary-text {
     @apply line-clamp-2 whitespace-normal;
+  }
+  /* Work saved for Loki to start (HomeQueued): the status's whole sentence
+     is the point of the row, so it wraps instead of ending in an ellipsis. */
+  .ui-home-queued .ui-listrow-secondary-text {
+    @apply whitespace-normal;
   }
   /* Home while it loads: the composer's shape and three row lines — the
      page it becomes, not three empty cards. */
@@ -9676,7 +9742,6 @@
   body.fc-workbench-focus .ui-app-topbar,
   body.fc-workbench-focus .ui-mobile-nav,
   body.fc-workbench-focus .ui-app-footer,
-  body.fc-workbench-focus .ui-fleet-guide,
   body.fc-workbench-focus .ui-fab {
     display: none;
   }

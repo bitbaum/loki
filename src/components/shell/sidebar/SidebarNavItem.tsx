@@ -47,7 +47,7 @@ export function SidebarNavItem({
           !item.active && "opacity-40",
         )}
         aria-label={collapsed ? item.label : undefined}
-        // MobileNav, MobileNavSheet and FleetSurfaceGuide all announce the
+        // MobileNav and MobileNavSheet both announce the
         // current page; the desktop sidebar styled it and stayed silent. The
         // active state existed only for people who can see it.
         aria-current={current ? "page" : undefined}

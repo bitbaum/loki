@@ -10,6 +10,7 @@
  * choice (e.g. they configured `model = "codex-4"` outside Loki).
  */
 
+import { codexSteering } from "./session-steering";
 import fs from "fs";
 import path from "path";
 import { existsSync } from "fs";
@@ -27,6 +28,7 @@ export const codexAdapter: AgentAdapter = {
   defaultModel: "gpt-5.4",
   modelSuggestions: ["gpt-5.4", "codex-4"],
   switchable: true,
+  steering: codexSteering,
   quitCommand: "q",
   capabilities: {
     tabSwitching: true,

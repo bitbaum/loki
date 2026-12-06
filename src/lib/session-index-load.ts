@@ -1,0 +1,103 @@
+/**
+ * The session index, read from the database (lib/session-index is the pure
+ * merge). One loader for the API route, the Terminal's session list, the cap
+ * and anything else that asks "which sessions exist".
+ */
+import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
+import { listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
+import { listRecentAgentSessions } from "@/db/queries/agent-sessions";
+import { sessionOpenUrl } from "@/lib/dispatch-card";
+import type { BuilderChannel } from "@/lib/constants/statuses";
+import {
+  RESUMABLE_FOR_MS,
+  buildSessionIndex,
+  type IndexRun,
+  type SessionRecord,
+} from "@/lib/session-index";
+import { providerAuth, providerAuthLabel } from "@/lib/agents/provider-auth";
+
+const HOOK_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export type SessionIndexRow = SessionRecord & {
+  /** signed in | signed out | expires <date> | not installed | off | unknown. */
+  providerAuth: string;
+  /** Where a person opens this session in Loki; null for a session Loki does not own. */
+  openUrl: string | null;
+};
+
+export async function loadSessionIndex(
+  userId: string,
+  now = Date.now(),
+): Promise<SessionIndexRow[]> {
+  const [snapshots, runs, hooks] = await Promise.all([
+    getRuntimeSnapshots(userId).catch(() => []),
+    listRunsForSessionIndex(userId, RESUMABLE_FOR_MS).catch(() => []),
+    listRecentAgentSessions(userId, HOOK_WINDOW_MS).catch(() => []),
+  ]);
+  const indexRuns: IndexRun[] = runs.map((r) => ({
+    id: r.id,
+    projectKey: r.projectKey ?? "",
+    adapter: r.adapter,
+    startedAt: r.startedAt,
+    finishedAt: r.finishedAt ?? null,
+    outcome: r.outcome ?? null,
+    sessionTab: r.payload?.sessionTab ?? null,
+    channel: r.payload?.oneOffChannel ?? null,
+    model: r.payload?.model ?? null,
+    title: r.payload?.sessionTitle ?? null,
+    error: r.payload?.error ?? null,
+    delivered: Boolean(r.payload?.deliveredAt),
+    folder: r.payload?.projectPath ?? null,
+    lastProgressAt: r.payload?.lastProgressAt ? new Date(r.payload.lastProgressAt) : null,
+  }));
+  const records = buildSessionIndex({
+    snapshots: snapshots.map((s) => ({
+      channel: s.channel,
+      observedAt: s.observedAt,
+      openTabs: s.openTabs,
+      panes: s.panes,
+    })),
+    runs: indexRuns.filter((r) => r.projectKey),
+    hookSessions: hooks.map((h) => ({
+      sessionId: h.sessionId,
+      projectKey: h.projectKey,
+      cwd: h.cwd,
+      agent: h.agent,
+      startedAt: h.startedAt,
+      endedAt: h.endedAt,
+      updatedAt: h.updatedAt,
+    })),
+    now,
+  });
+  const authOf = (machine: string, provider: string | null) => {
+    if (!provider) return "unknown";
+    const inventory = snapshots.find((s) => s.channel === machine)?.providerInventory;
+    const entry = inventory?.find((p) => p.id === provider);
+    return entry ? providerAuthLabel(providerAuth(entry)) : "unknown";
+  };
+  return records.map((r) => ({
+    ...r,
+    providerAuth: authOf(r.machine, r.provider),
+    openUrl: r.tab
+      ? sessionOpenUrl(
+          r.tab,
+          r.machine === "cloud" ? "cloud" : (r.machine as BuilderChannel),
+          r.runId,
+        )
+      : null,
+  }));
+}
+
+/** One session by its index id, or by its tab. */
+export async function findSession(
+  userId: string,
+  idOrTab: string,
+): Promise<SessionIndexRow | null> {
+  const rows = await loadSessionIndex(userId);
+  const wanted = idOrTab.toLowerCase();
+  return (
+    rows.find((r) => r.id.toLowerCase() === wanted) ??
+    rows.find((r) => r.tab?.toLowerCase() === wanted) ??
+    null
+  );
+}

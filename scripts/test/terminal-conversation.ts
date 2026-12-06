@@ -63,6 +63,7 @@ for (const message of [
   assert(isTranscriptInterruption(message));
   assert.deepEqual(transcriptActivity([tool, user(message, now - 22 * 60_000)], now, true), {
     working: false,
+    asking: false,
     label: "Stopped",
     quiet: false,
   });
@@ -135,3 +136,45 @@ console.log(
   assert.deepEqual(splitDiagnostics(only), { text: only, details: null }, "nothing else: keep it");
 }
 console.log("✓ a feedback note folds its technical details away");
+
+{
+  // A lane's request reads as the request: the worktree note, the pointer to
+  // the standing rules and the exit contract are folded away, and a long
+  // prompt shows its opening.
+  const show = dispatchMessageDisplay;
+  const REQUEST_FOLD_CHARS = 480;
+  const lane = [
+    "NOTE: you are in an isolated git worktree on branch fc/abc (worktree-per-agent isolation).",
+    "Standing rules for this repository are in .loki/lane-rules.md. Read that file before your first command and follow it; they are not repeated here.",
+    "Make the Terminal tab show the session title.",
+    "## Exit contract (operator requirement)\nBefore stopping, create ~/.loki/sessions/x.md.",
+  ].join("\n\n");
+  const shown = show(lane);
+  assert.equal(shown.text, "Make the Terminal tab show the session title.");
+  assert.equal(shown.details, lane);
+  const long = `Sentence one. ${"More detail follows here. ".repeat(60)}`;
+  const folded = show(long);
+  assert.ok(folded.text.length <= REQUEST_FOLD_CHARS + 2 && folded.text.endsWith("…"));
+  assert.equal(folded.details, long.trim());
+  assert.deepEqual(show("Short ask."), { text: "Short ask.", details: null });
+  console.log("✓ lane housekeeping and long prompts fold away from the request");
+}
+
+{
+  // A question on the agent's screen is said as one, and where it is.
+  const answered = [
+    { kind: "assistant", text: "Shall I run it?", at: new Date().toISOString() },
+  ] as never;
+  assert.equal(
+    transcriptActivity(answered, Date.now(), true, "Claude").label,
+    "Done. Waiting for your reply",
+  );
+  const asking = transcriptActivity(answered, Date.now(), true, "Claude", "permission");
+  assert.equal(asking.label, "Claude is asking something in the Terminal");
+  assert.equal(asking.asking, true);
+  assert.equal(
+    transcriptActivity(answered, Date.now(), true, "Claude", "ci").label,
+    "Claude is working",
+  );
+  console.log("✓ an open question reads as asking, not as done");
+}

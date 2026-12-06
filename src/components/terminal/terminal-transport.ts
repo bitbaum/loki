@@ -49,7 +49,19 @@ export class SessionInputError extends Error {
 
 /** Input callers must know when a message did not reach the session. */
 const post = async (url: string, body: unknown): Promise<void> => {
-  const response = await postJson(url, body);
+  let response: Response;
+  try {
+    response = await postJson(url, body);
+  } catch {
+    // "no response": usually a connection the browser reused after the server
+    // closed it, so nothing was delivered. Once more on a fresh connection;
+    // if that fails too, say so in words instead of the browser's "Failed to fetch".
+    try {
+      response = await postJson(url, body);
+    } catch {
+      throw new Error("Could not reach Loki — check your connection and try again.");
+    }
+  }
   if (!response.ok) throw new SessionInputError(response.status);
 };
 

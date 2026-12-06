@@ -14,7 +14,6 @@ import { UpdateBanner } from "@/components/desktop/UpdateBanner";
 import { EmailVerificationBanner } from "@/components/shell/EmailVerificationBanner";
 import { OrangeCatConnectBanner } from "@/components/shell/OrangeCatConnectBanner";
 import { DemoBanner } from "@/components/shell/DemoBanner";
-import { FleetSurfaceGuide } from "@/components/shell/FleetSurfaceGuide";
 import { ThemeSync } from "@/components/shell/ThemeSync";
 import {
   CommandPaletteProvider,
@@ -100,7 +99,6 @@ export function AppShell({
             enabled={orangecatEnabled}
             fallback={<EmailVerificationBanner />}
           />
-          <FleetSurfaceGuide />
           <main id="content" tabIndex={-1} className="app-main">
             {children}
           </main>
