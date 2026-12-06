@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { TopbarActionSlot, TopbarSlot } from "./TopbarSlot";
-import { Search, LayoutPanelLeft } from "lucide-react";
+import { Search } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCommandPalette } from "@/hooks/use-command-palette";
 import { NotificationsPill } from "./NotificationsPill";
@@ -29,18 +29,14 @@ import { isCurrentPath, isProjectPagePath } from "@/lib/navigation";
  * Ordering rule: state before identity. Everything left of the avatar changes
  * on its own (or is the page's action); the avatar never does.
  *
- * Not here on a phone: the Sessions drawer's icon. It opened a list of every
- * project's session — the Sessions page again, one tap away in More — and was
- * the one icon in the bar whose meaning nobody could guess. It stays on wide
- * screens, where the drawer beside the page is the point.
+ * Not here at any width: the Sessions drawer's icon. It opened a list of every
+ * project's session — the Terminal page again, one click away in the rail —
+ * and was the one icon in the bar whose meaning nobody could guess. The bar
+ * is search · live state · bell · avatar (DD-19, DLE-13).
  */
 export function AppTopBar({
-  onOpenSessions,
   feedbackWidget = false,
 }: {
-  /** Toggles the cross-page Sessions drawer (project inventory + status).
-   *  Optional so AppTopBar can also be rendered in isolation/storybook. */
-  onOpenSessions?: () => void;
   /** Loki's own feedback widget is configured here (server fact). */
   feedbackWidget?: boolean;
 }) {
@@ -98,17 +94,6 @@ export function AppTopBar({
         >
           <Search className="h-5 w-5" aria-hidden="true" />
         </button>
-        {onOpenSessions && (
-          <button
-            type="button"
-            onClick={onOpenSessions}
-            className="ui-topbar-btn max-md:hidden"
-            aria-label="Open Sessions drawer"
-            title="Sessions"
-          >
-            <LayoutPanelLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
         <FleetRunnerStatusPill />
         <WorkingNowButton />
         <FeedbackLauncher enabled={feedbackWidget} />

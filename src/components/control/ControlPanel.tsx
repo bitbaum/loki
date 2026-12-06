@@ -27,7 +27,7 @@ import {
 import { rememberFleetProject } from "@/lib/fleet-context";
 import { builderPlainLine, builderUpdateNote } from "@/lib/builder-presence";
 import { buildDoneJobs, buildNowJobs, type NowJob } from "./control-now";
-import { ControlDone, ControlFoot, ControlNow, ControlWaiting } from "./ControlNow";
+import { ControlDone, ControlFoot, ControlNow, ControlStopped, ControlWaiting } from "./ControlNow";
 import { ControlFleetStatus } from "./ControlFleetStatus";
 import { useRouter } from "next/navigation";
 import { BuildSuggestions } from "@/components/loki/BuildSuggestions";
@@ -466,6 +466,7 @@ export function ControlPanel({
           widget. Whatever needs a human goes above whatever merely reports. */}
       {/* Needs me, then being built, then done — rows (home-parts). */}
       <HomeNeeds>
+        <ControlStopped jobs={doneJobs} onFinish={(tab) => inject(tab, undefined, FINISH_PROMPT)} />
         <AttentionBar
           items={attention}
           failedCommands={data?.failedCommands}
@@ -563,8 +564,7 @@ export function ControlPanel({
         )}
       </HomeNeeds>
 
-      {/* What is being built for you right now. Each row opens the live
-          session. */}
+      {/* What is being built for you right now; each row opens its session. */}
       {data.projects.length > 0 && <ControlNow jobs={nowJobs} nowMs={nowMs} />}
 
       {/* Nothing running, nothing waiting on you: that used to be the whole
@@ -588,7 +588,7 @@ export function ControlPanel({
           />
         )}
 
-      <ControlDone jobs={doneJobs} onFinish={(tab) => inject(tab, undefined, FINISH_PROMPT)} />
+      <ControlDone jobs={doneJobs} />
 
       {!projectOpenOnPhone && <HomeAllProjects count={data.projects.length} />}
       <div className={projectOpenOnPhone ? undefined : "max-md:hidden"}>

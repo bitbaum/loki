@@ -44,6 +44,7 @@ import { SESSION_STATUS_WORDS } from "@/lib/terminal-session-status";
 import { TerminalAgentTabs } from "./TerminalAgentTabs";
 import { runnerTransport } from "./terminal-transport";
 import { usePlainShell } from "./use-plain-shell";
+import { ProviderBanner } from "./ProviderStatus";
 import {
   ShellBanner,
   ShellEntryRows,
@@ -531,6 +532,7 @@ export function TerminalSurface({
       view={view}
       onViewChange={activeTab && canSwitchView ? termView.setView : undefined}
       viewOptions={switchViews}
+      extra={toolbarExtra}
     />
   );
 
@@ -809,6 +811,7 @@ export function TerminalSurface({
           list below is the way in: a second header saying "Cloud runner ·
           4 sessions" over it was a second title (owner, 2026-10-21). */}
       {activeTab && <div className="md:hidden">{mobileHeader}</div>}
+      {toolbarExtra && activeTab && !rawTab && <ProviderBanner agentId={activeAgentId} />}
       {!quiet && !isHome && !homePending && (
         <TerminalAgentTabs
           tabs={stripTabs}
