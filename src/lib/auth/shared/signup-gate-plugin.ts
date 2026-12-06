@@ -17,6 +17,12 @@
  * - A browser round trip (an OAuth callback, a link) that hits the gate lands
  *   on the waitlist instead of a JSON error page.
  *
+ * While closed, an invitation opens it (lib/auth/signup-invites.ts): the
+ * invite cookie's raw token AND the new person's address equal to the
+ * invitation's. The create write TAKES the invitation (atomic, single-use);
+ * the sign-up endpoint only checks it would, so a stranger without one still
+ * meets the same refusal before any address lookup.
+ *
  * Loki rows created by Loki's own writers (/setup's first account, the demo
  * reseed) reach `auth_users` through the database mirror, not through this
  * hook, so they are unaffected.
@@ -27,8 +33,17 @@ import {
   SIGNUPS_PAUSED_CODE,
   SIGNUPS_PAUSED_MESSAGE,
   WAITLIST_PATH,
+  isSignupsPausedError,
   signupsOpen,
 } from "../signup-gate";
+import { admitNewAccount, inviteTokenFromCookieHeader, inviteWouldAdmit } from "../signup-invites";
+
+/** The invite cookie's token on a better-auth endpoint context, if any. */
+type CtxLike = { headers?: Headers; request?: Request } | null | undefined;
+export function inviteTokenFromContext(ctx: CtxLike): string | null {
+  const header = ctx?.headers?.get?.("cookie") ?? ctx?.request?.headers?.get?.("cookie") ?? null;
+  return inviteTokenFromCookieHeader(header);
+}
 
 export function signupsPausedApiError(): APIError {
   return new APIError("FORBIDDEN", { message: SIGNUPS_PAUSED_MESSAGE, code: SIGNUPS_PAUSED_CODE });
@@ -68,8 +83,21 @@ export function lokiSignupGate(env: NodeJS.ProcessEnv = process.env): BetterAuth
         databaseHooks: {
           user: {
             create: {
-              before: async () => {
-                if (!signupsOpen(env)) throw signupsPausedApiError();
+              before: async (user, ctx) => {
+                if (signupsOpen(env)) return;
+                try {
+                  await admitNewAccount(
+                    {
+                      email: (user as { email?: string | null }).email,
+                      inviteToken: inviteTokenFromContext(ctx as CtxLike),
+                    },
+                    undefined,
+                    env,
+                  );
+                } catch (error) {
+                  if (isSignupsPausedError(error)) throw signupsPausedApiError();
+                  throw error;
+                }
               },
             },
           },
@@ -80,8 +108,15 @@ export function lokiSignupGate(env: NodeJS.ProcessEnv = process.env): BetterAuth
       before: [
         {
           matcher: (ctx) => isSignUpPath(ctx.path) && !signupsOpen(env),
-          handler: createAuthMiddleware(async () => {
-            throw signupsPausedApiError();
+          handler: createAuthMiddleware(async (ctx) => {
+            // Refused whole unless an invitation would admit this address.
+            const email = (ctx.body as { email?: unknown } | undefined)?.email;
+            const ok = await inviteWouldAdmit(
+              inviteTokenFromContext(ctx as CtxLike),
+              typeof email === "string" ? email : null,
+              env,
+            ).catch(() => false);
+            if (!ok) throw signupsPausedApiError();
           }),
         },
       ],

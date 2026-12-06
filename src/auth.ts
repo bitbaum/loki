@@ -1,4 +1,5 @@
 import { isDemoEmail } from "@/config/demo";
+import { INVITE_COOKIE, inviteWouldAdmit } from "@/lib/auth/signup-invites";
 import NextAuth, { type Session } from "next-auth";
 import GitHub from "next-auth/providers/github";
 import { ROUTES } from "@/config/auth";
@@ -385,7 +386,9 @@ const nextAuth = NextAuth({
           GitHub({
             clientId: process.env.GITHUB_CLIENT_ID!,
             clientSecret: process.env.GITHUB_CLIENT_SECRET!,
-            allowDangerousEmailAccountLinking: true,
+            // Never: an address is not an identity (DLE-24). A second provider joins
+            // an account only by a signed-in person linking it.
+            allowDangerousEmailAccountLinking: false,
             // Scopes:
             //   read:user + user:email — sign-in identity (Auth.js defaults)
             //   repo                   — create + read + write private and public
@@ -413,7 +416,9 @@ const nextAuth = NextAuth({
           Google({
             clientId: process.env.GOOGLE_CLIENT_ID!,
             clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-            allowDangerousEmailAccountLinking: true,
+            // Never: an address is not an identity (DLE-24). A second provider joins
+            // an account only by a signed-in person linking it.
+            allowDangerousEmailAccountLinking: false,
           }),
         ]
       : []),
@@ -557,7 +562,12 @@ const nextAuth = NextAuth({
         },
         {
           userExists: async (id) => Boolean(await getUserById(id)),
-          userExistsByEmail: async (email) => Boolean(await getUserByEmail(email)),
+          // An invitation for this address, by the invite cookie's token
+          // (lib/auth/signup-invites.ts); the adapter's createUser takes it.
+          inviteAdmits: async (email) =>
+            inviteWouldAdmit((await cookies()).get(INVITE_COOKIE)?.value ?? null, email).catch(
+              () => false,
+            ),
         },
       );
       if (waitlist) return waitlist;
@@ -570,7 +580,10 @@ const nextAuth = NextAuth({
       // alone silently skipped this backfill for every OrangeCat sign-in.
       if ((account?.type === "oauth" || account?.type === "oidc") && user.email) {
         const existingUser = await getUserByEmail(user.email);
-        if (existingUser) {
+        // Only the account this provider is already LINKED to (Auth.js hands
+        // the stored user, its uuid, when it is): a provider's claim about an
+        // address never edits, or verifies, someone else's account.
+        if (existingUser && user.id === existingUser.id) {
           const patch: UpdateUserInput = {};
           const oauthImage = (user as { image?: string | null }).image;
           if (!existingUser.image && oauthImage) patch.image = oauthImage;

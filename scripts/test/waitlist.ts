@@ -546,10 +546,11 @@ async function main() {
       readFileSync("src/app/sign-up/page.tsx", "utf8"),
       /if \(!signupsOpen\(\)\) redirect\(`\$\{WAITLIST_PATH\}/,
     );
-    // Invite pages: the waitlist for someone signed out; a signed-in person
-    // may still take a seat on a project.
+    // Project invitations: the waitlist for someone signed out; a signed-in
+    // person may still take a seat. (/invite/<token>, a sign-up invitation,
+    // is the way in: lib/auth/signup-invites.ts.)
     assert.match(
-      readFileSync("src/app/invite/layout.tsx", "utf8"),
+      readFileSync("src/app/invite/project/layout.tsx", "utf8"),
       /if \(!signupsOpen\(\) && !\(await getSessionUserId\(\)\)\) redirect\(`\$\{WAITLIST_PATH\}/,
     );
   });

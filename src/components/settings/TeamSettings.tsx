@@ -1,22 +1,22 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Copy, Check, Link2, Plus, Loader2 } from "lucide-react";
+import { Loader2, Mail, Send, X } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { Section } from "@/components/ui/section-heading";
 import { postJson } from "@/lib/api/fetch";
-import type { Invitation } from "@/db/schema";
+import type { InvitationView } from "@/db/queries/invitations";
 import type { OrgWithMembers } from "@/app/api/orgs/route";
-import { INVITATION_EXPIRY_DAYS } from "@/lib/constants";
+import { SIGNUP_INVITE_TTL_HOURS } from "@/config/invites";
 
-type Props = { invitations: Invitation[] };
+type Props = { invitations: InvitationView[]; canInvite: boolean };
 
-export function TeamSettings({ invitations: initial }: Props) {
+export function TeamSettings({ invitations: initial, canInvite }: Props) {
   const [invites, setInvites] = useState(initial);
   const [email, setEmail] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [orgs, setOrgs] = useState<OrgWithMembers[]>([]);
 
   useEffect(() => {
@@ -26,14 +26,20 @@ export function TeamSettings({ invitations: initial }: Props) {
       .catch(() => {});
   }, []);
 
+  // The link is mailed to the address and never shown here: the raw token
+  // exists in that mail only (lib/auth/signup-invites.ts).
   const create = async () => {
+    const address = email.trim();
+    if (!address) return;
     setCreating(true);
     setError("");
+    setSentTo(null);
     try {
-      const res = await postJson("/api/invitations", { email: email.trim() || undefined });
+      const res = await postJson("/api/invitations", { email: address });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to create invitation");
-      setInvites((prev) => [...prev, data]);
+      if (!res.ok) throw new Error(data.error ?? "The invitation could not be sent.");
+      setInvites((prev) => [data as InvitationView, ...prev]);
+      setSentTo(address);
       setEmail("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
@@ -42,11 +48,20 @@ export function TeamSettings({ invitations: initial }: Props) {
     }
   };
 
-  const copy = async (token: string) => {
-    const url = `${window.location.origin}/invite/${token}`;
-    await navigator.clipboard.writeText(url);
-    setCopied(token);
-    setTimeout(() => setCopied(null), 2000);
+  const revoke = async (id: string) => {
+    setError("");
+    const res = await fetch("/api/invitations", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, revoke: true }),
+    });
+    if (!res.ok) {
+      setError("That invitation could not be withdrawn.");
+      return;
+    }
+    setInvites((prev) =>
+      prev.map((inv) => (inv.id === id ? { ...inv, revokedAt: new Date() } : inv)),
+    );
   };
 
   // All members across all orgs the user belongs to (deduplicated by userId).
@@ -73,64 +88,71 @@ export function TeamSettings({ invitations: initial }: Props) {
         </Section>
       )}
 
-      <Section title="Invite someone">
+      {canInvite ? (
+        <Section title="Invite someone">
+          <p className="ui-settings-lede">
+            Loki mails them a link to make their account with that address. It works once, for{" "}
+            {SIGNUP_INVITE_TTL_HOURS} hours.
+          </p>
+          <div className="flex gap-2">
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && create()}
+              placeholder="Their email"
+              aria-label="Their email"
+              autoComplete="off"
+              className="ui-input flex-1"
+            />
+            <button
+              onClick={create}
+              disabled={creating || !email.trim()}
+              className="ui-btn-secondary gap-1.5 whitespace-nowrap"
+            >
+              {creating ? <Loader2 className="ui-spinner-sm" /> : <Send className="h-3.5 w-3.5" />}
+              Send invite
+            </button>
+          </div>
+          {sentTo && <p className="ui-settings-lede">Sent to {sentTo}.</p>}
+          {error && <p className="ui-error">{error}</p>}
+        </Section>
+      ) : (
         <p className="ui-settings-lede">
-          Make a link and send it to them. It works for {INVITATION_EXPIRY_DAYS} days.
+          Loki is open by invitation for now, and invitations come from its operator.
         </p>
-        <div className="flex gap-2">
-          <input
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && create()}
-            placeholder="Their email (optional)"
-            aria-label="Their email (optional)"
-            className="ui-input flex-1"
-          />
-          <button
-            onClick={create}
-            disabled={creating}
-            className="ui-btn-secondary gap-1.5 whitespace-nowrap"
-          >
-            {creating ? <Loader2 className="ui-spinner-sm" /> : <Plus className="h-3.5 w-3.5" />}
-            Make link
-          </button>
-        </div>
-        {error && <p className="ui-error">{error}</p>}
-      </Section>
+      )}
 
-      {invites.length > 0 ? (
-        <Section title="Links you made">
-          <List aria-label="Links you made">
+      {canInvite && invites.length > 0 && (
+        <Section title="Invitations">
+          <List aria-label="Invitations">
             {invites.map((inv) => {
               const expired = new Date(inv.expiresAt) < new Date();
-              const used = !!inv.usedAt;
-              const open = !used && !expired;
+              const open = !inv.usedAt && !inv.revokedAt && !expired;
               return (
                 <ListRow
                   key={inv.id}
-                  icon={Link2}
-                  title={inv.email ? `For ${inv.email}` : "Open link"}
+                  icon={Mail}
+                  title={inv.email ?? "Old open link"}
                   secondary={
-                    used
-                      ? "Used"
-                      : expired
-                        ? "Expired"
-                        : `Works until ${new Date(inv.expiresAt).toLocaleDateString()}`
+                    inv.usedAt
+                      ? "Accepted"
+                      : inv.revokedAt
+                        ? "Withdrawn"
+                        : expired
+                          ? "Expired"
+                          : `Works until ${new Date(inv.expiresAt).toLocaleString()}`
                   }
                   status={open ? "positive" : undefined}
                   menu={
                     open ? (
                       <button
-                        onClick={() => copy(inv.token)}
+                        onClick={() => revoke(inv.id)}
                         className="ui-btn-icon"
-                        aria-label={copied === inv.token ? "Link copied" : "Copy link"}
-                        title="Copy link"
+                        aria-label={`Withdraw the invitation to ${inv.email ?? "this address"}`}
+                        title="Withdraw"
                       >
-                        {copied === inv.token ? (
-                          <Check className="h-4 w-4 text-status-positive" aria-hidden />
-                        ) : (
-                          <Copy className="h-4 w-4" aria-hidden />
-                        )}
+                        <X className="h-4 w-4" aria-hidden />
                       </button>
                     ) : undefined
                   }
@@ -139,10 +161,6 @@ export function TeamSettings({ invitations: initial }: Props) {
             })}
           </List>
         </Section>
-      ) : (
-        uniqueMembers.length <= 1 && (
-          <p className="ui-settings-lede">No links yet. Make one to invite someone.</p>
-        )
       )}
     </section>
   );

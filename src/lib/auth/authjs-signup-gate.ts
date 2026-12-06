@@ -14,27 +14,57 @@
  *    second provider; it is let through to the adapter, where layer 1 still
  *    holds if the cookie was not a real session.
  *
+ * While closed, an invitation opens both layers (lib/auth/signup-invites.ts):
+ * the invite cookie's token AND the provider's address equal to the
+ * invitation's. The callback only checks it would; createUser takes it.
+ *
+ * No address is an identity: GitHub and Google no longer link to an existing
+ * account by email (allowDangerousEmailAccountLinking is false in src/auth.ts),
+ * so a provider that is not linked yet is a NEW person here, and meets the gate.
+ *
  * Password sign-ins resolve existing users only; X's (x-1a) gates itself
  * (db/queries/oauth-x.ts).
  */
 import type { Adapter } from "next-auth/adapters";
 import { isValidUuid } from "@/lib/utils";
-import { WAITLIST_PATH, assertSignupsOpen, signupsOpen } from "./signup-gate";
+import { WAITLIST_PATH, signupsOpen } from "./signup-gate";
+import { admitNewAccount, inviteTokenFromCookieHeader, markInviteUsedBy } from "./signup-invites";
+
+/** The invite cookie's token for the request Auth.js is handling, if any. */
+async function inviteTokenFromRequest(): Promise<string | null> {
+  try {
+    const { headers } = await import("next/headers");
+    return inviteTokenFromCookieHeader((await headers()).get("cookie"));
+  } catch {
+    return null; // outside a request: no cookie, no invitation
+  }
+}
 
 export const WAITLIST_SIGN_IN_REDIRECT = `${WAITLIST_PATH}?from=sign-in`;
 
-/** Wraps an adapter so its createUser refuses while sign-ups are closed. */
+/**
+ * Wraps an adapter so its createUser refuses while sign-ups are closed,
+ * unless an invitation for the new person's address is taken first.
+ */
 export function gateAdapterCreateUser<A extends Adapter>(
   adapter: A,
   env: NodeJS.ProcessEnv = process.env,
+  inviteToken: () => Promise<string | null> = inviteTokenFromRequest,
 ): A {
   const createUser = adapter.createUser?.bind(adapter);
   if (!createUser) return adapter;
   return {
     ...adapter,
     createUser: async (user: Parameters<NonNullable<Adapter["createUser"]>>[0]) => {
-      assertSignupsOpen(env);
-      return createUser(user);
+      const admission = await admitNewAccount(
+        { email: user.email, inviteToken: signupsOpen(env) ? null : await inviteToken() },
+        undefined,
+        env,
+      );
+      const created = await createUser(user);
+      if (admission.via === "invite")
+        await markInviteUsedBy(admission.inviteId, created.id).catch(() => {});
+      return created;
     },
   };
 }
@@ -48,11 +78,9 @@ export interface SignInGateInput {
 
 export interface SignInGateDeps {
   userExists: (id: string) => Promise<boolean>;
-  userExistsByEmail: (email: string) => Promise<boolean>;
+  /** Would an invitation (the invite cookie's token) admit this address? */
+  inviteAdmits: (email: string) => Promise<boolean>;
 }
-
-/** Providers Auth.js links to an existing account by verified address (allowDangerousEmailAccountLinking). */
-const EMAIL_LINKING_PROVIDERS = new Set(["github", "google"]);
 
 /**
  * Where a sign-in goes instead of creating an account, or null to let it
@@ -69,14 +97,7 @@ export async function authJsSignInRedirect(
   if (hasSessionCookie) return null;
   // Auth.js passes the stored user (its uuid) when the provider account is already linked.
   if (user.id && isValidUuid(user.id) && (await deps.userExists(user.id))) return null;
-  if (
-    account.provider &&
-    EMAIL_LINKING_PROVIDERS.has(account.provider) &&
-    user.email &&
-    (await deps.userExistsByEmail(user.email))
-  ) {
-    return null;
-  }
+  if (user.email && (await deps.inviteAdmits(user.email))) return null;
   return WAITLIST_SIGN_IN_REDIRECT;
 }
 

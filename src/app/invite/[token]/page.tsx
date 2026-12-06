@@ -26,7 +26,6 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   const [status, setStatus] = useState<"loading" | "valid" | "expired" | "used">("loading");
   const [prefillEmail, setPrefillEmail] = useState("");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
@@ -58,7 +57,6 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       const res = await postJson(`/api/invitations/${token}/accept`, {
         name,
         password,
-        ...(email ? { email } : {}),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -139,27 +137,15 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
               />
             </AuthField>
 
-            {prefillEmail ? (
-              <AuthField label="Email">
-                <AuthInput
-                  type="email"
-                  value={prefillEmail}
-                  disabled
-                  className="ui-auth-input-disabled"
-                />
-              </AuthField>
-            ) : (
-              <AuthField label="Email">
-                <AuthInput
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                  required
-                />
-              </AuthField>
-            )}
+            {/* The invitation is for one address; it cannot be changed here. */}
+            <AuthField label="Email">
+              <AuthInput
+                type="email"
+                value={prefillEmail}
+                disabled
+                className="ui-auth-input-disabled"
+              />
+            </AuthField>
 
             <AuthField label="Password">
               <AuthInput
@@ -186,7 +172,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
 
             <AuthSubmitButton
               loading={submitting}
-              disabled={!name || !password || !confirm || (!prefillEmail && !email)}
+              disabled={!name || !password || !confirm}
               label="Create account →"
               loadingLabel="Creating account…"
             />

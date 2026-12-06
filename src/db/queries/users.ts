@@ -7,7 +7,8 @@ import { users, invitations } from "@/db/schema";
 import { eq, count, desc, sql } from "drizzle-orm";
 import type { Plan, PlanStatus } from "@/db/schema/users";
 import { USER_PURGE_ORDER } from "@/db/queries/user-purge-tables";
-import { assertSignupsOpen } from "@/lib/auth/signup-gate";
+import { SignupsPausedError, signupsOpen } from "@/lib/auth/signup-gate";
+import { admitNewAccount, looksLikeInviteToken, markInviteUsedBy } from "@/lib/auth/signup-invites";
 
 export async function getUserById(id: string) {
   return db.query.users.findFirst({ where: eq(users.id, id) }) ?? null;
@@ -21,19 +22,36 @@ export async function getUserByEmail(email: string) {
   return db.query.users.findFirst({ where: eq(users.email, email.toLowerCase().trim()) }) ?? null;
 }
 
-/** A self-service sign-up. Throws SignupsPausedError while sign-ups are closed. */
-export async function createUser(data: { name: string; email: string; passwordHash: string }) {
-  assertSignupsOpen();
-  const [user] = await db
-    .insert(users)
-    .values({
-      name: data.name,
-      email: data.email.toLowerCase().trim(),
-      passwordHash: data.passwordHash,
-      // onboardedAt set server-side by POST /api/onboarding when username is valid
-    })
-    .returning({ id: users.id });
-  return user;
+/**
+ * A self-service sign-up. While sign-ups are closed it needs an invitation
+ * for exactly this address (lib/auth/signup-invites.ts); the invitation is
+ * taken and the person inserted in one transaction. Otherwise it throws
+ * SignupsPausedError, before anything is written.
+ */
+export async function createUser(data: {
+  name: string;
+  email: string;
+  passwordHash: string;
+  inviteToken?: string | null;
+}) {
+  const email = data.email.toLowerCase().trim();
+  if (!signupsOpen() && !looksLikeInviteToken(data.inviteToken)) throw new SignupsPausedError();
+  return db.transaction(async (tx) => {
+    const admission = await admitNewAccount({ email, inviteToken: data.inviteToken }, tx);
+    const [user] = await tx
+      .insert(users)
+      .values({
+        name: data.name,
+        email,
+        passwordHash: data.passwordHash,
+        // The invitation came by mail to this address.
+        ...(admission.via === "invite" ? { emailVerified: new Date() } : {}),
+        // onboardedAt set server-side by POST /api/onboarding when username is valid
+      })
+      .returning({ id: users.id });
+    if (admission.via === "invite") await markInviteUsedBy(admission.inviteId, user.id, tx);
+    return user;
+  });
 }
 
 export async function getDefaultUser() {

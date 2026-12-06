@@ -23,7 +23,10 @@ Written as files only; never applied by this branch.
 
 - `drizzle/0142_waitlist.sql`, `drizzle/0143_action_rate_limits.sql` (from the
   6 Dec hotfix, if not yet applied)
-- the DLE-24 migrations listed in the PR body
+- `drizzle/0144_signup_invites.sql` — invitations keep a SHA-256 of the token
+  only; every pending legacy invitation is revoked (the operator re-invites
+  by address from Settings → Team)
+- the further DLE-24 migrations listed in the PR body
 
 ## After deploy
 

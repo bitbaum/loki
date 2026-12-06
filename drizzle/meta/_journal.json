@@ -1009,6 +1009,13 @@
       "when": 1796568581829,
       "tag": "0143_action_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796590605262,
+      "tag": "0144_signup_invites",
+      "breakpoints": true
     }
   ]
 }

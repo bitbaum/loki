@@ -4,7 +4,17 @@ import { isPlaceholderEmail, type OrangecatUserStore } from "@bitbaum/accountkit
 import { db } from "@/db";
 import { accounts, users } from "@/db/schema";
 import { isValidUuid } from "@/lib/utils";
-import { assertSignupsOpen } from "./signup-gate";
+import { signupsOpen } from "./signup-gate";
+import { admitNewAccount, inviteTokenFromCookieHeader, markInviteUsedBy } from "./signup-invites";
+
+async function inviteTokenFromRequest(): Promise<string | null> {
+  try {
+    const { headers } = await import("next/headers");
+    return inviteTokenFromCookieHeader((await headers()).get("cookie"));
+  } catch {
+    return null;
+  }
+}
 
 type UserRow = typeof users.$inferSelect;
 
@@ -54,17 +64,25 @@ export const orangecatUserStore: OrangecatUserStore<AdapterUser> = {
   },
   async insert({ orangecatSub, email, name, image }) {
     // A first OrangeCat sign-in is a new account: refused while sign-ups are
-    // closed (lib/auth/signup-gate.ts). People already linked never get here.
-    assertSignupsOpen();
-    const [row] = await db
-      .insert(users)
-      .values({
-        email: isPlaceholderEmail(email) ? null : email,
-        name,
-        image,
-        orangecatActorId: isValidUuid(orangecatSub) ? orangecatSub : null,
-      })
-      .returning();
+    // closed (lib/auth/signup-gate.ts), unless the invite cookie's token takes
+    // an invitation for exactly this address (lib/auth/signup-invites.ts).
+    // OrangeCat's own confirmation of the address proves nothing here.
+    const address = isPlaceholderEmail(email) ? null : email;
+    const token = signupsOpen() ? null : await inviteTokenFromRequest();
+    const row = await db.transaction(async (tx) => {
+      const admission = await admitNewAccount({ email: address, inviteToken: token }, tx);
+      const [inserted] = await tx
+        .insert(users)
+        .values({
+          email: address,
+          name,
+          image,
+          orangecatActorId: isValidUuid(orangecatSub) ? orangecatSub : null,
+        })
+        .returning();
+      if (admission.via === "invite") await markInviteUsedBy(admission.inviteId, inserted.id, tx);
+      return inserted;
+    });
     const created = toAdapterUser(row);
     if (!created) throw new Error("user insert returned no row");
     return created;

@@ -1,4 +1,4 @@
-import { isOperatorUser } from "@/lib/auth/operator";
+import { isOperatorId, isOperatorUser } from "@/lib/auth/operator";
 import { eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/db";
@@ -31,7 +31,7 @@ export default async function SettingsPage() {
       getUserProjects(session.user.id),
       getOrgProjects(session.user.id),
       getUserById(session.user.id),
-      listInvitations(session.user.id),
+      isOperatorId(session.user.id) ? listInvitations(session.user.id) : Promise.resolve([]),
       getUserPreferences(session.user.id).catch(() => null),
       listOcBillingGrants(session.user.id).catch(() => []),
       getPlanReservation(session.user.id).catch(() => null),

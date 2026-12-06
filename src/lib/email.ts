@@ -169,6 +169,29 @@ export function waitlistConfirmTemplate(input: {
   return { subject, html, text };
 }
 
+/**
+ * A sign-up invitation (lib/auth/signup-invites.ts). The link is the only
+ * place the raw token exists; it works for this address only.
+ */
+export function signupInviteTemplate(input: { inviteUrl: string; expiresHours: number }) {
+  const subject = mailSubject("signup_invite");
+  const html = emailShell(`
+    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">You're invited to ${APP_NAME}</h2>
+    ${p(`${APP_NAME} is open by invitation for now, and this one is yours. Make your account with this email address.`)}
+    <div style="text-align:center;">${btn(input.inviteUrl, "Make my account →")}</div>
+    ${small(`Or paste this link in your browser:<br><a href="${input.inviteUrl}" style="color:${EMAIL_THEME.muted};word-break:break-all;">${input.inviteUrl}</a>`)}
+    ${small(`The link works once, for this address only, and expires in ${input.expiresHours} hours. Didn't expect it? Ignore this email.`)}
+  `);
+  const text = [
+    `${APP_NAME} is open by invitation for now, and this one is yours.`,
+    "",
+    `Make your account: ${input.inviteUrl}`,
+    "",
+    `The link works once, for this address only, and expires in ${input.expiresHours} hours.`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
 export function welcomeEmailTemplate(name: string) {
   const url = appUrl();
   const subject = mailSubject("welcome");

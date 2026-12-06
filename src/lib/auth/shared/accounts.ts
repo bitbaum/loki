@@ -16,6 +16,7 @@ import { accounts, users } from "@/db/schema";
 import { isValidUuid } from "@/lib/utils";
 import { bootstrapAfterSignIn } from "../bootstrap";
 import { signupsOpen } from "../signup-gate";
+import { claimRecentlyConsumedInvite } from "../signup-invites";
 
 export async function ensureLokiUser(account: CreatedAccount): Promise<void> {
   if (!(await ensureRow(account))) return;
@@ -30,7 +31,8 @@ export async function hasLokiUser(userId: string): Promise<boolean> {
 
 /**
  * The person's Loki row, made if missing. False when there is none and none
- * may be made: sign-ups are closed (lib/auth/signup-gate.ts). AccountKit's own
+ * may be made: sign-ups are closed (lib/auth/signup-gate.ts) and no
+ * invitation was taken for this person (lib/auth/signup-invites.ts). AccountKit's own
  * gate (./signup-gate-plugin.ts) refuses the person before they exist; this is
  * the backstop, so a person who got past it still gets no Loki account, and
  * the sign-in hook ends their session.
@@ -54,10 +56,6 @@ async function ensureRow(account: CreatedAccount): Promise<boolean> {
     }
     return true;
   }
-  if (!signupsOpen()) {
-    console.warn("[auth] no Loki row made: sign-ups are closed");
-    return false;
-  }
   const [shared] = await db
     .select({ email: authUsers.email, name: authUsers.name, verified: authUsers.emailVerified })
     .from(authUsers)
@@ -68,19 +66,40 @@ async function ensureRow(account: CreatedAccount): Promise<boolean> {
   // `.invalid` placeholder), and Loki keeps no placeholder: such a person has
   // no address until they add one.
   const email = shared.email.endsWith(".invalid") ? null : shared.email;
-  await db
-    .insert(users)
-    .values({
-      id: account.userId,
-      email,
-      name: shared.name || null,
-      emailVerified: shared.verified && email ? new Date() : null,
-      orangecatActorId: actorId,
-    })
-    .onConflictDoNothing();
+  const row = {
+    id: account.userId,
+    email,
+    name: shared.name || null,
+    emailVerified: shared.verified && email ? new Date() : null,
+    orangecatActorId: actorId,
+  };
+  if (signupsOpen()) {
+    await db.insert(users).values(row).onConflictDoNothing();
+  } else {
+    // Closed: only a person whose invitation AccountKit's gate took moments
+    // ago (./signup-gate-plugin.ts) gets a row, and the invitation is attached
+    // to them in the same transaction, so one invitation makes one account.
+    const made = await db
+      .transaction(async (tx) => {
+        await tx.insert(users).values(row).onConflictDoNothing();
+        if (!(await claimRecentlyConsumedInvite(shared.email, account.userId, tx)))
+          throw new NoInvitation();
+        return true;
+      })
+      .catch((error) => {
+        if (error instanceof NoInvitation) return false;
+        throw error;
+      });
+    if (!made) {
+      console.warn("[auth] no Loki row made: sign-ups are closed");
+      return false;
+    }
+  }
   await bootstrapAfterSignIn({ id: account.userId, name: shared.name, email });
   return true;
 }
+
+class NoInvitation extends Error {}
 
 /** The Auth.js account type each provider whose token Loki acts with was stored under. */
 const TOKEN_PROVIDERS: Record<string, "oidc" | "oauth"> = {
