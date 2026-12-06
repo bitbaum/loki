@@ -16,7 +16,7 @@ of session on the existing terminal, not a second terminal:
 | Read | `peek-stream` → `peek_start` → the runner's PTY frames → the one xterm (`TerminalView`) |
 | Type | the bridge's `rawkey` lane via `/api/control/tab-inject-raw`, sealed per tab for that builder's runner (`src/lib/shell-fastlane.ts`); a runner too old to hold the tab's key gets no keys and the screen says to update it |
 | Close | `close_tab`, through `/api/shell/close` |
-| Survive a restart | `tab-memory` (`agent: "shell"` comes back as a fresh login shell) |
+| Survive a restart | It does not: a shell ends with the runner and is opened again by hand (`tab-memory` never reopens one) |
 | Phone | the key deck (arrows, Esc, Tab, Ctrl), text size; **live keystrokes are always on** (a shell takes raw input; there is no agent box) |
 
 Its tab is `loki-shell-<8 hex>`, minted by the server (`src/lib/shell-session.ts`).

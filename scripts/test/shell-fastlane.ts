@@ -243,7 +243,7 @@ async function main(): Promise<void> {
     ]);
   });
 
-  await check("a tab with no key types {b} as before", () => {
+  await check("an agent tab (never a key) types {b} as before", () => {
     const { writes, deliver } = pty();
     deliver({ tab: AGENT_TAB, b: "y" });
     deliver({ tab: AGENT_TAB, b: "\r", ch: "local" });
@@ -256,6 +256,32 @@ async function main(): Promise<void> {
     // An agent's tab is never given a key, whatever the command says.
     assert.equal(keepShellKey(AGENT_TAB, fk), false);
     assert.equal(shellTabSealed(AGENT_TAB), false);
+  });
+
+  await check("a shell tab with no key types nothing: not {b}, not a sealed payload", () => {
+    dropShellKey(OTHER_TAB);
+    assert.equal(shellTabSealed(OTHER_TAB), false);
+    const { writes, deliver } = pty();
+    deliver({ tab: OTHER_TAB, b: "x" });
+    deliver({ tab: OTHER_TAB, b: "x\r", ch: "local" });
+    deliver({ tab: OTHER_TAB.toUpperCase(), b: "x" });
+    deliver({ tab: OTHER_TAB, ch: "local", ...seal({ tab: OTHER_TAB }) });
+    deliver({ tab: OTHER_TAB, b: "x", ch: "local", ...seal({ tab: OTHER_TAB }) });
+    assert.deepEqual(writes, [], "nothing reaches a shell without its key");
+    // With its key the same tab types a sealed payload, and still no plain {b}.
+    const otherKey = deriveShellFastKey(USER, OTHER_TAB, SECRET);
+    assert.equal(keepShellKey(OTHER_TAB, encodeShellFastKey(otherKey)), true);
+    deliver({ tab: OTHER_TAB, b: "x" });
+    deliver({
+      tab: OTHER_TAB,
+      ch: "local",
+      ...seal({ key: otherKey, tab: OTHER_TAB, bytes: "pwd\r" }),
+    });
+    assert.deepEqual(writes, [[OTHER_TAB, "pwd\r"]]);
+    // Once the key is gone (the tab closed), it is back to nothing.
+    dropShellKey(OTHER_TAB);
+    deliver({ tab: OTHER_TAB, b: "x" });
+    assert.deepEqual(writes, [[OTHER_TAB, "pwd\r"]]);
   });
 
   await check("the key goes when the tab closes; a command without a key seals nothing", () => {

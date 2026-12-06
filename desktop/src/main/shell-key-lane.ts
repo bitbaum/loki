@@ -7,8 +7,10 @@
  * sealed, does not open, is too old or was already typed is dropped, silently
  * (a dropped key is re-typed).
  *
- * A tab without a key goes through the old path untouched: an agent's tab, and
- * a shell opened by a web app from before this lane existed.
+ * A shell tab without a key types nothing at all: no plain keys ever reach a
+ * shell. That is a shell opened by a web app from before this lane existed,
+ * which has to be opened again once the web app is current. An agent's tab
+ * (any tab that is not a shell's) goes through the old path untouched.
  *
  * No PTY import on purpose: what is typed goes through the `write` this is
  * given, so the decision runs in a test with a fake writer.
@@ -24,7 +26,7 @@ const seen = new Map<string, Map<string, number>>()
 /**
  * Keep the key an `open_shell` command carried. True when the tab is now
  * sealed; false when the command carried no usable key (an older web app), in
- * which case the tab keeps the old path.
+ * which case the tab takes no keys.
  */
 export function keepShellKey(tab: string, fk: unknown): boolean {
   if (!isShellTab(tab)) return false
@@ -73,5 +75,7 @@ export function deliverRawKey(
     if (bytes) deps.write(event.tab, bytes)
     return
   }
+  // A shell tab without its key types nothing, plain or sealed.
+  if (isShellTab(event.tab)) return
   if (typeof event.b === 'string') deps.write(event.tab, event.b)
 }
