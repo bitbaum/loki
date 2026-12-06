@@ -4,6 +4,7 @@ import { isPlaceholderEmail, type OrangecatUserStore } from "@bitbaum/accountkit
 import { db } from "@/db";
 import { accounts, users } from "@/db/schema";
 import { isValidUuid } from "@/lib/utils";
+import { assertSignupsOpen } from "./signup-gate";
 
 type UserRow = typeof users.$inferSelect;
 
@@ -52,6 +53,9 @@ export const orangecatUserStore: OrangecatUserStore<AdapterUser> = {
     return Boolean(row);
   },
   async insert({ orangecatSub, email, name, image }) {
+    // A first OrangeCat sign-in is a new account: refused while sign-ups are
+    // closed (lib/auth/signup-gate.ts). People already linked never get here.
+    assertSignupsOpen();
     const [row] = await db
       .insert(users)
       .values({

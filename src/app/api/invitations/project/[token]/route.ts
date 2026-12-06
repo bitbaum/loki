@@ -11,6 +11,7 @@ import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { DemoBlockedError } from "@/lib/demo-guard";
 import { evaluateInviteAcceptance, maskEmail } from "@/lib/project-invites";
 import { projectTitle, summarizeDescription } from "@/lib/project-display";
+import { signupsOpen, signupsPausedResponse } from "@/lib/auth/signup-gate";
 
 /**
  * GET  /api/invitations/project/:token        — what this invite is, and whether
@@ -76,12 +77,18 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
 }
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+  // Accepting never makes an account: it gives an existing, signed-in person
+  // a seat on a project. So the sign-up gate (lib/auth/signup-gate.ts) only
+  // answers someone signed out, who would need a new account to get here.
+  const { userId, email } = await sessionEmail();
+  if (!userId) {
+    if (!signupsOpen()) return signupsPausedResponse();
+    return jsonError("Sign in to accept this invitation.", 401);
+  }
+
   const { token } = await params;
   const loaded = await getProjectInvitationByToken(token);
   if (!loaded) return jsonError("This invitation link is not valid.", 404);
-
-  const { userId, email } = await sessionEmail();
-  if (!userId) return jsonError("Sign in to accept this invitation.", 401);
 
   const standing = await standingOn(userId, loaded.invitation.projectId);
   const verdict = evaluateInviteAcceptance(loaded.invitation, email, new Date(), standing);

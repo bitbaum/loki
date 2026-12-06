@@ -7,7 +7,8 @@
  *
  *  1. The caller is a signed-in PERSON (a browser session) — never a `ck_`
  *     agent token or a runner token, which the prompt-injectable agents on the
- *     box can hold.
+ *     box can hold, and never a session that was opened with one
+ *     (`getPersonSessionUserId`), whatever the request's method.
  *  2. The account is the OPERATOR's: the one that owns the builder
  *     (`isFleetInfrastructureAllowed`). A builder seat, a client, a guest or a
  *     share link is never this.
@@ -16,7 +17,7 @@
  */
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUserId } from "@/lib/session";
+import { getPersonSessionUserId, type SessionCaller } from "@/lib/session";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { isPrivateZoneConfigured } from "@/lib/private-zone";
 import { getClientIp } from "@/lib/rate-limit";
@@ -46,14 +47,31 @@ export function requestOrigin(req: NextRequest): { ip: string; userAgent: string
 
 export type ShellCaller = { userId: string; token: string | undefined; signals: ShellSignals };
 
-export async function loadShellCaller(): Promise<ShellCaller | null> {
-  const userId = await getSessionUserId();
+/** What `loadShellCaller` reads. The live ones are the default; a test hands
+ *  in its own. */
+export type ShellCallerDeps = {
+  /** The session lookup; omitted = the request's own session. */
+  resolveCaller?: () => Promise<SessionCaller | null>;
+  unlockCookie: () => Promise<string | undefined>;
+  isOperator: (userId: string) => Promise<boolean>;
+  pinConfigured: (userId: string) => Promise<boolean>;
+};
+
+const liveShellCallerDeps: ShellCallerDeps = {
+  unlockCookie: async () => (await cookies()).get(SHELL_UNLOCK_COOKIE)?.value,
+  isOperator: isFleetInfrastructureAllowed,
+  pinConfigured: isPrivateZoneConfigured,
+};
+
+export async function loadShellCaller(
+  deps: ShellCallerDeps = liveShellCallerDeps,
+): Promise<ShellCaller | null> {
+  const userId = await getPersonSessionUserId(deps.resolveCaller);
   if (!userId) return null;
-  const jar = await cookies();
-  const token = jar.get(SHELL_UNLOCK_COOKIE)?.value;
+  const token = await deps.unlockCookie();
   const [isOperator, pinConfigured] = await Promise.all([
-    isFleetInfrastructureAllowed(userId).catch(() => false),
-    isPrivateZoneConfigured(userId).catch(() => false),
+    deps.isOperator(userId).catch(() => false),
+    deps.pinConfigured(userId).catch(() => false),
   ]);
   return {
     userId,

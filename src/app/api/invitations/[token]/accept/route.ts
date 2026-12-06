@@ -3,6 +3,7 @@ import { acceptInvitation } from "@/db/queries/invitations";
 import { hashPassword } from "@/lib/password";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { passwordSchema } from "@/lib/password-schema";
+import { signupsOpen, signupsPausedResponse } from "@/lib/auth/signup-gate";
 
 const AcceptBody = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters."),
@@ -11,6 +12,8 @@ const AcceptBody = z.object({
 });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+  // Accepting creates a new account: closed with sign-ups (lib/auth/signup-gate.ts).
+  if (!signupsOpen()) return signupsPausedResponse();
   const { token } = await params;
 
   const dataOrResp = await readJsonBody(req, AcceptBody);

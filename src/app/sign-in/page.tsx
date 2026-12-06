@@ -1,6 +1,8 @@
 import { SignInForm } from "@/components/auth/SignInForm";
 import { getEnabledAuthProviders, sharedSigninLabel } from "@/lib/auth-providers";
 import { accountKitMethods } from "@/lib/auth/shared/screens";
+import { redirect } from "next/navigation";
+import { SIGNUPS_PAUSED_CODE, WAITLIST_PATH } from "@/lib/auth/signup-gate";
 
 // Server component — reads env (via the auth-providers SSOT) on the server and
 // passes the result as props. This prevents the hydration mismatch that
@@ -9,7 +11,15 @@ import { accountKitMethods } from "@/lib/auth/shared/screens";
 // on hydration). The enabled-provider predicates live in one place
 // (src/lib/auth-providers.ts) shared with src/auth.ts, so the buttons can never
 // drift from the actually-mounted providers.
-export default function SignInPage() {
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string | string[] }>;
+}) {
+  // A sign-in link to an address with no account, refused while sign-ups are
+  // closed, comes back here with ?error=SIGNUPS_PAUSED: the waitlist answers.
+  const { error } = await searchParams;
+  if ([error].flat().includes(SIGNUPS_PAUSED_CODE)) redirect(`${WAITLIST_PATH}?from=sign-in`);
   const providers = getEnabledAuthProviders();
   return (
     <SignInForm

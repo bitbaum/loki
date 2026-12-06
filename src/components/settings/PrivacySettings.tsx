@@ -10,13 +10,11 @@ import { useFetch } from "@/hooks/use-fetch";
 import { usePrivateZone } from "@/hooks/use-private-zone";
 import { postJson, deleteJson, patchJson } from "@/lib/api/fetch";
 import { ACCOUNT_EXPORT_FILENAME } from "@/lib/account-export";
-import { PIN_MAX_DIGITS } from "@/lib/constants/auth";
+import { PIN_MAX_DIGITS, PIN_MIN_LENGTH } from "@/lib/constants/auth";
 
 type PinStatus = { configured: boolean; unlocked: boolean };
 
 type Mode = "view" | "set" | "change" | "disable";
-
-const PIN_DIGITS_MIN = 4;
 
 /**
  * The submit envelope all three PIN forms share: clear the error, call the
@@ -51,7 +49,7 @@ function usePinSubmit(onSuccess: () => void) {
 
 /** The two rules Set and Change both enforce. The noun differs; the rules do not. */
 function pinProblem(newPin: string, confirm: string, noun: "PIN" | "New PIN"): string | null {
-  if (newPin.length < PIN_DIGITS_MIN) return `${noun} must be at least ${PIN_DIGITS_MIN} digits`;
+  if (newPin.length < PIN_MIN_LENGTH) return `${noun} must be at least ${PIN_MIN_LENGTH} digits`;
   if (newPin !== confirm) return `${noun}s don't match`;
   return null;
 }

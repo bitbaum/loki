@@ -23,6 +23,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { AgentOption } from "@/lib/agent-registry";
+import { isShellTab } from "@/lib/shell-session";
 
 /** `shell` is a plain shell (lib/shell-session.ts): it comes back as a fresh
  *  login shell in the same folder, never as a conversation. */
@@ -102,6 +103,16 @@ export function forgetTab(tab: string, gen?: number): void {
 }
 
 /**
+ * Pure: which written-down sessions a restart brings back. Never a plain
+ * shell, by its tab name or by its kind: a shell's key for the sealed key lane
+ * (shell-key-lane.ts) is held in memory only, so one reopened here would be a
+ * shell without its key. It ends with the runner, and is opened again by hand.
+ */
+export function restorableTabs(tabs: readonly RememberedTab[]): RememberedTab[] {
+  return tabs.filter((t) => t.agent !== "shell" && !isShellTab(t.tab));
+}
+
+/**
  * Reopen every written-down session that is not already live. `launch` is
  * launchAgentPty; `sessionFor` names the Claude conversation to resume. One
  * failure (a folder gone, a CLI uninstalled) does not stop the others, and a
@@ -121,7 +132,13 @@ export async function restoreTabs(opts: {
   log?: (line: string) => void;
 }): Promise<string[]> {
   const restored: string[] = [];
-  for (const t of rememberedTabs()) {
+  const remembered = rememberedTabs();
+  const restorable = restorableTabs(remembered);
+  // A shell is not reopened (restorableTabs), and not kept written down.
+  for (const t of remembered) {
+    if (!restorable.includes(t)) forgetTab(t.tab);
+  }
+  for (const t of restorable) {
     if (opts.isLive(t.tab)) continue;
     try {
       if (!fs.existsSync(t.dir)) throw new Error(`folder ${t.dir} is gone`);

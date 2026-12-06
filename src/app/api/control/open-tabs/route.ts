@@ -4,16 +4,18 @@
  * Cloud control plane: runner-pushed openTabs from box-runner (owned PTY tabs).
  * Local runtime host (`RUNTIME_AVAILABLE=true`): the owned PTYs it holds (`listOwnedTabs`).
  * Terminal Cloud and This computer both list these and stream via peek-stream.
- * Names only; a shell's tab is listed but its screen stays behind the shell
- * unlock (peek-stream, peek-tab).
+ * Names only; a shell's tab is listed for a person's session (its screen stays
+ * behind the shell unlock: peek-stream, peek-tab) and left out for a token
+ * caller (`visibleOpenTabs`).
  */
 import { NextResponse } from "next/server";
 import { z } from "@/lib/api/route-helpers";
-import { getApiUserId } from "@/lib/session";
+import { getApiActor } from "@/lib/session";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { getExecutionAccess } from "@/lib/execution-access";
+import { visibleOpenTabs } from "@/lib/shell-session";
 
 export const runtime = "nodejs";
 
@@ -21,8 +23,9 @@ const Channel = z.enum(BUILDER_CHANNELS);
 
 export async function GET(req: Request) {
   // Session or `ck_` token: an agent that started a session can see it is up.
-  const userId = await getApiUserId();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const actor = await getApiActor();
+  if (!actor) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = actor.userId;
   const channelParam = Channel.safeParse(new URL(req.url).searchParams.get("channel"));
   const requestedChannel = channelParam.success ? channelParam.data : null;
 
@@ -58,5 +61,5 @@ export async function GET(req: Request) {
       tabs = snap.openTabs;
     }
   }
-  return NextResponse.json({ tabs });
+  return NextResponse.json({ tabs: visibleOpenTabs(tabs, actor.via) });
 }

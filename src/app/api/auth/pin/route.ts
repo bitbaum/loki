@@ -11,14 +11,10 @@ import {
 } from "@/lib/private-zone";
 import { LEGACY_PRIVATE_ZONE_COOKIE } from "@/config/brand-storage";
 import { getSessionUserId } from "@/lib/session";
-import { checkRateLimit } from "@/lib/rate-limit";
-
-// The limit VALUES are this route's business; the counting is not. The
-// hand-rolled Map that used to live here was a second limiter beside
-// lib/rate-limit, with the same unbounded-growth flaw limitkit's bounded store
-// exists to prevent.
-const MAX_ATTEMPTS = 5;
-const WINDOW_MS = 60_000;
+import { getClientIp } from "@/lib/rate-limit";
+import { allowPinAttempt } from "@/lib/pin-attempts";
+import { handlePinVerify } from "@/lib/pin-handlers";
+import { recordShellAudit } from "@/db/queries/shell-audit-events";
 
 /** GET /api/auth/pin — private-zone status for the current session. */
 export async function GET() {
@@ -36,33 +32,21 @@ export async function POST(req: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const hash = await getEffectivePinHash(userId);
-  if (!hash) {
-    return NextResponse.json({ ok: true, unconfigured: true });
-  }
-
-  // Rate-limit by user, not IP — multi-user prod has many users behind the
-  // same IPv6 prefix and shared egress addresses.
-  if (!checkRateLimit(`pin:${userId}`, MAX_ATTEMPTS, WINDOW_MS)) {
-    return NextResponse.json({ ok: false, error: "Too many attempts" }, { status: 429 });
-  }
-
-  let pin: string;
-  try {
-    const body = (await req.json()) as { pin?: unknown };
-    pin = String(body.pin ?? "").trim();
-  } catch {
-    return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400 });
-  }
-
-  if (!pin) {
-    return NextResponse.json({ ok: false, error: "PIN required" }, { status: 400 });
-  }
-
-  const valid = await verifyPassword(pin, hash);
-  if (!valid) {
-    return NextResponse.json({ ok: false, error: "Incorrect PIN" }, { status: 401 });
-  }
+  // Checking the PIN counts as an attempt, per account, shared with every
+  // other place a PIN is checked (lib/pin-attempts.ts).
+  const body: unknown = await req.json().catch(() => undefined);
+  const result = await handlePinVerify({
+    userId,
+    body,
+    origin: { ip: getClientIp(req), userAgent: req.headers.get("user-agent") },
+    deps: {
+      getHash: getEffectivePinHash,
+      verify: verifyPassword,
+      allow: allowPinAttempt,
+      audit: recordShellAudit,
+    },
+  });
+  if (!result.verified) return NextResponse.json(result.json, { status: result.status });
 
   const value = createPrivateZoneCookieValue(userId);
   const jar = await cookies();

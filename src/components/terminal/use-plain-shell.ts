@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFetch } from "@/hooks/use-fetch";
 import { postJson } from "@/lib/api/fetch";
 import type { BuilderChannel } from "@/lib/event-stream-types";
+import { SHELL_REFUSALS } from "@/lib/shell-session";
 
 export type ShellStatus = {
   /** False for every account but the operator's — the entry is not drawn. */
@@ -44,10 +45,22 @@ export function usePlainShell(
   const [starting, setStarting] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Why an open shell is not taking keys, when the server said (the builder
+  // needs an update). Shown in the shell's banner.
+  const [notice, setNotice] = useState<string | null>(null);
+  const noteKeyResult = useCallback((refusal: string | null) => {
+    setNotice(refusal === "runner-outdated" ? SHELL_REFUSALS["runner-outdated"] : null);
+  }, []);
+  // What a shell's transport calls back into, stable across renders.
+  const transportHooks = useMemo(
+    () => ({ onLocked: recheck, onKeyResult: noteKeyResult }),
+    [recheck, noteKeyResult],
+  );
 
   const open = useCallback(async () => {
     setStarting(true);
     setError(null);
+    setNotice(null);
     try {
       const res = await postJson("/api/shell/open", { channel });
       const body = (await res.json().catch(() => ({}))) as { tab?: string; error?: string };
@@ -123,6 +136,8 @@ export function usePlainShell(
     status: data,
     busy: starting || pending !== null,
     error,
+    notice,
+    transportHooks,
     pinOpen,
     closePin: () => setPinOpen(false),
     start,

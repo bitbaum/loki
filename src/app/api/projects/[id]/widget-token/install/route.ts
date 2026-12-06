@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fetchPublicUrl } from "@/lib/public-fetch";
 import { readIdParam, readJsonBody, jsonError, z } from "@/lib/api/route-helpers";
 import { getApiUserId } from "@/lib/session";
 import { getProjectCore } from "@/db/queries/projects";
@@ -79,9 +80,10 @@ async function probeSite(origin: string | null): Promise<SiteProbe | null> {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 8_000);
-    const res = await fetch(origin, {
+    // The project's stored live URL, which its owner typed: public only,
+    // every redirect re-checked (lib/public-fetch.ts).
+    const { response: res } = await fetchPublicUrl(origin, {
       method: "GET",
-      redirect: "follow",
       signal: ctrl.signal,
       headers: { Accept: "text/html" },
     });

@@ -35,8 +35,8 @@ for (const name of ["status", "unlock"]) {
 }
 assert.match(
   read("src/app/api/shell/unlock/route.ts"),
-  /checkRateLimit\(/,
-  "PIN tries are limited",
+  /allow: allowPinAttempt/,
+  "PIN tries are limited (the shared guard; behaviour is tested in pin-attempts.ts)",
 );
 assert.match(
   read("src/app/api/shell/unlock/route.ts"),

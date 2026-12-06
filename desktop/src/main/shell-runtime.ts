@@ -3,9 +3,10 @@
  *
  * A shell is a bash LOGIN shell in a PTY this runner owns — the same owned-PTY
  * executor every agent uses, keyed `runner:<tab>`, so peek-stream shows it,
- * the bridge's rawkey lane types into it, close_tab ends it, and tab-memory
- * brings it back after a restart. What differs from an agent is only what is
- * NOT there: no project, no agent CLI, no inject wrapper, no engine keys.
+ * the bridge's rawkey lane types into it (sealed: shell-key-lane.ts) and
+ * close_tab ends it. What differs from an agent is what is NOT there: no
+ * project, no agent CLI, no inject wrapper, no engine keys, and no coming back
+ * after a restart (tab-memory never reopens a shell).
  *
  * Refusals live here too, not only on the server: a runner whose unit says
  * LOKI_SHELL=off (tenant units) or that runs sealed builds never opens one,
@@ -23,6 +24,7 @@ import { APP_URL } from '@/config/brand'
 import { loadToken } from './token-store'
 import { EXIT_SETTLE_MS, forgetTab, rememberTab } from './tab-memory'
 import { listPtyTabs, runnerWorkspaceId } from './pty-runtime'
+import { dropShellKey } from './shell-key-lane'
 
 const exitWatch = new Map<string, () => void>()
 
@@ -91,14 +93,17 @@ export async function openShellPty(
     cols: opts.cols,
     rows: opts.rows,
   })
-  // Written down so a restart brings it back (tab-memory); crossed off only
-  // when the shell really ended and the runner stayed up.
+  // Written down for its generation only: tab-memory never reopens a shell
+  // (restorableTabs), and crosses the entry off when the shell ends or at the
+  // next start.
   const gen = rememberTab({ tab, dir, agent: 'shell' })
   exitWatch.get(tab)?.()
   exitWatch.set(
     tab,
     executor.subscribe(id, 0, (e) => {
       if (e.kind !== 'exit') return
+      // The shell is gone, and its key for the sealed key lane with it.
+      dropShellKey(tab)
       setTimeout(() => forgetTab(tab, gen), EXIT_SETTLE_MS).unref()
       void reportShellEvent(tab, 'ended', { exitCode: e.exitCode ?? null })
     }),

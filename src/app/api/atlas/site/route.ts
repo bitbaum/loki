@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/session";
 import { readJsonBody } from "@/lib/api/route-helpers";
 import { saveSiteSnapshot, setProjectLiveUrl } from "@/db/queries/atlas";
 import { probeSite } from "@/lib/atlas/probe";
+import { vetPublicUrl } from "@/lib/public-fetch";
 
 const Body = z.object({
   projectId: z.string().uuid(),
@@ -34,6 +35,12 @@ export async function PATCH(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Not a valid URL" }, { status: 400 });
   }
+
+  // A site is a public page. Refuse a private, loopback, link-local or
+  // metadata address, or a control port, before it is stored or fetched;
+  // probeSite checks again on every hop (lib/public-fetch.ts).
+  const verdict = await vetPublicUrl(normalized);
+  if (!verdict.ok) return NextResponse.json({ error: verdict.reason }, { status: 400 });
 
   const saved = await setProjectLiveUrl(userId, dataOrResp.projectId, normalized);
   if (!saved) return NextResponse.json({ error: "Not found" }, { status: 404 });
