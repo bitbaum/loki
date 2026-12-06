@@ -112,6 +112,9 @@ export type OpenShellPayload = {
   channel: RunnerChannel;
   cols?: number;
   rows?: number;
+  /** The tab's key for the sealed key lane (lib/shell-fastlane.ts), for the
+   *  runner. Set to null in the stored row once the runner has acked. */
+  fk?: string | null;
 };
 
 export type LaunchAgentPayload = {

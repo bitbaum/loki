@@ -166,7 +166,7 @@ for (const secret of ["DATABASE_URL", "ANTHROPIC_API_KEY", "GITHUB_TOKEN"])
   assert.equal(shellEnv[secret], undefined, `${secret} never reaches a shell`);
 assert.equal(agentEnvironment(box, undefined).ANTHROPIC_API_KEY, "sk-ant", "agents keep theirs");
 
-// ── Restart: a remembered shell comes back as a shell ────────────────────────
+// ── Restart: a remembered shell does not come back (shell-tab-restore.ts) ────
 const memory = join(mkdtempSync(join(tmpdir(), "shell-mem-")), "open-tabs.json");
 enableTabMemory(memory);
 rememberTab({ tab, dir: tmpdir(), agent: "shell" });
@@ -177,7 +177,7 @@ async function main() {
     launch: async (t, _d, agent) => void relaunched.push(`${t}:${agent}`),
     sessionFor: async () => null,
   });
-  assert.deepEqual(relaunched, [`${tab}:shell`]);
+  assert.deepEqual(relaunched, []);
 
   // ── A real bash, through the runner's owned PTY ──────────────────────────────
   process.env.LOKI_RUNNER_PRESENCE_CHANNEL = "local";

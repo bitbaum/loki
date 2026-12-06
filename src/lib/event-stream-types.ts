@@ -84,8 +84,13 @@ export interface RawKeyEvent {
   u: string;
   /** Project tab; the runner maps it to its PTY via runnerWorkspaceId(tab). */
   tab: string;
-  /** Raw bytes to write to the PTY, verbatim (no CR/prompt semantics). */
-  b: string;
+  /** Raw bytes to write to the PTY, verbatim (no CR/prompt semantics). Absent
+   *  for a plain shell, whose bytes travel sealed in `s`. */
+  b?: string;
+  /** Plain shell only: the bytes, sealed for that tab's runner
+   *  (src/lib/shell-fastlane.ts), and the time they were sealed. */
+  s?: string;
+  ts?: number;
   /** Target builder (box-runner vs desktop). Omit = any connected runner with a PTY. */
   ch?: BuilderChannel;
 }

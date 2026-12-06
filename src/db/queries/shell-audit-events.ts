@@ -1,3 +1,4 @@
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { shellAuditEvents } from "@/db/schema/shell-audit-events";
 import type { ShellAuditEvent } from "@/lib/shell-session";
@@ -31,4 +32,22 @@ export async function recordShellAudit(input: ShellAuditInput): Promise<void> {
   } catch (e) {
     console.error("[shell-audit] could not write the row:", e instanceof Error ? e.message : e);
   }
+}
+
+/** The account's rows for one tab, newest first: what a builder's report is
+ *  checked against (src/lib/shell-event.ts). A tab has a handful of rows. */
+export async function listShellAuditForTab(
+  userId: string,
+  tab: string,
+): Promise<{ event: string; tab: string | null; at: Date }[]> {
+  return db
+    .select({
+      event: shellAuditEvents.event,
+      tab: shellAuditEvents.tab,
+      at: shellAuditEvents.createdAt,
+    })
+    .from(shellAuditEvents)
+    .where(and(eq(shellAuditEvents.userId, userId), eq(shellAuditEvents.tab, tab)))
+    .orderBy(desc(shellAuditEvents.createdAt))
+    .limit(200);
 }

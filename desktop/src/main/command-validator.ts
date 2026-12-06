@@ -79,7 +79,9 @@ export interface LaunchAgentCommand {
 
 export interface OpenShellCommand {
   type: 'open_shell'
-  payload: { tab: string; cols?: number; rows?: number }
+  /** `fk`: the tab's key for the sealed key lane (shell-key-lane.ts), when the
+   *  web app sent one. */
+  payload: { tab: string; cols?: number; rows?: number; fk?: string }
 }
 
 export interface DispatchCommand {
@@ -397,7 +399,8 @@ function validateOpenShell(payload: Record<string, unknown>): ValidationResult {
     return { ok: false, error: "open_shell payload needs a shell tab name ('loki-shell-' and 8 hex digits)" }
   }
   const size = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 1000 ? v : undefined)
-  return { ok: true, command: { type: 'open_shell', payload: { tab, cols: size(payload.cols), rows: size(payload.rows) } } }
+  const fk = typeof payload.fk === 'string' ? payload.fk : undefined
+  return { ok: true, command: { type: 'open_shell', payload: { tab, cols: size(payload.cols), rows: size(payload.rows), ...(fk ? { fk } : {}) } } }
 }
 
 function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult {

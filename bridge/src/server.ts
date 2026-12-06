@@ -105,18 +105,11 @@ async function handleSse(req: IncomingMessage, res: ServerResponse): Promise<voi
     }
   }, HEARTBEAT_MS);
 
-  const sub: Subscription = {
-    userId: auth.userId,
-    res,
-    lastSentId,
-    heartbeat,
-  };
-  subs.add(sub);
-
   // Connection-based presence: only the runner (client=runner) counts toward
   // "is the Fleet Runner online" — a browser tab on /control must not flip the
   // badge. See docs/architecture/connection-presence.md. Best-effort: a failed
-  // presence write never breaks the SSE stream itself.
+  // presence write never breaks the SSE stream itself. The same two values
+  // decide which connections receive fast-lane frames (subscriptions.rawTargets).
   const isRunner = url.searchParams.get("client") === "runner";
   const channelParam = url.searchParams.get("channel");
   const presenceChannel =
@@ -125,6 +118,16 @@ async function handleSse(req: IncomingMessage, res: ServerResponse): Promise<voi
       : channelParam === "local"
         ? ("local" as const)
         : ("local" as const);
+
+  const sub: Subscription = {
+    userId: auth.userId,
+    res,
+    lastSentId,
+    heartbeat,
+    isRunner,
+    channel: presenceChannel,
+  };
+  subs.add(sub);
   if (isRunner) {
     void presence
       .markConnect(pool, auth.userId, presenceChannel)
