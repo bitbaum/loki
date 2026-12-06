@@ -99,7 +99,11 @@ export function parsePodmanPs(json: string): LaneContainer[] | null {
       id: String(r.Id ?? r.ID ?? ""),
       state: laneState(r.State),
       startedAt: epochMs(r.StartedAt),
-      tab: typeof labels["loki.tab"] === "string" ? (labels["loki.tab"] as string) : null,
+      // The label is the workspace id: "runner:<tab>" on a runner.
+      tab:
+        typeof labels["loki.tab"] === "string"
+          ? (labels["loki.tab"] as string).replace(/^runner:/, "")
+          : null,
     });
   }
   return lanes;
@@ -209,4 +213,41 @@ export function admitLane(input: AdmissionInput): AdmissionVerdict {
     return { admit: false, reason: "live-full", detail: `${running} of ${liveMax} running` };
   }
   return { admit: true };
+}
+
+/** How long a lane may print nothing and still count as working. */
+export const LANE_WORKING_QUIET_MS = 120_000;
+
+/**
+ * Of the running lanes, the ones at work: output in the last two minutes, or
+ * a reason it may not be parked (the heavy-step lock, work nobody else has).
+ * A running container Loki cannot tie to a session it knows counts as
+ * working: it holds memory, and guessing "idle" would let a new lane in.
+ */
+export function countWorking(
+  lanes: LaneContainer[],
+  session: { lastOutputAt: (tab: string) => number | null; kept: (tab: string) => boolean },
+  now: number,
+): number {
+  let working = 0;
+  for (const l of lanes) {
+    if (l.state !== "running") continue;
+    if (!l.tab) {
+      working += 1;
+      continue;
+    }
+    const last = session.lastOutputAt(l.tab);
+    if (last === null || now - last < LANE_WORKING_QUIET_MS || session.kept(l.tab)) working += 1;
+  }
+  return working;
+}
+
+/**
+ * The refusal in the words the queue already holds work on: lib/execution-status
+ * reads "as many as it runs at once" as `builder-full`, so the command waits
+ * and is tried again, and a person sees "Loki is busy with other work and
+ * starts this as soon as a place is free" — never the reason code.
+ */
+export function laneRefusal(verdict: Extract<AdmissionVerdict, { admit: false }>): string {
+  return `The cloud builder is running as many as it runs at once (${verdict.reason}: ${verdict.detail}). This starts when a place is free.`;
 }

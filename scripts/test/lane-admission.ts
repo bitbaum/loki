@@ -8,12 +8,15 @@ import assert from "node:assert/strict";
 import {
   LANE_MIN_AVAILABLE_BYTES,
   admitLane,
+  countWorking,
   laneLimits,
+  laneRefusal,
   parseMeminfo,
   parsePodmanPs,
   trackStopping,
   type LaneContainer,
 } from "../../src/lib/agent-execution/lane-admission";
+import { classifyExecutionFailure } from "../../src/lib/execution-status";
 
 let n = 0;
 const check = (name: string, fn: () => void) => {
@@ -41,7 +44,7 @@ const PS = JSON.stringify([
     Names: ["fc-ws-0123456789abcdef01234567-a1b2c3"],
     State: "running",
     StartedAt: 1796580000,
-    Labels: { "loki.tab": "orangecat~1a2b3c4d" },
+    Labels: { "loki.tab": "runner:orangecat~1a2b3c4d" },
   },
   {
     Id: "b2",
@@ -178,6 +181,41 @@ check("limits: 2 working and 3 live by default; live never below working", () =>
     workingMax: 2,
     liveMax: 3,
   });
+});
+
+check("working: recent output or a keep reason; quiet and free is idle; unknown is working", () => {
+  const lanes: LaneContainer[] = [
+    { ...lane("fc-ws-a", "running"), tab: "busy" },
+    { ...lane("fc-ws-b", "running"), tab: "quiet" },
+    { ...lane("fc-ws-c", "running"), tab: "locked" },
+    { ...lane("fc-ws-d", "running"), tab: null },
+    { ...lane("fc-ws-e", "exited"), tab: "gone" },
+  ];
+  const last: Record<string, number> = {
+    busy: NOW - 5_000,
+    quiet: NOW - 600_000,
+    locked: NOW - 600_000,
+  };
+  const working = countWorking(
+    lanes,
+    { lastOutputAt: (t) => last[t] ?? null, kept: (t) => t === "locked" },
+    NOW,
+  );
+  assert.equal(working, 3); // busy, locked, and the unlabelled one
+});
+
+check("the refusal is read as builder-full: the queue holds it, a person sees plain words", () => {
+  const v = admitLane({
+    lanes: [lane("fc-ws-a", "running"), lane("fc-ws-b", "running")],
+    stoppingSince: new Map(),
+    working: 2,
+    memory: roomy,
+    now: NOW,
+    limits,
+  });
+  assert.equal(v.admit, false);
+  const text = laneRefusal(v as Extract<typeof v, { admit: false }>);
+  assert.equal(classifyExecutionFailure(text), "builder-full");
 });
 
 console.log(`lane-admission: ${n} passed`);
