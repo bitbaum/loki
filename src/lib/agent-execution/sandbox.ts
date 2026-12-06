@@ -20,6 +20,7 @@ import os from "node:os";
 import path from "node:path";
 import type { WorkspaceId, WorkspaceSpec } from "./types";
 import { PtyExecutor, type PtyWorkspaceState } from "./pty-executor";
+import { closeLaneContainer, type LaneExec } from "./lane-close";
 
 export type SandboxNetwork = "none" | "bridge";
 export type SandboxUser = "current" | "root";
@@ -354,21 +355,42 @@ export class SandboxExecutor extends PtyExecutor<SandboxMeta> {
     return { pty, meta: { containerName } };
   }
 
-  /** Best effort: node-pty kill usually stops docker run; this catches a
-   *  detached container if Docker needed an extra nudge. */
+  /**
+   * podman: stop, kill, delete and remove until podman itself says the
+   * container is gone (lib/agent-execution/lane-close). The runner waits for
+   * the usual case (a stop of a few seconds); a container that resists keeps
+   * being escalated in the background and, if it survives, is logged loudly
+   * as stuck. It was one `rm -f` with a 5 s timeout and the result thrown
+   * away: on 6 Dec a closed tab left its container running.
+   * docker: the old best-effort remove.
+   */
   protected async afterTerminate(state: PtyWorkspaceState<SandboxMeta>): Promise<void> {
+    const name = state.meta.containerName;
     try {
       const { execFile } = await import("node:child_process");
-      await new Promise<void>((resolve) => {
-        execFile(
-          this.config.runtime,
-          ["rm", "-f", state.meta.containerName],
-          { timeout: 5000 },
-          () => resolve(),
-        );
+      const exec: LaneExec = (cmd, args, timeoutMs) =>
+        new Promise((resolve) => {
+          execFile(cmd, args, { timeout: timeoutMs }, (error, stdout) =>
+            resolve({ ok: !error, stdout: String(stdout ?? "") }),
+          );
+        });
+      if (this.config.runtime !== "podman") {
+        await exec(this.config.runtime, ["rm", "-f", name], 5000);
+        return;
+      }
+      const runtimeDir = process.env.XDG_RUNTIME_DIR;
+      const closing = closeLaneContainer(name, {
+        exec,
+        runscRoot:
+          this.config.ociRuntime === "runsc" && runtimeDir ? path.join(runtimeDir, "runsc") : null,
+      }).then((r) => {
+        if (!r.gone) console.error(`[lane-close] STUCK ${name}: ${r.steps.join(" → ")}`);
+        else if (r.steps.length > 2) console.warn(`[lane-close] ${name}: ${r.steps.join(" → ")}`);
+        return r;
       });
-    } catch {
-      /* docker unavailable or already removed */
+      await Promise.race([closing, new Promise((r) => setTimeout(r, 10_000))]);
+    } catch (e) {
+      console.error(`[lane-close] ${name}: ${e instanceof Error ? e.message : e}`);
     }
   }
 }
