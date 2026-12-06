@@ -95,6 +95,7 @@ export function EmptyStateWelcome({
           body="Import from GitHub, or from a folder on this machine."
           cta="Import →"
           href="/control/import"
+          variant="secondary"
         />
       </div>
 
@@ -106,19 +107,15 @@ export function EmptyStateWelcome({
         >
           Add without git
         </button>
-        {insideFleetRunner ? (
+        {/* Fleet Runner is offered once on Home, by "Connect your computer"
+            above this card; a second "Get Fleet Runner" here was the same way
+            twice on a first visit (walk, 6 Dec 2026). */}
+        {insideFleetRunner && (
           <Link
             href="/control/import-local"
             className="inline-flex min-h-11 items-center text-text-secondary hover:text-text-primary"
           >
             Import from this computer
-          </Link>
-        ) : (
-          <Link
-            href="/download"
-            className="inline-flex min-h-11 items-center text-text-secondary hover:text-text-primary"
-          >
-            Get Fleet Runner
           </Link>
         )}
       </div>
