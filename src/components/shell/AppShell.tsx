@@ -7,7 +7,6 @@ import { AskLokiButton } from "./AskLokiButton";
 import { AppTopBar } from "./AppTopBar";
 import { AppFooter } from "./AppFooter";
 import { CommandPalette } from "./CommandPalette";
-import { SessionsDrawer } from "./SessionsDrawer";
 import { RefreshOnFocus } from "@/components/shared/RefreshOnFocus";
 import { FleetRunnerAutoMint } from "@/components/desktop/FleetRunnerAutoMint";
 import { UpdateBanner } from "@/components/desktop/UpdateBanner";
@@ -51,7 +50,6 @@ export function AppShell({
   initialSidebarCollapsed?: boolean;
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
-  const [sessionsOpen, setSessionsOpen] = useState(false);
   const paletteApi = useCommandPaletteState();
   useCommandPaletteHotkey(paletteApi);
 
@@ -95,10 +93,7 @@ export function AppShell({
             onToggleCollapsed={() => setSidebarCollapsed((current) => !current)}
           />
           <div className="app-main-column">
-            <AppTopBar
-              onOpenSessions={() => setSessionsOpen(true)}
-              feedbackWidget={feedbackWidget}
-            />
+            <AppTopBar feedbackWidget={feedbackWidget} />
             <DemoBanner />
             <OrangeCatConnectBanner
               enabled={orangecatEnabled}
@@ -116,7 +111,6 @@ export function AppShell({
           <CommandPalette />
           <FleetRunnerAutoMint />
           <UpdateBanner />
-          <SessionsDrawer open={sessionsOpen} onClose={() => setSessionsOpen(false)} />
         </div>
       </FeedbackWidgetProvider>
     </CommandPaletteProvider>

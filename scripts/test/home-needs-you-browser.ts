@@ -31,13 +31,14 @@ async function main() {
       loader: "jsx",
       contents: `import React from 'react';import{createRoot}from'react-dom/client';
         import{AttentionBar}from'./src/components/control/AttentionBar';
-        import{ControlDone}from'./src/components/control/ControlNow';
+        import{ControlDone,ControlStopped}from'./src/components/control/ControlNow';
         window.switched=[];window.finished=[];
         createRoot(document.getElementById('app')).render(<main className="app-page space-y-6">
           <AttentionBar items={[]} failedCommands={[{id:'11111111-1111-4111-8111-111111111111',tab:'loki',type:'dispatch',executedAt:'${now}',error:'Grok is not installed on the cloud builder, so nothing was started. Switch this project to an agent installed there, or install Grok on the cloud builder, then try again.'}]}
             switchFor={()=>({id:'claude',label:'Claude'})} onSwitchAgent={(t,a)=>window.switched.push([t,a])}/>
-          <ControlDone jobs={[{key:'r1',tab:'loki',title:'Fix the settings page',headline:'Fix the settings page',outcome:'Stopped with an error',tone:'bad',result:'',at:Date.now(),links:[{label:'See what happened',href:'/terminal?tab=loki'}]}]}
+          <ControlStopped jobs={[{key:'r1',tab:'loki',title:'Fix the settings page',headline:'Fix the settings page',outcome:'Stopped with an error',tone:'bad',result:'',at:Date.now(),links:[{label:'See what happened',href:'/terminal?tab=loki'}]}]}
             onFinish={async t=>{window.finished.push(t)}}/>
+          <ControlDone jobs={[{key:'r2',tab:'loki',title:'Fix it',headline:'Fix it',outcome:'Stopped with an error',tone:'bad',result:'',at:Date.now(),links:[]}]}/>
         </main>);`,
     },
     bundle: true,
@@ -120,6 +121,8 @@ async function main() {
       `the reason has the row's width, not a third of it (${Math.round(width)}px)`,
     );
     assert.equal(await page.getByText("Open on Control").count(), 0, "no way to the page it is on");
+    // An error is never filed under Done (DLE-13): it is a "Needs you" row.
+    assert.equal(await page.getByText("Done", { exact: true }).count(), 0, "no error under Done");
     fs.mkdirSync(".tmp/home", { recursive: true });
     await page.screenshot({ path: ".tmp/home/needs-you-390.png" });
 

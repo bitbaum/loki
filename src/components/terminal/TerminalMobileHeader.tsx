@@ -74,7 +74,9 @@ export function TerminalMobileHeader({
   /** Page-level chips for the row (who is signed in). */
   extra?: ReactNode;
 }) {
-  const dotWords = state === "live" && status ? SESSION_STATUS_WORDS[status] : STATE_LABEL[state];
+  // A status this build has no words for falls back to the connection's.
+  const dotWords =
+    (state === "live" && status ? SESSION_STATUS_WORDS[status] : null) ?? STATE_LABEL[state];
   const split = title.indexOf(" · ");
   const name = split > 0 ? title.slice(0, split) : title;
   const task = split > 0 ? title.slice(split + 3) : null;

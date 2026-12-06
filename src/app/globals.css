@@ -717,6 +717,15 @@
   .ui-sidebar-nav-item {
     min-height: 3.5rem;
   }
+  /* The folded rail: icon over its name, like the phone's bottom bar. */
+  /* Two classes: .ui-nav-item, later in this file, would put its 12px of
+     side padding back and cut "Projects" to "Proje…". */
+  .ui-nav-item.ui-sidebar-rail-item {
+    @apply flex-col justify-center gap-1 px-0.5 py-2;
+  }
+  .ui-sidebar-rail-label {
+    @apply w-full truncate text-center text-[0.6875rem] font-medium leading-tight;
+  }
   .ui-sidebar-tooltip {
     @apply pointer-events-none absolute left-full top-1/2 z-50 ml-3 whitespace-nowrap rounded-xl border border-border-default bg-surface-overlay px-3 py-1.5 text-xs font-medium text-text-primary;
     box-shadow: var(--shadow-panel-strong);
