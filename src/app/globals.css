@@ -3465,28 +3465,6 @@
   .ui-provider-banner {
     @apply flex shrink-0 items-center gap-2 rounded-xl border border-border-subtle bg-surface-raised px-3 py-1.5 text-sm text-text-secondary;
   }
-  /* Sessions (shell/SessionsDrawer): what is open now, in words, then every
-     other project one tap from its session. A list with dividers, one
-     section label each; no colour but the working pulse. Full screen on a
-     phone, a right-hand panel from md. */
-  .ui-sessions {
-    @apply fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-surface-page md:inset-y-0 md:left-auto md:right-0 md:w-full md:max-w-md md:border-l md:border-border-default md:shadow-panel-strong;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .ui-sessions-head {
-    @apply sticky top-0 z-10 flex items-center justify-between gap-3 bg-surface-page px-4 py-2;
-    padding-top: max(0.5rem, env(safe-area-inset-top));
-  }
-  .ui-sessions-title {
-    font-size: var(--text-bar-title);
-    @apply font-semibold text-text-primary;
-  }
-  .ui-sessions-body {
-    @apply flex flex-col gap-6 px-4 pb-4 pt-2;
-  }
-  .ui-sessions-note {
-    @apply text-sm text-text-secondary;
-  }
   /* The terminal with nothing open: your projects, each one tap from its
      session (TerminalResume). Rows, not a form. */
   .ui-term-resume {
@@ -3585,11 +3563,6 @@
   .ui-term-toolbar-session {
     @apply flex flex-wrap items-center gap-x-2 gap-y-1.5;
   }
-  /* Who is signed in, opened from its chip: one grid so name, status and
-     button each keep a column whatever note a row carries. */
-  .ui-term-providers {
-    @apply left-0 right-auto w-max min-w-72 max-w-[min(28rem,calc(100vw-2rem))] p-3;
-  }
   /* Every session, opened from its chip: a dot, two lines, one action. */
   .ui-term-sessions {
     @apply left-0 right-auto max-h-[70dvh] w-[min(30rem,calc(100vw-2rem))] overflow-y-auto py-2;
@@ -3599,10 +3572,6 @@
   }
   .ui-term-session-row {
     @apply grid items-center gap-x-3 px-3 py-1.5;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .ui-term-providers-grid {
-    @apply grid items-center gap-x-4 gap-y-2;
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
   .ui-term-split {
