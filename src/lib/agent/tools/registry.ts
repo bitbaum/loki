@@ -65,7 +65,7 @@ export type ToolDef<S extends z.ZodTypeAny = z.ZodTypeAny> = {
   example: string;
   /**
    * Reaches something that belongs to the person who runs this Loki instance
-   * (users.is_default) rather than to the asker — their OpenClaw agent and its
+   * (lib/auth/operator.ts) rather than to the asker — their OpenClaw agent and its
    * memory of their private threads. Dropped from every other user's turn by
    * withoutOperatorTools; see that function for why filtering, not a check.
    */

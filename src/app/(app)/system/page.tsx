@@ -1,3 +1,4 @@
+import { isOperatorUser } from "@/lib/auth/operator";
 import { Suspense } from "react";
 import { ChevronDown } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
@@ -53,7 +54,7 @@ export default async function SystemPage() {
   // account's System page until 2026-10-17. A tenant gets their own alarms,
   // jobs and records; the box is the operator's.
   const viewer = await getUserById(userId).catch(() => null);
-  const isFounder = viewer?.isDefault === true;
+  const isFounder = isOperatorUser(viewer);
 
   return (
     <PullToRefresh>

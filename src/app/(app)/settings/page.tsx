@@ -1,3 +1,4 @@
+import { isOperatorUser } from "@/lib/auth/operator";
 import { eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/db";
@@ -93,8 +94,8 @@ export default async function SettingsPage() {
           // signed up there has none in users.password_hash).
           hasPassword: security ? security.linked.includes("credential") : !!user.passwordHash,
           plan: user.plan,
-          cloudBuilder: !!user.isDefault || user.privateBuilder,
-          operator: !!user.isDefault,
+          cloudBuilder: isOperatorUser(user) || user.privateBuilder,
+          operator: isOperatorUser(user),
         }}
         billing={{
           plan: user.plan,
@@ -115,7 +116,7 @@ export default async function SettingsPage() {
         projects={projects}
         teamProjects={teamProjects}
         projectLimit={
-          user.isDefault || isUnlimitedProjects(user.plan) ? null : getProjectLimit(user.plan)
+          isOperatorUser(user) || isUnlimitedProjects(user.plan) ? null : getProjectLimit(user.plan)
         }
         invitations={invitations}
         orangecatEnabled={getEnabledAuthProviders().orangecat}

@@ -11,7 +11,7 @@ import { db } from "@/db";
 import { users, accounts, sessions, verificationTokens } from "@/db/schema";
 import { verifyPassword } from "@/lib/password";
 import {
-  getDefaultUser,
+  getOperatorUser,
   getUserById,
   getUserByEmail,
   updateUser,
@@ -442,7 +442,7 @@ const nextAuth = NextAuth({
         const supplied = credentials.password as string | undefined;
         if (!supplied) return logAuthReject("local", "missing-input");
 
-        const user = await getDefaultUser();
+        const user = await getOperatorUser();
         if (!user) return logAuthReject("local", "user-not-found");
 
         // Env var takes priority (quick local dev). Falls back to DB hash (packaged installs).

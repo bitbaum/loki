@@ -480,7 +480,7 @@ export async function runLokiTurn(input: {
    */
   readOnly?: boolean;
   /**
-   * The asker runs this Loki instance (users.is_default). Anything else —
+   * The asker runs this Loki instance (lib/auth/operator.ts). Anything else —
    * including undefined — drops the operator-only tools: fail closed, so a new
    * caller that forgets to say gets the safe registry, not the operator's.
    */

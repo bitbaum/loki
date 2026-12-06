@@ -1,3 +1,4 @@
+import { configuredOperatorUserId, isOperatorId } from "@/lib/auth/operator";
 import type { BuildEngineChoice } from "@/db/schema/users";
 import { db } from "@/db";
 import { accountPrefixes } from "@/lib/media/objects";
@@ -40,25 +41,27 @@ export async function getDefaultUser() {
 }
 
 /**
- * Does this account run THIS Loki instance?
+ * Does this account run THIS Loki instance? The operator, named by id in the
+ * environment (lib/auth/operator.ts) — never `users.is_default`, which a
+ * reseed or a restore can hand to another row (Skif M1, 2026-12-06).
  *
- * `is_default` is set once, by createInitialUser, for the account made at
- * /setup — so it already means "whoever installed this instance", which is
- * exactly who may curate its public face. On loki.orangecat.ch that is the
- * founder; on a self-hosted Loki it is that operator. No new role table for a
- * question the data already answers.
- *
- * This is deliberately NOT "is a tenant" — featuring puts a project on the
- * homepage, so letting any tenant set it would make the shop window
- * first-come. Consent is the tenant's decision; featuring is the operator's.
- * See db/queries/public-visibility.ts.
+ * Featuring, plan grants, private builders, the whole-server views: the
+ * operator's decisions, not any tenant's. Unset config: nobody.
  */
 export async function isSiteOperator(userId: string): Promise<boolean> {
-  const row = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-    columns: { isDefault: true },
-  });
-  return row?.isDefault === true;
+  return isOperatorId(userId);
+}
+
+/**
+ * The operator's own row, by the configured id; null when it is unset or
+ * names no account. For work done in the operator's name (an OrangeCat
+ * notice, the instant preview's AI budget, the box builder's health) — not
+ * for the landing page's public face, which getDefaultUser still answers.
+ */
+export async function getOperatorUser() {
+  const id = configuredOperatorUserId();
+  if (!id) return null;
+  return (await db.query.users.findFirst({ where: eq(users.id, id) })) ?? null;
 }
 
 /**

@@ -38,7 +38,7 @@ export {
  */
 export const getEffectivePinHash = cache(async (userId: string): Promise<string | null> => {
   const rows = await db
-    .select({ hash: users.privateZonePinHash, isDefault: users.isDefault })
+    .select({ id: users.id, hash: users.privateZonePinHash })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);

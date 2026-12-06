@@ -10,6 +10,7 @@ import {
 import { isPreviewDir } from "@/lib/previews/root";
 import { EXECUTION_STATUS } from "@/lib/execution-status";
 import path from "path";
+import { isOperatorId, isOperatorUser } from "@/lib/auth/operator";
 
 const CLOUD_BUILDER_PRIVATE_MESSAGE = EXECUTION_STATUS["cloud-builder-private"].line;
 
@@ -18,7 +19,7 @@ const BUILDER_REQUIRED_MESSAGE = EXECUTION_STATUS["queued-for-loki"].line;
 /**
  * May this account act as the FLEET — the org GitHub token that creates
  * repositories in the fleet's organisation, studio previews and CD on the
- * box, the server's own folders and session files? The founder, nothing
+ * box, the server's own folders and session files? The operator (lib/auth/operator.ts), nothing
  * else. A private builder (below) is not this: it grants cloud BUILDING in
  * the account's own sealed unit, never the studio's powers. Until 2026-10-20
  * one predicate granted both, and an environment allowlist
@@ -30,9 +31,7 @@ const BUILDER_REQUIRED_MESSAGE = EXECUTION_STATUS["queued-for-loki"].line;
  * asks by.
  */
 export async function isFleetInfrastructureAllowed(userId: string): Promise<boolean> {
-  const { getUserById } = await import("@/db/queries/users");
-  const user = await getUserById(userId).catch(() => null);
-  return !!user?.isDefault;
+  return isOperatorId(userId);
 }
 
 /**
@@ -42,9 +41,9 @@ export async function isFleetInfrastructureAllowed(userId: string): Promise<bool
  * the row, so routing tests need no database.
  */
 export function isCloudBuilderAllowed(
-  user: { isDefault?: boolean | null; privateBuilder?: boolean | null } | null | undefined,
+  user: { id?: string | null; privateBuilder?: boolean | null } | null | undefined,
 ): boolean {
-  return !!user?.isDefault || !!user?.privateBuilder;
+  return isOperatorUser(user) || !!user?.privateBuilder;
 }
 
 export type ExecutionAccess = {

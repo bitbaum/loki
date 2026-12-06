@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDefaultUser } from "@/db/queries/users";
+import { getOperatorUser } from "@/db/queries/users";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { isRuntimeAvailable } from "@/lib/runtime";
@@ -31,7 +31,7 @@ export async function GET() {
       runtime: true,
     });
   }
-  const owner = await getDefaultUser().catch(() => null);
+  const owner = await getOperatorUser().catch(() => null);
   if (!owner) {
     return NextResponse.json({ ok: false, reason: "no default account" }, { status: 503 });
   }
