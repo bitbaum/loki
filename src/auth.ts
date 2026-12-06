@@ -35,6 +35,13 @@ import { ORANGECAT_OAUTH_ISSUER } from "@/config/orangecat";
 import { persistOAuthTokens, type OAuthTokenSet } from "@/lib/auth/persist-oauth-tokens";
 import { orangecatProvider, withOrangecatIdentity } from "@bitbaum/accountkit/orangecat";
 import { orangecatUserStore } from "@/lib/auth/orangecat-store";
+import {
+  authJsSignInRedirect,
+  gateAdapterCreateUser,
+  hasAuthJsSessionCookie,
+} from "@/lib/auth/authjs-signup-gate";
+import { isSignupsPausedError } from "@/lib/auth/signup-gate";
+import { cookies } from "next/headers";
 
 // Enabled-provider predicates, shared with the sign-in page (src/app/sign-in)
 // so a rendered button can never drift from the mounted provider.
@@ -50,7 +57,8 @@ const enabledProviders = getEnabledAuthProviders();
  */
 function logAuthReject(
   provider: "local" | "email-password" | "user-password" | "x-1a",
-  reason: "missing-input" | "user-not-found" | "no-password-hash" | "wrong-password",
+  reason:
+    "missing-input" | "user-not-found" | "no-password-hash" | "wrong-password" | "signups-paused",
   identifier?: string | null,
 ): null {
   logDebug({
@@ -118,15 +126,18 @@ const nextAuth = NextAuth({
   // An OrangeCat sign-in resolves its user by the OIDC `sub` alone — never by
   // email (lib/auth/orangecat-store.ts). keepTokens: the accounts row still
   // stores the OrangeCat token set, which powers publish/promote/wallet.
-  adapter: withOrangecatIdentity(
-    DrizzleAdapter(db, {
-      usersTable: users,
-      accountsTable: accounts,
-      sessionsTable: sessions,
-      verificationTokensTable: verificationTokens,
-    }),
-    orangecatUserStore,
-    { keepTokens: true },
+  // No new person while sign-ups are closed (lib/auth/authjs-signup-gate.ts).
+  adapter: gateAdapterCreateUser(
+    withOrangecatIdentity(
+      DrizzleAdapter(db, {
+        usersTable: users,
+        accountsTable: accounts,
+        sessionsTable: sessions,
+        verificationTokensTable: verificationTokens,
+      }),
+      orangecatUserStore,
+      { keepTokens: true },
+    ),
   ),
   // Persist Auth.js error events to the database — the host's runtime logs
   // aren't reliably reachable from this environment, and an auth failure that
@@ -514,7 +525,13 @@ const nextAuth = NextAuth({
         if (!match) return logAuthReject("x-1a", "missing-input");
         const data = verifyTicket(decodeURIComponent(match[1]));
         if (!data) return logAuthReject("x-1a", "wrong-password");
-        const user = await findOrCreateTwitterUser(data.xId, data.handle);
+        let user: Awaited<ReturnType<typeof findOrCreateTwitterUser>>;
+        try {
+          user = await findOrCreateTwitterUser(data.xId, data.handle);
+        } catch (error) {
+          if (isSignupsPausedError(error)) return logAuthReject("x-1a", "signups-paused");
+          throw error;
+        }
         logAuthAccept("x-1a", data.handle, user.id);
         return { id: user.id, email: user.email ?? "", name: user.name ?? data.handle };
       },
@@ -528,6 +545,22 @@ const nextAuth = NextAuth({
   },
   callbacks: {
     async signIn({ user, account }) {
+      // While sign-ups are closed a first-time OAuth/OIDC visitor goes to the
+      // waitlist; the adapter's createUser refuses them regardless.
+      const waitlist = await authJsSignInRedirect(
+        {
+          user,
+          account,
+          hasSessionCookie: hasAuthJsSessionCookie(
+            (await cookies()).getAll().map((cookie) => cookie.name),
+          ),
+        },
+        {
+          userExists: async (id) => Boolean(await getUserById(id)),
+          userExistsByEmail: async (email) => Boolean(await getUserByEmail(email)),
+        },
+      );
+      if (waitlist) return waitlist;
       // CRITICAL: at this point in the OAuth flow, user.id is the OAuth provider's
       // id (e.g. GitHub's numeric "41178744"), NOT the DB UUID. Passing it to any
       // query that joins on a uuid column trips PostgreSQL — which Auth.js wraps as

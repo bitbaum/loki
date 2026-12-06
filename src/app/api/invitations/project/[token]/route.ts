@@ -11,6 +11,7 @@ import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { DemoBlockedError } from "@/lib/demo-guard";
 import { evaluateInviteAcceptance, maskEmail } from "@/lib/project-invites";
 import { projectTitle, summarizeDescription } from "@/lib/project-display";
+import { signupsOpen, signupsPausedResponse } from "@/lib/auth/signup-gate";
 
 /**
  * GET  /api/invitations/project/:token        — what this invite is, and whether
@@ -76,6 +77,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
 }
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+  // Invitations are a way in for new people; closed with sign-ups, as the
+  // edge already closes this path (lib/auth/signup-gate.ts).
+  if (!signupsOpen()) return signupsPausedResponse();
   const { token } = await params;
   const loaded = await getProjectInvitationByToken(token);
   if (!loaded) return jsonError("This invitation link is not valid.", 404);

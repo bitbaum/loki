@@ -11,11 +11,19 @@
  * - Onboarding heal and the personal org (bootstrapAfterSignIn).
  *
  * Both are idempotent and never block the sign-in: a throw is logged.
+ *
+ * One exception blocks it: while sign-ups are closed (lib/auth/signup-gate.ts)
+ * a session for a person with no Loki row is a new account that slipped past
+ * AccountKit's gate (./signup-gate-plugin.ts). The session is ended, a person
+ * AccountKit made moments ago is removed again (no orphan), and the request
+ * gets the same refusal every sign-up path gives.
  */
 import type { BetterAuthPlugin } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { bootstrapAfterSignIn } from "../bootstrap";
-import { ensureLokiUser } from "./accounts";
+import { signupsOpen } from "../signup-gate";
+import { ensureLokiUser, hasLokiUser } from "./accounts";
+import { isFreshOrphan, signupsPausedApiError } from "./signup-gate-plugin";
 
 export function lokiSignInHook(): BetterAuthPlugin {
   return {
@@ -27,7 +35,7 @@ export function lokiSignInHook(): BetterAuthPlugin {
           handler: createAuthMiddleware(async (ctx) => {
             const created = ctx.context.newSession;
             if (!created) return;
-            const { user } = created;
+            const { user, session } = created;
             try {
               await ensureLokiUser({
                 userId: user.id,
@@ -41,6 +49,18 @@ export function lokiSignInHook(): BetterAuthPlugin {
                   scope: null,
                 },
               });
+            } catch (error) {
+              console.error(`[auth] Loki sign-in hook failed: ${(error as Error).name}`);
+            }
+            if (!signupsOpen() && !(await hasLokiUser(user.id).catch(() => true))) {
+              const internal = ctx.context.internalAdapter;
+              await internal.deleteSession(session.token).catch(() => {});
+              if (isFreshOrphan(user.createdAt)) {
+                await internal.deleteUser(user.id).catch(() => {});
+              }
+              throw signupsPausedApiError();
+            }
+            try {
               const email = user.email?.endsWith(".invalid") ? null : user.email;
               await bootstrapAfterSignIn({ id: user.id, name: user.name || null, email });
             } catch (error) {
