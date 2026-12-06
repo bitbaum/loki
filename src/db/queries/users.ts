@@ -6,6 +6,7 @@ import { users, invitations } from "@/db/schema";
 import { eq, count, desc, sql } from "drizzle-orm";
 import type { Plan, PlanStatus } from "@/db/schema/users";
 import { USER_PURGE_ORDER } from "@/db/queries/user-purge-tables";
+import { assertSignupsOpen } from "@/lib/auth/signup-gate";
 
 export async function getUserById(id: string) {
   return db.query.users.findFirst({ where: eq(users.id, id) }) ?? null;
@@ -19,7 +20,9 @@ export async function getUserByEmail(email: string) {
   return db.query.users.findFirst({ where: eq(users.email, email.toLowerCase().trim()) }) ?? null;
 }
 
+/** A self-service sign-up. Throws SignupsPausedError while sign-ups are closed. */
 export async function createUser(data: { name: string; email: string; passwordHash: string }) {
+  assertSignupsOpen();
   const [user] = await db
     .insert(users)
     .values({

@@ -204,6 +204,10 @@ const PUBLIC_PAGES = [
   "/sign-in",
   "/sign-in/error",
   "/sign-up",
+  // Public while sign-ups are closed: a refused sign-in lands here signed out.
+  "/waitlist",
+  "/waitlist/confirm",
+  "/waitlist/leave",
   // All render 200 to a signed-out stranger and none were measured. The legal
   // three are the point: /license has already been missed once by a change
   // that touched everything around it — the MIT relicense fixed LICENSE,

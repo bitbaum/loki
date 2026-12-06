@@ -817,7 +817,15 @@ async function runExecutionProbes(cookieHeader: string): Promise<ProbeResult[]> 
   }
 
   const gh = await apiJson(cookieHeader, "/api/projects/create-with-github", "POST", {});
-  push("X08 POST create-with-github (invalid body)", "POST", gh.status, gh.status === 400);
+  // The operator's own tool (lib/repo-create-gate.ts): 400 for the operator's
+  // invalid body, 403 for any other account, 401 for a token-opened session.
+  // Never a 5xx, and never a repository.
+  push(
+    "X08 POST create-with-github (invalid body)",
+    "POST",
+    gh.status,
+    [400, 401, 403].includes(gh.status),
+  );
 
   if (project.id) {
     const pub = await apiJson(

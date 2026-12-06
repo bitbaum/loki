@@ -33,6 +33,9 @@ Object.assign(process.env, {
   AUTH_RUNTIME: "accountkit",
   AUTH_SECRET: "synthetic-loki-journey-secret-at-least-32-characters",
   ENABLE_OWNER_KEY: "1",
+  // These journeys include signing up; the closed gate has its own tests
+  // (signup-gate-accountkit.ts, signup-gate-paths.ts).
+  LOKI_SIGNUPS_OPEN: "true",
 });
 delete process.env.RESEND_API_KEY;
 delete process.env.BETTER_AUTH_SECRET;

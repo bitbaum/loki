@@ -215,7 +215,10 @@ export const DEMO_PARTIAL_PREFIXES: Readonly<Record<string, string>> = {
  * mutation to deny, and reading uptime costs nothing — plus the operator's
  * plan-grant POST, which is handler-enforced below. /api/newsletter, /api/feedback, /api/commission, /api/site-consult and /api/widget-boot
  * are public endpoints any anonymous visitor may already call, so gating the
- * demo account specifically would protect nothing. /api/stripe/webhook,
+ * demo account specifically would protect nothing. /api/waitlist is the same
+ * kind of public form (join, confirm, leave): the handler ignores the session
+ * entirely, writes no user or tenant on the row, and applies the same rate
+ * limit and honeypot as unsigned traffic. /api/stripe/webhook,
  * /api/orangecat/* and /api/solon/* verify their own HMAC signatures and are not
  * reachable by a browser session at all. /api/crons/* requires CRON_SECRET.
  */
@@ -315,6 +318,7 @@ export const DEMO_SAFE_FAMILIES: readonly string[] = [
   "system",
   "today",
   "user-projects",
+  "waitlist", // Public anonymous form; handler ignores the session; no user/tenant on the row.
   "weather",
   "widget-boot",
   "x-login",

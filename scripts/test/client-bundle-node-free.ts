@@ -112,7 +112,10 @@ while (queue.length) {
   const file = queue.shift()!;
   for (const spec of importsOf(file)) {
     const bare = spec.replace(/^node:/, "");
-    if (UNPOLYFILLED.has(bare)) {
+    // The `node:` scheme itself is a build failure in the browser graph even
+    // for a polyfilled builtin: webpack cannot load `node:crypto` (found by
+    // the waitlist walk, 2026-12-06: WaitlistForm → lib/waitlist.ts).
+    if (UNPOLYFILLED.has(bare) || spec.startsWith("node:")) {
       violations.push({ file, builtin: spec });
       continue;
     }

@@ -12,6 +12,7 @@ import { authTables } from "@/db/schema/accountkit";
 import { verifyPassword } from "@/lib/password";
 import { ensureLokiUser } from "./accounts";
 import { lokiSignInHook } from "./sign-in-hook";
+import { lokiSignupGate } from "./signup-gate-plugin";
 import { lokiTokenSession } from "./token-session-plugin";
 import { LOKI_GITHUB_SIGN_IN } from "./runtime-options";
 
@@ -52,6 +53,8 @@ export const sharedAuth = createAuthRuntime({
   // removes the shared row), so the account panel offers Loki's own button.
   accountDeletion: false,
   // Loki's row and bootstrap after every new session, whatever the way in;
-  // and a browser session opened with an agent's token (lib/auth/token-session.ts).
-  plugins: [lokiSignInHook(), lokiTokenSession()],
+  // no new person while sign-ups are closed (lib/auth/signup-gate.ts; after
+  // the sign-in hook, so its refusal also lands on the waitlist); and a
+  // browser session opened with an agent's token (lib/auth/token-session.ts).
+  plugins: [lokiSignInHook(), lokiSignupGate(), lokiTokenSession()],
 });

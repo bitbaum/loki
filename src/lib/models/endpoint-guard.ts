@@ -42,7 +42,7 @@ function portAllowed(port: string): boolean {
 }
 
 /** Names that only mean something on a LAN — never a public endpoint. */
-const LOCAL_NAME = /^(localhost|.*\.(local|localhost|internal|lan|home|corp|intranet))$/i;
+export const LOCAL_NAME = /^(localhost|.*\.(local|localhost|internal|lan|home|corp|intranet))$/i;
 const TRAILING_API_PATH = /\/(chat\/completions|models|completions)\/?$/i;
 
 export const ENDPOINT_MAX_LENGTH = 300;
@@ -96,7 +96,7 @@ export function parseEndpoint(input: string): EndpointVerdict {
   return { ok: true, baseUrl: `${url.protocol}//${url.host}${path}` };
 }
 
-function looksLikeIp(host: string): boolean {
+export function looksLikeIp(host: string): boolean {
   return /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(":");
 }
 
@@ -117,44 +117,55 @@ const defaultLookup: LookupLike = async (host) => {
   return dns.lookup(host, { all: true, verbatim: true });
 };
 
-/** Resolve a name and refuse it unless every address is public. */
-export async function assertPublicHost(host: string, lookup: LookupLike = defaultLookup) {
+export type AnswerJudge = (
+  host: string,
+  answers: ReadonlyArray<{ address: string }>,
+) => string | null;
+
+/** Resolve a name and refuse it unless every address is public (or as `judge` says). */
+export async function assertPublicHost(
+  host: string,
+  lookup: LookupLike = defaultLookup,
+  judge: AnswerJudge = judgeAnswers,
+) {
   let answers: Array<{ address: string }>;
   try {
     answers = await lookup(host);
   } catch {
     throw new Error(`${host} does not resolve — check the spelling.`);
   }
-  const why = judgeAnswers(host, answers);
+  const why = judge(host, answers);
   if (why) throw new Error(why);
   return answers;
 }
 
 type Dispatcher = import("undici").Dispatcher;
-let agent: Dispatcher | null = null;
+const agents = new Map<AnswerJudge, Dispatcher>();
 
 /**
  * A fetch whose every connection is gated: the dialer resolves the name
  * itself and refuses a private answer at the moment it would connect. Built
  * once; undici keeps the sockets.
  */
-async function guardedDispatcher(): Promise<Dispatcher> {
-  if (agent) return agent;
+export async function guardedDispatcher(judge: AnswerJudge = judgeAnswers): Promise<Dispatcher> {
+  const built = agents.get(judge);
+  if (built) return built;
   const { Agent } = await import("undici");
   const dns = await import("node:dns");
-  agent = new Agent({
+  const agent = new Agent({
     connect: {
       lookup(hostname, options, callback) {
         dns.lookup(hostname, { ...options, all: true, verbatim: true }, (err, answers) => {
           if (err) return callback(err, [] as never);
           const list = Array.isArray(answers) ? answers : [answers];
-          const why = judgeAnswers(hostname, list);
+          const why = judge(hostname, list);
           if (why) return callback(new Error(why), [] as never);
           callback(null, list as never);
         });
       },
     },
   });
+  agents.set(judge, agent);
   return agent;
 }
 

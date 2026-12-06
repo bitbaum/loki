@@ -7,6 +7,7 @@ import { sendEmailFire, verifyEmailTemplate, welcomeEmailTemplate, appUrl } from
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
 import { passwordSchema } from "@/lib/password-schema";
+import { signupsOpen, signupsPausedResponse } from "@/lib/auth/signup-gate";
 
 const Body = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters."),
@@ -18,6 +19,9 @@ const LIMIT = 10; // max registrations
 const WINDOW = RATE_LIMIT_WINDOW_LONG_MS;
 
 export async function POST(req: NextRequest) {
+  // Before anything reads the body or the database: the answer is the same
+  // for every address while sign-ups are closed (lib/auth/signup-gate.ts).
+  if (!signupsOpen()) return signupsPausedResponse();
   if (!checkRateLimit(`register:${getClientIp(req)}`, LIMIT, WINDOW)) {
     return NextResponse.json(
       { error: "Too many registration attempts. Please try again later." },
