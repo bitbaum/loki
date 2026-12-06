@@ -21,7 +21,11 @@ import {
   parseHomeTerminalInfo,
   pickHomeMux,
 } from "../../src/lib/home-terminal";
-import { ensureHomeInnerScript, hasProgram } from "../../desktop/src/main/home-terminal";
+import {
+  ensureHomeInnerScript,
+  hasProgram,
+  SYSTEM_PROGRAM_DIRS,
+} from "../../desktop/src/main/home-terminal";
 import { validateCommand } from "../../desktop/src/main/command-validator";
 import { mayPeekTab } from "../../src/lib/peek-access";
 import { agentLimitRefusal, sessionToPark } from "../../src/lib/agent-session-limit";
@@ -231,12 +235,20 @@ check(
   () => {
     const home = join(dir, "home");
     mkdirSync(join(home, ".local", "bin"), { recursive: true });
-    assert.equal(hasProgram("zellij", { PATH: "/nonexistent" }, home), false);
+    // No system dirs: the answer must not depend on what this machine has installed.
+    const noSystemDirs: string[] = [];
+    assert.equal(hasProgram("zellij", { PATH: "/nonexistent" }, home, noSystemDirs), false);
     writeFileSync(join(home, ".local", "bin", "zellij"), "#!/bin/sh\n", { mode: 0o755 });
     // systemd gives the builder no login PATH; ~/.local/bin is looked in anyway.
-    assert.equal(hasProgram("zellij", { PATH: "/nonexistent" }, home), true);
+    assert.equal(hasProgram("zellij", { PATH: "/nonexistent" }, home, noSystemDirs), true);
     writeFileSync(join(home, ".local", "bin", "tmux"), "not executable", { mode: 0o644 });
-    assert.equal(hasProgram("tmux", { PATH: "/nonexistent" }, home), false);
+    assert.equal(hasProgram("tmux", { PATH: "/nonexistent" }, home, noSystemDirs), false);
+    // The system dirs are still looked in (by default the real ones): one passed in is found.
+    assert.ok(SYSTEM_PROGRAM_DIRS.includes("/usr/local/bin"));
+    const sysDir = join(dir, "usr-local-bin");
+    mkdirSync(sysDir, { recursive: true });
+    writeFileSync(join(sysDir, "tmux"), "#!/bin/sh\n", { mode: 0o755 });
+    assert.equal(hasProgram("tmux", { PATH: "/nonexistent" }, join(dir, "nobody"), [sysDir]), true);
     const file = ensureHomeInnerScript(home);
     assert.equal(file, join(home, ".loki", "bin", "loki-home-shell"));
     assert.equal(readFileSync(file, "utf8"), HOME_INNER_SCRIPT);
