@@ -24,6 +24,15 @@ export function isShellTab(tab: string | null | undefined): boolean {
   return typeof tab === "string" && SHELL_TAB_RE.test(tab);
 }
 
+/**
+ * The open tabs a caller is told about. A person's session sees them all (the
+ * Terminal page lists its shells); a token caller sees agent tabs only, so a
+ * shell's tab name is not something a token can learn here.
+ */
+export function visibleOpenTabs(tabs: readonly string[], via: "session" | "token"): string[] {
+  return via === "token" ? tabs.filter((tab) => !isShellTab(tab)) : [...tabs];
+}
+
 /** The tab name for a shell, from eight hex digits of randomness. */
 export function shellTabFromHex(hex: string): string {
   const tab = `loki-shell-${hex.toLowerCase()}`;
