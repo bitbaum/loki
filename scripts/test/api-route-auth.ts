@@ -44,6 +44,10 @@ const GUARDS = [
   "getApiUserId",
   "getApiActor",
   "resolveSessionUserId",
+  // Cookie session of a person, never a ck_ token or a session opened with one
+  // (src/lib/session.ts). projects/create-with-github is the only route that
+  // names it; it then also requires isSiteOperator (operator-only, not PUBLIC).
+  "getPersonSessionUserId",
   // Session + private-zone PIN — src/lib/private-zone-api.ts
   "requirePrivateApiAccess", // also matches ...WithBearer
   // Scheduled jobs — src/lib/cron-auth.ts

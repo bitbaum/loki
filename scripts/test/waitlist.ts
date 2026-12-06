@@ -14,6 +14,8 @@
  * - purge: unconfirmed after 30 days, all after 12 months, at once when the
  *   address has an account, rate rows after a day; the cron is on a timer;
  * - no account: nothing in a join touches users;
+ * - no session: a signed-in demo user's join stores the same row as an
+ *   anonymous one (no user or tenant), and shares the rate limit and honeypot;
  * - no enumeration: a new, a confirmed and a just-mailed address all get the
  *   same answer.
  *
@@ -148,14 +150,20 @@ async function main() {
 
   // ── POST /api/waitlist ─────────────────────────────────────────────────
   const join = await import("@/app/api/waitlist/route");
-  const joinReq = (body: Record<string, unknown>) =>
+  const joinReq = (body: Record<string, unknown>, extraHeaders: Record<string, string> = {}) =>
     new Request("http://localhost/api/waitlist", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-forwarded-for": IP, "x-real-ip": IP },
+      headers: {
+        "content-type": "application/json",
+        "x-forwarded-for": IP,
+        "x-real-ip": IP,
+        ...extraHeaders,
+      },
       body: JSON.stringify(body),
     });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const post = async (body: Record<string, unknown>) => join.POST(joinReq(body) as any);
+  const post = async (body: Record<string, unknown>, extraHeaders: Record<string, string> = {}) =>
+    join.POST(joinReq(body, extraHeaders) as any);
 
   await check(
     "join: a new address is stored with no IP, mailed a link, and no account is made",
@@ -188,6 +196,65 @@ async function main() {
       // The mail went (mail is not configured here, so the send is logged as skipped).
       const mail = state.calls.find((c) => c.table === "debug_logs");
       assert.match(JSON.stringify(mail?.values), /Confirm your place on the Loki waitlist/);
+    },
+  );
+
+  await check(
+    "join: a demo session stores the same row as an anonymous join (no user or tenant)",
+    async () => {
+      const src = readFileSync("src/app/api/waitlist/route.ts", "utf8");
+      assert.doesNotMatch(
+        src,
+        /get(Person)?Session|getApiUserId|getApiActor|getApiUser/,
+        "the handler must not read the session",
+      );
+      const { waitlistEntries } = await import("@/db/schema");
+      const columns = Object.keys(waitlistEntries).filter((k) => !k.startsWith("_"));
+      for (const c of columns) assert.doesNotMatch(c, /user|tenant|session|account/i, c);
+
+      const body = { email: "demo-join@example.com", name: "Dee", useCase: "Try Loki" };
+      const keys = ["email", "name", "requestedAt", "tokenHash", "useCase"];
+      const demoHeaders = {
+        cookie: "authjs.session-token=demo-session-token; Path=/",
+        authorization: "Bearer ck_demo_token",
+      };
+
+      fresh({ selectRows: [], insertRows: [{ hits: 1, id: "e-anon" }] });
+      assert.equal((await post(body)).status, 200);
+      await settle();
+      const anonEntry = state.calls.find(
+        (c) => c.op === "insert" && c.table === "waitlist_entries",
+      );
+      const anonValues = anonEntry!.values as Record<string, unknown>;
+      assert.deepEqual(Object.keys(anonValues).sort(), keys);
+      const anonRate = state.calls.find(
+        (c) => c.op === "insert" && c.table === "waitlist_rate_limits",
+      );
+      const anonKey = (anonRate!.values as { keyHash: string }).keyHash;
+
+      fresh({ selectRows: [], insertRows: [{ hits: 1, id: "e-demo" }] });
+      const res = await post(body, demoHeaders);
+      assert.equal(res.status, 200);
+      assert.equal((await res.json()).message, wl.WAITLIST_JOINED_MESSAGE);
+      await settle();
+      const demoEntry = state.calls.find(
+        (c) => c.op === "insert" && c.table === "waitlist_entries",
+      );
+      const demoValues = demoEntry!.values as Record<string, unknown>;
+      assert.deepEqual(Object.keys(demoValues).sort(), keys, "no user or tenant column");
+      assert.equal(demoValues.email, anonValues.email);
+      assert.equal(demoValues.name, anonValues.name);
+      assert.equal(demoValues.useCase, anonValues.useCase);
+      for (const k of Object.keys(demoValues)) {
+        assert.doesNotMatch(k, /user|tenant|session|account/i, k);
+      }
+      const written = JSON.stringify(state.calls);
+      assert.ok(!written.includes("demo-session-token") && !written.includes("ck_demo_token"));
+      // Same IP-keyed rate limit as anonymous traffic, not a user- or tenant-key.
+      const demoRate = state.calls.find(
+        (c) => c.op === "insert" && c.table === "waitlist_rate_limits",
+      );
+      assert.equal((demoRate!.values as { keyHash: string }).keyHash, anonKey);
     },
   );
 
