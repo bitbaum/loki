@@ -89,3 +89,60 @@ Also touched: `shell/AppShell.tsx`, `shell/AppTopBar.tsx`,
 `loki/ThreadHeader.tsx`, `loki/MessageTurn.tsx`, `loki/RevealTurn.tsx` (new),
 `control/ControlNow.tsx`, `control/ControlPanel.tsx`,
 `build-requests/QueuedBuilds.tsx`, `build-requests/BuildRequestQueue.tsx`. Removed: `shell/SessionsDrawer.tsx`.
+
+## Overlap with DLE-12 and hotfix/shell-gates
+
+Checked 6 Dec 2026 against `origin/main` 1aa00f8e (the squash of #1785) with
+`git merge-tree` and `git diff`.
+
+**Catching up with main.** Merged with base d83437a7, the merge is clean:
+`git merge-tree --write-tree --merge-base=d83437a7 HEAD origin/main`. A plain
+`git merge origin/main` conflicts. Git takes the older base afbc67c2 because
+main holds #1785 as a squash. That shows add/add in
+`desktop/src/main/home-terminal.ts` and `scripts/test/home-terminal.ts`, and
+also content conflicts in `AppShell.tsx`, `TerminalPageClient.tsx` and
+`TerminalSurface.tsx`, plus modify/delete on `ProviderSignInPanel.tsx`. None
+are real:
+
+- main differs from d83437a7 in six files only: the two `home-terminal.ts`
+  files, `terminal-clean-browser.ts`, `token-session.ts` (test and lib) and
+  `auth.config.ts`. None of them is a DLE-13 file.
+- In the four DLE-13 files, take this branch's side, and keep
+  `ProviderSignInPanel.tsx` deleted.
+- In the add/add files, take main's side.
+- To check the resolution, `git diff --cached <tree>` should print nothing,
+  where `<tree>` is the id that the merge-tree command above prints.
+- Merge, never rebase.
+
+**Shared Terminal files (this branch):**
+
+- `TerminalSurface.tsx`: +3 lines. They are the `ProviderBanner` import (L47),
+  `extra={toolbarExtra}` on the phone header (L535), and the `ProviderBanner`
+  render (L814).
+- `TerminalPageClient.tsx`: 4 lines, which pass `<ProviderChip />` as
+  `toolbarExtra`.
+- `TerminalMobileHeader.tsx`: header rewrite, about 91 lines.
+- `ProviderSignInPanel.tsx`: deleted.
+
+The other files this branch edits are listed under "Touched files" and "As
+built" above. They include `globals.css`, `AppShell.tsx`,
+`ClaudeChatView.tsx` and `ControlPanel.tsx`. No attach, PTY, socket, PIN or
+auth file is among them.
+
+**hotfix/shell-gates** (lane loki~624f4133, cc6a1247): it edits 49 files, but
+`TerminalSurface.tsx` is the only one shared with this branch.
+
+- Its hunks there are the `runnerTransport` hooks (L358–362) and the
+  `ShellBanner` props (L830).
+- Merged with this branch they do not conflict
+  (`git merge-tree --merge-base=d83437a7 HEAD origin/hotfix/shell-gates`).
+- In the merged file, the `ProviderBanner` (L814) sits 20 lines above the
+  `ShellBanner` (L834). That is close, so whichever lands second merges and
+  reruns tsc.
+
+**DLE-12** (founder terminal, lane fc/b2ccd7de, a local branch, not on
+origin): its five commits after 1aa00f8e touch no file this branch touches,
+the three Terminal files included. Its brief will reach the Terminal page's
+attach and bridge code, so DLE-13 keeps to header, chip and layout. DLE-12
+should leave `TerminalMobileHeader.tsx` and `ProviderStatus.tsx` alone and
+put any Terminal-page change elsewhere in `TerminalSurface.tsx`.
