@@ -13,6 +13,7 @@ import {
   RUN_QUESTION_MAX_CHARS,
   RUN_STEP_MAX_CHARS,
   SHIPPED_PR_URL_RE,
+  isRunBusy,
   isWorkingBeat,
 } from "@/lib/run-progress";
 
@@ -31,6 +32,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     outputBytes?: unknown;
     lastOutputAt?: unknown;
     blocked?: unknown;
+    busy?: unknown;
     step?: unknown;
     question?: unknown;
     shipped?: unknown;
@@ -83,7 +85,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // A trickle from an agent idle at its prompt is not work: it keeps the run
   // alive (live), but does not move lastProgressAt, which is what Working,
   // the lane and the reaper read.
-  const working = isWorkingBeat({ outputBytes, blocked });
+  // Nor is silence at the builder's heavy-step lock idleness: the session is
+  // waiting its turn for a typecheck or a test run, or running one.
+  const busy = isRunBusy(body.busy) ? body.busy : null;
+  const working = isWorkingBeat({ outputBytes, blocked, busy });
   const live = await stampRunProgress(
     id,
     userId,

@@ -7,9 +7,11 @@
 // event, which is what turns Feedback's "Queued" into "Working · 12 min" and
 // lets it call a silent agent stalled instead of guessing.
 import { executor } from '@/lib/agent-execution'
-import { peekPtyBuffer, ptyAgentForTab, runnerWorkspaceId, terminatePty, writeRawKey } from './pty-runtime'
+import { peekPtyBuffer, ptyAgentForTab, ptyKeepReason, runnerWorkspaceId, terminatePty, writeRawKey } from './pty-runtime'
+import { HEAVY_STEP_PROGRESS } from '@/lib/session-keep'
 import { detectAuthFailure } from './agent-auth'
 import { findShippedPr, salvageShip } from './salvage-ship'
+import { salvageSentence } from '@/lib/salvage-plan'
 import { newestLog, readRange } from './transcript-streamer'
 import { newTranscriptState, reduceTranscriptLine, type TranscriptItem } from '@/lib/claude-transcript'
 import { latestRunStep } from '@/lib/run-step'
@@ -27,7 +29,9 @@ import {
   shouldDiagnoseSilence,
   shouldCheckShipped,
   SHIPPED_IDLE_MS,
+  isRunBusy,
   type RunBlocked,
+  type RunBusy,
   type RunProgressBeat,
 } from '@/lib/run-progress'
 
@@ -44,6 +48,8 @@ type Track = {
   dir: string
   blocked: RunBlocked | null
   question: string | null
+  /** At the heavy-step lock (waiting for it, or running under it). */
+  busy: RunBusy | null
   /** Last time we asked git/gh whether the agent already shipped its PR. */
   shipCheckedAt: number
 }
@@ -73,6 +79,7 @@ export function startRunProgress(
     dir,
     blocked: null,
     question: null,
+    busy: null,
     shipCheckedAt: 0,
     timer: setInterval(() => void tick(base, token, runId), Math.min(RUN_PROGRESS_BEAT_MS, 15_000)),
   }
@@ -102,7 +109,7 @@ export function startRunProgress(
       // one beat closes the run as Failed with the cause and the PR.
       void salvageShip(tab, dir, runId)
         .catch(() => null)
-        .then((url) => beat(url ? `${why}; Loki opened ${url} with its changes` : why))
+        .then((outcome) => beat(salvageSentence(why, outcome)))
       return
     }
     if (e.kind !== 'output' || !e.data) return
@@ -177,10 +184,16 @@ async function tick(base: string, token: string, runId: string): Promise<void> {
     t.blocked = null
     t.question = null
   }
+  // Quiet at the heavy-step lock is work: waiting its turn for a typecheck or
+  // a test run prints nothing for as long as another session's takes. So is
+  // quiet while a command of its own runs (a verify in the background). Lock,
+  // waiter and watcher records are files, so this costs three reads (no git).
+  const keep = ptyKeepReason(t.tab, { withWork: false })
+  t.busy = isRunBusy(keep) ? keep : null
   // Done is the agent's own PR, open, at exactly what it left checked out,
   // while it sits quiet at its prompt: close the run Done with that link and
   // stop the agent, instead of "Working" until a reaper.
-  if (!t.blocked && shouldCheckShipped(t)) {
+  if (!t.blocked && !t.busy && shouldCheckShipped(t)) {
     t.shipCheckedAt = Date.now()
     const url = await findShippedPr(t.tab, t.dir, t.startedAt)
     if (url && tracks.get(runId) === t && Date.now() - t.lastOutputAt >= SHIPPED_IDLE_MS) {
@@ -212,7 +225,7 @@ async function tick(base: string, token: string, runId: string): Promise<void> {
     lastOutputAt: new Date(t.lastOutputAt).toISOString(),
     blocked: t.blocked,
     ...(t.question ? { question: t.question } : {}),
-    ...(step ? { step } : {}),
+    ...(t.busy ? { busy: t.busy, step: HEAVY_STEP_PROGRESS[t.busy] } : step ? { step } : {}),
     ...branches,
   }
   t.bytesSinceBeat = 0

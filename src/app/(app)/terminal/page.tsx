@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ProviderSignInPanel } from "@/components/terminal/ProviderSignInPanel";
 import { TerminalPageClient } from "@/components/terminal/TerminalPageClient";
-import { PageHead, PageTitle } from "@/components/ui/page-title";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import { NAV } from "@/config/navigation";
 
@@ -18,18 +16,13 @@ export default function TerminalPage() {
     // report anything but the account menu.)
     <div
       data-fc-place="tab"
-      className="app-page app-page-compact app-viewport-pane flex flex-col gap-3 md:gap-4"
+      className="app-page ui-term-page app-viewport-pane flex flex-col gap-2"
     >
-      {/* The page's one title, named as the nav names it. On a phone the top
-          bar already says it, so it is read there, not drawn. It
-          used to be "Live Terminal – AI Agent Sessions" over a sentence
-          explaining the page (design reset rules 1 and 2). */}
-      <PageHead title={NAV.terminal.label} onlyTitle>
-        <div className="ui-page-header">
-          <PageTitle title={NAV.terminal.label} />
-        </div>
-      </PageHead>
-      <ProviderSignInPanel />
+      {/* The page's title is the nav's and the top bar's; it is not drawn a
+          second time above the terminal. It was a heading, then a five-row
+          provider card, then two bars: the terminal was left with six lines
+          (owner, 2026-12-05). Who is signed in is one chip in the toolbar. */}
+      <h1 className="sr-only">{NAV.terminal.label}</h1>
       <Suspense
         fallback={<div className="ui-empty-page text-sm text-text-muted">Loading sessions…</div>}
       >

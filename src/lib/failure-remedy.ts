@@ -11,6 +11,8 @@
  * reads the runner's throws and asserts each one is recognised, so a reworded
  * message on either side fails a test instead of drawing the wrong button.
  */
+import { EXECUTION_STATUS, isQueuedNotFailed } from "@/lib/execution-status";
+
 export const FAILURE_PHRASE = {
   /** The tab has no owned agent PTY on that runner; a dispatch starts one. */
   NO_RUNNING_AGENT: "no running agent for",
@@ -27,6 +29,11 @@ export const FAILURE_REMEDY = {
   /** The agent is missing on that builder: the same command with an agent
    *  that IS there. Repeating it unchanged fails identically. */
   SWITCH_AGENT: "switch-agent",
+  /** Nothing failed: the work is saved and starts by itself (a queue state in
+   *  lib/execution-status — saved for Loki, or the builder is full). There is
+   *  no button: Retry would be refused the same way, and "Close one you are
+   *  not using" was never the person's job. */
+  WAIT: "wait",
 } as const;
 export type FailureRemedy = (typeof FAILURE_REMEDY)[keyof typeof FAILURE_REMEDY];
 
@@ -45,6 +52,8 @@ export const REMEDY_LABEL: Record<FailureRemedy, string> = {
   [FAILURE_REMEDY.START_SESSION]: "Start session",
   [FAILURE_REMEDY.RETRY]: "Retry",
   [FAILURE_REMEDY.SWITCH_AGENT]: "Use another agent",
+  // A word for the state, not a button: nothing is offered for a queue state.
+  [FAILURE_REMEDY.WAIT]: EXECUTION_STATUS["builder-full"].label,
 };
 
 /** The label Attention will show for a failure with this error text. Use this
@@ -54,6 +63,9 @@ export function remedyLabelFor(error: string | null | undefined): string {
 }
 
 export function remedyForFailure(error: string | null | undefined): FailureRemedy {
+  // A queue state first: its older wordings name things ("Close one you are
+  // not using, then try again") that read like a remedy and are not one.
+  if (isQueuedNotFailed(error)) return FAILURE_REMEDY.WAIT;
   const text = (error ?? "").toLowerCase();
   if (text.includes(FAILURE_PHRASE.NO_RUNNING_AGENT)) return FAILURE_REMEDY.START_SESSION;
   if (text.includes(FAILURE_PHRASE.AGENT_NOT_INSTALLED)) return FAILURE_REMEDY.SWITCH_AGENT;

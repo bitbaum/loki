@@ -9,6 +9,7 @@ import { and, desc, eq, asc, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { chatImageKey, chatPrefix, placeNew } from "@/lib/media/objects";
 import { forgetMedia, mediaBucket } from "@/lib/media/r2";
+import { withoutProbeConversations } from "@/lib/loki/probe-conversations";
 import { conversationImages } from "@/db/schema/conversation-images";
 import {
   conversations,
@@ -45,6 +46,7 @@ export type ConversationLastMessage = {
   lastKind: string | null;
   lastAt: Date | null;
   lastOk: boolean | null;
+  lastStatus?: string | null;
   lastOutcome: string | null;
   lastNeedsProject: boolean | null;
 };
@@ -86,6 +88,8 @@ export async function listConversations(
       // you today?" was answered "Not in your data." (live, 2026-10-17).
       lastAt: sql<Date | null>`${last("m.created_at")}`.mapWith(conversations.updatedAt),
       lastOk: sql<boolean | null>`${last("(m.meta->>'ok')::boolean")}`,
+      // The status model's code when the work waits for Loki (meta.status).
+      lastStatus: sql<string | null>`${last("m.meta->>'status'")}`,
       lastOutcome: sql<string | null>`${last("m.meta->>'outcome'")}`,
       lastNeedsProject: sql<boolean | null>`${last("(m.meta->>'needsProject')::boolean")}`,
     })
@@ -103,10 +107,14 @@ export async function listConversations(
     )
     .orderBy(desc(conversations.updatedAt));
 
+  // The loop check's own threads are the owner's rows but not the owner's
+  // work: dropped here, so the rail, Recent and Loki's recap all agree
+  // (lib/loki/probe-conversations).
+  const own = withoutProbeConversations(rows);
   const filter = opts.projectKeys?.filter(Boolean) ?? [];
-  if (filter.length === 0) return rows;
+  if (filter.length === 0) return own;
   const wanted = new Set(filter);
-  return rows.filter((r) => r.projectKeys.some((k) => wanted.has(k)));
+  return own.filter((r) => r.projectKeys.some((k) => wanted.has(k)));
 }
 
 /** Create a new conversation. Title is required; projectKeys defaults to [].

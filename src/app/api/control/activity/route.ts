@@ -7,13 +7,15 @@
  * control drawer. Read-only; scoped to the session user.
  */
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUserId } from "@/lib/session";
+import { getApiUserId } from "@/lib/session";
 import { getProjectActivity } from "@/db/queries/activity";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const userId = await getSessionUserId();
+  // A person's browser session or their agent token: an agent that starts
+  // work could not read what the fleet was doing.
+  const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const params = new URL(req.url).searchParams;

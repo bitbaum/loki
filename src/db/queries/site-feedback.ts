@@ -12,7 +12,7 @@ import {
   type NewSiteFeedback,
 } from "@/db/schema";
 import { FEEDBACK_STATUS, type FeedbackStatus } from "@/lib/constants/statuses";
-import { isStale, STALE_DAYS } from "@/lib/feedback/waiting";
+import { isReportToRead, isStale, waitingCounts } from "@/lib/feedback/waiting";
 import { isNearDuplicate } from "@/lib/feedback/ingest-kind";
 import { getProjectAccess } from "@/db/queries/project-access";
 import { placeScreenshots, screenshotDataUrls } from "@/lib/feedback/screenshots";
@@ -488,85 +488,116 @@ export type WaitingReport = {
  * every row to its project and that stays the only source of truth.
  */
 export async function listFeedbackSummary(userId: string): Promise<ProjectFeedbackSummary[]> {
-  // OPEN rows (new + dispatched), split into both counts in one pass. NEW-only
-  // here made the Control strip's project chip vanish the moment "Implement"
-  // flipped its last NEW row to dispatched — exactly while the operator was
-  // watching the fix run it promised to show.
-  const rows = await db
-    .select({
-      projectId: siteFeedback.projectId,
-      projectName: entities.name,
-      // Waiting = new, filed by a person (not an AI review), and fresh: the one
-      // rule in lib/feedback/waiting.ts, said in SQL.
-      newCount: sql<number>`count(*) filter (where ${siteFeedback.status} = ${FEEDBACK_STATUS.NEW} and (${siteFeedback.source} is null or ${siteFeedback.source} in ('visitor','client','member')) and ${siteFeedback.createdAt} > now() - interval '${sql.raw(String(STALE_DAYS))} days')::int`,
-      staleCount: sql<number>`count(*) filter (where ${siteFeedback.status} = ${FEEDBACK_STATUS.NEW} and (${siteFeedback.source} is null or ${siteFeedback.source} in ('visitor','client','member')) and ${siteFeedback.createdAt} <= now() - interval '${sql.raw(String(STALE_DAYS))} days')::int`,
-      openCount: count(siteFeedback.id),
-      latestAt: max(siteFeedback.createdAt),
-    })
-    .from(siteFeedback)
-    .innerJoin(entities, eq(siteFeedback.projectId, entities.id))
-    .where(
-      and(
-        sql`(${siteFeedback.userId} = ${userId} OR EXISTS (
-          SELECT 1 FROM ${projectMemberships}
-          WHERE ${projectMemberships.projectId} = ${siteFeedback.projectId}
-            AND ${projectMemberships.userId} = ${userId}
-            AND ${projectMemberships.role} = 'editor'
-        ))`,
-        inArray(siteFeedback.status, [FEEDBACK_STATUS.NEW, FEEDBACK_STATUS.DISPATCHED]),
-      ),
-    )
-    .groupBy(siteFeedback.projectId, entities.name)
-    .orderBy(desc(count(siteFeedback.id)), desc(sql`max(${siteFeedback.createdAt})`));
-  return rows.map((r) => ({
-    projectId: r.projectId,
-    projectName: r.projectName,
-    newCount: Number(r.newCount),
-    openCount: Number(r.openCount),
-    staleCount: Number(r.staleCount),
-    latestAt: (r.latestAt ?? new Date()).toISOString(),
-  }));
+  // OPEN rows (new + dispatched) for presence. NEW-only here made the Control
+  // strip's project chip vanish the moment "Implement" flipped its last NEW
+  // row to dispatched — exactly while the operator was watching the fix run
+  // it promised to show.
+  const [rows, waiting] = await Promise.all([
+    db
+      .select({
+        projectId: siteFeedback.projectId,
+        projectName: entities.name,
+        openCount: count(siteFeedback.id),
+        latestAt: max(siteFeedback.createdAt),
+      })
+      .from(siteFeedback)
+      .innerJoin(entities, eq(siteFeedback.projectId, entities.id))
+      .where(
+        and(
+          canReadFeedbackSql(userId),
+          inArray(siteFeedback.status, [FEEDBACK_STATUS.NEW, FEEDBACK_STATUS.DISPATCHED]),
+        ),
+      )
+      .groupBy(siteFeedback.projectId, entities.name)
+      .orderBy(desc(count(siteFeedback.id)), desc(sql`max(${siteFeedback.createdAt})`)),
+    // Waiting = new, filed by a person, with words, fresh: counted by the one
+    // rule in lib/feedback/waiting.ts, over the same rows the Home list reads.
+    // The count used to be its own SQL filter, which is how "5 to read" stood
+    // over a list of three.
+    waitingCandidates(userId),
+  ]);
+  const byProject = new Map<string, typeof waiting>();
+  for (const w of waiting) {
+    const list = byProject.get(w.projectId);
+    if (list) list.push(w);
+    else byProject.set(w.projectId, [w]);
+  }
+  const now = Date.now();
+  return rows.map((r) => {
+    const counts = waitingCounts(byProject.get(r.projectId) ?? [], now);
+    return {
+      projectId: r.projectId,
+      projectName: r.projectName,
+      newCount: counts.fresh,
+      openCount: Number(r.openCount),
+      staleCount: counts.stale,
+      latestAt: (r.latestAt ?? new Date()).toISOString(),
+    };
+  });
 }
 
+/** The reports this person may read: their own projects' and those they edit. */
+const canReadFeedbackSql = (userId: string) => sql`(${siteFeedback.userId} = ${userId} OR EXISTS (
+  SELECT 1 FROM ${projectMemberships}
+  WHERE ${projectMemberships.projectId} = ${siteFeedback.projectId}
+    AND ${projectMemberships.userId} = ${userId}
+    AND ${projectMemberships.role} = 'editor'
+))`;
+
+/** How much of a report's text the waiting rule and the Home row need. */
+const WAITING_TEXT_MAX = 400;
+/** A ceiling on one read. Newest first, so what is cut off is the oldest of
+ *  the stale rows, which are offered for archive and never counted. */
+const WAITING_SCAN_MAX = 2000;
+
 /**
- * The reports waiting for the owner, one row each, fresh first — the Home
- * list. Same rule and same access as the summary (waiting.ts).
+ * Every NEW report filed by a person on a project this user may read, newest
+ * first, with what `isReportToRead` looks at. The count and the list are both
+ * made from this, then filtered by that one rule. The text is cut in SQL: a
+ * report can be pages long and only its start is shown.
  */
-export async function listWaitingReports(userId: string, limit = 40): Promise<WaitingReport[]> {
-  const rows = await db
+async function waitingCandidates(userId: string) {
+  return db
     .select({
       id: siteFeedback.id,
       projectId: siteFeedback.projectId,
       projectName: entities.name,
-      text: siteFeedback.suggestion,
+      text: sql<string>`left(${siteFeedback.suggestion}, ${sql.raw(String(WAITING_TEXT_MAX + 1))})`,
       page: siteFeedback.page,
       source: siteFeedback.source,
       createdAt: siteFeedback.createdAt,
       people: siteFeedback.duplicateCount,
+      userAgent: siteFeedback.userAgent,
+      reporterUserId: siteFeedback.reporterUserId,
+      ownerUserId: siteFeedback.userId,
       read: siteFeedback.read,
     })
     .from(siteFeedback)
     .innerJoin(entities, eq(siteFeedback.projectId, entities.id))
     .where(
       and(
-        sql`(${siteFeedback.userId} = ${userId} OR EXISTS (
-          SELECT 1 FROM ${projectMemberships}
-          WHERE ${projectMemberships.projectId} = ${siteFeedback.projectId}
-            AND ${projectMemberships.userId} = ${userId}
-            AND ${projectMemberships.role} = 'editor'
-        ))`,
+        canReadFeedbackSql(userId),
         eq(siteFeedback.status, FEEDBACK_STATUS.NEW),
         sql`(${siteFeedback.source} is null or ${siteFeedback.source} in ('visitor','client','member'))`,
       ),
     )
     .orderBy(desc(siteFeedback.createdAt))
-    .limit(limit);
+    .limit(WAITING_SCAN_MAX);
+}
+
+/**
+ * The reports waiting for the owner, one row each, fresh first — the Home
+ * list. Same rows, same rule and same access as the summary's count
+ * (waitingCandidates, lib/feedback/waiting.ts).
+ */
+export async function listWaitingReports(userId: string, limit = 40): Promise<WaitingReport[]> {
+  const rows = (await waitingCandidates(userId)).filter(isReportToRead).slice(0, limit);
   const now = Date.now();
   return rows.map((r) => ({
     id: r.id,
     projectId: r.projectId,
     projectName: r.projectName,
-    text: r.text.length > 400 ? `${r.text.slice(0, 400)}…` : r.text,
+    text: r.text.length > WAITING_TEXT_MAX ? `${r.text.slice(0, WAITING_TEXT_MAX)}…` : r.text,
     page: r.page,
     source: r.source,
     createdAt: r.createdAt.toISOString(),

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Check, Loader2 } from "lucide-react";
 import { patchJson, postJson, throwApiError } from "@/lib/api/fetch";
 import { FEEDBACK_STATUS } from "@/lib/constants/statuses";
-import { ageWords, STALE_DAYS } from "@/lib/feedback/waiting";
+import { ageWords, reportWords, STALE_DAYS } from "@/lib/feedback/waiting";
 import { projectTitle } from "@/lib/project-display";
 import type { WaitingReport } from "@/db/queries/site-feedback";
 
@@ -67,10 +67,9 @@ export function WaitingReports({
           {stale.map((r) => (
             <div key={r.id} className="ui-inbox-row px-4">
               <div className="ui-inbox-row-main">
-                <span className="ui-inbox-row-title">
-                  {projectTitle({ name: r.projectName })} · {ageWords(r.createdAt)}
-                </span>
-                <span className="text-xs text-text-tertiary">{r.text.slice(0, 120)}</span>
+                <p className="ui-inbox-row-title">{projectTitle({ name: r.projectName })}</p>
+                <p className="ui-inbox-row-meta">{ageWords(r.createdAt)}</p>
+                <p className="ui-inbox-row-quote ui-inbox-row-quote-old">{r.text}</p>
               </div>
               <button
                 type="button"
@@ -105,24 +104,31 @@ function Row({
 }) {
   const large = r.size === "large";
   const editHref = `/feedback?project=${encodeURIComponent(r.projectName)}&focus=${r.id}&edit=1`;
+  const words = reportWords(r);
+  const meta = [
+    ageWords(r.createdAt),
+    r.source === "client" ? "from your client" : null,
+    r.people > 1 ? `${r.people} people` : null,
+    r.size ? (large ? "Large: needs a quote" : `Loki: ${r.size}`) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div className="ui-inbox-row px-4" data-feedback-id={r.id}>
+      {/* Four lines, each its own block: which site, when and from whom, the
+          visitor's own words, then Loki's reading of them. They were inline
+          spans, so the row read "Heidi reportThe button…", and the reading
+          stood in place of the words (owner's QA, 2026-12-05). */}
       <div className="ui-inbox-row-main">
-        <span className="ui-inbox-row-title">
-          {projectTitle({ name: r.projectName })}
-          <span className="ml-2 text-xs text-text-tertiary">
-            {ageWords(r.createdAt)}
-            {r.source === "client" ? " · client" : ""}
-            {r.people > 1 ? ` · ${r.people} people` : ""}
-            {r.size ? ` · ${large ? "Large: needs a quote" : `Loki: ${r.size}`}` : ""}
-          </span>
-        </span>
-        <span className="text-sm text-text-secondary">{r.meaning ?? r.text.slice(0, 160)}</span>
-        {r.risk && <span className="text-xs text-text-tertiary">{r.risk}</span>}
+        <p className="ui-inbox-row-title">{projectTitle({ name: r.projectName })}</p>
+        <p className="ui-inbox-row-meta">{meta}</p>
+        <blockquote className="ui-inbox-row-quote">{words.text}</blockquote>
+        {words.reading && <p className="ui-inbox-row-detail">Loki reads it as: {words.reading}</p>}
+        {r.risk && <p className="ui-inbox-row-detail">{r.risk}</p>}
         {said && (
-          <span className="text-xs text-text-secondary" role="status">
+          <p className="ui-inbox-row-ok" role="status">
             {said}
-          </span>
+          </p>
         )}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1">

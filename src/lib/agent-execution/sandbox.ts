@@ -8,7 +8,11 @@
  * may use hosted execution. This class is the substrate those gates can safely
  * point at.
  */
-import { spawn, type IPty } from "node-pty";
+// node-pty is loaded when a terminal is opened, not when this file is
+// imported. Its native binary is built where `pnpm install` ran, and a lane's
+// sandbox with an older glibc cannot load it — which used to fail every test
+// that merely imported the runner's modules, though it opened no terminal.
+import type { IPty } from "node-pty";
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -326,6 +330,7 @@ export class SandboxExecutor extends PtyExecutor<SandboxMeta> {
         ? `${sandboxContainerName(spec.id)}-${randomBytes(3).toString("hex")}`
         : sandboxContainerName(spec.id);
     const args = buildDockerRunArgs(spec, this.config, containerName);
+    const { spawn } = await import("node-pty");
     const pty = spawn(this.config.runtime, args, {
       name: "xterm-color",
       cwd: this.config.workspaceRoot,

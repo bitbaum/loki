@@ -6,6 +6,7 @@
  * file we read.
  */
 
+import { geminiSteering } from "./session-steering";
 import path from "path";
 import { existsSync } from "fs";
 import { HOME } from "@/lib/constants";
@@ -20,6 +21,7 @@ export const geminiAdapter: AgentAdapter = {
   defaultModel: "auto",
   modelSuggestions: ["auto", "pro", "flash", "flash-lite"],
   switchable: true,
+  steering: geminiSteering,
   quitCommand: "q",
   capabilities: {
     tabSwitching: true,
@@ -47,12 +49,17 @@ export const geminiAdapter: AgentAdapter = {
     return null;
   },
 
-  buildLaunchCommand({ dir, model }: AgentRuntimeConfig): string {
+  buildLaunchCommand({ dir, model, sessionId }: AgentRuntimeConfig): string {
     // Implement is unattended, like cursor --trust --yolo: without auto-approve
     // Gemini 0.65 stops at "Allow execution of [Shell]?" while the run reads
     // Working (Substrata, 2026-10-21). --approval-mode=yolo is 0.65's flag.
     const m = (model ?? "").trim();
     const modelFlag = m ? ` -m ${shellEscape(m)}` : "";
-    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && gemini --skip-trust --approval-mode=yolo${modelFlag}`;
+    // A restart continues the conversation by id (`gemini --resume <uuid>`).
+    // It used to come back as a fresh session with the conversation gone.
+    // A conversation that is no longer there: the plain launch runs instead.
+    const base = `gemini --skip-trust --approval-mode=yolo${modelFlag}`;
+    const run = sessionId ? `${base} --resume ${shellEscape(sessionId)} || ${base}` : base;
+    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${run}`;
   },
 };

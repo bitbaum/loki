@@ -157,6 +157,65 @@ export function ensureWorktreeWorkspace(tab: string, primaryDir: string, runId: 
   }
 }
 
+/** The newest worktree folder of a tab that is still on disk, or null. */
+export function newestWorktreeOf(tab: string): string | null {
+  const tabRoot = path.join(WORKTREES_ROOT, sanitize(tab));
+  let best: { dir: string; mtime: number } | null = null;
+  try {
+    for (const name of fs.readdirSync(tabRoot)) {
+      const dir = path.join(tabRoot, name);
+      const st = fs.statSync(dir);
+      if (st.isDirectory() && (!best || st.mtimeMs > best.mtime)) best = { dir, mtime: st.mtimeMs };
+    }
+  } catch {
+    return null;
+  }
+  return best?.dir ?? null;
+}
+
+/**
+ * The worktree an ENDED session ran in, for resuming it in place.
+ *
+ * Never creates a new line of work: the existing worktree is returned as it
+ * is, or, when only the folder was swept (a clean worktree is removed when its
+ * tab closes), it is put back on the run's own branch — the commits are still
+ * there. Null when neither the folder nor the branch exists: there is nothing
+ * to resume, and the caller says "session ended" instead of quietly starting
+ * a second copy on a fresh branch.
+ */
+export function existingWorktreeWorkspace(
+  tab: string,
+  primaryDir: string,
+  runId: string,
+): string | null {
+  try {
+    if (!runId || !primaryDir || !fs.existsSync(primaryDir) || !isGitRepo(primaryDir)) return null;
+    const wtDir = worktreePath(tab, runId);
+    if (fs.existsSync(path.join(wtDir, ".git"))) {
+      linkArtifacts(primaryDir, wtDir);
+      return wtDir;
+    }
+    const branch = worktreeBranch(runId);
+    try {
+      git(primaryDir, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]);
+    } catch {
+      return null;
+    }
+    fs.mkdirSync(path.dirname(wtDir), { recursive: true });
+    git(primaryDir, ["worktree", "prune"]);
+    // No -B: the branch is checked out where it stands.
+    git(primaryDir, ["worktree", "add", wtDir, branch], 120_000);
+    linkArtifacts(primaryDir, wtDir);
+    console.log(`[worktree] ${tab}: resumed in ${wtDir} (branch ${branch})`);
+    return wtDir;
+  } catch (e) {
+    console.warn(
+      `[worktree] ${tab}: nothing to resume: ${e instanceof Error ? e.message : String(e)}`,
+    );
+    return null;
+  }
+}
+
 /**
  * Where a lane's own branch starts: the tip of the remote default branch
  * ("origin/main"), or HEAD when the checkout has no such ref.
@@ -205,26 +264,57 @@ export function primaryCheckoutOf(dir: string): string | null {
   }
 }
 
+/** The folder's changed and new paths (`git status --porcelain`), without the
+ *  artifact symlinks WE created (node_modules, .env*): they are recreatable,
+ *  not work — and in repos that don't gitignore them they show as untracked,
+ *  which would block cleanup forever. */
+function uncommittedLines(wtDir: string): string[] {
+  return git(wtDir, ["status", "--porcelain"])
+    .split("\n")
+    .filter((line) => {
+      if (!line) return false;
+      const p = line.slice(3).replace(/\/$/, "");
+      if (!line.startsWith("??") || !LINKED_ARTIFACTS.includes(p)) return true;
+      try {
+        return !fs.lstatSync(path.join(wtDir, p)).isSymbolicLink();
+      } catch {
+        return true;
+      }
+    });
+}
+
+/** A session's own work folder: one Loki made for it under the worktrees
+ *  root. A shared checkout is not: what lies in it is not one session's. */
+export function isSessionWorktree(dir: string, root: string = WORKTREES_ROOT): boolean {
+  const rel = path.relative(root, dir);
+  return Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+/**
+ * The work a folder holds that exists nowhere else: paths not committed, and
+ * commits no remote has. Null when git cannot say (not a repository, or the
+ * folder is gone); a caller that guards work treats that as "cannot tell".
+ * A repository with no remote at all has nowhere to push, so its commits are
+ * not "unpushed" (a preview folder is that by design).
+ */
+export function worktreeWork(dir: string): { uncommitted: number; unpushed: number } | null {
+  try {
+    const uncommitted = uncommittedLines(dir).length;
+    const hasRemote = git(dir, ["remote"]).length > 0;
+    const unpushed = hasRemote
+      ? Number(git(dir, ["rev-list", "--count", "HEAD", "--not", "--remotes"]))
+      : 0;
+    return { uncommitted, unpushed: Number.isFinite(unpushed) ? unpushed : 0 };
+  } catch {
+    return null;
+  }
+}
+
 /** True when the worktree has no uncommitted changes and no commits that exist
  *  only locally (unpushed and unmerged into any other ref). */
 function isWorktreeClean(wtDir: string): boolean {
   try {
-    // Disregard the artifact symlinks WE created (node_modules, .env*): they
-    // are recreatable, not work — and in repos that don't gitignore them they
-    // show as untracked, which would block cleanup forever.
-    const status = git(wtDir, ["status", "--porcelain"])
-      .split("\n")
-      .filter((line) => {
-        if (!line) return false;
-        const p = line.slice(3).replace(/\/$/, "");
-        if (!line.startsWith("??") || !LINKED_ARTIFACTS.includes(p)) return true;
-        try {
-          return !fs.lstatSync(path.join(wtDir, p)).isSymbolicLink();
-        } catch {
-          return true;
-        }
-      });
-    if (status.length > 0) return false;
+    if (uncommittedLines(wtDir).length > 0) return false;
     // Commits reachable from HEAD but from no OTHER ref = work that would be
     // lost on removal. NB: `--not --all` is a trap here — --all includes the
     // worktree's own branch, so the count would always be 0. Exclude only the
@@ -325,4 +415,24 @@ export function worktreePromptNote(runId: string): string {
     `(a draft only where the task asks for one). Never push to main and never ` +
     `merge it yourself. Do not switch branches or cd to the primary checkout.`
   );
+}
+
+/** The repository's standing rules for lanes, kept in the repository. */
+export const LANE_RULES_FILE = ".loki/lane-rules.md";
+
+/**
+ * One line that points a new lane at the repository's own rules file, when
+ * the repository has one. The rules (the heavy-step lock, memory, merge not
+ * rebase, no force and no `--no-verify`) used to be pasted into every task
+ * prompt by whoever dispatched it — a screen of housekeeping above the
+ * request, different each time. Now they live in one file, and a prompt
+ * carries the task.
+ */
+export function laneRulesNote(dir: string): string | null {
+  try {
+    if (!fs.statSync(path.join(dir, LANE_RULES_FILE)).isFile()) return null;
+  } catch {
+    return null;
+  }
+  return `Standing rules for this repository are in ${LANE_RULES_FILE}. Read that file before your first command and follow it; they are not repeated here.`;
 }

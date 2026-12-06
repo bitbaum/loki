@@ -157,6 +157,8 @@ export async function executeInject(
           agent: payload.adapter ?? DEFAULT_ADAPTER_ID,
           prompt: plan?.prompt ?? payload.prompt,
           model: payload.model,
+          ...(payload.name ? { name: payload.name } : {}),
+          ...(payload.applyModel ? { applyModel: true } : {}),
           promptKey: payload.promptKey,
           promptLabel: payload.promptLabel,
           projectKey: payload.projectKey,

@@ -1,0 +1,370 @@
+/**
+ * The session index: every agent session of one account, on every machine,
+ * as one list. Pure — session-index-load.ts reads the database.
+ *
+ * Three sources, merged:
+ *  1. the runner heartbeats (`runtime_snapshots.openTabs` + `panes`): the
+ *     PTYs that exist right now, on the cloud builder and on a computer;
+ *  2. runs that have a lane of their own (`payload.sessionTab`): a lane whose
+ *     PTY has gone is still listed, because its work folder can be resumed;
+ *  3. hook rows (`agent_sessions`): CLI sessions the person started on their
+ *     own computer, which Loki sees but does not own.
+ *
+ * "Live" means one thing here: a fresh heartbeat lists the PTY. The session
+ * list, the fleet status and the Terminal's tabs all read this, so a lane can
+ * no longer be "online: false" in one answer and open in another.
+ */
+import { isHeartbeatFresh } from "@/lib/builder-presence";
+import {
+  sessionStateOf,
+  type SessionLiveness,
+  type SessionState,
+  type SessionWaitingReason,
+} from "@/lib/execution-status";
+import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
+import { isPersonTab } from "@/lib/home-terminal";
+import type { PaneRecord } from "@/db/schema/runtime-snapshots";
+import { isSessionKeepReason, type SessionKeepReason } from "@/lib/session-keep";
+
+export type SessionOrigin = "loki_pty" | "hook_reported";
+
+export type SessionRecord = {
+  /** Stable: "<machine>:<tab>" for a Loki PTY or lane, "hook:<sessionId>". */
+  id: string;
+  tab: string | null;
+  projectKey: string;
+  machine: string;
+  folder: string | null;
+  provider: string | null;
+  origin: SessionOrigin;
+  liveness: SessionLiveness;
+  state: SessionState;
+  waitingReason: SessionWaitingReason;
+  /** What the session is for, in the person's words when known. */
+  title: string | null;
+  model: string | null;
+  runId: string | null;
+  /** The CLI's own conversation id, when known. */
+  sessionId: string | null;
+  lastActivityAt: string | null;
+  /** When the screen last printed (live sessions on a session-aware runner). */
+  lastOutputAt: string | null;
+  /** Processes the session started that still run; null when unknown. */
+  children: number | null;
+  /** Holding the builder's heavy-step lock since (ISO), or null. */
+  heavyLockSince: string | null;
+  /** Waiting its turn for that lock since (ISO), or null. */
+  heavyLockWaitSince: string | null;
+  /** Why Loki did not close it when it meant to (lib/session-keep), or null. */
+  keptOpen: SessionKeepReason | null;
+};
+
+export type IndexSnapshot = {
+  channel: string;
+  observedAt: Date | null;
+  openTabs: readonly string[] | null;
+  panes: readonly PaneRecord[] | null;
+};
+
+export type IndexRun = {
+  id: string;
+  projectKey: string;
+  adapter: string | null;
+  startedAt: Date;
+  finishedAt: Date | null;
+  outcome: string | null;
+  /** payload.sessionTab — the run's own lane, when it has one. */
+  sessionTab: string | null;
+  /** The builder it was sent to, when recorded. */
+  channel: string | null;
+  model: string | null;
+  title: string | null;
+  error: string | null;
+  delivered: boolean;
+  folder: string | null;
+  lastProgressAt: Date | null;
+};
+
+export type IndexHookSession = {
+  sessionId: string;
+  projectKey: string;
+  cwd: string;
+  agent: string;
+  startedAt: Date;
+  endedAt: Date | null;
+  updatedAt: Date;
+};
+
+/** A lane whose PTY is gone can be resumed for this long after it ended. */
+export const RESUMABLE_FOR_MS = 14 * 24 * 60 * 60 * 1000;
+/** CLIs whose conversation can be continued in place (lib/agents/session-steering). */
+const RESUMABLE_PROVIDERS = new Set(["claude", "codex", "gemini"]);
+
+const lower = (s: string) => s.toLowerCase();
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+const latest = (...dates: Array<string | null>) =>
+  dates
+    .filter((d): d is string => Boolean(d))
+    .sort()
+    .pop() ?? null;
+
+export function sessionIdOf(machine: string, tab: string): string {
+  return `${machine}:${tab}`;
+}
+
+/** The run a tab's session belongs to: its own lane's run, or — for the
+ *  project's shared tab — the project's newest run without a lane. */
+function runForTab(tab: string, runs: readonly IndexRun[]): IndexRun | null {
+  const own = runs.find((r) => r.sessionTab && lower(r.sessionTab) === lower(tab));
+  if (own) return own;
+  if (isDerivedRunTab(tab)) return null;
+  return (
+    runs
+      .filter((r) => !r.sessionTab && lower(r.projectKey) === lower(tab))
+      .sort(
+        (a, b) =>
+          Number(a.finishedAt !== null) - Number(b.finishedAt !== null) ||
+          b.startedAt.getTime() - a.startedAt.getTime(),
+      )[0] ?? null
+  );
+}
+
+export function buildSessionIndex(input: {
+  snapshots: readonly IndexSnapshot[];
+  runs: readonly IndexRun[];
+  hookSessions?: readonly IndexHookSession[];
+  now?: number;
+}): SessionRecord[] {
+  const now = input.now ?? Date.now();
+  const out: SessionRecord[] = [];
+  const liveKeys = new Set<string>();
+  const liveFolders = new Set<string>();
+  const freshMachines = new Set<string>();
+
+  for (const snap of input.snapshots) {
+    if (!isHeartbeatFresh(snap.observedAt, now)) continue;
+    freshMachines.add(snap.channel);
+    for (const tab of snap.openTabs ?? []) {
+      if (isPersonTab(tab)) continue;
+      const pane = (snap.panes ?? []).find((p) => lower(p.tab) === lower(tab) && p.paneIndex === 0);
+      const run = runForTab(tab, input.runs);
+      const waiting = (pane?.waiting ?? null) as SessionWaitingReason;
+      const { state, waitingReason } = sessionStateOf({
+        live: true,
+        waitingReason: waiting,
+        // At the heavy-step lock (waiting its turn, or running under it) is
+        // at work, however quiet the screen is.
+        turnInProgress: Boolean(pane?.children || pane?.heavyLockSince || pane?.heavyLockWaitSince),
+        run: run
+          ? {
+              finished: run.finishedAt !== null,
+              outcome: run.outcome,
+              delivered: run.delivered,
+              error: run.error,
+            }
+          : null,
+      });
+      liveKeys.add(lower(tab));
+      if (pane?.cwd) liveFolders.add(pane.cwd);
+      out.push({
+        id: sessionIdOf(snap.channel, tab),
+        tab,
+        projectKey: baseProjectKey(tab),
+        machine: snap.channel,
+        folder: pane?.cwd ?? run?.folder ?? null,
+        provider: pane?.agentCli ?? run?.adapter ?? null,
+        origin: "loki_pty",
+        liveness: "live_pty",
+        state,
+        waitingReason,
+        // The run holds the title a person may have renamed; the pane holds
+        // what the CLI was started with.
+        title: run?.title ?? pane?.label ?? null,
+        model: pane?.model ?? run?.model ?? null,
+        runId: run?.id ?? null,
+        sessionId: pane?.sessionId ?? null,
+        lastActivityAt: latest(
+          pane?.lastOutputAt ?? null,
+          iso(run?.lastProgressAt),
+          iso(run?.startedAt),
+        ),
+        lastOutputAt: pane?.lastOutputAt ?? null,
+        children: pane?.children ?? null,
+        heavyLockSince: pane?.heavyLockSince ?? null,
+        heavyLockWaitSince: pane?.heavyLockWaitSince ?? null,
+        keptOpen: isSessionKeepReason(pane?.keptOpen) ? pane.keptOpen : null,
+      });
+    }
+  }
+
+  // Lanes whose PTY is not in a fresh heartbeat: ended, and resumable while
+  // their work folder plausibly exists. The runner has the last word — a
+  // resume into a folder that is gone answers `session-ended`.
+  for (const run of input.runs) {
+    if (!run.sessionTab || liveKeys.has(lower(run.sessionTab))) continue;
+    const machine = run.channel ?? "cloud";
+    const ended = run.finishedAt ?? run.lastProgressAt ?? run.startedAt;
+    const resumable =
+      RESUMABLE_PROVIDERS.has(run.adapter ?? "") && now - ended.getTime() < RESUMABLE_FOR_MS;
+    const { state } = sessionStateOf({
+      live: false,
+      run: {
+        finished: run.finishedAt !== null,
+        outcome: run.outcome,
+        delivered: run.delivered,
+        error: run.error,
+      },
+    });
+    out.push({
+      id: sessionIdOf(machine, run.sessionTab),
+      tab: run.sessionTab,
+      projectKey: run.projectKey,
+      machine,
+      folder: run.folder,
+      provider: run.adapter,
+      origin: "loki_pty",
+      liveness: resumable ? "ended_resumable" : "ended",
+      state,
+      waitingReason: null,
+      title: run.title,
+      model: run.model,
+      runId: run.id,
+      sessionId: null,
+      lastActivityAt: iso(ended),
+      lastOutputAt: null,
+      children: null,
+      heavyLockSince: null,
+      heavyLockWaitSince: null,
+      keptOpen: null,
+    });
+  }
+
+  // CLI sessions the person runs themselves, reported by the CLI's hooks.
+  // One that sits in a live Loki PTY's folder is that PTY, not a second row.
+  for (const hook of input.hookSessions ?? []) {
+    if (liveFolders.has(hook.cwd)) continue;
+    const open = hook.endedAt === null;
+    out.push({
+      id: `hook:${hook.sessionId}`,
+      tab: null,
+      projectKey: hook.projectKey,
+      machine: "local",
+      folder: hook.cwd,
+      provider: hook.agent,
+      origin: "hook_reported",
+      liveness: "ended_resumable",
+      state: open ? "working" : "idle",
+      waitingReason: null,
+      title: null,
+      model: null,
+      runId: null,
+      sessionId: hook.sessionId,
+      lastActivityAt: iso(hook.updatedAt),
+      lastOutputAt: null,
+      children: null,
+      heavyLockSince: null,
+      heavyLockWaitSince: null,
+      keptOpen: null,
+    });
+  }
+
+  return orderSessionIndex(out);
+}
+
+const STATE_ORDER: Record<SessionState, number> = {
+  waiting: 0,
+  working: 1,
+  failed: 2,
+  queued: 3,
+  idle: 4,
+  done: 5,
+};
+
+/** What needs the person first, then what is live, then newest. */
+export function orderSessionIndex(rows: readonly SessionRecord[]): SessionRecord[] {
+  return [...rows].sort(
+    (a, b) =>
+      Number(b.liveness === "live_pty") - Number(a.liveness === "live_pty") ||
+      STATE_ORDER[a.state] - STATE_ORDER[b.state] ||
+      (b.lastActivityAt ?? "").localeCompare(a.lastActivityAt ?? "") ||
+      a.id.localeCompare(b.id),
+  );
+}
+
+export type SessionIndexFilter = {
+  machine?: string | null;
+  provider?: string | null;
+  state?: string | null;
+  project?: string | null;
+  live?: boolean;
+};
+
+export function filterSessionIndex(
+  rows: readonly SessionRecord[],
+  f: SessionIndexFilter,
+): SessionRecord[] {
+  return rows.filter(
+    (r) =>
+      (!f.machine || r.machine === f.machine) &&
+      (!f.provider || r.provider === f.provider) &&
+      (!f.state || r.state === f.state) &&
+      (!f.project || lower(r.projectKey) === lower(f.project)) &&
+      (!f.live || r.liveness === "live_pty"),
+  );
+}
+
+export const SESSION_INDEX_PAGE = 50;
+export const SESSION_INDEX_PAGE_MAX = 200;
+
+/** One page, with the cursor for the next. No cap on how far a caller reads. */
+export function pageSessionIndex(
+  rows: readonly SessionRecord[],
+  cursor: string | null | undefined,
+  limit = SESSION_INDEX_PAGE,
+): { sessions: SessionRecord[]; total: number; nextCursor: string | null } {
+  const size = Math.min(
+    Math.max(Math.floor(limit) || SESSION_INDEX_PAGE, 1),
+    SESSION_INDEX_PAGE_MAX,
+  );
+  const start = Math.max(0, Number.parseInt(cursor ?? "0", 10) || 0);
+  const sessions = rows.slice(start, start + size);
+  return {
+    sessions,
+    total: rows.length,
+    nextCursor: start + size < rows.length ? String(start + size) : null,
+  };
+}
+
+/** How many sessions are doing work now: the number the cap counts. Idle and
+ *  finished sessions hold a PTY but not a place. */
+export function workingSessionCount(rows: readonly SessionRecord[], machine: string): number {
+  return rows.filter(
+    (r) =>
+      r.machine === machine &&
+      r.liveness === "live_pty" &&
+      (r.state === "working" || r.state === "waiting"),
+  ).length;
+}
+
+/** The live session that has been idle longest: the one Loki parks itself
+ *  when the builder is full, instead of asking a person to close something. */
+export function longestIdleSession(
+  rows: readonly SessionRecord[],
+  machine: string,
+): SessionRecord | null {
+  return (
+    rows
+      .filter(
+        (r) =>
+          r.machine === machine &&
+          r.liveness === "live_pty" &&
+          r.origin === "loki_pty" &&
+          (r.state === "idle" || r.state === "done") &&
+          !r.heavyLockSince &&
+          !r.heavyLockWaitSince &&
+          !r.keptOpen &&
+          !r.children,
+      )
+      .sort((a, b) => (a.lastActivityAt ?? "").localeCompare(b.lastActivityAt ?? ""))[0] ?? null
+  );
+}

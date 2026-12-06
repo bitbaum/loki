@@ -186,6 +186,8 @@ export function LokiWorkspace({
     runnerConnected: builderPresence.runnerConnected,
     runtimeAvailable: builderPresence.runtimeAvailable,
     presence: builderPresence.builderPresence,
+    lokiStartsIt:
+      builderPresence.cloudBuilderAllowed === false && builderPresence.runnerConnected !== true,
   });
 
   useEffect(() => {

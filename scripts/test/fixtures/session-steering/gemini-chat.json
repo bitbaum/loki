@@ -1,0 +1,13 @@
+{
+  "sessionId": "0f3c2a10-1111-4222-8333-444455556666",
+  "projectHash": "abc",
+  "messages": [
+    { "type": "user", "timestamp": "2026-12-04T11:00:00.000Z", "content": "tidy the footer" },
+    {
+      "type": "gemini",
+      "timestamp": "2026-12-04T11:00:04.000Z",
+      "content": "Done: the footer has one row now.",
+      "toolCalls": [{ "name": "replace", "args": { "file_path": "src/footer.tsx" } }]
+    }
+  ]
+}

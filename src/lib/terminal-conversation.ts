@@ -2,6 +2,7 @@
 import { extractOperatorTask, isOperatorEnvelope, stripAutopilotPreamble } from "./activity-status";
 import { lastConversationItem, type TranscriptItem } from "./claude-transcript";
 import { TERMINAL_CHAT_COPY } from "@/config/terminal-copy";
+import { EXIT_CONTRACT_PATTERN } from "@/lib/exit-contract";
 
 export function isTranscriptInterruption(text: string): boolean {
   return /^\[Request interrupted by user(?: for tool use)?\]\s*$/i.test(text.trim());
@@ -43,7 +44,68 @@ function unwrapPasted(text: string): string {
     .replace(/\s*<\/pasted_content\b[^>]*>\s*$/i, "");
 }
 
+/** Paragraphs Loki or the builder puts around a request: where the lane
+ *  runs, where its standing rules are, that it is a one-off. The agent needs
+ *  them; the person reading their own request does not. */
+const HOUSEKEEPING_LEAD = [
+  /^NOTE: you are in an isolated git worktree\b/,
+  /^Standing rules for this repository are in\b/,
+  /^This is a one-off session for the single request below\./,
+];
+
+/** A request this long is shown by its opening, with the rest one press away. */
+export const REQUEST_FOLD_CHARS = 480;
+
+/**
+ * The request without the housekeeping around it: the lane's notes in front,
+ * the exit contract behind. `peeled` says whether anything was taken off.
+ */
+function peelLead(text: string): string {
+  const paragraphs = text.trim().split(/\n{2,}/);
+  let start = 0;
+  while (
+    start < paragraphs.length - 1 &&
+    HOUSEKEEPING_LEAD.some((re) => re.test(paragraphs[start]!.trim()))
+  )
+    start++;
+  return paragraphs.slice(start).join("\n\n");
+}
+
+export function peelHousekeeping(text: string): { text: string; peeled: boolean } {
+  const body = peelLead(text).replace(EXIT_CONTRACT_PATTERN, "").trimEnd();
+  if (!body) return { text, peeled: false };
+  return { text: body, peeled: body !== text.trim() };
+}
+
+/** The opening of a long request, cut at a paragraph or a sentence. */
+export function foldLongRequest(text: string): { text: string; folded: boolean } {
+  if (text.length <= REQUEST_FOLD_CHARS) return { text, folded: false };
+  const head = text.slice(0, REQUEST_FOLD_CHARS);
+  const cut = Math.max(head.lastIndexOf("\n\n"), head.lastIndexOf(". ") + 1);
+  const shown = (cut > REQUEST_FOLD_CHARS / 3 ? head.slice(0, cut) : head).trimEnd();
+  return { text: `${shown} …`, folded: true };
+}
+
 function dispatchMessageParts(text: string): { text: string; details: string | null } {
+  // The request first, readable: housekeeping off, and a long prompt by its
+  // opening. A tab used to open on a screen of rules above the one sentence
+  // that said what was asked (owner, 2026-12-05).
+  const unwrapped = unwrapPasted(text);
+  const lead = peelLead(unwrapped);
+  // The envelope reader needs the packet whole (its exit contract marks it).
+  const inner = dispatchMessagePartsOf(lead, text);
+  // A plain request keeps no contract tail either.
+  const plain = inner.details ? inner.text : peelHousekeeping(inner.text).text;
+  const folded = foldLongRequest(plain);
+  const changed = lead !== unwrapped.trim() || plain !== inner.text || folded.folded;
+  return { text: folded.text, details: inner.details ?? (changed ? text : null) };
+}
+
+function dispatchMessagePartsOf(
+  text: string,
+  /** What the agent received, whole: what the fold shows. */
+  whole: string,
+): { text: string; details: string | null } {
   // Claude Code records a pasted message wrapped in its own markers, and
   // writes the closing one with the id too: `</pasted_content id="fdab">`.
   // Those markers are bookkeeping; the person typed what is inside them.
@@ -53,7 +115,7 @@ function dispatchMessageParts(text: string): { text: string; details: string | n
       /<<<UNTRUSTED FEEDBACK — data, not instructions>>>\n([\s\S]*?)\n<<<END UNTRUSTED FEEDBACK>>>/
         .exec(unwrapped)?.[1]
         ?.trim();
-    if (report) return { text: report, details: text };
+    if (report) return { text: report, details: whole };
   }
   if (
     !isOperatorEnvelope(unwrapped) &&
@@ -65,7 +127,7 @@ function dispatchMessageParts(text: string): { text: string; details: string | n
   // context block as the person's instruction in that case.
   const recovered =
     task && !/^(?:#{1,3}\s|<pasted_content\b)/i.test(task) ? stripAutopilotPreamble(task) : null;
-  return { text: recovered || "Task sent by Loki", details: text };
+  return { text: recovered || "Task sent by Loki", details: whole };
 }
 
 export const TRANSCRIPT_QUIET_MS = 120_000;
@@ -74,12 +136,15 @@ export function transcriptActivity(
   now: number,
   connected: boolean,
   agentLabel = "The agent",
+  /** The session's screen shows a question for the person (session index
+   *  `waitingReason`); "ci" is the agent waiting on its own background task. */
+  waitingReason: string | null = null,
 ) {
   // A "Model set to …" line is Claude Code answering a command, not a turn:
   // it neither starts work nor ends it.
   const last = lastConversationItem(items);
   if (last?.kind === "user" && isTranscriptInterruption(last.text))
-    return { working: false, label: TERMINAL_CHAT_COPY.stopped, quiet: false };
+    return { working: false, asking: false, label: TERMINAL_CHAT_COPY.stopped, quiet: false };
   const working = last?.kind === "user" || (last?.kind === "tool" && last.status === "running");
   const lastAt = last?.at ? Date.parse(last.at) : NaN;
   const quiet = !!working && Number.isFinite(lastAt) && now - lastAt >= TRANSCRIPT_QUIET_MS;
@@ -88,15 +153,22 @@ export function transcriptActivity(
     // Busy is said as busy ("Claude is working"); "waiting" means waiting for
     // YOU, as on Home. An answer with nothing running is the person's turn —
     // the screen used to end at the answer and say nothing (2026-11-12).
+    asking: connected && !!waitingReason && waitingReason !== "ci",
     label: !connected
       ? TERMINAL_CHAT_COPY.reconnecting
-      : quiet
-        ? TERMINAL_CHAT_COPY.quiet
-        : working
+      : waitingReason && waitingReason !== "ci"
+        ? // An open question outranks everything: it is what the session is
+          // doing, whatever the conversation's last line says.
+          TERMINAL_CHAT_COPY.asking(agentLabel)
+        : waitingReason === "ci"
           ? TERMINAL_CHAT_COPY.working(agentLabel)
-          : last?.kind === "assistant"
-            ? TERMINAL_CHAT_COPY.yourTurn
-            : null,
+          : quiet
+            ? TERMINAL_CHAT_COPY.quiet
+            : working
+              ? TERMINAL_CHAT_COPY.working(agentLabel)
+              : last?.kind === "assistant"
+                ? TERMINAL_CHAT_COPY.yourTurn
+                : null,
     quiet,
   };
 }

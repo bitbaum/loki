@@ -20,7 +20,7 @@ export type RunStepSnapshot = {
 };
 
 const KIND_SUMMARY: Record<RunEventKind, string> = {
-  dispatched: "Queued for a runner",
+  dispatched: "Queued, starts by itself",
   claimed: "Runner claimed the job",
   launched: "Cold-starting agent session",
   submitted: "Prompt delivered to agent",

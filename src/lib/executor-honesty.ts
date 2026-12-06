@@ -1,4 +1,5 @@
 import { EXECUTOR_COPY } from "@/config/executor-copy";
+import { EXECUTION_STATUS } from "@/lib/execution-status";
 
 export type ExecutorHonestyKind =
   "queued" | "needs-builder" | "needs-github" | "needs-gateway" | "builder-starting";
@@ -32,6 +33,13 @@ export type ExecutorHonestyInput = {
    * contradiction and left the person guessing where their work would run.
    */
   presence?: { cloud: boolean; local: boolean } | null;
+  /**
+   * The account has no builder of its own (the cloud builder is private and
+   * no computer is connected): Loki starts its work. The chip then says so,
+   * in the status model's words — not "Needs runner", which told a new person
+   * to go and get something they cannot have.
+   */
+  lokiStartsIt?: boolean;
 };
 
 /** SSOT for short honesty chips on Control / Loki / Terminal actions. */
@@ -66,6 +74,13 @@ export function deriveExecutorHonestyLabel(
             ? EXECUTOR_COPY.builder.cloudOnline
             : namedOnline(input.presence),
       title: EXECUTOR_COPY.queuedWithBuilderOnlineLong,
+    };
+  }
+  if (input.lokiStartsIt) {
+    return {
+      kind: "queued",
+      label: EXECUTION_STATUS["queued-for-loki"].label,
+      title: EXECUTION_STATUS["queued-for-loki"].line,
     };
   }
   if (input.runnerConnected === false || input.runnerConnected === null) {

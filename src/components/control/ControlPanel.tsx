@@ -52,6 +52,7 @@ import { MissingCLIsBanner } from "@/components/desktop/MissingCLIsBanner";
 import { useAutomationPolicy } from "@/hooks/use-automation-policy";
 import { TonightCard } from "./TonightCard";
 import { HomeComposer } from "./HomeComposer";
+import { HomeQueued, useHomeQueued } from "./HomeQueued";
 import type { AutoInjectMode } from "@/config/beacon";
 import type { SharedProject } from "@/db/queries/project-access";
 import { SharedProjectsCard } from "@/components/projects/SharedProjectsCard";
@@ -195,6 +196,8 @@ export function ControlPanel({
   // One read, two consumers: the hero headline and the "Needs you" panel. See
   // use-control-inbox.ts for why this cannot live inside the panel.
   const inbox = useControlInbox();
+  // Work saved for Loki to start, and whether to speak of a builder beside it.
+  const { queuedCard, builderSetup } = useHomeQueued(data, runnerNeverSeen);
   const dashboard = pageState?.dashboard ?? null;
   const attention = pageState?.attention ?? [];
   // Truthful hero headline: what the fleet is actually doing, from live
@@ -409,7 +412,9 @@ export function ControlPanel({
           </button>
         </div>
       )}
+      <HomeQueued card={queuedCard} />
       {!onlyShared &&
+        builderSetup &&
         !(data && data.projects.length === 0 && runnerNeverSeen && !runnerOffline) && (
           <RunnerStatusBanner
             runnerNeverSeen={runnerNeverSeen}
@@ -422,12 +427,10 @@ export function ControlPanel({
           />
         )}
 
-      {/* Desktop-only — surfaces missing agent CLIs so the user
-          knows what to install before dispatching. Renders null outside
-          Fleet Runner (no IPC) and when all expected tools are present. */}
+      {/* Desktop only: which agent CLIs are missing. Null everywhere else. */}
       <MissingCLIsBanner />
 
-      {data && data.projects.length === 0 && !onlyShared && (
+      {data && data.projects.length === 0 && !onlyShared && builderSetup && (
         <ControlEmptyState
           registeredCount={data.inventory?.trackedProjectCount ?? 0}
           onAddManual={() => setNewProjectOpen(true)}

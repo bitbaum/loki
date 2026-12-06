@@ -20,8 +20,6 @@ import type { TranscriptItem } from "@/lib/claude-transcript";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import type { RunHandoff } from "@/lib/run-handoff";
 
-/** Projects listed in one answer; the same ceiling as actor-status. */
-export const SESSIONS_MAX_PROJECTS = 25;
 /** Transcript items in one answer. */
 export const SESSIONS_MAX_ITEMS = 40;
 export const SESSIONS_DEFAULT_ITEMS = 12;

@@ -22,9 +22,11 @@
  */
 
 import { isShellCommandType, isShellTab } from '@/lib/shell-session'
+import { homeCommandRefusal } from '@/lib/home-terminal'
 import { isFleetRunnerCommandType } from '@/lib/pending-command-contract'
 import { parseAgentImages, type AgentImage } from '@/lib/agent-attachments'
 import { resolveBrowserTask, type BrowserTask } from '@/config/browser-tasks'
+import { isTranscriptProvider, type TranscriptProvider } from '@/lib/session-transcript'
 
 export interface InjectCommand {
   type: 'inject'
@@ -51,6 +53,10 @@ export interface TabCommand {
   type: 'close_tab'
   payload: {
     tab: string
+    /** Loki's own close (a run closed, a one-off sat idle), not a person's:
+     *  the builder keeps a session that is at the heavy-step lock or holds
+     *  work that is nowhere else (lib/session-keep). */
+    auto?: boolean
   }
 }
 
@@ -61,9 +67,13 @@ export interface LaunchAgentCommand {
     dir: string
     agent: string
     model?: string
+    /** The session's label (`claude --name`). */
+    name?: string
     initialPrompt?: string
     /** Continue the project's last Claude conversation instead of a new one. */
     resume?: boolean
+    /** Open the home terminal (lib/home-terminal), not a project's agent. */
+    home?: boolean
   }
 }
 
@@ -87,6 +97,14 @@ export interface DispatchCommand {
     projectKey?: string
     runId?: string
     sessionId?: string
+    /** The session's label (`claude --name`). */
+    name?: string
+    /** Reopen the tab's ended session in its own worktree (resume in place). */
+    resume?: boolean
+    /** The run whose worktree a resume reopens. */
+    resumeOf?: string
+    /** The caller named this model: reopen a live session on it when idle. */
+    applyModel?: boolean
   }
 }
 
@@ -127,6 +145,8 @@ export interface PeekTabCommand {
   type: 'peek_tab'
   payload: {
     tab: string
+    /** Read the conversation from the CLI's log instead of the screen. */
+    transcript?: { last: number; provider?: TranscriptProvider; dir?: string }
   }
 }
 
@@ -195,6 +215,11 @@ export function validateCommand(raw: unknown): ValidationResult {
     return { ok: false, error: `'${type}' cannot target a shell tab` }
   }
 
+  // The home terminal is the owner's own Claude: opened, closed and shown,
+  // never typed into by a queued command (lib/home-terminal).
+  const homeRefusal = homeCommandRefusal(type, payload)
+  if (homeRefusal) return { ok: false, error: homeRefusal }
+
   switch (type) {
     case 'inject':
       return validateInject(payload)
@@ -231,6 +256,27 @@ function validatePeekTab(payload: Record<string, unknown>): ValidationResult {
   const tab = payload.tab
   if (typeof tab !== 'string' || tab.trim().length === 0) {
     return { ok: false, error: "peek_tab payload missing required string 'tab'" }
+  }
+  // `transcript`: answer with the session's conversation from the CLI's own
+  // log (session-transcript-read) instead of its screen.
+  const want = payload.transcript
+  if (want && typeof want === 'object') {
+    const w = want as Record<string, unknown>
+    const last = typeof w.last === 'number' && w.last > 0 ? Math.min(Math.floor(w.last), 200) : 20
+    return {
+      ok: true,
+      command: {
+        type: 'peek_tab',
+        payload: {
+          tab,
+          transcript: {
+            last,
+            ...(isTranscriptProvider(w.provider) ? { provider: w.provider } : {}),
+            ...(typeof w.dir === 'string' && w.dir.trim() ? { dir: w.dir } : {}),
+          },
+        },
+      },
+    }
   }
   return { ok: true, command: { type: 'peek_tab', payload: { tab } } }
 }
@@ -304,7 +350,7 @@ function validateDispatch(payload: Record<string, unknown>): ValidationResult {
   if (typeof prompt !== 'string' || prompt.length === 0) {
     return { ok: false, error: "dispatch payload missing required string 'prompt'" }
   }
-  for (const field of ['model', 'promptKey', 'promptLabel', 'projectKey', 'runId', 'sessionId'] as const) {
+  for (const field of ['model', 'promptKey', 'promptLabel', 'projectKey', 'runId', 'sessionId', 'name', 'resumeOf'] as const) {
     const v = payload[field]
     if (v !== undefined && typeof v !== 'string') {
       return { ok: false, error: `dispatch payload field '${field}' must be a string if present` }
@@ -327,6 +373,10 @@ function validateDispatch(payload: Record<string, unknown>): ValidationResult {
         projectKey: payload.projectKey as string | undefined,
         runId: payload.runId as string | undefined,
         sessionId: payload.sessionId as string | undefined,
+        name: payload.name as string | undefined,
+        resume: payload.resume === true ? true : undefined,
+        resumeOf: payload.resume === true ? (payload.resumeOf as string | undefined) : undefined,
+        applyModel: payload.applyModel === true ? true : undefined,
         ...(dispatchImages.images.length > 0 ? { attachments: dispatchImages.images } : {}),
       },
     },
@@ -338,7 +388,7 @@ function validateTab(type: 'close_tab', payload: Record<string, unknown>): Valid
   if (typeof tab !== 'string' || tab.trim().length === 0) {
     return { ok: false, error: `${type} payload missing required string 'tab'` }
   }
-  return { ok: true, command: { type, payload: { tab } } }
+  return { ok: true, command: { type, payload: { tab, ...(payload.auto === true ? { auto: true } : {}) } } }
 }
 
 function validateOpenShell(payload: Record<string, unknown>): ValidationResult {
@@ -363,7 +413,7 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
   if (typeof agent !== 'string' || agent.trim().length === 0) {
     return { ok: false, error: "launch_agent payload missing required string 'agent'" }
   }
-  for (const field of ['model', 'initialPrompt'] as const) {
+  for (const field of ['model', 'initialPrompt', 'name'] as const) {
     const v = payload[field]
     if (v !== undefined && typeof v !== 'string') {
       return { ok: false, error: `launch_agent payload field '${field}' must be a string if present` }
@@ -378,8 +428,10 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
         dir,
         agent,
         model: payload.model as string | undefined,
+        name: payload.name as string | undefined,
         initialPrompt: payload.initialPrompt as string | undefined,
         resume: payload.resume === true ? true : undefined,
+        ...(payload.home === true ? { home: true } : {}),
       },
     },
   }
