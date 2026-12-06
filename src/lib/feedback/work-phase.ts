@@ -14,6 +14,7 @@
  * prompt — is not Done. "dispatched" alone is not a user-facing word either.
  */
 import { explainRunFailure } from "@/lib/feedback/failure-reason";
+import { executionLineFor } from "@/lib/execution-status";
 import { autoRetryNotice } from "@/lib/feedback/auto-reimplement-policy";
 import { FEEDBACK_STATUS, type FeedbackStatus } from "@/lib/constants/statuses";
 import { ORCH_STATE, type OrchestrationState } from "@/lib/orchestration/contract";
@@ -397,6 +398,17 @@ function derivePhase(
   // (live: "No session named Heidi on Cloud") used to sit on Working for tens
   // of minutes. Working requires a fresh runner heartbeat — bytes from a real
   // agent PTY — which is decided in the progress block below.
+
+  // A queue state stored where an error goes ("Dispatch failed before the
+  // prompt reached the agent: Loki will start this for you…") is not a
+  // failure: nothing went wrong, the work waits for a builder. It read as a
+  // red "Failed" with "It never reached an agent — check the runner" in the
+  // Terminal's side panel (QA on 1aa00f8e, 2026-12-06). One calm line, no
+  // Retry, no diagnostic.
+  const queuedLine = executionLineFor(run.error);
+  if (queuedLine && run.state !== ORCH_STATE.DONE && run.state !== ORCH_STATE.CLOSED) {
+    return { phase: FEEDBACK_WORK_PHASE.QUEUED, label: "Queued", detail: queuedLine };
+  }
 
   if (run.outcome === ORCHESTRATION_OUTCOME.UNCONFIRMED) {
     return {

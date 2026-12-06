@@ -74,8 +74,11 @@ export function DispatchFooter({
   meta,
   asked,
   onContinue,
+  text,
 }: {
   meta: Record<string, unknown> | null;
+  /** The message's own words: an old message holds its queue state only there. */
+  text?: string;
   /** The words that were sent, so a failed or forgotten one can go again. */
   asked?: string;
   /** A next step was tapped: send it in this chat, on this project. */
@@ -172,6 +175,7 @@ export function DispatchFooter({
         cloud,
         canResend: Boolean(onContinue && asked?.trim()),
         statusCode: typeof meta.status === "string" ? meta.status : null,
+        messageText: text ?? null,
       });
 
   async function runInCloud() {

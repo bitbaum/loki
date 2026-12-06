@@ -74,6 +74,8 @@ export type DispatchCardInput = {
   canResend?: boolean;
   /** The status model's code, when the message recorded one (meta.status). */
   statusCode?: string | null;
+  /** The message's own words, for a message saved before its status was. */
+  messageText?: string | null;
 };
 
 /** The terminal that can show THIS dispatch — not one per builder. */
@@ -110,6 +112,17 @@ const NAV_HOME = NAV.control.label;
 
 const controlHref = (project: string) => `/control?focus=${encodeURIComponent(project)}`;
 
+/**
+ * A dispatch message's words as a person reads them. Messages saved before
+ * 2026-12 carry the raw chain for a queue state ("Could not dispatch to x:
+ * Injection failed: Loki will start this for you…"); those read as the one
+ * status line, the way new ones are written. Anything else is unchanged.
+ */
+export function dispatchContentForPerson(content: string): string {
+  const code = classifyExecutionFailure(content);
+  return code ? `${EXECUTION_STATUS[code].label}. ${EXECUTION_STATUS[code].line}` : content;
+}
+
 export function presentDispatchCard(input: DispatchCardInput): DispatchCardView {
   const { live, project, channel } = input;
   const on = channel ? EXECUTOR_COPY.ranOn[channel] : null;
@@ -142,7 +155,9 @@ export function presentDispatchCard(input: DispatchCardInput): DispatchCardView 
   // start" with "Try again" — trying again changes nothing, and the person
   // has nothing to do (lib/execution-status, the one status model).
   const queuedCode =
-    classifyExecutionFailure(input.statusCode) ?? classifyExecutionFailure(live?.detail);
+    classifyExecutionFailure(input.statusCode) ??
+    classifyExecutionFailure(live?.detail) ??
+    classifyExecutionFailure(input.messageText);
   if (queuedCode && (input.failed || live?.tone === "negative" || live?.status === "queued")) {
     return {
       headline: EXECUTION_STATUS[queuedCode].label,
@@ -162,7 +177,12 @@ export function presentDispatchCard(input: DispatchCardInput): DispatchCardView 
     return {
       headline:
         !live?.label || live.label === "Dispatch failed" ? DISPATCH_FAILED_LABEL : live.label,
-      detail: dispatchFailureForPerson(live?.detail) ?? `Nothing ran. ${NAV_HOME} shows why.`,
+      // One next step, said calmly: what to press, not where to go and read.
+      detail:
+        dispatchFailureForPerson(live?.detail) ??
+        (retry
+          ? "Nothing ran. Your words are kept — try again."
+          : `Nothing ran. ${NAV_HOME} has the details.`),
       tone: "negative",
       primary: retry ?? control,
       secondary: retry ? only(control) : only(),

@@ -22,6 +22,7 @@ import {
 } from "./footers";
 import type { LokiMessage } from "./types";
 import { RevealTurn } from "./RevealTurn";
+import { dispatchContentForPerson } from "@/lib/dispatch-card";
 
 /**
  * One turn in the thread.
@@ -114,7 +115,11 @@ export function MessageTurn({
       ) : (
         <div className="ui-loki-answer">
           <AnswerMarkdown
-            text={message.content}
+            text={
+              message.kind === "dispatch"
+                ? dispatchContentForPerson(message.content)
+                : message.content
+            }
             citations={citationsFrom(message.meta)}
             onReply={onReply}
           />
@@ -129,7 +134,12 @@ export function MessageTurn({
         />
       )}
       {message.kind === "dispatch" && (
-        <DispatchFooter meta={message.meta} asked={asked} onContinue={onContinue} />
+        <DispatchFooter
+          meta={message.meta}
+          asked={asked}
+          onContinue={onContinue}
+          text={message.content}
+        />
       )}
       {message.kind === "chat" && <ProvenanceFooter meta={message.meta} />}
       {message.kind === "chat" && <QueuedActionCard meta={message.meta} />}
