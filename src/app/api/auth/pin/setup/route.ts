@@ -6,7 +6,12 @@ import { recordShellAudit } from "@/db/queries/shell-audit-events";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { allowPinAttempt } from "@/lib/pin-attempts";
 import { handlePinDisable, handlePinSetup, type PinSaveDeps } from "@/lib/pin-handlers";
-import { getEffectivePinHash } from "@/lib/private-zone";
+import {
+  createPrivateZoneCookieValue,
+  getEffectivePinHash,
+  PRIVATE_ZONE_COOKIE,
+  privateZoneCookieOptions,
+} from "@/lib/private-zone";
 import { getClientIp } from "@/lib/rate-limit";
 import { getSessionUserId } from "@/lib/session";
 
@@ -36,6 +41,8 @@ const origin = (req: NextRequest) => ({
 
 /**
  * POST /api/auth/pin/setup — set the private-zone PIN for the current user.
+ * The one PIN route that works with no PIN set (Skif SRM-8); success opens
+ * the zone for this browser.
  *
  * Body shape:
  *   { newPin: string, currentPin?: string }
@@ -53,7 +60,15 @@ export async function POST(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body: unknown = await req.json().catch(() => undefined);
   const result = await handlePinSetup({ userId, body, origin: origin(req), deps });
-  return NextResponse.json(result.json, { status: result.status });
+  const res = NextResponse.json(result.json, { status: result.status });
+  // Setting the PIN opens the zone (lib/pin-handlers.ts handlePinSetup).
+  if (result.verified)
+    res.cookies.set(
+      PRIVATE_ZONE_COOKIE,
+      createPrivateZoneCookieValue(userId),
+      privateZoneCookieOptions(),
+    );
+  return res;
 }
 
 /**

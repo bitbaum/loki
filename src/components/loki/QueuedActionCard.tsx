@@ -80,6 +80,11 @@ export function QueuedActionCard({ meta }: { meta: Record<string, unknown> | nul
         setPinFor(decision);
         return;
       }
+      if (res.status === 403 && body.code === "pin-setup-required") {
+        // No PIN yet: choose one, then come back here (lib/private-zone.ts).
+        window.location.assign(`/unlock?next=${encodeURIComponent(window.location.pathname)}`);
+        return;
+      }
       if (res.status === 404) {
         // Already decided somewhere else: show what actually happened.
         const now = await getJson<{ status?: ActionStatus }>(`/api/actions/${id}/status`).catch(

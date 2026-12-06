@@ -6,6 +6,7 @@ import { deleteJson } from "@/lib/api/fetch";
 import { PRIVATE_NAV_ITEMS } from "@/config/navigation";
 import { isCurrentPath } from "@/lib/navigation";
 import { UnlockForm } from "@/components/private/UnlockForm";
+import { PinSetupForm } from "@/components/private/PinSetupForm";
 
 type PinStatus = {
   configured: boolean;
@@ -37,11 +38,24 @@ export function PrivatePinGate({ children }: { children?: React.ReactNode }) {
     );
   }
 
-  if (!status.configured || status.unlocked) {
+  if (status.unlocked) {
     return <>{children}</>;
   }
 
   const page = PRIVATE_NAV_ITEMS.find((item) => isCurrentPath(pathname, item.href));
+  // No PIN yet: choose one here (lib/private-zone.ts, Skif SRM-8).
+  if (!status.configured) {
+    return (
+      <div className="app-page app-page-compact">
+        <div className="mx-auto w-full max-w-xl">
+          <PinSetupForm
+            next={pathname}
+            heading={page ? `${page.label} opens with a PIN` : "This page opens with a PIN"}
+          />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="app-page app-page-compact">
       <div className="mx-auto w-full max-w-xl">

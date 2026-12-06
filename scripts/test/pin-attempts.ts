@@ -213,7 +213,7 @@ async function main(): Promise<void> {
   await check("a correct current PIN still changes and switches off the PIN", async () => {
     const w = world();
     const changed = await w.setup({ newPin: "111111", currentPin: RIGHT });
-    assert.deepEqual(changed, { status: 200, json: { ok: true } });
+    assert.deepEqual(changed, { status: 200, json: { ok: true }, verified: true });
     assert.deepEqual(w.saved, [fakeHash("111111")]);
     const off = await w.disable({ currentPin: "111111" });
     assert.deepEqual(off, { status: 200, json: { ok: true } });
@@ -254,7 +254,8 @@ async function main(): Promise<void> {
       assert.equal(validateNewPin(good).ok, true, `${JSON.stringify(good)} is accepted`);
       const w = world(null);
       const res = await w.setup({ newPin: good });
-      assert.deepEqual(res, { status: 200, json: { ok: true } });
+      // Setting the PIN opens the zone (the route sets the unlock cookie).
+      assert.deepEqual(res, { status: 200, json: { ok: true }, verified: true });
       assert.deepEqual(w.saved, [fakeHash(good.trim())]);
       assert.equal(w.verifyCalls(), 0, "a first PIN compares nothing");
     }
@@ -286,11 +287,32 @@ async function main(): Promise<void> {
     }
     assert.equal(w.verifyCalls(), 0);
     assert.equal((await w.verify({ pin: RIGHT })).verified, true);
+  });
+
+  // ── Skif SRM-8: no PIN, nothing PIN-gated opens; only setup runs ────────
+  await check(
+    "no PIN: unlocking the zone or the shell is 403 pin-setup-required, nothing compared",
+    async () => {
+      const none = world(null);
+      for (const body of [undefined, {}, { pin: RIGHT }, { pin: "" }]) {
+        const res = await none.verify(body);
+        assert.equal(res.status, 403);
+        assert.equal(res.json.code, "pin-setup-required");
+        assert.equal(res.verified, undefined, "no unlock cookie");
+      }
+      const shell = await none.unlock(RIGHT);
+      assert.equal(shell.status, 403);
+      assert.equal(shell.json.code, "pin-setup-required");
+      assert.equal(shell.verified, undefined);
+      assert.equal(none.verifyCalls(), 0);
+      assert.deepEqual(none.audits, [], "no failed-attempt rows for a PIN that does not exist");
+    },
+  );
+  await check("no PIN: setup is the one thing that runs, and it opens the zone", async () => {
     const none = world(null);
-    assert.deepEqual(await none.verify(undefined), {
-      status: 200,
-      json: { ok: true, unconfigured: true },
-    });
+    const res = await none.setup({ newPin: "246810" });
+    assert.deepEqual(res, { status: 200, json: { ok: true }, verified: true });
+    assert.deepEqual(none.saved, [fakeHash("246810")]);
   });
 
   console.log(`\npin attempts: ${passed} checks passed`);

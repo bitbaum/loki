@@ -22,7 +22,9 @@ export async function GET() {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const configured = await isPrivateZoneConfigured(userId);
-  const unlocked = configured ? await isPrivateZoneUnlocked(userId) : true;
+  // No PIN: not unlocked, and `configured: false` tells the screen to offer
+  // setting one (lib/private-zone.ts, Skif SRM-8).
+  const unlocked = configured ? await isPrivateZoneUnlocked(userId) : false;
 
   return NextResponse.json({ configured, unlocked });
 }

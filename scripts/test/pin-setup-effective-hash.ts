@@ -100,6 +100,7 @@ async function main(): Promise<void> {
     assert.deepEqual(await w.setup({ newPin: NEW_PIN, currentPin: ENV_PIN }), {
       status: 200,
       json: { ok: true },
+      verified: true,
     });
     assert.deepEqual(w.saved, [fakeHash(NEW_PIN)]);
     // From then on its own PIN is the current one, not the env PIN.

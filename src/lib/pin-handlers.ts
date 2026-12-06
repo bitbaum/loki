@@ -48,6 +48,17 @@ export type PinResult = {
 
 const TOO_MANY = "Too many PIN attempts. Try again later.";
 
+/** No PIN set: nothing to check against, so nothing opens (Skif SRM-8). The
+ *  same code and words as lib/private-zone.ts pinSetupRequiredResponse. */
+const setupRequired = (): PinResult => ({
+  status: 403,
+  json: {
+    ok: false,
+    code: "pin-setup-required",
+    error: "Set a PIN first: the private zone opens with it.",
+  },
+});
+
 /** A new PIN: digits only, PIN_MIN_LENGTH to PIN_MAX_DIGITS of them. */
 export function validateNewPin(
   value: unknown,
@@ -104,6 +115,7 @@ export async function handleShellUnlock(args: {
 }): Promise<PinResult> {
   const { userId, pin, origin, deps } = args;
   const hash = await deps.getHash(userId);
+  if (!hash) return setupRequired();
   const outcome = await checkPin({ userId, pin, hash, at: "unlock", origin, deps });
   if (outcome === "limited") return limited();
   if (outcome === "wrong") return { status: 401, json: { ok: false, error: "Incorrect PIN" } };
@@ -121,7 +133,7 @@ export async function handlePinVerify(args: {
 }): Promise<PinResult> {
   const { userId, body, origin, deps } = args;
   const hash = await deps.getHash(userId);
-  if (!hash) return { status: 200, json: { ok: true, unconfigured: true } };
+  if (!hash) return setupRequired();
   if (body === undefined) return { status: 400, json: { ok: false, error: "Invalid request" } };
   const pin = bodyField(body, "pin");
   if (!pin) return { status: 400, json: { ok: false, error: "PIN required" } };
@@ -168,7 +180,9 @@ export async function handlePinSetup(args: {
   }
 
   await deps.save(userId, await deps.hash(next.pin));
-  return { status: 200, json: { ok: true } };
+  // The person just proved the PIN (chose it, or knew the old one): the route
+  // opens the zone, so setting a PIN is one step, not two.
+  return { status: 200, json: { ok: true }, verified: true };
 }
 
 /** DELETE /api/auth/pin/setup {currentPin}: switching the PIN off needs it. */

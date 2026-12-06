@@ -49,9 +49,28 @@ export async function isPrivateZoneConfigured(userId: string): Promise<boolean> 
   return Boolean(await getEffectivePinHash(userId));
 }
 
+/**
+ * No PIN, no way in (Skif SRM-8, 2026-12-06). A PIN-gated action for an
+ * account that has never chosen a PIN answers 403 `pin-setup-required`; only
+ * POST /api/auth/pin/setup works without one, and setting it opens the zone.
+ * Until then a session alone (a stolen cookie, a token-opened browser) read
+ * and changed people, money, memory and the approval queue. The 2026-10-15
+ * dead end ("Enter your PIN" for a PIN never chosen) does not come back: the
+ * gate offers to SET one, in place.
+ */
+export const PIN_SETUP_REQUIRED_CODE = "pin-setup-required";
+export const PIN_SETUP_REQUIRED_MESSAGE = "Set a PIN first: the private zone opens with it.";
+
+export function pinSetupRequiredResponse(): NextResponse {
+  return NextResponse.json(
+    { error: PIN_SETUP_REQUIRED_MESSAGE, code: PIN_SETUP_REQUIRED_CODE },
+    { status: 403 },
+  );
+}
+
 export async function isPrivateZoneUnlocked(userId: string): Promise<boolean> {
-  // No PIN configured → no gate, always "unlocked".
-  if (!(await isPrivateZoneConfigured(userId))) return true;
+  // No PIN configured → nothing can unlock it: set one first.
+  if (!(await isPrivateZoneConfigured(userId))) return false;
   // Outside a request (a server-run kickoff continuing after its response)
   // there is no cookie jar to read, and "no proof of unlock" is locked — the
   // same answer as a missing cookie, never an exception that fails the caller.
@@ -68,11 +87,10 @@ export async function isPrivateZoneUnlocked(userId: string): Promise<boolean> {
 
 /**
  * Single-call helper for components that just need to know "should I hide
- * private data right now?" — returns true when the PIN is set AND the gate
- * is still locked. One DB hit per request thanks to React's cache().
+ * private data right now?" — true while no PIN is set (setup required) or
+ * the gate is still locked. One DB hit per request thanks to React's cache().
  */
 export async function isPrivateZoneLocked(userId: string): Promise<boolean> {
-  if (!(await isPrivateZoneConfigured(userId))) return false;
   return !(await isPrivateZoneUnlocked(userId));
 }
 
@@ -81,7 +99,7 @@ export async function isPrivateZoneLocked(userId: string): Promise<boolean> {
  * Returns a 403 NextResponse when PIN is required but missing/invalid.
  */
 export async function guardPrivateZoneApi(userId: string): Promise<NextResponse | null> {
-  if (!(await isPrivateZoneConfigured(userId))) return null;
+  if (!(await isPrivateZoneConfigured(userId))) return pinSetupRequiredResponse();
   if (await isPrivateZoneUnlocked(userId)) return null;
   return NextResponse.json(
     { error: "Private zone locked — enter your PIN first.", code: "private_zone_locked" },

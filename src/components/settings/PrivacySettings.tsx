@@ -100,8 +100,8 @@ export function PrivacySettings() {
       <section className="ui-settings-section">
         <Section title="Private zone">
           <p className="ui-settings-lede">
-            {PRIVATE_AREAS_PHRASE} sit behind a PIN. Once you enter it, they stay open for 30
-            minutes.
+            {PRIVATE_AREAS_PHRASE} open with a PIN, and stay closed until you set one. Once you
+            enter it, they stay open for 30 minutes.
           </p>
           <List aria-label="Private zone">
             <ListRow
@@ -285,8 +285,8 @@ function DisablePinForm({ onCancel, onSuccess }: { onCancel: () => void; onSucce
   return (
     <form onSubmit={submit} className="space-y-3">
       <p className="text-sm text-text-secondary">
-        Disabling the PIN removes the gate. Your private data stays in place — it just becomes
-        accessible without entering a PIN.
+        Turning the PIN off closes the private zone until you choose a new PIN. Your private data
+        stays in place.
       </p>
       <PinInput
         label="Current PIN"
