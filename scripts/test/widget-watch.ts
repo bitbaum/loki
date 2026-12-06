@@ -9,6 +9,9 @@ import {
   failureSignature,
   freshTrail,
   isFailedRequest,
+  isGatewayBlip,
+  gatewayBlipFiles,
+  GATEWAY_REPEAT_MS,
   isNoiseError,
   isNoticeableRequest,
   nextTapStreak,
@@ -63,6 +66,23 @@ check(() => {
   assert.equal(isFailedRequest(500), true);
   assert.equal(isFailedRequest(null), true);
   assert.equal(isFailedRequest(404), false);
+});
+check(() => {
+  // One poll that lands in a deploy's restart answers 502 from the proxy: the
+  // page asks again 5s later, so once is not filed (open-tabs, 2026-12-06).
+  assert.equal(isGatewayBlip("GET", 502), true);
+  assert.equal(isGatewayBlip("get", 504), true);
+  // A write that hits it may not have happened: still filed at once.
+  assert.equal(isGatewayBlip("POST", 502), false);
+  // The app's own errors are not the proxy's.
+  assert.equal(isGatewayBlip("GET", 500), false);
+  assert.equal(isGatewayBlip("GET", null), false);
+  const first = gatewayBlipFiles(-Infinity, 1_000_000);
+  assert.equal(first.files, false, "the first blip is kept in the trail, not filed");
+  const again = gatewayBlipFiles(first.lastAt, 1_000_000 + 5_000);
+  assert.equal(again.files, true, "the app still away on the next poll files");
+  const later = gatewayBlipFiles(first.lastAt, 1_000_000 + GATEWAY_REPEAT_MS + 1);
+  assert.equal(later.files, false, "a blip on another deploy, much later, is again once");
 });
 check(() => {
   let t: TrailEntry[] = [];

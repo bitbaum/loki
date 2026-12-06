@@ -18,6 +18,8 @@ import {
   describeRequest,
   freshTrail,
   isFailedRequest,
+  isGatewayBlip,
+  gatewayBlipFiles,
   isNoticeableRequest,
   nextTapStreak,
   explainChecks,
@@ -266,6 +268,7 @@ export function installWatch(opts: {
     fail({ kind: "error", text: reason });
   });
 
+  let lastGatewayAt = -Infinity;
   const onRequest = (method: string, url: string, status: number | null, ms: number) => {
     const href = new URL(url, location.href).href;
     if (opts.isOwnRequest(href)) {
@@ -275,7 +278,13 @@ export function installWatch(opts: {
     // The page answered the tap, so the button was not dead.
     streak = null;
     const text = describeRequest(method, url, status);
-    if (isFailedRequest(status)) fail({ kind: "request", text });
+    if (isGatewayBlip(method, status)) {
+      // Once is a restart: kept in the trail, filed only if it comes back.
+      const next = gatewayBlipFiles(lastGatewayAt, Date.now());
+      lastGatewayAt = next.lastAt;
+      if (next.files) fail({ kind: "request", text });
+      else add("request", text);
+    } else if (isFailedRequest(status)) fail({ kind: "request", text });
     else if (isNoticeableRequest(status, ms)) {
       const slow = ms >= SLOW_REQUEST_MS;
       // The duration is only news when it was slow; "404 in 0.0s" is noise.

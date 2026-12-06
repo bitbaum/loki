@@ -99,6 +99,30 @@ export function isFailedRequest(status: number | null): boolean {
   return status === null || status >= 500;
 }
 
+/**
+ * A GET that the proxy in front of the app answered 502/504: the app itself
+ * was away for a moment (a deploy restarting it), not broken. The page asks
+ * again on its own, and a poll keeps what it last had, so once is not a fault.
+ * Filing it started an agent on a fix for nothing (GET /api/control/open-tabs
+ * → 502 on Loki's Terminal, 2026-12-06: one 5s poll during a restart).
+ * A write (POST, PUT…) that hits the same answer is still filed at once: the
+ * person's action may not have happened.
+ */
+export function isGatewayBlip(method: string, status: number | null): boolean {
+  return method.toUpperCase() === "GET" && (status === 502 || status === 504);
+}
+
+/** A second gateway blip within this means the app stayed away: that files. */
+export const GATEWAY_REPEAT_MS = 60_000;
+
+/**
+ * Whether a gateway blip at `now` files a report, given when the last one
+ * was (`lastAt`, -Infinity for none). Returns the new `lastAt` with it.
+ */
+export function gatewayBlipFiles(lastAt: number, now: number): { files: boolean; lastAt: number } {
+  return { files: now - lastAt < GATEWAY_REPEAT_MS, lastAt: now };
+}
+
 /** "GET /api/projects → 500" — path only: query strings carry tokens. A
  *  duration, when given, is in tenths of a second: "→ 200 in 4.2s". */
 export function describeRequest(
