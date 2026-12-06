@@ -56,6 +56,38 @@ export function checkShellUnlock(
   return "ok";
 }
 
+/**
+ * Whether an unlock is past SHELL_UNLOCK_MAX_MS, from its issue time alone.
+ * For a copy of the cookie taken when a stream opened (and verified then): the
+ * copy's last-active time goes stale, so idleness is not read from it. A value
+ * that cannot be read counts as expired.
+ */
+export function shellUnlockExpired(token: string | undefined | null, now = Date.now()): boolean {
+  if (!token) return true;
+  const parts = token.split(":");
+  if (parts.length !== 4 || !parts[1]) return true;
+  const issuedAt = Number(parts[1]);
+  if (!Number.isFinite(issuedAt)) return true;
+  return now - issuedAt > SHELL_UNLOCK_MAX_MS;
+}
+
+/**
+ * Whether an open shell stream must end and ask for the PIN again: nobody has
+ * typed for SHELL_IDLE_MS (measured from the stream's opening until a first
+ * key), or the unlock it was opened with is past SHELL_UNLOCK_MAX_MS.
+ */
+export function shouldLockStream(s: {
+  /** The unlock cookie's value when the stream opened. */
+  unlockToken: string | undefined | null;
+  /** When this account last typed into a shell, if it has. */
+  lastActivity: number | undefined;
+  openedAt: number;
+  now: number;
+}): boolean {
+  if (s.now - (s.lastActivity ?? s.openedAt) > SHELL_IDLE_MS) return true;
+  return shellUnlockExpired(s.unlockToken, s.now);
+}
+
 /** The same unlock, seen active now. Null when it is not valid to extend. */
 export function touchShellUnlock(
   token: string | undefined | null,

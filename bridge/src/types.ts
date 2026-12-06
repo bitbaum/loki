@@ -28,8 +28,13 @@ export interface RawKeyEvent {
   u: string;
   /** Project tab; the runner maps it to its PTY. */
   tab: string;
-  /** Raw bytes to write to the PTY, verbatim. */
-  b: string;
+  /** Raw bytes to write to the PTY, verbatim (no CR/prompt semantics). Absent
+   *  for a plain shell, whose bytes travel sealed in `s`. */
+  b?: string;
+  /** Plain shell only: the bytes, sealed for that tab's runner
+   *  (src/lib/shell-fastlane.ts), and the time they were sealed. */
+  s?: string;
+  ts?: number;
   /** Target builder (box-runner vs desktop). Omit = any connected runner with a PTY. */
   ch?: BuilderChannel;
 }
@@ -57,4 +62,9 @@ export interface Subscription {
   lastSentId: number;
   /** Heartbeat interval handle so we can clear it on disconnect. */
   heartbeat: NodeJS.Timeout;
+  /** True when the connection identified itself as a Fleet Runner
+   *  (`client=runner`). Only runners receive fast-lane frames. */
+  isRunner: boolean;
+  /** The runner's builder channel (`channel=cloud|local`, default local). */
+  channel: BuilderChannel;
 }

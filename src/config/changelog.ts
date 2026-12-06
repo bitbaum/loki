@@ -29,6 +29,14 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.74",
+    tag: "fleet-runner-v0.8.74",
+    date: "2026-12-06T10:04:11Z",
+    highlights: ["Plain-shell key delivery and restart handling tightened."],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.73",
     tag: "fleet-runner-v0.8.73",
     date: "2026-12-05T20:00:00Z",

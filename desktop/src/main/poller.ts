@@ -63,7 +63,8 @@ import {
 import { pushNow } from './pusher'
 import { openHomePty } from './home-terminal'
 import { trackRunUsage } from './usage-reporter'
-import { startBridgeSubscriber } from './bridge-subscriber'
+import { resolveRunnerPresenceChannel, startBridgeSubscriber } from './bridge-subscriber'
+import { deliverRawKey, dropShellKey, keepShellKey, shellTabSealed } from './shell-key-lane'
 import {
   WORKTREE_DISPATCH_ENABLED,
   ensureWorktreeWorkspace,
@@ -254,7 +255,10 @@ export function startPoller(): void {
     // Interactive terminal fast lane — write keystrokes/resizes straight to the
     // tab's PTY. Independent of the command-drain path, so it cannot affect the
     // autopilot loop.
-    onRawKey: ({ tab, b }) => writeRawKey(tab, b),
+    // A plain shell's keys arrive sealed and are typed only when they open
+    // under that tab's key (shell-key-lane.ts); other tabs are unchanged.
+    onRawKey: (event) =>
+      deliverRawKey(event, { write: writeRawKey, channel: resolveRunnerPresenceChannel() }),
     onResize: ({ tab, c, r }) => resizePty(tab, c, r),
   })
   void runLoop(token, lifetimeCtrl.signal)
@@ -477,7 +481,7 @@ const PROMPT_TAIL_BYTES = 512_000
  * (success, error, or already-done dedup hit) so a claimed row never
  * lingers waiting for the 90s stale-claim reaper.
  */
-type AckPayload = { ok: boolean; error?: string; text?: string; verified?: boolean; warning?: string; workspaceId?: string; deliveredAt?: string }
+type AckPayload = { ok: boolean; error?: string; text?: string; verified?: boolean; warning?: string; workspaceId?: string; deliveredAt?: string; sealed?: boolean }
 
 async function ackCommand(
   base: string,
@@ -505,6 +509,8 @@ async function ackCommand(
         // at ack time, up to ~20s late.
         ...(body.deliveredAt ? { deliveredAt: body.deliveredAt } : {}),
         ...(body.workspaceId ? { workspaceId: body.workspaceId } : {}),
+        // open_shell: this runner holds the tab's key and types only sealed keys.
+        ...(body.sealed ? { sealed: true } : {}),
       }),
       signal: AbortSignal.timeout(5000),
     })
@@ -535,6 +541,8 @@ async function handleCommand(
   // address by this, not by name.
   let workspaceId: string | undefined
   let injectedAt: string | undefined
+  // open_shell: whether this runner holds the tab's key for the sealed key lane.
+  let sealed: boolean | undefined
   // Token accounting: set by the dispatch case when a Claude run is delivered;
   // consumed after the ack so tracking only starts for commands that landed.
   let usageTrack: { runId: string; dir: string; deliveredAtMs: number } | null = null
@@ -550,7 +558,12 @@ async function handleCommand(
   const sentinel = dedupSentinelPath(command.id)
   if (fs.existsSync(sentinel)) {
     console.log(`[poller] dedup hit for ${command.type} ${command.id} — already done, acking only`)
-    await ackCommand(base, token, command, { ok: true, warning: 'already-done' })
+    // A re-served open_shell still says whether its tab is sealed here: the
+    // first ack may be the one that never arrived.
+    const doneTab = (command.payload as { tab?: unknown } | null)?.tab
+    const stillSealed =
+      command.type === 'open_shell' && typeof doneTab === 'string' && shellTabSealed(doneTab)
+    await ackCommand(base, token, command, { ok: true, warning: 'already-done', sealed: stillSealed })
     return
   }
 
@@ -589,6 +602,7 @@ async function handleCommand(
       }
       case 'close_tab': {
         const { tab, auto } = validation.command.payload
+        dropShellKey(tab)
         if (isPtyBacked(tab) && auto) {
           // Loki's own decision (the run closed, the one-off sat idle), not a
           // person's: a session at the heavy-step lock, or one holding work
@@ -619,8 +633,16 @@ async function handleCommand(
         break
       }
       case 'open_shell': {
-        const { tab, cols, rows } = validation.command.payload
-        await openShellPty(tab, { cols, rows })
+        const { tab, cols, rows, fk } = validation.command.payload
+        // The key first, so the tab never takes an unsealed key once it is up.
+        sealed = keepShellKey(tab, fk)
+        try {
+          await openShellPty(tab, { cols, rows })
+        } catch (e) {
+          dropShellKey(tab)
+          sealed = false
+          throw e
+        }
         ok = true
         break
       }
@@ -1087,7 +1109,7 @@ async function handleCommand(
     try { fs.writeFileSync(sentinel, '1', 'utf-8') } catch { /* tmpdir unwritable — fall back to "best effort" */ }
   }
 
-  await ackCommand(base, token, command, { ok, error, verified, warning, text, workspaceId, deliveredAt: injectedAt })
+  await ackCommand(base, token, command, { ok, error, verified, warning, text, workspaceId, deliveredAt: injectedAt, sealed })
 
   // Only start metering runs whose prompt actually landed — a nacked dispatch
   // is closed server-side and would never answer done:true.

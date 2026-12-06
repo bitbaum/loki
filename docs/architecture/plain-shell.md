@@ -14,9 +14,9 @@ of session on the existing terminal, not a second terminal:
 |---|---|
 | Open | the command queue: `open_shell` (`/api/shell/open` is the only producer) |
 | Read | `peek-stream` → `peek_start` → the runner's PTY frames → the one xterm (`TerminalView`) |
-| Type | the bridge's `rawkey` lane via `/api/control/tab-inject-raw` |
+| Type | the bridge's `rawkey` lane via `/api/control/tab-inject-raw`, sealed per tab for that builder's runner (`src/lib/shell-fastlane.ts`); a runner too old to hold the tab's key gets no keys and the screen says to update it |
 | Close | `close_tab`, through `/api/shell/close` |
-| Survive a restart | `tab-memory` (`agent: "shell"` comes back as a fresh login shell) |
+| Survive a restart | It does not: a shell ends with the runner and is opened again by hand (`tab-memory` never reopens one) |
 | Phone | the key deck (arrows, Esc, Tab, Ctrl), text size; **live keystrokes are always on** (a shell takes raw input; there is no agent box) |
 
 Its tab is `loki-shell-<8 hex>`, minted by the server (`src/lib/shell-session.ts`).
@@ -48,8 +48,10 @@ server (`src/lib/shell-access.ts`); hiding the button is a courtesy.
    at most**; typing slides it. An idle shell's output stream closes itself and
    the screen draws nothing of the session until the PIN is entered again (the
    shell keeps running).
-4. **Rate limits:** 6 opens / 10 min, 5 PIN tries / min, keystroke posts capped
-   far above typing speed; at most **3** shells per builder (server and runner).
+4. **Rate limits:** 6 opens / 10 min; PIN tries 5 / min, 30 / hour and 100 /
+   day, one count per account across every place a PIN is checked
+   (`src/lib/pin-attempts.ts`, in memory); keystroke posts capped far above
+   typing speed; at most **3** shells per builder (server and runner).
 5. **An explicit builder.** Keys must name `cloud` or `local`, so they cannot
    land on a second machine holding a tab of the same name.
 
