@@ -12,13 +12,25 @@ export interface FakeDbState {
   selectRows: unknown[] | ((n: number) => unknown[]);
   /** Rows `insert(...).returning()` resolves to. */
   insertRows: unknown[];
+  /** Rows `update(...)…returning()` resolves to. */
+  updateRows: unknown[];
+  /** Rows `delete(...)…returning()` resolves to. */
+  deleteRows: unknown[];
   /** What `db.query.<table>.findFirst` returns, by table name. */
   findFirst: Record<string, unknown>;
   calls: { op: string; table?: string; values?: unknown }[];
 }
 
 export function fakeDbState(over: Partial<FakeDbState> = {}): FakeDbState {
-  return { selectRows: [], insertRows: [], findFirst: {}, calls: [], ...over };
+  return {
+    selectRows: [],
+    insertRows: [],
+    updateRows: [],
+    deleteRows: [],
+    findFirst: {},
+    calls: [],
+    ...over,
+  };
 }
 
 type Chain = Promise<unknown> & Record<string, (...args: unknown[]) => Chain>;
@@ -35,7 +47,7 @@ function chain(result: () => unknown, onValues?: (v: unknown) => void): Chain {
     get(t, prop) {
       if (prop in t) return (t as unknown as Record<string | symbol, unknown>)[prop];
       return (...args: unknown[]) => {
-        if (prop === "values" && onValues) onValues(args[0]);
+        if ((prop === "values" || prop === "set") && onValues) onValues(args[0]);
         return chain(result, onValues);
       };
     },
@@ -66,12 +78,16 @@ export function installFakeDb(db: any, state: FakeDbState): void {
     );
   };
   db.update = (table: unknown) => {
-    state.calls.push({ op: "update", table: tableName(table) });
-    return chain(() => []);
+    const call: FakeDbState["calls"][number] = { op: "update", table: tableName(table) };
+    state.calls.push(call);
+    return chain(
+      () => state.updateRows,
+      (v) => (call.values = v),
+    );
   };
   db.delete = (table: unknown) => {
     state.calls.push({ op: "delete", table: tableName(table) });
-    return chain(() => []);
+    return chain(() => state.deleteRows);
   };
   db.execute = () => {
     state.calls.push({ op: "execute" });

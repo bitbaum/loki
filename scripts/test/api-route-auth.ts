@@ -136,6 +136,10 @@ const PUBLIC: Record<string, string> = {
   "health/builder":
     "liveness of the shared cloud builder — one boolean and one timestamp about a service the operator runs, so the box watchdog can alert on it flipping (2026-10-12: it was offline all night and only a signed-in chip knew)",
   newsletter: "public marketing signup — email address only",
+  waitlist:
+    "the waitlist while sign-ups are closed — zod, honeypot, DB rate limit; never makes an account",
+  "waitlist/confirm": "double opt-in: acts only for the holder of the emailed link (hashed secret)",
+  "waitlist/leave": "the delete link in every waitlist mail: acts only for the link's holder",
   "control/transcribe": "one-line re-export of /api/beacon/transcribe, which carries the guard",
 };
 

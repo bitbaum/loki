@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { SignInError } from "@bitbaum/accountkit";
+import { redirect } from "next/navigation";
 import { ROUTES } from "@/config/auth";
+import { SIGNUPS_PAUSED_CODE, WAITLIST_PATH } from "@/lib/auth/signup-gate";
 
 export const metadata: Metadata = { title: "Sign-in did not finish", robots: { index: false } };
 
@@ -16,6 +18,8 @@ export default async function SignInErrorPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const { error } = await searchParams;
+  // A new account refused while sign-ups are closed: the waitlist, not an error.
+  if (error === SIGNUPS_PAUSED_CODE) redirect(`${WAITLIST_PATH}?from=sign-in`);
   return (
     <main className="min-h-dvh px-4">
       <SignInError
