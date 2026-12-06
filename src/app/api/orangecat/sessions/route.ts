@@ -7,8 +7,8 @@
  * linked to the OrangeCat actor in the body, never as anyone else.
  *
  * Three reads on one door:
- *  - no `project`, no `runId`: the projects' sessions, one row each, at most
- *    25 with what needs the person first; `total` says how many exist.
+ *  - no `project`, no `runId`: the projects' sessions, one row each, every
+ *    project, what needs the person first; `total` says how many exist.
  *  - `runId`: that one run, with the owner's full track (pull request, merge,
  *    deploy, live) and the agent's handoff once it reports. With `items`,
  *    also the last things said in THAT run's own session (a one-off or a

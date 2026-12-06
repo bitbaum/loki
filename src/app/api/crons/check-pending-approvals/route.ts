@@ -31,6 +31,7 @@
 //
 // Schedule: hourly (systemd timer, scripts/install-hetzner-crons.sh).
 
+import { DRAFT_MAX_AGE_DAYS } from "@/lib/actions/decidable";
 import { type NextRequest, NextResponse } from "next/server";
 import { requireCronAuth } from "@/lib/cron-auth";
 import { logDebug } from "@/db/queries/debug-logs";
@@ -54,13 +55,6 @@ import { actionEditUrl, actionLinkUrl } from "@/lib/actions/action-link";
 
 /** Alert type — the dedupe key for raise/refresh/resolve. */
 const ALERT_TYPE = "pending_approvals";
-
-/**
- * How long an unanswered draft stays a live question. Past this it is retired:
- * a nudge nobody acted on in a month is not a decision still owed, and a queue
- * that never forgets stops being read at all.
- */
-const DRAFT_MAX_AGE_DAYS = 30;
 
 /**
  * How long a draft may wait before it counts as forgotten rather than fresh.

@@ -12,6 +12,7 @@ import {
   buildPanel,
   expiryWarning,
   loginPlan,
+  panelSummary,
   parseLoginOutput,
   providerAuth,
 } from "@/lib/agents/provider-auth";
@@ -57,7 +58,8 @@ check("rows: Claude, Codex, Gemini, Grok, Cursor; the last two locked with no si
   assert(rows.map((r) => r.id).join() === "claude,codex,gemini,grok,cursor", "order");
   for (const id of ["grok", "cursor"]) {
     const r = rows.find((x) => x.id === id)!;
-    assert(r.locked && !r.canSignIn && r.lockedNote === "off, needs G's yes", id);
+    assert(r.locked && !r.canSignIn && r.lockedNote === "needs owner approval", id);
+    assert(r.status.state === "off" && r.label_status === "off", `${id} reads a plain Off`);
     assert(loginPlan(id) === null, `${id} has a login plan`);
   }
 });
@@ -202,7 +204,37 @@ check(
     const off = buildPanel([{ id: "gemini", installed: false, auth: "none" }] as never).find(
       (r) => r.id === "gemini",
     )!;
-    assert(off.note === "Needs G's OK to switch on" && !off.canSignIn, "gemini off");
+    assert(off.note === "needs owner approval" && !off.canSignIn, "gemini absent");
+    // Parked aside on the machine (gemini.disabled-…): "off", not "not installed".
+    const parked = buildPanel([
+      { id: "gemini", installed: false, auth: "none", disabled: true },
+    ] as never).find((r) => r.id === "gemini")!;
+    assert(
+      parked.status.state === "off" && parked.label_status === "off" && !parked.canSignIn,
+      "gemini parked reads off",
+    );
+    assert(parked.note === "needs owner approval", "gemini parked note");
+    // Signed in means no Sign in button; signed out has one.
+    const far = buildPanel(
+      [
+        { id: "claude", installed: true, auth: "login", expiresAt: "2027-01-30T00:00:00Z" },
+      ] as never,
+      Date.parse("2026-12-07T00:00:00Z"),
+    )[0]!;
+    assert(
+      !far.canSignIn && far.action === undefined && far.tone === "positive",
+      "signed in: no button",
+    );
+    const out = buildPanel([{ id: "claude", installed: true, auth: "none" }] as never)[0]!;
+    assert(out.canSignIn && out.action === "Sign in", "signed out: button");
+    assert(by("claude").action === "Sign in again", "expiring soon: sign in again");
+    // No row, note or summary names a person.
+    const words = JSON.stringify([rows, parked, panelSummary(rows)]);
+    assert(!/G's|G’s|\bG\b/.test(words), `a person is named: ${words}`);
+    assert(
+      panelSummary(rows).tone === "warning" && /Claude signed in/.test(panelSummary(rows).label),
+      panelSummary(rows).label,
+    );
     assert(
       by("claude").warn && by("claude").label_status === "expires 2026-12-09",
       "claude warns with the date",

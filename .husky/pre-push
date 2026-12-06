@@ -22,14 +22,37 @@
 #      gate and says how to proceed — instead of silence until someone notices.
 #   3. Print the load up front, so "slow" has a visible cause.
 #
+# AND, SINCE 2026-12-05 (lanes on the box pushing all day):
+#
+#   4. Scope by what THIS push adds: the remote tip of the same branch when it
+#      has one, the merge-base with the default branch only for a new branch.
+#      A one-line follow-up to a 200-file branch re-ran the whole app bundle,
+#      because the diff was always taken against main.
+#   5. A tree that already passed is not run again. The key is the tree's SHA
+#      and the arm; an amend of the message, or a re-push after a network
+#      failure, costs nothing.
+#   6. The heavy arm runs behind the box's heavy-step lock (scripts/
+#      heavy-step.sh), which records who holds it. Waiting for that lock, for
+#      memory or for the load to drop is waiting, not work: it does not count
+#      against the watchdog. Twenty minutes behind another lane's verify used
+#      to be reported as this hook "exceeding 15 minutes".
+#   7. There is no `--no-verify` hint any more. The way past the hook is
+#      LOKI_PREPUSH_OVERRIDE="<why>", which skips the local arms, writes who,
+#      when, what and why to an audit log, and says so. CI still gates the PR.
+#
 # Everything below the scoped gates — schema, smoke, prod dogfood — is unchanged.
 set -e
 
+# A lane's sandbox lacks Chromium's libraries and any font; see the file.
+[ -f scripts/sandbox-env.sh ] && . scripts/sandbox-env.sh
+
 # ── branch deletion only? nothing to check ────────────────────────────────────
-_saw_ref=""; _has_commits=""
+_saw_ref=""; _has_commits=""; _remote_tip=""
 while read -r _lref _lsha _rref _rsha; do
   _saw_ref=1
   case "$_lsha" in *[!0]*) _has_commits=1 ;; esac
+  # The branch already exists on the remote: what it has there is the base.
+  case "$_rsha" in *[!0]*) [ -z "$_remote_tip" ] && _remote_tip="$_rsha" ;; esac
 done
 if [ -n "$_saw_ref" ] && [ -z "$_has_commits" ]; then
   echo "→ pre-push: branch deletion only — skipping checks"
@@ -48,18 +71,30 @@ fi
 # ── watchdog: no hook runs for hours ─────────────────────────────────────────
 # A background timer that kills THIS shell. Not `timeout(1)` around each step:
 # the failure we saw was the SUM of steps under load, not one step hanging.
+# It counts WORK only: seconds spent waiting for the heavy-step lock, for
+# memory or for the load to drop are written to "$_changed.wait" and taken off.
 _LIMIT=900
-# The sleep holds none of the caller's descriptors: the trap below stops this
+_changed=$(mktemp)
+: > "$_changed.wait"
+_waited() { awk '{ s += $1 } END { print s + 0 }' "$_changed.wait" 2>/dev/null || echo 0; }
+# The loop holds none of the caller's descriptors: the trap below stops this
 # subshell, not the sleep under it, and an orphaned sleep that still held the
 # caller's pipe kept `git push | tail` (or any tool that waits for the output
 # to close) open for the full limit after the push had landed (2026-11-12).
 (
-  sleep "$_LIMIT" </dev/null >/dev/null 2>&1
+  _start=$(date +%s)
+  while :; do
+    sleep 5 </dev/null >/dev/null 2>&1
+    [ -f "$_changed" ] || exit 0
+    _worked=$(( $(date +%s) - _start - $(_waited) ))
+    [ "$_worked" -ge "$_LIMIT" ] && break
+  done
   echo ""
-  echo "✗ pre-push exceeded $((_LIMIT / 60)) minutes (load $(cut -d' ' -f1 /proc/loadavg 2>/dev/null) on $(nproc 2>/dev/null) cores)."
+  echo "✗ pre-push worked for $((_LIMIT / 60)) minutes, not counting $(( $(_waited) / 60 )) min of waiting (load $(cut -d' ' -f1 /proc/loadavg 2>/dev/null) on $(nproc 2>/dev/null) cores)."
   echo "  This hook previews the CI bundle; CI runs the identical bundle on the PR."
-  echo "  On an oversubscribed box the preview is the bottleneck, not the check."
-  echo "  Push with:  git push --no-verify   — and let CI be the gate it already is."
+  echo "  Find what is slow first. If the box is the cause and the change is checked"
+  echo "  another way, the audited way past is:"
+  echo "    LOKI_PREPUSH_OVERRIDE=\"<why>\" git push"
   kill -TERM "$$" 2>/dev/null
 ) &
 _watchdog=$!
@@ -69,10 +104,16 @@ _def=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^o
 [ -z "$_def" ] && for _c in main master; do
   git rev-parse --verify --quiet "refs/remotes/origin/$_c" >/dev/null 2>&1 && { _def="$_c"; break; }
 done
-_base=$(git merge-base HEAD "origin/${_def:-main}" 2>/dev/null || echo "")
+# The remote tip of this branch when we have it locally (a push that adds to
+# an existing branch); otherwise the merge-base with the default branch.
+_base=""; _base_name="origin/${_def:-main}"
+if [ -n "$_remote_tip" ] && git cat-file -e "$_remote_tip^{commit}" 2>/dev/null &&
+  git merge-base --is-ancestor "$_remote_tip" HEAD 2>/dev/null; then
+  _base="$_remote_tip"; _base_name="the branch's remote tip $(printf '%s' "$_remote_tip" | cut -c1-8)"
+fi
+[ -z "$_base" ] && _base=$(git merge-base HEAD "origin/${_def:-main}" 2>/dev/null || echo "")
 
-_changed=$(mktemp)
-trap 'pkill -P "$_watchdog" 2>/dev/null || :; kill "$_watchdog" 2>/dev/null || :; rm -f "$_changed"' EXIT
+trap 'pkill -P "$_watchdog" 2>/dev/null || :; kill "$_watchdog" 2>/dev/null || :; rm -f "$_changed" "$_changed.wait"' EXIT
 if [ -n "$_base" ]; then
   git diff --name-only "$_base"...HEAD > "$_changed" 2>/dev/null
 else
@@ -103,7 +144,55 @@ touches '^(src|home|widget|extension)/|^scripts/test/.*\.ts$|^(package\.json|pnp
 touches '^scripts/(hetzner|site-template)/' && _ops=1
 touches '^scripts/hetzner/apps\.conf$|^scripts/ci/|^scripts/test/.*gate\.sh$|^docs/telegram-notifications\.md$' && _register=1
 
-echo "→ pre-push: $(wc -l < "$_changed") file(s) vs origin/${_def:-main} — app:${_app:-0} ops:${_ops:-0} register:${_register:-0} — load $(cut -d' ' -f1 /proc/loadavg 2>/dev/null) on $(nproc 2>/dev/null) cores"
+echo "→ pre-push: $(wc -l < "$_changed") file(s) vs $_base_name — app:${_app:-0} ops:${_ops:-0} register:${_register:-0} — load $(cut -d' ' -f1 /proc/loadavg 2>/dev/null) on $(nproc 2>/dev/null) cores"
+
+# ── the audited way past ─────────────────────────────────────────────────────
+# Not a habit: a record. Who, when, which commit, which arms, and why.
+if [ -n "${LOKI_PREPUSH_OVERRIDE:-}" ]; then
+  if [ "${#LOKI_PREPUSH_OVERRIDE}" -lt 12 ]; then
+    echo "✗ LOKI_PREPUSH_OVERRIDE needs the reason in words (12 characters or more)."
+    exit 1
+  fi
+  _audit="${LOKI_PREPUSH_AUDIT_LOG:-$HOME/.loki/prepush-overrides.log}"
+  mkdir -p "$(dirname "$_audit")" 2>/dev/null || :
+  printf '%s branch=%s head=%s by=%s tab=%s skipped=app:%s,ops:%s,register:%s why=%s\n' \
+    "$(date -u +%FT%TZ)" "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" \
+    "$(git rev-parse --short HEAD 2>/dev/null)" "$(git config user.name 2>/dev/null)" \
+    "${LOKI_TAB:-}" "${_app:-0}" "${_ops:-0}" "${_register:-0}" "$LOKI_PREPUSH_OVERRIDE" >> "$_audit"
+  echo "⚠ pre-push OVERRIDDEN — local checks skipped, recorded in $_audit:"
+  echo "    $LOKI_PREPUSH_OVERRIDE"
+  echo "  CI runs the full bundle on the PR and is the gate."
+  exit 0
+fi
+
+# ── a tree that already passed is not run again ──────────────────────────────
+_tree=$(git rev-parse 'HEAD^{tree}' 2>/dev/null || echo "")
+_green=$(git rev-parse --git-path loki-prepush-green 2>/dev/null || echo "")
+is_green() { [ -n "$_tree" ] && [ -f "$_green" ] && grep -qx "$_tree $1" "$_green"; }
+mark_green() {
+  [ -n "$_tree" ] && [ -n "$_green" ] || return 0
+  printf '%s %s\n' "$_tree" "$1" >> "$_green"
+  # Keep the last 200 lines: a cache, not a history.
+  tail -n 200 "$_green" > "$_green.tmp" 2>/dev/null && mv "$_green.tmp" "$_green"
+}
+
+# ── one heavy step at a time on the box ──────────────────────────────────────
+# Where the box's lock exists, a heavy arm runs behind it (and says who holds
+# it); elsewhere it runs as is. Waits are reported to the watchdog.
+heavy() {
+  _what="$1"; shift
+  if [ -d "$HOME/.loki" ] && [ -x scripts/heavy-step.sh ]; then
+    # Load: let another lane's burst pass before adding to it.
+    _cores=$(nproc 2>/dev/null || echo 4)
+    while [ "$(cut -d. -f1 /proc/loadavg 2>/dev/null || echo 0)" -ge $(( _cores * 2 )) ]; do
+      echo "→ load $(cut -d' ' -f1 /proc/loadavg) on $_cores cores — waiting (not counted)"
+      sleep 20; echo 20 >> "$_changed.wait"
+    done
+    HEAVY_STEP_WAIT_FILE="$_changed.wait" scripts/heavy-step.sh "pre-push $_what" -- "$@"
+  else
+    "$@"
+  fi
+}
 
 # ── always: format, but only the files you touched ───────────────────────────
 # `prettier --check .` walks the whole repo and took minutes under load; the
@@ -116,16 +205,21 @@ if [ -n "$_fmt" ]; then
 fi
 
 # ── ops: shell scripts and the site template ─────────────────────────────────
-if [ -n "$_ops" ]; then
+if [ -n "$_ops" ] && is_green ops; then
+  echo "→ test:ops: this tree already passed — not run again"
+elif [ -n "$_ops" ]; then
   grep -E '\.sh$' "$_changed" | while read -r f; do
     [ -f "$f" ] && bash -n "$f"
   done
   echo "→ test:ops (scripts/ changed)"
   pnpm run test:ops
+  mark_green ops
 fi
 
 # ── register: apps.conf and the CI checks that read it ───────────────────────
-if [ -n "$_register" ]; then
+if [ -n "$_register" ] && is_green register; then
+  echo "→ register checks: this tree already passed — not run again"
+elif [ -n "$_register" ]; then
   echo "→ register checks (apps.conf / scripts/ci changed)"
   pnpm run check:deploy-ready
   pnpm run check:client-ledger
@@ -134,17 +228,23 @@ if [ -n "$_register" ]; then
   pnpm run test:not-behind-gate
   pnpm run test:deploy-ready-gate
   pnpm run test:client-ledger-gate
+  mark_green register
 fi
 
 # ── app: TypeScript, lint, design, desktop, unit, home ───────────────────────
-if [ -n "$_app" ]; then
+if [ -n "$_app" ] && is_green app; then
+  echo "→ app bundle: this tree already passed — not run again"
+elif [ -n "$_app" ]; then
   echo "→ app bundle (src/home/widget changed): tsc + lint + check:design + check:desktop + test:unit + test:home"
-  tsc --noEmit
-  pnpm run lint
-  pnpm run check:design
-  pnpm run check:desktop
-  pnpm run test:unit
-  pnpm run test:home
+  heavy "app bundle" sh -ec '
+    tsc --noEmit
+    pnpm run lint
+    pnpm run check:design
+    pnpm run check:desktop
+    pnpm run test:unit
+    pnpm run test:home
+  '
+  mark_green app
 fi
 
 if [ -z "$_app$_ops$_register" ]; then

@@ -1,5 +1,5 @@
 /**
- * One person's agent sessions, read: the list (at most 25 rows, what needs
+ * One person's agent sessions, read: the list (every project, what needs
  * the person first, with the `total`), one run, or one project with the last
  * things said in its conversation.
  *
@@ -28,7 +28,6 @@ import { runnerTabsFor } from "@/lib/runner-tabs";
 import { tabAlive } from "@/lib/run-status";
 import {
   SESSIONS_DEFAULT_ITEMS,
-  SESSIONS_MAX_PROJECTS,
   orderSessions,
   shapeSessionRow,
   shapeTranscript,
@@ -320,8 +319,9 @@ export async function readSessions(userId: string, query: SessionsQuery): Promis
       return (await rowFor(userId, project, latest, presence, false, runnerFor)).row;
     }),
   );
-  // At most SESSIONS_MAX_PROJECTS rows, what needs the person first; `total`
-  // says how many there were, so a cut list is never read as the whole one.
+  // Every row, what needs the person first. The list used to stop at 25, and
+  // an account with more projects could not see the rest by any route; the
+  // session index (/api/control/session-index) pages through all sessions.
   return {
     status: 200,
     body: {
@@ -329,7 +329,7 @@ export async function readSessions(userId: string, query: SessionsQuery): Promis
       generatedAt,
       builders,
       total: rows.length,
-      sessions: orderSessions(rows).slice(0, SESSIONS_MAX_PROJECTS),
+      sessions: orderSessions(rows),
     },
   };
 }

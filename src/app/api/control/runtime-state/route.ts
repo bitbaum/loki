@@ -9,8 +9,11 @@ import {
   persistProjectSessionIfNewer,
 } from "@/db/queries/project-states";
 import { recordSessionHandoffChangelog } from "@/db/queries/user-projects";
-import { upsertRuntimeSnapshotIfNewer } from "@/db/queries/runtime-snapshots";
-import type { PaneRecord } from "@/db/schema/runtime-snapshots";
+import { getRuntimeSnapshot, upsertRuntimeSnapshotIfNewer } from "@/db/queries/runtime-snapshots";
+import { getLatestRunForProjectKey } from "@/db/queries/orchestration-runs";
+import { emitRunEvent } from "@/db/queries/run-events";
+import { askingReason, newlyAskingTabs } from "@/lib/session-waiting-events";
+import { sanitizePaneSessionFacts, type PaneRecord } from "@/db/schema/runtime-snapshots";
 import { getApiUserId } from "@/lib/session";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import { emitStateChanged } from "@/lib/sse-bus";
@@ -38,7 +41,7 @@ function sanitizePanes(raw: unknown[]): PaneRecord[] {
     if (typeof obj.cwd === "string" && obj.cwd.trim()) rec.cwd = obj.cwd.trim();
     if (typeof obj.sessionName === "string" && obj.sessionName.trim())
       rec.sessionName = obj.sessionName.trim();
-    out.push(rec);
+    out.push({ ...rec, ...sanitizePaneSessionFacts(obj) });
   }
   return out;
 }
@@ -149,6 +152,10 @@ export async function POST(req: NextRequest) {
     // back as if the runner had told us something.
     const powerSource =
       body.powerSource === "ac" || body.powerSource === "battery" ? body.powerSource : undefined;
+    // What the last heartbeat said, to tell a session that STARTED asking.
+    const before = panes?.some((p) => p.waiting)
+      ? await getRuntimeSnapshot(userId, channel).catch(() => null)
+      : null;
     await upsertRuntimeSnapshotIfNewer({
       userId,
       channel,
@@ -160,6 +167,14 @@ export async function POST(req: NextRequest) {
       powerSource,
       providerInventory: sanitizeInventory(body.providerInventory),
     }).catch((err) => console.error("[runtime-state] runtime snapshot write failed:", err));
+    // A session that began asking the person something: one `blocked` hop on
+    // its run, so every reader of the ledger says so.
+    for (const { tab, reason } of newlyAskingTabs(before?.panes, panes)) {
+      const run = await getLatestRunForProjectKey(userId, tab).catch(() => null);
+      if (run && !run.finishedAt) {
+        void emitRunEvent(run.id, userId, "blocked", { reason: askingReason(reason), tab });
+      }
+    }
   }
 
   if (body.projects === undefined) {

@@ -24,6 +24,8 @@
  * - when the token is revoked or expires, the session reads as signed out.
  */
 
+import { isHomeTab } from "@/lib/home-terminal";
+
 export const LINK_TTL_SECONDS = 120;
 export const SESSION_TTL_SECONDS = 60 * 60;
 
@@ -60,15 +62,30 @@ export const TOKEN_SESSION_DENIED_PREFIXES = [
   "/api/me/connected-accounts",
   "/api/me/export",
   "/api/shell",
+  // The home terminal is the owner's own Claude Code: opened, read and typed
+  // into by a person, never through a token.
+  "/api/terminal/home",
 ] as const;
 
-/** Why a token-opened session may not make this request, or null when it may. */
-export function tokenSessionDenial(pathname: string): string | null {
+/** The live screen of a tab. An agent's tab is read through it; the home terminal's is not. */
+export const TOKEN_SESSION_PEEK_STREAM_PATH = "/api/control/peek-stream";
+
+const DENIAL = "A session opened with an agent token cannot do this. Sign in as a person.";
+
+/**
+ * Why a token-opened session may not make this request, or null when it may.
+ * `search` is the request's query: the live screen (peek-stream) stays open to
+ * a token session for every agent tab, and is refused for the home terminal's.
+ */
+export function tokenSessionDenial(pathname: string, search?: URLSearchParams): string | null {
   const path = pathname.replace(/\/+$/, "");
   for (const prefix of TOKEN_SESSION_DENIED_PREFIXES) {
-    if (path === prefix || path.startsWith(`${prefix}/`)) {
-      return "A session opened with an agent token cannot do this. Sign in as a person.";
-    }
+    if (path === prefix || path.startsWith(`${prefix}/`)) return DENIAL;
+  }
+  if (path === TOKEN_SESSION_PEEK_STREAM_PATH) {
+    // Every `tab` value, trimmed as the route trims it: a repeated parameter
+    // cannot show one tab to this check and another to the route.
+    if ((search?.getAll("tab") ?? []).some((tab) => isHomeTab(tab.trim()))) return DENIAL;
   }
   return null;
 }

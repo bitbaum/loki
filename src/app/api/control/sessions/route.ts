@@ -7,8 +7,8 @@
  * the way the person does on Control and Watch:
  *
  *  - no query: the projects' sessions, one row each (canonical state, the
- *    task in a line, the road to live, `openUrl` into Loki's Terminal), at
- *    most 25 with what needs the person first; `total` says how many exist.
+ *    task in a line, the road to live, `openUrl` into Loki's Terminal), every
+ *    project, what needs the person first; `total` says how many exist.
  *  - `?runId=`: that one run, with the owner's full track and the agent's
  *    handoff once it reports; `&items=` adds the end of that run's own
  *    conversation, `&watch=<seconds>` (at most 300) holds the session as a

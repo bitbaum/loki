@@ -41,7 +41,19 @@ import { listAgentRegistry } from '@/lib/agent-registry'
 import { probeProviderInventory, usableAgents, type ProviderInventoryEntry } from '@/lib/agents/provider-inventory'
 import type { PaneRecord } from '@/db/schema/runtime-snapshots'
 import { loadToken, clearToken, isDevBaseOverride } from './token-store'
-import { listPtyTabs, ptyAgentForTab, ptyDirForTab, runnerWorkspaceId } from './pty-runtime'
+import {
+  isPtyBacked,
+  listPtyTabs,
+  peekPtyBuffer,
+  ptyAgentForTab,
+  ptyDirForTab,
+  ptyKeptOpen,
+  ptyLastOutputAt,
+  ptyStartedForTab,
+  runnerWorkspaceId,
+} from './pty-runtime'
+import { detectSessionWaiting } from '@/lib/agents/session-steering'
+import { readHeavyLock, readHeavyLockWaiters, readParentPids, sessionLiveness } from './session-liveness'
 import { fleetSessionsDir, legacyClaudeSessionsDir } from '@/lib/session-paths'
 
 // Runner version is reported in the runtime-state heartbeat. The desktop sets
@@ -248,6 +260,9 @@ function buildPaneTopology(openTabs: string[]): PaneRecord[] {
   const agentProcesses = withSealedAgents(getAgentProcesses(registry))
   const conf = parseProjectsConf()
 
+  const parents = readParentPids()
+  const lock = readHeavyLock()
+  const waiters = readHeavyLockWaiters()
   const byTab = new Map<string, typeof agentProcesses>()
   for (const p of agentProcesses) {
     const confEntry = conf.find(({ dir }) => p.cwd === dir || p.cwd.startsWith(`${dir}/`))
@@ -273,10 +288,41 @@ function buildPaneTopology(openTabs: string[]): PaneRecord[] {
           paneIndex: i,
           agentCli: p.agentId,
           cwd: p.cwd,
+          // The first pane is the session Loki started in this tab.
+          ...(i === 0 ? sessionFacts(tab, p.agentId, p.pid, parents, lock, waiters) : {}),
         })
       })
   }
   return records
+}
+
+/**
+ * What the runner knows about the session in a tab: what it was started with,
+ * why its screen waits, when it last printed and what it still runs. Words
+ * and times only — the screen's text never leaves in a heartbeat.
+ */
+function sessionFacts(
+  tab: string,
+  agentId: string,
+  pid: number,
+  parents: ReadonlyMap<number, number>,
+  lock: ReturnType<typeof readHeavyLock>,
+  waiters: ReturnType<typeof readHeavyLockWaiters>,
+): Partial<PaneRecord> {
+  if (!isPtyBacked(tab)) return {}
+  const started = ptyStartedForTab(tab)
+  const waiting = detectSessionWaiting(agentId, peekPtyBuffer(tab)?.slice(-6000))
+  const lastOutput = ptyLastOutputAt(tab)
+  return {
+    ...(started?.model ? { model: started.model } : {}),
+    ...(started?.name ? { label: started.name } : {}),
+    ...(started?.sessionId ? { sessionId: started.sessionId } : {}),
+    ...(waiting ? { waiting } : {}),
+    ...(lastOutput ? { lastOutputAt: new Date(lastOutput).toISOString() } : {}),
+    ...sessionLiveness(tab, pid, parents, lock, waiters),
+    // Loki put off closing it (it is at the lock, or holds unshipped work).
+    ...(ptyKeptOpen(tab) ? { keptOpen: ptyKeptOpen(tab)! } : {}),
+  }
 }
 
 /**

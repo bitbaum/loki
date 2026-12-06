@@ -1,6 +1,6 @@
 import { withReportedBranch } from "@/lib/run-branches";
 import type { FixShipping } from "@/lib/feedback/fix-shipping";
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
@@ -1506,4 +1506,45 @@ export async function listRunCostSamples(
         tokensOut: r.tokensOut == null ? null : Number(r.tokensOut),
       })),
     );
+}
+
+/**
+ * The runs the session index is built from: everything still open, and
+ * everything started inside the window (a lane can be resumed for that long).
+ */
+export async function listRunsForSessionIndex(userId: string, windowMs: number, limit = 500) {
+  return db
+    .select({
+      id: orchestrationRuns.id,
+      projectKey: orchestrationRuns.projectKey,
+      adapter: orchestrationRuns.adapter,
+      startedAt: orchestrationRuns.startedAt,
+      finishedAt: orchestrationRuns.finishedAt,
+      outcome: orchestrationRuns.outcome,
+      payload: orchestrationRuns.payload,
+    })
+    .from(orchestrationRuns)
+    .where(
+      and(
+        eq(orchestrationRuns.userId, userId),
+        or(
+          isNull(orchestrationRuns.finishedAt),
+          gt(orchestrationRuns.startedAt, new Date(Date.now() - windowMs)),
+        ),
+      ),
+    )
+    .orderBy(desc(orchestrationRuns.startedAt))
+    .limit(limit);
+}
+
+/** Rename a session: its title lives on the run (payload.sessionTitle). */
+export async function setRunSessionTitle(userId: string, runId: string, title: string) {
+  const rows = await db
+    .update(orchestrationRuns)
+    .set({
+      payload: sql`jsonb_set(coalesce(${orchestrationRuns.payload}, '{}'::jsonb), '{sessionTitle}', to_jsonb(${title}::text))`,
+    })
+    .where(and(eq(orchestrationRuns.id, runId), eq(orchestrationRuns.userId, userId)))
+    .returning({ id: orchestrationRuns.id });
+  return rows.length > 0;
 }

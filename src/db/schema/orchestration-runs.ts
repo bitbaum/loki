@@ -47,6 +47,12 @@ export type OrchestrationRunPayload = {
    *  this tab; close matching keys on it (closeOpenRunBySessionTab). Absent
    *  for ordinary runs. */
   sessionTab?: string;
+  /** What the session is called: the caller's title, or the request's first
+   *  line (lib/session-model sessionTitleFor). Shown on its tab and in every
+   *  session list instead of the tab's id. */
+  sessionTitle?: string;
+  /** The run whose lane this one continues in place (`session: "resume"`). */
+  resumeOf?: string;
   /** A fresh one-off session (inject `session: "fresh"`): its lane tab is
    *  closed when the run closes. */
   oneOff?: boolean;

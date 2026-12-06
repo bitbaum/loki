@@ -58,6 +58,8 @@ for (const denied of [
   "/api/me/connected-accounts/github",
   "/api/me/export",
   "/api/shell/open",
+  "/api/terminal/home",
+  "/api/terminal/home/",
 ]) {
   assert.ok(tokenSessionDenial(denied), `${denied} is refused`);
 }
@@ -72,6 +74,28 @@ for (const allowed of [
 ]) {
   assert.equal(tokenSessionDenial(allowed), null, `${allowed} is not refused`);
 }
+// The live screen: every agent tab's stays readable, the home terminal's does not.
+const q = (query: string) => new URLSearchParams(query);
+assert.equal(tokenSessionDenial("/api/control/peek-stream", q("tab=loki&channel=cloud")), null);
+assert.equal(tokenSessionDenial("/api/control/peek-stream"), null);
+for (const home of [
+  "tab=loki-home",
+  "tab=LOKI-HOME&channel=cloud",
+  "tab=%20loki-home%20",
+  "tab=loki&tab=loki-home",
+  "tab=loki-home&tab=loki",
+]) {
+  assert.ok(
+    tokenSessionDenial("/api/control/peek-stream", q(home)),
+    `peek-stream?${home} is refused`,
+  );
+  assert.ok(
+    tokenSessionDenial("/api/control/peek-stream/", q(home)),
+    `a trailing slash changes nothing`,
+  );
+}
+// Only the live screen is decided by its tab; a project named in another route's query is not.
+assert.equal(tokenSessionDenial("/api/control/tab-inject", q("tab=loki-home")), null);
 assert.equal(isReadMethod("get"), true);
 assert.equal(isReadMethod("POST"), false);
 
@@ -90,6 +114,20 @@ async function main() {
   assert.equal(await decide("/projects", true), true, "a token session opens pages");
   const shell = await decide("/api/shell/open", true, "POST");
   assert.ok(shell instanceof Response && shell.status === 403, "a token session gets no shell");
+  // The home terminal is a person's: a token session neither opens it nor watches it.
+  for (const method of ["GET", "POST"]) {
+    const home = await decide("/api/terminal/home", true, method);
+    assert.ok(home instanceof Response && home.status === 403, `no home terminal by ${method}`);
+    assert.equal(await decide("/api/terminal/home", false, method), true, "a person still can");
+  }
+  const peekHome = await decide("/api/control/peek-stream?tab=loki-home&channel=cloud", true);
+  assert.ok(peekHome instanceof Response && peekHome.status === 403, "nor its live screen");
+  assert.equal(await decide("/api/control/peek-stream?tab=loki-home", false), true);
+  assert.equal(
+    await decide("/api/control/peek-stream?tab=loki&channel=cloud", true),
+    true,
+    "an agent's tab is still watched by a token session",
+  );
 
   // ── the wiring ────────────────────────────────────────────────────────────
   // The proxy marks a token session's writes and drops a mark a client sent.

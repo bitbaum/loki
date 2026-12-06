@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import {
   ACCOUNT_NAV_ITEMS,
-  FLEET_SURFACES,
   MOBILE_NAV_ITEMS,
   NAV,
   NAV_ITEMS,
@@ -171,18 +170,6 @@ for (const id of ["people", "robots", "crew"] as const) {
     `${id} stays in the private book`,
   );
   assert.equal(NAV[id].href, `/${id}`, `${id} has its own route`);
-}
-
-// ─── Project workspace tabs ──────────────────────────────────────────────────
-assert.ok(
-  FLEET_SURFACES.some((s) => s.id === "terminal"),
-  "Terminal stays a project-scoped fleet tab",
-);
-for (const surface of FLEET_SURFACES) {
-  assert.ok(
-    NAV_ITEMS.some((i) => i.href === surface.href),
-    `${surface.id} points at a real nav destination`,
-  );
 }
 
 console.log("✓ navigation IA tests passed");

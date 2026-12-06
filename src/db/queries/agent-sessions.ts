@@ -162,3 +162,22 @@ export async function closeStaleAgentTurns(now = new Date()): Promise<number> {
     .returning({ id: agentSessions.id });
   return rows.length;
 }
+
+/** Hook-reported sessions with any sign of life inside `windowMs`. */
+export async function listRecentAgentSessions(
+  userId: string,
+  windowMs: number,
+  limit = 200,
+): Promise<AgentSessionRow[]> {
+  return db
+    .select()
+    .from(agentSessions)
+    .where(
+      and(
+        eq(agentSessions.userId, userId),
+        gt(agentSessions.updatedAt, new Date(Date.now() - windowMs)),
+      ),
+    )
+    .orderBy(desc(agentSessions.updatedAt))
+    .limit(limit);
+}

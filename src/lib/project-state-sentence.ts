@@ -70,7 +70,7 @@ export function projectStateSentence(
       };
     case "queued":
       return {
-        headline: "Queued for a runner",
+        headline: "Queued, starts by itself",
         detail: `Sent ${ago(status.sinceMs)}. Waiting for a runner to pick it up.`,
         tone: "working",
         waitingOnYou: false,

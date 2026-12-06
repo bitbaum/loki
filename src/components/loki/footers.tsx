@@ -171,6 +171,7 @@ export function DispatchFooter({
         projectCount: projectKeys.length,
         cloud,
         canResend: Boolean(onContinue && asked?.trim()),
+        statusCode: typeof meta.status === "string" ? meta.status : null,
       });
 
   async function runInCloud() {

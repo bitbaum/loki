@@ -43,6 +43,9 @@ export interface AgentRuntimeConfig {
   dir: string;
   /** User-selected model override. When omitted, adapter uses defaultModel. */
   model?: string;
+  /** The session's display name (its tab label), for a CLI that shows one
+   *  (`claude --name`). */
+  name?: string;
   /** Native provider session id. Only adapters that support resume use it. */
   sessionId?: string;
   /** Continue the newest conversation in `dir`, for an agent whose CLI can
@@ -83,6 +86,10 @@ export interface AgentAdapter {
   readonly sessionDir?: string;
   /** Where prompt history comes from when the user types directly in the CLI. */
   readonly directActivitySource?: "hooks" | "native-session-log";
+
+  /** Listing, resuming, reading and "is it asking?" for sessions of this CLI
+   *  (lib/agents/session-steering). Absent for a CLI Loki cannot steer. */
+  readonly steering?: import("./session-steering").SessionSteering;
 
   /** Detect whether the CLI is installed on this machine. Synchronous so
    *  it can run inside server components without async overhead — every

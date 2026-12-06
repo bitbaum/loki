@@ -156,6 +156,18 @@ check("attaching to a session is not the session being gone", () => {
   // 2026-10-07: Terminal opened on a phone said "Session ended — its agent
   // terminal is gone" while it was still connecting to a healthy session.
   const view = buildTerminalRunView({ runId: "run-1", projectKey: "farmacia", work: work() });
+  // A live session is never "queued": the ledger's queued row is the
+  // project's next task, not this tab.
+  const queuedView = {
+    ...view,
+    phase: "queued",
+    label: "Queued",
+    stepSummary: "Queued, starts by itself",
+  };
+  const liveQueued = presentTerminalRun(queuedView as typeof view, "live");
+  assert.equal(liveQueued.label, "Open");
+  assert.doesNotMatch(JSON.stringify(liveQueued), /Queued|runner/);
+  assert.equal(presentTerminalRun(queuedView as typeof view, "connecting").label, "Queued");
   assert.equal(presentTerminalRun(view, "connecting").label, "Working · 2 min");
   assert.equal(presentTerminalRun(view, "idle").label, "Working · 2 min");
 });
@@ -237,10 +249,10 @@ check("a line that adds something is kept", () => {
 check("a next action equal to the summary is not printed twice", () => {
   const lines = railStatusLines({
     label: "Queued",
-    stepSummary: "Waiting for the runner.",
-    nextAction: "Waiting for the runner.",
+    stepSummary: "Queued. It starts by itself.",
+    nextAction: "Queued. It starts by itself.",
   });
-  assert.equal(lines.summary, "Waiting for the runner.");
+  assert.equal(lines.summary, "Queued. It starts by itself.");
   assert.equal(lines.next, null);
 });
 

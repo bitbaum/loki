@@ -7,8 +7,10 @@ import { BeforeAfter } from "@/components/public/InstantPreview";
 import {
   BUILD_REQUEST_COPY,
   BUILD_REQUESTS,
+  buildRequestNextAction,
   type BuildRequestStatus,
 } from "@/config/build-requests";
+import { MaskedCode } from "@/components/build-requests/MaskedCode";
 import { compactRelativeDate } from "@/lib/dates";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { LOKI_VOICE } from "@/components/composer/voice";
@@ -161,12 +163,16 @@ function BuildRequestRow({ request: r }: { request: BuildRequestCard }) {
 }
 
 /**
- * An approved build says where it went: the page where its agent can be
- * watched, the preview and its code, and who already has a seat on it. A bare
- * "Building at <url>" left the operator with a link that is blank until the
- * agent finishes and no way back to the work (George, 2026-11-20).
+ * An approved build says where it went and ends in its one next step, which
+ * its status decides (config/build-requests `buildRequestNextAction`): watch
+ * a build that is running, open one that is ready, open the project of one
+ * that failed. A bare "Building at <url>" left the operator with a link that
+ * is blank until the agent finishes and no way back to the work (George,
+ * 2026-11-20); a watch button on every approved request, finished or not,
+ * sent them to watch nothing (2026-12-05).
  */
 function ApprovedBuild({ request: r }: { request: BuildRequestCard }) {
+  const next = buildRequestNextAction(r);
   return (
     <div className="flex flex-col gap-2 text-sm text-text-secondary">
       <p>
@@ -175,27 +181,32 @@ function ApprovedBuild({ request: r }: { request: BuildRequestCard }) {
         {r.email ? (
           <>
             {" "}
-            {r.email} is on the project as client: their request page shows the link and code, and
-            they can ask for changes there.
+            {r.email} is on the project as{" "}
+            {r.projectId ? (
+              <a className="underline" href={BUILD_REQUESTS.peoplePath(r.projectId)}>
+                client
+              </a>
+            ) : (
+              "client"
+            )}
+            : their request page shows the link{r.accessCode ? " and code" : ""}, and they can ask
+            for changes there.
           </>
         ) : null}
       </p>
-      {r.status !== "failed" && r.previewUrl && (
-        <p>
-          Preview:{" "}
-          <a className="underline" href={r.previewUrl} target="_blank" rel="noreferrer">
-            {r.previewUrl}
-          </a>
-          {r.accessCode ? ` · code ${r.accessCode}` : ""}
+      {r.status !== "failed" && r.accessCode && (
+        <p className="flex flex-wrap items-center gap-2">
+          Preview code <MaskedCode code={r.accessCode} what="preview code" />
         </p>
       )}
-      {r.projectId && (
-        <div className="flex flex-wrap gap-2">
-          <a href={BUILD_REQUESTS.watchPath(r.projectId)} className="ui-btn-primary min-h-11">
-            Watch it build
-          </a>
-          <a href={BUILD_REQUESTS.peoplePath(r.projectId)} className="ui-btn-secondary min-h-11">
-            People on it
+      {next && next.kind !== "decide" && (
+        <div>
+          <a
+            href={next.href}
+            className="ui-btn-primary min-h-11"
+            {...(next.external ? { target: "_blank", rel: "noreferrer" } : {})}
+          >
+            {next.label}
           </a>
         </div>
       )}
