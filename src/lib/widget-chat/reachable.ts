@@ -1,5 +1,6 @@
 import { publicProfilePath, type FleetMap } from "@/lib/register/map";
 import type { ConciergeLink } from "@/lib/widget-chat/concierge";
+import { fetchPublicUrl, type PublicFetchDeps } from "@/lib/public-fetch";
 
 /**
  * A project's address that does not answer is not a door. The register says
@@ -28,17 +29,23 @@ const PROBE_TTL_MS = 10 * 60 * 1000;
 const probed = new Map<string, { up: boolean; at: number }>();
 
 /** One request per address per ten minutes, however many visitors ask. */
-export const probeAddress: Prober = async (url) => {
+export async function probeAddressWith(url: string, deps: PublicFetchDeps = {}): Promise<boolean> {
   const hit = probed.get(url);
   if (hit && Date.now() - hit.at < PROBE_TTL_MS) return hit.up;
   let up: boolean;
   try {
-    const res = await fetch(url, {
-      method: "GET",
-      redirect: "manual",
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-      headers: { "user-agent": "loki-concierge-link-check" },
-    });
+    // A register address: public only, through the guarded dialer
+    // (lib/public-fetch.ts). A 3xx is an answer, not followed. An address
+    // Loki will not touch is not a door: the link falls back to the profile.
+    const { response: res } = await fetchPublicUrl(
+      url,
+      {
+        method: "GET",
+        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+        headers: { "user-agent": "loki-concierge-link-check" },
+      },
+      { ...deps, returnRedirects: true },
+    );
     await res.body?.cancel();
     up = answers(res.status);
   } catch (e) {
@@ -47,7 +54,9 @@ export const probeAddress: Prober = async (url) => {
   }
   probed.set(url, { up, at: Date.now() });
   return up;
-};
+}
+
+export const probeAddress: Prober = (url) => probeAddressWith(url);
 
 /** Swap every project link whose running address does not answer for its public profile. */
 export async function reachableLinks(

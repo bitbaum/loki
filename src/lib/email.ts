@@ -140,6 +140,35 @@ export function verifyEmailTemplate(verifyUrl: string, name: string) {
   return { subject, html, text };
 }
 
+/**
+ * The waitlist's one mail: the double opt-in. Like every waitlist mail it
+ * carries the delete link, which removes the entry at once (lib/waitlist.ts).
+ */
+export function waitlistConfirmTemplate(input: {
+  confirmUrl: string;
+  leaveUrl: string;
+  name: string | null;
+}) {
+  const subject = mailSubject("waitlist_confirm");
+  const hi = input.name ? `Hi ${escapeHtml(input.name)},` : "Hi,";
+  const html = emailShell(`
+    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">One click to join the waitlist</h2>
+    ${p(`${hi} you asked to be invited to ${APP_NAME} when sign-up reopens. Confirm it's your address and you're on the list.`)}
+    <div style="text-align:center;">${btn(input.confirmUrl, "Confirm my address →")}</div>
+    ${small(`Or paste this link in your browser:<br><a href="${input.confirmUrl}" style="color:${EMAIL_THEME.muted};word-break:break-all;">${input.confirmUrl}</a>`)}
+    ${small(`Didn't ask for this? Ignore this email and we'll delete your address within 30 days. Changed your mind later? <a href="${input.leaveUrl}" style="color:${EMAIL_THEME.muted};">Delete my address from the waitlist</a>.`)}
+  `);
+  const text = [
+    `${input.name ? `Hi ${input.name},` : "Hi,"} you asked to be invited to ${APP_NAME} when sign-up reopens.`,
+    "",
+    `Confirm your address: ${input.confirmUrl}`,
+    "",
+    "Didn't ask for this? Ignore this email and we'll delete your address within 30 days.",
+    `Delete my address from the waitlist: ${input.leaveUrl}`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
 export function welcomeEmailTemplate(name: string) {
   const url = appUrl();
   const subject = mailSubject("welcome");

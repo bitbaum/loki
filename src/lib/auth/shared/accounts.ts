@@ -15,13 +15,27 @@ import { authUsers } from "@/db/schema/accountkit";
 import { accounts, users } from "@/db/schema";
 import { isValidUuid } from "@/lib/utils";
 import { bootstrapAfterSignIn } from "../bootstrap";
+import { signupsOpen } from "../signup-gate";
 
 export async function ensureLokiUser(account: CreatedAccount): Promise<void> {
-  await ensureRow(account);
+  if (!(await ensureRow(account))) return;
   await keepProviderTokens(account);
 }
 
-async function ensureRow(account: CreatedAccount): Promise<void> {
+/** Does this person have a Loki row? */
+export async function hasLokiUser(userId: string): Promise<boolean> {
+  const [row] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1);
+  return Boolean(row);
+}
+
+/**
+ * The person's Loki row, made if missing. False when there is none and none
+ * may be made: sign-ups are closed (lib/auth/signup-gate.ts). AccountKit's own
+ * gate (./signup-gate-plugin.ts) refuses the person before they exist; this is
+ * the backstop, so a person who got past it still gets no Loki account, and
+ * the sign-in hook ends their session.
+ */
+async function ensureRow(account: CreatedAccount): Promise<boolean> {
   const actorId =
     account.providerId === ORANGECAT_PROVIDER_ID && isValidUuid(account.accountId)
       ? account.accountId
@@ -38,14 +52,18 @@ async function ensureRow(account: CreatedAccount): Promise<void> {
         .set({ orangecatActorId: actorId, updatedAt: new Date() })
         .where(and(eq(users.id, account.userId), isNull(users.orangecatActorId)));
     }
-    return;
+    return true;
+  }
+  if (!signupsOpen()) {
+    console.warn("[auth] no Loki row made: sign-ups are closed");
+    return false;
   }
   const [shared] = await db
     .select({ email: authUsers.email, name: authUsers.name, verified: authUsers.emailVerified })
     .from(authUsers)
     .where(eq(authUsers.id, account.userId))
     .limit(1);
-  if (!shared) return;
+  if (!shared) return false;
   // An address from a provider is never proof (AccountKit gives OIDC people a
   // `.invalid` placeholder), and Loki keeps no placeholder: such a person has
   // no address until they add one.
@@ -61,6 +79,7 @@ async function ensureRow(account: CreatedAccount): Promise<void> {
     })
     .onConflictDoNothing();
   await bootstrapAfterSignIn({ id: account.userId, name: shared.name, email });
+  return true;
 }
 
 /** The Auth.js account type each provider whose token Loki acts with was stored under. */

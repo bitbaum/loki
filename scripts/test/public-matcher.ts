@@ -79,8 +79,21 @@ for (const p of [
   // A prospect preview: the route checks the access code itself.
   "/p/francesco-tarallo/index.html",
   "/p/francesco-tarallo/img/portrait.jpg",
+  // The waitlist while sign-ups are closed: a refused sign-in (an OAuth
+  // callback, a link) is sent here signed out, and must not bounce to /sign-in.
+  // (Next matches the pathname; the query string is never part of it.)
+  "/waitlist",
+  "/waitlist/confirm",
+  "/waitlist/leave",
+  "/api/waitlist",
+  "/api/waitlist/confirm",
+  "/api/waitlist/leave",
 ]) {
   check(`${p} stays public`, !isProtected(p));
+}
+// The waitlist exemption is that word, not a prefix of others.
+for (const p of ["/waitlistx", "/waitlists/admin", "/api/waitlistadmin"]) {
+  check(`${p} still requires a session`, isProtected(p));
 }
 
 // ── PROTECTED — the direction that matters ──────────────────────────────────

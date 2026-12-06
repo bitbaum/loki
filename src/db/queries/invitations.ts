@@ -1,3 +1,4 @@
+import { assertSignupsOpen } from "@/lib/auth/signup-gate";
 import { eq, and, gt } from "drizzle-orm";
 import { db } from "@/db";
 import { invitations, users, orgMemberships, orgs, type Invitation } from "@/db/schema";
@@ -38,6 +39,8 @@ export async function acceptInvitation(
   passwordHash: string,
   email?: string,
 ): Promise<{ userId: string } | { error: string }> {
+  // Makes a new account: refused while sign-ups are closed (lib/auth/signup-gate.ts).
+  assertSignupsOpen();
   const invite = await getInvitation(token);
   if (!invite) return { error: "Invitation not found or expired." };
   if (invite.usedAt) return { error: "Invitation already used." };
