@@ -135,7 +135,8 @@ auth file is among them.
 - Its hunks there are the `runnerTransport` hooks (L358–362) and the
   `ShellBanner` props (L830).
 - Merged with this branch they do not conflict
-  (`git merge-tree --merge-base=d83437a7 HEAD origin/hotfix/shell-gates`).
+  (`git fetch origin hotfix/shell-gates`, then
+  `git merge-tree --merge-base=d83437a7 HEAD FETCH_HEAD`).
 - In the merged file, the `ProviderBanner` (L814) sits 20 lines above the
   `ShellBanner` (L834). That is close, so whichever lands second merges and
   reruns tsc.
