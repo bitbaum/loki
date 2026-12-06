@@ -70,16 +70,22 @@ actions), `globals.css`. Removed: `ProviderSignInPanel.tsx`.
   Terminal page): search · live state · feedback · bell · avatar.
 - **Chat:** the phone header carries the feedback spiral, not the edge tab;
   answer actions appear on a long press on touch screens.
-- **Approvals:** a queued build card has one button; the project is a link.
-- **Not reached in this pass:** Feedback, Today and Projects were only
-  reviewed (Projects already matches the target; Feedback has one lede and
-  one action). Full-page screenshots of Chat, Projects, Approvals, Feedback
-  and Today need a seeded dev server (no dev login or database in the lane
-  sandbox); the after-shots here are of the real components with fixture
-  data.
+- **Approvals:** one filled button per screen (Unlock, or the queue's first
+  approval); card actions are outlined, Decline is quiet, and a long request
+  folds behind "Show all". The project is a link, not a second button.
+- **Lists:** a row's "…" appears on hover with a mouse (always on touch).
+- **Reviewed, already on target:** Projects, Feedback (one lede, one "Do
+  all"), Today.
+- **Screenshots** (`after-_*.jpg`, same names as the before set): real
+  components with fixture data inside the real shell; no dev login or
+  database in the lane sandbox. Today shows only its client cards (its
+  server cards query the database). The terminal-view shot's wide letter
+  spacing is the sandbox lacking a monospace font, not the page. The
+  composer's model chip read "x" only because of fixture data; real ids
+  read "Opus 5.5" and Claude Code's "<synthetic>" is already filtered.
 
 Also touched: `shell/AppShell.tsx`, `shell/AppTopBar.tsx`,
 `shell/sidebar/SidebarNavItem.tsx`, `shell/FeedbackWidgetContext.tsx` (new),
 `loki/ThreadHeader.tsx`, `loki/MessageTurn.tsx`, `loki/RevealTurn.tsx` (new),
 `control/ControlNow.tsx`, `control/ControlPanel.tsx`,
-`build-requests/QueuedBuilds.tsx`. Removed: `shell/SessionsDrawer.tsx`.
+`build-requests/QueuedBuilds.tsx`, `build-requests/BuildRequestQueue.tsx`. Removed: `shell/SessionsDrawer.tsx`.
