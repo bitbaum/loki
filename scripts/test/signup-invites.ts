@@ -505,7 +505,8 @@ async function main() {
   await check("lookup and accept are rate-limited and the lookup sets the httpOnly cookie", () => {
     const look = readFileSync("src/app/api/invitations/[token]/route.ts", "utf8");
     const acc = readFileSync("src/app/api/invitations/[token]/accept/route.ts", "utf8");
-    for (const s of [look, acc]) assert.match(s, /hitActionRateLimit\(\s*key,\s*INVITE_ACCEPT_LIMIT/);
+    for (const s of [look, acc])
+      assert.match(s, /hitActionRateLimit\(\s*key,\s*INVITE_ACCEPT_LIMIT/);
     assert.match(
       look,
       /res\.cookies\.set\(INVITE_COOKIE, token, inviteCookieOptions\(found\.expiresAt\)\)/,

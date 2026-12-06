@@ -44,8 +44,8 @@ export async function CapacityCard() {
       <SystemBlockHeader icon={Gauge} title="Builds and cost" />
       <div className="space-y-4">
         <p className="text-sm text-text-secondary">
-          Loki&apos;s key this month (welcome, plan and yours, reserved runs included): {chf(welcomeUsd)}{" "}
-          of CHF {LOKI_KEY_MONTHLY_CAP_CHF}.
+          Loki&apos;s key this month (welcome, plan and yours, reserved runs included):{" "}
+          {chf(welcomeUsd)} of CHF {LOKI_KEY_MONTHLY_CAP_CHF}.
         </p>
         <div>
           <p className="ui-micro-label mb-1">How long work waited to start, last 24 h</p>
