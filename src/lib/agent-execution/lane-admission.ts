@@ -251,3 +251,59 @@ export function countWorking(
 export function laneRefusal(verdict: Extract<AdmissionVerdict, { admit: false }>): string {
   return `The cloud builder is running as many as it runs at once (${verdict.reason}: ${verdict.detail}). This starts when a place is free.`;
 }
+
+/** A running container older than this with no session behind it is an orphan. */
+export const LANE_ORPHAN_AFTER_MS = 5 * 60_000;
+
+export type ReconcileAction =
+  | { kind: "close"; name: string; why: "stuck-stopping" | "exited" | "orphan" }
+  | { kind: "forget-tab"; tab: string; why: "no-container" };
+
+/**
+ * What the minute's reconcile would do (design §4, the table): podman's
+ * containers against the runner's own sessions. Log-only at first
+ * (LOKI_LANE_REAPER=log, the default); the runner acts only on "act".
+ *
+ * - stopping for over a minute, or exited and still listed: finish closing it;
+ * - running, no session for its tab, older than five minutes: an orphan
+ *   (a runner restart forgets its sessions while containers live on);
+ * - a session the runner holds with no container under it: forget the tab.
+ */
+export function reconcileLanes(input: {
+  lanes: LaneContainer[];
+  /** Tabs the runner holds a live session for. */
+  sessionTabs: readonly string[];
+  stoppingSince: ReadonlyMap<string, number>;
+  now: number;
+}): ReconcileAction[] {
+  const actions: ReconcileAction[] = [];
+  const held = new Set(input.sessionTabs.map((t) => t.toLowerCase()));
+  const containerTabs = new Set<string>();
+  for (const l of input.lanes) {
+    if (l.tab && (l.state === "running" || l.state === "created")) {
+      containerTabs.add(l.tab.toLowerCase());
+    }
+    if (l.state === "stopping") {
+      const since = input.stoppingSince.get(l.name);
+      if (since !== undefined && input.now - since > LANE_STUCK_STOPPING_MS) {
+        actions.push({ kind: "close", name: l.name, why: "stuck-stopping" });
+      }
+    } else if (l.state === "exited") {
+      actions.push({ kind: "close", name: l.name, why: "exited" });
+    } else if (
+      l.state === "running" &&
+      l.tab &&
+      !held.has(l.tab.toLowerCase()) &&
+      l.startedAt !== null &&
+      input.now - l.startedAt > LANE_ORPHAN_AFTER_MS
+    ) {
+      actions.push({ kind: "close", name: l.name, why: "orphan" });
+    }
+  }
+  for (const tab of input.sessionTabs) {
+    if (!containerTabs.has(tab.toLowerCase())) {
+      actions.push({ kind: "forget-tab", tab, why: "no-container" });
+    }
+  }
+  return actions;
+}

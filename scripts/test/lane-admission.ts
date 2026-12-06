@@ -11,6 +11,7 @@ import {
   countWorking,
   laneLimits,
   laneRefusal,
+  reconcileLanes,
   parseMeminfo,
   parsePodmanPs,
   trackStopping,
@@ -216,6 +217,44 @@ check("the refusal is read as builder-full: the queue holds it, a person sees pl
   assert.equal(v.admit, false);
   const text = laneRefusal(v as Extract<typeof v, { admit: false }>);
   assert.equal(classifyExecutionFailure(text), "builder-full");
+});
+
+check(
+  "reconcile: stuck, exited and orphaned containers are closed; a session with no container is forgotten",
+  () => {
+    const lanes: LaneContainer[] = [
+      { ...lane("fc-ws-live", "running"), tab: "orangecat" },
+      { ...lane("fc-ws-orphan", "running"), tab: "causius" },
+      { ...lane("fc-ws-young", "running"), tab: "heidi", startedAt: NOW - 60_000 },
+      { ...lane("fc-ws-stuck", "stopping"), tab: "biaslens" },
+      { ...lane("fc-ws-stopping", "stopping"), tab: "solon" },
+      { ...lane("fc-ws-dead", "exited"), tab: "evig" },
+    ];
+    const since = new Map([
+      ["fc-ws-stuck", NOW - 120_000],
+      ["fc-ws-stopping", NOW - 10_000],
+    ]);
+    const actions = reconcileLanes({
+      lanes,
+      sessionTabs: ["orangecat", "diplodoctor"],
+      stoppingSince: since,
+      now: NOW,
+    });
+    assert.deepEqual(actions, [
+      { kind: "close", name: "fc-ws-orphan", why: "orphan" },
+      { kind: "close", name: "fc-ws-stuck", why: "stuck-stopping" },
+      { kind: "close", name: "fc-ws-dead", why: "exited" },
+      { kind: "forget-tab", tab: "diplodoctor", why: "no-container" },
+    ]);
+  },
+);
+
+check("reconcile: a healthy box has nothing to do", () => {
+  const lanes = [{ ...lane("fc-ws-a", "running"), tab: "orangecat" }];
+  assert.deepEqual(
+    reconcileLanes({ lanes, sessionTabs: ["orangecat"], stoppingSince: new Map(), now: NOW }),
+    [],
+  );
 });
 
 console.log(`lane-admission: ${n} passed`);

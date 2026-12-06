@@ -9,16 +9,19 @@
  */
 import fs from "fs";
 import { execFile } from "child_process";
+import path from "path";
 import {
   admitLane,
   countWorking,
   laneRefusal,
   parseMeminfo,
   parsePodmanPs,
+  reconcileLanes,
   trackStopping,
   type LaneContainer,
 } from "@/lib/agent-execution/lane-admission";
-import { ptyKeepReason, ptyLastOutputAt } from "./pty-runtime";
+import { closeLaneContainer, type LaneExec } from "@/lib/agent-execution/lane-close";
+import { listPtyTabs, ptyKeepReason, ptyLastOutputAt, terminatePty } from "./pty-runtime";
 
 export function laneGateEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return (
@@ -28,15 +31,16 @@ export function laneGateEnabled(env: Record<string, string | undefined> = proces
   );
 }
 
-function podmanPs(): Promise<string | null> {
-  return new Promise((resolve) => {
-    execFile(
-      "podman",
-      ["ps", "-a", "--format", "json"],
-      { timeout: 8_000, maxBuffer: 4 * 1024 * 1024 },
-      (error, stdout) => resolve(error ? null : String(stdout)),
+const exec: LaneExec = (cmd, args, timeoutMs) =>
+  new Promise((resolve) => {
+    execFile(cmd, args, { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) =>
+      resolve({ ok: !error, stdout: String(stdout ?? "") }),
     );
   });
+
+async function podmanPs(): Promise<string | null> {
+  const r = await exec("podman", ["ps", "-a", "--format", "json"], 8_000);
+  return r.ok ? r.stdout : null;
 }
 
 let stoppingSince = new Map<string, number>();
@@ -81,4 +85,58 @@ export async function laneAdmission(tab: string): Promise<string | null> {
   if (verdict.admit) return null;
   console.log(`[lane-admission] ${tab} waits: ${verdict.reason} (${verdict.detail})`);
   return laneRefusal(verdict);
+}
+
+/**
+ * Once a minute (and once at start): podman's containers against the
+ * runner's sessions (lib/agent-execution/lane-admission reconcileLanes).
+ * LOKI_LANE_REAPER=log (the default) only says what it would do, one line
+ * each; "act" closes stuck, exited and orphaned containers and forgets
+ * sessions with no container; "off" stops it.
+ */
+export function startLaneReconcile(env: Record<string, string | undefined> = process.env): void {
+  if (!laneGateEnabled(env)) return;
+  const mode = (env.LOKI_LANE_REAPER ?? "log").trim();
+  if (mode === "off") return;
+  const act = mode === "act";
+  let running = false;
+  const pass = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const now = Date.now();
+      const lanes = await laneCensus(now);
+      if (!lanes) {
+        console.warn("[lane-reaper] podman did not answer; nothing reconciled");
+        return;
+      }
+      for (const a of reconcileLanes({ lanes, sessionTabs: listPtyTabs(), stoppingSince, now })) {
+        const what = a.kind === "close" ? `close ${a.name}` : `forget tab ${a.tab}`;
+        if (!act) {
+          console.log(`[lane-reaper] would ${what} (${a.why})`);
+          continue;
+        }
+        if (a.kind === "close") {
+          const runtimeDir = env.XDG_RUNTIME_DIR;
+          const r = await closeLaneContainer(a.name, {
+            exec,
+            runscRoot:
+              env.LOKI_SANDBOX_OCI_RUNTIME === "runsc" && runtimeDir
+                ? path.join(runtimeDir, "runsc")
+                : null,
+          });
+          console.log(
+            `[lane-reaper] ${r.gone ? "closed" : "STUCK"} ${a.name} (${a.why}): ${r.steps.join(" → ")}`,
+          );
+        } else {
+          await terminatePty(a.tab).catch(() => undefined);
+          console.log(`[lane-reaper] forgot tab ${a.tab} (${a.why})`);
+        }
+      }
+    } finally {
+      running = false;
+    }
+  };
+  void pass();
+  setInterval(() => void pass(), 60_000).unref?.();
 }

@@ -31,6 +31,7 @@ import { startWatcher } from "../home/watcher";
 import { homedir } from "os";
 import { enableTabMemory, restoreTabs } from "../desktop/src/main/tab-memory";
 import { closeIdleSessions, isPtyBacked, launchAgentPty } from "../desktop/src/main/pty-runtime";
+import { startLaneReconcile } from "../desktop/src/main/lane-census";
 import { openShellPty } from "../desktop/src/main/shell-runtime";
 import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
@@ -183,6 +184,10 @@ function main(): void {
     },
     10 * 60 * 1000,
   );
+
+  // Containers against sessions, once a minute: log-only until
+  // LOKI_LANE_REAPER=act (admission control, design §4).
+  startLaneReconcile();
 
   // Nothing else holds the event loop open (poller/pusher run on timers), so
   // keep the process alive explicitly until a signal arrives.
