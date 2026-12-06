@@ -55,7 +55,7 @@ export function isPrivateAddress(ip: string): boolean {
   if (octets.length !== 4 || octets.some((o) => Number.isNaN(o) || o < 0 || o > 255)) {
     return true; // not a well-formed IPv4 — refuse rather than guess
   }
-  const [a, b] = octets;
+  const [a, b, c] = octets;
   return (
     a === 0 || // 0.0.0.0/8 "this network"
     a === 10 || // 10.0.0.0/8 private
@@ -63,7 +63,9 @@ export function isPrivateAddress(ip: string): boolean {
     (a === 100 && b >= 64 && b <= 127) || // 100.64.0.0/10 CGNAT
     (a === 169 && b === 254) || // 169.254.0.0/16 link-local (cloud metadata!)
     (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12 private
-    (a === 192 && b === 0) || // 192.0.0.0/24 + 192.0.2.0/24 special/doc
+    // 192.0.0.0/24 special + 192.0.2.0/24 documentation — not the rest of
+    // 192.0/16: iana.org is 192.0.43.8, and the browser refused it (6 Dec 2026).
+    (a === 192 && b === 0 && (c === 0 || c === 2)) ||
     (a === 192 && b === 168) || // 192.168.0.0/16 private
     (a === 198 && (b === 18 || b === 19)) || // 198.18.0.0/15 benchmarking
     a >= 224 // multicast 224/4 + reserved 240/4 + broadcast
