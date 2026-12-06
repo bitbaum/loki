@@ -82,7 +82,7 @@ export function useHomeTerminal(
         }
         set({
           state: "failed",
-          error: "The builder did not answer. It may be updating; try again in a minute.",
+          error: "The computer did not answer. It may be restarting — try again in a minute.",
         });
       } catch {
         set({ state: "failed", error: "The terminal did not open. Check your connection." });
