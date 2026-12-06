@@ -1,0 +1,193 @@
+/**
+ * ONE global monthly cap on Loki's own key (config/welcome-changes.ts
+ * LOKI_KEY_MONTHLY_CAP_CHF), across welcome, plan and the operator's runs,
+ * held by reservation (db/queries/loki-key-spend.ts):
+ *
+ * - the arithmetic: a run starts only if spent + its reserve fits;
+ * - the reservation: under a transaction-scoped advisory lock, refused when it
+ *   does not fit, nothing inserted (the real-Postgres race is in
+ *   loki-key-cap-db.ts);
+ * - the resolver: operator on Loki's key under the cap and on their own engine
+ *   at it; anyone else capped; the demo tenant never;
+ * - the dispatch reserves before the run opens, attaches or releases after,
+ *   and a lost race falls back (operator) or refuses (anyone else);
+ * - the box writes Loki's key only for a run still under the cap.
+ *
+ * Run: npx tsx scripts/test/loki-key-cap.ts
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fakeDbState, installFakeDb, type FakeDbState } from "./lib/fake-db";
+
+process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
+delete process.env.DATABASE_POOL_URL;
+
+const OPERATOR = "0b3c3a52-9a7e-4a0e-9c55-1d8f2f1a0001";
+const TENANT = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+
+let passed = 0;
+async function check(name: string, fn: () => Promise<void> | void) {
+  await fn();
+  passed++;
+  console.log(`  ✓ ${name}`);
+}
+
+console.log("loki-key-cap:");
+
+async function main() {
+  process.env.LOKI_OPERATOR_USER_ID = OPERATOR;
+  const spend = await import("@/db/queries/loki-key-spend");
+  const cfg = await import("@/config/welcome-changes");
+  const { RUN_ENGINE } = await import("@/lib/build-engine/allowance");
+  const { db } = await import("@/db");
+  let state: FakeDbState = fakeDbState();
+  const fresh = (over: Partial<FakeDbState> = {}) => {
+    state = fakeDbState(over);
+    installFakeDb(db, state);
+    return state;
+  };
+
+  const capUsd = cfg.LOKI_KEY_MONTHLY_CAP_CHF / cfg.CHF_PER_USD;
+
+  await check("CHF 10 in total, a reserve per run, and the arithmetic", () => {
+    assert.equal(cfg.LOKI_KEY_MONTHLY_CAP_CHF, 10);
+    assert.equal(spend.lokiKeyCapUsd(), capUsd);
+    assert.ok(cfg.LOKI_KEY_RUN_RESERVE_USD > 0);
+    assert.equal(spend.fitsUnderCap(0), true);
+    assert.equal(spend.fitsUnderCap(capUsd - cfg.LOKI_KEY_RUN_RESERVE_USD), true, "exactly fits");
+    assert.equal(spend.fitsUnderCap(capUsd - cfg.LOKI_KEY_RUN_RESERVE_USD + 0.01), false);
+    assert.equal(spend.fitsUnderCap(capUsd), false);
+  });
+
+  await check(
+    "spent = runs' recorded cost, else their reserve, + unreserved Loki-engine runs",
+    async () => {
+      fresh({ selectRows: (n) => (n === 0 ? [{ usd: 3.5 }] : [{ usd: 1.25 }]) });
+      assert.equal(await spend.lokiKeySpentUsdThisMonth(new Date("2026-12-10T00:00:00Z")), 4.75);
+      const src = readFileSync("src/db/queries/loki-key-spend.ts", "utf8");
+      assert.match(
+        src,
+        /coalesce\(\$\{orchestrationRuns\.costUsd\}, \$\{lokiKeyReservations\.reservedUsd\}\)/,
+      );
+      assert.match(
+        src,
+        /inArray\(sql`\$\{orchestrationRuns\.payload\}->>'engine'`, \[\.\.\.LOKI_KEY_ENGINES\]\)/,
+      );
+    },
+  );
+
+  await check("reserve: locked, refused when it does not fit, nothing inserted", async () => {
+    fresh({ selectRows: (n) => (n === 0 ? [{ usd: capUsd - 0.5 }] : [{ usd: 0 }]) });
+    assert.equal(
+      await spend.reserveLokiKeyRun({ userId: TENANT, engine: RUN_ENGINE.LOKI_WELCOME }),
+      null,
+    );
+    const ops = state.calls.map((c) => c.op);
+    assert.deepEqual(ops.slice(0, 2), ["transaction", "execute"], "the lock comes first");
+    assert.ok(!state.calls.some((c) => c.op === "insert"));
+  });
+
+  await check("reserve: fits, so the reserve is inserted for this month", async () => {
+    fresh({ selectRows: () => [{ usd: 0 }], insertRows: [{ id: "r1" }] });
+    assert.deepEqual(
+      await spend.reserveLokiKeyRun(
+        { userId: TENANT, engine: RUN_ENGINE.LOKI_PLAN },
+        new Date("2026-12-10T00:00:00Z"),
+      ),
+      { id: "r1" },
+    );
+    const values = state.calls.find((c) => c.op === "insert")?.values as {
+      reservedUsd: number;
+      month: Date;
+      engine: string;
+    };
+    assert.equal(values.reservedUsd, cfg.LOKI_KEY_RUN_RESERVE_USD);
+    assert.equal(values.month.toISOString(), "2026-12-01T00:00:00.000Z");
+    assert.equal(values.engine, "loki-plan");
+    const src = readFileSync("src/db/queries/loki-key-spend.ts", "utf8");
+    assert.match(src, /pg_advisory_xact_lock\(hashtext\(\$\{LOKI_KEY_LOCK\}\)\)/);
+  });
+
+  // ── The resolver ───────────────────────────────────────────────────────
+  const { resolveRunEngine } = await import("@/lib/build-engine/resolve");
+  const user = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    buildEngine: "loki",
+    plan: "free",
+    planStatus: null,
+    planExpiresAt: null,
+    ...over,
+  });
+  const world = (id: string, spentUsd: number, over: Record<string, unknown> = {}) =>
+    fresh({
+      findFirst: { users: user(id, over) },
+      // spend: reserved, unreserved; then welcome count, plan count
+      selectRows: (n) => (n === 0 ? [{ usd: spentUsd }] : n === 1 ? [{ usd: 0 }] : [{ n: 0 }]),
+    });
+
+  await check("operator under the cap: Loki's key (its own engine marker)", async () => {
+    world(OPERATOR, 0);
+    const r = await resolveRunEngine(OPERATOR);
+    assert.ok(r.ok && r.engine === RUN_ENGINE.LOKI_OPERATOR);
+  });
+  await check(
+    "operator at the cap: falls back to their own engine, never a hard stop",
+    async () => {
+      world(OPERATOR, capUsd);
+      const r = await resolveRunEngine(OPERATOR);
+      assert.ok(r.ok && r.choice === "loki" && r.engine === RUN_ENGINE.OWN && "fellBackToOwn" in r);
+    },
+  );
+  await check("anyone else under the cap: a welcome build", async () => {
+    world(TENANT, 0);
+    const r = await resolveRunEngine(TENANT);
+    assert.ok(r.ok && r.engine === RUN_ENGINE.LOKI_WELCOME);
+  });
+  await check("anyone else at the cap: no Loki key, the way forward named", async () => {
+    world(TENANT, capUsd);
+    const r = await resolveRunEngine(TENANT);
+    assert.ok(!r.ok);
+    assert.match(r.message, /own sign-in or key/);
+  });
+  await check("the demo tenant: never Loki's key", async () => {
+    const src = readFileSync("src/lib/build-engine/resolve.ts", "utf8");
+    assert.match(src, /if \(await isDemoUserId\(userId\)\) \{[\s\S]*?ok: false/);
+  });
+  await check("own engine: nothing counted", async () => {
+    world(TENANT, capUsd, { buildEngine: "own" });
+    const r = await resolveRunEngine(TENANT);
+    assert.ok(r.ok && r.choice === "own");
+  });
+
+  // ── The dispatch and the box ───────────────────────────────────────────
+  await check(
+    "dispatch: reserve before the run opens; lost race → operator own engine, else 409",
+    () => {
+      const src = readFileSync("src/lib/inject-core.ts", "utf8");
+      const reserve = src.indexOf("await reserveLokiKeyRun({ userId, engine: runEngine! })");
+      const open = src.indexOf(
+        "runId = await openTrackedRun(params, userId, {\n      engine: runEngine,",
+      );
+      assert.ok(reserve > 0 && open > reserve, "reserved first, the run opened after");
+      assert.match(src, /else if \(isOperatorId\(userId\)\) runEngine = RUN_ENGINE\.OWN;/);
+      assert.match(src, /error: LOKI_KEY_CAP_REACHED_MESSAGE, code: "engine-exhausted"/);
+      assert.match(src, /if \(runId\) await attachLokiKeyReservation\(reservationId, runId\)/);
+      assert.match(src, /else await releaseLokiKeyReservation\(reservationId\)/);
+    },
+  );
+  await check("box: Loki's key only for a run still on it under the cap", () => {
+    const src = readFileSync("scripts/write-tenant-engines.ts", "utf8");
+    assert.match(
+      src,
+      /engine\.choice === "loki" && engine\.ok && isLokiKeyEngine\(engine\.engine\)/,
+    );
+  });
+
+  console.log(`\nloki-key-cap: ${passed} passed`);
+  process.exit(0);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

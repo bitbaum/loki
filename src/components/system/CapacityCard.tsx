@@ -1,18 +1,16 @@
 import { Gauge } from "lucide-react";
 import { SystemBlock, SystemBlockHeader } from "./SystemBlock";
 import { EmptyState } from "@/components/ui/empty-state";
-import {
-  buildsByAccountThisMonth,
-  queueWaitByChannel,
-  welcomeSpendUsdThisMonth,
-} from "@/db/queries/build-allowance";
-import { CHF_PER_USD, WELCOME_MONTHLY_CAP_CHF } from "@/config/welcome-changes";
+import { buildsByAccountThisMonth, queueWaitByChannel } from "@/db/queries/build-allowance";
+import { CHF_PER_USD, LOKI_KEY_MONTHLY_CAP_CHF } from "@/config/welcome-changes";
+import { lokiKeySpentUsdThisMonth } from "@/db/queries/loki-key-spend";
 
 /**
  * The numbers that decide when the next wall is hit, read instead of guessed
  * (ROADMAP "Capacity you can read"): how long work waited for a builder in
  * the last day, per channel; this month's builds, tokens and cost per
- * account; and what welcome builds cost against their cap. Founder-only.
+ * account; and what Loki's key has spent or reserved against its one monthly cap.
+ * Founder-only.
  */
 function seconds(n: number | null): string {
   if (n == null) return "—";
@@ -37,7 +35,7 @@ export async function CapacityCard() {
   const [waits, builds, welcomeUsd] = await Promise.all([
     queueWaitByChannel().catch(() => null),
     buildsByAccountThisMonth().catch(() => null),
-    welcomeSpendUsdThisMonth().catch(() => null),
+    lokiKeySpentUsdThisMonth().catch(() => null),
   ]);
   if (!waits || !builds || welcomeUsd == null) return null;
 
@@ -46,7 +44,8 @@ export async function CapacityCard() {
       <SystemBlockHeader icon={Gauge} title="Builds and cost" />
       <div className="space-y-4">
         <p className="text-sm text-text-secondary">
-          Welcome builds this month: {chf(welcomeUsd)} of CHF {WELCOME_MONTHLY_CAP_CHF}.
+          Loki&apos;s key this month (welcome, plan and yours, reserved runs included): {chf(welcomeUsd)}{" "}
+          of CHF {LOKI_KEY_MONTHLY_CAP_CHF}.
         </p>
         <div>
           <p className="ui-micro-label mb-1">How long work waited to start, last 24 h</p>

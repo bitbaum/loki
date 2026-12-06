@@ -26,7 +26,13 @@ Written as files only; never applied by this branch.
 - `drizzle/0144_signup_invites.sql` — invitations keep a SHA-256 of the token
   only; every pending legacy invitation is revoked (the operator re-invites
   by address from Settings → Team)
-- the further DLE-24 migrations listed in the PR body
+- `drizzle/0145_loki_key_reservations.sql` — the reservations that hold the
+  ONE monthly cap on Loki's own key (CHF 10 in total: welcome, plan and the
+  operator's runs; `src/config/welcome-changes.ts`). Runs already recorded
+  this month on a Loki engine still count.
+
+No migration for IPs: `auth_sessions.ip_address` (0130) and
+`shell_audit_events.ip` already exist; this release starts filling the first.
 
 ## After deploy
 

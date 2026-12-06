@@ -37,6 +37,16 @@ import {
 } from "@/lib/execution-access";
 import { hostedRunnerServes } from "@/lib/hosted-runner/serves";
 import { resolveRunEngine } from "@/lib/build-engine/resolve";
+import {
+  isLokiKeyEngine,
+  LOKI_KEY_CAP_REACHED_MESSAGE,
+  RUN_ENGINE,
+} from "@/lib/build-engine/allowance";
+import {
+  attachLokiKeyReservation,
+  releaseLokiKeyReservation,
+  reserveLokiKeyRun,
+} from "@/db/queries/loki-key-spend";
 import type { RunnerChannel } from "@/db/schema/pending-commands";
 import {
   createOrchestrationEvent,
@@ -68,6 +78,7 @@ import { getOpenEscalationBlock } from "@/db/queries/run-escalations";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import { findInjectProject } from "@/lib/inject-project";
 import { isDemoUserId } from "@/lib/demo-guard";
+import { isOperatorId } from "@/lib/auth/operator";
 import { DEMO_DENIAL_COPY } from "@/config/demo";
 import {
   agentAvoidingSpent,
@@ -1140,9 +1151,26 @@ async function injectPromptOnce(
       body: { ok: false, error: engine.message, code: "engine-exhausted" },
     };
   }
+  // A run on Loki's own key reserves its cost against the month's ONE cap
+  // before it starts, under a lock (db/queries/loki-key-spend.ts), so two
+  // dispatches at the same instant cannot both take the last room. Lost the
+  // race at the cap: the operator's run goes on their own engine, anyone
+  // else's is refused with the way forward.
+  let runEngine: string | undefined = engine.engine;
+  let reservationId: string | null = null;
+  if (trackableIntent && isLokiKeyEngine(runEngine)) {
+    const reserved = await reserveLokiKeyRun({ userId, engine: runEngine! });
+    if (reserved) reservationId = reserved.id;
+    else if (isOperatorId(userId)) runEngine = RUN_ENGINE.OWN;
+    else
+      return {
+        status: 409,
+        body: { ok: false, error: LOKI_KEY_CAP_REACHED_MESSAGE, code: "engine-exhausted" },
+      };
+  }
   if (!runId && trackableIntent) {
     runId = await openTrackedRun(params, userId, {
-      engine: engine.engine,
+      engine: runEngine,
       projectId,
       canonical,
       resolvedProjectPath,
@@ -1152,6 +1180,12 @@ async function injectPromptOnce(
       sessionTitle,
       promptLabel,
     });
+  }
+  if (reservationId) {
+    // The run's recorded cost now stands in for the reserve; with no run to
+    // attach to, nothing will start, so the room is given back.
+    if (runId) await attachLokiKeyReservation(reservationId, runId).catch(() => {});
+    else await releaseLokiKeyReservation(reservationId).catch(() => {});
   }
 
   // The shared tab's prompt and handshake files describe the shared session.
