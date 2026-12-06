@@ -419,16 +419,56 @@ async function main() {
       assert.equal(waitlistLocale("en-US,en;q=0.9,de;q=0.5"), "en");
       assert.equal(waitlistLocale("fr-CH, fr;q=0.9"), "en");
       assert.equal(waitlistLocale(null), "en");
-      assert.match(
+      // Causius's final text (2026-12-06), verbatim.
+      assert.equal(
         WAITLIST_PRIVACY_LINE.en.text,
-        /^We'll only use your email \(and name or use case, if you give them\) to invite you when sign-up reopens\. Stored in Germany, never shared, deleted whenever you ask\.$/,
+        "We'll only use your email (and name or use case, if you give them) to invite you when sign-up reopens. Stored in Germany, never sold or shared beyond our email sender, deleted whenever you ask.",
       );
-      assert.match(WAITLIST_PRIVACY_LINE.de.text, /^Wir nutzen deine E-Mail/);
-      assert.match(WAITLIST_PRIVACY_SECTION.en, /double opt-in/);
-      assert.match(WAITLIST_PRIVACY_SECTION.en, /at the latest after 12 months/);
-      assert.match(WAITLIST_PRIVACY_SECTION.de, /spätestens aber nach 12 Monaten/);
-      // The controller stays a visible placeholder until it exists.
-      assert.match(WAITLIST_PRIVACY_SECTION.en, /Controller: \[Loki \/ Cato, contact address\]/);
+      assert.equal(WAITLIST_PRIVACY_LINE.en.link, "Privacy");
+      assert.equal(
+        WAITLIST_PRIVACY_LINE.de.text,
+        "Wir nutzen deine E-Mail (und Name oder Anwendungsfall, falls angegeben) nur, um dich einzuladen, sobald die Anmeldung wieder offen ist. Gespeichert in Deutschland, nie verkauft oder weitergegeben (ausser an unseren E-Mail-Versanddienst), jederzeit auf Wunsch gelöscht.",
+      );
+      assert.equal(WAITLIST_PRIVACY_LINE.de.link, "Datenschutz");
+      const en = WAITLIST_PRIVACY_SECTION.en;
+      const de = WAITLIST_PRIVACY_SECTION.de;
+      assert.ok(en.startsWith("When you join the Loki waitlist, we collect your email address"));
+      assert.ok(de.startsWith("Wenn du dich auf die Loki-Warteliste setzt"));
+      assert.ok(en.includes("double opt-in") && de.includes("Double-Opt-in"));
+      assert.ok(en.includes("at the latest after 12 months"));
+      assert.ok(de.includes("spätestens aber nach 12 Monaten"));
+      assert.ok(
+        en.includes(
+          "Our emails are sent by Resend, Inc. in the USA, which also acts on our behalf",
+        ),
+      );
+      assert.ok(
+        de.includes(
+          "Unsere E-Mails verschickt Resend, Inc. in den USA, ebenfalls in unserem Auftrag",
+        ),
+      );
+      assert.ok(
+        en.includes("by writing to privacy@orangecat.ch or using the link in any of our emails"),
+      );
+      assert.ok(
+        de.includes("schreib an privacy@orangecat.ch oder nutze den Link in unseren E-Mails"),
+      );
+      assert.ok(
+        en.includes(
+          "Controller: Loki, operated by Cato (Zurich, Switzerland), contact privacy@orangecat.ch.",
+        ),
+      );
+      assert.ok(
+        de.includes(
+          "Verantwortlich: Loki, betrieben von Cato (Zürich, Schweiz), Kontakt privacy@orangecat.ch.",
+        ),
+      );
+      assert.ok(en.endsWith("we process the data transparently and only for this purpose."));
+      assert.ok(de.endsWith("bearbeiten wir die Daten transparent und nur für diesen Zweck."));
+      // No placeholder and none of the pre-launch notes on either public surface.
+      for (const text of [en, de, WAITLIST_PRIVACY_LINE.en.text, WAITLIST_PRIVACY_LINE.de.text]) {
+        assert.doesNotMatch(text, /[[\]…]|TODO|before launch|Fill in/i, text.slice(0, 40));
+      }
     },
   );
 

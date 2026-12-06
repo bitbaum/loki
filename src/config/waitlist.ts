@@ -2,14 +2,9 @@
  * The waitlist's words (lib/waitlist.ts holds the rules they promise).
  *
  * The privacy line under the form and the /privacy#waitlist section are the
- * text written for the launch (Causius, 2026-12-06), verbatim, with these
- * changes only:
- * - "[12] months" is 12: the purge enforces exactly that (lib/waitlist.ts).
- * - The launch checklist asks that a third-party mail sender be named with its
- *   country and safeguard; the confirmation mail goes through Resend (USA), so
- *   one sentence says so (RESEND_SENTENCE). Have it checked with the rest.
- * - The controller and the privacy address stay visible placeholders until the
- *   entity and its contact exist: they must be filled in before launch.
+ * final text written for the launch (Causius, 2026-12-06), verbatim: the
+ * "Under the form" and "Privacy page, section Waitlist" parts of the brief,
+ * nothing else from it. Change them only with a new text from Causius.
  */
 
 export const WAITLIST_PRIVACY_HREF = "/privacy#waitlist";
@@ -17,11 +12,11 @@ export const WAITLIST_PRIVACY_HREF = "/privacy#waitlist";
 /** Under the form. The link text closes the sentence. */
 export const WAITLIST_PRIVACY_LINE = {
   en: {
-    text: "We'll only use your email (and name or use case, if you give them) to invite you when sign-up reopens. Stored in Germany, never shared, deleted whenever you ask.",
+    text: "We'll only use your email (and name or use case, if you give them) to invite you when sign-up reopens. Stored in Germany, never sold or shared beyond our email sender, deleted whenever you ask.",
     link: "Privacy",
   },
   de: {
-    text: "Wir nutzen deine E-Mail (und Name oder Anwendungsfall, falls angegeben) nur, um dich einzuladen, sobald die Anmeldung wieder offen ist. Gespeichert in Deutschland, nie weitergegeben, jederzeit auf Wunsch gelöscht.",
+    text: "Wir nutzen deine E-Mail (und Name oder Anwendungsfall, falls angegeben) nur, um dich einzuladen, sobald die Anmeldung wieder offen ist. Gespeichert in Deutschland, nie verkauft oder weitergegeben (ausser an unseren E-Mail-Versanddienst), jederzeit auf Wunsch gelöscht.",
     link: "Datenschutz",
   },
 } as const;
@@ -47,23 +42,10 @@ export function waitlistLocale(acceptLanguage: string | null | undefined): Waitl
   return "en";
 }
 
-const RESEND_SENTENCE = {
-  en: "We send the confirmation email through Resend, Inc. in the USA, which processes your address on our behalf under the EU standard contractual clauses.",
-  de: "Die Bestätigungs-E-Mail verschicken wir über Resend, Inc. in den USA, die deine Adresse in unserem Auftrag unter den EU-Standardvertragsklauseln verarbeitet.",
-} as const;
-
 /** The /privacy#waitlist section, one paragraph per language. */
 export const WAITLIST_PRIVACY_SECTION = {
-  en: [
-    "When you join the Loki waitlist, we collect your email address and, if you choose, your name and what you'd like to use Loki for. We send you one email to confirm your address (double opt-in). When you confirm, we record the time so we can show you agreed. We use this data only to invite you when sign-up reopens. It's stored in Loki's own database on a server operated by Hetzner Online GmbH in Germany, which processes it on our behalf.",
-    RESEND_SENTENCE.en,
-    "We never sell or share it with anyone else. We delete your data once you've been invited and signed up, or at the latest after 12 months, and immediately if you ask. You can ask to see, correct or delete your data, or withdraw your consent, at any time by writing to [privacy@…] or using the link in any of our emails. Withdrawing doesn't affect anything we did before. You can also complain to the Swiss Federal Data Protection and Information Commissioner (FDPIC) or to the data protection authority where you live. Controller: [Loki / Cato, contact address]. Legal basis: your consent (Art. 6(1)(a) GDPR). Under Swiss law (revFADP/nDSG) we process the data transparently and only for this purpose.",
-  ].join(" "),
-  de: [
-    "Wenn du dich auf die Loki-Warteliste setzt, erfassen wir deine E-Mail-Adresse und, falls du willst, deinen Namen und wofür du Loki nutzen möchtest. Wir schicken dir eine E-Mail, um deine Adresse zu bestätigen (Double-Opt-in). Bei der Bestätigung speichern wir den Zeitpunkt als Nachweis deiner Einwilligung. Wir nutzen diese Daten nur, um dich einzuladen, sobald die Anmeldung wieder offen ist. Sie liegen in Lokis eigener Datenbank auf einem Server der Hetzner Online GmbH in Deutschland, die sie in unserem Auftrag verarbeitet.",
-    RESEND_SENTENCE.de,
-    "Wir verkaufen sie nie und geben sie an niemanden sonst weiter. Wir löschen deine Daten, sobald du eingeladen wurdest und dich angemeldet hast, spätestens aber nach 12 Monaten, und sofort, wenn du es verlangst. Du kannst jederzeit Auskunft, Berichtigung oder Löschung verlangen oder deine Einwilligung widerrufen: schreib an [privacy@…] oder nutze den Link in unseren E-Mails. Der Widerruf gilt für die Zukunft. Du kannst dich auch beim Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten (EDÖB) oder bei der Datenschutzbehörde deines Wohnorts beschweren. Verantwortlich: [Loki / Cato, Kontaktadresse]. Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Nach Schweizer Recht (nDSG) bearbeiten wir die Daten transparent und nur für diesen Zweck.",
-  ].join(" "),
+  en: "When you join the Loki waitlist, we collect your email address and, if you choose, your name and what you'd like to use Loki for. We send you one email to confirm your address (double opt-in). When you confirm, we record the time so we can show you agreed. We use this data only to invite you when sign-up reopens. It's stored in Loki's own database on a server operated by Hetzner Online GmbH in Germany, which processes it on our behalf. Our emails are sent by Resend, Inc. in the USA, which also acts on our behalf; transfers to the USA are protected by standard contractual clauses or the EU-US and Swiss-US Data Privacy Framework. We never sell or share it with anyone else. We delete your data once you've been invited and signed up, or at the latest after 12 months, and immediately if you ask. You can ask to see, correct or delete your data, or withdraw your consent, at any time by writing to privacy@orangecat.ch or using the link in any of our emails. Withdrawing doesn't affect anything we did before. You can also complain to the Swiss Federal Data Protection and Information Commissioner (FDPIC) or to the data protection authority where you live. Controller: Loki, operated by Cato (Zurich, Switzerland), contact privacy@orangecat.ch. Legal basis: your consent (Art. 6(1)(a) GDPR). Under Swiss law (revFADP/nDSG) we process the data transparently and only for this purpose.",
+  de: "Wenn du dich auf die Loki-Warteliste setzt, erfassen wir deine E-Mail-Adresse und, falls du willst, deinen Namen und wofür du Loki nutzen möchtest. Wir schicken dir eine E-Mail, um deine Adresse zu bestätigen (Double-Opt-in). Bei der Bestätigung speichern wir den Zeitpunkt als Nachweis deiner Einwilligung. Wir nutzen diese Daten nur, um dich einzuladen, sobald die Anmeldung wieder offen ist. Sie liegen in Lokis eigener Datenbank auf einem Server der Hetzner Online GmbH in Deutschland, die sie in unserem Auftrag verarbeitet. Unsere E-Mails verschickt Resend, Inc. in den USA, ebenfalls in unserem Auftrag; die Übermittlung in die USA ist durch Standardvertragsklauseln bzw. das EU-US- und Swiss-US-Data-Privacy-Framework abgesichert. Wir verkaufen sie nie und geben sie an niemanden sonst weiter. Wir löschen deine Daten, sobald du eingeladen wurdest und dich angemeldet hast, spätestens aber nach 12 Monaten, und sofort, wenn du es verlangst. Du kannst jederzeit Auskunft, Berichtigung oder Löschung verlangen oder deine Einwilligung widerrufen: schreib an privacy@orangecat.ch oder nutze den Link in unseren E-Mails. Der Widerruf gilt für die Zukunft. Du kannst dich auch beim Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten (EDÖB) oder bei der Datenschutzbehörde deines Wohnorts beschweren. Verantwortlich: Loki, betrieben von Cato (Zürich, Schweiz), Kontakt privacy@orangecat.ch. Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Nach Schweizer Recht (nDSG) bearbeiten wir die Daten transparent und nur für diesen Zweck.",
 } as const;
 
 /** The page's own words. One heading, one sentence, one button. */
