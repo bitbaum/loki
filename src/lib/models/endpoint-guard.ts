@@ -117,44 +117,55 @@ const defaultLookup: LookupLike = async (host) => {
   return dns.lookup(host, { all: true, verbatim: true });
 };
 
-/** Resolve a name and refuse it unless every address is public. */
-export async function assertPublicHost(host: string, lookup: LookupLike = defaultLookup) {
+export type AnswerJudge = (
+  host: string,
+  answers: ReadonlyArray<{ address: string }>,
+) => string | null;
+
+/** Resolve a name and refuse it unless every address is public (or as `judge` says). */
+export async function assertPublicHost(
+  host: string,
+  lookup: LookupLike = defaultLookup,
+  judge: AnswerJudge = judgeAnswers,
+) {
   let answers: Array<{ address: string }>;
   try {
     answers = await lookup(host);
   } catch {
     throw new Error(`${host} does not resolve — check the spelling.`);
   }
-  const why = judgeAnswers(host, answers);
+  const why = judge(host, answers);
   if (why) throw new Error(why);
   return answers;
 }
 
 type Dispatcher = import("undici").Dispatcher;
-let agent: Dispatcher | null = null;
+const agents = new Map<AnswerJudge, Dispatcher>();
 
 /**
  * A fetch whose every connection is gated: the dialer resolves the name
  * itself and refuses a private answer at the moment it would connect. Built
  * once; undici keeps the sockets.
  */
-export async function guardedDispatcher(): Promise<Dispatcher> {
-  if (agent) return agent;
+export async function guardedDispatcher(judge: AnswerJudge = judgeAnswers): Promise<Dispatcher> {
+  const built = agents.get(judge);
+  if (built) return built;
   const { Agent } = await import("undici");
   const dns = await import("node:dns");
-  agent = new Agent({
+  const agent = new Agent({
     connect: {
       lookup(hostname, options, callback) {
         dns.lookup(hostname, { ...options, all: true, verbatim: true }, (err, answers) => {
           if (err) return callback(err, [] as never);
           const list = Array.isArray(answers) ? answers : [answers];
-          const why = judgeAnswers(hostname, list);
+          const why = judge(hostname, list);
           if (why) return callback(new Error(why), [] as never);
           callback(null, list as never);
         });
       },
     },
   });
+  agents.set(judge, agent);
   return agent;
 }
 

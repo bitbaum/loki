@@ -21,6 +21,12 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import { checkPublicUrl, fetchPublicUrl, PublicFetchRefused } from "@/lib/public-fetch";
 import { probeSite, verifyPreviewImage } from "@/lib/atlas/probe";
+import { isPrivateAddress } from "@/lib/private-address";
+import { judgePublicAnswers, vetPublicUrl } from "@/lib/public-fetch";
+import { readFileSync } from "node:fs";
+
+// verify-live imports the db module; nothing here touches it.
+process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
 
 let passed = 0;
 async function check(name: string, fn: () => Promise<void> | void) {
@@ -46,6 +52,20 @@ const PRIVATE_URLS = [
   "https://example.com:18789/",
   "http://example.com:2019/config/",
   "http://example.com:22/",
+  "http://example.com:8080/",
+  "https://example.com:8443/",
+  "http://example.com:3000/",
+  "http://167.233.22.31/",
+  "http://167.233.22.31:33081/",
+  "https://188.245.155.231/",
+  "http://[::ffff:167.233.22.31]/",
+  "http://[64:ff9b::a7e9:161f]/",
+  "http://[64:ff9b::127.0.0.1]/",
+  "http://[64:ff9b::a9fe:a9fe]/",
+  "http://[2002:7f00:1::]/",
+  "http://[2002:a00:5::1]/",
+  "http://[::127.0.0.1]/",
+  "http://[::a00:5]/",
   "http://user:pw@example.com/",
   "ftp://example.com/",
   "file:///etc/passwd",
@@ -56,6 +76,10 @@ const PRIVATE_URLS = [
 /** DNS: example names are public; *.rebind.test answers privately. */
 const lookup = async (host: string) => {
   if (host.endsWith("rebind.test")) return [{ address: "127.0.0.1", family: 4 }];
+  if (host.endsWith("box.test")) return [{ address: "167.233.22.31", family: 4 }];
+  if (host.endsWith("nat64.test")) return [{ address: "64:ff9b::7f00:1", family: 6 }];
+  if (host.endsWith("6to4.test")) return [{ address: "2002:a9fe:a9fe::1", family: 6 }];
+  if (host.endsWith("orangecat.ch")) return [{ address: "167.233.22.31", family: 4 }];
   if (host.endsWith("intranet.test"))
     return [{ address: "93.184.216.34" }, { address: "10.1.2.3" }];
   return [{ address: "93.184.216.34", family: 4 }];
@@ -100,7 +124,6 @@ async function main() {
 
   await check("a public URL is fetched, with redirects handled by hand", async () => {
     assert.equal(checkPublicUrl("https://example.com/").ok, true);
-    assert.equal(checkPublicUrl("http://example.com:8080/x").ok, true);
     const t = transport({ "https://example.com/": () => html("<title>Hi</title>") });
     const { response, url } = await fetchPublicUrl(
       "https://example.com/",
@@ -222,6 +245,218 @@ async function main() {
     },
   );
 
+  // ── Item 3b ────────────────────────────────────────────────────────────
+  await check("ports: 80 and 443 only", async () => {
+    for (const ok of [
+      "http://example.com/",
+      "https://example.com/",
+      "http://example.com:80/",
+      "https://example.com:443/",
+    ])
+      assert.equal(checkPublicUrl(ok).ok, true, ok);
+    for (const bad of [
+      "http://example.com:8080/",
+      "https://example.com:1024/",
+      "https://example.com:65535/",
+      "http://example.com:443/x",
+      "https://example.com:80/",
+    ])
+      assert.equal(
+        checkPublicUrl(bad).ok,
+        bad === "http://example.com:443/x" || bad === "https://example.com:80/",
+        bad,
+      );
+  });
+
+  await check(
+    "our own public IPs are refused: literal, embedded, and as a DNS answer",
+    async () => {
+      for (const url of [
+        "http://167.233.22.31:33081/",
+        "http://188.245.155.231/",
+        "http://[::ffff:a7e9:161f]/",
+      ]) {
+        const t = transport({});
+        await assert.rejects(
+          () => fetchPublicUrl(url, {}, { lookup, fetchImpl: t.fetchImpl }),
+          PublicFetchRefused,
+        );
+        assert.equal(t.hits.length, 0, url);
+      }
+      const t = transport({});
+      await assert.rejects(
+        () => fetchPublicUrl("https://evil.box.test/", {}, { lookup, fetchImpl: t.fetchImpl }),
+        /Loki's own server/,
+      );
+      assert.equal(t.hits.length, 0);
+      assert.match(
+        judgePublicAnswers("x.example", [{ address: "188.245.155.231" }]) ?? "",
+        /own server/,
+      );
+      // A redirect to the box is refused on the hop.
+      const r = transport({
+        "https://public.example/": () => redirect("http://167.233.22.31:33081/"),
+      });
+      await assert.rejects(
+        () => fetchPublicUrl("https://public.example/", {}, { lookup, fetchImpl: r.fetchImpl }),
+        PublicFetchRefused,
+      );
+      assert.ok(!r.hits.some((h) => h.url.includes("167.233")));
+    },
+  );
+
+  await check("a fleet site under orangecat.ch may resolve to the box (80/443 only)", async () => {
+    const t = transport({ "https://kivvi.orangecat.ch/": () => html("<title>Kivvi</title>") });
+    const { response } = await fetchPublicUrl(
+      "https://kivvi.orangecat.ch/",
+      {},
+      { lookup, fetchImpl: t.fetchImpl },
+    );
+    assert.equal(response.status, 200);
+    assert.equal(judgePublicAnswers("kivvi.orangecat.ch", [{ address: "167.233.22.31" }]), null);
+    assert.equal(
+      judgePublicAnswers("orangecat.ch.evil.example", [{ address: "167.233.22.31" }]) === null,
+      false,
+    );
+    assert.equal(checkPublicUrl("http://kivvi.orangecat.ch:33081/").ok, false, "never a side port");
+    assert.notEqual(
+      judgePublicAnswers("kivvi.orangecat.ch", [{ address: "127.0.0.1" }]),
+      null,
+      "never private",
+    );
+  });
+
+  await check(
+    "NAT64, 6to4, IPv4-compatible (and SIIT) count as private when they carry a private IPv4",
+    () => {
+      for (const ip of [
+        "64:ff9b::127.0.0.1",
+        "64:ff9b::7f00:1",
+        "64:ff9b::a9fe:a9fe",
+        "64:ff9b::a00:1",
+        "2002:7f00:1::",
+        "2002:a00:1::1",
+        "2002:c0a8:101::1",
+        "::127.0.0.1",
+        "::7f00:1",
+        "::a00:5",
+        "::ffff:0:127.0.0.1",
+        "::ffff:a00:1",
+        "64:ff9b:1::1",
+        "fe80::1%eth0",
+        "zz::1",
+      ])
+        assert.equal(isPrivateAddress(ip), true, ip);
+      for (const ip of [
+        "64:ff9b::808:808",
+        "2002:808:808::1",
+        "::8.8.8.8",
+        "2606:4700::1111",
+        "2a01:4f8::1",
+      ])
+        assert.equal(isPrivateAddress(ip), false, ip);
+    },
+  );
+
+  await check(
+    "names answering NAT64 or 6to4 of a private IPv4 are refused before any fetch",
+    async () => {
+      for (const host of ["a.nat64.test", "a.6to4.test"]) {
+        const v = await vetPublicUrl(`https://${host}/`, { lookup });
+        assert.equal(v.ok, false, host);
+      }
+    },
+  );
+
+  const { readPage } = await import("@/lib/feedback/verify-live");
+  await check("verify-live: the live page goes through public-fetch", async () => {
+    const t = transport({ "https://site.example/": () => html("<main>Hello there</main>") });
+    assert.ok(
+      (await readPage("https://site.example/", { lookup, fetchImpl: t.fetchImpl }))?.includes(
+        "Hello",
+      ),
+    );
+    const bad = transport({ "https://site.example/a": () => redirect("http://169.254.169.254/") });
+    assert.equal(
+      await readPage("https://site.example/a", { lookup, fetchImpl: bad.fetchImpl }),
+      null,
+    );
+    assert.ok(!bad.hits.some(isPrivateHit));
+    assert.equal(
+      await readPage("http://127.0.0.1:18789/", { lookup, fetchImpl: transport({}).fetchImpl }),
+      null,
+    );
+    assert.doesNotMatch(
+      readFileSync("src/lib/feedback/verify-live.ts", "utf8"),
+      /await fetch\(url/,
+    );
+  });
+
+  const { probeAddressWith } = await import("@/lib/widget-chat/reachable");
+  await check(
+    "widget-chat/reachable: a private or box address is down and never fetched; a 3xx is an answer",
+    async () => {
+      for (const url of [
+        "http://127.0.0.1:3000/",
+        "http://167.233.22.31:33081/",
+        "https://evil.box.test/",
+      ]) {
+        const t = transport({});
+        assert.equal(await probeAddressWith(url, { lookup, fetchImpl: t.fetchImpl }), false, url);
+        assert.equal(t.hits.length, 0, url);
+      }
+      const t = transport({ "https://moved.example/": () => redirect("http://127.0.0.1/") });
+      assert.equal(
+        await probeAddressWith("https://moved.example/", { lookup, fetchImpl: t.fetchImpl }),
+        true,
+      );
+      assert.deepEqual(
+        t.hits.map((h) => h.url),
+        ["https://moved.example/"],
+        "the redirect is not followed",
+      );
+      assert.doesNotMatch(
+        readFileSync("src/lib/widget-chat/reachable.ts", "utf8"),
+        /await fetch\(/,
+      );
+    },
+  );
+
+  const { fetchPage } = await import("@/lib/site-consult/fetch-page");
+  await check(
+    "site-consult: the public judge on every hop, and the guarded transport by default",
+    async () => {
+      for (const host of ["shop.box.test", "shop.nat64.test", "shop.6to4.test"]) {
+        const r = await fetchPage(`https://${host}`, {
+          fetchFn: async () => assert.fail(host),
+          lookup,
+        });
+        assert.equal(r.ok, false, host);
+      }
+      const hops: string[] = [];
+      const r = await fetchPage("https://public.ch", {
+        lookup,
+        fetchFn: async (url) => {
+          hops.push(url);
+          return redirect("https://public.ch:8443/");
+        },
+      });
+      assert.equal(r.ok, false);
+      assert.deepEqual(
+        hops,
+        ["https://public.ch/"],
+        "a side-port hop is refused, not fetched",
+      );
+      const src = readFileSync("src/lib/site-consult/fetch-page.ts", "utf8");
+      assert.match(
+        src,
+        /deps\.fetchFn \?\? \(publicTransport as FetchLike\)/,
+        "rebinding: connect-time dialer",
+      );
+      assert.match(src, /judgePublicAnswers\(host, answers\)/);
+    },
+  );
+
   // ── The route: refused before it is stored ────────────────────────────
   const state = { saved: [] as string[] };
   const mocks: Record<string, string> = {
@@ -290,6 +525,9 @@ async function main() {
       "http://[::1]/",
       "https://example.com:2019",
       "https://example.com:18789",
+      "https://example.com:8443",
+      "http://167.233.22.31:33081",
+      "http://[64:ff9b::127.0.0.1]",
     ]) {
       state.saved = [];
       const res = await patch(url);
