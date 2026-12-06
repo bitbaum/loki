@@ -53,10 +53,17 @@ memory_set_decision() {
 # of memory it stops the process with the highest score. 300 puts a sandbox
 # ahead of a site or the gateway of the same size, and behind nothing of ours.
 BUILDER_OOM_ADJ=300
+# unit_procs <cgroup dir> — every pid in the unit, its sub-cgroups included.
+# The unit's own cgroup.procs is empty once the runner delegates a subgroup
+# (DelegateSubgroup=runner, lane cgroups): every reader goes through this.
+unit_procs() {
+  [ -d "$1" ] || return 0
+  find "$1" -name cgroup.procs -exec cat {} + 2>/dev/null
+}
 set_builder_oom_adj() { # <value>: every process the unit holds now
   local cg p n=0
   cg="/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$UNIT.service")"
-  for p in $(find "$cg" -name cgroup.procs -exec cat {} + 2>/dev/null); do
+  for p in $(unit_procs "$cg"); do
     echo "$1" > "/proc/$p/oom_score_adj" 2>/dev/null && n=$((n + 1))
   done
   echo "$n"
@@ -90,13 +97,13 @@ stop-idle)
   # runner reopens a session on the next message to that project.
   FRESH_SECS="${FRESH_SECS:-900}"
   U="$(unit_user)"; H="$(unit_home)"
-  CG="/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$UNIT.service")/cgroup.procs"
+  CG="/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$UNIT.service")"
   open_tabs="$(sudo -u postgres psql -d "${LOKI_DB:-loki}" -qtAX -c "SELECT DISTINCT COALESCE(payload->>'sessionTab', project_key) FROM orchestration_runs WHERE finished_at IS NULL AND started_at > NOW() - INTERVAL '12 hours'" </dev/null 2>/dev/null)" \
     || { echo "✗ could not read open runs: nothing stopped"; exit 1; }
   keep="$(printf '%s\n' "$open_tabs" | while read -r t; do [ -n "$t" ] && printf 'fc-ws-%s\n' "$(printf '%s' "runner:$t" | sha256sum | cut -c1-24)"; done)"
   echo "open runs in: $(printf '%s\n' "$open_tabs" | grep -c .) projects or lanes"
   echo "before:"; memory_report
-  for p in $(cat "$CG" 2>/dev/null); do
+  for p in $(unit_procs "$CG"); do
     [ "$(cat "/proc/$p/comm" 2>/dev/null)" = podman ] || continue
     n="$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -oE -- '--name fc-ws-[0-9a-f]+' | head -1 | cut -d' ' -f2)"
     [ -n "$n" ] || continue
@@ -281,10 +288,10 @@ activity)
   # the process actually read and wrote over a minute. An idle session at its
   # prompt and a working one should differ here; this prints the numbers so
   # the drain's rule can rest on them. Prints pids, kinds and byte counts only.
-  CG="/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$UNIT.service")/cgroup.procs"
+  CG="/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$UNIT.service")"
   SECS="${ASECS:-60}"
   snap() {
-    for p in $(cat "$CG" 2>/dev/null); do
+    for p in $(unit_procs "$CG"); do
       c="$(cat "/proc/$p/comm" 2>/dev/null || true)"
       case "$c" in claude|hermes|codex|cursor-agent|grok|gemini|podman) ;; *) continue ;; esac
       if [ "$c" = podman ]; then

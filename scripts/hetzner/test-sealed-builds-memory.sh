@@ -27,4 +27,9 @@ check "a session between tasks is stopped" "$(between_tasks fc-ws-cc "$keep" 400
 check "no open runs listed: still judged per session" "$(between_tasks fc-ws-cc "" 4000 900)" stop
 check "a prefix of a kept name is not kept" "$(between_tasks fc-ws-a "$keep" 4000 900)" stop
 [ "$BUILDER_OOM_ADJ" -gt 0 ] && [ "$BUILDER_OOM_ADJ" -lt 1000 ] && echo "  ✓ the builder gives first, and is never the only thing that can" || { echo "  ✗ BUILDER_OOM_ADJ=$BUILDER_OOM_ADJ"; fail=1; }
+cgfix="$(mktemp -d)"; mkdir -p "$cgfix/runner" "$cgfix/lane-x"
+: > "$cgfix/cgroup.procs"; echo 11 > "$cgfix/runner/cgroup.procs"; echo 22 > "$cgfix/lane-x/cgroup.procs"
+check "unit_procs reads the unit's sub-cgroups, not its empty top file" "$(unit_procs "$cgfix" | sort -n | tr '\n' ' ')" "11 22 "
+rm -rf "$cgfix"
+if grep -q 'cat "$CG"' ./sealed-builds-ctl.sh; then echo "  ✗ a reader still cats one cgroup.procs"; fail=1; else echo "  ✓ every reader goes through unit_procs"; fi
 [ "$fail" = 0 ] && echo "sealed-builds memory: all passed" || { echo "sealed-builds memory: FAILED"; exit 1; }

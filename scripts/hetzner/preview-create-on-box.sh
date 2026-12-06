@@ -98,7 +98,11 @@ print(json.dumps({"tab": os.environ["TAB"], "customPrompt": os.environ["TEXT"], 
     sudo -n journalctl -t loki-drain -n 4 --no-pager -o short-iso 2>&1 | sed 's/^/drain:   /'
     # Each agent the runner holds, and what Claude says it is doing — the drain
     # restarts only when none is working. Process names and states, nothing else.
-    for p in $(sudo -n cat /sys/fs/cgroup/system.slice/loki-box-runner.service/cgroup.procs 2>/dev/null); do
+    # Every pid of the unit, sub-cgroups included, wherever systemd put it
+    # (builds.slice since 6 Dec; a delegated subgroup leaves the unit's own
+    # cgroup.procs empty).
+    runner_cg="/sys/fs/cgroup$(systemctl show -p ControlGroup --value loki-box-runner.service 2>/dev/null)"
+    for p in $(sudo -n find "$runner_cg" -name cgroup.procs -exec cat {} + 2>/dev/null); do
       comm=$(sudo -n cat "/proc/$p/comm" 2>/dev/null)
       case "$comm" in claude|hermes|codex|cursor-agent|grok) ;; *) continue ;; esac
       home=$(sudo -n cat "/proc/$p/environ" 2>/dev/null | tr '\0' '\n' | sed -n 's/^HOME=//p' | head -1)
