@@ -67,6 +67,8 @@ import { assembleInjectPrompt } from "@/lib/inject-prompt";
 import { getOpenEscalationBlock } from "@/db/queries/run-escalations";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import { findInjectProject } from "@/lib/inject-project";
+import { isDemoUserId } from "@/lib/demo-guard";
+import { DEMO_DENIAL_COPY } from "@/config/demo";
 import {
   agentAvoidingSpent,
   agentRerouteSentence,
@@ -985,6 +987,19 @@ async function executeAndReport(
  * /api/inject route returns. `userId` is already authenticated by the caller.
  */
 export async function injectPrompt(params: InjectParams, userId: string): Promise<InjectResult> {
+  // The demo tenant is read-only (config/demo.ts): no build, no agent, no
+  // spend, whatever route or queue drain led here (layer 2, lib/demo-guard.ts).
+  if (await isDemoUserId(userId)) {
+    return {
+      status: 403,
+      body: {
+        ok: false,
+        error: DEMO_DENIAL_COPY.dispatch,
+        demoBlocked: true,
+        code: "demo-read-only",
+      },
+    };
+  }
   const sink: { reroute?: AgentReroute } = {};
   const result = await injectPromptOnce(params, userId, sink);
   const r = sink.reroute;
