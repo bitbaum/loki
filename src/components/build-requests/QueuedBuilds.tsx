@@ -75,7 +75,9 @@ function Row({ build: b }: { build: QueuedBuild }) {
         </details>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="ui-btn-primary" disabled={busy} onClick={takeOver}>
+        {/* Outlined, not filled: the page's one filled button is its own
+            (Unlock, or the queue's first approval). DLE-13. */}
+        <button type="button" className="ui-btn-secondary" disabled={busy} onClick={takeOver}>
           {busy ? "Starting…" : "Build it for them"}
         </button>
         {/* One primary per card (DLE-13): the project is a quiet link. */}

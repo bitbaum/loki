@@ -724,7 +724,7 @@
     @apply flex-col justify-center gap-1 px-0.5 py-2;
   }
   .ui-sidebar-rail-label {
-    @apply w-full truncate text-center text-[0.6875rem] font-medium leading-tight;
+    @apply w-full truncate text-center text-[0.65rem] font-medium leading-tight;
   }
   .ui-sidebar-tooltip {
     @apply pointer-events-none absolute left-full top-1/2 z-50 ml-3 whitespace-nowrap rounded-xl border border-border-default bg-surface-overlay px-3 py-1.5 text-xs font-medium text-text-primary;
@@ -9497,7 +9497,8 @@
   padding: 0;
   background: transparent;
 }
-.ck-screen-header .ui-loki-thread-header .ui-loki-topbar-btn {
+.ck-screen-header .ui-loki-thread-header .ui-loki-topbar-btn,
+.ck-screen-header .ui-loki-thread-header .ui-topbar-btn {
   border: 1px solid color-mix(in oklch, var(--border-default) 60%, transparent);
   border-radius: 999px;
   background: color-mix(in oklch, var(--surface-base) 70%, transparent);
