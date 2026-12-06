@@ -435,13 +435,16 @@ async function main() {
   await check("the waitlist page hands over to sign-up the moment sign-ups open", () => {
     const src = readFileSync("src/app/waitlist/page.tsx", "utf8");
     assert.match(src, /if \(signupsOpen\(\)\) redirect\(ROUTES\.SIGN_UP\)/);
-    for (const page of ["src/app/sign-up/page.tsx", "src/app/invite/layout.tsx"]) {
-      assert.match(
-        readFileSync(page, "utf8"),
-        /if \(!signupsOpen\(\)\) redirect\(`\$\{WAITLIST_PATH\}/,
-        page,
-      );
-    }
+    assert.match(
+      readFileSync("src/app/sign-up/page.tsx", "utf8"),
+      /if \(!signupsOpen\(\)\) redirect\(`\$\{WAITLIST_PATH\}/,
+    );
+    // Invite pages: the waitlist for someone signed out; a signed-in person
+    // may still take a seat on a project.
+    assert.match(
+      readFileSync("src/app/invite/layout.tsx", "utf8"),
+      /if \(!signupsOpen\(\) && !\(await getSessionUserId\(\)\)\) redirect\(`\$\{WAITLIST_PATH\}/,
+    );
   });
 
   console.log(`\n${passed} passed`);

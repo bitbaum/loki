@@ -4,9 +4,9 @@
  * signup-gate-accountkit.ts; this file covers the rest:
  *
  * - the flag: only the exact string "true" opens it;
- * - POST /api/auth/register, POST /api/invitations/:token/accept and
- *   POST /api/invitations/project/:token: refused with the one generic answer
- *   before any database read, and reached when open;
+ * - POST /api/auth/register and POST /api/invitations/:token/accept: refused
+ *   with the one generic answer before any database read, and reached when
+ *   open (the project invitation accept: project-invite-accept-gate.ts);
  * - X (findOrCreateTwitterUser), OrangeCat's first sign-in (orangecatUserStore
  *   .insert), AccountKit's Loki row (ensureLokiUser): a new person is refused,
  *   an existing one still resolves;
@@ -165,25 +165,8 @@ async function main() {
     assert.deepEqual(state.calls, []);
   });
 
-  // ── POST /api/invitations/project/:token ──────────────────────────────
-  const projectRoute = await import("@/app/api/invitations/project/[token]/route");
-  for (const [label, value] of CLOSED) {
-    await check(`project invitation accept, ${label}: refused before the database`, async () => {
-      setFlag(value);
-      fresh();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res = await projectRoute.POST(new Request("http://localhost/x") as any, params);
-      assert.equal(res.status, 403);
-      assert.deepEqual(state.calls, []);
-    });
-  }
-  await check("project invitation accept, exactly 'true': reaches the invitation", async () => {
-    setFlag("true");
-    fresh();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await projectRoute.POST(new Request("http://localhost/x") as any, params);
-    assert.equal(res.status, 404, "unknown token, so the gate let it through");
-  });
+  // POST /api/invitations/project/:token: see project-invite-accept-gate.ts
+  // (it makes no account, so only a signed-out caller meets the gate).
 
   // ── X ──────────────────────────────────────────────────────────────────
   const { findOrCreateTwitterUser } = await import("@/db/queries/oauth-x");
