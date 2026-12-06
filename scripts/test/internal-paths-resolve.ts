@@ -62,6 +62,11 @@ const DELIBERATE_NON_ROUTES: Record<string, Record<string, string>> = {
       "fixture proving prefix matching is path-segment aware, not a bare startsWith",
     "/api/control/activity/capture": "fixture proving a carve-out covers sub-paths",
   },
+  "scripts/test/public-matcher.ts": {
+    "/api/ops/auth/x": "fixture proving only /api/ops/auth itself is public, not a child",
+    "/api/ops/authx": "fixture proving the public path is exact, not a prefix",
+    "/api/ops/data": "fixture proving a sibling under /api/ops still needs a session",
+  },
 };
 
 function isDeliberate(file: string, path: string): boolean {

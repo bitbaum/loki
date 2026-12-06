@@ -110,6 +110,9 @@ export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialRea
   ["/api/sites", "content"],
   // — reaches the box ————————————————————————————————————————————————
   ["/api/control", "dispatch"],
+  // The owner's ops gate (Caddy forward_auth for loki.orangecat.ch/ops,
+  // lib/ops-auth): the box's own consoles. Never a shared demo's.
+  ["/api/ops", "tenancy"],
   // A real shell on the builder: it IS the box. The demo account never gets one.
   ["/api/shell", "dispatch"],
   // A browser of the account's own on the box (lib/bot-browser): a few
