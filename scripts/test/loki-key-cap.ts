@@ -49,8 +49,9 @@ async function main() {
 
   const capUsd = cfg.LOKI_KEY_MONTHLY_CAP_CHF / cfg.CHF_PER_USD;
 
-  await check("CHF 10 in total, a reserve per run, and the arithmetic", () => {
-    assert.equal(cfg.LOKI_KEY_MONTHLY_CAP_CHF, 10);
+  await check("CHF 8 on the key, CHF 1 per USD, a reserve per run, and the arithmetic", () => {
+    assert.equal(cfg.LOKI_KEY_MONTHLY_CAP_CHF, 8);
+    assert.equal(cfg.CHF_PER_USD, 1.0);
     assert.equal(spend.lokiKeyCapUsd(), capUsd);
     assert.ok(cfg.LOKI_KEY_RUN_RESERVE_USD > 0);
     assert.equal(spend.fitsUnderCap(0), true);
@@ -60,14 +61,20 @@ async function main() {
   });
 
   await check(
-    "spent = runs' recorded cost, else their reserve, + unreserved Loki-engine runs",
+    "spent = each reservation's counted amount + unreserved Loki-engine runs",
     async () => {
       fresh({ selectRows: (n) => (n === 0 ? [{ usd: 3.5 }] : [{ usd: 1.25 }]) });
       assert.equal(await spend.lokiKeySpentUsdThisMonth(new Date("2026-12-10T00:00:00Z")), 4.75);
       const src = readFileSync("src/db/queries/loki-key-spend.ts", "utf8");
       assert.match(
         src,
-        /coalesce\(\$\{orchestrationRuns\.costUsd\}, \$\{lokiKeyReservations\.reservedUsd\}\)/,
+        /greatest\(coalesce\(\$\{orchestrationRuns\.costUsd\}, 0\), \$\{lokiKeyReservations\.reservedUsd\}\)/,
+      );
+      assert.match(src, /\$\{orchestrationRuns\.finishedAt\} is not null/);
+      assert.match(src, /\$\{orchestrationRuns\.usageDetail\}->>'final' = 'true'/);
+      assert.ok(
+        !/sum\(coalesce\(\$\{orchestrationRuns\.costUsd\}, \$\{lokiKeyReservations/.test(src),
+        "a first heartbeat's cents must never replace the reserve (Skif B2)",
       );
       assert.match(
         src,
@@ -75,6 +82,47 @@ async function main() {
       );
     },
   );
+
+  await check("counted: an open run never counts below its reserve (Skif B2)", () => {
+    const R = cfg.LOKI_KEY_RUN_RESERVE_USD;
+    const base = { reservedUsd: R, unpriced: false };
+    // First heartbeat, a few cents in: still the full reserve.
+    assert.equal(
+      spend.countedReservationUsd({ ...base, costUsd: 0.03, finished: false, final: false }),
+      R,
+    );
+    // Not reported yet.
+    assert.equal(
+      spend.countedReservationUsd({ ...base, costUsd: null, finished: false, final: false }),
+      R,
+    );
+    // Grew past the reserve while open: the reported cost.
+    assert.equal(
+      spend.countedReservationUsd({ ...base, costUsd: 3.4, finished: false, final: false }),
+      3.4,
+    );
+    // Finished but the final usage is not in: still at least the reserve.
+    assert.equal(
+      spend.countedReservationUsd({ ...base, costUsd: 0.4, finished: true, final: false }),
+      R,
+    );
+    // Finished, final, priced: the recorded cost.
+    assert.equal(
+      spend.countedReservationUsd({ ...base, costUsd: 0.4, finished: true, final: true }),
+      0.4,
+    );
+    // Final but a model had no price: the number is too low to trust.
+    assert.equal(
+      spend.countedReservationUsd({
+        reservedUsd: R,
+        unpriced: true,
+        costUsd: 0.4,
+        finished: true,
+        final: true,
+      }),
+      R,
+    );
+  });
 
   await check("reserve: locked, refused when it does not fit, nothing inserted", async () => {
     fresh({ selectRows: (n) => (n === 0 ? [{ usd: capUsd - 0.5 }] : [{ usd: 0 }]) });

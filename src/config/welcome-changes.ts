@@ -22,12 +22,15 @@ export const WELCOME_BUILDS = 3;
  * starts only if what is already spent or reserved this month, plus this
  * run's reserve, fits under the cap; the check and the reservation happen
  * under one database lock, so concurrent starts cannot overshoot it. A
- * finished run counts at its recorded cost, an unfinished one at its reserve.
+ * run counts at the larger of its reserve and its reported cost until it is
+ * finished with its final usage in; then at its recorded cost.
  *
  * At the cap: the operator's runs fall back to their own engine (the box's
  * subscription); everyone else gets no Loki key until the month turns.
  */
-export const LOKI_KEY_MONTHLY_CAP_CHF = 10;
+/** CHF 8, not the whole CHF 10: G's ceiling of CHF 10 a month is for all AI
+ *  and API spend together, and the Loki key is one part of it (Skif S5). */
+export const LOKI_KEY_MONTHLY_CAP_CHF = 8;
 
 /**
  * What one run on Loki's key is held against the cap until its cost is
@@ -40,9 +43,10 @@ export const LOKI_KEY_RUN_RESERVE_USD = 2;
 /**
  * Run cost is recorded in USD at API list rates (orchestration_runs.cost_usd);
  * the cap is in francs. One hand-set rate, named, visible — never a live feed
- * that nobody can read back.
+ * that nobody can read back. 1.0, not the ~0.8 spot rate: a weaker franc or
+ * VAT on the provider invoice must not push the cap past what G set (Skif S5).
  */
-export const CHF_PER_USD = 0.8;
+export const CHF_PER_USD = 1.0;
 
 /** The variable the box reads Loki's own key from (the app's env), for a
  *  tenant whose engine is "loki" and who still has builds under the cap

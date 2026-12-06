@@ -2,8 +2,10 @@
  * The global monthly cap on Loki's own key (config/welcome-changes.ts
  * LOKI_KEY_MONTHLY_CAP_CHF), kept by reservation:
  *
- *   spent this month = Σ over this month's reservations of
- *                        (the run's recorded cost, else the reserve)
+ *   spent this month = Σ over this month's reservations of countedUsd:
+ *                        max(reserve, reported cost) while the run is open
+ *                        or its final usage is not in; the recorded cost
+ *                        once it is finished, final and fully priced
  *                    + Σ recorded cost of this month's runs on a Loki engine
  *                        that have no reservation (runs from before the
  *                        reservations existed: counted, never forgotten)
@@ -12,8 +14,15 @@
  * and inserts the reservation only if sum + reserve fits under the cap. Two
  * dispatches starting at the same instant are serialized by the lock, so the
  * second sees the first's reserve: the cap cannot be overshot by starting
- * runs. The cost a run turns out to have settles itself — the sum reads the
- * run's cost the moment it is recorded.
+ * runs.
+ *
+ * Why not "the reported cost replaces the reserve" (Skif DLE-24 B2): runners
+ * post cumulative usage every heartbeat, so the first one, seconds in at a
+ * few cents, freed the whole USD 2 under the lock and let N more runs start;
+ * each then grew without bound. And usage is self-reported with the owner's
+ * own token (a tenant's agent on a private builder can post low numbers), so
+ * a report may only RAISE what an open run counts, never lower it below its
+ * reserve. The provider-side monthly spend limit on the key is the backstop.
  */
 import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -36,6 +45,23 @@ export function fitsUnderCap(spentUsd: number, reserveUsd = LOKI_KEY_RUN_RESERVE
   return spentUsd + reserveUsd <= lokiKeyCapUsd() + 1e-9;
 }
 
+/**
+ * What one reservation counts against the cap, in USD. Pure; the SQL in
+ * lokiKeySpentUsdThisMonth is the same rule (scripts/test/loki-key-cap.ts
+ * holds them together).
+ */
+export function countedReservationUsd(r: {
+  reservedUsd: number;
+  costUsd: number | null;
+  finished: boolean;
+  final: boolean;
+  unpriced: boolean;
+}): number {
+  const settled = r.finished && r.final && !r.unpriced && r.costUsd != null;
+  if (settled) return r.costUsd as number;
+  return Math.max(r.costUsd ?? 0, r.reservedUsd);
+}
+
 /** What Loki's key has spent or holds reserved this month, in USD. */
 export async function lokiKeySpentUsdThisMonth(
   now = new Date(),
@@ -44,7 +70,14 @@ export async function lokiKeySpentUsdThisMonth(
   const month = monthStart(now);
   const [reserved] = await run
     .select({
-      usd: sql<number>`coalesce(sum(coalesce(${orchestrationRuns.costUsd}, ${lokiKeyReservations.reservedUsd})), 0)::float`,
+      usd: sql<number>`coalesce(sum(case
+        when ${orchestrationRuns.finishedAt} is not null
+          and ${orchestrationRuns.usageDetail}->>'final' = 'true'
+          and ${orchestrationRuns.usageDetail}->'unpricedModels' is null
+          and ${orchestrationRuns.costUsd} is not null
+        then ${orchestrationRuns.costUsd}
+        else greatest(coalesce(${orchestrationRuns.costUsd}, 0), ${lokiKeyReservations.reservedUsd})
+      end), 0)::float`,
     })
     .from(lokiKeyReservations)
     .leftJoin(orchestrationRuns, eq(orchestrationRuns.id, lokiKeyReservations.runId))
@@ -97,7 +130,8 @@ export async function reserveLokiKeyRun(
   });
 }
 
-/** The run a reservation was for, once it is open: its cost replaces the reserve. */
+/** The run a reservation was for, once it is open: its cost settles the reserve
+ *  when the run is finished with final usage (countedReservationUsd). */
 export async function attachLokiKeyReservation(reservationId: string, runId: string) {
   await db
     .update(lokiKeyReservations)

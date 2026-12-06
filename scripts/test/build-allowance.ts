@@ -35,7 +35,7 @@ assert.match(a.reason!, /own sign-in or key/, "the way forward is named");
 
 // ONE cap in francs on everything Loki's key spends (the owner's CHF 10 is
 // the total): reached, it stops welcome AND plan builds for everyone.
-assert.equal(LOKI_KEY_MONTHLY_CAP_CHF, 10);
+assert.equal(LOKI_KEY_MONTHLY_CAP_CHF, 8);
 a = buildAllowance({ ...base, account: free, capReached: true });
 assert.equal(a.engine, null);
 assert.equal(a.reason, LOKI_KEY_CAP_REACHED_MESSAGE);
