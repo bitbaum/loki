@@ -19,12 +19,12 @@ export function TerminalLaunchPanel({
       <TerminalLaunch {...launch} />
       <button
         type="button"
-        className="ui-btn-icon absolute right-2 top-5"
+        className="ui-btn-icon ui-term-launch-close absolute right-1 top-4"
         aria-label="Close"
         title="Close"
         onClick={onCancel}
       >
-        <X className="h-3.5 w-3.5" />
+        <X className="h-4 w-4" />
       </button>
     </div>
   );

@@ -226,15 +226,35 @@ const deserializeRail = (raw: string) => raw !== "0";
  * say anything back. TerminalKeyDeck is that missing half of the keyboard, and
  * it is why this page is now something you can work in rather than watch.
  */
+/**
+ * "+" only where it can start something: a builder this account may use, that
+ * is up, with a project and an agent to start. It opened an empty panel with
+ * only a × in it on a gated builder (QA, 2026-12-06).
+ */
+function launchable(
+  launch: { projects: unknown[]; agents: unknown[] } | null,
+  builderUsable: boolean,
+): boolean {
+  return Boolean(launch && launch.projects.length && launch.agents.length && builderUsable);
+}
+
 /** The Resume rows: every project, or — in the quiet shape — only this one. */
 function resumeProjects<T extends { name: string }>(all: T[], only: string | null | false): T[] {
   return only ? all.filter((p) => p.name === only) : all;
 }
 
-/** The one line of chrome, from md up (a phone has its header and sheet). */
-function Toolbar(props: React.ComponentProps<typeof TerminalToolbar>) {
+/**
+ * The one line of chrome. From md up always; on a phone only while no session
+ * is open — an open session has its own header row and sheet. With nothing
+ * open a phone showed a sentence and nothing else: no Cloud / Your computer,
+ * no sessions, no way to switch (QA, 2026-12-06).
+ */
+function Toolbar({
+  onPhone = false,
+  ...props
+}: React.ComponentProps<typeof TerminalToolbar> & { onPhone?: boolean }) {
   return (
-    <div className="hidden md:block">
+    <div className={onPhone ? undefined : "hidden md:block"}>
       <TerminalToolbar {...props} />
     </div>
   );
@@ -516,6 +536,7 @@ export function TerminalSurface({
     currentTab: activeTab,
     select: setUserSelection,
   });
+  const canLaunch = launchable(launchProps, !gatedMessage && !offline);
   const explainInMore = explainChipHidden(!!(projectKey && activeTab), pane, keysOpen || immersive);
   const mobileHeader = (
     <TerminalMobileHeader
@@ -589,11 +610,7 @@ export function TerminalSurface({
       activeTab={source === "shell" ? null : activeTab}
       onSelectTab={source === "shell" ? undefined : setUserSelection}
       onCloseTab={source === "shell" ? undefined : (id) => void ta.closeTab(id)}
-      onNewSession={
-        source !== "shell" && launchProps && !gatedMessage && !offline
-          ? () => setNewSessionOpen(true)
-          : undefined
-      }
+      onNewSession={source !== "shell" && canLaunch ? () => setNewSessionOpen(true) : undefined}
       onNewShell={source !== "shell" && canOpenShell ? plainShell.start : undefined}
       agents={rawTab ? [] : agents}
       activeAgentId={activeAgentId}
@@ -789,6 +806,7 @@ export function TerminalSurface({
           are in — its view and its agent. The workbench keeps the session's
           switches only (which builder runs a project is a stored decision). */}
       <Toolbar
+        onPhone={!activeTab && !quiet}
         {...(quiet ? { ...scope, sources: [], honesty: null, extra: undefined } : scope)}
         session={
           activeTab && !rawTab ? (
@@ -812,7 +830,9 @@ export function TerminalSurface({
           4 sessions" over it was a second title (owner, 2026-10-21). */}
       {activeTab && <div className="md:hidden">{mobileHeader}</div>}
       {toolbarExtra && activeTab && !rawTab && <ProviderBanner agentId={activeAgentId} />}
-      {!quiet && !isHome && !homePending && (
+      {/* No sessions, no strip: the empty state below is the way in, and a
+          bar holding only "+" was a second, emptier way to the same form. */}
+      {!quiet && !isHome && !homePending && (stripTabs.length > 0 || ta.launchOpen) && (
         <TerminalAgentTabs
           tabs={stripTabs}
           activeTab={activeTab}
@@ -823,7 +843,7 @@ export function TerminalSurface({
             ta.rename(id, name, stripTabs.find((t) => t.id === id)?.original ?? id)
           }
           onClose={(id) => void ta.closeTab(id)}
-          launch={launchProps}
+          launch={canLaunch ? launchProps : null}
           shellEntry={canOpenShell ? <ShellEntryRows shell={plainShell} /> : undefined}
           launchOpen={ta.launchOpen}
           setLaunchOpen={ta.setLaunchOpen}

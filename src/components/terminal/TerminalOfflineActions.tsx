@@ -32,28 +32,41 @@ export function TerminalOfflineActions({
   const cloud = cloudBuilderState(presence.cloudBuilderAllowed, presence.builderPresence);
   const onMachine = source === "machine";
   const way = builderWayForward({ cloud, waitingOn: onMachine ? "local" : "cloud" });
+  const toCloud = onMachine && way === "run-in-cloud";
+  const toMachine = source === "cloud";
+  const download = downloadIsTheWayForward(way);
+  // ONE filled button: the move that works from here. A download is that move
+  // only when nothing else is offered; beside a switch it is the quiet
+  // second choice. Both are full height — they are the screen's only actions
+  // (QA, 2026-12-06: 129×30 and 117×30).
+  const downloadLeads = download && !toCloud && !toMachine;
   return (
-    <div className="mt-1 flex flex-wrap justify-center gap-2">
-      {onMachine && way === "run-in-cloud" && (
+    <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+      {toCloud && (
         <button
           type="button"
-          className="ui-btn-primary ui-btn-sm"
+          className="ui-btn-primary ui-term-action"
           onClick={() => onSwitch("cloud")}
         >
           {EXECUTOR_COPY.terminal.useCloudBuilder}
         </button>
       )}
-      {source === "cloud" && (
+      {toMachine && (
         <button
           type="button"
-          className="ui-btn-secondary ui-btn-sm"
+          className="ui-btn-primary ui-term-action"
           onClick={() => onSwitch("machine")}
         >
           Use this computer
         </button>
       )}
-      {downloadIsTheWayForward(way) && (
-        <Link href="/download" className="ui-btn-ghost ui-btn-sm">
+      {download && (
+        <Link
+          href="/download"
+          className={
+            downloadLeads ? "ui-btn-primary ui-term-action" : "ui-btn-ghost ui-term-action"
+          }
+        >
           Get Fleet Runner
         </Link>
       )}

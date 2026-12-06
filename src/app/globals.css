@@ -3243,8 +3243,18 @@
   .ui-term-tab-sep {
     @apply mx-1 h-4 w-px shrink-0 bg-border-default;
   }
+  /* The strip's "+" and the × on the form it opens: the actions of this bar,
+     44px at every width (QA, 2026-12-06: 28×28 and 26×26). */
   .ui-term-newtab {
-    @apply shrink-0 rounded-md p-1.5 text-text-tertiary transition-colors hover:bg-surface-raised hover:text-text-primary;
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-raised hover:text-text-primary;
+  }
+  .ui-term-launch-close {
+    @apply h-11 w-11;
+  }
+  /* The Terminal's own buttons on an empty or gated screen: the only things
+     to press there, so full height at every width. */
+  .ui-term-action {
+    @apply min-h-11 px-5;
   }
   .ui-term-stage {
     @apply relative min-h-0 flex-1;
@@ -3562,6 +3572,17 @@
   }
   .ui-term-toolbar-session {
     @apply flex flex-wrap items-center gap-x-2 gap-y-1.5;
+  }
+  /* Where the sessions run (Cloud / Your computer) and the session list are
+     the toolbar's controls: 44px tall at every width (QA: 64×34, 122×34). */
+  .ui-term-toolbar :is(.ui-chip-toggle, .ui-chip-toggle-active) {
+    @apply min-h-11;
+  }
+  /* A session row's Open / Resume, on a touch screen. */
+  @media (pointer: coarse) {
+    .ui-term-sessions .ui-btn-xs {
+      min-height: 2.75rem;
+    }
   }
   /* Every session, opened from its chip: a dot, two lines, one action. */
   .ui-term-sessions {
