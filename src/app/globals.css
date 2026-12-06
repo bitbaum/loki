@@ -9007,6 +9007,20 @@
   .ui-listrow-menu:has([aria-expanded="true"]) {
     @apply z-30;
   }
+  /* With a mouse, a row's "…" waits for the row: a column of them down every
+     list (the chats rail) read as clutter beside the names (DLE-13). Focus
+     and an open menu show it; a touch screen, which has no hover, always does
+     — the same rule as .ui-row-actions. */
+  @media (hover: hover) and (pointer: fine) {
+    .ui-listrow-menu {
+      @apply opacity-0 transition-opacity;
+    }
+    .ui-listrow:hover .ui-listrow-menu,
+    .ui-listrow:focus-within .ui-listrow-menu,
+    .ui-listrow-menu:has([aria-expanded="true"]) {
+      @apply opacity-100;
+    }
+  }
   /* ListSearch — a list's search is its first row and scrolls with it, never
      a pinned block above it (rule 6). */
   .ui-list-search {
