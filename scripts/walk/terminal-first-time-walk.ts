@@ -198,7 +198,7 @@ function answer(s: Scenario, url: URL): { status?: number; body: unknown; sse?: 
   if (p === "/api/terminal/home") {
     if (s.home === "refused") return { status: 403, body: { error: "Not yours" } };
     return url.searchParams.get("command")
-      ? { body: { state: "open", mux: "tmux", attach: null } }
+      ? { body: { state: "open", mux: "zellij", attach: "zellij attach loki-home" } }
       : { body: { commandId: "c-1" } };
   }
   if (p === "/api/terminal/run") return { body: { ok: true, view: null } };
@@ -413,11 +413,17 @@ async function main() {
       await open(SCENARIOS.customerIdle);
       await shot("customer-nothing-open");
       // 5. The session list, from the toolbar.
-      if (await click(/Sessions|session/i)) await shot("owner-session-list");
-      await page.keyboard.press("Escape");
+      // 5. The owner opens /terminal: the machine's own Claude Code.
+      await open(SCENARIOS.ownerHome);
+      await shot("owner-lands-on-claude-code");
       // 6. Two sessions live, the first on screen.
       await open(SCENARIOS.ownerLive, "?project=orangecat&view=terminal");
       await shot("owner-session-open");
+      // Every session, from the toolbar's list chip ("1 asking you").
+      if (!mobile && (await click(/asking you|open/i))) {
+        await shot("owner-session-list");
+        await page.keyboard.press("Escape");
+      }
       if (mobile) {
         // 7. The name opens every session; switch to the other one.
         const name = page.locator(".ui-term-mhead-btn").first();
