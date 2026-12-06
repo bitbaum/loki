@@ -5,6 +5,13 @@ import { upsertWidgetToken } from "@/db/queries/widget-tokens";
 import { appUrl } from "@/lib/email";
 import { planSiteCd } from "@/lib/site-cd";
 import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
+import { hitActionRateLimit } from "@/db/queries/action-rate-limits";
+import {
+  REPO_CREATE_LIMIT,
+  REPO_CREATE_LIMITED_MESSAGE,
+  REPO_CREATE_WINDOW_MS,
+  repoCreateKey,
+} from "@/lib/repo-create-gate";
 import { CODE_CUSTODY } from "@/db/schema/user-projects";
 import { isRepoCopyProject } from "@/lib/repo-brief";
 import {
@@ -250,16 +257,19 @@ export async function provisionStep(
   const project = await getProjectCore(userId, id);
   if (!project) return json({ error: "Not found" }, 404);
 
-  // The org token serves anyone for a repository Loki will create or already
-  // keeps; on a repository the person linked themselves it is their own token
-  // or nothing (github-org-token.ts). `up` is fetched once more below, after
-  // the create, so the row written is the row as it stands then.
+  // The org token serves anyone for a repository Loki already keeps; a NEW
+  // repository is made with it only for the operator (lib/repo-create-gate.ts:
+  // getRepoWriteToken grants the operator the org token by entitlement), and
+  // anyone else makes it with their own GitHub account. On a repository the
+  // person linked themselves it is their own token or nothing
+  // (github-org-token.ts). `up` is fetched once more below, after the create,
+  // so the row written is the row as it stands then.
   const upBefore = await getUserProjectByEntityId(userId, id);
+  const gitUrlBefore = project.gitUrl ?? upBefore?.gitUrl ?? null;
   const write = await getRepoWriteToken(userId, {
-    lokiKept: lokiKeepsCode({
-      gitUrl: project.gitUrl ?? upBefore?.gitUrl ?? null,
-      codeCustody: upBefore?.codeCustody ?? null,
-    }),
+    lokiKept:
+      gitUrlBefore !== null &&
+      lokiKeepsCode({ gitUrl: gitUrlBefore, codeCustody: upBefore?.codeCustody ?? null }),
   });
   if (!write) {
     return json({ error: NO_PLACE_FOR_CODE, hasGithub: false }, 400);
@@ -349,6 +359,12 @@ export async function provisionStep(
     );
   }
 
+  // A new repository costs something real: a DB-backed limit per account.
+  if (
+    !(await hitActionRateLimit(repoCreateKey(userId), REPO_CREATE_LIMIT, REPO_CREATE_WINDOW_MS))
+  ) {
+    return json({ error: REPO_CREATE_LIMITED_MESSAGE }, 429);
+  }
   let result: ProvisionResult = await provisionGithubRepo(token, {
     name: project.name,
     visibility: input.visibility,
