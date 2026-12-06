@@ -442,11 +442,7 @@ async function main() {
         },
       });
       assert.equal(r.ok, false);
-      assert.deepEqual(
-        hops,
-        ["https://public.ch/"],
-        "a side-port hop is refused, not fetched",
-      );
+      assert.deepEqual(hops, ["https://public.ch/"], "a side-port hop is refused, not fetched");
       const src = readFileSync("src/lib/site-consult/fetch-page.ts", "utf8");
       assert.match(
         src,
