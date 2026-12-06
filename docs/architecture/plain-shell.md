@@ -48,8 +48,10 @@ server (`src/lib/shell-access.ts`); hiding the button is a courtesy.
    at most**; typing slides it. An idle shell's output stream closes itself and
    the screen draws nothing of the session until the PIN is entered again (the
    shell keeps running).
-4. **Rate limits:** 6 opens / 10 min, 5 PIN tries / min, keystroke posts capped
-   far above typing speed; at most **3** shells per builder (server and runner).
+4. **Rate limits:** 6 opens / 10 min; PIN tries 5 / min, 30 / hour and 100 /
+   day, one count per account across every place a PIN is checked
+   (`src/lib/pin-attempts.ts`, in memory); keystroke posts capped far above
+   typing speed; at most **3** shells per builder (server and runner).
 5. **An explicit builder.** Keys must name `cloud` or `local`, so they cannot
    land on a second machine holding a tab of the same name.
 

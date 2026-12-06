@@ -46,9 +46,6 @@ export const SHELL_UNLOCK_MAX_MS = 60 * 60 * 1000;
 /** Opening shells: this many per window, per account. */
 export const SHELL_OPEN_LIMIT = { limit: 6, windowMs: 10 * 60 * 1000 } as const;
 
-/** Wrong PINs: this many per window, per account (the private-zone rule). */
-export const SHELL_UNLOCK_LIMIT = { limit: 5, windowMs: 60 * 1000 } as const;
-
 /** Keystroke posts: far above fast typing and a long paste, far below a loop. */
 export const SHELL_KEY_LIMIT = { limit: 2400, windowMs: 60 * 1000 } as const;
 
