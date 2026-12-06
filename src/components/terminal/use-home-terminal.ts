@@ -33,11 +33,16 @@ export function useHomeTerminal(
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!wanted || asked.current.has(channel)) return;
-    asked.current.add(channel);
+    const askedSet = asked.current;
+    if (!wanted || askedSet.has(channel)) return;
+    askedSet.add(channel);
     let gone = false;
-    const set = (next: HomeTerminalState) =>
-      !gone && setByChannel((all) => ({ ...all, [channel]: next }));
+    let settled = false;
+    const set = (next: HomeTerminalState) => {
+      if (gone) return;
+      if (next.state !== "opening") settled = true;
+      setByChannel((all) => ({ ...all, [channel]: next }));
+    };
     set({ state: "opening" });
     void (async () => {
       try {
@@ -85,6 +90,11 @@ export function useHomeTerminal(
     })();
     return () => {
       gone = true;
+      // Left before an answer (a re-render that changed `wanted`, or React's
+      // own second run in development): ask again next time. Kept in `asked`,
+      // the page stayed on "Opening the terminal…" for good — nothing was
+      // left polling and nothing would ask again.
+      if (!settled) askedSet.delete(channel);
     };
   }, [channel, wanted, attempt]);
 
