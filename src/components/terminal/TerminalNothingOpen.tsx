@@ -82,7 +82,7 @@ export function TerminalNothingOpen({
         <p className="ui-page-subtitle mb-0" role="status">
           Nothing is running on {where}. {firstStep.line}
         </p>
-        <Link href={firstStep.href} className="ui-btn-primary ui-term-action self-start">
+        <Link href={firstStep.href} className="ui-btn-primary ui-term-cta mt-2 self-start">
           {firstStep.label}
         </Link>
         {!quiet && <ShellEntryRows shell={plainShell} heading="No project needed" />}

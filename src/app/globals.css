@@ -3253,7 +3253,7 @@
   }
   /* The Terminal's own buttons on an empty or gated screen: the only things
      to press there, so full height at every width. */
-  .ui-term-action {
+  .ui-term-cta {
     @apply min-h-11 px-5;
   }
   .ui-term-stage {

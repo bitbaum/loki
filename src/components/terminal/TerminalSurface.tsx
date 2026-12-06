@@ -144,6 +144,17 @@ function terminalHonesty(input: {
   );
 }
 
+/**
+ * A builder that is up is the normal case: nothing to say. "Cloud runner
+ * online" beside the sign-in chip's "Ready" said healthy twice and wrapped the
+ * phone's toolbar onto a second line (walk, 2026-12-06).
+ */
+function toolbarHonesty(
+  honesty: ReturnType<typeof deriveExecutorHonestyLabel>,
+): ReturnType<typeof deriveExecutorHonestyLabel> {
+  return honesty?.kind === "builder-starting" ? null : honesty;
+}
+
 /** Why this session's agent cannot be switched, or null when it can. */
 function agentSwitchBlocked(tab: string | null, dir: string | null | undefined): string | null {
   if (!tab) return AGENT_SWITCH_COPY.noSession;
@@ -435,7 +446,7 @@ export function TerminalSurface({
   const readScreenRef = useRef<((rows: number) => string[]) | null>(null);
   const [geometry, setGeometry] = useState<PtyGeometry | null>(null);
 
-  const honesty = terminalHonesty({ source, gatedMessage, presence, tabs, local });
+  const honesty = toolbarHonesty(terminalHonesty({ source, gatedMessage, presence, tabs, local }));
 
   const { agents, tabContext, activeAgentId, termView } = useSessionAgent(context, activeTab, {
     channel,
@@ -897,7 +908,8 @@ export function TerminalSurface({
               // At most two, so the row stays one line above the box.
               suggestions={keysOpen ? [] : screenNext.steps.slice(0, 2)}
               offerFeedback={!keysOpen && screenNext.asksForFeedback}
-              onExplain={projectKey && !keysOpen ? explainer.ask : undefined}
+              // Beside the rail, its header already asks this; one ask a screen.
+              onExplain={projectKey && !keysOpen && !railShown ? explainer.ask : undefined}
               density={immersive ? "compact" : "comfortable"}
               tools={tools}
               onOpenKeys={() => setKeysOpen(true)}

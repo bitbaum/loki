@@ -45,7 +45,7 @@ export function TerminalOfflineActions({
       {toCloud && (
         <button
           type="button"
-          className="ui-btn-primary ui-term-action"
+          className="ui-btn-primary ui-term-cta"
           onClick={() => onSwitch("cloud")}
         >
           {EXECUTOR_COPY.terminal.useCloudBuilder}
@@ -54,7 +54,7 @@ export function TerminalOfflineActions({
       {toMachine && (
         <button
           type="button"
-          className="ui-btn-primary ui-term-action"
+          className="ui-btn-primary ui-term-cta"
           onClick={() => onSwitch("machine")}
         >
           Use this computer
@@ -64,7 +64,7 @@ export function TerminalOfflineActions({
         <Link
           href="/download"
           className={
-            downloadLeads ? "ui-btn-primary ui-term-action" : "ui-btn-ghost ui-term-action"
+            downloadLeads ? "ui-btn-primary ui-term-cta" : "ui-btn-ghost ui-term-cta"
           }
         >
           Get Fleet Runner
