@@ -1,9 +1,13 @@
 import { redirect } from "next/navigation";
 import { requirePageUserId } from "@/lib/session";
-import { isPrivateZoneConfigured, isPrivateZoneUnlocked } from "@/lib/private-zone";
+import {
+  getPrivateZoneBlock,
+  isPrivateZoneConfigured,
+  isPrivateZoneUnlocked,
+  PRIVATE_ZONE_CLOSED_MESSAGE,
+} from "@/lib/private-zone";
 import { getPrivateZoneStats } from "@/db/queries/private-zone-stats";
 import { UnlockForm } from "@/components/private/UnlockForm";
-import { PinSetupForm } from "@/components/private/PinSetupForm";
 import { PageLayout } from "@/components/ui/page-layout";
 import { PRIVATE_AREAS_PHRASE, PRIVATE_NAV_ITEMS } from "@/config/navigation";
 
@@ -16,15 +20,31 @@ export default async function UnlockPage({ searchParams }: { searchParams: Searc
   const { next } = await searchParams;
   const nextHref = sanitizeNext(next);
 
-  // No PIN set → choose one here; nothing private opens without it
-  // (lib/private-zone.ts, Skif SRM-8).
+  // An agent-token session or the demo: closed, PIN or not (lib/private-zone-block.ts).
+  const closed = await getPrivateZoneBlock(userId);
+  if (closed) {
+    return (
+      <PageLayout title="Private zone is closed" maxWidth="max-w-xl">
+        <div className="ui-settings-section">
+          <p className="text-sm text-text-secondary">{PRIVATE_ZONE_CLOSED_MESSAGE[closed]}</p>
+        </div>
+      </PageLayout>
+    );
+  }
+
+  // No PIN set → guide the user to Settings → Privacy.
   if (!(await isPrivateZoneConfigured(userId))) {
     return (
-      <PageLayout title="Choose a PIN" maxWidth="max-w-xl">
-        <PinSetupForm
-          next={nextHref}
-          lede={`${PRIVATE_AREAS_PHRASE[0].toUpperCase()}${PRIVATE_AREAS_PHRASE.slice(1)} open with it. Choose one to continue.`}
-        />
+      <PageLayout title="Private zone is open" maxWidth="max-w-xl">
+        <div className="ui-settings-section">
+          <p className="text-sm text-text-secondary">
+            You haven&apos;t set a PIN yet, so the private zone is open. Set one in Settings →
+            Privacy to keep {PRIVATE_AREAS_PHRASE} behind a PIN.
+          </p>
+          <a href="/settings#privacy" className="ui-btn-primary mt-2 inline-flex">
+            Open Settings → Privacy
+          </a>
+        </div>
       </PageLayout>
     );
   }

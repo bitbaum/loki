@@ -7,8 +7,21 @@ import { users } from "@/db/schema";
 import { PRIVATE_ZONE_COOKIE, LEGACY_PRIVATE_ZONE_COOKIE } from "@/config/brand-storage";
 import { PRIVATE_ZONE_TTL_MS, verifyPrivateZoneCookieValue } from "@/lib/private-zone-token";
 import { effectivePinHash } from "@/lib/private-zone-pin";
+import {
+  PRIVATE_ZONE_CLOSED_CODE,
+  PRIVATE_ZONE_CLOSED_MESSAGE,
+  privateZoneBlockFor,
+  type PrivateZoneBlock,
+} from "@/lib/private-zone-block";
+import { resolveSessionCaller } from "@/lib/session";
+import { isDemoUserId } from "@/lib/demo-guard";
 
 export { PRIVATE_ZONE_COOKIE } from "@/config/brand-storage";
+export {
+  PRIVATE_ZONE_CLOSED_CODE,
+  PRIVATE_ZONE_CLOSED_MESSAGE,
+  type PrivateZoneBlock,
+} from "@/lib/private-zone-block";
 
 // The cookie format lives in `private-zone-token.ts` — request-free, so the prod
 // smoke and UI dogfood can mint the same value instead of skipping the private
@@ -49,28 +62,33 @@ export async function isPrivateZoneConfigured(userId: string): Promise<boolean> 
   return Boolean(await getEffectivePinHash(userId));
 }
 
-/**
- * No PIN, no way in (Skif SRM-8, 2026-12-06). A PIN-gated action for an
- * account that has never chosen a PIN answers 403 `pin-setup-required`; only
- * POST /api/auth/pin/setup works without one, and setting it opens the zone.
- * Until then a session alone (a stolen cookie, a token-opened browser) read
- * and changed people, money, memory and the approval queue. The 2026-10-15
- * dead end ("Enter your PIN" for a PIN never chosen) does not come back: the
- * gate offers to SET one, in place.
- */
-export const PIN_SETUP_REQUIRED_CODE = "pin-setup-required";
-export const PIN_SETUP_REQUIRED_MESSAGE = "Set a PIN first: the private zone opens with it.";
+/** Is THIS request's session opened with an agent's token? Outside a request
+ *  (a server-run continuation) there is no session to be one: false. */
+const currentSessionViaToken = cache(async (): Promise<boolean> => {
+  try {
+    return (await resolveSessionCaller())?.viaToken === true;
+  } catch {
+    return false;
+  }
+});
 
-export function pinSetupRequiredResponse(): NextResponse {
-  return NextResponse.json(
-    { error: PIN_SETUP_REQUIRED_MESSAGE, code: PIN_SETUP_REQUIRED_CODE },
-    { status: 403 },
-  );
+/**
+ * Who can never open the private zone, PIN or no PIN (Skif DLE-24 B1/S4): a
+ * session opened with an agent's token, and the public demo account. Everyone
+ * else, a person signed in as themselves, is open while no PIN is set and
+ * asked for it once one is (lib/private-zone-block.ts).
+ */
+export async function getPrivateZoneBlock(userId: string): Promise<PrivateZoneBlock> {
+  return privateZoneBlockFor({
+    isDemo: await isDemoUserId(userId),
+    viaToken: await currentSessionViaToken(),
+  });
 }
 
 export async function isPrivateZoneUnlocked(userId: string): Promise<boolean> {
-  // No PIN configured → nothing can unlock it: set one first.
-  if (!(await isPrivateZoneConfigured(userId))) return false;
+  if (await getPrivateZoneBlock(userId)) return false;
+  // No PIN configured → no gate, always "unlocked".
+  if (!(await isPrivateZoneConfigured(userId))) return true;
   // Outside a request (a server-run kickoff continuing after its response)
   // there is no cookie jar to read, and "no proof of unlock" is locked — the
   // same answer as a missing cookie, never an exception that fails the caller.
@@ -87,10 +105,12 @@ export async function isPrivateZoneUnlocked(userId: string): Promise<boolean> {
 
 /**
  * Single-call helper for components that just need to know "should I hide
- * private data right now?" — true while no PIN is set (setup required) or
- * the gate is still locked. One DB hit per request thanks to React's cache().
+ * private data right now?" — returns true when the PIN is set AND the gate
+ * is still locked. One DB hit per request thanks to React's cache().
  */
 export async function isPrivateZoneLocked(userId: string): Promise<boolean> {
+  if (await getPrivateZoneBlock(userId)) return true;
+  if (!(await isPrivateZoneConfigured(userId))) return false;
   return !(await isPrivateZoneUnlocked(userId));
 }
 
@@ -99,7 +119,9 @@ export async function isPrivateZoneLocked(userId: string): Promise<boolean> {
  * Returns a 403 NextResponse when PIN is required but missing/invalid.
  */
 export async function guardPrivateZoneApi(userId: string): Promise<NextResponse | null> {
-  if (!(await isPrivateZoneConfigured(userId))) return pinSetupRequiredResponse();
+  const block = await getPrivateZoneBlock(userId);
+  if (block) return privateZoneClosedResponse(block);
+  if (!(await isPrivateZoneConfigured(userId))) return null;
   if (await isPrivateZoneUnlocked(userId)) return null;
   return NextResponse.json(
     { error: "Private zone locked — enter your PIN first.", code: "private_zone_locked" },
@@ -116,4 +138,11 @@ export function privateZoneCookieOptions() {
     path: "/",
     maxAge: Math.floor(PRIVATE_ZONE_TTL_MS / 1000),
   };
+}
+
+export function privateZoneClosedResponse(block: Exclude<PrivateZoneBlock, null>): NextResponse {
+  return NextResponse.json(
+    { error: PRIVATE_ZONE_CLOSED_MESSAGE[block], code: PRIVATE_ZONE_CLOSED_CODE },
+    { status: 403 },
+  );
 }

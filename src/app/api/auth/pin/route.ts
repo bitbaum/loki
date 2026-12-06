@@ -4,35 +4,46 @@ import { verifyPassword } from "@/lib/password";
 import {
   createPrivateZoneCookieValue,
   getEffectivePinHash,
+  getPrivateZoneBlock,
   isPrivateZoneConfigured,
   isPrivateZoneUnlocked,
+  privateZoneClosedResponse,
   PRIVATE_ZONE_COOKIE,
   privateZoneCookieOptions,
 } from "@/lib/private-zone";
 import { LEGACY_PRIVATE_ZONE_COOKIE } from "@/config/brand-storage";
-import { getSessionUserId } from "@/lib/session";
+import { getPersonSessionUserId } from "@/lib/session";
 import { getClientIp } from "@/lib/rate-limit";
 import { allowPinAttempt } from "@/lib/pin-attempts";
 import { handlePinVerify } from "@/lib/pin-handlers";
 import { recordShellAudit } from "@/db/queries/shell-audit-events";
 
+/**
+ * Every PIN route answers a PERSON's session only (getPersonSessionUserId):
+ * /api/auth/* is outside the proxy, so the token-session write mark is never
+ * set here, and getSessionUserId would count a `ck_` token session as the
+ * person (Skif DLE-24 B1). The demo account is answered "closed".
+ */
+
 /** GET /api/auth/pin — private-zone status for the current session. */
 export async function GET() {
-  const userId = await getSessionUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const closed = await getPrivateZoneBlock(userId);
+  if (closed) return NextResponse.json({ configured: false, unlocked: false, closed });
 
   const configured = await isPrivateZoneConfigured(userId);
-  // No PIN: not unlocked, and `configured: false` tells the screen to offer
-  // setting one (lib/private-zone.ts, Skif SRM-8).
-  const unlocked = configured ? await isPrivateZoneUnlocked(userId) : false;
+  const unlocked = configured ? await isPrivateZoneUnlocked(userId) : true;
 
   return NextResponse.json({ configured, unlocked });
 }
 
 /** POST /api/auth/pin — verify PIN and set httpOnly unlock cookie. */
 export async function POST(req: NextRequest) {
-  const userId = await getSessionUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const closed = await getPrivateZoneBlock(userId);
+  if (closed) return privateZoneClosedResponse(closed);
 
   // Checking the PIN counts as an attempt, per account, shared with every
   // other place a PIN is checked (lib/pin-attempts.ts).
@@ -59,7 +70,7 @@ export async function POST(req: NextRequest) {
 
 /** DELETE /api/auth/pin — lock private zone (clear unlock cookie). */
 export async function DELETE() {
-  const userId = await getSessionUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const jar = await cookies();

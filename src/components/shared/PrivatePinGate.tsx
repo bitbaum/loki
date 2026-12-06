@@ -6,11 +6,13 @@ import { deleteJson } from "@/lib/api/fetch";
 import { PRIVATE_NAV_ITEMS } from "@/config/navigation";
 import { isCurrentPath } from "@/lib/navigation";
 import { UnlockForm } from "@/components/private/UnlockForm";
-import { PinSetupForm } from "@/components/private/PinSetupForm";
+import { PRIVATE_ZONE_CLOSED_MESSAGE, type PrivateZoneBlock } from "@/lib/private-zone-block";
 
 type PinStatus = {
   configured: boolean;
   unlocked: boolean;
+  /** Never opens here: an agent-token session or the demo (lib/private-zone-block.ts). */
+  closed?: PrivateZoneBlock;
 };
 
 /**
@@ -25,7 +27,9 @@ export function PrivatePinGate({ children }: { children?: React.ReactNode }) {
 
   useEffect(() => {
     fetch("/api/auth/pin")
-      .then((r) => r.json())
+      // 401 here is a session that is not a person's own (an agent token):
+      // closed, never "no PIN, so open".
+      .then((r) => (r.ok ? r.json() : { configured: false, unlocked: false, closed: "token" }))
       .then((d: PinStatus) => setStatus(d))
       .catch(() => setStatus({ configured: true, unlocked: false }));
   }, []);
@@ -38,24 +42,23 @@ export function PrivatePinGate({ children }: { children?: React.ReactNode }) {
     );
   }
 
-  if (status.unlocked) {
-    return <>{children}</>;
-  }
-
-  const page = PRIVATE_NAV_ITEMS.find((item) => isCurrentPath(pathname, item.href));
-  // No PIN yet: choose one here (lib/private-zone.ts, Skif SRM-8).
-  if (!status.configured) {
+  if (status.closed) {
     return (
       <div className="app-page app-page-compact">
-        <div className="mx-auto w-full max-w-xl">
-          <PinSetupForm
-            next={pathname}
-            heading={page ? `${page.label} opens with a PIN` : "This page opens with a PIN"}
-          />
+        <div className="mx-auto w-full max-w-xl ui-settings-section">
+          <p className="text-sm text-text-secondary">
+            {PRIVATE_ZONE_CLOSED_MESSAGE[status.closed]}
+          </p>
         </div>
       </div>
     );
   }
+
+  if (!status.configured || status.unlocked) {
+    return <>{children}</>;
+  }
+
+  const page = PRIVATE_NAV_ITEMS.find((item) => isCurrentPath(pathname, item.href));
   return (
     <div className="app-page app-page-compact">
       <div className="mx-auto w-full max-w-xl">

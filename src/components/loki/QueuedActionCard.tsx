@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
 import { Check, ListChecks, Loader2, Lock, X } from "lucide-react";
 import { getJson, postJson } from "@/lib/api/fetch";
 import { queuedActionView, type QueuedActionResult } from "@/lib/loki/queued-action-view";
@@ -41,8 +40,6 @@ export function QueuedActionCard({ meta }: { meta: Record<string, unknown> | nul
   const [busy, setBusy] = useState<Decision | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pinFor, setPinFor] = useState<Decision | null>(null);
-  const router = useRouter();
-  const pathname = usePathname() ?? "/";
   const [pin, setPin] = useState("");
   const pinRef = useRef<HTMLInputElement>(null);
 
@@ -81,11 +78,6 @@ export function QueuedActionCard({ meta }: { meta: Record<string, unknown> | nul
       };
       if (res.status === 403 && body.code === "private_zone_locked") {
         setPinFor(decision);
-        return;
-      }
-      if (res.status === 403 && body.code === "pin-setup-required") {
-        // No PIN yet: choose one, then come back here (lib/private-zone.ts).
-        router.push(`/unlock?next=${encodeURIComponent(pathname)}`);
         return;
       }
       if (res.status === 404) {

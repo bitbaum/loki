@@ -7,13 +7,12 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 import { allowPinAttempt } from "@/lib/pin-attempts";
 import { handlePinDisable, handlePinSetup, type PinSaveDeps } from "@/lib/pin-handlers";
 import {
-  createPrivateZoneCookieValue,
   getEffectivePinHash,
-  PRIVATE_ZONE_COOKIE,
-  privateZoneCookieOptions,
+  getPrivateZoneBlock,
+  privateZoneClosedResponse,
 } from "@/lib/private-zone";
 import { getClientIp } from "@/lib/rate-limit";
-import { getSessionUserId } from "@/lib/session";
+import { getPersonSessionUserId } from "@/lib/session";
 
 async function saveHash(userId: string, hash: string | null): Promise<void> {
   await db
@@ -40,9 +39,12 @@ const origin = (req: NextRequest) => ({
 });
 
 /**
+ * Both handlers answer a PERSON's session only, never a session opened with an
+ * agent's token (the proxy does not run on /api/auth/*, so its token-write
+ * mark is absent here), and refuse the public demo account: its PIN would be
+ * anyone's to set (Skif DLE-24 B1).
+ *
  * POST /api/auth/pin/setup — set the private-zone PIN for the current user.
- * The one PIN route that works with no PIN set (Skif SRM-8); success opens
- * the zone for this browser.
  *
  * Body shape:
  *   { newPin: string, currentPin?: string }
@@ -56,19 +58,13 @@ const origin = (req: NextRequest) => ({
  *     (lib/pin-attempts.ts).
  */
 export async function POST(req: NextRequest) {
-  const userId = await getSessionUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const closed = await getPrivateZoneBlock(userId);
+  if (closed) return privateZoneClosedResponse(closed);
   const body: unknown = await req.json().catch(() => undefined);
   const result = await handlePinSetup({ userId, body, origin: origin(req), deps });
-  const res = NextResponse.json(result.json, { status: result.status });
-  // Setting the PIN opens the zone (lib/pin-handlers.ts handlePinSetup).
-  if (result.verified)
-    res.cookies.set(
-      PRIVATE_ZONE_COOKIE,
-      createPrivateZoneCookieValue(userId),
-      privateZoneCookieOptions(),
-    );
-  return res;
+  return NextResponse.json(result.json, { status: result.status });
 }
 
 /**
@@ -81,8 +77,10 @@ export async function POST(req: NextRequest) {
  * counts as a PIN attempt.
  */
 export async function DELETE(req: NextRequest) {
-  const userId = await getSessionUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const closed = await getPrivateZoneBlock(userId);
+  if (closed) return privateZoneClosedResponse(closed);
   const body: unknown = await req.json().catch(() => undefined);
   const result = await handlePinDisable({ userId, body, origin: origin(req), deps });
   return NextResponse.json(result.json, { status: result.status });
