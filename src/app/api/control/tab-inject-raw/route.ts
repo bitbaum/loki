@@ -12,7 +12,8 @@
 import { stripTerminalReports } from "@/lib/terminal-reports";
 import { NextRequest, NextResponse } from "next/server";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
-import { getApiUserId } from "@/lib/session";
+import { getApiUserId, getSessionUserId } from "@/lib/session";
+import { isHomeTab } from "@/lib/home-terminal";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import { executor } from "@/lib/agent-execution";
 import { workspaceIdFor } from "@/lib/agent-execution/ownership";
@@ -106,6 +107,14 @@ export async function POST(req: NextRequest) {
 
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // The home terminal is the owner's own Claude Code: keys from a person's
+  // browser session only, never from a token a bot holds (lib/home-terminal).
+  if (isHomeTab(body.tab) && !(await getSessionUserId())) {
+    return NextResponse.json(
+      { error: "The home terminal takes keys from its owner's browser only." },
+      { status: 403 },
+    );
+  }
 
   // A resize is the one payload here that changes the SESSION rather than
   // feeding it — a viewer with a collapsed pane must not reflow a running TUI

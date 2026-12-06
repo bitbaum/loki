@@ -26,6 +26,7 @@
 import { config } from "dotenv";
 import { smokeSessionToken } from "@/lib/brand-env";
 import { looksLikePlan } from "@/lib/loki/plan-as-answer";
+import { PROBE_MARKER } from "@/lib/loki/probe-conversations";
 
 config({ path: ".env.local", quiet: true });
 config({ path: ".env.hetzner.local", quiet: true });
@@ -51,8 +52,10 @@ const DISPATCH_MINUTES = Number(process.env.E2E_DISPATCH_MINUTES ?? 30);
  * went to the loki project whatever E2E_PROJECT said, and on 2026-11-12 three
  * runs in a row waited behind that project's open run while this file
  * reported on a project it had never reached. The marker names no project.
+ * It lives in lib/loki/probe-conversations, which is also what keeps these
+ * threads out of the owner's own chat list.
  */
-const MARKER = "[e2e-probe]";
+const MARKER = PROBE_MARKER;
 /** The handoff summary the probe asks for, and the proof that it came back. */
 /**
  * Unique per run. A probe sent into a session that already holds "e2e ok — no

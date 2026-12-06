@@ -21,14 +21,13 @@ async function main() {
       import React from 'react'; import {createRoot} from 'react-dom/client';
       import {ProjectWorkspaceView} from './src/components/projects/ProjectWorkspaceView';
       import {ProjectSharePanel} from './src/components/projects/ProjectSharePanel';
-      import {FleetSurfaceGuide} from './src/components/shell/FleetSurfaceGuide';
       import {MobileNav} from './src/components/shell/MobileNav';
       const id='aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
       const query=new URLSearchParams(location.search); const shared=query.has('shared'); const role=query.get('role')||'viewer';
       const name=query.has('long')?'A project with a genuinely long name that must wrap on a phone':'Loki';
       const attrs={status:'production',mission:'Help people build useful software.',problem:'Working on software is fragmented.',solution:'One workspace from idea to working result.',customers:'People building projects.',next_step:'Simplify the first screen and make progress easy to follow.'};
       const dossier={detail:{project:{id,name,description:'Life OS + AI agent fleet command center — the capability layer of the two-product system. '+ 'A long project brief belongs with its story, rather than taking over every page. '.repeat(12),gitUrl:'https://github.com/bitbaum/loki'},attrs,attrMeta:{},linkedGoals:[],linkedJobs:[],resources:[],devLog:[],relations:[]},ownerId:'owner',readonly:shared,viewerRole:shared?role:'owner',canEditFeedback:!shared,state:null,activity:[],outcomes:[],runs:[{id:'run-1',startedAt:new Date(Date.now()-30000),finishedAt:null,state:'running',outcome:null,payload:{},intent:'custom'}],userProject:{id:'catalog',name:'loki',gitUrl:'https://github.com/bitbaum/loki',liveUrl:'https://loki.orangecat.ch',codeCustody:'loki',isActive:true,listedPublicly:true},orangecatLinks:[],orangecatFunding:null,commits:[],builtAtMs:Date.now()};
-      createRoot(document.getElementById('app')).render(<div className="app-shell-frame flex min-h-screen bg-surface-page text-text-primary"><div className="app-main-column"><div className="ui-app-topbar" aria-hidden="true"></div><FleetSurfaceGuide/><main className="app-main"><ProjectWorkspaceView dossier={dossier} shareAction={<ProjectSharePanel projectId={id} initialShare={null}/>}/></main></div><MobileNav/></div>);`,
+      createRoot(document.getElementById('app')).render(<div className="app-shell-frame flex min-h-screen bg-surface-page text-text-primary"><div className="app-main-column"><div className="ui-app-topbar" aria-hidden="true"></div><main className="app-main"><ProjectWorkspaceView dossier={dossier} shareAction={<ProjectSharePanel projectId={id} initialShare={null}/>}/></main></div><MobileNav/></div>);`,
     },
     bundle: true,
     write: false,
@@ -143,7 +142,10 @@ async function main() {
         0,
         "no competing workspace strip",
       );
-      assert.equal(await page.getByRole("heading", { name: "Queued for a runner" }).count(), 1);
+      assert.equal(
+        await page.getByRole("heading", { name: "Queued, starts by itself" }).count(),
+        1,
+      );
       assert.equal(
         await page.getByRole("link", { name: "Ask Loki" }).getAttribute("href"),
         "/loki?project=loki",

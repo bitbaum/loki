@@ -51,6 +51,8 @@ export const BUILD_REQUESTS = {
   reviewPath: "/approvals#build-requests",
   /** Where the operator watches an approved build's agent work. */
   watchPath: (projectId: string) => `/projects/${projectId}/watch`,
+  /** The project an approved build became. */
+  projectPath: (projectId: string) => `/projects/${projectId}`,
   /** Where the operator sees who is on it (the requester is, as client). */
   peoplePath: (projectId: string) => `/projects/${projectId}#people`,
   /** A before/after picture as it arrives from the instant preview (data URL). */
@@ -150,4 +152,65 @@ export const BUILD_REQUEST_COPY = {
 export function buildRequestBody(status: BuildRequestStatus, hasCode: boolean): string {
   const copy: { body: string; bodyNoCode?: string } = BUILD_REQUEST_COPY[status];
   return !hasCode && copy.bodyNoCode ? copy.bodyNoCode : copy.body;
+}
+
+/** What the operator does next about one request — one of these, never two. */
+export type BuildRequestNextAction =
+  /** Approve or decline: the row's own pair of buttons, the one decision. */
+  | { kind: "decide" }
+  /** A page to open. `external` is the preview itself, in a new tab. */
+  | { kind: "watch" | "open" | "project"; label: string; href: string; external: boolean };
+
+/**
+ * The one next step of a request on /approvals, from its status — the single
+ * place that says so. A 15-day-old request that was long Ready, and one that
+ * had failed, both still offered "Watch it build" (owner's QA, 2026-12-05):
+ * the button was drawn for every approved request rather than for a build in
+ * progress.
+ *
+ * - `waiting`: decide it.
+ * - `building`: watch the agent work.
+ * - `ready`: open what was built. Its project is the fallback when a request
+ *   has no preview address.
+ * - `failed`: final — the visitor files a new request and nothing is retried
+ *   behind their back (BUILD_REQUEST_TRANSITIONS), so the step that exists is
+ *   the project, where the stopped run and its reason are. A build that never
+ *   got a project has none.
+ * - `declined`: answered; nothing left to do.
+ */
+export function buildRequestNextAction(request: {
+  status: BuildRequestStatus;
+  projectId: string | null;
+  previewUrl: string | null;
+}): BuildRequestNextAction | null {
+  const { status, projectId, previewUrl } = request;
+  const project = projectId
+    ? ({
+        kind: "project",
+        label: "Open the project",
+        href: BUILD_REQUESTS.projectPath(projectId),
+        external: false,
+      } as const)
+    : null;
+  switch (status) {
+    case "waiting":
+      return { kind: "decide" };
+    case "building":
+      return projectId
+        ? {
+            kind: "watch",
+            label: "Watch it build",
+            href: BUILD_REQUESTS.watchPath(projectId),
+            external: false,
+          }
+        : null;
+    case "ready":
+      return previewUrl
+        ? { kind: "open", label: "Open it", href: previewUrl, external: true }
+        : project;
+    case "failed":
+      return project;
+    case "declined":
+      return null;
+  }
 }

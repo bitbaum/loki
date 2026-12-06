@@ -135,10 +135,10 @@ export const authConfig = {
       }
 
       // A session opened with an agent's token never reaches a credential, a
-      // shell or the account's export (lib/auth/token-session.ts). Writes
+      // shell, the home terminal or the account's export (lib/auth/token-session.ts). Writes
       // through person-only routes are refused in lib/session.ts.
       if (auth.user.viaToken && pathname.startsWith("/api/")) {
-        const denied = tokenSessionDenial(pathname);
+        const denied = tokenSessionDenial(pathname, request.nextUrl.searchParams);
         if (denied) {
           return new Response(JSON.stringify({ error: denied, tokenSession: true }), {
             status: 403,

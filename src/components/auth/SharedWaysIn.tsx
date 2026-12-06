@@ -14,6 +14,8 @@ import {
   AuthSecondaryButton,
   AuthSubmitButton,
 } from "@/components/auth/AuthShell";
+import { SignInCodeField } from "@/components/auth/SignInCodeField";
+import { linkMailCarriesCode } from "@/lib/auth/sign-in-code";
 import { sharedAuthClient } from "@/lib/auth/shared/client";
 
 type AuthError = Parameters<typeof authErrorText>[1];
@@ -62,11 +64,16 @@ export function SignInLinkButton({
 }) {
   const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
   const [error, setError] = useState("");
+  // The address the link went to, once its email is known to carry a code.
+  const [codeFor, setCodeFor] = useState<string | null>(null);
   if (state === "sent")
     return (
-      <p role="status" className="ui-auth-hint">
-        {fill(L.checkInbox, { email })}
-      </p>
+      <div className="space-y-3">
+        <p role="status" className="ui-auth-hint">
+          {fill(L.checkInbox, { email })}
+        </p>
+        {codeFor && <SignInCodeField email={codeFor} next={callbackUrl} />}
+      </div>
     );
   return (
     <div className="space-y-1">
@@ -81,9 +88,10 @@ export function SignInLinkButton({
             return;
           }
           setState("busy");
+          const sentTo = email.trim().toLowerCase();
           const result = await sharedAuthClient.signIn
             .magicLink({
-              email: email.trim().toLowerCase(),
+              email: sentTo,
               ...(name ? { name } : {}),
               callbackURL: callbackUrl,
               errorCallbackURL: "/sign-in?error=link",
@@ -94,6 +102,7 @@ export function SignInLinkButton({
             setState("idle");
             return;
           }
+          setCodeFor(linkMailCarriesCode(result) ? sentTo : null);
           setState("sent");
         }}
       >

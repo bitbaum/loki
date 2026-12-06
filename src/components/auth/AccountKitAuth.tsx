@@ -7,7 +7,7 @@
  * site-widget hint, the demo, its own account deletion).
  */
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   AccountPanel,
   DEFAULT_AUTH_LABELS as L,
@@ -19,6 +19,8 @@ import {
 import type { SignInMethods } from "@bitbaum/accountkit/auth";
 import { sharedAuthClient } from "@/lib/auth/shared/client";
 import { ROUTES } from "@/config/auth";
+import { SignInCodeField } from "@/components/auth/SignInCodeField";
+import { codeAnnouncingClient } from "@/lib/auth/sign-in-code";
 
 /** Loki's auth classes for the parts it styles; dividers and the eye are AccountKit's. */
 export const LOKI_AUTH_CLASSES: Partial<AuthClasses> = {
@@ -81,21 +83,29 @@ export function LokiSignUp({
   next: string;
   signInHref: string;
 }) {
+  // The address a code was mailed to, once the link request says there is one.
+  const [codeFor, setCodeFor] = useState<string | null>(null);
+  const client = useMemo(() => codeAnnouncingClient(sharedAuthClient, setCodeFor), []);
   return (
-    <SignUpForm
-      client={sharedAuthClient}
-      methods={methods}
-      labels={SIGN_UP_LABELS}
-      classes={LOKI_AUTH_CLASSES}
-      next={next}
-      signUpPath={ROUTES.SIGN_UP}
-      signInPath={ROUTES.SIGN_IN}
-      signInLink={
-        <Link href={signInHref} className="ui-auth-hint-link">
-          {L.signIn}
-        </Link>
-      }
-    />
+    <div className="space-y-3">
+      <SignUpForm
+        client={client}
+        methods={methods}
+        labels={SIGN_UP_LABELS}
+        classes={LOKI_AUTH_CLASSES}
+        next={next}
+        signUpPath={ROUTES.SIGN_UP}
+        signInPath={ROUTES.SIGN_IN}
+        signInLink={
+          <Link href={signInHref} className="ui-auth-hint-link">
+            {L.signIn}
+          </Link>
+        }
+      />
+      {/* After "email me a link": the code of that email, under AccountKit's
+          "we sent a link" (its SignUpForm has no field for it). */}
+      {codeFor && <SignInCodeField email={codeFor} next={next} />}
+    </div>
   );
 }
 

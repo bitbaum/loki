@@ -59,9 +59,17 @@ check("online is the PTY, builder is where it runs", () => {
 check("tab-inject and peek-tab ask the one question before queueing", () => {
   const inject = readFileSync("src/app/api/control/tab-inject/route.ts", "utf8");
   const peek = readFileSync("src/app/api/control/peek-tab/route.ts", "utf8");
+  // A lane tab is planned by the session index (deliver, resume in place,
+  // refuse while asking, or session-ended); any other unregistered tab asks
+  // the runner's own list.
+  assert.match(inject, /if \(!project && isDerivedRunTab\(tab\)\) \{[\s\S]*?planLaneSteer\(/);
   assert.match(
     inject,
-    /if \(!project\) \{\s*if \(await tabHasEnded\(userId, tab\)\) return sessionEndedResponse\(tab, "send"\)/,
+    /else if \(!project\) \{[\s\S]*?if \(await tabHasEnded\(userId, tab\)\) return sessionEndedResponse\(tab, "send"\)/,
+  );
+  assert.ok(
+    inject.indexOf("planLaneSteer(") < inject.indexOf("enqueueInjectCommand(userId"),
+    "a lane is planned before anything is queued",
   );
   assert.ok(
     inject.indexOf("tabHasEnded(userId") < inject.indexOf("enqueueInjectCommand(userId"),

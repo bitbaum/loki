@@ -45,19 +45,30 @@ function Segment<T extends string>({
 }
 
 /**
- * Source bar — *which* sessions the tab strip below is listing.
+ * The Terminal's ONE line of chrome above the tabs.
  *
- * Split from the session controls deliberately. Source is a scope: it decides
- * what tabs exist, so it belongs above the strip. The agent and the view act on
- * the one tab you have selected, so they belong below it. Rendering all of them
- * in a single row put "switch the agent in this tab" above the tab picker,
- * which reads as a global setting and is not one.
+ * Left: where the sessions run, whether that builder is up, and anything the
+ * page adds (the providers chip). Right: the switches that act on the session
+ * you are in — its view and its agent.
+ *
+ * This was two rows (a "Sessions and direct starts" source bar, and a session
+ * bar under the tab strip) below a page title and a five-row provider card:
+ * about 300px of setup over a terminal left with six lines (owner,
+ * 2026-12-05). Nothing here is read while an agent works, so it is one line
+ * and the session gets the rest. The scope still reads left to right: where,
+ * then which session (the strip below), then what to do with it.
+ *
+ * Agent switching is real and destructive — it quits the running CLI and
+ * launches another — so it stays behind the same popover Control uses,
+ * including its availability rules, rather than becoming a bare segment.
  */
-export function TerminalSourceBar({
+export function TerminalToolbar({
   source,
   onSourceChange,
   sources,
   honesty,
+  extra,
+  session,
 }: {
   source: TerminalSource;
   onSourceChange: (source: TerminalSource) => void;
@@ -66,40 +77,37 @@ export function TerminalSourceBar({
   /** null when there is nothing worth saying — a healthy local runtime needs no
    *  chip, and the bar must not invent one. */
   honesty: ExecutorHonestyLabel | null;
+  /** Page-level chips (who is signed in). */
+  extra?: React.ReactNode;
+  /** The selected session's switches (TerminalSessionBar); absent when no
+   *  session is open. */
+  session?: React.ReactNode;
 }) {
   const sourceOptions = TERMINAL_SOURCES.filter((s) => sources.includes(s.id));
-  if (sourceOptions.length <= 1 && !honesty) return null;
+  const hasScope = sourceOptions.length > 1 || honesty || extra;
+  if (!hasScope && !session) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      {sourceOptions.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="ui-micro-label">Sessions and direct starts</span>
+    <div className="ui-term-toolbar">
+      <div className="ui-term-toolbar-scope">
+        {sourceOptions.length > 1 && (
           <Segment
             options={sourceOptions}
             value={source}
             onChange={onSourceChange}
-            label="Sessions and direct starts"
+            label="Where the sessions run"
           />
-        </div>
-      )}
-      <ExecutorHonestyChip honesty={honesty} />
+        )}
+        <ExecutorHonestyChip honesty={honesty} />
+        {extra}
+      </div>
+      {session}
     </div>
   );
 }
 
 /**
- * Session bar — the switches that act on the selected tab.
- *
- * What made the old terminal feel disconnected was not missing capability: you
- * could already switch agent (on Control, inside a project card), dispatch a
- * composed prompt (on Control), speak a task (a floating mic), and pick a
- * prompt template (on /prompts). All four acted on the session you were staring
- * at on /terminal, and none of them were reachable from it.
- *
- * Agent switching is real and destructive — it quits the running CLI and
- * launches another — so it stays behind the same popover Control uses,
- * including its availability rules, rather than becoming a bare segment.
+ * The switches that act on the selected tab: its view, and its agent.
  */
 export function TerminalSessionBar({
   agents,
@@ -111,6 +119,7 @@ export function TerminalSessionBar({
   onViewChange,
   viewOptions,
   agentSwitch = true,
+  model = null,
 }: {
   agents: AgentEntry[];
   activeAgentId: string | null;
@@ -126,6 +135,9 @@ export function TerminalSessionBar({
    *  where the row is the view switch alone: the agent is named in the
    *  session's own chip, and changed from its box. */
   agentSwitch?: boolean;
+  /** The model this session was started on, when known. Shown, not a
+   *  control: it is set when a session starts, never by typing `/model`. */
+  model?: string | null;
 }) {
   const [agentOpen, setAgentOpen] = useState(false);
   const activeAgent = agents.find((a) => a.id === activeAgentId);
@@ -133,47 +145,50 @@ export function TerminalSessionBar({
   const canSwitchAgent = agents.length > 0 && !agentSwitchDisabledReason;
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {onViewChange && (
-          <TerminalViewSwitch
-            view={view}
-            onViewChange={onViewChange}
-            agentLabel={activeAgent?.label ?? null}
-            {...viewOptions}
-          />
-        )}
-        {agentSwitch && (
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => canSwitchAgent && setAgentOpen((open) => !open)}
-              disabled={!canSwitchAgent || switchingAgent}
-              title={agentSwitchDisabledReason ?? "Switch the agent running in this tab"}
-              aria-haspopup="menu"
-              aria-expanded={agentOpen}
-              className={cn(
-                "ui-chip-toggle inline-flex items-center gap-1",
-                !canSwitchAgent && "cursor-not-allowed opacity-50",
-              )}
-            >
-              {switchingAgent ? <Loader2 className="ui-spinner-sm" /> : null}
-              {agentLabel}
-              <ChevronDown className="h-3 w-3" aria-hidden="true" />
-            </button>
-            {agentOpen && (
-              <AgentSwitcherPopover
-                agents={agents}
-                activeAgentId={activeAgentId ?? ""}
-                onSwitch={(id) => {
-                  if (id) onSwitchAgent(id);
-                }}
-                onClose={() => setAgentOpen(false)}
-              />
+    <div className="ui-term-toolbar-session">
+      {model && (
+        <span className="ui-tag ui-tag-neutral" title="The model this session was started on">
+          {model}
+        </span>
+      )}
+      {onViewChange && (
+        <TerminalViewSwitch
+          view={view}
+          onViewChange={onViewChange}
+          agentLabel={activeAgent?.label ?? null}
+          {...viewOptions}
+        />
+      )}
+      {agentSwitch && (
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => canSwitchAgent && setAgentOpen((open) => !open)}
+            disabled={!canSwitchAgent || switchingAgent}
+            title={agentSwitchDisabledReason ?? "Switch the agent running in this tab"}
+            aria-haspopup="menu"
+            aria-expanded={agentOpen}
+            className={cn(
+              "ui-chip-toggle inline-flex items-center gap-1",
+              !canSwitchAgent && "cursor-not-allowed opacity-50",
             )}
-          </div>
-        )}
-      </div>
+          >
+            {switchingAgent ? <Loader2 className="ui-spinner-sm" /> : null}
+            {agentLabel}
+            <ChevronDown className="h-3 w-3" aria-hidden="true" />
+          </button>
+          {agentOpen && (
+            <AgentSwitcherPopover
+              agents={agents}
+              activeAgentId={activeAgentId ?? ""}
+              onSwitch={(id) => {
+                if (id) onSwitchAgent(id);
+              }}
+              onClose={() => setAgentOpen(false)}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

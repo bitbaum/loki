@@ -1,0 +1,14 @@
+[
+  {
+    "sessionId": "b1d5bd70-2100-4721-9d36-82d37364e19d",
+    "cwd": "/home/ubuntu/.loki/worktrees/heidi-b1d5bd70/b1d5bd70-2100-4721-9d36-82d37364e19d",
+    "name": "DHE-21 drills",
+    "status": "idle",
+    "updatedAt": "2026-12-04T00:49:02.000Z"
+  },
+  {
+    "sessionId": "11111111-2222-4333-8444-555555555555",
+    "cwd": "/home/ubuntu/dev/loki",
+    "status": "working"
+  }
+]

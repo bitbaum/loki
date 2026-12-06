@@ -14,6 +14,7 @@
  */
 
 import { baseProjectKey } from "@/lib/run-tab";
+import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
 
 export type ThreadStateKind = "needs-you" | "running" | "done" | "unread" | "quiet";
 
@@ -35,6 +36,8 @@ export type ThreadStateInput = {
   /** command: the turn is waiting on a project pick. */
   lastNeedsProject: boolean | null;
   lastReadAt: string | null;
+  /** dispatch: the status model's code when the work waits for Loki. */
+  lastStatus?: string | null;
 };
 
 /**
@@ -64,6 +67,9 @@ export function deriveThreadState(t: ThreadStateInput, now: number = Date.now())
       return { kind: "needs-you", label: "Needs you · which project?" };
     }
     if (t.lastKind === "dispatch") {
+      // Waiting for Loki needs nothing from the person: not "needs you".
+      const queued = classifyExecutionFailure(t.lastStatus);
+      if (queued) return { kind: "running", label: EXECUTION_STATUS[queued].label };
       if (t.lastOk === false) return { kind: "needs-you", label: "Could not start" };
       const age = now - ms(t.lastAt);
       if (age >= 0 && age < RUNNING_STALE_MS) return { kind: "running", label: "Running" };

@@ -3,7 +3,7 @@
  * provider, the failover order and the expiry warning. Nothing here reads a
  * credential file's contents into a response: the runner reports presence and
  * an expiry timestamp (provider-inventory.ts), and `providerAuth` turns that
- * into one of four words the panel and the later session index both reuse.
+ * into one of five words the panel and the session index both reuse.
  */
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 
@@ -17,15 +17,19 @@ export type ProviderAuthState =
   | { state: "signed_in" }
   | { state: "signed_out" }
   | { state: "expires"; expiresAt: string }
-  | { state: "not_installed" };
+  | { state: "not_installed" }
+  /** On the machine but switched off on purpose; switching it on is the owner's call. */
+  | { state: "off" };
 
-/** The one helper: signed_in | signed_out | expires <date> | not_installed. */
+/** The one helper: signed_in | signed_out | expires <date> | not_installed | off. */
 export function providerAuth(
   entry:
-    | Pick<ProviderInventoryEntry, "installed" | "auth" | "expiresAt" | "authMode">
+    | Pick<ProviderInventoryEntry, "installed" | "auth" | "expiresAt" | "authMode" | "disabled">
     | null
     | undefined,
 ): ProviderAuthState {
+  // Parked aside (`gemini.disabled-…`) is not "not installed": it is there.
+  if (entry?.disabled && !entry.installed) return { state: "off" };
   if (!entry || !entry.installed) return { state: "not_installed" };
   if (entry.auth === "none") return { state: "signed_out" };
   if (entry.expiresAt) {
@@ -44,6 +48,8 @@ export function providerAuthLabel(a: ProviderAuthState): string {
       return "signed in";
     case "signed_out":
       return "signed out";
+    case "off":
+      return "off";
     default:
       return "not installed";
   }
@@ -67,24 +73,34 @@ export type PanelRow = {
   lockedNote?: string;
 };
 
+/** Why an "off" row has no button. Said the same for every provider, and
+ *  never with a person's name in it. */
+export const NEEDS_OWNER_APPROVAL = "needs owner approval";
+
 export const PANEL_ROWS: readonly PanelRow[] = [
   { id: "claude", label: "Claude", locked: false },
   { id: "codex", label: "Codex", locked: false },
   { id: "gemini", label: "Gemini", locked: false },
-  { id: "grok", label: "Grok", locked: true, lockedNote: "off, needs G's yes" },
-  { id: "cursor", label: "Cursor", locked: true, lockedNote: "off, needs G's yes" },
+  { id: "grok", label: "Grok", locked: true, lockedNote: NEEDS_OWNER_APPROVAL },
+  { id: "cursor", label: "Cursor", locked: true, lockedNote: NEEDS_OWNER_APPROVAL },
 ];
 
 export const GEMINI_API_KEY_REFUSAL = "API-key mode is refused; sign in with Google OAuth";
-export const GEMINI_OFF_NOTE = "Needs G's OK to switch on";
+
+export type PanelTone = "positive" | "warning" | "neutral";
 
 export type PanelRowView = PanelRow & {
-  /** A line under the row: why there is no button, or a warning. */
+  /** A line beside the status: why there is no button, or a warning. */
   note?: string;
   status: ProviderAuthState;
+  /** The one status word the row's chip shows: "signed in", "off", … */
   label_status: string;
+  tone: PanelTone;
   warn: boolean;
+  /** True only when pressing Sign in would change something. */
   canSignIn: boolean;
+  /** What the button says, when there is one. */
+  action?: "Sign in" | "Sign in again";
 };
 
 /** Build the panel from a runner's inventory. Only words and a date leave. */
@@ -94,25 +110,62 @@ export function buildPanel(
 ): PanelRowView[] {
   return PANEL_ROWS.map((row) => {
     const entry = inventory?.find((e) => e.id === row.id) ?? null;
-    const status = providerAuth(entry);
-    // Codex's button installs it first (user-local), so not_installed is fine.
-    // Gemini is off PATH until G says so: no button, and API-key mode is refused.
-    const geminiOff = row.id === "gemini" && status.state === "not_installed";
-    const apiKey = row.id === "gemini" && /api-?key/i.test(entry?.authMode ?? "");
-    const note = apiKey ? GEMINI_API_KEY_REFUSAL : geminiOff ? GEMINI_OFF_NOTE : undefined;
+    // A locked provider is off whatever the machine has: nothing starts it.
+    const status: ProviderAuthState = row.locked ? { state: "off" } : providerAuth(entry);
+    const off = status.state === "off";
+    // Gemini that is not on the machine at all has no button either: putting
+    // it there is the same decision as switching it on.
+    const geminiAbsent = row.id === "gemini" && status.state === "not_installed";
+    const apiKey = row.id === "gemini" && !off && /api-?key/i.test(entry?.authMode ?? "");
+    const expiring = row.id === "claude" && expiryWarning(status, now);
+    const note = apiKey
+      ? GEMINI_API_KEY_REFUSAL
+      : off || geminiAbsent
+        ? NEEDS_OWNER_APPROVAL
+        : expiring
+          ? "sign in again soon"
+          : undefined;
+    // A button only where it does something: signed out, about to expire, or
+    // Codex not yet installed (its sign-in installs it first, user-local).
+    // "Claude signed in" beside a Sign in button asked for a sign-in that
+    // had already happened.
+    const canSignIn =
+      !row.locked &&
+      !off &&
+      !geminiAbsent &&
+      !apiKey &&
+      (status.state === "signed_out" ||
+        expiring ||
+        (row.id === "codex" && status.state === "not_installed"));
+    const signedIn = status.state === "signed_in" || status.state === "expires";
     return {
       ...row,
       ...(note ? { note } : {}),
       status,
       label_status: providerAuthLabel(status),
-      warn: (row.id === "claude" && expiryWarning(status, now)) || apiKey,
-      canSignIn:
-        !row.locked &&
-        !geminiOff &&
-        !apiKey &&
-        (row.id === "codex" || status.state !== "not_installed"),
+      tone: expiring || apiKey ? "warning" : signedIn ? "positive" : "neutral",
+      warn: expiring || apiKey,
+      canSignIn,
+      ...(canSignIn
+        ? { action: expiring ? ("Sign in again" as const) : ("Sign in" as const) }
+        : {}),
     };
   });
+}
+
+/**
+ * The panel as one line, for the chip it collapses to: who is signed in, and
+ * the one thing that needs attention when there is one.
+ */
+export function panelSummary(rows: readonly PanelRowView[]): { label: string; tone: PanelTone } {
+  const signedIn = rows.filter(
+    (r) => r.status.state === "signed_in" || r.status.state === "expires",
+  );
+  const warning = rows.find((r) => r.warn);
+  const names = signedIn.map((r) => r.label).join(", ");
+  const base = names ? `${names} signed in` : "No provider signed in";
+  if (warning) return { label: `${base} · ${warning.label}: ${warning.note}`, tone: "warning" };
+  return { label: base, tone: names ? "positive" : "warning" };
 }
 
 /** What a sign-in runs. Never the vendor call in tests: see `loginPlan`. */

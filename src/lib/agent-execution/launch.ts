@@ -14,6 +14,7 @@ import { executor } from "@/lib/agent-execution";
 import { workspaceIdFor } from "@/lib/agent-execution/ownership";
 import type { AgentEvent, Unsubscribe, WorkspaceHandle } from "@/lib/agent-execution/types";
 import { buildAgentOptionLaunchCommand, type AgentOption } from "@/lib/agent-registry";
+import { sessionWatchPrefix } from "@/lib/session-watch";
 
 export interface ProvisionAgentArgs {
   /** Project key — becomes the workspace id together with the user id. */
@@ -23,6 +24,8 @@ export interface ProvisionAgentArgs {
   /** A validated agent id (caller must have checked isAgentId / the registry). */
   agent: AgentOption;
   model?: string;
+  /** The session's display name, for a CLI that shows one. */
+  name?: string;
   sessionId?: string;
   /** Continue the folder's newest conversation (adapters that support it). */
   resumeLatest?: boolean;
@@ -38,6 +41,12 @@ export interface ProvisionAgentArgs {
    * launch command, only the id scheme differs.
    */
   workspaceId?: string;
+  /**
+   * Where the session writes what it is running (lib/session-watch). Given
+   * for a builder's own sessions, so one that waits on its own verify is not
+   * closed as idle.
+   */
+  watchRecord?: string;
 }
 
 /**
@@ -52,6 +61,7 @@ export async function provisionAgentWorkspace(
     {
       agent: args.agent,
       model: args.model,
+      name: args.name,
       sessionId: args.sessionId,
       resumeLatest: args.resumeLatest,
     },
@@ -65,7 +75,12 @@ export async function provisionAgentWorkspace(
     id: args.workspaceId ?? workspaceIdFor(userId, args.projectKey),
     cwd: args.dir,
     command: "bash",
-    args: ["-lic", launchCommand],
+    args: [
+      "-lic",
+      args.watchRecord
+        ? sessionWatchPrefix(args.watchRecord, undefined, args.dir) + launchCommand
+        : launchCommand,
+    ],
     ...(args.env ? { env: args.env } : {}),
     cols: args.cols,
     rows: args.rows,

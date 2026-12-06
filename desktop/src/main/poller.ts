@@ -31,6 +31,7 @@ import { authFailureMessage, claudeReportedCapacityWall, detectAuthFailure } fro
 import { startRunProgress } from './run-progress'
 import { getAgentInstallCommand, listAgentRegistry, type AgentOption } from '@/lib/agent-registry'
 import { executor } from '@/lib/agent-execution'
+import { SESSION_KEEP_LINE } from '@/lib/session-keep'
 import { resolveRunnerWorkspaceDir } from '@/lib/agent-execution/box-workspace-path'
 import {
   readClaudeLiveSessions,
@@ -43,6 +44,7 @@ import {
   launchAgentPty,
   injectPty,
   isPtyBusy,
+  ptyStartedForTab,
   waitForPtyOutput,
   waitForAgentComposer,
   explainPtyDispatchFailure,
@@ -51,6 +53,7 @@ import {
   ptyAgentForTab,
   shouldReplacePtyAgent,
   terminatePty,
+  autoClosePty,
   waitForPtyReady,
   peekPtyBuffer,
   writeRawKey,
@@ -58,16 +61,26 @@ import {
   ptyDirForTab,
 } from './pty-runtime'
 import { pushNow } from './pusher'
+import { openHomePty } from './home-terminal'
 import { trackRunUsage } from './usage-reporter'
 import { resolveRunnerPresenceChannel, startBridgeSubscriber } from './bridge-subscriber'
 import { deliverRawKey, dropShellKey, keepShellKey, shellTabSealed } from './shell-key-lane'
 import {
   WORKTREE_DISPATCH_ENABLED,
   ensureWorktreeWorkspace,
+  existingWorktreeWorkspace,
   pruneWorktrees,
   primaryCheckoutOf,
-  worktreePromptNote,
+  laneRulesNote, worktreePromptNote,
 } from '@/lib/agent-execution/worktree-workspace'
+
+/** Leads the error of a model change that waits for the session to go idle;
+ *  the cloud holds the command in the queue and tries it again. */
+export const NEXT_IDLE_MARK = 'next-idle'
+
+/** Leads the error of a resume that found nothing to resume; the cloud reads
+ *  it as the 409 `session-ended` (lib/session-ended SESSION_ENDED_CODE). */
+const SESSION_ENDED_MARK = 'session-ended'
 import { dispatchLaunchDir, laneLaunchDir } from './lane-workspace'
 import { isDerivedRunTab } from '@/lib/run-tab'
 import { materializeImages } from '@/lib/agent-attachments-fs'
@@ -588,9 +601,22 @@ async function handleCommand(
         break
       }
       case 'close_tab': {
-        const { tab } = validation.command.payload
+        const { tab, auto } = validation.command.payload
         dropShellKey(tab)
-        if (isPtyBacked(tab)) {
+        if (isPtyBacked(tab) && auto) {
+          // Loki's own decision (the run closed, the one-off sat idle), not a
+          // person's: a session at the heavy-step lock, or one holding work
+          // that is nowhere else, stays open and is closed later
+          // (lib/session-keep). Said in the result, so nothing reads "closed".
+          const kept = await autoClosePty(tab)
+          if (kept) {
+            text = `kept open (${kept}): ${SESSION_KEEP_LINE[kept]}`
+            warning = 'kept-open'
+            ok = true
+            break
+          }
+          clearHandoffSentinel(tab)
+        } else if (isPtyBacked(tab)) {
           await terminatePty(tab)
           clearHandoffSentinel(tab)
         } else {
@@ -621,7 +647,15 @@ async function handleCommand(
         break
       }
       case 'launch_agent': {
-        const { tab, dir, agent, model, initialPrompt, resume } = validation.command.payload
+        const { tab, dir, agent, model, initialPrompt, resume, name, home } = validation.command.payload
+        if (home) {
+          // The home terminal: Claude Code that belongs to no project, in the
+          // machine's multiplexer session. The answer says which one it got
+          // and how to attach from elsewhere (lib/home-terminal).
+          text = JSON.stringify(await openHomePty(tab))
+          ok = true
+          break
+        }
         assertKnownLaunchAgent(agent)
         const prompt = initialPrompt?.trim()
         // A second session of a project (the terminal's "+") is a lane tab and
@@ -641,7 +675,7 @@ async function handleCommand(
         if (lane.kind === 'lane') worktreeByTab.set(tab, { primaryDir: lane.primaryDir, launchDir: lane.dir })
         // Own the agent's PTY. A failed spawn is a failed launch, reported as
         // such — there is no other place for the agent to run.
-        await launchAgentPty(tab, lane.dir, agent as AgentOption, model, undefined, resume)
+        await launchAgentPty(tab, lane.dir, agent as AgentOption, model, undefined, resume, { name })
         clearHandoffSentinel(tab)
         // Inject the initial prompt once the agent is actually up, not on a blind timer.
         if (prompt) {
@@ -656,7 +690,7 @@ async function handleCommand(
         // The reliable product loop, done where we have ground truth (the
         // local machine): ensure the tab + agent, then inject — and VERIFY,
         // so the cloud/UI learns the real outcome instead of a fake ok.
-        const { tab, dir, agent, model, runId, sessionId, attachments } = validation.command.payload
+        const { tab, dir, agent, model, runId, sessionId, attachments, name, resume, resumeOf, applyModel } = validation.command.payload
         const prompt = materializeImages(validation.command.payload.prompt, attachments ?? [])
         assertKnownLaunchAgent(agent)
         // Worktree-per-agent (opt-in via LOKI_WORKTREE_DISPATCH): a FRESH
@@ -675,6 +709,29 @@ async function handleCommand(
         ) {
           await terminatePty(tab)
           ptyAlreadyLive = false
+        }
+        // A model the caller asked for by name is applied where a model can
+        // be: at spawn. A live session on another model is reopened on it —
+        // the same conversation, in the same folder — at its next idle point.
+        // Mid-task, the command goes back to the queue with that reason, and
+        // is tried again; nothing types `/model`, which would change the
+        // default of every other session on the builder.
+        let reopenForModel = false
+        const keptDir = ptyAlreadyLive ? liveLaunchDir(tab, dir) : dir
+        if (
+          ptyAlreadyLive &&
+          applyModel &&
+          model &&
+          agent === 'claude' &&
+          ptyStartedForTab(tab)?.model !== model
+        ) {
+          if (isPtyBusy(tab)) {
+            error = `${NEXT_IDLE_MARK}: "${tab}" is mid-task; it is reopened on ${model} at its next idle point`
+            break
+          }
+          await terminatePty(tab)
+          ptyAlreadyLive = false
+          reopenForModel = true
         }
         // A live Claude session showing a dialog would answer it with our
         // prompt. Escape closes it; if Claude still says a dialog is open, a
@@ -698,23 +755,40 @@ async function handleCommand(
         // dispatch) FORCES a worktree of it regardless of the env flag: two
         // agents in one checkout is the incident this feature exists to kill.
         // See dispatchLaunchDir for the order and why it refuses.
-        if (!ptyAlreadyLive) {
-          const placed = await dispatchLaunchDir(tab, dir, runId, {
+        if (reopenForModel) {
+          // The same folder: Claude keys a conversation by where it ran.
+          effDir = keptDir
+        } else if (!ptyAlreadyLive) {
+          const placed = await dispatchLaunchDir(tab, dir, resume ? (resumeOf ?? runId) : runId, {
             baseDir: (project, requested) =>
               builderCheckoutDir(project, requested, { forLane: isDerivedRunTab(tab) }),
             worktree: (laneTab, base, runKey) => {
+              // Resume in place: the SAME worktree on the same branch, never a
+              // fresh one (and never the sweep, which removes a clean one).
+              if (resume) return existingWorktreeWorkspace(laneTab, base, runKey) ?? base
               pruneWorktrees(laneTab, base) // sweep clean leftovers before adding one
               return ensureWorktreeWorkspace(laneTab, base, runKey)
             },
             worktreeEveryRun: WORKTREE_DISPATCH_ENABLED,
           })
+          if (resume && placed.kind === 'refused' && isDerivedRunTab(tab)) {
+            // The words the cloud turns into a 409 "session-ended".
+            error = `${SESSION_ENDED_MARK}: the work folder of "${tab}" is no longer on this builder, so there is nothing to resume`
+            break
+          }
           if (placed.kind === 'refused') {
             error = placed.error
             break
           }
           effDir = placed.dir
           primaryDir = placed.primaryDir
-          if (placed.isolated && runId) effPrompt = `${worktreePromptNote(runId)}\n\n${prompt}`
+          // A resumed conversation was told this on its first turn.
+          if (placed.isolated && runId && !resume) {
+            // The lane's note, then the repository's standing rules by
+            // reference (one line), then the task itself.
+            const rules = laneRulesNote(placed.dir)
+            effPrompt = [worktreePromptNote(runId), rules, prompt].filter(Boolean).join('\n\n')
+          }
         }
         worktreeByTab.set(tab, { primaryDir, launchDir: effDir })
         // A workspace that is not on this machine cannot be worked on here.
@@ -758,9 +832,10 @@ async function handleCommand(
             // A live PTY already is the current session: inject in place.
             // Resume is only for a fresh PTY, so runner restarts never kill a
             // session merely because process-local bookkeeping was lost.
-            await launchAgentPty(tab, effDir, agent as AgentOption, model, sessionId, false, {
+            await launchAgentPty(tab, effDir, agent as AgentOption, model, sessionId, resume === true || reopenForModel, {
               // Resuming a conversation keeps its branch; a new run starts fresh.
-              runId: sessionId ? undefined : runId,
+              runId: sessionId || resume || reopenForModel ? undefined : runId,
+              name,
             })
             clearHandoffSentinel(tab)
             launched = true
@@ -962,7 +1037,18 @@ async function handleCommand(
         return
       }
       case 'peek_tab': {
-        const { tab } = validation.command.payload
+        const { tab, transcript } = validation.command.payload
+        // The conversation, from the CLI's own log: answers with no viewer
+        // attached and after the screen is gone (session-transcript-read).
+        // The items are the command's text; nothing of them is logged.
+        if (transcript) {
+          const { readSessionTranscript } = await import('./session-transcript-read')
+          const read = await readSessionTranscript({ tab, ...transcript })
+          await ackCommand(base, token, command, { ok: true, text: JSON.stringify(read) })
+          console.log(`[poller] handled ${command.type} (transcript) command ${command.id}`)
+          updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
+          return
+        }
         // Owned PTY → its in-memory buffer (non-blocking). No PTY, no screen:
         // there is no other terminal on this machine to dump.
         const content = peekPtyBuffer(tab) ?? `No running agent for "${tab}" on this runner.`

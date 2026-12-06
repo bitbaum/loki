@@ -427,11 +427,25 @@ fi
 
 _post() {  # $1 = project tab; prints the HTTP status code
   local json
-  json=$(jq -n --arg tab "$1" --arg p "$prompt" \
-    '{tab:$tab, customPrompt:$p, notifyOnClose:true}') || return 1
-  curl -sS -m 20 -X POST "$BASE/api/inject" \
+  # A session of its own, named for what it is: an incident never types into
+  # the project's shared session, and reads "ops · <unit> failed" in every
+  # session list (DLE-11). An older Loki ignores the two extra fields.
+  json=$(jq -n --arg tab "$1" --arg p "$prompt" --arg t "ops · ${unit} failed" \
+    '{tab:$tab, customPrompt:$p, notifyOnClose:true, session:"fresh", title:($t | .[0:80])}') || return 1
+  local code
+  code=$(curl -sS -m 20 -X POST "$BASE/api/inject" \
     -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
-    -d "$json" -o /dev/null -w '%{http_code}' 2>/dev/null
+    -d "$json" -o /dev/null -w '%{http_code}' 2>/dev/null)
+  if [ "$code" = "409" ]; then
+    # No room for a session of its own (the project's lanes are all taken):
+    # the incident still gets its agent, in the project's session as before.
+    json=$(jq -n --arg tab "$1" --arg p "$prompt" \
+      '{tab:$tab, customPrompt:$p, notifyOnClose:true}') || return 1
+    code=$(curl -sS -m 20 -X POST "$BASE/api/inject" \
+      -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+      -d "$json" -o /dev/null -w '%{http_code}' 2>/dev/null)
+  fi
+  printf '%s' "$code"
 }
 
 http=$(_post "$project")

@@ -32,7 +32,9 @@ import { homedir } from "os";
 import { enableTabMemory, restoreTabs } from "../desktop/src/main/tab-memory";
 import { closeIdleSessions, isPtyBacked, launchAgentPty } from "../desktop/src/main/pty-runtime";
 import { openShellPty } from "../desktop/src/main/shell-runtime";
+import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
+import { newestGeminiSessionId } from "../desktop/src/main/session-transcript-read";
 
 /**
  * Version comes from the deployed code itself (desktop/package.json — the
@@ -120,11 +122,17 @@ function main(): void {
   void restoreTabs({
     isLive: isPtyBacked,
     // Codex finds its own newest conversation in the folder (resumeLatest).
-    launch: (tab, dir, agent, sessionId) =>
+    launch: (tab, dir, agent, sessionId, started) =>
       agent === "shell"
         ? openShellPty(tab, { restored: true })
-        : launchAgentPty(tab, dir, agent, undefined, sessionId, agent === "codex"),
-    sessionFor: async (dir) => {
+        : agent === "home"
+          ? // The home terminal: attach to its session again (it outlived us).
+            openHomePty(tab).then(() => undefined)
+          : launchAgentPty(tab, dir, agent, started?.model, sessionId, agent === "codex", {
+              name: started?.name,
+            }),
+    sessionFor: async (dir, agent) => {
+      if (agent === "gemini") return newestGeminiSessionId(dir);
       const log = await newestLog(dir);
       return log
         ? (log.file

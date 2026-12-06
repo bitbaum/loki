@@ -2,6 +2,7 @@ import { pgTable, uuid, text, timestamp, jsonb, primaryKey } from "drizzle-orm/p
 import { users } from "./users";
 import type { RunnerChannel } from "./pending-commands";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
+import { isSessionKeepReason } from "@/lib/session-keep";
 
 /**
  * One row per owned PTY the runner observed in the last heartbeat — a
@@ -24,7 +25,62 @@ export type PaneRecord = {
   /** Terminal session name as reported by pre-0.8.19 runners; owned PTYs
    *  report none. Defaults to "fleet" if absent. */
   sessionName?: string;
+  // ── What the runner knows about the SESSION in this tab (session index).
+  // All optional: a runner that predates them reports none, and a reader
+  // treats a missing fact as unknown, never as false.
+  /** The model the session was started with (`claude --model`). */
+  model?: string;
+  /** The session's label (`claude --name`): what its tab is called. */
+  label?: string;
+  /** The CLI's own conversation id, when the runner resumed or found one. */
+  sessionId?: string;
+  /** Why the screen is waiting on the person (permission, dialog, question,
+   *  sign_in), or "ci" while it waits on a background task. */
+  waiting?: string;
+  /** When the session's screen last printed anything (ISO). */
+  lastOutputAt?: string;
+  /** Processes the session started that are still running (a test run, a
+   *  build). Absent where the runner cannot see inside the session. */
+  children?: number;
+  /** This session holds the builder's heavy-step lock, since when (ISO). */
+  heavyLockSince?: string;
+  /** This session is waiting its turn for that lock, since when (ISO). A
+   *  waiting session prints nothing; this is what tells it from an idle one. */
+  heavyLockWaitSince?: string;
+  /** Loki meant to close this session and did not, and why (lib/session-keep):
+   *  it is at the lock, or holds work that is nowhere else. */
+  keptOpen?: string;
 };
+
+/** The pane facts a session-aware runner adds, validated on the way in. */
+export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<PaneRecord> {
+  const out: Partial<PaneRecord> = {};
+  const text = (v: unknown, max: number) =>
+    typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
+  const iso = (v: unknown) =>
+    typeof v === "string" && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : undefined;
+  const model = text(obj.model, 80);
+  if (model && /^[a-z0-9.[\]-]+$/i.test(model)) out.model = model;
+  const label = text(obj.label, 80);
+  if (label) out.label = label;
+  const sessionId = text(obj.sessionId, 80);
+  if (sessionId && /^[0-9a-z-]+$/i.test(sessionId)) out.sessionId = sessionId;
+  if (
+    typeof obj.waiting === "string" &&
+    ["permission", "dialog", "question", "ci", "sign_in"].includes(obj.waiting)
+  )
+    out.waiting = obj.waiting;
+  const lastOutputAt = iso(obj.lastOutputAt);
+  if (lastOutputAt) out.lastOutputAt = lastOutputAt;
+  if (typeof obj.children === "number" && Number.isFinite(obj.children))
+    out.children = Math.max(0, Math.min(999, Math.floor(obj.children)));
+  const heavyLockSince = iso(obj.heavyLockSince);
+  if (heavyLockSince) out.heavyLockSince = heavyLockSince;
+  const heavyLockWaitSince = iso(obj.heavyLockWaitSince);
+  if (heavyLockWaitSince) out.heavyLockWaitSince = heavyLockWaitSince;
+  if (isSessionKeepReason(obj.keptOpen)) out.keptOpen = obj.keptOpen;
+  return out;
+}
 
 /** Latest agent-terminal list pushed by the local runner (cloud control plane). */
 export const runtimeSnapshots = pgTable(

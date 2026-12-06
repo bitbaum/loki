@@ -16,6 +16,10 @@ export const TERMINAL_CHAT_COPY = {
   quiet: "No recent update from the agent",
   /** The agent answered and nothing is running: it is the person's turn. */
   yourTurn: "Done. Waiting for your reply",
+  /** The agent's screen shows a question (a permission, a dialog, a choice).
+   *  The conversation does not show it, so the line says where it is. It read
+   *  "Done. Waiting for your reply" over a permission prompt (2026-12-05). */
+  asking: (agent: string) => `${agent} is asking something in the Terminal`,
   reconnecting: "Reconnecting to the session…",
   stopped: "Stopped",
 } as const;
