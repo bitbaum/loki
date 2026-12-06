@@ -11,6 +11,7 @@
 import { getBriefKind } from "@/db/queries/brief-projects";
 import { isFleetOrgRepo } from "@/lib/fleet-brief/brief";
 import { parseGithubRepo } from "@/lib/github-repo-ref";
+import { parseLokiCodeUrl } from "@/lib/git-url";
 import { getPackageCatalogue } from "@/lib/packages/catalogue";
 import { kitBriefText, starterPackages, startsFromFleetStarter, type KitBriefInput } from "./brief";
 import { planKits, type KitPlan } from "./plan";
@@ -39,14 +40,17 @@ export async function kitPlanForProject(
   },
 ): Promise<ProjectKitPlan> {
   try {
-    if (args.gitUrl && !isFleetOrgRepo(args.gitUrl)) return NONE;
+    // Code Loki keeps itself (loki://code/<slug>) is the fleet's as much as a
+    // bitbaum repository was; it just starts empty, with no starter seeded.
+    const lokiKept = parseLokiCodeUrl(args.gitUrl) !== null;
+    if (args.gitUrl && !lokiKept && !isFleetOrgRepo(args.gitUrl)) return NONE;
     const briefKind = await getBriefKind(args.entityId).catch(() => null);
     if (!startsFromFleetStarter({ name: args.name, stack: args.attrs.stack, briefKind })) {
       return NONE;
     }
     const { packages } = await getPackageCatalogue();
     const plan = planKits(kitBriefText(args), packages, {
-      starterPackages: starterPackages(),
+      starterPackages: lokiKept ? new Set<string>() : starterPackages(),
       selfSlug: (parseGithubRepo(args.gitUrl)?.repo ?? args.name).toLowerCase(),
     });
     return { applies: true, plan, clientTokens: args.clientWork };
