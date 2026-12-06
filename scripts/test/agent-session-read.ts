@@ -21,7 +21,7 @@ assert.equal(mayPeekTab(shell, "token"), false, "a shell's screen is never a tok
 assert.equal(mayPeekTab(shell, "session"), true);
 
 const list = read("src/app/api/control/open-tabs/route.ts");
-assert.match(list, /getApiUserId\(\)/, "open sessions are listed for a token");
+assert.match(list, /getApiActor\(\)/, "open sessions are listed for a token");
 assert.doesNotMatch(list, /getSessionUserId/);
 
 for (const route of [
