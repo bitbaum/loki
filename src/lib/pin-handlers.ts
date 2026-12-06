@@ -23,7 +23,9 @@ export type PinDoor = "unlock" | "pin" | "pin-setup" | "pin-disable";
 export type PinOrigin = { ip?: string | null; userAgent?: string | null };
 
 export type PinCheckDeps = {
-  /** The account's PIN hash, or null when none is set. */
+  /** The hash of the PIN in effect for the account, wherever it is kept (its
+   *  own column, or the owner account's PIN from the environment:
+   *  `getEffectivePinHash`); null when it has none. */
   getHash: (userId: string) => Promise<string | null>;
   verify: (pin: string, hash: string) => Promise<boolean>;
   /** The shared attempt guard: false = over a limit. */
