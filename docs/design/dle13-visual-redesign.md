@@ -56,6 +56,30 @@ Edited: `TerminalMobileHeader.tsx`, `TerminalPageClient.tsx`,
 `TerminalSurface.tsx` (header props only), `ClaudeChatView.tsx` (tool line,
 actions), `globals.css`. Removed: `ProviderSignInPanel.tsx`.
 
-## As built
+## As built (6 Dec 2026)
 
-(Filled in at the end of the pass.)
+- **Session page:** as designed above. The header's sub-line is "state ·
+  task" (the model is already the chip in the composer row, so it is not
+  repeated). The chip's states are Ready / Sign in / Expiring; a spare
+  provider that is signed out (Codex) does not turn it amber.
+- **Home:** a task that stopped with an error moved from Done to Needs you
+  (`ControlStopped`, one button: "Ask it to finish"). Identical start
+  failures were already one row with a count in the base.
+- **Shell:** the folded rail shows a label under every icon; the top bar
+  lost the Sessions-drawer icon (and the drawer, a second way to the
+  Terminal page): search · live state · feedback · bell · avatar.
+- **Chat:** the phone header carries the feedback spiral, not the edge tab;
+  answer actions appear on a long press on touch screens.
+- **Approvals:** a queued build card has one button; the project is a link.
+- **Not reached in this pass:** Feedback, Today and Projects were only
+  reviewed (Projects already matches the target; Feedback has one lede and
+  one action). Full-page screenshots of Chat, Projects, Approvals, Feedback
+  and Today need a seeded dev server (no dev login or database in the lane
+  sandbox); the after-shots here are of the real components with fixture
+  data.
+
+Also touched: `shell/AppShell.tsx`, `shell/AppTopBar.tsx`,
+`shell/sidebar/SidebarNavItem.tsx`, `shell/FeedbackWidgetContext.tsx` (new),
+`loki/ThreadHeader.tsx`, `loki/MessageTurn.tsx`, `loki/RevealTurn.tsx` (new),
+`control/ControlNow.tsx`, `control/ControlPanel.tsx`,
+`build-requests/QueuedBuilds.tsx`. Removed: `shell/SessionsDrawer.tsx`.
