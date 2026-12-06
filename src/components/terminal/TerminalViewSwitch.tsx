@@ -2,6 +2,7 @@
 
 import { Globe, MessagesSquare, TerminalSquare } from "lucide-react";
 import type { TerminalViewMode } from "@/config/terminal-modes";
+import { cn } from "@/lib/utils";
 
 /**
  * Chat | Terminal | Browser — how the session is SHOWN. One control holding
@@ -89,7 +90,7 @@ export function TerminalViewSwitch({
         <button
           key={id}
           type="button"
-          className={view === id ? "ui-term-view-active" : "ui-term-view"}
+          className={cn(view === id ? "ui-term-view-active" : "ui-term-view", "ui-tap-overlay")}
           aria-pressed={view === id}
           title={view === id ? `${hint} — tap again to switch back` : hint}
           onClick={() => onViewChange(view === id ? back(id) : id)}

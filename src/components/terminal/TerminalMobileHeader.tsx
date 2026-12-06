@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { HeaderFeedbackLauncher } from "@/components/shell/FeedbackWidgetContext";
 import { ChevronDown, ChevronLeft, MoreVertical } from "lucide-react";
 import type { TerminalViewMode } from "@/config/terminal-modes";
 import { cn } from "@/lib/utils";
@@ -25,26 +27,21 @@ const STATE_LABEL: Record<TerminalLiveState, string> = {
 };
 
 /**
- * The phone's header, shaped like every chat app's: back · the conversation's
- * name · ⋮, with how it is shown (Claude | Terminal) as a thin pill under it.
+ * The phone's session header: ONE row — back · the project, with its task
+ * and state on a second line · who is signed in (a chip) · feedback · ⋮ —
+ * and the Chat | Terminal toggle as a small pill under it.
  *
- * What it replaced: a scrolling row of session tabs with a "+" beside it, the
- * view switch stretched to a full-width second row, a full-screen button and,
- * above it all, the app's own top bar and bottom tabs — five bands of chrome
- * around a terminal (owner, 2026-10-19: "spaghetti UI"). The app bars now step
- * aside while a session is open (useImmersiveChat), so "back" is the way out.
- *
- * The name says which session you are in; its second line says what runs it
- * and where, and how many others are open. A tap on it lists them all, with
- * "New session" — the sheet, not a row of tabs that ran off the edge.
+ * 6 Dec 2026 (owner, on a phone): a five-row sign-in card sat above this
+ * header and the feedback widget's "Paused" tab sat over the transcript.
+ * Both are now icons in this row; nothing is drawn above it. The name is
+ * the button that lists the sessions (the sheet), so the second line no
+ * longer counts them or names the builder: it says what this one is doing.
  */
 export function TerminalMobileHeader({
   title,
   agent,
   state,
   status = null,
-  builder,
-  sessionCount = 0,
   backHref,
   onOpenSheet,
   onOpenMore,
@@ -52,46 +49,43 @@ export function TerminalMobileHeader({
   view,
   onViewChange,
   viewOptions,
+  extra,
 }: {
+  /** The session's name: "Heidi · drills and verb forms" reads as the
+   *  project with its task on the line under it. */
   title: string;
   agent?: string | null;
   state: TerminalLiveState;
   /** What the session is doing, once the connection to it is live. */
   status?: SessionStatus | null;
-  /** Where it runs, as the sheet names it ("Cloud builder"). */
+  /** Kept for callers; the sheet names the builder and the other sessions. */
   builder?: string | null;
-  /** Sessions open here, this one included. */
   sessionCount?: number;
   /** Where "back" goes; omitted, there is no back button. */
   backHref?: string;
   onOpenSheet: () => void;
-  /** The "⋮" sheet: full screen, display, feedback. */
+  /** The "⋮" sheet: full screen, display. */
   onOpenMore?: () => void;
-  /** The "⋮" sheet also offers "What's going on?" (only while the chip
-   *  above the box is not on screen). */
+  /** The "⋮" sheet also offers "What's going on?". */
   moreHasExplain?: boolean;
-  /** Conversation ↔ raw terminal, when the session's agent supports the
-   *  conversation view. */
   view?: TerminalViewMode;
   onViewChange?: (view: TerminalViewMode) => void;
-  /** Which views the switch offers (TerminalViewSwitch). */
   viewOptions?: ViewOptions;
+  /** Page-level chips for the row (who is signed in). */
+  extra?: ReactNode;
 }) {
   const dotWords = state === "live" && status ? SESSION_STATUS_WORDS[status] : STATE_LABEL[state];
-  const others = sessionCount > 1 ? `${sessionCount} sessions` : null;
-  // The count before the builder: at 320px the line truncates, and that
-  // there are other sessions is the part a person cannot otherwise see.
-  // With no session open the title already IS the builder's name.
-  const where =
-    builder && builder.toLowerCase() !== title.toLowerCase() ? lowerFirst(builder) : null;
-  // While the screen on show is the remembered one (or nothing yet), the
-  // second line says so — the words that used to float over the output.
-  // What it is doing comes right after who runs it, in words: the dot alone
-  // left "is anything running?" to anyone who knew the colours (2026-11-12).
-  const doing = state === "live" && status ? SESSION_STATUS_WORDS[status] : null;
-  const subtitle = (state === "connecting" ? [agent, "connecting…"] : [agent, doing, others, where])
-    .filter(Boolean)
-    .join(" · ");
+  const split = title.indexOf(" · ");
+  const name = split > 0 ? title.slice(0, split) : title;
+  const task = split > 0 ? title.slice(split + 3) : null;
+  // State first: at 390px the line truncates, and the task can be long.
+  // Nothing open: the title already says where you are; no second line.
+  const subtitle =
+    state === "idle"
+      ? ""
+      : [state === "connecting" ? "Connecting…" : capital(dotWords), task ?? agent]
+          .filter(Boolean)
+          .join(" · ");
   return (
     <div className="ui-term-mhead">
       <div className="ui-term-mhead-row">
@@ -99,15 +93,13 @@ export function TerminalMobileHeader({
           <Link href={backHref} className="ui-term-mhead-ghost" aria-label="Back to Home">
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </Link>
-        ) : (
-          <span className="ui-term-mhead-ghost" aria-hidden="true" />
-        )}
+        ) : null}
         <button
           type="button"
           className="ui-term-mhead-btn"
           onClick={onOpenSheet}
           aria-haspopup="dialog"
-          aria-label={`${title} — ${dotWords}. Sessions, where it runs and the agent`}
+          aria-label={`${title} — ${dotWords}. Other sessions and a new one`}
         >
           <span className="ui-term-mhead-name">
             <span
@@ -118,12 +110,14 @@ export function TerminalMobileHeader({
               aria-hidden="true"
               title={dotWords}
             />
-            <span className="ui-term-mhead-title">{title}</span>
-            <ChevronDown className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+            <span className="ui-term-mhead-title">{name}</span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
           </span>
           {subtitle && <span className="ui-term-mhead-sub">{subtitle}</span>}
         </button>
-        {onOpenMore ? (
+        {extra}
+        <HeaderFeedbackLauncher />
+        {onOpenMore && (
           <button
             type="button"
             className="ui-term-mhead-ghost"
@@ -137,8 +131,6 @@ export function TerminalMobileHeader({
           >
             <MoreVertical className="h-5 w-5" aria-hidden="true" />
           </button>
-        ) : (
-          <span className="ui-term-mhead-ghost" aria-hidden="true" />
         )}
       </div>
       {onViewChange && view && (
@@ -149,13 +141,8 @@ export function TerminalMobileHeader({
           {...viewOptions}
         />
       )}
-      {/* No feedback button here: the widget's own edge tab is on this page
-          (data-fc-place="tab" in (app)/terminal/page.tsx), and a second way to
-          the same panel read as a second, unexplained thing. */}
     </div>
   );
 }
 
-function lowerFirst(words: string): string {
-  return words.charAt(0).toLowerCase() + words.slice(1);
-}
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);

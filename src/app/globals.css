@@ -3409,27 +3409,52 @@
      the Claude | Terminal pill centred under it. The name is the button that
      lists the sessions; there is no row of tabs to run off the edge. */
   .ui-term-mhead {
-    @apply flex shrink-0 flex-col items-stretch gap-1.5;
+    @apply flex shrink-0 flex-col items-stretch gap-1;
   }
   .ui-term-mhead-row {
-    @apply flex min-w-0 items-center gap-1;
+    @apply flex min-h-12 min-w-0 items-center gap-0.5;
   }
+  /* The name, left-aligned like a chat app's: project on top, task and state
+     under it. It is the button that lists the other sessions. */
   .ui-term-mhead-btn {
-    @apply flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-xl px-2 transition-colors active:bg-surface-overlay;
+    @apply flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center rounded-xl px-1.5 text-left transition-colors active:bg-surface-overlay;
   }
   .ui-term-mhead-name {
     @apply flex max-w-full min-w-0 items-center gap-1.5;
   }
   .ui-term-mhead-title {
-    @apply min-w-0 truncate text-base font-semibold text-text-primary;
+    @apply min-w-0 truncate text-[0.9375rem] font-semibold leading-5 text-text-primary;
   }
   .ui-term-mhead-sub {
-    @apply max-w-full truncate text-micro text-text-secondary;
+    @apply max-w-full truncate text-micro leading-4 text-text-tertiary;
   }
-  /* Back and ⋮: round, borderless — the session's name is the one thing in
-     the header drawn as a control you read. */
+  /* Back, feedback and ⋮: round, borderless, the full 44px a finger needs. */
   .ui-term-mhead-ghost {
-    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-full text-text-primary transition-colors active:bg-surface-overlay;
+    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors active:bg-surface-overlay;
+  }
+  /* Who is signed in: a dot and one word in the header (ProviderStatus). */
+  .ui-provider-chip {
+    @apply mx-1 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle px-2.5 text-xs font-medium text-text-secondary transition-colors hover:border-border-default hover:text-text-primary;
+  }
+  /* Under its chip from md; on a phone it spans the screen under the
+     header, so it never runs off the left edge. */
+  .ui-provider-sheet {
+    @apply fixed inset-x-3 top-14 z-50 rounded-xl border border-border-default bg-surface-overlay p-2 md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-1 md:w-80;
+    box-shadow: var(--shadow-panel-strong);
+  }
+  .ui-provider-sheet-title {
+    @apply px-2 pb-1 pt-1 text-micro font-medium text-text-tertiary;
+  }
+  .ui-provider-rows {
+    @apply flex flex-col;
+  }
+  .ui-provider-row {
+    @apply flex min-h-11 items-center gap-2.5 rounded-lg px-2;
+  }
+  /* Shown only when this session's agent cannot work until someone signs
+     in: one slim line, one button. */
+  .ui-provider-banner {
+    @apply flex shrink-0 items-center gap-2 rounded-xl border border-border-subtle bg-surface-raised px-3 py-1.5 text-sm text-text-secondary;
   }
   /* Sessions (shell/SessionsDrawer): what is open now, in words, then every
      other project one tap from its session. A list with dividers, one
@@ -3517,12 +3542,14 @@
     }
   }
   /* In the phone header the switch is a thin pill, centred, words only. */
+  /* In the phone header the switch is a small segmented pill, centred,
+     words only: it says how the session is shown, not what to do. */
   .ui-term-mhead .ui-term-views {
-    @apply h-11 self-center rounded-full p-1;
+    @apply h-8 self-center rounded-full p-0.5;
   }
   .ui-term-mhead .ui-term-view,
   .ui-term-mhead .ui-term-view-active {
-    @apply rounded-full px-4 text-sm;
+    @apply rounded-full px-3.5 text-xs;
   }
   .ui-term-mhead .ui-term-view > svg,
   .ui-term-mhead .ui-term-view-active > svg {
@@ -9533,8 +9560,8 @@
 }
 /* The row under an answer is chatkit's (Copy · Listen · Share · Try again ·
    Bad answer). In Loki's turn it stays out of the way until the turn is
-   hovered or focused; a touch screen has no hover, so there it is simply
-   there. Icon-only on phones (the label stays for screen readers), with the
+   hovered or focused; on a touch screen it shows after a long press on the
+   answer (RevealTurn). Icon-only on phones (the label stays for screen readers), with the
    full 44px target. The player that replaces it while an answer is read
    keeps its words. */
 @media (hover: hover) {
@@ -9545,6 +9572,11 @@
   .ui-loki-turn:hover .ck-turn-actions,
   .ui-loki-turn:focus-within .ck-turn-actions {
     opacity: 1;
+  }
+}
+@media (hover: none) {
+  .ui-loki-turn:not([data-actions="on"]) .ck-turn-actions:not(.ck-player) {
+    display: none;
   }
 }
 @media (max-width: 639px) {

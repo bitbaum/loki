@@ -225,10 +225,17 @@ async function main() {
         1,
         `${view}: back and ⋮ on one line`,
       );
-      assert.ok(Math.abs(head.name.mid - 195) <= 2, `${view}: the name is centred`);
+      // The name reads from the left, like a chat app's (DLE-13): the row's
+      // right side holds the sign-in chip, feedback and ⋮.
+      const titleLeft = await page
+        .locator(".ui-term-mhead-title")
+        .evaluate((e) => Math.round(e.getBoundingClientRect().left));
+      assert.ok(titleLeft < 100, `${view}: the name sits left, after back (${titleLeft}px)`);
       assert.ok(Math.abs(head.pill.mid - 195) <= 2, `${view}: the pill is centred`);
       assert.ok(head.pill.top > head.name.top, `${view}: the pill sits under the name`);
-      assert.equal(head.sub, "Claude · 2 sessions · cloud runner", `${view}: what runs it, where`);
+      // State first, then the task (or the agent when there is none): the
+      // sheet behind the name lists the other sessions and the builder.
+      assert.equal(head.sub, "Live · Claude", `${view}: what it is doing, then who runs it`);
       rows.push(row.map((b) => b.label ?? ""));
       for (const b of row)
         assert.equal(b.h, 44, `${view}: every tool is one size — ${b.label} is ${b.h}px`);

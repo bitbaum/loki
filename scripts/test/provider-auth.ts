@@ -17,6 +17,7 @@ import {
   providerAuth,
 } from "@/lib/agents/provider-auth";
 import { startProviderLogin } from "@/lib/agents/provider-login-run";
+import { developmentRows, providerChip, sessionProviderNeed } from "@/lib/agents/provider-chip";
 import { PENDING_COMMAND_TYPES, FLEET_RUNNER_COMMAND_TYPES } from "@/lib/pending-command-contract";
 import {
   readGeminiAuthMode,
@@ -337,6 +338,47 @@ async function loginTests() {
       spawnFn: () => fakeChild([`only a token ${SECRET}`]),
     });
     assert(!s.ok && !JSON.stringify(s).includes(SECRET), "silent");
+  });
+}
+
+{
+  const now = Date.parse("2026-12-05T00:00:00Z");
+  const soon = new Date(now + 86_400_000).toISOString();
+  const later = new Date(now + 30 * 86_400_000).toISOString();
+  const inv = (claude: object, codex: object) =>
+    [
+      { id: "claude", installed: true, ...claude },
+      { id: "codex", installed: true, ...codex },
+      { id: "grok", installed: true, auth: "oauth" },
+    ] as unknown as Parameters<typeof buildPanel>[0];
+  check("chip: the sheet lists only development providers, never Grok or Cursor", () => {
+    const ids = developmentRows(buildPanel(inv({ auth: "oauth" }, { auth: "none" }), now)).map(
+      (r) => r.id,
+    );
+    assert(JSON.stringify(ids) === '["claude","codex","gemini"]', ids.join(","));
+  });
+  check("chip: Claude signed in, Codex signed out → Ready, no banner for a Claude session", () => {
+    const rows = buildPanel(inv({ auth: "oauth", expiresAt: later }, { auth: "none" }), now);
+    assert(providerChip(rows).word === "Ready", providerChip(rows).word);
+    assert(sessionProviderNeed(rows, "claude") === null, "banner shown");
+    assert(sessionProviderNeed(rows, null) === null, "banner without a session");
+  });
+  check("chip: a Codex session with Codex signed out gets the one banner", () => {
+    const rows = buildPanel(inv({ auth: "oauth" }, { auth: "none" }), now);
+    const need = sessionProviderNeed(rows, "codex");
+    assert(need?.action === "Sign in" && /Codex/.test(need.line), JSON.stringify(need));
+  });
+  check("chip: Claude about to expire → Expiring, banner says Sign in again", () => {
+    const rows = buildPanel(inv({ auth: "oauth", expiresAt: soon }, { auth: "none" }), now);
+    assert(providerChip(rows).word === "Expiring", providerChip(rows).word);
+    const need = sessionProviderNeed(rows, "claude", now);
+    assert(need?.action === "Sign in again", "action");
+    assert(need?.line === "Claude's sign-in ends tomorrow.", need?.line ?? "no line");
+  });
+  check("chip: nothing signed in → Sign in", () => {
+    const rows = buildPanel(inv({ auth: "none" }, { auth: "none" }), now);
+    assert(providerChip(rows).word === "Sign in", providerChip(rows).word);
+    assert(sessionProviderNeed(rows, "grok") === null, "grok banner");
   });
 }
 

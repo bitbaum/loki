@@ -21,6 +21,7 @@ import {
   KIND_LABEL,
 } from "./footers";
 import type { LokiMessage } from "./types";
+import { RevealTurn } from "./RevealTurn";
 
 /**
  * One turn in the thread.
@@ -98,7 +99,7 @@ export function MessageTurn({
   const update = readProgressUpdate(message.meta);
 
   return (
-    <div className="ui-loki-turn group/turn">
+    <RevealTurn>
       {kind && <span className="ui-loki-kind">{kind}</span>}
 
       {work.length > 0 && <WorkTrail work={work} live={false} />}
@@ -144,6 +145,6 @@ export function MessageTurn({
         onRetry={onRetry}
         feedback={conversationId ? { conversationId, messageId: message.id } : undefined}
       />
-    </div>
+    </RevealTurn>
   );
 }

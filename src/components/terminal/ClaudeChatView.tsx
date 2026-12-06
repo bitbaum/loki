@@ -7,7 +7,6 @@ import { MarkdownText } from "@/components/ui/markdown-text";
 import { useClaudeTranscript } from "@/hooks/use-claude-transcript";
 import {
   describeToolRun,
-  describeToolStep,
   groupTranscript,
   lastConversationItem,
   turnElapsedLabel,
@@ -25,6 +24,7 @@ import { useAiNextSteps } from "@/hooks/use-ai-next-steps";
 import { useStableSteps } from "@/hooks/use-stable-steps";
 import { runAction, screenActions } from "@/lib/terminal-commands";
 import { LOKI_SENT_COPY } from "@/config/terminal-copy";
+import { humanToolLine } from "@/lib/tool-line";
 import { SessionComposer } from "./SessionComposer";
 import { ReplySteps } from "./SuggestionChips";
 import { SessionInfo, sessionInfoFrom } from "./SessionInfo";
@@ -34,6 +34,7 @@ import {
   transcriptActivity,
   toolWasInterrupted,
 } from "@/lib/terminal-conversation";
+import { RevealTurn } from "@/components/loki/RevealTurn";
 
 /** No frame after this long → say so, and offer the raw terminal. */
 const SILENCE_HINT_MS = 8000;
@@ -357,12 +358,12 @@ function Block({ block }: { block: TranscriptBlock }) {
     );
   }
   return (
-    <div className="ui-loki-turn group/turn">
+    <RevealTurn>
       <div className="ui-loki-answer">
         <MarkdownText text={item.text} className="space-y-2" />
       </div>
       <AnswerActions text={item.text} />
-    </div>
+    </RevealTurn>
   );
 }
 
@@ -378,13 +379,13 @@ function useSecondTick(on: boolean): number {
 }
 
 /** A folded run of tool calls: one line, tap to see each call and its result.
- *  A single call names itself — "Ran" + the command — instead of a count. */
+ *  A single call says what it did in words ("Ran tests", "Edited Header.tsx");
+ *  the command itself is in the detail (lib/tool-line). */
 function ToolRun({ tools }: { tools: ToolItem[] }) {
   const [open, setOpen] = useState(false);
   const running = tools.some((t) => t.status === "running");
   const failed = tools.some((t) => t.status === "error" && !toolWasInterrupted(t));
   const interrupted = tools.some(toolWasInterrupted);
-  const step = tools.length === 1 ? describeToolStep(tools[0]) : null;
   return (
     <div className="ui-claude-tools">
       <button
@@ -394,14 +395,9 @@ function ToolRun({ tools }: { tools: ToolItem[] }) {
         aria-expanded={open}
       >
         {running && <Loader2 className="ui-spinner h-3.5 w-3.5 shrink-0" aria-hidden />}
-        {step && step.target ? (
-          <span className="flex min-w-0 items-baseline gap-1.5">
-            <span className="shrink-0">{step.verb}</span>
-            <span className="min-w-0 truncate font-mono text-text-tertiary">{step.target}</span>
-          </span>
-        ) : (
-          <span className="min-w-0 truncate">{describeToolRun(tools)}</span>
-        )}
+        <span className="min-w-0 truncate">
+          {tools.length === 1 ? humanToolLine(tools[0]) : describeToolRun(tools)}
+        </span>
         {failed && <span className="ui-claude-tools-failed">failed</span>}
         {interrupted && !failed && <span className="text-xs">stopped</span>}
         <ChevronRight

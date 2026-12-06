@@ -127,22 +127,17 @@ async function main() {
       await mount("?empty=1");
       assert.equal(await page.locator(".ui-term-mhead-sub").count(), 0, "no repeated builder");
 
-      // One session: the name, what runs it and where.
+      // One session: the name, then what it is doing and who runs it.
       await mount("?n=1");
-      assert.equal(
-        await page.locator(".ui-term-mhead-sub").textContent(),
-        "Claude · working · cloud runner",
-      );
+      assert.equal(await page.locator(".ui-term-mhead-sub").textContent(), "Working · Claude");
       assert.equal(await overflow(), false);
       await page.screenshot({ path: path.join(shots, `${width}-one.png`) });
 
-      // Four sessions: still one line, which says there are four.
+      // Four sessions: still one line. The count and the builder are in the
+      // sheet behind the name, not on the line (DLE-13: one slim header).
       await mount("?n=4");
       assert.ok((await headRows()) <= 48, "the header stays one row with four sessions");
-      assert.equal(
-        await page.locator(".ui-term-mhead-sub").textContent(),
-        "Claude · working · 4 sessions · cloud runner",
-      );
+      assert.equal(await page.locator(".ui-term-mhead-sub").textContent(), "Working · Claude");
       assert.equal(await overflow(), false, "nothing pushes the page sideways");
       const title = await page
         .locator(".ui-term-mhead-title")
