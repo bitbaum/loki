@@ -19,13 +19,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { chromium, type Page } from "playwright";
 import tailwind from "@tailwindcss/postcss";
 import { buildPanel } from "../../src/lib/agents/provider-auth";
 import type { ProviderInventoryEntry } from "../../src/lib/agents/provider-inventory";
 
-type Scenario = {
+export type Scenario = {
   name: string;
   cloudAllowed: boolean;
   presence: { cloud: boolean; local: boolean };
@@ -49,7 +50,7 @@ const OWNER_PROJECTS = [
   { name: "loki", dir: "/home/ubuntu/dev/loki", agentPref: "claude" },
 ];
 
-const SCENARIOS: Record<string, Scenario> = {
+export const SCENARIOS: Record<string, Scenario> = {
   firstTime: {
     name: "first-time user, cloud is invite-only",
     cloudAllowed: false,
@@ -151,7 +152,7 @@ function sessionIndex(s: Scenario) {
   }));
 }
 
-function answer(s: Scenario, url: URL): { status?: number; body: unknown; sse?: string } {
+export function answer(s: Scenario, url: URL): { status?: number; body: unknown; sse?: string } {
   const p = url.pathname;
   const channel = url.searchParams.get("channel");
   if (p === "/api/builder/presence")
@@ -221,9 +222,9 @@ function answer(s: Scenario, url: URL): { status?: number; body: unknown; sse?: 
   return { body: {} };
 }
 
-type Measure = { text: string; small: string[]; overflow: boolean };
+export type Measure = { text: string; small: string[]; overflow: boolean };
 
-async function measure(page: Page): Promise<Measure> {
+export async function measure(page: Page): Promise<Measure> {
   return page.evaluate(() => {
     const small: string[] = [];
     for (const el of Array.from(document.querySelectorAll("button, a, select"))) {
@@ -248,7 +249,9 @@ async function measure(page: Page): Promise<Measure> {
         small.push(`${name.slice(0, 40)} ${Math.round(r.width)}×${Math.round(r.height)}`);
       }
     }
-    const main = document.getElementById("app") as HTMLElement;
+    const main = (document.getElementById("app") ??
+      document.querySelector("main") ??
+      document.body) as HTMLElement;
     return {
       text: main.innerText
         .replace(/\n{2,}/g, "\n")
@@ -260,9 +263,8 @@ async function measure(page: Page): Promise<Measure> {
   });
 }
 
-async function main() {
-  const out = path.resolve(process.argv[2] ?? ".tmp/terminal-walk");
-  fs.mkdirSync(out, { recursive: true });
+/** The Terminal page, bundled with the app's real CSS, for a fixture walk. */
+export async function bundleTerminalPage(): Promise<{ js: string; html: string }> {
   const require = createRequire(import.meta.url);
   const postcss = createRequire(require.resolve("@tailwindcss/postcss"))("postcss") as (
     plugins: unknown[],
@@ -320,7 +322,14 @@ async function main() {
     ],
   });
   const js = bundle.outputFiles[0].text;
-  if (process.env.WALK_DEBUG) fs.writeFileSync(path.join(out, "bundle.js"), js);
+  const html = `<!doctype html><html class="dark"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${styles.css}${xtermCss}html,body{margin:0;background:var(--color-surface-page);font-family:system-ui,sans-serif}</style></head><body><div id="app"></div></body></html>`;
+  return { js, html };
+}
+
+async function main() {
+  const out = path.resolve(process.argv[2] ?? ".tmp/terminal-walk");
+  fs.mkdirSync(out, { recursive: true });
+  const { js, html } = await bundleTerminalPage();
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const report: string[] = [];
   let step = 0;
@@ -361,10 +370,7 @@ async function main() {
             body: JSON.stringify(a.body),
           });
         }
-        return route.fulfill({
-          contentType: "text/html",
-          body: `<!doctype html><html class="dark"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${styles.css}${xtermCss}html,body{margin:0;background:var(--color-surface-page);font-family:system-ui,sans-serif}</style></head><body><div id="app"></div></body></html>`,
-        });
+        return route.fulfill({ contentType: "text/html", body: html });
       });
       const open = async (s: Scenario, query = "") => {
         scenario = s;
@@ -472,7 +478,9 @@ async function main() {
   );
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}

@@ -3643,6 +3643,17 @@
   .ui-screen-address {
     @apply h-full min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-secondary;
   }
+  /* "Open" in the address row: the filled button while no page is open (the
+     way in), a quiet one once a page is (Enter does the same). */
+  .ui-screen-chrome-open {
+    @apply inline-flex h-11 shrink-0 items-center rounded-lg bg-accent-primary px-4 text-sm font-medium text-on-accent transition-opacity disabled:opacity-50;
+  }
+  .ui-screen-chrome-go {
+    @apply inline-flex h-11 shrink-0 items-center rounded-lg px-3 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50;
+  }
+  .ui-screen-cta {
+    @apply min-h-11 px-5;
+  }
   .ui-screen-chrome-btn {
     @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:text-text-primary active:bg-surface-overlay;
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   ArrowDown,
   ArrowLeft,
@@ -10,6 +11,7 @@ import {
   Delete,
   Globe,
   Hand,
+  Loader2,
   X,
 } from "lucide-react";
 import { postJson } from "@/lib/api/fetch";
@@ -17,10 +19,16 @@ import { List, ListRow } from "@/components/ui/list-row";
 import { RobotBrowser } from "@/components/inspection/RobotBrowser";
 import {
   BROWSER_CLOSED_WORDS,
+  browserNextStep,
   type BrowserControl,
   type BrowserLiveFrame,
   type PersonBrowserAction,
 } from "@/lib/bot-browser-live-rules";
+
+/** Where "Ask for access" goes: Loki's chat, with the request written for you. */
+const ASK_ACCESS_HREF = `/loki?q=${encodeURIComponent(
+  "I would like to use the browser in Loki. Can this account get access to Loki's cloud?",
+)}`;
 
 /** How many steps "What happened" keeps. */
 const TIMELINE_MAX = 30;
@@ -72,29 +80,43 @@ export function ScreenPane() {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The last address asked for: "Try again" and "Open it again" open it.
+  const [lastUrl, setLastUrl] = useState<string | null>(null);
   const youDrive = live?.control === "person";
 
   const act = useCallback(
-    async (action: PersonBrowserAction) => {
+    async (action: PersonBrowserAction): Promise<boolean> => {
       setError(null);
       const res = await postJson("/api/browser/input", {
         ...(live ? { key: live.key } : {}),
         action,
       }).catch(() => null);
       const body = (await res?.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res?.ok || !body.ok)
-        setError(body?.error ?? "That did not reach the browser. Try again.");
+      if (res?.ok && body.ok) return true;
+      setError(
+        body?.error ??
+          (res
+            ? "The browser did not answer. Try again."
+            : "Loki could not be reached. Check your connection and try again."),
+      );
+      return false;
     },
     [live],
   );
 
-  async function go(e: React.FormEvent) {
-    e.preventDefault();
-    if (!address.trim()) return;
+  async function open(url: string) {
     setBusy(true);
-    await act({ do: "open", url: address.trim() });
+    setLastUrl(url);
+    const ok = await act({ do: "open", url });
     setBusy(false);
-    setAddress("");
+    // What you typed stays when it did not open, so a typo is one fix away.
+    if (ok) setAddress("");
+  }
+
+  function go(e: React.FormEvent) {
+    e.preventDefault();
+    const url = address.trim();
+    if (url) void open(url);
   }
 
   function send(e: React.FormEvent) {
@@ -105,45 +127,75 @@ export function ScreenPane() {
   }
 
   const last = live?.last ?? null;
+  // Opened by the person and used only by them: their browser, no agent in it.
+  const agentUsed = live?.agentUsed ?? false;
   const caption = youDrive
-    ? "You have control — the agent is paused"
+    ? agentUsed
+      ? "You have control — the agent is paused"
+      : "Tap the page to click. Type below to fill a field."
     : last
       ? `${last.by === "bot" ? live?.bot : "You"}: ${last.caption}`
       : `${live?.bot ?? "The agent"} is driving`;
 
+  const closedReason = !live && frame?.state === "closed" ? frame.reason : null;
+  const canType = closedReason !== "private" && closedReason !== "unavailable";
+  // One filled button on the screen: "Open" while typing is the way in, the
+  // screen's own "Try again" / "Open it again" when that is.
+  const openIsTheWayIn = !live && !error && (closedReason === null || closedReason === "none");
+
   return (
     <div className="ui-screen">
-      <form onSubmit={go} className="ui-screen-chrome">
-        <span
-          aria-hidden="true"
-          className={
-            live ? (youDrive ? "ui-screen-dot-you" : "ui-screen-dot-agent") : "ui-screen-dot"
-          }
-        />
-        <input
-          type="text"
-          inputMode="url"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder={live ? live.url.replace(/^https?:\/\//, "") : "Address to open"}
-          aria-label="Address"
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          className="ui-screen-address"
-        />
-        {live && (
-          <button
-            type="button"
-            className="ui-screen-chrome-btn"
-            aria-label="Close the browser"
-            title="Close the browser"
-            onClick={() => void act({ do: "close" })}
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
-      </form>
+      {canType && (
+        <form onSubmit={go} className="ui-screen-chrome">
+          <span
+            aria-hidden="true"
+            className={
+              live ? (youDrive ? "ui-screen-dot-you" : "ui-screen-dot-agent") : "ui-screen-dot"
+            }
+          />
+          <input
+            type="text"
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="go"
+            placeholder={
+              live
+                ? live.url.startsWith("chrome-error:")
+                  ? "That page did not open — type another address"
+                  : live.url.replace(/^https?:\/\//, "")
+                : "Type an address, like example.com"
+            }
+            aria-label="Address"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            className="ui-screen-address"
+          />
+          {/* The way in, as a button: Enter alone was the only way to open
+            anything, and nothing on the screen said so. */}
+          {(!live || address.trim()) && (
+            <button
+              type="submit"
+              className={openIsTheWayIn ? "ui-screen-chrome-open" : "ui-screen-chrome-go"}
+              disabled={busy || !address.trim()}
+            >
+              Open
+            </button>
+          )}
+          {live && (
+            <button
+              type="button"
+              className="ui-screen-chrome-btn"
+              aria-label="Close the browser"
+              title="Close the browser"
+              onClick={() => void act({ do: "close" })}
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </form>
+      )}
 
       {live?.asking && !youDrive && (
         <div className="ui-callout-warning" role="alert">
@@ -179,44 +231,39 @@ export function ScreenPane() {
               label={`${live.bot}'s browser on ${live.url}`}
               onTap={(p) => void act({ do: "tap", ...p })}
             />
-            <button
-              type="button"
-              className={youDrive ? "ui-screen-wheel-you" : "ui-screen-wheel"}
-              onClick={() => void act({ do: youDrive ? "handback" : "takeover" })}
-            >
-              {youDrive ? (
-                <>
-                  <Bot className="h-4 w-4" aria-hidden="true" />
-                  Hand back
-                </>
-              ) : (
-                <>
-                  <Hand className="h-4 w-4" aria-hidden="true" />
-                  Take over
-                </>
-              )}
-            </button>
+            {(agentUsed || !youDrive) && (
+              <button
+                type="button"
+                className={youDrive ? "ui-screen-wheel-you" : "ui-screen-wheel"}
+                onClick={() => void act({ do: youDrive ? "handback" : "takeover" })}
+              >
+                {youDrive ? (
+                  <>
+                    <Bot className="h-4 w-4" aria-hidden="true" />
+                    Hand back
+                  </>
+                ) : (
+                  <>
+                    <Hand className="h-4 w-4" aria-hidden="true" />
+                    Take over
+                  </>
+                )}
+              </button>
+            )}
             <span className="ui-screen-caption" role="status">
               {caption}
             </span>
           </div>
         ) : (
-          <div className="ui-screen-center">
-            <p className="text-sm text-text-secondary" role="status">
-              {!connected || !frame
-                ? "Connecting…"
-                : frame.state === "closed"
-                  ? BROWSER_CLOSED_WORDS[frame.reason]
-                  : ""}
-            </p>
-            {frame?.state === "closed" && frame.peakMb ? (
-              <p className="text-xs text-text-tertiary">It used up to {frame.peakMb} MB.</p>
-            ) : null}
-            <p className="text-xs text-text-tertiary">
-              Type an address above, or ask the agent below to open a page — you watch it here.
-            </p>
-            {busy && <p className="text-xs text-text-muted">Opening…</p>}
-          </div>
+          <ScreenIdle
+            connected={connected && Boolean(frame)}
+            reason={closedReason}
+            peakMb={frame?.state === "closed" ? (frame.peakMb ?? null) : null}
+            opening={busy ? lastUrl : null}
+            error={error}
+            lastUrl={lastUrl}
+            onOpen={(url) => void open(url)}
+          />
         )}
       </div>
 
@@ -276,7 +323,7 @@ export function ScreenPane() {
         </div>
       )}
 
-      {error && (
+      {error && live && (
         <p className="ui-error" role="alert">
           {error}
         </p>
@@ -300,6 +347,88 @@ export function ScreenPane() {
           </ol>
         </details>
       )}
+    </div>
+  );
+}
+
+/**
+ * The screen with no page on it: one sentence that says where things stand,
+ * and at most one button — the thing that gets a page open from here.
+ */
+function ScreenIdle({
+  connected,
+  reason,
+  peakMb,
+  opening,
+  error,
+  lastUrl,
+  onOpen,
+}: {
+  connected: boolean;
+  reason: keyof typeof BROWSER_CLOSED_WORDS | null;
+  peakMb: number | null;
+  opening: string | null;
+  error: string | null;
+  lastUrl: string | null;
+  onOpen: (url: string) => void;
+}) {
+  if (opening) {
+    return (
+      <div className="ui-screen-center" role="status">
+        <Loader2 className="ui-spinner h-5 w-5" aria-hidden="true" />
+        <p className="text-sm text-text-secondary">
+          Opening {opening.replace(/^https?:\/\//, "")}…
+        </p>
+      </div>
+    );
+  }
+  if (!connected || !reason) {
+    return (
+      <div className="ui-screen-center" role="status">
+        <p className="text-sm text-text-secondary">Connecting to the browser…</p>
+      </div>
+    );
+  }
+  // An open that failed says why, in the server's words, with the retry.
+  const line = error ?? BROWSER_CLOSED_WORDS[reason];
+  const step = error
+    ? lastUrl && reason !== "private"
+      ? ({ label: "Try again", kind: "retry" } as const)
+      : null
+    : browserNextStep(reason);
+  const again = step && step.kind !== "ask-access" && lastUrl ? lastUrl : null;
+  return (
+    <div className="ui-screen-center">
+      <Globe className="h-6 w-6 text-text-tertiary" aria-hidden="true" />
+      <p className="max-w-sm text-sm text-text-secondary" role={error ? "alert" : "status"}>
+        {line}
+      </p>
+      {!error && peakMb ? (
+        <p className="text-xs text-text-tertiary">It used up to {peakMb} MB.</p>
+      ) : null}
+      {step?.kind === "ask-access" ? (
+        <Link href={ASK_ACCESS_HREF} className="ui-btn-primary ui-screen-cta">
+          {step.label}
+        </Link>
+      ) : again ? (
+        <button
+          type="button"
+          className="ui-btn-primary ui-screen-cta"
+          onClick={() => onOpen(again)}
+        >
+          {step!.label}
+        </button>
+      ) : step?.kind === "retry" ? (
+        // Nothing was asked for yet (the browser cannot start, or all are in
+        // use): trying again is looking again.
+        <button
+          type="button"
+          className="ui-btn-primary ui-screen-cta"
+          onClick={() => window.location.reload()}
+        >
+          {step.label}
+        </button>
+      ) : null}
     </div>
   );
 }

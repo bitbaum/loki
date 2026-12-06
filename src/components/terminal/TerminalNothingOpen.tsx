@@ -86,6 +86,8 @@ export function TerminalNothingOpen({
           {firstStep.label}
         </Link>
         {!quiet && <ShellEntryRows shell={plainShell} heading="No project needed" />}
+        {/* The browser needs no project either: a first visit could not reach it. */}
+        {!quiet && browser && <BrowserEntryRow onOpen={() => browser.setView("browser")} />}
       </div>
     );
   }
