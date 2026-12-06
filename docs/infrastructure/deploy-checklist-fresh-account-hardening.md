@@ -17,9 +17,21 @@ Read the id without printing anything else:
 ssh ubuntu@167.233.22.31 "sudo -u postgres psql loki -At -c \"select id from users where is_default\""
 ```
 
+## Before anything else: back up the database
+
+**0144 is not additive.** It drops `invitations.token` and revokes every
+pending legacy invitation. Take a dump of at least `invitations` (better: the
+whole `loki` database) before applying it:
+
+```bash
+ssh ubuntu@167.233.22.31 "sudo -u postgres pg_dump -Fc -t invitations loki > ~/invitations-pre-0144.dump"
+```
+
 ## Migrations (apply in order, as the app role owns its tables)
 
-Written as files only; never applied by this branch.
+Written as files only; never applied by this branch to any real database.
+Proven on a scratch copy of the `next` schema (logs:
+`~/.loki/briefs/dle24r/logs/`).
 
 - `drizzle/0142_waitlist.sql`, `drizzle/0143_action_rate_limits.sql` (from the
   6 Dec hotfix, if not yet applied)
@@ -27,14 +39,33 @@ Written as files only; never applied by this branch.
   only; every pending legacy invitation is revoked (the operator re-invites
   by address from Settings → Team)
 - `drizzle/0145_loki_key_reservations.sql` — the reservations that hold the
-  ONE monthly cap on Loki's own key (CHF 10 in total: welcome, plan and the
-  operator's runs; `src/config/welcome-changes.ts`). Runs already recorded
-  this month on a Loki engine still count.
+  ONE monthly cap on Loki's own key (CHF 8 in total at CHF 1 per USD: welcome,
+  plan and the operator's runs; `src/config/welcome-changes.ts`). Purely
+  additive. Runs already recorded this month on a Loki engine still count.
 
 No migration for IPs: `auth_sessions.ip_address` (0130) and
 `shell_audit_events.ip` already exist; this release starts filling the first.
+A daily timer (`purge-retention`, 04:55, installed by
+`scripts/install-hetzner-crons.sh` with the others) clears both after 90 days.
+
+## Outside the box
+
+- A **hard monthly spend limit** on the Anthropic workspace of Loki's own key
+  (console, free). The in-app cap counts self-reported usage; the provider
+  limit is the only true backstop.
 
 ## After deploy
+
+- The operator sets a PIN once (Settings → Privacy). No account is forced to;
+  a person with no PIN uses the private zone normally. A session opened with
+  an agent token and the demo account never open it.
+- Walk at 390×844 and 1280×800, before `LOKI_SIGNUPS_OPEN` is ever touched:
+  - an invite opened, then its sign-in link opened in a SECOND browser (no
+    invite cookie there): the account is made;
+  - GitHub with an email different from the invited one: the confirm step,
+    then the account;
+  - the demo's private-zone pages (people, money, memory): "closed";
+  - a person with no PIN: the private zone works.
 
 - Sign in as the operator: System page shows the server sections; Control can
   start a cloud build.
