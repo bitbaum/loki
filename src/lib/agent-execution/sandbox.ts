@@ -265,6 +265,11 @@ function buildPodmanRunArgs(
     "--replace",
     "--name",
     containerName,
+    // Which tab the container serves, for the lane census
+    // (lib/agent-execution/lane-admission): the name is a hash and a random
+    // suffix, so without this a running container could not be tied to a tab.
+    "--label",
+    `loki.tab=${spec.id}`,
     // Same hostname as the host: CLIs that seal their stored sign-in to the
     // machine (Gemini's file keychain) read it as corrupted under a random one.
     "--hostname",
