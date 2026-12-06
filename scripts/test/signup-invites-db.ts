@@ -141,6 +141,76 @@ async function main(): Promise<number> {
         assert(twice, "the same token cannot make a second account");
       },
     );
+
+    // ── Skif DLE-24 S2 / S3 ──────────────────────────────────────────────
+    await check("S2: NFKC + lowercase on both sides (a full-width address takes it)", async () => {
+      const { rawToken } = await q.createInvitation(operator.id, address("nfkc"));
+      const fullWidth = address("nfkc").replace("invitee", "ＩＮＶＩＴＥＥ");
+      const taken = await inv.consumeInvite({ rawToken, email: fullWidth });
+      assert(taken, "the NFKC form of the address takes its invite");
+    });
+
+    await check("S3a: an inbox-proven address takes its live invite with no token", async () => {
+      await q.createInvitation(operator.id, address("inbox"));
+      const a = await inv.admitNewAccount({
+        email: address("inbox").toUpperCase(),
+        inviteToken: null,
+        emailProven: true,
+      });
+      assert(a.via === "invite", "admitted by the proven inbox");
+      let again = false;
+      await inv
+        .admitNewAccount({ email: address("inbox"), inviteToken: null, emailProven: true })
+        .catch(() => (again = true));
+      assert(again, "single-use still");
+      let unproven = false;
+      await q.createInvitation(operator.id, address("unproven"));
+      await inv
+        .admitNewAccount({ email: address("unproven"), inviteToken: null })
+        .catch(() => (unproven = true));
+      assert(unproven, "an address that is only claimed takes nothing");
+    });
+
+    await check(
+      "S3c: a failed create gives the invite back (release, and the window)",
+      async () => {
+        const { invitation, rawToken } = await q.createInvitation(operator.id, address("burn"));
+        const first = await inv.consumeInvite({ rawToken, email: address("burn") });
+        assert(first, "taken");
+        await inv.releaseInvite(first.id);
+        assert(await inv.consumeInvite({ rawToken, email: address("burn") }), "good again at once");
+        // Taken by a create that never attached anyone, longer ago than the window:
+        await db
+          .update(invitations)
+          .set({ usedAt: new Date(Date.now() - inv.INVITE_CLAIM_WINDOW_MS - 60_000), usedBy: null })
+          .where(eq(invitations.id, invitation.id));
+        assert(
+          await inv.consumeInvite({ rawToken, email: address("burn") }),
+          "unburned after the window",
+        );
+        // Attached to a person: used for good.
+        await db
+          .update(invitations)
+          .set({
+            usedAt: new Date(Date.now() - inv.INVITE_CLAIM_WINDOW_MS - 60_000),
+            usedBy: operator.id,
+          })
+          .where(eq(invitations.id, invitation.id));
+        assert(!(await inv.consumeInvite({ rawToken, email: address("burn") })), "attached = used");
+      },
+    );
+
+    await check("S3b: the holder rebinds a live invite to the provider's address", async () => {
+      const { rawToken } = await q.createInvitation(operator.id, address("orig"));
+      const other = address("github");
+      assert(await inv.inviteIsForAnotherAddress(rawToken, other), "mismatch seen");
+      assert(!(await inv.inviteIsForAnotherAddress(rawToken, address("orig"))), "same address");
+      assert(await inv.rebindInvite(rawToken, other), "rebound");
+      assert(await inv.inviteWouldAdmit(rawToken, other), "admits the new address");
+      assert(!(await inv.inviteWouldAdmit(rawToken, address("orig"))), "not the old one");
+      assert(await inv.consumeInvite({ rawToken, email: other }), "taken once");
+      assert(!(await inv.rebindInvite(rawToken, address("third"))), "a used invite never rebinds");
+    });
   } finally {
     for (const id of made)
       await db

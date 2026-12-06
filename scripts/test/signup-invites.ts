@@ -106,8 +106,8 @@ async function main() {
     assert.match(q.sql, /^update "invitations" set "used_at" = \$1/);
     for (const part of [
       /"token_hash" = \$\d/,
-      /lower\("invitations"\."email"\) = \$\d/,
-      /"used_at" is null/,
+      /lower\(btrim\(normalize\("invitations"\."email", NFKC\)\)\) = \$\d/,
+      /"used_at" is null or \("invitations"\."used_by" is null and "invitations"\."used_at" < \$\d\)/,
       /"revoked_at" is null/,
       /"expires_at" > \$\d/,
       /returning "id"/,
@@ -208,12 +208,37 @@ async function main() {
       assert.ok(!inserted());
     },
   );
+  await check(
+    "register (S1): closed, the invitation is asked BEFORE the address is looked up",
+    async () => {
+      // A token-shaped string that admits nothing: refused, and no user lookup.
+      fresh({ selectRows: [] });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const res = await register.POST(registerReq({ invite: TOKEN }) as any);
+      assert.equal(res.status, 403);
+      assert.ok(!state.calls.some((c) => c.op === "findFirst"), "no existence lookup");
+    },
+  );
+  await check("register (S1): an address with an account reads like a new one", async () => {
+    fresh({
+      selectRows: [row({ expiresAt: new Date(Date.now() + hour) })],
+      findFirst: { users: { id: NEW_ID } },
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res = await register.POST(registerReq({ invite: TOKEN }) as any);
+    assert.equal(res.status, 201);
+    assert.ok(!took() && !inserted(), "nothing taken, nobody made");
+  });
   await check("register: a valid invitation (body or cookie): the account is made", async () => {
     for (const [body, cookie] of [
       [{ invite: TOKEN }, undefined],
       [{}, `${inv.INVITE_COOKIE}=${TOKEN}`],
     ] as const) {
-      fresh({ updateRows: [{ id: INVITE_ID }], insertRows: [{ id: NEW_ID }] });
+      fresh({
+        selectRows: [row({ expiresAt: new Date(Date.now() + hour) })],
+        updateRows: [{ id: INVITE_ID }],
+        insertRows: [{ id: NEW_ID }],
+      });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const res = await register.POST(registerReq(body, cookie) as any);
       assert.equal(res.status, 201);

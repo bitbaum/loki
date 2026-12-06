@@ -9,6 +9,7 @@ import type { Plan, PlanStatus } from "@/db/schema/users";
 import { USER_PURGE_ORDER } from "@/db/queries/user-purge-tables";
 import { SignupsPausedError, signupsOpen } from "@/lib/auth/signup-gate";
 import { admitNewAccount, looksLikeInviteToken, markInviteUsedBy } from "@/lib/auth/signup-invites";
+import { emailMatchesSql, normalizeEmail } from "@/lib/email-normalize";
 
 export async function getUserById(id: string) {
   return db.query.users.findFirst({ where: eq(users.id, id) }) ?? null;
@@ -18,8 +19,9 @@ export async function getUserByUsername(username: string) {
   return db.query.users.findFirst({ where: eq(users.username, username) }) ?? null;
 }
 
+/** NFKC + lowercase on both sides (lib/email-normalize.ts, Skif DLE-24 S2). */
 export async function getUserByEmail(email: string) {
-  return db.query.users.findFirst({ where: eq(users.email, email.toLowerCase().trim()) }) ?? null;
+  return db.query.users.findFirst({ where: emailMatchesSql(users.email, email) }) ?? null;
 }
 
 /**
@@ -34,7 +36,7 @@ export async function createUser(data: {
   passwordHash: string;
   inviteToken?: string | null;
 }) {
-  const email = data.email.toLowerCase().trim();
+  const email = normalizeEmail(data.email);
   if (!signupsOpen() && !looksLikeInviteToken(data.inviteToken)) throw new SignupsPausedError();
   return db.transaction(async (tx) => {
     const admission = await admitNewAccount({ email, inviteToken: data.inviteToken }, tx);

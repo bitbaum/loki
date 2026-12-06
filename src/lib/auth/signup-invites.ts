@@ -26,11 +26,12 @@
  * (./orangecat-store.ts), and createUser itself.
  */
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, or } from "drizzle-orm";
 import type { db as Db } from "@/db";
 import { invitations } from "@/db/schema";
 import { SIGNUP_INVITE_TTL_HOURS } from "@/config/invites";
 import { SignupsPausedError, signupsOpen } from "./signup-gate";
+import { emailMatchesSql, normalizeEmail } from "@/lib/email-normalize";
 
 /** How long an invite works. */
 export { SIGNUP_INVITE_TTL_HOURS };
@@ -59,7 +60,7 @@ export function hashInviteToken(raw: string): string {
 }
 
 export function normalizeInviteEmail(email: string | null | undefined): string | null {
-  const e = (email ?? "").trim().toLowerCase();
+  const e = normalizeEmail(email);
   if (!e || e.endsWith(".invalid") || !e.includes("@")) return null;
   return e;
 }
@@ -172,6 +173,120 @@ export async function consumeInvite(
   return rows[0] ?? null;
 }
 
+/**
+ * Not taken: never used, or taken by a create that never finished (Skif
+ * DLE-24 S3c). AccountKit takes the invite in user.create.before, BEFORE its
+ * own insert, and has no hook on a failed insert; every successful create
+ * attaches the new person within INVITE_CLAIM_WINDOW_MS (createUser and the
+ * accept route in the same transaction, AccountKit's Loki-row backstop,
+ * OrangeCat's insert). So a taken invite that nobody was attached to by then
+ * was burned by a failure, and is good again. Paths that can, give it back at
+ * once (releaseInvite).
+ */
+function notTaken(now: Date) {
+  return or(
+    isNull(invitations.usedAt),
+    and(
+      isNull(invitations.usedBy),
+      lt(invitations.usedAt, new Date(now.getTime() - INVITE_CLAIM_WINDOW_MS)),
+    ),
+  )!;
+}
+
+/** Give back an invite a failed create took (only while nobody holds it). */
+export async function releaseInvite(inviteId: string, run?: Runner): Promise<void> {
+  await (run ?? (await database()))
+    .update(invitations)
+    .set({ usedAt: null })
+    .where(and(eq(invitations.id, inviteId), isNull(invitations.usedBy)));
+}
+
+/**
+ * Take a live invite for an address the request has PROVEN it owns (a sign-in
+ * link or code that reached that inbox), with no token (Skif DLE-24 S3a): the
+ * invitee who opens the mail in another browser or a mail app's webview has no
+ * invite cookie there, and the inbox is what the invite was sent to anyway.
+ * Never for a provider's claim about an address (OrangeCat auto-confirms,
+ * OIDC people get a placeholder): only the inbox-proven paths call this.
+ */
+export async function consumeInviteForProvenEmail(
+  email: string,
+  run?: Runner,
+  now = new Date(),
+): Promise<{ id: string } | null> {
+  const e = normalizeInviteEmail(email);
+  if (!e) return null;
+  const r = run ?? (await database());
+  const live = and(
+    emailMatchesSql(invitations.email, e),
+    notTaken(now),
+    isNull(invitations.revokedAt),
+    gt(invitations.expiresAt, now),
+  );
+  const pick = r
+    .select({ id: invitations.id })
+    .from(invitations)
+    .where(live)
+    .orderBy(desc(invitations.createdAt))
+    .limit(1)
+    .for("update", { skipLocked: true });
+  const rows = await r
+    .update(invitations)
+    .set({ usedAt: now, usedBy: null })
+    .where(and(inArray(invitations.id, pick), live))
+    .returning({ id: invitations.id });
+  return rows[0] ?? null;
+}
+
+/**
+ * The invite cookie's token is live, but for ANOTHER address than the one the
+ * provider gave (Skif DLE-24 S3b): the screen offers to bind the invite to
+ * this account instead of refusing.
+ */
+export async function inviteIsForAnotherAddress(
+  rawToken: string | null | undefined,
+  email: string | null | undefined,
+  now = new Date(),
+): Promise<boolean> {
+  const want = normalizeInviteEmail(email);
+  if (!want || !looksLikeInviteToken(rawToken)) return false;
+  const row = await findInviteByToken(rawToken);
+  return inviteState(row, now) === "valid" && normalizeInviteEmail(row!.email) !== want;
+}
+
+/**
+ * Bind a live invite to another address, on its holder's confirmation (the
+ * raw token is the proof: it was mailed to the invited inbox). Single-use and
+ * the expiry are untouched. True when it was rebound.
+ */
+export async function rebindInvite(
+  rawToken: string,
+  email: string,
+  run?: Runner,
+  now = new Date(),
+): Promise<boolean> {
+  const e = normalizeInviteEmail(email);
+  if (!e || !looksLikeInviteToken(rawToken)) return false;
+  const rows = await (run ?? (await database()))
+    .update(invitations)
+    .set({ email: e })
+    .where(
+      and(
+        eq(invitations.tokenHash, hashInviteToken(rawToken)),
+        isNull(invitations.usedAt),
+        isNull(invitations.revokedAt),
+        gt(invitations.expiresAt, now),
+      ),
+    )
+    .returning({ id: invitations.id });
+  return rows.length > 0;
+}
+
+/** Where the confirm step lives (app/invite/confirm-email). */
+export const INVITE_CONFIRM_EMAIL_PATH = "/invite/confirm-email";
+export const inviteConfirmEmailUrl = (email: string) =>
+  `${INVITE_CONFIRM_EMAIL_PATH}?email=${encodeURIComponent(email)}`;
+
 /** The one UPDATE, built but not run (a test reads its SQL). */
 export function consumeInviteStatement(
   run: Runner,
@@ -184,8 +299,8 @@ export function consumeInviteStatement(
     .where(
       and(
         eq(invitations.tokenHash, hashInviteToken(input.rawToken)),
-        sql`lower(${invitations.email}) = ${normalizeInviteEmail(input.email)}`,
-        isNull(invitations.usedAt),
+        emailMatchesSql(invitations.email, input.email),
+        notTaken(now),
         isNull(invitations.revokedAt),
         gt(invitations.expiresAt, now),
       ),
@@ -220,7 +335,7 @@ export async function claimRecentlyConsumedInvite(
     .set({ usedBy: userId })
     .where(
       and(
-        sql`lower(${invitations.email}) = ${e}`,
+        emailMatchesSql(invitations.email, e),
         isNull(invitations.usedBy),
         gt(invitations.usedAt, new Date(now.getTime() - INVITE_CLAIM_WINDOW_MS)),
       ),
@@ -238,14 +353,25 @@ export type Admission = { via: "open" } | { via: "invite"; inviteId: string };
  * same SignupsPausedError every refusal gives (nothing about the address).
  */
 export async function admitNewAccount(
-  input: { email: string | null | undefined; inviteToken: string | null | undefined },
+  input: {
+    email: string | null | undefined;
+    inviteToken: string | null | undefined;
+    /** The request proved it owns `email` (a sign-in link or code that
+     *  reached the inbox): a live invite for it admits with no token. */
+    emailProven?: boolean;
+  },
   run?: Runner,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Admission> {
   if (signupsOpen(env)) return { via: "open" };
   const email = normalizeInviteEmail(input.email);
-  if (!email || !looksLikeInviteToken(input.inviteToken)) throw new SignupsPausedError();
-  const taken = await consumeInvite({ rawToken: input.inviteToken, email }, run);
+  if (!email) throw new SignupsPausedError();
+  const taken =
+    (looksLikeInviteToken(input.inviteToken)
+      ? await consumeInvite({ rawToken: input.inviteToken, email }, run)
+      : null) ??
+    // A failed lookup admits nobody: the same refusal (fail closed).
+    (input.emailProven ? await consumeInviteForProvenEmail(email, run).catch(() => null) : null);
   if (!taken) throw new SignupsPausedError();
   return { via: "invite", inviteId: taken.id };
 }

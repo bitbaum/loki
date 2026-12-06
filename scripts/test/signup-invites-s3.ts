@@ -1,0 +1,117 @@
+/**
+ * Invites without friction (Skif DLE-24 S2/S3), the request-free half:
+ * - S2: one normalizer, NFKC + lowercase (lib/email-normalize.ts), and its SQL.
+ * - S3a: only the inbox-proven AccountKit endpoints may admit without a token.
+ * - S3b: a live invite for another address leads to the confirm step, on
+ *   AccountKit (refusalLocation) and on Auth.js (authJsSignInRedirect).
+ * - S3c: Auth.js gives the invite back when its create fails.
+ * The database half is in signup-invites-db.ts.
+ * Run: npx tsx scripts/test/signup-invites-s3.ts
+ */
+import assert from "node:assert/strict";
+import { fakeDbState, installFakeDb } from "./lib/fake-db";
+
+process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
+delete process.env.DATABASE_POOL_URL;
+delete process.env.LOKI_SIGNUPS_OPEN;
+
+let passed = 0;
+async function check(label: string, fn: () => void | Promise<void>) {
+  await fn();
+  passed += 1;
+  console.log(`  ✓ ${label}`);
+}
+
+async function main() {
+  const { normalizeEmail, emailMatchesSql } = await import("@/lib/email-normalize");
+  const inv = await import("@/lib/auth/signup-invites");
+  const plugin = await import("@/lib/auth/shared/signup-gate-plugin");
+  const authjs = await import("@/lib/auth/authjs-signup-gate");
+  const { db } = await import("@/db");
+  const { users } = await import("@/db/schema");
+  const { PgDialect } = await import("drizzle-orm/pg-core");
+
+  await check("S2: NFKC + lowercase + trim, the same everywhere", () => {
+    assert.equal(normalizeEmail(" ＡＬＩＣＥ@Example.COM "), "alice@example.com");
+    assert.equal(normalizeEmail("ﬁ@x.ch"), "fi@x.ch");
+    assert.equal(inv.normalizeInviteEmail("ＡＬＩＣＥ@example.com"), "alice@example.com");
+    const q = new PgDialect().sqlToQuery(emailMatchesSql(users.email, "Ａ@x.ch"));
+    assert.match(q.sql, /lower\(btrim\(normalize\("users"\."email", NFKC\)\)\) = \$1/);
+    assert.deepEqual(q.params, ["a@x.ch"]);
+  });
+
+  await check("S3a: only a sign-in link or a mailed code proves the inbox", () => {
+    for (const p of ["/magic-link/verify", "/sign-in/email-otp", "/email-otp/verify-email"])
+      assert.ok(plugin.isInboxProvenPath(p), p);
+    for (const p of ["/callback/github", "/oauth2/callback/orangecat", "/sign-up/email", undefined])
+      assert.ok(!plugin.isInboxProvenPath(p), String(p));
+  });
+
+  await check("S3a: no token, not proven: refused before the database", async () => {
+    const state = fakeDbState();
+    installFakeDb(db, state);
+    await assert.rejects(() => inv.admitNewAccount({ email: "a@x.ch", inviteToken: null }));
+    assert.deepEqual(state.calls, []);
+  });
+
+  await check("S3a: no token, proven: the live invite for the address is taken", async () => {
+    const state = fakeDbState({ updateRows: [{ id: "inv-1" }] });
+    installFakeDb(db, state);
+    const a = await inv.admitNewAccount({ email: "a@x.ch", inviteToken: null, emailProven: true });
+    assert.deepEqual(a, { via: "invite", inviteId: "inv-1" });
+  });
+
+  await check("S3b: AccountKit sends a mismatch to the confirm step, else the waitlist", () => {
+    assert.equal(
+      plugin.refusalLocation({ code: plugin.INVITE_EMAIL_MISMATCH_CODE, email: "me@gh.com" }),
+      "/invite/confirm-email?email=me%40gh.com",
+    );
+    assert.equal(plugin.refusalLocation({ code: "SIGNUPS_PAUSED" }), "/waitlist?from=sign-in");
+    const err = plugin.inviteEmailMismatchApiError("me@gh.com");
+    assert.equal((err as unknown as { body: { code: string } }).body.code, "INVITE_EMAIL_MISMATCH");
+  });
+
+  await check("S3b: Auth.js sends a mismatch to the confirm step", async () => {
+    const r = await authjs.authJsSignInRedirect(
+      {
+        user: { id: "41178744", email: "me@gh.com" },
+        account: { type: "oauth", provider: "github" },
+        hasSessionCookie: false,
+      },
+      {
+        userExists: async () => false,
+        inviteAdmits: async () => false,
+        inviteForAnotherAddress: async () => true,
+      },
+      {},
+    );
+    assert.equal(r, "/invite/confirm-email?email=me%40gh.com");
+  });
+
+  await check("S3c: Auth.js gives the invite back when its create fails", async () => {
+    const state = fakeDbState({ updateRows: [{ id: "inv-9" }] });
+    installFakeDb(db, state);
+    const adapter = {
+      createUser: async () => {
+        throw new Error("insert failed");
+      },
+    };
+    const gated = authjs.gateAdapterCreateUser(adapter as never, {}, async () =>
+      inv.newInviteToken(),
+    );
+    await assert.rejects(
+      () => gated.createUser!({ id: "x", email: "a@x.ch", emailVerified: null }),
+      /insert failed/,
+    );
+    const updates = state.calls.filter((c) => c.op === "update" && c.table === "invitations");
+    assert.equal(updates.length, 2, "taken, then given back");
+    assert.deepEqual(updates[1].values, { usedAt: null });
+  });
+
+  console.log(`\nsignup-invites-s3: ${passed} passed`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

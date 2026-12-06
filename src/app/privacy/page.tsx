@@ -52,6 +52,11 @@ export default function PrivacyPage() {
               No request bodies, no PII beyond the user ID the request was authenticated as.
               Retained 30 days for debugging.
             </li>
+            <li>
+              <strong>Sign-in and shell addresses</strong> — the IP address a sign-in session and a
+              shell audit entry came from, for security. Cleared after 90 days: expired sessions are
+              deleted, and the audit entry keeps only who and when.
+            </li>
           </ul>
         </section>
 

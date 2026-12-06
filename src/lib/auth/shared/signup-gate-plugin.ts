@@ -36,7 +36,38 @@ import {
   isSignupsPausedError,
   signupsOpen,
 } from "../signup-gate";
-import { admitNewAccount, inviteTokenFromCookieHeader, inviteWouldAdmit } from "../signup-invites";
+import {
+  admitNewAccount,
+  inviteConfirmEmailUrl,
+  inviteIsForAnotherAddress,
+  inviteTokenFromCookieHeader,
+  inviteWouldAdmit,
+} from "../signup-invites";
+
+/**
+ * The endpoints whose new person has PROVEN the address by its inbox: a
+ * sign-in link or a code mailed to it. There a live invite for the address
+ * admits with no invite cookie (Skif DLE-24 S3a): the invitee may open the
+ * mail in another browser or a mail app. OAuth/OIDC paths are not here.
+ */
+export const INBOX_PROVEN_PATHS = new Set([
+  "/magic-link/verify",
+  "/sign-in/email-otp",
+  "/email-otp/verify-email",
+]);
+export function isInboxProvenPath(path: string | undefined): boolean {
+  return typeof path === "string" && INBOX_PROVEN_PATHS.has(path.replace(/\/+$/, ""));
+}
+
+/** The provider's address differs from a live invite's: offer to bind it. */
+export const INVITE_EMAIL_MISMATCH_CODE = "INVITE_EMAIL_MISMATCH";
+export function inviteEmailMismatchApiError(email: string): APIError {
+  return new APIError("FORBIDDEN", {
+    message: "Your invitation was sent to another address. Confirm to use it for this account.",
+    code: INVITE_EMAIL_MISMATCH_CODE,
+    email,
+  });
+}
 
 /** The invite cookie's token on a better-auth endpoint context, if any. */
 type CtxLike = { headers?: Headers; request?: Request } | null | undefined;
@@ -67,12 +98,19 @@ export function isSignUpPath(path: string | undefined): boolean {
 }
 
 /** Duck-typed: better-auth's APIError can come from more than one module copy. */
-function isPausedError(value: unknown): boolean {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { body?: { code?: unknown } }).body?.code === SIGNUPS_PAUSED_CODE
-  );
+function gateErrorBody(value: unknown): { code?: unknown; email?: unknown } | null {
+  if (typeof value !== "object" || value === null) return null;
+  const body = (value as { body?: { code?: unknown; email?: unknown } }).body;
+  return body?.code === SIGNUPS_PAUSED_CODE || body?.code === INVITE_EMAIL_MISMATCH_CODE
+    ? body
+    : null;
+}
+
+/** Where a refused browser round trip lands: the waitlist, or the invite's confirm step. */
+export function refusalLocation(body: { code?: unknown; email?: unknown }): string {
+  if (body.code === INVITE_EMAIL_MISMATCH_CODE && typeof body.email === "string")
+    return inviteConfirmEmailUrl(body.email);
+  return `${WAITLIST_PATH}?from=sign-in`;
 }
 
 export function lokiSignupGate(env: NodeJS.ProcessEnv = process.env): BetterAuthPlugin {
@@ -85,19 +123,32 @@ export function lokiSignupGate(env: NodeJS.ProcessEnv = process.env): BetterAuth
             create: {
               before: async (user, ctx) => {
                 if (signupsOpen(env)) return;
+                const email = (user as { email?: string | null }).email;
+                const inviteToken = inviteTokenFromContext(ctx as CtxLike);
                 try {
                   await admitNewAccount(
                     {
-                      email: (user as { email?: string | null }).email,
-                      inviteToken: inviteTokenFromContext(ctx as CtxLike),
+                      email,
+                      inviteToken,
+                      emailProven: isInboxProvenPath((ctx as { path?: string } | null)?.path),
                     },
                     undefined,
                     env,
                   );
                 } catch (error) {
-                  if (isSignupsPausedError(error)) throw signupsPausedApiError();
-                  throw error;
+                  if (!isSignupsPausedError(error)) throw error;
+                  // The invitee's own token, but GitHub (or another provider)
+                  // gave a different address: a confirm step, not a refusal.
+                  if (
+                    email &&
+                    (await inviteIsForAnotherAddress(inviteToken, email).catch(() => false))
+                  )
+                    throw inviteEmailMismatchApiError(email);
+                  throw signupsPausedApiError();
                 }
+                // Taken here, before better-auth's insert: if that insert fails,
+                // nobody is attached and the invite is good again after the
+                // claim window (lib/auth/signup-invites.ts notTaken).
               },
             },
           },
@@ -125,14 +176,16 @@ export function lokiSignupGate(env: NodeJS.ProcessEnv = process.env): BetterAuth
           // A browser navigation (GET: an OAuth callback, a sign-in link) that
           // the gate refused goes to the waitlist, not to a JSON body.
           matcher: (ctx) =>
-            (ctx.method ?? ctx.request?.method) === "GET" && isPausedError(ctx.context?.returned),
+            (ctx.method ?? ctx.request?.method) === "GET" &&
+            gateErrorBody(ctx.context?.returned) !== null,
           handler: createAuthMiddleware(async (ctx) => {
             const origin = new URL(ctx.context.baseURL).origin;
             // A Response, not ctx.redirect: a thrown redirect here keeps the
             // refusal's 403 status, and a browser does not follow a 403.
+            const body = gateErrorBody(ctx.context?.returned) ?? {};
             return new Response(null, {
               status: 302,
-              headers: { location: new URL(`${WAITLIST_PATH}?from=sign-in`, origin).toString() },
+              headers: { location: new URL(refusalLocation(body), origin).toString() },
             });
           }),
         },

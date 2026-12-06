@@ -78,9 +78,20 @@ function walk(dir: string, out: string[] = []): string[] {
   }
   return out;
 }
+// The one exception: the 90-day retention purge nulls `ip` and nothing else
+// (db/queries/retention.ts, Skif DLE-24 S6); it never deletes a row.
+const RETENTION = join("src", "db", "queries", "retention.ts");
+{
+  const src = read(RETENTION);
+  assert.doesNotMatch(src, /\.delete\(\s*shellAuditEvents/, "retention never deletes the trail");
+  const edits = src.match(/\.update\(\s*shellAuditEvents\s*\)\s*\.set\(([^)]*)\)/g) ?? [];
+  assert.equal(edits.length, 1, "one edit of the trail in retention.ts");
+  assert.match(edits[0], /\.set\(\{ ip: null \}\)/, "it only clears the address");
+}
 for (const file of walk("src")) {
   const src = read(file);
   if (!src.includes("shellAuditEvents")) continue;
+  if (file === RETENTION) continue;
   assert.doesNotMatch(
     src,
     /\.(update|delete)\(\s*shellAuditEvents/,

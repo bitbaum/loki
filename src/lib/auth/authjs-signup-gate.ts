@@ -28,7 +28,13 @@
 import type { Adapter } from "next-auth/adapters";
 import { isValidUuid } from "@/lib/utils";
 import { WAITLIST_PATH, signupsOpen } from "./signup-gate";
-import { admitNewAccount, inviteTokenFromCookieHeader, markInviteUsedBy } from "./signup-invites";
+import {
+  admitNewAccount,
+  inviteConfirmEmailUrl,
+  inviteTokenFromCookieHeader,
+  markInviteUsedBy,
+  releaseInvite,
+} from "./signup-invites";
 
 /** The invite cookie's token for the request Auth.js is handling, if any. */
 async function inviteTokenFromRequest(): Promise<string | null> {
@@ -61,7 +67,14 @@ export function gateAdapterCreateUser<A extends Adapter>(
         undefined,
         env,
       );
-      const created = await createUser(user);
+      let created: Awaited<ReturnType<typeof createUser>>;
+      try {
+        created = await createUser(user);
+      } catch (error) {
+        // The create failed: never burn the invite (Skif DLE-24 S3c).
+        if (admission.via === "invite") await releaseInvite(admission.inviteId).catch(() => {});
+        throw error;
+      }
       if (admission.via === "invite")
         await markInviteUsedBy(admission.inviteId, created.id).catch(() => {});
       return created;
@@ -80,6 +93,8 @@ export interface SignInGateDeps {
   userExists: (id: string) => Promise<boolean>;
   /** Would an invitation (the invite cookie's token) admit this address? */
   inviteAdmits: (email: string) => Promise<boolean>;
+  /** Is the invite cookie's token live for ANOTHER address (offer to bind it)? */
+  inviteForAnotherAddress?: (email: string) => Promise<boolean>;
 }
 
 /**
@@ -98,6 +113,10 @@ export async function authJsSignInRedirect(
   // Auth.js passes the stored user (its uuid) when the provider account is already linked.
   if (user.id && isValidUuid(user.id) && (await deps.userExists(user.id))) return null;
   if (user.email && (await deps.inviteAdmits(user.email))) return null;
+  // The invitee's own link, but the provider gave another address: confirm
+  // step, not a refusal (Skif DLE-24 S3b).
+  if (user.email && (await deps.inviteForAnotherAddress?.(user.email)))
+    return inviteConfirmEmailUrl(user.email);
   return WAITLIST_SIGN_IN_REDIRECT;
 }
 

@@ -1,5 +1,9 @@
 import { isDemoEmail } from "@/config/demo";
-import { INVITE_COOKIE, inviteWouldAdmit } from "@/lib/auth/signup-invites";
+import {
+  INVITE_COOKIE,
+  inviteIsForAnotherAddress,
+  inviteWouldAdmit,
+} from "@/lib/auth/signup-invites";
 import NextAuth, { type Session } from "next-auth";
 import GitHub from "next-auth/providers/github";
 import { ROUTES } from "@/config/auth";
@@ -568,6 +572,11 @@ const nextAuth = NextAuth({
             inviteWouldAdmit((await cookies()).get(INVITE_COOKIE)?.value ?? null, email).catch(
               () => false,
             ),
+          inviteForAnotherAddress: async (email) =>
+            inviteIsForAnotherAddress(
+              (await cookies()).get(INVITE_COOKIE)?.value ?? null,
+              email,
+            ).catch(() => false),
         },
       );
       if (waitlist) return waitlist;

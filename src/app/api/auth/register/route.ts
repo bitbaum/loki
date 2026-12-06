@@ -8,7 +8,12 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
 import { passwordSchema } from "@/lib/password-schema";
 import { isSignupsPausedError, signupsOpen, signupsPausedResponse } from "@/lib/auth/signup-gate";
-import { inviteTokenFromCookieHeader, looksLikeInviteToken } from "@/lib/auth/signup-invites";
+import {
+  inviteTokenFromCookieHeader,
+  inviteWouldAdmit,
+  looksLikeInviteToken,
+} from "@/lib/auth/signup-invites";
+import { normalizeEmail } from "@/lib/email-normalize";
 
 /** The body's invite token, read from a clone so the body stays readable. */
 async function peekInvite(req: NextRequest): Promise<string | null> {
@@ -22,7 +27,7 @@ async function peekInvite(req: NextRequest): Promise<string | null> {
 
 const Body = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters."),
-  email: z.string().trim().email("Invalid email address.").toLowerCase(),
+  email: z.string().trim().email("Invalid email address.").transform(normalizeEmail),
   password: passwordSchema,
   /** A sign-up invitation's token, when sign-ups are closed (or the invite cookie). */
   invite: z.string().trim().max(200).optional(),
@@ -50,13 +55,16 @@ export async function POST(req: NextRequest) {
   if (dataOrResp instanceof NextResponse) return dataOrResp;
   const { name, email, password } = dataOrResp;
 
+  // Closed: the invitation decides, BEFORE anything looks the address up, so
+  // a taken address and a free one get the same refusal (Skif DLE-24 S1).
+  if (!signupsOpen() && !(await inviteWouldAdmit(inviteToken, email).catch(() => false)))
+    return signupsPausedResponse();
+
+  // An address that already has an account gets the same answer a new one
+  // does, and nothing is created: the form's sign-in step then fails as any
+  // wrong password does. The answer never tells who has an account.
   const existing = await getUserByEmail(email);
-  if (existing) {
-    return NextResponse.json(
-      { error: "An account with this email already exists." },
-      { status: 409 },
-    );
-  }
+  if (existing) return NextResponse.json({ ok: true }, { status: 201 });
 
   const passwordHash = await hashPassword(password);
   let user: { id: string };

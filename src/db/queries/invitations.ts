@@ -5,6 +5,7 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { invitations, users } from "@/db/schema";
+import { emailMatchesSql } from "@/lib/email-normalize";
 import { createPersonalOrg, getOwnerOrgId } from "@/db/queries/orgs";
 import { SignupsPausedError } from "@/lib/auth/signup-gate";
 import {
@@ -131,7 +132,7 @@ export async function acceptInvitation(
       const existing = await tx
         .select({ id: users.id })
         .from(users)
-        .where(eq(users.email, email))
+        .where(emailMatchesSql(users.email, email))
         .limit(1);
       if (existing.length > 0) throw new SignupsPausedError();
       const [user] = await tx

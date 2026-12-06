@@ -1,4 +1,5 @@
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { emailMatchesSql } from "@/lib/email-normalize";
+import { and, eq, isNull, or } from "drizzle-orm";
 import type { AdapterUser } from "next-auth/adapters";
 import { isPlaceholderEmail, type OrangecatUserStore } from "@bitbaum/accountkit/orangecat";
 import { db } from "@/db";
@@ -57,7 +58,7 @@ export const orangecatUserStore: OrangecatUserStore<AdapterUser> = {
   },
   async emailTaken(email) {
     const row = await db.query.users.findFirst({
-      where: sql`lower(${users.email}) = ${email.toLowerCase()}`,
+      where: emailMatchesSql(users.email, email),
       columns: { id: true },
     });
     return Boolean(row);
