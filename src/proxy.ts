@@ -116,8 +116,8 @@ export const config = {
      *   api/agent/daemon           – serves the gzipped daemon-scripts tarball for the
      *                                CLI's install step (same pre-auth rationale as /install)
      *   api/health, api/setup      – infrastructure endpoints (pre-auth)
- *   api/ops/auth               – Caddy forward_auth for /ops: answers 204/401/403 with no body
- *                                itself (src/lib/ops-auth.ts); the proxy's JSON 401 would add one
+     *   api/ops/auth               – Caddy forward_auth for /ops: answers 204/401/403 with no body
+     *                                itself (src/lib/ops-auth.ts); the proxy's JSON 401 would add one
      *   api/crons, api/system      – GET excluded for runner/monitoring; write methods enforce auth in-handler
      *   api/invitations/           – token-scoped invitation routes (GET validate, POST accept);
      *                                trailing slash keeps GET /api/invitations (list) protected

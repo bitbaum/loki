@@ -63,9 +63,7 @@ export function TerminalOfflineActions({
       {download && (
         <Link
           href="/download"
-          className={
-            downloadLeads ? "ui-btn-primary ui-term-cta" : "ui-btn-ghost ui-term-cta"
-          }
+          className={downloadLeads ? "ui-btn-primary ui-term-cta" : "ui-btn-ghost ui-term-cta"}
         >
           Get Fleet Runner
         </Link>
