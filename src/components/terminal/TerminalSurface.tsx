@@ -451,9 +451,9 @@ export function TerminalSurface({
   const transport = useMemo(
     () =>
       activeTab
-        ? runnerTransport(activeTab, channel, isShell ? plainShell.recheck : undefined)
+        ? runnerTransport(activeTab, channel, isShell ? plainShell.transportHooks : undefined)
         : null,
-    [activeTab, channel, isShell, plainShell.recheck],
+    [activeTab, channel, isShell, plainShell.transportHooks],
   );
   // Awaited chunk-by-chunk: /api/control/tab-inject-raw caps one write at 4000
   // bytes, and the composer will happily hand over a pasted paragraph. Sending
@@ -882,7 +882,7 @@ export function TerminalSurface({
           />
         </div>
       )}
-      {isShell && <ShellBanner channel={channel} onLock={() => void plainShell.lock()} />}
+      {isShell && <ShellBanner channel={channel} shell={plainShell} />}
       <div className="ui-term-split">
         <div className="ui-term-split-pty">{body()}</div>
         {/* Expanded means the session gets the whole screen — the rail is

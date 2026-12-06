@@ -88,6 +88,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // The runner's own injection time. It acks only after checking the agent is
   // generating (up to 8s), so ack time is too late a floor for fast tasks.
   const deliveredAt = typeof body.deliveredAt === "string" ? body.deliveredAt : undefined;
+  // open_shell: the runner holds the tab's key for the sealed key lane.
+  const sealed = body.sealed === true ? true : undefined;
 
   const updated = await markCommandExecuted(id, userId, {
     ok,
@@ -96,6 +98,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     warning,
     verified,
     workspaceId,
+    sealed,
   });
   if (!updated) return NextResponse.json({ error: "Command not found" }, { status: 404 });
 

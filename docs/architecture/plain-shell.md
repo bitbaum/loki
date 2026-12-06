@@ -14,7 +14,7 @@ of session on the existing terminal, not a second terminal:
 |---|---|
 | Open | the command queue: `open_shell` (`/api/shell/open` is the only producer) |
 | Read | `peek-stream` → `peek_start` → the runner's PTY frames → the one xterm (`TerminalView`) |
-| Type | the bridge's `rawkey` lane via `/api/control/tab-inject-raw` |
+| Type | the bridge's `rawkey` lane via `/api/control/tab-inject-raw`, sealed per tab for that builder's runner (`src/lib/shell-fastlane.ts`); a runner too old to hold the tab's key gets no keys and the screen says to update it |
 | Close | `close_tab`, through `/api/shell/close` |
 | Survive a restart | `tab-memory` (`agent: "shell"` comes back as a fresh login shell) |
 | Phone | the key deck (arrows, Esc, Tab, Ctrl), text size; **live keystrokes are always on** (a shell takes raw input; there is no agent box) |

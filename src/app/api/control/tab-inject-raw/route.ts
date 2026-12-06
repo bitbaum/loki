@@ -24,6 +24,11 @@ import { isShellTab, SHELL_KEY_LIMIT } from "@/lib/shell-session";
 import { keepShellUnlocked, refusalResponse, requireShellAccess } from "@/lib/shell-access";
 import { noteShellActivity } from "@/lib/shell-activity";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { createShellSealCache, handleShellKeys } from "@/lib/shell-key-lane";
+import { getOpenShellSealState } from "@/db/queries/pending-commands";
+
+/** Per tab, in this process's memory: did the tab's runner say it is sealed. */
+const shellTabIsSealed = createShellSealCache(getOpenShellSealState);
 
 const Channel = z.enum(BUILDER_CHANNELS);
 
@@ -48,7 +53,8 @@ const Body = z.discriminatedUnion("kind", [
  * PERSON only (never an agent or runner bearer token), the operator's account,
  * an unlocked shell, an explicit builder (so the keys cannot land on a second
  * machine that happens to hold a tab of the same name), and a rate limit.
- * Keystrokes are never logged or stored.
+ * Keystrokes are never logged or stored, and they travel sealed for that
+ * tab's runner (lib/shell-fastlane.ts).
  */
 async function postShellInput(req: NextRequest, body: z.infer<typeof Body>) {
   const caller = await requireShellAccess(req, {
@@ -66,13 +72,16 @@ async function postShellInput(req: NextRequest, body: z.infer<typeof Body>) {
   }
   const geometry = body.kind === "resize" ? clampPtyGeometry(body) : null;
   if (body.kind === "key") {
-    await publishFastLaneEvent({
-      kind: "rawkey",
-      u: caller.userId,
+    // Keys go out sealed for that tab's runner, or not at all
+    // (lib/shell-key-lane.ts).
+    const sent = await handleShellKeys({
+      userId: caller.userId,
       tab: body.tab,
-      b: stripTerminalReports(body.data),
-      ch: body.channel,
+      channel: body.channel,
+      data: body.data,
+      deps: { isSealed: shellTabIsSealed, publish: publishFastLaneEvent },
     });
+    if (sent.status === 409) return refusalResponse(sent.code, 409);
     noteShellActivity(caller.userId);
   } else if (geometry) {
     await publishFastLaneEvent({

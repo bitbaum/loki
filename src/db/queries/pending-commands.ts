@@ -28,6 +28,7 @@ import type { FailedCommand } from "@/lib/control-types";
 import { closeRunSuperseded, olderOpenRunSql } from "./orchestration-runs";
 import { closeIdleRunsAhead } from "./idle-run-close";
 import { dispatchSupersededReason } from "@/lib/dispatch-superseded";
+import { openShellSealState } from "@/lib/shell-key-lane";
 import { requireNotDemo } from "@/lib/demo-guard";
 import type { BrowserTaskPayload } from "@/config/browser-tasks";
 import { shellCommandRefusal } from "@/lib/shell-session";
@@ -839,6 +840,8 @@ export async function markCommandExecuted(
     warning?: string;
     verified?: boolean;
     workspaceId?: string;
+    /** open_shell: the runner holds the tab's key and types only sealed keys. */
+    sealed?: boolean;
   },
 ): Promise<boolean> {
   const updated = await db
@@ -850,6 +853,9 @@ export async function markCommandExecuted(
     .set({
       executedAt: new Date(),
       result: sql`COALESCE(${pendingCommands.result}, ${JSON.stringify(result)}::jsonb)`,
+      // An open_shell command carries the tab's key for the sealed key lane.
+      // The runner has it now, so it does not stay in the table.
+      payload: sql`CASE WHEN ${pendingCommands.type} = 'open_shell' THEN jsonb_set(${pendingCommands.payload}, '{fk}', 'null'::jsonb) ELSE ${pendingCommands.payload} END`,
     })
     .where(and(eq(pendingCommands.id, id), eq(pendingCommands.userId, userId)))
     .returning({ id: pendingCommands.id });
@@ -1011,4 +1017,30 @@ export async function getInjectAcksByRunIds(
     });
   }
   return out;
+}
+
+/**
+ * What the runner said when it opened a shell tab: `sealed` (it holds the
+ * tab's key and types only sealed keys), `unsealed` (it opened the shell and
+ * said nothing of the kind: a runner from before the sealed key lane), or
+ * `pending` (no answer yet, or no such command). Read by the key route before
+ * it sends sealed keys (lib/shell-key-lane.ts).
+ */
+export async function getOpenShellSealState(
+  userId: string,
+  tab: string,
+): Promise<"sealed" | "unsealed" | "pending"> {
+  const [row] = await db
+    .select({ executedAt: pendingCommands.executedAt, result: pendingCommands.result })
+    .from(pendingCommands)
+    .where(
+      and(
+        eq(pendingCommands.userId, userId),
+        eq(pendingCommands.type, "open_shell"),
+        sql`${pendingCommands.payload}->>'tab' = ${tab}`,
+      ),
+    )
+    .orderBy(desc(pendingCommands.createdAt))
+    .limit(1);
+  return openShellSealState(row ?? null);
 }

@@ -23,6 +23,7 @@ import { APP_URL } from '@/config/brand'
 import { loadToken } from './token-store'
 import { EXIT_SETTLE_MS, forgetTab, rememberTab } from './tab-memory'
 import { listPtyTabs, runnerWorkspaceId } from './pty-runtime'
+import { dropShellKey } from './shell-key-lane'
 
 const exitWatch = new Map<string, () => void>()
 
@@ -99,6 +100,8 @@ export async function openShellPty(
     tab,
     executor.subscribe(id, 0, (e) => {
       if (e.kind !== 'exit') return
+      // The shell is gone, and its key for the sealed key lane with it.
+      dropShellKey(tab)
       setTimeout(() => forgetTab(tab, gen), EXIT_SETTLE_MS).unref()
       void reportShellEvent(tab, 'ended', { exitCode: e.exitCode ?? null })
     }),
