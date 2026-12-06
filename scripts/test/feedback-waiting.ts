@@ -7,6 +7,7 @@ import {
   ageWords,
   freshFirst,
   isInternalReport,
+  isSelfDeclaredTest,
   isReportToRead,
   isStale,
   isWaitingSource,
@@ -147,6 +148,30 @@ check(
     reportWords({ text: "Make the logo bigger", meaning: null }).reading === null &&
     reportWords({ text: "Make the logo bigger", meaning: "  " }).reading === null,
 );
+// A tester's hand-written "it is a test, ignore it" is not a report to read.
+check(
+  "notes that say they are a test and ask to be ignored are left out",
+  [
+    "QA TEST — please ignore",
+    "QA TEST from Andrew, please ignore this one",
+    "QA test — ignore. No issue reported.",
+    "qa-test: no issue reported",
+    "This is just a test, please disregard",
+    "TEST - ignore",
+    "Testing only. Please ignore.",
+  ].every((text) => isSelfDeclaredTest(text) && !isReportToRead({ ...visitor, text })),
+);
+check(
+  "a person who mentions a test or asks to ignore something is still read",
+  [
+    "The test page is broken on my phone",
+    "Please ignore my last note, the real problem is the checkout button",
+    "Your speed test shows the wrong number",
+    "I was testing the form and it lost my message",
+    "Contest entry form does not submit — please fix",
+  ].every((text) => !isSelfDeclaredTest(text) && isReportToRead({ ...visitor, text })),
+);
+
 const card = readFileSync("src/components/control/WaitingReports.tsx", "utf8");
 check(
   "the Home row draws the words as their own block, from reportWords",

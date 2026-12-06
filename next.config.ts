@@ -69,6 +69,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/agents", destination: "/control", permanent: true },
       { source: "/atlas", destination: "/projects", permanent: true },
+      // Home is /control. People type /home (and copy said "Home shows why"):
+      // a 404 there was a dead end.
+      { source: "/home", destination: "/control", permanent: false },
       // The product was renamed on 2026-09-14; three article slugs carried the
       // old name and had been shared. Keep the links alive.
       {
