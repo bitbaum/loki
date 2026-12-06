@@ -3532,11 +3532,11 @@
   /* In the phone header the switch is a small segmented pill, centred,
      words only: it says how the session is shown, not what to do. */
   .ui-term-mhead .ui-term-views {
-    @apply h-8 self-center rounded-full p-0.5;
+    @apply h-11 self-center rounded-full p-0;
   }
   .ui-term-mhead .ui-term-view,
   .ui-term-mhead .ui-term-view-active {
-    @apply rounded-full px-3.5 text-xs;
+    @apply h-11 rounded-full px-3.5 text-xs;
   }
   .ui-term-mhead .ui-term-view > svg,
   .ui-term-mhead .ui-term-view-active > svg {
