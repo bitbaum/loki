@@ -42,7 +42,7 @@ function portAllowed(port: string): boolean {
 }
 
 /** Names that only mean something on a LAN — never a public endpoint. */
-const LOCAL_NAME = /^(localhost|.*\.(local|localhost|internal|lan|home|corp|intranet))$/i;
+export const LOCAL_NAME = /^(localhost|.*\.(local|localhost|internal|lan|home|corp|intranet))$/i;
 const TRAILING_API_PATH = /\/(chat\/completions|models|completions)\/?$/i;
 
 export const ENDPOINT_MAX_LENGTH = 300;
@@ -96,7 +96,7 @@ export function parseEndpoint(input: string): EndpointVerdict {
   return { ok: true, baseUrl: `${url.protocol}//${url.host}${path}` };
 }
 
-function looksLikeIp(host: string): boolean {
+export function looksLikeIp(host: string): boolean {
   return /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(":");
 }
 
@@ -138,7 +138,7 @@ let agent: Dispatcher | null = null;
  * itself and refuses a private answer at the moment it would connect. Built
  * once; undici keeps the sockets.
  */
-async function guardedDispatcher(): Promise<Dispatcher> {
+export async function guardedDispatcher(): Promise<Dispatcher> {
   if (agent) return agent;
   const { Agent } = await import("undici");
   const dns = await import("node:dns");
