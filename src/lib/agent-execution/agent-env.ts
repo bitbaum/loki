@@ -37,6 +37,30 @@ export const ENGINE_KEY_NAMES = [
   "GOOGLE_API_KEY",
 ] as const;
 
+/**
+ * Another agent's session markers, never an agent's own. A runner started
+ * from inside a Claude Code session (a developer's terminal, a walk) passed
+ * CLAUDE_CODE_CHILD_SESSION and the rest to every agent it launched, and
+ * Claude then took itself for that session's child: it saved no transcript,
+ * so the Terminal's chat view stayed empty (walk, 7 Dec 2026). A person's
+ * sign-in (CLAUDE_CODE_OAUTH_TOKEN) and config folder are kept.
+ */
+export function isParentSessionMarker(name: string): boolean {
+  if (name === "CLAUDE_CODE_OAUTH_TOKEN") return false;
+  return (
+    name === "CLAUDECODE" ||
+    name.startsWith("CLAUDE_CODE_") ||
+    name === "CLAUDE_PID" ||
+    name === "CLAUDE_JOB_DIR" ||
+    name === "CLAUDE_EFFORT"
+  );
+}
+
+function withoutParentMarkers(env: Record<string, string>): Record<string, string> {
+  for (const name of Object.keys(env)) if (isParentSessionMarker(name)) delete env[name];
+  return env;
+}
+
 export function agentEnvAllowlisted(processEnv: NodeJS.ProcessEnv): boolean {
   return processEnv[AGENT_ENV_MODE_VAR]?.trim() === AGENT_ENV_ALLOWLIST;
 }
@@ -53,7 +77,10 @@ export function agentEnvironment(
   opts: { plainShell?: boolean } = {},
 ): Record<string, string> {
   if (!agentEnvAllowlisted(processEnv)) {
-    return { ...processEnv, ...(specEnv ?? {}) } as Record<string, string>;
+    return {
+      ...withoutParentMarkers({ ...processEnv } as Record<string, string>),
+      ...(specEnv ?? {}),
+    };
   }
   const extra = (processEnv[AGENT_ENV_EXTRA_VAR] ?? "")
     .split(",")

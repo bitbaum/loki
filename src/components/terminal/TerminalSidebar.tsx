@@ -144,10 +144,14 @@ export function TerminalSidebar({
     }
     for (const s of indexed) rows.push({ where: g, row: s, home: false });
   }
+  // A stable order: a row never moves under the pointer (sorted by latest
+  // activity, the list reshuffled as a session printed, and a click landed
+  // on the neighbour — walk, 7 Dec 2026). Home terminals first, then by name.
   rows.sort(
     (a, b) =>
       Number(b.home) - Number(a.home) ||
-      Date.parse(b.row.lastActivityAt ?? "1970") - Date.parse(a.row.lastActivityAt ?? "1970"),
+      (a.row.projectKey ?? "").localeCompare(b.row.projectKey ?? "") ||
+      a.where.localeCompare(b.where),
   );
   const earlier = owned.filter((s) => s.liveness === "ended_resumable").slice(0, EARLIER_MAX);
 
@@ -188,9 +192,9 @@ export function TerminalSidebar({
                   ? `${readableTabName(s.projectKey)} · ${s.title}`
                   : readableTabName(s.projectKey);
               const meta = home
-                ? "Claude Code, in no project"
+                ? `Claude Code on ${where === "cloud" ? "Loki Cloud" : "this computer"}`
                 : s.id.startsWith("starting:")
-                  ? "Starting…"
+                  ? "Open"
                   : [agentOf(s.provider), s.model, STATE_WORD[s.state]].filter(Boolean).join(" · ");
               return (
                 <li key={`${where}:${s.id}`}>
