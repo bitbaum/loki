@@ -20,7 +20,7 @@ import { ROUTES } from "@/config/auth";
 import { getPlanReservation } from "@/db/queries/plan-reservations";
 import { getOwnModelKey } from "@/db/queries/user-model-keys";
 import { PLAN_VENDOR_ID } from "@/config/model-vendors";
-import { planKeyRemaining } from "@/lib/plan-engine/openrouter-keys";
+import { planKeyRemaining } from "@bitbaum/ai-kit/plan-keys";
 
 export const metadata = { title: "Settings" };
 

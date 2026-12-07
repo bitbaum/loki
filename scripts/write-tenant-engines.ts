@@ -21,7 +21,7 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getOwnModelKey, listBuildEngineKeys } from "@/db/queries/user-model-keys";
 import { PLAN_VENDOR_ID } from "@/config/model-vendors";
-import { lokiEngineEnv } from "@/lib/plan-engine/build-env";
+import { claudeCodeGatewayEnv } from "@bitbaum/ai-kit/plan-keys";
 import { tenantShortId } from "@/lib/agent-execution/box-workspace-path";
 import { renderEnvFile } from "@/lib/tenant-engines-env";
 import { resolveRunEngine } from "@/lib/build-engine/resolve";
@@ -56,7 +56,10 @@ async function main(): Promise<void> {
     const keys =
       engine.choice === "loki"
         ? engine.ok
-          ? lokiEngineEnv(planKey ?? lokiKey)
+          ? Object.entries(claudeCodeGatewayEnv(planKey ?? lokiKey)).map(([env, value]) => ({
+              env,
+              value,
+            }))
           : []
         : await listBuildEngineKeys(t.id);
     const next = renderEnvFile(keys);

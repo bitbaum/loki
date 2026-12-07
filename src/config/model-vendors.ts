@@ -386,29 +386,14 @@ export function vendorById(id: string): Vendor | undefined {
 }
 
 /**
- * The id a vendor's OWN API answers to, for an id written OpenRouter's way.
- *
- * Auto lists a lab key's models from OpenRouter's catalogue, which writes a
- * version with a dot (`claude-sonnet-5.5`). Anthropic's API names the same
- * model with a dash (`claude-sonnet-5-5`) and answers the dotted form with a
- * 404 — so every Auto pick on an Anthropic key was refused and the turn fell
- * through to the next vendor (owner's first Claude turn, 2026-12-07). Applied
- * where a link is built, so picks already saved with a dot are fixed too.
+ * A vendor's own spelling of a model id, and a refused sampling parameter —
+ * rules every app needs, so they live once in `@bitbaum/ai-kit/wire` (1.37).
+ * Loki applies the first where a link is built (lib/own-model.ts, Auto's
+ * candidates, OrangeCat's rail) and the second in its own walkers
+ * (lib/agent/llm.ts, lib/orangecat-model.ts), which do not go through
+ * ai-kit's complete().
  */
-const WIRE_ID: Partial<Record<VendorId, (model: string) => string>> = {
-  anthropic: (model) => model.replace(/(\d)\.(\d)/g, "$1-$2"),
-};
-
-/**
- * A 400 that refuses a sampling parameter rather than the request — the
- * callers retry once without `temperature` (lib/agent/llm.ts,
- * lib/orangecat-model.ts).
- */
-export const SAMPLING_REFUSED = /\b(temperature|top_p|top_k)\b/i;
-
-export function wireModelId(vendor: string, model: string): string {
-  return WIRE_ID[vendor as VendorId]?.(model) ?? model;
-}
+export { SAMPLING_REFUSED, wireModelId } from "@bitbaum/ai-kit/wire";
 
 export function isVendorId(value: unknown): value is VendorId {
   return typeof value === "string" && VENDORS.some((v) => v.id === value);
