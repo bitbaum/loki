@@ -38,7 +38,13 @@ type Billing = { billingUrl: string | null; limit: string | null };
 type Probe =
   | { state: "idle" }
   | { state: "checking" }
-  | { state: "works"; message: string; models: string[]; suggested: string | null }
+  | {
+      state: "works";
+      message: string;
+      models: string[];
+      suggested: string | null;
+      suggestedWhy: string | null;
+    }
   /** The vendor knows the key but cannot bill it yet — saved, with the way forward. */
   | { state: "unfunded"; message: string; billing: Billing }
   | { state: "refused"; message: string };
@@ -49,6 +55,7 @@ type ProbeResponse = {
   message: string;
   models: string[];
   suggested: string | null;
+  suggestedWhy?: string | null;
   billing: Billing;
 };
 
@@ -111,6 +118,7 @@ export function OwnModelForm({
             message: data.message,
             models: data.models,
             suggested: data.suggested,
+            suggestedWhy: data.suggestedWhy ?? null,
           });
           const keep =
             wanted.current && data.models.includes(wanted.current) ? wanted.current : null;
@@ -397,7 +405,7 @@ export function OwnModelForm({
               {probe.models.map((m) => (
                 <option key={m} value={m}>
                   {m}
-                  {m === probe.suggested ? " — strongest available" : ""}
+                  {m === probe.suggested ? " — suggested" : ""}
                 </option>
               ))}
             </select>
@@ -418,8 +426,9 @@ export function OwnModelForm({
           )}
           {probe.state === "works" && probe.suggested && model === probe.suggested && (
             <p className="mt-1 text-xs text-text-muted">
-              Chosen for you: the newest model in the strongest tier your key can use. Pick another
-              any time.
+              {probe.suggestedWhy ??
+                "Chosen for you: the newest model in the strongest tier your key can use."}{" "}
+              Your key reaches all {probe.models.length} — pick another any time.
             </p>
           )}
         </div>

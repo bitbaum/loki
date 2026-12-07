@@ -202,6 +202,31 @@ async function main(): Promise<void> {
   assert.equal(vendorSentence({ error: "Out of credit" }), "Out of credit");
   console.log("  ✓ a vendor refusal keeps its status and never echoes the key");
 
+  // Anthropic's current models refuse any `temperature`; a bot's turn is
+  // asked again without it instead of dying (2026-12-07).
+  const sentBodies: Record<string, unknown>[] = [];
+  const picky = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    sentBodies.push(sent);
+    return "temperature" in sent
+      ? new Response(
+          JSON.stringify({ error: { message: "`temperature` is deprecated for this model." } }),
+          { status: 400 },
+        )
+      : new Response(
+          JSON.stringify({ choices: [{ message: { content: "Hi." }, finish_reason: "stop" }] }),
+          { status: 200 },
+        );
+  }) as typeof fetch;
+  const retried = await completeAtVendor({ ...input, temperature: 0.3 }, picky);
+  assert.equal(retried.ok, true);
+  assert.equal(sentBodies.length, 2);
+  assert.equal("temperature" in sentBodies[1]!, false);
+  const unasked = await completeAtVendor(input, picky);
+  assert.equal(unasked.ok, true);
+  assert.equal(sentBodies.length, 3, "no temperature sent → nothing to retry");
+  console.log("  ✓ a model that refuses `temperature` is asked once more without it");
+
   const tool = { type: "function" as const, function: { name: "walk_site" } };
   const asked = await completeAtVendor(
     { ...input, tools: [tool] },

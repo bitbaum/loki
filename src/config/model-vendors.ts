@@ -118,7 +118,7 @@ const HUMAN: Record<ByokVendorId, Human> = {
     knownFor: "Careful reasoning, long documents, writing that reads like a person wrote it",
     pricingUrl: "https://www.anthropic.com/pricing",
     freeTier: null,
-    billingUrl: "https://console.anthropic.com/settings/billing",
+    billingUrl: "https://platform.claude.com/settings/billing",
     limit: "a monthly spend limit",
     asOf: AS_OF,
   },
@@ -355,6 +355,31 @@ export const VENDOR_IDS: readonly VendorId[] = VENDORS.map((v) => v.id);
 
 export function vendorById(id: string): Vendor | undefined {
   return VENDORS.find((v) => v.id === id);
+}
+
+/**
+ * The id a vendor's OWN API answers to, for an id written OpenRouter's way.
+ *
+ * Auto lists a lab key's models from OpenRouter's catalogue, which writes a
+ * version with a dot (`claude-sonnet-5.5`). Anthropic's API names the same
+ * model with a dash (`claude-sonnet-5-5`) and answers the dotted form with a
+ * 404 — so every Auto pick on an Anthropic key was refused and the turn fell
+ * through to the next vendor (owner's first Claude turn, 2026-12-07). Applied
+ * where a link is built, so picks already saved with a dot are fixed too.
+ */
+const WIRE_ID: Partial<Record<VendorId, (model: string) => string>> = {
+  anthropic: (model) => model.replace(/(\d)\.(\d)/g, "$1-$2"),
+};
+
+/**
+ * A 400 that refuses a sampling parameter rather than the request — the
+ * callers retry once without `temperature` (lib/agent/llm.ts,
+ * lib/orangecat-model.ts).
+ */
+export const SAMPLING_REFUSED = /\b(temperature|top_p|top_k)\b/i;
+
+export function wireModelId(vendor: string, model: string): string {
+  return WIRE_ID[vendor as VendorId]?.(model) ?? model;
 }
 
 export function isVendorId(value: unknown): value is VendorId {

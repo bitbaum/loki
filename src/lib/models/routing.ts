@@ -4,20 +4,22 @@ import {
   type OwnKeyConfig,
   type VendorId,
 } from "@/config/model-vendors";
-import { listOwnModels } from "@/db/queries/user-model-keys";
+import { candidatesFor, suggestFrom } from "@/lib/models/candidates";
+import { getOwnModels, listOwnModels } from "@/db/queries/user-model-keys";
 import { listTierOverrides } from "@/db/queries/user-model-tiers";
 import { getUserPreferences } from "@/db/queries/user-preferences";
 import {
   autoPicks,
   chainFor,
   resolvePicks,
+  stanceLines,
   tierFor,
-  type Candidate,
   type TierPick,
   type Stance,
 } from "@/lib/models/auto-picks";
 import { difficultyOf, type DifficultyVerdict } from "@/lib/models/difficulty";
-import { fetchStoreCatalog, type ModelTier, type StoreModel } from "@/lib/models/store-catalog";
+import { fetchStoreCatalog, type ModelTier } from "@/lib/models/store-catalog";
+import { keyReach } from "@/lib/models/key-reach";
 
 /**
  * Auto, assembled: the person's keys + the catalogue → what each key can
@@ -25,67 +27,6 @@ import { fetchStoreCatalog, type ModelTier, type StoreModel } from "@/lib/models
  * links to walk. The rules are in auto-picks.ts and difficulty.ts (pure);
  * this file is the plumbing that feeds them from the database and the cache.
  */
-
-/** What one key can reach, as the catalogue knows it. */
-function candidatesFor(
-  keys: ReadonlyArray<Pick<OwnKeyConfig, "vendor" | "model">>,
-  models: readonly StoreModel[],
-): Candidate[] {
-  const out: Candidate[] = [];
-  const seen = new Set<string>();
-  const add = (c: Candidate) => {
-    const k = `${c.vendor}/${c.model}`;
-    if (!seen.has(k)) {
-      seen.add(k);
-      out.push(c);
-    }
-  };
-  const fromModel = (vendor: VendorId, model: string, m: StoreModel): Candidate => ({
-    vendor,
-    model,
-    name: m.name,
-    index: m.index,
-    inPerM: m.inPerM,
-    outPerM: m.outPerM,
-    tier: m.tier,
-    tools: m.tools ? true : null,
-  });
-  for (const key of keys) {
-    const vendor = vendorById(key.vendor);
-    if (!vendor) continue;
-    // The stored model is always a candidate, with the catalogue's numbers
-    // when it matches a row and unknowns when it does not.
-    const stored = vendor.routed
-      ? models.find((m) => m.id === key.model)
-      : models.find((m) => m.vendor === key.vendor && m.model === key.model);
-    add(
-      stored
-        ? fromModel(key.vendor, key.model, stored)
-        : {
-            vendor: key.vendor,
-            model: key.model,
-            name: key.model,
-            index: null,
-            inPerM: null,
-            outPerM: null,
-            tier: "standard",
-            tools: null,
-          },
-    );
-    // A router reaches everything the catalogue lists (not the free router
-    // rows, which the catalogue prices at zero and Auto must not lean on
-    // from a paid key); a lab key reaches its own namespace. A host or an
-    // endpoint reaches only what was stored — their catalogues are theirs.
-    if (vendor.routed) {
-      for (const m of models)
-        if (!m.free && !m.id.endsWith(":free")) add(fromModel(key.vendor, m.id, m));
-    } else if (vendor.kind === "lab") {
-      for (const m of models)
-        if (m.vendor === key.vendor && !m.id.includes(":")) add(fromModel(key.vendor, m.model, m));
-    }
-  }
-  return out;
-}
 
 export type RoutingView = {
   stance: Stance;
@@ -101,19 +42,24 @@ export type RoutingView = {
     tier: ModelTier;
   }>;
   keys: Array<{ vendor: VendorId; model: string; label: string | null }>;
+  /** Per stance, where its hard turns land and roughly what one costs, for these keys. */
+  stanceLines: Partial<Record<Stance, string>>;
   /** When the catalogue the prices and index come from was last read; null when it never was. */
   catalogReadAt: number | null;
 };
 
 /** Everything the settings block and the store strip show. */
 export async function routingFor(userId: string): Promise<RoutingView> {
-  const [keys, prefs, overrides, catalog] = await Promise.all([
+  const [keys, prefs, overrides, catalog, reach] = await Promise.all([
     listOwnModels(userId).catch(() => []),
     getUserPreferences(userId),
     listTierOverrides(userId).catch(() => []),
     fetchStoreCatalog(),
+    getOwnModels(userId)
+      .then((configs) => keyReach(configs))
+      .catch(() => new Map<string, ReadonlySet<string>>()),
   ]);
-  const candidates = candidatesFor(keys, catalog?.models ?? []);
+  const candidates = candidatesFor(keys, catalog?.models ?? [], reach);
   const held = new Set(keys.map((k) => k.vendor));
   const valid = overrides.filter((o) => held.has(o.vendor));
   const picks = resolvePicks(autoPicks(candidates), valid).map((p) => ({
@@ -135,6 +81,7 @@ export async function routingFor(userId: string): Promise<RoutingView> {
       .sort((a, b) => (b.index ?? -1) - (a.index ?? -1) || a.name.localeCompare(b.name))
       .slice(0, 120),
     keys: keys.map((k) => ({ vendor: k.vendor, model: k.model, label: k.label })),
+    stanceLines: stanceLines(picks, candidates),
     catalogReadAt: catalog?.fetchedAt ?? null,
   };
 }
@@ -158,14 +105,15 @@ export async function routeTurn(
   message: string,
   history: ReadonlyArray<{ role: string; content: string }>,
 ): Promise<TurnRoute | null> {
-  const [prefs, overrides, catalog] = await Promise.all([
+  const [prefs, overrides, catalog, reach] = await Promise.all([
     getUserPreferences(userId).catch(() => null),
     listTierOverrides(userId).catch(() => []),
     fetchStoreCatalog().catch(() => null),
+    keyReach(configs).catch(() => new Map<string, ReadonlySet<string>>()),
   ]);
   if (!catalog) return null;
   const stance = prefs?.modelStance ?? "balanced";
-  const candidates = candidatesFor(configs, catalog.models);
+  const candidates = candidatesFor(configs, catalog.models, reach);
   if (!candidates.some((c) => c.index !== null)) return null;
   const held = new Set(configs.map((c) => c.vendor));
   const picks = resolvePicks(
@@ -192,6 +140,22 @@ export function autoSummary(view: Pick<RoutingView, "stance" | "picks">): string
   return light === heavy
     ? `Auto · ${view.stance} — every turn on ${light}`
     : `Auto · ${view.stance} — light turns on ${light}, heavy ones on ${heavy}`;
+}
+
+/**
+ * The model to preselect when a key is pasted: the one Auto would give most
+ * turns (its standard pick), among what the key listed. The form preselected
+ * the STRONGEST, so an Anthropic key arrived on Opus and read as "this key is
+ * Opus" (2026-12-07). Null without a catalogue or a match: the caller keeps
+ * the probe's own suggestion.
+ */
+export async function suggestedModel(
+  vendor: VendorId,
+  listed: readonly string[],
+): Promise<{ model: string; why: string } | null> {
+  if (listed.length === 0 || vendorById(vendor)?.kind !== "lab") return null;
+  const catalog = await fetchStoreCatalog().catch(() => null);
+  return catalog ? suggestFrom(vendor, listed, catalog.models) : null;
 }
 
 export { CUSTOM_VENDOR_ID };
