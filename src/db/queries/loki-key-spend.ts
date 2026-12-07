@@ -3,9 +3,9 @@
  * LOKI_KEY_MONTHLY_CAP_CHF), kept by reservation:
  *
  *   spent this month = Σ over this month's reservations of countedUsd:
- *                        max(reserve, reported cost) while the run is open
- *                        or its final usage is not in; the recorded cost
- *                        once it is finished, final and fully priced
+ *                        max(reserve, reported cost), always, for a tenant;
+ *                        for the OPERATOR's own runs, the recorded cost once
+ *                        finished, final and fully priced (else the max)
  *                    + Σ recorded cost of this month's runs on a Loki engine
  *                        that have no reservation (runs from before the
  *                        reservations existed: counted, never forgotten)
@@ -22,7 +22,16 @@
  * each then grew without bound. And usage is self-reported with the owner's
  * own token (a tenant's agent on a private builder can post low numbers), so
  * a report may only RAISE what an open run counts, never lower it below its
- * reserve. The provider-side monthly spend limit on the key is the backstop.
+ * reserve.
+ *
+ * Nor once the run is finished (Skif DLE-24 C1): a tenant's final report is
+ * the same self-reported number, so a tiny final cost would free the reserve
+ * and the next run could start, again and again. A tenant's run therefore
+ * settles at max(reported cost, reserve), for good. Only the operator's own
+ * runs (lib/auth/operator.ts: the operator's runners, whose figure is
+ * Loki's own metering) settle at the recorded cost. Unset operator = nobody
+ * (fail closed: every run counts at least its reserve). The provider-side
+ * monthly spend limit on the key stays the backstop.
  */
 import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -34,6 +43,7 @@ import {
   LOKI_KEY_RUN_RESERVE_USD,
 } from "@/config/welcome-changes";
 import { monthStart } from "@/db/queries/build-allowance";
+import { configuredOperatorUserId } from "@/lib/auth/operator";
 
 type Runner = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -56,8 +66,10 @@ export function countedReservationUsd(r: {
   finished: boolean;
   final: boolean;
   unpriced: boolean;
+  /** The reservation is the operator's own (its figure is trusted to settle). */
+  operator: boolean;
 }): number {
-  const settled = r.finished && r.final && !r.unpriced && r.costUsd != null;
+  const settled = r.operator && r.finished && r.final && !r.unpriced && r.costUsd != null;
   if (settled) return r.costUsd as number;
   return Math.max(r.costUsd ?? 0, r.reservedUsd);
 }
@@ -68,10 +80,13 @@ export async function lokiKeySpentUsdThisMonth(
   run: Runner = db,
 ): Promise<number> {
   const month = monthStart(now);
+  // "" when unset: matches no id, so no run settles below its reserve.
+  const operatorId = configuredOperatorUserId();
   const [reserved] = await run
     .select({
       usd: sql<number>`coalesce(sum(case
-        when ${orchestrationRuns.finishedAt} is not null
+        when ${lokiKeyReservations.userId}::text = ${operatorId}
+          and ${orchestrationRuns.finishedAt} is not null
           and ${orchestrationRuns.usageDetail}->>'final' = 'true'
           and ${orchestrationRuns.usageDetail}->'unpricedModels' is null
           and ${orchestrationRuns.costUsd} is not null

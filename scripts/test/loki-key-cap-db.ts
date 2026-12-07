@@ -1,7 +1,8 @@
 /**
  * The monthly cap on Loki's key against a real Postgres
  * (db/queries/loki-key-spend.ts): twenty dispatches reserving at the same
- * instant never overshoot the cap; a run's recorded cost replaces its reserve;
+ * instant never overshoot the cap; an operator run's recorded cost replaces its
+ * reserve, a tenant's only raises it (C1);
  * a released reservation gives its room back; and (Skif DLE-24 B2) a first
  * heartbeat's few cents never free a reserve, so parallel starts after the
  * first heartbeats are not admitted past the cap.
@@ -136,25 +137,49 @@ async function main(): Promise<number> {
       assert(Math.abs(spent - expected) < 1e-6, `spent ${spent}, expected ${expected}`);
     });
 
-    await check("finished with final usage: the recorded cost settles the reserve", async () => {
-      // Finished WITHOUT final usage: still the reserve.
-      await db
-        .update(orchestrationRuns)
-        .set({ costUsd: 0.4, finishedAt: when, state: "idle" })
-        .where(eq(orchestrationRuns.id, runIds[0]));
-      const before = await spend.lokiKeySpentUsdThisMonth(when);
-      assert(
-        Math.abs(before - runIds.length * cfg.LOKI_KEY_RUN_RESERVE_USD) < 1e-6,
-        `finished, no final: ${before}`,
-      );
-      await db
-        .update(orchestrationRuns)
-        .set({ usageDetail: { models: {}, final: true } as never })
-        .where(eq(orchestrationRuns.id, runIds[0]));
-      const after = await spend.lokiKeySpentUsdThisMonth(when);
-      const expected = (runIds.length - 1) * cfg.LOKI_KEY_RUN_RESERVE_USD + 0.4;
-      assert(Math.abs(after - expected) < 1e-6, `final: ${after}, expected ${expected}`);
-    });
+    await check(
+      "finished, final: the operator's cost settles, a tenant's never below the reserve",
+      async () => {
+        // Finished WITHOUT final usage: still the reserve.
+        await db
+          .update(orchestrationRuns)
+          .set({ costUsd: 0.4, finishedAt: when, state: "idle" })
+          .where(eq(orchestrationRuns.id, runIds[0]));
+        const before = await spend.lokiKeySpentUsdThisMonth(when);
+        assert(
+          Math.abs(before - runIds.length * cfg.LOKI_KEY_RUN_RESERVE_USD) < 1e-6,
+          `finished, no final: ${before}`,
+        );
+        await db
+          .update(orchestrationRuns)
+          .set({ usageDetail: { models: {}, final: true } as never })
+          .where(eq(orchestrationRuns.id, runIds[0]));
+        // A tenant's final report is self-reported: it never frees the reserve (C1).
+        const tenant = await spend.lokiKeySpentUsdThisMonth(when);
+        assert(
+          Math.abs(tenant - runIds.length * cfg.LOKI_KEY_RUN_RESERVE_USD) < 1e-6,
+          `tenant final: ${tenant}`,
+        );
+        assert(
+          (await spend.reserveLokiKeyRun({ userId: u.id, engine: "loki-plan" }, when)) === null,
+          "a tiny tenant final admits no further run",
+        );
+        // The operator's own run settles at its recorded cost.
+        const prev = process.env.LOKI_OPERATOR_USER_ID;
+        process.env.LOKI_OPERATOR_USER_ID = u.id;
+        try {
+          const after = await spend.lokiKeySpentUsdThisMonth(when);
+          const expected = (runIds.length - 1) * cfg.LOKI_KEY_RUN_RESERVE_USD + 0.4;
+          assert(
+            Math.abs(after - expected) < 1e-6,
+            `operator final: ${after}, expected ${expected}`,
+          );
+        } finally {
+          if (prev === undefined) delete process.env.LOKI_OPERATOR_USER_ID;
+          else process.env.LOKI_OPERATOR_USER_ID = prev;
+        }
+      },
+    );
   } finally {
     if (runIds.length)
       await db

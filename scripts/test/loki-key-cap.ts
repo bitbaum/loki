@@ -85,7 +85,7 @@ async function main() {
 
   await check("counted: an open run never counts below its reserve (Skif B2)", () => {
     const R = cfg.LOKI_KEY_RUN_RESERVE_USD;
-    const base = { reservedUsd: R, unpriced: false };
+    const base = { reservedUsd: R, unpriced: false, operator: true };
     // First heartbeat, a few cents in: still the full reserve.
     assert.equal(
       spend.countedReservationUsd({ ...base, costUsd: 0.03, finished: false, final: false }),
@@ -116,11 +116,35 @@ async function main() {
       spend.countedReservationUsd({
         reservedUsd: R,
         unpriced: true,
+        operator: true,
         costUsd: 0.4,
         finished: true,
         final: true,
       }),
       R,
+    );
+  });
+
+  await check("counted: a tenant's run never settles below its reserve (Skif C1)", () => {
+    const R = cfg.LOKI_KEY_RUN_RESERVE_USD;
+    const tenant = { reservedUsd: R, unpriced: false, operator: false };
+    // A tiny final report frees nothing.
+    assert.equal(
+      spend.countedReservationUsd({ ...tenant, costUsd: 0.01, finished: true, final: true }),
+      R,
+    );
+    // A real one past the reserve counts in full.
+    assert.equal(
+      spend.countedReservationUsd({ ...tenant, costUsd: 3.4, finished: true, final: true }),
+      3.4,
+    );
+  });
+
+  await check("SQL: only the operator's reservation settles at the recorded cost (C1)", () => {
+    const src = readFileSync("src/db/queries/loki-key-spend.ts", "utf8");
+    assert.match(
+      src,
+      /when \$\{lokiKeyReservations\.userId\}::text = \$\{operatorId\}\s+and \$\{orchestrationRuns\.finishedAt\} is not null/,
     );
   });
 
