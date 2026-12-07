@@ -37,7 +37,10 @@ Proven on a scratch copy of the `next` schema (logs:
   6 Dec hotfix, if not yet applied)
 - `drizzle/0144_signup_invites.sql` — invitations keep a SHA-256 of the token
   only; every pending legacy invitation is revoked (the operator re-invites
-  by address from Settings → Team)
+  by address from Settings → Team). Also adds `invited_email`, `rebound_at`,
+  `pending_email`, `pending_email_at` (all nullable): one rebind per invite,
+  only to a provider-verified address recorded server-side, the original
+  address kept (round 3, S7)
 - `drizzle/0145_loki_key_reservations.sql` — the reservations that hold the
   ONE monthly cap on Loki's own key (CHF 8 in total at CHF 1 per USD: welcome,
   plan and the operator's runs; `src/config/welcome-changes.ts`). Purely
@@ -47,12 +50,16 @@ No migration for IPs: `auth_sessions.ip_address` (0130) and
 `shell_audit_events.ip` already exist; this release starts filling the first.
 A daily timer (`purge-retention`, 04:55, installed by
 `scripts/install-hetzner-crons.sh` with the others) clears both after 90 days.
+**Re-run `scripts/install-hetzner-crons.sh` on the box after deploy**, or the
+timer is never scheduled.
 
 ## Outside the box
 
 - A **hard monthly spend limit** on the Anthropic workspace of Loki's own key
-  (console, free). The in-app cap counts self-reported usage; the provider
-  limit is the only true backstop.
+  (console, free). **Mandatory**, and checked before the first non-operator
+  run. The in-app cap counts self-reported usage (a tenant's run now never
+  settles below its USD 2 reserve, round 3 C1, but the numbers are still the
+  tenant's own); the provider limit is the only true backstop.
 
 ## After deploy
 
@@ -62,8 +69,11 @@ A daily timer (`purge-retention`, 04:55, installed by
 - Walk at 390×844 and 1280×800, before `LOKI_SIGNUPS_OPEN` is ever touched:
   - an invite opened, then its sign-in link opened in a SECOND browser (no
     invite cookie there): the account is made;
-  - GitHub with an email different from the invited one: the confirm step,
-    then the account;
+  - GitHub with an email different from the invited one: the confirm step
+    (it names the GitHub address, which must be verified on GitHub), then the
+    account; a second try to rebind the same invite is refused;
+  - the address bar reads `/invite` once the invite page has loaded, and a
+    reload there still shows the form;
   - the demo's private-zone pages (people, money, memory): "closed";
   - a person with no PIN: the private zone works.
 
