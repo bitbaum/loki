@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Cloud, Laptop, Plus, SquareTerminal } from "lucide-react";
-import { isHomeTab } from "@/lib/home-terminal";
+import { HOME_TAB, isHomeTab } from "@/lib/home-terminal";
+import Link from "next/link";
 import type { SessionState } from "@/lib/execution-status";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
@@ -138,9 +139,8 @@ export function TerminalSidebar({
     );
     const known = new Set(indexed.map((s) => s.tab?.toLowerCase()));
     for (const t of tabsBySource[g] ?? []) {
-      if (isHomeTab(t)) rows.push({ where: g, row: startingRow(g, t), home: true });
-      else if (!known.has(t.toLowerCase()))
-        rows.push({ where: g, row: startingRow(g, t), home: false });
+      if (isHomeTab(t)) continue; // the machine's own terminal: its footer line
+      if (!known.has(t.toLowerCase())) rows.push({ where: g, row: startingRow(g, t), home: false });
     }
     for (const s of indexed) rows.push({ where: g, row: s, home: false });
   }
@@ -255,20 +255,31 @@ export function TerminalSidebar({
           {note && <p className="ui-term-sidebar-empty">{note}</p>}
         </section>
       )}
-      {/* Where things can run, said once and quietly at the bottom. */}
+      {/* The machines, once, at the bottom: each line opens that machine's
+          own terminal (Claude Code in no project); "Machines" shows them all. */}
       <footer className="ui-term-sidebar-foot">
         {machines.map((g) => {
           const st = status[g] ?? "unknown";
+          const homeHere = isHomeTab(activeTab) && g === source;
           return (
-            <span key={g} className="ui-term-sidebar-machine">
+            <button
+              key={g}
+              type="button"
+              className={cn("ui-term-sidebar-machine", homeHere && "ui-term-sidebar-row-active")}
+              onClick={() => onOpen(g, HOME_TAB)}
+              title={`Open the terminal on ${GROUP_LABEL[g]}`}
+            >
               {mark(g)}
-              {GROUP_LABEL[g]}
+              <span className="min-w-0 flex-1 truncate text-left">{GROUP_LABEL[g]}</span>
               <span className={st === "online" ? "text-status-positive" : "text-text-muted"}>
                 {st === "online" ? "online" : (STATUS_WORDS[st] ?? "…").toLowerCase()}
               </span>
-            </span>
+            </button>
           );
         })}
+        <Link href="/machines" className="ui-term-sidebar-machines-link">
+          Machines
+        </Link>
       </footer>
     </nav>
   );

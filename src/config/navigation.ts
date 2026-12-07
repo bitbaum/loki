@@ -123,6 +123,16 @@ export const NAV = {
     active: true,
     mobile: false,
   },
+  machines: {
+    id: "machines",
+    label: "Machines",
+    description:
+      "Where your sessions run: Loki Cloud and your computers, their engines and capacity",
+    href: "/machines",
+    icon: Server,
+    active: true,
+    mobile: false,
+  },
   control: {
     id: "control",
     label: "Home",
@@ -458,7 +468,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     label: "Across your projects",
     question: "What is every project doing, and what do I tell the agents?",
     foldedByDefault: true,
-    items: [NAV.terminal, NAV.missions, NAV.activity, NAV.prompts],
+    items: [NAV.terminal, NAV.machines, NAV.missions, NAV.activity, NAV.prompts],
   },
   {
     id: "hood",

@@ -1023,6 +1023,13 @@
       "when": 1796592065672,
       "tag": "0145_loki_key_reservations",
       "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1796657288040,
+      "tag": "0146_machine_info",
+      "breakpoints": true
     }
   ]
 }

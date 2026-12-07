@@ -28,6 +28,7 @@
  * the pusher's 30s cadence would slip. Two timers, two responsibilities.
  */
 
+import { readMachineInfo } from './machine-info'
 import { readdirSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
@@ -135,6 +136,7 @@ async function pushOnce(): Promise<void> {
   // Deliberately outside the try above: a power probe must not be able to take
   // the project payload down with it, and readPowerSource never throws anyway.
   const powerSource = readPowerSource()
+  const machine = await readMachineInfo()
 
   try {
     const resp = await fetch(`${BASE_URL}/api/control/runtime-state`, {
@@ -156,6 +158,7 @@ async function pushOnce(): Promise<void> {
         // when undeterminable — the server reads absence as UNKNOWN, and
         // routing only ever acts on positive knowledge.
         ...(powerSource ? { powerSource } : {}),
+        ...(machine ? { machine } : {}),
         observedAt: Date.now(),
       }),
       // Bound the push. Without this, a single hung runtime-state request never

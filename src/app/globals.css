@@ -3683,7 +3683,10 @@
     @apply mt-auto flex flex-col gap-1 border-t border-border-subtle px-2 pt-3 text-xs text-text-tertiary;
   }
   .ui-term-sidebar-machine {
-    @apply inline-flex items-center gap-1.5;
+    @apply flex w-full items-center gap-1.5 rounded-md px-1 py-1 transition-colors hover:bg-surface-overlay hover:text-text-primary;
+  }
+  .ui-term-sidebar-machines-link {
+    @apply px-1 py-1 text-text-secondary underline-offset-2 hover:text-text-primary hover:underline;
   }
   .ui-term-sidebar-title {
     @apply block truncate text-sm text-text-primary;
