@@ -1,9 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Loader2 } from "lucide-react";
+import { Check, CloudOff, Copy, Loader2 } from "lucide-react";
+import type { BuilderChannel } from "@/lib/event-stream-types";
+import {
+  TERMINAL_WAIT_ACTION_LABEL,
+  terminalWaitView,
+  type TerminalWaitAction,
+} from "@/lib/terminal-wait";
 import { HOME_NO_MUX_LINE, HOME_SEALED_LINE } from "@/lib/home-terminal";
-import type { HomeTerminalState } from "./use-home-terminal";
+import type { HomeTerminalState, useHomeFront } from "./use-home-terminal";
+import { cloudIsUp } from "./use-continue-in-cloud";
 
 /**
  * One line above the home terminal: the command that opens this same screen
@@ -52,30 +59,70 @@ export function HomeTerminalBar({ home }: { home: HomeTerminalState }) {
   );
 }
 
-/** In place of the screen while the builder opens it, or when it could not. */
+/**
+ * In place of the screen while the builder opens it, or when it could not.
+ * Every wait ends (lib/terminal-wait): after a few seconds it says it is slow
+ * and shows the ways on; after twenty it says who is not answering, with the
+ * main way on first: the cloud when it is up, else Try again.
+ */
 export function HomeTerminalOpening({
-  home,
-  onRetry,
+  front,
+  src,
 }: {
-  home: HomeTerminalState;
-  onRetry: () => void;
+  front: ReturnType<typeof useHomeFront>;
+  /** The page's builder choice: which builder is waited on, and the cloud. */
+  src: {
+    channel: BuilderChannel;
+    sources: readonly string[];
+    setSource: (s: "cloud") => void;
+    presence: Parameters<typeof cloudIsUp>[1];
+  };
 }) {
-  if (home.state === "failed") {
-    return (
-      <div className="ui-empty-page">
-        <p className="ui-error" role="alert">
-          {home.error}
-        </p>
-        <button type="button" className="ui-btn-primary min-h-11" onClick={onRetry}>
-          Open the terminal
-        </button>
-      </div>
-    );
-  }
+  const { channel } = src;
+  const cloudOnline = cloudIsUp(src.sources, src.presence);
+  const onCloud = () => src.setSource("cloud");
+  const { home, skipHome } = front;
+  const phase = front.phase ?? "opening";
+  const error = home.state === "failed" ? home.error : undefined;
+  const onRetry = home.retry;
+  const onSessions = skipHome;
+  const view = terminalWaitView(phase, channel, cloudOnline, error);
+  const run: Record<TerminalWaitAction, () => void> = {
+    retry: onRetry,
+    cloud: onCloud,
+    sessions: onSessions,
+  };
   return (
-    <div className="ui-empty-page" role="status">
-      <Loader2 className="ui-spinner h-5 w-5" aria-hidden="true" />
-      <p className="text-sm text-text-secondary">Opening the terminal…</p>
+    <div className="ui-empty-page" role={view.ended ? "alert" : "status"} aria-live="polite">
+      {view.ended ? (
+        <CloudOff className="h-6 w-6 text-text-tertiary" aria-hidden="true" />
+      ) : (
+        <Loader2 className="ui-spinner h-5 w-5" aria-hidden="true" />
+      )}
+      <p
+        className={
+          view.ended ? "text-base font-medium text-text-primary" : "text-sm text-text-secondary"
+        }
+      >
+        {view.title}
+      </p>
+      {view.line && <p className="max-w-sm text-center text-sm text-text-secondary">{view.line}</p>}
+      {view.actions.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-2">
+          {view.actions.map((a, i) => (
+            <button
+              key={a}
+              type="button"
+              className={
+                i === 0 && view.ended ? "ui-btn-primary min-h-11" : "ui-btn-ghost min-h-11"
+              }
+              onClick={run[a]}
+            >
+              {TERMINAL_WAIT_ACTION_LABEL[a]}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

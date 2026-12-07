@@ -1073,6 +1073,25 @@ async function handleCommand(
         ok = true
         break
       }
+      case 'screen_start':
+      case 'screen_stop':
+      case 'screen_input': {
+        // The computer's screen in Loki (lib/computer-screen). Loaded here,
+        // not at the top: it reaches for Electron, which the headless cloud
+        // builder does not have (see browser_task below). Consent is checked
+        // inside, from the tray's switches, never from the command.
+        const share = await import('./computer-screen-share')
+        if (validation.command.type === 'screen_start') share.startScreen(base, token)
+        else if (validation.command.type === 'screen_stop') share.stopScreen()
+        else {
+          const pressed = await share.pressScreen(validation.command.payload.input)
+          ok = pressed.ok
+          if (pressed.error) error = pressed.error
+          break
+        }
+        ok = true
+        break
+      }
       case 'browser_task': {
         // Not awaited: the operator may take minutes to sign in, and the
         // command loop must keep serving agent work meanwhile. The ack says

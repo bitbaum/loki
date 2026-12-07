@@ -37,8 +37,8 @@ import { TerminalMoreSheet } from "./TerminalMoreSheet";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
-import { buildStripTabs, agentName, type TabSession } from "./terminal-strip-tabs";
-import { sessionOfTab, useSessionIndex } from "./use-session-index";
+import { agentName } from "./terminal-strip-tabs";
+import { useSessionIndex, useStripTabs } from "./use-session-index";
 import { TerminalSessionList } from "./TerminalSessionList";
 import { SESSION_STATUS_WORDS } from "@/lib/terminal-session-status";
 import { TerminalAgentTabs } from "./TerminalAgentTabs";
@@ -52,9 +52,11 @@ import {
   ShellPinSheet,
 } from "./PlainShell";
 import { isShellTab } from "@/lib/shell-session";
-import { isHomeTab } from "@/lib/home-terminal";
+import { HOME_TAB_LABEL, isHomeTab } from "@/lib/home-terminal";
 import { useHomeFront } from "./use-home-terminal";
 import { HomeTerminalBar, HomeTerminalOpening } from "./HomeTerminalBar";
+import { ContinueInCloudBar } from "./ContinueInCloudBar";
+import { useSessionContinue } from "./use-continue-in-cloud";
 import { ClaudeChatView } from "./ClaudeChatView";
 import { TerminalOfflineActions } from "./TerminalOfflineActions";
 import { cloudBuilderState } from "@/lib/builder-way-forward";
@@ -188,6 +190,20 @@ function emptyStateHint(input: {
   return copy.offlineHint;
 }
 
+/**
+ * While the home terminal is being opened the page is about IT: the header
+ * must not name another session and say "connecting…" over a body that is
+ * waiting for something else (owner's phone, 2026-12-07).
+ */
+function homeHeader(
+  pending: boolean,
+  phase: string | null,
+): { title: string; state: TerminalLiveState } | null {
+  if (!pending) return null;
+  const waiting = phase === "opening" || phase === "slow";
+  return { title: HOME_TAB_LABEL, state: waiting ? "connecting" : "stalled" };
+}
+
 // Module-level so their identity is stable across renders — useLocalStorageState
 // keeps them in effect dependency arrays.
 const serializeRail = (open: boolean) => (open ? "1" : "0");
@@ -282,6 +298,7 @@ export function TerminalSurface({
   /** Page-level chips for the toolbar (who is signed in). */
   toolbarExtra?: React.ReactNode;
 }) {
+  const termSource = useTerminalSource({ local, initialSource, initialTab });
   const {
     sources,
     source,
@@ -295,7 +312,7 @@ export function TerminalSurface({
     context,
     resolvedInitialTab,
     fleetProject,
-  } = useTerminalSource({ local, initialSource, initialTab });
+  } = termSource;
   const copy = COPY[source === "machine" ? "machine" : "cloud"];
 
   // Separate user's manual selection from the deep-linked/resolved initial tab.
@@ -308,7 +325,8 @@ export function TerminalSurface({
   // to a session keep what they name.
   const homeWanted =
     !quiet && !initialTab && source !== "shell" && !gatedMessage && !offline && !loading;
-  const { home, homeTab, homePending } = useHomeFront(channel, homeWanted, tabs, userSelection);
+  const front = useHomeFront(channel, homeWanted, tabs, userSelection);
+  const { home, homeTab, homePending } = front;
   const selected = userSelection ?? resolvedInitialTab ?? homeTab;
   const plainShell = usePlainShell(channel, tabs, setUserSelection);
   // A ?tab= deep link that matched nothing must not quietly attach to whatever
@@ -449,21 +467,8 @@ export function TerminalSurface({
   // The one session index: titles and model on the tabs, the session list,
   // and the model chip all read the same rows.
   const index = useSessionIndex();
-  const tabSessions = useMemo(() => {
-    const out: Record<string, TabSession> = {};
-    for (const s of index.sessions) {
-      if (s.tab && s.machine === source) {
-        out[s.tab.toLowerCase()] = { title: s.title, model: s.model, state: s.state };
-      }
-    }
-    return out;
-  }, [index.sessions, source]);
-  const activeSession = sessionOfTab(index.sessions, activeTab, source);
-  const stripTabs = useMemo(
-    () =>
-      buildStripTabs(tabs, context, activeTab, ta.aliases, ta.layout, news.statuses, tabSessions),
-    [tabs, activeTab, context, ta.aliases, ta.layout, news.statuses, tabSessions],
-  );
+  const strip = useStripTabs({ index, source, tabs, context, activeTab, ta, news });
+  const { stripTabs, activeSession } = strip;
 
   // Where the sessions run, in the words the session sheet uses ("Cloud",
   // "Your computer") — never "Cloud builder" on a person's screen.
@@ -498,14 +503,19 @@ export function TerminalSurface({
   // what is running in it, whether it is alive. Everything else is one tap
   // behind it, in the sheet.
   const activeStrip = stripTabs.find((t) => t.id === activeTab);
+  const homeHead = homeHeader(homePending, front.phase);
   const headerTitle =
     source === "shell"
       ? "Shell"
-      : (activeStrip?.label ?? (activeTab ? projectTitle({ name: activeTab }) : "Sessions"));
-  const agentShown = source === "shell" || !activeTab || rawTab ? null : activeAgentId;
+      : (homeHead?.title ??
+        activeStrip?.label ??
+        (activeTab ? projectTitle({ name: activeTab }) : "Sessions"));
+  const agentShown =
+    source === "shell" || !activeTab || rawTab || homePending ? null : activeAgentId;
   const headerAgent =
     agentShown && agentName(activeStrip?.badge, context?.agents.agents, agentShown);
-  const headerState: TerminalLiveState = !activeTab && source !== "shell" ? "idle" : liveState;
+  const headerState: TerminalLiveState =
+    homeHead?.state ?? (!activeTab && source !== "shell" ? "idle" : liveState);
   const launchProps = sessionLaunchProps({
     context,
     agents,
@@ -515,6 +525,8 @@ export function TerminalSurface({
     currentTab: activeTab,
     select: setUserSelection,
   });
+  const cont = { termSource, setUserSelection, liveState, activeAgentId, rawTab, activeTab };
+  const moveToCloud = useSessionContinue(cont);
   const explainInMore = explainChipHidden(!!(projectKey && activeTab), pane, keysOpen || immersive);
   const mobileHeader = (
     <TerminalMobileHeader
@@ -570,6 +582,7 @@ export function TerminalSurface({
       }
       immersive={immersive}
       onToggleImmersive={onToggleImmersive}
+      onContinueInCloud={moveToCloud.start}
     />
   );
 
@@ -604,6 +617,7 @@ export function TerminalSurface({
     <TerminalMoreSheet
       onClose={() => setMoreOpen(false)}
       onExplain={explainInMore ? explainer.ask : undefined}
+      onContinueInCloud={moveToCloud.start}
       immersive={immersive}
       onToggleImmersive={onToggleImmersive}
       font={font}
@@ -653,7 +667,7 @@ export function TerminalSurface({
     // second computer, 2026-10-12: "classic dead end").
     if (idleProject)
       return <TerminalIdleSession project={idleProject} channel={channel} offline={offline} />;
-    if (homePending) return <HomeTerminalOpening home={home} onRetry={home.retry} />;
+    if (homePending) return <HomeTerminalOpening front={front} src={termSource} />;
     if (deepLinkMiss && !offline && !gatedMessage) {
       return (
         <TerminalSessionMiss
@@ -828,6 +842,7 @@ export function TerminalSurface({
         />
       )}
       <TerminalSessionNotice news={news} tabs={stripTabs} onOpen={setUserSelection} />
+      <ContinueInCloudBar move={moveToCloud} />
       {isShell && <ShellBanner channel={channel} shell={plainShell} />}
       {isHome && <HomeTerminalBar home={home} />}
       <div className="ui-term-split">

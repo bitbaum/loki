@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Tray, Menu, nativeImage, Notification, session, shell, powerMonitor } from 'electron'
+import { readScreenShareSettings, writeScreenShareSettings } from './computer-screen-share'
 import type { MenuItemConstructorOptions } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { join } from 'path'
@@ -1171,18 +1172,44 @@ function createTray() {
   // palette). Tray = "I'm focused elsewhere, just bounce me to the page I
   // need." Order matters: Control (most common entry) first, then create
   // flows, then settings, then quit.
-  const contextMenu = Menu.buildFromTemplate([
-    { label: 'Show Fleet Runner', click: () => surfaceAt('/control') },
-    { type: 'separator' },
-    { label: 'Open Control',       click: () => surfaceAt('/control') },
-    { label: 'New project…',       click: () => surfaceAt('/control/new-from-scratch') },
-    { label: 'Decisions log',      click: () => surfaceAt('/decisions') },
-    { label: 'Sign-in / Settings', click: () => surfaceAt('/settings') },
-    { type: 'separator' },
-    { label: 'Quit Fleet Runner', click: () => app.quit() }
-  ])
+  // The screen switches (src/lib/computer-screen): here, on the computer, and
+  // nowhere else, so only the person at this computer can say yes. Rebuilt on
+  // every change so the checkmarks always say what is true.
+  const buildMenu = () => {
+    const share = readScreenShareSettings()
+    return Menu.buildFromTemplate([
+      { label: 'Show Fleet Runner', click: () => surfaceAt('/control') },
+      { type: 'separator' },
+      { label: 'Open Control',       click: () => surfaceAt('/control') },
+      { label: 'New project…',       click: () => surfaceAt('/control/new-from-scratch') },
+      { label: 'Decisions log',      click: () => surfaceAt('/decisions') },
+      { label: 'Sign-in / Settings', click: () => surfaceAt('/settings') },
+      { type: 'separator' },
+      {
+        label: 'Show this screen in Loki',
+        type: 'checkbox',
+        checked: share.show,
+        click: (item) => {
+          writeScreenShareSettings({ show: item.checked, control: item.checked && share.control })
+          tray?.setContextMenu(buildMenu())
+        },
+      },
+      {
+        label: 'Let Loki take over (clicks and keys)',
+        type: 'checkbox',
+        checked: share.control,
+        enabled: share.show,
+        click: (item) => {
+          writeScreenShareSettings({ show: share.show, control: item.checked })
+          tray?.setContextMenu(buildMenu())
+        },
+      },
+      { type: 'separator' },
+      { label: 'Quit Fleet Runner', click: () => app.quit() }
+    ])
+  }
   tray.setToolTip(formatTrayTooltip(getPollerStatus()))
-  tray.setContextMenu(contextMenu)
+  tray.setContextMenu(buildMenu())
   tray.on('click', () => {
     if (mainWindow) {
       if (mainWindow.isVisible()) {

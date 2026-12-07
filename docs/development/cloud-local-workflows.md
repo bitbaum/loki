@@ -63,6 +63,24 @@ Fleet Runner embeds the `home/` orchestration library and owns execution end-to-
 | **Connection-based presence** | Runner online/offline is the live bridge SSE connection, not a heartbeat (see `runner_presence`). Presence tells you whether queued work will run now; it never selects the builder |
 | **Auto-continue pause** | `/tmp/loki-auto-continue-<project>` sentinel is applied by the runner; it controls continuation and does not route the project's builder. |
 
+## Moving a session from this computer to the cloud
+
+Added 2026-12-08 (`src/lib/continue-in-cloud.ts`). A project's session on this
+computer has **Continue in the cloud**: in the phone's ⋮ menu, beside the
+session on a wide screen, and as a bar the moment this computer stops answering
+or goes offline. When the computer is connected, its agent is asked to commit
+everything to `loki/continue/<tab>-<utc>`, push it, and write the hand-off in
+the last commit's message. At the same time the cloud builder starts a new
+session for the project that waits up to ten minutes for that branch, then goes
+on from the hand-off. With the computer already off, the cloud starts from the
+newest pushed work and the conversation Loki remembers. A project whose files
+exist only on this computer (no git repository) says so instead of moving.
+
+Every wait on a builder now ends (`src/lib/terminal-wait.ts`): slow after 6 s,
+over after 20 s, with who is not answering and the way on (cloud, try again,
+my sessions). A session pane that never connects says "not responding" after
+15 s.
+
 ## From another computer
 
 Presence is one row per **account**, so “This computer” means the one machine

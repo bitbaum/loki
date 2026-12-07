@@ -1,6 +1,6 @@
 "use client";
 
-import { Keyboard, Maximize2, Minimize2, Minus, Plus, Sparkles, Type } from "lucide-react";
+import { Cloud, Keyboard, Maximize2, Minimize2, Minus, Plus, Sparkles, Type } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { List, ListRow } from "@/components/ui/list-row";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ import type { TerminalFontControl } from "@/hooks/use-terminal-font";
 export function TerminalMoreSheet({
   onClose,
   onExplain,
+  onContinueInCloud,
   immersive,
   onToggleImmersive,
   font,
@@ -31,6 +32,9 @@ export function TerminalMoreSheet({
   onClose: () => void;
   /** Loki explains the session; omitted without a project. */
   onExplain?: () => void;
+  /** Move this computer's session to the cloud builder; omitted where it
+   *  cannot move (a cloud session, a shell, the home terminal). */
+  onContinueInCloud?: () => void;
   immersive: boolean;
   onToggleImmersive?: () => void;
   font: TerminalFontControl;
@@ -63,6 +67,14 @@ export function TerminalMoreSheet({
           {onExplain && (
             // The supervisor, as distinct from the agent in the session.
             <ListRow icon={Sparkles} title="What's going on?" onClick={act(onExplain)} />
+          )}
+          {onContinueInCloud && (
+            <ListRow
+              icon={Cloud}
+              title="Continue in the cloud"
+              secondary="Keeps going when this computer is off"
+              onClick={act(onContinueInCloud)}
+            />
           )}
           {onToggleImmersive && (
             <ListRow

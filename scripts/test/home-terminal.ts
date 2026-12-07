@@ -305,7 +305,7 @@ check("the page opens on it, raw, with one line of chrome", () => {
   assert.match(surface, /const selected = userSelection \?\? resolvedInitialTab \?\? homeTab;/);
   assert.match(
     src("src/components/terminal/use-home-terminal.ts"),
-    /const homeTab = wanted && homeOpen \? HOME_TAB : null;/,
+    /const homeTab = wantedNow && homeOpen \? HOME_TAB : null;/,
   );
   // Raw: keys straight to the screen, no prompt box, no conversation, no panel.
   assert.match(surface, /const rawTab = isShell \|\| isHome;/);
