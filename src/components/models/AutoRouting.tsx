@@ -172,7 +172,11 @@ export function AutoRouting({
         )}
         <Segmented
           label="Stance"
-          options={STANCES.map((s) => ({ id: s.id, label: s.label, means: s.line }))}
+          options={STANCES.map((s) => ({
+            id: s.id,
+            label: s.label,
+            means: view.stanceLines?.[s.id] ? `${s.line} ${view.stanceLines[s.id]}` : s.line,
+          }))}
           value={view.stance}
           onChange={(id) => {
             if (busy === null) void put({ stance: id as Stance }, "stance");

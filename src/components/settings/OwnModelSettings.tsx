@@ -273,6 +273,21 @@ export function OwnModelSettings({
                       ? ` · ${hostOf(row.baseUrl)}`
                       : ""}
                     {` · key ${row.keyHint} · checked ${new Date(row.verifiedAt).toLocaleDateString()}`}
+                    {/* What is left and the cap live at the vendor, not here: say where,
+                        on the row, not only behind the menu. */}
+                    {billing[row.vendor]?.billingUrl && (
+                      <>
+                        {" · "}
+                        <a
+                          href={billing[row.vendor]!.billingUrl!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-accent-text underline-offset-2 hover:underline"
+                        >
+                          balance and {billing[row.vendor]!.limit} at {label(row.vendor)}
+                        </a>
+                      </>
+                    )}
                   </p>
                   <TestLine result={tests[row.vendor]} />
                   {cloudBuilder && row.buildEngine && (

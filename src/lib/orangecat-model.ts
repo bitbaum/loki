@@ -20,7 +20,13 @@
  *    bounded bill, not an open one.
  */
 import { z } from "zod";
-import { CUSTOM_VENDOR_ID, VENDOR_IDS, vendorById, type VendorId } from "@/config/model-vendors";
+import {
+  CUSTOM_VENDOR_ID,
+  SAMPLING_REFUSED,
+  VENDOR_IDS,
+  vendorById,
+  type VendorId,
+} from "@/config/model-vendors";
 
 /** Calls per account, across all its bots: a busy day of chat, not a crawl. */
 export const ORANGECAT_MODEL_CALLS_PER_HOUR = 240;
@@ -226,6 +232,16 @@ export async function completeAtVendor(
     };
   }
   const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  // A model that refuses sampling parameters (Anthropic's current ones refuse
+  // any `temperature`) gets the same request once more without them, as the
+  // chat walker does (lib/agent/llm.ts) — a bot's turn must not die on it.
+  if (
+    res.status === 400 &&
+    input.temperature !== undefined &&
+    SAMPLING_REFUSED.test(JSON.stringify(body ?? ""))
+  ) {
+    return completeAtVendor({ ...input, temperature: undefined }, fetchImpl);
+  }
   if (!res.ok) {
     return {
       ok: false,
