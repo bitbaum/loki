@@ -20,6 +20,8 @@ export const MAIL_KINDS = [
   "studio_link",
   "studio_update",
   "build_request",
+  "waitlist_confirm",
+  "signup_invite",
 ] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
@@ -95,6 +97,10 @@ export function mailSubject(kind: MailKind, extra?: string): string {
       return extra === "partner"
         ? "The bitbaum studio answered your builder application"
         : "The bitbaum studio answered your request";
+    case "waitlist_confirm":
+      return `Confirm your place on the ${APP_NAME} waitlist`;
+    case "signup_invite":
+      return `You're invited to ${APP_NAME}`;
     case "build_request":
       // The subject is the status's own (config/build-requests).
       return (

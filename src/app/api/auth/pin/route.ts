@@ -4,26 +4,33 @@ import { verifyPassword } from "@/lib/password";
 import {
   createPrivateZoneCookieValue,
   getEffectivePinHash,
+  getPrivateZoneBlock,
   isPrivateZoneConfigured,
   isPrivateZoneUnlocked,
+  privateZoneClosedResponse,
   PRIVATE_ZONE_COOKIE,
   privateZoneCookieOptions,
 } from "@/lib/private-zone";
 import { LEGACY_PRIVATE_ZONE_COOKIE } from "@/config/brand-storage";
-import { getSessionUserId } from "@/lib/session";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { getPersonSessionUserId } from "@/lib/session";
+import { getClientIp } from "@/lib/rate-limit";
+import { allowPinAttempt } from "@/lib/pin-attempts";
+import { handlePinVerify } from "@/lib/pin-handlers";
+import { recordShellAudit } from "@/db/queries/shell-audit-events";
 
-// The limit VALUES are this route's business; the counting is not. The
-// hand-rolled Map that used to live here was a second limiter beside
-// lib/rate-limit, with the same unbounded-growth flaw limitkit's bounded store
-// exists to prevent.
-const MAX_ATTEMPTS = 5;
-const WINDOW_MS = 60_000;
+/**
+ * Every PIN route answers a PERSON's session only (getPersonSessionUserId):
+ * /api/auth/* is outside the proxy, so the token-session write mark is never
+ * set here, and getSessionUserId would count a `ck_` token session as the
+ * person (Skif DLE-24 B1). The demo account is answered "closed".
+ */
 
 /** GET /api/auth/pin — private-zone status for the current session. */
 export async function GET() {
-  const userId = await getSessionUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const closed = await getPrivateZoneBlock(userId);
+  if (closed) return NextResponse.json({ configured: false, unlocked: false, closed });
 
   const configured = await isPrivateZoneConfigured(userId);
   const unlocked = configured ? await isPrivateZoneUnlocked(userId) : true;
@@ -33,36 +40,26 @@ export async function GET() {
 
 /** POST /api/auth/pin — verify PIN and set httpOnly unlock cookie. */
 export async function POST(req: NextRequest) {
-  const userId = await getSessionUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const closed = await getPrivateZoneBlock(userId);
+  if (closed) return privateZoneClosedResponse(closed);
 
-  const hash = await getEffectivePinHash(userId);
-  if (!hash) {
-    return NextResponse.json({ ok: true, unconfigured: true });
-  }
-
-  // Rate-limit by user, not IP — multi-user prod has many users behind the
-  // same IPv6 prefix and shared egress addresses.
-  if (!checkRateLimit(`pin:${userId}`, MAX_ATTEMPTS, WINDOW_MS)) {
-    return NextResponse.json({ ok: false, error: "Too many attempts" }, { status: 429 });
-  }
-
-  let pin: string;
-  try {
-    const body = (await req.json()) as { pin?: unknown };
-    pin = String(body.pin ?? "").trim();
-  } catch {
-    return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400 });
-  }
-
-  if (!pin) {
-    return NextResponse.json({ ok: false, error: "PIN required" }, { status: 400 });
-  }
-
-  const valid = await verifyPassword(pin, hash);
-  if (!valid) {
-    return NextResponse.json({ ok: false, error: "Incorrect PIN" }, { status: 401 });
-  }
+  // Checking the PIN counts as an attempt, per account, shared with every
+  // other place a PIN is checked (lib/pin-attempts.ts).
+  const body: unknown = await req.json().catch(() => undefined);
+  const result = await handlePinVerify({
+    userId,
+    body,
+    origin: { ip: getClientIp(req), userAgent: req.headers.get("user-agent") },
+    deps: {
+      getHash: getEffectivePinHash,
+      verify: verifyPassword,
+      allow: allowPinAttempt,
+      audit: recordShellAudit,
+    },
+  });
+  if (!result.verified) return NextResponse.json(result.json, { status: result.status });
 
   const value = createPrivateZoneCookieValue(userId);
   const jar = await cookies();
@@ -73,7 +70,7 @@ export async function POST(req: NextRequest) {
 
 /** DELETE /api/auth/pin — lock private zone (clear unlock cookie). */
 export async function DELETE() {
-  const userId = await getSessionUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const jar = await cookies();

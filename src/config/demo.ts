@@ -71,7 +71,8 @@ export type DemoDenialReason =
   | "credentials"
   | "tenancy"
   | "content"
-  | "infrastructure";
+  | "infrastructure"
+  | "readonly";
 
 export const DEMO_DENIAL_COPY: Record<DemoDenialReason, string> = {
   dispatch:
@@ -86,6 +87,8 @@ export const DEMO_DENIAL_COPY: Record<DemoDenialReason, string> = {
   content:
     "Publishing pushes to a public surface, so it is off in the demo. Existing published items are all readable.",
   infrastructure: "Infrastructure controls are off in the demo.",
+  readonly:
+    "The demo is read-only: look around as much as you like. Changes, builds and new projects need an account of your own.",
 };
 
 /**
@@ -218,7 +221,10 @@ export const DEMO_PARTIAL_PREFIXES: Readonly<Record<string, string>> = {
  * mutation to deny, and reading uptime costs nothing — plus the operator's
  * plan-grant POST, which is handler-enforced below. /api/newsletter, /api/feedback, /api/commission, /api/site-consult and /api/widget-boot
  * are public endpoints any anonymous visitor may already call, so gating the
- * demo account specifically would protect nothing. /api/stripe/webhook,
+ * demo account specifically would protect nothing. /api/waitlist is the same
+ * kind of public form (join, confirm, leave): the handler ignores the session
+ * entirely, writes no user or tenant on the row, and applies the same rate
+ * limit and honeypot as unsigned traffic. /api/stripe/webhook,
  * /api/orangecat/* and /api/solon/* verify their own HMAC signatures and are not
  * reachable by a browser session at all. /api/crons/* requires CRON_SECRET.
  */
@@ -317,6 +323,7 @@ export const DEMO_SAFE_FAMILIES: readonly string[] = [
   "system",
   "today",
   "user-projects",
+  "waitlist", // Public anonymous form; handler ignores the session; no user/tenant on the row.
   "weather",
   "widget-boot",
   "x-login",
@@ -340,7 +347,17 @@ export const DEMO_SAFE_FAMILIES: readonly string[] = [
 //           account on it would protect nothing: a caller holding a share token
 //           is not signed in as anybody.
 
-/** Longest-prefix match over the policy above. Pure — safe on the edge runtime. */
+/**
+ * The demo is READ-ONLY (DLE-24, 2026-12-06): every write is refused, on
+ * every path, except the carve-outs (recording that the visitor LOOKED at
+ * something). The lists above still decide which sentence a refused write
+ * gets — "this would dispatch an agent" says more than "read-only" — and
+ * which GETs are refused because the read itself spends; anything they do
+ * not name is refused as "readonly". Layer 2 (lib/demo-guard.ts) still holds
+ * at the effects: the shell queue, builds, repository creation, Loki's key.
+ *
+ * Longest-prefix match. Pure — safe on the edge runtime.
+ */
 export function demoDenialFor(pathname: string, method: string): DemoDenialReason | null {
   const under = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
@@ -348,7 +365,7 @@ export function demoDenialFor(pathname: string, method: string): DemoDenialReaso
     return DEMO_DENIED_GET_PREFIXES.find(([p]) => under(p))?.[1] ?? null;
   }
 
-  // A carve-out beats its denied parent regardless of list order.
+  // A carve-out beats everything regardless of list order.
   if (DEMO_WRITE_CARVEOUTS.some(under)) return null;
 
   let best: readonly [string, DemoDenialReason] | null = null;
@@ -356,5 +373,5 @@ export function demoDenialFor(pathname: string, method: string): DemoDenialReaso
     if (!under(entry[0])) continue;
     if (!best || entry[0].length > best[0].length) best = entry;
   }
-  return best?.[1] ?? null;
+  return best?.[1] ?? "readonly";
 }

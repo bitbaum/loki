@@ -12,9 +12,16 @@ import fs from "node:fs";
 import { cloudBuilderScope } from "../../src/lib/cloud-builder-scope";
 import { EXECUTOR_COPY } from "../../src/config/executor-copy";
 
-assert.equal(cloudBuilderScope({ isDefault: true }), "fleet");
-assert.equal(cloudBuilderScope({ isDefault: false, privateBuilder: true }), "private");
-assert.equal(cloudBuilderScope({ isDefault: false, privateBuilder: false }), "none");
+process.env.LOKI_OPERATOR_USER_ID = "00000000-0000-4000-8000-0000000000aa";
+assert.equal(cloudBuilderScope({ id: "00000000-0000-4000-8000-0000000000aa" }), "fleet");
+assert.equal(
+  cloudBuilderScope({ id: "00000000-0000-4000-8000-0000000000bb", privateBuilder: true }),
+  "private",
+);
+assert.equal(
+  cloudBuilderScope({ id: "00000000-0000-4000-8000-0000000000bb", privateBuilder: false }),
+  "none",
+);
 assert.equal(cloudBuilderScope(null), "none");
 
 assert.match(EXECUTOR_COPY.terminal.cloudPrivateOfflineHint, /This account's own cloud builder/);

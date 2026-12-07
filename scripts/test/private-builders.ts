@@ -23,9 +23,13 @@ const read = (p: string) => readFileSync(p, "utf8");
 const uid = "3f2a9c11-6b4d-4e8a-9c1f-0a1b2c3d4e5f";
 
 // ─── The flag is the switch, and only for building ─────────────────────────
-assert.equal(isCloudBuilderAllowed({ isDefault: false, privateBuilder: false }), false);
-assert.equal(isCloudBuilderAllowed({ isDefault: false, privateBuilder: true }), true);
-assert.equal(isCloudBuilderAllowed({ isDefault: true, privateBuilder: false }), true);
+process.env.LOKI_OPERATOR_USER_ID = "00000000-0000-4000-8000-0000000000aa";
+assert.equal(isCloudBuilderAllowed({ id: uid, privateBuilder: false }), false);
+assert.equal(isCloudBuilderAllowed({ id: uid, privateBuilder: true }), true);
+assert.equal(
+  isCloudBuilderAllowed({ id: "00000000-0000-4000-8000-0000000000aa", privateBuilder: false }),
+  true,
+);
 assert.equal(isCloudBuilderAllowed(null), false);
 const access = (allowed: boolean): ExecutionAccess => ({
   userId: uid,
@@ -35,7 +39,7 @@ const access = (allowed: boolean): ExecutionAccess => ({
 const tenant = decideQueuedExecution(access(true), { defaultChannel: "cloud" });
 assert.ok(tenant.ok && tenant.channel === "cloud", "a private builder routes to the cloud");
 const ea = read("src/lib/execution-access.ts");
-assert.match(ea, /return !!user\?\.isDefault;\n\}/, "the fleet predicate is the founder alone");
+assert.match(ea, /return isOperatorId\(userId\);\n\}/, "the fleet predicate is the operator alone");
 assert.doesNotMatch(ea, /process\.env\.LOKI_CLOUD_BUILDER_USER_IDS/, "no environment allowlist");
 for (const f of [
   "src/lib/kickoff/steps.ts",

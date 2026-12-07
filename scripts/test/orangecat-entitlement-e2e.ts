@@ -3,6 +3,9 @@ import { createHmac, randomUUID } from "node:crypto";
 
 const secret = "e2e-orangecat-webhook-secret-at-least-32-characters";
 process.env.ORANGECAT_WEBHOOK_SECRET = secret;
+// The throwaway user is made with createUser, which refuses while sign-ups
+// are closed (lib/auth/signup-gate.ts); this process only.
+process.env.LOKI_SIGNUPS_OPEN = "true";
 
 /**
  * End-to-end proof for the Loki side of the BTC pass rail (scope §4a).

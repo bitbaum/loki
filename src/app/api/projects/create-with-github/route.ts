@@ -9,7 +9,16 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionUserId } from "@/lib/session";
+import { getPersonSessionUserId } from "@/lib/session";
+import { isSiteOperator } from "@/db/queries/users";
+import { hitActionRateLimit } from "@/db/queries/action-rate-limits";
+import {
+  OPERATOR_ONLY_MESSAGE,
+  REPO_CREATE_LIMIT,
+  REPO_CREATE_LIMITED_MESSAGE,
+  REPO_CREATE_WINDOW_MS,
+  repoCreateKey,
+} from "@/lib/repo-create-gate";
 import { getRepoWriteToken } from "@/lib/github-org-token";
 import { NO_PLACE_FOR_CODE } from "@/lib/kickoff/steps";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
@@ -35,8 +44,14 @@ const Body = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const userId = await getSessionUserId();
+  // The operator's own tool (lib/repo-create-gate.ts): a person's cookie
+  // session, never a ck_ token or a session opened with one; the operator
+  // only; and a DB-backed limit on how many repositories an hour.
+  const userId = await getPersonSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await isSiteOperator(userId))) {
+    return NextResponse.json({ error: OPERATOR_ONLY_MESSAGE }, { status: 403 });
+  }
 
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
@@ -47,7 +62,16 @@ export async function POST(req: NextRequest) {
   }
   const { name, description, visibility, init_readme, template } = parsed.data;
 
-  // A brand-new repository is Loki's to keep, for any signed-in account.
+  if (
+    !(await hitActionRateLimit(repoCreateKey(userId), REPO_CREATE_LIMIT, REPO_CREATE_WINDOW_MS))
+  ) {
+    return NextResponse.json(
+      { error: REPO_CREATE_LIMITED_MESSAGE },
+      { status: 429, headers: { "Retry-After": "3600" } },
+    );
+  }
+
+  // A brand-new repository is Loki's to keep (the operator only reaches here).
   const write = await getRepoWriteToken(userId, { lokiKept: true });
   const token = write?.token ?? null;
   if (!token) {

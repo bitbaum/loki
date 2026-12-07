@@ -20,6 +20,12 @@ import type { OrchestrationRunUsageDetail } from "@/db/schema/orchestration-runs
  * `done: true`, which is also the runner's signal to stop tracking. Without
  * this, a long-lived session's NEXT run in the same cwd would keep extending
  * this run's window and leak its tokens backwards.
+ *
+ * Trust: these numbers are self-reported with the run owner's token. On a run
+ * that holds a reservation on Loki's own key, a tenant's report can only RAISE
+ * what the run counts against the monthly cap, never settle it below the
+ * reserve, final or not; only the operator's own runs settle at the reported
+ * cost (db/queries/loki-key-spend.ts countedReservationUsd, Skif DLE-24 C1).
  */
 
 const totalsShape = {

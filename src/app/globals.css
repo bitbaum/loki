@@ -4384,6 +4384,17 @@
   .ui-auth-hint {
     @apply text-center text-sm text-text-muted;
   }
+  /* The waitlist (src/components/waitlist/): its privacy line under the
+     button, the optional use-case box, and the honeypot no person sees. */
+  .ui-waitlist-privacy {
+    @apply text-xs leading-relaxed text-text-muted;
+  }
+  .ui-waitlist-textarea {
+    @apply min-h-24 resize-y;
+  }
+  .ui-waitlist-trap {
+    @apply pointer-events-none absolute -left-[10000px] h-px w-px overflow-hidden opacity-0;
+  }
   /* What the visitor said on the homepage, shown back above the form. */
   .ui-auth-carried {
     @apply -mt-3 mb-6 flex flex-col gap-1 rounded-lg border border-border-subtle bg-surface-base px-4 py-3 text-left;

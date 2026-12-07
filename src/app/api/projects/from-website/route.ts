@@ -8,7 +8,7 @@ import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
 import { z } from "zod";
 import { BUILD_REQUESTS } from "@/config/build-requests";
 import { fileBuildRequest } from "@/db/queries/build-requests";
-import { getDefaultUser } from "@/db/queries/users";
+import { getOperatorUser } from "@/db/queries/users";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { previewsRoot } from "@/lib/previews/root";
 import { notifyBuildRequest } from "@/lib/build-requests/notify";
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   }
   const input = parsed.data;
   if (previewsRoot() && !(await isFleetInfrastructureAllowed(userId))) {
-    const operator = await getDefaultUser().catch(() => null);
+    const operator = await getOperatorUser().catch(() => null);
     if (!operator)
       return NextResponse.json({ error: "Nobody can approve builds here yet." }, { status: 503 });
     const look = Look.safeParse(raw?.look);

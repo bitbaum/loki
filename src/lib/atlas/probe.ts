@@ -12,6 +12,7 @@
  */
 
 import { decodeEntities } from "@/lib/escape-html";
+import { fetchPublicUrl, type PublicFetchDeps } from "@/lib/public-fetch";
 
 export type ParsedSite = {
   title: string | null;
@@ -193,17 +194,25 @@ export function isImageResponse(status: number, contentType: string | null): boo
  * Ranged so a large PNG costs a few bytes; servers that ignore Range just send
  * the body and the timeout caps the damage.
  */
-export async function verifyPreviewImage(imageUrl: string): Promise<boolean> {
+export async function verifyPreviewImage(
+  imageUrl: string,
+  deps: PublicFetchDeps = {},
+): Promise<boolean> {
   try {
-    const response = await fetch(imageUrl, {
-      redirect: "follow",
-      signal: AbortSignal.timeout(PREVIEW_TIMEOUT_MS),
-      headers: {
-        "user-agent": "LokiAtlas/1.0 (+https://loki.orangecat.ch)",
-        range: "bytes=0-0",
+    // The page chose this address: public only, every redirect re-checked
+    // (lib/public-fetch.ts). A refused address is a broken preview.
+    const { response } = await fetchPublicUrl(
+      imageUrl,
+      {
+        signal: AbortSignal.timeout(PREVIEW_TIMEOUT_MS),
+        headers: {
+          "user-agent": "LokiAtlas/1.0 (+https://loki.orangecat.ch)",
+          range: "bytes=0-0",
+        },
+        cache: "no-store",
       },
-      cache: "no-store",
-    });
+      deps,
+    );
     // Cancel the body: we only needed the status line and headers.
     await response.body?.cancel();
     return isImageResponse(response.status, response.headers.get("content-type"));
@@ -213,7 +222,12 @@ export async function verifyPreviewImage(imageUrl: string): Promise<boolean> {
   }
 }
 
-export async function probeSite(url: string): Promise<SiteProbeResult> {
+/**
+ * Probe a URL someone saved. Public addresses only, every redirect re-checked
+ * (lib/public-fetch.ts): a private, loopback or metadata target is refused
+ * before anything is fetched, and reported as the probe's error.
+ */
+export async function probeSite(url: string, deps: PublicFetchDeps = {}): Promise<SiteProbeResult> {
   const started = Date.now();
   const base: SiteProbeResult = {
     requestedUrl: url,
@@ -231,13 +245,17 @@ export async function probeSite(url: string): Promise<SiteProbeResult> {
   };
 
   let response: Response;
+  let finalUrl: string;
   try {
-    response = await fetch(url, {
-      redirect: "follow",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { "user-agent": "LokiAtlas/1.0 (+https://loki.orangecat.ch)" },
-      cache: "no-store",
-    });
+    ({ response, url: finalUrl } = await fetchPublicUrl(
+      url,
+      {
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { "user-agent": "LokiAtlas/1.0 (+https://loki.orangecat.ch)" },
+        cache: "no-store",
+      },
+      deps,
+    ));
   } catch (e) {
     return {
       ...base,
@@ -248,7 +266,7 @@ export async function probeSite(url: string): Promise<SiteProbeResult> {
 
   const result: SiteProbeResult = {
     ...base,
-    finalUrl: response.url || url,
+    finalUrl,
     statusCode: response.status,
     ok: response.status < 400,
     responseMs: Date.now() - started,
@@ -264,7 +282,7 @@ export async function probeSite(url: string): Promise<SiteProbeResult> {
     const parsed = parseSiteHtml(html, result.finalUrl ?? url);
     // A declared preview is a claim, not a fact — check it before repeating it.
     const previewOk = parsed.previewImageUrl
-      ? await verifyPreviewImage(parsed.previewImageUrl)
+      ? await verifyPreviewImage(parsed.previewImageUrl, deps)
       : null;
     return { ...result, ...parsed, previewOk };
   } catch (e) {

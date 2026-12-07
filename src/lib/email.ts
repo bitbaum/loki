@@ -140,6 +140,58 @@ export function verifyEmailTemplate(verifyUrl: string, name: string) {
   return { subject, html, text };
 }
 
+/**
+ * The waitlist's one mail: the double opt-in. Like every waitlist mail it
+ * carries the delete link, which removes the entry at once (lib/waitlist.ts).
+ */
+export function waitlistConfirmTemplate(input: {
+  confirmUrl: string;
+  leaveUrl: string;
+  name: string | null;
+}) {
+  const subject = mailSubject("waitlist_confirm");
+  const hi = input.name ? `Hi ${escapeHtml(input.name)},` : "Hi,";
+  const html = emailShell(`
+    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">One click to join the waitlist</h2>
+    ${p(`${hi} you asked to be invited to ${APP_NAME} when sign-up reopens. Confirm it's your address and you're on the list.`)}
+    <div style="text-align:center;">${btn(input.confirmUrl, "Confirm my address →")}</div>
+    ${small(`Or paste this link in your browser:<br><a href="${input.confirmUrl}" style="color:${EMAIL_THEME.muted};word-break:break-all;">${input.confirmUrl}</a>`)}
+    ${small(`Didn't ask for this? Ignore this email and we'll delete your address within 30 days. Changed your mind later? <a href="${input.leaveUrl}" style="color:${EMAIL_THEME.muted};">Delete my address from the waitlist</a>.`)}
+  `);
+  const text = [
+    `${input.name ? `Hi ${input.name},` : "Hi,"} you asked to be invited to ${APP_NAME} when sign-up reopens.`,
+    "",
+    `Confirm your address: ${input.confirmUrl}`,
+    "",
+    "Didn't ask for this? Ignore this email and we'll delete your address within 30 days.",
+    `Delete my address from the waitlist: ${input.leaveUrl}`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+/**
+ * A sign-up invitation (lib/auth/signup-invites.ts). The link is the only
+ * place the raw token exists; it works for this address only.
+ */
+export function signupInviteTemplate(input: { inviteUrl: string; expiresHours: number }) {
+  const subject = mailSubject("signup_invite");
+  const html = emailShell(`
+    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">You're invited to ${APP_NAME}</h2>
+    ${p(`${APP_NAME} is open by invitation for now, and this one is yours. Make your account with this email address.`)}
+    <div style="text-align:center;">${btn(input.inviteUrl, "Make my account →")}</div>
+    ${small(`Or paste this link in your browser:<br><a href="${input.inviteUrl}" style="color:${EMAIL_THEME.muted};word-break:break-all;">${input.inviteUrl}</a>`)}
+    ${small(`The link works once, for this address only, and expires in ${input.expiresHours} hours. Didn't expect it? Ignore this email.`)}
+  `);
+  const text = [
+    `${APP_NAME} is open by invitation for now, and this one is yours.`,
+    "",
+    `Make your account: ${input.inviteUrl}`,
+    "",
+    `The link works once, for this address only, and expires in ${input.expiresHours} hours.`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
 export function welcomeEmailTemplate(name: string) {
   const url = appUrl();
   const subject = mailSubject("welcome");

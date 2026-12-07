@@ -201,6 +201,13 @@ const PUBLIC_PAGES = [
   "/sign-in",
   "/sign-in/error",
   "/sign-up",
+  // Public while sign-ups are closed: a refused sign-in lands here signed out.
+  "/waitlist",
+  "/waitlist/confirm",
+  "/waitlist/leave",
+  // Where an invite link's address bar lands; with no invite cookie it is the
+  // "open your link again" card (Skif DLE-24 S8).
+  "/invite",
   // All render 200 to a signed-out stranger and none were measured. The legal
   // three are the point: /license has already been missed once by a change
   // that touched everything around it — the MIT relicense fixed LICENSE,
@@ -289,6 +296,8 @@ export const NOT_MEASURED = {
   "/robots/[id]": "needs an agent id from the audited environment",
   "/a/[token]": "needs a live action token from a dispatched approval",
   "/invite/[token]": "needs a live invitation token",
+  "/invite/confirm-email":
+    "needs a live invitation in the httpOnly invite cookie (the OAuth-mismatch confirm step)",
   "/invite/project/[token]":
     "needs a live project invitation token — only its sha-256 is stored, so no fixture can be derived from the DB",
   "/reset-password/[token]": "needs a live password-reset token",

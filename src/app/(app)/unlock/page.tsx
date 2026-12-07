@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation";
 import { requirePageUserId } from "@/lib/session";
-import { isPrivateZoneConfigured, isPrivateZoneUnlocked } from "@/lib/private-zone";
+import {
+  getPrivateZoneBlock,
+  isPrivateZoneConfigured,
+  isPrivateZoneUnlocked,
+  PRIVATE_ZONE_CLOSED_MESSAGE,
+} from "@/lib/private-zone";
 import { getPrivateZoneStats } from "@/db/queries/private-zone-stats";
 import { UnlockForm } from "@/components/private/UnlockForm";
 import { PageLayout } from "@/components/ui/page-layout";
@@ -14,6 +19,18 @@ export default async function UnlockPage({ searchParams }: { searchParams: Searc
   const userId = await requirePageUserId();
   const { next } = await searchParams;
   const nextHref = sanitizeNext(next);
+
+  // An agent-token session or the demo: closed, PIN or not (lib/private-zone-block.ts).
+  const closed = await getPrivateZoneBlock(userId);
+  if (closed) {
+    return (
+      <PageLayout title="Private zone is closed" maxWidth="max-w-xl">
+        <div className="ui-settings-section">
+          <p className="text-sm text-text-secondary">{PRIVATE_ZONE_CLOSED_MESSAGE[closed]}</p>
+        </div>
+      </PageLayout>
+    );
+  }
 
   // No PIN set → guide the user to Settings → Privacy.
   if (!(await isPrivateZoneConfigured(userId))) {

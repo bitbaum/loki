@@ -21,9 +21,10 @@ import { getExecutionAccess } from "@/lib/execution-access";
 import { SSE_KEEPALIVE_MS } from "@/lib/constants/time";
 import { NextResponse } from "next/server";
 import { z } from "@/lib/api/route-helpers";
-import { isShellTab, SHELL_IDLE_MS } from "@/lib/shell-session";
+import { isShellTab } from "@/lib/shell-session";
 import { requireShellAccess, refusalResponse } from "@/lib/shell-access";
 import { lastShellActivity } from "@/lib/shell-activity";
+import { shouldLockStream } from "@/lib/shell-unlock-token";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 
 export const dynamic = "force-dynamic";
@@ -55,10 +56,14 @@ export async function GET(req: NextRequest) {
   // A plain shell's screen is the operator's, unlocked, and nobody else's —
   // checked on the session, not on a bearer token an agent could hold.
   const shell = isShellTab(tab);
+  // The unlock this stream is opened with, kept so the stream can end when it
+  // is past its limit (a cookie cannot be re-read on an open response).
+  let unlockToken: string | undefined;
   if (shell) {
     if (!runnerChannel) return refusalResponse("no-channel", 400);
     const caller = await requireShellAccess(req, { needUnlock: true, channel: runnerChannel, tab });
     if (caller instanceof NextResponse) return caller;
+    unlockToken = caller.token;
   }
   const openedAt = Date.now();
   if (runnerChannel === "cloud" && !shell) {
@@ -121,9 +126,18 @@ export async function GET(req: NextRequest) {
         }
       };
       const keepalive = setInterval(() => {
-        // A shell nobody has typed into for SHELL_IDLE_MS stops showing itself:
-        // the stream ends and the screen asks for the PIN again.
-        if (shell && Date.now() - (lastShellActivity(userId) ?? openedAt) > SHELL_IDLE_MS) {
+        // A shell nobody has typed into for SHELL_IDLE_MS stops showing itself,
+        // and so does one whose unlock is past SHELL_UNLOCK_MAX_MS: the stream
+        // ends and the screen asks for the PIN again.
+        if (
+          shell &&
+          shouldLockStream({
+            unlockToken,
+            lastActivity: lastShellActivity(userId),
+            openedAt,
+            now: Date.now(),
+          })
+        ) {
           send(sseEvent("locked", { tab }));
           end();
           return;

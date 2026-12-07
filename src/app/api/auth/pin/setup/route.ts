@@ -2,78 +2,69 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { recordShellAudit } from "@/db/queries/shell-audit-events";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { getSessionUserId } from "@/lib/session";
-import { PIN_MAX_DIGITS } from "@/lib/constants/auth";
+import { allowPinAttempt } from "@/lib/pin-attempts";
+import { handlePinDisable, handlePinSetup, type PinSaveDeps } from "@/lib/pin-handlers";
+import {
+  getEffectivePinHash,
+  getPrivateZoneBlock,
+  privateZoneClosedResponse,
+} from "@/lib/private-zone";
+import { getClientIp } from "@/lib/rate-limit";
+import { getPersonSessionUserId } from "@/lib/session";
 
-const PIN_MIN_LENGTH = 4;
-
-async function getCurrentHash(userId: string): Promise<string | null> {
-  const rows = await db
-    .select({ hash: users.privateZonePinHash })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
-  return rows[0]?.hash?.trim() ?? null;
+async function saveHash(userId: string, hash: string | null): Promise<void> {
+  await db
+    .update(users)
+    .set({ privateZonePinHash: hash, privateZonePinSetAt: hash ? new Date() : null })
+    .where(eq(users.id, userId));
 }
 
-function validatePin(value: unknown): { ok: true; pin: string } | { ok: false; error: string } {
-  const pin = String(value ?? "").trim();
-  if (!pin) return { ok: false, error: "PIN required" };
-  if (!/^\d+$/.test(pin)) return { ok: false, error: "PIN must be digits only" };
-  if (pin.length < PIN_MIN_LENGTH || pin.length > PIN_MAX_DIGITS) {
-    return { ok: false, error: `PIN must be ${PIN_MIN_LENGTH}–${PIN_MAX_DIGITS} digits` };
-  }
-  return { ok: true, pin };
-}
+const deps: PinSaveDeps = {
+  // The PIN in effect, not only the account's own column: the owner account's
+  // PIN may come from the environment (lib/private-zone.ts), and that one
+  // counts as set too, so it is asked for before a PIN is set or switched off.
+  getHash: getEffectivePinHash,
+  verify: verifyPassword,
+  allow: allowPinAttempt,
+  audit: recordShellAudit,
+  hash: hashPassword,
+  save: saveHash,
+};
+
+const origin = (req: NextRequest) => ({
+  ip: getClientIp(req),
+  userAgent: req.headers.get("user-agent"),
+});
 
 /**
+ * Both handlers answer a PERSON's session only, never a session opened with an
+ * agent's token (the proxy does not run on /api/auth/*, so its token-write
+ * mark is absent here), and refuse the public demo account: its PIN would be
+ * anyone's to set (Skif DLE-24 B1).
+ *
  * POST /api/auth/pin/setup — set the private-zone PIN for the current user.
  *
  * Body shape:
  *   { newPin: string, currentPin?: string }
  *
- * Rules:
- *   - When no PIN is set yet, `currentPin` is not required.
+ * Rules (lib/pin-handlers.ts):
+ *   - A new PIN is PIN_MIN_LENGTH to PIN_MAX_DIGITS digits.
+ *   - When no PIN is in effect yet, `currentPin` is not required.
  *   - When a PIN is already set, `currentPin` must match before the new one
  *     takes effect (prevents a session-hijacked actor from replacing the PIN
- *     without knowing the original).
+ *     without knowing the original). Checking it counts as a PIN attempt
+ *     (lib/pin-attempts.ts).
  */
 export async function POST(req: NextRequest) {
-  const userId = await getSessionUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  let body: { newPin?: unknown; currentPin?: unknown };
-  try {
-    body = (await req.json()) as { newPin?: unknown; currentPin?: unknown };
-  } catch {
-    return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400 });
-  }
-
-  const newPinResult = validatePin(body.newPin);
-  if (!newPinResult.ok) {
-    return NextResponse.json({ ok: false, error: newPinResult.error }, { status: 400 });
-  }
-
-  const existing = await getCurrentHash(userId);
-  if (existing) {
-    const currentPin = String(body.currentPin ?? "").trim();
-    if (!currentPin) {
-      return NextResponse.json({ ok: false, error: "Current PIN required" }, { status: 400 });
-    }
-    const valid = await verifyPassword(currentPin, existing);
-    if (!valid) {
-      return NextResponse.json({ ok: false, error: "Current PIN is incorrect" }, { status: 401 });
-    }
-  }
-
-  const newHash = await hashPassword(newPinResult.pin);
-  await db
-    .update(users)
-    .set({ privateZonePinHash: newHash, privateZonePinSetAt: new Date() })
-    .where(eq(users.id, userId));
-
-  return NextResponse.json({ ok: true });
+  const closed = await getPrivateZoneBlock(userId);
+  if (closed) return privateZoneClosedResponse(closed);
+  const body: unknown = await req.json().catch(() => undefined);
+  const result = await handlePinSetup({ userId, body, origin: origin(req), deps });
+  return NextResponse.json(result.json, { status: result.status });
 }
 
 /**
@@ -82,38 +73,15 @@ export async function POST(req: NextRequest) {
  * Body shape: { currentPin: string }
  *
  * Requires the current PIN — disabling is destructive (private data becomes
- * unprotected) and should never happen from session hijack alone.
+ * unprotected) and should never happen from session hijack alone. Checking it
+ * counts as a PIN attempt.
  */
 export async function DELETE(req: NextRequest) {
-  const userId = await getSessionUserId();
+  const userId = await getPersonSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const existing = await getCurrentHash(userId);
-  if (!existing) {
-    return NextResponse.json({ ok: true, alreadyDisabled: true });
-  }
-
-  let body: { currentPin?: unknown };
-  try {
-    body = (await req.json()) as { currentPin?: unknown };
-  } catch {
-    return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400 });
-  }
-
-  const currentPin = String(body.currentPin ?? "").trim();
-  if (!currentPin) {
-    return NextResponse.json({ ok: false, error: "Current PIN required" }, { status: 400 });
-  }
-
-  const valid = await verifyPassword(currentPin, existing);
-  if (!valid) {
-    return NextResponse.json({ ok: false, error: "Current PIN is incorrect" }, { status: 401 });
-  }
-
-  await db
-    .update(users)
-    .set({ privateZonePinHash: null, privateZonePinSetAt: null })
-    .where(eq(users.id, userId));
-
-  return NextResponse.json({ ok: true });
+  const closed = await getPrivateZoneBlock(userId);
+  if (closed) return privateZoneClosedResponse(closed);
+  const body: unknown = await req.json().catch(() => undefined);
+  const result = await handlePinDisable({ userId, body, origin: origin(req), deps });
+  return NextResponse.json(result.json, { status: result.status });
 }
