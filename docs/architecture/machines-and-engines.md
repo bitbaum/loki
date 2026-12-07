@@ -1,0 +1,49 @@
+---
+created_date: 2026-12-07
+last_modified_date: 2026-12-07
+last_modified_summary: First version — the four things Loki keeps, and what each screen shows of them.
+---
+
+# Asks, projects, engines, machines
+
+**Status:** decided with G on 7 Dec 2026. Machines page v1 and the
+sessions-only Terminal sidebar ship in the same deploy as the Terminal
+redesign. Everything marked *later* is the same model with more rows.
+
+## The one sentence
+
+Someone **asks**, an **engine** thinks, on a **machine**, in a **project**.
+A **session** is one project × engine × machine, started by a person or a bot.
+
+## The four things, each kept in one place
+
+| Thing | What it is | Today | Later |
+|---|---|---|---|
+| Who asks | people and bots, always through a chat | you, clients, Loki bot, Cat bot (OrangeCat), Writer | every product's user bot |
+| Projects | what gets built | `user_projects` | — |
+| Engines | who thinks, on the person's own accounts | Claude, Codex, Gemini (Antigravity), Grok, Cursor — `runtime_snapshots.provider_inventory`, per machine | open-weight models on a rented GPU; a router that picks per job |
+| Machines | where it runs | Loki Cloud (the Hetzner box in Falkenstein, a sealed lane per session), a person's computers (Loki Desktop) | any server a person adds (the headless runner, `scripts/box-runner.ts`), rented GPUs, compute rented through OrangeCat |
+
+Freedom is the point of the shape: the person's own accounts, their machines
+or ours, any engine, open source, a copy anyone can run. Nothing in the model
+assumes Loki's cloud or a particular vendor.
+
+## What each screen shows
+
+- **Machines** (`/machines`): one card per machine — online or not, its
+  capacity, the engines signed in there with their quota and reset, the
+  sessions running there, and its cost. "+ Add a machine" gives the one-line
+  install. A sign-in that is ending is said here, once, not as a banner in
+  every session.
+- **Terminal**: sessions only, named by what they are about ("Demo site ·
+  Claude on Loki Cloud"). New session asks project (or none), engine, machine —
+  the machine pre-picked as the fastest online one with that engine signed in.
+  A machine's own terminal is "no project" in New session, or its card.
+- **Chat** (Loki, Cat bot, any product's bot): the same sessions, started by
+  asking. Which engine and machine ran a session is recorded on its run.
+
+## Words
+
+"Loki Cloud" (never "the box" or "cloud builder" on a person's screen),
+"this computer" / the machine's own name, "Loki Desktop" (not Fleet Runner),
+"engine" for an AI account, "session" for one running agent.
