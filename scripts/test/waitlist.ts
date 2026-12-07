@@ -436,7 +436,7 @@ async function main() {
     const signedUp = s(q.signedUp);
     assert.match(
       signedUp.sql,
-      /delete from "waitlist_entries" where exists \(select 1 from "users" where lower\("users"\."email"\) = "waitlist_entries"\."email"\)/,
+      /delete from "waitlist_entries" where exists \(select 1 from "users" where lower\(btrim\(normalize\("users"\."email", NFKC\)\)\) = lower\(btrim\(normalize\("waitlist_entries"\."email", NFKC\)\)\)\)/,
     );
     const unconfirmed = s(q.unconfirmed);
     assert.match(

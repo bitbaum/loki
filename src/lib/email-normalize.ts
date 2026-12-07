@@ -18,3 +18,8 @@ export function normalizeEmail(email: string | null | undefined): string {
 export function emailMatchesSql(column: AnyColumn | SQL, email: string): SQL {
   return sql`lower(btrim(normalize(${column}, NFKC))) = ${normalizeEmail(email)}`;
 }
+
+/** SQL: two stored address columns are the same address, by the same rule. */
+export function emailColumnsMatchSql(a: AnyColumn | SQL, b: AnyColumn | SQL): SQL {
+  return sql`lower(btrim(normalize(${a}, NFKC))) = lower(btrim(normalize(${b}, NFKC)))`;
+}

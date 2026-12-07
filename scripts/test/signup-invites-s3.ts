@@ -42,6 +42,21 @@ async function main() {
     assert.deepEqual(q.params, ["a@x.ch"]);
   });
 
+  await check("S2: no address lookup keeps a rule of its own (getUserByEmail, purge)", async () => {
+    const { readFileSync, readdirSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const users = readFileSync("src/db/queries/users.ts", "utf8");
+    assert.match(users, /getUserByEmail[\s\S]{0,120}emailMatchesSql\(users\.email, email\)/);
+    const walk = (dir: string): string[] =>
+      readdirSync(dir).flatMap((n) => {
+        const p = join(dir, n);
+        return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(n) ? [p] : [];
+      });
+    const plain = /lower\((?:b?trim\()?\$\{(?:users|authUsers|invitations)\.email\}/;
+    const offenders = walk("src").filter((p) => plain.test(readFileSync(p, "utf8")));
+    assert.deepEqual(offenders, [], "use emailMatchesSql / emailColumnsMatchSql");
+  });
+
   await check("S3a: only a sign-in link or a mailed code proves the inbox", () => {
     for (const p of ["/magic-link/verify", "/sign-in/email-otp", "/email-otp/verify-email"])
       assert.ok(plugin.isInboxProvenPath(p), p);
