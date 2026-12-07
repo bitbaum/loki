@@ -56,12 +56,17 @@ export function TerminalWideShell({
   );
   const [picked, setPicked] = useState<MonitorView>("browser");
   const canMirror = monitor.mirror && monitor.transport !== null;
+  // The browser runs on Loki Cloud: an account the cloud is closed to has
+  // nothing there but "Connecting…" (walk, 7 Dec 2026), so no browser pane.
+  const cloud = sidebar.status.cloud;
+  const browserHere = cloud === "online" || cloud === "offline";
+  const paneShown = open && (browserHere || canMirror);
   const view: MonitorView = picked === "terminal" && canMirror ? "terminal" : "browser";
   // The pane's switches sit at the right of the session's header, as icons
   // (Claude's own app: terminal, browser, files beside the title). Pressing
   // the one already shown closes the pane; pressing another shows it.
   const paneButton = (id: MonitorView, label: string, Icon: typeof Globe) => {
-    const on = open && view === id;
+    const on = paneShown && view === id;
     return (
       <button
         type="button"
@@ -81,19 +86,19 @@ export function TerminalWideShell({
   };
 
   return (
-    <div className={cn("ui-term-shell", !open && "ui-term-shell-no-monitor")} style={style}>
+    <div className={cn("ui-term-shell", !paneShown && "ui-term-shell-no-monitor")} style={style}>
       <TerminalSidebar {...sidebar} />
       <div className="ui-term-shell-main">
         <div className="ui-term-shell-header">
           <div className="min-w-0 flex-1">{session && <WideSessionHeader {...session} />}</div>
           <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Side pane">
             {canMirror && paneButton("terminal", "Terminal", SquareTerminal)}
-            {paneButton("browser", "Browser", Globe)}
+            {browserHere && paneButton("browser", "Browser", Globe)}
           </div>
         </div>
         {column}
       </div>
-      {open && (
+      {paneShown && (
         <aside
           className="ui-term-monitor"
           aria-label={view === "terminal" ? "Terminal" : "Browser"}
@@ -113,7 +118,7 @@ export function TerminalWideShell({
             </button>
           </div>
           <div className="ui-term-monitor-body">
-            {view === "terminal" && monitor.transport ? (
+            {view === "terminal" && monitor.transport && canMirror ? (
               <TerminalView transport={monitor.transport} fill font={monitor.font} compactChrome />
             ) : (
               <ScreenPane />
