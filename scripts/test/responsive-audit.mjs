@@ -205,6 +205,9 @@ const PUBLIC_PAGES = [
   "/waitlist",
   "/waitlist/confirm",
   "/waitlist/leave",
+  // Where an invite link's address bar lands; with no invite cookie it is the
+  // "open your link again" card (Skif DLE-24 S8).
+  "/invite",
   // All render 200 to a signed-out stranger and none were measured. The legal
   // three are the point: /license has already been missed once by a change
   // that touched everything around it — the MIT relicense fixed LICENSE,
