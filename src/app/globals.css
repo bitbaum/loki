@@ -3663,12 +3663,6 @@
   .ui-term-sidebar-head {
     @apply flex items-center gap-2 px-2 pb-1 text-xs font-medium text-text-tertiary;
   }
-  .ui-term-sidebar-toggle {
-    @apply w-full text-left hover:text-text-primary;
-  }
-  .ui-term-sidebar-status {
-    @apply ml-auto font-normal text-status-warning;
-  }
   .ui-term-sidebar-empty {
     @apply px-2 text-xs text-text-muted;
   }

@@ -29,6 +29,20 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.75",
+    tag: "fleet-runner-v0.8.75",
+    date: "2026-12-07T18:00:00Z",
+    highlights: [
+      "Fleet Runner is now called Loki Desktop.",
+      "A session you start shows up in Loki within seconds. Before, one started right after another could take minutes to appear.",
+      "Agents no longer inherit another Claude Code session's markers, so their conversations are saved and show in Loki's chat view.",
+      "Claude Code's own terminal opens on this computer from the Terminal page.",
+    ],
+    breaking: [],
+    notes:
+      "Release 0.8.71 was the last one any machine received: releases were cut by a job that stopped running on 15 November. This one carries everything since.",
+  },
+  {
     version: "0.8.73",
     tag: "fleet-runner-v0.8.73",
     date: "2026-12-05T20:00:00Z",
