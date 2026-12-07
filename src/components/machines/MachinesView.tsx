@@ -87,9 +87,12 @@ function MachineCardView({ m }: { m: MachineCard }) {
           <dl className="ui-machine-facts">
             <dt>Capacity</dt>
             <dd>{m.capacity ?? "Not reported yet: update Loki Desktop to see it"}</dd>
-            <dt>Seen</dt>
+            {/* Online is the live connection; the rest is the machine's last
+                full report, every 5 minutes. "Online · seen 20 min ago" read
+                as a contradiction (G, 7 Dec 2026). */}
+            <dt>{m.online ? "Connected" : "Last seen"}</dt>
             <dd>
-              {ago(m.lastSeen)}
+              {m.online ? "now" : ago(m.lastSeen)}
               {m.version ? ` · Loki Desktop ${m.version}` : ""}
             </dd>
             <dt>Running</dt>
@@ -100,7 +103,10 @@ function MachineCardView({ m }: { m: MachineCard }) {
             </dd>
           </dl>
           {m.engines.length > 0 && (
-            <ul className="ui-machine-engines" aria-label="Engines">
+            <h3 className="ui-machine-engines-title">AI tools signed in here</h3>
+          )}
+          {m.engines.length > 0 && (
+            <ul className="ui-machine-engines" aria-label="AI tools signed in here">
               {m.engines.map((e) => (
                 <li key={e.id} className="ui-machine-engine">
                   <span className="ui-machine-engine-name">{e.label}</span>

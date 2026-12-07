@@ -3759,6 +3759,9 @@
   .ui-machine-facts > dd {
     @apply min-w-0 text-text-primary;
   }
+  .ui-machine-engines-title {
+    @apply -mb-1 text-xs font-medium text-text-tertiary;
+  }
   .ui-machine-engines {
     @apply flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle;
   }
