@@ -213,6 +213,12 @@ export function WebsiteChangeBrief({ signedIn }: { signedIn: boolean }) {
 
   return (
     <div className="space-y-4">
+      {/* One title and one paragraph, for the way they chose: a newcomer has
+          no site for Loki to read. */}
+      <div className="pb-2">
+        <h1 className="ui-public-page-title">{copy.title}</h1>
+        <p className="ui-public-body-lg mt-4">{copy.intro}</p>
+      </div>
       <Segmented
         label="What to do with the website"
         options={WEBSITE_MODE_IDS.map((id) => ({ id, label: WEBSITE_MODES[id].label }))}
