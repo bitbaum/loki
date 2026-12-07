@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, MonitorSmartphone } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { AGENT_SWITCH_COPY } from "@/config/terminal-copy";
 import { deriveExecutorHonestyLabel } from "@/lib/executor-honesty";
@@ -17,6 +17,7 @@ import {
   TERMINAL_RAIL_QUERY,
   TERMINAL_RAIL_STORAGE_KEY,
   TERMINAL_SOURCES,
+  sourceOfMachine,
   type TerminalSource,
 } from "@/config/terminal-modes";
 import { TerminalView } from "./TerminalView";
@@ -26,7 +27,7 @@ import { SessionComposer } from "./SessionComposer";
 import { TerminalIdleSession } from "./TerminalIdleSession";
 import { idleProjectFor } from "@/lib/terminal-project-selection";
 import { TerminalNewSessionSheet } from "./TerminalNewSessionSheet";
-import { sessionLaunchProps } from "./session-launch";
+import { launchWhere, sessionLaunchProps } from "./session-launch";
 import { TerminalSessionNotice } from "./TerminalSessionNotice";
 import { useSessionStatuses } from "./use-session-statuses";
 import { ShellWorkspace } from "./ShellWorkspace";
@@ -37,8 +38,8 @@ import { TerminalMoreSheet } from "./TerminalMoreSheet";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
-import { buildStripTabs, agentName, type TabSession } from "./terminal-strip-tabs";
-import { sessionOfTab, useSessionIndex } from "./use-session-index";
+import { agentName } from "./terminal-strip-tabs";
+import { useSessionIndex, useSessionStrip } from "./use-session-index";
 import { TerminalSessionList } from "./TerminalSessionList";
 import { SESSION_STATUS_WORDS } from "@/lib/terminal-session-status";
 import { TerminalAgentTabs } from "./TerminalAgentTabs";
@@ -57,19 +58,17 @@ import { isHomeTab } from "@/lib/home-terminal";
 import { useHomeFront } from "./use-home-terminal";
 import { HomeTerminalBar, HomeTerminalOpening } from "./HomeTerminalBar";
 import { ClaudeChatView } from "./ClaudeChatView";
-import { TerminalOfflineActions } from "./TerminalOfflineActions";
-import { cloudBuilderState } from "@/lib/builder-way-forward";
 import type { BuilderPresenceSnapshot } from "@/hooks/use-builder-presence";
 import { TerminalPaneActions } from "./TerminalPaneActions";
-import { EmptyState } from "@/components/ui/empty-state";
 import { projectTitle } from "@/lib/project-display";
 import { useScreenSuggestions } from "./use-screen-suggestions";
 import { TerminalActions } from "./TerminalActions";
 import { useTerminalSource } from "./use-terminal-source";
 import { useSessionAgent } from "./use-session-agent";
 import { BrowserBeside, BrowserSessionBox, sessionLayout } from "./session-layout";
+import { TerminalWideShell, machineStatuses } from "./TerminalWideShell";
+import { TerminalEmpty } from "./TerminalEmpty";
 import { ScreenPane } from "@/components/screen/ScreenPane";
-import { TerminalNothingOpen } from "./TerminalNothingOpen";
 import { useTerminalTabActions } from "./use-terminal-tab-actions";
 
 /** Per-source copy. Cloud and machine differ only in wording, so the strings
@@ -170,40 +169,44 @@ function explainChipHidden(hasSession: boolean, view: string, boxCovered: boolea
   return hasSession && view === "terminal" && boxCovered;
 }
 
-/**
- * The line under an empty terminal. The machine source's offline copy names
- * "here" — the device reading the page — which from a second computer is the
- * wrong computer. An account with the cloud builder is told the way that
- * works from anywhere instead.
- */
-function emptyStateHint(input: {
-  offline: boolean;
-  source: TerminalSource;
-  presence: BuilderPresenceSnapshot;
-  tabHint: string | null;
-}): string {
-  const copy = COPY[input.source === "machine" ? "machine" : "cloud"];
-  if (!input.offline) return input.tabHint ?? copy.emptyHint;
-  if (input.source !== "machine") {
-    // Whose builder is off: this account's own, or none it can see at all.
-    if (input.presence.cloudScope === "private")
-      return EXECUTOR_COPY.terminal.cloudPrivateOfflineHint;
-    if (input.presence.cloudScope === "none") return EXECUTOR_COPY.terminal.cloudNotYoursHint;
-    return copy.offlineHint;
-  }
-  const cloud = cloudBuilderState(
-    input.presence.cloudBuilderAllowed,
-    input.presence.builderPresence,
+/** The server shell: its own PTYs, tabs and splits, in the same chrome. */
+function ShellPage({
+  bar,
+  header,
+  sheet,
+  style,
+}: {
+  bar: React.ReactNode;
+  header: React.ReactNode;
+  sheet: React.ReactNode;
+  style: React.CSSProperties | undefined;
+}) {
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-2" style={style}>
+      {bar}
+      <div className="md:hidden">{header}</div>
+      <div className="min-h-0 flex-1">
+        <ShellWorkspace />
+      </div>
+      {sheet}
+    </div>
   );
-  if (cloud === "online") return EXECUTOR_COPY.terminal.thisComputerOfflineCloudHint;
-  if (cloud === "offline") return EXECUTOR_COPY.terminal.thisComputerOfflineCloudDownHint;
-  return copy.offlineHint;
 }
 
 // Module-level so their identity is stable across renders — useLocalStorageState
 // keeps them in effect dependency arrays.
 const serializeRail = (open: boolean) => (open ? "1" : "0");
 const deserializeRail = (raw: string) => raw !== "0";
+
+/** Whether the rail is open, remembered where the page says. */
+function useRailOpen(rail: { storageKey: string; defaultOpen: boolean } | undefined) {
+  return useLocalStorageState<boolean>(
+    rail?.storageKey ?? TERMINAL_RAIL_STORAGE_KEY,
+    rail?.defaultOpen ?? true,
+    serializeRail,
+    deserializeRail,
+  );
+}
 
 /**
  * The terminal — one shell, three substrates.
@@ -327,6 +330,7 @@ export function TerminalSurface({
     context,
     resolvedInitialTab,
     fleetProject,
+    tabsBySource,
   } = useTerminalSource({ local, initialSource, initialTab });
   const copy = COPY[source === "machine" ? "machine" : "cloud"];
 
@@ -419,16 +423,14 @@ export function TerminalSurface({
   const [newSessionOpen, setNewSessionOpen] = useState(false);
   // The rail beside the session (lg+). Closing it hands its columns to the
   // terminal; the choice is remembered, like the source.
-  const [railOpen, setRailOpen] = useLocalStorageState<boolean>(
-    rail?.storageKey ?? TERMINAL_RAIL_STORAGE_KEY,
-    rail?.defaultOpen ?? true,
-    serializeRail,
-    deserializeRail,
-  );
+  const [railOpen, setRailOpen] = useRailOpen(rail);
   // Whether the rail can sit beside the session at this width at all. Below
   // it the rail is a sheet, and the toggle opens that instead.
   const railFits = useMediaQuery(TERMINAL_RAIL_QUERY);
-  const explainer = useTerminalExplain(initialExplain, railFits, () => setRailOpen(true));
+  // Wide, the page is sessions | session | Monitor (TerminalWideShell): no
+  // pill row, no tab strip, no side panel with a box of its own.
+  const wide = railFits && !quiet;
+  const explainer = useTerminalExplain(initialExplain, railFits && quiet, () => setRailOpen(true));
   const [liveState, setLiveState] = useState<TerminalLiveState>("connecting");
   // A press on the read-only screen means "let me write": the session box
   // takes the cursor. (Where keystrokes go live, the screen takes them itself.)
@@ -458,7 +460,8 @@ export function TerminalSurface({
   const [noTranscript, setNoTranscript] = useState<ReadonlySet<string>>(() => new Set());
   const transcriptMissing = activeTab !== null && noTranscript.has(activeTab);
   const chatAvailable = termView.chatAvailable && !transcriptMissing && !rawTab;
-  const layout = sessionLayout(termView, transcriptMissing || rawTab, chatAvailable, railFits);
+  const terminalOnly = transcriptMissing || rawTab;
+  const layout = sessionLayout(termView, terminalOnly, chatAvailable, railFits, wide);
   // `pane` is what the main column draws; `view` is what the switch says.
   const { view, bodyView: pane, browserBeside, switchViews, canSwitchView } = layout;
   // A shell has no project: no Loki rail, no fleet context, no screen read by a model.
@@ -481,26 +484,26 @@ export function TerminalSurface({
   // The one session index: titles and model on the tabs, the session list,
   // and the model chip all read the same rows.
   const index = useSessionIndex();
-  const tabSessions = useMemo(() => {
-    const out: Record<string, TabSession> = {};
-    for (const s of index.sessions) {
-      if (s.tab && s.machine === source) {
-        out[s.tab.toLowerCase()] = { title: s.title, model: s.model, state: s.state };
-      }
-    }
-    return out;
-  }, [index.sessions, source]);
-  const activeSession = sessionOfTab(index.sessions, activeTab, source);
-  const stripTabs = useMemo(
-    () =>
-      buildStripTabs(tabs, context, activeTab, ta.aliases, ta.layout, news.statuses, tabSessions),
-    [tabs, activeTab, context, ta.aliases, ta.layout, news.statuses, tabSessions],
-  );
+  const { activeSession, stripTabs } = useSessionStrip({
+    sessions: index.sessions,
+    source,
+    tabs,
+    context,
+    activeTab,
+    aliases: ta.aliases,
+    layout: ta.layout,
+    statuses: news.statuses,
+  });
 
   // Where the sessions run, in the words the session sheet uses ("Cloud",
   // "Your computer") — never "Cloud builder" on a person's screen.
   const sourceLabel = TERMINAL_SOURCES.find((s) => s.id === source)?.label ?? "Cloud";
 
+  // A session on either machine: switch to its machine, then to its tab.
+  const openSessionAt = (where: TerminalSource | null, tab: string | null) => {
+    if (where && where !== source && sources.includes(where)) setSource(where);
+    if (tab) setUserSelection(tab);
+  };
   // Constant across substrates: scope on top, then the tab strip, then the
   // controls that act on the selected tab.
   const scope = {
@@ -512,12 +515,7 @@ export function TerminalSurface({
       <>
         <TerminalSessionList
           sessions={index.sessions}
-          onOpen={(s) => {
-            if (s.machine !== source && sources.includes(s.machine as TerminalSource)) {
-              setSource(s.machine as TerminalSource);
-            }
-            if (s.tab) setUserSelection(s.tab);
-          }}
+          onOpen={(s) => openSessionAt(sourceOfMachine(s.machine), s.tab)}
           onChanged={index.refresh}
         />
         {toolbarExtra}
@@ -546,6 +544,7 @@ export function TerminalSurface({
     openTabs: tabs,
     currentTab: activeTab,
     select: setUserSelection,
+    where: launchWhere(sources, source, setSource, presence),
   });
   const canLaunch = launchable(launchProps, !gatedMessage && !offline);
   const explainInMore = explainChipHidden(!!(projectKey && activeTab), pane, keysOpen || immersive);
@@ -592,7 +591,7 @@ export function TerminalSurface({
   // Pane controls, in the terminal's own status row (desktop). Where the rail
   // cannot sit beside the session (md–lg) the same button opens it as a sheet,
   // so the panel is one click away at every width instead of only on lg+.
-  const railShown = Boolean(projectKey) && railOpen && railFits && !immersive;
+  const railShown = Boolean(projectKey) && railOpen && railFits && !immersive && !wide;
   const toggleRail = () => {
     if (railFits) setRailOpen((open) => !open);
     else explainer.setSheetOpen(true);
@@ -653,16 +652,7 @@ export function TerminalSurface({
   // Its own PTYs, its own tabs and splits — but rendered with the same chrome,
   // so the only thing that changes is what is inside the panes.
   if (source === "shell") {
-    return (
-      <div className="flex h-full min-h-0 flex-col gap-2" style={rootStyle}>
-        {sourceBar}
-        <div className="md:hidden">{mobileHeader}</div>
-        <div className="min-h-0 flex-1">
-          <ShellWorkspace />
-        </div>
-        {sheet}
-      </div>
-    );
+    return <ShellPage bar={sourceBar} header={mobileHeader} sheet={sheet} style={rootStyle} />;
   }
 
   // ── Agent sessions ──────────────────────────────────────────────────────
@@ -706,41 +696,22 @@ export function TerminalSurface({
       );
     }
     if (tabs.length === 0) {
-      // Three honest states, in priority order: gated (this account may not use
-      // this builder) → offline (allowed, nothing connected) → online-but-idle
-      // (allowed and connected, just nothing running → offer the next step).
-      // A deep link ?tab=X with nothing open lists X first among the Resume
-      // rows (emptyStateProject), so it needs no sentence of its own.
-      const hint = gatedMessage ?? emptyStateHint({ offline, source, presence, tabHint: null });
-      // `initialTab` is the ATTACHED tab, which is null on exactly this
-      // screen — nothing is running, that is why the empty state renders. Fall
-      // back to the workspace project so these two buttons keep the scope the
-      // Profile/Chat/Control/Terminal strip is showing directly above them.
-      const emptyStateProject = initialTab ?? fleetProject;
-      if (!gatedMessage && !offline) {
-        return (
-          <TerminalNothingOpen
-            source={source}
-            sources={sources}
-            onSourceChange={setSource}
-            resume={resume}
-            activeProject={emptyStateProject}
-            onAllProjects={launchProps && !quiet ? () => setNewSessionOpen(true) : undefined}
-            quiet={quiet}
-            plainShell={plainShell}
-            browser={termView.browserAvailable ? termView : null}
-          />
-        );
-      }
       return (
-        // Gated or offline: the one sentence that says why, and the way on.
-        <EmptyState
-          icon={MonitorSmartphone}
-          title={hint}
-          size="lg"
-          action={
-            <TerminalOfflineActions source={source} presence={presence} onSwitch={setSource} />
-          }
+        <TerminalEmpty
+          gatedMessage={gatedMessage}
+          offline={offline}
+          presence={presence}
+          scope={{ source, sources, onSourceChange: setSource }}
+          nothingOpen={{
+            resume,
+            // `initialTab` is the ATTACHED tab, null on exactly this screen:
+            // the workspace project keeps the scope shown above.
+            activeProject: initialTab ?? fleetProject,
+            onAllProjects: launchProps && !quiet ? () => setNewSessionOpen(true) : undefined,
+            quiet,
+            plainShell,
+            browser: termView.browserAvailable ? termView : null,
+          }}
         />
       );
     }
@@ -811,31 +782,33 @@ export function TerminalSurface({
     draft: sessionDraft,
     focusRequest,
   };
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-2" style={rootStyle}>
+  const sessionBar =
+    activeTab && !rawTab ? (
+      <TerminalSessionBar
+        agents={agents}
+        activeAgentId={activeAgentId}
+        onSwitchAgent={(id) => void ta.switchAgent(id)}
+        switchingAgent={ta.switchingAgent}
+        agentSwitchDisabledReason={agentSwitchDisabledReason}
+        view={view}
+        onViewChange={canSwitchView ? termView.setView : undefined}
+        viewOptions={switchViews}
+        agentSwitch={!quiet}
+        model={activeSession?.model ?? null}
+      />
+    ) : undefined;
+  const column = (
+    <div className="flex h-full min-h-0 flex-col gap-2" style={wide ? undefined : rootStyle}>
       {/* ONE line: where it runs, who is signed in, and — for the session you
           are in — its view and its agent. The workbench keeps the session's
           switches only (which builder runs a project is a stored decision). */}
-      <Toolbar
-        onPhone={!activeTab && !quiet}
-        {...(quiet ? { ...scope, sources: [], honesty: null, extra: undefined } : scope)}
-        session={
-          activeTab && !rawTab ? (
-            <TerminalSessionBar
-              agents={agents}
-              activeAgentId={activeAgentId}
-              onSwitchAgent={(id) => void ta.switchAgent(id)}
-              switchingAgent={ta.switchingAgent}
-              agentSwitchDisabledReason={agentSwitchDisabledReason}
-              view={view}
-              onViewChange={canSwitchView ? termView.setView : undefined}
-              viewOptions={switchViews}
-              agentSwitch={!quiet}
-              model={activeSession?.model ?? null}
-            />
-          ) : undefined
-        }
-      />
+      {!wide && (
+        <Toolbar
+          onPhone={!activeTab && !quiet}
+          {...(quiet ? { ...scope, sources: [], honesty: null, extra: undefined } : scope)}
+          session={sessionBar}
+        />
+      )}
       {/* With nothing open the app's own top bar names the page, and the
           list below is the way in: a second header saying "Cloud runner ·
           4 sessions" over it was a second title (owner, 2026-10-21). */}
@@ -843,7 +816,7 @@ export function TerminalSurface({
       {toolbarExtra && activeTab && !rawTab && <ProviderBanner agentId={activeAgentId} />}
       {/* No sessions, no strip: the empty state below is the way in, and a
           bar holding only "+" was a second, emptier way to the same form. */}
-      {!quiet && !isHome && !homePending && (stripTabs.length > 0 || ta.launchOpen) && (
+      {!wide && !quiet && !isHome && !homePending && (stripTabs.length > 0 || ta.launchOpen) && (
         <TerminalAgentTabs
           tabs={stripTabs}
           activeTab={activeTab}
@@ -868,7 +841,7 @@ export function TerminalSurface({
         <div className="ui-term-split-pty">{body()}</div>
         {/* Expanded means the session gets the whole screen — the rail is
             one click away again on the way out. */}
-        {browserBeside ? (
+        {wide ? null : browserBeside ? (
           <BrowserBeside />
         ) : (
           railShown && (
@@ -929,5 +902,30 @@ export function TerminalSurface({
         </TerminalLokiSheet>
       )}
     </div>
+  );
+  return !wide ? (
+    column
+  ) : (
+    <TerminalWideShell
+      style={rootStyle}
+      sidebar={{
+        sessions: index.sessions,
+        tabsBySource,
+        sources,
+        source,
+        activeTab,
+        status: machineStatuses(presence),
+        onOpen: openSessionAt,
+        onNew: launchProps ? () => setNewSessionOpen(true) : null,
+        onResumed: index.refresh,
+      }}
+      session={
+        activeTab
+          ? { title: isHome ? "Home terminal" : headerTitle, state: headerState, bar: sessionBar }
+          : null
+      }
+      column={column}
+      monitor={{ transport, mirror: Boolean(activeTab) && pane === "chat", font }}
+    />
   );
 }

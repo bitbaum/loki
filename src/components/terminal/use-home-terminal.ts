@@ -16,6 +16,8 @@ export type HomeTerminalState =
 
 const POLL_MS = 1200;
 const GIVE_UP_MS = 30_000;
+/** After the builder said "open", how long the tab may take to be listed. */
+const HOME_TAB_WAIT_MS = 15_000;
 
 /**
  * Ask a machine's builder for its home terminal (lib/home-terminal) and say
@@ -122,11 +124,30 @@ export function useHomeFront(
 ) {
   const home = useHomeTerminal(channel, wanted);
   const homeOpen = tabs.some((t) => isHomeTab(t));
+  // "Open" said, and the tab never came: a Fleet Runner older than the home
+  // terminal (0.8.71 on the owner's laptop, 7 Dec 2026) answers ok and opens
+  // nothing under that name. The page waited on "Opening the terminal…" for
+  // good, with the computer's own sessions hidden behind it.
+  const [missing, setMissing] = useState<ReadonlySet<BuilderChannel>>(() => new Set());
+  const neverCame = missing.has(channel) && !homeOpen;
+  useEffect(() => {
+    if (!wanted || home.state !== "open" || homeOpen || missing.has(channel)) return;
+    const timer = setTimeout(
+      () => setMissing((all) => new Set(all).add(channel)),
+      HOME_TAB_WAIT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [wanted, home.state, homeOpen, missing, channel]);
   const homeTab = wanted && homeOpen ? HOME_TAB : null;
+  // Sessions already open on this computer are never hidden behind a home
+  // terminal that did not come: they are shown instead.
+  const giveWay = tabs.length > 0 && (neverCame || home.state === "failed");
   const homePending =
     wanted &&
     !userSelection &&
     !homeOpen &&
+    !giveWay &&
+    !neverCame &&
     (home.state === "opening" || home.state === "open" || home.state === "failed");
   return { home, homeTab, homePending };
 }

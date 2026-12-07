@@ -1,5 +1,7 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+
 import { useEffect, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { MobileNav } from "./MobileNav";
@@ -50,6 +52,12 @@ export function AppShell({
   initialSidebarCollapsed?: boolean;
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
+  // The Terminal has a sidebar of its own (every session, TerminalSidebar):
+  // there the app's menu is its icon rail, so two sidebars never sit side by
+  // side (G, 7 Dec 2026). Opening it there is for this visit only; the
+  // remembered choice is the one for every other page.
+  const onWorkspace = usePathname()?.startsWith("/terminal") ?? false;
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const paletteApi = useCommandPaletteState();
   useCommandPaletteHotkey(paletteApi);
 
@@ -89,8 +97,12 @@ export function AppShell({
         </a>
         <div className="app-shell-frame flex min-h-screen bg-surface-page text-text-primary">
           <Sidebar
-            collapsed={sidebarCollapsed}
-            onToggleCollapsed={() => setSidebarCollapsed((current) => !current)}
+            collapsed={onWorkspace ? !workspaceMenuOpen : sidebarCollapsed}
+            onToggleCollapsed={() =>
+              onWorkspace
+                ? setWorkspaceMenuOpen((open) => !open)
+                : setSidebarCollapsed((current) => !current)
+            }
           />
           <div className="app-main-column">
             <AppTopBar feedbackWidget={feedbackWidget} />

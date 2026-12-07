@@ -3564,6 +3564,13 @@
   .ui-term-page {
     @apply py-2 md:py-3;
   }
+  /* Three columns (sessions | session | Monitor) want the whole window, as a
+     coding agent's app does: no reading-width cap on a wide screen. */
+  @media (min-width: 64rem) {
+    .ui-term-page {
+      width: 100%;
+    }
+  }
   .ui-term-toolbar {
     @apply flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-1.5;
   }
@@ -3627,6 +3634,74 @@
      page, so a fixed reading width; the conversation keeps the rest. */
   .ui-term-split-browser {
     @apply hidden min-h-0 w-96 shrink-0 lg:flex xl:w-[26rem];
+  }
+
+  /* The Terminal on a wide screen (TerminalWideShell): sessions | the
+     session | the Monitor — the layout of a coding agent's own app. */
+  .ui-term-shell {
+    @apply grid h-full min-h-0 gap-3;
+    grid-template-columns: 15rem minmax(0, 1fr) minmax(22rem, 28rem);
+  }
+  .ui-term-shell-no-monitor {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+  .ui-term-shell-main {
+    @apply flex min-h-0 min-w-0 flex-col gap-2;
+  }
+  .ui-term-shell-header {
+    @apply flex min-h-9 items-center gap-2;
+  }
+  .ui-term-sidebar {
+    @apply flex min-h-0 flex-col gap-4 overflow-y-auto border-r border-border-subtle pr-3;
+  }
+  .ui-term-sidebar-new {
+    @apply inline-flex h-9 items-center gap-2 rounded-lg border border-border-subtle px-3 text-sm font-medium text-text-primary transition-colors hover:bg-surface-overlay;
+  }
+  .ui-term-sidebar-group {
+    @apply flex flex-col gap-0.5;
+  }
+  .ui-term-sidebar-head {
+    @apply flex items-center gap-2 px-2 pb-1 text-xs font-medium text-text-tertiary;
+  }
+  .ui-term-sidebar-toggle {
+    @apply w-full text-left hover:text-text-primary;
+  }
+  .ui-term-sidebar-status {
+    @apply ml-auto font-normal text-status-warning;
+  }
+  .ui-term-sidebar-empty {
+    @apply px-2 text-xs text-text-muted;
+  }
+  .ui-term-sidebar-row {
+    @apply flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-overlay disabled:opacity-60;
+  }
+  .ui-term-sidebar-row-active {
+    @apply bg-surface-raised;
+  }
+  /* Dots and icons share one 1rem column, so titles line up. */
+  .ui-term-sidebar-mark {
+    @apply inline-flex h-4 w-4 shrink-0 items-center justify-center;
+  }
+  .ui-term-sidebar-title {
+    @apply block truncate text-sm text-text-primary;
+  }
+  .ui-term-sidebar-meta {
+    @apply block truncate text-xs text-text-tertiary;
+  }
+  .ui-term-monitor {
+    @apply flex min-h-0 flex-col gap-2 border-l border-border-subtle pl-3;
+  }
+  .ui-term-monitor-head {
+    @apply flex min-h-9 items-center gap-2;
+  }
+  .ui-term-monitor-title {
+    @apply mr-auto text-sm font-medium text-text-primary;
+  }
+  .ui-term-monitor-toggle {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
+  }
+  .ui-term-monitor-body {
+    @apply flex min-h-0 flex-1;
   }
 
   /* The Screen (components/screen/ScreenPane): browser chrome on top, the page
