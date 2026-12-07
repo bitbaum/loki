@@ -107,7 +107,7 @@ async function main() {
     for (const part of [
       /"token_hash" = \$\d/,
       /lower\(btrim\(normalize\("invitations"\."email", NFKC\)\)\) = \$\d/,
-      /"used_at" is null or \("invitations"\."used_by" is null and "invitations"\."used_at" < \$\d\)/,
+      /"used_at" is null or \("invitations"\."used_by" is null and "invitations"\."used_at" < \$\d and not exists \(select 1 from "users" where lower\(btrim\(normalize\("users"\."email", NFKC\)\)\) = lower\(btrim\(normalize\("invitations"\."email", NFKC\)\)\)\)\)/,
       /"revoked_at" is null/,
       /"expires_at" > \$\d/,
       /returning "id"/,

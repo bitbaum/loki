@@ -14,7 +14,7 @@ import {
   findInviteByToken,
   hashInviteToken,
   inviteState,
-  markInviteUsedBy,
+  attachInviteInTx,
   newInviteToken,
   normalizeInviteEmail,
   type InviteState,
@@ -139,7 +139,7 @@ export async function acceptInvitation(
         .insert(users)
         .values({ name, email, passwordHash, emailVerified: new Date() })
         .returning({ id: users.id });
-      await markInviteUsedBy(taken.id, user.id, tx);
+      await attachInviteInTx(taken.id, user.id, tx);
       return user.id;
     });
   } catch (error) {

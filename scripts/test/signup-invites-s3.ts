@@ -147,6 +147,30 @@ async function main() {
     assert.deepEqual(updates[1].values, { usedAt: null });
   });
 
+  await check("N-S3c: Auth.js never drops a failed invite attach silently", async () => {
+    const state = fakeDbState();
+    installFakeDb(db, state);
+    let tries = 0;
+    const failing = async () => {
+      tries += 1;
+      throw new Error("connection reset");
+    };
+    assert.equal(await authjs.attachOrLog("inv-1", "user-1", failing), false);
+    assert.equal(tries, 2, "one retry");
+    const logged = state.calls.find((c) => c.op === "insert" && c.table === "debug_logs");
+    assert.ok(logged, "a warning lands in debug_logs");
+    assert.equal((logged!.values as { source: string }).source, "auth.invite-attach");
+    const ok = fakeDbState();
+    installFakeDb(db, ok);
+    assert.equal(await authjs.attachOrLog("inv-1", "user-1", async () => true), true);
+    assert.ok(!ok.calls.some((c) => c.op === "insert"), "nothing logged when attached");
+    const src = (await import("node:fs")).readFileSync(
+      "src/lib/auth/authjs-signup-gate.ts",
+      "utf8",
+    );
+    assert.doesNotMatch(src, /markInviteUsedBy\([^)]*\)\.catch\(\(\) => \{\}\)/, "no swallow");
+  });
+
   console.log(`\nsignup-invites-s3: ${passed} passed`);
 }
 

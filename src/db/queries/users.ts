@@ -8,7 +8,7 @@ import { eq, count, desc, sql } from "drizzle-orm";
 import type { Plan, PlanStatus } from "@/db/schema/users";
 import { USER_PURGE_ORDER } from "@/db/queries/user-purge-tables";
 import { SignupsPausedError, signupsOpen } from "@/lib/auth/signup-gate";
-import { admitNewAccount, looksLikeInviteToken, markInviteUsedBy } from "@/lib/auth/signup-invites";
+import { admitNewAccount, looksLikeInviteToken, attachInviteInTx } from "@/lib/auth/signup-invites";
 import { emailMatchesSql, normalizeEmail } from "@/lib/email-normalize";
 
 export async function getUserById(id: string) {
@@ -51,7 +51,7 @@ export async function createUser(data: {
         // onboardedAt set server-side by POST /api/onboarding when username is valid
       })
       .returning({ id: users.id });
-    if (admission.via === "invite") await markInviteUsedBy(admission.inviteId, user.id, tx);
+    if (admission.via === "invite") await attachInviteInTx(admission.inviteId, user.id, tx);
     return user;
   });
 }

@@ -28,10 +28,10 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, not, or, sql } from "drizzle-orm";
 import type { db as Db } from "@/db";
-import { invitations } from "@/db/schema";
+import { invitations, users } from "@/db/schema";
 import { SIGNUP_INVITE_TTL_HOURS } from "@/config/invites";
 import { SignupsPausedError, signupsOpen } from "./signup-gate";
-import { emailMatchesSql, normalizeEmail } from "@/lib/email-normalize";
+import { emailColumnsMatchSql, emailMatchesSql, normalizeEmail } from "@/lib/email-normalize";
 
 /** How long an invite works. */
 export { SIGNUP_INVITE_TTL_HOURS };
@@ -182,6 +182,11 @@ export async function consumeInvite(
  * OrangeCat's insert). So a taken invite that nobody was attached to by then
  * was burned by a failure, and is good again. Paths that can, give it back at
  * once (releaseInvite).
+ *
+ * Unless an account with the invite's address exists (Skif DLE-24 N-S3c): then
+ * the create DID finish and only the attach failed (Auth.js attaches after the
+ * adapter's own insert, outside any shared transaction). Reopening it would
+ * let one invite make a second account; it stays taken.
  */
 function notTaken(now: Date) {
   return or(
@@ -189,6 +194,7 @@ function notTaken(now: Date) {
     and(
       isNull(invitations.usedBy),
       lt(invitations.usedAt, new Date(now.getTime() - INVITE_CLAIM_WINDOW_MS)),
+      sql`not exists (select 1 from ${users} where ${emailColumnsMatchSql(users.email, invitations.email)})`,
     ),
   )!;
 }
@@ -365,12 +371,28 @@ export function consumeInviteStatement(
     .returning({ id: invitations.id });
 }
 
-/** Record who an invite made, once the account's id exists. */
-export async function markInviteUsedBy(inviteId: string, userId: string, run?: Runner) {
-  await (run ?? (await database()))
+/** Record who an invite made, once the account's id exists. True = attached. */
+export async function markInviteUsedBy(
+  inviteId: string,
+  userId: string,
+  run?: Runner,
+): Promise<boolean> {
+  const rows = await (run ?? (await database()))
     .update(invitations)
     .set({ usedBy: userId })
-    .where(and(eq(invitations.id, inviteId), isNull(invitations.usedBy)));
+    .where(and(eq(invitations.id, inviteId), isNull(invitations.usedBy)))
+    .returning({ id: invitations.id });
+  return rows.length > 0;
+}
+
+/**
+ * markInviteUsedBy inside the transaction that made the account: throws when
+ * nothing was attached, so the account is rolled back with it and an invite
+ * can never have made an account it does not record (Skif DLE-24 N-S3c).
+ */
+export async function attachInviteInTx(inviteId: string, userId: string, tx: Runner) {
+  if (!(await markInviteUsedBy(inviteId, userId, tx)))
+    throw new Error("invite could not be attached to the new account");
 }
 
 /**

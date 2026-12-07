@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { accounts, users } from "@/db/schema";
 import { isValidUuid } from "@/lib/utils";
 import { signupsOpen } from "./signup-gate";
-import { admitNewAccount, inviteTokenFromCookieHeader, markInviteUsedBy } from "./signup-invites";
+import { admitNewAccount, inviteTokenFromCookieHeader, attachInviteInTx } from "./signup-invites";
 
 async function inviteTokenFromRequest(): Promise<string | null> {
   try {
@@ -81,7 +81,7 @@ export const orangecatUserStore: OrangecatUserStore<AdapterUser> = {
           orangecatActorId: isValidUuid(orangecatSub) ? orangecatSub : null,
         })
         .returning();
-      if (admission.via === "invite") await markInviteUsedBy(admission.inviteId, inserted.id, tx);
+      if (admission.via === "invite") await attachInviteInTx(admission.inviteId, inserted.id, tx);
       return inserted;
     });
     const created = toAdapterUser(row);

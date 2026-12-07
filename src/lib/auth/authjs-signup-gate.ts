@@ -46,6 +46,42 @@ async function inviteTokenFromRequest(): Promise<string | null> {
   }
 }
 
+/**
+ * Attach the invite to the account the adapter just made. The adapter's insert
+ * is its own write, so this cannot share its transaction: one retry, then a
+ * logged warning, never a silent drop (Skif DLE-24 N-S3c). An unattached
+ * invite still never reopens, because its address now has an account
+ * (signup-invites.ts notTaken).
+ */
+export async function attachOrLog(
+  inviteId: string,
+  userId: string,
+  attach: (inviteId: string, userId: string) => Promise<boolean> = markInviteUsedBy,
+): Promise<boolean> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      if (await attach(inviteId, userId)) return true;
+      lastError = null; // matched nothing: someone else holds it; no retry helps
+      break;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  const { logDebug } = await import("@/db/queries/debug-logs");
+  await logDebug({
+    source: "auth.invite-attach",
+    level: "warn",
+    message: "invite not attached to the account it made",
+    meta: {
+      inviteId,
+      userId,
+      error: lastError instanceof Error ? lastError.message.slice(0, 300) : null,
+    },
+  }).catch(() => {});
+  return false;
+}
+
 export const WAITLIST_SIGN_IN_REDIRECT = `${WAITLIST_PATH}?from=sign-in`;
 
 /**
@@ -75,8 +111,7 @@ export function gateAdapterCreateUser<A extends Adapter>(
         if (admission.via === "invite") await releaseInvite(admission.inviteId).catch(() => {});
         throw error;
       }
-      if (admission.via === "invite")
-        await markInviteUsedBy(admission.inviteId, created.id).catch(() => {});
+      if (admission.via === "invite") await attachOrLog(admission.inviteId, created.id);
       return created;
     },
   };

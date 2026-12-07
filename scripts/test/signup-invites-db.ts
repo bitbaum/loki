@@ -200,6 +200,45 @@ async function main(): Promise<number> {
       },
     );
 
+    await check(
+      "N-S3c: an unattached invite whose address has an account never reopens",
+      async () => {
+        const { invitation, rawToken } = await q.createInvitation(operator.id, address("orphan"));
+        // Taken by a create that DID finish (the account exists) but whose
+        // attach failed, longer ago than the claim window.
+        assert(await inv.consumeInvite({ rawToken, email: address("orphan") }), "taken");
+        const [person] = await db
+          .insert(users)
+          .values({ name: "Orphan", email: address("orphan").toUpperCase() })
+          .returning({ id: users.id });
+        made.push(person.id);
+        await db
+          .update(invitations)
+          .set({ usedAt: new Date(Date.now() - inv.INVITE_CLAIM_WINDOW_MS - 60_000), usedBy: null })
+          .where(eq(invitations.id, invitation.id));
+        assert(
+          !(await inv.consumeInvite({ rawToken, email: address("orphan") })),
+          "no second account from one invite (token)",
+        );
+        assert(
+          !(await inv.consumeInviteForProvenEmail(address("orphan"))),
+          "nor by a proven inbox",
+        );
+        // In a transaction, a failed attach throws, so the account rolls back.
+        let threw = false;
+        await db
+          .transaction(async (tx) => {
+            await db
+              .update(invitations)
+              .set({ usedBy: operator.id })
+              .where(eq(invitations.id, invitation.id));
+            await inv.attachInviteInTx(invitation.id, person.id, tx);
+          })
+          .catch(() => (threw = true));
+        assert(threw, "attachInviteInTx throws when nothing was attached");
+      },
+    );
+
     await check("S3b/S7: one rebind, to the recorded verified address only", async () => {
       const { rawToken } = await q.createInvitation(operator.id, address("orig"));
       const other = address("github");
