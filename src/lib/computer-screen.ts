@@ -128,7 +128,6 @@ export function parseScreenInput(
         : { ok: false, error: "that key cannot be pressed from Loki" };
     case "type": {
       if (typeof r.text !== "string" || !r.text) return { ok: false, error: "type needs text" };
-      // eslint-disable-next-line no-control-regex
       const text = r.text.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").slice(0, SCREEN_TEXT_MAX);
       return text
         ? { ok: true, input: { kind: "type", text } }
