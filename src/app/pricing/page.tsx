@@ -61,9 +61,7 @@ export default async function PricingPage() {
     <PublicSurface right={<PublicHeaderActions />}>
       <main className="ui-public-container py-12 sm:py-20">
         <div className="mx-auto max-w-2xl text-center">
-          <h1 className="ui-public-page-title">
-            Start free. Bring your own key. Or let Loki run it.
-          </h1>
+          <h1 className="ui-public-page-title">Start free. Pay when you need more.</h1>
           <p className="ui-public-body-lg mx-auto mt-4 sm:mt-5">
             Free runs on the free engines, and on your own key from any provider at no markup. A
             paid plan adds frontier engine time in dollars, for chat and builds, capped at exactly

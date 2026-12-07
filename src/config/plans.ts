@@ -63,7 +63,7 @@ const buildsLabel = (plan: Plan): string =>
  * promise the vendor keeps, not a counter Loki keeps.
  */
 const engineLabel = (plan: Plan): string =>
-  `$${planEngineUsd(plan)} of frontier engine time a month, about ${approxFrontierAnswers(planEngineUsd(plan)).toLocaleString("en-US")} Sonnet-class answers, for chat and builds`;
+  `About ${approxFrontierAnswers(planEngineUsd(plan)).toLocaleString("en-US")} Sonnet-class answers a month, for chat and builds`;
 
 /** The promise under every price: what happens at the limit, said before anyone pays. */
 export const PRICING_PROMISE =
