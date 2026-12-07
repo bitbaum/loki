@@ -138,75 +138,17 @@ async function main() {
       body: JSON.stringify({ name: "Invited", password: "Sup3r-secret-pass!" }),
     });
   const params = { params: Promise.resolve({ token: "abc" }) };
-  // Closed sign-ups are invite-only (inviteAdmits): an unknown token or an
-  // open link gets the one generic refusal and makes no account; only an
-  // invitation made for a named address gets through.
-  const openLink = { email: null, usedAt: null, createdBy: UUID, token: "abc" };
-  const addressed = { email: "agata@example.com", usedAt: null, createdBy: UUID, token: "abc" };
-  const madeNoAccount = () =>
-    assert.ok(!state.calls.some((c) => c.op === "insert"), "an account was made");
   for (const [label, value] of CLOSED) {
-    await check(`invitation accept, ${label}: unknown token refused, no account`, async () => {
+    await check(`invitation accept, ${label}: refused before the database`, async () => {
       setFlag(value);
       fresh();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const res = await acceptRoute.POST(acceptReq() as any, params);
       assert.equal(res.status, 403);
       assert.equal((await res.json()).code, gate.SIGNUPS_PAUSED_CODE);
-      madeNoAccount();
+      assert.deepEqual(state.calls, []);
     });
   }
-  await check("invitation accept, closed: an open link is refused, no account", async () => {
-    setFlag(undefined);
-    fresh({ selectRows: [openLink] });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await acceptRoute.POST(acceptReq() as any, params);
-    assert.equal(res.status, 403);
-    assert.equal((await res.json()).code, gate.SIGNUPS_PAUSED_CODE);
-    madeNoAccount();
-  });
-  await check("invitation accept, closed: an addressed invitation makes the account", async () => {
-    setFlag(undefined);
-    fresh({
-      selectRows: (n) => (n === 0 ? [addressed] : []),
-      updateRows: [{ id: "inv-1" }],
-      insertRows: [{ id: UUID }],
-    });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await acceptRoute.POST(acceptReq() as any, params);
-    assert.equal(res.status, 200);
-    const first = state.calls.findIndex((c) => c.op === "update" && c.table === "invitations");
-    const made = state.calls.findIndex((c) => c.op === "insert" && c.table === "users");
-    assert.ok(first >= 0 && made > first, "the invitation is claimed before the account is made");
-  });
-  await check("invitation accept, closed: the wrong address is refused, no account", async () => {
-    setFlag(undefined);
-    fresh({ selectRows: [addressed] });
-    const wrong = new Request("http://localhost/api/invitations/abc/accept", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        name: "Someone",
-        password: "Sup3r-secret-pass!",
-        email: "someone-else@example.com",
-      }),
-    });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await acceptRoute.POST(wrong as any, params);
-    assert.equal(res.status, 403);
-    madeNoAccount();
-  });
-  await check(
-    "invitation accept, closed: a second accept of one invitation makes nothing",
-    async () => {
-      setFlag(undefined);
-      fresh({ selectRows: [addressed], updateRows: [], insertRows: [{ id: UUID }] });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res = await acceptRoute.POST(acceptReq() as any, params);
-      assert.equal(res.status, 409);
-      madeNoAccount();
-    },
-  );
   await check("invitation accept, exactly 'true': reaches the invitation", async () => {
     setFlag("true");
     fresh();
@@ -215,39 +157,12 @@ async function main() {
     assert.equal(res.status, 400, "unknown token, so the gate let it through");
     assert.ok(state.calls.length > 0);
   });
-  await check("acceptInvitation itself refuses an unknown token while closed", async () => {
+  await check("acceptInvitation itself refuses while closed", async () => {
     setFlag("false");
     fresh();
     const { acceptInvitation } = await import("@/db/queries/invitations");
     await assert.rejects(() => acceptInvitation("abc", "n", "h"), gate.SignupsPausedError);
-    madeNoAccount();
-  });
-  await check("inviteAdmits: the rule, closed and open", async () => {
-    const { inviteAdmits } = await import("@/db/queries/invitations");
-    const at = new Date();
-    const mail = "agata@example.com";
-    assert.deepEqual(inviteAdmits(null, undefined, false), { ok: false, reason: "paused" });
-    assert.deepEqual(inviteAdmits({ email: null, usedAt: null }, undefined, false), {
-      ok: false,
-      reason: "paused",
-    });
-    assert.deepEqual(inviteAdmits({ email: mail, usedAt: null }, undefined, false), { ok: true });
-    assert.deepEqual(inviteAdmits({ email: mail, usedAt: null }, "AGATA@example.com ", false), {
-      ok: true,
-    });
-    assert.deepEqual(inviteAdmits({ email: mail, usedAt: at }, undefined, false), {
-      ok: false,
-      reason: "paused",
-    });
-    assert.deepEqual(inviteAdmits({ email: null, usedAt: null }, undefined, true), { ok: true });
-    assert.deepEqual(inviteAdmits({ email: mail, usedAt: at }, undefined, true), {
-      ok: false,
-      reason: "used",
-    });
-    assert.deepEqual(inviteAdmits({ email: mail, usedAt: null }, "x@example.com", true), {
-      ok: false,
-      reason: "address",
-    });
+    assert.deepEqual(state.calls, []);
   });
 
   // POST /api/invitations/project/:token: see project-invite-accept-gate.ts
