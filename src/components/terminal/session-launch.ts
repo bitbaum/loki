@@ -56,7 +56,7 @@ export function launchWhere(
         s === "cloud" && presence.cloudBuilderAllowed === false
           ? "The cloud is for invited accounts during the beta."
           : s === "machine" && presence.builderPresence?.local === false
-            ? "Fleet Runner is not open on your computer."
+            ? "Loki Desktop is not open on your computer."
             : null,
     }));
   return { value: source, options, onChange: (id) => onChange(id as TerminalSource) };

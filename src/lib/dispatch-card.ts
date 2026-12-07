@@ -230,11 +230,11 @@ export function presentDispatchCard(input: DispatchCardInput): DispatchCardView 
   };
 }
 
-const download: DispatchCardLink = { label: "Connect Fleet Runner", href: "/download" };
+const download: DispatchCardLink = { label: "Connect Loki Desktop", href: "/download" };
 
 /**
  * Queued for a builder that is not there. What wakes it depends on the
- * account, not on the device reading the card: "Connect Fleet Runner" was the
+ * account, not on the device reading the card: "Connect Loki Desktop" was the
  * one offer here, and from a second computer it sent the owner — whose cloud
  * builder was online — to download an app (2026-10-12).
  */
@@ -261,7 +261,7 @@ function presentWaiting(
       return {
         headline,
         detail:
-          "Fleet Runner isn't connected on that computer. The cloud runner is online and can take this now — nothing to install.",
+          "Loki Desktop isn't connected on that computer. The cloud runner is online and can take this now — nothing to install.",
         tone: "warning",
         primary: { label: "Run it in the cloud", action: "run-in-cloud" },
         secondary: only(control),
@@ -270,7 +270,7 @@ function presentWaiting(
       return {
         headline,
         detail:
-          "Fleet Runner isn't connected on that computer, and the cloud runner is offline too. The work stays queued; it starts the moment either is back.",
+          "Loki Desktop isn't connected on that computer, and the cloud runner is offline too. The work stays queued; it starts the moment either is back.",
         tone: "warning",
         primary: control,
         secondary: only(),
@@ -279,7 +279,7 @@ function presentWaiting(
       return {
         headline,
         detail:
-          "Fleet Runner isn't connected on this computer. The work stays queued and starts the moment it connects.",
+          "Loki Desktop isn't connected on this computer. The work stays queued and starts the moment it connects.",
         tone: "warning",
         primary: download,
         secondary: only(control),
@@ -288,7 +288,7 @@ function presentWaiting(
       return {
         headline,
         detail:
-          "Fleet Runner isn't connected on that computer. The work stays queued; nothing is lost.",
+          "Loki Desktop isn't connected on that computer. The work stays queued; nothing is lost.",
         tone: "warning",
         primary: control,
         secondary: only(download),

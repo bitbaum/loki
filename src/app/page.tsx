@@ -49,7 +49,7 @@ export default async function LandingPage({
   if ((await getUserCount()) === 0) redirect("/setup");
 
   // Inside the desktop app the visitor already has the runner — pitching them
-  // a download is circular. Drop every "Download Fleet Runner" CTA in that case.
+  // a download is circular. Drop every "Download Loki Desktop" CTA in that case.
   const insideRunner = await isFleetRunnerRequest();
   const params = await searchParams;
 
@@ -67,7 +67,7 @@ export default async function LandingPage({
     signedIn = true;
   }
 
-  // Fleet Runner launches at OS startup and loads APP_URL with no path, so a
+  // Loki Desktop launches at OS startup and loads APP_URL with no path, so a
   // signed-in operator's first sight of the day was the marketing hero — a
   // pitch aimed at a stranger, which suggests nothing to do and costs a click
   // before any agent can be launched. See landingRedirect for the full rule.

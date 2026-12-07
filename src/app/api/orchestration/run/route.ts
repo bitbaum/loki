@@ -246,7 +246,7 @@ async function dispatchViaCloudQueue(
     // Fail loud, not silent — a dispatch with no live runner says so.
     ...(execution.runnerConnected === false && {
       warning: "runner-offline",
-      message: "Fleet Runner is offline — queued; it will run as soon as the runner reconnects.",
+      message: "Loki Desktop is offline — queued; it will run as soon as the runner reconnects.",
     }),
   });
 }

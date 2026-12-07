@@ -217,7 +217,7 @@ async function main() {
         1,
         "no status reads open",
       );
-      await rows.getByText(/^Offline: open Fleet Runner/).waitFor();
+      await rows.getByText(/^Offline: open Loki Desktop/).waitFor();
       await rows.getByRole("button", { name: /^Grok/ }).click();
       assert.equal(
         await page.evaluate(() => (window as unknown as { __switched?: string }).__switched),

@@ -18,6 +18,34 @@ const STATE_DOT: Record<SessionState, string> = {
   done: "ui-dot ui-dot-neutral",
 };
 
+/** A tab the machine has open that the session index has not read yet. */
+function startingRow(where: "cloud" | "machine", tab: string): SessionIndexRow {
+  return {
+    id: `starting:${where}:${tab}`,
+    tab,
+    projectKey: tab,
+    machine: where === "machine" ? "local" : "cloud",
+    folder: null,
+    provider: null,
+    origin: "loki_pty",
+    liveness: "live_pty",
+    state: "queued",
+    waitingReason: null,
+    title: null,
+    model: null,
+    runId: null,
+    sessionId: null,
+    lastActivityAt: null,
+    lastOutputAt: null,
+    children: null,
+    heavyLockSince: null,
+    heavyLockWaitSince: null,
+    keptOpen: null,
+    providerAuth: "unknown",
+    openUrl: null,
+  };
+}
+
 const AGENT_LABEL: Record<string, string> = {
   claude: "Claude",
   codex: "Codex",
@@ -116,9 +144,17 @@ export function TerminalSidebar({
         </button>
       )}
       {groups.map((g) => {
-        const live = owned.filter(
+        const indexed = owned.filter(
           (s) => s.liveness === "live_pty" && sourceOfMachine(s.machine) === g,
         );
+        // The machine's own open-tab list is read every few seconds, the
+        // session index every fifteen: a session just started is listed from
+        // the first, as "Starting…", instead of not at all for half a minute.
+        const known = new Set(indexed.map((s) => s.tab?.toLowerCase()));
+        const fresh = (tabsBySource[g] ?? [])
+          .filter((t) => !isHomeTab(t) && !known.has(t.toLowerCase()))
+          .map((t) => startingRow(g, t));
+        const live = [...indexed, ...fresh];
         const words = STATUS_WORDS[status[g] ?? "unknown"];
         // The machine's own Claude Code (lib/home-terminal), first in its group.
         const home = (tabsBySource[g] ?? []).find((t) => isHomeTab(t)) ?? null;
@@ -169,9 +205,11 @@ export function TerminalSidebar({
                         <span className="min-w-0 flex-1">
                           <span className="ui-term-sidebar-title">{sessionLine(s)}</span>
                           <span className="ui-term-sidebar-meta">
-                            {[agentOf(s.provider), s.model, STATE_WORD[s.state]]
-                              .filter(Boolean)
-                              .join(" · ")}
+                            {s.id.startsWith("starting:")
+                              ? "Starting…"
+                              : [agentOf(s.provider), s.model, STATE_WORD[s.state]]
+                                  .filter(Boolean)
+                                  .join(" · ")}
                           </span>
                         </span>
                       </button>

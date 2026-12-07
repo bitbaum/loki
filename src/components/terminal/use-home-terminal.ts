@@ -124,7 +124,7 @@ export function useHomeFront(
 ) {
   const home = useHomeTerminal(channel, wanted);
   const homeOpen = tabs.some((t) => isHomeTab(t));
-  // "Open" said, and the tab never came: a Fleet Runner older than the home
+  // "Open" said, and the tab never came: a Loki Desktop older than the home
   // terminal (0.8.71 on the owner's laptop, 7 Dec 2026) answers ok and opens
   // nothing under that name. The page waited on "Opening the terminal…" for
   // good, with the computer's own sessions hidden behind it.

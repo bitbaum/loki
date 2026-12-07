@@ -59,7 +59,7 @@ export default async function PricingPage() {
         <div className="mx-auto max-w-2xl text-center">
           <h1 className="ui-public-page-title">Start free. Pay when you need more.</h1>
           <p className="ui-public-body-lg mx-auto mt-4 sm:mt-5">
-            AI agents do the building, on your own computer with the free Fleet Runner app, or on
+            AI agents do the building, on your own computer with the free Loki Desktop app, or on
             Loki&apos;s computers where your account can use them. Loki is the one place you start,
             watch and check their work. A build on Loki&apos;s engine is paid by Loki; one on your
             own AI sign-in or key is paid by you. The plans differ in how many projects you can have

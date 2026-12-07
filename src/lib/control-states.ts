@@ -114,7 +114,7 @@ export const STATE_DEFINITIONS: Record<ProjectStateKey, ProjectStateDefinition> 
     counterCategory: "idle",
     problem: null,
   },
-  // Agents the user runs outside Fleet Runner (their own terminal, kitty,
+  // Agents the user runs outside Loki Desktop (their own terminal, kitty,
   // multi-project shells) are invisible to live process detection.
   // Hook-captured dispatches and orchestration runs still land in Loki —
   // when one is recent, "Not running" is a lie the recorded facts contradict.
@@ -338,7 +338,7 @@ export function deriveProjectStateKey(signals: {
   // Before this branch was added (2026-06-11), removing the bash Stop hook
   // in Session 1 of killing-the-bash-daemon meant readyAt stopped being
   // written, so projects whose session said "ready" fell through to
-  // open_idle ("Agent idle") even seconds after Fleet Runner pushed
+  // open_idle ("Agent idle") even seconds after Loki Desktop pushed
   // the fresh status. The /control card read like the runner was offline
   // when in fact it had just synced.
   if (signals.sessionStatus === SESSION_STATUS.READY) return "ready";

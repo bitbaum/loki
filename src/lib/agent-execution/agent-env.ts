@@ -10,7 +10,7 @@
  * engine keys the unit holds for it, the names in LOKI_AGENT_ENV_EXTRA, and
  * what its own spec passes (a per-run repository token).
  *
- * Opt-in on purpose: the same executor runs the laptop Fleet Runner and the
+ * Opt-in on purpose: the same executor runs the laptop Loki Desktop and the
  * web app's own terminals, where SSH agents, proxies and nvm live in the
  * environment and are expected to. Nothing changes there.
  */

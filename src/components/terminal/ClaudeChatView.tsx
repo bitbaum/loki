@@ -81,7 +81,7 @@ export function ClaudeChatView({
   onKey: (bytes: string) => void | Promise<void>;
   onShowTerminal: () => void;
   /** The builder is connected but never sends this session's conversation
-   *  (an older Fleet Runner). The caller shows the terminal instead — a
+   *  (an older Loki Desktop). The caller shows the terminal instead — a
    *  screen explaining runner versions is a dead end, not a view. */
   onUnavailable?: () => void;
 }) {

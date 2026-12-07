@@ -150,7 +150,7 @@ for (const tone of ["neutral", "accent", "warning", "positive"] satisfies Report
 // raw error, not the run id, not the hop narration.
 {
   const SECRETS = [
-    "Open Fleet Runner on This computer",
+    "Open Loki Desktop on This computer",
     "ECONNREFUSED at /opt/loki/agent.ts:214",
     "run-9f3a-secret",
     "cmd-7781",

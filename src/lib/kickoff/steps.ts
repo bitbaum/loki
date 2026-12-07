@@ -205,7 +205,7 @@ const DEV_ROOT = process.env.LOKI_BOX_DEV_ROOT || path.join(os.homedir(), "dev")
  * cloud builder the path is left EMPTY: a path under a box root locks the
  * project to the cloud (execution-access.ts isBoxRootedDir →
  * projectChannelLock), which for them is a 403 on every dispatch even with
- * Fleet Runner connected (2026-10-20). Without a path, their builder clones
+ * Loki Desktop connected (2026-10-20). Without a path, their builder clones
  * on demand into its own root (coldStartWorkspaceDir).
  */
 async function boxDirPathFor(userId: string, projectName: string): Promise<string | null> {

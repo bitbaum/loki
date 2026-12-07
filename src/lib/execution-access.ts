@@ -88,7 +88,7 @@ export async function getExecutionAccess(userId: string): Promise<ExecutionAcces
  *
  * The always-on box-runner is not a tenant boundary. Until hosted execution is
  * sandboxed per tenant, non-founder accounts must run work through their own
- * Fleet Runner ("local" channel) instead of the shared cloud builder.
+ * Loki Desktop ("local" channel) instead of the shared cloud builder.
  */
 export async function resolveQueuedExecution(
   userId: string,
@@ -215,7 +215,7 @@ export type ProjectLocus =
  * where an account's rights are read: the cloud for one that has it, the
  * connected computer for one that does not. Passing the cloud floor as the
  * REQUEST (inject-core did, until 2026-10-20) made every fresh account's
- * first dispatch a 403 `cloud-builder-private`, with Fleet Runner connected.
+ * first dispatch a 403 `cloud-builder-private`, with Loki Desktop connected.
  */
 export function requestedDispatchChannel(project: ProjectLocus): RunnerChannel | null {
   return projectChannelLock(project) ?? storedBuilderPref(project);

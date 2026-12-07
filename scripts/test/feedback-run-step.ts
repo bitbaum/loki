@@ -71,7 +71,7 @@ const localOffline = summarizeRunStep({
   channel: "local",
   localOnline: false,
 });
-assert.match(localOffline.summary, /Open Fleet Runner/i);
+assert.match(localOffline.summary, /Open Loki Desktop/i);
 
 const hosted = summarizeRunStep({
   latestKind: "dispatched",
@@ -116,7 +116,7 @@ const localOfflineStuck = deriveFeedbackWork(FEEDBACK_STATUS.DISPATCHED, {
   localOnline: false,
 });
 assert.equal(localOfflineStuck.phase, FEEDBACK_WORK_PHASE.STUCK);
-assert.match(localOfflineStuck.detail ?? "", /Fleet Runner|This computer/i);
+assert.match(localOfflineStuck.detail ?? "", /Loki Desktop|This computer/i);
 
 const youngOnline = deriveFeedbackWork(FEEDBACK_STATUS.DISPATCHED, {
   id: "r2",
@@ -145,7 +145,7 @@ console.log("feedback-run-step: ok");
 // Loki runs one agent per project: while a run is open, the queue withholds
 // the next command for that project. On 2026-09-17 a dispatch held that way
 // was reported as "Retry — or Open Terminal for why it never started" on the
-// row, while the panel beneath it said "confirm Fleet Runner is polling" —
+// row, while the panel beneath it said "confirm Loki Desktop is polling" —
 // both wrong, contradicting each other, about a queue and a runner that were
 // working exactly as designed.
 const queuedBehind = summarizeRunStep({
@@ -161,7 +161,7 @@ assert.equal(queuedBehind.kind, "waiting_builder");
 assert.match(queuedBehind.summary, /Next Best Task/);
 assert.doesNotMatch(
   `${queuedBehind.summary} ${queuedBehind.detail ?? ""}`,
-  /Fleet Runner is polling|confirm .* is polling|restart/i,
+  /Loki Desktop is polling|confirm .* is polling|restart/i,
   "must not send the reader to inspect a runner that is doing nothing wrong",
 );
 // Naming Retry to say it would NOT help is the point; offering it as the
@@ -191,7 +191,7 @@ assert.match(
     channel: "local",
     localOnline: true,
   }).detail ?? "",
-  /Fleet Runner is polling/,
+  /Loki Desktop is polling/,
 );
 
 // ── The row agrees with the panel ──────────────────────────────────────────

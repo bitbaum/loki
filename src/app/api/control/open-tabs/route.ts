@@ -38,7 +38,7 @@ export async function GET(req: Request) {
           // for this account. Use This computer after connecting Fleet
           // Runner.": two internal names and a capitalised menu label.
           message:
-            "The cloud computer is for invited accounts during the beta. Your own computer works too, with the free Fleet Runner app.",
+            "The cloud computer is for invited accounts during the beta. Your own computer works too, with the free Loki Desktop app.",
         },
       });
     }

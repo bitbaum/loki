@@ -98,7 +98,7 @@ export function workspaceTransport(id: string): TerminalTransport {
 }
 
 /**
- * Fleet Runner machine PTY, viewed via the peek stream — raw-PTY bytes when the
+ * Loki Desktop machine PTY, viewed via the peek stream — raw-PTY bytes when the
  * agent runs in a Loki-owned PTY (append frames), snapshots otherwise
  * (reset+repaint frames). Input/resize ride the rawkey fast
  * lane (/api/control/tab-inject-raw → bridge → runner PTY).

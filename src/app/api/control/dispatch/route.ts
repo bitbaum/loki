@@ -1,7 +1,7 @@
 /**
  * POST /api/control/dispatch
  *
- * Tells the caller (Fleet Runner desktop, or any client that triggers on
+ * Tells the caller (Loki Desktop desktop, or any client that triggers on
  * status:ready) what to fire next when an agent reports done. After the
  * 2026-06-11 mode collapse (killing-the-bash-daemon, Session 3) this is a
  * thin decision layer:
@@ -183,7 +183,7 @@ export async function POST(req: NextRequest) {
   // suite!) and "no suite" doesn't say fail at all. Now: only count as
   // failing when there's a digit > 0 before "fail", or the literal word
   // "fail" appears unmodified (no leading "0 "). 2026-06-11 live test
-  // surfaced the false positive — Fleet Runner dispatched "Tests failing"
+  // surfaced the false positive — Loki Desktop dispatched "Tests failing"
   // on a "130 pass · 0 fail" handoff.
   const health = handoff.health.toLowerCase();
   const tests = handoff.tests.toLowerCase();

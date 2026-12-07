@@ -211,25 +211,35 @@ export function TerminalLaunch({
       <div className="flex flex-col gap-1">
         <span className="ui-micro-label">Agent</span>
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Agent">
-          {agents.map((a) => {
-            const off = a.available === false;
-            return (
+          {agents
+            .filter((a) => a.available !== false)
+            .map((a) => (
               <button
                 key={a.id}
                 type="button"
                 role="radio"
                 aria-checked={agentId === a.id}
-                disabled={off}
-                title={off ? (a.availabilityReason ?? "Not set up on this machine") : undefined}
                 className={agentId === a.id ? "ui-chip-toggle-active" : "ui-chip-toggle"}
                 onClick={() => setAgentOverride(a.id)}
               >
                 {a.label}
-                {off && <span className="text-text-muted"> · not set up</span>}
               </button>
-            );
-          })}
+            ))}
         </div>
+        {/* The rest in one quiet line, not a row of greyed-out choices. */}
+        {agents.some((a) => a.available === false) && (
+          <p className="text-xs text-text-tertiary">
+            Not set up on this machine:{" "}
+            {agents
+              .filter((a) => a.available === false)
+              .map((a) => a.label)
+              .join(", ")}
+            .{" "}
+            <a className="ui-link-subtle" href="/settings#agent">
+              Set up
+            </a>
+          </p>
+        )}
       </div>
       <div className="grid grid-cols-1 gap-3">
         <label className="flex flex-col gap-1">

@@ -2,7 +2,7 @@
  * The plain shell — SSOT for what it is, what may touch it and for how long.
  *
  * A plain shell is a bash login shell in a PTY a BUILDER owns (the cloud
- * builder's box-runner, or Fleet Runner on a person's computer): no project,
+ * builder's box-runner, or Loki Desktop on a person's computer): no project,
  * no agent CLI, no inject wrapper. It rides the same transport as every agent
  * session — the command queue to open it, peek-stream to read it, the bridge's
  * rawkey lane to type into it — so there is one terminal, not a second one.

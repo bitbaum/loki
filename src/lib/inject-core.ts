@@ -680,7 +680,7 @@ function recordInjectSuccess(
   });
 }
 
-/** Producer for the hosted runner: when the local Fleet Runner is offline, a
+/** Producer for the hosted runner: when the local Loki Desktop is offline, a
  *  WORK dispatch doesn't have to wait forever — auto-route it to the hosted
  *  runner (Hermes), which clones the repo, makes the change, and opens a PR.
  *  Only for real coding tasks with a git URL — never for lifecycle commands
@@ -869,7 +869,7 @@ async function executeAndReport(
       await closeRunUndelivered(
         runId,
         userId,
-        "No runner online (cloud box-runner / Fleet Runner) to claim the command",
+        "No runner online (cloud box-runner / Loki Desktop) to claim the command",
       ).catch((err) => console.error("[inject] close undelivered failed:", err));
     }
     return {
@@ -878,7 +878,7 @@ async function executeAndReport(
         ok: false,
         error: "No runner is online to run this.",
         nextAction:
-          "Cloud runner is offline. Ensure loki-box-runner is active on the box, or open Fleet Runner — then choose Implement again.",
+          "Cloud runner is offline. Ensure loki-box-runner is active on the box, or open Loki Desktop — then choose Implement again.",
         code: "builder-offline",
         warning: "runner-offline",
         channel,
@@ -981,7 +981,7 @@ async function executeAndReport(
 
 /**
  * Resolve the target project, build the prompt, and dispatch it (direct local
- * inject or queued for the Fleet Runner). Returns the same payload/status the
+ * inject or queued for Loki Desktop). Returns the same payload/status the
  * /api/inject route returns. `userId` is already authenticated by the caller.
  */
 export async function injectPrompt(params: InjectParams, userId: string): Promise<InjectResult> {
