@@ -19,7 +19,9 @@ import path from "path";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { listBuildEngineKeys } from "@/db/queries/user-model-keys";
+import { getOwnModelKey, listBuildEngineKeys } from "@/db/queries/user-model-keys";
+import { PLAN_VENDOR_ID } from "@/config/model-vendors";
+import { lokiEngineEnv } from "@/lib/plan-engine/build-env";
 import { tenantShortId } from "@/lib/agent-execution/box-workspace-path";
 import { renderEnvFile } from "@/lib/tenant-engines-env";
 import { resolveRunEngine } from "@/lib/build-engine/resolve";
@@ -45,10 +47,16 @@ async function main(): Promise<void> {
     const short = tenantShortId(t.id);
     const file = path.join(dir, `${short}.env`);
     const engine = await resolveRunEngine(t.id);
+    // Loki's engine runs on the person's plan key when they hold one (capped
+    // by OpenRouter at their plan's engine time), else the platform key.
+    const planKey =
+      engine.choice === "loki"
+        ? ((await getOwnModelKey(t.id, PLAN_VENDOR_ID).catch(() => null))?.apiKey ?? null)
+        : null;
     const keys =
       engine.choice === "loki"
-        ? engine.ok && lokiKey
-          ? [{ env: "ANTHROPIC_API_KEY", value: lokiKey }]
+        ? engine.ok
+          ? lokiEngineEnv(planKey ?? lokiKey)
           : []
         : await listBuildEngineKeys(t.id);
     const next = renderEnvFile(keys);

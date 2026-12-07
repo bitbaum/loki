@@ -39,13 +39,19 @@ import {
  *
  * Nothing here makes a network call or holds a key. Safe for a client bundle.
  */
-export type VendorKind = "router" | "lab" | "host" | "custom";
+/** `plan` = the engine time a paid Loki plan includes (lib/plan-engine): never in the add-a-provider picker. */
+export type VendorKind = "router" | "lab" | "host" | "custom" | "plan";
 export type VendorRegion = "US" | "EU" | "CN" | null;
 
-export type ExtraVendorId = "moonshot" | "zai" | "alibaba" | "minimax" | "fireworks" | "custom";
+export type ExtraVendorId =
+  "moonshot" | "zai" | "alibaba" | "minimax" | "fireworks" | "custom" | "plan";
 export type VendorId = ByokVendorId | ExtraVendorId;
 
 export const CUSTOM_VENDOR_ID = "custom" satisfies VendorId;
+/** The paid plan's own engine key: created by Loki, capped by OpenRouter, never typed by a person. */
+export const PLAN_VENDOR_ID = "plan" satisfies VendorId;
+/** What a plan key answers on when nothing else is chosen: the everyday frontier model. */
+export const PLAN_DEFAULT_MODEL = "anthropic/claude-sonnet-5.5";
 
 export type Vendor = {
   id: VendorId;
@@ -344,6 +350,28 @@ const EXTRA: readonly Vendor[] = [
     freeTier: "Everything — it is your hardware",
     billingUrl: null,
     limit: null,
+    asOf: AS_OF,
+  },
+  {
+    // A paid plan's engine time (lib/plan-engine). Routed through OpenRouter
+    // on a key Loki creates per paid pass, capped by OpenRouter at what the
+    // plan includes; its kind keeps it out of the add-a-provider picker.
+    id: "plan",
+    label: "Your plan",
+    baseUrl: "https://openrouter.ai/api/v1",
+    keyUrl: null,
+    keyHint: "created by Loki",
+    modelExample: PLAN_DEFAULT_MODEL,
+    routed: true,
+    kind: "plan",
+    region: null,
+    namespaces: [],
+    blurb: "The engine time your Loki plan includes, capped at exactly that.",
+    knownFor: "Frontier models with nothing to set up; it stops at the plan's limit, never past it",
+    pricingUrl: "/pricing",
+    freeTier: null,
+    billingUrl: "/settings#billing",
+    limit: "your plan's engine time",
     asOf: AS_OF,
   },
 ];

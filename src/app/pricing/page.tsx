@@ -12,8 +12,12 @@ import {
   PRICING_INCLUDED,
   PRICING_CURRENCY,
   PRICING_BILLING_NOTE,
+  PRICING_COMPARISON,
+  PRICING_FAQ,
+  PRICING_PROMISE,
   type PricingPlan,
 } from "@/config/plans";
+import { planEngineUsd } from "@/lib/plan";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -57,13 +61,13 @@ export default async function PricingPage() {
     <PublicSurface right={<PublicHeaderActions />}>
       <main className="ui-public-container py-12 sm:py-20">
         <div className="mx-auto max-w-2xl text-center">
-          <h1 className="ui-public-page-title">Start free. Pay when you need more.</h1>
+          <h1 className="ui-public-page-title">
+            Start free. Bring your own key. Or let Loki run it.
+          </h1>
           <p className="ui-public-body-lg mx-auto mt-4 sm:mt-5">
-            AI agents do the building, on your own computer with the free Fleet Runner app, or on
-            Loki&apos;s computers where your account can use them. Loki is the one place you start,
-            watch and check their work. A build on Loki&apos;s engine is paid by Loki; one on your
-            own AI sign-in or key is paid by you. The plans differ in how many projects you can have
-            and how many answers Loki&apos;s own chat gives you each month.
+            Free runs on the free engines, and on your own key from any provider at no markup. A
+            paid plan adds frontier engine time in dollars, for chat and builds, capped at exactly
+            what the plan includes.
           </p>
         </div>
 
@@ -100,6 +104,14 @@ export default async function PricingPage() {
                     </>
                   )}
                 </div>
+
+                {/* The engine, named on the card (the way Gemini names its model):
+                    the one figure that says what the money buys. */}
+                <p className="mt-2 text-sm font-medium text-accent-text">
+                  {planEngineUsd(plan.key) > 0
+                    ? `Includes $${planEngineUsd(plan.key)} of engine time`
+                    : "Free engines and your own keys"}
+                </p>
 
                 <p className="mt-3 text-sm leading-snug text-text-secondary">{plan.tagline}</p>
 
@@ -154,7 +166,12 @@ export default async function PricingPage() {
           </section>
         )}
 
-        <p className="mx-auto mt-6 max-w-3xl text-center text-sm text-text-secondary sm:mt-8">
+        {/* What happens at the limit, said before anyone pays — the promise no
+            lab's pricing page makes (read 2026-12-07). */}
+        <p className="mx-auto mt-6 max-w-3xl text-center text-base font-medium text-text-primary sm:mt-8">
+          {PRICING_PROMISE}
+        </p>
+        <p className="mx-auto mt-3 max-w-3xl text-center text-sm text-text-secondary">
           {PRICING_BILLING_NOTE}
         </p>
 
@@ -172,6 +189,85 @@ export default async function PricingPage() {
               </li>
             ))}
           </ul>
+        </section>
+
+        {/* Row by row, numbers not adjectives; every cell computed from the plan limits. */}
+        <section className="mx-auto mt-12 max-w-4xl sm:mt-16" aria-labelledby="compare-plans">
+          <h2 id="compare-plans" className="ui-public-h3">
+            The plans, row by row
+          </h2>
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full min-w-xl text-left text-sm">
+              <thead>
+                <tr className="border-b border-border-subtle text-text-secondary">
+                  <th scope="col" className="py-3 pr-4 font-medium">
+                    <span className="sr-only">What</span>
+                  </th>
+                  {PRICING_PLANS.map((p) => (
+                    <th
+                      key={p.key}
+                      scope="col"
+                      className="py-3 pr-4 font-semibold text-text-primary"
+                    >
+                      {p.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {PRICING_COMPARISON.map((row) => (
+                  <tr key={row.label} className="border-b border-border-subtle">
+                    <th scope="row" className="py-3 pr-4 font-medium text-text-primary">
+                      {row.label}
+                    </th>
+                    {PRICING_PLANS.map((p) => (
+                      <td key={p.key} className="py-3 pr-4 text-text-secondary">
+                        {row.values[p.key]}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Not plans, and said so — the way Heidi's page ends (fragheidi.ch/plans). */}
+        <section className="mx-auto mt-12 max-w-4xl sm:mt-16" aria-labelledby="other-ways">
+          <h2 id="other-ways" className="ui-public-h3">
+            Other ways to run Loki
+          </h2>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <div className="ui-public-price-card">
+              <h3 className="text-base font-semibold text-text-primary">Your own key</h3>
+              <p className="mt-1 text-sm font-medium text-accent-text">CHF 0 to Loki</p>
+              <p className="mt-3 text-sm leading-snug text-text-secondary">
+                Anthropic, OpenAI, xAI, Google, OpenRouter, Mistral, DeepSeek and more, on any plan,
+                Free included. Your provider bills you directly; Loki adds nothing on top.
+              </p>
+            </div>
+            <div className="ui-public-price-card">
+              <h3 className="text-base font-semibold text-text-primary">Teams and organisations</h3>
+              <p className="mt-1 text-sm font-medium text-accent-text">Talk to us</p>
+              <p className="mt-3 text-sm leading-snug text-text-secondary">
+                Passes for a whole team, shared engine time, and a pilot for your field.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto mt-12 max-w-2xl sm:mt-16" aria-labelledby="pricing-questions">
+          <h2 id="pricing-questions" className="ui-public-h3">
+            Questions
+          </h2>
+          <dl className="mt-5 divide-y divide-border-subtle border-y border-border-subtle">
+            {PRICING_FAQ.map((item) => (
+              <div key={item.q} className="py-4">
+                <dt className="font-medium text-text-primary">{item.q}</dt>
+                <dd className="mt-1 text-sm leading-relaxed text-text-secondary">{item.a}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
       </main>
     </PublicSurface>
