@@ -17,6 +17,13 @@
 /** Most capable first. Only an order: what exists is the CLI's to say. */
 export const CLAUDE_MODEL_RANK = ["fable", "opus", "sonnet", "haiku"] as const;
 
+/**
+ * What an unpinned owner session starts on (lib/session-model). Sonnet: the
+ * fleet's rule is Sonnet unless a task asks for more, and a spent Fable or
+ * Opus limit must not stop work nobody asked to run on them (DLE-27).
+ */
+export const DEFAULT_CLAUDE_MODEL = "sonnet";
+
 /** Used when the CLI's help could not be read. */
 export const CLAUDE_MODEL_FALLBACK: readonly string[] = ["opus", "sonnet", "haiku"];
 

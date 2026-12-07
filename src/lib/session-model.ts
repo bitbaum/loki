@@ -6,15 +6,43 @@
  * `/model` left in the builder's shared settings.
  *
  * Order: what the caller asked for, then the project's stored choice, then —
- * for the owner's own asks — the strongest model the builder's CLI offers
- * (read from `claude --help` by the runner, lib/agents/claude-models). Owner
- * work used to start on the CLI's default, and the chip read "Sonnet" on work
- * the owner expected the strongest model for (2026-12-05). Anyone else keeps
- * the CLI's default: their plan, their choice.
+ * for the owner's own asks — Sonnet, named at spawn (lib/agents/claude-models
+ * DEFAULT_CLAUDE_MODEL). Anyone else keeps the CLI's default: their plan,
+ * their choice.
+ *
+ * The owner's default was the strongest model the CLI offers (2026-12-05).
+ * On 2026-12-07 that was Fable, Fable's weekly limit was spent, and every
+ * owner inject nobody had pinned to a model was refused at its first prompt
+ * (Solon 11:41, DLE-27). The fleet rule is Sonnet unless a task asks for
+ * more, so Sonnet is the default and Opus/Fable are asked for by name
+ * (`model` on /api/inject). LOKI_OWNER_DEFAULT_MODEL overrides it: an alias
+ * ("opus"), or "strongest" for the old behaviour.
+ *
+ * A run whose model was NOT asked for that hits a usage limit is sent again
+ * once on Sonnet (lib/model-limit-fallback); an asked-for one is refused
+ * with the limit named, never switched behind the caller's back.
  */
-import { claudeModelArg, sessionNameArg, strongestClaudeModel } from "@/lib/agents/claude-models";
+import {
+  claudeModelArg,
+  DEFAULT_CLAUDE_MODEL,
+  sessionNameArg,
+  strongestClaudeModel,
+} from "@/lib/agents/claude-models";
 
-export type SessionModelSource = "asked" | "project" | "owner-strongest" | "cli-default";
+export type SessionModelSource = "asked" | "project" | "owner-default" | "cli-default";
+
+/**
+ * The model an owner's unpinned Claude session starts on. Pure: `env` is
+ * LOKI_OWNER_DEFAULT_MODEL. Unset or unusable → Sonnet.
+ */
+export function ownerDefaultClaudeModel(
+  cliModels: readonly string[] | null | undefined,
+  env: string | null | undefined = process.env.LOKI_OWNER_DEFAULT_MODEL,
+): string {
+  const wanted = env?.trim().toLowerCase();
+  if (wanted === "strongest") return strongestClaudeModel(cliModels);
+  return claudeModelArg(wanted) ?? DEFAULT_CLAUDE_MODEL;
+}
 
 /** Pure: the model and why. `cliModels` is what the builder's CLI reported. */
 export function chooseSessionModel(input: {
@@ -23,6 +51,8 @@ export function chooseSessionModel(input: {
   projectPref?: string | null;
   isOwner: boolean;
   cliModels?: readonly string[] | null;
+  /** LOKI_OWNER_DEFAULT_MODEL, passed in so the choice stays pure. */
+  ownerDefault?: string | null;
 }): { model: string | undefined; source: SessionModelSource } {
   const usable = (m: string | null | undefined) =>
     input.adapter === "claude" ? (claudeModelArg(m) ?? undefined) : m?.trim() || undefined;
@@ -31,7 +61,10 @@ export function chooseSessionModel(input: {
   const project = usable(input.projectPref);
   if (project) return { model: project, source: "project" };
   if (input.adapter === "claude" && input.isOwner) {
-    return { model: strongestClaudeModel(input.cliModels), source: "owner-strongest" };
+    return {
+      model: ownerDefaultClaudeModel(input.cliModels, input.ownerDefault),
+      source: "owner-default",
+    };
   }
   return { model: undefined, source: "cli-default" };
 }

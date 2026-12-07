@@ -45,7 +45,7 @@ export type RetryResult =
   | { ok: true; runId: string | null; agent: string; agentLabel: string; from: string | null }
   | { ok: false; status: number; error: string };
 
-async function lastPromptFor(userId: string, runId: string): Promise<string | null> {
+export async function lastPromptFor(userId: string, runId: string): Promise<string | null> {
   const [row] = await db
     .select({ customPrompt: promptHistory.customPrompt })
     .from(promptHistory)

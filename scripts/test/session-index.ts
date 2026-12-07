@@ -207,40 +207,53 @@ check(
   },
 );
 
-check("the model is chosen at spawn: asked, then the project's, then the owner's strongest", () => {
-  const cli = ["sonnet", "opus", "fable"];
-  assert.deepEqual(
-    chooseSessionModel({ adapter: "claude", asked: "sonnet", isOwner: true, cliModels: cli }),
-    { model: "sonnet", source: "asked" },
-  );
-  assert.equal(
-    chooseSessionModel({ adapter: "claude", projectPref: "opus", isOwner: true, cliModels: cli })
-      .source,
-    "project",
-  );
-  const owner = chooseSessionModel({ adapter: "claude", isOwner: true, cliModels: cli });
-  assert.equal(owner.source, "owner-strongest");
-  assert.equal(owner.model, "fable", "the strongest the CLI offers, not a hard-coded default");
-  assert.deepEqual(chooseSessionModel({ adapter: "claude", isOwner: false, cliModels: cli }), {
-    model: undefined,
-    source: "cli-default",
-  });
-  // Something that is not a model name never reaches a shell.
-  assert.equal(
-    chooseSessionModel({ adapter: "claude", asked: "opus; rm -rf /", isOwner: false }).model,
-    undefined,
-  );
-  assert.deepEqual(
-    claudeModelsOf(
-      [
-        { channel: "local", providerInventory: [{ id: "claude", models: ["sonnet"] }] },
-        { channel: "cloud", providerInventory: [{ id: "claude", models: cli }] },
-      ],
-      "cloud",
-    ),
-    cli,
-  );
-});
+check(
+  "the model is chosen at spawn: asked, then the project's, then the owner's default (Sonnet)",
+  () => {
+    const cli = ["sonnet", "opus", "fable"];
+    assert.deepEqual(
+      chooseSessionModel({ adapter: "claude", asked: "sonnet", isOwner: true, cliModels: cli }),
+      { model: "sonnet", source: "asked" },
+    );
+    assert.equal(
+      chooseSessionModel({ adapter: "claude", projectPref: "opus", isOwner: true, cliModels: cli })
+        .source,
+      "project",
+    );
+    const owner = chooseSessionModel({ adapter: "claude", isOwner: true, cliModels: cli });
+    assert.equal(owner.source, "owner-default");
+    assert.equal(owner.model, "sonnet", "Sonnet unless a task asks for more (DLE-27)");
+    assert.equal(
+      chooseSessionModel({
+        adapter: "claude",
+        isOwner: true,
+        cliModels: cli,
+        ownerDefault: "strongest",
+      }).model,
+      "fable",
+      "LOKI_OWNER_DEFAULT_MODEL=strongest keeps the old behaviour",
+    );
+    assert.deepEqual(chooseSessionModel({ adapter: "claude", isOwner: false, cliModels: cli }), {
+      model: undefined,
+      source: "cli-default",
+    });
+    // Something that is not a model name never reaches a shell.
+    assert.equal(
+      chooseSessionModel({ adapter: "claude", asked: "opus; rm -rf /", isOwner: false }).model,
+      undefined,
+    );
+    assert.deepEqual(
+      claudeModelsOf(
+        [
+          { channel: "local", providerInventory: [{ id: "claude", models: ["sonnet"] }] },
+          { channel: "cloud", providerInventory: [{ id: "claude", models: cli }] },
+        ],
+        "cloud",
+      ),
+      cli,
+    );
+  },
+);
 
 check("a session is called by its title or its request, never its tab id", () => {
   assert.equal(

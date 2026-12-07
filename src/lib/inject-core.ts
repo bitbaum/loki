@@ -10,7 +10,7 @@
  * This path is autopilot-critical — keep it behavior-preserving.
  */
 import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
-import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
+import { sessionModelFor, sessionTitleFor, type SessionModelSource } from "@/lib/session-model";
 import { ensureUserProjectEntityLinks, getOrgProjects } from "@/db/queries/user-projects";
 import type { UserProject } from "@/db/schema";
 import { resolveImageTokens, type AgentImage } from "@/lib/agent-attachments";
@@ -103,6 +103,9 @@ export type InjectParams = {
   /** Per-dispatch model override (e.g. Loki's composer model picker). Wins over
    *  the project's stored modelPref; the runner reads it on auto-launch. */
   model?: string;
+  /** The caller named `model` itself (POST /api/inject): one the CLI cannot
+   *  start on is refused (400 unknown-model) instead of silently dropped. */
+  strictModel?: boolean;
   runId?: string;
   /** Push the close outcome to chat (Telegram). Set by chat-originated
    *  dispatches (Loki's fleet skill) — see lib/orchestration/notify-close.ts. */
@@ -341,6 +344,8 @@ async function openTrackedRun(
     eventAdapter: ResolvedAdapter;
     eventIntent?: OrchestrationTaskIntentId;
     eventModel?: string;
+    /** Why that model: "asked" ones are never switched on a usage limit. */
+    modelSource?: SessionModelSource;
     /** The session's title, kept on the run so every list can say it. */
     sessionTitle?: string;
     promptLabel: string;
@@ -362,6 +367,7 @@ async function openTrackedRun(
         projectKey: ctx.canonical,
         projectPath: ctx.resolvedProjectPath,
         model: ctx.eventModel,
+        ...(ctx.modelSource ? { modelSource: ctx.modelSource } : {}),
         ...(ctx.sessionTitle ? { sessionTitle: ctx.sessionTitle } : {}),
         ...(ctx.engine ? { engine: ctx.engine } : {}),
         ...(params.notifyOnClose ? { notifyOnClose: true } : {}),
@@ -497,6 +503,7 @@ type OutcomeContext = {
   eventAdapter: ResolvedAdapter;
   eventIntent?: OrchestrationTaskIntentId;
   eventModel?: string;
+  modelSource?: SessionModelSource;
   /** The session's title: the tab's label and the CLI's `--name`. */
   sessionTitle?: string;
   promptKey?: string;
@@ -967,6 +974,8 @@ async function executeAndReport(
       // What the session starts on and is called, so a caller need not read
       // a tab id to know which is which.
       ...(eventModel ? { model: eventModel } : {}),
+      // "asked", "project", "owner-default" (Sonnet) or "cli-default".
+      ...(outcome.modelSource ? { modelSource: outcome.modelSource } : {}),
       ...(sessionTitle ? { title: sessionTitle } : {}),
       ...(queued?.parallelTab && params.session === "fresh" ? { session: "fresh" } : {}),
       // Where a person opens this session in Loki, on any device.
@@ -1078,14 +1087,31 @@ async function injectPromptOnce(
   // "gpt-5" gets gpt-5 instead of the runner's hardcoded gpt-5.4 default.
   // Given to the CLI at spawn (`--model`), never typed as `/model`. The owner's
   // own asks default to the strongest model the builder offers (session-model).
-  const eventModel = (
-    await sessionModelFor(userId, {
-      adapter: eventAdapter,
-      asked: params.model,
-      projectPref: dbMatch.modelPref,
-      channel: params.builderChannel ?? null,
-    })
-  ).model;
+  // Owner asks nobody pinned start on Sonnet (DLE-27); Opus or Fable is asked
+  // for by name, and an asked-for model at its limit is refused, not switched.
+  const chosenModel = await sessionModelFor(userId, {
+    adapter: eventAdapter,
+    asked: params.model,
+    projectPref: dbMatch.modelPref,
+    channel: params.builderChannel ?? null,
+  });
+  // A model asked for by name that cannot be given to the CLI used to be
+  // dropped without a word, and the session started on something else.
+  // Refused only for a caller that named it over HTTP (/api/inject): an
+  // in-process caller may still hand over a stored preference for another
+  // provider, which keeps falling through to the next choice.
+  if (params.strictModel && params.model?.trim() && chosenModel.source !== "asked") {
+    return {
+      status: 400,
+      body: {
+        ok: false,
+        error: `"${params.model.trim()}" is not a model ${eventAdapter} can start on. Use an alias such as "sonnet", "opus" or "fable", or a full model id.`,
+        code: "unknown-model",
+      },
+    };
+  }
+  const eventModel = chosenModel.model;
+  const modelSource = chosenModel.source;
   const sessionTitle = sessionTitleFor({ title: params.title, request: customPrompt });
 
   const effectiveTab = canonical;
@@ -1177,6 +1203,7 @@ async function injectPromptOnce(
       eventAdapter,
       eventIntent,
       eventModel,
+      modelSource,
       sessionTitle,
       promptLabel,
     });
@@ -1281,6 +1308,7 @@ async function injectPromptOnce(
       eventAdapter,
       eventIntent,
       eventModel,
+      modelSource,
       sessionTitle,
       promptKey,
       promptLabel,

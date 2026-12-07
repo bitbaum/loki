@@ -12,6 +12,7 @@ import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { AttachmentsField, foldAttachmentsIntoPrompt } from "@/lib/composer-attachments";
 import { logDebug } from "@/db/queries/debug-logs";
 import { injectPrompt } from "@/lib/inject-core";
+import { waitForDispatchVerdict } from "@/lib/dispatch-verdict";
 import { shouldAnnounceOnClose } from "@/lib/orchestration/notify-close-format";
 
 const InjectBody = z
@@ -37,9 +38,16 @@ const InjectBody = z
     builderChannel: z.enum(BUILDER_CHANNELS).optional(),
     // The model the session starts on: given to the CLI at spawn (`--model`),
     // never typed as `/model`, which rewrites the builder's shared default.
-    // Absent: the project's stored choice, then — for the owner — the
-    // strongest model the builder offers (lib/session-model).
+    // Absent: the project's stored choice, then — for the owner — Sonnet
+    // (lib/session-model, DLE-27). Ask for "opus" or "fable" by name when a
+    // task needs it. A named model that is out of its usage limit is refused
+    // with the limit named; an unnamed one falls back to Sonnet once.
     model: z.string().trim().min(1).max(80).optional(),
+    // Wait (up to this many seconds, max 120) for the builder's verdict and
+    // answer with it: started, refused (with the reason, e.g. a model's usage
+    // limit), or sent again on Sonnet. Without it the answer is "queued" and
+    // the verdict is read from `statusUrl`.
+    wait: z.number().int().min(1).max(120).optional(),
     // What the session is called on its tab ("Heidi · drills and verb
     // forms"). `name` is the same thing under its CLI spelling.
     title: z.string().trim().min(1).max(80).optional(),
@@ -111,11 +119,18 @@ export async function POST(req: NextRequest) {
       notifyOnClose: announce,
       session,
       ...(builderChannel ? { builderChannel } : {}),
-      ...(model ? { model } : {}),
+      ...(model ? { model, strictModel: true } : {}),
       ...(title ? { title } : {}),
       ...(sessionId ? { sessionId } : {}),
     },
     userId,
   );
+  if (dataOrResp.wait && status < 400 && typeof body.commandId === "string") {
+    const verdict = await waitForDispatchVerdict(userId, body.commandId, dataOrResp.wait * 1000);
+    return NextResponse.json(
+      { ...body, ...verdict.body },
+      { status: verdict.refused ? 409 : status },
+    );
+  }
   return NextResponse.json(body, { status });
 }
