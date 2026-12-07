@@ -1,7 +1,7 @@
 ---
 created_date: 2026-12-07
 last_modified_date: 2026-12-07
-last_modified_summary: First version — the four things Loki keeps, and what each screen shows of them.
+last_modified_summary: Tenancy by role; every account's own Machines page, its own Hetzner servers and AI-tool switches.
 ---
 
 # Asks, projects, engines, machines
@@ -42,8 +42,38 @@ assumes Loki's cloud or a particular vendor.
 - **Chat** (Loki, Cat bot, any product's bot): the same sessions, started by
   asking. Which engine and machine ran a session is recorded on its run.
 
+## Tenancy (decided with G, 7 Dec 2026)
+
+One Loki, every account its own. What differs by **role** is only Loki's
+own computers:
+
+| Role | Who | Loki's computers on Machines |
+|---|---|---|
+| operator | George (`LOKI_OPERATOR_USER_ID`) | the real server, with its numbers |
+| invited | accounts the cloud is open to | the shared cloud, "its own sealed space" |
+| client | everyone else, e.g. Agata | one line: the studio builds there for you |
+
+Everything else on the page is the account's own, and optional, explained
+in plain words with numbered steps:
+
+- **Your own computer** — Loki Desktop.
+- **Your servers** — a read-only Hetzner key the person pastes
+  (`hetzner_keys`, sealed with `lib/secret-box`); Loki only ever lists
+  (`GET /v1/servers`) and shows place, size, on/off, monthly price, and
+  whether Loki works there. A key sees one Hetzner project.
+- **AI tools** — Grok and Cursor are off until the account turns them on
+  (`users.fleet_settings.aiTools`); the Terminal's New session follows it.
+
+The Nürnberg server (`gitea-nbg`) stays git hosting and CI only; it shows
+as "Not used by Loki" once George connects his key.
+
+**Known gap:** the agent preferences (default agent, models) are still one
+file on the server (`lib/agent-preferences`), shared by every account. They
+move to the account before a second builder uses Loki.
+
 ## Words
 
 "Loki Cloud" (never "the box" or "cloud builder" on a person's screen),
 "this computer" / the machine's own name, "Loki Desktop" (not Fleet Runner),
-"engine" for an AI account, "session" for one running agent.
+"AI tool" (not "engine" or "provider") for Claude, Codex…, "session" for one
+running agent, "key" for a Hetzner API token, "on/off" for a server.

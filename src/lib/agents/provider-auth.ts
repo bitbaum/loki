@@ -93,6 +93,9 @@ export type PanelRow = {
  *  never with a person's name in it. */
 export const NEEDS_OWNER_APPROVAL = "needs owner approval";
 
+/** A tool a person may switch on themselves: where. */
+export const TURN_ON_IN_MACHINES = "turn it on in Machines";
+
 export const PANEL_ROWS: readonly PanelRow[] = [
   { id: "claude", label: "Claude", locked: false },
   { id: "codex", label: "Codex", locked: false },
@@ -119,12 +122,16 @@ export type PanelRowView = PanelRow & {
   action?: "Sign in" | "Sign in again";
 };
 
-/** Build the panel from a runner's inventory. Only words and a date leave. */
+/** Build the panel from a runner's inventory. Only words and a date leave.
+ *  `turnedOn`: the locked rows this account has switched on (lib/machines/
+ *  ai-tools) — a locked row is off only until its person chooses it. */
 export function buildPanel(
   inventory: readonly ProviderInventoryEntry[] | null | undefined,
   now = Date.now(),
+  turnedOn: readonly string[] = [],
 ): PanelRowView[] {
-  return PANEL_ROWS.map((row) => {
+  return PANEL_ROWS.map((panelRow) => {
+    const row = turnedOn.includes(panelRow.id) ? { ...panelRow, locked: false } : panelRow;
     const entry = inventory?.find((e) => e.id === row.id) ?? null;
     // A locked provider is off whatever the machine has: nothing starts it.
     const status: ProviderAuthState = row.locked ? { state: "off" } : providerAuth(entry);
@@ -136,17 +143,22 @@ export function buildPanel(
     const expiring = row.id === "claude" && expiryWarning(status, now);
     const note = apiKey
       ? GEMINI_API_KEY_REFUSAL
-      : off || geminiAbsent
-        ? NEEDS_OWNER_APPROVAL
-        : expiring
-          ? "sign in again soon"
-          : undefined;
+      : row.locked
+        ? TURN_ON_IN_MACHINES
+        : off || geminiAbsent
+          ? NEEDS_OWNER_APPROVAL
+          : expiring
+            ? "sign in again soon"
+            : undefined;
     // A button only where it does something: signed out, about to expire, or
     // Codex not yet installed (its sign-in installs it first, user-local).
     // "Claude signed in" beside a Sign in button asked for a sign-in that
     // had already happened.
+    // …and only for a tool whose sign-in Loki can run (Grok and Cursor sign
+    // in on the machine itself, even once a person turns them on).
     const canSignIn =
       !row.locked &&
+      loginPlan(row.id) !== null &&
       !off &&
       !geminiAbsent &&
       !apiKey &&

@@ -233,14 +233,16 @@ export function TerminalLaunch({
         {/* The rest in one quiet line, not a row of greyed-out choices. */}
         {agents.some((a) => a.available === false) && (
           <p className="text-xs text-text-tertiary">
-            Not set up on this machine:{" "}
+            {/* Not installed here, or off for this account: Machines says
+                which, and turns them on. */}
+            Not ready here:{" "}
             {agents
               .filter((a) => a.available === false)
               .map((a) => a.label)
               .join(", ")}
             .{" "}
-            <a className="ui-link-subtle" href="/settings#agent">
-              Set up
+            <a className="ui-link-subtle" href="/machines">
+              See Machines
             </a>
           </p>
         )}
