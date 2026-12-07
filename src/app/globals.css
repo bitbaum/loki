@@ -3735,7 +3735,7 @@
     @apply flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-raised p-4;
   }
   .ui-machine-head {
-    @apply flex items-center gap-3;
+    @apply flex items-start gap-3;
   }
   .ui-machine-name {
     @apply truncate text-base font-medium text-text-primary;
@@ -3778,7 +3778,7 @@
   }
   /* "Optional" beside a part nobody needs (your computer, your servers). */
   .ui-machine-optional {
-    @apply shrink-0 rounded-full border border-border-subtle px-2 py-0.5 text-xs text-text-tertiary;
+    @apply ml-1.5 inline-block rounded-full border border-border-subtle px-2 py-0.5 align-middle text-xs font-normal text-text-tertiary;
   }
   /* What to do, numbered, in a person's words. */
   .ui-machine-steps {

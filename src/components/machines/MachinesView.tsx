@@ -49,10 +49,12 @@ export function MachinesView() {
               <header className="ui-machine-head">
                 <Laptop className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <h2 className="ui-machine-name">{C.computer.title}</h2>
+                  <h2 className="ui-machine-name">
+                    {C.computer.title}{" "}
+                    <span className="ui-machine-optional">{C.computer.optional}</span>
+                  </h2>
                   <p className="ui-machine-kind">{C.computer.why}</p>
                 </div>
-                <span className="ui-machine-optional">{C.computer.optional}</span>
               </header>
               <ol className="ui-machine-steps">
                 {C.computer.steps.map((s) => (

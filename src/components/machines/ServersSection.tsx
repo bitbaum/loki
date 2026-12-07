@@ -53,10 +53,14 @@ export function ServersSection({
       <header className="ui-machine-head">
         <Server className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <h2 className="ui-machine-name">{C.servers.title}</h2>
+          <h2 className="ui-machine-name">
+            {C.servers.title}{" "}
+            {!servers.connected && (
+              <span className="ui-machine-optional">{C.servers.optional}</span>
+            )}
+          </h2>
           <p className="ui-machine-kind">{C.servers.why}</p>
         </div>
-        {!servers.connected && <span className="ui-machine-optional">{C.servers.optional}</span>}
       </header>
 
       {servers.connected && servers.ok && (
