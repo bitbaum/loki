@@ -3,7 +3,7 @@ import { getApiUserId } from "@/lib/session";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { getExecutionAccess } from "@/lib/execution-access";
-import { getUserById } from "@/db/queries/users";
+import { isOperatorId } from "@/lib/auth/operator";
 import { buildPanel } from "@/lib/agents/provider-auth";
 import { isPersonTab } from "@/lib/home-terminal";
 import { capacityLine } from "@/lib/machine-info";
@@ -43,13 +43,12 @@ export type MachineCard = {
 export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const [snapshots, presence, access, user] = await Promise.all([
+  const [snapshots, presence, access] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     getExecutionAccess(userId).catch(() => null),
-    getUserById(userId).catch(() => null),
   ]);
-  const owner = user?.isDefault === true;
+  const owner = isOperatorId(userId);
 
   const card = (id: "cloud" | "local"): MachineCard | null => {
     const snap = snapshots.find((s) => s.channel === id) ?? null;

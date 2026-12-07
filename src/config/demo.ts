@@ -280,6 +280,7 @@ export const DEMO_SAFE_FAMILIES: readonly string[] = [
   "studio-session", // Read-only: the caller's own name and what they may open on the studio site.
   "studio-recover", // Public write under the fixed studio owner; query rejects a demo owner; mails only the address a request already holds.
   "activity",
+  "machines", // Read-only: the caller's own machines, engines and sessions.
   "alerts",
   "autopilot", // Tonight's plan, read back from the caller's own approval queue and settings.
   "away", // "Back in N minutes": two timestamps on the caller's own preferences, read back as a summary of their own runs and feedback.
