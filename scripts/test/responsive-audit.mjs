@@ -123,6 +123,9 @@ const PAGES = [
   "/loki",
   "/voice",
   "/control",
+  // Six lanes side by side on a desktop, one lane and a scrolling lane
+  // picker on a phone: the card titles must clamp, never push a lane wide.
+  "/in-flight",
   "/projects",
   "/missions",
   // Package rows carry a name, a version and up to four tags that wrap; a

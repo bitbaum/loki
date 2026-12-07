@@ -299,6 +299,7 @@ export const DEMO_SAFE_FAMILIES: readonly string[] = [
   "goals",
   "habits",
   "health",
+  "in-flight", // Reads the caller's own projects from GitHub with the caller's own token, and public release receipts of their own live URLs. No spend, no mail, no box.
   "me",
   "metrics",
   "models", // The model store: a public catalogue read through a cache, plus which keys the caller holds. No spend, nothing written.
