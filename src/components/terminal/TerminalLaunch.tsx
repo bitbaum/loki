@@ -210,7 +210,11 @@ export function TerminalLaunch({
       {whereControl}
       <div className="flex flex-col gap-1">
         <span className="ui-micro-label">Agent</span>
-        <div className="ui-filter-chip-row" role="radiogroup" aria-label="Agent">
+        <div
+          className="ui-filter-chip-row ui-scroll-fade-right"
+          role="radiogroup"
+          aria-label="Agent"
+        >
           {agents
             .filter((a) => a.available !== false)
             .map((a) => (
