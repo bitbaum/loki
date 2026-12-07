@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Globe, SquareTerminal, X } from "lucide-react";
 import { ScreenPane } from "@/components/screen/ScreenPane";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { cn } from "@/lib/utils";
+import { ColumnResizer, useColumnWidth } from "@/components/ui/ColumnResizer";
 import type { TerminalTransport } from "./terminal-transport";
 import { TerminalView } from "./TerminalView";
 import type { useTerminalFont } from "@/hooks/use-terminal-font";
@@ -16,6 +17,12 @@ import type { TerminalSource } from "@/config/terminal-modes";
 type MonitorView = "browser" | "terminal";
 
 const MONITOR_OPEN_KEY = "loki.terminal.monitor.open";
+/** Both dividers drag (G, 7 Dec 2026); the session keeps room to read. */
+const SIDE = { key: "loki.terminal.width.sessions", initial: 240, min: 180 } as const;
+const PANE = { key: "loki.terminal.width.pane", initial: 420, min: 300 } as const;
+const MAIN_MIN = 352;
+/** The grid's gap (gap-3); each divider fills one. */
+const GAP = 12;
 
 /**
  * The Terminal on a wide screen, laid out the way a coding agent's own app is
@@ -55,6 +62,9 @@ export function TerminalWideShell({
     (raw) => raw !== "0",
   );
   const [picked, setPicked] = useState<MonitorView>("browser");
+  const shell = useRef<HTMLDivElement>(null);
+  const [side, setSide] = useColumnWidth(SIDE.key, SIDE.initial);
+  const [pane, setPane] = useColumnWidth(PANE.key, PANE.initial);
   const canMirror = monitor.mirror && monitor.transport !== null;
   // The browser runs on Loki Cloud: an account the cloud is closed to has
   // nothing there but "Connecting…" (walk, 7 Dec 2026), so no browser pane.
@@ -85,9 +95,32 @@ export function TerminalWideShell({
     );
   };
 
+  // What is left for one column once the session and the other keep theirs.
+  const room = (other: number) => () =>
+    (shell.current?.clientWidth ?? 1280) - other - MAIN_MIN - GAP * (paneShown ? 2 : 1);
+  const columns = {
+    ...style,
+    "--term-side": `${side}px`,
+    "--term-pane": `${pane}px`,
+  } as React.CSSProperties;
+
   return (
-    <div className={cn("ui-term-shell", !paneShown && "ui-term-shell-no-monitor")} style={style}>
+    <div
+      ref={shell}
+      className={cn("ui-term-shell", !paneShown && "ui-term-shell-no-monitor")}
+      style={columns}
+    >
       <TerminalSidebar {...sidebar} />
+      <ColumnResizer
+        label="Sessions"
+        side="start"
+        width={side}
+        onWidth={setSide}
+        initial={SIDE.initial}
+        min={SIDE.min}
+        max={room(paneShown ? pane : 0)}
+        style={{ left: side }}
+      />
       <div className="ui-term-shell-main">
         <div className="ui-term-shell-header">
           <div className="min-w-0 flex-1">{session && <WideSessionHeader {...session} />}</div>
@@ -98,6 +131,18 @@ export function TerminalWideShell({
         </div>
         {column}
       </div>
+      {paneShown && (
+        <ColumnResizer
+          label="Side pane"
+          side="end"
+          width={pane}
+          onWidth={setPane}
+          initial={PANE.initial}
+          min={PANE.min}
+          max={room(side)}
+          style={{ right: pane }}
+        />
+      )}
       {paneShown && (
         <aside
           className="ui-term-monitor"

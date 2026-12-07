@@ -3639,11 +3639,25 @@
   /* The Terminal on a wide screen (TerminalWideShell): sessions | the
      session | the Monitor — the layout of a coding agent's own app. */
   .ui-term-shell {
-    @apply grid h-full min-h-0 gap-3;
-    grid-template-columns: 15rem minmax(0, 1fr) minmax(22rem, 28rem);
+    @apply relative grid h-full min-h-0 gap-3;
+    grid-template-columns: var(--term-side, 15rem) minmax(0, 1fr) var(--term-pane, 26rem);
   }
   .ui-term-shell-no-monitor {
-    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-columns: var(--term-side, 15rem) minmax(0, 1fr);
+  }
+  /* A draggable divider in the gap between two columns (ui/ColumnResizer):
+     invisible until hovered or focused, then a 1px line — Claude's own app. */
+  .ui-col-resizer {
+    @apply absolute inset-y-0 z-10 w-3 cursor-col-resize touch-none outline-none;
+  }
+  .ui-col-resizer::after {
+    content: "";
+    @apply absolute inset-y-2 left-1/2 w-px -translate-x-1/2 rounded-full bg-transparent transition-colors;
+  }
+  .ui-col-resizer:hover::after,
+  .ui-col-resizer:focus-visible::after,
+  .ui-col-resizer:active::after {
+    @apply w-0.5 bg-border-interactive;
   }
   .ui-term-shell-main {
     @apply flex min-h-0 min-w-0 flex-col gap-2;
