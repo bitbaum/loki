@@ -34,11 +34,15 @@
  */
 import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
 import { DEFAULT_CLAUDE_MODEL } from "@/lib/agents/claude-models";
+import { CLAUDE_FAILOVER_AGENT } from "@/lib/claude-failover";
 
 export const MODEL_LIMIT_CODE = "model-limit";
 export const CLAUDE_LIMIT_CODE = "claude-limit";
-/** The only provider Claude's limit fails over to (owner's rule). Never Grok. */
-export const CLAUDE_FAILOVER_AGENT = "codex";
+export {
+  CLAUDE_FAILOVER_AGENT,
+  CLAUDE_FAILOVER_ORDER,
+  type ClaudeFailoverAgent,
+} from "@/lib/claude-failover";
 
 type RunLike = {
   adapter?: string | null;

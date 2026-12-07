@@ -56,6 +56,7 @@ import {
   looksLikeAgentNoAnswer,
 } from "@/lib/agent-resolution";
 import { timeAgo } from "@/lib/dates";
+import { CLAUDE_FAILOVER_ORDER } from "@/lib/claude-failover";
 
 /** How long a capacity wall keeps a provider out of the chooser. */
 export const PROVIDER_SPENT_WINDOW_MS = 60 * 60 * 1000;
@@ -253,6 +254,20 @@ export function nextProvider(options: readonly ProviderOption[]): ProviderOption
   return options.find((o) => o.usable) ?? null;
 }
 
+/**
+ * The alternatives after Claude hits its usage limit: Codex, then Gemini,
+ * in that order, taken from the chooser's own rows so "not signed in" and
+ * "spent" still apply. Grok and Cursor are dropped even if the operator
+ * ranked them first (DLE-27).
+ */
+export function optionsAfterClaudeLimit(options: readonly ProviderOption[]): ProviderOption[] {
+  const byId = new Map(options.map((o) => [o.id, o]));
+  return CLAUDE_FAILOVER_ORDER.flatMap((id) => {
+    const o = byId.get(id);
+    return o ? [o] : [];
+  });
+}
+
 /** Why a run went to another agent than the one it was meant for. */
 export type RerouteWhy = "spent" | "not-installed" | "picked";
 
@@ -300,7 +315,15 @@ export function routeAroundSpent(input: {
   const spentBecause = input.spent[input.preferred];
   const because = input.notInstalled ?? spentBecause;
   if (!because) return { agent: input.preferred, rerouted: null };
-  const next = nextProvider(input.options);
+  // Claude's limit is shared. The next unnamed (or auto) dispatch must not
+  // follow the operator's ranking here: that list can put Grok first, and
+  // G's rule is never Grok after Claude is exhausted (DLE-27). A missing
+  // binary is not a limit, so that path keeps the ordinary ranking.
+  const options =
+    input.preferred === "claude" && !input.notInstalled && spentBecause
+      ? optionsAfterClaudeLimit(input.options)
+      : input.options;
+  const next = nextProvider(options);
   if (!next || next.id === input.preferred) return { agent: input.preferred, rerouted: null };
   return {
     agent: next.id,

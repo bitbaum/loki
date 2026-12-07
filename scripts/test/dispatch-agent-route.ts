@@ -48,6 +48,23 @@ t("routeAroundSpent keeps the preferred agent when nothing says it is spent", ()
   assert.equal(d.rerouted, null);
 });
 
+t("an unnamed dispatch after Claude is exhausted never selects Grok", () => {
+  // agentAvoidingSpent (injectPrompt with no adapter) calls routeAroundSpent
+  // with the operator's ranking. That ranking can put Grok first; this path
+  // must still land on Codex (DLE-27).
+  const spent = { claude: "Claude Code hit a limit 1m ago — it may still be spent." };
+  const options = [
+    { id: "grok" as const, label: "Grok", usable: true, reason: null, block: null },
+    { id: "cursor" as const, label: "Cursor", usable: true, reason: null, block: null },
+    { id: "codex" as const, label: "Codex", usable: true, reason: null, block: null },
+    { id: "gemini" as const, label: "Gemini", usable: true, reason: null, block: null },
+  ];
+  const d = routeAroundSpent({ preferred: "claude", spent, options });
+  assert.equal(d.agent, "codex");
+  assert.notEqual(d.agent, "grok");
+  assert.equal(d.rerouted?.to ?? d.agent, "codex");
+});
+
 const core = readFileSync("src/lib/inject-core.ts", "utf8");
 t("injectPrompt routes only when the caller pinned no agent", () => {
   assert.match(core, /if \(!adapter\) \{\s*const routed = await agentAvoidingSpent\(/);
