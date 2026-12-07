@@ -55,7 +55,11 @@ function boxRunnerVersion(): string {
   return process.env.LOKI_RUNNER_VERSION ?? "box";
 }
 
-const VERSION = boxRunnerVersion();
+// LOKI_RUNNER_AS=desktop: the same core as a person's own computer (no "box-"
+// version, presence "local"), so "This computer" can be walked for real
+// without the Electron app — the local walk runs one of each.
+const AS_DESKTOP = process.env.LOKI_RUNNER_AS === "desktop";
+const VERSION = AS_DESKTOP ? boxRunnerVersion().replace(/^box-/, "") : boxRunnerVersion();
 // The pusher reports whatever this env holds (lazily) — publish the derived
 // version so the heartbeat and Settings agree with the log line below.
 process.env.LOKI_RUNNER_VERSION = VERSION;
@@ -64,7 +68,7 @@ process.env.LOKI_RUNNER_VERSION = VERSION;
 // default of "local" in bridge-subscriber made /terminal say the cloud builder
 // was offline while this process was the one shipping the work.
 if (!process.env.LOKI_RUNNER_PRESENCE_CHANNEL?.trim()) {
-  process.env.LOKI_RUNNER_PRESENCE_CHANNEL = "cloud";
+  process.env.LOKI_RUNNER_PRESENCE_CHANNEL = AS_DESKTOP ? "local" : "cloud";
 }
 const WEB = (process.env.LOKI_WEB_URL || "").trim() || APP_URL;
 
