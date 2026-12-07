@@ -47,6 +47,7 @@ import { checkAiBudget, recordAiSpend } from "@/lib/ai-budget/gate";
 import { getOwnModels } from "@/db/queries/user-model-keys";
 import { routeTurn } from "@/lib/models/routing";
 import {
+  answeredLabel,
   ownModelFrom,
   ownModelSecrets,
   OWN_MODEL_SETTINGS_PATH,
@@ -447,11 +448,12 @@ async function askLokiOnOwnModel(
     if (!result.text.trim()) {
       throw new Error("it returned an empty answer");
     }
+    const said = answeredLabel(own, result.model);
     const provenance: LokiProvenance = {
       via: "tool-loop",
       model: own.turn
-        ? `your key: ${own.label} — ${own.turn.level} turn (${own.turn.reason})`
-        : `your key: ${own.label}`,
+        ? `your key: ${said} — ${own.turn.level} turn (${own.turn.reason})`
+        : `your key: ${said}`,
       durationMs: Date.now() - startedAt,
       toolsUsed: result.toolsUsed,
       work: result.work,

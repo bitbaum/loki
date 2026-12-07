@@ -21,8 +21,10 @@
 import assert from "node:assert/strict";
 import { isOwnKeyLink } from "@bitbaum/ai-kit";
 import { callModelWithTools } from "@/lib/agent/llm";
+import { wireModelId } from "@/config/model-vendors";
 import {
   OWN_MODEL_KEY_ENV,
+  answeredLabel,
   isOwnEndpointLink,
   isOwnModelLink,
   keyForLink,
@@ -38,7 +40,10 @@ async function check(name: string, fn: () => void | Promise<void>) {
 }
 
 const USER_KEY = "sk-ant-test-not-a-real-key-1234";
+// Written OpenRouter's way on purpose: that is what Auto's catalogue hands in,
+// and the link must carry Anthropic's own spelling (`claude-opus-5-5`).
 const config = { vendor: "anthropic" as const, apiKey: USER_KEY, model: "claude-opus-5.5" };
+const WIRE = "claude-opus-5-5";
 
 async function main() {
   await check("a user link is keyed per vendor and carries ai-kit's own-key marker", () => {
@@ -58,7 +63,7 @@ async function main() {
     const groq = { vendor: "groq" as const, apiKey: "gsk-test-groq-key-5678", model: "llama-x" };
     const own = ownModelFrom([config, groq]);
     assert.equal(own.chain.length, 2);
-    assert.equal(own.chain[0]!.model, config.model);
+    assert.equal(own.chain[0]!.model, WIRE);
     assert.equal(own.chain[1]!.model, groq.model);
     assert.equal(keyForLink(own.chain[0]!, own), USER_KEY);
     assert.equal(keyForLink(own.chain[1]!, own), groq.apiKey);
@@ -82,11 +87,11 @@ async function main() {
     });
     assert.deepEqual(
       own.chain.map((l) => `${l.provider.id}/${l.model}`),
-      ["anthropic/claude-haiku-5.5", "groq/llama-x", "anthropic/claude-opus-5.5"],
+      ["anthropic/claude-haiku-5-5", "groq/llama-x", "anthropic/claude-opus-5-5"],
       "a link for a vendor with no stored key is dropped, not invented",
     );
     assert.equal(keyForLink(own.chain[2]!, own), USER_KEY);
-    assert.match(own.label, /claude-haiku-5\.5 \(\+2 more\)$/);
+    assert.match(own.label, /claude-haiku-5-5 \(\+2 more\)$/);
   });
 
   await check("a Moonshot key (a Loki extra, not in ai-kit) builds a link to its own host", () => {
@@ -191,7 +196,7 @@ async function main() {
         assert.equal(sent.length, 1, `expected one request, got ${sent.length}`);
         assert.equal(sent[0]!.url, "https://api.anthropic.com/v1/chat/completions");
         assert.equal(sent[0]!.auth, `Bearer ${USER_KEY}`);
-        assert.equal(sent[0]!.model, "claude-opus-5.5");
+        assert.equal(sent[0]!.model, WIRE, "Anthropic 404s the dotted id");
         assert.ok(!sent[0]!.allHeaders.includes("the-server-groq-key"), "a server key rode along");
         assert.match(JSON.stringify(turn), /Hello from your model/);
       } finally {
@@ -225,9 +230,118 @@ async function main() {
     },
   );
 
+  await check(
+    "an Anthropic id is sent in Anthropic's spelling; other vendors' ids are untouched",
+    () => {
+      assert.equal(wireModelId("anthropic", "claude-sonnet-5.5"), "claude-sonnet-5-5");
+      assert.equal(wireModelId("anthropic", "claude-sonnet-5-5"), "claude-sonnet-5-5");
+      assert.equal(
+        wireModelId("anthropic", "claude-opus-4-5-20251101"),
+        "claude-opus-4-5-20251101",
+      );
+      assert.equal(wireModelId("anthropic", "claude-fable-5"), "claude-fable-5");
+      assert.equal(wireModelId("xai", "grok-4.7"), "grok-4.7");
+      assert.equal(
+        wireModelId("openrouter", "anthropic/claude-opus-5.5"),
+        "anthropic/claude-opus-5.5",
+      );
+      // The picker may still name the dotted form; it must find the link.
+      const groq = { vendor: "groq" as const, apiKey: "gsk-test-groq-key-5678", model: "llama-x" };
+      const started = ownModelFrom([groq, config], { startAt: "claude-opus-5.5" });
+      assert.equal(started.chain[0]!.model, WIRE);
+    },
+  );
+
+  await check(
+    "a model that refuses `temperature` is asked again on the SAME link without it",
+    async () => {
+      const own = ownModelFrom(config);
+      const bodies: Record<string, unknown>[] = [];
+      const realFetch = globalThis.fetch;
+      globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        bodies.push(body);
+        if ("temperature" in body) {
+          return new Response(
+            JSON.stringify({
+              error: {
+                type: "invalid_request_error",
+                message: "`temperature` is deprecated for this model.",
+              },
+            }),
+            { status: 400, headers: { "content-type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { role: "assistant", content: "Claude here." } }],
+            usage: { prompt_tokens: 3, completion_tokens: 3, total_tokens: 6 },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }) as typeof fetch;
+      try {
+        const turn = await callModelWithTools({
+          messages: [{ role: "user", content: "hi" }],
+          tools: [],
+          validToolNames: [],
+          feature: "own-model-test",
+          own,
+        });
+        assert.equal(bodies.length, 2, `expected a retry, got ${bodies.length} request(s)`);
+        assert.ok("temperature" in bodies[0]!);
+        assert.ok(!("temperature" in bodies[1]!), "the retry still sent temperature");
+        assert.equal(bodies[1]!.model, WIRE);
+        assert.equal(turn.model, `anthropic/${WIRE}`);
+        assert.match(turn.text, /Claude here/);
+      } finally {
+        globalThis.fetch = realFetch;
+      }
+    },
+  );
+
+  await check("the footer names the model that ANSWERED, and what refused before it", async () => {
+    const xai = { vendor: "xai" as const, apiKey: "xai-test-key-0000", model: "grok-4.7" };
+    const own = ownModelFrom([config, xai]);
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      if (String(url).includes("anthropic")) {
+        return new Response(JSON.stringify({ error: { message: "model not found" } }), {
+          status: 404,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { role: "assistant", content: "Grok here." } }],
+          usage: { prompt_tokens: 3, completion_tokens: 3, total_tokens: 6 },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as typeof fetch;
+    try {
+      const turn = await callModelWithTools({
+        messages: [{ role: "user", content: "hi" }],
+        tools: [],
+        validToolNames: [],
+        feature: "own-model-test",
+        own,
+      });
+      assert.equal(turn.model, "xai/grok-4.7");
+      assert.equal(
+        answeredLabel(own, turn.model),
+        `xAI · grok-4.7 (after Anthropic · ${WIRE} refused)`,
+      );
+      assert.equal(answeredLabel(own, `anthropic/${WIRE}`), own.label, "first link: the plan");
+      assert.equal(answeredLabel(own, ""), own.label, "unknown: the plan, never a guess");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   await check("the label names the vendor and model, never the key", () => {
     const label = ownModelFrom(config).label;
-    assert.match(label, /Anthropic · claude-opus-5\.5/);
+    assert.match(label, /Anthropic · claude-opus-5-5/);
     assert.ok(!label.includes(USER_KEY));
   });
 

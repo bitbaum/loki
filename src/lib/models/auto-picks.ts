@@ -201,3 +201,40 @@ export function chainFor(
   }
   return out;
 }
+
+/**
+ * What one answer costs, roughly: Loki's turns average about 2,700 tokens on
+ * the free pool's own meter (Settings → AI, 2026-12-07), call it 2,000 in and
+ * 700 out. A ballpark for choosing a stance, never a bill — the vendor's page
+ * is the bill.
+ */
+export const TYPICAL_TURN = { inTokens: 2_000, outTokens: 700 } as const;
+
+/** "about $0.04 an answer", or null without prices. */
+export function perAnswer(c: Pick<Candidate, "inPerM" | "outPerM">): string | null {
+  if (c.inPerM === null && c.outPerM === null) return null;
+  const usd =
+    ((c.inPerM ?? 0) * TYPICAL_TURN.inTokens + (c.outPerM ?? 0) * TYPICAL_TURN.outTokens) / 1e6;
+  if (usd < 0.001) return "under $0.001 an answer";
+  return `about $${usd < 0.01 ? usd.toFixed(3) : usd.toFixed(2)} an answer`;
+}
+
+/**
+ * Each stance in this person's terms: which model their hardest turns land on
+ * and what one costs. "Balanced — the best you have for the hard ones" did not
+ * say that the best was Fable at four times Sonnet's price (2026-12-07).
+ */
+export function stanceLines(
+  picks: ReadonlyArray<Pick<TierPick, "tier" | "vendor" | "model"> & { name?: string }>,
+  candidates: ReadonlyArray<Candidate>,
+): Partial<Record<Stance, string>> {
+  const out: Partial<Record<Stance, string>> = {};
+  for (const s of STANCES) {
+    const pick = picks.find((p) => p.tier === STANCE_TABLE[s.id].heavy);
+    if (!pick) continue;
+    const c = candidates.find((x) => x.vendor === pick.vendor && x.model === pick.model);
+    const cost = c ? perAnswer(c) : null;
+    out[s.id] = `Hard work on ${pick.name ?? c?.name ?? pick.model}${cost ? `, ${cost}` : ""}.`;
+  }
+  return out;
+}
