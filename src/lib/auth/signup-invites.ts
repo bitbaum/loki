@@ -26,7 +26,7 @@
  * (./orangecat-store.ts), and createUser itself.
  */
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { and, desc, eq, gt, inArray, isNull, lt, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, not, or, sql } from "drizzle-orm";
 import type { db as Db } from "@/db";
 import { invitations } from "@/db/schema";
 import { SIGNUP_INVITE_TTL_HOURS } from "@/config/invites";
@@ -238,54 +238,111 @@ export async function consumeInviteForProvenEmail(
   return rows[0] ?? null;
 }
 
-/**
- * The invite cookie's token is live, but for ANOTHER address than the one the
- * provider gave (Skif DLE-24 S3b): the screen offers to bind the invite to
- * this account instead of refusing.
- */
-export async function inviteIsForAnotherAddress(
-  rawToken: string | null | undefined,
-  email: string | null | undefined,
-  now = new Date(),
-): Promise<boolean> {
-  const want = normalizeInviteEmail(email);
-  if (!want || !looksLikeInviteToken(rawToken)) return false;
-  const row = await findInviteByToken(rawToken);
-  return inviteState(row, now) === "valid" && normalizeInviteEmail(row!.email) !== want;
+/** How long a refused sign-in's verified address may be confirmed (S7). */
+export const INVITE_REBIND_WINDOW_MS = 15 * 60 * 1000;
+
+/** A live invite that may still be rebound: unused, unrevoked, unexpired,
+ *  never rebound (one rebind per invite, Skif DLE-24 S7). */
+function rebindable(rawToken: string, now: Date) {
+  return and(
+    eq(invitations.tokenHash, hashInviteToken(rawToken)),
+    isNull(invitations.usedAt),
+    isNull(invitations.revokedAt),
+    isNull(invitations.reboundAt),
+    gt(invitations.expiresAt, now),
+  );
 }
 
 /**
- * Bind a live invite to another address, on its holder's confirmation (the
- * raw token is the proof: it was mailed to the invited inbox). Single-use and
- * the expiry are untouched. True when it was rebound.
+ * The invite cookie's token is live, but a provider gave ANOTHER address
+ * (Skif DLE-24 S3b/S7). When the provider marked that address VERIFIED, it is
+ * recorded on the invite, server-side, as the one address the confirm step
+ * may bind, for INVITE_REBIND_WINDOW_MS. True = show the confirm step.
+ * An unverified address, a used/revoked/expired/already-rebound invite, or
+ * the same address: false (the caller refuses as before).
  */
-export async function rebindInvite(
-  rawToken: string,
-  email: string,
+export async function offerInviteRebind(
+  rawToken: string | null | undefined,
+  email: string | null | undefined,
+  emailVerified: boolean,
   run?: Runner,
   now = new Date(),
 ): Promise<boolean> {
-  const e = normalizeInviteEmail(email);
-  if (!e || !looksLikeInviteToken(rawToken)) return false;
+  const want = normalizeInviteEmail(email);
+  if (!emailVerified || !want || !looksLikeInviteToken(rawToken)) return false;
   const rows = await (run ?? (await database()))
     .update(invitations)
-    .set({ email: e })
-    .where(
-      and(
-        eq(invitations.tokenHash, hashInviteToken(rawToken)),
-        isNull(invitations.usedAt),
-        isNull(invitations.revokedAt),
-        gt(invitations.expiresAt, now),
-      ),
-    )
+    .set({ pendingEmail: want, pendingEmailAt: now })
+    .where(and(rebindable(rawToken, now), not(emailMatchesSql(invitations.email, want))))
     .returning({ id: invitations.id });
   return rows.length > 0;
 }
 
-/** Where the confirm step lives (app/invite/confirm-email). */
+/** The confirm step's offer: the live invite and the verified address a refused
+ *  sign-in recorded for it (offerInviteRebind), or null when there is none. */
+export async function pendingInviteRebind(
+  rawToken: string | null | undefined,
+  run?: Runner,
+  now = new Date(),
+): Promise<{ id: string; email: string; pendingEmail: string } | null> {
+  if (!looksLikeInviteToken(rawToken)) return null;
+  const [row] = await (run ?? (await database()))
+    .select({
+      id: invitations.id,
+      email: invitations.email,
+      pendingEmail: invitations.pendingEmail,
+    })
+    .from(invitations)
+    .where(
+      and(
+        rebindable(rawToken, now),
+        gt(invitations.pendingEmailAt, new Date(now.getTime() - INVITE_REBIND_WINDOW_MS)),
+      ),
+    )
+    .limit(1);
+  if (!row?.email || !row.pendingEmail) return null;
+  return { id: row.id, email: row.email, pendingEmail: row.pendingEmail };
+}
+
+/**
+ * Bind a live invite to the verified address its holder's refused sign-in
+ * recorded (never an address from the request), on the holder's confirmation:
+ * the raw token is the proof. Once per invite; the original address is kept
+ * in invited_email; single-use and the expiry are untouched. The rebound
+ * invite (id, from, to), or null.
+ */
+export async function rebindInvite(
+  rawToken: string,
+  run?: Runner,
+  now = new Date(),
+): Promise<{ id: string; from: string | null; to: string } | null> {
+  if (!looksLikeInviteToken(rawToken)) return null;
+  const [row] = await (run ?? (await database()))
+    .update(invitations)
+    .set({
+      // Postgres reads the OLD row on the right of SET: email moves to
+      // invited_email, the recorded pending address becomes email.
+      invitedEmail: sql`${invitations.email}`,
+      email: sql`${invitations.pendingEmail}`,
+      reboundAt: now,
+      pendingEmail: null,
+      pendingEmailAt: null,
+    })
+    .where(
+      and(
+        rebindable(rawToken, now),
+        isNotNull(invitations.pendingEmail),
+        gt(invitations.pendingEmailAt, new Date(now.getTime() - INVITE_REBIND_WINDOW_MS)),
+      ),
+    )
+    .returning({ id: invitations.id, from: invitations.invitedEmail, to: invitations.email });
+  if (!row?.to) return null;
+  return { id: row.id, from: row.from, to: row.to };
+}
+
+/** Where the confirm step lives (app/invite/confirm-email). It carries no
+ *  address: the page reads the recorded one from the invite. */
 export const INVITE_CONFIRM_EMAIL_PATH = "/invite/confirm-email";
-export const inviteConfirmEmailUrl = (email: string) =>
-  `${INVITE_CONFIRM_EMAIL_PATH}?email=${encodeURIComponent(email)}`;
 
 /** The one UPDATE, built but not run (a test reads its SQL). */
 export function consumeInviteStatement(

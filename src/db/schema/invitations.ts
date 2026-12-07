@@ -24,6 +24,16 @@ export const invitations = pgTable(
     usedBy: uuid("used_by").references(() => users.id, { onDelete: "set null" }),
     usedAt: timestamp("used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** The address the operator invited, kept when the invite is rebound
+     *  (Skif DLE-24 S7). Null = never rebound; `email` is then the original. */
+    invitedEmail: text("invited_email"),
+    /** When the one allowed rebind happened. Set = no further rebind. */
+    reboundAt: timestamp("rebound_at", { withTimezone: true }),
+    /** A provider-VERIFIED address the invite holder signed in with, recorded
+     *  server-side when that sign-in was refused for the mismatch. The confirm
+     *  step may bind only this, and only while it is fresh. */
+    pendingEmail: text("pending_email"),
+    pendingEmailAt: timestamp("pending_email_at", { withTimezone: true }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

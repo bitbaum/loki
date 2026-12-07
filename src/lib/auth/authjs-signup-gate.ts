@@ -30,7 +30,7 @@ import { isValidUuid } from "@/lib/utils";
 import { WAITLIST_PATH, signupsOpen } from "./signup-gate";
 import {
   admitNewAccount,
-  inviteConfirmEmailUrl,
+  INVITE_CONFIRM_EMAIL_PATH,
   inviteTokenFromCookieHeader,
   markInviteUsedBy,
   releaseInvite,
@@ -93,7 +93,8 @@ export interface SignInGateDeps {
   userExists: (id: string) => Promise<boolean>;
   /** Would an invitation (the invite cookie's token) admit this address? */
   inviteAdmits: (email: string) => Promise<boolean>;
-  /** Is the invite cookie's token live for ANOTHER address (offer to bind it)? */
+  /** Is the invite cookie's token live for ANOTHER address, and the provider's
+   *  address verified? Records it on the invite (offerInviteRebind). */
   inviteForAnotherAddress?: (email: string) => Promise<boolean>;
 }
 
@@ -116,7 +117,7 @@ export async function authJsSignInRedirect(
   // The invitee's own link, but the provider gave another address: confirm
   // step, not a refusal (Skif DLE-24 S3b).
   if (user.email && (await deps.inviteForAnotherAddress?.(user.email)))
-    return inviteConfirmEmailUrl(user.email);
+    return INVITE_CONFIRM_EMAIL_PATH;
   return WAITLIST_SIGN_IN_REDIRECT;
 }
 

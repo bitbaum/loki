@@ -38,8 +38,8 @@ import {
 } from "../signup-gate";
 import {
   admitNewAccount,
-  inviteConfirmEmailUrl,
-  inviteIsForAnotherAddress,
+  INVITE_CONFIRM_EMAIL_PATH,
+  offerInviteRebind,
   inviteTokenFromCookieHeader,
   inviteWouldAdmit,
 } from "../signup-invites";
@@ -59,13 +59,13 @@ export function isInboxProvenPath(path: string | undefined): boolean {
   return typeof path === "string" && INBOX_PROVEN_PATHS.has(path.replace(/\/+$/, ""));
 }
 
-/** The provider's address differs from a live invite's: offer to bind it. */
+/** The provider's verified address differs from a live invite's: offer to
+ *  bind it. The address itself stays server-side, on the invite (S7). */
 export const INVITE_EMAIL_MISMATCH_CODE = "INVITE_EMAIL_MISMATCH";
-export function inviteEmailMismatchApiError(email: string): APIError {
+export function inviteEmailMismatchApiError(): APIError {
   return new APIError("FORBIDDEN", {
     message: "Your invitation was sent to another address. Confirm to use it for this account.",
     code: INVITE_EMAIL_MISMATCH_CODE,
-    email,
   });
 }
 
@@ -98,18 +98,17 @@ export function isSignUpPath(path: string | undefined): boolean {
 }
 
 /** Duck-typed: better-auth's APIError can come from more than one module copy. */
-function gateErrorBody(value: unknown): { code?: unknown; email?: unknown } | null {
+function gateErrorBody(value: unknown): { code?: unknown } | null {
   if (typeof value !== "object" || value === null) return null;
-  const body = (value as { body?: { code?: unknown; email?: unknown } }).body;
+  const body = (value as { body?: { code?: unknown } }).body;
   return body?.code === SIGNUPS_PAUSED_CODE || body?.code === INVITE_EMAIL_MISMATCH_CODE
     ? body
     : null;
 }
 
 /** Where a refused browser round trip lands: the waitlist, or the invite's confirm step. */
-export function refusalLocation(body: { code?: unknown; email?: unknown }): string {
-  if (body.code === INVITE_EMAIL_MISMATCH_CODE && typeof body.email === "string")
-    return inviteConfirmEmailUrl(body.email);
+export function refusalLocation(body: { code?: unknown }): string {
+  if (body.code === INVITE_EMAIL_MISMATCH_CODE) return INVITE_CONFIRM_EMAIL_PATH;
   return `${WAITLIST_PATH}?from=sign-in`;
 }
 
@@ -138,12 +137,15 @@ export function lokiSignupGate(env: NodeJS.ProcessEnv = process.env): BetterAuth
                 } catch (error) {
                   if (!isSignupsPausedError(error)) throw error;
                   // The invitee's own token, but GitHub (or another provider)
-                  // gave a different address: a confirm step, not a refusal.
+                  // gave a different, VERIFIED address: recorded on the invite,
+                  // and a confirm step instead of a refusal (S3b/S7).
+                  const verified =
+                    (user as { emailVerified?: boolean | null }).emailVerified === true;
                   if (
                     email &&
-                    (await inviteIsForAnotherAddress(inviteToken, email).catch(() => false))
+                    (await offerInviteRebind(inviteToken, email, verified).catch(() => false))
                   )
-                    throw inviteEmailMismatchApiError(email);
+                    throw inviteEmailMismatchApiError();
                   throw signupsPausedApiError();
                 }
                 // Taken here, before better-auth's insert: if that insert fails,

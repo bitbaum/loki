@@ -5,6 +5,8 @@
  * - S3b: a live invite for another address leads to the confirm step, on
  *   AccountKit (refusalLocation) and on Auth.js (authJsSignInRedirect).
  * - S3c: Auth.js gives the invite back when its create fails.
+ * - S7: the confirm step binds only a provider-verified address recorded
+ *   server-side, never one from the request.
  * The database half is in signup-invites-db.ts.
  * Run: npx tsx scripts/test/signup-invites-s3.ts
  */
@@ -63,12 +65,34 @@ async function main() {
 
   await check("S3b: AccountKit sends a mismatch to the confirm step, else the waitlist", () => {
     assert.equal(
-      plugin.refusalLocation({ code: plugin.INVITE_EMAIL_MISMATCH_CODE, email: "me@gh.com" }),
-      "/invite/confirm-email?email=me%40gh.com",
+      plugin.refusalLocation({ code: plugin.INVITE_EMAIL_MISMATCH_CODE }),
+      "/invite/confirm-email",
     );
     assert.equal(plugin.refusalLocation({ code: "SIGNUPS_PAUSED" }), "/waitlist?from=sign-in");
-    const err = plugin.inviteEmailMismatchApiError("me@gh.com");
-    assert.equal((err as unknown as { body: { code: string } }).body.code, "INVITE_EMAIL_MISMATCH");
+    const err = plugin.inviteEmailMismatchApiError();
+    const body = (err as unknown as { body: Record<string, unknown> }).body;
+    assert.equal(body.code, "INVITE_EMAIL_MISMATCH");
+    assert.equal(body.email, undefined, "the address never travels to the browser");
+  });
+
+  await check("S7: an unverified provider address is never offered, nothing written", async () => {
+    const state = fakeDbState({ updateRows: [{ id: "inv-1" }] });
+    installFakeDb(db, state);
+    assert.equal(await inv.offerInviteRebind(inv.newInviteToken(), "me@gh.com", false), false);
+    assert.equal(await inv.offerInviteRebind("not-a-token", "me@gh.com", true), false);
+    assert.deepEqual(state.calls, []);
+  });
+
+  await check("S7: the confirm step reads no address from the request", async () => {
+    const { readFileSync } = await import("node:fs");
+    const route = readFileSync("src/app/api/invitations/rebind/route.ts", "utf8");
+    const page = readFileSync("src/app/invite/confirm-email/page.tsx", "utf8");
+    assert.doesNotMatch(
+      route,
+      /req\.(formData|json|text)\(|searchParams/,
+      "route takes no address",
+    );
+    assert.doesNotMatch(page, /searchParams|name="email"/, "page takes no address");
   });
 
   await check("S3b: Auth.js sends a mismatch to the confirm step", async () => {
@@ -85,7 +109,7 @@ async function main() {
       },
       {},
     );
-    assert.equal(r, "/invite/confirm-email?email=me%40gh.com");
+    assert.equal(r, "/invite/confirm-email");
   });
 
   await check("S3c: Auth.js gives the invite back when its create fails", async () => {

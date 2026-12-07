@@ -8,12 +8,7 @@ import {
   AuthShell,
   AuthSubmitButton,
 } from "@/components/auth/AuthShell";
-import {
-  findInviteByToken,
-  INVITE_COOKIE,
-  inviteState,
-  normalizeInviteEmail,
-} from "@/lib/auth/signup-invites";
+import { INVITE_COOKIE, pendingInviteRebind } from "@/lib/auth/signup-invites";
 
 export const dynamic = "force-dynamic";
 
@@ -21,22 +16,16 @@ export const dynamic = "force-dynamic";
  * The invitee signed in with GitHub (or another provider) whose address is not
  * the one the invitation was sent to (Skif DLE-24 S3b). Not a refusal: one
  * confirm binds the invitation to this account's address, then they sign in
- * again the same way. Only the holder of the invite (its httpOnly cookie, set
- * by the mailed link) sees the form; the invitation stays single-use and keeps
- * its expiry.
+ * again the same way. The address shown and bound is the provider-verified
+ * one the refused sign-in recorded on the invite (S7), never one from the URL.
+ * Only the holder of the invite (its httpOnly cookie, set by the mailed link)
+ * sees the form; the invitation stays single-use and keeps its expiry.
  */
-export default async function ConfirmInviteEmailPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ email?: string }>;
-}) {
-  const { email: raw } = await searchParams;
-  const email = normalizeInviteEmail(raw);
+export default async function ConfirmInviteEmailPage() {
   const token = (await cookies()).get(INVITE_COOKIE)?.value ?? null;
-  const invite = token ? await findInviteByToken(token) : null;
-  const live = inviteState(invite) === "valid";
+  const offer = await pendingInviteRebind(token).catch(() => null);
 
-  if (!email || !live) {
+  if (!offer) {
     return (
       <AuthShell>
         <AuthHeading
@@ -59,18 +48,17 @@ export default async function ConfirmInviteEmailPage({
       <AuthHeading
         badge={<AuthIconBadge>✦</AuthIconBadge>}
         title="Use your invitation for this account?"
-        description={`Your invitation was sent to ${invite!.email}. The account you signed in with uses ${email}.`}
+        description={`Your invitation was sent to ${offer.email}. The account you signed in with uses ${offer.pendingEmail}.`}
       />
       <AuthCard>
         <form method="post" action="/api/invitations/rebind" className="space-y-4">
-          <input type="hidden" name="email" value={email} />
-          <AuthSubmitButton label={`Use it for ${email} →`} loadingLabel="Saving…" />
+          <AuthSubmitButton label={`Use it for ${offer.pendingEmail} →`} loadingLabel="Saving…" />
         </form>
       </AuthCard>
       <p className="ui-auth-note">
         Or{" "}
         <Link href={ROUTES.SIGN_IN} className="ui-auth-inline-link">
-          sign in with {invite!.email}
+          sign in with {offer.email}
         </Link>{" "}
         instead.
       </p>

@@ -1,9 +1,5 @@
 import { isDemoEmail } from "@/config/demo";
-import {
-  INVITE_COOKIE,
-  inviteIsForAnotherAddress,
-  inviteWouldAdmit,
-} from "@/lib/auth/signup-invites";
+import { INVITE_COOKIE, offerInviteRebind, inviteWouldAdmit } from "@/lib/auth/signup-invites";
 import NextAuth, { type Session } from "next-auth";
 import GitHub from "next-auth/providers/github";
 import { ROUTES } from "@/config/auth";
@@ -553,7 +549,7 @@ const nextAuth = NextAuth({
     error: ROUTES.SIGN_IN_ERROR,
   },
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       // While sign-ups are closed a first-time OAuth/OIDC visitor goes to the
       // waitlist; the adapter's createUser refuses them regardless.
       const waitlist = await authJsSignInRedirect(
@@ -572,10 +568,14 @@ const nextAuth = NextAuth({
             inviteWouldAdmit((await cookies()).get(INVITE_COOKIE)?.value ?? null, email).catch(
               () => false,
             ),
+          // Only an address the provider says it VERIFIED (OIDC's
+          // email_verified) may be offered for the confirm step (S7); GitHub
+          // on Auth.js says nothing, so it meets the waitlist (fail closed).
           inviteForAnotherAddress: async (email) =>
-            inviteIsForAnotherAddress(
+            offerInviteRebind(
               (await cookies()).get(INVITE_COOKIE)?.value ?? null,
               email,
+              (profile as { email_verified?: unknown } | undefined)?.email_verified === true,
             ).catch(() => false),
         },
       );

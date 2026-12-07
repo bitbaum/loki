@@ -200,16 +200,45 @@ async function main(): Promise<number> {
       },
     );
 
-    await check("S3b: the holder rebinds a live invite to the provider's address", async () => {
+    await check("S3b/S7: one rebind, to the recorded verified address only", async () => {
       const { rawToken } = await q.createInvitation(operator.id, address("orig"));
       const other = address("github");
-      assert(await inv.inviteIsForAnotherAddress(rawToken, other), "mismatch seen");
-      assert(!(await inv.inviteIsForAnotherAddress(rawToken, address("orig"))), "same address");
-      assert(await inv.rebindInvite(rawToken, other), "rebound");
+      // Nothing recorded yet: the confirm step has nothing to bind (missing state).
+      assert(!(await inv.pendingInviteRebind(rawToken)), "no offer before a refused sign-in");
+      assert(!(await inv.rebindInvite(rawToken)), "missing state: refused");
+      // An unverified provider address is never recorded.
+      assert(!(await inv.offerInviteRebind(rawToken, other, false)), "unverified: no offer");
+      assert(!(await inv.rebindInvite(rawToken)), "unverified: still nothing to bind");
+      // The same address is no mismatch.
+      assert(!(await inv.offerInviteRebind(rawToken, address("orig"), true)), "same address");
+      // A verified one is recorded, server-side.
+      assert(await inv.offerInviteRebind(rawToken, other, true), "verified: offered");
+      const offer = await inv.pendingInviteRebind(rawToken);
+      assert(offer?.pendingEmail === other && offer.email === address("orig"), "offer reads back");
+      // Another token (tampered cookie) binds nothing.
+      assert(!(await inv.rebindInvite(inv.newInviteToken())), "tampered token: refused");
+      // A stale record (older than the window) binds nothing.
+      await db
+        .update(invitations)
+        .set({ pendingEmailAt: new Date(Date.now() - inv.INVITE_REBIND_WINDOW_MS - 60_000) })
+        .where(eq(invitations.id, offer!.id));
+      assert(!(await inv.rebindInvite(rawToken)), "stale state: refused");
+      assert(await inv.offerInviteRebind(rawToken, other, true), "offered again");
+      const rebound = await inv.rebindInvite(rawToken);
+      assert(rebound?.to === other && rebound.from === address("orig"), "rebound, from -> to");
+      const [row] = await db.select().from(invitations).where(eq(invitations.id, offer!.id));
+      assert(row.invitedEmail === address("orig"), "original address preserved");
+      assert(row.email === other && row.reboundAt && !row.pendingEmail, "bound, record cleared");
       assert(await inv.inviteWouldAdmit(rawToken, other), "admits the new address");
       assert(!(await inv.inviteWouldAdmit(rawToken, address("orig"))), "not the old one");
+      // A second rebind, to anyone: refused.
+      assert(!(await inv.offerInviteRebind(rawToken, address("third"), true)), "no 2nd offer");
+      assert(!(await inv.rebindInvite(rawToken)), "no 2nd rebind");
       assert(await inv.consumeInvite({ rawToken, email: other }), "taken once");
-      assert(!(await inv.rebindInvite(rawToken, address("third"))), "a used invite never rebinds");
+      assert(
+        !(await inv.offerInviteRebind(rawToken, address("fourth"), true)),
+        "a used invite is never offered",
+      );
     });
   } finally {
     for (const id of made)
