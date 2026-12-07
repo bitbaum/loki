@@ -276,7 +276,11 @@ async function main() {
   console.log(`\n${passed} passed`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+// The proven-inbox lookup (Skif DLE-24 S3a) opens the database pool when a
+// DATABASE_URL is set: exit explicitly, as the other database-touching tests do.
+main()
+  .then(() => process.exit(0))
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
