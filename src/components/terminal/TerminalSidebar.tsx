@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Plus, SquareTerminal } from "lucide-react";
+import { Cloud, Laptop, Plus, SquareTerminal } from "lucide-react";
 import { isHomeTab } from "@/lib/home-terminal";
 import type { SessionState } from "@/lib/execution-status";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
 import { cn } from "@/lib/utils";
 import { resumeSession, sessionLine } from "./TerminalSessionList";
+import { readableTabName } from "./terminal-tab-order";
 
 const STATE_DOT: Record<SessionState, string> = {
   working: "ui-dot ui-dot-positive",
@@ -76,7 +77,7 @@ const STATE_WORD: Record<SessionState, string> = {
 export type MachineStatus = "online" | "offline" | "private" | "unknown";
 
 const GROUP_LABEL: Record<"cloud" | "machine", string> = {
-  cloud: "Cloud",
+  cloud: "Loki Cloud",
   machine: "This computer",
 };
 
@@ -120,11 +121,34 @@ export function TerminalSidebar({
   onNew: (() => void) | null;
   onResumed: () => void;
 }) {
-  const [earlierOpen, setEarlierOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const groups = sources.filter((s): s is "cloud" | "machine" => s === "cloud" || s === "machine");
+  const machines = sources.filter(
+    (s): s is "cloud" | "machine" => s === "cloud" || s === "machine",
+  );
   const owned = sessions.filter((s) => s.tab && sourceOfMachine(s.machine));
+
+  // One list, newest first, the way a coding agent's own app lists its
+  // conversations (G, 7 Dec 2026, a screenshot of Claude's): where a session
+  // runs is a small mark on its row, not a heading over it.
+  const rows: { where: "cloud" | "machine"; row: SessionIndexRow; home: boolean }[] = [];
+  for (const g of machines) {
+    const indexed = owned.filter(
+      (s) => s.liveness === "live_pty" && sourceOfMachine(s.machine) === g,
+    );
+    const known = new Set(indexed.map((s) => s.tab?.toLowerCase()));
+    for (const t of tabsBySource[g] ?? []) {
+      if (isHomeTab(t)) rows.push({ where: g, row: startingRow(g, t), home: true });
+      else if (!known.has(t.toLowerCase()))
+        rows.push({ where: g, row: startingRow(g, t), home: false });
+    }
+    for (const s of indexed) rows.push({ where: g, row: s, home: false });
+  }
+  rows.sort(
+    (a, b) =>
+      Number(b.home) - Number(a.home) ||
+      Date.parse(b.row.lastActivityAt ?? "1970") - Date.parse(a.row.lastActivityAt ?? "1970"),
+  );
   const earlier = owned.filter((s) => s.liveness === "ended_resumable").slice(0, EARLIER_MAX);
 
   async function resume(s: SessionIndexRow) {
@@ -135,6 +159,13 @@ export function TerminalSidebar({
     if (r.ok) onResumed();
   }
 
+  const mark = (where: "cloud" | "machine") =>
+    where === "cloud" ? (
+      <Cloud className="h-3.5 w-3.5" aria-label="Loki Cloud" />
+    ) : (
+      <Laptop className="h-3.5 w-3.5" aria-label="This computer" />
+    );
+
   return (
     <nav className="ui-term-sidebar" aria-label="Sessions">
       {onNew && (
@@ -143,126 +174,98 @@ export function TerminalSidebar({
           New session
         </button>
       )}
-      {groups.map((g) => {
-        const indexed = owned.filter(
-          (s) => s.liveness === "live_pty" && sourceOfMachine(s.machine) === g,
-        );
-        // The machine's own open-tab list is read every few seconds, the
-        // session index every fifteen: a session just started is listed from
-        // the first, as "Starting…", instead of not at all for half a minute.
-        const known = new Set(indexed.map((s) => s.tab?.toLowerCase()));
-        const fresh = (tabsBySource[g] ?? [])
-          .filter((t) => !isHomeTab(t) && !known.has(t.toLowerCase()))
-          .map((t) => startingRow(g, t));
-        const live = [...indexed, ...fresh];
-        const words = STATUS_WORDS[status[g] ?? "unknown"];
-        // The machine's own Claude Code (lib/home-terminal), first in its group.
-        const home = (tabsBySource[g] ?? []).find((t) => isHomeTab(t)) ?? null;
-        const homeActive = home !== null && g === source && isHomeTab(activeTab);
-        return (
-          <section key={g} className="ui-term-sidebar-group">
-            <h2 className="ui-term-sidebar-head">
-              {GROUP_LABEL[g]}
-              {words && <span className="ui-term-sidebar-status">{words}</span>}
-            </h2>
-            {home && (
-              <button
-                type="button"
-                className={cn("ui-term-sidebar-row", homeActive && "ui-term-sidebar-row-active")}
-                aria-current={homeActive ? "true" : undefined}
-                onClick={() => onOpen(g, home)}
-              >
-                <SquareTerminal
-                  className="h-4 w-4 shrink-0 text-text-tertiary"
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="ui-term-sidebar-title">Home terminal</span>
-                  <span className="ui-term-sidebar-meta">Claude Code, in no project</span>
-                </span>
-              </button>
-            )}
-            {live.length === 0 && !home ? (
-              <p className="ui-term-sidebar-empty">Nothing open</p>
-            ) : (
-              <ul>
-                {live.map((s) => {
-                  const active = g === source && s.tab?.toLowerCase() === activeTab?.toLowerCase();
-                  return (
-                    <li key={s.id}>
-                      <button
-                        type="button"
-                        className={cn(
-                          "ui-term-sidebar-row",
-                          active && "ui-term-sidebar-row-active",
-                        )}
-                        aria-current={active ? "true" : undefined}
-                        onClick={() => s.tab && onOpen(g, s.tab)}
-                      >
-                        <span className="ui-term-sidebar-mark" aria-hidden="true">
-                          <span className={STATE_DOT[s.state]} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="ui-term-sidebar-title">{sessionLine(s)}</span>
-                          <span className="ui-term-sidebar-meta">
-                            {s.id.startsWith("starting:")
-                              ? "Starting…"
-                              : [agentOf(s.provider), s.model, STATE_WORD[s.state]]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        );
-      })}
-      {earlier.length > 0 && (
-        <section className="ui-term-sidebar-group">
-          <button
-            type="button"
-            className="ui-term-sidebar-head ui-term-sidebar-toggle"
-            aria-expanded={earlierOpen}
-            onClick={() => setEarlierOpen((v) => !v)}
-          >
-            <ChevronRight
-              className={cn("h-3.5 w-3.5 transition-transform", earlierOpen && "rotate-90")}
-              aria-hidden="true"
-            />
-            Earlier
-          </button>
-          {earlierOpen && (
-            <ul>
-              {earlier.map((s) => (
-                <li key={s.id}>
+      <section className="ui-term-sidebar-group">
+        <h2 className="ui-term-sidebar-head">Open</h2>
+        {rows.length === 0 ? (
+          <p className="ui-term-sidebar-empty">Nothing open. Start one above.</p>
+        ) : (
+          <ul>
+            {rows.map(({ where, row: s, home }) => {
+              const active = where === source && s.tab?.toLowerCase() === activeTab?.toLowerCase();
+              const title = home
+                ? `Home terminal`
+                : s.title
+                  ? `${readableTabName(s.projectKey)} · ${s.title}`
+                  : readableTabName(s.projectKey);
+              const meta = home
+                ? "Claude Code, in no project"
+                : s.id.startsWith("starting:")
+                  ? "Starting…"
+                  : [agentOf(s.provider), s.model, STATE_WORD[s.state]].filter(Boolean).join(" · ");
+              return (
+                <li key={`${where}:${s.id}`}>
                   <button
                     type="button"
-                    className="ui-term-sidebar-row"
-                    disabled={busy === s.id}
-                    onClick={() => void resume(s)}
-                    title="Reopen this session where it stopped"
+                    className={cn("ui-term-sidebar-row", active && "ui-term-sidebar-row-active")}
+                    aria-current={active ? "true" : undefined}
+                    onClick={() => s.tab && onOpen(where, s.tab)}
                   >
                     <span className="ui-term-sidebar-mark" aria-hidden="true">
-                      <span className="ui-dot ui-dot-neutral" />
+                      {home ? (
+                        <SquareTerminal className="h-4 w-4 text-text-tertiary" />
+                      ) : (
+                        <span className={STATE_DOT[s.state]} />
+                      )}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="ui-term-sidebar-title">{sessionLine(s)}</span>
-                      <span className="ui-term-sidebar-meta">
-                        {busy === s.id ? "Reopening…" : "Resume"}
-                      </span>
+                      <span className="ui-term-sidebar-title">{title}</span>
+                      <span className="ui-term-sidebar-meta">{meta}</span>
                     </span>
+                    <span className="ui-term-sidebar-where">{mark(where)}</span>
                   </button>
                 </li>
-              ))}
-            </ul>
-          )}
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      {earlier.length > 0 && (
+        <section className="ui-term-sidebar-group">
+          <h2 className="ui-term-sidebar-head">Earlier</h2>
+          <ul>
+            {earlier.map((s) => (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  className="ui-term-sidebar-row"
+                  disabled={busy === s.id}
+                  onClick={() => void resume(s)}
+                  title="Reopen this session where it stopped"
+                >
+                  <span className="ui-term-sidebar-mark" aria-hidden="true">
+                    <span className="ui-dot ui-dot-neutral" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="ui-term-sidebar-title">{sessionLine(s)}</span>
+                    <span className="ui-term-sidebar-meta">
+                      {busy === s.id ? "Reopening…" : "Ended · press to resume"}
+                    </span>
+                  </span>
+                  <span className="ui-term-sidebar-where">
+                    {mark(sourceOfMachine(s.machine) === "machine" ? "machine" : "cloud")}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
           {note && <p className="ui-term-sidebar-empty">{note}</p>}
         </section>
       )}
+      {/* Where things can run, said once and quietly at the bottom. */}
+      <footer className="ui-term-sidebar-foot">
+        {machines.map((g) => {
+          const st = status[g] ?? "unknown";
+          return (
+            <span key={g} className="ui-term-sidebar-machine">
+              {mark(g)}
+              {GROUP_LABEL[g]}
+              <span className={st === "online" ? "text-status-positive" : "text-text-muted"}>
+                {st === "online" ? "online" : (STATUS_WORDS[st] ?? "…").toLowerCase()}
+              </span>
+            </span>
+          );
+        })}
+      </footer>
     </nav>
   );
 }

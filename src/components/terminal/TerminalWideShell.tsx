@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Globe, PanelRightClose, PanelRightOpen, SquareTerminal } from "lucide-react";
+import { Globe, SquareTerminal, X } from "lucide-react";
 import { ScreenPane } from "@/components/screen/ScreenPane";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { cn } from "@/lib/utils";
@@ -57,22 +57,28 @@ export function TerminalWideShell({
   const [picked, setPicked] = useState<MonitorView>("browser");
   const canMirror = monitor.mirror && monitor.transport !== null;
   const view: MonitorView = picked === "terminal" && canMirror ? "terminal" : "browser";
-  const toggle = (
-    <button
-      type="button"
-      className="ui-term-monitor-toggle"
-      onClick={() => setOpen(!open)}
-      aria-pressed={open}
-      aria-label={open ? "Hide the Monitor" : "Show the Monitor"}
-      title={open ? "Hide the Monitor" : "Show the Monitor"}
-    >
-      {open ? (
-        <PanelRightClose className="h-4 w-4" aria-hidden="true" />
-      ) : (
-        <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
-      )}
-    </button>
-  );
+  // The pane's switches sit at the right of the session's header, as icons
+  // (Claude's own app: terminal, browser, files beside the title). Pressing
+  // the one already shown closes the pane; pressing another shows it.
+  const paneButton = (id: MonitorView, label: string, Icon: typeof Globe) => {
+    const on = open && view === id;
+    return (
+      <button
+        type="button"
+        className={cn("ui-term-pane-icon", on && "ui-term-pane-icon-on")}
+        aria-pressed={on}
+        aria-label={on ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()}`}
+        title={label}
+        onClick={() => {
+          if (on) return setOpen(false);
+          setPicked(id);
+          setOpen(true);
+        }}
+      >
+        <Icon className="h-4 w-4" aria-hidden="true" />
+      </button>
+    );
+  };
 
   return (
     <div className={cn("ui-term-shell", !open && "ui-term-shell-no-monitor")} style={style}>
@@ -80,39 +86,31 @@ export function TerminalWideShell({
       <div className="ui-term-shell-main">
         <div className="ui-term-shell-header">
           <div className="min-w-0 flex-1">{session && <WideSessionHeader {...session} />}</div>
-          {!open && toggle}
+          <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Side pane">
+            {canMirror && paneButton("terminal", "Terminal", SquareTerminal)}
+            {paneButton("browser", "Browser", Globe)}
+          </div>
         </div>
         {column}
       </div>
       {open && (
-        <aside className="ui-term-monitor" aria-label="Monitor">
+        <aside
+          className="ui-term-monitor"
+          aria-label={view === "terminal" ? "Terminal" : "Browser"}
+        >
           <div className="ui-term-monitor-head">
-            <span className="ui-term-monitor-title">Monitor</span>
-            <div className="ui-term-views" role="tablist" aria-label="What the Monitor shows">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={view === "browser"}
-                className={view === "browser" ? "ui-term-view-active" : "ui-term-view"}
-                onClick={() => setPicked("browser")}
-              >
-                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-                Browser
-              </button>
-              {canMirror && (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === "terminal"}
-                  className={view === "terminal" ? "ui-term-view-active" : "ui-term-view"}
-                  onClick={() => setPicked("terminal")}
-                >
-                  <SquareTerminal className="h-3.5 w-3.5" aria-hidden="true" />
-                  Terminal
-                </button>
-              )}
-            </div>
-            {toggle}
+            <span className="ui-term-monitor-title">
+              {view === "terminal" ? "Terminal" : "Browser"}
+            </span>
+            <button
+              type="button"
+              className="ui-term-monitor-toggle"
+              onClick={() => setOpen(false)}
+              aria-label="Close the side pane"
+              title="Close"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
           <div className="ui-term-monitor-body">
             {view === "terminal" && monitor.transport ? (

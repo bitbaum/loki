@@ -3682,6 +3682,15 @@
   .ui-term-sidebar-mark {
     @apply inline-flex h-4 w-4 shrink-0 items-center justify-center;
   }
+  .ui-term-sidebar-where {
+    @apply inline-flex shrink-0 text-text-muted;
+  }
+  .ui-term-sidebar-foot {
+    @apply mt-auto flex flex-col gap-1 border-t border-border-subtle px-2 pt-3 text-xs text-text-tertiary;
+  }
+  .ui-term-sidebar-machine {
+    @apply inline-flex items-center gap-1.5;
+  }
   .ui-term-sidebar-title {
     @apply block truncate text-sm text-text-primary;
   }
@@ -3699,6 +3708,12 @@
   }
   .ui-term-monitor-toggle {
     @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
+  }
+  .ui-term-pane-icon {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
+  }
+  .ui-term-pane-icon-on {
+    @apply bg-accent-muted text-accent-text hover:bg-accent-muted hover:text-accent-text;
   }
   .ui-term-monitor-body {
     @apply flex min-h-0 flex-1;
