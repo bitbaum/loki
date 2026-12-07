@@ -33,6 +33,9 @@ const Body = z.object({
   invite: z.string().trim().max(200).optional(),
 });
 
+/** The one success body, new address or taken (the form signs in next). */
+const REGISTERED = { ok: true } as const;
+
 const LIMIT = 10; // max registrations
 const WINDOW = RATE_LIMIT_WINDOW_LONG_MS;
 
@@ -62,11 +65,13 @@ export async function POST(req: NextRequest) {
 
   // An address that already has an account gets the same answer a new one
   // does, and nothing is created: the form's sign-in step then fails as any
-  // wrong password does. The answer never tells who has an account.
-  const existing = await getUserByEmail(email);
-  if (existing) return NextResponse.json({ ok: true }, { status: 201 });
-
+  // wrong password does. The answer never tells who has an account: the same
+  // body, and the same password-hash work first on both branches, so the
+  // time to answer does not tell either (Skif DLE-24 N-S1).
   const passwordHash = await hashPassword(password);
+  const existing = await getUserByEmail(email);
+  if (existing) return NextResponse.json(REGISTERED, { status: 201 });
+
   let user: { id: string };
   try {
     user = await createUser({ name, email, passwordHash, inviteToken });
@@ -93,5 +98,5 @@ export async function POST(req: NextRequest) {
     console.error("[register] failed to send welcome email:", err);
   }
 
-  return NextResponse.json({ ok: true, userId: user.id }, { status: 201 });
+  return NextResponse.json(REGISTERED, { status: 201 });
 }

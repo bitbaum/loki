@@ -227,7 +227,33 @@ async function main() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res = await register.POST(registerReq({ invite: TOKEN }) as any);
     assert.equal(res.status, 201);
+    assert.deepEqual(await res.json(), { ok: true }, "the same body a new address gets");
     assert.ok(!took() && !inserted(), "nothing taken, nobody made");
+  });
+  await check("register (N-S1): a taken address does the same password-hash work", async () => {
+    // Order in the source: the hash is computed before the address is looked up.
+    const src = readFileSync("src/app/api/auth/register/route.ts", "utf8");
+    const hash = src.indexOf("await hashPassword(password)");
+    const lookup = src.indexOf("await getUserByEmail(email)");
+    assert.ok(hash > 0 && lookup > hash, "hash before lookup");
+    assert.equal(src.match(/hashPassword\(/g)?.length, 1, "one hash, shared by both branches");
+    // And in time: the taken-address answer costs at least most of one hash.
+    const { hashPassword } = await import("@/lib/password");
+    const t0 = performance.now();
+    await hashPassword("Sup3r-secret-pass!");
+    const oneHash = performance.now() - t0;
+    fresh({
+      selectRows: [row({ expiresAt: new Date(Date.now() + hour) })],
+      findFirst: { users: { id: NEW_ID } },
+    });
+    const t1 = performance.now();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await register.POST(registerReq({ invite: TOKEN }) as any);
+    const taken = performance.now() - t1;
+    assert.ok(
+      taken >= oneHash * 0.5,
+      `taken-address answer ${taken.toFixed(1)}ms vs one hash ${oneHash.toFixed(1)}ms`,
+    );
   });
   await check("register: a valid invitation (body or cookie): the account is made", async () => {
     for (const [body, cookie] of [
