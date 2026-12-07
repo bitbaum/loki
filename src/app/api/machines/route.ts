@@ -65,7 +65,8 @@ export async function GET() {
           const entry = snap?.providerInventory?.find((e) => e.id === row.id) ?? null;
           // "Signed in" is what the file says; the probe is a real call. A
           // copied sign-in reads as signed in and fails every call.
-          const failing = entry?.probe && !entry.probe.ok && row.status.state !== "not_installed";
+          const claimsToWork = row.status.state === "signed_in" || row.status.state === "expires";
+          const failing = claimsToWork && entry?.probe && !entry.probe.ok;
           return {
             id: row.id,
             label: row.label,

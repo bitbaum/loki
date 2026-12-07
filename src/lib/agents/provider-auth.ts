@@ -22,9 +22,23 @@ export type ProviderAuthState =
   | { state: "off" };
 
 /** The one helper: signed_in | signed_out | expires <date> | not_installed | off. */
+/**
+ * When a sign-in really ends, in the CLI's own words from its last test
+ * ("this sign-in ends between 2026-12-11 and 2026-12-14"): the earliest date.
+ */
+export function statedSignInEnd(detail: string | null | undefined): string | null {
+  const m = detail?.match(/ends between (\d{4}-\d{2}-\d{2})/);
+  return m ? new Date(`${m[1]}T00:00:00Z`).toISOString() : null;
+}
+
 export function providerAuth(
   entry:
-    | Pick<ProviderInventoryEntry, "installed" | "auth" | "expiresAt" | "authMode" | "disabled">
+    | (Pick<
+        ProviderInventoryEntry,
+        "installed" | "auth" | "expiresAt" | "authMode" | "disabled"
+      > & {
+        probe?: ProviderInventoryEntry["probe"];
+      })
     | null
     | undefined,
 ): ProviderAuthState {
@@ -32,10 +46,12 @@ export function providerAuth(
   if (entry?.disabled && !entry.installed) return { state: "off" };
   if (!entry || !entry.installed) return { state: "not_installed" };
   if (entry.auth === "none") return { state: "signed_out" };
-  if (entry.expiresAt) {
-    const t = Date.parse(entry.expiresAt);
-    if (Number.isFinite(t)) return { state: "expires", expiresAt: new Date(t).toISOString() };
-  }
+  // Only the end the CLI states. `expiresAt` from the credential file is the
+  // access token's, hours long and renewed by the CLI itself: read as the
+  // sign-in's end, every Claude and Gemini sign-in said "expires today" and
+  // asked to sign in again (Machines walk, 7 Dec 2026).
+  const stated = statedSignInEnd(entry.probe?.detail);
+  if (stated) return { state: "expires", expiresAt: stated };
   return { state: "signed_in" };
 }
 
