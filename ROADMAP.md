@@ -9,6 +9,15 @@ work that is actually moving; finished items live under "Shipped".
 
 ## Now
 
+### One design, every page
+Loki's 110 pages grew one look each. A small set of parts (page header, section, card, list row, stat, toolbar, buttons, empty state) defined once, every page rebuilt from them, and a check that fails a page that invents its own. The screens follow one model: someone asks, an engine thinks, on a machine, in a project.
+- [x] The Terminal laid out like a coding agent's own app: sessions, the session, a side pane for its browser or terminal {#terminal-three-columns}
+- [x] Machines: every machine a session can run on, its engines and capacity {#machines-page}
+- [ ] The shared parts, and a check that keeps pages on them
+- [ ] Every page rebuilt on them, walked on a phone and a computer before it ships
+- [ ] Machines for every kind: servers, rented GPUs and physical robots, each with its own way to add one
+- [ ] A one-line install that turns any server into one of your machines
+
 ### A connected workspace
 Understand what each project is for, how it relates to the rest, and what to do next. The [design rationale](/thoughts/a-connected-workspace-that-earns-its-place) connects the research to this work. Loki hosts the private builder view; Bitbaum owns the public explanation and portfolio; OrangeCat retains its economic and creative records.
 - [x] Owned project and memory records, observed dependencies and portable handoffs {#memory-foundation}

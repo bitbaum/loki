@@ -6,6 +6,42 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-07 — The Terminal like a coding app, Machines, first sites for newcomers
+
+- **The Terminal is laid out like a coding agent's own app.** {#terminal-three-columns}
+  On a wide screen: every session in one list on the left, the session in the
+  middle with one box under it, and a side pane on the right that shows the
+  agent's browser, or its raw terminal while you read the chat. The row of
+  pills, the tab strip and the second text box are gone, and the app's menu
+  folds to icons so there is one sidebar, not two.
+- **New session asks three things.** {#new-session-where-what-who}
+  Where it runs (Loki Cloud or this computer), which agent (only the ones set
+  up there; the rest are one line with "Set up"), and which project. One Start.
+- **A session you start shows up at once.** {#session-shows-at-once}
+  A session started right after another could take minutes to appear: the
+  report that would have said so was dropped. It no longer is.
+- **Your computer's sessions open from the list.** {#local-sessions-open}
+  Sessions on your computer now show their titles, and opening one switches
+  the page to your computer. A Terminal that waited for Claude Code's own
+  terminal on an older Loki Desktop shows your sessions instead of spinning.
+- **Machines.** {#machines-page}
+  A new page lists every machine your sessions can run on, Loki Cloud and
+  your computers: whether it is online, its capacity, which engines are signed
+  in there, and what is running on it. An engine that says it is signed in
+  but failed its last real test says so.
+- **Sign-ins end when the CLI says they do.** {#sign-in-end-stated}
+  Claude and Gemini read as "expires today — sign in again" every day: the
+  date was the access token's, which the CLI renews by itself. Loki now uses
+  the end the CLI states.
+- **A first site, from scratch.** {#site-from-scratch}
+  Someone without a website can describe their business and ask for one. Loki
+  files it for the studio to build as a private preview behind its own code;
+  nothing is invented, and what is missing is shown as "coming soon" and asked.
+  Starting a new project leads newcomers there instead of a refusal.
+- **Fleet Runner is now Loki Desktop.** {#loki-desktop-name}
+  The desktop app that runs sessions on your computer has its new name
+  everywhere you read it; version 0.8.75 carries everything since 0.8.71.
+
 ## 2026-12-04 — Quieter voice and watch, truer sessions
 
 - **Loki no longer reads out a working-folder name.** {#voice-unnamed-session}
