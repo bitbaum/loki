@@ -5,7 +5,7 @@
  * again on Sonnet — lands later on the command and its run (DLE-27: Solon's
  * 11:41 inject was refused 35 s after it was queued and the caller never knew).
  */
-import { MODEL_LIMIT_CODE } from "@/lib/model-limit-fallback";
+import { CLAUDE_LIMIT_CODE, MODEL_LIMIT_CODE } from "@/lib/model-limit-fallback";
 
 export type DispatchVerdict = {
   /** True when the dispatch was refused and nothing is running for it. */
@@ -24,6 +24,9 @@ type RunView = {
     modelFallbackTo?: string;
     modelFallbackRunId?: string;
     modelFallbackError?: string;
+    providerFailoverTo?: string;
+    providerFailoverRunId?: string;
+    providerFailoverError?: string;
   } | null;
 } | null;
 
@@ -33,6 +36,33 @@ export function verdictFromRun(
   command: { ok?: boolean; error?: string } | null,
 ): DispatchVerdict | null {
   const p = run?.payload ?? null;
+  if (p?.providerFailoverTo) {
+    // Claude's whole limit: moved to Codex, loudly. Wait for the new run.
+    if (p.providerFailoverRunId) {
+      return {
+        refused: false,
+        body: {
+          verdict: "failover",
+          code: CLAUDE_LIMIT_CODE,
+          agent: p.providerFailoverTo,
+          providerFailover: { to: p.providerFailoverTo, runId: p.providerFailoverRunId },
+          message: `Claude's usage limit is reached (shared by every Claude model); the same request was moved to ${p.providerFailoverTo}.`,
+        },
+      };
+    }
+    if (p.providerFailoverError) {
+      return {
+        refused: true,
+        body: {
+          ok: false,
+          verdict: "refused",
+          code: CLAUDE_LIMIT_CODE,
+          error: `${p.error ?? "Claude's usage limit is reached."} Moving it to ${p.providerFailoverTo} failed: ${p.providerFailoverError}`,
+        },
+      };
+    }
+    return null;
+  }
   if (p?.modelFallbackTo) {
     // The refused run is closed before the second dispatch is sent: wait for it.
     if (p.modelFallbackRunId) {
@@ -65,6 +95,7 @@ export function verdictFromRun(
       body: {
         ok: false,
         verdict: "refused",
+        ...(p?.providerFailoverError ? { code: CLAUDE_LIMIT_CODE } : {}),
         error: p?.error ?? command?.error ?? "The builder refused it.",
       },
     };

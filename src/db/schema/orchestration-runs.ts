@@ -38,6 +38,13 @@ export type OrchestrationRunPayload = {
   modelFallbackRunId?: string;
   /** Why the second dispatch could not be sent, when it could not. */
   modelFallbackError?: string;
+  /** Claude's whole limit was reached and this run was moved to this agent
+   *  (always "codex"; never Grok). Set before the second dispatch. */
+  providerFailoverTo?: string;
+  /** The run that move opened. */
+  providerFailoverRunId?: string;
+  /** Why the move could not be made, when it could not. */
+  providerFailoverError?: string;
   /** This run IS the second dispatch, after the model named here hit its
    *  limit. A run carrying it is never sent again: the loop guard. */
   modelFallbackFrom?: string;

@@ -68,7 +68,21 @@ export const PROVIDER_SPENT_WINDOW_MS = 60 * 60 * 1000;
  * would then have read "(not installed)" beside a sentence saying it hit a
  * limit — two different claims about the same agent, one of them false.
  */
-export type ProviderBlock = "not-installed" | "spent";
+export type ProviderBlock = "not-installed" | "not-signed-in" | "spent";
+
+/**
+ * What one builder's provider inventory says about an agent it did NOT list
+ * as installed. The pusher drops an agent with no credential from
+ * `installedAgents`, so "not in the list" covered two different facts: the
+ * CLI is absent, or it is there and signed out. On 2026-12-07 the cloud
+ * runner had codex-cli 0.174.0 at ~/.local/bin/codex and the chooser said
+ * "Codex is not installed", while the fix was a sign-in (DLE-27).
+ */
+export type InventoryFact = {
+  installed: boolean;
+  auth?: string | null;
+  nextAction?: string | null;
+};
 
 /**
  * Where the `installed` evidence came from, as a sentence.
@@ -107,6 +121,7 @@ export function describeProviderEvidence(
 
 export const PROVIDER_BLOCK_NOTE: Record<ProviderBlock, string> = {
   "not-installed": "not installed",
+  "not-signed-in": "not signed in",
   // Covers both kinds of evidence spentProviders reads: a named limit, and an
   // agent that opened and never answered. The row's own reason says which.
   spent: "not answering",
@@ -171,6 +186,10 @@ export type ProviderRankInput = {
   installed?: readonly string[] | null;
   /** id → why it is spent, from `spentProviders`. */
   spent?: Readonly<Record<string, string>>;
+  /** id → the builder's own inventory entry, to say WHY one is not listed. */
+  inventory?: Readonly<Record<string, InventoryFact>>;
+  /** Which builder, for the sentence ("the cloud runner"). */
+  where?: string;
 };
 
 /**
@@ -192,6 +211,19 @@ export function rankProviders(input: ProviderRankInput): ProviderOption[] {
     .filter((id) => id !== current)
     .map((id): ProviderOption => {
       if (reported && !reported.has(id)) {
+        const fact = input.inventory?.[id];
+        if (fact?.installed && (fact.auth ?? "none") === "none") {
+          const where = input.where ?? "the connected runner";
+          return {
+            id,
+            label: providerLabel(id),
+            usable: false,
+            reason:
+              `${providerLabel(id)} is installed on ${where} but not signed in` +
+              (fact.nextAction ? ` — ${fact.nextAction}.` : "."),
+            block: "not-signed-in",
+          };
+        }
         return {
           id,
           label: providerLabel(id),

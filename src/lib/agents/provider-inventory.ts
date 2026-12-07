@@ -298,6 +298,11 @@ export function authOf(
   if (key) return { auth: "key", via: key };
   const file = spec.loginFiles.find((f) => fs.existsSync(path.join(home, f)));
   if (file) return { auth: "login", via: `~/${file}` };
+  // Codex keeps its sign-in under $CODEX_HOME when that is set, not ~/.codex.
+  const codexHome = spec.id === "codex" ? env.CODEX_HOME?.trim() : "";
+  if (codexHome && fs.existsSync(path.join(codexHome, "auth.json"))) {
+    return { auth: "login", via: "$CODEX_HOME/auth.json" };
+  }
   return { auth: "none", via: null };
 }
 
@@ -348,8 +353,12 @@ export function nextActionFor(
   if (spec.kind === "cli" && !e.installed) return `install: ${spec.install}`;
   if (e.auth === "none") {
     const k = spec.keyEnvs[0];
+    // A CLI with a stored sign-in can be signed in on the cloud runner too,
+    // as the runner's user (`codex login --device-auth` for a ChatGPT plan).
     return channel === "cloud"
-      ? `add ${k} to the cloud runner's env (/opt/loki/runner/.env)`
+      ? spec.loginFiles.length && spec.bins[0]
+        ? `sign in as the runner's user on the cloud runner (run \`${spec.bins[0]} login\` there) or add ${k} to its env (/opt/loki/runner/.env)`
+        : `add ${k} to the cloud runner's env (/opt/loki/runner/.env)`
       : spec.loginFiles.length
         ? `sign in on this computer (run ${spec.bins[0] ?? spec.id} once) or set ${k}`
         : `set ${k}`;

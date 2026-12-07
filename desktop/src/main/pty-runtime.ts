@@ -441,7 +441,11 @@ export function capacityFailureFromScreen(
     .filter((line) => !(echoed && echoed.includes(line)))
     .filter((line) => !(echoedCompact && echoedCompact.includes(compact(line))));
   if (!said.length) return null;
-  return `${agent} cannot generate because its usage limit is exhausted. Switch this project to a provider with available capacity, then Retry.`;
+  // The agent's own line goes along, so the cloud can tell ONE model's limit
+  // ("You've reached your Fable limit": another Claude model still answers)
+  // from Claude's whole limit (every Claude model is out) — DLE-27.
+  const own = said[said.length - 1]!.slice(0, 160);
+  return `${agent} cannot generate because its usage limit is exhausted. Switch this project to a provider with available capacity, then Retry. The agent said: "${own}"`;
 }
 
 /**

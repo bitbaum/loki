@@ -25,7 +25,12 @@ import {
 import { autoReimplementAfterRunnerNack } from "@/lib/feedback/auto-reimplement";
 import { autoRetryProjectRunAfterNack } from "@/lib/project-retry";
 import { runHandoff } from "@/lib/run-handoff";
-import { decideModelLimit, sendAgainOnFallbackModel } from "@/lib/model-limit-fallback";
+import {
+  decideModelLimit,
+  failOverToCodex,
+  failoverBlocker,
+  sendAgainOnFallbackModel,
+} from "@/lib/model-limit-fallback";
 import { loadRunTrack } from "@/lib/run-track-load";
 
 // GET /api/control/commands/:id — live dispatch status the transcript footer
@@ -202,6 +207,25 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
             openRun?.payload?.model ?? limit.family,
           );
           return NextResponse.json({ ok: true, modelLimit: "fallback" });
+        }
+        if (limit.kind === "failover") {
+          // Claude's shared limit: Sonnet is out too. Codex, said loudly, or
+          // a loud refusal naming why Codex cannot take it. Never Grok.
+          const blocked = await failoverBlocker(userId, openRun?.projectId ?? null);
+          if (blocked) {
+            await mergeRunPayload(runId, { providerFailoverError: blocked }).catch(() => false);
+            await closeRunUndelivered(
+              runId,
+              userId,
+              `Claude's usage limit is reached (${limit.evidence}); every Claude model shares it, so this run never started. ` +
+                `Loki could not move it to Codex: ${blocked}`,
+            ).catch(() => {});
+            return NextResponse.json({ ok: true, modelLimit: "claude-limit-no-codex" });
+          }
+          await mergeRunPayload(runId, { providerFailoverTo: limit.to }).catch(() => false);
+          await closeRunUndelivered(runId, userId, limit.reason).catch(() => {});
+          await failOverToCodex(userId, runId, limit);
+          return NextResponse.json({ ok: true, modelLimit: "failover" });
         }
         // The prompt never landed — the run can't produce a handoff. Close it
         // now so it doesn't head-of-line block the project's queued dispatches.
