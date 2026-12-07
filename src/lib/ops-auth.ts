@@ -3,8 +3,8 @@
  * Caddy's `forward_auth` through GET /api/ops/auth (CADDY-PROPOSAL, Skif's
  * conditions of 6 Dec 2026).
  *
- * One person: the operator, named by user id in `LOKI_OPS_USER_ID` (or the
- * APP_/COCKPIT_ aliases). Not `users.is_default`: that flag is a property a
+ * One person: the operator, named by user id in `LOKI_OPERATOR_USER_ID` (or
+ * `LOKI_OPS_USER_ID`, and the APP_/COCKPIT_ aliases; lib/auth/operator.ts). Not `users.is_default`: that flag is a property a
  * reseed or a restore can hand to another row, and an id is not. Unset means
  * nobody — the page stays shut until the id is configured.
  *
@@ -20,7 +20,7 @@
  *   401  signed out, or a token in the Authorization header
  *   403  any other signed-in account, or a token-opened session
  */
-import { envAlias } from "@/lib/brand-env";
+import { configuredOperatorUserId } from "@/lib/auth/operator";
 
 export type OpsCaller = { userId: string; viaToken: boolean } | null;
 
@@ -31,8 +31,11 @@ export type OpsAuthDeps = {
   opsUserId: () => string;
 };
 
+/** The operator's id (lib/auth/operator.ts): LOKI_OPERATOR_USER_ID, or this
+ *  page's own LOKI_OPS_USER_ID. One answer for the ops page and every other
+ *  operator-only power. */
 export function configuredOpsUserId(): string {
-  return envAlias("OPS_USER_ID").trim().toLowerCase();
+  return configuredOperatorUserId();
 }
 
 /** The verdict alone, for tests and for the handler. */

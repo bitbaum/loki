@@ -1,3 +1,4 @@
+import { isOperatorUser } from "@/lib/auth/operator";
 import { NextRequest, NextResponse } from "next/server";
 import { getApiUserId, getSessionUserId } from "@/lib/session";
 import { normalizeUsername } from "@/lib/username";
@@ -78,8 +79,9 @@ export async function DELETE(req: NextRequest) {
   }
 
   // The platform's seeded default user is load-bearing (owns shared fixtures);
-  // deleting it would brick the instance.
-  if (user.isDefault) {
+  // deleting it would brick the instance. Nor does the operator delete
+  // themselves from a settings button.
+  if (user.isDefault || isOperatorUser(user)) {
     return NextResponse.json({ error: "The default account cannot be deleted" }, { status: 403 });
   }
 

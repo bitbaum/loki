@@ -42,7 +42,8 @@ import { PhonePushCard } from "./PhonePushCard";
 import { TelegramSettings } from "./TelegramSettings";
 import type { UserPreferencesData } from "@/db/queries/user-preferences";
 import type { Plan } from "@/db/schema/users";
-import type { UserProject, Invitation } from "@/db/schema";
+import type { UserProject } from "@/db/schema";
+import type { InvitationView } from "@/db/queries/invitations";
 
 type Props = {
   user: {
@@ -65,7 +66,7 @@ type Props = {
   projects: UserProject[];
   teamProjects: UserProject[];
   projectLimit: number | null;
-  invitations: Invitation[];
+  invitations: InvitationView[];
   /** Whether the OrangeCat OIDC provider is mounted (env-gated, server-derived). */
   orangecatEnabled: boolean;
   /** AccountKit runtime: passkeys and the second factor on the Account tab. */
@@ -293,7 +294,7 @@ export function SettingsTabs({
               projectLimit={projectLimit}
             />
           )}
-          {shown === "team" && <TeamSettings invitations={invitations} />}
+          {shown === "team" && <TeamSettings invitations={invitations} canInvite={user.operator} />}
           {shown === "billing" && (
             <Suspense>
               <BillingSettings {...billing} operator={user.operator} />

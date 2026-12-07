@@ -32,7 +32,6 @@ import { homedir } from "os";
 import { enableTabMemory, restoreTabs } from "../desktop/src/main/tab-memory";
 import { closeIdleSessions, isPtyBacked, launchAgentPty } from "../desktop/src/main/pty-runtime";
 import { startLaneReconcile } from "../desktop/src/main/lane-census";
-import { openShellPty } from "../desktop/src/main/shell-runtime";
 import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
 import { newestGeminiSessionId } from "../desktop/src/main/session-transcript-read";
@@ -129,7 +128,8 @@ function main(): void {
     // Codex finds its own newest conversation in the folder (resumeLatest).
     launch: (tab, dir, agent, sessionId, started) =>
       agent === "shell"
-        ? openShellPty(tab, { restored: true })
+        ? // Never reached: tab memory does not hand back a shell (restorableTabs).
+          Promise.reject(new Error("a shell is not reopened after a restart"))
         : agent === "home"
           ? // The home terminal: attach to its session again (it outlived us).
             openHomePty(tab).then(() => undefined)

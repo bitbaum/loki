@@ -40,9 +40,13 @@ export interface TerminalTransport {
   sendResize: (cols: number, rows: number) => void;
 }
 
-/** A write the server refused; `status` 403 on a shell means it locked. */
+/** A write the server refused; `status` 403 on a shell means it locked, and
+ *  `code` is the server's reason when it gave one. */
 export class SessionInputError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+  ) {
     super(`Session input failed (HTTP ${status})`);
   }
 }
@@ -62,7 +66,12 @@ const post = async (url: string, body: unknown): Promise<void> => {
       throw new Error("Could not reach Loki — check your connection and try again.");
     }
   }
-  if (!response.ok) throw new SessionInputError(response.status);
+  if (response.ok) return;
+  const refusal = (await response.json().catch(() => null)) as { code?: unknown } | null;
+  throw new SessionInputError(
+    response.status,
+    typeof refusal?.code === "string" ? refusal.code : undefined,
+  );
 };
 
 /**
@@ -106,17 +115,26 @@ export function workspaceTransport(id: string): TerminalTransport {
 export function runnerTransport(
   tab: string,
   channel?: BuilderChannel,
-  /** A plain shell passes this: the server said the shell is locked (the stream
-   *  ended on idle, a keystroke was refused, the stream could not open). The
-   *  screen re-asks the server and shows the PIN form if so. */
-  onLocked?: () => void,
+  /** A plain shell passes these. `onLocked`: the server said the shell is
+   *  locked (the stream ended on idle, a keystroke was refused, the stream
+   *  could not open); the screen re-asks the server and shows the PIN form if
+   *  so. `onKeyResult`: how the last keystroke went, so the screen can say
+   *  why it was refused (409 and the server's code) and stop saying it once
+   *  one is taken (null). */
+  shell?: { onLocked: () => void; onKeyResult?: (refusal: string | null) => void },
 ): TerminalTransport {
   const ch = channel ?? undefined;
+  const onLocked = shell?.onLocked;
+  const onKeyResult = shell?.onKeyResult;
   const guarded = async (send: () => Promise<void>) => {
     try {
       await send();
+      onKeyResult?.(null);
     } catch (e) {
       if (onLocked && e instanceof SessionInputError && e.status === 403) onLocked();
+      if (onKeyResult && e instanceof SessionInputError && e.status === 409 && e.code) {
+        onKeyResult(e.code);
+      }
       throw e;
     }
   };

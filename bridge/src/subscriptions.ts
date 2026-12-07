@@ -51,15 +51,30 @@ export function fanout(event: ChangeEvent, eventId: number): void {
   }
 }
 
-/** Write a fast-lane event (rawkey/resize) to every connection owned by
- *  event.u. Distinct SSE event name (the `kind`) and NO `id:` line — so it is
+/** The connections a fast-lane event (rawkey/resize) may go to: runner
+ *  connections of event.u only, and only on the event's channel when it names
+ *  one. A browser or any other non-runner connection never receives
+ *  fast-lane frames; nothing outside the runner consumes them. */
+export function rawTargets(subs: Iterable<Subscription>, event: FastLaneEvent): Subscription[] {
+  const out: Subscription[] = [];
+  for (const sub of subs) {
+    if (sub.userId !== event.u) continue;
+    if (!sub.isRunner) continue;
+    if (event.ch !== undefined && event.ch !== sub.channel) continue;
+    out.push(sub);
+  }
+  return out;
+}
+
+/** Write a fast-lane event (rawkey/resize) to the runner connections
+ *  `rawTargets` selects. Distinct SSE event name (the `kind`) and NO `id:` line — so it is
  *  never written to the replay buffer and a reconnect never re-delivers a stale
  *  keystroke. Fire-and-forget: a dropped key is re-typed, unlike a lost command. */
 export function fanoutRaw(event: FastLaneEvent): void {
   const set = subscribers.get(event.u);
   if (!set || set.size === 0) return;
   const frame = `event: ${event.kind}\ndata: ${JSON.stringify(event)}\n\n`;
-  for (const sub of Array.from(set)) {
+  for (const sub of rawTargets(Array.from(set), event)) {
     try {
       sub.res.write(frame);
     } catch {

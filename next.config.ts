@@ -156,6 +156,13 @@ const nextConfig: NextConfig = {
 
     return [
       { source: "/(.*)", headers: securityHeaders },
+      // An invite link carries its token in the path: no page reached from it
+      // may learn the URL, not even this site's own (Skif DLE-24 S8). Listed
+      // AFTER the catch-all so this Referrer-Policy wins.
+      ...["/invite", "/invite/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      })),
       {
         source: "/sw.js",
         headers: [

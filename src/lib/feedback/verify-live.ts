@@ -22,6 +22,7 @@ import {
   stampRunFix,
 } from "@/db/queries/orchestration-runs";
 import { HTTP_TIMEOUT_LONG_MS } from "@/lib/constants/time";
+import { fetchPublicUrl, type PublicFetchDeps } from "@/lib/public-fetch";
 import { livePageHref, type FixShipping } from "@/lib/feedback/fix-shipping";
 import { takePagePicture } from "@/lib/feedback/page-picture";
 import type { FeedbackListItemWithWork } from "@/lib/feedback/attach-work";
@@ -56,13 +57,19 @@ export type PageAsk = {
   pointedAt: string | null;
 };
 
-async function readPage(url: string): Promise<string | null> {
+export async function readPage(url: string, deps: PublicFetchDeps = {}): Promise<string | null> {
   try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: { accept: "text/html", "user-agent": "Loki fix check" },
-      redirect: "follow",
-    });
+    // The project's live page, an address its owner chose: public only,
+    // every redirect re-checked (lib/public-fetch.ts). Refused reads as "no
+    // page", like any other failure.
+    const { response: res } = await fetchPublicUrl(
+      url,
+      {
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        headers: { accept: "text/html", "user-agent": "Loki fix check" },
+      },
+      deps,
+    );
     if (!res.ok) return null;
     return pageText(await res.text());
   } catch {

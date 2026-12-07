@@ -21,6 +21,7 @@ import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { enqueueOpenShellCommand } from "@/db/queries/pending-commands";
 import { recordShellAudit } from "@/db/queries/shell-audit-events";
+import { deriveShellFastKey, encodeShellFastKey } from "@/lib/shell-fastlane";
 import {
   isShellTab,
   SHELL_MAX_OPEN,
@@ -68,7 +69,10 @@ export async function POST(req: NextRequest) {
   }
 
   const tab = shellTabFromHex(randomBytes(4).toString("hex"));
-  const commandId = await enqueueOpenShellCommand(caller.userId, { tab, channel });
+  // The runner gets this tab's key for the sealed key lane with the command
+  // (lib/shell-fastlane.ts). It is recomputed here whenever needed, never kept.
+  const fk = encodeShellFastKey(deriveShellFastKey(caller.userId, tab));
+  const commandId = await enqueueOpenShellCommand(caller.userId, { tab, channel, fk });
   await recordShellAudit({ userId: caller.userId, event: "open", channel, tab, ...origin });
   const res = NextResponse.json({ ok: true, tab, channel, commandId });
   await keepShellUnlocked(caller, res);

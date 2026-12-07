@@ -44,6 +44,10 @@ const GUARDS = [
   "getApiUserId",
   "getApiActor",
   "resolveSessionUserId",
+  // Cookie session of a person, never a ck_ token or a session opened with one
+  // (src/lib/session.ts). projects/create-with-github is the only route that
+  // names it; it then also requires isSiteOperator (operator-only, not PUBLIC).
+  "getPersonSessionUserId",
   // Session + private-zone PIN — src/lib/private-zone-api.ts
   "requirePrivateApiAccess", // also matches ...WithBearer
   // Scheduled jobs — src/lib/cron-auth.ts
@@ -118,6 +122,8 @@ const PUBLIC: Record<string, string> = {
   // — The bearer IS the credential; there is no user to look up first.
   "invitations/[token]": "unguessable invite token in the path is the credential",
   "invitations/[token]/accept": "same token; accepting is what creates the membership",
+  "invitations/rebind":
+    "the httpOnly invite cookie's raw token is the credential (SameSite=Lax); only rebinds a live invite",
   "share/task/[token]":
     "an assignee has no account by design — the minted share token in the path IS their credential, it is looked up with revoked links excluded, and the only write it permits is accept/decline/deliver on that one assignment",
 
@@ -137,6 +143,10 @@ const PUBLIC: Record<string, string> = {
   "health/builder":
     "liveness of the shared cloud builder — one boolean and one timestamp about a service the operator runs, so the box watchdog can alert on it flipping (2026-10-12: it was offline all night and only a signed-in chip knew)",
   newsletter: "public marketing signup — email address only",
+  waitlist:
+    "the waitlist while sign-ups are closed — zod, honeypot, DB rate limit; never makes an account",
+  "waitlist/confirm": "double opt-in: acts only for the holder of the emailed link (hashed secret)",
+  "waitlist/leave": "the delete link in every waitlist mail: acts only for the link's holder",
   "control/transcribe": "one-line re-export of /api/beacon/transcribe, which carries the guard",
 };
 

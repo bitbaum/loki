@@ -74,13 +74,15 @@ export async function onRequestError(
   try {
     const e = error as { message?: string; stack?: string; digest?: string };
     const { logDebug } = await import("@/db/queries/debug-logs");
+    const { redactInviteTokens } = await import("@/lib/auth/invite-token-redact");
     await logDebug({
       source: "instrumentation/onRequestError",
       level: "error",
       message: (e?.message ?? "unknown server error").slice(0, 500),
       meta: {
         digest: e?.digest ?? null,
-        path: request.path,
+        // An invite link's token never lands in the log (Skif DLE-24 S8).
+        path: redactInviteTokens(request.path ?? ""),
         routePath: context.routePath,
         routeType: context.routeType,
         stack: (e?.stack ?? "").split("\n").slice(0, 12).join("\n"),

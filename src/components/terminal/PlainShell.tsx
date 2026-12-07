@@ -121,14 +121,32 @@ export function ShellLockedPanel({ shell }: { shell: PlainShellControl }) {
 
 /** "A real shell on <place>" — drawn above every shell, so it is never taken
  *  for a project session. */
-export function ShellBanner({ channel, onLock }: { channel: BuilderChannel; onLock: () => void }) {
+export function ShellBanner({
+  channel,
+  onLock,
+  shell,
+}: {
+  channel: BuilderChannel;
+  onLock?: () => void;
+  /** The shell's control: its lock, and why it is not taking keys when the
+   *  server said (`notice`). */
+  shell?: Pick<PlainShellControl, "lock" | "notice">;
+}) {
+  const notice = shell?.notice;
+  const lock = onLock ?? (() => void shell?.lock());
   return (
     <div className="ui-term-shellbar" role="note">
       <SquareTerminal className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <strong>Real shell</strong> on {shellPlaceLabel(channel)} · no project, no agent
+        {notice ? (
+          <span role="alert">{notice}</span>
+        ) : (
+          <>
+            <strong>Real shell</strong> on {shellPlaceLabel(channel)} · no project, no agent
+          </>
+        )}
       </span>
-      <button type="button" className="ui-btn-ghost min-h-11 shrink-0" onClick={onLock}>
+      <button type="button" className="ui-btn-ghost min-h-11 shrink-0" onClick={lock}>
         Lock
       </button>
     </div>

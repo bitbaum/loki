@@ -7,8 +7,21 @@ import { users } from "@/db/schema";
 import { PRIVATE_ZONE_COOKIE, LEGACY_PRIVATE_ZONE_COOKIE } from "@/config/brand-storage";
 import { PRIVATE_ZONE_TTL_MS, verifyPrivateZoneCookieValue } from "@/lib/private-zone-token";
 import { effectivePinHash } from "@/lib/private-zone-pin";
+import {
+  PRIVATE_ZONE_CLOSED_CODE,
+  PRIVATE_ZONE_CLOSED_MESSAGE,
+  privateZoneBlockFor,
+  type PrivateZoneBlock,
+} from "@/lib/private-zone-block";
+import { resolveSessionCaller } from "@/lib/session";
+import { isDemoUserId } from "@/lib/demo-guard";
 
 export { PRIVATE_ZONE_COOKIE } from "@/config/brand-storage";
+export {
+  PRIVATE_ZONE_CLOSED_CODE,
+  PRIVATE_ZONE_CLOSED_MESSAGE,
+  type PrivateZoneBlock,
+} from "@/lib/private-zone-block";
 
 // The cookie format lives in `private-zone-token.ts` — request-free, so the prod
 // smoke and UI dogfood can mint the same value instead of skipping the private
@@ -38,7 +51,7 @@ export {
  */
 export const getEffectivePinHash = cache(async (userId: string): Promise<string | null> => {
   const rows = await db
-    .select({ hash: users.privateZonePinHash, isDefault: users.isDefault })
+    .select({ id: users.id, hash: users.privateZonePinHash })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
@@ -49,7 +62,31 @@ export async function isPrivateZoneConfigured(userId: string): Promise<boolean> 
   return Boolean(await getEffectivePinHash(userId));
 }
 
+/** Is THIS request's session opened with an agent's token? Outside a request
+ *  (a server-run continuation) there is no session to be one: false. */
+const currentSessionViaToken = cache(async (): Promise<boolean> => {
+  try {
+    return (await resolveSessionCaller())?.viaToken === true;
+  } catch {
+    return false;
+  }
+});
+
+/**
+ * Who can never open the private zone, PIN or no PIN (Skif DLE-24 B1/S4): a
+ * session opened with an agent's token, and the public demo account. Everyone
+ * else, a person signed in as themselves, is open while no PIN is set and
+ * asked for it once one is (lib/private-zone-block.ts).
+ */
+export async function getPrivateZoneBlock(userId: string): Promise<PrivateZoneBlock> {
+  return privateZoneBlockFor({
+    isDemo: await isDemoUserId(userId),
+    viaToken: await currentSessionViaToken(),
+  });
+}
+
 export async function isPrivateZoneUnlocked(userId: string): Promise<boolean> {
+  if (await getPrivateZoneBlock(userId)) return false;
   // No PIN configured → no gate, always "unlocked".
   if (!(await isPrivateZoneConfigured(userId))) return true;
   // Outside a request (a server-run kickoff continuing after its response)
@@ -72,6 +109,7 @@ export async function isPrivateZoneUnlocked(userId: string): Promise<boolean> {
  * is still locked. One DB hit per request thanks to React's cache().
  */
 export async function isPrivateZoneLocked(userId: string): Promise<boolean> {
+  if (await getPrivateZoneBlock(userId)) return true;
   if (!(await isPrivateZoneConfigured(userId))) return false;
   return !(await isPrivateZoneUnlocked(userId));
 }
@@ -81,6 +119,8 @@ export async function isPrivateZoneLocked(userId: string): Promise<boolean> {
  * Returns a 403 NextResponse when PIN is required but missing/invalid.
  */
 export async function guardPrivateZoneApi(userId: string): Promise<NextResponse | null> {
+  const block = await getPrivateZoneBlock(userId);
+  if (block) return privateZoneClosedResponse(block);
   if (!(await isPrivateZoneConfigured(userId))) return null;
   if (await isPrivateZoneUnlocked(userId)) return null;
   return NextResponse.json(
@@ -98,4 +138,11 @@ export function privateZoneCookieOptions() {
     path: "/",
     maxAge: Math.floor(PRIVATE_ZONE_TTL_MS / 1000),
   };
+}
+
+export function privateZoneClosedResponse(block: Exclude<PrivateZoneBlock, null>): NextResponse {
+  return NextResponse.json(
+    { error: PRIVATE_ZONE_CLOSED_MESSAGE[block], code: PRIVATE_ZONE_CLOSED_CODE },
+    { status: 403 },
+  );
 }

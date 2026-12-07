@@ -67,11 +67,11 @@ export const USER_PURGE_ORDER = [
 
 /**
  * Non-cascading user FKs that are DETACHED rather than deleted, because the
- * row belongs to somebody else. `invitations.used_by` records who redeemed an
- * invite; the invite itself belongs to whoever created it, so deleting the
- * redeemer must not delete their invite.
+ * row belongs to somebody else. None today: `invitations.used_by` is
+ * ON DELETE SET NULL since migration 0144, so the database detaches it.
  *
- * The gate treats these as covered. Keep the reason with the entry — an
+ * The gate treats these as covered. Keep the reason with each entry — an
  * unexplained exemption is how a table quietly stops being purged.
  */
-export const USER_DETACHED_COLUMNS = [{ table: invitations, column: "used_by" as const }] as const;
+export const USER_DETACHED_COLUMNS: readonly { table: typeof invitations; column: "used_by" }[] =
+  [];

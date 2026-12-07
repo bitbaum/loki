@@ -1,3 +1,4 @@
+import { isOperatorUser } from "@/lib/auth/operator";
 import { NextRequest, NextResponse } from "next/server";
 import { getApiUserId, getSessionUserId } from "@/lib/session";
 import { readJsonBody, z, isUniqueViolation } from "@/lib/api/route-helpers";
@@ -45,8 +46,8 @@ export async function POST(req: NextRequest) {
   const user = await getUserById(userId);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  // Default (owner) users are never limited.
-  if (!user.isDefault) {
+  // The operator is never limited.
+  if (!isOperatorUser(user)) {
     const limit = getProjectLimit(user.plan);
     if (Number.isFinite(limit)) {
       const current = await countActiveProjects(userId);

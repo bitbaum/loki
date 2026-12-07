@@ -22,10 +22,9 @@ import { TOKEN_SESSION_WRITE_HEADER } from "@/lib/auth/token-session";
  * auth layer signed into the JWT, so it carries the same trust as the id.
  * OAuth JWTs that briefly carry a non-UUID provider id recover the same way.
  */
-export async function resolveSessionCaller(): Promise<{
-  userId: string;
-  viaToken: boolean;
-} | null> {
+export type SessionCaller = { userId: string; viaToken: boolean };
+
+export async function resolveSessionCaller(): Promise<SessionCaller | null> {
   const session = await auth();
   if (!session?.user) return null;
   const viaToken = session.user.viaToken === true;
@@ -62,6 +61,26 @@ export async function resolveSessionUserId(): Promise<string | null> {
   if (!caller) return null;
   if (caller.viaToken && (await isTokenSessionWrite())) return null;
   return caller.userId;
+}
+
+/** Pure: the id of a PERSON's session. A session opened with a token is not
+ *  one, whatever the request's method. */
+export function personUserIdFrom(caller: SessionCaller | null): string | null {
+  if (!caller || caller.viaToken) return null;
+  return caller.userId;
+}
+
+/**
+ * The signed-in person's id, or null: no session, or a session opened with an
+ * agent's token. Unlike `getSessionUserId`, which lets a token-opened session
+ * read, this never counts one as a person, on a GET either. For the gates
+ * where only a person may pass (lib/shell-access.ts). `resolve` is the session
+ * lookup, replaceable in a test.
+ */
+export async function getPersonSessionUserId(
+  resolve: () => Promise<SessionCaller | null> = resolveSessionCaller,
+): Promise<string | null> {
+  return personUserIdFrom(await resolve());
 }
 
 /**

@@ -1,5 +1,5 @@
 import { CONSULT } from "@/config/site-consult";
-import { isPrivateAddress } from "@/lib/private-address";
+import { checkPublicUrl, judgePublicAnswers, publicTransport } from "@/lib/public-fetch";
 import { normalizeWebsite } from "@/lib/website-brief";
 
 /**
@@ -12,10 +12,13 @@ import { normalizeWebsite } from "@/lib/website-brief";
  * - redirects are followed by hand (CONSULT.maxRedirects) and re-validated
  * - a hard timeout and byte cap; HTML only
  *
- * Known TOCTOU caveat, shared with OrangeCat's website reader: after checking
- * the DNS answer we fetch by hostname, so a hostile authoritative server could
- * re-answer privately between lookup and connect. Pinning the connection to
- * the checked address breaks TLS SNI without a custom undici dialer.
+ * The rules are lib/public-fetch.ts's (one table, one judge): every hop must
+ * pass checkPublicUrl (80/443 only, no private or box address in any
+ * spelling) and judgePublicAnswers, and the default transport is
+ * publicTransport, whose dialer re-resolves at connect time and refuses a
+ * private answer, which closes the DNS-rebinding gap this file used to
+ * document (2026-12-06, hotfix item 3b). The hop loop stays here because its
+ * failures are sentences for a site owner.
  *
  * Never throws; a failure is a sentence a person can act on.
  */
@@ -51,7 +54,7 @@ async function publicHost(host: string, lookup: LookupLike): Promise<string | nu
     return `${host} does not exist — check the spelling.`;
   }
   if (!answers.length) return `${host} does not exist — check the spelling.`;
-  if (answers.some((a) => isPrivateAddress(a.address)))
+  if (judgePublicAnswers(host, answers))
     return "That address points into a private network, so Loki will not open it.";
   return null;
 }
@@ -60,7 +63,7 @@ async function publicHost(host: string, lookup: LookupLike): Promise<string | nu
 function nextHop(location: string, from: URL): URL | null {
   try {
     const url = new URL(location, from);
-    return normalizeWebsite(url.href) ? url : null;
+    return normalizeWebsite(url.href) && checkPublicUrl(url).ok ? url : null;
   } catch {
     return null;
   }
@@ -200,7 +203,7 @@ export async function fetchPage(
   raw: string,
   deps: { fetchFn?: FetchLike; lookup?: LookupLike } = {},
 ): Promise<PageFetch> {
-  const fetchFn = deps.fetchFn ?? (fetch as FetchLike);
+  const fetchFn = deps.fetchFn ?? (publicTransport as FetchLike);
   const lookup = deps.lookup ?? defaultLookup;
   const normalized = normalizeWebsite(raw);
   if (!normalized)
@@ -211,6 +214,13 @@ export async function fetchPage(
         "That doesn’t look like a public website address. Try something like your-company.ch.",
     };
   const start = new URL(normalized);
+  if (!checkPublicUrl(start).ok)
+    return {
+      ok: false,
+      requestedUrl: null,
+      reason:
+        "That doesn’t look like a public website address. Try something like your-company.ch.",
+    };
   const first = await fetchFrom(start, fetchFn, lookup);
   const typedScheme = /^https?:\/\//i.test(raw.trim());
   if (first.ok || typedScheme || start.protocol !== "https:") return first;

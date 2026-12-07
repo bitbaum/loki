@@ -1,5 +1,6 @@
 import { PublicSurface } from "@/components/public/PublicSurface";
 import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { WAITLIST_PRIVACY_SECTION } from "@/config/waitlist";
 
 export const metadata = {
   title: "Privacy",
@@ -11,7 +12,7 @@ export default function PrivacyPage() {
     <PublicSurface right={<PublicHeaderActions />}>
       <main className="mx-auto max-w-3xl px-6 py-16 ui-public-prose">
         <h1 className="ui-public-title mb-2">Privacy</h1>
-        <p className="ui-public-meta mb-12">Last updated 2026-06-03</p>
+        <p className="ui-public-meta mb-12">Last updated 2026-12-06</p>
 
         <section className="space-y-4 mb-10">
           <h2 className="ui-public-prose-h2">Plain English</h2>
@@ -50,6 +51,11 @@ export default function PrivacyPage() {
               <strong>Operational logs</strong> — minimal request logs (path, status code, timing).
               No request bodies, no PII beyond the user ID the request was authenticated as.
               Retained 30 days for debugging.
+            </li>
+            <li>
+              <strong>Sign-in and shell addresses</strong> — the IP address a sign-in session and a
+              shell audit entry came from, for security. Cleared after 90 days: expired sessions are
+              deleted, and the audit entry keeps only who and when.
             </li>
           </ul>
         </section>
@@ -127,6 +133,16 @@ export default function PrivacyPage() {
               <strong>Correct</strong> — edit any field inline in the dashboard.
             </li>
           </ul>
+        </section>
+
+        {/* Linked from the waitlist form ("Privacy" under its button). */}
+        <section id="waitlist" className="space-y-4 mb-10 scroll-mt-24">
+          <h2 className="ui-public-prose-h2">Waitlist</h2>
+          <p lang="en">{WAITLIST_PRIVACY_SECTION.en}</p>
+          <h3 className="ui-public-prose-h3" lang="de">
+            Warteliste
+          </h3>
+          <p lang="de">{WAITLIST_PRIVACY_SECTION.de}</p>
         </section>
 
         <section className="space-y-4 mb-10">

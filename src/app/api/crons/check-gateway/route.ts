@@ -34,7 +34,7 @@ import {
   insertActiveAlertOnce,
 } from "@/db/queries/alerts";
 import { notifyPerson } from "@/lib/notify/person";
-import { getDefaultUser } from "@/db/queries/users";
+import { getOperatorUser } from "@/db/queries/users";
 import { gatewayTransition, probeGateway } from "@/lib/gateway-health";
 import { probeTelegramInbox, telegramInboxVerdict } from "@/lib/telegram/inbox";
 
@@ -117,7 +117,7 @@ export async function GET(req: NextRequest) {
   // for every fleet user, and the chat is a single person's. One tap restarts
   // it: the gateway-up workflow, which works while the gateway (and so the
   // Telegram chat itself) is down.
-  const operator = raised > 0 ? await getDefaultUser() : null;
+  const operator = raised > 0 ? await getOperatorUser() : null;
   if (operator) {
     void notifyPerson(operator.id, {
       source: "gateway",
@@ -129,7 +129,7 @@ export async function GET(req: NextRequest) {
   }
   // Outbound still works when only the inbox is stuck (sendMessage does not
   // need anyone polling), so the chat itself can say it is not being read.
-  const inboxOperator = inboxRaised > 0 && verdict ? await getDefaultUser() : null;
+  const inboxOperator = inboxRaised > 0 && verdict ? await getOperatorUser() : null;
   if (inboxOperator && verdict) {
     void notifyPerson(inboxOperator.id, {
       source: "gateway",

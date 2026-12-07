@@ -24,6 +24,15 @@ export function isShellTab(tab: string | null | undefined): boolean {
   return typeof tab === "string" && SHELL_TAB_RE.test(tab);
 }
 
+/**
+ * The open tabs a caller is told about. A person's session sees them all (the
+ * Terminal page lists its shells); a token caller sees agent tabs only, so a
+ * shell's tab name is not something a token can learn here.
+ */
+export function visibleOpenTabs(tabs: readonly string[], via: "session" | "token"): string[] {
+  return via === "token" ? tabs.filter((tab) => !isShellTab(tab)) : [...tabs];
+}
+
 /** The tab name for a shell, from eight hex digits of randomness. */
 export function shellTabFromHex(hex: string): string {
   const tab = `loki-shell-${hex.toLowerCase()}`;
@@ -45,9 +54,6 @@ export const SHELL_UNLOCK_MAX_MS = 60 * 60 * 1000;
 
 /** Opening shells: this many per window, per account. */
 export const SHELL_OPEN_LIMIT = { limit: 6, windowMs: 10 * 60 * 1000 } as const;
-
-/** Wrong PINs: this many per window, per account (the private-zone rule). */
-export const SHELL_UNLOCK_LIMIT = { limit: 5, windowMs: 60 * 1000 } as const;
 
 /** Keystroke posts: far above fast typing and a long paste, far below a loop. */
 export const SHELL_KEY_LIMIT = { limit: 2400, windowMs: 60 * 1000 } as const;
@@ -93,6 +99,8 @@ export const SHELL_REFUSALS = {
   "too-many": `Three shells are already open there. Close one first.`,
   "rate-limited": "Too many shells opened in a short while. Wait a few minutes and try again.",
   sandboxed: "This runner runs sealed builds only, so it does not offer a shell.",
+  "runner-outdated":
+    "Update Fleet Runner to use the shell. The version running there is too old to take what you type.",
 } as const;
 
 export type ShellRefusal = keyof typeof SHELL_REFUSALS;
