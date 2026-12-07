@@ -3740,8 +3740,10 @@
   .ui-machine-name {
     @apply truncate text-base font-medium text-text-primary;
   }
+  /* What the machine is, or what this part is for: the words a newcomer
+     reads to understand the page, so they wrap, never "…" (walk, 7 Dec). */
   .ui-machine-kind {
-    @apply truncate text-xs text-text-tertiary;
+    @apply mt-0.5 text-sm leading-relaxed text-text-secondary;
   }
   .ui-machine-state {
     @apply inline-flex shrink-0 items-center gap-1.5 text-xs text-text-secondary;
@@ -3766,7 +3768,7 @@
     @apply flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle;
   }
   .ui-machine-engine {
-    @apply flex items-center justify-between gap-3 px-3 py-2 text-sm;
+    @apply flex min-h-11 items-center justify-between gap-3 px-3 py-1 text-sm;
   }
   .ui-machine-engine-name {
     @apply text-text-primary;

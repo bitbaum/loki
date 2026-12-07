@@ -113,12 +113,15 @@ function toolRow(
           : s.state === "not_installed"
             ? "Not installed"
             : "Off";
+  // Grok and Cursor sign in on the machine itself: say where.
+  const signInHere =
+    s.state === "signed_out" && !row.canSignIn ? "sign in from its terminal" : null;
   return {
     id: row.id,
     label: row.label,
     status,
     tone: row.warn ? "warning" : works ? "positive" : "neutral",
-    note: row.warn ? (row.note ?? null) : null,
+    note: row.warn ? (row.note ?? null) : signInHere,
     switchable,
     on,
   };

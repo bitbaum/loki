@@ -54,7 +54,11 @@ export function MachineCardView({
         <dt>{m.online ? C.facts.connected : C.facts.lastSeen}</dt>
         <dd>
           {m.online ? C.facts.now : ago(m.lastSeen)}
-          {m.version ? ` · Loki Desktop ${m.version}` : ""}
+          {m.version
+            ? m.id === "cloud"
+              ? ` · version ${m.version}`
+              : ` · Loki Desktop ${m.version}`
+            : ""}
         </dd>
         <dt>{C.facts.working}</dt>
         <dd>
