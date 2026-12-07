@@ -139,7 +139,11 @@ export function WebsiteChangeBrief({ signedIn }: { signedIn: boolean }) {
   }
 
   async function build() {
-    if (sending || !website.trim() || (!changes.trim() && !chosen.length && !answerIds.length))
+    if (
+      sending ||
+      (!website.trim() && !fromScratch) ||
+      (!changes.trim() && !chosen.length && !answerIds.length)
+    )
       return;
     setError("");
     requestId.current ||= crypto.randomUUID();
@@ -188,8 +192,10 @@ export function WebsiteChangeBrief({ signedIn }: { signedIn: boolean }) {
     }
   }
 
+  // "Start from scratch" has no website: the person's words are the brief.
+  const fromScratch = mode === "new";
   const hasBrief = changes.trim().length > 0 || website.trim().length > 0;
-  const needsSite = hasBrief && !website.trim();
+  const needsSite = hasBrief && !website.trim() && !fromScratch;
   const canBuild =
     !needsSite && (changes.trim().length > 0 || chosen.length > 0 || answerIds.length > 0);
   const copy = WEBSITE_MODES[mode];
@@ -241,7 +247,7 @@ export function WebsiteChangeBrief({ signedIn }: { signedIn: boolean }) {
 
       {hasBrief && (
         <section className="ui-change-brief" aria-label="Your brief">
-          <div className="ui-change-brief-row">
+          <div className="ui-change-brief-row" hidden={fromScratch}>
             <Globe className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden />
             {editingSite || needsSite ? (
               <input
@@ -295,7 +301,7 @@ export function WebsiteChangeBrief({ signedIn }: { signedIn: boolean }) {
             }}
           />
 
-          {!needsSite && showAsk && (
+          {!needsSite && !fromScratch && showAsk && (
             <InstantPreview website={website} ask={showAsk} onLook={setLook} />
           )}
 

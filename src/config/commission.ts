@@ -41,6 +41,15 @@ export const WEBSITE_MODES = {
     placeholder:
       "e.g. “I love how stripe.com feels — make me something like it for my pottery studio.”",
   },
+  new: {
+    label: "Start from scratch",
+    changesLabel: "What your site is for",
+    action: "Build my site",
+    note: "Loki builds it as a private preview link first. Nothing is published, and nothing is set up until you say yes.",
+    nameSuffix: "",
+    placeholder:
+      "e.g. “A site for my beauty salon in Zürich: treatments, prices, opening hours, and a way to book.”",
+  },
 } as const;
 
 export type WebsiteMode = keyof typeof WEBSITE_MODES;

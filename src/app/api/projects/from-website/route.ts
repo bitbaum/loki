@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: preview.error }, { status: preview.status });
   if (preview) return NextResponse.json(preview);
   const started = await startBriefProject(userId, {
-    name: websiteProjectName(input.website, input.mode),
+    name: websiteProjectName(input.website, input.mode, input.changes),
     requestId: input.requestId,
     source: websiteBuildBrief(input),
   });
