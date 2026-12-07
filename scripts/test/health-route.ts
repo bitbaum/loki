@@ -18,7 +18,7 @@ async function main() {
   const { getAIHealth, recordAIHealthFailure, resetAIHealth } =
     await import("../../src/lib/ai/health");
 
-  // The detail is for the control bearer; a stranger gets ok/status/app only.
+  // Subsystem detail is for the control bearer; a stranger gets ok/status/app/build/commit only.
   const SECRET = "test-cron-secret";
   process.env.CRON_SECRET = SECRET;
   function get(authed = true) {
@@ -29,35 +29,56 @@ async function main() {
     );
   }
 
-  // ── Signed out: ok/status/app and the short build, no full commit, no path ──────────
+  // ── Signed out: ok/status/app, short build, full commit; no subsystem details ──────────
   {
     const res = await get(false);
     const body = await res.json();
     assert.deepEqual(
       Object.keys(body).sort(),
-      ["app", "build", "ok", "status"],
-      "the public health answer must be exactly ok, status, app and build",
+      ["app", "build", "commit", "ok", "status"],
+      "the public health answer must be exactly ok, status, app, build and commit",
     );
     assert.ok(
       body.build === null || /^[0-9a-f]{12}$/.test(body.build),
       "build is the commit's first 12 characters, or null on a dev server",
     );
+    assert.ok(
+      body.commit === null || /^[0-9a-f]{40}$/.test(body.commit),
+      "commit is the full 40-character SHA, or null when the build marker is absent",
+    );
+    if (typeof body.commit === "string") {
+      assert.equal(body.build, body.commit.slice(0, 12));
+    } else {
+      assert.equal(body.build, null);
+    }
     assert.equal(body.status, body.ok ? "ok" : "degraded");
     assert.equal(res.status, body.ok ? 200 : 503, "the status code still carries the verdict");
     const text = JSON.stringify(body);
-    assert.ok(!/[0-9a-f]{40}/.test(text), "no commit hash in the public answer");
     assert.ok(!text.includes("/"), "no filesystem path in the public answer");
+    for (const key of ["runtime", "env", "ai", "pictures", "media", "version"]) {
+      assert.equal(body[key], undefined, `${key} must stay behind the bearer`);
+    }
     const wrong = await GET(
       new NextRequest("http://localhost/api/health", { headers: { authorization: "Bearer nope" } }),
     );
-    assert.deepEqual(Object.keys(await wrong.json()).sort(), ["app", "build", "ok", "status"]);
-    console.log("  ✓ public health is ok/status/app/build only");
+    assert.deepEqual(Object.keys(await wrong.json()).sort(), [
+      "app",
+      "build",
+      "commit",
+      "ok",
+      "status",
+    ]);
+    console.log("  ✓ public health is ok/status/app/build/commit only");
   }
 
   resetAIHealth();
   const before = await get();
   const beforeBody = await before.json();
   assert.equal(beforeBody.ai.status, "unknown", "expected the AI field to start unknown");
+  assert.ok("commit" in beforeBody, "authed health still exposes the full commit");
+  for (const key of ["runtime", "env", "ai", "pictures", "media", "version"]) {
+    assert.ok(key in beforeBody, `${key} belongs on the authed answer`);
+  }
 
   // Drive the chain fully down (downAfter is 3) and confirm the status code
   // this deploy's restart decision reads is UNCHANGED by it.

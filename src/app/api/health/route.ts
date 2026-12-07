@@ -41,17 +41,19 @@ export const dynamic = "force-dynamic";
 // fatal/error issue, so the post-deploy assertion (and `npm run smoke`) go red
 // instead of shipping a silently-broken auth/email config.
 //
-// PUBLIC answer: `ok`, `status`, `app` and `build` (the short commit), nothing else. It used to carry the
-// commit, the package version and the state of every subsystem to anyone who
-// asked; none of that is a stranger's business, and the subsystem fields are
-// where a server path or a vendor's error text would one day leak. The status
+// PUBLIC answer: `ok`, `status`, `app`, `build` (the short commit) and
+// `commit` (the full SHA, or null). It used to also carry the package
+// version and the state of every subsystem to anyone who asked; none of
+// that is a stranger's business, and the subsystem fields are where a
+// server path or a vendor's error text would one day leak. The status
 // CODE is unchanged, so every probe that reads only 200/503 keeps working.
+// A missing build marker reports `commit: null` and does not fail health.
 //
 // FULL answer (everything below, as before) for the control bearer
-// (CRON_SECRET). The commit the box serves is public on purpose elsewhere:
-// /.well-known/fleet-release.json, the fleet's release receipt, which the
-// auto-merge reconciler, scripts/ship-report.mjs and the deploy's live check
-// read. scripts/test/health-route.ts pins both answers.
+// (CRON_SECRET). The commit is also public on
+// /.well-known/fleet-release.json; putting it on /api/health lets a walk,
+// a QA run, or deploy-loki.sh read `.commit` without a bearer.
+// scripts/test/health-route.ts pins both answers.
 export async function GET(req: NextRequest) {
   const issues = checkEnv();
   const healthy = envHealthy(issues);
@@ -69,10 +71,12 @@ export async function GET(req: NextRequest) {
         // (.husky/pre-push). It names the product, nothing about the server.
         app: APP_SLUG,
         // WHICH build answered: the commit's first 12 characters, or null on a
-        // dev server. The full commit is already public in
-        // /.well-known/fleet-release.json; this lets a walk, a QA run or a
-        // person with a browser say what they tested without a bearer.
+        // dev server. The full SHA is on `commit` (and already public in
+        // /.well-known/fleet-release.json) so a walk, a QA run or deploy-loki.sh
+        // can say what they tested without a bearer. A missing marker is null,
+        // never a guessed value, and never a failed health check.
         build: BUILD_COMMIT ? BUILD_COMMIT.slice(0, 12) : null,
+        commit: BUILD_COMMIT,
       },
       { status, headers },
     );
