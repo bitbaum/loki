@@ -420,6 +420,20 @@ function buildAppMenu(): Menu {
 }
 
 /**
+ * ipcMain.handle that may run again: createWindow registers its handlers each
+ * time it makes the window, and Electron refuses a second handler for a
+ * channel — reopening Loki Desktop after closing its window showed an "Error"
+ * box instead of Loki (8 Dec 2026). The newest handler replaces the old.
+ */
+function ipcHandle(
+  channel: string,
+  listener: Parameters<typeof ipcMain.handle>[1],
+): void {
+  ipcMain.removeHandler(channel)
+  ipcMain.handle(channel, listener)
+}
+
+/**
  * Bring the window to the front, making it again if it was closed. Closing the
  * window keeps Loki Desktop running (it keeps your sessions alive), so the next
  * launch, tray click or link must REOPEN it: they used to show only a window
@@ -579,7 +593,7 @@ function createWindow(): void {
   // Token / connect support for using this app as the local runtime for hosted Loki.
   // All persistence + path SSOT lives in ./token-store; this section is only the IPC
   // surface + the restart-on-write side effects the renderer wants.
-  ipcMain.handle('save-token', async (_event, token: string) => {
+  ipcHandle('save-token', async (_event, token: string) => {
     const result = saveToken(token)
     if (result.ok) {
       // Pick up the new token immediately — without this the poller would
@@ -596,12 +610,12 @@ function createWindow(): void {
     return result
   })
 
-  ipcMain.handle('load-token', async () => loadToken())
+  ipcHandle('load-token', async () => loadToken())
 
   // Used by the in-window auto-mint flow (and Settings UI) when the user
   // wants to disconnect this machine from the control plane without quitting
   // the app — clears the saved token and stops the poller.
-  ipcMain.handle('clear-token', async () => {
+  ipcHandle('clear-token', async () => {
     const result = clearToken()
     if (result.ok) {
       stopPoller()
@@ -611,12 +625,12 @@ function createWindow(): void {
     return result
   })
 
-  ipcMain.handle('get-config-dir', async () => tokenDir)
+  ipcHandle('get-config-dir', async () => tokenDir)
 
   // Live connection status — the renderer (and any in-window React tree
   // running inside web-shell mode) can call this for an immediate snapshot,
   // and listen to the 'poller-status' event below for live updates.
-  ipcMain.handle('get-poller-status', async () => {
+  ipcHandle('get-poller-status', async () => {
     return getPollerStatus()
   })
 
@@ -625,7 +639,7 @@ function createWindow(): void {
   // app uses this (when running inside Loki Desktop) to surface the
   // Cursor-style "we see your local repos, import them?" CTA.
   // Roots are configurable via env; default covers the common layouts.
-  ipcMain.handle('get-local-dev-projects', async () => {
+  ipcHandle('get-local-dev-projects', async () => {
     const roots = (process.env.LOKI_DEV_ROOTS ?? '~/dev:~/code:~/Code:~/Projects')
       .split(':')
       .map((p) => p.trim().replace(/^~/, homedir()))
@@ -692,7 +706,7 @@ function createWindow(): void {
   // reports available (Anthropic ships installation out-of-band, the
   // binary check is a weak signal). Trusting the adapter aligns this UI
   // with every other call site that reads listAgentRegistry().
-  ipcMain.handle('get-installed-clis', async () => {
+  ipcHandle('get-installed-clis', async () => {
     const { commandExistsInPath } = await import('@/lib/agents/helpers')
     const { listAgentRegistry } = await import('@/lib/agent-registry')
     const registry = listAgentRegistry()
@@ -707,7 +721,7 @@ function createWindow(): void {
   // Peek tab — the retained output of the agent's owned PTY, in memory and
   // non-blocking. A tab with no live PTY has no screen to show; that is
   // returned as a specific error rather than a generic failure.
-  ipcMain.handle('peek-tab', async (_event, tab: string) => {
+  ipcHandle('peek-tab', async (_event, tab: string) => {
     if (typeof tab !== 'string' || tab.trim().length === 0) {
       return { ok: false as const, error: 'invalid tab name' }
     }
@@ -725,13 +739,13 @@ function createWindow(): void {
   // Update state — the renderer's UpdateBanner reads this on mount and
   // subscribes via 'update-state' events for live changes. The state is
   // null until electron-updater fires its first 'update-available' event.
-  ipcMain.handle('get-update-state', async () => latestUpdate)
+  ipcHandle('get-update-state', async () => latestUpdate)
 
   // Apply a downloaded update by quitting + re-launching. Only meaningful
   // for AppImage/dmg/exe — for .deb the renderer should show the manual
   // dpkg command (see UpdateBanner.tsx). Returns true on success; failure
   // (no update downloaded, autoUpdater not initialized) returns false.
-  ipcMain.handle('quit-and-install', async () => {
+  ipcHandle('quit-and-install', async () => {
     if (!latestUpdate || latestUpdate.phase !== 'downloaded') return false
     try {
       // electron-updater's quitAndInstall internally calls app.quit() + relaunch.
@@ -748,7 +762,7 @@ function createWindow(): void {
   // Workbench windows: the web shell asks, this process places (see
   // workbench-windows.ts for why the shell cannot open one itself). The
   // caller is whichever window asked — a popped-out pane may ask too.
-  ipcMain.handle('open-workbench-window', async (event, url: unknown, placement: unknown) => {
+  ipcHandle('open-workbench-window', async (event, url: unknown, placement: unknown) => {
     if (typeof url !== 'string') return { ok: false, error: 'no url' }
     return openWorkbenchWindow({
       caller: BrowserWindow.fromWebContents(event.sender),
@@ -762,7 +776,7 @@ function createWindow(): void {
   // Reload the web shell from the offline page's retry button. Posts a
   // simple "retry" message via window.postMessage that the offline.html
   // listens for via the preload bridge.
-  ipcMain.handle('reload-web-shell', async () => {
+  ipcHandle('reload-web-shell', async () => {
     if (!mainWindow) return false
     try {
       await mainWindow.loadURL(WEB_SHELL_URL)
