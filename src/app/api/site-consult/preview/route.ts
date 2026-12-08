@@ -5,7 +5,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { HTTP_TIMEOUT_LONG_MS, RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
 import { COMMISSION } from "@/config/commission";
 import { INSTANT_PREVIEW, INSTANT_PREVIEW_COPY } from "@/config/instant-preview";
-import { getDefaultUser } from "@/db/queries/users";
+import { getOperatorUser } from "@/db/queries/users";
 import { checkAiBudget, recordAiSpend } from "@/lib/ai-budget/gate";
 import { callTextDetailed } from "@/lib/groq";
 import { stripReasoning } from "@/lib/agent/llm";
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
   if (!checkRateLimit("instant-preview:all", INSTANT_PREVIEW.perHour, RATE_LIMIT_WINDOW_LONG_MS))
     return jsonError(INSTANT_PREVIEW_COPY.busy, 429);
 
-  const owner = await getDefaultUser().catch(() => null);
+  const owner = await getOperatorUser().catch(() => null);
   const budget = owner
     ? await checkAiBudget(owner.id).catch(() => ({ allowed: false }))
     : { allowed: false };

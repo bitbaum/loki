@@ -1,3 +1,5 @@
+import type { TerminalSource } from "@/config/terminal-modes";
+import type { BuilderPresenceSnapshot } from "@/hooks/use-builder-presence";
 import type { ComponentProps } from "react";
 import type { TerminalContext } from "@/app/api/terminal/context/route";
 import type { BuilderChannel } from "@/lib/event-stream-types";
@@ -19,6 +21,8 @@ export function sessionLaunchProps(args: {
    *  request for something else, not a copy of it. */
   currentTab?: string | null;
   select: (tab: string) => void;
+  /** Where it runs, chosen in the form. */
+  where?: ComponentProps<typeof TerminalLaunch>["where"];
 }): ComponentProps<typeof TerminalLaunch> | null {
   const { context } = args;
   if (!context) return null;
@@ -32,5 +36,28 @@ export function sessionLaunchProps(args: {
     currentTab: args.currentTab ?? null,
     onStarted: args.select,
     onOpenSession: args.select,
+    where: args.where ?? null,
   };
+}
+
+/** Cloud / This computer, for the new-session form; why not, when not. */
+export function launchWhere(
+  sources: readonly TerminalSource[],
+  source: TerminalSource,
+  onChange: (source: TerminalSource) => void,
+  presence: Pick<BuilderPresenceSnapshot, "builderPresence" | "cloudBuilderAllowed">,
+): NonNullable<ComponentProps<typeof TerminalLaunch>["where"]> {
+  const options = sources
+    .filter((s) => s === "cloud" || s === "machine")
+    .map((s) => ({
+      id: s,
+      label: s === "cloud" ? "Cloud" : "This computer",
+      disabledReason:
+        s === "cloud" && presence.cloudBuilderAllowed === false
+          ? "The cloud is for invited accounts during the beta."
+          : s === "machine" && presence.builderPresence?.local === false
+            ? "Loki Desktop is not open on your computer."
+            : null,
+    }));
+  return { value: source, options, onChange: (id) => onChange(id as TerminalSource) };
 }

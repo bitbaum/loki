@@ -18,10 +18,10 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 
 {
   // A builder that never sends the conversation is shown as the terminal —
-  // not as a screen explaining Fleet Runner versions.
+  // not as a screen explaining Loki Desktop versions.
   const chat = read("src/components/terminal/ClaudeChatView.tsx");
   const surface = read("src/components/terminal/TerminalSurface.tsx");
-  ok(!/Fleet Runner 0\.8\.38/.test(chat), "no runner-version dead end in the conversation view");
+  ok(!/Loki Desktop 0\.8\.38/.test(chat), "no runner-version dead end in the conversation view");
   ok(chat.includes("onUnavailable"), "the conversation view reports when it cannot load");
   ok(surface.includes("onUnavailable={"), "the terminal surface falls back to the terminal");
   ok(!/attach=\{false\}/.test(chat), "the conversation view can attach a screenshot");
@@ -30,17 +30,26 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
   // The empty terminal names a way forward and offers it as a button.
   const surface = read("src/components/terminal/TerminalSurface.tsx");
   const actions = read("src/components/terminal/TerminalOfflineActions.tsx");
-  ok(surface.includes("<TerminalOfflineActions"), "offline/gated empty state offers actions");
+  // The empty state lives in its own component since 7 Dec 2026 (TerminalEmpty).
+  const empty = read("src/components/terminal/TerminalEmpty.tsx");
+  ok(
+    surface.includes("<TerminalEmpty") && empty.includes("<TerminalOfflineActions"),
+    "offline/gated empty state offers actions",
+  );
   // The switch moved into the actions component (2026-10-12), which also
   // decides whether a download is honest for this account — it is, only
   // while the cloud builder is private; an account with the cloud is offered
   // the cloud first.
-  ok(surface.includes("onSwitch={setSource}"), "offline/gated empty state can switch builders");
+  ok(
+    surface.includes("onSourceChange: setSource") &&
+      empty.includes("onSwitch={scope.onSourceChange}"),
+    "offline/gated empty state can switch builders",
+  );
   ok(
     actions.includes('onSwitch("machine")') && actions.includes('onSwitch("cloud")'),
     "…in both directions: to this computer, and to the cloud builder",
   );
-  ok(actions.includes('href="/download"'), "offline/gated empty state links Fleet Runner");
+  ok(actions.includes('href="/download"'), "offline/gated empty state links Loki Desktop");
   ok(
     actions.includes("downloadIsTheWayForward(way)"),
     "…only when the download is the way forward for this account",

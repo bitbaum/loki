@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
         `is online.\n\n` +
         `${stall.stalledCount} dispatched command${stall.stalledCount === 1 ? " has" : "s have"} waited ` +
         `${stall.oldestSeconds}s with no runner executing them; stuck claims were reclaimed ` +
-        `for retry. The runner is the cloud runner or Fleet Runner on a computer.`,
+        `for retry. The runner is the cloud runner or Loki Desktop on a computer.`,
       actionUrl: "/control",
       metadata: { stalledCount: stall.stalledCount, oldestSeconds: stall.oldestSeconds },
     });

@@ -95,7 +95,7 @@ export const ALERT_TYPES = {
     producer: "src/app/api/crons/check-telemetry/route.ts",
   },
   runner_version_stale: {
-    label: "A machine is running a Fleet Runner we replaced",
+    label: "A machine is running a Loki Desktop we replaced",
     audience: "system",
     producer: "src/app/api/crons/check-runner-version/route.ts",
   },

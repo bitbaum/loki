@@ -135,6 +135,10 @@ async function main() {
   );
   check("sealed build runs as the tenant", sealed.includes("--userns=keep-id"));
   check(
+    "sealed build is labelled with its tab, for the lane census",
+    hasPair(sealed, "--label", "loki.tab=user:repo"),
+  );
+  check(
     "gVisor build never asks for NoCgroups (runsc refuses it)",
     !sealed.includes("--cgroups=disabled"),
   );

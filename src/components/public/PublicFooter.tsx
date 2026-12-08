@@ -27,7 +27,7 @@ const FOOTER_GROUPS = [
       { label: "Sign in", href: ROUTES.SIGN_IN },
       { label: "Roadmap", href: "/roadmap" },
       { label: "Changelog", href: "/changelog" },
-      { label: "Fleet Runner releases", href: "/releases" },
+      { label: "Loki Desktop releases", href: "/releases" },
     ],
   },
   {
@@ -158,8 +158,8 @@ export function PublicFooter() {
         </div>
       </details>
       <div className="ui-public-footer-bottom">
-        {/* One line, no version: "Fleet Runner v0.8.66" went to /releases, which
-            "Fleet Runner releases" above already links, and "Loki · Cato" did
+        {/* One line, no version: "Loki Desktop v0.8.66" went to /releases, which
+            "Loki Desktop releases" above already links, and "Loki · Cato" did
             not say who Cato is (2026-11-12). The terms say it: Loki is run by Cato. */}
         <div>
           © {new Date().getFullYear()} {APP_NAME}, run by Cato

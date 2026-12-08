@@ -15,7 +15,9 @@ import { getApiActor } from "@/lib/session";
 import { ensureMemoryWatch, watchBotBrowser } from "@/lib/bot-browser-live";
 import { botBrowsersOf } from "@/lib/bot-browser";
 import { SSE_KEEPALIVE_MS } from "@/lib/constants/time";
-import type { BrowserLiveFrame } from "@/lib/bot-browser-live-rules";
+import { getExecutionAccess } from "@/lib/execution-access";
+import { serverChromium } from "@/lib/feedback/page-picture";
+import { browserUnavailableFrame, type BrowserLiveFrame } from "@/lib/bot-browser-live-rules";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +31,13 @@ export async function GET(req: NextRequest) {
   }
   const userId = actor.userId;
   const asked = req.nextUrl.searchParams.get("key")?.trim() || null;
+  // Why a browser cannot open here, said before anyone types an address: the
+  // same checks /api/browser/input makes (access, then a browser to start).
+  const allowed = Boolean(
+    (await getExecutionAccess(userId).catch(() => null))?.cloudBuilderAllowed,
+  );
+  const installed = allowed ? (await serverChromium().catch(() => ({ ok: false }))).ok : true;
+  const unavailable = browserUnavailableFrame({ allowed, installed });
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -44,7 +53,10 @@ export async function GET(req: NextRequest) {
       };
       let watching: { key: string | null; stop: () => void } = { key: null, stop: () => {} };
       let lastClosed = "";
-      const onFrame = (f: BrowserLiveFrame) => {
+      const onFrame = (raw: BrowserLiveFrame) => {
+        // Nothing open, and nothing can be: say why instead of "type an address".
+        const f =
+          raw.state === "closed" && raw.reason === "none" && unavailable ? unavailable : raw;
         if (f.state === "closed") {
           // A browser that ended frees the stream to follow the next one.
           watching.stop();

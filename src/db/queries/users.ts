@@ -1,3 +1,4 @@
+import { configuredOperatorUserId, isOperatorId } from "@/lib/auth/operator";
 import type { BuildEngineChoice } from "@/db/schema/users";
 import { db } from "@/db";
 import { accountPrefixes } from "@/lib/media/objects";
@@ -6,7 +7,9 @@ import { users, invitations } from "@/db/schema";
 import { eq, count, desc, sql } from "drizzle-orm";
 import type { Plan, PlanStatus } from "@/db/schema/users";
 import { USER_PURGE_ORDER } from "@/db/queries/user-purge-tables";
-import { assertSignupsOpen } from "@/lib/auth/signup-gate";
+import { SignupsPausedError, signupsOpen } from "@/lib/auth/signup-gate";
+import { admitNewAccount, looksLikeInviteToken, attachInviteInTx } from "@/lib/auth/signup-invites";
+import { emailMatchesSql, normalizeEmail } from "@/lib/email-normalize";
 
 export async function getUserById(id: string) {
   return db.query.users.findFirst({ where: eq(users.id, id) }) ?? null;
@@ -16,23 +19,41 @@ export async function getUserByUsername(username: string) {
   return db.query.users.findFirst({ where: eq(users.username, username) }) ?? null;
 }
 
+/** NFKC + lowercase on both sides (lib/email-normalize.ts, Skif DLE-24 S2). */
 export async function getUserByEmail(email: string) {
-  return db.query.users.findFirst({ where: eq(users.email, email.toLowerCase().trim()) }) ?? null;
+  return db.query.users.findFirst({ where: emailMatchesSql(users.email, email) }) ?? null;
 }
 
-/** A self-service sign-up. Throws SignupsPausedError while sign-ups are closed. */
-export async function createUser(data: { name: string; email: string; passwordHash: string }) {
-  assertSignupsOpen();
-  const [user] = await db
-    .insert(users)
-    .values({
-      name: data.name,
-      email: data.email.toLowerCase().trim(),
-      passwordHash: data.passwordHash,
-      // onboardedAt set server-side by POST /api/onboarding when username is valid
-    })
-    .returning({ id: users.id });
-  return user;
+/**
+ * A self-service sign-up. While sign-ups are closed it needs an invitation
+ * for exactly this address (lib/auth/signup-invites.ts); the invitation is
+ * taken and the person inserted in one transaction. Otherwise it throws
+ * SignupsPausedError, before anything is written.
+ */
+export async function createUser(data: {
+  name: string;
+  email: string;
+  passwordHash: string;
+  inviteToken?: string | null;
+}) {
+  const email = normalizeEmail(data.email);
+  if (!signupsOpen() && !looksLikeInviteToken(data.inviteToken)) throw new SignupsPausedError();
+  return db.transaction(async (tx) => {
+    const admission = await admitNewAccount({ email, inviteToken: data.inviteToken }, tx);
+    const [user] = await tx
+      .insert(users)
+      .values({
+        name: data.name,
+        email,
+        passwordHash: data.passwordHash,
+        // The invitation came by mail to this address.
+        ...(admission.via === "invite" ? { emailVerified: new Date() } : {}),
+        // onboardedAt set server-side by POST /api/onboarding when username is valid
+      })
+      .returning({ id: users.id });
+    if (admission.via === "invite") await attachInviteInTx(admission.inviteId, user.id, tx);
+    return user;
+  });
 }
 
 export async function getDefaultUser() {
@@ -40,25 +61,27 @@ export async function getDefaultUser() {
 }
 
 /**
- * Does this account run THIS Loki instance?
+ * Does this account run THIS Loki instance? The operator, named by id in the
+ * environment (lib/auth/operator.ts) — never `users.is_default`, which a
+ * reseed or a restore can hand to another row (Skif M1, 2026-12-06).
  *
- * `is_default` is set once, by createInitialUser, for the account made at
- * /setup — so it already means "whoever installed this instance", which is
- * exactly who may curate its public face. On loki.orangecat.ch that is the
- * founder; on a self-hosted Loki it is that operator. No new role table for a
- * question the data already answers.
- *
- * This is deliberately NOT "is a tenant" — featuring puts a project on the
- * homepage, so letting any tenant set it would make the shop window
- * first-come. Consent is the tenant's decision; featuring is the operator's.
- * See db/queries/public-visibility.ts.
+ * Featuring, plan grants, private builders, the whole-server views: the
+ * operator's decisions, not any tenant's. Unset config: nobody.
  */
 export async function isSiteOperator(userId: string): Promise<boolean> {
-  const row = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-    columns: { isDefault: true },
-  });
-  return row?.isDefault === true;
+  return isOperatorId(userId);
+}
+
+/**
+ * The operator's own row, by the configured id; null when it is unset or
+ * names no account. For work done in the operator's name (an OrangeCat
+ * notice, the instant preview's AI budget, the box builder's health) — not
+ * for the landing page's public face, which getDefaultUser still answers.
+ */
+export async function getOperatorUser() {
+  const id = configuredOperatorUserId();
+  if (!id) return null;
+  return (await db.query.users.findFirst({ where: eq(users.id, id) })) ?? null;
 }
 
 /**

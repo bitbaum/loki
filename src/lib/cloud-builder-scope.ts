@@ -9,16 +9,18 @@
  * runner was up (QA seat walk, 2026-11-12). That was true of the seat's own
  * builder and read as false about the runner everyone could see working.
  *
- * - `fleet`: the account the box's runner works for (users.is_default);
+ * - `fleet`: the account the box's runner works for (the operator, lib/auth/operator.ts);
  * - `private`: an account with its own builder (users.private_builder);
  * - `none`: no cloud builder at all; the cloud is private to others.
  */
+import { isOperatorUser } from "@/lib/auth/operator";
+
 export type CloudBuilderScope = "fleet" | "private" | "none";
 
 export function cloudBuilderScope(
-  user: { isDefault?: boolean | null; privateBuilder?: boolean | null } | null | undefined,
+  user: { id?: string | null; privateBuilder?: boolean | null } | null | undefined,
 ): CloudBuilderScope {
-  if (user?.isDefault) return "fleet";
+  if (isOperatorUser(user)) return "fleet";
   if (user?.privateBuilder) return "private";
   return "none";
 }

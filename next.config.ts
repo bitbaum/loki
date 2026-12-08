@@ -69,6 +69,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/agents", destination: "/control", permanent: true },
       { source: "/atlas", destination: "/projects", permanent: true },
+      // Home is /control. People type /home (and copy said "Home shows why"):
+      // a 404 there was a dead end.
+      { source: "/home", destination: "/control", permanent: false },
       // The product was renamed on 2026-09-14; three article slugs carried the
       // old name and had been shared. Keep the links alive.
       {
@@ -153,6 +156,13 @@ const nextConfig: NextConfig = {
 
     return [
       { source: "/(.*)", headers: securityHeaders },
+      // An invite link carries its token in the path: no page reached from it
+      // may learn the URL, not even this site's own (Skif DLE-24 S8). Listed
+      // AFTER the catch-all so this Referrer-Policy wins.
+      ...["/invite", "/invite/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      })),
       {
         source: "/sw.js",
         headers: [

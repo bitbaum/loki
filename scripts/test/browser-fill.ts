@@ -62,7 +62,7 @@ async function bundledScriptFor(): Promise<ScriptFor> {
   return ((await import(url)) as { browserFillScript: ScriptFor }).browserFillScript;
 }
 
-/** The filler as Fleet Runner's build actually ships it — the function the
+/** The filler as Loki Desktop's build actually ships it — the function the
  *  runner stringifies — when that build exists (after `pnpm run check:desktop`). */
 function builtScriptFor(): ScriptFor | null {
   const dir = "desktop/out/main";
@@ -153,8 +153,8 @@ async function main() {
       ["runner-style bundle", await bundledScriptFor()],
     ];
     const built = builtScriptFor();
-    if (built) variants.push(["Fleet Runner build", built]);
-    else console.log("↷ Fleet Runner build not present; run check:desktop to test it too");
+    if (built) variants.push(["Loki Desktop build", built]);
+    else console.log("↷ Loki Desktop build not present; run check:desktop to test it too");
     for (const [variant, builder] of variants) {
       scriptFor = builder;
       const before = fail;

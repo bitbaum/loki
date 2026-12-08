@@ -13,7 +13,7 @@ import {
 /**
  * The way forward from an empty terminal whose builder is gated or offline.
  * The hint above it names what to do ("use this computer", "use the cloud
- * builder", "connect Fleet Runner"), so the doing is a button on the same
+ * builder", "connect Loki Desktop"), so the doing is a button on the same
  * screen, not a sentence to act on somewhere else.
  *
  * Which button leads depends on the account, not the device. "Get Fleet
@@ -32,29 +32,40 @@ export function TerminalOfflineActions({
   const cloud = cloudBuilderState(presence.cloudBuilderAllowed, presence.builderPresence);
   const onMachine = source === "machine";
   const way = builderWayForward({ cloud, waitingOn: onMachine ? "local" : "cloud" });
+  const toCloud = onMachine && way === "run-in-cloud";
+  const toMachine = source === "cloud";
+  const download = downloadIsTheWayForward(way);
+  // ONE filled button: the move that works from here. A download is that move
+  // only when nothing else is offered; beside a switch it is the quiet
+  // second choice. Both are full height — they are the screen's only actions
+  // (QA, 2026-12-06: 129×30 and 117×30).
+  const downloadLeads = download && !toCloud && !toMachine;
   return (
-    <div className="mt-1 flex flex-wrap justify-center gap-2">
-      {onMachine && way === "run-in-cloud" && (
+    <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+      {toCloud && (
         <button
           type="button"
-          className="ui-btn-primary ui-btn-sm"
+          className="ui-btn-primary ui-term-cta"
           onClick={() => onSwitch("cloud")}
         >
           {EXECUTOR_COPY.terminal.useCloudBuilder}
         </button>
       )}
-      {source === "cloud" && (
+      {toMachine && (
         <button
           type="button"
-          className="ui-btn-secondary ui-btn-sm"
+          className="ui-btn-primary ui-term-cta"
           onClick={() => onSwitch("machine")}
         >
           Use this computer
         </button>
       )}
-      {downloadIsTheWayForward(way) && (
-        <Link href="/download" className="ui-btn-ghost ui-btn-sm">
-          Get Fleet Runner
+      {download && (
+        <Link
+          href="/download"
+          className={downloadLeads ? "ui-btn-primary ui-term-cta" : "ui-btn-ghost ui-term-cta"}
+        >
+          Get Loki Desktop
         </Link>
       )}
     </div>

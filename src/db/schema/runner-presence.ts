@@ -2,7 +2,7 @@ import { pgTable, uuid, integer, boolean, timestamp } from "drizzle-orm/pg-core"
 import { users } from "./users";
 
 /**
- * Connection-based runner presence — SSOT for "is the Fleet Runner online".
+ * Connection-based runner presence — SSOT for "is Loki Desktop online".
  *
  * Written by the bridge (bridge/src/server.ts) on every runner SSE
  * connect/disconnect, NOT by a heartbeat timer. `connected` is authoritative

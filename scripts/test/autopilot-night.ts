@@ -176,7 +176,7 @@ const report = (id: string, projectId: string, over: Partial<NightReport> = {}):
   // Said the way a person would: no "3 of 4 runs" ledger, the cost in francs.
   assert.equal(
     nightNoteText(summary, 1.2),
-    "Last night Loki started 2 fixes (Kestrel, Harbourlight), read Ledgerpost, filed away 4 old reports. It cost CHF 0.96.",
+    "Last night Loki started 2 fixes (Kestrel, Harbourlight), read Ledgerpost, filed away 4 old reports. It cost CHF 1.20.",
   );
   assert.equal(
     nightNoteText({ ...summary, fixes: [], reads: [], archived: 1 }),
@@ -326,7 +326,7 @@ const report = (id: string, projectId: string, over: Partial<NightReport> = {}):
         feedbackId: "a",
         projectName: "kestrel",
         runId: null,
-        why: "Injection failed: no builder online. Connect Fleet Runner on this computer to run agent work.",
+        why: "Injection failed: no builder online. Connect Loki Desktop on this computer to run agent work.",
       },
     ],
     reads: [],

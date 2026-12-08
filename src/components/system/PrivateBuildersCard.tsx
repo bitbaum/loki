@@ -1,3 +1,4 @@
+import { isOperatorUser } from "@/lib/auth/operator";
 import { Server } from "lucide-react";
 import { SystemBlock, SystemBlockHeader } from "./SystemBlock";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -14,7 +15,7 @@ import { PrivateBuilderForm } from "./PrivateBuilderForm";
 export async function PrivateBuildersCard() {
   const rows = await listUsersWithPlans().catch(() => null);
   if (!rows) return null;
-  const tenants = rows.filter((r) => !r.isDefault);
+  const tenants = rows.filter((r) => !isOperatorUser(r));
   const on = tenants.filter((r) => r.privateBuilder);
   const label = (r: (typeof rows)[number]) => r.username ?? r.name ?? r.email ?? r.id.slice(0, 8);
 

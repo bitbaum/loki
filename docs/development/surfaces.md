@@ -75,6 +75,9 @@ src/
 │   ├── loki/      → LokiWorkspace, Thread, LokiComposer (Composer.tsx), ThreadRail (conversation list) (chat assistant)
 │   ├── terminal/  → TerminalSurface (the ONE shell: tab strip + session bar +
 │   │                 session + session box), TerminalTabStrip, TerminalModeBar,
+│   │                 ProviderStatus (who is signed in: ONE chip in the
+│   │                 header/toolbar, a banner only when this session's
+│   │                 agent must sign in; lib/agents/provider-chip),
 │   │                 TerminalComposer, ShellWorkspace (server-owned bash PTYs,
 │   │                 local/sandbox only), TerminalView (the one xterm),
 │   │                 terminal-transport (substrate seam).

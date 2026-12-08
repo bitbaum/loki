@@ -1,7 +1,7 @@
+import { isOperatorId } from "@/lib/auth/operator";
 import { readUsageDay } from "@bitbaum/ai-kit";
 import { jsonOk, jsonError } from "@/lib/api/route-helpers";
 import { getSessionUserId } from "@/lib/session";
-import { getUserById } from "@/db/queries/users";
 import { FLEET_PERIODS, FLEET_VENDORS, fleetUsageView } from "@/lib/ai/fleet-usage";
 import type { UsageEvent } from "@bitbaum/ai-kit";
 import { fleetUsageDir } from "@/lib/ai/usage-dir";
@@ -35,8 +35,7 @@ function readDays(dir: string, days: number, now: number): UsageEvent[] | null {
 export async function GET(req: Request) {
   const userId = await getSessionUserId();
   if (!userId) return jsonError("Unauthorized", 401);
-  const user = await getUserById(userId);
-  if (!user?.isDefault) return jsonError("Only the operator sees the whole server.", 403);
+  if (!isOperatorId(userId)) return jsonError("Only the operator sees the whole server.", 403);
 
   const asked = Number(new URL(req.url).searchParams.get("days") ?? 1);
   const days = (FLEET_PERIODS as readonly number[]).includes(asked) ? asked : 1;

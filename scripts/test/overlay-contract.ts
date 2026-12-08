@@ -90,7 +90,6 @@ check("full-screen overlays lock the page behind them", () => {
   // they cannot see. Scoped to the shell overlays that actually cover the app.
   const covering = [
     "src/components/shell/MobileNavSheet.tsx",
-    "src/components/shell/SessionsDrawer.tsx",
     "src/components/shell/CommandPalette.tsx",
   ];
   for (const rel of covering) {

@@ -5,7 +5,9 @@
  * Unset, empty, "1", "TRUE", "yes" and anything else keep it shut, and
  * nothing a request carries (a query, a body, a header) is ever consulted.
  *
- * Closed means: no path creates a person who did not exist before. Everyone
+ * Closed means: no path creates a person who did not exist before, except
+ * with an invitation the operator sent to that person's address
+ * (./signup-invites.ts: token + address, single-use, 72 hours). Everyone
  * who already has an account signs in exactly as before. Two writers are not
  * sign-ups and stay open: /setup's first account on an empty instance
  * (createInitialUser) and the demo tenant's nightly reseed (lib/demo-seed.ts).

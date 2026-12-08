@@ -18,7 +18,7 @@ export const metadata = {
 const STEPS = [
   { n: 1, id: "sign-in", label: "Create your account", desktop: false },
   { n: 2, id: "decide", label: "Choose where agents run", desktop: false },
-  { n: 3, id: "install-runner", label: "Install Fleet Runner", desktop: true },
+  { n: 3, id: "install-runner", label: "Install Loki Desktop", desktop: true },
   { n: 4, id: "agent-cli", label: "Install an agent", desktop: true },
   { n: 5, id: "idea", label: "Start from an idea", desktop: false },
   { n: 6, id: "dispatch", label: "Give an existing project work", desktop: false },
@@ -105,7 +105,7 @@ export default function QuickstartPage() {
             <li>
               <strong>This computer</strong> — your own machine, through the{" "}
               <Link href="/download" className="ui-public-link">
-                Fleet Runner
+                Loki Desktop
               </Link>{" "}
               app. You need it when your account does not have the cloud runner, or when the work
               should use files, tools or sign-ins that are on your computer.
@@ -119,7 +119,7 @@ export default function QuickstartPage() {
 
         <section id="install-runner" className="mb-10 space-y-4 sm:mb-12">
           <h2 className="ui-public-prose-h2">
-            3. Install Fleet Runner
+            3. Install Loki Desktop
             <span className="ui-public-step-badge">Needs a computer</span>
           </h2>
           <ol className="list-decimal pl-6 space-y-3">
@@ -134,7 +134,7 @@ export default function QuickstartPage() {
             </li>
             <li>
               Sign in once inside the app. Or, in Loki in your browser, open Settings → Agent tokens
-              and press <em>Open in Fleet Runner</em> to sign the app in without copying anything.
+              and press <em>Open in Loki Desktop</em> to sign the app in without copying anything.
             </li>
           </ol>
         </section>
@@ -145,7 +145,7 @@ export default function QuickstartPage() {
             <span className="ui-public-step-badge">Needs a computer</span>
           </h2>
           <p>
-            Fleet Runner does not include the agents themselves. Install one and sign in to it on
+            Loki Desktop does not include the agents themselves. Install one and sign in to it on
             this computer, following that provider&apos;s own instructions. Loki works with Claude
             Code, Codex, Cursor, Antigravity and Grok. One is enough to start.
           </p>

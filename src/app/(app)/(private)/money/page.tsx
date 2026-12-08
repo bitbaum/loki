@@ -1,3 +1,4 @@
+import { isOperatorUser } from "@/lib/auth/operator";
 import { CreditCard, ExternalLink, Wallet } from "lucide-react";
 import { format } from "date-fns";
 import { PageLayout } from "@/components/ui/page-layout";
@@ -81,7 +82,7 @@ export default async function MoneyPage() {
 
   // Company plumbing — the founder's own OrangeCat wallet and listing. Only
   // the founder may see it: it is not a fact about any other tenant's money.
-  const isFounder = viewer?.isDefault === true;
+  const isFounder = isOperatorUser(viewer);
 
   return (
     <PageLayout title="Money" maxWidth="max-w-2xl" action={<NewSubscriptionButton />}>

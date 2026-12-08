@@ -1,9 +1,9 @@
 import { headers } from "next/headers";
 
-/** UA marker the Fleet Runner desktop shell appends to every request's
+/** UA marker Loki Desktop desktop shell appends to every request's
  *  User-Agent (see desktop/src/main/index.ts → session.setUserAgent). This is
  *  the single source of truth for "this request originates inside the desktop
- *  app", so server components can drop the circular "Download Fleet Runner"
+ *  app", so server components can drop the circular "Download Loki Desktop"
  *  CTAs that make no sense once you are already running the runner. */
 export const FLEET_RUNNER_UA_MARKER = "FleetRunner/";
 

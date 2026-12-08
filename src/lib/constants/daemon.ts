@@ -1,6 +1,6 @@
 /**
  * @deprecated Renamed to ./runner. This re-export shim exists ONLY so the
- * desktop Fleet Runner (Electron) build — whose `@` alias may still resolve
+ * desktop Loki Desktop (Electron) build — whose `@` alias may still resolve
  * `@/lib/constants/daemon` until it is updated in lockstep — keeps compiling.
  * New web-side code must import from "@/lib/constants/runner". Remove this
  * file once the desktop build points at the runner path.

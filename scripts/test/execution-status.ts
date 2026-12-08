@@ -17,9 +17,9 @@ import {
 // ── every wording a run was refused with is the same queue state ────────────
 const current = `Dispatch failed before the prompt reached the agent: ${EXECUTION_STATUS["queued-for-loki"].line}`;
 const older =
-  "Dispatch failed before the prompt reached the agent: No runner is connected for this account. Open Fleet Runner on your connected computer, then dispatch again.";
+  "Dispatch failed before the prompt reached the agent: No runner is connected for this account. Open Loki Desktop on your connected computer, then dispatch again.";
 const olderPrivate =
-  "Cloud runner access is private for this account. Connect Fleet Runner on a computer you control to run agent work.";
+  "Cloud runner access is private for this account. Connect Loki Desktop on a computer you control to run agent work.";
 assert.equal(classifyExecutionFailure(current), "queued-for-loki");
 assert.equal(classifyExecutionFailure(older), "queued-for-loki", "the pre-5-Dec wording");
 assert.equal(classifyExecutionFailure(olderPrivate), "cloud-builder-private");

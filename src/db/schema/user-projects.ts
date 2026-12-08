@@ -58,7 +58,7 @@ export const userProjects = pgTable(
     agentPref: text("agent_pref"), // per-project agent override
     modelPref: text("model_pref"), // per-project model override
     // Where this project's agent work runs. Null = the cloud tier (the always-on
-    // box). "local" = the operator's own machine through Fleet Runner. A stored
+    // box). "local" = the operator's own machine through Loki Desktop. A stored
     // decision, never inferred from which runner happens to be online — that
     // inference is how a closed lid used to kill work (see execution-access.ts).
     builderPref: text("builder_pref"),
