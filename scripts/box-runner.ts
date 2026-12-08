@@ -1,7 +1,7 @@
 /**
  * Headless Loki box-runner.
  *
- * The desktop Fleet Runner's core — poller (drains pending_commands), pusher
+ * Loki Desktop's core — poller (drains pending_commands), pusher
  * (runtime-state heartbeat), bridge subscriber (fast-path wake + presence), and
  * owned PTYs (LocalPtyExecutor) — running as a systemd service on the always-on
  * box, with NO Electron, window, or tray. This is the piece that deletes the

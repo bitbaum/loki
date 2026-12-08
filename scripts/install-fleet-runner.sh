@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install-fleet-runner.sh — install Fleet Runner on Linux as a self-updating
+# install-fleet-runner.sh — install Loki Desktop on Linux as a self-updating
 # systemd user service.
 #
 #   ./scripts/install-fleet-runner.sh            # install/upgrade + wire the units
@@ -8,10 +8,10 @@
 #
 # ── Why this file exists ──────────────────────────────────────────────────────
 #
-# Fleet Runner ships an in-app updater (electron-updater, see
+# Loki Desktop ships an in-app updater (electron-updater, see
 # desktop/src/main/index.ts). On a real box it silently could not finish the
 # job, and the failure looked exactly like a working updater: the app checked,
-# found 0.8.12, downloaded it, and posted "Fleet Runner v0.8.12 ready" — while
+# found 0.8.12, downloaded it, and posted "Loki Desktop v0.8.12 ready" — while
 # staying on 0.8.11 for twelve days. Four independent reasons, each fatal:
 #
 #   1. The install was an EXTRACTED DIRECTORY (~/Applications/FleetRunner-0.8.11/).
@@ -196,7 +196,7 @@ write_units() {
   # with a message in the journal, where it does not.
   cat > "$UNIT_DIR/$SERVICE" <<EOF
 [Unit]
-Description=Fleet Runner (Loki local executor) — supervised
+Description=Loki Desktop (Loki local executor) — supervised
 After=graphical-session.target
 PartOf=graphical-session.target
 StartLimitIntervalSec=0
@@ -221,7 +221,7 @@ EOF
 
   cat > "$UNIT_DIR/$UPDATE_SERVICE" <<EOF
 [Unit]
-Description=Fleet Runner — check for and apply updates
+Description=Loki Desktop — check for and apply updates
 After=network-online.target
 Wants=network-online.target
 
@@ -238,7 +238,7 @@ EOF
   # before the first agent is dispatched, not a day later.
   cat > "$UNIT_DIR/$UPDATE_TIMER" <<EOF
 [Unit]
-Description=Fleet Runner — daily update check
+Description=Loki Desktop — daily update check
 
 [Timer]
 OnCalendar=daily
@@ -310,7 +310,7 @@ do_install() {
     die "could not enable $UPDATE_TIMER"
   systemctl --user enable "$SERVICE" >/dev/null 2>&1 || true
   systemctl --user restart "$SERVICE"
-  log "Fleet Runner $(installed_version) running; daily update check armed"
+  log "Loki Desktop $(installed_version) running; daily update check armed"
   do_status
 }
 

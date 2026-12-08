@@ -29,6 +29,19 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.76",
+    tag: "fleet-runner-v0.8.76",
+    date: "2026-12-08T02:00:00Z",
+    highlights: [
+      "Watch this computer's screen in Loki from your phone, and take over with a tap or the keyboard.",
+      "Nothing is shown until you turn on “Show this screen in Loki” in the tray menu, and nothing is pressed until you turn on “Let Loki take over”.",
+      "Taking over works on Linux desktops with xdotool; watching works everywhere the screen can be captured.",
+      "The tray menu, windows, notifications and About say Loki Desktop too. Your sign-in and settings stay where they are.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.75",
     tag: "fleet-runner-v0.8.75",
     date: "2026-12-07T18:00:00Z",

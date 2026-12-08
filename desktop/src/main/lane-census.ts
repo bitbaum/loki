@@ -4,7 +4,7 @@
  * work, so a request that has to wait costs the shared checkout nothing.
  *
  * Only on the cloud builder's sealed runner (LOKI_EXECUTOR=sandbox with
- * podman). A person's own Fleet Runner keeps its open-tab cap alone.
+ * podman). A person's own Loki Desktop keeps its open-tab cap alone.
  * LOKI_LANE_ADMISSION=off turns the gate off without a deploy.
  */
 import fs from "fs";

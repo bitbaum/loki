@@ -1,5 +1,5 @@
 /**
- * Runner-side PTY execution — the Fleet Runner owning each agent's PTY directly
+ * Runner-side PTY execution — the Loki Desktop owning each agent's PTY directly
  * instead of puppeting zellij. Reuses the exact same Executor + launch helper the
  * server uses (src/lib/agent-execution), so a launch on the runner is byte-for-byte
  * the launch on the box: `bash -lic <registry launch command>` in an owned PTY.

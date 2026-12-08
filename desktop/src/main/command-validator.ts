@@ -27,6 +27,7 @@ import { isFleetRunnerCommandType } from '@/lib/pending-command-contract'
 import { parseAgentImages, type AgentImage } from '@/lib/agent-attachments'
 import { resolveBrowserTask, type BrowserTask } from '@/config/browser-tasks'
 import { isTranscriptProvider, type TranscriptProvider } from '@/lib/session-transcript'
+import { parseScreenInput, type ScreenInput } from '@/lib/computer-screen'
 
 export interface InjectCommand {
   type: 'inject'
@@ -159,6 +160,12 @@ export interface PeekStreamCommand {
   }
 }
 
+/** The computer's screen in Loki (lib/computer-screen). The input is parsed
+ *  again here, so a row can only ever press an allowed key or a point. */
+export type ScreenCommand =
+  | { type: 'screen_start' | 'screen_stop'; payload: Record<string, never> }
+  | { type: 'screen_input'; payload: { input: ScreenInput } }
+
 /** A form to fill in Loki's browser window. Resolved from a named recipe on
  *  THIS side too, so a row can never carry free-form steps or a raw url. */
 export interface BrowserTaskCommand {
@@ -181,6 +188,7 @@ export type ValidatedCommand =
   | PeekTabCommand
   | PeekStreamCommand
   | BrowserTaskCommand
+  | ScreenCommand
 
 export type ValidationResult =
   | { ok: true; command: ValidatedCommand }
@@ -207,7 +215,7 @@ export function validateCommand(raw: unknown): ValidationResult {
   if (!isFleetRunnerCommandType(type)) {
     return {
       ok: false,
-      error: `Fleet Runner does not handle command type '${type}'. Add it to command-validator.ts when you wire a new executor.`,
+      error: `Loki Desktop does not handle command type '${type}'. Add it to command-validator.ts when you wire a new executor.`,
     }
   }
 
@@ -246,6 +254,14 @@ export function validateCommand(raw: unknown): ValidationResult {
     case 'peek_start':
     case 'peek_stop':
       return validatePeekStream(type, payload)
+    case 'screen_start':
+    case 'screen_stop':
+      return { ok: true, command: { type, payload: {} } }
+    case 'screen_input': {
+      const parsed = parseScreenInput(payload.input)
+      if (!parsed.ok) return { ok: false, error: `screen_input: ${parsed.error}` }
+      return { ok: true, command: { type: 'screen_input', payload: { input: parsed.input } } }
+    }
     case 'browser_task': {
       const task = resolveBrowserTask(payload.recipe, payload.params)
       if (!task) return { ok: false, error: `browser_task: unknown recipe or invalid params (${String(payload.recipe)})` }

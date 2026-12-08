@@ -2,7 +2,7 @@
 
 **Status:** Architecture / north star. LocalPtyExecutor shipped; Docker-backed
 SandboxExecutor substrate shipped behind an explicit env flag. The zellij path is
-gone (2026-09-11, Fleet Runner 0.8.19): every agent PTY is owned by a runner.
+gone (2026-09-11, Loki Desktop 0.8.19): every agent PTY is owned by a runner.
 **Last updated:** 2026-09-11
 **Scope:** How Loki runs, streams, observes, and controls agent processes for
 many tenants on arbitrary client devices — without puppeting anyone's terminal.
@@ -84,7 +84,7 @@ Implementations are added in order — **same interface, no control-plane/UI cha
 |----------|---------|--------|
 | `LocalPtyExecutor` | `node-pty` on one box | dev + single-box self-host; **proves the interface end-to-end** |
 | `SandboxExecutor` | Docker today; Firecracker / gVisor / K8s / Fly Machines / e2b later | **multi-tenant production scale** (replaces today's `pending_command` keystroke hack) |
-| `LocalRunnerExecutor` *(optional)* | the user's own machine via Fleet Runner | power users who want "run on my hardware" |
+| `LocalRunnerExecutor` *(optional)* | the user's own machine via Loki Desktop | power users who want "run on my hardware" |
 
 zellij/tmux are **not executors**. The zellij path was retired on 2026-09-11 (Fleet
 Runner 0.8.19): `src/lib/zellij.ts`, `src/lib/terminals/*` and `home/worker.ts` are deleted,
