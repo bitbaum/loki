@@ -377,7 +377,11 @@ const EXTRA: readonly Vendor[] = [
 ];
 
 /** Every vendor a person can bring: ai-kit's ten first, then Loki's extras, custom last. */
-export const VENDORS: readonly Vendor[] = [...BYOK_VENDORS.map(fromAiKit), ...EXTRA];
+export const VENDORS: readonly Vendor[] = [
+  ...BYOK_VENDORS.map(fromAiKit),
+  ...EXTRA.filter((v) => v.kind !== "custom"),
+  ...EXTRA.filter((v) => v.kind === "custom"),
+];
 
 export const VENDOR_IDS: readonly VendorId[] = VENDORS.map((v) => v.id);
 
