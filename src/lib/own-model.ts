@@ -125,6 +125,18 @@ export function ownModelFrom(
         `${l.provider.id}/${l.model}` === startAt,
     );
     if (i > 0) chain.unshift(...chain.splice(i, 1));
+    // A model the key REACHES but did not store ("anthropic/claude-opus-5-5"
+    // on a key saved with Sonnet): the picker lists every model a key reaches
+    // (2026-12-08: "Can't we use Opus?"), so a pick names its vendor and Loki
+    // builds that link in front rather than ignoring the choice. A vendor the
+    // person holds no key for is never invented.
+    if (i < 0) {
+      const slash = startAt.indexOf("/");
+      const vendorId = slash > 0 ? startAt.slice(0, slash) : "";
+      const model = slash > 0 ? startAt.slice(slash + 1) : "";
+      const config = byVendor.get(vendorId as VendorId);
+      if (config && model) chain.unshift(linkFor(config, model));
+    }
   }
   const first = chain[0]!;
   const firstConfig = byVendor.get(first.provider.id as VendorId) ?? list[0]!;

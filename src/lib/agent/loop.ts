@@ -155,7 +155,7 @@ export type LokiTurnEvent =
   // A failed tool is its own state, never "returned nothing" — the same
   // distinction the model is given in the note it receives.
   | { type: "tool"; name: string; phase: "fail"; detail?: string }
-  | { type: "status"; label: "verifying" };
+  | { type: "status"; label: "verifying" | "reading-records" | "more-room" };
 
 /** A citation the UI can resolve — what [F8] or [D1] actually refers to. */
 export type CitationSource = { id: string; label: string; detail: string };
@@ -519,6 +519,7 @@ export async function runLokiTurn(input: {
     input.promptBudgetTokens ??
     (maxPromptBudgetTokens(input.own?.chain) || FALLBACK_PROMPT_BUDGET_TOKENS);
 
+  if (!input.seed) input.onEvent?.({ type: "status", label: "reading-records" });
   const seed = input.seed ?? (await defaultSeed(input.userId, input.message));
   const directives = seed.directives;
 
@@ -715,6 +716,7 @@ export async function runLokiTurn(input: {
   // than the first.
   if (cutOff && text.trim() && lastUserContent) {
     console.warn(`[loki] answer cut off (${cutOff}) — retrying once with a larger budget`);
+    emit({ type: "status", label: "more-room" });
     sink?.reset();
     try {
       const retry = await callModel({

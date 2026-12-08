@@ -38,6 +38,7 @@ export type RoutingView = {
     model: string;
     name: string;
     index: number | null;
+    inPerM: number | null;
     outPerM: number | null;
     tier: ModelTier;
   }>;
@@ -75,6 +76,7 @@ export async function routingFor(userId: string): Promise<RoutingView> {
         model: c.model,
         name: c.name,
         index: c.index,
+        inPerM: c.inPerM,
         outPerM: c.outPerM,
         tier: c.tier,
       }))

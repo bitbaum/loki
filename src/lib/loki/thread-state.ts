@@ -73,8 +73,13 @@ export function deriveThreadState(t: ThreadStateInput, now: number = Date.now())
       // Waiting for Loki needs nothing from the person: not "needs you".
       const queued = classifyExecutionFailure(t.lastStatus);
       if (queued) return { kind: "running", label: EXECUTION_STATUS[queued].label };
-      if (t.lastOk === false) return { kind: "needs-you", label: "Could not start" };
       const age = now - ms(t.lastAt);
+      // Same rule as a failed outcome: news for three days, then labelled only.
+      if (t.lastOk === false) {
+        return age >= 0 && age < FAILED_NEEDS_YOU_MS
+          ? { kind: "needs-you", label: "Could not start" }
+          : { kind: "quiet", label: "Could not start" };
+      }
       if (age >= 0 && age < RUNNING_STALE_MS) return { kind: "running", label: "Running" };
       return unread
         ? { kind: "unread", label: "No outcome recorded" }
