@@ -45,6 +45,7 @@ import {
 } from "@/config/chat-models";
 import { isOwnEndpointLink, keyForLink, type OwnModel } from "@/lib/own-model";
 import { guardedFetch } from "@/lib/models/endpoint-guard";
+import { appUrl } from "@/lib/email";
 import { recordAIHealthFailure, recordAIHealthSuccess } from "@/lib/ai/health";
 import { recordVendorQuota, recordPreflightSkip, recordRefusal } from "@/lib/ai/record-quota";
 import { readSseChunks } from "@/lib/agent/sse-stream";
@@ -408,6 +409,13 @@ async function callOneLinkWithin(
     headers: {
       "Content-Type": "application/json",
       ...(key ? { Authorization: `Bearer ${key}` } : {}),
+      // OpenRouter attributes a call to an app only from these two headers.
+      // Without them 7.6M of last month's 7.8M tokens on the fleet's shared
+      // key read "Unknown" (2026-12-08), and nobody could tell which product
+      // was using the free pool.
+      ...(link.provider.baseUrl.includes("openrouter.ai")
+        ? { "HTTP-Referer": appUrl(), "X-Title": "Loki" }
+        : {}),
       ...(input.own?.extraHeaders ?? {}),
     },
     body: JSON.stringify({
