@@ -6,6 +6,7 @@ import { getUserByOrangeCatActorId, updateUserBilling } from "@/db/queries/users
 import { recordOcBillingGrant } from "@/db/queries/billing-grants";
 import { logDebug } from "@/db/queries/debug-logs";
 import { readSignedOrangeCatBody } from "@/lib/integrations/orangecat-webhook";
+import { grantPlanEngine } from "@/lib/plan-engine/grant";
 
 /**
  * OrangeCat-rail entitlement webhook — the settlement signal (scope §4a).
@@ -70,6 +71,14 @@ export async function POST(req: NextRequest) {
       planStatus: "active",
       planExpiresAt: expiresAt,
     });
+    // The pass's engine time, on a key OpenRouter caps (lib/plan-engine).
+    // Never fails the grant: the plan is paid and recorded either way.
+    const engine = await grantPlanEngine({
+      userId: user.id,
+      plan: plan as (typeof PLAN_VALUES)[number],
+      grantId: externalId,
+      expiresAt,
+    });
     await logDebug({
       source: "orangecat/entitlement",
       level: "info",
@@ -81,6 +90,7 @@ export async function POST(req: NextRequest) {
         externalId,
         amountBtc: amountBtc ?? null,
         rail: "orangecat-btc",
+        engine: engine.ok ? { limitUsd: engine.limitUsd } : { none: engine.reason },
       },
     }).catch(() => {});
 

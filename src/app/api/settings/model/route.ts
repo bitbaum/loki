@@ -19,6 +19,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
   CUSTOM_VENDOR_ID,
+  PLAN_VENDOR_ID,
   VENDOR_IDS,
   isOwnKeyConfig,
   vendorById,
@@ -115,6 +116,11 @@ export async function PUT(req: NextRequest) {
 
   const custom = body.vendor === CUSTOM_VENDOR_ID;
   const adding = custom ? body.baseUrl !== undefined : Boolean(body.apiKey);
+  // The plan's key is made by Loki when a pass is paid (lib/plan-engine);
+  // choosing its model is fine, pasting a key under its name is not.
+  if (adding && body.vendor === PLAN_VENDOR_ID) {
+    return jsonError("Your plan's engine key comes with a paid pass; it cannot be pasted.", 400);
+  }
   if (!adding) {
     const changed = await setOwnModelChoice(userId, body.vendor, body.model);
     if (!changed) {
@@ -199,6 +205,9 @@ export async function DELETE(req: NextRequest) {
   if (!userId) return jsonError("Unauthorized", 401);
   const body = await readJsonBody(req, DeleteBody);
   if (body instanceof NextResponse) return body;
+  if (body.vendor === PLAN_VENDOR_ID) {
+    return jsonError("Your plan's engine time ends with the pass; nothing to remove.", 400);
+  }
   await deleteOwnModel(userId, body.vendor);
   return jsonOk({ models: (await listOwnModels(userId)).map(view) });
 }

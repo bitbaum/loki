@@ -39,13 +39,19 @@ import {
  *
  * Nothing here makes a network call or holds a key. Safe for a client bundle.
  */
-export type VendorKind = "router" | "lab" | "host" | "custom";
+/** `plan` = the engine time a paid Loki plan includes (lib/plan-engine): never in the add-a-provider picker. */
+export type VendorKind = "router" | "lab" | "host" | "custom" | "plan";
 export type VendorRegion = "US" | "EU" | "CN" | null;
 
-export type ExtraVendorId = "moonshot" | "zai" | "alibaba" | "minimax" | "fireworks" | "custom";
+export type ExtraVendorId =
+  "moonshot" | "zai" | "alibaba" | "minimax" | "fireworks" | "custom" | "plan";
 export type VendorId = ByokVendorId | ExtraVendorId;
 
 export const CUSTOM_VENDOR_ID = "custom" satisfies VendorId;
+/** The paid plan's own engine key: created by Loki, capped by OpenRouter, never typed by a person. */
+export const PLAN_VENDOR_ID = "plan" satisfies VendorId;
+/** What a plan key answers on when nothing else is chosen: the everyday frontier model. */
+export const PLAN_DEFAULT_MODEL = "anthropic/claude-sonnet-5.5";
 
 export type Vendor = {
   id: VendorId;
@@ -346,10 +352,36 @@ const EXTRA: readonly Vendor[] = [
     limit: null,
     asOf: AS_OF,
   },
+  {
+    // A paid plan's engine time (lib/plan-engine). Routed through OpenRouter
+    // on a key Loki creates per paid pass, capped by OpenRouter at what the
+    // plan includes; its kind keeps it out of the add-a-provider picker.
+    id: "plan",
+    label: "Your plan",
+    baseUrl: "https://openrouter.ai/api/v1",
+    keyUrl: null,
+    keyHint: "created by Loki",
+    modelExample: PLAN_DEFAULT_MODEL,
+    routed: true,
+    kind: "plan",
+    region: null,
+    namespaces: [],
+    blurb: "The engine time your Loki plan includes, capped at exactly that.",
+    knownFor: "Frontier models with nothing to set up; it stops at the plan's limit, never past it",
+    pricingUrl: "/pricing",
+    freeTier: null,
+    billingUrl: "/settings#billing",
+    limit: "your plan's engine time",
+    asOf: AS_OF,
+  },
 ];
 
 /** Every vendor a person can bring: ai-kit's ten first, then Loki's extras, custom last. */
-export const VENDORS: readonly Vendor[] = [...BYOK_VENDORS.map(fromAiKit), ...EXTRA];
+export const VENDORS: readonly Vendor[] = [
+  ...BYOK_VENDORS.map(fromAiKit),
+  ...EXTRA.filter((v) => v.kind !== "custom"),
+  ...EXTRA.filter((v) => v.kind === "custom"),
+];
 
 export const VENDOR_IDS: readonly VendorId[] = VENDORS.map((v) => v.id);
 
@@ -358,29 +390,14 @@ export function vendorById(id: string): Vendor | undefined {
 }
 
 /**
- * The id a vendor's OWN API answers to, for an id written OpenRouter's way.
- *
- * Auto lists a lab key's models from OpenRouter's catalogue, which writes a
- * version with a dot (`claude-sonnet-5.5`). Anthropic's API names the same
- * model with a dash (`claude-sonnet-5-5`) and answers the dotted form with a
- * 404 — so every Auto pick on an Anthropic key was refused and the turn fell
- * through to the next vendor (owner's first Claude turn, 2026-12-07). Applied
- * where a link is built, so picks already saved with a dot are fixed too.
+ * A vendor's own spelling of a model id, and a refused sampling parameter —
+ * rules every app needs, so they live once in `@bitbaum/ai-kit/wire` (1.37).
+ * Loki applies the first where a link is built (lib/own-model.ts, Auto's
+ * candidates, OrangeCat's rail) and the second in its own walkers
+ * (lib/agent/llm.ts, lib/orangecat-model.ts), which do not go through
+ * ai-kit's complete().
  */
-const WIRE_ID: Partial<Record<VendorId, (model: string) => string>> = {
-  anthropic: (model) => model.replace(/(\d)\.(\d)/g, "$1-$2"),
-};
-
-/**
- * A 400 that refuses a sampling parameter rather than the request — the
- * callers retry once without `temperature` (lib/agent/llm.ts,
- * lib/orangecat-model.ts).
- */
-export const SAMPLING_REFUSED = /\b(temperature|top_p|top_k)\b/i;
-
-export function wireModelId(vendor: string, model: string): string {
-  return WIRE_ID[vendor as VendorId]?.(model) ?? model;
-}
+export { SAMPLING_REFUSED, wireModelId } from "@bitbaum/ai-kit/wire";
 
 export function isVendorId(value: unknown): value is VendorId {
   return typeof value === "string" && VENDORS.some((v) => v.id === value);
