@@ -1,9 +1,14 @@
 /**
  * The card under a Loki dispatch: one headline, one next step.
- * Case from the report (2026-10-05): queued for this computer, Fleet Runner
+ * Case from the report (2026-10-05): queued for this computer, Loki Desktop
  * offline — the card offered Control state / Cloud terminal / This computer.
  */
-import { isDispatchCardAction, presentDispatchCard, terminalHref } from "@/lib/dispatch-card";
+import {
+  dispatchContentForPerson,
+  isDispatchCardAction,
+  presentDispatchCard,
+  terminalHref,
+} from "@/lib/dispatch-card";
 import { GONE_DISPATCH_VIEW } from "@/lib/dispatch-status";
 
 let passed = 0;
@@ -33,7 +38,7 @@ const waitingLocal = { ...base, live: queued, warn: true, channel: "local" as co
 const reported = presentDispatchCard({ ...waitingLocal, cloud: "private" });
 check("names the runner it waits for", reported.headline === "Waiting for this computer");
 check(
-  "with a private cloud, the next step is connecting Fleet Runner",
+  "with a private cloud, the next step is connecting Loki Desktop",
   !isDispatchCardAction(reported.primary) && reported.primary?.href === "/download",
 );
 check(
@@ -177,5 +182,27 @@ check(
 );
 
 check("no project, no links", presentDispatchCard({ ...base, project: null }).primary === null);
+
+// A message saved before its status was: the queue state is only in its words
+// (QA on 1aa00f8e, 2026-12-06: "Could not dispatch … Injection failed … /
+// Couldn't start / Nothing ran. Home shows why.").
+const OLD_TEXT =
+  "Could not dispatch to qa-test-delete-me: Injection failed: Loki will start this for you. Your request is saved — you do not need to do anything.";
+const oldQueued = presentDispatchCard({ ...base, failed: true, messageText: OLD_TEXT });
+check(
+  "an old queued message's card is the calm status, with nothing to press",
+  oldQueued.tone === "neutral" &&
+    oldQueued.primary === null &&
+    !/couldn|nothing ran|shows why/i.test(`${oldQueued.headline} ${oldQueued.detail}`),
+);
+check(
+  "its words read as the status line, not the chain",
+  !/dispatch|injection/i.test(dispatchContentForPerson(OLD_TEXT)) &&
+    /Loki will start this for you/.test(dispatchContentForPerson(OLD_TEXT)),
+);
+check(
+  "other words are left alone",
+  dispatchContentForPerson("Started on Heidi.") === "Started on Heidi.",
+);
 
 console.log(`\n${passed}/${passed} dispatch-card cases passed`);

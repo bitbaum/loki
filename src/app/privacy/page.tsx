@@ -36,7 +36,7 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>Agent tokens</strong> — opaque tokens you generate from Settings → Agent
-              tokens to authenticate Fleet Runner desktop installs. Stored hashed, not in plaintext.
+              tokens to authenticate Loki Desktop desktop installs. Stored hashed, not in plaintext.
             </li>
             <li>
               <strong>Project records you create</strong> — projects, prompts, goals, events,
@@ -52,6 +52,11 @@ export default function PrivacyPage() {
               No request bodies, no PII beyond the user ID the request was authenticated as.
               Retained 30 days for debugging.
             </li>
+            <li>
+              <strong>Sign-in and shell addresses</strong> — the IP address a sign-in session and a
+              shell audit entry came from, for security. Cleared after 90 days: expired sessions are
+              deleted, and the audit entry keeps only who and when.
+            </li>
           </ul>
         </section>
 
@@ -64,7 +69,7 @@ export default function PrivacyPage() {
             </li>
             <li>No session replay, no heatmaps, no behavioral analytics.</li>
             <li>
-              No data from your local machine beyond what Fleet Runner explicitly syncs (project
+              No data from your local machine beyond what Loki Desktop explicitly syncs (project
               paths you register, agent outcomes). Your source code never leaves your computer.
             </li>
           </ul>

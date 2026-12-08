@@ -23,7 +23,7 @@ set -uo pipefail
 # systemd put it — a template instance lives in a slice of its own.
 UNIT="${1:-loki-box-runner}"
 UNIT="${UNIT%.service}"
-CGROUP="/sys/fs/cgroup$(systemctl show -p ControlGroup --value "${UNIT}.service" 2>/dev/null)/cgroup.procs"
+CGROUP="/sys/fs/cgroup$(systemctl show -p ControlGroup --value "${UNIT}.service" 2>/dev/null)"
 # How long to keep waiting for working agents before giving up on THIS restart.
 # Giving up never kills anyone: the runner keeps its current code and the next
 # deploy (or the next time every agent is idle) lands it. Six hours because a
@@ -203,15 +203,25 @@ between_runs() {
   ! grep -qx -- "$1" <<<"$2"
 }
 
+# unit_procs <cgroup dir> — every pid in the unit, its sub-cgroups included.
+# Reading only the unit's own cgroup.procs misses a process systemd or the
+# runner put in a child cgroup: with `DelegateSubgroup=runner` (lane cgroups,
+# design 6 Dec 2026) the unit's own file is EMPTY, and "no agent working"
+# would restart the runner under a working lane.
+unit_procs() {
+  [ -d "$1" ] || return 0
+  find "$1" -name cgroup.procs -exec cat {} + 2>/dev/null
+}
+
 if [ -n "${DRAIN_LIB_ONLY:-}" ]; then return 0; fi
 
 count_agents() {
-  [ -r "$CGROUP" ] || { echo 0; return 0; }
+  [ -d "$CGROUP" ] || { echo 0; return 0; }
   local c=0 p comm quiet now open open_ok=""
   now="$(date +%s)"
   forget_ended
   open="$(open_run_containers)" && open_ok=1
-  for p in $(cat "$CGROUP" 2>/dev/null); do
+  for p in $(unit_procs "$CGROUP"); do
     quiet=""
     comm="$(cat "/proc/$p/comm" 2>/dev/null || true)"
     # A sealed build's agent lives inside gVisor: the unit's cgroup holds only

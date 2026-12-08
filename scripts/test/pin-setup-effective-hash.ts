@@ -31,8 +31,17 @@ async function check(label: string, fn: () => void | Promise<void>): Promise<voi
   console.log(`  ✓ ${label}`);
 }
 
+const PIN_OP = "00000000-0000-4000-8000-0000000000aa";
+const PIN_OTHER = "00000000-0000-4000-8000-0000000000bb";
+
 /** An account: its own PIN column, whether it is the owner, and the env PIN. */
-function world(account: { column: string | null; isDefault: boolean; env?: string }) {
+function world(
+  account: {
+    column: string | null;
+    isDefault: boolean;
+    env?: string;
+  } /* isDefault: is the operator */,
+) {
   const guard = createPinAttemptGuard();
   const audits: ShellAuditInput[] = [];
   const saved: (string | null)[] = [];
@@ -41,7 +50,11 @@ function world(account: { column: string | null; isDefault: boolean; env?: strin
     getHash: async () =>
       COLUMN_ONLY
         ? account.column
-        : effectivePinHash({ hash: account.column, isDefault: account.isDefault }, account.env),
+        : effectivePinHash(
+            { id: account.isDefault ? PIN_OP : PIN_OTHER, hash: account.column },
+            account.env,
+            { LOKI_OPERATOR_USER_ID: PIN_OP } as NodeJS.ProcessEnv,
+          ),
     verify: async (candidate, hash) => {
       verifyCalls += 1;
       return hash === fakeHash(candidate);

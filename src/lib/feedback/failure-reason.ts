@@ -9,6 +9,8 @@
  * ends in the next move, and only names Retry where repeating could help.
  */
 
+import { executionLineFor } from "@/lib/execution-status";
+
 const has = (text: string, ...needles: (string | RegExp)[]) =>
   needles.some((n) => (typeof n === "string" ? text.includes(n) : n.test(text)));
 
@@ -19,6 +21,9 @@ export function explainRunFailure(
 ): string {
   const text = (error ?? "").toLowerCase();
   if (!text.trim()) return "It stopped without saying why — Retry, or switch provider.";
+  // A queue state is not a failure: say what it is, in the status model's words.
+  const queued = executionLineFor(error);
+  if (queued) return queued;
   if (
     has(
       text,

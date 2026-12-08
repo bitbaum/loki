@@ -593,7 +593,7 @@ export function ProjectCard({
               <p className="text-sm text-text-secondary">
                 {display.tabOpen
                   ? runnerSyncStale
-                    ? "Terminal tab is open, but live status is stale — launch an agent or relaunch Fleet Runner."
+                    ? "Terminal tab is open, but live status is stale — launch an agent or relaunch Loki Desktop."
                     : "Terminal tab is open, but no agent is running in it. Launch one to start work."
                   : "No agent is currently running for this project."}
               </p>

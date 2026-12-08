@@ -20,6 +20,8 @@ export function SidebarNavItem({
   const linkRef = useRef<HTMLAnchorElement>(null);
   const [tooltipPos, setTooltipPos] = useState<{ top: number; left: number } | null>(null);
 
+  // The rail shows the name under the icon; the floating name is for a
+  // description only where there is no room for one.
   const handleMouseEnter = useCallback(() => {
     if (!collapsed || !linkRef.current) return;
     const rect = linkRef.current.getBoundingClientRect();
@@ -42,7 +44,7 @@ export function SidebarNavItem({
         onBlur={handleMouseLeave}
         className={cn(
           "group relative ui-nav-item ui-sidebar-nav-item",
-          collapsed ? "justify-center px-2 py-3" : "",
+          collapsed ? "ui-sidebar-rail-item" : "",
           current && "ui-nav-item-active",
           !item.active && "opacity-40",
         )}
@@ -53,7 +55,16 @@ export function SidebarNavItem({
         aria-current={current ? "page" : undefined}
       >
         <Icon className="h-5 w-5 shrink-0" />
-        {!collapsed && <span className="min-w-0 truncate">{item.label}</span>}
+        {/* The folded rail names every icon under it, as the phone's bottom
+            bar does: ten pictures with no words was a guessing game
+            (DD-19 / DLE-13). */}
+        {collapsed ? (
+          <span className="ui-sidebar-rail-label" aria-hidden="true">
+            {item.label}
+          </span>
+        ) : (
+          <span className="min-w-0 truncate">{item.label}</span>
+        )}
         {!collapsed && !item.active && <span className="ml-auto ui-micro-label">soon</span>}
         {/* Live counts stay per-item components (a query, not nav config) —
             the nav item itself remains a static definition. */}

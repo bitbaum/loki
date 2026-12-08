@@ -61,9 +61,11 @@ export function TerminalLaunch({
   onStarted,
   onOpenSession,
   framed = true,
+  where = null,
 }: {
   projects: TerminalLaunchProject[];
-  agents: { id: string; label: string }[];
+  /** Each agent, and whether it can start here (signed in, installed). */
+  agents: { id: string; label: string; available?: boolean; availabilityReason?: string }[];
   defaultAgent: string | null;
   /** Null until the client knows it (SSR) or when no project is in scope. */
   activeProject?: string | null;
@@ -79,6 +81,13 @@ export function TerminalLaunch({
   onOpenSession?: (tab: string) => void;
   /** False inside a sheet, which is already the frame. */
   framed?: boolean;
+  /** Where it runs, chosen in the form (Cloud / This computer); null where
+   *  the place is already decided. */
+  where?: {
+    value: string;
+    options: { id: string; label: string; disabledReason: string | null }[];
+    onChange: (id: string) => void;
+  } | null;
 }) {
   const [projectOverride, setProjectOverride] = useState<string | null>(null);
   const [agentOverride, setAgentOverride] = useState<string | null>(null);
@@ -96,13 +105,57 @@ export function TerminalLaunch({
     projectOverride ?? preferredLaunchProject(projects, activeProject, currentTab ? openTabs : []);
   const project = projects.find((p) => p.name === projectName) ?? null;
   // Per-project preference wins until the user explicitly picks an agent.
-  const agentId =
+  const ready = (id: string) => agents.find((a) => a.id === id)?.available !== false;
+  const preferred =
     agentOverride ??
     (project?.agentPref && agents.some((a) => a.id === project.agentPref)
       ? project.agentPref
       : (defaultAgent ?? agents[0]?.id ?? ""));
+  // An agent that cannot start here is never the one picked for you.
+  const agentId = ready(preferred) ? preferred : (agents.find((a) => ready(a.id))?.id ?? "");
 
-  if (projects.length === 0 || agents.length === 0) return null;
+  const whereControl = where && where.options.length > 1 && (
+    <div className="flex flex-col gap-1">
+      <span className="ui-micro-label">Runs on</span>
+      <div className="ui-term-views self-start" role="radiogroup" aria-label="Runs on">
+        {where.options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={where.value === o.id}
+            disabled={Boolean(o.disabledReason)}
+            title={o.disabledReason ?? undefined}
+            className={where.value === o.id ? "ui-term-view-active" : "ui-term-view"}
+            onClick={() => where.onChange(o.id)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (projects.length === 0 || agents.length === 0) {
+    // Not a blank form: say what is missing and where to get it.
+    return (
+      <div className="flex w-full flex-col gap-3 text-left">
+        <h2 className="ui-section-heading">New session</h2>
+        {whereControl}
+        <p className="text-sm text-text-secondary">
+          {agents.length === 0
+            ? "No agent is set up on this machine yet. Sign one in from Settings → Agent."
+            : "Add a project first: a session works in a project's folder."}
+        </p>
+        <a
+          className="ui-btn-primary self-start"
+          href={agents.length === 0 ? "/settings#agent" : "/projects"}
+        >
+          {agents.length === 0 ? "Sign in an agent" : "Add a project"}
+        </a>
+      </div>
+    );
+  }
 
   const running = project ? sessionsOfProject(openTabs, project.name) : [];
   const full = running.length > MAX_PARALLEL_LANES_PER_PROJECT;
@@ -154,7 +207,47 @@ export function TerminalLaunch({
       }
     >
       <h2 className="ui-section-heading">New session</h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {whereControl}
+      <div className="flex flex-col gap-1">
+        <span className="ui-micro-label">Agent</span>
+        <div
+          className="ui-filter-chip-row ui-scroll-fade-right"
+          role="radiogroup"
+          aria-label="Agent"
+        >
+          {agents
+            .filter((a) => a.available !== false)
+            .map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                role="radio"
+                aria-checked={agentId === a.id}
+                className={agentId === a.id ? "ui-chip-toggle-active" : "ui-chip-toggle"}
+                onClick={() => setAgentOverride(a.id)}
+              >
+                {a.label}
+              </button>
+            ))}
+        </div>
+        {/* The rest in one quiet line, not a row of greyed-out choices. */}
+        {agents.some((a) => a.available === false) && (
+          <p className="text-xs text-text-tertiary">
+            {/* Not installed here, or off for this account: Machines says
+                which, and turns them on. */}
+            Not ready here:{" "}
+            {agents
+              .filter((a) => a.available === false)
+              .map((a) => a.label)
+              .join(", ")}
+            .{" "}
+            <a className="ui-link-subtle" href="/machines">
+              See Machines
+            </a>
+          </p>
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-3">
         <label className="flex flex-col gap-1">
           <span className="ui-micro-label">Project</span>
           <select
@@ -166,21 +259,6 @@ export function TerminalLaunch({
             {projects.map((p) => (
               <option key={p.name} value={p.name}>
                 {projectTitle(p)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="ui-micro-label">Agent</span>
-          <select
-            id="terminal-launch-agent"
-            className="ui-input-compact"
-            value={agentId}
-            onChange={(e) => setAgentOverride(e.target.value)}
-          >
-            {agents.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.label}
               </option>
             ))}
           </select>

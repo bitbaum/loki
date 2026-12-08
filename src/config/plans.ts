@@ -152,7 +152,7 @@ export const PRICING_INCLUDED: string[] = [
   "One assistant — Loki — over the agents you already use: Claude, Codex, Cursor, Antigravity and Grok",
   "A feedback button for every site you run — what visitors report becomes work you can hand to an agent, and the visitor hears back when it is fixed",
   "One overview of every project and what its agents are doing",
-  "Agents work on your own computer with the free Fleet Runner app, or in a private space of your own on Loki's computers",
+  "Agents work on your own computer with the free Loki Desktop app, or in a private space of your own on Loki's computers",
   "Whoever asks for a change pays for it their own way — nobody's request runs on another person's subscription",
   "Give a project a definition of done, and a run is checked against it before it counts as done",
   "Loki keeps your project's code for you, free — no GitHub account needed; take it to your own GitHub whenever you want",

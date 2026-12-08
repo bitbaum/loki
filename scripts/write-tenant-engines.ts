@@ -26,6 +26,7 @@ import { tenantShortId } from "@/lib/agent-execution/box-workspace-path";
 import { renderEnvFile } from "@/lib/tenant-engines-env";
 import { resolveRunEngine } from "@/lib/build-engine/resolve";
 import { LOKI_BUILD_ENGINE_KEY_VAR } from "@/config/welcome-changes";
+import { isLokiKeyEngine } from "@/lib/build-engine/allowance";
 
 function readArgs(argv: string[]): { dir: string } {
   const i = argv.indexOf("--dir");
@@ -47,20 +48,23 @@ async function main(): Promise<void> {
     const short = tenantShortId(t.id);
     const file = path.join(dir, `${short}.env`);
     const engine = await resolveRunEngine(t.id);
-    // Loki's engine runs on the person's plan key when they hold one (capped
-    // by OpenRouter at their plan's engine time), else the platform key.
-    const planKey =
-      engine.choice === "loki"
-        ? ((await getOwnModelKey(t.id, PLAN_VENDOR_ID).catch(() => null))?.apiKey ?? null)
-        : null;
-    const keys =
-      engine.choice === "loki"
-        ? engine.ok
-          ? Object.entries(claudeCodeGatewayEnv(planKey ?? lokiKey)).map(([env, value]) => ({
-              env,
-              value,
-            }))
-          : []
+    // Loki's key only while the account still has a run on it under the
+    // month's ONE cap (lib/build-engine/resolve.ts). At the cap the key is
+    // withdrawn from the unit; an operator who fell back builds on their own.
+    const onLokiKey = engine.choice === "loki" && engine.ok && isLokiKeyEngine(engine.engine);
+    // On Loki's engine, the person's plan key wins when they hold one: capped
+    // by OpenRouter at their plan's engine time, reached through Claude Code's
+    // gateway setting (@bitbaum/ai-kit/plan-keys). Else the platform key.
+    const planKey = onLokiKey
+      ? ((await getOwnModelKey(t.id, PLAN_VENDOR_ID).catch(() => null))?.apiKey ?? null)
+      : null;
+    const keys = onLokiKey
+      ? Object.entries(claudeCodeGatewayEnv(planKey ?? lokiKey)).map(([env, value]) => ({
+          env,
+          value,
+        }))
+      : engine.choice === "loki" && !("fellBackToOwn" in engine && engine.fellBackToOwn)
+        ? []
         : await listBuildEngineKeys(t.id);
     const next = renderEnvFile(keys);
     const prev = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;

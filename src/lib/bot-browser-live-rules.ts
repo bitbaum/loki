@@ -86,16 +86,87 @@ export type BrowserPicker = {
   options: { value: string; label: string }[];
 };
 
-export type BrowserClosedReason = "none" | "idle" | "memory" | "closed" | "busy" | "failed";
+export type BrowserClosedReason =
+  "none" | "idle" | "memory" | "closed" | "busy" | "failed" | "private" | "unavailable";
 
+/**
+ * One plain sentence per state, said where the page would be. G, 6 Dec 2026,
+ * on the empty screen: "ok, so no way to use browser". The old lines told a
+ * first-time user to "open an address, or ask an agent to" and pointed at an
+ * agent box "below" that sits to the left on a wide screen; nothing on the
+ * screen looked like the way in.
+ */
 export const BROWSER_CLOSED_WORDS: Record<BrowserClosedReason, string> = {
-  none: "No browser is open. Open an address, or ask an agent to.",
-  idle: "Closed itself after three minutes with nobody using it.",
-  memory: "Closed: it went over its memory limit.",
-  closed: "Closed.",
-  busy: "Every browser on this Loki is in use right now. Try again in a minute.",
-  failed: "The browser could not start here.",
+  none: "Type an address above and press Open. The page opens here, and you can tap and type on it.",
+  idle: "The browser closed itself after three minutes with nobody using it.",
+  memory: "The browser closed: the page used more memory than one browser gets.",
+  closed: "The browser is closed.",
+  busy: "Every browser on this Loki is in use right now.",
+  failed: "The browser could not start on this Loki.",
+  private: "The browser runs on Loki's cloud, which this account cannot use yet.",
+  unavailable: "No browser is installed on this Loki, so pages cannot open here.",
 };
+
+/** The one thing to press in a state with no page, or null when typing is the way in. */
+export function browserNextStep(
+  reason: BrowserClosedReason,
+): { label: string; kind: "retry" | "ask-access" | "reopen" } | null {
+  switch (reason) {
+    case "none":
+      return null;
+    case "private":
+      return { label: "Ask for access", kind: "ask-access" };
+    case "idle":
+    case "memory":
+    case "closed":
+      return { label: "Open it again", kind: "reopen" };
+    case "busy":
+    case "failed":
+    case "unavailable":
+      return { label: "Try again", kind: "retry" };
+  }
+}
+
+/**
+ * What the screen says before any browser is open: that one can be (null), or
+ * why not — said up front, not after the person typed an address.
+ */
+export function browserUnavailableFrame(input: {
+  allowed: boolean;
+  installed?: boolean;
+}): Extract<BrowserLiveFrame, { state: "closed" }> | null {
+  if (!input.allowed) return { state: "closed", reason: "private" };
+  if (input.installed === false) return { state: "closed", reason: "unavailable" };
+  return null;
+}
+
+/**
+ * A browser's error as one sentence a person can act on. Playwright's own
+ * words ("page.goto: net::ERR_NAME_NOT_RESOLVED at https://…\nCall log: …")
+ * reached the screen as they were.
+ */
+export function plainBrowserError(message: string): string {
+  const m = message.split("\n")[0];
+  if (/ERR_NAME_NOT_RESOLVED|ERR_NAME_RESOLUTION_FAILED/.test(m))
+    return "That address was not found. Check the spelling and try again.";
+  if (
+    /ERR_CONNECTION_(REFUSED|RESET|CLOSED|FAILED)|ERR_ADDRESS_UNREACHABLE|ERR_EMPTY_RESPONSE/.test(
+      m,
+    )
+  )
+    return "That site did not answer. Try again in a moment.";
+  if (/ERR_TIMED_OUT|Timeout \d+ms exceeded/.test(m)) return "That page took too long to open.";
+  if (/ERR_CERT_|ERR_SSL_/.test(m))
+    return "That site's security certificate is not valid, so it was not opened.";
+  if (/ERR_FAILED|ERR_BLOCKED_BY_CLIENT|ERR_ACCESS_DENIED/.test(m))
+    return "That address cannot be opened from here.";
+  if (/has been closed|browser has disconnected|Target closed/.test(m))
+    return "The browser closed. Open the address again.";
+  return m
+    .replace(/^[a-zA-Z]+\.[a-zA-Z]+: /, "")
+    .replace(/ at https?:\/\/\S+$/, "")
+    .slice(0, 160);
+}
 
 /** One frame of the screen, as the viewer gets it. */
 export type BrowserLiveFrame =
@@ -112,6 +183,9 @@ export type BrowserLiveFrame =
       url: string;
       title: string;
       control: BrowserControl;
+      /** An agent has acted in this browser. A browser the person opened and
+       *  only they used has no agent to pause or hand back to. */
+      agentUsed: boolean;
       /** The bot stopped and is waiting for the person: why. */
       asking: string | null;
       last: BrowserLastAction | null;

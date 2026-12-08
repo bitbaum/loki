@@ -6,7 +6,7 @@
  *        the hosted control plane there is no filesystem, so it reads the DB
  *        transport (agent_messages) the runner pushes into — the feed is now
  *        prod-viable, not a permanent placeholder.
- * POST — ingest. The Fleet Runner parses new inbox messages and POSTs them here
+ * POST — ingest. The Loki Desktop parses new inbox messages and POSTs them here
  *        with its bearer token; idempotent on (user, msgId). This is the cloud
  *        transport that makes the feed work off the builder's machine.
  *

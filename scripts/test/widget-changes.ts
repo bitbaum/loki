@@ -33,7 +33,7 @@ const view = (
   phase,
   waitingOn: WAITING_ON.NOBODY,
   label: "x",
-  detail: "Open Fleet Runner on This computer",
+  detail: "Open Loki Desktop on This computer",
   diagnostic: "TypeError: cannot read properties of undefined",
   runId: "run-1",
   ...extra,
@@ -103,7 +103,7 @@ const ship = (state: string): FixShipping => ({ state }) as FixShipping;
   // Nothing the operator's view carries reaches the site.
   for (const p of Object.values(FEEDBACK_WORK_PHASE)) {
     const s = ownerStatusFor(view(p));
-    for (const leak of ["Fleet Runner", "TypeError", "run-1", "dispatched"]) {
+    for (const leak of ["Loki Desktop", "TypeError", "run-1", "dispatched"]) {
       assert.ok(!s.detail.includes(leak) && !s.label.includes(leak), `${p}: "${leak}" leaked`);
     }
   }

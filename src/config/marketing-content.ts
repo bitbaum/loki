@@ -47,7 +47,7 @@ export const HOME_SAFETY_NOTE =
 // Honest about eligibility: the cloud builder and repositories in the bitbaum
 // GitHub organisation are fleet infrastructure, allowed for the founder and an
 // explicit allowlist only (src/lib/execution-access.ts
-// isFleetInfrastructureAllowed). Everyone else connects Fleet Runner.
+// isFleetInfrastructureAllowed). Everyone else connects Loki Desktop.
 export const WHERE_IT_RUNS = {
   title: "In the cloud, or on your own computer.",
   lede: "Loki itself runs in your browser and on your phone. The agents need a computer to work on — you choose which one, per project.",
@@ -63,9 +63,9 @@ export const WHERE_IT_RUNS = {
     },
     {
       label: "Your computer",
-      title: "Fleet Runner, a free desktop app",
+      title: "Loki Desktop, a free desktop app",
       body: "Agents work on your machine, with your files and your own agent subscriptions. Linux, Windows and Apple-silicon Macs.",
-      cta: { label: "Get Fleet Runner", href: "/download" },
+      cta: { label: "Get Loki Desktop", href: "/download" },
     },
   ],
 } as const;
@@ -102,7 +102,7 @@ export const PHILOSOPHY = {
     },
     {
       name: "Choose where agents run.",
-      description: `Fleet Runner, a free desktop app, lets agents work on ${PUBLIC_WHERE.local}. Invited accounts can also use ${PUBLIC_WHERE.cloud}. Either way, every project is steered from one place.`,
+      description: `Loki Desktop, a free desktop app, lets agents work on ${PUBLIC_WHERE.local}. Invited accounts can also use ${PUBLIC_WHERE.cloud}. Either way, every project is steered from one place.`,
     },
     {
       name: "Humans in the loop, by default.",
@@ -159,12 +159,12 @@ export const INVESTORS = {
   whyNow: [
     "Agent capability has crossed the orchestration threshold. The bottleneck is no longer raw generation. It is human direction.",
     "People are already running several agents at once across several projects — and people who never wrote code want the same result. Both need one place to direct, check and ship the work.",
-    "The winning architecture combines remote command with a clear choice of execution location. Loki supports the shared cloud runner for eligible accounts and Fleet Runner on your computer.",
+    "The winning architecture combines remote command with a clear choice of execution location. Loki supports the shared cloud runner for eligible accounts and Loki Desktop on your computer.",
     "Open-weight models keep closing the gap on frontier capability. A layer that runs many vendors' agents is neutral to which model wins.",
     "The same control patterns transfer to physical robotics. The market has not yet appreciated this.",
   ],
   built:
-    "A web workspace runs AI coding agents (Claude Code, Codex, Cursor, Antigravity, Grok) across many projects: from a plain description to a repository, a deployed site and a feedback loop that turns notes on that site into the next change. Invited accounts run on the shared cloud runner; Fleet Runner runs agents on the operator's own computer (Linux, Windows, Apple-silicon macOS). Every site deploy is checked on a phone-sized screen and rolled back if it got worse. Beta, in daily use.",
+    "A web workspace runs AI coding agents (Claude Code, Codex, Cursor, Antigravity, Grok) across many projects: from a plain description to a repository, a deployed site and a feedback loop that turns notes on that site into the next change. Invited accounts run on the shared cloud runner; Loki Desktop runs agents on the operator's own computer (Linux, Windows, Apple-silicon macOS). Every site deploy is checked on a phone-sized screen and rolled back if it got worse. Beta, in daily use.",
   // Scannable bullets, not a prose wall — the page pairs these with the live
   // fleet snapshot (same real data source as the homepage hero).
   traction: [
@@ -173,7 +173,7 @@ export const INVESTORS = {
     "The homepage and this page show the same snapshot of projects whose owners chose to show them — real data, never fabricated numbers.",
     "The bet: the same workflow generalizes to anyone running many agents at once.",
   ],
-  ask: "We are raising to open the cloud runner to everyone who signs up, with each account isolated, to improve Fleet Runner, and to broaden open-model support.",
+  ask: "We are raising to open the cloud runner to everyone who signs up, with each account isolated, to improve Loki Desktop, and to broaden open-model support.",
 };
 
 export const INVESTOR_DETAILS = {
@@ -223,7 +223,7 @@ export const ROADMAP: {
     items: [
       {
         title: "The execution location is visible and chosen.",
-        body: "Projects run on their configured runner. Eligible accounts can use the cloud runner; Fleet Runner runs work on your computer when you choose it.",
+        body: "Projects run on their configured runner. Eligible accounts can use the cloud runner; Loki Desktop runs work on your computer when you choose it.",
       },
       {
         // The local path is a public https endpoint (a tunnel to Ollama or LM
@@ -257,7 +257,7 @@ export const FINAL_CTA = {
   cta: "Start a project",
 };
 
-// Download / install section for the desktop Fleet Runner (the optional local app).
+// Download / install section for the desktop Loki Desktop (the optional local app).
 //
 // SSOT for the public download experience. The shape is deliberately narrative,
 // not a flat file list: a non-technical visitor reads it top to bottom and gets
@@ -270,12 +270,12 @@ export const FINAL_CTA = {
 // instead of pretending the source tree is a download.
 export const DESKTOP_DOWNLOAD = {
   // Top-level back-compat fields (used by /download page metadata + homepage).
-  title: "Get Fleet Runner",
-  lede: "You don't need this to start: Loki works in your browser and on your phone. Fleet Runner is a free desktop app that lets agents work on your own computer, with your own files.",
+  title: "Get Loki Desktop",
+  lede: "You don't need this to start: Loki works in your browser and on your phone. Loki Desktop is a free desktop app that lets agents work on your own computer, with your own files.",
 
   hero: {
-    title: "Get Fleet Runner",
-    lede: "You don't need this to start: Loki works in your browser and on your phone. Fleet Runner is a free desktop app that lets agents work on your own computer, with your own files.",
+    title: "Get Loki Desktop",
+    lede: "You don't need this to start: Loki works in your browser and on your phone. Loki Desktop is a free desktop app that lets agents work on your own computer, with your own files.",
   },
 
   // Web vs. desktop — answers "do I need this?" in plain language.
@@ -291,7 +291,7 @@ export const DESKTOP_DOWNLOAD = {
       ],
     },
     desktop: {
-      label: "Desktop (Fleet Runner)",
+      label: "Desktop (Loki Desktop)",
       tagline: "Adds your own computer",
       bullets: [
         "Runs agents on your own computer",
@@ -300,7 +300,7 @@ export const DESKTOP_DOWNLOAD = {
         "Keeps working after you close your browser",
       ],
     },
-    note: "You can start on the web today. If your account cannot use Loki's computers yet, add Fleet Runner so agents have a computer to work on.",
+    note: "You can start on the web today. If your account cannot use Loki's computers yet, add Loki Desktop so agents have a computer to work on.",
   },
 
   // Three steps that answer "what happens after I click download?"
@@ -318,17 +318,17 @@ export const DESKTOP_DOWNLOAD = {
       // Gatekeeper refuses an unsigned app outright and SmartScreen interrupts
       // one. The page was already careful about the Linux chmod friction and
       // silent about the two that block.
-      // On a current Mac the refusal reads “Fleet Runner is damaged and can’t be
+      // On a current Mac the refusal reads “Loki Desktop is damaged and can’t be
       // opened” — Gatekeeper’s wording for an app without an Apple signature,
       // not a bad download (the owner read it as a corrupt file, 2026-10-12).
       // Right-click → Open does not clear that dialog; removing the quarantine
       // flag does, which is what the one-line command under Download does.
-      body: "On Linux and macOS, the one-line command shown under Download installs Fleet Runner and launches it. The macOS build is not yet signed by Apple, so opened by double-click macOS says the app \u201cis damaged and can\u2019t be opened\u201d \u2014 the file is fine; that is the missing signature, and the command clears it. On Windows, SmartScreen shows \u201cWindows protected your PC\u201d \u2014 choose More info \u2192 Run anyway. After the first launch, all three open normally.",
+      body: "On Linux and macOS, the one-line command shown under Download installs Loki Desktop and launches it. The macOS build is not yet signed by Apple, so opened by double-click macOS says the app \u201cis damaged and can\u2019t be opened\u201d \u2014 the file is fine; that is the missing signature, and the command clears it. On Windows, SmartScreen shows \u201cWindows protected your PC\u201d \u2014 choose More info \u2192 Run anyway. After the first launch, all three open normally.",
     },
     {
       number: "02",
       title: "Sign in — once",
-      body: 'Use the same Loki account you signed up with on the web. The desktop app opens straight to your dashboard. From the web, you can also click "Open in Fleet Runner" to log the desktop app in without copy-pasting a token. Fleet Runner checks for updates on launch and downloads them in the background. On Linux .deb installs, the update banner shows the one command that applies it.',
+      body: 'Use the same Loki account you signed up with on the web. The desktop app opens straight to your dashboard. From the web, you can also click "Open in Loki Desktop" to log the desktop app in without copy-pasting a token. Loki Desktop checks for updates on launch and downloads them in the background. On Linux .deb installs, the update banner shows the one command that applies it.',
     },
     {
       number: "03",
@@ -366,7 +366,7 @@ export const DESKTOP_DOWNLOAD = {
         },
       ],
       afterDownload:
-        "Open a terminal and paste this one line. It installs Fleet Runner and opens it, with no other steps:",
+        "Open a terminal and paste this one line. It installs Loki Desktop and opens it, with no other steps:",
       command: "sudo dpkg -i ~/Downloads/Fleet-Runner-linux-amd64.deb && fleet-runner",
     },
     {
@@ -395,9 +395,9 @@ export const DESKTOP_DOWNLOAD = {
       // launches it. The .dmg stays for people who want the drag-to-
       // Applications ritual; it meets the dialog and needs the same xattr line.
       afterDownload:
-        'Open Terminal and paste this one line. It puts Fleet Runner in Applications, clears the "damaged" refusal (the build is not yet Apple-signed — the file is fine) and launches it. From the .dmg instead: drag the app to Applications, then run only the xattr part:',
+        'Open Terminal and paste this one line. It puts Loki Desktop in Applications, clears the "damaged" refusal (the build is not yet Apple-signed — the file is fine) and launches it. From the .dmg instead: drag the app to Applications, then run only the xattr part:',
       command:
-        'ditto -xk ~/Downloads/Fleet-Runner-mac-arm64.zip /Applications && xattr -cr "/Applications/Fleet Runner.app" && open -a "Fleet Runner"',
+        'ditto -xk ~/Downloads/Fleet-Runner-mac-arm64.zip /Applications && xattr -cr "/Applications/Loki Desktop.app" && open -a "Loki Desktop"',
     },
     {
       id: "win",
@@ -416,12 +416,12 @@ export const DESKTOP_DOWNLOAD = {
     },
   ],
 
-  // "What Fleet Runner uses on your computer" — plain-language explanation of
+  // "What Loki Desktop uses on your computer" — plain-language explanation of
   // why each tool exists, not a wall of curl commands.
   prerequisites: {
-    title: "What Fleet Runner uses on your computer",
+    title: "What Loki Desktop uses on your computer",
     description:
-      "Fleet Runner runs the agent you choose; install that agent and sign in to it. Loki shows which agents you can use.",
+      "Loki Desktop runs the agent you choose; install that agent and sign in to it. Loki shows which agents you can use.",
     items: [
       {
         title: "Choose an agent",
@@ -448,7 +448,7 @@ export const DESKTOP_DOWNLOAD = {
     },
     headlessAgent: {
       label: "Headless CLI agent",
-      body: "For CI runners, headless servers, or operators who prefer a pure terminal flow. Fleet Runner is the recommended path; the CLI agent covers machines that can't run a desktop app.",
+      body: "For CI runners, headless servers, or operators who prefer a pure terminal flow. Loki Desktop is the recommended path; the CLI agent covers machines that can't run a desktop app.",
       command: "curl -fsSL https://loki.orangecat.ch/api/agent/install | node - init",
     },
   },

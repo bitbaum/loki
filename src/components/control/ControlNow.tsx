@@ -213,51 +213,76 @@ function jobLine(job: NowJob): string {
 /**
  * What got done in the last day, newest first, one row each: what was done
  * (or, when the agent said nothing, which project and how it ended), and
- * the row opens where to look. A task that stopped carries its fix on the row:
- * "Ask it to finish".
+ * the row opens where to look. A task that stopped with an error is NOT
+ * here: it needs the person, so it is a row in "Needs you" (ControlStopped)
+ * with its fix — "Ask it to finish". Filed under Done, an error read as
+ * finished work (owner, DLE-13, 6 Dec 2026: "errors never under Done").
  */
-export function ControlDone({
+export function ControlDone({ jobs }: { jobs: DoneJob[] }) {
+  const done = jobs.filter((job) => job.tone !== "bad");
+  if (done.length === 0) return null;
+  return (
+    <Section title="Done">
+      <List aria-label="Done">
+        {done.map((job) => (
+          <DoneRow key={job.key} job={job} />
+        ))}
+      </List>
+    </Section>
+  );
+}
+
+/**
+ * The tasks that stopped with an error, as rows for "Needs you": each with
+ * its one fix on the row, "Ask it to finish".
+ */
+export function ControlStopped({
   jobs,
   onFinish,
 }: {
   jobs: DoneJob[];
-  /** Ask the session whose task stopped to finish it — the fix on the row,
-   *  not a red row to read and leave (owner, 2026-10-19: "how is that
-   *  helpful?"). */
+  /** Ask the session whose task stopped to finish it. */
   onFinish?: (tab: string) => Promise<unknown> | void;
 }) {
-  if (jobs.length === 0) return null;
+  const stopped = jobs.filter((job) => job.tone === "bad");
+  if (stopped.length === 0) return null;
   return (
-    <Section title="Done">
-      <List aria-label="Done">
-        {jobs.map((job) => {
-          const Icon =
-            job.tone === "good" ? Check : job.tone === "bad" ? CircleAlert : CircleDashed;
-          // The agent's own words lead when there are any; a headline that is
-          // only the task's name ("Next best step") says nothing, so the
-          // project and the outcome lead instead.
-          const said = job.headline && job.headline !== job.title;
-          const main = job.links.find((l) => !l.external) ?? job.links[0];
-          return (
-            <ListRow
-              key={job.key}
-              href={main?.href}
-              icon={Icon}
-              title={said ? job.headline : projectTitle({ name: job.tab })}
-              secondary={said ? `${projectTitle({ name: job.tab })} · ${job.outcome}` : job.outcome}
-              status={job.tone === "bad" ? "negative" : undefined}
-              trailing={
-                job.tone === "bad" && onFinish ? (
-                  <FinishButton tab={job.tab} onFinish={onFinish} />
-                ) : (
-                  timeAgo(job.at)
-                )
-              }
-            />
-          );
-        })}
-      </List>
-    </Section>
+    <List aria-label="Stopped with an error">
+      {stopped.map((job) => (
+        <DoneRow key={job.key} job={job} onFinish={onFinish} />
+      ))}
+    </List>
+  );
+}
+
+function DoneRow({
+  job,
+  onFinish,
+}: {
+  job: DoneJob;
+  onFinish?: (tab: string) => Promise<unknown> | void;
+}) {
+  const Icon = job.tone === "good" ? Check : job.tone === "bad" ? CircleAlert : CircleDashed;
+  // The agent's own words lead when there are any; a headline that is only
+  // the task's name ("Next best step") says nothing, so the project and the
+  // outcome lead instead.
+  const said = job.headline && job.headline !== job.title;
+  const main = job.links.find((l) => !l.external) ?? job.links[0];
+  return (
+    <ListRow
+      href={main?.href}
+      icon={Icon}
+      title={said ? job.headline : projectTitle({ name: job.tab })}
+      secondary={said ? `${projectTitle({ name: job.tab })} · ${job.outcome}` : job.outcome}
+      status={job.tone === "bad" ? "negative" : undefined}
+      trailing={
+        job.tone === "bad" && onFinish ? (
+          <FinishButton tab={job.tab} onFinish={onFinish} />
+        ) : (
+          timeAgo(job.at)
+        )
+      }
+    />
   );
 }
 

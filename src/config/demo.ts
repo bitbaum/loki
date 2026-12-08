@@ -71,7 +71,8 @@ export type DemoDenialReason =
   | "credentials"
   | "tenancy"
   | "content"
-  | "infrastructure";
+  | "infrastructure"
+  | "readonly";
 
 export const DEMO_DENIAL_COPY: Record<DemoDenialReason, string> = {
   dispatch:
@@ -86,6 +87,8 @@ export const DEMO_DENIAL_COPY: Record<DemoDenialReason, string> = {
   content:
     "Publishing pushes to a public surface, so it is off in the demo. Existing published items are all readable.",
   infrastructure: "Infrastructure controls are off in the demo.",
+  readonly:
+    "The demo is read-only: look around as much as you like. Changes, builds and new projects need an account of your own.",
 };
 
 /**
@@ -110,13 +113,16 @@ export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialRea
   ["/api/sites", "content"],
   // — reaches the box ————————————————————————————————————————————————
   ["/api/control", "dispatch"],
+  // The owner's ops gate (Caddy forward_auth for loki.orangecat.ch/ops,
+  // lib/ops-auth): the box's own consoles. Never a shared demo's.
+  ["/api/ops", "tenancy"],
   // A real shell on the builder: it IS the box. The demo account never gets one.
   ["/api/shell", "dispatch"],
   // A browser of the account's own on the box (lib/bot-browser): a few
   // hundred megabytes of the box and the open web. The demo account never gets one.
   ["/api/browser", "dispatch"],
   ["/api/agents", "dispatch"],
-  // Queues a form for Fleet Runner's browser window on the owner's machine.
+  // Queues a form for Loki Desktop's browser window on the owner's machine.
   ["/api/browser-task", "dispatch"],
   // Review discussion spends credit and findings can dispatch; the public ticket worker also checks in-handler.
   ["/api/reviews", "spend"],
@@ -274,6 +280,7 @@ export const DEMO_SAFE_FAMILIES: readonly string[] = [
   "studio-session", // Read-only: the caller's own name and what they may open on the studio site.
   "studio-recover", // Public write under the fixed studio owner; query rejects a demo owner; mails only the address a request already holds.
   "activity",
+  "machines", // Read-only: the caller's own machines, engines and sessions.
   "alerts",
   "autopilot", // Tonight's plan, read back from the caller's own approval queue and settings.
   "away", // "Back in N minutes": two timestamps on the caller's own preferences, read back as a summary of their own runs and feedback.
@@ -341,7 +348,17 @@ export const DEMO_SAFE_FAMILIES: readonly string[] = [
 //           account on it would protect nothing: a caller holding a share token
 //           is not signed in as anybody.
 
-/** Longest-prefix match over the policy above. Pure — safe on the edge runtime. */
+/**
+ * The demo is READ-ONLY (DLE-24, 2026-12-06): every write is refused, on
+ * every path, except the carve-outs (recording that the visitor LOOKED at
+ * something). The lists above still decide which sentence a refused write
+ * gets — "this would dispatch an agent" says more than "read-only" — and
+ * which GETs are refused because the read itself spends; anything they do
+ * not name is refused as "readonly". Layer 2 (lib/demo-guard.ts) still holds
+ * at the effects: the shell queue, builds, repository creation, Loki's key.
+ *
+ * Longest-prefix match. Pure — safe on the edge runtime.
+ */
 export function demoDenialFor(pathname: string, method: string): DemoDenialReason | null {
   const under = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
@@ -349,7 +366,7 @@ export function demoDenialFor(pathname: string, method: string): DemoDenialReaso
     return DEMO_DENIED_GET_PREFIXES.find(([p]) => under(p))?.[1] ?? null;
   }
 
-  // A carve-out beats its denied parent regardless of list order.
+  // A carve-out beats everything regardless of list order.
   if (DEMO_WRITE_CARVEOUTS.some(under)) return null;
 
   let best: readonly [string, DemoDenialReason] | null = null;
@@ -357,5 +374,5 @@ export function demoDenialFor(pathname: string, method: string): DemoDenialReaso
     if (!under(entry[0])) continue;
     if (!best || entry[0].length > best[0].length) best = entry;
   }
-  return best?.[1] ?? null;
+  return best?.[1] ?? "readonly";
 }

@@ -1,10 +1,16 @@
 "use client";
 
 import type { ComponentProps } from "react";
+import Link from "next/link";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { BrowserEntryRow, ScreenPane } from "@/components/screen/ScreenPane";
-import { TERMINAL_SOURCES, type TerminalSource } from "@/config/terminal-modes";
+import {
+  TERMINAL_RAIL_QUERY,
+  TERMINAL_SOURCES,
+  type TerminalSource,
+} from "@/config/terminal-modes";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { TerminalResume } from "./TerminalResume";
 import { ShellEntryRows } from "./PlainShell";
 import type { PlainShellControl } from "./use-plain-shell";
@@ -42,7 +48,19 @@ export function TerminalNothingOpen({
   /** The view state, when the builder offers its browser here. */
   browser: ReturnType<typeof useTerminalView> | null;
 }) {
-  if (browser?.view === "browser") {
+  // Where there is room the page draws the browser in the column beside this
+  // (sessionLayout's browserBeside): the list stays, and the row hides it.
+  // Drawn here as well, a wide screen showed two browsers side by side (walk,
+  // 6 Dec 2026).
+  const wide = useMediaQuery(TERMINAL_RAIL_QUERY);
+  const browserBeside = wide && browser?.view === "browser";
+  const browserRow = !quiet && browser && (
+    <BrowserEntryRow
+      shown={browserBeside}
+      onOpen={browserBeside ? browser.closeBrowser : () => browser.setView("browser")}
+    />
+  );
+  if (browser?.view === "browser" && !browserBeside) {
     return (
       <div className="flex h-full min-h-0 flex-col gap-2">
         <button
@@ -57,6 +75,39 @@ export function TerminalNothingOpen({
     );
   }
   const runsOn = TERMINAL_SOURCES.filter((s) => sources.includes(s.id));
+  const where = source === "machine" ? "your computer" : "the cloud";
+  // A first visit: nothing to resume yet. The page said "Start one where you
+  // left off" over an empty list — a heading with nothing under it. Say what
+  // is missing and offer the one step that adds it.
+  const firstStep =
+    resume.projects.length === 0
+      ? {
+          line: "Add a project first. Its sessions open here.",
+          label: "Add a project",
+          href: "/projects",
+        }
+      : resume.agents.length === 0
+        ? {
+            line: "Sign in to an agent first, then start it on a project here.",
+            label: "Sign in to an agent",
+            href: "/settings#agent",
+          }
+        : null;
+  if (firstStep) {
+    return (
+      <div className="ui-term-nothing-open">
+        <p className="ui-page-subtitle mb-0" role="status">
+          Nothing is running on {where}. {firstStep.line}
+        </p>
+        <Link href={firstStep.href} className="ui-btn-primary ui-term-cta mt-2 self-start">
+          {firstStep.label}
+        </Link>
+        {!quiet && <ShellEntryRows shell={plainShell} heading="No project needed" />}
+        {/* The browser needs no project either: a first visit could not reach it. */}
+        {browserRow}
+      </div>
+    );
+  }
   return (
     <div className="ui-term-nothing-open">
       {/* The fact first. The heading was "Pick up where you left off" over
@@ -64,13 +115,14 @@ export function TerminalNothingOpen({
           had ended every session, could not tell whether anything was running
           (2026-11-11). */}
       <p className="ui-page-subtitle mb-0" role="status">
-        Nothing is running right now. No agent is working on{" "}
-        {source === "machine" ? "your computer" : "the cloud builder"}.
+        Nothing is running on {where} right now.
       </p>
       <SectionHeading
         title="Start one where you left off"
         right={
-          runsOn.length > 1 ? (
+          // The toolbar above already switches where sessions run; the menu
+          // is for the workbench (quiet), which has no toolbar switch.
+          quiet && runsOn.length > 1 ? (
             <ChoiceMenu
               label="On"
               value={source}
@@ -82,7 +134,7 @@ export function TerminalNothingOpen({
       />
       <TerminalResume {...resume} activeProject={activeProject} onAllProjects={onAllProjects} />
       {!quiet && <ShellEntryRows shell={plainShell} heading="No project needed" />}
-      {!quiet && browser && <BrowserEntryRow onOpen={() => browser.setView("browser")} />}
+      {browserRow}
     </div>
   );
 }

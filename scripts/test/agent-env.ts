@@ -58,6 +58,30 @@ const laptop = {
 assert.equal(agentEnvAllowlisted(laptop), false);
 assert.deepEqual(agentEnvironment(laptop, { A: "1" }), { ...laptop, A: "1" });
 
+// Another Claude Code session's markers never reach an agent, in either mode;
+// the person's own sign-in and config folder do.
+{
+  const fromInsideClaude = {
+    PATH: "/usr/bin",
+    HOME: "/home/g",
+    CLAUDECODE: "1",
+    CLAUDE_CODE_CHILD_SESSION: "1",
+    CLAUDE_CODE_SESSION_ID: "abc",
+    CLAUDE_PID: "42",
+    CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat-x",
+    CLAUDE_CONFIG_DIR: "/home/g/.claude",
+  };
+  const out = agentEnvironment(fromInsideClaude, undefined);
+  assert.equal(out.CLAUDE_CODE_CHILD_SESSION, undefined, "no child-session marker");
+  assert.equal(out.CLAUDECODE, undefined);
+  assert.equal(out.CLAUDE_CODE_SESSION_ID, undefined);
+  assert.equal(out.CLAUDE_PID, undefined);
+  assert.equal(out.CLAUDE_CODE_OAUTH_TOKEN, "sk-ant-oat-x", "the sign-in stays");
+  assert.equal(out.CLAUDE_CONFIG_DIR, "/home/g/.claude", "the config folder stays");
+  const boxed = agentEnvironment({ ...fromInsideClaude, LOKI_AGENT_ENV: "allowlist" }, undefined);
+  assert.equal(boxed.CLAUDE_CODE_CHILD_SESSION, undefined, "allowlisted: no marker either");
+}
+
 // The box units switch it on; the executor reads it.
 assert.match(
   readFileSync("scripts/hetzner/install-box-runner.sh", "utf8"),

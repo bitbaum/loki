@@ -1,0 +1,309 @@
+/**
+ * Admission control for agent lanes on a shared builder (design: batch-1787
+ * design.md §2, Tech Lead decisions 6 Dec 2026).
+ *
+ * Counted from what podman says is running, not from the runner's in-memory
+ * tab list: on 6 Dec a closed tab left its container running (Causius needed
+ * a SIGKILL) and a runner restart emptied the list while containers lived on,
+ * so the cap of 5 open tabs held nothing.
+ *
+ * Pure: the runner reads `podman ps -a --format json` and /proc/meminfo and
+ * hands the text here (desktop/src/main/lane-census.ts).
+ */
+
+/** Lanes that may be working at once. LOKI_LANES_WORKING_MAX overrides. */
+export const LANES_WORKING_MAX_DEFAULT = 2;
+/** Running lanes, idle ones included. LOKI_LANES_LIVE_MAX overrides. */
+export const LANES_LIVE_MAX_DEFAULT = 3;
+/** Free memory below this and nothing new starts (the heavy-step lock's rule). */
+export const LANE_MIN_AVAILABLE_BYTES = 3 * 1024 ** 3;
+/** Swap fuller than this and nothing new starts. */
+export const LANE_MAX_SWAP_USED = 0.6;
+/** A container stopping longer than this is stuck: the reaper's, and a reason to wait. */
+export const LANE_STUCK_STOPPING_MS = 60_000;
+
+/** Every lane container's name starts with this (sandboxContainerName). */
+export const LANE_CONTAINER_PREFIX = "fc-ws-";
+
+export type LaneState = "running" | "stopping" | "exited" | "created" | "other";
+
+export type LaneContainer = {
+  name: string;
+  id: string;
+  state: LaneState;
+  /** Epoch ms, or null when podman did not say. */
+  startedAt: number | null;
+  /** The tab it serves, from the loki.tab label (null before labels existed). */
+  tab: string | null;
+};
+
+function positive(raw: string | undefined, fallback: number): number {
+  const n = Number.parseInt(raw ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+export function laneLimits(env: Record<string, string | undefined> = process.env): {
+  workingMax: number;
+  liveMax: number;
+} {
+  const workingMax = positive(env.LOKI_LANES_WORKING_MAX, LANES_WORKING_MAX_DEFAULT);
+  // Live can never be below working: a working lane is a live one.
+  const liveMax = Math.max(workingMax, positive(env.LOKI_LANES_LIVE_MAX, LANES_LIVE_MAX_DEFAULT));
+  return { workingMax, liveMax };
+}
+
+function laneState(raw: unknown): LaneState {
+  const s = String(raw ?? "").toLowerCase();
+  if (s === "running" || s === "paused") return "running";
+  if (s === "stopping") return "stopping";
+  if (s === "exited" || s === "stopped" || s === "dead") return "exited";
+  if (s === "created" || s === "configured" || s === "initialized") return "created";
+  return "other";
+}
+
+function epochMs(raw: unknown): number | null {
+  if (typeof raw === "number" && raw > 0) return raw < 1e12 ? raw * 1000 : raw;
+  if (typeof raw === "string" && raw) {
+    const t = Date.parse(raw);
+    return Number.isFinite(t) ? t : null;
+  }
+  return null;
+}
+
+/**
+ * `podman ps -a --format json` → the lane containers in it. Anything that is
+ * not a lane (another prefix) is left out; unreadable text is no lanes, said
+ * by the caller as "census failed", never as "zero running".
+ */
+export function parsePodmanPs(json: string): LaneContainer[] | null {
+  let rows: unknown;
+  try {
+    rows = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(rows)) return null;
+  const lanes: LaneContainer[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const r = row as Record<string, unknown>;
+    const names = Array.isArray(r.Names) ? r.Names : [r.Names ?? r.Name];
+    const name = String(names[0] ?? "").replace(/^\//, "");
+    if (!name.startsWith(LANE_CONTAINER_PREFIX)) continue;
+    const labels = (r.Labels && typeof r.Labels === "object" ? r.Labels : {}) as Record<
+      string,
+      unknown
+    >;
+    lanes.push({
+      name,
+      id: String(r.Id ?? r.ID ?? ""),
+      state: laneState(r.State),
+      startedAt: epochMs(r.StartedAt),
+      // The label is the workspace id: "runner:<tab>" on a runner.
+      tab:
+        typeof labels["loki.tab"] === "string"
+          ? (labels["loki.tab"] as string).replace(/^runner:/, "")
+          : null,
+    });
+  }
+  return lanes;
+}
+
+export type MemoryReading = { availableBytes: number; swapUsed: number };
+
+/** /proc/meminfo → what the memory guard reads; null when it cannot be read. */
+export function parseMeminfo(text: string): MemoryReading | null {
+  const kb = (key: string) => {
+    const m = text.match(new RegExp(`^${key}:\\s+(\\d+)\\s*kB`, "m"));
+    return m ? Number(m[1]) * 1024 : null;
+  };
+  const available = kb("MemAvailable");
+  const swapTotal = kb("SwapTotal");
+  const swapFree = kb("SwapFree");
+  if (available === null) return null;
+  const swapUsed =
+    swapTotal && swapFree !== null && swapTotal > 0 ? (swapTotal - swapFree) / swapTotal : 0;
+  return { availableBytes: available, swapUsed };
+}
+
+/**
+ * When each lane was first seen stopping. podman says a container is
+ * stopping, not since when (StartedAt is when it started running), so the
+ * runner keeps this between censuses: a name seen stopping keeps its first
+ * sighting, a name no longer stopping is dropped.
+ */
+export function trackStopping(
+  previous: ReadonlyMap<string, number>,
+  lanes: LaneContainer[],
+  now: number,
+): Map<string, number> {
+  const next = new Map<string, number>();
+  for (const l of lanes) {
+    if (l.state === "stopping") next.set(l.name, previous.get(l.name) ?? now);
+  }
+  return next;
+}
+
+export type AdmissionInput = {
+  lanes: LaneContainer[] | null;
+  /** trackStopping's map: when each stopping lane was first seen stopping. */
+  stoppingSince: ReadonlyMap<string, number>;
+  /** Of the running lanes, how many are working (output, CPU, heavy lock). */
+  working: number;
+  memory: MemoryReading | null;
+  now: number;
+  limits?: { workingMax: number; liveMax: number };
+};
+
+export type AdmissionVerdict =
+  | { admit: true }
+  | {
+      admit: false;
+      /** Why, for the log and the queue's words; never shown raw to a person. */
+      reason: "census-failed" | "working-full" | "live-full" | "low-memory" | "swap-full" | "stuck";
+      detail: string;
+    };
+
+/**
+ * May a new lane start now? Checked before the git worktree step, so a
+ * request that has to wait costs nothing (design §1, cause 3).
+ *
+ * Only `running` counts against the caps. Stopping, exited and created
+ * containers do not, but one stuck stopping for over a minute holds new
+ * starts until the reaper clears it: its memory is not free yet.
+ */
+export function admitLane(input: AdmissionInput): AdmissionVerdict {
+  const { workingMax, liveMax } = input.limits ?? laneLimits();
+  if (!input.lanes) {
+    return { admit: false, reason: "census-failed", detail: "podman did not answer" };
+  }
+  const mem = input.memory;
+  if (mem && mem.availableBytes < LANE_MIN_AVAILABLE_BYTES) {
+    return {
+      admit: false,
+      reason: "low-memory",
+      detail: `${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB available, needs 3`,
+    };
+  }
+  if (mem && mem.swapUsed > LANE_MAX_SWAP_USED) {
+    return {
+      admit: false,
+      reason: "swap-full",
+      detail: `swap ${Math.round(mem.swapUsed * 100)}% used`,
+    };
+  }
+  const stuck = input.lanes.filter((l) => {
+    const since = input.stoppingSince.get(l.name);
+    return (
+      l.state === "stopping" && since !== undefined && input.now - since > LANE_STUCK_STOPPING_MS
+    );
+  });
+  if (stuck.length > 0) {
+    return { admit: false, reason: "stuck", detail: `${stuck[0]!.name} is still stopping` };
+  }
+  const running = input.lanes.filter((l) => l.state === "running").length;
+  if (input.working >= workingMax) {
+    return {
+      admit: false,
+      reason: "working-full",
+      detail: `${input.working} of ${workingMax} working`,
+    };
+  }
+  if (running >= liveMax) {
+    return { admit: false, reason: "live-full", detail: `${running} of ${liveMax} running` };
+  }
+  return { admit: true };
+}
+
+/** How long a lane may print nothing and still count as working. */
+export const LANE_WORKING_QUIET_MS = 120_000;
+
+/**
+ * Of the running lanes, the ones at work: output in the last two minutes, or
+ * a reason it may not be parked (the heavy-step lock, work nobody else has).
+ * A running container Loki cannot tie to a session it knows counts as
+ * working: it holds memory, and guessing "idle" would let a new lane in.
+ */
+export function countWorking(
+  lanes: LaneContainer[],
+  session: { lastOutputAt: (tab: string) => number | null; kept: (tab: string) => boolean },
+  now: number,
+): number {
+  let working = 0;
+  for (const l of lanes) {
+    if (l.state !== "running") continue;
+    if (!l.tab) {
+      working += 1;
+      continue;
+    }
+    const last = session.lastOutputAt(l.tab);
+    if (last === null || now - last < LANE_WORKING_QUIET_MS || session.kept(l.tab)) working += 1;
+  }
+  return working;
+}
+
+/**
+ * The refusal in the words the queue already holds work on: lib/execution-status
+ * reads "as many as it runs at once" as `builder-full`, so the command waits
+ * and is tried again, and a person sees "Loki is busy with other work and
+ * starts this as soon as a place is free" — never the reason code.
+ */
+export function laneRefusal(verdict: Extract<AdmissionVerdict, { admit: false }>): string {
+  return `The cloud builder is running as many as it runs at once (${verdict.reason}: ${verdict.detail}). This starts when a place is free.`;
+}
+
+/** A running container older than this with no session behind it is an orphan. */
+export const LANE_ORPHAN_AFTER_MS = 5 * 60_000;
+
+export type ReconcileAction =
+  | { kind: "close"; name: string; why: "stuck-stopping" | "exited" | "orphan" }
+  | { kind: "forget-tab"; tab: string; why: "no-container" };
+
+/**
+ * What the minute's reconcile would do (design §4, the table): podman's
+ * containers against the runner's own sessions. Log-only at first
+ * (LOKI_LANE_REAPER=log, the default); the runner acts only on "act".
+ *
+ * - stopping for over a minute, or exited and still listed: finish closing it;
+ * - running, no session for its tab, older than five minutes: an orphan
+ *   (a runner restart forgets its sessions while containers live on);
+ * - a session the runner holds with no container under it: forget the tab.
+ */
+export function reconcileLanes(input: {
+  lanes: LaneContainer[];
+  /** Tabs the runner holds a live session for. */
+  sessionTabs: readonly string[];
+  stoppingSince: ReadonlyMap<string, number>;
+  now: number;
+}): ReconcileAction[] {
+  const actions: ReconcileAction[] = [];
+  const held = new Set(input.sessionTabs.map((t) => t.toLowerCase()));
+  const containerTabs = new Set<string>();
+  for (const l of input.lanes) {
+    if (l.tab && (l.state === "running" || l.state === "created")) {
+      containerTabs.add(l.tab.toLowerCase());
+    }
+    if (l.state === "stopping") {
+      const since = input.stoppingSince.get(l.name);
+      if (since !== undefined && input.now - since > LANE_STUCK_STOPPING_MS) {
+        actions.push({ kind: "close", name: l.name, why: "stuck-stopping" });
+      }
+    } else if (l.state === "exited") {
+      actions.push({ kind: "close", name: l.name, why: "exited" });
+    } else if (
+      l.state === "running" &&
+      l.tab &&
+      !held.has(l.tab.toLowerCase()) &&
+      l.startedAt !== null &&
+      input.now - l.startedAt > LANE_ORPHAN_AFTER_MS
+    ) {
+      actions.push({ kind: "close", name: l.name, why: "orphan" });
+    }
+  }
+  for (const tab of input.sessionTabs) {
+    if (!containerTabs.has(tab.toLowerCase())) {
+      actions.push({ kind: "forget-tab", tab, why: "no-container" });
+    }
+  }
+  return actions;
+}

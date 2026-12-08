@@ -63,6 +63,9 @@ const DELIBERATE_NON_ROUTES: Record<string, Record<string, string>> = {
     "/api/control/activity/capture": "fixture proving a carve-out covers sub-paths",
   },
   "scripts/test/public-matcher.ts": {
+    "/api/ops/auth/x": "fixture proving only /api/ops/auth itself is public, not a child",
+    "/api/ops/authx": "fixture proving the public path is exact, not a prefix",
+    "/api/ops/data": "fixture proving a sibling under /api/ops still needs a session",
     "/api/waitlistadmin":
       "fixture proving the /api/waitlist exemption is exact, not a prefix of other paths",
   },

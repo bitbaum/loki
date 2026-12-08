@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { TerminalMobileShell } from "@/components/terminal/TerminalMobileShell";
 import { TerminalSurface } from "@/components/terminal/TerminalSurface";
-import { ProviderSignInPanel } from "@/components/terminal/ProviderSignInPanel";
+import { ProviderChip } from "@/components/terminal/ProviderStatus";
 import type { TerminalSource } from "@/config/terminal-modes";
 import { isValidUuid } from "@/lib/utils";
 
@@ -45,7 +45,7 @@ export function TerminalPageClient({ local }: { local: boolean }) {
           initialRunId={initialRunId}
           initialExplain={searchParams.get("explain") === "1"}
           initialPrompt={initialPrompt}
-          toolbarExtra={<ProviderSignInPanel />}
+          toolbarExtra={<ProviderChip />}
         />
       )}
     </TerminalMobileShell>

@@ -24,7 +24,7 @@ import { TOKEN_SESSION_WRITE_HEADER } from "@/lib/auth/token-session";
  */
 export type SessionCaller = { userId: string; viaToken: boolean };
 
-async function resolveSessionCaller(): Promise<SessionCaller | null> {
+export async function resolveSessionCaller(): Promise<SessionCaller | null> {
   const session = await auth();
   if (!session?.user) return null;
   const viaToken = session.user.viaToken === true;

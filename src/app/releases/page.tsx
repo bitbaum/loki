@@ -9,8 +9,8 @@ import { longDate } from "@/lib/dates";
 // list too, under the title "Changelog"; it stopped at 2026-07-31 while still
 // badged "Latest" — a second, stale copy of a record that has one home.
 export const metadata = {
-  title: "Fleet Runner releases",
-  description: "Fleet Runner releases: what changed in each version of the desktop app, and why.",
+  title: "Loki Desktop releases",
+  description: "Loki Desktop releases: what changed in each version of the desktop app, and why.",
 };
 
 const RELEASES_GH_BASE = "https://github.com/bitbaum/loki-releases/releases/tag";
@@ -36,7 +36,7 @@ function ReleaseArticle({ release, isLatest }: { release: FleetRunnerRelease; is
         {isLatest && <span className="ui-changelog-current">Latest</span>}
       </div>
 
-      <h3 className="ui-changelog-entry-title">Fleet Runner {release.version}</h3>
+      <h3 className="ui-changelog-entry-title">Loki Desktop {release.version}</h3>
 
       {release.notes && <p className="ui-changelog-notes">{release.notes}</p>}
 
@@ -99,9 +99,9 @@ export default function ReleasesPage() {
         <div className="ui-changelog-page">
           <header>
             <div className="ui-changelog-eyebrow">Releases</div>
-            <h1 className="ui-changelog-title">Fleet Runner releases</h1>
+            <h1 className="ui-changelog-title">Loki Desktop releases</h1>
             <p className="ui-changelog-lede">
-              Each version of Fleet Runner, the desktop app that runs agents on your own computer.
+              Each version of Loki Desktop, the desktop app that runs agents on your own computer.
               The latest is <span className="ui-changelog-code">v{CURRENT_RELEASE.version}</span>,
               published {longDate(CURRENT_RELEASE.date)}. What changed in Loki itself is on the{" "}
               <Link href="/changelog" className="ui-changelog-link">

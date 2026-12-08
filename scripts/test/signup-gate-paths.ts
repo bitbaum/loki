@@ -130,6 +130,9 @@ async function main() {
   });
 
   // ── POST /api/invitations/:token/accept ───────────────────────────────
+  // An invitation IS the way in while closed: its own gate is the token
+  // (lib/auth/signup-invites.ts; every outcome in signup-invites.ts). Here:
+  // something that is not a token never reaches the database.
   const acceptRoute = await import("@/app/api/invitations/[token]/accept/route");
   const acceptReq = () =>
     new Request("http://localhost/api/invitations/abc/accept", {
@@ -138,31 +141,26 @@ async function main() {
       body: JSON.stringify({ name: "Invited", password: "Sup3r-secret-pass!" }),
     });
   const params = { params: Promise.resolve({ token: "abc" }) };
-  for (const [label, value] of CLOSED) {
-    await check(`invitation accept, ${label}: refused before the database`, async () => {
-      setFlag(value);
-      fresh();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res = await acceptRoute.POST(acceptReq() as any, params);
-      assert.equal(res.status, 403);
-      assert.equal((await res.json()).code, gate.SIGNUPS_PAUSED_CODE);
-      assert.deepEqual(state.calls, []);
-    });
+  for (const [label, value] of [...CLOSED, ["'true'", "true"] as [string, string]]) {
+    await check(
+      `invitation accept, ${label}: a non-token is refused before the database`,
+      async () => {
+        setFlag(value);
+        fresh();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const res = await acceptRoute.POST(acceptReq() as any, params);
+        assert.equal(res.status, 400);
+        assert.deepEqual(state.calls, []);
+      },
+    );
   }
-  await check("invitation accept, exactly 'true': reaches the invitation", async () => {
-    setFlag("true");
-    fresh();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await acceptRoute.POST(acceptReq() as any, params);
-    assert.equal(res.status, 400, "unknown token, so the gate let it through");
-    assert.ok(state.calls.length > 0);
-  });
-  await check("acceptInvitation itself refuses while closed", async () => {
+  await check("acceptInvitation itself: an unknown token makes nobody", async () => {
     setFlag("false");
-    fresh();
+    fresh({ selectRows: [] });
     const { acceptInvitation } = await import("@/db/queries/invitations");
-    await assert.rejects(() => acceptInvitation("abc", "n", "h"), gate.SignupsPausedError);
-    assert.deepEqual(state.calls, []);
+    const out = await acceptInvitation("A".repeat(43), "n", "h");
+    assert.ok("error" in out);
+    assert.ok(!state.calls.some((c) => c.op === "insert"));
   });
 
   // POST /api/invitations/project/:token: see project-invite-accept-gate.ts
@@ -297,10 +295,10 @@ async function main() {
     "Auth.js signIn: first-time OAuth goes to the waitlist; existing people pass",
     async () => {
       const known = new Set([UUID]);
-      const emails = new Set(["old@example.com"]);
+      const invited = new Set(["invited@example.com"]);
       const deps = {
         userExists: async (id: string) => known.has(id),
-        userExistsByEmail: async (e: string) => emails.has(e),
+        inviteAdmits: async (e: string) => invited.has(e),
       };
       const github = { type: "oauth", provider: "github" };
       for (const [, value] of CLOSED) {
@@ -317,15 +315,20 @@ async function main() {
         );
         // Linked already (Auth.js hands the stored uuid): pass.
         assert.equal(await run({ id: UUID, email: "x@example.com" }), null);
-        // Same verified address as an account (GitHub links by email): pass.
-        assert.equal(await run({ id: "41178744", email: "old@example.com" }), null);
-        // OrangeCat never links by email.
+        // Same address as an account: NOT a pass any more. No provider links
+        // by email (DLE-24); an unlinked provider is a new person.
+        assert.equal(
+          await run({ id: "41178744", email: "old@example.com" }),
+          "/waitlist?from=sign-in",
+        );
+        // An invitation for the provider's address (the invite cookie): pass.
+        assert.equal(await run({ id: "41178744", email: "invited@example.com" }), null);
         assert.equal(
           await run(
-            { id: "sub", email: "old@example.com" },
+            { id: "sub", email: "invited@example.com" },
             { type: "oidc", provider: "orangecat" },
           ),
-          "/waitlist?from=sign-in",
+          null,
         );
         // A signed-in person linking another provider: the adapter decides.
         assert.equal(await run({ id: "41178744", email: "new@example.com" }, github, true), null);

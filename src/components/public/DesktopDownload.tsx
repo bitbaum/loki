@@ -135,7 +135,7 @@ export function DesktopDownload() {
 
         <details className="ui-public-download-compare-fold">
           <summary className="ui-public-download-reveal">
-            Do I need Fleet Runner?
+            Do I need Loki Desktop?
             <ChevronDown className="h-4 w-4" aria-hidden />
           </summary>
           <div className="ui-public-download-compare">
@@ -296,11 +296,11 @@ function HandheldHandoff() {
         You&apos;re on a phone
       </span>
       <h3 className="ui-public-download-handoff-title">
-        Fleet Runner installs on a computer — but you don&apos;t need it to start.
+        Loki Desktop installs on a computer — but you don&apos;t need it to start.
       </h3>
       <p className="ui-public-download-handoff-body">
         Everything in {APP_NAME} works from this phone: start work, watch every agent while it
-        works, and say yes or no when one asks. Fleet Runner only adds your own computer as a place
+        works, and say yes or no when one asks. Loki Desktop only adds your own computer as a place
         for agents to work, so install it there whenever you&apos;re next in front of it.
       </p>
       <div className="ui-public-download-handoff-actions">
@@ -361,7 +361,7 @@ function ComingSoonPanel({
 }: {
   platform: Extract<DesktopDownloadPlatform, { status: "comingSoon" }>;
 }) {
-  // Honest CTA instead of a Download button that 404s: Fleet Runner ships
+  // Honest CTA instead of a Download button that 404s: Loki Desktop ships
   // Kept for a platform that genuinely has no asset yet. All three ship
   // today, so this is currently unreachable — do not delete it to "clean up"
   // unless the config can no longer express a comingSoon platform.

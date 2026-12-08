@@ -14,6 +14,7 @@ import { ensureLokiUser } from "./accounts";
 import { lokiSignInHook } from "./sign-in-hook";
 import { lokiSignupGate } from "./signup-gate-plugin";
 import { lokiTokenSession } from "./token-session-plugin";
+import { lokiSessionIp } from "./session-ip-plugin";
 import { LOKI_GITHUB_SIGN_IN } from "./runtime-options";
 
 /** The public origin every redirect and every AccountKit origin check uses. */
@@ -55,6 +56,7 @@ export const sharedAuth = createAuthRuntime({
   // Loki's row and bootstrap after every new session, whatever the way in;
   // no new person while sign-ups are closed (lib/auth/signup-gate.ts; after
   // the sign-in hook, so its refusal also lands on the waitlist); and a
-  // browser session opened with an agent's token (lib/auth/token-session.ts).
-  plugins: [lokiSignInHook(), lokiSignupGate(), lokiTokenSession()],
+  // browser session opened with an agent's token (lib/auth/token-session.ts);
+  // and the client's address on every session row (./session-ip-plugin.ts).
+  plugins: [lokiSignInHook(), lokiSignupGate(), lokiTokenSession(), lokiSessionIp()],
 });

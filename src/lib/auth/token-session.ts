@@ -65,6 +65,9 @@ export const TOKEN_SESSION_DENIED_PREFIXES = [
   // The home terminal is the owner's own Claude Code: opened, read and typed
   // into by a person, never through a token.
   "/api/terminal/home",
+  // The ops page gate (src/lib/ops-auth.ts) admits the operator's own browser
+  // session only; the handler refuses a token session too.
+  "/api/ops",
 ] as const;
 
 /** The live screen of a tab. An agent's tab is read through it; the home terminal's is not. */

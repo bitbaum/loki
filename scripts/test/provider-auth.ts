@@ -17,6 +17,7 @@ import {
   providerAuth,
 } from "@/lib/agents/provider-auth";
 import { startProviderLogin } from "@/lib/agents/provider-login-run";
+import { developmentRows, providerChip, sessionProviderNeed } from "@/lib/agents/provider-chip";
 import { PENDING_COMMAND_TYPES, FLEET_RUNNER_COMMAND_TYPES } from "@/lib/pending-command-contract";
 import {
   readGeminiAuthMode,
@@ -40,12 +41,25 @@ function assert(c: boolean, m: string) {
 const read = (r: string) => readFileSync(join(process.cwd(), r), "utf8");
 const SECRET = "sk-ant-oat01-FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE";
 
+/** A probe whose CLI states when its sign-in ends, as Claude's does. */
+const ends = (day: string) => ({
+  probe: {
+    ok: true,
+    at: "2026-12-05T00:00:00Z",
+    detail: `Warning: this sign-in ends between ${day} and later.`,
+  },
+});
+
 check("status words", () => {
   assert(providerAuth({ installed: false, auth: "none" }).state === "not_installed", "ni");
   assert(providerAuth({ installed: true, auth: "none" }).state === "signed_out", "out");
   assert(providerAuth({ installed: true, auth: "login" }).state === "signed_in", "in");
-  const e = providerAuth({ installed: true, auth: "login", expiresAt: "2026-12-08T10:00:00Z" });
+  const e = providerAuth({ installed: true, auth: "login", ...ends("2026-12-08") });
   assert(e.state === "expires" && e.expiresAt.startsWith("2026-12-08"), "expires");
+  // The credential file's time is the access token's, renewed by the CLI
+  // itself: alone it is never the sign-in's end (Machines walk, 7 Dec 2026).
+  const token = providerAuth({ installed: true, auth: "login", expiresAt: "2026-12-07T16:53:00Z" });
+  assert(token.state === "signed_in", "an access token's time is not an expiry");
   assert(providerAuth(null).state === "not_installed", "null");
 });
 
@@ -66,8 +80,8 @@ check("rows: Claude, Codex, Gemini, Grok, Cursor; the last two locked with no si
 
 check("expiry warning N days before", () => {
   const now = Date.parse("2026-12-05T00:00:00Z");
-  const soon = providerAuth({ installed: true, auth: "login", expiresAt: "2026-12-07T00:00:00Z" });
-  const far = providerAuth({ installed: true, auth: "login", expiresAt: "2026-12-30T00:00:00Z" });
+  const soon = providerAuth({ installed: true, auth: "login", ...ends("2026-12-07") });
+  const far = providerAuth({ installed: true, auth: "login", ...ends("2026-12-30") });
   assert(CLAUDE_EXPIRY_WARN_DAYS === 3, "constant");
   assert(expiryWarning(soon, now) && !expiryWarning(far, now), "window");
   assert(
@@ -77,7 +91,7 @@ check("expiry warning N days before", () => {
           id: "claude",
           installed: true,
           auth: "login",
-          expiresAt: "2026-12-07T00:00:00Z",
+          ...ends("2026-12-07"),
         } as never,
       ],
       now,
@@ -187,7 +201,7 @@ check(
     const inv = [
       { id: "codex", installed: false, auth: "none" },
       { id: "gemini", installed: false, auth: "login", authMode: "gemini-api-key" },
-      { id: "claude", installed: true, auth: "login", expiresAt: "2026-12-09T01:45:00Z" },
+      { id: "claude", installed: true, auth: "login", ...ends("2026-12-09") },
     ] as never;
     const rows = buildPanel(inv, Date.parse("2026-12-07T00:00:00Z"));
     const by = (id: string) => rows.find((r) => r.id === id)!;
@@ -337,6 +351,53 @@ async function loginTests() {
       spawnFn: () => fakeChild([`only a token ${SECRET}`]),
     });
     assert(!s.ok && !JSON.stringify(s).includes(SECRET), "silent");
+  });
+}
+
+{
+  const now = Date.parse("2026-12-05T00:00:00Z");
+  const soon = new Date(now + 86_400_000).toISOString();
+  const later = new Date(now + 30 * 86_400_000).toISOString();
+  const inv = (claude: object, codex: object) =>
+    [
+      { id: "claude", installed: true, ...claude },
+      { id: "codex", installed: true, ...codex },
+      { id: "grok", installed: true, auth: "oauth" },
+    ] as unknown as Parameters<typeof buildPanel>[0];
+  check("chip: the sheet lists only development providers, never Grok or Cursor", () => {
+    const ids = developmentRows(buildPanel(inv({ auth: "oauth" }, { auth: "none" }), now)).map(
+      (r) => r.id,
+    );
+    assert(JSON.stringify(ids) === '["claude","codex","gemini"]', ids.join(","));
+  });
+  check("chip: Claude signed in, Codex signed out → Ready, no banner for a Claude session", () => {
+    const rows = buildPanel(
+      inv({ auth: "oauth", ...ends(later.slice(0, 10)) }, { auth: "none" }),
+      now,
+    );
+    assert(providerChip(rows).word === "Ready", providerChip(rows).word);
+    assert(sessionProviderNeed(rows, "claude") === null, "banner shown");
+    assert(sessionProviderNeed(rows, null) === null, "banner without a session");
+  });
+  check("chip: a Codex session with Codex signed out gets the one banner", () => {
+    const rows = buildPanel(inv({ auth: "oauth" }, { auth: "none" }), now);
+    const need = sessionProviderNeed(rows, "codex");
+    assert(need?.action === "Sign in" && /Codex/.test(need.line), JSON.stringify(need));
+  });
+  check("chip: Claude about to expire → Expiring, banner says Sign in again", () => {
+    const rows = buildPanel(
+      inv({ auth: "oauth", ...ends(soon.slice(0, 10)) }, { auth: "none" }),
+      now,
+    );
+    assert(providerChip(rows).word === "Expiring", providerChip(rows).word);
+    const need = sessionProviderNeed(rows, "claude", now);
+    assert(need?.action === "Sign in again", "action");
+    assert(need?.line === "Claude's sign-in ends tomorrow.", need?.line ?? "no line");
+  });
+  check("chip: nothing signed in → Sign in", () => {
+    const rows = buildPanel(inv({ auth: "none" }, { auth: "none" }), now);
+    assert(providerChip(rows).word === "Sign in", providerChip(rows).word);
+    assert(sessionProviderNeed(rows, "grok") === null, "grok banner");
   });
 }
 

@@ -53,7 +53,7 @@ export function TerminalAgentTabs({
           activeId={activeTab}
           onSelect={onSelect}
           onClose={onClose}
-          onNew={() => setLaunchOpen((open) => !open)}
+          onNew={launch ? () => setLaunchOpen((open) => !open) : undefined}
           newLabel="Start an agent session"
           onRename={onRename}
           onMove={(id, target) => setLayout((l) => moveTab(l, shown, id, target))}
