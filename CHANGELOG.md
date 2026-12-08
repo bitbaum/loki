@@ -13,10 +13,19 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   installed with nvm it said "claude: not found" and left a bare prompt. It now
   starts Claude in your own login shell, the way every session does, without
   Zellij's tip pop-up over it. Comes with Loki Desktop 0.8.77.
-- **Loki Desktop opens again after you close it.** {#loki-desktop-reopens}
-  Closing the window keeps Loki Desktop running, to keep your sessions alive;
-  opening it again showed nothing. It now opens the window. The window also
-  belongs to the Loki Desktop launcher, so the panel shows its name and icon.
+- **Loki Desktop opens when you open it, and stays when you close it.** {#loki-desktop-reopens}
+  On a Wayland desktop it ran with no window at all, and opening it again
+  showed nothing. Now: at login it waits in the tray; opening it from the menu
+  or the tray shows the window; closing the window keeps it running your
+  sessions; Quit in the tray quits. The window belongs to the Loki Desktop
+  launcher, so the panel shows its name and icon.
+- **Loki Desktop downloads and updates work again.** {#loki-desktop-downloads}
+  Every download link and every update check pointed at GitHub, which has
+  hidden that page from anyone not signed in since November: they answered
+  "not found". Loki now serves Loki Desktop itself, at
+  loki.orangecat.ch/download, and machines update themselves from there —
+  only ever to a newer version. The installer also adds a "Loki Desktop" menu
+  entry.
 - **Loki Desktop says Loki Desktop.** {#loki-desktop-own-name}
   The window, menu, tray, About box and connect dialog still said "Fleet
   Runner". They say Loki Desktop now; your settings and sign-in stay as they

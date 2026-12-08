@@ -403,7 +403,7 @@ function buildAppMenu(): Menu {
         { label: 'Loki Website', click: openExternal(APP_URL) },
         { label: 'Quickstart Docs', click: openExternal(`${APP_URL}/docs/quickstart`) },
         { label: 'Report an Issue', click: openExternal('https://github.com/bitbaum/loki/issues/new') },
-        { label: 'View Releases', click: openExternal('https://github.com/bitbaum/loki-releases/releases') },
+        { label: 'View Releases', click: openExternal('https://loki.orangecat.ch/releases') },
         { type: 'separator' },
         { label: 'Privacy', click: openExternal(`${APP_URL}/privacy`) },
         { label: 'Terms', click: openExternal(`${APP_URL}/terms`) },
@@ -426,6 +426,7 @@ function buildAppMenu(): Menu {
  * that still existed, and after a close nothing opened at all (G, 8 Dec 2026).
  */
 function showMainWindow(path?: string): void {
+  openedByPerson = true
   if (!mainWindow || mainWindow.isDestroyed()) {
     createWindow()
     if (path) {
@@ -446,6 +447,11 @@ function showMainWindow(path?: string): void {
     })
   }
 }
+
+/** Started by the login service: no window until a person opens it. */
+const START_IN_BACKGROUND = process.argv.includes('--background')
+/** A person asked for the window (launcher, tray, link) since start. */
+let openedByPerson = false
 
 function createWindow(): void {
   const restored = loadWindowState()
@@ -480,9 +486,21 @@ function createWindow(): void {
   // screen). Doing this before show keeps the transition imperceptible.
   if (restored.isMaximized) mainWindow.maximize()
 
-  mainWindow.on('ready-to-show', () => {
-    mainWindow?.show()
-  })
+  // Started at login by its service (--background), Loki Desktop waits in the
+  // tray; opened by a person, it shows its window.
+  if (!START_IN_BACKGROUND || openedByPerson) {
+    mainWindow.on('ready-to-show', () => {
+      mainWindow?.show()
+    })
+    // On Wayland a window created hidden may never get 'ready-to-show' (the
+    // compositor does not draw a surface that is not mapped), so Loki Desktop
+    // ran with no window at all (G, 8 Dec 2026). The brand background already
+    // hides the first paint; show it regardless.
+    const created = mainWindow
+    setTimeout(() => {
+      if (!created.isDestroyed() && !created.isVisible()) created.show()
+    }, 1500)
+  }
 
   // Persist window geometry across launches. Debounced so a drag/resize
   // gesture doesn't write the file on every pixel of motion.
@@ -1083,10 +1101,12 @@ app.whenReady().then(async () => {
     try {
       autoUpdater.autoDownload = true
       autoUpdater.autoInstallOnAppQuit = true
+      // Loki serves its own releases (src/lib/desktop-releases): GitHub hid
+      // the bitbaum organisation from anyone not signed in, and every update
+      // check answered 404 (8 Dec 2026).
       autoUpdater.setFeedURL({
-        provider: 'github',
-        owner: 'bitbaum',
-        repo: 'loki-releases',
+        provider: 'generic',
+        url: 'https://loki.orangecat.ch/download/desktop',
       })
       autoUpdater.on('error', (err) => {
         console.warn('[desktop] auto-update error:', err?.message ?? err)
@@ -1127,7 +1147,7 @@ app.whenReady().then(async () => {
       })
       // Fire-and-forget — failures end up on the 'error' listener above.
       void autoUpdater.checkForUpdatesAndNotify()
-      console.log('[desktop] auto-update check kicked off (loki-releases)')
+      console.log('[desktop] auto-update check kicked off (loki.orangecat.ch/download/desktop)')
     } catch (e) {
       console.warn('[desktop] auto-update setup failed:', (e as Error).message)
     }
@@ -1143,13 +1163,12 @@ app.whenReady().then(async () => {
   })
 })
 
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
+// Closing the window does not quit: Loki Desktop runs your sessions and the
+// commands sent to this computer, so it stays in the tray (macOS: the dock)
+// until you choose Quit there. Quitting on close made the login service start
+// it again five seconds later (G, 8 Dec 2026).
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit()
-  }
+  /* stay running in the tray */
 })
 
 // Ensure the embedded watcher is stopped when the app exits (prevents
