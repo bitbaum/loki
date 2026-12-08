@@ -37,7 +37,12 @@ import {
 } from "@/lib/constants/time";
 import { createCallTimeout } from "@/lib/agent/call-timeout";
 import { classifyGroqLimit, groqRetryAfterSeconds, humanizeWait } from "@/lib/agent/groq-error";
-import { chainFrom, linkPromptCeilingTokens, type ChatLink } from "@/config/chat-models";
+import {
+  chainFrom,
+  linkOutputTokens,
+  linkPromptCeilingTokens,
+  type ChatLink,
+} from "@/config/chat-models";
 import { isOwnEndpointLink, keyForLink, type OwnModel } from "@/lib/own-model";
 import { guardedFetch } from "@/lib/models/endpoint-guard";
 import { recordAIHealthFailure, recordAIHealthSuccess } from "@/lib/ai/health";
@@ -417,7 +422,7 @@ async function callOneLinkWithin(
       // day's ration would drain for free on exactly the turns an operator
       // watches, which are the expensive ones.
       ...(input.sink ? { stream: true, stream_options: { include_usage: true } } : {}),
-      max_tokens: input.maxTokens ?? 1400,
+      max_tokens: input.maxTokens ?? linkOutputTokens(link),
       ...(sampling ? { temperature: input.temperature ?? 0.2 } : {}),
     }),
     signal: timeout.signal,
