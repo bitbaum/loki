@@ -304,7 +304,7 @@ export const NAV = {
     id: "download",
     // "Download" alone did not say what gets downloaded (audit, 2026-11-12).
     label: "Desktop app",
-    description: "Get Fleet Runner for your machine",
+    description: "Get Loki Desktop for your machine",
     href: "/download",
     icon: Download,
     active: true,

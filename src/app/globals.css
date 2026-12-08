@@ -2628,7 +2628,7 @@
     @apply mt-0.5 line-clamp-2 text-sm text-text-tertiary;
   }
 
-  /* Desktop Fleet Runner download/install band. It follows the page theme:
+  /* Loki Desktop download/install band. It follows the page theme:
      it used to be hard-coded black with white text, so in Light the band stayed
      black and the accent button (black in Light) vanished into it (2026-11-12).
      Surface, text and border tokens only. JSX uses only the semantic names +
@@ -2749,7 +2749,7 @@
      in the previous flat-CTA-plus-prereqs layout: a web-vs-desktop compare
      band, a status-aware platform panel, a numbered post-install step grid,
      plain-language prereq cards with required/optional badges, and a
-     collapsed developer drawer. All live inside the same dark Fleet Runner
+     collapsed developer drawer. All live inside the same dark Loki Desktop
      band, so they use the same surface/text/border tokens. */
   .ui-public-download-compare {
     @apply mb-3 grid md:grid-cols-2 md:gap-x-8;
@@ -3001,7 +3001,7 @@
     @apply mb-12 flex flex-col gap-6;
   }
 
-  /* "You're on a phone" panel. Fleet Runner ships as .deb / .dmg / .exe, so
+  /* "You're on a phone" panel. Loki Desktop ships as .deb / .dmg / .exe, so
      every download CTA on this page is inert on the device most visitors
      arrive with. Rather than let them tap a 80 MB Debian package into a phone
      downloads folder, name the situation and give them the two things that do

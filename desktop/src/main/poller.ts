@@ -1,5 +1,5 @@
 /**
- * Fleet Runner main-process poller.
+ * Loki Desktop main-process poller.
  *
  * Long-polls the Loki control plane for commands queued by the web
  * (`pending_commands` rows from `executeInject`'s remote branch) and executes
@@ -1192,7 +1192,7 @@ async function openInstallerPty(agent: string): Promise<void> {
  * module can call it without re-implementing the UX shape.
  */
 export function formatTrayTooltip(s: PollerStatus): string {
-  const head = 'Fleet Runner'
+  const head = 'Loki Desktop'
   switch (s.state) {
     case 'idle':
       return `${head} · waiting for token (paste from Settings → Agent tokens)`

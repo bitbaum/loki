@@ -5,7 +5,7 @@ import type { PollerState, PollerStatus, FleetRunnerBridge } from "./types";
 
 /**
  * Renders a small connection chip in the app top bar — but only when the
- * React tree is loaded inside the Fleet Runner desktop shell. Inside a normal
+ * React tree is loaded inside the Loki Desktop shell. Inside a normal
  * browser tab `window.fleetRunner` is undefined and this component returns
  * null, so the same React build serves both surfaces.
  *
@@ -16,10 +16,10 @@ import type { PollerState, PollerStatus, FleetRunnerBridge } from "./types";
  */
 
 const STATE_LABEL: Record<PollerState, string> = {
-  idle: "Fleet Runner · idle",
-  connecting: "Fleet Runner · connecting…",
-  connected: "Fleet Runner · live",
-  error: "Fleet Runner · error",
+  idle: "Loki Desktop · idle",
+  connecting: "Loki Desktop · connecting…",
+  connected: "Loki Desktop · live",
+  error: "Loki Desktop · error",
 };
 
 const STATE_DOT: Record<PollerState, string> = {

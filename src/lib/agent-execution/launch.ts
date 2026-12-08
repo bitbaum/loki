@@ -36,7 +36,7 @@ export interface ProvisionAgentArgs {
   rows?: number;
   /**
    * Explicit workspace id. Defaults to `workspaceIdFor(userId, projectKey)`.
-   * The Fleet Runner passes its own (it has no server userId locally) so the
+   * The Loki Desktop passes its own (it has no server userId locally) so the
    * same helper provisions on both the server and the runner — same shell, same
    * launch command, only the id scheme differs.
    */

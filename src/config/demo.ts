@@ -116,10 +116,10 @@ export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialRea
   // hundred megabytes of the box and the open web. The demo account never gets one.
   ["/api/browser", "dispatch"],
   ["/api/agents", "dispatch"],
-  // Queues a form for Fleet Runner's browser window on the owner's machine.
+  // Queues a form for Loki Desktop's browser window on the owner's machine.
   ["/api/browser-task", "dispatch"],
   // The screen of the owner's own computer (lib/computer-screen): watched and
-  // pressed through Fleet Runner. A shared demo account never reaches a computer.
+  // pressed through Loki Desktop. A shared demo account never reaches a computer.
   ["/api/screen", "dispatch"],
   // Review discussion spends credit and findings can dispatch; the public ticket worker also checks in-handler.
   ["/api/reviews", "spend"],

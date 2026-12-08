@@ -1,6 +1,6 @@
 /**
  * The card under a Loki dispatch: one headline, one next step.
- * Case from the report (2026-10-05): queued for this computer, Fleet Runner
+ * Case from the report (2026-10-05): queued for this computer, Loki Desktop
  * offline — the card offered Control state / Cloud terminal / This computer.
  */
 import { isDispatchCardAction, presentDispatchCard, terminalHref } from "@/lib/dispatch-card";
@@ -33,7 +33,7 @@ const waitingLocal = { ...base, live: queued, warn: true, channel: "local" as co
 const reported = presentDispatchCard({ ...waitingLocal, cloud: "private" });
 check("names the runner it waits for", reported.headline === "Waiting for this computer");
 check(
-  "with a private cloud, the next step is connecting Fleet Runner",
+  "with a private cloud, the next step is connecting Loki Desktop",
   !isDispatchCardAction(reported.primary) && reported.primary?.href === "/download",
 );
 check(

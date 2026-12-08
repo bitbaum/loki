@@ -311,7 +311,7 @@ export type StatusTone = "negative" | "warning" | "positive" | "neutral";
 
 /**
  * Builder channels — which builder executes a command: the hosted box-runner
- * ("cloud") or the desktop Fleet Runner ("local"). SSOT for the union that was
+ * ("cloud") or Loki Desktop ("local"). SSOT for the union that was
  * previously hand-declared at every transport boundary (pending-command
  * payloads, bridge fast-lane events, peek fanout, route validators). Array
  * form so route schemas can `z.enum(BUILDER_CHANNELS)` directly.

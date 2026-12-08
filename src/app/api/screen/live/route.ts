@@ -2,7 +2,7 @@
  * GET /api/screen/live
  *
  * The computer's screen, live (lib/computer-screen). The first viewer makes
- * Fleet Runner start capturing (`screen_start`), the last one stops it.
+ * Loki Desktop start capturing (`screen_start`), the last one stops it.
  * Session auth only: the owner watching their own computer.
  */
 import { NextRequest } from "next/server";

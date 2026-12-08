@@ -226,7 +226,7 @@ pnpm run dev        # dev server (port 3000)
 pnpm run build      # production build
 pnpm run smoke      # curl every route on :3000, assert 2xx/3xx (needs dev server)
 pnpm run test:home  # home/ inline self-test suites (~14s)
-pnpm run check:desktop # typecheck + build desktop/ (Fleet Runner); part of verify, on every PR:
+pnpm run check:desktop # typecheck + build desktop/ (Loki Desktop); part of verify, on every PR:
                        # desktop/src/main bundles ../src and ../home, so a src/ change can break it
 pnpm run db:generate   # versioned migration from schema changes
 pnpm exec tsx scripts/seed.ts         # re-seed from knowledge.sqlite + contacts

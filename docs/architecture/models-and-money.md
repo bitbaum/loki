@@ -293,7 +293,7 @@ to as a library; Loki wants the feature and pays for it with
   link — same rule as before, `scripts/test/own-model.ts` pins it.
 
 What is honest about it: the laptop has to be on and the tunnel up, and Loki
-says so when it is not. A Fleet Runner that proxies to a laptop without a
+says so when it is not. A Loki Desktop that proxies to a laptop without a
 tunnel is the obvious next step; it is not built, and the page does not
 pretend it is.
 

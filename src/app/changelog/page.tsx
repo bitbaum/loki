@@ -182,7 +182,7 @@ export default async function ChangelogPage() {
             from the repository, through the same fleet record every site uses. The installer&apos;s
             own release notes are on{" "}
             <Link href="/releases" className="ui-public-link">
-              Fleet Runner releases
+              Loki Desktop releases
             </Link>
             ; what comes next is on the{" "}
             <Link href="/roadmap" className="ui-public-link">

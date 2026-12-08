@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Typecheck and build the Fleet Runner desktop app.
+# Typecheck and build the Loki Desktop app.
 #
 # WHY THIS EXISTS
 # ---------------

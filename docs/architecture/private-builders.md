@@ -32,7 +32,7 @@ A read-through on 2026-10-19 (four independent passes over the code) found:
    (`config/client-allowance.ts`) rationed the same leak instead of closing it.
 3. **A new account cannot build at all.** Every dispatch path defaults to the
    cloud channel and fails with `cloud-builder-private`; the kickoff screen then
-   tells them to install Fleet Runner and try again, which fails the same way
+   tells them to install Loki Desktop and try again, which fails the same way
    (`inject-core.ts` pins the channel before `decideQueuedExecution` can route
    to a connected local runner). "Hosted runner" is offered to everyone and
    queues work nothing claims (`hosted-runner.ts` serves the owner only).
@@ -105,7 +105,7 @@ key with a monthly cap in CHF — are step C, not this step.)
   folder deletes, session reads, CD registration) stays founder-only. Today one
   predicate grants both; `LOKI_CLOUD_BUILDER_USER_IDS` is retired.
 - **Routing honesty.** A project with no stored `builder_pref` on an account
-  without cloud routes to its connected Fleet Runner instead of asking for the
+  without cloud routes to its connected Loki Desktop instead of asking for the
   cloud and failing; kickoff writes `dirPath` under the tenant's own dev root,
   never the global `LOKI_BOX_DEV_ROOT`; "Hosted runner" is offered only to
   accounts the hosted runner serves.
@@ -266,7 +266,7 @@ Max, ChatGPT Plus and Grok subscriptions build only the owner's own work.
   words. Published through the publish-article procedure.
 - **Whitepaper:** the Architecture section's "the always-on cloud builder for
   accounts that have access to it" becomes "a private builder per account on
-  Loki's cloud, or Fleet Runner on your own machine"; the Free tier line
+  Loki's cloud, or Loki Desktop on your own machine"; the Free tier line
   already says "with your own agent sign-ins and keys" and stays. Updated when
   PR 5 ships, with the version bumped.
 

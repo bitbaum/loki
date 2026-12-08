@@ -215,7 +215,7 @@ export function validateCommand(raw: unknown): ValidationResult {
   if (!isFleetRunnerCommandType(type)) {
     return {
       ok: false,
-      error: `Fleet Runner does not handle command type '${type}'. Add it to command-validator.ts when you wire a new executor.`,
+      error: `Loki Desktop does not handle command type '${type}'. Add it to command-validator.ts when you wire a new executor.`,
     }
   }
 

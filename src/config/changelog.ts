@@ -1,5 +1,5 @@
 /**
- * Fleet Runner release history — SSOT for /releases page + footer version pill.
+ * Loki Desktop release history — SSOT for /releases page + footer version pill.
  *
  * Append a new entry to FLEET_RUNNER_RELEASES per release. The first entry
  * (newest) is treated as "current"; the rest render as a vertical timeline.
@@ -9,7 +9,7 @@
  *  - `date` is the GitHub release publishedAt (UTC, ISO 8601).
  *  - `highlights` is 1–6 short user-facing bullets, written as plain English
  *    sentences ending with a period. No commit-message slang ("refactor:",
- *    "fix:"); the audience here is "person who installed Fleet Runner and
+ *    "fix:"); the audience here is "person who installed Loki Desktop and
  *    wants to know what changed."
  *  - `breaking` is for genuine compat breaks (config rename, removed flag).
  *    Empty array when none.
@@ -28,6 +28,17 @@ export interface ReleaseEntry {
 
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
+  {
+    version: "0.8.76",
+    tag: "fleet-runner-v0.8.76",
+    date: "2026-12-08T01:00:00Z",
+    highlights: [
+      "The app is now called Loki Desktop in its tray menu, windows, notifications and About.",
+      "Your sign-in and settings stay where they are: nothing to redo after the update.",
+    ],
+    breaking: [],
+    notes: "",
+  },
   {
     version: "0.8.75",
     tag: "fleet-runner-v0.8.75",
@@ -177,8 +188,8 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.62",
     date: "2026-11-01T18:00:00Z",
     highlights: [
-      "On Linux, Fleet Runner now runs with the Chromium sandbox on wherever the system allows it. Earlier Linux builds always turned it off.",
-      "Where the system blocks the sandbox, Fleet Runner still starts, and now says so and explains how to turn the sandbox back on.",
+      "On Linux, Loki Desktop now runs with the Chromium sandbox on wherever the system allows it. Earlier Linux builds always turned it off.",
+      "Where the system blocks the sandbox, Loki Desktop still starts, and now says so and explains how to turn the sandbox back on.",
     ],
     breaking: [],
     notes: "",
@@ -188,7 +199,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.61",
     date: "2026-10-30T18:00:00Z",
     highlights: [
-      "Security update: Fleet Runner now runs on Electron 43.8.4, which fixes several published Electron advisories.",
+      "Security update: Loki Desktop now runs on Electron 43.8.4, which fixes several published Electron advisories.",
       "The main window now loads the Loki page with Electron's renderer sandbox on, so the page has no Node access.",
     ],
     breaking: [],
@@ -281,7 +292,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.52",
     date: "2026-10-21T17:30:00Z",
     highlights: [
-      "The Fleet Runner now measures which AI providers it can actually build with — installed, signed in or keyed, and a real one-line prompt answered — and reports it, so Settings → Agent shows each provider's status and the exact next step, and failover only picks agents that can run.",
+      "The Loki Desktop now measures which AI providers it can actually build with — installed, signed in or keyed, and a real one-line prompt answered — and reports it, so Settings → Agent shows each provider's status and the exact next step, and failover only picks agents that can run.",
     ],
     breaking: [],
     notes: "",
@@ -555,7 +566,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     ],
     breaking: [],
     notes:
-      "Prompt delivery and model generation are separate facts. Fleet Runner now checks the provider screen before it tells Loki that generation began.",
+      "Prompt delivery and model generation are separate facts. Loki Desktop now checks the provider screen before it tells Loki that generation began.",
   },
   {
     version: "0.8.27",
@@ -629,7 +640,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     ],
     breaking: [],
     notes:
-      "Server side ships in the same Loki deploy (the box runner restarts once idle). A desktop Fleet Runner on 0.8.20 keeps working; its runs simply show the pre-heartbeat phases until it updates.",
+      "Server side ships in the same Loki deploy (the box runner restarts once idle). A Loki Desktop on 0.8.20 keeps working; its runs simply show the pre-heartbeat phases until it updates.",
   },
   {
     version: "0.8.20",
@@ -648,13 +659,13 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.19",
     date: "2026-09-11T09:21:39Z",
     highlights: [
-      'Fleet Runner no longer tries to bring up a zellij session on boot, so the "Could not bring zellij up" notification is gone for good.',
-      "Every agent runs in a terminal Fleet Runner owns. A prompt for a project with no running agent is refused with a clear reason instead of being typed into a guessed terminal tab; the cloud starts the agent for you.",
+      'Loki Desktop no longer tries to bring up a zellij session on boot, so the "Could not bring zellij up" notification is gone for good.',
+      "Every agent runs in a terminal Loki Desktop owns. A prompt for a project with no running agent is refused with a clear reason instead of being typed into a guessed terminal tab; the cloud starts the agent for you.",
       "Agent installers run in an owned terminal too, so you can watch them from the web terminal.",
       "The Restoration section of Settings → Agent is gone with the cold-start it configured.",
     ],
     breaking: [
-      "LOKI_RUNNER_PTY is ignored: there is no zellij mode to force any more. Agents that were driven in your own zellij tabs are not seen by Fleet Runner; dispatch them once to move them into an owned terminal.",
+      "LOKI_RUNNER_PTY is ignored: there is no zellij mode to force any more. Agents that were driven in your own zellij tabs are not seen by Loki Desktop; dispatch them once to move them into an owned terminal.",
       "The focus_tab command is retired. Watch the agent in the web terminal instead.",
     ],
     notes:
@@ -700,7 +711,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.15",
     date: "2026-08-28T07:30:00Z",
     highlights: [
-      "Fleet Runner now points at the bitbaum organisation, where the studio's repositories live as of today.",
+      "Loki Desktop now points at the bitbaum organisation, where the studio's repositories live as of today.",
     ],
     breaking: [],
     notes:
@@ -711,7 +722,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.14",
     date: "2026-08-27T19:40:00Z",
     highlights: [
-      "Fleet Runner now points at the renamed GitHub account, so updates and release downloads resolve again.",
+      "Loki Desktop now points at the renamed GitHub account, so updates and release downloads resolve again.",
     ],
     breaking: [],
     notes:
@@ -729,7 +740,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     ],
     breaking: [],
     notes:
-      "Everything here was merged between 14 and 26 August and had been sitting on the server, unreachable by any machine, because a release was never cut. Fleet Runner ships only when a fleet-runner-v tag exists, that tag was minted by hand, and nothing checked that anyone had done it — so seven changed files reported no problem at all while going nowhere. CI now fails when desktop code changes without a version bump, and mints and publishes the tag itself once main is green. This release is the backlog that gap accumulated.",
+      "Everything here was merged between 14 and 26 August and had been sitting on the server, unreachable by any machine, because a release was never cut. Loki Desktop ships only when a fleet-runner-v tag exists, that tag was minted by hand, and nothing checked that anyone had done it — so seven changed files reported no problem at all while going nowhere. CI now fails when desktop code changes without a version bump, and mints and publishes the tag itself once main is green. This release is the backlog that gap accumulated.",
   },
   {
     version: "0.8.12",
@@ -808,7 +819,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.3",
     date: "2026-06-17T21:30:00Z",
     highlights: [
-      'Agents now run in a terminal Fleet Runner owns by default — no more dispatch/launch timeouts when your Zellij session isn\'t attached (the recurring "spawnSync /bin/sh ETIMEDOUT").',
+      'Agents now run in a terminal Loki Desktop owns by default — no more dispatch/launch timeouts when your Zellij session isn\'t attached (the recurring "spawnSync /bin/sh ETIMEDOUT").',
       "If an owned-terminal launch ever fails, it falls back to Zellij automatically, so launching can't dead-end.",
       "Watch any agent live from the web app in full color with scrollback.",
     ],
@@ -821,7 +832,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.2",
     date: "2026-06-17T20:45:00Z",
     highlights: [
-      "Fleet Runner can now run each agent in a terminal it owns directly, instead of driving your Zellij by name — which is what made dispatch into some projects time out when the session wasn't attached.",
+      "Loki Desktop can now run each agent in a terminal it owns directly, instead of driving your Zellij by name — which is what made dispatch into some projects time out when the session wasn't attached.",
       "Watch any owned-terminal agent live from the web app, in full color with scrollback (a true byte stream, not a once-a-second screenshot).",
       "Opt-in for now: set LOKI_RUNNER_PTY=true to switch a project's agents to owned terminals; everything else keeps using Zellij until you flip it.",
     ],
@@ -838,7 +849,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
       'Fuzzy tab matching: project keys now resolve to the tab names you actually use, so "revampit" finds your "revamp-it" tab (case + hyphens + spaces no longer matter).',
       'Detached-session launches now fail with a clear "zellij attach <session>" instruction instead of a cryptic spawn timeout; stale commands queued while the runner was offline are purged instead of failing noisily on reconnect.',
       'Self-healing bridge connection so the runner stops getting stuck "offline", and an honest offline state when a dispatch can\'t reach your machine.',
-      "Auto-update enabled: future Fleet Runner fixes download in place — no more manual reinstalls.",
+      "Auto-update enabled: future Loki Desktop fixes download in place — no more manual reinstalls.",
     ],
     breaking: [],
     notes:
@@ -856,7 +867,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     ],
     breaking: [],
     notes:
-      "Mostly a web UI + API release — deploys immediately on loki.orangecat.ch. Fleet Runner v0.8.0 picks up the improved remote switch_agent poller when you next update the desktop app; until then, cloud-queued switches still work on the existing runner.",
+      "Mostly a web UI + API release — deploys immediately on loki.orangecat.ch. Loki Desktop v0.8.0 picks up the improved remote switch_agent poller when you next update the desktop app; until then, cloud-queued switches still work on the existing runner.",
   },
   {
     version: "0.7.9",
@@ -893,14 +904,14 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     ],
     breaking: [],
     notes:
-      "Fixes the UI drift where Fleet Runner showed open workspaces but each project still said 'No live observation'. The pusher now sends the same rich runtime snapshot the server route already knew how to store.",
+      "Fixes the UI drift where Loki Desktop showed open workspaces but each project still said 'No live observation'. The pusher now sends the same rich runtime snapshot the server route already knew how to store.",
   },
   {
     version: "0.7.6",
     tag: "fleet-runner-v0.7.6",
     date: "2026-06-08T00:00:00Z",
     highlights: [
-      "Fleet Runner now drains the full remote-control command set from the hosted web app: launch agent, focus tab, close tab, switch agent, install CLI, auto-continue, and prompt injection.",
+      "Loki Desktop now drains the full remote-control command set from the hosted web app: launch agent, focus tab, close tab, switch agent, install CLI, auto-continue, and prompt injection.",
       "Local project import now writes and repairs the canonical `dirPath`, so imported repositories actually appear in /control and can launch agents.",
       "The desktop command boundary has regression coverage for every supported queued command type.",
     ],
@@ -931,14 +942,14 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.7.4",
     date: "2026-06-07T14:35:53Z",
     highlights: [
-      "Removed the bundled local renderer entirely — Fleet Runner is now a clean Electron wrapper around the cloud /control UI.",
+      "Removed the bundled local renderer entirely — Loki Desktop is now a clean Electron wrapper around the cloud /control UI.",
       "Fixes the v0.7.0 boot disaster where users saw a half-working stub with 'YOUR MACHINES. YOUR AGENTS.' and zero projects.",
       "Smaller binary, no dependency on `agent-projects.conf` local file, no parallel-UI drift risk.",
       "Splash → web shell transition is the only boot path; clean offline page if cloud is unreachable.",
     ],
     breaking: [],
     notes:
-      "Architectural cleanup. The bundled renderer was an aspirational 'local-first' surface that never reached parity with /control. Deleting it (2,135 lines) puts Fleet Runner in the same category as Slack / Linear / Notion desktop: web UI + native integrations (tray, deep-link auth, IPC for Peek + auto-mint + local-dev-scan, auto-update).",
+      "Architectural cleanup. The bundled renderer was an aspirational 'local-first' surface that never reached parity with /control. Deleting it (2,135 lines) puts Loki Desktop in the same category as Slack / Linear / Notion desktop: web UI + native integrations (tray, deep-link auth, IPC for Peek + auto-mint + local-dev-scan, auto-update).",
   },
   {
     version: "0.7.3",
@@ -946,7 +957,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     date: "2026-06-07T12:35:45Z",
     highlights: [
       "Clear stale auth tokens automatically when the server rejects them (401/403).",
-      "Renamed window title from 'Cockpit Fleet Runner' (legacy pre-rename) to 'Fleet Runner'.",
+      "Renamed window title from 'Cockpit Loki Desktop' (legacy pre-rename) to 'Loki Desktop'.",
       "Pusher and poller now signal token-invalid back to the auto-mint flow, so a dead token recovers without user intervention.",
     ],
     breaking: [],
@@ -971,7 +982,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     date: "2026-06-06T12:51:05Z",
     highlights: [
       "Reverted the v0.7.0 'bundled-renderer-as-primary' boot flip.",
-      "Fleet Runner opens loki.orangecat.ch inside Electron again — the same UI you know from the browser.",
+      "Loki Desktop opens loki.orangecat.ch inside Electron again — the same UI you know from the browser.",
       "Updated download CTA on the marketing site to point at the latest release dynamically.",
     ],
     breaking: [],
@@ -1013,7 +1024,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.5.1",
     date: "2026-06-04T06:41:38Z",
     highlights: [
-      "Offline fallback: when the cloud is unreachable, Fleet Runner falls back to a branded offline page with retry.",
+      "Offline fallback: when the cloud is unreachable, Loki Desktop falls back to a branded offline page with retry.",
       "Local agent operations keep working when the cloud is down (poller, pusher, watcher all decoupled).",
     ],
     breaking: [],
@@ -1024,7 +1035,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.5.0",
     date: "2026-06-04T06:31:33Z",
     highlights: [
-      "Local-first contract: Fleet Runner is functional even when the cloud is unreachable.",
+      "Local-first contract: Loki Desktop is functional even when the cloud is unreachable.",
       "Bundled Zellij binary in resources/ — first-launch works without a separate Zellij install.",
       "Native application menu (File / Edit / View / Window / Help) instead of webview-style chrome.",
     ],

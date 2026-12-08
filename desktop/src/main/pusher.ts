@@ -1,11 +1,11 @@
 /**
- * Fleet Runner runtime-state pusher.
+ * Loki Desktop runtime-state pusher.
  *
  * The cloud control plane shows "Local daemon offline" until somebody POSTs
  * to /api/control/runtime-state with this user's bearer token. v0.4.0 — v0.4.3
  * shipped the poller (cloud → local commands) but not the pusher (local →
  * cloud heartbeat), so the web UI rendered the daemon as offline even when
- * Fleet Runner was running and the poller was happily long-polling. Dispatch
+ * Loki Desktop was running and the poller was happily long-polling. Dispatch
  * still worked, but the user couldn't tell the daemon was alive.
  *
  * This pusher fixes that. Every PUSH_INTERVAL_MS it sends:

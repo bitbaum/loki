@@ -1,5 +1,5 @@
 /**
- * Is the machine actually running the Fleet Runner we published?
+ * Is the machine actually running the Loki Desktop we published?
  *
  * WHY THIS EXISTS
  * ---------------

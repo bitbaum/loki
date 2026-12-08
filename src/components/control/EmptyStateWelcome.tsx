@@ -59,7 +59,7 @@ export function EmptyStateWelcome({
   onAddManual: () => void;
   onBootstrap?: () => void;
 }) {
-  // Users already inside Fleet Runner shouldn't see "Install Fleet Runner" —
+  // Users already inside Loki Desktop shouldn't see "Install Loki Desktop" —
   // they have it. SSOT detection lives in useInsideFleetRunner.
   const insideFleetRunner = useInsideFleetRunner();
 
@@ -118,7 +118,7 @@ export function EmptyStateWelcome({
             href="/download"
             className="inline-flex min-h-11 items-center text-text-secondary hover:text-text-primary"
           >
-            Get Fleet Runner
+            Get Loki Desktop
           </Link>
         )}
       </div>

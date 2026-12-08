@@ -15,7 +15,7 @@
  *     work-phase.ts, which opens by saying DB status cannot answer this.
  *
  *  2. Leak nothing while doing it. FeedbackWorkView is written for the person
- *     who owns the machine: `detail` carries builder asks ("Open Fleet Runner
+ *     who owns the machine: `detail` carries builder asks ("Open Loki Desktop
  *     on This computer"), `diagnostic` carries the agent's raw error,
  *     `stepSummary` narrates run hops, and `runId` / `commandId` are internal
  *     handles. Every one of those is operator-only. This module therefore

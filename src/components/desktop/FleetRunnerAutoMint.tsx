@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import type { FleetRunnerBridge } from "./types";
 
 /**
- * When the Loki web app is rendered inside the Fleet Runner desktop
+ * When the Loki web app is rendered inside the Loki Desktop
  * shell (web-shell mode), the user shouldn't have to copy/paste an agent
  * token from Settings — the app already knows who they are (NextAuth cookie
  * is the same), and the local runtime already has IPC for storing a token.
@@ -16,7 +16,7 @@ import type { FleetRunnerBridge } from "./types";
  *      with the request because we're on the same origin as the API).
  *   4. Persist the returned ck_… string via `fleetRunner.saveToken`,
  *      which auto-restarts the main-process poller and the next web
- *      dispatch lands in a terminal Fleet Runner owns with no further setup.
+ *      dispatch lands in a terminal Loki Desktop owns with no further setup.
  *
  * Failures degrade gracefully — the user can still mint a token by hand
  * from Settings → Agent tokens, which is the path used when the app is
@@ -40,7 +40,7 @@ export function FleetRunnerAutoMint() {
 
       // Within a single tab/window, run at most once per session — the auto-
       // mint endpoint is cheap, but a hot-reload loop or fast nav storm
-      // shouldn't spawn duplicate "Fleet Runner (auto)" tokens.
+      // shouldn't spawn duplicate "Loki Desktop (auto)" tokens.
       try {
         if (window.sessionStorage.getItem(SESSION_FLAG) === "1") return;
         window.sessionStorage.setItem(SESSION_FLAG, "1");
@@ -62,7 +62,7 @@ export function FleetRunnerAutoMint() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ label: "Fleet Runner (auto)" }),
+          body: JSON.stringify({ label: "Loki Desktop (auto)" }),
         });
         if (!res.ok) {
           // 401 → user is not yet signed in (mount fired during the sign-in

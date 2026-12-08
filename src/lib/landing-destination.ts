@@ -2,7 +2,7 @@ import { ROUTES, SITE_PREVIEW_PARAM } from "@/config/auth";
 
 /** Inputs the landing page has already resolved before it decides what to render. */
 export type LandingContext = {
-  /** Request came from the Fleet Runner desktop shell (UA marker). */
+  /** Request came from the Loki Desktop shell (UA marker). */
   insideRunner: boolean;
   /** Session exists AND onboarding is finished. */
   signedIn: boolean;
@@ -15,7 +15,7 @@ export type LandingContext = {
  *
  * Someone signed in goes to the app. The marketing hero is a pitch written
  * for a stranger: it suggests nothing to do and costs a tap ("Open Loki")
- * before anything can be said. That was first fixed for Fleet Runner only,
+ * before anything can be said. That was first fixed for Loki Desktop only,
  * which loads APP_URL with no path at OS startup; a browser kept the pitch.
  * On 2026-11-11 the owner opened loki.orangecat.ch on his phone, signed in,
  * and got the marketing page and its marketing menu.

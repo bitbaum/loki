@@ -252,7 +252,7 @@ function NewFromScratchForm() {
               <div className="ui-card-shell p-3 text-xs text-text-muted">
                 The one thing Loki can&apos;t do for you: run code on your machine.{" "}
                 <Link href="/download" className="text-accent-text underline">
-                  Connect Fleet Runner
+                  Connect Loki Desktop
                 </Link>{" "}
                 on the machine you&apos;ll build from — it fetches the code and runs this task
                 automatically. No runner yet? The task queues until one connects.

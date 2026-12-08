@@ -21,14 +21,14 @@ export const ROUTES = {
   // the app — say it, and the rest of the app is one tap away. It was
   // /today, a page to read before a person could say anything.
   APP_HOME: "/loki",
-  // Where the Fleet Runner desktop shell lands a signed-in operator. The
+  // Where the Loki Desktop shell lands a signed-in operator. The
   // runner opens at OS startup and points at APP_URL (no path), so without
   // this it drops the owner on the marketing hero every morning — a pitch
   // page, not a place to say something. The same screen as everyone's.
   RUNNER_HOME: "/loki",
 } as const;
 
-/** Query flag that lets a Fleet Runner operator open the public marketing
+/** Query flag that lets a Loki Desktop operator open the public marketing
  *  homepage on purpose (reviewing their own hero) instead of being bounced to
  *  RUNNER_HOME. Without it the landing page is unreachable inside the app. */
 export const SITE_PREVIEW_PARAM = "site";
@@ -149,7 +149,7 @@ export const PUBLIC_NAV: PublicNavEntry[] = [
           {
             label: "Download",
             href: "/download",
-            description: "Fleet Runner, the free desktop app",
+            description: "Loki Desktop, the free desktop app",
           },
         ],
       },

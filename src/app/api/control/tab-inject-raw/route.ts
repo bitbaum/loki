@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
 
   // Otherwise fan out to the runner via the bridge fast lane. Routed by userId,
   // so a user can only drive their own tabs. Optional channel targets cloud
-  // box-runner vs desktop Fleet Runner when both are online.
+  // box-runner vs Loki Desktop when both are online.
   const ch = body.channel;
   if (ch === "cloud") {
     const access = await getExecutionAccess(userId);

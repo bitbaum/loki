@@ -313,7 +313,7 @@ function openingTracker(setOpened: (s: OpenState) => void, markFramed: () => voi
  * The ONE xterm view, parameterized by its transport (terminal-transport.ts).
  * Renders a workspace's / agent's byte stream, optionally captures keystrokes,
  * and keeps the PTY sized to the viewport. The substrate (server-owned PTY vs
- * Fleet Runner machine PTY) is entirely in the `transport` — this component is
+ * Loki Desktop machine PTY) is entirely in the `transport` — this component is
  * substrate-agnostic.
  *
  * Two layouts:

@@ -1,4 +1,4 @@
-# Fleet Runner Desktop (for Loki)
+# Loki Desktop
 
 This is the native desktop application — the **local runtime** for Loki
 on the user's own machine (the "local fleet runner"). It is optional: cloud is
@@ -19,7 +19,7 @@ and `docs/development/cloud-local-workflows.md`. `docs/desktop-app.md` and
   React tree the browser serves, plus native bits (tray, OS notifications on
   agent idle, persistent NextAuth cookies). One UI, two surfaces.
 - Native IPC remains available via the preload-injected `window.fleetRunner`
-  bridge — the web app detects Fleet Runner via the `FleetRunner/<version>` UA
+  bridge — the web app detects Loki Desktop via the `FleetRunner/<version>` UA
   suffix and calls into the local runtime where it makes sense.
 - **Owns every agent PTY.** A dispatch claimed from `pending_commands` spawns
   the agent CLI in a node-pty PTY inside the runner's own process tree
@@ -96,7 +96,7 @@ npm run dist:linux    # AppImage + deb
 
 ## Cutting a release
 
-`.github/workflows/desktop-release.yml` builds Fleet Runner for macOS, Windows,
+`.github/workflows/desktop-release.yml` builds Loki Desktop for macOS, Windows,
 and Linux from one tag push and uploads the signed installers to a GitHub
 Release. To cut a release:
 

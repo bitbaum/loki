@@ -18,10 +18,10 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 
 {
   // A builder that never sends the conversation is shown as the terminal —
-  // not as a screen explaining Fleet Runner versions.
+  // not as a screen explaining Loki Desktop versions.
   const chat = read("src/components/terminal/ClaudeChatView.tsx");
   const surface = read("src/components/terminal/TerminalSurface.tsx");
-  ok(!/Fleet Runner 0\.8\.38/.test(chat), "no runner-version dead end in the conversation view");
+  ok(!/Loki Desktop 0\.8\.38/.test(chat), "no runner-version dead end in the conversation view");
   ok(chat.includes("onUnavailable"), "the conversation view reports when it cannot load");
   ok(surface.includes("onUnavailable={"), "the terminal surface falls back to the terminal");
   ok(!/attach=\{false\}/.test(chat), "the conversation view can attach a screenshot");
@@ -40,7 +40,7 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
     actions.includes('onSwitch("machine")') && actions.includes('onSwitch("cloud")'),
     "…in both directions: to this computer, and to the cloud builder",
   );
-  ok(actions.includes('href="/download"'), "offline/gated empty state links Fleet Runner");
+  ok(actions.includes('href="/download"'), "offline/gated empty state links Loki Desktop");
   ok(
     actions.includes("downloadIsTheWayForward(way)"),
     "…only when the download is the way forward for this account",

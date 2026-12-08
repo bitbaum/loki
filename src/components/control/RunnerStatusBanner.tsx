@@ -24,9 +24,9 @@ type Props = {
   runtimeAvailable?: boolean;
   /** When true, the user already has at least one project. Drop the
    *  "Start a new project" pitch from the never-seen variant — they
-   *  already have one; they need Fleet Runner. */
+   *  already have one; they need Loki Desktop. */
   hasProjects?: boolean;
-  /** Caller refreshes its data view after the Fleet Runner connection changes. */
+  /** Caller refreshes its data view after the Loki Desktop connection changes. */
   onRefresh?: () => void;
   /**
    * The cloud builder as this account sees it. An account that has it never
@@ -46,7 +46,7 @@ export function RunnerStatusBanner({
   cloud = "unknown",
 }: Props) {
   const [dismissed, setDismissed] = useState(false);
-  // Detect Fleet Runner so we can short-circuit the "Install Fleet Runner"
+  // Detect Loki Desktop so we can short-circuit the "Install Loki Desktop"
   // CTA and replace it with a one-click "Pair this app" button when the
   // user is already running inside the desktop shell. (SSOT hook.)
   const insideFleetRunner = useInsideFleetRunner();
@@ -54,20 +54,20 @@ export function RunnerStatusBanner({
   const [pairError, setPairError] = useState<string | null>(null);
   const [pairedTokenLabel, setPairedTokenLabel] = useState<string | null>(null);
 
-  /** Mint a fresh agent token + hand it to the in-app Fleet Runner over IPC.
+  /** Mint a fresh agent token + hand it to the in-app Loki Desktop over IPC.
    *  One click instead of: open /settings, fill label, click "Open in Fleet
    *  Runner" deep-link. Only meaningful when running inside the desktop app. */
   async function pairInAppFleetRunner() {
     const save = window.fleetRunner?.saveToken;
     if (!save) {
-      setPairError("This Fleet Runner build is missing the saveToken IPC — please update.");
+      setPairError("This Loki Desktop build is missing the saveToken IPC — please update.");
       return;
     }
     setPairing(true);
     setPairError(null);
     try {
       const res = await postJson("/api/agent-tokens", {
-        label: `Fleet Runner · ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`,
+        label: `Loki Desktop · ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`,
       });
       const body = (await res.json()) as {
         ok?: boolean;
@@ -81,10 +81,10 @@ export function RunnerStatusBanner({
       }
       const saveRes = await save(body.token);
       if (!saveRes?.ok) {
-        setPairError(saveRes?.error ?? "Token minted but Fleet Runner refused to save it");
+        setPairError(saveRes?.error ?? "Token minted but Loki Desktop refused to save it");
         return;
       }
-      setPairedTokenLabel(body.label ?? "Fleet Runner token");
+      setPairedTokenLabel(body.label ?? "Loki Desktop token");
       // Trigger a /api/onboarding re-probe so the banner can hide on next render.
       onRefresh?.();
     } catch (e) {
@@ -222,7 +222,7 @@ export function RunnerStatusBanner({
                 same offer twice on one screen. Setup is the one thing this
                 banner is for. */}
             <div className="flex flex-col gap-2">
-              {/* Path B branches on whether we're already inside Fleet Runner.
+              {/* Path B branches on whether we're already inside Loki Desktop.
                   When yes: replace the "download" CTA with a one-click pair
                   button (the user already has the app, they just need the
                   runner's auth glue to land). When no: keep the download
@@ -316,13 +316,13 @@ export function RunnerStatusBanner({
           </>
         )}
 
-        {/* One-click agent CLI install. Suppressed when Fleet Runner is
+        {/* One-click agent CLI install. Suppressed when Loki Desktop is
             offline on a cloud install: the buttons POST to
             /api/agent/install-cli, which queues an installer command for
-            Fleet Runner to pick up — with it down the buttons silently no-op,
+            Loki Desktop to pick up — with it down the buttons silently no-op,
             contradicting the banner just above. Kept in the never-seen
             (setup) flow and when running locally. Also suppressed inside
-            Fleet Runner — MissingCLIsBanner handles that case and only shows
+            Loki Desktop — MissingCLIsBanner handles that case and only shows
             the CLIs ACTUALLY missing (v0.6.0 getInstalledCLIs IPC). */}
         {/* Only where a builder can act on them now. Before any builder has
             connected they queued a command nothing would pick up — five
@@ -337,7 +337,7 @@ export function RunnerStatusBanner({
                 <button
                   key={a}
                   onClick={() => {
-                    // Best effort — Fleet Runner opens the tab if connected.
+                    // Best effort — Loki Desktop opens the tab if connected.
                     postJson("/api/agent/install-cli", { agent: a }).catch(() => {});
                   }}
                   className="ui-btn-secondary ui-btn-xs"
@@ -347,7 +347,7 @@ export function RunnerStatusBanner({
               ))}
             </div>
             <p className="text-micro text-text-muted mt-1">
-              When Fleet Runner is running, these buttons open a dedicated “Install X” tab with the
+              When Loki Desktop is running, these buttons open a dedicated “Install X” tab with the
               installer already pasted.
             </p>
           </div>

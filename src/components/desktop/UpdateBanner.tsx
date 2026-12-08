@@ -22,7 +22,7 @@ import type { UpdateState } from "./types";
  *   - .deb (the broken case) → exact `sudo dpkg -i <path>` with Copy button
  *   - unknown                → link to /releases with manual download
  *
- * Renders nothing outside Fleet Runner (no window.fleetRunner) or when
+ * Renders nothing outside Loki Desktop (no window.fleetRunner) or when
  * no update is pending. Dismissable per-session via sessionStorage so the
  * user can hide it and the banner only re-appears on the next version.
  */
@@ -103,7 +103,7 @@ export function UpdateBanner() {
     <div className="ui-update-banner" role="status" aria-live="polite">
       <ArrowUpCircle className="ui-update-banner-icon h-4 w-4 shrink-0" aria-hidden="true" />
       <div className="ui-update-banner-text min-w-0 flex-1">
-        <span className="font-medium">Fleet Runner v{state.newVersion} ready.</span>{" "}
+        <span className="font-medium">Loki Desktop v{state.newVersion} ready.</span>{" "}
         {isDebInstall && debCommand ? (
           <span className="text-text-secondary">
             Auto-install isn&apos;t available for .deb (Linux sudo policy). Run this in any
@@ -112,7 +112,7 @@ export function UpdateBanner() {
         ) : state.installFormat === "appimage" ||
           state.installFormat === "dmg" ||
           state.installFormat === "exe" ? (
-          <span className="text-text-secondary">Restart Fleet Runner to apply.</span>
+          <span className="text-text-secondary">Restart Loki Desktop to apply.</span>
         ) : (
           <span className="text-text-secondary">
             Visit{" "}

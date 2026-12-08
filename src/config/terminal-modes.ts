@@ -39,7 +39,7 @@ export const TERMINAL_SOURCES: TerminalModeOption<TerminalSource>[] = [
   {
     id: "machine",
     label: "Your computer",
-    hint: "The computer where Fleet Runner is open.",
+    hint: "The computer where Loki Desktop is open.",
   },
   {
     id: "shell",

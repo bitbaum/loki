@@ -7,7 +7,7 @@ import { NAV } from "@/config/navigation";
  *
  * Users see one concept: the **runner** (cloud + optional this computer).
  * "Builder" is a person: the role on a project and an approved builder.
- * Internal code, Settings, and /download may still say "Fleet Runner".
+ * Internal code, Settings, and /download may still say "Loki Desktop".
  */
 /**
  * The two places agents work, named for someone who has never seen Loki.
@@ -59,7 +59,7 @@ export const EXECUTOR_COPY = {
     versionPrefix: "runner",
   },
 
-  /** This computer = laptop/desktop Fleet Runner (optional local path) */
+  /** This computer = laptop/Loki Desktop (optional local path) */
   thisComputer: "This computer",
 
   /** Cloud = hosted builder channel (private beta until per-tenant sandboxes ship) */
@@ -272,12 +272,12 @@ export const EXECUTOR_COPY = {
     // black pane labelled "live".
     cloudStalledHint: "This session stopped sending updates. Check Home, or open another session.",
     thisComputerStalledHint:
-      "Your connected computer stopped sending session updates. Check that Fleet Runner is open there.",
+      "Your connected computer stopped sending session updates. Check that Loki Desktop is open there.",
     thisComputerHelp: "Choose a session on your connected computer to follow or steer the agent.",
     thisComputerEmpty: "Nothing is open on your computer.",
     thisComputerEmptyHint:
-      "Start a session on your computer when Fleet Runner is connected. Choose its location with Runs on.",
-    thisComputerOfflineHint: "Open Fleet Runner on your computer to see its sessions here.",
+      "Start a session on your computer when Loki Desktop is connected. Choose its location with Runs on.",
+    thisComputerOfflineHint: "Open Loki Desktop on your computer to see its sessions here.",
     // "Here" is the device reading the page; "this computer" is the account's
     // one desktop runner. From any other device the first line is a trap, so
     // an account with the cloud builder gets the way that works from anywhere.

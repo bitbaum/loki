@@ -1,7 +1,7 @@
 /**
  * POST /api/control/peek-frame
  *
- * The Fleet Runner posts one changed frame for a tab it is
+ * The Loki Desktop posts one changed frame for a tab it is
  * streaming (it only streams while a viewer is watching — see peek-stream).
  * We fan the frame to that (user, tab)'s SSE viewers via the in-process bus.
  *

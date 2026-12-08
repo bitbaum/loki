@@ -2,7 +2,7 @@
  * The computer screen's fan-out (lib/computer-screen has the why): frames
  * from the runner to every viewer, the last frame for a viewer who just
  * joined, and a viewer count so the runner captures only while watched.
- * One screen per account: "your computer" is the one Fleet Runner connected.
+ * One screen per account: "your computer" is the one Loki Desktop connected.
  */
 import { APP_SLUG } from "@/config/brand";
 import { sseBus } from "@/lib/sse-bus";

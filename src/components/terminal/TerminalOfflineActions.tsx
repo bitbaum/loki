@@ -13,7 +13,7 @@ import {
 /**
  * The way forward from an empty terminal whose builder is gated or offline.
  * The hint above it names what to do ("use this computer", "use the cloud
- * builder", "connect Fleet Runner"), so the doing is a button on the same
+ * builder", "connect Loki Desktop"), so the doing is a button on the same
  * screen, not a sentence to act on somewhere else.
  *
  * Which button leads depends on the account, not the device. "Get Fleet
@@ -54,7 +54,7 @@ export function TerminalOfflineActions({
       )}
       {downloadIsTheWayForward(way) && (
         <Link href="/download" className="ui-btn-ghost ui-btn-sm">
-          Get Fleet Runner
+          Get Loki Desktop
         </Link>
       )}
     </div>

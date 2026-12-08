@@ -16,15 +16,15 @@ const VERSION = CURRENT_RELEASE.version;
  * Version stamp shown under the sidebar logo. Clicking it opens the changelog
  * (/releases).
  *
- * Why it's runtime-aware: the desktop app (Fleet Runner) just wraps the web UI
+ * Why it's runtime-aware: the desktop app (Loki Desktop) just wraps the web UI
  * and tags its User-Agent with `FleetRunner/<ver>`. So:
  *   - In the browser → "build <sha>" (this web deployment).
- *   - In Fleet Runner → "Fleet Runner <ver> · <sha>" — the desktop app version
+ *   - In Loki Desktop → "Loki Desktop <ver> · <sha>" — the desktop app version
  *     AND the web build it's currently showing.
  * That makes the web-vs-desktop difference explicit: when the desktop loads a
  * deployed build that lags your local server, the two SHAs simply differ.
  */
-/** Read the Fleet Runner version from the User-Agent — client-only, with a
+/** Read the Loki Desktop version from the User-Agent — client-only, with a
  *  null server snapshot so SSR/hydration match (no setState-in-effect). */
 const noopSubscribe = () => () => {};
 function clientDesktopVersion(): string | null {
@@ -35,9 +35,9 @@ function clientDesktopVersion(): string | null {
 export function BrandVersion() {
   const desktopVersion = useSyncExternalStore(noopSubscribe, clientDesktopVersion, () => null);
 
-  const label = desktopVersion ? `Fleet Runner v${desktopVersion}` : `v${VERSION}`;
+  const label = desktopVersion ? `Loki Desktop v${desktopVersion}` : `v${VERSION}`;
   const tooltip = desktopVersion
-    ? `Fleet Runner v${desktopVersion} (desktop) · web v${VERSION} · build ${SHA} — view changelog`
+    ? `Loki Desktop v${desktopVersion} (desktop) · web v${VERSION} · build ${SHA} — view changelog`
     : `${APP_NAME} v${VERSION} · build ${SHA} — view changelog`;
 
   return (

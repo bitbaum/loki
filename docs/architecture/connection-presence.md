@@ -11,7 +11,7 @@ last_modified_summary: Document channel mismatch — box-runner must register br
 
 ## Why
 
-The web UI's "Fleet Runner online/offline" used to be inferred from the freshness
+The web UI's "Loki Desktop online/offline" used to be inferred from the freshness
 of a periodic `POST /api/control/runtime-state` heartbeat (every
 `RUNNER_HEARTBEAT_MS` = 5 min; offline if older than ~8 min). Consequences:
 

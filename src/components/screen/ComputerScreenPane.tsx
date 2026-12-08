@@ -127,7 +127,7 @@ export function ComputerScreenPane() {
               {off
                 ? off.line
                 : waitedOut
-                  ? "Check that the computer is on and Loki is running there. Watching the screen needs Fleet Runner 0.8.75 or newer: update it from the download page."
+                  ? "Check that the computer is on and Loki is running there. Watching the screen needs Loki Desktop 0.8.75 or newer: update it from the download page."
                   : null}
             </p>
             {waitedOut && !off && (

@@ -6,7 +6,7 @@
 `docs/handoffs/2026-11-13-cat-bot-parity.md`.
 
 > **2026-12-08:** the Browser view now has a second screen beside this one:
-> **Your computer**, the whole screen of the computer Fleet Runner runs on,
+> **Your computer**, the whole screen of the computer Loki Desktop runs on,
 > watched and taken over the same way (`lib/computer-screen.ts`). The plan
 > for a whole desktop in the cloud is `cloud-desktop.md`.
 
