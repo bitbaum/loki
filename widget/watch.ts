@@ -19,7 +19,10 @@ import {
   freshTrail,
   isFailedRequest,
   isGatewayBlip,
-  gatewayBlipFiles,
+  gatewayBlip,
+  gatewayOutageFiles,
+  GATEWAY_GRACE_MS,
+  type GatewayOutage,
   isNoticeableRequest,
   nextTapStreak,
   explainChecks,
@@ -268,7 +271,20 @@ export function installWatch(opts: {
     fail({ kind: "error", text: reason });
   });
 
-  let lastGatewayAt = -Infinity;
+  // The proxy's 502/504s on GETs since the app last answered (see
+  // GATEWAY_GRACE_MS): any answer ends it; still none after the grace files.
+  let outage: GatewayOutage = null;
+  let outageTimer: ReturnType<typeof setTimeout> | null = null;
+  const endOutage = () => {
+    outage = null;
+    if (outageTimer) clearTimeout(outageTimer);
+    outageTimer = null;
+  };
+  const fileOutage = () => {
+    const text = outage?.text;
+    endOutage();
+    if (text) fail({ kind: "request", text });
+  };
   const onRequest = (method: string, url: string, status: number | null, ms: number) => {
     const href = new URL(url, location.href).href;
     if (opts.isOwnRequest(href)) {
@@ -279,12 +295,20 @@ export function installWatch(opts: {
     streak = null;
     const text = describeRequest(method, url, status);
     if (isGatewayBlip(method, status)) {
-      // Once is a restart: kept in the trail, filed only if it comes back.
-      const next = gatewayBlipFiles(lastGatewayAt, Date.now());
-      lastGatewayAt = next.lastAt;
-      if (next.files) fail({ kind: "request", text });
-      else add("request", text);
-    } else if (isFailedRequest(status)) fail({ kind: "request", text });
+      // A restart answers 502 until the app is back: kept in the trail, and
+      // filed only if the app still has not answered after the grace.
+      const now = Date.now();
+      const current = gatewayBlip(outage, now, text);
+      outage = current;
+      add("request", text);
+      if (gatewayOutageFiles(current, now)) fileOutage();
+      else if (!outageTimer)
+        outageTimer = setTimeout(fileOutage, Math.max(0, current.since + GATEWAY_GRACE_MS - now));
+      return;
+    }
+    // Any answer from the app itself means it is up again.
+    if (status !== null && status !== 502 && status !== 504) endOutage();
+    if (isFailedRequest(status)) fail({ kind: "request", text });
     else if (isNoticeableRequest(status, ms)) {
       const slow = ms >= SLOW_REQUEST_MS;
       // The duration is only news when it was slow; "404 in 0.0s" is noise.

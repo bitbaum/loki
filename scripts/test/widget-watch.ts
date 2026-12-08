@@ -10,8 +10,9 @@ import {
   freshTrail,
   isFailedRequest,
   isGatewayBlip,
-  gatewayBlipFiles,
-  GATEWAY_REPEAT_MS,
+  gatewayBlip,
+  gatewayOutageFiles,
+  GATEWAY_GRACE_MS,
   isNoiseError,
   isNoticeableRequest,
   nextTapStreak,
@@ -77,12 +78,26 @@ check(() => {
   // The app's own errors are not the proxy's.
   assert.equal(isGatewayBlip("GET", 500), false);
   assert.equal(isGatewayBlip("GET", null), false);
-  const first = gatewayBlipFiles(-Infinity, 1_000_000);
-  assert.equal(first.files, false, "the first blip is kept in the trail, not filed");
-  const again = gatewayBlipFiles(first.lastAt, 1_000_000 + 5_000);
-  assert.equal(again.files, true, "the app still away on the next poll files");
-  const later = gatewayBlipFiles(first.lastAt, 1_000_000 + GATEWAY_REPEAT_MS + 1);
-  assert.equal(later.files, false, "a blip on another deploy, much later, is again once");
+  // A restart answers 502 to every poll until the app is back: three routes
+  // in 16s on Loki's Terminal (2026-12-08). None of them files.
+  const t0 = 1_000_000;
+  let o = gatewayBlip(null, t0, "GET /api/control/open-tabs → 502");
+  assert.equal(gatewayOutageFiles(o, t0), false);
+  o = gatewayBlip(o, t0 + 3_000, "GET /api/builder/presence → 502");
+  assert.equal(
+    gatewayOutageFiles(o, t0 + 3_000),
+    false,
+    "a second blip in the same restart is not filed",
+  );
+  o = gatewayBlip(o, t0 + 16_000, "GET /api/control/session-index → 502");
+  assert.equal(gatewayOutageFiles(o, t0 + 16_000), false);
+  assert.equal(o?.text, "GET /api/control/open-tabs → 502", "the outage names its first blip");
+  assert.equal(o?.since, t0);
+  // An app that answers nothing for the whole grace is down: that files.
+  assert.equal(gatewayOutageFiles(o, t0 + GATEWAY_GRACE_MS), true);
+  // Once the app answered (watch.ts ends the outage), a later blip starts over.
+  assert.equal(gatewayOutageFiles(gatewayBlip(null, t0 + 120_000, "x"), t0 + 120_000), false);
+  assert.equal(gatewayOutageFiles(null, t0 + 999_999), false);
 });
 check(() => {
   let t: TrailEntry[] = [];
