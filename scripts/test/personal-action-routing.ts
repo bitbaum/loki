@@ -73,7 +73,10 @@ async function main() {
     assert.equal(r.kind, "chat", `answered, not built: ${t}`);
   }
   // Work that happens to involve writing still dispatches.
-  for (const t of ["write tests for the parser on prodtest-bakery", "write the README page for the app"]) {
+  for (const t of [
+    "write tests for the parser on prodtest-bakery",
+    "write the README page for the app",
+  ]) {
     assert.ok(!isTextRequest(t), `build, not writing: ${t}`);
   }
   console.log("✓ personal action routing");

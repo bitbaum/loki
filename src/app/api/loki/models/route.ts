@@ -47,11 +47,18 @@ export async function GET() {
   const seen = new Set<string>();
   for (const m of own) {
     const provider =
-      m.vendor === CUSTOM_VENDOR_ID && m.label ? m.label : (vendorById(m.vendor)?.label ?? m.vendor);
+      m.vendor === CUSTOM_VENDOR_ID && m.label
+        ? m.label
+        : (vendorById(m.vendor)?.label ?? m.vendor);
     const reach = (routing?.candidates ?? []).filter((c) => c.vendor === m.vendor);
     const stored = wireModelId(m.vendor, m.model);
     const rows = [
-      reach.find((c) => c.model === stored) ?? { model: stored, name: m.model, inPerM: null, outPerM: null },
+      reach.find((c) => c.model === stored) ?? {
+        model: stored,
+        name: m.model,
+        inPerM: null,
+        outPerM: null,
+      },
       ...(vendorById(m.vendor)?.routed ? reach.slice(0, 6) : reach),
     ];
     for (const r of rows) {

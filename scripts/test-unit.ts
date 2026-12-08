@@ -325,7 +325,8 @@ async function main(): Promise<number> {
     `\nslowest files (of ${Math.round(sum / 1000)} s of test time, ` +
       `${Math.round((Date.now() - wallStart) / 1000)} s wall):`,
   );
-  for (const r of slowest) console.log(`  ${((r.ms ?? 0) / 1000).toFixed(1).padStart(6)} s  ${r.file}`);
+  for (const r of slowest)
+    console.log(`  ${((r.ms ?? 0) / 1000).toFixed(1).padStart(6)} s  ${r.file}`);
   const failed = results.filter((r) => !r.ok);
   const notRun = results.filter((r) => r.skipped);
   const ran = results.length - notRun.length;
