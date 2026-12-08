@@ -9,7 +9,7 @@
 // Environment-independent by construction: every test listed here passes with
 // NO DATABASE_URL and no running server (verified), so it behaves identically
 // on a laptop and in CI. Run: npx tsx scripts/test-unit.ts
-import { readdirSync, existsSync, readFileSync } from "fs";
+import { readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { createRequire } from "module";
@@ -224,13 +224,30 @@ const FILE_TIMEOUT_MS = Number(process.env.UNIT_TEST_TIMEOUT_MS ?? 120_000);
 /** How much of a failed file's output is shown: enough for an assertion and its stack. */
 const FAIL_TAIL_LINES = 40;
 
-type Result = { file: string; ok: boolean; tail: string; skipped?: string };
+type Result = { file: string; ok: boolean; tail: string; skipped?: string; ms?: number };
+
+/**
+ * How long each file took last time, slowest first. Two uses: the slowest
+ * files start first (a 60 s file started last sets the wall time alone), and
+ * the report names them. Measured 2026-12-08: a full verify took 37–108 min
+ * on the shared 4-core laptop, serially behind every other repo, and nothing
+ * said which of 689 files spent it.
+ */
+const TIMES_FILE = join(process.cwd(), "node_modules/.cache/test-unit-times.json");
+function lastTimes(): Record<string, number> {
+  try {
+    return JSON.parse(readFileSync(TIMES_FILE, "utf8")) as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
 
 /** Every test runs with no pointer to a real repository (lib/test-env.ts). */
 const CHILD_ENV = testEnv();
 
 function run(file: string): Promise<Result> {
-  return new Promise((resolve) => {
+  const started = Date.now();
+  return new Promise<Result>((resolve) => {
     const child = spawn(runner, [...baseArgs, join(TEST_DIR, file)], {
       stdio: ["ignore", "pipe", "pipe"],
       env: CHILD_ENV,
@@ -241,7 +258,7 @@ function run(file: string): Promise<Result> {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      resolve(r);
+      resolve({ ...r, ms: Date.now() - started });
     };
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
@@ -278,7 +295,9 @@ function run(file: string): Promise<Result> {
 // which rejects top-level await. Orchestrate inside an async main() instead.
 async function main(): Promise<number> {
   const results: Result[] = [];
-  const queue = [...files];
+  const before = lastTimes();
+  const queue = [...files].sort((a, b) => (before[b] ?? 0) - (before[a] ?? 0));
+  const wallStart = Date.now();
   async function worker() {
     let f: string | undefined;
     while ((f = queue.shift())) {
@@ -293,6 +312,20 @@ async function main(): Promise<number> {
     }
   }
   await Promise.all(Array.from({ length: MAX_PARALLEL }, worker));
+  const times = Object.fromEntries(results.map((r) => [r.file, r.ms ?? 0]));
+  try {
+    mkdirSync(dirname(TIMES_FILE), { recursive: true });
+    writeFileSync(TIMES_FILE, JSON.stringify(times));
+  } catch {
+    /* a cache, not a result */
+  }
+  const slowest = [...results].sort((a, b) => (b.ms ?? 0) - (a.ms ?? 0)).slice(0, 15);
+  const sum = results.reduce((n, r) => n + (r.ms ?? 0), 0);
+  console.log(
+    `\nslowest files (of ${Math.round(sum / 1000)} s of test time, ` +
+      `${Math.round((Date.now() - wallStart) / 1000)} s wall):`,
+  );
+  for (const r of slowest) console.log(`  ${((r.ms ?? 0) / 1000).toFixed(1).padStart(6)} s  ${r.file}`);
   const failed = results.filter((r) => !r.ok);
   const notRun = results.filter((r) => r.skipped);
   const ran = results.length - notRun.length;
