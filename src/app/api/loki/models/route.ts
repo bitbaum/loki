@@ -30,6 +30,13 @@ import { MODEL_STORE_PATH } from "@/lib/own-model-path";
 import { autoSummary, routingFor } from "@/lib/models/routing";
 import type { LokiModelOption, LokiModelsResponse } from "@/lib/loki/models";
 
+/** Auto's three tiers, as the job each model does for a person. */
+const ROLE_BY_TIER: Record<string, string> = {
+  frontier: "Strongest",
+  standard: "Everyday",
+  economy: "Quickest",
+};
+
 export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return jsonError("Unauthorized", 401);
@@ -67,7 +74,11 @@ export async function GET() {
       if (seen.has(id)) continue;
       seen.add(id);
       const cost = perAnswer({ inPerM: r.inPerM, outPerM: r.outPerM });
+      // What Auto uses this model for, said as the job it does.
+      const tier = routing?.picks.find((p) => p.vendor === m.vendor && p.model === r.model)?.tier;
+      const role = tier ? ROLE_BY_TIER[tier] : undefined;
       options.push({
+        ...(role ? { role } : {}),
         id,
         label: r.name,
         provider,

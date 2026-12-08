@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { chromium } from "playwright";
-import { describeChatModel, partitionModelOptions } from "@/lib/loki/models";
+import {
+  describeChatModel,
+  modelFamily,
+  olderVersions,
+  partitionModelOptions,
+} from "@/lib/loki/models";
 
 async function main() {
   // A model's name without its packaging tokens, and the router's "free" id
@@ -12,6 +17,25 @@ async function main() {
     "Nemotron 3 Super 120B",
   );
   assert.equal(describeChatModel("openrouter/free").name, "Any free model");
+  // A version is one number (the composer chip read "Claude Sonnet 5 5", 2026-12-08).
+  assert.equal(describeChatModel("claude-sonnet-5-5").name, "Claude Sonnet 5.5");
+  // Families: the newest of each on a key up front, the rest folded.
+  assert.deepEqual(modelFamily("claude-opus-5-5"), { family: "claude-opus", version: [5, 5] });
+  assert.deepEqual(modelFamily("grok-4.8-fast-20261201"), { family: "grok-fast", version: [4, 8] });
+  const own = (id: string) => ({ id: `anthropic/${id}`, provider: "Anthropic", model: id });
+  const rows = ["claude-opus-4-8", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"].map(
+    own,
+  );
+  assert.deepEqual(
+    [...olderVersions(rows)].sort(),
+    ["anthropic/claude-opus-4-8", "anthropic/claude-opus-5"],
+    "Opus 5.5 is the newest Opus; Sonnet 5.5 is alone in its family",
+  );
+  assert.equal(
+    olderVersions(rows, "anthropic/claude-opus-4-8").has("anthropic/claude-opus-4-8"),
+    false,
+    "the model someone picked stays up front",
+  );
   const options = [
     { id: "gpt-oss-120b", provider: "groq", label: "GPT", usable: true },
     {
@@ -34,6 +58,22 @@ async function main() {
     model: "claude-mythos-5-2",
     unlockHref: "/models?lab=anthropic",
   };
+  // Served on top of `options`: an older Grok on the same key (folds under
+  // "Older versions") and enough free rows for the list to get a search.
+  const olderGrok = {
+    id: "xai/grok-4.1",
+    provider: "xAI",
+    label: "Grok 4.1",
+    model: "grok-4.1",
+    usable: true,
+    own: true,
+  };
+  const moreFree = Array.from({ length: 8 }, (_, i) => ({
+    id: `free-model-${i + 1}`,
+    provider: "openrouter",
+    label: `Free ${i + 1}`,
+    usable: true,
+  }));
   const exhausted = [
     { id: "groq/gpt-oss-120b", state: "exhausted" as const, note: "Out of free budget" },
   ];
@@ -99,7 +139,7 @@ async function main() {
             failModels
               ? { error: "offline" }
               : {
-                  options: [...options, lockedRow],
+                  options: [...options, olderGrok, ...moreFree, lockedRow],
                   autoSummary: null,
                   autoStartsAt: "groq/gpt-oss-120b",
                   addKeyHref: "/models",
@@ -135,6 +175,18 @@ async function main() {
     const dialog = page.getByRole("dialog", { name: "Loki answers with" });
     await dialog.getByText("Budget reading 2", { exact: true }).waitFor();
     assert.equal(await dialog.getByRole("button", { name: /Grok 4.7/ }).isEnabled(), true);
+    // Newest of a family up front; the older version a tap away.
+    assert.equal(await dialog.getByRole("button", { name: /Grok 4\.1/ }).isVisible(), false);
+    await dialog.getByText("Older versions (1)", { exact: true }).click();
+    assert.equal(await dialog.getByRole("button", { name: /Grok 4\.1/ }).isVisible(), true);
+    // With an own key, the free models are folded too.
+    assert.equal(await dialog.getByRole("button", { name: /^Model 3/ }).isVisible(), false);
+    // A long list gets a search; typing shows matches from every group.
+    const search = dialog.getByRole("searchbox", { name: "Search models" });
+    await search.fill("free 3");
+    await dialog.getByRole("button", { name: /^Model 3/ }).waitFor({ timeout: 5000 });
+    assert.equal(await dialog.getByRole("button", { name: /Grok 4\.7/ }).count(), 0);
+    await search.fill("");
     assert.equal(await dialog.getByRole("button", { name: /GPT-OSS 120B/ }).isVisible(), false);
     await dialog.getByText("Unavailable right now (2)", { exact: true }).click();
     // The locked model is not in "Unavailable right now"; it has its own group of links.
@@ -148,6 +200,7 @@ async function main() {
     assert.equal(modelCalls, 2);
     // Closing reads nothing; each open reads once.
     assert.equal(budgetCalls, 3);
+    await dialog.getByText(/^Free models \(\d+\)$/).click();
     await dialog.getByRole("button", { name: /GPT-OSS 120B/ }).click();
     assert.equal(await page.evaluate("window.picked"), "gpt-oss-120b");
     assert.equal(await dialog.count(), 0);

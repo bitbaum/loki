@@ -28,6 +28,8 @@ export type LokiModelOption = {
   cost?: string;
   /** A locked row: where to get the key or access that unlocks it. */
   unlockHref?: string;
+  /** Own-key rows Auto uses for a kind of turn: "Strongest", "Everyday", "Quickest". */
+  role?: string;
 };
 
 export type LokiModelsResponse = {
@@ -77,7 +79,9 @@ export function describeChatModel(id: string): { name: string; blurb: string } {
         ? part.toUpperCase()
         : part.charAt(0).toUpperCase() + part.slice(1),
     )
-    .join(" ");
+    .join(" ")
+    // A version is one number: "Sonnet 5 5" is Sonnet 5.5. Not a size: "4 31B" stays.
+    .replace(/\b(\d+) (\d+)\b(?![.\dB])/g, "$1.$2");
   for (const [re, name, blurb] of known) if (re.test(bare)) return { name: name || pretty, blurb };
   return { name: pretty, blurb: "Free to use" };
 }
@@ -107,4 +111,56 @@ export function partitionModelOptions(
     ).push(option);
   }
   return { available, unavailable };
+}
+
+/**
+ * A model's family and version, from its id: "claude-opus-5-5" is family
+ * "claude-opus", version [5, 5]; "grok-4.8-fast" is "grok-fast", [4, 8]. A
+ * trailing date (a vendor's snapshot) is neither.
+ */
+export function modelFamily(model: string): { family: string; version: number[] } {
+  const bare = model
+    .split("/")
+    .pop()!
+    .replace(/-\d{8}$/, "");
+  const version = (bare.match(/\d+/g) ?? []).map(Number);
+  const family = bare
+    .replace(/[-.]?\d+(?:[-.]\d+)*/g, "")
+    .replace(/--+/g, "-")
+    .replace(/^-|-$/g, "");
+  return { family: family || bare, version };
+}
+
+function newer(a: number[], b: number[]): boolean {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] ?? -1;
+    const y = b[i] ?? -1;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+/**
+ * Which of a person's own-key rows are an older version of a family that has
+ * a newer one on the same key. The picker shows the newest of each family up
+ * front and folds the rest: an Anthropic key listed Opus 4.5, 4.6, 4.7, 4.8,
+ * 5 and 5.5 as six equal rows (2026-12-08). The row they picked stays up front.
+ */
+export function olderVersions(
+  rows: ReadonlyArray<Pick<LokiModelOption, "id" | "provider" | "model">>,
+  keep?: string,
+): Set<string> {
+  const best = new Map<string, { id: string; version: number[] }>();
+  for (const r of rows) {
+    const { family, version } = modelFamily(r.model ?? r.id);
+    const key = `${r.provider}/${family}`;
+    const cur = best.get(key);
+    if (!cur || newer(version, cur.version)) best.set(key, { id: r.id, version });
+  }
+  const older = new Set<string>();
+  for (const r of rows) {
+    const { family } = modelFamily(r.model ?? r.id);
+    if (r.id !== keep && best.get(`${r.provider}/${family}`)?.id !== r.id) older.add(r.id);
+  }
+  return older;
 }

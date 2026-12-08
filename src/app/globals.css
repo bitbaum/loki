@@ -8822,6 +8822,10 @@
   .ui-loki-model-note {
     @apply px-3 pb-1 pt-2 text-xs leading-relaxed text-text-muted;
   }
+  /* Search over a long list, under Auto: typing shows every match flat. */
+  .ui-loki-model-search {
+    @apply block px-3 pb-1 pt-2;
+  }
   /* The one-line budget above the choices: what is left before a pick is
      made, so the picker is never a list of rows that will refuse. */
   .ui-loki-model-budget {

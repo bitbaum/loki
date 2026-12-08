@@ -8,6 +8,7 @@ import { getJson } from "@/lib/api/fetch";
 import type { BudgetView } from "@/lib/ai/budget-view";
 import {
   describeChatModel,
+  olderVersions,
   partitionModelOptions,
   type LokiModelOption,
   type LokiModelsResponse,
@@ -66,6 +67,7 @@ export function ModelPicker({
   const [budget, setBudget] = useState<BudgetView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [query, setQuery] = useState("");
   const headingId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const phone = useMediaQuery("(max-width: 767px)");
@@ -144,9 +146,14 @@ export function ModelPicker({
   const pick = (model: string | undefined) => {
     onChange(model);
     setOpen(false);
+    setQuery("");
   };
 
-  const current = value ? describeChatModel(value).name : "Auto";
+  // An own-key row's name is the catalogue's ("Claude Sonnet 5.5"); only a
+  // free id is spelled out from its parts.
+  const current = value
+    ? (data?.options.find((o) => o.id === value && o.own)?.label ?? describeChatModel(value).name)
+    : "Auto";
   // The count on the button: own keys have no daily limit from Loki; a free
   // pick (or Auto with no keys) shows the day's free count.
   const onOwnKey =
@@ -179,6 +186,37 @@ export function ModelPicker({
   // for now (a spent free pool, a server without that vendor's key).
   const unlockable = choices.unavailable.filter((option) => option.unlockHref);
   const stuck = choices.unavailable.filter((option) => !option.unlockHref);
+  // Up front: the newest model of each family on the person's keys, in the
+  // order of the job it does; older versions and, once there are own keys,
+  // the free models are a tap away (2026-12-08: one key listed six Opus
+  // versions as equal rows). With no key, the free models ARE the list.
+  const ownRows = choices.available.filter((option) => option.own);
+  const freeRows = choices.available.filter((option) => !option.own);
+  const olderIds = olderVersions(ownRows, value);
+  const ROLE_ORDER = ["Strongest", "Everyday", "Quickest"];
+  const rank = (option: LokiModelOption) => {
+    const i = option.role ? ROLE_ORDER.indexOf(option.role) : -1;
+    return i === -1 ? ROLE_ORDER.length : i;
+  };
+  const newest = ownRows
+    .filter((option) => !olderIds.has(option.id))
+    .sort((a, b) => rank(a) - rank(b));
+  const older = ownRows.filter((option) => olderIds.has(option.id));
+  const front = ownRows.length > 0 ? newest : freeRows;
+  const folded = ownRows.length > 0 ? freeRows : [];
+  // A long list gets a search, as the editors' pickers do; typing shows
+  // every model, grouped or not, that matches.
+  const allRows = [...choices.available, ...choices.unavailable];
+  const searchable = allRows.length > 10;
+  const searching = searchable && query.trim().length > 0;
+  const needle = query.trim().toLowerCase();
+  const matches = searching
+    ? allRows.filter((option) =>
+        `${option.label} ${option.id} ${providerName(option.provider)}`
+          .toLowerCase()
+          .includes(needle),
+      )
+    : [];
   const sharedSelection = [...choices.available, ...choices.unavailable].some(
     (option) => option.id === value && !option.own,
   );
@@ -211,7 +249,10 @@ export function ModelPicker({
         name={name}
         blurb={
           option.own
-            ? `Your key · ${providerName(option.provider)}${option.cost ? ` · ${option.cost}` : ""}`
+            ? [option.role, option.cost, `your ${providerName(option.provider)} key`]
+                .filter(Boolean)
+                .join(" · ")
+                .replace(/^./, (c) => c.toUpperCase())
             : option.usable
               ? `${blurb} · ${providerName(option.provider)}`
               : `${option.reason ?? note ?? "Not available on this connection"} · ${providerName(option.provider)}`
@@ -250,6 +291,20 @@ export function ModelPicker({
           selected={value === undefined}
           onPick={() => pick(undefined)}
         />
+        {searchable && (
+          <label className="ui-loki-model-search">
+            <span className="sr-only">Search models</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={`Search ${allRows.length} models`}
+              className="ui-input min-h-11 w-full"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+        )}
         {data === null && !loadError && (
           <p className="ui-loki-model-note" role="status">
             Loading models…
@@ -270,8 +325,36 @@ export function ModelPicker({
             </button>
           </div>
         )}
-        {choices.available.map((option) => row(option, false))}
-        {stuck.length > 0 && (
+        {searching ? (
+          matches.length > 0 ? (
+            matches.map((option) => row(option, !option.usable))
+          ) : (
+            <p className="ui-loki-model-note" role="status">
+              No model matches “{query.trim()}”.
+            </p>
+          )
+        ) : (
+          <>
+            {front.map((option) => row(option, false))}
+            {older.length > 0 && (
+              <details open={older.some((option) => option.id === value)}>
+                <summary className="ui-tap cursor-pointer px-4 text-sm text-text-secondary">
+                  Older versions ({older.length})
+                </summary>
+                {older.map((option) => row(option, false))}
+              </details>
+            )}
+            {folded.length > 0 && (
+              <details open={folded.some((option) => option.id === value)}>
+                <summary className="ui-tap cursor-pointer px-4 text-sm text-text-secondary">
+                  Free models ({folded.length})
+                </summary>
+                {folded.map((option) => row(option, false))}
+              </details>
+            )}
+          </>
+        )}
+        {!searching && stuck.length > 0 && (
           <details open={stuck.some((option) => option.id === value)}>
             <summary className="ui-tap cursor-pointer px-4 text-sm text-text-secondary">
               Unavailable right now ({stuck.length})
@@ -282,7 +365,7 @@ export function ModelPicker({
         {/* What a key would unlock, each a way there rather than a dead row:
             "which models are not available to us but can be unlocked, and
             how to unlock them" (2026-12-08). */}
-        {unlockable.length > 0 && (
+        {!searching && unlockable.length > 0 && (
           <details>
             <summary className="ui-tap cursor-pointer px-4 text-sm text-text-secondary">
               Unlock more models ({unlockable.length})
