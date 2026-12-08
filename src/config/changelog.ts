@@ -36,6 +36,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
       "Claude Code starts in this computer's terminal on the Terminal page. Where Claude Code was installed with nvm, it said “claude: not found”.",
       "No Zellij tip pop-up over Claude when that terminal opens.",
       "The app calls itself Loki Desktop everywhere: window, menu, tray, About and the connect dialog. Its settings stay where they were.",
+      "It reports this computer's check queue (what runs, what waits) to the Machines page, within seconds of a change.",
     ],
     breaking: [],
     notes: "",

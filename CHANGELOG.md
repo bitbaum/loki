@@ -6,7 +6,7 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
-## 2026-12-08 — Claude starts in your computer's terminal
+## 2026-12-08 — Machines show the line, a browser you can type into, "Fix this"
 
 - **Claude Code starts in your computer's own terminal.** {#home-terminal-claude-found}
   The Terminal opened your computer's terminal, but where Claude Code was
@@ -17,6 +17,23 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   The window, menu, tray, About box and connect dialog still said "Fleet
   Runner". They say Loki Desktop now; your settings and sign-in stay as they
   were.
+- **Machines show how busy each one is, and the line.** {#machines-queue}
+  Heavy checks take turns on one computer, which made waits look like faults.
+  Each machine now says how busy it is ("Overloaded · load 20 on 4 cores") and
+  what runs and what waits, in order and in words ("Check before merging loki
+  #1795 · 3 in line · 40 min"). Loki Desktop reports a change within seconds.
+- **AI tools say what they are.** {#machines-ai-tools-plain}
+  One state per tool, one action, and the section says where it comes from
+  (what the machine found when it last checked) and what Off means.
+- **Type straight into the browser.** {#browser-type-into-page}
+  While you drive the browser in the Terminal, your keyboard goes to the page:
+  letters, paste, Enter, Tab, arrows, and the wheel scrolls. On a phone the box
+  below stays. On Google's sign-in page Loki now says plainly that Google does
+  not let automated browsers sign in.
+- **"Fix this".** {#browser-fix-this}
+  Under the page in the Terminal's browser: say what is wrong and press Fix
+  this. The session beside it gets the page and your words, fixes it, and tells
+  you when the page has the change. Nothing goes live without your yes.
 
 ## 2026-12-07 — The Terminal like a coding app, Machines, first sites for newcomers
 
