@@ -45,7 +45,7 @@ export type RunHydrateContext = {
  * fell back to "any builder will do", and Watch and the guard hydrated nothing
  * at all, so they could never see an offline builder. That is not cosmetic
  * drift. The guard decides whether to REFUSE a retry, so a run queued on an
- * offline Fleet Runner showed "Needs you — Retry" on the row while Implement
+ * offline Loki Desktop showed "Needs you — Retry" on the row while Implement
  * answered "Already on this" and blocked the very retry the row asked for.
  */
 export function applyRunContext(
@@ -91,7 +91,7 @@ export function applyRunContext(
   snap.localOnline = ctx.presence.local;
   snap.cloudOnline = ctx.presence.cloud;
   snap.cloudFallbackOk = offlineFallbackChannel(ctx.project) === "cloud";
-  // Channel-aware offline: local queue → need Fleet Runner; cloud → need box.
+  // Channel-aware offline: local queue → need Loki Desktop; cloud → need box.
   // The open pending row is the truth while it exists, but the runner stamps
   // executedAt on its inject-ack, so for most of a run there is no row left to
   // ask and the channel reads back unknown — which fell through to "any builder

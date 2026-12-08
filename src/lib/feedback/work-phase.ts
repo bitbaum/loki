@@ -14,6 +14,7 @@
  * prompt — is not Done. "dispatched" alone is not a user-facing word either.
  */
 import { explainRunFailure } from "@/lib/feedback/failure-reason";
+import { executionLineFor } from "@/lib/execution-status";
 import { autoRetryNotice } from "@/lib/feedback/auto-reimplement-policy";
 import { FEEDBACK_STATUS, type FeedbackStatus } from "@/lib/constants/statuses";
 import { ORCH_STATE, type OrchestrationState } from "@/lib/orchestration/contract";
@@ -171,7 +172,7 @@ export type FeedbackRunSnapshot = {
   providersTried?: string[] | null;
   /**
    * The builder that owns this queue is offline. Channel-aware: a local-queued
-   * job with Fleet Runner down is offline even when the cloud builder is up.
+   * job with Loki Desktop down is offline even when the cloud builder is up.
    */
   builderOffline?: boolean;
   /** pending_commands payload.channel for the open row. */
@@ -246,7 +247,7 @@ function builderOfflineAsk(localQueue: boolean, cloudCanTake: boolean): string {
   if (localQueue && cloudCanTake)
     return "This computer is offline — the cloud runner can take it now";
   return localQueue
-    ? "Open Fleet Runner on This computer — or use cloud runner, then Retry"
+    ? "Open Loki Desktop on This computer — or use cloud runner, then Retry"
     : "The cloud runner is offline — the work waits and starts when it reconnects, or Retry";
 }
 
@@ -398,6 +399,17 @@ function derivePhase(
   // of minutes. Working requires a fresh runner heartbeat — bytes from a real
   // agent PTY — which is decided in the progress block below.
 
+  // A queue state stored where an error goes ("Dispatch failed before the
+  // prompt reached the agent: Loki will start this for you…") is not a
+  // failure: nothing went wrong, the work waits for a builder. It read as a
+  // red "Failed" with "It never reached an agent — check the runner" in the
+  // Terminal's side panel (QA on 1aa00f8e, 2026-12-06). One calm line, no
+  // Retry, no diagnostic.
+  const queuedLine = executionLineFor(run.error);
+  if (queuedLine && run.state !== ORCH_STATE.DONE && run.state !== ORCH_STATE.CLOSED) {
+    return { phase: FEEDBACK_WORK_PHASE.QUEUED, label: "Queued", detail: queuedLine };
+  }
+
   if (run.outcome === ORCHESTRATION_OUTCOME.UNCONFIRMED) {
     return {
       phase: FEEDBACK_WORK_PHASE.FAILED,
@@ -471,7 +483,7 @@ function derivePhase(
       diagnostic: run.hostedPending
         ? "Cloud runner offline; hosted Hermes was queued but has not claimed yet."
         : localQueue
-          ? `This computer (Fleet Runner) is offline${claimed ? " and the prompt was already handed to it — no output since" : " — no agent session until it reconnects"}, or switch the project to Cloud.`
+          ? `This computer (Loki Desktop) is offline${claimed ? " and the prompt was already handed to it — no output since" : " — no agent session until it reconnects"}, or switch the project to Cloud.`
           : `Cloud runner offline${claimed ? " and the prompt was already handed to it — no output since" : " — no agent session will appear until loki-box-runner is online (or Hermes accepts)"}.`,
     };
   }
@@ -480,7 +492,7 @@ function derivePhase(
   // is open, the queue deliberately withholds the next command for that
   // project (fifoEligibilitySql). On 2026-09-17 a dispatch held that way was
   // reported as "Retry — or Open Terminal for why it never started" while the
-  // panel under it said "confirm Fleet Runner is polling" — two wrong
+  // panel under it said "confirm Loki Desktop is polling" — two wrong
   // sentences, contradicting each other, about a queue and a runner that were
   // both working. Retry cannot help: it only enqueues a second command that
   // the same gate withholds for the same reason.
@@ -555,7 +567,7 @@ function derivePhase(
     return {
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Needs you",
-      detail: "Open Terminal — or switch provider / Restart Fleet Runner",
+      detail: "Open Terminal — or switch provider / Restart Loki Desktop",
       watchable: true,
       since,
       lastActivityAt: run.lastProgressAt,
@@ -612,7 +624,7 @@ function derivePhase(
         // long ago. Whether that work survived on the machine is not something
         // this can see, so it does not say.
         diagnostic: `Worked ${worked}, then the ${
-          localQueue ? "This computer (Fleet Runner)" : "cloud"
+          localQueue ? "This computer (Loki Desktop)" : "cloud"
         } builder went offline — silent ${silent}.`,
       };
     }
@@ -631,7 +643,7 @@ function derivePhase(
     return {
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Needs you",
-      detail: "Open Terminal — or Restart Fleet Runner",
+      detail: "Open Terminal — or Restart Loki Desktop",
       watchable: true,
       since,
       diagnostic: `Delivered ${workElapsedLabel(run.deliveredAt, now)} ago; not streaming / no generation`,

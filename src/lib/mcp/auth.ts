@@ -5,7 +5,7 @@
  *
  *   Bearer ck_…   A Loki agent token (Settings → Agent tokens). Full access,
  *                 both scopes — exactly what the same token already grants the
- *                 Telegram skill and the Fleet Runner. For Claude Code, Cursor
+ *                 Telegram skill and Loki Desktop. For Claude Code, Cursor
  *                 and anything else that can send a header.
  *   Bearer <JWT>  An OrangeCat access token minted FOR this resource. How the
  *                 connector UIs (claude.ai, ChatGPT) sign in: they discover

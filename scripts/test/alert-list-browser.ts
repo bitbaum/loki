@@ -27,7 +27,7 @@ const ALERTS = [
     id: "a1",
     type: "runner_version_stale",
     severity: "warning",
-    title: "Fleet Runner needs an update on one computer",
+    title: "Loki Desktop needs an update on one computer",
     description:
       "It is running an older version, so recent fixes are not on it yet. Install the latest from Download — on a .deb install, run the new installer yourself.\n\nlocal: 0.8.40 (published 0.8.46, 6 behind)\n\nAn old build does not fail outright.",
     actionUrl: "/download",
@@ -184,10 +184,10 @@ async function main() {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
       await page.screenshot({ path: ".tmp/alerts/bell-390.png" });
       await page
-        .getByRole("button", { name: "Dismiss: Fleet Runner needs an update on one computer" })
+        .getByRole("button", { name: "Dismiss: Loki Desktop needs an update on one computer" })
         .click();
       await page
-        .getByText("Fleet Runner needs an update on one computer")
+        .getByText("Loki Desktop needs an update on one computer")
         .waitFor({ state: "detached" });
       await page.getByRole("button", { name: "Clear all" }).click();
       await page.getByText("Older partner application").waitFor({ state: "detached" });

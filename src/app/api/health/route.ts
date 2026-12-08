@@ -41,7 +41,7 @@ export const dynamic = "force-dynamic";
 // fatal/error issue, so the post-deploy assertion (and `npm run smoke`) go red
 // instead of shipping a silently-broken auth/email config.
 //
-// PUBLIC answer: `ok`, `status` and `app`, nothing else. It used to carry the
+// PUBLIC answer: `ok`, `status`, `app` and `build` (the short commit), nothing else. It used to carry the
 // commit, the package version and the state of every subsystem to anyone who
 // asked; none of that is a stranger's business, and the subsystem fields are
 // where a server path or a vendor's error text would one day leak. The status
@@ -68,6 +68,11 @@ export async function GET(req: NextRequest) {
         // WHICH app answered: the pre-push smoke identifies Loki by this
         // (.husky/pre-push). It names the product, nothing about the server.
         app: APP_SLUG,
+        // WHICH build answered: the commit's first 12 characters, or null on a
+        // dev server. The full commit is already public in
+        // /.well-known/fleet-release.json; this lets a walk, a QA run or a
+        // person with a browser say what they tested without a bearer.
+        build: BUILD_COMMIT ? BUILD_COMMIT.slice(0, 12) : null,
       },
       { status, headers },
     );

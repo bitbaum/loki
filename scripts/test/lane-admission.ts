@@ -1,0 +1,260 @@
+/**
+ * Admission control for agent lanes (lib/agent-execution/lane-admission):
+ * counted from podman's own state, gated on free memory, and a container
+ * that will not stop holds new starts instead of being forgotten.
+ * Pure: podman and /proc/meminfo are fixtures.
+ */
+import assert from "node:assert/strict";
+import {
+  LANE_MIN_AVAILABLE_BYTES,
+  admitLane,
+  countWorking,
+  laneLimits,
+  laneRefusal,
+  reconcileLanes,
+  parseMeminfo,
+  parsePodmanPs,
+  trackStopping,
+  type LaneContainer,
+} from "../../src/lib/agent-execution/lane-admission";
+import { classifyExecutionFailure } from "../../src/lib/execution-status";
+
+let n = 0;
+const check = (name: string, fn: () => void) => {
+  fn();
+  n += 1;
+  console.log(`  ✓ ${name}`);
+};
+
+const NOW = Date.parse("2026-12-06T18:00:00Z");
+const GiB = 1024 ** 3;
+const roomy = { availableBytes: 8 * GiB, swapUsed: 0.1 };
+const limits = { workingMax: 2, liveMax: 3 };
+const lane = (name: string, state: LaneContainer["state"]): LaneContainer => ({
+  name,
+  id: name,
+  state,
+  startedAt: NOW - 3_600_000,
+  tab: null,
+});
+
+// podman 5's `ps -a --format json`, trimmed to what is read.
+const PS = JSON.stringify([
+  {
+    Id: "a1",
+    Names: ["fc-ws-0123456789abcdef01234567-a1b2c3"],
+    State: "running",
+    StartedAt: 1796580000,
+    Labels: { "loki.tab": "runner:orangecat~1a2b3c4d" },
+  },
+  {
+    Id: "b2",
+    Names: ["fc-ws-89abcdef0123456789abcdef-d4e5f6"],
+    State: "stopping",
+    StartedAt: 1796570000,
+  },
+  { Id: "c3", Names: ["fc-ws-fedcba9876543210fedcba98-0a0b0c"], State: "exited", StartedAt: 0 },
+  { Id: "d4", Names: ["loki-postgres"], State: "running" },
+]);
+
+check("podman ps: lanes only, states read, the tab from its label", () => {
+  const lanes = parsePodmanPs(PS)!;
+  assert.equal(lanes.length, 3);
+  assert.deepEqual(
+    lanes.map((l) => l.state),
+    ["running", "stopping", "exited"],
+  );
+  assert.equal(lanes[0]!.tab, "orangecat~1a2b3c4d");
+  assert.equal(lanes[0]!.startedAt, 1796580000 * 1000);
+  assert.equal(lanes[1]!.tab, null);
+});
+
+check("unreadable podman output is a failed census, not zero lanes", () => {
+  assert.equal(parsePodmanPs("Error: no systemd user session"), null);
+  assert.equal(parsePodmanPs("{}"), null);
+  const v = admitLane({
+    lanes: null,
+    stoppingSince: new Map(),
+    working: 0,
+    memory: roomy,
+    now: NOW,
+    limits,
+  });
+  assert.equal(v.admit, false);
+  assert.equal(!v.admit && v.reason, "census-failed");
+});
+
+check("/proc/meminfo: available bytes and the share of swap in use", () => {
+  const m = parseMeminfo(
+    "MemTotal:       16000000 kB\nMemFree:  100000 kB\nMemAvailable:    4194304 kB\nSwapTotal:       8388608 kB\nSwapFree:        2097152 kB\n",
+  )!;
+  assert.equal(m.availableBytes, 4 * GiB);
+  assert.equal(m.swapUsed, 0.75);
+  assert.equal(
+    parseMeminfo("MemAvailable: 1024 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n")!.swapUsed,
+    0,
+  );
+  assert.equal(parseMeminfo("nothing here"), null);
+});
+
+check("two working lanes: the third waits; one working: it starts", () => {
+  const lanes = [lane("fc-ws-a", "running"), lane("fc-ws-b", "running")];
+  const full = admitLane({
+    lanes,
+    stoppingSince: new Map(),
+    working: 2,
+    memory: roomy,
+    now: NOW,
+    limits,
+  });
+  assert.equal(!full.admit && full.reason, "working-full");
+  assert.equal(
+    admitLane({ lanes, stoppingSince: new Map(), working: 1, memory: roomy, now: NOW, limits })
+      .admit,
+    true,
+  );
+});
+
+check("three running lanes, even idle ones, fill the box", () => {
+  const lanes = ["a", "b", "c"].map((x) => lane(`fc-ws-${x}`, "running"));
+  const v = admitLane({
+    lanes,
+    stoppingSince: new Map(),
+    working: 0,
+    memory: roomy,
+    now: NOW,
+    limits,
+  });
+  assert.equal(!v.admit && v.reason, "live-full");
+});
+
+check("stopping, exited and created containers do not count against the caps", () => {
+  const lanes = [
+    lane("fc-ws-a", "running"),
+    lane("fc-ws-b", "stopping"),
+    lane("fc-ws-c", "exited"),
+    lane("fc-ws-d", "created"),
+    lane("fc-ws-e", "exited"),
+  ];
+  const since = trackStopping(new Map(), lanes, NOW);
+  assert.equal(
+    admitLane({ lanes, stoppingSince: since, working: 1, memory: roomy, now: NOW, limits }).admit,
+    true,
+  );
+});
+
+check("a container stopping for over a minute holds new starts until it is reaped", () => {
+  const lanes = [lane("fc-ws-a", "stopping")];
+  let since = trackStopping(new Map(), lanes, NOW - 90_000);
+  since = trackStopping(since, lanes, NOW); // the first sighting is kept
+  assert.equal(since.get("fc-ws-a"), NOW - 90_000);
+  const v = admitLane({ lanes, stoppingSince: since, working: 0, memory: roomy, now: NOW, limits });
+  assert.equal(!v.admit && v.reason, "stuck");
+  // Once it is gone, the record goes too.
+  assert.equal(trackStopping(since, [lane("fc-ws-a", "exited")], NOW).size, 0);
+});
+
+check("under 3 GiB free or swap over 60%: nothing new starts, whatever the count", () => {
+  const low = admitLane({
+    lanes: [],
+    stoppingSince: new Map(),
+    working: 0,
+    memory: { availableBytes: LANE_MIN_AVAILABLE_BYTES - 1, swapUsed: 0 },
+    now: NOW,
+    limits,
+  });
+  assert.equal(!low.admit && low.reason, "low-memory");
+  const swap = admitLane({
+    lanes: [],
+    stoppingSince: new Map(),
+    working: 0,
+    memory: { availableBytes: 8 * GiB, swapUsed: 0.61 },
+    now: NOW,
+    limits,
+  });
+  assert.equal(!swap.admit && swap.reason, "swap-full");
+});
+
+check("limits: 2 working and 3 live by default; live never below working", () => {
+  assert.deepEqual(laneLimits({}), { workingMax: 2, liveMax: 3 });
+  assert.deepEqual(laneLimits({ LOKI_LANES_WORKING_MAX: "4" }), { workingMax: 4, liveMax: 4 });
+  assert.deepEqual(laneLimits({ LOKI_LANES_WORKING_MAX: "x", LOKI_LANES_LIVE_MAX: "0" }), {
+    workingMax: 2,
+    liveMax: 3,
+  });
+});
+
+check("working: recent output or a keep reason; quiet and free is idle; unknown is working", () => {
+  const lanes: LaneContainer[] = [
+    { ...lane("fc-ws-a", "running"), tab: "busy" },
+    { ...lane("fc-ws-b", "running"), tab: "quiet" },
+    { ...lane("fc-ws-c", "running"), tab: "locked" },
+    { ...lane("fc-ws-d", "running"), tab: null },
+    { ...lane("fc-ws-e", "exited"), tab: "gone" },
+  ];
+  const last: Record<string, number> = {
+    busy: NOW - 5_000,
+    quiet: NOW - 600_000,
+    locked: NOW - 600_000,
+  };
+  const working = countWorking(
+    lanes,
+    { lastOutputAt: (t) => last[t] ?? null, kept: (t) => t === "locked" },
+    NOW,
+  );
+  assert.equal(working, 3); // busy, locked, and the unlabelled one
+});
+
+check("the refusal is read as builder-full: the queue holds it, a person sees plain words", () => {
+  const v = admitLane({
+    lanes: [lane("fc-ws-a", "running"), lane("fc-ws-b", "running")],
+    stoppingSince: new Map(),
+    working: 2,
+    memory: roomy,
+    now: NOW,
+    limits,
+  });
+  assert.equal(v.admit, false);
+  const text = laneRefusal(v as Extract<typeof v, { admit: false }>);
+  assert.equal(classifyExecutionFailure(text), "builder-full");
+});
+
+check(
+  "reconcile: stuck, exited and orphaned containers are closed; a session with no container is forgotten",
+  () => {
+    const lanes: LaneContainer[] = [
+      { ...lane("fc-ws-live", "running"), tab: "orangecat" },
+      { ...lane("fc-ws-orphan", "running"), tab: "causius" },
+      { ...lane("fc-ws-young", "running"), tab: "heidi", startedAt: NOW - 60_000 },
+      { ...lane("fc-ws-stuck", "stopping"), tab: "biaslens" },
+      { ...lane("fc-ws-stopping", "stopping"), tab: "solon" },
+      { ...lane("fc-ws-dead", "exited"), tab: "evig" },
+    ];
+    const since = new Map([
+      ["fc-ws-stuck", NOW - 120_000],
+      ["fc-ws-stopping", NOW - 10_000],
+    ]);
+    const actions = reconcileLanes({
+      lanes,
+      sessionTabs: ["orangecat", "diplodoctor"],
+      stoppingSince: since,
+      now: NOW,
+    });
+    assert.deepEqual(actions, [
+      { kind: "close", name: "fc-ws-orphan", why: "orphan" },
+      { kind: "close", name: "fc-ws-stuck", why: "stuck-stopping" },
+      { kind: "close", name: "fc-ws-dead", why: "exited" },
+      { kind: "forget-tab", tab: "diplodoctor", why: "no-container" },
+    ]);
+  },
+);
+
+check("reconcile: a healthy box has nothing to do", () => {
+  const lanes = [{ ...lane("fc-ws-a", "running"), tab: "orangecat" }];
+  assert.deepEqual(
+    reconcileLanes({ lanes, sessionTabs: ["orangecat"], stoppingSince: new Map(), now: NOW }),
+    [],
+  );
+});
+
+console.log(`lane-admission: ${n} passed`);

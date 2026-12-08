@@ -1,5 +1,6 @@
 import { and, desc, eq, gt, gte, isNotNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { configuredOperatorUserId } from "@/lib/auth/operator";
 import { orchestrationRuns } from "@/db/schema/orchestration-runs";
 import { promptHistory } from "@/db/schema/prompt-history";
 import { userProjects } from "@/db/schema/user-projects";
@@ -32,6 +33,7 @@ const QUEUED_LIKES = executionFailureLikes(["queued-for-loki", "cloud-builder-pr
  */
 export async function listQueuedBuilds(opts: { userId?: string } = {}): Promise<QueuedBuild[]> {
   const since = new Date(Date.now() - WINDOW_DAYS * 86_400_000);
+  const operatorId = configuredOperatorUserId();
   const rows = await db
     .select({
       runId: orchestrationRuns.id,
@@ -58,7 +60,8 @@ export async function listQueuedBuilds(opts: { userId?: string } = {}): Promise<
         opts.userId ? eq(orchestrationRuns.userId, opts.userId) : undefined,
         gte(orchestrationRuns.startedAt, since),
         eq(orchestrationRuns.state, "error"),
-        sql`${users.isDefault} IS NOT TRUE`,
+        // Not the operator's own runs: the take-over list is everyone else's.
+        ...(operatorId ? [sql`${users.id} <> ${operatorId}`] : []),
         // Every wording the refusal has been stored under (the status model
         // owns the list): runs refused before the line changed are the same
         // queue state and were never offered here.

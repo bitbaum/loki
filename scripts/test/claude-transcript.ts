@@ -202,8 +202,8 @@ ok(
       status: "running",
       result: null,
     },
-  ]) === "Running git push",
-  "a live run says what is happening now",
+  ]) === "Pushing the branch",
+  "a live run says what is happening now, in words",
 );
 
 // A single call names itself, the way the Claude app writes a step.

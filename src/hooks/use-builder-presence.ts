@@ -10,7 +10,7 @@ export type BuilderPresenceSnapshot = {
   builderPresence: { cloud: boolean; local: boolean; any: boolean } | null;
   /**
    * May this account use the shared cloud builder? null until the first poll
-   * lands. The fact every "connect Fleet Runner" offer has to check first: for
+   * lands. The fact every "connect Loki Desktop" offer has to check first: for
    * an account that has the cloud, a download is never the way forward.
    */
   cloudBuilderAllowed: boolean | null;

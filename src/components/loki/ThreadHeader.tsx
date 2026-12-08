@@ -21,6 +21,7 @@ import { ThreadTitle } from "./ThreadTitle";
 import { projectTitle } from "@/lib/project-display";
 import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import { TEMPORARY_CHAT_LABEL } from "@/lib/loki/temporary-chat";
+import { HeaderFeedbackLauncher } from "@/components/shell/FeedbackWidgetContext";
 
 /**
  * The chat's own header on a phone: one line, like every texting app, floating
@@ -147,6 +148,9 @@ export function ThreadHeader({
           <span className="truncate text-xs text-text-tertiary">{subtitle}</span>
         </div>
       )}
+      {/* The feedback spiral in the row, not the widget's edge tab over the
+          conversation (DLE-13): the app's top bar is hidden here. */}
+      <HeaderFeedbackLauncher />
       <div className="relative">
         <button
           type="button"

@@ -1,6 +1,6 @@
 /**
  * Where a workbench window goes, from a list of displays. Pure and shared:
- * Fleet Runner's main process places real windows with it
+ * Loki Desktop's main process places real windows with it
  * (desktop/src/main/workbench-windows.ts), the browser sizes a popup with
  * it (lib/workbench/windows.ts), and scripts/test/workbench-placement.ts
  * runs it without either. One rule, one place.
@@ -21,7 +21,7 @@ export const MIN_WINDOW_WIDTH = 480;
 
 /**
  * Tile one work area: the caller on the left, the new window on the right,
- * half each — unless a minimum says otherwise. Fleet Runner's main window
+ * half each — unless a minimum says otherwise. Loki Desktop's main window
  * will not go under 800px, so on a 1440px display halves would overlap;
  * the caller keeps its minimum and the new window takes what is left,
  * down to its own minimum. Only a display too small for both overlaps.

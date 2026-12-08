@@ -1,5 +1,5 @@
 /**
- * Shared types for the Fleet Runner IPC bridge.
+ * Shared types for Loki Desktop IPC bridge.
  *
  * The desktop preload (`desktop/src/preload/index.ts`) exposes
  * `window.fleetRunner`; both `FleetRunnerAutoMint` and `FleetRunnerStatusPill`
@@ -43,7 +43,7 @@ export type FleetRunnerBridge = {
   getPollerStatus: () => Promise<PollerStatus>;
   onPollerStatus: (cb: (status: PollerStatus) => void) => () => void;
   /** Local prerequisite scan — true if the named binary is on the user's PATH.
-   *  Added in Fleet Runner v0.6.0; older builds won't expose this method. */
+   *  Added in Loki Desktop v0.6.0; older builds won't expose this method. */
   getInstalledCLIs: () => Promise<InstalledCLIs>;
   /** Cursor-style "recent local projects" — walks the user's dev folder
    *  roots (default ~/dev, ~/code, ~/Code, ~/Projects) for git repos and
@@ -66,7 +66,7 @@ export type FleetRunnerBridge = {
   quitAndInstall: () => Promise<boolean>;
   /** Open a window — a workbench pane of Loki's own, or the project's site —
    *  beside this one or on the other display. The web shell cannot
-   *  `window.open` inside Fleet Runner (every new window goes to the default
+   *  `window.open` inside Loki Desktop (every new window goes to the default
    *  browser), so this is the only way a second window exists there. The
    *  main process places it from the real display list and brings an open
    *  one forward instead of opening it twice. v0.8.63+. */

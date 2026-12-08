@@ -76,10 +76,30 @@ export type AgentRegistryEntry = {
   };
 };
 
+/** How long one machine's answer to "is this agent's CLI installed?" stands.
+ *  Detection runs each CLI's `--version` synchronously — Cursor's alone took
+ *  its full 3s here, and /api/terminal/context lists the registry twice per
+ *  request: 6.5s before the Terminal showed "New session", with the whole
+ *  server stalled meanwhile (walk, 7 Dec 2026). A CLI installed since shows
+ *  up within this window. */
+const DETECT_TTL_MS = 5 * 60_000;
+const detected = new Map<
+  string,
+  { at: number; value: ReturnType<AgentAdapter["detectAvailable"]> }
+>();
+
+function detectAvailable(adapter: AgentAdapter) {
+  const hit = detected.get(adapter.id);
+  if (hit && Date.now() - hit.at < DETECT_TTL_MS) return hit.value;
+  const value = adapter.detectAvailable();
+  detected.set(adapter.id, { at: Date.now(), value });
+  return value;
+}
+
 /** Materialize an adapter into the historical `AgentRegistryEntry` shape —
  *  factoring in user-configured models + live availability detection. */
 function entryFromAdapter(adapter: AgentAdapter): AgentRegistryEntry {
-  const availability = adapter.detectAvailable();
+  const availability = detectAvailable(adapter);
   return {
     id: adapter.id as AgentOption,
     label: adapter.label,

@@ -306,7 +306,7 @@ export async function enqueuePendingCommand(
   command: Omit<NewPendingCommand, "id" | "createdAt">,
 ): Promise<string> {
   // Layer 2 of the demo sandbox (src/lib/demo-guard.ts). This row is the ONLY
-  // way anything reaches the machine — Fleet Runner polls this table and types
+  // way anything reaches the machine — Loki Desktop polls this table and types
   // the payload into a real shell. Guarding here rather than at the routes
   // means every present and future caller inherits it: a new dispatch endpoint,
   // a server action, a queue drain, a retry. The route policy can be widened by

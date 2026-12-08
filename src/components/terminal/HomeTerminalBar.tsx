@@ -63,7 +63,9 @@ export function HomeTerminalOpening({
   if (home.state === "failed") {
     return (
       <div className="ui-empty-page">
-        <p className="ui-error" role="alert">
+        {/* Calm, and the one next step under it: it read as a red error,
+            flush left above a centred button (walk, 6 Dec 2026). */}
+        <p className="max-w-sm text-center text-sm text-text-secondary" role="status">
           {home.error}
         </p>
         <button type="button" className="ui-btn-primary min-h-11" onClick={onRetry}>

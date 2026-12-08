@@ -19,7 +19,7 @@ import { peekTabOnce } from "@/lib/peek-tab-client";
 //   • live      — stream the owned PTY via xterm (real PTY bytes)
 //   • snapshot  — one-shot capture of the owned PTY buffer, the pre-v0.7.2 fallback
 //
-// Live/snapshot read the owned PTY Fleet Runner holds for the tab; activity
+// Live/snapshot read the owned PTY Loki Desktop holds for the tab; activity
 // reads the DB, so it's the view that always renders cleanly. See docs/architecture/embedded-terminal.md.
 
 type View = "activity" | "live" | "snapshot";
@@ -198,7 +198,7 @@ export function PeekTabDrawer({
             <p className="mt-2 text-text-tertiary">{error}</p>
             <p className="mt-4 text-xs text-text-muted">
               Common reasons: no agent is running for this project on the runner (dispatch to start
-              one), or neither Fleet Runner nor the cloud runner is online.
+              one), or neither Loki Desktop nor the cloud runner is online.
             </p>
           </div>
         ) : content === null ? (

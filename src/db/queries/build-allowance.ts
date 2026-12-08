@@ -29,17 +29,6 @@ export async function countRunsOnEngine(
   return row?.n ?? 0;
 }
 
-/** What welcome builds cost Loki this month across every account, in USD at list rates. */
-export async function welcomeSpendUsdThisMonth(now = new Date()): Promise<number> {
-  const [row] = await db
-    .select({ usd: sql<number>`coalesce(sum(${orchestrationRuns.costUsd}), 0)::float` })
-    .from(orchestrationRuns)
-    .where(
-      and(engineIs(RUN_ENGINE.LOKI_WELCOME), gte(orchestrationRuns.startedAt, monthStart(now))),
-    );
-  return row?.usd ?? 0;
-}
-
 /** Builds and their recorded cost per account this month, most first — the Capacity reading. */
 export async function buildsByAccountThisMonth(now = new Date(), limit = 12) {
   return db
@@ -47,7 +36,7 @@ export async function buildsByAccountThisMonth(now = new Date(), limit = 12) {
       userId: orchestrationRuns.userId,
       label: sql<string | null>`coalesce(${users.username}, ${users.name}, ${users.email})`,
       runs: sql<number>`count(*)::int`,
-      onLoki: sql<number>`count(*) filter (where ${orchestrationRuns.payload}->>'engine' in (${RUN_ENGINE.LOKI_WELCOME}, ${RUN_ENGINE.LOKI_PLAN}))::int`,
+      onLoki: sql<number>`count(*) filter (where ${orchestrationRuns.payload}->>'engine' in (${RUN_ENGINE.LOKI_WELCOME}, ${RUN_ENGINE.LOKI_PLAN}, ${RUN_ENGINE.LOKI_OPERATOR}))::int`,
       tokens: sql<number>`coalesce(sum(coalesce(${orchestrationRuns.tokensIn}, 0) + coalesce(${orchestrationRuns.tokensOut}, 0)), 0)::float`,
       costUsd: sql<number>`coalesce(sum(${orchestrationRuns.costUsd}), 0)::float`,
     })

@@ -1,6 +1,6 @@
 /**
  * POST /api/system/plan-grant — the operator grants, extends or revokes a
- * plan by hand. Operator only (users.is_default); everyone else gets 403.
+ * plan by hand. Operator only (lib/auth/operator.ts); everyone else gets 403.
  *
  * The same write the Bitcoin rail performs (updateUserBilling) and the same
  * ledger (oc_billing_grants, externalId "manual:…"), so a hand grant and a

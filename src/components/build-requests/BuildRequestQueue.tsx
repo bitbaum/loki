@@ -14,6 +14,7 @@ import { MaskedCode } from "@/components/build-requests/MaskedCode";
 import { compactRelativeDate } from "@/lib/dates";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { LOKI_VOICE } from "@/components/composer/voice";
+import { cn } from "@/lib/utils";
 
 export type BuildRequestCard = {
   id: string;
@@ -94,7 +95,7 @@ function BuildRequestRow({ request: r }: { request: BuildRequestCard }) {
           {r.email ?? "no email"} · {compactRelativeDate(r.createdAt)}
         </span>
       </div>
-      {r.words && <p className="whitespace-pre-wrap text-sm text-text-secondary">{r.words}</p>}
+      {r.words && <RequestWords words={r.words} />}
       {r.look && (
         <div className="space-y-1">
           <BeforeAfter before={r.look.before} after={r.look.after} website={r.website} />
@@ -116,9 +117,11 @@ function BuildRequestRow({ request: r }: { request: BuildRequestCard }) {
           )}
           <div className="flex flex-wrap gap-2">
             {!declining && (
+              // Outlined: the page's one filled button is Unlock or the queue's
+              // first approval; each card still leads with its yes (DLE-13).
               <button
                 type="button"
-                className="ui-btn-primary min-h-11"
+                className="ui-btn-secondary min-h-11"
                 disabled={busy !== null}
                 onClick={() => void decide("approve")}
               >
@@ -127,7 +130,7 @@ function BuildRequestRow({ request: r }: { request: BuildRequestCard }) {
             )}
             <button
               type="button"
-              className="ui-btn-secondary min-h-11"
+              className={declining ? "ui-btn-secondary min-h-11" : "ui-btn-ghost min-h-11"}
               disabled={busy !== null}
               onClick={() => (declining ? void decide("decline") : setDeclining(true))}
             >
@@ -209,6 +212,37 @@ function ApprovedBuild({ request: r }: { request: BuildRequestCard }) {
             {next.label}
           </a>
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What the person asked for, three lines at most until "Show all": a whole
+ * brief under every request pushed the next one off a phone screen.
+ */
+function RequestWords({ words }: { words: string }) {
+  const [all, setAll] = useState(false);
+  const long = words.length > 180;
+  return (
+    <div className="space-y-1">
+      <p
+        className={cn(
+          "whitespace-pre-wrap text-sm text-text-secondary",
+          long && !all && "line-clamp-3",
+        )}
+      >
+        {words}
+      </p>
+      {long && (
+        <button
+          type="button"
+          className="ui-link-subtle ui-tap-overlay text-xs"
+          aria-expanded={all}
+          onClick={() => setAll((v) => !v)}
+        >
+          {all ? "Show less" : "Show all"}
+        </button>
       )}
     </div>
   );

@@ -18,6 +18,32 @@ const STATE_DOT: Record<SessionState, string> = {
 
 const MACHINE_LABEL: Record<string, string> = { cloud: "Cloud", local: "Your computer" };
 
+/**
+ * Reopen an ended session in its own folder, on its own conversation: what
+ * "Resume" does in the session list and in the Terminal's sidebar.
+ */
+export async function resumeSession(
+  s: Pick<SessionIndexRow, "tab" | "projectKey" | "title">,
+): Promise<{ ok: boolean; note: string }> {
+  if (!s.tab) return { ok: false, note: "This session has no tab to reopen." };
+  try {
+    const res = await fetch("/api/control/tab-inject", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        tab: s.tab,
+        session: "resume",
+        prompt: "Continue where you left off. First say in two lines where things stand.",
+      }),
+    });
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    if (!res.ok) return { ok: false, note: body?.error ?? "Could not resume this session." };
+    return { ok: true, note: `${sessionLine(s)} is being reopened.` };
+  } catch {
+    return { ok: false, note: "Could not reach Loki. Check your connection and try again." };
+  }
+}
+
 /** "Heidi · drills and verb forms" — the project, then what the session is for. */
 export function sessionLine(s: Pick<SessionIndexRow, "projectKey" | "title">): string {
   const project = readableTabName(s.projectKey);
@@ -69,31 +95,12 @@ export function TerminalSessionList({
   const asking = live.filter((s) => s.state === "waiting").length;
 
   async function resume(s: SessionIndexRow) {
-    if (!s.tab) return;
     setBusy(s.id);
     setNote(null);
-    try {
-      const res = await fetch("/api/control/tab-inject", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          tab: s.tab,
-          session: "resume",
-          prompt: "Continue where you left off. First say in two lines where things stand.",
-        }),
-      });
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      if (!res.ok) {
-        setNote(body?.error ?? "Could not resume this session.");
-        return;
-      }
-      setNote(`${sessionLine(s)} is being reopened.`);
-      onChanged();
-    } catch {
-      setNote("Could not reach Loki. Check your connection and try again.");
-    } finally {
-      setBusy(null);
-    }
+    const r = await resumeSession(s);
+    setNote(r.note);
+    if (r.ok) onChanged();
+    setBusy(null);
   }
 
   const row = (s: SessionIndexRow) => (

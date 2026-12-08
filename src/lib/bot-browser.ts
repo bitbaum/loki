@@ -26,6 +26,7 @@ import path from "node:path";
 import { privateNetworkGuard, serverChromium } from "@/lib/feedback/page-picture";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import {
+  BROWSER_CLOSED_WORDS,
   TAKEN_OVER,
   describeBotAction,
   type BrowserClosedReason,
@@ -74,6 +75,8 @@ export type Session = {
   /** Where the person took the wheel, for the bot's first look after. */
   tookOverAt: string | null;
   handedBack: { from: string; to: string } | null;
+  /** An agent or bot has acted in it: only then is there a wheel to hand back. */
+  agentUsed: boolean;
   mb: number | null;
   peakMb: number | null;
 };
@@ -203,6 +206,28 @@ function ensureSweeper(): void {
   sweeper.unref?.();
 }
 
+/**
+ * Start the browser: the one serverChromium found, else Playwright's own
+ * default (its headless shell). The full Chromium needs more of the system's
+ * libraries than the headless shell does; where one is missing (a lane's
+ * sandbox, 6 Dec 2026: libavahi-common) every open died at launch, the throw
+ * left the route as a bare 500, and the person read "That did not reach the
+ * browser. Try again." however often they tried.
+ */
+async function launchBrowser(
+  found: Extract<Awaited<ReturnType<typeof serverChromium>>, { ok: true }>,
+): Promise<import("playwright").Browser> {
+  try {
+    return await found.chromium.launch({ headless: true, executablePath: found.executablePath });
+  } catch (first) {
+    try {
+      return await found.chromium.launch({ headless: true });
+    } catch {
+      throw first;
+    }
+  }
+}
+
 export async function openSession(
   key: string,
   owner: { userId: string; botId: string },
@@ -235,10 +260,14 @@ export async function openSession(
     };
   }
   const stateFile = path.join(stateDir(), `${key}.json`);
-  const browser = await found.chromium.launch({
-    headless: true,
-    executablePath: found.executablePath,
+  const launched = await launchBrowser(found).catch((e: unknown) => {
+    console.warn(`[bot-browser] could not start a browser: ${firstLine(e)}`);
+    return null;
   });
+  if (!launched) {
+    return { ok: false, reason: "failed", detail: BROWSER_CLOSED_WORDS.failed };
+  }
+  const browser = launched;
   try {
     const context = await browser.newContext({
       viewport: { ...BOT_BROWSER_VIEWPORT },
@@ -280,6 +309,7 @@ export async function openSession(
       dialog: null,
       tookOverAt: null,
       handedBack: null,
+      agentUsed: false,
       mb: null,
       peakMb: null,
       browser,
@@ -557,6 +587,7 @@ function noteBotStep(
   if (!result.ok && result.reason === "stopped") s.asking = result.detail;
   else if (result.ok) s.asking = null;
   if (action.do !== "look") {
+    s.agentUsed = true;
     s.last = {
       by: "bot",
       caption: describeBotAction(action),

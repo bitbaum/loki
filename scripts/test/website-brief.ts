@@ -116,6 +116,40 @@ assert.ok(
     availability: { ...contract.availability, state: "open" },
   }).includes("studio review"),
 );
+// "Start from scratch": no website, the person's words are the brief and the
+// name (Agata's beauty salon, 4 Dec 2026).
+{
+  const id = "8f033b74-d350-4a6d-ab4c-de62855882c7";
+  const scratch = WebsiteBuildBody.safeParse({
+    mode: "new",
+    website: "",
+    changes: "A site for my beauty salon in Zürich: treatments, prices and booking.",
+    requestId: id,
+  });
+  assert.ok(scratch.success, "a new site needs no website");
+  assert.equal(scratch.success && scratch.data.website, "");
+  assert.equal(
+    websiteProjectName("", "new", "A site for my beauty salon in Zürich"),
+    "beauty-salon-zurich",
+  );
+  assert.equal(websiteProjectName("", "new", "a website for my"), "my-site");
+  const brief = scratch.success ? websiteBuildBrief(scratch.data) : "";
+  assert.match(brief, /from scratch/);
+  assert.match(brief, /Do not invent prices/);
+  assert.doesNotMatch(brief, /inspired by/);
+  // Every other mode still needs an address.
+  assert.equal(
+    WebsiteBuildBody.safeParse({ mode: "refresh", website: "", changes: "x", requestId: id })
+      .success,
+    false,
+  );
+  assert.equal(
+    WebsiteBuildBody.safeParse({ mode: "inspired", website: "", changes: "x", requestId: id })
+      .success,
+    false,
+  );
+}
+
 console.log(
-  "✓ website-brief: public URL validation, refresh + inspired briefs, retry identity and current studio terms",
+  "✓ website-brief: public URL validation, refresh + inspired + from-scratch briefs, retry identity and current studio terms",
 );

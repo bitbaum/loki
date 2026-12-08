@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import "@/components/desktop/types"; // declare global window.fleetRunner
 
-/** True when the React tree is running inside the Fleet Runner desktop shell
+/** True when the React tree is running inside Loki Desktop desktop shell
  *  (Electron's preload injects `window.fleetRunner`). SSOT for the detection
  *  that several control/settings surfaces previously re-implemented inline.
  *

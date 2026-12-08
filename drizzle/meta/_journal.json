@@ -1009,6 +1009,34 @@
       "when": 1796568581829,
       "tag": "0143_action_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796590605262,
+      "tag": "0144_signup_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796592065672,
+      "tag": "0145_loki_key_reservations",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1796657288040,
+      "tag": "0146_machine_info",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1796671544570,
+      "tag": "0147_hetzner_keys",
+      "breakpoints": true
     }
   ]
 }

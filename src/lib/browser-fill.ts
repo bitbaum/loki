@@ -1,5 +1,5 @@
 /**
- * The form filler Fleet Runner runs inside a page (config/browser-tasks.ts).
+ * The form filler Loki Desktop runs inside a page (config/browser-tasks.ts).
  *
  * It is ONE self-contained function on purpose: the runner sends it to the
  * page as source (`fn.toString()`), so it may not touch anything outside its
@@ -173,7 +173,7 @@ export function fillBrowserForm(task: BrowserTask): BrowserFillResult {
 
 /**
  * The exact source the runner evaluates in the page. This relies on the
- * function surviving as source: Fleet Runner's main bundle is not minified and
+ * function surviving as source: Loki Desktop's main bundle is not minified and
  * carries no name helpers, and scripts/test/browser-fill.ts runs the function
  * as extracted from that build, so a build change that breaks it fails a test
  * instead of a hand-off.

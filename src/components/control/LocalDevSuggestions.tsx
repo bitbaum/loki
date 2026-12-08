@@ -1,7 +1,7 @@
 "use client";
 
 // Cursor-style "recent local projects" suggester. Visible only when
-// running inside Fleet Runner (the IPC method comes from the desktop
+// running inside Loki Desktop (the IPC method comes from the desktop
 // preload). Lists the top-N most-recently-modified git repos found under
 // ~/dev / ~/code / ~/Code / ~/Projects (overridable via LOKI_DEV_ROOTS
 // env on the desktop process side).
@@ -64,7 +64,7 @@ export function LocalDevSuggestions() {
     setTokenMissing(false);
     try {
       // The bulk import endpoint expects a ck_* token. When running inside
-      // Fleet Runner with FleetRunnerAutoMint having completed, a token IS
+      // Loki Desktop with FleetRunnerAutoMint having completed, a token IS
       // stored on the desktop side; we read it via IPC and pass it as a
       // Bearer header. If loadToken returns null, the auto-mint hasn't
       // finished yet (rare timing) and we surface a hint to retry.
@@ -111,7 +111,7 @@ export function LocalDevSuggestions() {
             Import the {projects.length} most-recent repos in your dev folders?
           </div>
           <p className="text-sm text-text-muted mt-0.5">
-            Fleet Runner spotted these on disk. One click registers them as Loki projects.
+            Loki Desktop spotted these on disk. One click registers them as Loki projects.
           </p>
         </div>
       </div>
@@ -126,7 +126,7 @@ export function LocalDevSuggestions() {
 
       {tokenMissing && (
         <p className="text-xs text-status-warning">
-          Fleet Runner is still pairing — give it a few seconds and click again.
+          Loki Desktop is still pairing — give it a few seconds and click again.
         </p>
       )}
       {error && <p className="text-xs text-status-warning">{error}</p>}

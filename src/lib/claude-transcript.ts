@@ -15,6 +15,7 @@
  * lands — the browser's upsert replaces the "running" row with the finished one.
  */
 
+import { humanToolLine } from "./tool-line";
 import { limitReached } from "@/lib/terminal-suggestions";
 import { CLAUDE_EFFORTS, CLAUDE_MODES } from "@/config/agent-commands";
 
@@ -497,13 +498,10 @@ export function turnElapsedLabel(since: string | null, now: number): string | nu
 
 /** "Ran 2 commands, edited a file" — one line for a folded run of tools. */
 export function describeToolRun(tools: Extract<TranscriptItem, { kind: "tool" }>[]): string {
-  // Still running: say what is happening NOW, in its own words, the way a
-  // person watching wants it — "Running git push", not "Ran a command".
+  // Still running: say what is happening NOW, in words — "Pushing the
+  // branch", not "Ran a command" and not the raw shell line.
   const live = tools[tools.length - 1];
-  if (live?.status === "running") {
-    const verb = TOOL_VERBS[live.name] ?? `Using ${live.name}`;
-    return live.summary ? `${verb} ${live.summary}` : verb;
-  }
+  if (live?.status === "running") return humanToolLine(live);
   const count = (names: string[]) => tools.filter((t) => names.includes(t.name)).length;
   const parts: string[] = [];
   const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);

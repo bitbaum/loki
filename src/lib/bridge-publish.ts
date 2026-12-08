@@ -1,6 +1,6 @@
 /**
  * Publish a non-durable fast-lane event (raw keystroke / resize) to the event
- * bridge so it reaches the user's Fleet Runner in near-real-time.
+ * bridge so it reaches the user's Loki Desktop in near-real-time.
  *
  * Transport: a single Postgres `NOTIFY` on the bridge's `fc:state` channel. The
  * bridge (bridge/src/listen.ts) is already LISTENing there; it discriminates by

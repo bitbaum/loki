@@ -22,6 +22,9 @@ export function sessionLayout(
   forceTerminal: boolean,
   chatAvailable: boolean,
   wide: boolean,
+  /** The wide Terminal has a Monitor column of its own, which shows the
+   *  browser: the session's switch then offers Chat and Terminal only. */
+  monitor = false,
 ): {
   view: TerminalViewMode;
   bodyView: TerminalViewMode;
@@ -32,17 +35,17 @@ export function sessionLayout(
   const sessionView: TerminalSessionView = forceTerminal ? "terminal" : termView.sessionView;
   const browser = termView.browserAvailable && termView.view === "browser";
   const view: TerminalViewMode = browser ? "browser" : sessionView;
-  const browserBeside = browser && wide;
+  const browserBeside = browser && wide && !monitor;
   return {
     view,
-    bodyView: browserBeside ? sessionView : view,
+    bodyView: browserBeside || (monitor && browser) ? sessionView : view,
     browserBeside,
     switchViews: {
       chat: chatAvailable,
-      browser: termView.browserAvailable,
+      browser: termView.browserAvailable && !monitor,
       sessionView: chatAvailable ? sessionView : "terminal",
     },
-    canSwitchView: chatAvailable || termView.browserAvailable,
+    canSwitchView: chatAvailable || (termView.browserAvailable && !monitor),
   };
 }
 

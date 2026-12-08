@@ -28,6 +28,7 @@
  * the pusher's 30s cadence would slip. Two timers, two responsibilities.
  */
 
+import { readMachineInfo } from './machine-info'
 import { readdirSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
@@ -135,6 +136,7 @@ async function pushOnce(): Promise<void> {
   // Deliberately outside the try above: a power probe must not be able to take
   // the project payload down with it, and readPowerSource never throws anyway.
   const powerSource = readPowerSource()
+  const machine = await readMachineInfo()
 
   try {
     const resp = await fetch(`${BASE_URL}/api/control/runtime-state`, {
@@ -156,6 +158,7 @@ async function pushOnce(): Promise<void> {
         // when undeterminable — the server reads absence as UNKNOWN, and
         // routing only ever acts on positive knowledge.
         ...(powerSource ? { powerSource } : {}),
+        ...(machine ? { machine } : {}),
         observedAt: Date.now(),
       }),
       // Bound the push. Without this, a single hung runtime-state request never
@@ -461,11 +464,23 @@ export function stopPusher(): void {
  * the payload sends the whole openTabs list anyway.
  */
 let pushNowInFlight = false
+let pushNowAgain = false
 export async function pushNow(): Promise<void> {
-  if (stopped || pushNowInFlight) return
+  if (stopped) return
+  // A request during a push is not dropped: that push read the state before
+  // this change, so one more follows it. Dropped, a session started two
+  // seconds after another waited for the next heartbeat — minutes — before
+  // the Terminal could show it (walk, 7 Dec 2026).
+  if (pushNowInFlight) {
+    pushNowAgain = true
+    return
+  }
   pushNowInFlight = true
   try {
-    await pushOnce()
+    do {
+      pushNowAgain = false
+      await pushOnce()
+    } while (pushNowAgain && !stopped)
   } finally {
     pushNowInFlight = false
   }

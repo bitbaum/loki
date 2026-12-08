@@ -29,14 +29,18 @@ async function main() {
     );
   }
 
-  // ── Signed out: a plain ok/status, no commit, no path, no detail ──────────
+  // ── Signed out: ok/status/app and the short build, no full commit, no path ──────────
   {
     const res = await get(false);
     const body = await res.json();
     assert.deepEqual(
       Object.keys(body).sort(),
-      ["app", "ok", "status"],
-      "the public health answer must be exactly ok, status and app",
+      ["app", "build", "ok", "status"],
+      "the public health answer must be exactly ok, status, app and build",
+    );
+    assert.ok(
+      body.build === null || /^[0-9a-f]{12}$/.test(body.build),
+      "build is the commit's first 12 characters, or null on a dev server",
     );
     assert.equal(body.status, body.ok ? "ok" : "degraded");
     assert.equal(res.status, body.ok ? 200 : 503, "the status code still carries the verdict");
@@ -46,8 +50,8 @@ async function main() {
     const wrong = await GET(
       new NextRequest("http://localhost/api/health", { headers: { authorization: "Bearer nope" } }),
     );
-    assert.deepEqual(Object.keys(await wrong.json()).sort(), ["app", "ok", "status"]);
-    console.log("  ✓ public health is ok/status/app only");
+    assert.deepEqual(Object.keys(await wrong.json()).sort(), ["app", "build", "ok", "status"]);
+    console.log("  ✓ public health is ok/status/app/build only");
   }
 
   resetAIHealth();

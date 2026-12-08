@@ -1,3 +1,4 @@
+import { isOperatorUser } from "@/lib/auth/operator";
 import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
 import { isBareConfirmation, offeredCommand } from "@/lib/loki/confirmation";
 import { holdBuildLine } from "@/lib/loki/build-line";
@@ -404,10 +405,10 @@ const createProjectTurn: TurnHandler = async (ctx) => {
 };
 
 /** The plan's project cap, refused in the thread rather than as a 4xx nobody
- *  sees. The default (seed) user is exempt. */
+ *  sees. The operator is exempt. */
 async function projectLimitReply(ctx: TurnContext): Promise<ConversationMessage | null> {
   const user = await getUserById(ctx.userId);
-  if (!user || user.isDefault) return null;
+  if (!user || isOperatorUser(user)) return null;
   const limit = getProjectLimit(user.plan);
   if (!Number.isFinite(limit)) return null;
   const current = await countActiveProjects(ctx.userId);

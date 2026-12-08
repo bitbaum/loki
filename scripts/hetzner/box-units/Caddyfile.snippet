@@ -31,6 +31,17 @@ bridge.orangecat.ch {
 	}
 }
 
+# TOKEN RULE: invite links carry a bearer token in the path (/invite/<token>,
+# /api/invitations/<token>). These blocks have NO `log` directive, so Caddy
+# writes no access log for them and the token is never recorded. If an access
+# log is ever added here, redact the path in the same change, e.g.
+#   log {
+#     format filter {
+#       request>uri regexp (/(?:invite|api/invitations)(?:/project)?/[A-Za-z0-9_-]{4})[A-Za-z0-9_-]{16,} ${1}[redacted]
+#     }
+#   }
+# (Skif DLE-24 S8; the app side is src/lib/auth/invite-token-redact.ts.)
+
 # Loki app (4002) — mostly regular pages (compressible), so `encode` is
 # a deliberate keep; the /control peek SSE tolerates it because flush_interval
 # -1 forces per-frame flushing. The load-bearing presence SSE runs on the

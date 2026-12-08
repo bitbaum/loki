@@ -1,5 +1,7 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+
 import { useEffect, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { MobileNav } from "./MobileNav";
@@ -7,7 +9,6 @@ import { AskLokiButton } from "./AskLokiButton";
 import { AppTopBar } from "./AppTopBar";
 import { AppFooter } from "./AppFooter";
 import { CommandPalette } from "./CommandPalette";
-import { SessionsDrawer } from "./SessionsDrawer";
 import { RefreshOnFocus } from "@/components/shared/RefreshOnFocus";
 import { FleetRunnerAutoMint } from "@/components/desktop/FleetRunnerAutoMint";
 import { UpdateBanner } from "@/components/desktop/UpdateBanner";
@@ -26,6 +27,7 @@ import {
   SIDEBAR_COLLAPSED_BY_DEFAULT,
 } from "@/config/shell";
 import { OwnSitePass } from "./OwnSitePass";
+import { FeedbackWidgetProvider } from "./FeedbackWidgetContext";
 
 export function AppShell({
   children,
@@ -50,7 +52,12 @@ export function AppShell({
   initialSidebarCollapsed?: boolean;
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
-  const [sessionsOpen, setSessionsOpen] = useState(false);
+  // The Terminal has a sidebar of its own (every session, TerminalSidebar):
+  // there the app's menu is its icon rail, so two sidebars never sit side by
+  // side (G, 7 Dec 2026). Opening it there is for this visit only; the
+  // remembered choice is the one for every other page.
+  const onWorkspace = usePathname()?.startsWith("/terminal") ?? false;
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const paletteApi = useCommandPaletteState();
   useCommandPaletteHotkey(paletteApi);
 
@@ -81,38 +88,43 @@ export function AppShell({
 
   return (
     <CommandPaletteProvider value={paletteApi}>
-      <ThemeSync />
-      {/* First Tab stop on every signed-in page. Without it the page's first
+      <FeedbackWidgetProvider value={feedbackWidget}>
+        <ThemeSync />
+        {/* First Tab stop on every signed-in page. Without it the page's first
           control was the 22nd stop, after the whole sidebar and the top bar. */}
-      <a href="#content" className="ui-skip-link">
-        Skip to content
-      </a>
-      <div className="app-shell-frame flex min-h-screen bg-surface-page text-text-primary">
-        <Sidebar
-          collapsed={sidebarCollapsed}
-          onToggleCollapsed={() => setSidebarCollapsed((current) => !current)}
-        />
-        <div className="app-main-column">
-          <AppTopBar onOpenSessions={() => setSessionsOpen(true)} feedbackWidget={feedbackWidget} />
-          <DemoBanner />
-          <OrangeCatConnectBanner
-            enabled={orangecatEnabled}
-            fallback={<EmailVerificationBanner />}
+        <a href="#content" className="ui-skip-link">
+          Skip to content
+        </a>
+        <div className="app-shell-frame flex min-h-screen bg-surface-page text-text-primary">
+          <Sidebar
+            collapsed={onWorkspace ? !workspaceMenuOpen : sidebarCollapsed}
+            onToggleCollapsed={() =>
+              onWorkspace
+                ? setWorkspaceMenuOpen((open) => !open)
+                : setSidebarCollapsed((current) => !current)
+            }
           />
-          <main id="content" tabIndex={-1} className="app-main">
-            {children}
-          </main>
-          <AppFooter />
+          <div className="app-main-column">
+            <AppTopBar feedbackWidget={feedbackWidget} />
+            <DemoBanner />
+            <OrangeCatConnectBanner
+              enabled={orangecatEnabled}
+              fallback={<EmailVerificationBanner />}
+            />
+            <main id="content" tabIndex={-1} className="app-main">
+              {children}
+            </main>
+            <AppFooter />
+          </div>
+          <MobileNav />
+          <AskLokiButton viewerId={viewerId} />
+          {ownerPass && <OwnSitePass token={ownerPass.token} pass={ownerPass.pass} />}
+          <RefreshOnFocus />
+          <CommandPalette />
+          <FleetRunnerAutoMint />
+          <UpdateBanner />
         </div>
-        <MobileNav />
-        <AskLokiButton viewerId={viewerId} />
-        {ownerPass && <OwnSitePass token={ownerPass.token} pass={ownerPass.pass} />}
-        <RefreshOnFocus />
-        <CommandPalette />
-        <FleetRunnerAutoMint />
-        <UpdateBanner />
-        <SessionsDrawer open={sessionsOpen} onClose={() => setSessionsOpen(false)} />
-      </div>
+      </FeedbackWidgetProvider>
     </CommandPaletteProvider>
   );
 }

@@ -43,15 +43,23 @@ function assert(cond: boolean, msg: string) {
 
 const css = readFileSync(CSS, "utf8");
 
+/**
+ * The class's own rule: the selector alone at the start of a line. A
+ * descendant rule (`.ui-term-sessions .ui-btn-xs {`, a touch-height tweak)
+ * is not the component rule, and matching it read as "ui-btn-xs no longer
+ * sets a colour" and "ui-btn-xs moved before ui-btn-primary".
+ */
+function ownRule(cls: string): RegExpExecArray | null {
+  return new RegExp(`^[ \\t]*\\.${cls}\\s*\\{([^}]*)\\}`, "m").exec(css);
+}
 /** Body of a single-class component rule, or "" when it has none. */
 function ruleBody(cls: string): string {
-  const m = new RegExp(`\\.${cls}\\s*\\{([^}]*)\\}`).exec(css);
-  return m ? m[1] : "";
+  return ownRule(cls)?.[1] ?? "";
 }
 /** Line number of a rule, for the "which one wins" explanation. */
 function ruleLine(cls: string): number {
-  const i = css.indexOf(`.${cls} {`);
-  return i === -1 ? -1 : css.slice(0, i).split("\n").length;
+  const m = ownRule(cls);
+  return m ? css.slice(0, m.index).split("\n").length : -1;
 }
 const setsTextColour = (body: string) =>
   /\btext-(?!xs\b|sm\b|base\b|lg\b|xl\b|micro\b|nano\b|left\b|center\b|right\b)[a-z-]+/.test(body);

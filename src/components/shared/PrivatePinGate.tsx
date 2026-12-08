@@ -6,10 +6,13 @@ import { deleteJson } from "@/lib/api/fetch";
 import { PRIVATE_NAV_ITEMS } from "@/config/navigation";
 import { isCurrentPath } from "@/lib/navigation";
 import { UnlockForm } from "@/components/private/UnlockForm";
+import { PRIVATE_ZONE_CLOSED_MESSAGE, type PrivateZoneBlock } from "@/lib/private-zone-block";
 
 type PinStatus = {
   configured: boolean;
   unlocked: boolean;
+  /** Never opens here: an agent-token session or the demo (lib/private-zone-block.ts). */
+  closed?: PrivateZoneBlock;
 };
 
 /**
@@ -24,7 +27,9 @@ export function PrivatePinGate({ children }: { children?: React.ReactNode }) {
 
   useEffect(() => {
     fetch("/api/auth/pin")
-      .then((r) => r.json())
+      // 401 here is a session that is not a person's own (an agent token):
+      // closed, never "no PIN, so open".
+      .then((r) => (r.ok ? r.json() : { configured: false, unlocked: false, closed: "token" }))
       .then((d: PinStatus) => setStatus(d))
       .catch(() => setStatus({ configured: true, unlocked: false }));
   }, []);
@@ -33,6 +38,18 @@ export function PrivatePinGate({ children }: { children?: React.ReactNode }) {
     return (
       <div className="app-page app-page-compact" aria-busy="true" aria-label="Loading">
         <div className="mx-auto h-56 w-full max-w-xl animate-pulse rounded-xl bg-surface-raised" />
+      </div>
+    );
+  }
+
+  if (status.closed) {
+    return (
+      <div className="app-page app-page-compact">
+        <div className="mx-auto w-full max-w-xl ui-settings-section">
+          <p className="text-sm text-text-secondary">
+            {PRIVATE_ZONE_CLOSED_MESSAGE[status.closed]}
+          </p>
+        </div>
       </div>
     );
   }

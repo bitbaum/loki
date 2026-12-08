@@ -17,7 +17,7 @@ const guides = [
     icon: BookOpen,
   },
   {
-    title: "Install Fleet Runner",
+    title: "Install Loki Desktop",
     body: "The desktop app that lets agents work on your own computer. Linux, Windows and Apple Silicon Macs.",
     href: "/download",
     icon: Download,
@@ -50,7 +50,7 @@ export default function DocsPage() {
         <h1 className="ui-public-page-title mt-3 sm:mt-4">Build with agents you supervise</h1>
         <p className="ui-public-lede mt-4 max-w-2xl sm:mt-6">
           Start with one project and one agent. Agents run on Loki&apos;s cloud runner if your
-          account has it, or on your own computer with the Fleet Runner app. Planning, handing out
+          account has it, or on your own computer with the Loki Desktop app. Planning, handing out
           work, checking it and approving it all happen in one place.
         </p>
         <div className="ui-public-section-gap grid gap-3 sm:grid-cols-2 sm:gap-4">

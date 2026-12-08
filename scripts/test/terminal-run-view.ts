@@ -101,11 +101,11 @@ check("next action prefers the queue reason over a badge", () => {
   assert.equal(
     nextActionForWork(
       work({
-        queueReason: "Cloud runner offline — open Fleet Runner",
+        queueReason: "Cloud runner offline — open Loki Desktop",
         detail: "Retry",
       }),
     ),
-    "Cloud runner offline — open Fleet Runner",
+    "Cloud runner offline — open Loki Desktop",
   );
 });
 

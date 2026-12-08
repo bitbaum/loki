@@ -717,6 +717,15 @@
   .ui-sidebar-nav-item {
     min-height: 3.5rem;
   }
+  /* The folded rail: icon over its name, like the phone's bottom bar. */
+  /* Two classes: .ui-nav-item, later in this file, would put its 12px of
+     side padding back and cut "Projects" to "Proje…". */
+  .ui-nav-item.ui-sidebar-rail-item {
+    @apply flex-col justify-center gap-1 px-0.5 py-2;
+  }
+  .ui-sidebar-rail-label {
+    @apply w-full truncate text-center text-[0.65rem] font-medium leading-tight;
+  }
   .ui-sidebar-tooltip {
     @apply pointer-events-none absolute left-full top-1/2 z-50 ml-3 whitespace-nowrap rounded-xl border border-border-default bg-surface-overlay px-3 py-1.5 text-xs font-medium text-text-primary;
     box-shadow: var(--shadow-panel-strong);
@@ -3234,8 +3243,18 @@
   .ui-term-tab-sep {
     @apply mx-1 h-4 w-px shrink-0 bg-border-default;
   }
+  /* The strip's "+" and the × on the form it opens: the actions of this bar,
+     44px at every width (QA, 2026-12-06: 28×28 and 26×26). */
   .ui-term-newtab {
-    @apply shrink-0 rounded-md p-1.5 text-text-tertiary transition-colors hover:bg-surface-raised hover:text-text-primary;
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-raised hover:text-text-primary;
+  }
+  .ui-term-launch-close {
+    @apply h-11 w-11;
+  }
+  /* The Terminal's own buttons on an empty or gated screen: the only things
+     to press there, so full height at every width. */
+  .ui-term-cta {
+    @apply min-h-11 px-5;
   }
   .ui-term-stage {
     @apply relative min-h-0 flex-1;
@@ -3409,49 +3428,52 @@
      the Claude | Terminal pill centred under it. The name is the button that
      lists the sessions; there is no row of tabs to run off the edge. */
   .ui-term-mhead {
-    @apply flex shrink-0 flex-col items-stretch gap-1.5;
+    @apply flex shrink-0 flex-col items-stretch gap-1;
   }
   .ui-term-mhead-row {
-    @apply flex min-w-0 items-center gap-1;
+    @apply flex min-h-12 min-w-0 items-center gap-0.5;
   }
+  /* The name, left-aligned like a chat app's: project on top, task and state
+     under it. It is the button that lists the other sessions. */
   .ui-term-mhead-btn {
-    @apply flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-xl px-2 transition-colors active:bg-surface-overlay;
+    @apply flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center rounded-xl px-1.5 text-left transition-colors active:bg-surface-overlay;
   }
   .ui-term-mhead-name {
     @apply flex max-w-full min-w-0 items-center gap-1.5;
   }
   .ui-term-mhead-title {
-    @apply min-w-0 truncate text-base font-semibold text-text-primary;
+    @apply min-w-0 truncate text-[0.9375rem] font-semibold leading-5 text-text-primary;
   }
   .ui-term-mhead-sub {
-    @apply max-w-full truncate text-micro text-text-secondary;
+    @apply max-w-full truncate text-micro leading-4 text-text-tertiary;
   }
-  /* Back and ⋮: round, borderless — the session's name is the one thing in
-     the header drawn as a control you read. */
+  /* Back, feedback and ⋮: round, borderless, the full 44px a finger needs. */
   .ui-term-mhead-ghost {
-    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-full text-text-primary transition-colors active:bg-surface-overlay;
+    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors active:bg-surface-overlay;
   }
-  /* Sessions (shell/SessionsDrawer): what is open now, in words, then every
-     other project one tap from its session. A list with dividers, one
-     section label each; no colour but the working pulse. Full screen on a
-     phone, a right-hand panel from md. */
-  .ui-sessions {
-    @apply fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-surface-page md:inset-y-0 md:left-auto md:right-0 md:w-full md:max-w-md md:border-l md:border-border-default md:shadow-panel-strong;
-    padding-bottom: env(safe-area-inset-bottom);
+  /* Who is signed in: a dot and one word in the header (ProviderStatus). */
+  .ui-provider-chip {
+    @apply mx-1 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle px-2.5 text-xs font-medium text-text-secondary transition-colors hover:border-border-default hover:text-text-primary;
   }
-  .ui-sessions-head {
-    @apply sticky top-0 z-10 flex items-center justify-between gap-3 bg-surface-page px-4 py-2;
-    padding-top: max(0.5rem, env(safe-area-inset-top));
+  /* Under its chip from md; on a phone it spans the screen under the
+     header, so it never runs off the left edge. */
+  .ui-provider-sheet {
+    @apply fixed inset-x-3 top-14 z-50 rounded-xl border border-border-default bg-surface-overlay p-2 md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-1 md:w-80;
+    box-shadow: var(--shadow-panel-strong);
   }
-  .ui-sessions-title {
-    font-size: var(--text-bar-title);
-    @apply font-semibold text-text-primary;
+  .ui-provider-sheet-title {
+    @apply px-2 pb-1 pt-1 text-micro font-medium text-text-tertiary;
   }
-  .ui-sessions-body {
-    @apply flex flex-col gap-6 px-4 pb-4 pt-2;
+  .ui-provider-rows {
+    @apply flex flex-col;
   }
-  .ui-sessions-note {
-    @apply text-sm text-text-secondary;
+  .ui-provider-row {
+    @apply flex min-h-11 items-center gap-2.5 rounded-lg px-2;
+  }
+  /* Shown only when this session's agent cannot work until someone signs
+     in: one slim line, one button. */
+  .ui-provider-banner {
+    @apply flex shrink-0 items-center gap-2 rounded-xl border border-border-subtle bg-surface-raised px-3 py-1.5 text-sm text-text-secondary;
   }
   /* The terminal with nothing open: your projects, each one tap from its
      session (TerminalResume). Rows, not a form. */
@@ -3517,12 +3539,14 @@
     }
   }
   /* In the phone header the switch is a thin pill, centred, words only. */
+  /* In the phone header the switch is a small segmented pill, centred,
+     words only: it says how the session is shown, not what to do. */
   .ui-term-mhead .ui-term-views {
-    @apply h-11 self-center rounded-full p-1;
+    @apply h-11 self-center rounded-full p-0;
   }
   .ui-term-mhead .ui-term-view,
   .ui-term-mhead .ui-term-view-active {
-    @apply rounded-full px-4 text-sm;
+    @apply h-11 rounded-full px-3.5 text-xs;
   }
   .ui-term-mhead .ui-term-view > svg,
   .ui-term-mhead .ui-term-view-active > svg {
@@ -3540,6 +3564,13 @@
   .ui-term-page {
     @apply py-2 md:py-3;
   }
+  /* Three columns (sessions | session | Monitor) want the whole window, as a
+     coding agent's app does: no reading-width cap on a wide screen. */
+  @media (min-width: 64rem) {
+    .ui-term-page {
+      width: 100%;
+    }
+  }
   .ui-term-toolbar {
     @apply flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-1.5;
   }
@@ -3549,10 +3580,16 @@
   .ui-term-toolbar-session {
     @apply flex flex-wrap items-center gap-x-2 gap-y-1.5;
   }
-  /* Who is signed in, opened from its chip: one grid so name, status and
-     button each keep a column whatever note a row carries. */
-  .ui-term-providers {
-    @apply left-0 right-auto w-max min-w-72 max-w-[min(28rem,calc(100vw-2rem))] p-3;
+  /* Where the sessions run (Cloud / Your computer) and the session list are
+     the toolbar's controls: 44px tall at every width (QA: 64×34, 122×34). */
+  .ui-term-toolbar :is(.ui-chip-toggle, .ui-chip-toggle-active) {
+    @apply min-h-11;
+  }
+  /* A session row's Open / Resume, on a touch screen. */
+  @media (pointer: coarse) {
+    .ui-term-sessions .ui-btn-xs {
+      min-height: 2.75rem;
+    }
   }
   /* Every session, opened from its chip: a dot, two lines, one action. */
   .ui-term-sessions {
@@ -3563,10 +3600,6 @@
   }
   .ui-term-session-row {
     @apply grid items-center gap-x-3 px-3 py-1.5;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .ui-term-providers-grid {
-    @apply grid items-center gap-x-4 gap-y-2;
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
   .ui-term-split {
@@ -3603,6 +3636,158 @@
     @apply hidden min-h-0 w-96 shrink-0 lg:flex xl:w-[26rem];
   }
 
+  /* The Terminal on a wide screen (TerminalWideShell): sessions | the
+     session | the Monitor — the layout of a coding agent's own app. */
+  .ui-term-shell {
+    @apply relative grid h-full min-h-0 gap-3;
+    grid-template-columns: var(--term-side, 15rem) minmax(0, 1fr) var(--term-pane, 26rem);
+  }
+  .ui-term-shell-no-monitor {
+    grid-template-columns: var(--term-side, 15rem) minmax(0, 1fr);
+  }
+  /* A draggable divider in the gap between two columns (ui/ColumnResizer):
+     invisible until hovered or focused, then a 1px line — Claude's own app. */
+  .ui-col-resizer {
+    @apply absolute inset-y-0 z-10 w-3 cursor-col-resize touch-none outline-none;
+  }
+  .ui-col-resizer::after {
+    content: "";
+    @apply absolute inset-y-2 left-1/2 w-px -translate-x-1/2 rounded-full bg-transparent transition-colors;
+  }
+  .ui-col-resizer:hover::after,
+  .ui-col-resizer:focus-visible::after,
+  .ui-col-resizer:active::after {
+    @apply w-0.5 bg-border-interactive;
+  }
+  .ui-term-shell-main {
+    @apply flex min-h-0 min-w-0 flex-col gap-2;
+  }
+  .ui-term-shell-header {
+    @apply flex min-h-9 items-center gap-2;
+  }
+  .ui-term-sidebar {
+    @apply flex min-h-0 flex-col gap-4 overflow-y-auto border-r border-border-subtle pr-3;
+  }
+  .ui-term-sidebar-new {
+    @apply inline-flex h-9 items-center gap-2 rounded-lg border border-border-subtle px-3 text-sm font-medium text-text-primary transition-colors hover:bg-surface-overlay;
+  }
+  .ui-term-sidebar-group {
+    @apply flex flex-col gap-0.5;
+  }
+  .ui-term-sidebar-head {
+    @apply flex items-center gap-2 px-2 pb-1 text-xs font-medium text-text-tertiary;
+  }
+  .ui-term-sidebar-empty {
+    @apply px-2 text-xs text-text-muted;
+  }
+  .ui-term-sidebar-row {
+    @apply flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-overlay disabled:opacity-60;
+  }
+  .ui-term-sidebar-row-active {
+    @apply bg-surface-raised;
+  }
+  /* Dots and icons share one 1rem column, so titles line up. */
+  .ui-term-sidebar-mark {
+    @apply inline-flex h-4 w-4 shrink-0 items-center justify-center;
+  }
+  .ui-term-sidebar-where {
+    @apply inline-flex shrink-0 text-text-muted;
+  }
+  .ui-term-sidebar-foot {
+    @apply mt-auto flex flex-col gap-1 border-t border-border-subtle px-2 pt-3 text-xs text-text-tertiary;
+  }
+  .ui-term-sidebar-machine {
+    @apply flex w-full items-center gap-1.5 rounded-md px-1 py-1 transition-colors hover:bg-surface-overlay hover:text-text-primary;
+  }
+  .ui-term-sidebar-machines-link {
+    @apply px-1 py-1 text-text-secondary underline-offset-2 hover:text-text-primary hover:underline;
+  }
+  .ui-term-sidebar-title {
+    @apply block truncate text-sm text-text-primary;
+  }
+  .ui-term-sidebar-meta {
+    @apply block truncate text-xs text-text-tertiary;
+  }
+  .ui-term-monitor {
+    @apply flex min-h-0 flex-col gap-2 border-l border-border-subtle pl-3;
+  }
+  .ui-term-monitor-head {
+    @apply flex min-h-9 items-center gap-2;
+  }
+  .ui-term-monitor-title {
+    @apply mr-auto text-sm font-medium text-text-primary;
+  }
+  .ui-term-monitor-toggle {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
+  }
+  .ui-term-pane-icon {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
+  }
+  .ui-term-pane-icon-on {
+    @apply bg-accent-muted text-accent-text hover:bg-accent-muted hover:text-accent-text;
+  }
+  .ui-term-monitor-body {
+    @apply flex min-h-0 flex-1;
+  }
+
+  /* Machines (components/machines/MachinesView): one card per machine. */
+  .ui-machine {
+    @apply flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-raised p-4;
+  }
+  .ui-machine-head {
+    @apply flex items-start gap-3;
+  }
+  .ui-machine-name {
+    @apply truncate text-base font-medium text-text-primary;
+  }
+  /* What the machine is, or what this part is for: the words a newcomer
+     reads to understand the page, so they wrap, never "…" (walk, 7 Dec). */
+  .ui-machine-kind {
+    @apply mt-0.5 text-sm leading-relaxed text-text-secondary;
+  }
+  .ui-machine-state {
+    @apply inline-flex shrink-0 items-center gap-1.5 text-xs text-text-secondary;
+  }
+  .ui-machine-state-on {
+    @apply text-status-positive;
+  }
+  .ui-machine-facts {
+    @apply grid gap-x-4 gap-y-1 text-sm;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ui-machine-facts > dt {
+    @apply text-text-tertiary;
+  }
+  .ui-machine-facts > dd {
+    @apply min-w-0 text-text-primary;
+  }
+  .ui-machine-engines-title {
+    @apply text-xs font-medium text-text-secondary;
+  }
+  .ui-machine-engines {
+    @apply flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle;
+  }
+  .ui-machine-engine {
+    @apply flex min-h-11 items-center justify-between gap-3 px-3 py-1 text-sm;
+  }
+  .ui-machine-engine-name {
+    @apply text-text-primary;
+  }
+  .ui-machine-engine-status {
+    @apply truncate text-right text-xs text-text-tertiary;
+  }
+  /* "Optional" beside a part nobody needs (your computer, your servers). */
+  .ui-machine-optional {
+    @apply ml-1.5 inline-block rounded-full border border-border-subtle px-2 py-0.5 align-middle text-xs font-normal text-text-tertiary;
+  }
+  /* What to do, numbered, in a person's words. */
+  .ui-machine-steps {
+    @apply list-decimal space-y-1 pl-5 text-sm text-text-secondary;
+  }
+  .ui-machine-server {
+    @apply flex items-start justify-between gap-3 px-3 py-2 text-sm;
+  }
+
   /* The Screen (components/screen/ScreenPane): browser chrome on top, the page
      filling what is left, the wheel floating on the page. */
   .ui-screen {
@@ -3616,6 +3801,17 @@
   }
   .ui-screen-address {
     @apply h-full min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-secondary;
+  }
+  /* "Open" in the address row: the filled button while no page is open (the
+     way in), a quiet one once a page is (Enter does the same). */
+  .ui-screen-chrome-open {
+    @apply inline-flex h-11 shrink-0 items-center rounded-lg bg-accent-primary px-4 text-sm font-medium text-on-accent transition-opacity disabled:opacity-50;
+  }
+  .ui-screen-chrome-go {
+    @apply inline-flex h-11 shrink-0 items-center rounded-lg px-3 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50;
+  }
+  .ui-screen-cta {
+    @apply min-h-11 px-5;
   }
   .ui-screen-chrome-btn {
     @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:text-text-primary active:bg-surface-overlay;
@@ -8982,6 +9178,20 @@
   .ui-listrow-menu:has([aria-expanded="true"]) {
     @apply z-30;
   }
+  /* With a mouse, a row's "…" waits for the row: a column of them down every
+     list (the chats rail) read as clutter beside the names (DLE-13). Focus
+     and an open menu show it; a touch screen, which has no hover, always does
+     — the same rule as .ui-row-actions. */
+  @media (hover: hover) and (pointer: fine) {
+    .ui-listrow-menu {
+      @apply opacity-0 transition-opacity;
+    }
+    .ui-listrow:hover .ui-listrow-menu,
+    .ui-listrow:focus-within .ui-listrow-menu,
+    .ui-listrow-menu:has([aria-expanded="true"]) {
+      @apply opacity-100;
+    }
+  }
   /* ListSearch — a list's search is its first row and scrolls with it, never
      a pinned block above it (rule 6). */
   .ui-list-search {
@@ -9472,7 +9682,8 @@
   padding: 0;
   background: transparent;
 }
-.ck-screen-header .ui-loki-thread-header .ui-loki-topbar-btn {
+.ck-screen-header .ui-loki-thread-header .ui-loki-topbar-btn,
+.ck-screen-header .ui-loki-thread-header .ui-topbar-btn {
   border: 1px solid color-mix(in oklch, var(--border-default) 60%, transparent);
   border-radius: 999px;
   background: color-mix(in oklch, var(--surface-base) 70%, transparent);
@@ -9544,8 +9755,8 @@
 }
 /* The row under an answer is chatkit's (Copy · Listen · Share · Try again ·
    Bad answer). In Loki's turn it stays out of the way until the turn is
-   hovered or focused; a touch screen has no hover, so there it is simply
-   there. Icon-only on phones (the label stays for screen readers), with the
+   hovered or focused; on a touch screen it shows after a long press on the
+   answer (RevealTurn). Icon-only on phones (the label stays for screen readers), with the
    full 44px target. The player that replaces it while an answer is read
    keeps its words. */
 @media (hover: hover) {
@@ -9556,6 +9767,11 @@
   .ui-loki-turn:hover .ck-turn-actions,
   .ui-loki-turn:focus-within .ck-turn-actions {
     opacity: 1;
+  }
+}
+@media (hover: none) {
+  .ui-loki-turn:not([data-actions="on"]) .ck-turn-actions:not(.ck-player) {
+    display: none;
   }
 }
 @media (max-width: 639px) {

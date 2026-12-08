@@ -28,7 +28,12 @@ export type PollState<T> = {
  * whose timing this would change.
  */
 export function usePoll<T>(url: string | null, intervalMs: number): PollState<T> {
-  const [data, setData] = useState<T | null>(null);
+  // The answer and the url it answers. A changed url (the Terminal's
+  // "Your computer" after "Cloud") kept showing the old url's answer until the
+  // new one came: the cloud's "for invited accounts" sentence sat under
+  // "Your computer" for seconds (walk, 6 Dec 2026).
+  const [answer, setAnswer] = useState<{ url: string; data: T } | null>(null);
+  const data = answer && answer.url === url ? answer.data : null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
@@ -56,9 +61,10 @@ export function usePoll<T>(url: string | null, intervalMs: number): PollState<T>
     const tick = async () => {
       if (cancelled) return;
       try {
-        const json = await getJson<T>(urlRef.current!);
+        const asked = urlRef.current!;
+        const json = await getJson<T>(asked);
         if (cancelled) return;
-        setData(json);
+        setAnswer({ url: asked, data: json });
         setError(null);
       } catch (e) {
         if (cancelled) return;
