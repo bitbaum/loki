@@ -175,6 +175,10 @@ export function ModelPicker({
     budget?.models ?? [],
     budget?.freePool?.state,
   );
+  // Locked by a missing key or access (a way to unlock it) vs. out of reach
+  // for now (a spent free pool, a server without that vendor's key).
+  const unlockable = choices.unavailable.filter((option) => option.unlockHref);
+  const stuck = choices.unavailable.filter((option) => !option.unlockHref);
   const sharedSelection = [...choices.available, ...choices.unavailable].some(
     (option) => option.id === value && !option.own,
   );
@@ -267,12 +271,38 @@ export function ModelPicker({
           </div>
         )}
         {choices.available.map((option) => row(option, false))}
-        {choices.unavailable.length > 0 && (
-          <details open={choices.unavailable.some((option) => option.id === value)}>
+        {stuck.length > 0 && (
+          <details open={stuck.some((option) => option.id === value)}>
             <summary className="ui-tap cursor-pointer px-4 text-sm text-text-secondary">
-              Unavailable right now ({choices.unavailable.length})
+              Unavailable right now ({stuck.length})
             </summary>
-            {choices.unavailable.map((option) => row(option, true))}
+            {stuck.map((option) => row(option, true))}
+          </details>
+        )}
+        {/* What a key would unlock, each a way there rather than a dead row:
+            "which models are not available to us but can be unlocked, and
+            how to unlock them" (2026-12-08). */}
+        {unlockable.length > 0 && (
+          <details>
+            <summary className="ui-tap cursor-pointer px-4 text-sm text-text-secondary">
+              Unlock more models ({unlockable.length})
+            </summary>
+            {unlockable.map((option) => (
+              <a
+                key={option.id}
+                href={option.unlockHref}
+                className="ui-loki-model-row"
+                title={option.reason}
+              >
+                <span className="ui-loki-model-row-text">
+                  <span className="ui-loki-model-row-title">
+                    {option.label} · {providerName(option.provider)}
+                  </span>
+                  <span className="ui-loki-model-row-sub">{option.reason}</span>
+                </span>
+                <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0" aria-hidden />
+              </a>
+            ))}
           </details>
         )}
         {data !== null && (

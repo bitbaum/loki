@@ -1,6 +1,16 @@
 import { vendorById, wireModelId, type OwnKeyConfig, type VendorId } from "@/config/model-vendors";
 import { autoPicks, type Candidate } from "@/lib/models/auto-picks";
-import type { StoreModel } from "@/lib/models/store-catalog";
+import { NOT_CHAT, type StoreModel } from "@/lib/models/store-catalog";
+
+/** "grok-4.8-fast" → "Grok 4.8 Fast": a name for a model no catalogue has named yet. */
+function displayName(id: string): string {
+  return id
+    .replace(/-\d{8}$/, "")
+    .split("-")
+    .map((p) => (/^\d/.test(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)))
+    .join(" ")
+    .replace(/(\d) (\d)/g, "$1.$2");
+}
 
 /**
  * What a person's keys can reach, as Auto's candidates. Pure — no database —
@@ -92,6 +102,29 @@ export function candidatesFor(
         const listed = reach.get(key.vendor);
         if (!listed || listedHas(listed, id)) add(fromModel(key.vendor, id, m));
       }
+      // What the key lists that the catalogue does not know yet: a model
+      // released this morning (a Grok 4.8) is usable the moment the vendor
+      // lists it, before OpenRouter prices it. Chat models only, and a dated
+      // snapshot of a model already offered is that model, not a second row.
+      const listed = reach.get(key.vendor);
+      if (listed) {
+        for (const raw of listed) {
+          const id = wireModelId(key.vendor, raw);
+          if (NOT_CHAT.test(id) || seen.has(`${key.vendor}/${id}`)) continue;
+          const base = id.replace(/-\d{8}$/, "");
+          if (base !== id && seen.has(`${key.vendor}/${base}`)) continue;
+          add({
+            vendor: key.vendor,
+            model: id,
+            name: displayName(id),
+            index: null,
+            inPerM: null,
+            outPerM: null,
+            tier: "standard",
+            tools: null,
+          });
+        }
+      }
     }
   }
   return out;
@@ -120,4 +153,73 @@ export function suggestFrom(
     model: match,
     why: "Chosen for you: the best value for most questions. Auto still uses the cheaper and the stronger models on this key when a turn calls for them.",
   };
+}
+
+/** A model the picker shows but cannot use yet, and what would unlock it. */
+export type LockedModel = {
+  vendor: VendorId;
+  model: string;
+  name: string;
+  /** What unlocks it, in a person's words. */
+  reason: string;
+};
+
+/**
+ * What a person's keys do NOT reach, worth showing next to what they do
+ * (2026-12-08: "which models are not available to us but can be unlocked,
+ * and how to unlock them"). Two kinds, both from the catalogue:
+ * - a lab whose key is held, for its strongest models that key does not list
+ *   (access is the vendor's to grant, so the reason says where to ask);
+ * - a lab with no key, for its single strongest model.
+ * A router key reaches every lab, so with one held nothing "needs a key".
+ * Pure, like candidatesFor; at most `perVendor` rows a lab.
+ */
+export function lockedFor(
+  keys: ReadonlyArray<Pick<OwnKeyConfig, "vendor">>,
+  models: readonly StoreModel[],
+  reach: ReadonlyMap<string, ReadonlySet<string>>,
+  labs: readonly { id: VendorId; label: string }[],
+  perVendor = 3,
+): LockedModel[] {
+  const held = new Set<string>(keys.map((k) => k.vendor));
+  const router = keys.some((k) => vendorById(k.vendor)?.routed);
+  const strongest = (vendor: VendorId) =>
+    models
+      .filter(
+        (m) =>
+          m.vendor === vendor &&
+          !m.free &&
+          !m.id.includes(":") &&
+          m.index !== null &&
+          !NOT_CHAT.test(m.model),
+      )
+      .sort((a, b) => (b.index ?? 0) - (a.index ?? 0));
+  const out: LockedModel[] = [];
+  for (const lab of labs) {
+    if (held.has(lab.id)) {
+      const listed = reach.get(lab.id);
+      if (!listed) continue; // the vendor did not say: offer, do not lock
+      const missing = strongest(lab.id)
+        .map((m) => ({ m, id: wireModelId(lab.id, m.model) }))
+        .filter(({ id }) => !listedHas(listed, id))
+        .slice(0, perVendor);
+      for (const { m, id } of missing)
+        out.push({
+          vendor: lab.id,
+          model: id,
+          name: m.name,
+          reason: `Not on your ${lab.label} key. ${lab.label} decides which models an account can use: check its console.`,
+        });
+    } else if (!router) {
+      const top = strongest(lab.id)[0];
+      if (top)
+        out.push({
+          vendor: lab.id,
+          model: wireModelId(lab.id, top.model),
+          name: top.name,
+          reason: `Needs a ${lab.label} key. Add one in Models, or one OpenRouter key for every lab.`,
+        });
+    }
+  }
+  return out;
 }

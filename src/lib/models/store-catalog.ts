@@ -123,7 +123,7 @@ const DATED = /-(\d{4}|\d{8})$/;
 // Asynchronous batch prices do not apply to Loki's interactive chat requests.
 const BATCH_ONLY = /:batch$/i;
 const BATCH_LABEL = /\(batch\)/i;
-const NOT_CHAT =
+export const NOT_CHAT =
   /embed|whisper|tts|dall-?e|moderation|transcri|audio|realtime|speech|imagen|veo|lyria|image|banana|rerank|guard|computer-use|codex-mini/i;
 
 /** Labs as a person says them, where the namespace does not read well on its own. */

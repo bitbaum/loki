@@ -11,7 +11,7 @@
  * Run: npx tsx scripts/test/key-reach.ts
  */
 import assert from "node:assert/strict";
-import { candidatesFor, listedHas, suggestFrom } from "@/lib/models/candidates";
+import { candidatesFor, listedHas, lockedFor, suggestFrom } from "@/lib/models/candidates";
 import type { StoreModel } from "@/lib/models/store-catalog";
 
 let passed = 0;
@@ -87,6 +87,57 @@ check("Auto offers the key's own models, dashed, and nothing it never listed", (
   ]);
   const sonnet = candidatesFor([key], CATALOG, reach).find((c) => c.model === "claude-sonnet-5-5");
   assert.equal(sonnet?.outPerM, 10, "the stored model matches its catalogue row: name and price");
+});
+
+check("a model the key lists before the catalogue knows it is offered at once, chat only", () => {
+  // 2026-12-08: "what if Grok 4.8 comes out? Will it automatically find it?"
+  const xai = { vendor: "xai" as const, model: "grok-4.7" };
+  const reach = new Map([
+    ["xai", new Set(["grok-4.7", "grok-4.8-fast", "grok-4.8-fast-20261201", "grok-imagine-image"])],
+  ]);
+  const got = candidatesFor([xai], CATALOG, reach);
+  const ids = got.map((c) => c.model);
+  assert.ok(ids.includes("grok-4.8-fast"), "the new model is offered");
+  assert.ok(!ids.includes("grok-4.8-fast-20261201"), "its dated snapshot is not a second row");
+  assert.ok(!ids.includes("grok-imagine-image"), "an image model is not a chat choice");
+  const fresh = got.find((c) => c.model === "grok-4.8-fast");
+  assert.equal(fresh?.name, "Grok 4.8 Fast");
+  assert.equal(fresh?.inPerM, null, "no price is invented for it");
+});
+
+check("locked: what the held key does not list, and the strongest of a lab with no key", () => {
+  const labs = [
+    { id: "anthropic" as const, label: "Anthropic" },
+    { id: "xai" as const, label: "xAI" },
+  ];
+  const grok = {
+    ...CATALOG[0],
+    id: "x-ai/grok-4.8",
+    model: "grok-4.8",
+    name: "Grok 4.8",
+    lab: "x-ai",
+    vendor: "xai",
+    index: 66,
+  } as unknown as StoreModel;
+  const reach = new Map([["anthropic", new Set(LISTED)]]);
+  const locked = lockedFor([key], [...CATALOG, grok], reach, labs);
+  const mythos = locked.find((l) => l.vendor === "anthropic");
+  assert.equal(mythos?.model, "claude-mythos-5-2", "the strongest model the key does not list");
+  assert.match(mythos?.reason ?? "", /Not on your Anthropic key/);
+  assert.equal(locked.filter((l) => l.vendor === "anthropic").length, 1, "only what is missing");
+  const xai = locked.find((l) => l.vendor === "xai");
+  assert.equal(xai?.model, "grok-4.8");
+  assert.match(xai?.reason ?? "", /Needs a xAI key/);
+  // A router key reaches every lab: nothing "needs a key" then.
+  const withRouter = lockedFor(
+    [key, { vendor: "openrouter" as const }],
+    [...CATALOG, grok],
+    reach,
+    labs,
+  );
+  assert.equal(withRouter.filter((l) => l.vendor === "xai").length, 0);
+  // No list from the vendor: offer, never lock.
+  assert.equal(lockedFor([key], CATALOG, new Map(), labs).length, 0);
 });
 
 check("with no list from the vendor, the catalogue stands (dashed), as before", () => {

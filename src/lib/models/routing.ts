@@ -1,10 +1,11 @@
 import {
   CUSTOM_VENDOR_ID,
+  VENDORS,
   vendorById,
   type OwnKeyConfig,
   type VendorId,
 } from "@/config/model-vendors";
-import { candidatesFor, suggestFrom } from "@/lib/models/candidates";
+import { candidatesFor, lockedFor, suggestFrom, type LockedModel } from "@/lib/models/candidates";
 import { getOwnModels, listOwnModels } from "@/db/queries/user-model-keys";
 import { listTierOverrides } from "@/db/queries/user-model-tiers";
 import { getUserPreferences } from "@/db/queries/user-preferences";
@@ -47,6 +48,8 @@ export type RoutingView = {
   stanceLines: Partial<Record<Stance, string>>;
   /** When the catalogue the prices and index come from was last read; null when it never was. */
   catalogReadAt: number | null;
+  /** What the keys do not reach, and what would unlock it (candidates.ts lockedFor). */
+  locked: LockedModel[];
 };
 
 /** Everything the settings block and the store strip show. */
@@ -85,6 +88,12 @@ export async function routingFor(userId: string): Promise<RoutingView> {
     keys: keys.map((k) => ({ vendor: k.vendor, model: k.model, label: k.label })),
     stanceLines: stanceLines(picks, candidates),
     catalogReadAt: catalog?.fetchedAt ?? null,
+    locked: lockedFor(
+      keys,
+      catalog?.models ?? [],
+      reach,
+      VENDORS.filter((v) => v.kind === "lab").map((v) => ({ id: v.id, label: v.label })),
+    ),
   };
 }
 

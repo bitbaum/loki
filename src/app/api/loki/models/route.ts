@@ -43,7 +43,8 @@ export async function GET() {
   // catalogue's models that the key's own /models names (lib/models/
   // key-reach.ts) — with the catalogue's name and a rough cost per answer.
   // A router reaches everything, so it shows the strongest few.
-  const routing = own.length > 0 ? await routingFor(userId).catch(() => null) : null;
+  // Computed with no key too: then it is only what each lab's key would unlock.
+  const routing = await routingFor(userId).catch(() => null);
   const seen = new Set<string>();
   for (const m of own) {
     const provider =
@@ -76,6 +77,24 @@ export async function GET() {
         ...(cost ? { cost } : {}),
       });
     }
+  }
+
+  // What the keys do NOT reach, each with what unlocks it (2026-12-08: the
+  // picker must say "which models are not available to us but can be
+  // unlocked, and how"). After the usable rows; never selectable.
+  for (const l of routing?.locked ?? []) {
+    const id = `${l.vendor}/${l.model}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    options.push({
+      id,
+      label: l.name,
+      provider: vendorById(l.vendor)?.label ?? l.vendor,
+      usable: false,
+      reason: l.reason,
+      model: l.model,
+      unlockHref: `${MODEL_STORE_PATH}?lab=${vendorById(l.vendor)?.namespaces[0] ?? l.vendor}`,
+    });
   }
 
   const usable = usableChatChain();

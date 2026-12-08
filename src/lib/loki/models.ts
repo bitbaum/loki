@@ -26,6 +26,8 @@ export type LokiModelOption = {
   model?: string;
   /** Own-key rows: roughly what one answer costs, "about $0.01 an answer". */
   cost?: string;
+  /** A locked row: where to get the key or access that unlocks it. */
+  unlockHref?: string;
 };
 
 export type LokiModelsResponse = {

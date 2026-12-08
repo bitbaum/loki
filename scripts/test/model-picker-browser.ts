@@ -24,6 +24,16 @@ async function main() {
     },
     { id: "gemini-flash", provider: "google", label: "Gemini", usable: false, reason: "Add a key" },
   ];
+  // A model a key would unlock: a link to the way there, in its own group.
+  const lockedRow = {
+    id: "anthropic/claude-mythos-5-2",
+    provider: "Anthropic",
+    label: "Claude Mythos 5.2",
+    usable: false,
+    reason: "Not on your Anthropic key.",
+    model: "claude-mythos-5-2",
+    unlockHref: "/models?lab=anthropic",
+  };
   const exhausted = [
     { id: "groq/gpt-oss-120b", state: "exhausted" as const, note: "Out of free budget" },
   ];
@@ -89,7 +99,7 @@ async function main() {
             failModels
               ? { error: "offline" }
               : {
-                  options,
+                  options: [...options, lockedRow],
                   autoSummary: null,
                   autoStartsAt: "groq/gpt-oss-120b",
                   addKeyHref: "/models",
@@ -127,6 +137,10 @@ async function main() {
     assert.equal(await dialog.getByRole("button", { name: /Grok 4.7/ }).isEnabled(), true);
     assert.equal(await dialog.getByRole("button", { name: /GPT-OSS 120B/ }).isVisible(), false);
     await dialog.getByText("Unavailable right now (2)", { exact: true }).click();
+    // The locked model is not in "Unavailable right now"; it has its own group of links.
+    await dialog.getByText("Unlock more models (1)", { exact: true }).click();
+    const unlock = dialog.getByRole("link", { name: /Claude Mythos 5.2/ });
+    assert.equal(await unlock.getAttribute("href"), "/models?lab=anthropic");
     assert.equal(await dialog.getByRole("button", { name: /GPT-OSS 120B/ }).isDisabled(), true);
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
     await trigger.click();
