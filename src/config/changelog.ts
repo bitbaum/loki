@@ -34,6 +34,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     date: "2026-12-08T01:30:00Z",
     highlights: [
       "Claude Code starts in this computer's terminal on the Terminal page. Where Claude Code was installed with nvm, it said “claude: not found”.",
+      "No Zellij tip pop-up over Claude when that terminal opens.",
     ],
     breaking: [],
     notes: "",

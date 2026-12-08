@@ -11,8 +11,8 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 - **Claude Code starts in your computer's own terminal.** {#home-terminal-claude-found}
   The Terminal opened your computer's terminal, but where Claude Code was
   installed with nvm it said "claude: not found" and left a bare prompt. It now
-  starts Claude in your own login shell, the way every session does. Comes
-  with Loki Desktop 0.8.76.
+  starts Claude in your own login shell, the way every session does, without
+  Zellij's tip pop-up over it. Comes with Loki Desktop 0.8.76.
 
 ## 2026-12-07 — The Terminal like a coding app, Machines, first sites for newcomers
 
