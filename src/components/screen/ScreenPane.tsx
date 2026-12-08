@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePageKeys } from "./use-page-keys";
+import { OwnBrowserView, useOwnPage } from "./OwnBrowserView";
 import { FIX_WHAT_MAX, fixRequest, type FixTarget } from "@/lib/browser-fix";
 import Link from "next/link";
 import {
@@ -82,6 +83,41 @@ export function ScreenPane({
    *  ("Fix this"); absent where no session is open. */
   fix?: FixTarget;
 } = {}) {
+  // A page sent from the person's own browser (the Loki extension) adds a
+  // second view: their browser, signed in as them (G, 8 Dec 2026).
+  const own = useOwnPage();
+  const [picked, setPicked] = useState<"loki" | "own">("loki");
+  const view = own.page ? picked : "loki";
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {own.page && (
+        <div className="ui-term-views self-start" role="group" aria-label="Which browser">
+          {(["loki", "own"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              className={view === v ? "ui-term-view-active" : "ui-term-view"}
+              onClick={() => setPicked(v)}
+            >
+              {v === "loki" ? "Loki's browser" : "Your browser"}
+            </button>
+          ))}
+        </div>
+      )}
+      {view === "own" && own.page ? (
+        <OwnBrowserView page={own.page} onForget={() => setPicked("loki")}>
+          {fix && <FixThis url={own.page.url} fix={fix} />}
+        </OwnBrowserView>
+      ) : (
+        <LokiScreen fix={fix} />
+      )}
+    </div>
+  );
+}
+
+/** Loki's own browser: the one Cat Bot and Loki's agents drive. */
+function LokiScreen({ fix }: { fix?: FixTarget }) {
   const { frame, connected, steps } = useBrowserStream();
   const live: Live | null = frame?.state === "live" ? frame : null;
   const [address, setAddress] = useState("");

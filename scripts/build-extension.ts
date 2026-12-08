@@ -20,7 +20,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "extension", "dist");
 
 /** Bump to ship a new extension version (AMO refuses a repeated number). */
-export const EXTENSION_VERSION = "0.1.0";
+export const EXTENSION_VERSION = "0.2.0";
 
 export function extensionManifest() {
   return {
@@ -28,13 +28,18 @@ export function extensionManifest() {
     name: "Loki",
     version: EXTENSION_VERSION,
     description:
-      "Loki fills forms for you in this browser and stops at the final button, so the one click that is yours stays yours.",
+      "Loki fills forms for you in this browser and stops at the final button, and sends the page you are on to your Loki when you press its button.",
     homepage_url: `https://${APP_DOMAIN}/fill`,
     icons: { "48": "icon.svg", "96": "icon.svg" },
     // Firefox runs `scripts` as an event page; Chromium (used only to test the
     // extension) runs `service_worker`. Each ignores the key it does not use.
     background: { scripts: ["background.js"], service_worker: "background.js" },
-    permissions: ["storage"],
+    // activeTab: the tab in front, for the moment its button is pressed
+    // ("Send this page to Loki"); Loki's host: so that press carries the
+    // person's own Loki session.
+    permissions: ["storage", "activeTab"],
+    host_permissions: [`https://${APP_DOMAIN}/*`],
+    action: { default_title: "Send this page to Loki", default_icon: { "48": "icon.svg" } },
     content_scripts: [
       { matches: [`https://${APP_DOMAIN}/*`], js: ["loki.js"], run_at: "document_start" },
       {

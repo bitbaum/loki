@@ -34,6 +34,13 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   Under the page in the Terminal's browser: say what is wrong and press Fix
   this. The session beside it gets the page and your words, fixes it, and tells
   you when the page has the change. Nothing goes live without your yes.
+- **Send a page from your own browser.** {#own-browser-send-page}
+  The Loki extension gains a button: "Send this page to Loki". It sends the
+  page you are on (its address and a picture of it) to your Loki, where the
+  Terminal's browser panel shows it as "Your browser", with "Fix this" under
+  it. It is your own browser, signed in as you, so Google sign-in and every
+  other site just work. One page per press, nothing in the background; Loki
+  keeps it for two hours.
 
 ## 2026-12-07 — The Terminal like a coding app, Machines, first sites for newcomers
 
