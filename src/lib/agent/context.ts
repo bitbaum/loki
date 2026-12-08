@@ -25,6 +25,7 @@ import { threadFacts } from "@/lib/agent/sources-threads";
 import { assignFactIds, renderFacts, type Fact } from "@bitbaum/ai-kit/grounding";
 import { type Directive } from "@bitbaum/ai-kit/grounding";
 import { buildLokiContext } from "@/lib/agent/grounded-context";
+import { asksAboutLokiPlans, lokiPlansDirective } from "@/lib/agent/loki-plans-directive";
 import {
   alertFacts,
   buildSuggestionFacts,
@@ -159,9 +160,11 @@ export async function buildSeed(
     count: perSource[i].length,
   }));
   const facts = assignFactIds(perSource.flat());
+  // Asked about Loki's own plans: the pricing config, not the person's records.
+  const plans = asksAboutLokiPlans(userWords(message)) ? [lokiPlansDirective()] : [];
   return {
     facts,
-    directives: [...fleet, ...daily],
+    directives: [...plans, ...fleet, ...daily],
     retrieved,
     plan,
     advertiseTools: toolsForPlan(plan),
