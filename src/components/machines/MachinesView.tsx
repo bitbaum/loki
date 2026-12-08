@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Cloud, Laptop } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
@@ -56,6 +57,7 @@ export function MachinesView() {
                   <p className="ui-machine-kind">{C.computer.why}</p>
                 </div>
               </header>
+              <BrowserFacts />
               <ol className="ui-machine-steps">
                 {C.computer.steps.map((s) => (
                   <li key={s}>{s}</li>
@@ -69,11 +71,44 @@ export function MachinesView() {
             </section>
           )}
 
-          <ServersSection servers={data.servers} onChange={refetch} />
+          <ServersSection servers={data.servers} role={data.role} onChange={refetch} />
         </div>
       ) : (
         <p className="text-sm text-text-secondary">Machines did not load. Reload the page.</p>
       )}
     </PageLayout>
+  );
+}
+
+/** "Linux · 4 cores · at least 8 GB memory", as the browser reports it —
+ *  only what it knows: no memory figure where it gives none, capped where it
+ *  caps. Read on the client; the server has no browser to ask. */
+function browserFacts(): string | null {
+  const nav = navigator as Navigator & {
+    deviceMemory?: number;
+    userAgentData?: { platform?: string };
+  };
+  const platform = (nav.userAgentData?.platform || nav.platform || "")
+    .replace(/^Linux.*/, "Linux")
+    .replace(/^Win.*/, "Windows")
+    .replace(/^Mac.*/, "macOS");
+  const parts = [
+    platform || null,
+    nav.hardwareConcurrency ? `${nav.hardwareConcurrency} cores` : null,
+    nav.deviceMemory ? `at least ${nav.deviceMemory} GB memory` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+const noSubscribe = () => () => {};
+
+function BrowserFacts() {
+  const facts = useSyncExternalStore(noSubscribe, browserFacts, () => null);
+  if (!facts) return null;
+  return (
+    <dl className="ui-machine-facts">
+      <dt>{C.computer.fromBrowser}</dt>
+      <dd>{facts}</dd>
+    </dl>
   );
 }

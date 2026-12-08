@@ -48,6 +48,12 @@ export function MachineCardView({
       <dl className="ui-machine-facts">
         <dt>{C.facts.size}</dt>
         <dd>{m.size ?? C.facts.notReported}</dd>
+        {m.busy && (
+          <>
+            <dt>{C.facts.busy}</dt>
+            <dd>{m.busy}</dd>
+          </>
+        )}
         {/* Online is the live connection; the rest is the machine's last
             full report, every 5 minutes. "Online · seen 20 min ago" read
             as a contradiction (G, 7 Dec 2026). */}
@@ -67,6 +73,8 @@ export function MachineCardView({
             : `${m.sessions.length} session${m.sessions.length === 1 ? "" : "s"}`}
         </dd>
       </dl>
+
+      {m.queue && <QueueView queue={m.queue} />}
 
       {m.tools.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -91,6 +99,41 @@ export function MachineCardView({
         </Link>
       </div>
     </section>
+  );
+}
+
+/** What runs on this machine now and what waits, oldest first. */
+function QueueView({ queue }: { queue: NonNullable<MachineCard["queue"]> }) {
+  const idle = !queue.running && queue.waiting.length === 0;
+  return (
+    <div className="flex flex-col gap-2">
+      <div>
+        <h3 className="ui-machine-engines-title">{C.queue.title}</h3>
+        <p className="text-xs text-text-tertiary">{C.queue.why}</p>
+      </div>
+      {idle ? (
+        <p className="text-sm text-text-secondary">{C.queue.idle}</p>
+      ) : (
+        <ol className="ui-machine-engines" aria-label={C.queue.title}>
+          {queue.running && (
+            <li className="ui-machine-engine">
+              <span className="ui-machine-engine-name">{queue.running.what}</span>
+              <span className="ui-machine-engine-status text-status-positive">
+                {C.queue.running} · {ago(queue.running.since).replace(" ago", "")}
+              </span>
+            </li>
+          )}
+          {queue.waiting.map((w, i) => (
+            <li key={`${w.what}-${w.since}`} className="ui-machine-engine">
+              <span className="ui-machine-engine-name">{w.what}</span>
+              <span className="ui-machine-engine-status">
+                {C.queue.waiting} · {i + 1} in line · {ago(w.since).replace(" ago", "")}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
 

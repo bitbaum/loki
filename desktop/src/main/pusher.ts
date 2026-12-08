@@ -29,6 +29,7 @@
  */
 
 import { readMachineInfo } from './machine-info'
+import { watchWorkQueue } from './work-queue'
 import { readdirSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
@@ -441,10 +442,15 @@ export function startPusher(): void {
   timer = setInterval(() => {
     if (!stopped) void pushOnce()
   }, PUSH_INTERVAL_MS)
+  // The check queue changes between heartbeats; say so within seconds.
+  stopWorkWatch = watchWorkQueue(() => void pushNow())
 }
+
+let stopWorkWatch: () => void = () => {}
 
 export function stopPusher(): void {
   stopped = true
+  stopWorkWatch()
   if (timer) {
     clearInterval(timer)
     timer = null

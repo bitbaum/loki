@@ -9,6 +9,7 @@ import os from 'os'
 import { readFileSync } from 'fs'
 import { execFile } from 'child_process'
 import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
+import { readWorkQueue } from './work-queue'
 
 let gpus: MachineGpu[] | null = null
 
@@ -51,6 +52,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
   try {
     if (gpus === null) gpus = await readGpus()
     const load = os.loadavg()[0]
+    const work = readWorkQueue()
     return {
       hostname: os.hostname(),
       platform: process.platform,
@@ -59,6 +61,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       memTotalMb: Math.round(os.totalmem() / 1024 / 1024),
       memAvailableMb: availableMb(),
       gpus,
+      ...(work ? { work } : {}),
     }
   } catch {
     return null
