@@ -6,6 +6,14 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-08 — Claude starts in your computer's terminal
+
+- **Claude Code starts in your computer's own terminal.** {#home-terminal-claude-found}
+  The Terminal opened your computer's terminal, but where Claude Code was
+  installed with nvm it said "claude: not found" and left a bare prompt. It now
+  starts Claude in your own login shell, the way every session does. Comes
+  with Loki Desktop 0.8.76.
+
 ## 2026-12-07 — The Terminal like a coding app, Machines, first sites for newcomers
 
 - **The Terminal is laid out like a coding agent's own app.** {#terminal-three-columns}

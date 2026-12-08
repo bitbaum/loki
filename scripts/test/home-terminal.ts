@@ -81,7 +81,12 @@ check("Zellij first, tmux second, else plain Claude Code — and it says which",
   assert.match(homeLaunchCommand("none", "/tmp/it's"), /^exec '\/tmp\/it'\\''s'$/);
   // Claude Code first; a login shell when it exits, so the session does not end.
   assert.match(HOME_INNER_SCRIPT, /^#!\/bin\/sh\n/);
-  assert.match(HOME_INNER_SCRIPT, /\nclaude\nexec "\$\{SHELL:-\/bin\/bash\}" -l\n$/);
+  // Claude through the person's interactive login shell: nvm's claude is on
+  // that PATH, not on /bin/sh's.
+  assert.match(
+    HOME_INNER_SCRIPT,
+    /\n"\$\{SHELL:-\/bin\/bash\}" -lic claude\nexec "\$\{SHELL:-\/bin\/bash\}" -l\n$/,
+  );
   assert.equal(HOME_MUX_SESSION, "loki");
 });
 
