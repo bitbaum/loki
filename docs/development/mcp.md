@@ -73,7 +73,7 @@ for other clients too, all validly signed; only `aud` says a token was meant
 for Loki. A token whose audience is a client id is refused.
 
 A `Bearer ck_…` agent token skips OAuth and carries both scopes — the same
-access the token already gives the Telegram skill and the Fleet Runner.
+access the token already gives the Telegram skill and the Loki Desktop.
 
 A valid OrangeCat token for someone who has never used Loki still connects,
 and every tool answers with the one step that fixes it: sign in to Loki once
@@ -96,7 +96,7 @@ and a 401 would send the client back through OAuth for nothing.
 | `loki_sessions` | `loki.chat` | Agent sessions open on the owner's builders, each with the link that opens it in Loki's Terminal. Plain shells are never listed. |
 | `loki_session_read` | `loki.chat` | The end of one session's terminal output as plain text (what the agent answered after `loki_dispatch`). Waits up to about twenty seconds for the builder; refuses a plain shell. |
 | `loki_book` | `loki.act` | Propose a calendar event through the approval queue; reports `auto-approved` or `awaiting-approval` truthfully. |
-| `loki_browser_task` | `loki.act` | Return the `/fill` link for a known form (a recipe in `src/config/browser-tasks.ts`). The page fills it on the owner's device — the Loki extension in Firefox, or Fleet Runner on a computer — and stops at the final button. Never submits; the owner presses it. |
+| `loki_browser_task` | `loki.act` | Return the `/fill` link for a known form (a recipe in `src/config/browser-tasks.ts`). The page fills it on the owner's device — the Loki extension in Firefox, or Loki Desktop on a computer — and stops at the final button. Never submits; the owner presses it. |
 | `loki_decide` | `loki.act` | Approve or reject one queued action. Approving executes it. |
 
 A tool called without its scope answers with an MCP tool error naming the

@@ -1,5 +1,5 @@
 /**
- * Fleet Runner main-process poller.
+ * Loki Desktop main-process poller.
  *
  * Long-polls the Loki control plane for commands queued by the web
  * (`pending_commands` rows from `executeInject`'s remote branch) and executes
@@ -1089,6 +1089,25 @@ async function handleCommand(
         ok = true
         break
       }
+      case 'screen_start':
+      case 'screen_stop':
+      case 'screen_input': {
+        // The computer's screen in Loki (lib/computer-screen). Loaded here,
+        // not at the top: it reaches for Electron, which the headless cloud
+        // builder does not have (see browser_task below). Consent is checked
+        // inside, from the tray's switches, never from the command.
+        const share = await import('./computer-screen-share')
+        if (validation.command.type === 'screen_start') share.startScreen(base, token)
+        else if (validation.command.type === 'screen_stop') share.stopScreen()
+        else {
+          const pressed = await share.pressScreen(validation.command.payload.input)
+          ok = pressed.ok
+          if (pressed.error) error = pressed.error
+          break
+        }
+        ok = true
+        break
+      }
       case 'browser_task': {
         // Not awaited: the operator may take minutes to sign in, and the
         // command loop must keep serving agent work meanwhile. The ack says
@@ -1189,7 +1208,7 @@ async function openInstallerPty(agent: string): Promise<void> {
  * module can call it without re-implementing the UX shape.
  */
 export function formatTrayTooltip(s: PollerStatus): string {
-  const head = 'Fleet Runner'
+  const head = 'Loki Desktop'
   switch (s.state) {
     case 'idle':
       return `${head} · waiting for token (paste from Settings → Agent tokens)`

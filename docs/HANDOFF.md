@@ -15,7 +15,7 @@
 > | `drizzle-kit migrate` on deploy | forward-only applier, `scripts/hetzner/apply-schema.sh` |
 > | "Next: A3, A4, A6" | all ticked in the priority plan |
 > | Release recipe: run the mirror by hand | automated in `desktop-release.yml` |
-> | `src/lib/terminals/*`, `src/lib/zellij.ts`, TerminalAdapter, "Fleet Runner bundles Zellij" | **deleted 2026-09-11 (Fleet Runner 0.8.19)** — the runner owns every agent PTY (node-pty); no zellij, no `home/worker.ts`, no focus-tab, no restore-on-boot |
+> | `src/lib/terminals/*`, `src/lib/zellij.ts`, TerminalAdapter, "Loki Desktop bundles Zellij" | **deleted 2026-09-11 (Loki Desktop 0.8.19)** — the runner owns every agent PTY (node-pty); no zellij, no `home/worker.ts`, no focus-tab, no restore-on-boot |
 > | "Solo founder … under the (planned) `bitbaum AG` holding" (§7) | bitbaum is **unregistered** (`bitbaum/fleet` `registers/org.json`); not an AG, not incorporation-pending. More than one person builds here — never "solo founder" |
 >
 > Because this file opens with "read this first", a stale number here propagates
@@ -32,7 +32,7 @@ Written 2026-06-07 after a 2-day session that took the product from v0.7.0 (brok
 > `docs/infrastructure/hetzner-migration.md` for the authoritative current layout.
 
 > **Execution update (2026-06-30):** Cloud execution keystone is **`loki-box-runner.service`**
-> (headless builder on Hetzner), not the desktop Fleet Runner. The web app is a control
+> (headless builder on Hetzner), not Loki Desktop. The web app is a control
 > plane only (`RUNTIME_AVAILABLE` unset). Terminal → Cloud watches box-runner agents via
 > peek-stream; `/api/workspaces` is gated on prod. Priority stack:
 > `docs/architecture/priority-plan-2026-H2.md`.
@@ -41,7 +41,7 @@ Written 2026-06-07 after a 2-day session that took the product from v0.7.0 (brok
 
 ## 1. The product in one paragraph
 
-Loki is a multi-user SaaS for builders who run **multiple AI agents across multiple projects in parallel**. The user signs into `loki.orangecat.ch` (GitHub OAuth), registers their projects, and dispatches prompts to agents running on the **cloud builder** (`loki-box-runner` on Hetzner) and/or optionally on their computer via the desktop Fleet Runner app. The cloud is the **coordination layer**; agents and terminals are pluggable adapters. Loki itself is the customer of sibling product **OrangeCat** (BTC payment/economic layer). Both ship under solo pseudonymous founder **Cato**, pre-revenue, one paying user (himself, dogfooding).
+Loki is a multi-user SaaS for builders who run **multiple AI agents across multiple projects in parallel**. The user signs into `loki.orangecat.ch` (GitHub OAuth), registers their projects, and dispatches prompts to agents running on the **cloud builder** (`loki-box-runner` on Hetzner) and/or optionally on their computer via Loki Desktop app. The cloud is the **coordination layer**; agents and terminals are pluggable adapters. Loki itself is the customer of sibling product **OrangeCat** (BTC payment/economic layer). Both ship under solo pseudonymous founder **Cato**, pre-revenue, one paying user (himself, dogfooding).
 
 ## 2. The lay of the land
 
@@ -50,7 +50,7 @@ Loki is a multi-user SaaS for builders who run **multiple AI agents across multi
 | Cloud web app | `https://loki.orangecat.ch` | Production, self-hosted on Hetzner (Caddy + systemd), Postgres 17 on the same box |
 | SSE bridge | `https://bridge.orangecat.ch` | Production, same Hetzner box — **CX33: 4 vCPU / 8 GB / 80 GB** (measured 2026-09-04: `nproc` 4, 7746 MiB, 75 G, 4 GB swap). Live figures: `/api/system/hetzner` |
 | DB | `postgresql://loki@postgresqlbridge.orangecat.ch:5432/loki` | Postgres 17.10, 10 MB used, 39 tables, all healthy |
-| Desktop app | `Fleet Runner` (Electron 33) | v0.7.5 latest, ships as .deb / .dmg / .exe / AppImage |
+| Desktop app | `Loki Desktop` (Electron 33) | v0.7.5 latest, ships as .deb / .dmg / .exe / AppImage |
 | Releases | `https://github.com/bitbaum/loki-releases/releases` | Mirror of build artifacts |
 | Source repo | `https://github.com/bitbaum/loki` | Public |
 | /releases page | `https://loki.orangecat.ch/releases` | Public changelog (SSOT: `src/config/changelog.ts`) |
@@ -107,7 +107,7 @@ src/lib/agents/
 
 ### Terminals — there is no terminal adapter any more
 
-`src/lib/terminals/*` (the `TerminalAdapter` interface and its zellij implementation) and the `src/lib/zellij.ts` compat shim were deleted on 2026-09-11 with Fleet Runner 0.8.19. There is one substrate: the runner (desktop Fleet Runner or the headless box runner) spawns each agent in a node-pty PTY it owns (`src/lib/agent-execution/`). The web local runtime (`RUNTIME_AVAILABLE=true`) acts only on those owned PTYs: `/api/control` reports them as `liveTabs` (`listOwnedTabs` in `src/lib/agent-execution/owned.ts`); orchestration run, switch-agent, clear-context (409 when no live agent) and `/api/control/agent` apply-to-open-tabs all terminate/provision owned PTYs. `shellEscape` lives in `src/lib/shell-escape.ts`; failure classification is `src/lib/failure-remedy.ts` (`START_SESSION | RETRY | NONE`). An inject for a tab with no live owned PTY fails loudly ("no running agent for … — dispatch to start one") and the cloud enqueues a dispatch (cold start) instead. Agent installers run in an owned PTY watchable in the web terminal; Peek reads the owned PTY buffer.
+`src/lib/terminals/*` (the `TerminalAdapter` interface and its zellij implementation) and the `src/lib/zellij.ts` compat shim were deleted on 2026-09-11 with Loki Desktop 0.8.19. There is one substrate: the runner (Loki Desktop or the headless box runner) spawns each agent in a node-pty PTY it owns (`src/lib/agent-execution/`). The web local runtime (`RUNTIME_AVAILABLE=true`) acts only on those owned PTYs: `/api/control` reports them as `liveTabs` (`listOwnedTabs` in `src/lib/agent-execution/owned.ts`); orchestration run, switch-agent, clear-context (409 when no live agent) and `/api/control/agent` apply-to-open-tabs all terminate/provision owned PTYs. `shellEscape` lives in `src/lib/shell-escape.ts`; failure classification is `src/lib/failure-remedy.ts` (`START_SESSION | RETRY | NONE`). An inject for a tab with no live owned PTY fails loudly ("no running agent for … — dispatch to start one") and the cloud enqueues a dispatch (cold start) instead. Agent installers run in an owned PTY watchable in the web terminal; Peek reads the owned PTY buffer.
 
 ### Agent switching (v0.8.0)
 
@@ -122,7 +122,7 @@ Users switch agents without touching a terminal:
 
 **Detection SSOT:** `src/lib/agent-resolution.ts` (client-safe) + `src/lib/agent-process-scan.ts` (server `/proc`). The UI warns on mismatch when `agentPref` disagrees with `activeAgents`.
 
-**Cloud mode:** switch enqueues `pending_commands` type `switch_agent`; the runner that owns the project's PTY (box runner or Fleet Runner, per the stored routing decision) executes it.
+**Cloud mode:** switch enqueues `pending_commands` type `switch_agent`; the runner that owns the project's PTY (box runner or Loki Desktop, per the stored routing decision) executes it.
 
 ### What's deferred
 
@@ -144,7 +144,7 @@ POST /api/inject  → pickDispatchChannel(project): locus lock → user_projects
 bridge.orangecat.ch (LISTEN 'fc:state') receives event
   ↓ HTTP/2 SSE fan-out
   ↓
-Runner poller (box runner or desktop Fleet Runner) receives "wake" signal → calls /api/control/commands?wait=0
+Runner poller (box runner or Loki Desktop) receives "wake" signal → calls /api/control/commands?wait=0
   ↓
 Server: claimNextPendingCommand (FOR UPDATE SKIP LOCKED) → returns the row
   ↓
@@ -203,7 +203,7 @@ Browser /control re-fetches → UI updates within ~200ms of the DB write
 - **Auto-update on .deb is silently broken at the OS level.** electron-updater downloads but can't apply (sudo needed). v0.7.5's UpdateBanner is the user-facing fix. The durable fix is task #48 (apt repo).
 - **Smoke test (`pnpm run smoke`) requires the local dev server.** Husky pre-push skips it when the server isn't running. Run `pnpm run dev` before pushing if you want full validation.
 - **`drizzle-kit push` is the historical migration path on prod.** Migration ledger now exists; future deploys should use `drizzle-kit migrate`. Push is still safe for dev DBs but DO NOT use on prod after this point.
-- **Agent CLI distribution is by official installer, not bundled.** Fleet Runner bundles no agent CLI (and, since 0.8.19, no zellij binary either). The "Install X" UI button on /control runs the agent's official one-line installer in an owned PTY you can watch in the web terminal. Detection lives in each adapter's `detectAvailable()`.
+- **Agent CLI distribution is by official installer, not bundled.** Loki Desktop bundles no agent CLI (and, since 0.8.19, no zellij binary either). The "Install X" UI button on /control runs the agent's official one-line installer in an owned PTY you can watch in the web terminal. Detection lives in each adapter's `detectAvailable()`.
 
 ## 7. Strategic direction (what we are pursuing and why)
 
@@ -261,7 +261,7 @@ The mirror script is the bridge between `bitbaum/loki` (where CI builds) and `bi
 
 1. `pnpm run dev` — local Next.js at `:3000`.
 2. The user's daemon runs as `systemd --user` unit `loki-app` (NOT a fresh `next dev` process). See `pattern_local_prod_systemd` in agent memory — this is a footgun.
-3. Fleet Runner desktop wraps `loki.orangecat.ch` by default. Set `LOKI_WEB_URL=http://localhost:3000` for local dogfood.
+3. Loki Desktop wraps `loki.orangecat.ch` by default. Set `LOKI_WEB_URL=http://localhost:3000` for local dogfood.
 4. Hit `/api/metrics` to see what the cloud knows about the user's recent activity.
 5. Hit `/releases` to see the public changelog you've been writing.
 

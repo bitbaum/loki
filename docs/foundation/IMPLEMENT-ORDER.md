@@ -8,22 +8,22 @@ Cato 2026-09-16 (locked): ship so **development through Loki works** before poli
 2. Operator clicks **Implement**.
 3. Immediately — not later, not by hunting Activity — Loki shows **where to watch**:
    - **Watch on this row** (auto-open), and
-   - **Terminal** (Fleet Runner or cloud PTY — the session Loki owns), and/or
+   - **Terminal** (Loki Desktop or cloud PTY — the session Loki owns), and/or
    - **Loki chat** (same project; commentary / inject),  
    agent- and model-agnostic. Best default may be both Watch + deep links; never status-only silence.
-4. If the builder cannot run: **cause + exact next action** (Open Fleet Runner / Switch provider / Use cloud). Never bare Failed / Queued / Starting.
+4. If the builder cannot run: **cause + exact next action** (Open Loki Desktop / Switch provider / Use cloud). Never bare Failed / Queued / Starting.
 5. Keep trying and testing on production until this walk passes. Fail → diagnose → ship → retest. Do not abandon the loop for P1 polish.
 
 ## P0 — Loop works (blocking)
 
 1. **Honest run states** (`HARNESS-SIMPLIFICATION.md`)  
-   - This computer + runner offline → **Open Loki desktop / Fleet Runner** (or Switch to Cloud). Never silent Starting.  
+   - This computer + runner offline → **Open Loki desktop / Loki Desktop** (or Switch to Cloud). Never silent Starting.  
    - Inject-no-generate → cause (quota / not logged in / no session) + one-tap Grok / Cursor / Antigravity.  
    - Never silent in-flight work — always phase + next action.  
    - Honor builder preference (Cursor / This computer / Cloud) — never silently fall back to Claude.
 
 2. **Visible run chrome**  
-   Implement/Retry auto-opens Watch with one-tap Terminal + Loki chat. Terminal is a ~60/40 PTY / Loki split (mobile: Loki bottom sheet) on the same run id. Empty Terminal must say why (no Runner session ≠ Kitty pane) and what to open. Loki Terminal is Fleet Runner / cloud PTY — not a mirror of Kitty/Zellij.
+   Implement/Retry auto-opens Watch with one-tap Terminal + Loki chat. Terminal is a ~60/40 PTY / Loki split (mobile: Loki bottom sheet) on the same run id. Empty Terminal must say why (no Runner session ≠ Kitty pane) and what to open. Loki Terminal is Loki Desktop / cloud PTY — not a mirror of Kitty/Zellij.
 
 3. **Working provider**  
    Prefer a provider with tokens (Cursor / Grok / …) on This computer (Runner online) or Cloud. Prove one Feedback → visible Watch/Terminal → PR walk on production **without opening Kitty**.

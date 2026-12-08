@@ -44,7 +44,7 @@ and whitepaper are records the site renders, not prose.
 2. A seat on a project spends the owner's subscription. The per-site
    allowance shipped on 2026-10-19 rationed that leak instead of closing it.
 3. A fresh account cannot build: every path ends in `cloud-builder-private`,
-   and the kickoff screen then sends them to install Fleet Runner, which fails
+   and the kickoff screen then sends them to install Loki Desktop, which fails
    the same way.
 4. Chat and build are different engines (free pool or own key for the brain;
    an agent CLI's own sign-in for the hands). This one is right and stays.
@@ -72,7 +72,7 @@ An *engine* is one of three things, in the order a newcomer meets them:
 | **A Loki plan** | Them, to Loki; Loki, to its vendor | `/pricing`; a bounded number of builds a month on Loki's key |
 
 A *builder* is the Linux user, home and runner unit that belongs to one
-account on the box (Track 1), or Fleet Runner on their own machine (today).
+account on the box (Track 1), or Loki Desktop on their own machine (today).
 
 What follows:
 
@@ -154,7 +154,7 @@ where a PR depends on the one before it):
 | # | Work | Proof |
 |---|---|---|
 | 0.1 | A request on a shared project from a seat with no engine becomes a **suggestion** to the owner; `config/client-allowance.ts`, `on_allowance` and the per-site allowance UI are retired; "Make it live" and the member pass stay | A second account with a seat on Petvity asks for a change; the owner sees a suggestion, no build runs, the reply names the way forward |
-| 0.2 | **Routing honesty**: a project with no stored builder on an account without cloud routes to its connected Fleet Runner; the kickoff never writes a path under the global dev root for an account that has none; "Hosted runner" is offered only to accounts it serves | A fresh account with Fleet Runner connected kicks off a project and the build runs on their machine |
+| 0.2 | **Routing honesty**: a project with no stored builder on an account without cloud routes to its connected Loki Desktop; the kickoff never writes a path under the global dev root for an account that has none; "Hosted runner" is offered only to accounts it serves | A fresh account with Loki Desktop connected kicks off a project and the build runs on their machine |
 | 0.3 | The 40-builds-a-day cap reads as "per account, on that account's engine" | `scripts/test/execution-access.ts` extended with the real dispatch path |
 | 0.4 | New repositories a tenant's project creates go into the bitbaum GitHub org only when the tenant is the owner; otherwise the project's own `gitUrl` | Covered by the same test |
 
@@ -221,7 +221,7 @@ assignment (`applyBuilderSeat`), so the person keeps one word from Bitbaum to
 the project. Still open: Loki also says "builder" for the machine that runs the
 work ("Cloud builder", "Waiting for a builder to pick it up"). It should become
 **runner**, the word the code and the desktop app already use (box-runner,
-Fleet Runner, "Hosted runner") — not "engine", which on screen already means
+Loki Desktop, "Hosted runner") — not "engine", which on screen already means
 the model and subscription a change is built with ("Your engine for building",
 "Loki's engine").
 

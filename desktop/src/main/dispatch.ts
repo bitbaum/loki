@@ -1,5 +1,5 @@
 /**
- * Fleet Runner autopilot dispatch.
+ * Loki Desktop autopilot dispatch.
  *
  * Replaces the bash Stop hook (~/.local/share/loki-beacon/agent-hook-
  * bridge.sh:autopilot_dispatch_and_inject) that was retired in Session 1
@@ -39,7 +39,7 @@
  *     status:ready transition will try again. No queue-on-failure because
  *     the trigger is the session file write itself, which is durable.
  *
- * Logs go to stdout (visible in Fleet Runner's renderer console + the
+ * Logs go to stdout (visible in Loki Desktop's renderer console + the
  * Electron main log). Future: pipe to home/log.ts JSONL so the activity
  * stream can render autopilot decisions alongside agent events.
  */
@@ -83,7 +83,7 @@ export async function dispatchAutopilot(opts: {
 
   const token = loadToken()
   if (!token) {
-    return { skipped: 'no token (run /control once to mint a Fleet Runner key)' }
+    return { skipped: 'no token (run /control once to mint a Loki Desktop key)' }
   }
 
   const queue = await fetchQueue(project, token).catch(() => [] as string[])
@@ -127,7 +127,7 @@ export async function dispatchAutopilot(opts: {
       lastFireByProject.set(project, now)
       // dispatch is just the decision oracle — convert the verdict into the
       // actual inject. The cloud /api/inject endpoint queues a
-      // pending_command, which Fleet Runner's own poller.ts then picks up
+      // pending_command, which Loki Desktop's own poller.ts then picks up
       // and types into the zellij tab. The bash bridge used to do this in
       // emit_or_inject_prompt; we do it inline here so the trigger and the
       // inject live in the same TS module.

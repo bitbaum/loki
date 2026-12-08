@@ -1,7 +1,7 @@
 /**
- * Fleet Runner agent-token store — SSOT.
+ * Loki Desktop agent-token store — SSOT.
  *
- * The Bearer token Fleet Runner uses to authenticate against the Loki
+ * The Bearer token Loki Desktop uses to authenticate against the Loki
  * control plane lives in a single file on disk:
  *   ~/.config/loki/fleet-runner-token
  *
@@ -66,7 +66,7 @@ export function saveToken(token: string): { ok: true } | { ok: false; error: str
 
 /** True when a non-default control-plane URL is in effect (LOKI_WEB_URL
  *  set — dev, preview, or a localhost build). The token file is SHARED across
- *  every Fleet Runner instance on this machine, including the user's real
+ *  every Loki Desktop instance on this machine, including the user's real
  *  production app. A 401 from a dev/preview server only means "this token isn't
  *  valid against THIS server" — it says nothing about the real server. So a
  *  dev/test instance must NEVER clearToken() on 401, or it silently logs out
@@ -77,7 +77,7 @@ export function isDevBaseOverride(): boolean {
 }
 
 /** Delete the saved token. No-ops when the file is already absent, so it's
- *  safe to call from "Disconnect this Fleet Runner" buttons without
+ *  safe to call from "Disconnect this Loki Desktop" buttons without
  *  guarding for state. */
 export function clearToken(): { ok: true } | { ok: false; error: string } {
   try {

@@ -64,7 +64,7 @@ SSOT for **every user-facing flow implied by the UI**, with a working-status gra
 | `pnpm run test:authenticated-smoke` (prod) | 115 probes session + PIN + CRUD + RAG + billing SSOT | **115/115 OK** (2026-07-04) |
 | `pnpm run dogfood:loki:ci` (prod, builder online) | Loki dispatch → Terminal Cloud UI | **ok** 2026-07-04 |
 | `pnpm run dogfood:ui-flows:ci` (prod, PIN) | PE11/H05/G07/M04/ST02/PR04/X07 UI flows | **ok** 2026-07-04 |
-| `pnpm run dogfood:machine:ci` (prod) | X05 full path when local Fleet Runner online | skips when desktop offline |
+| `pnpm run dogfood:machine:ci` (prod) | X05 full path when local Loki Desktop online | skips when desktop offline |
 | `SMOKE_PRIVATE_PIN` + `git push` | Pre-push `test:pre-push-prod-dogfood` | reads `.env.local`; smoke + ui-flows + machine; loki when builder online (**ok** 2026-07-04) |
 | Unit/inline tests | auth, onboarding, execution-access, workspace-access, dispatch-gates, fleet-kick, loop-ssot, executor | all passed |
 | Codebase mapping | Every `page.tsx`, shell component, `api/*/route.ts` | complete |
@@ -165,7 +165,7 @@ LOKI_SESSION_TOKEN=… BASE=https://loki.orangecat.ch pnpm run smoke
 - [~] **A16** `/` → `/setup` when 0 users — **C**
 - [x] **A17** Public marketing pages — **A**
 - [x] **A17b** Pricing `/pricing` — **A** public page; each plan's CTA resolves at render time (free sign-up, or the `ORANGECAT_PAY_URL_*` BTC link where one is set)
-- [x] **A18** Download Fleet Runner — **A**
+- [x] **A18** Download Loki Desktop — **A**
 - [x] **A19** Legal / docs / releases — **A**
 - [x] **A20** Frontier public digest — **A** read
 - [x] **A21** Thoughts list + essay — **A** read; **D** no in-app author UI
@@ -177,7 +177,7 @@ LOKI_SESSION_TOKEN=… BASE=https://loki.orangecat.ch pnpm run smoke
 - [x] **A24** Onboarding redirect when incomplete — **A**
 - [x] **A25** Onboarding — set username — **A**
 - [x] **A26** Onboarding — create / skip project — **A**
-- [~] **A27** Onboarding — connect Fleet Runner — **C**
+- [~] **A27** Onboarding — connect Loki Desktop — **C**
 - [x] **A28** Team invitee skips project step — **A**
 - [x] **A29** Returning user onboarding heal — **A**
 - [x] **A30** Private zone PIN unlock `/unlock` — **A**
@@ -242,10 +242,10 @@ LOKI_SESSION_TOKEN=… BASE=https://loki.orangecat.ch pnpm run smoke
 - [x] **C01** Load fleet + SSE patches — **A**
 - [x] **C02** Refresh / pull-to-refresh / deep link focus — **A** select; **B** tab focus
 - [x] **C03** Runner offline banner — **A**
-- [~] **C04** Pair Fleet Runner (in-app) — **B** Electron
+- [~] **C04** Pair Loki Desktop (in-app) — **B** Electron
 - [~] **C05** Install agent CLIs — **B**
 - [~] **C06** Empty: GitHub bulk import — **B**
-- [~] **C07** Empty: ~/dev bulk import — **B** Fleet Runner
+- [~] **C07** Empty: ~/dev bulk import — **B** Loki Desktop
 - [~] **C08** Empty: Bootstrap modal — **B**
 - [x] **C09** Empty: manual add project — **A**
 - [~] **C10** Fleet autopilot + fleet-kick — **A** PATCH; **B** kick
@@ -288,7 +288,7 @@ LOKI_SESSION_TOKEN=… BASE=https://loki.orangecat.ch pnpm run smoke
 - [x] **TR01** Cloud / This computer toggle — **A**
 - [x] **TR02** Deep link `?source=&tab=` — **A**
 - [~] **TR03** Cloud tab xterm stream — **B** box-runner
-- [~] **TR04** This computer tab stream — **B** Fleet Runner
+- [~] **TR04** This computer tab stream — **B** Loki Desktop
 - [~] **TR05** Local dev tabs/splits — **C** dev only
 - [x] **TR06** Mobile immersive expand — **A**
 
@@ -448,7 +448,7 @@ anything. There is no self-serve checkout to audit: a paid tier is a static
 
 ---
 
-## 14. Desktop / Fleet Runner only
+## 14. Desktop / Loki Desktop only
 
 - [~] **D01** `loki://auth?token=` — **B**
 - [~] **D02** Auto-pair agent token IPC — **B**
@@ -464,7 +464,7 @@ anything. There is no self-serve checkout to audit: a paid tier is a static
 - [~] **X02** Loki dispatch → Control — **B** dogfood links + dispatch API 200
 - [~] **X03** Control inject — **B** API queues (`mode: queued|direct`); agent run needs builder
 - [~] **X04** Terminal Cloud peek-stream — **B** API 200; dogfood loads `/terminal?source=server`
-- [~] **X05** Terminal This computer via Fleet Runner — **B** loki dogfood shell always; `dogfood:machine:ci` + open-tabs/peek when `builderPresence.local`
+- [~] **X05** Terminal This computer via Loki Desktop — **B** loki dogfood shell always; `dogfood:machine:ci` + open-tabs/peek when `builderPresence.local`
 - [~] **X06** Orchestration “Next best” / continue — **B** API 503 on cloud for some adapters; box-runner when online
 - [~] **X07** Prompt Run now → Loki — **B** `dogfood:ui-flows:ci` modal result 2026-07-04
 - [~] **X08** GitHub create-with-github — **B** validation probe; full flow needs GitHub OAuth
@@ -515,7 +515,7 @@ signature-verification and idempotency behaviour is covered by
 
 ### Top illusion gaps (UI oversells)
 
-1. **Control + Loki dispatch** — queues until box-runner or Fleet Runner executes (`executor-copy.ts` has copy; not on every control).
+1. **Control + Loki dispatch** — queues until box-runner or Loki Desktop executes (`executor-copy.ts` has copy; not on every control).
 2. **Orchestration intents** — non-claude adapters 503 on cloud; some openclaw paths 501.
 3. **Terminal** — Cloud needs box-runner; This computer needs desktop app.
 4. **Loki chat** — OpenClaw gateway required for “real” Loki; else Groq fallback or 503. (**Not** the old “Ivy” name.)

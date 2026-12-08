@@ -204,7 +204,7 @@ A new top-level page **above Terminal** in the nav. Layout mirrors ChatGPT/Claud
 - **Terminal = the workbench** (watch the agent PTY — Cloud on Hetzner or This computer via
   the desktop app). Loki does **not** type into Terminal directly; it enqueues work the builder runs.
 - A Loki "dispatch a command" and a Control "Next best" click produce the **same**
-  `pending_command` → builder (box-runner or Fleet Runner, chosen by the project's stored
+  `pending_command` → builder (box-runner or Loki Desktop, chosen by the project's stored
   routing decision) → agent CLI in a PTY the builder owns. One backend, three altitudes of UI.
 
 ### Build chain (what happens when you talk to Loki)
@@ -213,7 +213,7 @@ A new top-level page **above Terminal** in the nav. Layout mirrors ChatGPT/Claud
 You → Loki composer → resolveCommand / fleet fast paths
   → injectPrompt() → pickDispatchChannel: locus lock → "Runs on" (builder_pref) → cloud floor
   → pending_commands (Postgres)
-  → the chosen builder claims the job (cloud box-runner OR desktop Fleet Runner)
+  → the chosen builder claims the job (cloud box-runner OR Loki Desktop)
   → written into the builder-owned PTY (node-pty) → Claude / Codex / …
   → watch on Terminal (source=server | source=machine)
 ```

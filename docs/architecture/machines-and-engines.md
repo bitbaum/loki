@@ -74,6 +74,6 @@ move to the account before a second builder uses Loki.
 ## Words
 
 "Loki Cloud" (never "the box" or "cloud builder" on a person's screen),
-"this computer" / the machine's own name, "Loki Desktop" (not Fleet Runner),
+"this computer" / the machine's own name, "Loki Desktop" (not Loki Desktop),
 "AI tool" (not "engine" or "provider") for Claude, Codex…, "session" for one
 running agent, "key" for a Hetzner API token, "on/off" for a server.

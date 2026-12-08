@@ -1,4 +1,4 @@
-# Keeping Fleet Runner current on Linux
+# Keeping Loki Desktop current on Linux
 
 **SSOT: `scripts/install-fleet-runner.sh`.** Install it once and the box stays on
 the latest published release without anyone touching it.
@@ -23,9 +23,9 @@ including "already current — nothing to do".
 
 ## Why the in-app updater is not enough on Linux
 
-Fleet Runner bundles electron-updater (`desktop/src/main/index.ts`). It works —
+Loki Desktop bundles electron-updater (`desktop/src/main/index.ts`). It works —
 it checks, it downloads, it notifies. It just could not *apply* anything on a
-real box, and the failure was invisible: the app posted "Fleet Runner v0.8.12
+real box, and the failure was invisible: the app posted "Loki Desktop v0.8.12
 ready" and stayed on 0.8.11 for twelve days. Four independent causes, each one
 sufficient on its own:
 

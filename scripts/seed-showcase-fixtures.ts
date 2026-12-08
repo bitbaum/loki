@@ -479,8 +479,8 @@ export const ALERTS: [string, string, string, string | null, number, string][] =
   [
     "runner_update",
     "warning",
-    "Fleet Runner needs an update on one computer",
-    "The Fleet Runner on 'MacBook' is on 2026.09.28; the app is on 2026.10.20.",
+    "Loki Desktop needs an update on one computer",
+    "The Loki Desktop on 'MacBook' is on 2026.09.28; the app is on 2026.10.20.",
     8,
     "/system",
   ],

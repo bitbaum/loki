@@ -17,6 +17,9 @@ import {
 import { postJson } from "@/lib/api/fetch";
 import { List, ListRow } from "@/components/ui/list-row";
 import { RobotBrowser } from "@/components/inspection/RobotBrowser";
+import { Segmented } from "@/components/ui/segmented";
+import { useLocalStorageState } from "@/hooks/use-local-storage-state";
+import { ComputerScreenPane } from "./ComputerScreenPane";
 import {
   BROWSER_CLOSED_WORDS,
   browserNextStep,
@@ -73,7 +76,7 @@ function useBrowserStream() {
  * view leans in so a desktop page reads on a phone), the wheel floating on the
  * page, your keys only while you drive. Every answer is the server's.
  */
-export function ScreenPane() {
+function BotBrowserPane() {
   const { frame, connected, steps } = useBrowserStream();
   const live: Live | null = frame?.state === "live" ? frame : null;
   const [address, setAddress] = useState("");
@@ -475,5 +478,42 @@ export function BrowserEntryRow({
         trailing={<span className="ui-term-resume-go">{shown ? "Hide" : "Open"}</span>}
       />
     </List>
+  );
+}
+
+type ScreenSource = "browser" | "computer";
+const SOURCE_OPTIONS = [
+  { id: "browser", label: "Loki's browser" },
+  { id: "computer", label: "Your computer" },
+];
+const keepSource = (v: ScreenSource) => v;
+const readSource = (raw: string): ScreenSource => (raw === "computer" ? "computer" : "browser");
+
+/**
+ * Terminal's Browser view: what the agents see, as a picture you can take
+ * over. Two screens: Loki's own browser (lib/bot-browser), and your
+ * computer's whole screen (lib/computer-screen), so watching Claude work on
+ * the computer is the same gesture as watching it in the cloud. The choice is
+ * remembered.
+ */
+export function ScreenPane() {
+  const [source, setSource] = useLocalStorageState<ScreenSource>(
+    "loki-screen-source",
+    "browser",
+    keepSource,
+    readSource,
+  );
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      <Segmented
+        label="Which screen"
+        options={SOURCE_OPTIONS}
+        value={source}
+        onChange={(id) => setSource(readSource(id))}
+      />
+      <div className="min-h-0 flex-1">
+        {source === "computer" ? <ComputerScreenPane /> : <BotBrowserPane />}
+      </div>
+    </div>
   );
 }

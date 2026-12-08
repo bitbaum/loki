@@ -14,7 +14,7 @@ import {
  * Workbench windows: a pane of Loki's own, or the project's site, opened
  * beside the caller or on the other display.
  *
- * Fleet Runner wraps the web shell, and the web shell cannot open windows
+ * Loki Desktop wraps the web shell, and the web shell cannot open windows
  * here (the main window's window-open handler sends everything external).
  * So the workbench asks through the bridge, and this module is the one
  * place a second window is made: it reads the real display list, tiles or
