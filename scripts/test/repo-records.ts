@@ -165,7 +165,10 @@ see every value, which ones are outside their printed range. Read it
     readme: diplo,
   });
   assert.match(withReadme.lead ?? "", /^The health layer/);
-  assert.equal(withReadme.leadSource, "https://github.com/bitbaum/diplodoctor/blob/HEAD/README.md");
+  assert.equal(
+    withReadme.leadSource,
+    "https://git.orangecat.ch/bitbaum/diplodoctor/src/branch/HEAD/README.md",
+  );
   const without = recordsFromFiles("bitbaum/x", { roadmap: null, changelog: null });
   assert.equal(without.lead, null);
   assert.equal(without.leadSource, null);
@@ -174,7 +177,10 @@ see every value, which ones are outside their printed range. Read it
 // ---- the map: rows win, files fill the gap, provenance is published ----
 {
   const repo = recordsFromFiles("bitbaum/loki", { roadmap: ROADMAP, changelog: CHANGELOG });
-  assert.equal(repo.source.roadmap, "https://github.com/bitbaum/loki/blob/HEAD/ROADMAP.md");
+  assert.equal(
+    repo.source.roadmap,
+    "https://git.orangecat.ch/bitbaum/loki/src/branch/HEAD/ROADMAP.md",
+  );
 
   const fromFiles = publicRoadmap({ goals: [], devLog: [], repo });
   assert.equal(fromFiles.length, 3);
@@ -239,6 +245,11 @@ async function fetchCases() {
     assert.deepEqual(first?.changelog, []);
     assert.equal(first?.source.changelog, null, "a 404 is 'not written', not a broken link");
     assert.equal(calls.length, 3, "roadmap, changelog and README, in parallel");
+    // GitHub 404s every unauthenticated read of this org; the mirror does not.
+    assert.ok(
+      calls.every((u) => u.startsWith("https://git.orangecat.ch/bitbaum/loki/raw/branch/HEAD/")),
+      `reads go to the mirror, got ${calls.join(", ")}`,
+    );
     assert.equal(first?.lead, null, "a missing README is no lead, not an error");
     const again = await loadRepoRecords("https://github.com/bitbaum/loki", fetcher, 2_000);
     assert.equal(calls.length, 3, "served from cache inside the TTL");
