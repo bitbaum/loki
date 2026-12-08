@@ -273,7 +273,7 @@ export const NOT_MEASURED = {
   "/sign-out": "an action, not a page",
   "/onboarding": "first-run flow: needs a brand-new account to render its real state",
   "/control/workspace": "needs a selected workspace in session state",
-  "/control/import-local": "needs a local Fleet Runner connected",
+  "/control/import-local": "needs a local Loki Desktop connected",
   "/claim-feedback": "needs a one-time claim token from a widget report",
   "/verify-email": "needs a live verification token",
   "/forgot-password": "needs a live reset token",

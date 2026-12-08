@@ -29,12 +29,17 @@ export async function recordOcBillingGrant(
  * (planExpiresAt null) are untouched. Idempotent — a second run finds none.
  */
 export async function downgradeExpiredPlans(now = new Date()): Promise<number> {
+  return (await downgradeExpiredPlanUsers(now)).length;
+}
+
+/** The same sweep, naming who was downgraded — so their plan engine keys can be ended. */
+export async function downgradeExpiredPlanUsers(now = new Date()): Promise<string[]> {
   const rows = await db
     .update(users)
     .set({ plan: "free", planStatus: "canceled", planExpiresAt: null, updatedAt: new Date() })
     .where(and(ne(users.plan, "free"), lt(users.planExpiresAt, now)))
     .returning({ id: users.id });
-  return rows.length;
+  return rows.map((r) => r.id);
 }
 
 /** Grants for a user, most recent first — audit/history surface. */

@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Tray, Menu, nativeImage, Notification, session, shell, powerMonitor } from 'electron'
+import { readScreenShareSettings, writeScreenShareSettings } from './computer-screen-share'
 import type { MenuItemConstructorOptions } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { join } from 'path'
@@ -26,7 +27,7 @@ import { openWorkbenchWindow, workbenchPreloadPath } from './workbench-windows'
 
 // v0.7.4 — bundled renderer removed; one UI surface only.
 //
-// Fleet Runner wraps loki.orangecat.ch in a BrowserWindow + adds native
+// Loki Desktop wraps loki.orangecat.ch in a BrowserWindow + adds native
 // integrations (tray, deep-link auth, IPC for Peek + auto-mint + local-dev
 // scan, auto-update, splash, persisted window bounds). There is no longer
 // a parallel local renderer — the cloud /control IS the UI.
@@ -226,9 +227,9 @@ const SPLASH_URL = `data:text/html;charset=utf-8,${encodeURIComponent(splashHtml
 const OFFLINE_URL = `data:text/html;charset=utf-8,${encodeURIComponent(offlineHtml(WEB_SHELL_URL))}`
 
 // Persist window bounds across launches so users don't have to resize/move
-// every time they open Fleet Runner. Stored as JSON in the userData dir
+// every time they open Loki Desktop. Stored as JSON in the userData dir
 // (~/.config/Fleet\ Runner on Linux, ~/Library/Application\ Support/Fleet\ Runner
-// on mac, %APPDATA%/Fleet Runner on Windows). Failure-tolerant: a corrupt
+// on mac, %APPDATA%/Loki Desktop on Windows). Failure-tolerant: a corrupt
 // file just falls back to defaults.
 type WindowState = { width: number; height: number; x?: number; y?: number; isMaximized?: boolean }
 
@@ -286,7 +287,7 @@ function scheduleSaveWindowState() {
   saveBoundsHandle = setTimeout(saveWindowState, 400)
 }
 
-// Native application menu — gives Fleet Runner the File/Edit/View/Window/Help
+// Native application menu — gives Loki Desktop the File/Edit/View/Window/Help
 // structure macOS users expect at the top of the screen, and Linux/Windows
 // users expect at the top of the window. Without this the app feels like a
 // browser tab in a wrapper. About dialog uses the native About panel on mac;
@@ -540,7 +541,7 @@ function createWindow(): void {
     mainWindow?.loadURL(OFFLINE_URL).catch(() => {})
   })
 
-  // Load the brand splash immediately so the user sees Fleet Runner the
+  // Load the brand splash immediately so the user sees Loki Desktop the
   // moment the window paints, not a black void. ready-to-show fires fast
   // for the data: URL, then we swap to the real web shell. Chromium
   // replaces the document in-place when WEB_SHELL_URL finishes loading.
@@ -603,7 +604,7 @@ function createWindow(): void {
 
   // Local-dev scan — walks the user's common dev folders for git repos
   // (whether or not they're registered in agent-projects.conf). The web
-  // app uses this (when running inside Fleet Runner) to surface the
+  // app uses this (when running inside Loki Desktop) to surface the
   // Cursor-style "we see your local repos, import them?" CTA.
   // Roots are configurable via env; default covers the common layouts.
   ipcMain.handle('get-local-dev-projects', async () => {
@@ -756,13 +757,13 @@ function createWindow(): void {
 }
 
 // Deep-link auth: clicking `loki://auth?token=ck_...` from the web app
-// (the "Open in Fleet Runner" button on Settings → Agent tokens) hands the
+// (the "Open in Loki Desktop" button on Settings → Agent tokens) hands the
 // token to the desktop app without copy-paste. The same flow Slack/Linear use.
 //
 // Protocol registration:
 //   - mac/Windows: app.setAsDefaultProtocolClient handles it directly.
 //   - Linux .deb: electron-builder writes a .desktop file declaring
-//     x-scheme-handler/loki, so xdg-open routes the URL to Fleet Runner.
+//     x-scheme-handler/loki, so xdg-open routes the URL to Loki Desktop.
 //   - Linux AppImage: protocol routing depends on the user's launcher.
 //     AppImageLauncher and most distros pick it up after first run; some
 //     don't. The web UI keeps the "copy token" fallback for that case.
@@ -773,7 +774,7 @@ function createWindow(): void {
 app.setAsDefaultProtocolClient('loki')
 
 // Pending URL captured before the main window exists. Filled by 'open-url'
-// on mac when the OS launches Fleet Runner via a deep-link before whenReady
+// on mac when the OS launches Loki Desktop via a deep-link before whenReady
 // resolves. The save-token logic consumes it the moment the window opens.
 let pendingDeepLink: string | null = null
 
@@ -871,7 +872,7 @@ function warnIfSandboxOff(): void {
   }).show()
 }
 
-// Linux/Windows: only one Fleet Runner should run. A second invocation (from
+// Linux/Windows: only one Loki Desktop should run. A second invocation (from
 // a loki:// click after the app is already up) triggers second-instance
 // with the new argv; we scan it for the deep-link URL and surface the window.
 /** Kill other main runner processes. Singleton lock files can be cleared while
@@ -945,7 +946,7 @@ app.whenReady().then(async () => {
 
   // Application menu — File / Edit / View / Window / Help with proper
   // shortcuts. macOS gets the application menu (with About, Quit, etc.)
-  // as the first item; Linux/Windows skip that. Without this Fleet Runner
+  // as the first item; Linux/Windows skip that. Without this Loki Desktop
   // looks like a webview wrapper instead of a native app.
   Menu.setApplicationMenu(buildAppMenu())
 
@@ -960,7 +961,7 @@ app.whenReady().then(async () => {
     credits: 'Owned agent terminals, deep-link auth, auto-update.\nPart of the Loki agent-fleet platform.',
   })
 
-  // Linux/Win cold-start: if Fleet Runner was launched directly via a
+  // Linux/Win cold-start: if Loki Desktop was launched directly via a
   // loki:// click (not while already running), the URL is in argv.
   // Buffer it so we apply it after the window finishes loading.
   const argvUrl = process.argv.find((a) => a.startsWith('loki://'))
@@ -1004,7 +1005,7 @@ app.whenReady().then(async () => {
   // The watcher respects the same registered projects from agent-projects.conf.
   //
   // The onIdle subscriber surfaces an OS notification for each completed run.
-  // This is the "fire-and-walk-away" UX promise of a Fleet Runner: dispatch an
+  // This is the "fire-and-walk-away" UX promise of a Loki Desktop: dispatch an
   // intent and the OS pings you when the agent hands off, regardless of which
   // window has focus.
   try {
@@ -1051,7 +1052,7 @@ app.whenReady().then(async () => {
   // still alive. The OS hands us 'resume'/'unlock-screen' on wake, so we force
   // the poller (and the bridge subscriber it owns) to reconnect right away
   // instead of waiting out the idle-timeout watchdog. Watchdog + wake-recovery
-  // together are what make "Fleet Runner online" reliable across sleep cycles.
+  // together are what make "Loki Desktop online" reliable across sleep cycles.
   powerMonitor.on('resume', () => {
     console.log('[desktop] system resumed — forcing poller + bridge reconnect')
     restartPoller()
@@ -1189,18 +1190,44 @@ function createTray() {
   // palette). Tray = "I'm focused elsewhere, just bounce me to the page I
   // need." Order matters: Control (most common entry) first, then create
   // flows, then settings, then quit.
-  const contextMenu = Menu.buildFromTemplate([
-    { label: 'Show Loki Desktop', click: () => surfaceAt('/control') },
-    { type: 'separator' },
-    { label: 'Open Control',       click: () => surfaceAt('/control') },
-    { label: 'New project…',       click: () => surfaceAt('/control/new-from-scratch') },
-    { label: 'Decisions log',      click: () => surfaceAt('/decisions') },
-    { label: 'Sign-in / Settings', click: () => surfaceAt('/settings') },
-    { type: 'separator' },
-    { label: 'Quit Loki Desktop', click: () => app.quit() }
-  ])
+  // The screen switches (src/lib/computer-screen): here, on the computer, and
+  // nowhere else, so only the person at this computer can say yes. Rebuilt on
+  // every change so the checkmarks always say what is true.
+  const buildMenu = () => {
+    const share = readScreenShareSettings()
+    return Menu.buildFromTemplate([
+      { label: 'Show Loki Desktop', click: () => surfaceAt('/control') },
+      { type: 'separator' },
+      { label: 'Open Control',       click: () => surfaceAt('/control') },
+      { label: 'New project…',       click: () => surfaceAt('/control/new-from-scratch') },
+      { label: 'Decisions log',      click: () => surfaceAt('/decisions') },
+      { label: 'Sign-in / Settings', click: () => surfaceAt('/settings') },
+      { type: 'separator' },
+      {
+        label: 'Show this screen in Loki',
+        type: 'checkbox',
+        checked: share.show,
+        click: (item) => {
+          writeScreenShareSettings({ show: item.checked, control: item.checked && share.control })
+          tray?.setContextMenu(buildMenu())
+        },
+      },
+      {
+        label: 'Let Loki take over (clicks and keys)',
+        type: 'checkbox',
+        checked: share.control,
+        enabled: share.show,
+        click: (item) => {
+          writeScreenShareSettings({ show: share.show, control: item.checked })
+          tray?.setContextMenu(buildMenu())
+        },
+      },
+      { type: 'separator' },
+      { label: 'Quit Loki Desktop', click: () => app.quit() }
+    ])
+  }
   tray.setToolTip(formatTrayTooltip(getPollerStatus()))
-  tray.setContextMenu(contextMenu)
+  tray.setContextMenu(buildMenu())
   tray.on('click', () => {
     if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) mainWindow.hide()
     else showMainWindow()
@@ -1219,7 +1246,7 @@ function notifyOnIdle({ project, handoff }: { project: string; handoff: import('
   // produces a single round-trip.
   void pushNow().catch(() => { /* non-fatal; next heartbeat picks it up */ })
 
-  // Session 2 of killing-the-bash-daemon: Fleet Runner becomes the autopilot
+  // Session 2 of killing-the-bash-daemon: Loki Desktop becomes the autopilot
   // trigger. When the agent self-reports status:ready, ask the cloud what to
   // do next; if it says queue/nextbest/composed, the resulting pending_command
   // flows back through poller.ts (already wired) and lands as a typed prompt

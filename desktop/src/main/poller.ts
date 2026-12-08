@@ -1,5 +1,5 @@
 /**
- * Fleet Runner main-process poller.
+ * Loki Desktop main-process poller.
  *
  * Long-polls the Loki control plane for commands queued by the web
  * (`pending_commands` rows from `executeInject`'s remote branch) and executes
@@ -1086,6 +1086,25 @@ async function handleCommand(
       }
       case 'peek_stop': {
         stopPeek(validation.command.payload.tab)
+        ok = true
+        break
+      }
+      case 'screen_start':
+      case 'screen_stop':
+      case 'screen_input': {
+        // The computer's screen in Loki (lib/computer-screen). Loaded here,
+        // not at the top: it reaches for Electron, which the headless cloud
+        // builder does not have (see browser_task below). Consent is checked
+        // inside, from the tray's switches, never from the command.
+        const share = await import('./computer-screen-share')
+        if (validation.command.type === 'screen_start') share.startScreen(base, token)
+        else if (validation.command.type === 'screen_stop') share.stopScreen()
+        else {
+          const pressed = await share.pressScreen(validation.command.payload.input)
+          ok = pressed.ok
+          if (pressed.error) error = pressed.error
+          break
+        }
         ok = true
         break
       }

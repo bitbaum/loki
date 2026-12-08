@@ -66,5 +66,5 @@ else
   echo "→ dogfood:loki:ci skipped (builder offline — export DOGFOOD_LOKI_ON_PUSH=1 to force)"
 fi
 
-echo "→ dogfood:machine (skips when no local Fleet Runner)"
+echo "→ dogfood:machine (skips when no local Loki Desktop)"
 node scripts/machine-dogfood.mjs

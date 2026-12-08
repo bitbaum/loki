@@ -61,7 +61,7 @@ await png(svgGlyph, 44, join(ROOT, "desktop/resources/tray-icon@2x.png"));
 // Linux installer icon set. electron-builder hands `linux.icon` to fpm
 // verbatim: given one PNG it installs that single file at its own resolution,
 // so a lone 1024px icon lands only in hicolor/1024x1024 — a size no desktop
-// panel looks in, which is why Fleet Runner showed a blank launcher on KDE.
+// panel looks in, which is why Loki Desktop showed a blank launcher on KDE.
 // Given a DIRECTORY it installs every <size>x<size>.png into the matching
 // hicolor bucket. Rasterized from the SVG at each size rather than downscaled
 // from icon.png, so the 16px glyph stays legible.

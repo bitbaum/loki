@@ -14,7 +14,14 @@ async function main() {
   assert.equal(describeChatModel("openrouter/free").name, "Any free model");
   const options = [
     { id: "gpt-oss-120b", provider: "groq", label: "GPT", usable: true },
-    { id: "grok-4.7", provider: "xAI", label: "Grok", usable: true, own: true },
+    {
+      id: "xai/grok-4.7",
+      provider: "xAI",
+      label: "Grok 4.7",
+      model: "grok-4.7",
+      usable: true,
+      own: true,
+    },
     { id: "gemini-flash", provider: "google", label: "Gemini", usable: false, reason: "Add a key" },
   ];
   const exhausted = [
@@ -30,7 +37,7 @@ async function main() {
   assert.equal(partitionModelOptions([...options, ownDuplicate], exhausted).unavailable.length, 1);
   assert.deepEqual(
     partitionModelOptions(options, [], "spent").available.map((o) => o.id),
-    ["grok-4.7"],
+    ["xai/grok-4.7"],
     "a spent user share cannot expose free choices as ready, while own keys remain available",
   );
   assert.ok(

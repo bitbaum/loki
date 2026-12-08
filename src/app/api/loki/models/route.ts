@@ -20,7 +20,8 @@
  * X?" with silence; enabling it would answer with a failed turn; naming a
  * server environment variable would answer a person with a deploy instruction.
  */
-import { CUSTOM_VENDOR_ID, vendorById } from "@/config/model-vendors";
+import { CUSTOM_VENDOR_ID, vendorById, wireModelId } from "@/config/model-vendors";
+import { perAnswer } from "@/lib/models/auto-picks";
 import { getApiUserId } from "@/lib/session";
 import { jsonOk, jsonError } from "@/lib/api/route-helpers";
 import { CHAT_CHAIN, providerModels, usableChatChain } from "@/config/chat-models";
@@ -36,17 +37,45 @@ export async function GET() {
   const options: LokiModelOption[] = [];
 
   const own = await listOwnModels(userId).catch(() => []);
+  // Every model each key REACHES, not just the one it was saved with: an
+  // Anthropic key offered only Sonnet, so Opus, Haiku and Fable on the same
+  // key could not be picked (2026-12-08). The list is Auto's candidates — the
+  // catalogue's models that the key's own /models names (lib/models/
+  // key-reach.ts) — with the catalogue's name and a rough cost per answer.
+  // A router reaches everything, so it shows the strongest few.
+  const routing = own.length > 0 ? await routingFor(userId).catch(() => null) : null;
+  const seen = new Set<string>();
   for (const m of own) {
-    options.push({
-      id: m.model,
-      label: m.model,
-      provider:
-        m.vendor === CUSTOM_VENDOR_ID && m.label
-          ? m.label
-          : (vendorById(m.vendor)?.label ?? m.vendor),
-      usable: true,
-      own: true,
-    });
+    const provider =
+      m.vendor === CUSTOM_VENDOR_ID && m.label
+        ? m.label
+        : (vendorById(m.vendor)?.label ?? m.vendor);
+    const reach = (routing?.candidates ?? []).filter((c) => c.vendor === m.vendor);
+    const stored = wireModelId(m.vendor, m.model);
+    const rows = [
+      reach.find((c) => c.model === stored) ?? {
+        model: stored,
+        name: m.model,
+        inPerM: null,
+        outPerM: null,
+      },
+      ...(vendorById(m.vendor)?.routed ? reach.slice(0, 6) : reach),
+    ];
+    for (const r of rows) {
+      const id = `${m.vendor}/${r.model}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const cost = perAnswer({ inPerM: r.inPerM, outPerM: r.outPerM });
+      options.push({
+        id,
+        label: r.name,
+        provider,
+        usable: true,
+        own: true,
+        model: r.model,
+        ...(cost ? { cost } : {}),
+      });
+    }
   }
 
   const usable = usableChatChain();
@@ -80,11 +109,7 @@ export async function GET() {
   // With keys, Auto is a decision per turn (lib/models/routing.ts); the row
   // says which model takes the light turns and which the heavy ones.
   const summary =
-    own.length > 0
-      ? autoSummary(
-          await routingFor(userId).catch(() => ({ stance: "balanced" as const, picks: [] })),
-        )
-      : null;
+    own.length > 0 ? autoSummary(routing ?? { stance: "balanced" as const, picks: [] }) : null;
 
   return jsonOk({
     options,

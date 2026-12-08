@@ -20,4 +20,4 @@ Start with `LOKI-WORKS.md`. It is the acceptance contract for the feedback-to-li
 | `CHROME-UX.md` | Header/footer/nav like OrangeCat quality; kill Frankenstein sidebar |
 | `IMPLEMENT-ORDER.md` | PR sequence + acceptance walks + non-negotiable loop |
 
-**Related live pain (2026-09-16):** Implement → silent status / inject fail without watch chooser; Claude/Grok PTY inject without generate; “This computer” without “open Fleet Runner”; Loki Terminal empty while Kitty is busy (different session world); no account menu in header; minimized left rail horizontal scroll; operators left wondering if anything is happening.
+**Related live pain (2026-09-16):** Implement → silent status / inject fail without watch chooser; Claude/Grok PTY inject without generate; “This computer” without “open Loki Desktop”; Loki Terminal empty while Kitty is busy (different session world); no account menu in header; minimized left rail horizontal scroll; operators left wondering if anything is happening.

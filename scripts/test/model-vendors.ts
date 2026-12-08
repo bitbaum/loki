@@ -46,6 +46,14 @@ check("every ai-kit vendor is here, with its host and key page unchanged", () =>
 
 check("every vendor has the human half: blurb, known-for, region, kind, a dated check", () => {
   for (const v of VENDORS) {
+    if (v.kind === "plan") {
+      // A paid plan's engine time: Loki creates the key, so it is never in
+      // the add-a-provider picker (no kind group) and has no key page.
+      assert.ok(!VENDOR_KIND_ORDER.some((g) => g.kind === v.kind), "plan stays out of the picker");
+      assert.equal(v.keyUrl, null, "plan has no key page: Loki creates the key");
+      assert.match(v.baseUrl ?? "", /^https:\/\//, "plan host");
+      continue;
+    }
     assert.ok(v.blurb.length > 20, `${v.id} blurb`);
     assert.ok(v.knownFor.length > 10, `${v.id} knownFor`);
     assert.match(v.asOf, /^\d{4}-\d{2}-\d{2}$/);

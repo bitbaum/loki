@@ -22,6 +22,10 @@ export type LokiModelOption = {
   reason?: string;
   /** True for a model on the user's own key (Settings → AI). */
   own?: boolean;
+  /** Own-key rows: the vendor-side model id (the row's `id` is `vendor/model`). */
+  model?: string;
+  /** Own-key rows: roughly what one answer costs, "about $0.01 an answer". */
+  cost?: string;
 };
 
 export type LokiModelsResponse = {

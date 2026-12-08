@@ -39,7 +39,7 @@ execution* stays gated).
 
 - **Execution spine is real and closed for founder use.** `injectPrompt()` is
   the SSOT dispatch spine; `LocalPtyExecutor` (node-pty, event-sourced, SSE
-  resumable) is shared by web, desktop Fleet Runner v0.8.9 (0.8.19 as of
+  resumable) is shared by web, Loki Desktop v0.8.9 (0.8.19 as of
   2026-09-11, when zellij left the product entirely), and the headless
   `loki-box-runner` on Hetzner. The laptop dependency is deleted
   (box-owned-pty P0+P1 shipped 2026-06-26).
@@ -100,7 +100,7 @@ not on a borrowed laptop — for **users**, not just the founder.
      correct to defer), and
    - multi-tenant **control plane with bring-your-own runner** (already
      schema-ready, auth-ready, and safe today: execution happens on the
-     *user's* machine via Fleet Runner or their own box; there is nothing to
+     *user's* machine via Loki Desktop or their own box; there is nothing to
      sandbox).
    The second is sellable now and is exactly the ICP the essays name: "the
    person already SSHing into a Hetzner VPS to run Claude Code, who wants
@@ -139,7 +139,7 @@ cannot do (its judge would be itself), plus an economy no worker tool has
 **Open the control plane now; keep hosted execution gated.**
 
 - **Tier "Bring your ship" (now):** anyone can sign up, register projects,
-  install Fleet Runner (or the headless runner on their own box), and get
+  install Loki Desktop (or the headless runner on their own box), and get
   the full captain experience — dispatch, watch, verify, loops, Loki. Their
   compute, their API keys, their risk. This requires *no* SandboxExecutor.
   This is what we charge for first (Stripe, per the OC plan's division of
@@ -179,7 +179,7 @@ projects, and no dashboard. Secondary: the Swiss Bitcoin community via OC.
    startups lack. The promised bridge essay (forward-referenced in
    *the-two-halves*) narrates the shipped loop the week it's verified.
 3. **OC cross-sell both directions** — bridge Part B detect-and-suggest.
-4. **Fleet Runner as the trojan horse** — /download works today; the desktop
+4. **Loki Desktop as the trojan horse** — /download works today; the desktop
    app is the zero-config on-ramp for the BYO tier.
 
 ---
@@ -245,7 +245,7 @@ Each item is a future incident with a paying customer attached.
 |---|------|
 | 3.1 | Runner-stall auto-recover, not alert-only (B5) |
 | 3.2 | Deploy ledger + rollback (D3) — we tell users to trust our autonomy story; our own deploys should model it |
-| 3.3 | ~~Retire the legacy zellij attach fallback (B6)~~ **done 2026-09-11** (Fleet Runner 0.8.19: zellij, `src/lib/terminals/*`, `home/worker.ts` deleted; the runner owns every PTY) — orchestration legacy DB fallbacks (B1) still open — one truth per state |
+| 3.3 | ~~Retire the legacy zellij attach fallback (B6)~~ **done 2026-09-11** (Loki Desktop 0.8.19: zellij, `src/lib/terminals/*`, `home/worker.ts` deleted; the runner owns every PTY) — orchestration legacy DB fallbacks (B1) still open — one truth per state |
 | 3.4 | Automate the roadmap-seed sync (kill the manual re-run step) |
 | 3.5 | Tests on the new money/identity paths: OIDC RP flow, publish/promote idempotency, Stripe webhook — same rule as OC 4.1: no untested path that moves money or grants identity |
 

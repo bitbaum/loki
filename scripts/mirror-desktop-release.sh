@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mirror a Fleet Runner build from the desktop-release GH Actions workflow
+# Mirror a Loki Desktop build from the desktop-release GH Actions workflow
 # to the canonical public release host bitbaum/loki-releases,
 # with the correct fleet-runner-v* tag.
 #
@@ -123,7 +123,7 @@ echo "    flattened $ASSET_COUNT assets:"
 ls "$FLAT_DIR" | sed 's/^/      /'
 
 NOTES=$(cat <<EOF
-## Fleet Runner v${VERSION}
+## Loki Desktop v${VERSION}
 
 Auto-mirrored from $SRC_REPO build pipeline (workflow run $RUN_ID).
 
@@ -132,7 +132,7 @@ Auto-mirrored from $SRC_REPO build pipeline (workflow run $RUN_ID).
 - **macOS (Apple Silicon)**: \`Fleet-Runner-mac-arm64.dmg\`
 - **Windows (x64)**: \`Fleet-Runner-win-x64.exe\`
 
-Marketing URLs use \`/releases/latest/download/...\` and resolve to this release automatically. From Fleet Runner v0.3.0 onward, the desktop app checks this release on launch and auto-applies updates.
+Marketing URLs use \`/releases/latest/download/...\` and resolve to this release automatically. From Loki Desktop v0.3.0 onward, the desktop app checks this release on launch and auto-applies updates.
 EOF
 )
 
@@ -142,7 +142,7 @@ if gh release view "$DST_TAG" --repo "$DST_REPO" >/dev/null 2>&1; then
 else
   echo "==> creating $DST_TAG on $DST_REPO and uploading $ASSET_COUNT assets"
   gh release create "$DST_TAG" --repo "$DST_REPO" \
-    --title "Fleet Runner v${VERSION}" \
+    --title "Loki Desktop v${VERSION}" \
     --notes "$NOTES" \
     "$FLAT_DIR"/*
 fi

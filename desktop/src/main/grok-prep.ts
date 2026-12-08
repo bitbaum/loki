@@ -22,7 +22,7 @@ export function addTrustedGrokFolder(raw: string, dir: string, decidedAt: number
   return `${prefix}${prefix ? "\n\n" : ""}${header}\ntrusted = true\ndecided_at = ${decidedAt}\n`;
 }
 
-/** Trust exactly the checkout Fleet Runner is about to hand to Grok. */
+/** Trust exactly the checkout Loki Desktop is about to hand to Grok. */
 export function ensureGrokWorkspaceTrusted(dir: string): void {
   const configDir = path.join(os.homedir(), ".grok");
   const file = path.join(configDir, "trusted_folders.toml");

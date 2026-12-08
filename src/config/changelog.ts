@@ -29,16 +29,29 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
-    version: "0.8.76",
-    tag: "fleet-runner-v0.8.76",
-    date: "2026-12-08T01:30:00Z",
+    version: "0.8.77",
+    tag: "fleet-runner-v0.8.77",
+    date: "2026-12-08T10:30:00Z",
     highlights: [
       "Claude Code starts in this computer's terminal on the Terminal page. Where Claude Code was installed with nvm, it said “claude: not found”.",
       "No Zellij tip pop-up over Claude when that terminal opens.",
-      "The app calls itself Loki Desktop everywhere: window, menu, tray, About and the connect dialog. Its settings stay where they were.",
+      "The connect dialog and the update notice say Loki Desktop too, and its settings stay where they were.",
       "It reports this computer's check queue (what runs, what waits) to the Machines page, within seconds of a change.",
       "Opening Loki Desktop after closing its window opens the window again. Before, the app kept running and nothing appeared.",
       "Its window belongs to the Loki Desktop launcher, so your panel shows its name and icon.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
+    version: "0.8.76",
+    tag: "fleet-runner-v0.8.76",
+    date: "2026-12-08T02:00:00Z",
+    highlights: [
+      "Watch this computer's screen in Loki from your phone, and take over with a tap or the keyboard.",
+      "Nothing is shown until you turn on “Show this screen in Loki” in the tray menu, and nothing is pressed until you turn on “Let Loki take over”.",
+      "Taking over works on Linux desktops with xdotool; watching works everywhere the screen can be captured.",
+      "The tray menu, windows, notifications and About say Loki Desktop too. Your sign-in and settings stay where they are.",
     ],
     breaking: [],
     notes: "",

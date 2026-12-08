@@ -20,6 +20,9 @@ import {
 import { postJson } from "@/lib/api/fetch";
 import { List, ListRow } from "@/components/ui/list-row";
 import { RobotBrowser } from "@/components/inspection/RobotBrowser";
+import { Segmented } from "@/components/ui/segmented";
+import { useLocalStorageState } from "@/hooks/use-local-storage-state";
+import { ComputerScreenPane } from "./ComputerScreenPane";
 import {
   BROWSER_CLOSED_WORDS,
   browserNextStep,
@@ -76,48 +79,8 @@ function useBrowserStream() {
  * view leans in so a desktop page reads on a phone), the wheel floating on the
  * page, your keys only while you drive. Every answer is the server's.
  */
-export function ScreenPane({
-  fix,
-}: {
-  /** The session beside this browser, to tell what is wrong on the page
-   *  ("Fix this"); absent where no session is open. */
-  fix?: FixTarget;
-} = {}) {
-  // A page sent from the person's own browser (the Loki extension) adds a
-  // second view: their browser, signed in as them (G, 8 Dec 2026).
-  const own = useOwnPage();
-  const [picked, setPicked] = useState<"loki" | "own">("loki");
-  const view = own.page ? picked : "loki";
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      {own.page && (
-        <div className="ui-term-views self-start" role="group" aria-label="Which browser">
-          {(["loki", "own"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={view === v}
-              className={view === v ? "ui-term-view-active" : "ui-term-view"}
-              onClick={() => setPicked(v)}
-            >
-              {v === "loki" ? "Loki's browser" : "Your browser"}
-            </button>
-          ))}
-        </div>
-      )}
-      {view === "own" && own.page ? (
-        <OwnBrowserView page={own.page} onForget={() => setPicked("loki")}>
-          {fix && <FixThis url={own.page.url} fix={fix} />}
-        </OwnBrowserView>
-      ) : (
-        <LokiScreen fix={fix} />
-      )}
-    </div>
-  );
-}
-
 /** Loki's own browser: the one Cat Bot and Loki's agents drive. */
-function LokiScreen({ fix }: { fix?: FixTarget }) {
+function BotBrowserPane({ fix }: { fix?: FixTarget }) {
   const { frame, connected, steps } = useBrowserStream();
   const live: Live | null = frame?.state === "live" ? frame : null;
   const [address, setAddress] = useState("");
@@ -590,5 +553,63 @@ function FixThis({ url, fix }: { url: string; fix: FixTarget }) {
             : `${fix.session} gets the page and your words, and fixes it. Nothing goes live without your yes.`}
       </p>
     </form>
+  );
+}
+
+type ScreenSource = "browser" | "computer" | "own";
+const SOURCE_OPTIONS = [
+  { id: "browser", label: "Loki's browser" },
+  { id: "computer", label: "Your computer" },
+];
+/** Shown only while a page sent from your own browser is there to see. */
+const OWN_OPTION = { id: "own", label: "Your browser" };
+const keepSource = (v: ScreenSource) => v;
+const readSource = (raw: string): ScreenSource =>
+  raw === "computer" ? "computer" : raw === "own" ? "own" : "browser";
+
+/**
+ * Terminal's Browser view: what the agents see, as a picture you can take
+ * over. Two screens: Loki's own browser (lib/bot-browser), and your
+ * computer's whole screen (lib/computer-screen), so watching Claude work on
+ * the computer is the same gesture as watching it in the cloud. A page sent
+ * from your own browser (the Loki extension) is a third: your browser, signed
+ * in as you (G, 8 Dec 2026). "Fix this" under a page tells the session beside
+ * it what is wrong. The choice is remembered.
+ */
+export function ScreenPane({
+  fix,
+}: {
+  /** The session beside this browser, to tell what is wrong on the page
+   *  ("Fix this"); absent where no session is open. */
+  fix?: FixTarget;
+} = {}) {
+  const own = useOwnPage();
+  const [source, setSource] = useLocalStorageState<ScreenSource>(
+    "loki-screen-source",
+    "browser",
+    keepSource,
+    readSource,
+  );
+  const shown: ScreenSource = source === "own" && !own.page ? "browser" : source;
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      <Segmented
+        label="Which screen"
+        options={own.page ? [...SOURCE_OPTIONS, OWN_OPTION] : SOURCE_OPTIONS}
+        value={shown}
+        onChange={(id) => setSource(readSource(id))}
+      />
+      <div className="min-h-0 flex-1">
+        {shown === "computer" ? (
+          <ComputerScreenPane />
+        ) : shown === "own" && own.page ? (
+          <OwnBrowserView page={own.page} onForget={() => setSource("browser")}>
+            {fix && <FixThis url={own.page.url} fix={fix} />}
+          </OwnBrowserView>
+        ) : (
+          <BotBrowserPane fix={fix} />
+        )}
+      </div>
+    </div>
   );
 }

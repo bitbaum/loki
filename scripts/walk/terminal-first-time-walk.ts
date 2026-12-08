@@ -43,7 +43,7 @@ const AGENTS = [
   { id: "codex", label: "Codex", switchable: true },
 ];
 const GATED =
-  "The cloud computer is for invited accounts during the beta. Your own computer works too, with the free Fleet Runner app.";
+  "The cloud computer is for invited accounts during the beta. Your own computer works too, with the free Loki Desktop app.";
 const OWNER_PROJECTS = [
   { name: "orangecat", dir: "/home/ubuntu/dev/orangecat", agentPref: "claude" },
   { name: "heidi", dir: "/home/ubuntu/dev/heidi", agentPref: null },
@@ -62,7 +62,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     home: "refused",
   },
   firstTimeOnline: {
-    name: "first-time user, Fleet Runner connected, no project yet",
+    name: "first-time user, Loki Desktop connected, no project yet",
     cloudAllowed: false,
     presence: { cloud: false, local: true },
     cloudTabs: { unavailable: GATED },
@@ -412,7 +412,7 @@ async function main() {
       // 2. The one way on: use this computer.
       await click("Use this computer");
       await shot("your-computer-not-connected");
-      // 3. Fleet Runner connected, but no project yet.
+      // 3. Loki Desktop connected, but no project yet.
       await open(SCENARIOS.firstTimeOnline, "?source=machine");
       await shot("your-computer-no-project-yet");
       // 4. An invited customer, cloud online, nothing open.

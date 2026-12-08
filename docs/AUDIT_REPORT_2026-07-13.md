@@ -67,7 +67,7 @@ Direct metrics (my own greps, `src/` + `home/`):
 - **`StatusTone` union declared twice** (`activity-status.ts:11` as `EventStatus`, `dispatch-status.ts:69` inline as `tone`) + **`EventStatus` name collision** (same name, two unrelated meanings: `"active"|"archived"` vs `"negative"|"warning"|…`). **Fix:** one shared `StatusTone`; rename the activity one.
 - **Orchestration-outcome magic strings** — `"success"/"partial"/"error"` compared as literals across ~10 files despite `ORCHESTRATION_OUTCOMES` SSOT existing. **Fix:** reference the constant.
 - **3 dead query fns** — `listPromptsForProject`, `updateBeaconChoice`, and `removeSubscriptionByEndpoint` (the last is a mild correctness smell: push-subscription 410-cleanup never runs). **Fix:** wire `removeSubscriptionByEndpoint` into the 410 path; delete the others.
-- ~~half-wired calendar-drain (launch-manual-only)~~ — **RESOLVED this session** in commit `b40686e`: `drainOnce` is now embedded in Fleet Runner's lifecycle (`desktop/src/main/calendar-drain.ts`).
+- ~~half-wired calendar-drain (launch-manual-only)~~ — **RESOLVED this session** in commit `b40686e`: `drainOnce` is now embedded in Loki Desktop's lifecycle (`desktop/src/main/calendar-drain.ts`).
 
 ### LOW
 - Duplicated `queueBlockedReason` expression in `ProjectCard.tsx:224,373`; copy-pasted status-chip class string (`ProjectListRow.tsx:45`, `ProjectStatusChips.tsx:30`) → should be a `ui-*` class; inline `timeAgo` in `u/[username]/page.tsx:24` (use `compactRelativeDate` from `dates.ts`); dead exports (`getAgentCwds`, `readProjectsMap`, `renderPromptBody`, `EventKind`); stale doc-map comment in `control-states.ts:23`.

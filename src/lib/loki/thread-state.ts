@@ -47,6 +47,9 @@ export type ThreadStateInput = {
  */
 export const RUNNING_STALE_MS = 6 * 60 * 60 * 1000;
 
+/** How long a failed run keeps asking for the person before it just stays labelled. */
+export const FAILED_NEEDS_YOU_MS = 3 * 24 * 60 * 60 * 1000;
+
 const SUCCESS_OUTCOMES = new Set(["success", "partial"]);
 
 function ms(iso: string | null): number {
@@ -70,8 +73,13 @@ export function deriveThreadState(t: ThreadStateInput, now: number = Date.now())
       // Waiting for Loki needs nothing from the person: not "needs you".
       const queued = classifyExecutionFailure(t.lastStatus);
       if (queued) return { kind: "running", label: EXECUTION_STATUS[queued].label };
-      if (t.lastOk === false) return { kind: "needs-you", label: "Could not start" };
       const age = now - ms(t.lastAt);
+      // Same rule as a failed outcome: news for three days, then labelled only.
+      if (t.lastOk === false) {
+        return age >= 0 && age < FAILED_NEEDS_YOU_MS
+          ? { kind: "needs-you", label: "Could not start" }
+          : { kind: "quiet", label: "Could not start" };
+      }
       if (age >= 0 && age < RUNNING_STALE_MS) return { kind: "running", label: "Running" };
       return unread
         ? { kind: "unread", label: "No outcome recorded" }
@@ -80,7 +88,16 @@ export function deriveThreadState(t: ThreadStateInput, now: number = Date.now())
     if (t.lastKind === "outcome") {
       const ok =
         t.lastOk === true || (t.lastOutcome !== null && SUCCESS_OUTCOMES.has(t.lastOutcome));
-      if (!ok) return { kind: "needs-you", label: "Did not finish" };
+      if (!ok) {
+        // A failed run asks for the person while it is still news. After a
+        // few days it stays labelled but stops leading the list: "Needs me
+        // first" had a dozen failures from 8 hours to 2 months old sorted
+        // above every conversation started today (2026-12-08).
+        const age = now - ms(t.lastAt);
+        return age >= 0 && age < FAILED_NEEDS_YOU_MS
+          ? { kind: "needs-you", label: "Did not finish" }
+          : { kind: "quiet", label: "Did not finish" };
+      }
       return unread ? { kind: "done", label: "Done" } : { kind: "quiet", label: "Done" };
     }
     if (unread) return { kind: "unread", label: "Answered" };
