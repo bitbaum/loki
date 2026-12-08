@@ -37,6 +37,8 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
       "No Zellij tip pop-up over Claude when that terminal opens.",
       "The app calls itself Loki Desktop everywhere: window, menu, tray, About and the connect dialog. Its settings stay where they were.",
       "It reports this computer's check queue (what runs, what waits) to the Machines page, within seconds of a change.",
+      "Opening Loki Desktop after closing its window opens the window again. Before, the app kept running and nothing appeared.",
+      "Its window belongs to the Loki Desktop launcher, so your panel shows its name and icon.",
     ],
     breaking: [],
     notes: "",

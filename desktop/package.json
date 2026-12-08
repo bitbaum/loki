@@ -1,5 +1,6 @@
 {
   "name": "fleet-runner",
+  "desktopName": "loki-desktop.desktop",
   "version": "0.8.76",
   "description": "Fleet Runner — the Loki desktop agent runtime: owns the agent terminals on this computer for projects set to run here.",
   "main": "./out/main/index.js",
@@ -63,6 +64,13 @@
       ]
     },
     "linux": {
+      "syncDesktopName": true,
+      "desktop": {
+        "entry": {
+          "Name": "Loki Desktop",
+          "StartupWMClass": "loki-desktop"
+        }
+      },
       "icon": "resources/icons",
       "target": [
         "AppImage",

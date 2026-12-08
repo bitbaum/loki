@@ -418,6 +418,34 @@ function buildAppMenu(): Menu {
   return Menu.buildFromTemplate(template)
 }
 
+/**
+ * Bring the window to the front, making it again if it was closed. Closing the
+ * window keeps Loki Desktop running (it keeps your sessions alive), so the next
+ * launch, tray click or link must REOPEN it: they used to show only a window
+ * that still existed, and after a close nothing opened at all (G, 8 Dec 2026).
+ */
+function showMainWindow(path?: string): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow()
+    if (path) {
+      const target = new URL(path, WEB_SHELL_URL).toString()
+      mainWindow?.once('ready-to-show', () => {
+        mainWindow?.webContents.loadURL(target).catch(() => {})
+      })
+    }
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+  if (path) {
+    const target = new URL(path, WEB_SHELL_URL).toString()
+    mainWindow.webContents.loadURL(target).catch((e) => {
+      console.warn('[desktop] failed to load', target, e)
+    })
+  }
+}
+
 function createWindow(): void {
   const restored = loadWindowState()
   mainWindow = new BrowserWindow({
@@ -783,10 +811,7 @@ async function handleDeepLinkUrl(url: string) {
   // token without an explicit, human, per-link confirmation. The legitimate
   // flow (user clicks "Connect this machine" in their own Loki settings)
   // costs one extra click; the attack costs the whole exploit.
-  if (mainWindow) {
-    if (!mainWindow.isVisible()) mainWindow.show()
-    mainWindow.focus()
-  }
+  showMainWindow()
   const confirmOptions = {
     type: 'warning' as const,
     buttons: ['Cancel', 'Connect this machine'],
@@ -885,11 +910,7 @@ if (!gotLock) {
   app.on('second-instance', (_event, argv) => {
     const url = argv.find((a) => a.startsWith('loki://'))
     if (url) void handleDeepLinkUrl(url)
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.show()
-      mainWindow.focus()
-    }
+    showMainWindow()
   })
 }
 
@@ -1161,15 +1182,7 @@ function createTray() {
 
   // Surface the window AND navigate to the given path. Used by the tray's
   // quick-link menu items.
-  const surfaceAt = (path: string) => {
-    if (!mainWindow) return
-    mainWindow.show()
-    mainWindow.focus()
-    const target = new URL(path, WEB_SHELL_URL).toString()
-    mainWindow.webContents.loadURL(target).catch((e) => {
-      console.warn('[desktop] tray: failed to load', target, e)
-    })
-  }
+  const surfaceAt = (path: string) => showMainWindow(path)
 
   // Quick-link items are deliberately minimal — anything that requires more
   // than one click belongs in the main window's chrome (sidebar, command
@@ -1189,13 +1202,8 @@ function createTray() {
   tray.setToolTip(formatTrayTooltip(getPollerStatus()))
   tray.setContextMenu(contextMenu)
   tray.on('click', () => {
-    if (mainWindow) {
-      if (mainWindow.isVisible()) {
-        mainWindow.hide()
-      } else {
-        mainWindow.show()
-      }
-    }
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) mainWindow.hide()
+    else showMainWindow()
   })
 }
 
