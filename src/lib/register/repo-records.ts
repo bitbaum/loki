@@ -273,20 +273,31 @@ export function githubRepoPath(gitUrl: string | null | undefined): string | null
   return m ? `${m[1]}/${m[2]}` : null;
 }
 
+/**
+ * Where a repository's files are read and linked. GitHub hides the bitbaum
+ * org from anyone signed out since 2026-11-15: raw.githubusercontent.com and
+ * github.com both answer 404 to an unauthenticated request, so every
+ * project's ROADMAP.md / CHANGELOG.md read as missing and the map fell back to
+ * the agents' dev log — orangecat.ch/changelog showed "e2e ok — no changes"
+ * lines instead of its 364 entries. The Gitea mirror serves the same files to
+ * anyone; `HEAD` follows each repository's default branch (main or master).
+ */
+export const SOURCE_MIRROR = "https://git.orangecat.ch";
+
 export function recordUrls(repoPath: string): {
   raw: { roadmap: string; changelog: string; readme: string };
   blob: { roadmap: string; changelog: string; readme: string };
 } {
   return {
     raw: {
-      roadmap: `https://raw.githubusercontent.com/${repoPath}/HEAD/ROADMAP.md`,
-      changelog: `https://raw.githubusercontent.com/${repoPath}/HEAD/CHANGELOG.md`,
-      readme: `https://raw.githubusercontent.com/${repoPath}/HEAD/README.md`,
+      roadmap: `${SOURCE_MIRROR}/${repoPath}/raw/branch/HEAD/ROADMAP.md`,
+      changelog: `${SOURCE_MIRROR}/${repoPath}/raw/branch/HEAD/CHANGELOG.md`,
+      readme: `${SOURCE_MIRROR}/${repoPath}/raw/branch/HEAD/README.md`,
     },
     blob: {
-      roadmap: `https://github.com/${repoPath}/blob/HEAD/ROADMAP.md`,
-      changelog: `https://github.com/${repoPath}/blob/HEAD/CHANGELOG.md`,
-      readme: `https://github.com/${repoPath}/blob/HEAD/README.md`,
+      roadmap: `${SOURCE_MIRROR}/${repoPath}/src/branch/HEAD/ROADMAP.md`,
+      changelog: `${SOURCE_MIRROR}/${repoPath}/src/branch/HEAD/CHANGELOG.md`,
+      readme: `${SOURCE_MIRROR}/${repoPath}/src/branch/HEAD/README.md`,
     },
   };
 }
@@ -398,7 +409,7 @@ async function fetchText(url: string, fetcher: typeof fetch): Promise<string | n
  * The record files of one GitHub repository, parsed: roadmap, changelog and
  * the README's opening paragraph. Cached in-process for
  * ten minutes: the map is rebuilt on every request and every nightly reindex,
- * and 35 projects would otherwise be 70 raw.githubusercontent.com calls each
+ * and 35 projects would otherwise be 70 mirror calls each
  * time. A private repository (404) yields empty records, not an error — the
  * map already says "nothing recorded" and that is the honest answer for it.
  */
