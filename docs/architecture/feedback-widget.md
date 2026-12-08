@@ -73,7 +73,7 @@ Control strip (auto-expands)
   2+      →  Dispatch all as one   (preferred for a single coherent pass)
   3+      →  Synthesize themes    (optional second triage gate)
         ↓
-injectPrompt SSOT  →  local Fleet Runner if connected, else cloud builder
+injectPrompt SSOT  →  local Loki Desktop if connected, else cloud builder
         ↓
 Run succeeds  →  feedback auto-resolves (+ optional reporter email)
 ```
@@ -148,7 +148,7 @@ same SSOT — feedback Dispatch is that path with a composed prompt.
 
 1. **No git URL and no local dir** → `422 no_repo` — agent cannot land the snippet; copy from Widget card instead.
 2. **Live site unreachable** (probe of `user_projects.liveUrl`, else legacy attrs) → `422 site_unreachable` — widget cannot appear until the Hetzner host responds; token may already exist.
-3. Only then queue `injectPrompt` on the project’s chosen builder (cloud by default; Fleet Runner on this computer when “Runs on” says so). Response points to `/control?focus=…`, a client-side deep link that selects and highlights the project on Control (there is no server focus-tab call any more). Terminal is empty until a session is actually running.
+3. Only then queue `injectPrompt` on the project’s chosen builder (cloud by default; Loki Desktop on this computer when “Runs on” says so). Response points to `/control?focus=…`, a client-side deep link that selects and highlights the project on Control (there is no server focus-tab call any more). Terminal is empty until a session is actually running.
 
 **One-click captain loop (intended):**
 

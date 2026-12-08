@@ -28,9 +28,9 @@ export function AgentTokenSettings() {
   const [error, setError] = useState("");
   const [tokens, setTokens] = useState<TokenMeta[]>([]);
   const [revealed, setRevealed] = useState<NewToken | null>(null);
-  // "auto-pair" state — when the React tree runs inside Fleet Runner,
+  // "auto-pair" state — when the React tree runs inside Loki Desktop,
   // we hand any newly-minted token straight to the desktop runner over
-  // IPC. The UI replaces the "Open in Fleet Runner" deep-link button
+  // IPC. The UI replaces the "Open in Loki Desktop" deep-link button
   // with a confirmation chip so the user knows it already paired.
   const insideFleetRunner = useInsideFleetRunner();
   const [autoPaired, setAutoPaired] = useState<{ tokenId: string } | null>(null);
@@ -71,7 +71,7 @@ export function AgentTokenSettings() {
         },
       ]);
       setLabel("");
-      // If we're inside Fleet Runner, hand the new token straight to the
+      // If we're inside Loki Desktop, hand the new token straight to the
       // desktop runner over IPC. The user gets paired in one click instead
       // of the 3-step "copy → close → paste" deep-link dance.
       // Every method on FleetRunnerBridge is typed optional (older shipped
@@ -82,10 +82,10 @@ export function AgentTokenSettings() {
           if (saveRes?.ok) {
             setAutoPaired({ tokenId: data.id });
           } else {
-            setAutoPairError(saveRes?.error ?? "Token saved on server but Fleet Runner refused it");
+            setAutoPairError(saveRes?.error ?? "Token saved on server but Loki Desktop refused it");
           }
         } catch (ipcErr) {
-          setAutoPairError(ipcErr instanceof Error ? ipcErr.message : "Fleet Runner IPC failed");
+          setAutoPairError(ipcErr instanceof Error ? ipcErr.message : "Loki Desktop IPC failed");
         }
       }
     } catch (e) {
@@ -135,7 +135,7 @@ export function AgentTokenSettings() {
       <p className="text-sm text-text-tertiary">
         To let agents work on your own computer, install the{" "}
         <a href="/download" className="underline">
-          Fleet Runner app
+          Loki Desktop app
         </a>
         . On a machine with no screen, the command below does the same.
       </p>
@@ -200,8 +200,8 @@ export function AgentTokenSettings() {
             </button>
           </div>
           {/* Three branches based on the running surface:
-              1. Inside Fleet Runner + auto-pair succeeded → confirmation chip.
-              2. Inside Fleet Runner + auto-pair failed → "Retry" button.
+              1. Inside Loki Desktop + auto-pair succeeded → confirmation chip.
+              2. Inside Loki Desktop + auto-pair failed → "Retry" button.
               3. In a regular browser → deep-link to hand the token to the
                  desktop app via the loki:// protocol. */}
           {insideFleetRunner && autoPaired?.tokenId === revealed.id ? (
@@ -218,7 +218,7 @@ export function AgentTokenSettings() {
                   const save = window.fleetRunner?.saveToken;
                   if (!save) {
                     setAutoPairError(
-                      "This Fleet Runner build is missing the saveToken IPC — update to v0.2+",
+                      "This Loki Desktop build is missing the saveToken IPC — update to v0.2+",
                     );
                     return;
                   }
@@ -234,7 +234,7 @@ export function AgentTokenSettings() {
                 className="ui-btn-primary gap-1.5 text-xs"
               >
                 <Cpu className="h-3.5 w-3.5" />
-                Pair with this Fleet Runner
+                Pair with this Loki Desktop
               </button>
               {autoPairError && (
                 <p className="text-xs text-status-warning">
@@ -250,10 +250,10 @@ export function AgentTokenSettings() {
                 className="ui-btn-primary self-start gap-1.5 text-xs"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                Open in Fleet Runner
+                Open in Loki Desktop
               </a>
               <p className="text-xs text-text-tertiary">
-                Requires Fleet Runner v0.2 or newer installed.{" "}
+                Requires Loki Desktop v0.2 or newer installed.{" "}
                 <a href="/download" className="underline">
                   Get it here
                 </a>

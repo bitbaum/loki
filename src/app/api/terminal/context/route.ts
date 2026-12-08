@@ -30,6 +30,8 @@ import { getUserProjects } from "@/db/queries/user-projects";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { readAgentPreferences, resolveAgentConfig } from "@/lib/agent-preferences";
 import { baseProjectKey } from "@/lib/run-tab";
+import { readAiTools } from "@/lib/machines/ai-tools";
+import { SWITCHABLE_AI_TOOLS } from "@/config/machines";
 
 export const runtime = "nodejs";
 
@@ -74,9 +76,10 @@ export async function GET(req: Request) {
   const parsed = Channel.safeParse(new URL(req.url).searchParams.get("channel"));
   const channel = parsed.success ? parsed.data : undefined;
 
-  const [projects, snapshot] = await Promise.all([
+  const [projects, snapshot, turnedOn] = await Promise.all([
     getUserProjects(userId).catch(() => []),
     getRuntimeSnapshot(userId, channel).catch(() => null),
+    readAiTools(userId).catch(() => []),
   ]);
   const preferences = readAgentPreferences();
   const agentConfig = resolveAgentConfig(preferences);
@@ -96,7 +99,21 @@ export async function GET(req: Request) {
         ]),
       ) as AgentAvailabilityOverride);
 
-  const agents = buildSwitchableAgentCatalog(preferences.models, agentConfig.agent, availability);
+  const catalog = buildSwitchableAgentCatalog(preferences.models, agentConfig.agent, availability);
+  // Grok and Cursor start only for an account that turned them on (Machines).
+  const agents: AgentCatalog = {
+    ...catalog,
+    agents: catalog.agents.map((a) =>
+      (SWITCHABLE_AI_TOOLS as readonly string[]).includes(a.id) &&
+      !(turnedOn as readonly string[]).includes(a.id)
+        ? {
+            ...a,
+            available: false,
+            availabilityReason: `${a.label} is off. Turn it on in Machines.`,
+          }
+        : a,
+    ),
+  };
 
   // Tab names are matched case-insensitively against project names — the same
   // rule /api/control/tab-inject uses to resolve a tab to a project. When the

@@ -175,13 +175,23 @@ ok(
   "reads are allowed — tenant scoping already limits them",
 );
 ok(demoDenialFor("/api/frontier", "GET") === "spend", "a GET that generates is still denied");
-ok(demoDenialFor("/api/projects", "POST") === null, "the demo may create its own projects");
-ok(demoDenialFor("/api/me/password", "PATCH") === "credentials", "the shared password is fixed");
-ok(demoDenialFor("/api/me", "PATCH") === null, "…but the rest of /api/me stays editable");
+// Read-only (DLE-24): no write the lists do not name gets through either.
+ok(demoDenialFor("/api/projects", "POST") === "readonly", "the demo creates no projects");
+ok(demoDenialFor("/api/user-projects", "PATCH") === "readonly", "…and edits none");
+ok(demoDenialFor("/api/goals/1", "DELETE") === "readonly", "…and deletes nothing");
+ok(demoDenialFor("/settings", "POST") === "readonly", "a server action on a page is a write too");
 ok(
-  demoDenialFor("/api/controlled-substances", "POST") === null,
-  "prefix matching must be path-segment aware, not a bare startsWith",
+  demoDenialFor("/api/control/dispatch", "POST") === "dispatch",
+  "a named effect keeps its sentence",
 );
+ok(demoDenialFor("/api/control/activity", "POST") === null, "looking is recorded");
+ok(demoDenialFor("/api/me/password", "PATCH") === "credentials", "the shared password is fixed");
+ok(demoDenialFor("/api/me", "PATCH") === "readonly", "…and the rest of /api/me is read-only too");
+ok(
+  demoDenialFor("/api/controlled-substances", "POST") === "readonly",
+  "prefix matching must be path-segment aware, not a bare startsWith (read-only, not 'dispatch')",
+);
+ok(DEMO_DENIAL_COPY.readonly.includes("read-only"), "the read-only refusal says so");
 
 // Carve-outs must name a path under a denied parent, or they are misleading
 // no-ops that suggest an exception exists where nothing was ever blocked.

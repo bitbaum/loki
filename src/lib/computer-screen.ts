@@ -10,7 +10,7 @@
  *
  * How it flows:
  *   viewer opens /api/screen/live ─▶ first viewer queues `screen_start`
- *   Fleet Runner (desktop) ─ captures the screen ~2×/s ─▶ /api/screen/frame
+ *   Loki Desktop (desktop) ─ captures the screen ~2×/s ─▶ /api/screen/frame
  *   /api/screen/live ◀─ frames fan out to every viewer (SSE)
  *   a tap or key ─▶ /api/screen/input ─▶ `screen_input` ─▶ runner presses it
  *   last viewer leaves ─▶ `screen_stop`

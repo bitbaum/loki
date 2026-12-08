@@ -1,5 +1,5 @@
 /**
- * Fleet Runner main-process poller.
+ * Loki Desktop main-process poller.
  *
  * Long-polls the Loki control plane for commands queued by the web
  * (`pending_commands` rows from `executeInject`'s remote branch) and executes
@@ -60,6 +60,7 @@ import {
   resizePty,
   ptyDirForTab,
 } from './pty-runtime'
+import { laneAdmission } from './lane-census'
 import { pushNow } from './pusher'
 import { openHomePty } from './home-terminal'
 import { trackRunUsage } from './usage-reporter'
@@ -657,6 +658,14 @@ async function handleCommand(
           break
         }
         assertKnownLaunchAgent(agent)
+        // Admission first, before any checkout or worktree: a request that has
+        // to wait for a free place costs the shared checkout nothing
+        // (lane-census.ts; held and retried as builder-full).
+        const waitForPlace = isPtyBacked(tab) ? null : await laneAdmission(tab)
+        if (waitForPlace) {
+          error = waitForPlace
+          break
+        }
         const prompt = initialPrompt?.trim()
         // A second session of a project (the terminal's "+") is a lane tab and
         // gets its own worktree — see lane-workspace.ts.
@@ -759,6 +768,13 @@ async function handleCommand(
           // The same folder: Claude keys a conversation by where it ran.
           effDir = keptDir
         } else if (!ptyAlreadyLive) {
+          // Admission before the worktree step: a held command used to run git
+          // on the shared checkout every 45 s while it waited (design §1).
+          const waitForPlace = await laneAdmission(tab)
+          if (waitForPlace) {
+            error = waitForPlace
+            break
+          }
           const placed = await dispatchLaunchDir(tab, dir, resume ? (resumeOf ?? runId) : runId, {
             baseDir: (project, requested) =>
               builderCheckoutDir(project, requested, { forLane: isDerivedRunTab(tab) }),
@@ -1192,7 +1208,7 @@ async function openInstallerPty(agent: string): Promise<void> {
  * module can call it without re-implementing the UX shape.
  */
 export function formatTrayTooltip(s: PollerStatus): string {
-  const head = 'Fleet Runner'
+  const head = 'Loki Desktop'
   switch (s.state) {
     case 'idle':
       return `${head} · waiting for token (paste from Settings → Agent tokens)`

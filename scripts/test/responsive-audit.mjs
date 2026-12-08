@@ -154,6 +154,7 @@ const PAGES = [
   "/my-feedback",
   "/unlock",
   "/terminal",
+  "/machines",
   "/prompts",
   "/activity",
   "/system",
@@ -205,6 +206,9 @@ const PUBLIC_PAGES = [
   "/waitlist",
   "/waitlist/confirm",
   "/waitlist/leave",
+  // Where an invite link's address bar lands; with no invite cookie it is the
+  // "open your link again" card (Skif DLE-24 S8).
+  "/invite",
   // All render 200 to a signed-out stranger and none were measured. The legal
   // three are the point: /license has already been missed once by a change
   // that touched everything around it — the MIT relicense fixed LICENSE,
@@ -269,7 +273,7 @@ export const NOT_MEASURED = {
   "/sign-out": "an action, not a page",
   "/onboarding": "first-run flow: needs a brand-new account to render its real state",
   "/control/workspace": "needs a selected workspace in session state",
-  "/control/import-local": "needs a local Fleet Runner connected",
+  "/control/import-local": "needs a local Loki Desktop connected",
   "/claim-feedback": "needs a one-time claim token from a widget report",
   "/verify-email": "needs a live verification token",
   "/forgot-password": "needs a live reset token",
@@ -293,6 +297,8 @@ export const NOT_MEASURED = {
   "/robots/[id]": "needs an agent id from the audited environment",
   "/a/[token]": "needs a live action token from a dispatched approval",
   "/invite/[token]": "needs a live invitation token",
+  "/invite/confirm-email":
+    "needs a live invitation in the httpOnly invite cookie (the OAuth-mismatch confirm step)",
   "/invite/project/[token]":
     "needs a live project invitation token — only its sha-256 is stored, so no fixture can be derived from the DB",
   "/reset-password/[token]": "needs a live password-reset token",

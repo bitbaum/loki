@@ -68,9 +68,29 @@ export type ReportToRead = {
   ownerUserId?: string | null;
 };
 
-/** Filed by Loki's own checks, its bot browser, or the owner trying the widget. */
+/**
+ * A note that says of itself that it is a test and should be ignored: "QA
+ * TEST — please ignore", "QA test — ignore. No issue reported." Testers write
+ * these by hand through the real widget, with a real browser, so neither the
+ * probe marker nor the browser check sees them (owner's QA, 2026-12-06). Both
+ * halves must be there: a visitor who writes "the test page is broken" or
+ * "ignore my last note" is still a person with something to say.
+ */
+const SAYS_IT_IS_A_TEST =
+  /\bqa[\s-]*test(?:ing)?\b|\btest(?:ing)?\s+(?:only|report|note|feedback|submission|message|entry)\b|\bthis\s+is\s+(?:just\s+|only\s+)?a\s+test\b|^\s*\[?test\]?\s*[-—–:.!]/i;
+const ASKS_TO_BE_IGNORED =
+  /\b(?:please\s+)?(?:ignore|disregard)\b|\bno\s+(?:real\s+)?issue\s+(?:reported|here)\b|\bnot\s+a\s+real\s+(?:report|issue|bug)\b/i;
+
+export function isSelfDeclaredTest(text: string | null | undefined): boolean {
+  if (!text) return false;
+  return SAYS_IT_IS_A_TEST.test(text) && ASKS_TO_BE_IGNORED.test(text);
+}
+
+/** Filed by Loki's own checks, its bot browser, the owner trying the widget,
+ *  or a tester who wrote that it is a test. */
 export function isInternalReport(r: ReportToRead): boolean {
   if (hasProbeMarker(r.text)) return true;
+  if (isSelfDeclaredTest(r.text)) return true;
   if (r.userAgent && INTERNAL_USER_AGENT.test(r.userAgent.trim())) return true;
   return Boolean(r.reporterUserId && r.ownerUserId && r.reporterUserId === r.ownerUserId);
 }

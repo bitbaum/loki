@@ -93,7 +93,11 @@ async function main() {
   }
   let viewerBrowser: Browser;
   try {
-    viewerBrowser = await chromium.launch({ executablePath: found.executablePath });
+    // The found Chromium, else Playwright's own headless shell — the same
+    // fall back the bot browser makes (lib/bot-browser launchBrowser).
+    viewerBrowser = await chromium
+      .launch({ executablePath: found.executablePath })
+      .catch(() => chromium.launch());
   } catch (error) {
     if (process.env.CI) throw error;
     console.log("↷ screen-browser skipped: Chromium does not start here; CI runs it");
@@ -175,7 +179,7 @@ async function main() {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base);
     await page
-      .getByText("No browser is open")
+      .getByText("Type an address above and press Open")
       .waitFor({ timeout: 15_000 })
       .catch(async (e: unknown) => {
         console.error(
@@ -288,7 +292,9 @@ async function main() {
     // Measured, and the cap reads the same number.
     await live.measureBotBrowsers();
     const mb = engine.botBrowsersOf(USER)[0]?.mb;
-    if (process.platform === "linux") assert.ok(mb && mb > 20, `one browser measured: ${mb} MB`);
+    // gVisor (a lane's sandbox) has no smaps_rollup: nothing to measure there.
+    if (process.platform === "linux" && fs.existsSync("/proc/self/smaps_rollup"))
+      assert.ok(mb && mb > 20, `one browser measured: ${mb} MB`);
     console.log(`  one live browser: ${mb ?? "?"} MB (PSS, every process)`);
 
     if (process.env.SCREEN_SHOT_WIDE) {

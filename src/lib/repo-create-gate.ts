@@ -3,7 +3,7 @@
  *
  * A new repository made with the server's org token lands in the fleet's
  * organisation, at Loki's cost and under its name. Until accounts are truly
- * multi-tenant, only the operator of this instance (users.is_default) may
+ * multi-tenant, only the operator of this instance (lib/auth/operator.ts) may
  * have Loki do that:
  *
  * - POST /api/projects/create-with-github is the operator's own tool: a

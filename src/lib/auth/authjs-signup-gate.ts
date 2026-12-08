@@ -14,27 +14,105 @@
  *    second provider; it is let through to the adapter, where layer 1 still
  *    holds if the cookie was not a real session.
  *
+ * While closed, an invitation opens both layers (lib/auth/signup-invites.ts):
+ * the invite cookie's token AND the provider's address equal to the
+ * invitation's. The callback only checks it would; createUser takes it.
+ *
+ * No address is an identity: GitHub and Google no longer link to an existing
+ * account by email (allowDangerousEmailAccountLinking is false in src/auth.ts),
+ * so a provider that is not linked yet is a NEW person here, and meets the gate.
+ *
  * Password sign-ins resolve existing users only; X's (x-1a) gates itself
  * (db/queries/oauth-x.ts).
  */
 import type { Adapter } from "next-auth/adapters";
 import { isValidUuid } from "@/lib/utils";
-import { WAITLIST_PATH, assertSignupsOpen, signupsOpen } from "./signup-gate";
+import { WAITLIST_PATH, signupsOpen } from "./signup-gate";
+import {
+  admitNewAccount,
+  INVITE_CONFIRM_EMAIL_PATH,
+  inviteTokenFromCookieHeader,
+  markInviteUsedBy,
+  releaseInvite,
+} from "./signup-invites";
+
+/** The invite cookie's token for the request Auth.js is handling, if any. */
+async function inviteTokenFromRequest(): Promise<string | null> {
+  try {
+    const { headers } = await import("next/headers");
+    return inviteTokenFromCookieHeader((await headers()).get("cookie"));
+  } catch {
+    return null; // outside a request: no cookie, no invitation
+  }
+}
+
+/**
+ * Attach the invite to the account the adapter just made. The adapter's insert
+ * is its own write, so this cannot share its transaction: one retry, then a
+ * logged warning, never a silent drop (Skif DLE-24 N-S3c). An unattached
+ * invite still never reopens, because its address now has an account
+ * (signup-invites.ts notTaken).
+ */
+export async function attachOrLog(
+  inviteId: string,
+  userId: string,
+  attach: (inviteId: string, userId: string) => Promise<boolean> = markInviteUsedBy,
+): Promise<boolean> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      if (await attach(inviteId, userId)) return true;
+      lastError = null; // matched nothing: someone else holds it; no retry helps
+      break;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  const { logDebug } = await import("@/db/queries/debug-logs");
+  await logDebug({
+    source: "auth.invite-attach",
+    level: "warn",
+    message: "invite not attached to the account it made",
+    meta: {
+      inviteId,
+      userId,
+      error: lastError instanceof Error ? lastError.message.slice(0, 300) : null,
+    },
+  }).catch(() => {});
+  return false;
+}
 
 export const WAITLIST_SIGN_IN_REDIRECT = `${WAITLIST_PATH}?from=sign-in`;
 
-/** Wraps an adapter so its createUser refuses while sign-ups are closed. */
+/**
+ * Wraps an adapter so its createUser refuses while sign-ups are closed,
+ * unless an invitation for the new person's address is taken first.
+ */
 export function gateAdapterCreateUser<A extends Adapter>(
   adapter: A,
   env: NodeJS.ProcessEnv = process.env,
+  inviteToken: () => Promise<string | null> = inviteTokenFromRequest,
 ): A {
   const createUser = adapter.createUser?.bind(adapter);
   if (!createUser) return adapter;
   return {
     ...adapter,
     createUser: async (user: Parameters<NonNullable<Adapter["createUser"]>>[0]) => {
-      assertSignupsOpen(env);
-      return createUser(user);
+      const admission = await admitNewAccount(
+        { email: user.email, inviteToken: signupsOpen(env) ? null : await inviteToken() },
+        undefined,
+        env,
+      );
+      let created: Awaited<ReturnType<typeof createUser>>;
+      try {
+        created = await createUser(user);
+      } catch (error) {
+        // The create failed: never burn the invite (Skif DLE-24 S3c).
+        if (admission.via === "invite") await releaseInvite(admission.inviteId).catch(() => {});
+        throw error;
+      }
+      if (admission.via === "invite") await attachOrLog(admission.inviteId, created.id);
+      return created;
     },
   };
 }
@@ -48,11 +126,12 @@ export interface SignInGateInput {
 
 export interface SignInGateDeps {
   userExists: (id: string) => Promise<boolean>;
-  userExistsByEmail: (email: string) => Promise<boolean>;
+  /** Would an invitation (the invite cookie's token) admit this address? */
+  inviteAdmits: (email: string) => Promise<boolean>;
+  /** Is the invite cookie's token live for ANOTHER address, and the provider's
+   *  address verified? Records it on the invite (offerInviteRebind). */
+  inviteForAnotherAddress?: (email: string) => Promise<boolean>;
 }
-
-/** Providers Auth.js links to an existing account by verified address (allowDangerousEmailAccountLinking). */
-const EMAIL_LINKING_PROVIDERS = new Set(["github", "google"]);
 
 /**
  * Where a sign-in goes instead of creating an account, or null to let it
@@ -69,14 +148,11 @@ export async function authJsSignInRedirect(
   if (hasSessionCookie) return null;
   // Auth.js passes the stored user (its uuid) when the provider account is already linked.
   if (user.id && isValidUuid(user.id) && (await deps.userExists(user.id))) return null;
-  if (
-    account.provider &&
-    EMAIL_LINKING_PROVIDERS.has(account.provider) &&
-    user.email &&
-    (await deps.userExistsByEmail(user.email))
-  ) {
-    return null;
-  }
+  if (user.email && (await deps.inviteAdmits(user.email))) return null;
+  // The invitee's own link, but the provider gave another address: confirm
+  // step, not a refusal (Skif DLE-24 S3b).
+  if (user.email && (await deps.inviteForAnotherAddress?.(user.email)))
+    return INVITE_CONFIRM_EMAIL_PATH;
   return WAITLIST_SIGN_IN_REDIRECT;
 }
 

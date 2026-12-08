@@ -39,7 +39,7 @@ export type ProjectSummary = {
   name: string;
   description: string | null;
   liveUrl: string | null;
-  /** "local" = the owner's machine via Fleet Runner; null = the cloud builder. */
+  /** "local" = the owner's machine via Loki Desktop; null = the cloud builder. */
   builderPref: string | null;
   lastDispatchAt: string | null;
 };

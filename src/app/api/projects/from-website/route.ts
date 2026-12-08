@@ -8,9 +8,8 @@ import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
 import { z } from "zod";
 import { BUILD_REQUESTS } from "@/config/build-requests";
 import { fileBuildRequest } from "@/db/queries/build-requests";
-import { getDefaultUser } from "@/db/queries/users";
+import { getOperatorUser } from "@/db/queries/users";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
-import { previewsRoot } from "@/lib/previews/root";
 import { notifyBuildRequest } from "@/lib/build-requests/notify";
 
 /** The instant preview the visitor saw, kept with their request. */
@@ -27,7 +26,9 @@ const Look = z.object({
  *
  *  An account that may not use the fleet's builder (every account but the
  *  operator's, today) files a build request instead of meeting a 403: the
- *  operator approves it on /approvals (config/build-requests). */
+ *  operator approves it on /approvals (config/build-requests). Always — also
+ *  where this server keeps no previews: the fallback project was theirs with
+ *  nothing to build it on, "Make it happen" over a dead end (walk, 7 Dec). */
 export async function POST(req: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Sign in to start building." }, { status: 401 });
@@ -45,8 +46,8 @@ export async function POST(req: NextRequest) {
     );
   }
   const input = parsed.data;
-  if (previewsRoot() && !(await isFleetInfrastructureAllowed(userId))) {
-    const operator = await getDefaultUser().catch(() => null);
+  if (!(await isFleetInfrastructureAllowed(userId))) {
+    const operator = await getOperatorUser().catch(() => null);
     if (!operator)
       return NextResponse.json({ error: "Nobody can approve builds here yet." }, { status: 503 });
     const look = Look.safeParse(raw?.look);
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: preview.error }, { status: preview.status });
   if (preview) return NextResponse.json(preview);
   const started = await startBriefProject(userId, {
-    name: websiteProjectName(input.website, input.mode),
+    name: websiteProjectName(input.website, input.mode, input.changes),
     requestId: input.requestId,
     source: websiteBuildBrief(input),
   });

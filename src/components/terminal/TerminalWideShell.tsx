@@ -1,0 +1,232 @@
+"use client";
+
+import { useRef, useState, type ReactNode } from "react";
+import { Globe, SquareTerminal, X } from "lucide-react";
+import { ScreenPane } from "@/components/screen/ScreenPane";
+import { useLocalStorageState } from "@/hooks/use-local-storage-state";
+import { cn } from "@/lib/utils";
+import { ColumnResizer, useColumnWidth } from "@/components/ui/ColumnResizer";
+import type { TerminalTransport } from "./terminal-transport";
+import { TerminalView } from "./TerminalView";
+import type { useTerminalFont } from "@/hooks/use-terminal-font";
+import { TerminalSidebar, type MachineStatus } from "./TerminalSidebar";
+import type { TerminalLiveState } from "./TerminalMobileHeader";
+import type { BuilderPresenceSnapshot } from "@/hooks/use-builder-presence";
+import type { TerminalSource } from "@/config/terminal-modes";
+
+type MonitorView = "browser" | "terminal";
+
+const MONITOR_OPEN_KEY = "loki.terminal.monitor.open";
+/** Both dividers drag (G, 7 Dec 2026); the session keeps room to read. */
+const SIDE = { key: "loki.terminal.width.sessions", initial: 240, min: 180 } as const;
+const PANE = { key: "loki.terminal.width.pane", initial: 420, min: 300 } as const;
+const MAIN_MIN = 352;
+/** The grid's gap (gap-3); each divider fills one. */
+const GAP = 12;
+
+/**
+ * The Terminal on a wide screen, laid out the way a coding agent's own app is
+ * (G, 7 Dec 2026: "copy the way Claude Code works"): every session on the
+ * left, the session in the middle with one box under it, and a Monitor on the
+ * right that shows what the agent is doing — its browser, or the raw terminal
+ * while the middle shows the conversation.
+ *
+ * It replaced a pill row, a tab strip, a Loki side panel with a second text
+ * box, and a Browser view that took the session's place.
+ */
+export function TerminalWideShell({
+  style,
+  sidebar,
+  session,
+  column,
+  monitor,
+}: {
+  style?: React.CSSProperties;
+  sidebar: React.ComponentProps<typeof TerminalSidebar>;
+  /** The open session's name, state and switches; null with nothing open. */
+  session: React.ComponentProps<typeof WideSessionHeader> | null;
+  /** The session itself: body, keys, the one box. */
+  column: ReactNode;
+  monitor: {
+    /** The session's transport, for the terminal mirror; null with none open. */
+    transport: TerminalTransport | null;
+    /** The middle shows the conversation: the Monitor may show the terminal. */
+    mirror: boolean;
+    font: ReturnType<typeof useTerminalFont>;
+  };
+}) {
+  const [open, setOpen] = useLocalStorageState<boolean>(
+    MONITOR_OPEN_KEY,
+    true,
+    (v) => (v ? "1" : "0"),
+    (raw) => raw !== "0",
+  );
+  const [picked, setPicked] = useState<MonitorView>("browser");
+  const shell = useRef<HTMLDivElement>(null);
+  const [side, setSide] = useColumnWidth(SIDE.key, SIDE.initial);
+  const [pane, setPane] = useColumnWidth(PANE.key, PANE.initial);
+  const canMirror = monitor.mirror && monitor.transport !== null;
+  // The browser runs on Loki Cloud: an account the cloud is closed to has
+  // nothing there but "Connecting…" (walk, 7 Dec 2026), so no browser pane.
+  const cloud = sidebar.status.cloud;
+  const browserHere = cloud === "online" || cloud === "offline";
+  const paneShown = open && (browserHere || canMirror);
+  const view: MonitorView = picked === "terminal" && canMirror ? "terminal" : "browser";
+  // The pane's switches sit at the right of the session's header, as icons
+  // (Claude's own app: terminal, browser, files beside the title). Pressing
+  // the one already shown closes the pane; pressing another shows it.
+  const paneButton = (id: MonitorView, label: string, Icon: typeof Globe) => {
+    const on = paneShown && view === id;
+    return (
+      <button
+        type="button"
+        className={cn("ui-term-pane-icon", on && "ui-term-pane-icon-on")}
+        aria-pressed={on}
+        aria-label={on ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()}`}
+        title={label}
+        onClick={() => {
+          if (on) return setOpen(false);
+          setPicked(id);
+          setOpen(true);
+        }}
+      >
+        <Icon className="h-4 w-4" aria-hidden="true" />
+      </button>
+    );
+  };
+
+  // What is left for one column once the session and the other keep theirs.
+  const room = (other: number) => () =>
+    (shell.current?.clientWidth ?? 1280) - other - MAIN_MIN - GAP * (paneShown ? 2 : 1);
+  const columns = {
+    ...style,
+    "--term-side": `${side}px`,
+    "--term-pane": `${pane}px`,
+  } as React.CSSProperties;
+
+  return (
+    <div
+      ref={shell}
+      className={cn("ui-term-shell", !paneShown && "ui-term-shell-no-monitor")}
+      style={columns}
+    >
+      <TerminalSidebar {...sidebar} />
+      <ColumnResizer
+        label="Sessions"
+        side="start"
+        width={side}
+        onWidth={setSide}
+        initial={SIDE.initial}
+        min={SIDE.min}
+        max={room(paneShown ? pane : 0)}
+        style={{ left: side }}
+      />
+      <div className="ui-term-shell-main">
+        <div className="ui-term-shell-header">
+          <div className="min-w-0 flex-1">{session && <WideSessionHeader {...session} />}</div>
+          <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Side pane">
+            {canMirror && paneButton("terminal", "Terminal", SquareTerminal)}
+            {browserHere && paneButton("browser", "Browser", Globe)}
+          </div>
+        </div>
+        {column}
+      </div>
+      {paneShown && (
+        <ColumnResizer
+          label="Side pane"
+          side="end"
+          width={pane}
+          onWidth={setPane}
+          initial={PANE.initial}
+          min={PANE.min}
+          max={room(side)}
+          style={{ right: pane }}
+        />
+      )}
+      {paneShown && (
+        <aside
+          className="ui-term-monitor"
+          aria-label={view === "terminal" ? "Terminal" : "Browser"}
+        >
+          <div className="ui-term-monitor-head">
+            <span className="ui-term-monitor-title">
+              {view === "terminal" ? "Terminal" : "Browser"}
+            </span>
+            <button
+              type="button"
+              className="ui-term-monitor-toggle"
+              onClick={() => setOpen(false)}
+              aria-label="Close the side pane"
+              title="Close"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="ui-term-monitor-body">
+            {view === "terminal" && monitor.transport && canMirror ? (
+              <TerminalView transport={monitor.transport} fill font={monitor.font} compactChrome />
+            ) : (
+              <ScreenPane />
+            )}
+          </div>
+        </aside>
+      )}
+    </div>
+  );
+}
+
+const LIVE_WORD: Record<TerminalLiveState, string> = {
+  live: "Live",
+  connecting: "Connecting…",
+  stalled: "Not responding",
+  idle: "",
+};
+
+const LIVE_DOT: Record<TerminalLiveState, string> = {
+  live: "ui-term-live-dot ui-term-live-dot-on",
+  connecting: "ui-term-live-dot ui-term-live-dot-pending",
+  stalled: "ui-term-live-dot ui-term-live-dot-warn",
+  idle: "ui-term-live-dot",
+};
+
+/** The session's one header row: its name and state, then its switches. */
+export function WideSessionHeader({
+  title,
+  state,
+  bar,
+}: {
+  title: string;
+  state: TerminalLiveState;
+  bar: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <h1 className="truncate text-sm font-medium text-text-primary">{title}</h1>
+      {LIVE_WORD[state] && (
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-text-tertiary">
+          <span className={LIVE_DOT[state]} aria-hidden="true" />
+          {LIVE_WORD[state]}
+        </span>
+      )}
+      <div className="ml-auto">{bar}</div>
+    </div>
+  );
+}
+
+/** Each machine's state for the sidebar's group headings, from presence. */
+export function machineStatuses(
+  presence: Pick<BuilderPresenceSnapshot, "builderPresence" | "cloudBuilderAllowed">,
+): Partial<Record<TerminalSource, MachineStatus>> {
+  const p = presence.builderPresence;
+  return {
+    cloud:
+      presence.cloudBuilderAllowed === false
+        ? "private"
+        : p
+          ? p.cloud
+            ? "online"
+            : "offline"
+          : "unknown",
+    machine: p ? (p.local ? "online" : "offline") : "unknown",
+  };
+}

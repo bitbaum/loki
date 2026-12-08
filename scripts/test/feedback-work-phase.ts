@@ -339,7 +339,7 @@ for (const prompt of [
     !/Open Terminal/.test(stalledOffline.detail ?? ""),
     `must not send the operator to a terminal on an offline machine: "${stalledOffline.detail}"`,
   );
-  assert.match(stalledOffline.detail ?? "", /Fleet Runner/);
+  assert.match(stalledOffline.detail ?? "", /Loki Desktop/);
 
   // The laptop is shut but the cloud builder is up, and the row is still
   // unclaimed on a project the cloud can clone: the card offers the one-tap
@@ -375,7 +375,7 @@ for (const prompt of [
     now,
   );
   assert.equal(locked.rerouteTo, undefined);
-  assert.match(locked.detail ?? "", /Fleet Runner/);
+  assert.match(locked.detail ?? "", /Loki Desktop/);
   assert.match(stalledOffline.diagnostic ?? "", /went offline/);
   assert.match(
     stalledOffline.diagnostic ?? "",
@@ -509,7 +509,7 @@ for (const prompt of [
   );
   assert.equal(injectDead.phase, FEEDBACK_WORK_PHASE.STUCK);
   assert.equal(injectDead.label, "Needs you");
-  assert.match(injectDead.detail ?? "", /Open Terminal|switch provider|Fleet Runner/);
+  assert.match(injectDead.detail ?? "", /Open Terminal|switch provider|Loki Desktop/);
   assert.match(injectDead.diagnostic ?? "", /generating|isn't generating/i);
 
   const alive = deriveFeedbackWork(
@@ -562,7 +562,7 @@ for (const prompt of [
 // The runner stamps executedAt on its inject-ack, so a claimed command is
 // "delivered" for nearly the whole run. Gating the offline branch on
 // `!deliveredAt` made it unreachable in practice: a laptop closed one minute
-// into a run read "Starting", then "Open Terminal — or Restart Fleet Runner",
+// into a run read "Starting", then "Open Terminal — or Restart Loki Desktop",
 // pointing the operator at a machine that was off. Pinned here because nothing
 // pinned it before, which is how the guard drifted into dead code.
 {
@@ -585,8 +585,8 @@ for (const prompt of [
   );
   assert.match(
     offlineAfterDelivery.detail ?? "",
-    /Fleet Runner/,
-    "a local run on an offline computer asks for Fleet Runner, never a terminal on a dead machine",
+    /Loki Desktop/,
+    "a local run on an offline computer asks for Loki Desktop, never a terminal on a dead machine",
   );
   assert.match(
     offlineAfterDelivery.diagnostic ?? "",

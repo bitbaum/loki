@@ -141,6 +141,12 @@ check(
   "the matcher is not inert (it protects a random deep path)",
   isProtected("/some/deep/protected/path"),
 );
+// The ops gate answers its own empty 401 (src/lib/ops-auth.ts); exactly that
+// path, never a sibling under /api/ops.
+check("/api/ops/auth answers for itself", !isProtected("/api/ops/auth"));
+for (const p of ["/api/ops", "/api/ops/auth/x", "/api/ops/authx", "/api/ops/data"]) {
+  check(`${p} still requires a session`, isProtected(p));
+}
 check("the matcher was parsed, not empty", pattern.length > 100);
 
 check(

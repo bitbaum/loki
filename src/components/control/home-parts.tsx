@@ -82,7 +82,7 @@ export function heroHasNewsFor(
   dashboard: { countsKnown?: boolean } | null,
   pulseKey: string,
   attentionCount: number,
-  /** Failed runs "Done" already lists, each with "Ask it to finish". The card
+  /** Failed runs "Needs you" already lists, each with "Ask it to finish". The card
    *  repeating them ("Stalled … [Review failures]") was one fact told twice,
    *  with two different fixes (2026-11-12). */
   doneFailures = 0,

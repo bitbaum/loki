@@ -12,7 +12,7 @@ import { getApiActor } from "@/lib/session";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { ensureMemoryWatch, personBrowserStep } from "@/lib/bot-browser-live";
-import { PersonBrowserAction } from "@/lib/bot-browser-live-rules";
+import { BROWSER_CLOSED_WORDS, PersonBrowserAction } from "@/lib/bot-browser-live-rules";
 
 const Body = z.object({
   key: z
@@ -32,10 +32,7 @@ export async function POST(req: NextRequest) {
   // A browser is a few hundred MB on the box: the accounts that build in the
   // cloud may open one, as they may run an agent there.
   if (!(await getExecutionAccess(actor.userId).catch(() => null))?.cloudBuilderAllowed) {
-    return NextResponse.json(
-      { error: "The browser runs on the cloud builder, which is private for this account." },
-      { status: 403 },
-    );
+    return NextResponse.json({ error: BROWSER_CLOSED_WORDS.private }, { status: 403 });
   }
   if (!checkRateLimit(`browser-input:${actor.userId}`, 600, 60_000)) {
     return NextResponse.json({ error: "Slow down." }, { status: 429 });

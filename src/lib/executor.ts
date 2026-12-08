@@ -23,7 +23,7 @@ import { MAX_PARALLEL_LANES_PER_PROJECT } from "@/lib/run-tab";
 
 export type ExecuteResult =
   | { ok: true; mode: "direct" }
-  // `runnerConnected` tells the caller whether a live Fleet Runner exists to
+  // `runnerConnected` tells the caller whether a live Loki Desktop exists to
   // drain this queued command. false = it will sit in pending_commands until a
   // runner reconnects. Callers MUST surface that so a dispatch to an offline
   // runner is never a silent success (the "queued into the void" bug).

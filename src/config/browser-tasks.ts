@@ -8,7 +8,7 @@
  * fields exactly right, knowing which unlabelled checkbox the release needs.
  * On 2026-10-11 that took three rounds of chat and a phone screenshot, and the
  * form still hid two traps (a capitalised org that cannot be edited later, and
- * "Allow npm publish" off by default). Loki now does that part: Fleet Runner
+ * "Allow npm publish" off by default). Loki now does that part: Loki Desktop
  * opens the page in its own browser window, fills it, outlines the final
  * button, and stops. The operator presses it.
  *
@@ -125,7 +125,7 @@ export const BROWSER_RECIPE_HOSTS = [...new Set(Object.values(BROWSER_RECIPES).m
 /**
  * Where a hand-off starts: Loki's /fill page, which hands the form to
  * whichever filler this device has — the Loki extension in Firefox (phones
- * included), Fleet Runner on a computer — or offers to send it to the computer.
+ * included), Loki Desktop on a computer — or offers to send it to the computer.
  */
 export function browserTaskPath(recipe: BrowserRecipeId, params: Record<string, string>): string {
   const q = new URLSearchParams({ recipe, ...params });

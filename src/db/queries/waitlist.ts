@@ -3,6 +3,7 @@
  * here touches `users` except to ask, in the purge, whether an address has
  * signed up since.
  */
+import { emailColumnsMatchSql } from "@/lib/email-normalize";
 import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { users, waitlistEntries, waitlistRateLimits } from "@/db/schema";
@@ -123,7 +124,7 @@ export function purgeQueries(now: Date = new Date()) {
     signedUp: db
       .delete(waitlistEntries)
       .where(
-        sql`exists (select 1 from ${users} where lower(${users.email}) = ${waitlistEntries.email})`,
+        sql`exists (select 1 from ${users} where ${emailColumnsMatchSql(users.email, waitlistEntries.email)})`,
       )
       .returning({ id: waitlistEntries.id }),
     unconfirmed: db

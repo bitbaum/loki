@@ -78,7 +78,7 @@ go to Postgres and the folders, and nothing is moved.
    are left. `IMAGE_DRAIN=0` in the environment stops it before its next batch.
 
 Retry on a failed command (Control) puts a moved screenshot's bytes back into
-the command it sends again, because a runner (the desktop Fleet Runner
+the command it sends again, because a runner (Loki Desktop
 included, at any installed version) reads only `dataBase64` and holds no
 bucket credentials. That is why a command that has not run keeps its bytes.
 

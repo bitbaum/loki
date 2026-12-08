@@ -75,6 +75,9 @@ src/
 │   ├── loki/      → LokiWorkspace, Thread, LokiComposer (Composer.tsx), ThreadRail (conversation list) (chat assistant)
 │   ├── terminal/  → TerminalSurface (the ONE shell: tab strip + session bar +
 │   │                 session + session box), TerminalTabStrip, TerminalModeBar,
+│   │                 ProviderStatus (who is signed in: ONE chip in the
+│   │                 header/toolbar, a banner only when this session's
+│   │                 agent must sign in; lib/agents/provider-chip),
 │   │                 TerminalComposer, ShellWorkspace (server-owned bash PTYs,
 │   │                 local/sandbox only), TerminalView (the one xterm),
 │   │                 terminal-transport (substrate seam).
@@ -244,7 +247,7 @@ home/              → Agent orchestration library. Pure pieces that tail one
                        • scripts/box-runner.ts — systemd on the box. The DEFAULT.
                          Exists precisely to delete the "laptop must be on"
                          dependency (b62e3aeb, 2026-06-26).
-                       • desktop/ (Fleet Runner) — the user's own machine, for
+                       • desktop/ (Loki Desktop) — the user's own machine, for
                          work that must touch local files or a local checkout.
                        • scripts/hosted-runner.ts — ephemeral hosted runs.
                      Do NOT describe any one of them as the sole executor; which
@@ -286,11 +289,11 @@ widget/            → The embeddable feedback widget customer sites load as
 
 extension/         → Loki for Firefox (Android and desktop): fills a form Loki
                      hands it and stops at the final button — the phone half
-                     of what Fleet Runner's browser window does on a computer.
+                     of what Loki Desktop's browser window does on a computer.
                      A web page cannot type into another site, so on a phone
                      an extension is the only way. Recipes are SSOT in
                      src/config/browser-tasks.ts and the filler is the same
-                     src/lib/browser-fill.ts Fleet Runner runs; the manifest is
+                     src/lib/browser-fill.ts Loki Desktop runs; the manifest is
                      GENERATED from the recipe hosts (scripts/build-extension.ts
                      → extension/dist, gitignored). Every hand-off starts at
                      /fill, which picks the filler this device has.
@@ -312,7 +315,7 @@ extension/         → Loki for Firefox (Android and desktop): fills a form Loki
 | Approvals | /approvals | The Approval Queue as a destination — review/approve Loki's proposed actions; locked-zone state shows pending count + unlock CTA. Package updates a project's setting held (Update / Not now / Stay on this version) sit here too, shown behind the PIN as well — they name no private data. So do new accounts' build requests from /change (`config/build-requests`, operator only): the cloud builder runs only the operator's commands, so a stranger's "Make it real" is filed, approved here, and built as the operator's client work behind a code of that preview's own (`getProjectPreviewCode`); the visitor follows it on `/change/requests/<id>` |
 | Feedback | /feedback | Every report across the fleet in one ironing-out loop: what phase each fix is in and the next action, without opening a project. Fed by the embeddable widget (`widget/`, served as `/widget.js`), AI review, and synthesized briefs. `ControlInbox` is the preview; this is the surface |
 | My feedback | /my-feedback | The REPORTER's side of the same loop — the one feedback surface whose reader may be a stranger on someone else's site. Renders through the same pieces as `/feedback` (`FeedbackReportText`) on purpose: it kept its own row markup once, and the three-line clamp shipped to the operator inbox never reached it, so the person who asked for it watched their own report swallow the list. Status is DERIVED, never the DB word — `lib/feedback/reporter-view.ts` writes every reporter-facing sentence so builder asks, raw agent errors and run ids cannot travel. A seat on someone else's project (a Builder, a client, a viewer) asks; the owner decides — whoever asks pays, in their own builder (`docs/architecture/private-builders.md`), so no seat spends the owner's engine (the monthly client allowance that did was retired 2026-10-20). A change built FOR the person who asked (`site_feedback.on_allowance`, read as `previewFirst`) opens as a draft and waits here, and on their project page, as "Ready for you" with **Make it live** (`lib/feedback/go-live.ts`). On the site itself a member is known by their own member pass (`#loki-member=`, `lib/feedback/member-pass.ts`) — never the owner's link, which is the owner's console. A visitor with no account follows a note from its tracking link (`/claim-feedback`, mailed to the address they leave), which opens on the note's status; an account is optional, below it |
-| Sessions | /terminal | (Was "Terminal".) Each agent's session, read as Chat or as its Terminal (the Chat | Terminal pill names views, never the agent; an agent with no chat view shows only the terminal). The terminal scrolls with a finger and, past the oldest kept line, points at Chat. The model chip's sheet: Model and Effort as `<Segmented>` rows, each choice explained; Mode as a list, switched by Shift+Tab until Claude Code's own footer names it (`use-live-mode`, `lib/claude-mode-footer`). Watch/drive the cloud builder or local Fleet Runner PTY per project tab. Nothing open: your projects, each with Resume (TerminalResume → `/api/agent/launch {resume:true}` → `claude --resume` of the folder's newest conversation; Codex: `codex resume --last`; other agents say Start), never a form. The box runner writes down its open sessions (`desktop/src/main/tab-memory.ts`, `~/.loki/open-tabs.json`) and reopens them when it starts, so a deploy's restart no longer ends them. **Plain shell**: a row "Plain shell" (nothing open, and in the session sheet) opens a real bash login shell on the builder — no project, no agent — operator-only, behind the PIN with a 10-minute idle lock, audited without content (`docs/architecture/plain-shell.md`, `lib/shell-session.ts`); it takes raw keystrokes, never the agent box |
+| Sessions | /terminal | (Was "Terminal".) Each agent's session, read as Chat or as its Terminal (the Chat | Terminal pill names views, never the agent; an agent with no chat view shows only the terminal). The terminal scrolls with a finger and, past the oldest kept line, points at Chat. The model chip's sheet: Model and Effort as `<Segmented>` rows, each choice explained; Mode as a list, switched by Shift+Tab until Claude Code's own footer names it (`use-live-mode`, `lib/claude-mode-footer`). Watch/drive the cloud builder or local Loki Desktop PTY per project tab. Nothing open: your projects, each with Resume (TerminalResume → `/api/agent/launch {resume:true}` → `claude --resume` of the folder's newest conversation; Codex: `codex resume --last`; other agents say Start), never a form. The box runner writes down its open sessions (`desktop/src/main/tab-memory.ts`, `~/.loki/open-tabs.json`) and reopens them when it starts, so a deploy's restart no longer ends them. **Plain shell**: a row "Plain shell" (nothing open, and in the session sheet) opens a real bash login shell on the builder — no project, no agent — operator-only, behind the PIN with a 10-minute idle lock, audited without content (`docs/architecture/plain-shell.md`, `lib/shell-session.ts`); it takes raw keystrokes, never the agent box |
 | Activity | /activity | Fleet activity timeline — digests, event stream, per-project status strip across windows (hour/day/week/month). `/digests`, `/decisions` and `/history` are redirect stubs onto this page |
 | Atlas | /atlas | RETIRED — redirects to /projects. Live URL and down-state live on Projects |
 | Duet | /duet | RETIRED — redirects to /control (side-by-side prompt view earned nothing over Terminal + Control) |

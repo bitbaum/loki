@@ -15,7 +15,7 @@ want that with the laptop off too, from the phone, on the bus. Today:
 
 | Where the agent runs | Watch it | Take over | Laptop off |
 |---|---|---|---|
-| Laptop, its whole screen | yes (`computer-screen`, Fleet Runner 0.8.75+) | yes on Linux/X11 | no |
+| Laptop, its whole screen | yes (`computer-screen`, Loki Desktop 0.8.75+) | yes on Linux/X11 | no |
 | Cloud, Loki's own browser | yes (`screen.md`) | yes | yes |
 | Cloud, a whole desktop (any app) | **no: this plan** | no | — |
 

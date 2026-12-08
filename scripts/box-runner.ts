@@ -1,7 +1,7 @@
 /**
  * Headless Loki box-runner.
  *
- * The desktop Fleet Runner's core — poller (drains pending_commands), pusher
+ * Loki Desktop's core — poller (drains pending_commands), pusher
  * (runtime-state heartbeat), bridge subscriber (fast-path wake + presence), and
  * owned PTYs (LocalPtyExecutor) — running as a systemd service on the always-on
  * box, with NO Electron, window, or tray. This is the piece that deletes the
@@ -31,6 +31,7 @@ import { startWatcher } from "../home/watcher";
 import { homedir } from "os";
 import { enableTabMemory, restoreTabs } from "../desktop/src/main/tab-memory";
 import { closeIdleSessions, isPtyBacked, launchAgentPty } from "../desktop/src/main/pty-runtime";
+import { startLaneReconcile } from "../desktop/src/main/lane-census";
 import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
 import { newestGeminiSessionId } from "../desktop/src/main/session-transcript-read";
@@ -53,7 +54,11 @@ function boxRunnerVersion(): string {
   return process.env.LOKI_RUNNER_VERSION ?? "box";
 }
 
-const VERSION = boxRunnerVersion();
+// LOKI_RUNNER_AS=desktop: the same core as a person's own computer (no "box-"
+// version, presence "local"), so "This computer" can be walked for real
+// without the Electron app — the local walk runs one of each.
+const AS_DESKTOP = process.env.LOKI_RUNNER_AS === "desktop";
+const VERSION = AS_DESKTOP ? boxRunnerVersion().replace(/^box-/, "") : boxRunnerVersion();
 // The pusher reports whatever this env holds (lazily) — publish the derived
 // version so the heartbeat and Settings agree with the log line below.
 process.env.LOKI_RUNNER_VERSION = VERSION;
@@ -62,7 +67,7 @@ process.env.LOKI_RUNNER_VERSION = VERSION;
 // default of "local" in bridge-subscriber made /terminal say the cloud builder
 // was offline while this process was the one shipping the work.
 if (!process.env.LOKI_RUNNER_PRESENCE_CHANNEL?.trim()) {
-  process.env.LOKI_RUNNER_PRESENCE_CHANNEL = "cloud";
+  process.env.LOKI_RUNNER_PRESENCE_CHANNEL = AS_DESKTOP ? "local" : "cloud";
 }
 const WEB = (process.env.LOKI_WEB_URL || "").trim() || APP_URL;
 
@@ -183,6 +188,10 @@ function main(): void {
     },
     10 * 60 * 1000,
   );
+
+  // Containers against sessions, once a minute: log-only until
+  // LOKI_LANE_REAPER=act (admission control, design §4).
+  startLaneReconcile();
 
   // Nothing else holds the event loop open (poller/pusher run on timers), so
   // keep the process alive explicitly until a signal arrives.

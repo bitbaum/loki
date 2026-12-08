@@ -1,7 +1,7 @@
 /**
  * POST /api/screen/frame
  *
- * Fleet Runner posts one capture of the computer's screen (or why it is not
+ * Loki Desktop posts one capture of the computer's screen (or why it is not
  * sending one) while someone watches (lib/computer-screen). Fanned out to the
  * account's viewers through the in-process bus. Auth: the runner's token.
  * Frames show whatever is on the screen: never logged.

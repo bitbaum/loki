@@ -1,0 +1,118 @@
+/**
+ * Every word the Machines page says, in one place (G, 7 Dec 2026: "avoid
+ * jargon… make it super easy for them to understand what's going on and what
+ * we want from them").
+ *
+ * The page is the same for every account — a client like Agata sees her own
+ * computers and her own servers, nobody else's. Only what Loki's own
+ * computers show differs by role (docs/architecture/machines-and-engines.md).
+ * Everything after the first card is optional and says so.
+ */
+import { z } from "zod";
+
+export const MACHINES_COPY = {
+  title: "Machines",
+  intro:
+    "The computers your work runs on. You don't need any of your own: Loki's are always there.",
+
+  loki: {
+    title: "Loki's computers",
+    // A client's requests are built by the studio on Loki's computers.
+    client: "The Loki studio builds what you ask for here. Nothing to set up.",
+    shared: "Shared. Every session runs in its own sealed space.",
+  },
+
+  computer: {
+    title: "Your own computer",
+    optional: "Optional",
+    why: "Let Loki work with the files and apps on your laptop or desktop. It works only while the computer is on.",
+    action: "Get Loki Desktop",
+    steps: [
+      "Download Loki Desktop and open it.",
+      "Sign in with this Loki account.",
+      "Your computer appears here within a minute.",
+    ],
+  },
+
+  servers: {
+    title: "Your servers",
+    optional: "Optional",
+    why: "If you rent servers from Hetzner, a company that rents computers in Germany and Finland, Loki can show them here: where they are, how big, whether they are on, and what they cost.",
+    noAccount: "No Hetzner account? You don't need one: Loki's computers do the work.",
+    connect: "Connect Hetzner",
+    steps: [
+      "Open Hetzner's console and pick the project your servers are in.",
+      "Go to Security, then API tokens, and press Generate API token.",
+      "Name it “Loki”, choose Read, press Generate, and copy the key.",
+    ],
+    consoleUrl: "https://console.hetzner.cloud/projects",
+    consoleLabel: "Open Hetzner's console",
+    keyLabel: "Paste the key here",
+    keyHint: "Read-only: Loki can look at your servers, never change, start or delete them.",
+    save: "Connect",
+    saving: "Checking the key…",
+    forget: "Disconnect Hetzner",
+    oneProject:
+      "A key sees one Hetzner project. Servers in another project need that project's key.",
+    none: "Connected. This Hetzner project has no servers yet.",
+    errors: {
+      rejected:
+        "Hetzner did not accept that key. Copy it again from the console and paste it whole.",
+      unreachable: "Hetzner did not answer. Try again in a minute.",
+      rateLimited: "Too many tries. Wait a few minutes and try again.",
+    },
+    status: {
+      running: "On",
+      off: "Off",
+      busy: "Changing",
+    },
+    connectedToLoki: "Loki works here",
+    notConnected: "Not used by Loki",
+  },
+
+  tools: {
+    title: "AI tools here",
+    why: "The AI tools signed in on this machine. Loki uses the ones that are on.",
+    turnOn: "Turn on",
+    turnOff: "Turn off",
+  },
+
+  facts: {
+    size: "Size",
+    connected: "Connected",
+    lastSeen: "Last seen",
+    working: "Working on",
+    now: "now",
+    nothing: "Nothing",
+    notReported: "Not reported yet: update Loki Desktop to see it",
+  },
+} as const;
+
+/** Hetzner's data centres, as a person names them. */
+export const HETZNER_PLACES: Record<string, string> = {
+  fsn1: "Falkenstein, Germany",
+  nbg1: "Nuremberg, Germany",
+  hel1: "Helsinki, Finland",
+  ash: "Ashburn, USA",
+  hil: "Hillsboro, USA",
+  sin: "Singapore",
+};
+
+/** How often one account may try a Hetzner key, per hour. */
+export const HETZNER_KEY_TRIES_PER_HOUR = 10;
+/** How long a server list stands before Loki asks Hetzner again. */
+export const HETZNER_LIST_TTL_MS = 60_000;
+
+export const SaveHetznerKeyBody = z.object({
+  // Hetzner Cloud API tokens are 64 characters; allow some room, never a page.
+  key: z.string().trim().min(20).max(200),
+});
+
+/** The AI tools a person may switch on or off for their own account. */
+export const SWITCHABLE_AI_TOOLS = ["grok", "cursor"] as const;
+export type SwitchableAiTool = (typeof SWITCHABLE_AI_TOOLS)[number];
+
+export const SetAiToolBody = z.object({
+  tool: z.enum(SWITCHABLE_AI_TOOLS),
+  on: z.boolean(),
+});

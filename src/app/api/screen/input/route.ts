@@ -2,7 +2,7 @@
  * POST /api/screen/input  body: ScreenInput
  *
  * A tap, a key or typed text for the computer's screen (lib/computer-screen).
- * Queued for Fleet Runner, which presses it only when the person at the
+ * Queued for Loki Desktop, which presses it only when the person at the
  * computer allowed taking over. Session auth only.
  */
 import { NextRequest, NextResponse } from "next/server";

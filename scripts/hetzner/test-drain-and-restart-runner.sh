@@ -221,5 +221,25 @@ grep -q 'open="$(open_run_containers)" && open_ok=1' "$SCRIPT" \
   && ok "count_agents reads the open runs, and keeps the old rule when it cannot" \
   || no "count_agents does not read the open runs"
 
+# Every pid of the unit, sub-cgroups included. With DelegateSubgroup=runner the
+# unit's own cgroup.procs is empty and the runner sits in .../runner, lanes in
+# .../lane-*: reading one file would see no agent and restart under a lane.
+CG_FIX="$(mktemp -d)"
+mkdir -p "$CG_FIX/runner" "$CG_FIX/lane-fc-ws-abc/sub"
+: > "$CG_FIX/cgroup.procs"
+printf '101\n102\n' > "$CG_FIX/runner/cgroup.procs"
+printf '201\n' > "$CG_FIX/lane-fc-ws-abc/cgroup.procs"
+printf '202\n' > "$CG_FIX/lane-fc-ws-abc/sub/cgroup.procs"
+[ "$(unit_procs "$CG_FIX" | sort -n | tr '\n' ' ')" = "101 102 201 202 " ] \
+  && ok "unit_procs reads the unit's sub-cgroups (runner and lanes), not its empty top file" \
+  || no "unit_procs misses pids in sub-cgroups: got '$(unit_procs "$CG_FIX" | tr '\n' ' ')'"
+[ -z "$(unit_procs "$CG_FIX/missing")" ] \
+  && ok "a unit with no cgroup has no pids (and no error)" \
+  || no "a missing cgroup listed pids"
+rm -rf "$CG_FIX"
+grep -q 'for p in $(unit_procs "$CGROUP"); do' "$SCRIPT" && ! grep -q 'cat "$CGROUP"' "$SCRIPT" \
+  && ok "count_agents counts through unit_procs" \
+  || no "count_agents still reads one cgroup.procs"
+
 printf 'drain-and-restart-runner: %d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

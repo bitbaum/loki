@@ -3,7 +3,13 @@
 import { useMemo } from "react";
 import { usePoll } from "@/hooks/use-poll";
 import type { SessionIndexRow } from "@/lib/session-index-load";
+import type { TerminalContext } from "@/app/api/terminal/context/route";
+import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
+import type { SessionStatus } from "@/lib/terminal-session-status";
 import { buildStripTabs, type TabSession } from "./terminal-strip-tabs";
+import type { TabAliases } from "./terminal-agent";
+import type { TabLayout } from "./terminal-tab-order";
+import type { TerminalTab } from "./TerminalTabStrip";
 
 const REFRESH_MS = 15_000;
 const NONE: SessionIndexRow[] = [];
@@ -40,45 +46,34 @@ export function sessionOfTab(
 }
 
 /**
- * The strip's tabs for one builder, named from the session index (title,
- * model, state), and the index row of the open session. Moved out of
- * TerminalSurface whole, so the surface stays under its size ratchet.
+ * The tab strip for one machine and the attached session's row, from the
+ * session index. The index names machines "cloud" / "local" and the page its
+ * sources "cloud" / "machine" (sourceOfMachine).
  */
-export function useStripTabs({
-  index,
-  source,
-  tabs,
-  context,
-  activeTab,
-  ta,
-  news,
-}: {
-  index: { sessions: SessionIndexRow[] };
-  source: string;
+export function useSessionStrip(input: {
+  sessions: readonly SessionIndexRow[];
+  source: TerminalSource;
   tabs: readonly string[];
-  context: Parameters<typeof buildStripTabs>[1];
+  context: TerminalContext | null | undefined;
   activeTab: string | null;
-  ta: {
-    aliases: Parameters<typeof buildStripTabs>[3];
-    layout: Parameters<typeof buildStripTabs>[4];
-  };
-  news: { statuses: Parameters<typeof buildStripTabs>[5] };
-}) {
-  const statuses = news.statuses;
+  aliases: TabAliases;
+  layout: TabLayout;
+  statuses: Readonly<Record<string, SessionStatus>>;
+}): { activeSession: SessionIndexRow | null; stripTabs: TerminalTab[] } {
+  const { sessions, source, tabs, context, activeTab, aliases, layout, statuses } = input;
   const tabSessions = useMemo(() => {
     const out: Record<string, TabSession> = {};
-    for (const s of index.sessions) {
-      if (s.tab && s.machine === source) {
+    for (const s of sessions) {
+      if (s.tab && sourceOfMachine(s.machine) === source) {
         out[s.tab.toLowerCase()] = { title: s.title, model: s.model, state: s.state };
       }
     }
     return out;
-  }, [index.sessions, source]);
-  const activeSession = sessionOfTab(index.sessions, activeTab, source);
-  const { aliases, layout } = ta;
+  }, [sessions, source]);
   const stripTabs = useMemo(
     () => buildStripTabs(tabs, context, activeTab, aliases, layout, statuses, tabSessions),
     [tabs, activeTab, context, aliases, layout, statuses, tabSessions],
   );
-  return { stripTabs, activeSession };
+  const activeSession = sessionOfTab(sessions, activeTab, source === "machine" ? "local" : source);
+  return { activeSession, stripTabs };
 }

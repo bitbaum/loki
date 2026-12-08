@@ -5,7 +5,7 @@ import type { BuilderChannel } from "@/lib/constants/statuses";
  * already has: may the account use it, and is it connected right now.
  *
  * Four states, not two, because "offline" and "private" need different
- * sentences: a private cloud means Fleet Runner is the only builder this
+ * sentences: a private cloud means Loki Desktop is the only builder this
  * account will ever have, while an offline one is a service on the box that
  * will be back — nothing to install either way.
  */
@@ -26,7 +26,7 @@ export function cloudBuilderState(
  * banner, the empty terminal.
  *
  * Why this exists: on 2026-10-12 the owner opened Loki on a second computer.
- * Every surface named "this computer" as the builder, said Fleet Runner was
+ * Every surface named "this computer" as the builder, said Loki Desktop was
  * not connected (true — on that computer), and offered one fix: download the
  * desktop app. The account has the cloud builder, which was online the whole
  * time, and the download it got was an unsigned build macOS refuses to open.
@@ -39,7 +39,7 @@ export function cloudBuilderState(
  *                         move the work there, nothing to install.
  *   wait-for-cloud        the account has the cloud builder and it is down:
  *                         a service to restart on the box, not an app to get.
- *   connect-fleet-runner  the cloud is private for this account: Fleet Runner
+ *   connect-fleet-runner  the cloud is private for this account: Loki Desktop
  *                         on a computer of theirs is the only builder.
  *   unknown               the first presence poll has not landed; say nothing
  *                         that pushes a download.
@@ -79,7 +79,7 @@ export function downloadIsTheWayForward(way: BuilderWayForward): boolean {
  * builder, and on the live site (2026-10-15) a new account was told to "bring
  * the runner online" — something it had no way to do: the cloud builder is
  * not available to that account at all, and the only builder it can ever have
- * is Fleet Runner on its own computer. Offline and unavailable are different
+ * is Loki Desktop on its own computer. Offline and unavailable are different
  * sentences with different next steps, so the fact says which one is true.
  */
 export function builderStatusLine(

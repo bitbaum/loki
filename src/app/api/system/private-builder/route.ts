@@ -1,6 +1,6 @@
 /**
  * POST /api/system/private-builder — the operator switches an account's
- * private builder on or off. Operator only (users.is_default).
+ * private builder on or off. Operator only (lib/auth/operator.ts).
  *
  * The flag is the whole switch: within a minute the box reconciles it
  * (scripts/hetzner/reconcile-tenants.sh → new-tenant.sh), so the account has
@@ -10,6 +10,7 @@
  *
  *   { userId, enabled }
  */
+import { isOperatorUser } from "@/lib/auth/operator";
 import { NextRequest, NextResponse } from "next/server";
 import { readJsonBody, jsonOk, jsonError, z } from "@/lib/api/route-helpers";
 import { getApiUserId } from "@/lib/session";
@@ -35,8 +36,8 @@ export async function POST(req: NextRequest) {
 
   const user = await getUserById(userId);
   if (!user) return jsonError("No such user.", 404);
-  // The founder builds on the box's own unit; the flag is for everyone else.
-  if (user.isDefault) return jsonError("The operator's runner is the box's own unit.", 409);
+  // The operator builds on the box's own unit; the flag is for everyone else.
+  if (isOperatorUser(user)) return jsonError("The operator's runner is the box's own unit.", 409);
 
   await setPrivateBuilder(userId, enabled);
   await logDebug({

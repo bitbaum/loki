@@ -7,6 +7,7 @@ import { HOME_TAB, isHomeTab, type HomeMux } from "@/lib/home-terminal";
 import {
   terminalWaitPhase,
   WAIT_GIVE_UP_MS,
+  WAIT_OPEN_UNLISTED_MS,
   WAIT_REQUEST_TIMEOUT_MS,
   type TerminalWaitPhase,
 } from "@/lib/terminal-wait";
@@ -48,11 +49,16 @@ export function useHomeTerminal(
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!wanted || asked.current.has(channel)) return;
-    asked.current.add(channel);
+    const askedSet = asked.current;
+    if (!wanted || askedSet.has(channel)) return;
+    askedSet.add(channel);
     let gone = false;
-    const set = (next: HomeTerminalState) =>
-      !gone && setByChannel((all) => ({ ...all, [channel]: next }));
+    let settled = false;
+    const set = (next: HomeTerminalState) => {
+      if (gone) return;
+      if (next.state !== "opening") settled = true;
+      setByChannel((all) => ({ ...all, [channel]: next }));
+    };
     const startedAt = Date.now();
     set({ state: "opening", startedAt });
     const fail = (kind: "no-answer" | "error", error: string) =>
@@ -110,6 +116,10 @@ export function useHomeTerminal(
     })();
     return () => {
       gone = true;
+      // Left before an answer (a re-render that changed `wanted`, or React's
+      // own second run in development): ask again next time. Kept in `asked`,
+      // nothing was left polling and nothing would ask again.
+      if (!settled) askedSet.delete(channel);
     };
   }, [channel, wanted, attempt]);
 
@@ -145,15 +155,21 @@ export function useHomeFront(
   const home = useHomeTerminal(channel, wantedNow);
   const homeOpen = tabs.some((t) => isHomeTab(t));
   const homeTab = wantedNow && homeOpen ? HOME_TAB : null;
-  const homePending =
+  const asking =
     wantedNow &&
     !userSelection &&
     !homeOpen &&
     (home.state === "opening" || home.state === "open" || home.state === "failed");
   // A clock only while something is being waited for, so "slow" and
   // "no screen" arrive on time without anything else re-rendering.
-  const waiting = homePending && home.state !== "failed";
-  const now = useNow(waiting ? 1000 : null);
+  const now = useNow(asking && home.state !== "failed" ? 1000 : null);
+  // "Open" said and the tab never came: a Loki Desktop older than the home
+  // terminal (0.8.71 on the owner's laptop, 7 Dec 2026) answers ok and opens
+  // nothing under that name. Sessions already open on this computer are then
+  // shown instead, never hidden behind it; with none, the wait says so.
+  const neverCame = home.state === "open" && now - home.openedAt >= WAIT_OPEN_UNLISTED_MS;
+  const giveWay = tabs.length > 0 && (neverCame || home.state === "failed");
+  const homePending = asking && !giveWay;
   const phase: TerminalWaitPhase | null = !homePending
     ? null
     : home.state === "failed"

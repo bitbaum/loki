@@ -12,9 +12,16 @@ import fs from "node:fs";
 import { cloudBuilderScope } from "../../src/lib/cloud-builder-scope";
 import { EXECUTOR_COPY } from "../../src/config/executor-copy";
 
-assert.equal(cloudBuilderScope({ isDefault: true }), "fleet");
-assert.equal(cloudBuilderScope({ isDefault: false, privateBuilder: true }), "private");
-assert.equal(cloudBuilderScope({ isDefault: false, privateBuilder: false }), "none");
+process.env.LOKI_OPERATOR_USER_ID = "00000000-0000-4000-8000-0000000000aa";
+assert.equal(cloudBuilderScope({ id: "00000000-0000-4000-8000-0000000000aa" }), "fleet");
+assert.equal(
+  cloudBuilderScope({ id: "00000000-0000-4000-8000-0000000000bb", privateBuilder: true }),
+  "private",
+);
+assert.equal(
+  cloudBuilderScope({ id: "00000000-0000-4000-8000-0000000000bb", privateBuilder: false }),
+  "none",
+);
 assert.equal(cloudBuilderScope(null), "none");
 
 assert.match(EXECUTOR_COPY.terminal.cloudPrivateOfflineHint, /This account's own cloud builder/);
@@ -26,12 +33,14 @@ const presence = read("src/app/api/builder/presence/route.ts");
 assert.match(presence, /cloudScope: user \? cloudBuilderScope\(user\) : null/);
 
 const surface = read("src/components/terminal/TerminalSurface.tsx");
+// The empty terminal's words live in TerminalEmpty since 7 Dec 2026.
+const empty = read("src/components/terminal/TerminalEmpty.tsx");
 assert.match(
-  surface,
+  empty,
   /presence\.cloudScope === "private"\)\s*return EXECUTOR_COPY\.terminal\.cloudPrivateOfflineHint/,
   "the empty terminal names this account's own builder",
 );
-assert.match(surface, /cloudScope === "none"\) return EXECUTOR_COPY\.terminal\.cloudNotYoursHint/);
+assert.match(empty, /cloudScope === "none"\) return EXECUTOR_COPY\.terminal\.cloudNotYoursHint/);
 assert.match(surface, /label: EXECUTOR_COPY\.builder\.ownCloudOffline/, "the chip too");
 
 // Not allowed on the cloud is gated, never "offline", even before open-tabs answers.

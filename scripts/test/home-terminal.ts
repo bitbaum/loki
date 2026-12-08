@@ -314,7 +314,11 @@ check("the page opens on it, raw, with one line of chrome", () => {
   assert.match(surface, /const projectKey = rawTab \? null :/);
   assert.match(surface, /pane === "terminal" && !rawTab && \(\s*<TerminalMobileDock/);
   // The project strip steps aside; the attach line takes its place.
-  assert.match(surface, /\{!quiet && !isHome && !homePending && \(\s*<TerminalAgentTabs/);
+  // (And with no sessions there is no strip at all: the empty state is the way in.)
+  assert.match(
+    surface,
+    /\{!wide &&\s*!quiet &&\s*!isHome &&\s*!homePending &&\s*\(stripTabs\.length > 0 \|\| ta\.launchOpen\) && \(\s*<TerminalAgentTabs/,
+  );
   assert.match(surface, /\{isHome && <HomeTerminalBar home=\{home\} \/>\}/);
   // It is not behind the shell's PIN.
   assert.match(surface, /const shellLocked = isShell &&/);

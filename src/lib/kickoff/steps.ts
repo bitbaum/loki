@@ -48,6 +48,7 @@ import { extractProjectProfile, applyProjectProfile, extractRoadmap } from "@/li
 import { scheduleProjectProfileReindexByEntityId } from "@/lib/rag/reindex-project-profile";
 import { pastedText } from "@/lib/api/pasted-text";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
+import { isDemoUserId } from "@/lib/demo-guard";
 import { registerProjectSiteCd } from "@/lib/site-cd-register";
 import { injectPrompt } from "@/lib/inject-core";
 import { HEALTH_SIGNAL_BASE } from "@/components/projects/project-detail-types";
@@ -214,7 +215,7 @@ const DEV_ROOT = process.env.LOKI_BOX_DEV_ROOT || path.join(os.homedir(), "dev")
  * cloud builder the path is left EMPTY: a path under a box root locks the
  * project to the cloud (execution-access.ts isBoxRootedDir →
  * projectChannelLock), which for them is a 403 on every dispatch even with
- * Fleet Runner connected (2026-10-20). Without a path, their builder clones
+ * Loki Desktop connected (2026-10-20). Without a path, their builder clones
  * on demand into its own root (coldStartWorkspaceDir).
  */
 async function boxDirPathFor(userId: string, projectName: string): Promise<string | null> {
@@ -369,8 +370,9 @@ export async function provisionStep(
   }
 
   // The one place a repository is created: the operator only, checked again
-  // here whatever path led to it.
-  if (!operator) return json({ error: REPO_CREATE_OPERATOR_ONLY_MESSAGE }, 403);
+  // here whatever path led to it. Never the demo tenant (config/demo.ts).
+  if (!operator || (await isDemoUserId(userId)))
+    return json({ error: REPO_CREATE_OPERATOR_ONLY_MESSAGE }, 403);
   // A new repository costs something real: a DB-backed limit per account.
   if (
     !(await hitActionRateLimit(repoCreateKey(userId), REPO_CREATE_LIMIT, REPO_CREATE_WINDOW_MS))

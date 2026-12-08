@@ -1,0 +1,286 @@
+"use client";
+
+import { useState } from "react";
+import { Cloud, Laptop, Plus, SquareTerminal } from "lucide-react";
+import { HOME_TAB, isHomeTab } from "@/lib/home-terminal";
+import Link from "next/link";
+import type { SessionState } from "@/lib/execution-status";
+import type { SessionIndexRow } from "@/lib/session-index-load";
+import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
+import { cn } from "@/lib/utils";
+import { resumeSession, sessionLine } from "./TerminalSessionList";
+import { readableTabName } from "./terminal-tab-order";
+
+const STATE_DOT: Record<SessionState, string> = {
+  working: "ui-dot ui-dot-positive",
+  waiting: "ui-dot ui-dot-warning",
+  failed: "ui-dot ui-dot-negative",
+  queued: "ui-dot ui-dot-neutral",
+  idle: "ui-dot ui-dot-neutral",
+  done: "ui-dot ui-dot-neutral",
+};
+
+/** A tab the machine has open that the session index has not read yet. */
+function startingRow(where: "cloud" | "machine", tab: string): SessionIndexRow {
+  return {
+    id: `starting:${where}:${tab}`,
+    tab,
+    projectKey: tab,
+    machine: where === "machine" ? "local" : "cloud",
+    folder: null,
+    provider: null,
+    origin: "loki_pty",
+    liveness: "live_pty",
+    state: "queued",
+    waitingReason: null,
+    title: null,
+    model: null,
+    runId: null,
+    sessionId: null,
+    lastActivityAt: null,
+    lastOutputAt: null,
+    children: null,
+    heavyLockSince: null,
+    heavyLockWaitSince: null,
+    keptOpen: null,
+    providerAuth: "unknown",
+    openUrl: null,
+  };
+}
+
+const AGENT_LABEL: Record<string, string> = {
+  claude: "Claude",
+  codex: "Codex",
+  gemini: "Gemini",
+  grok: "Grok",
+  cursor: "Cursor",
+  agent: "Cursor",
+  opencode: "OpenCode",
+};
+
+/** "Claude", "Codex" — the CLI a session runs, as a person names it. */
+function agentOf(provider: string | null): string | null {
+  if (!provider) return null;
+  return AGENT_LABEL[provider.toLowerCase()] ?? provider;
+}
+
+/** A session's second line: what it is doing, and on which model. */
+const STATE_WORD: Record<SessionState, string> = {
+  working: "Working",
+  waiting: "Asking you",
+  failed: "Stopped with an error",
+  queued: "Waiting for a place",
+  idle: "Ready",
+  done: "Finished",
+};
+
+/** Where a group's sessions run, and whether anything can run there now. */
+export type MachineStatus = "online" | "offline" | "private" | "unknown";
+
+const GROUP_LABEL: Record<"cloud" | "machine", string> = {
+  cloud: "Loki Cloud",
+  machine: "This computer",
+};
+
+const STATUS_WORDS: Record<MachineStatus, string | null> = {
+  online: null,
+  unknown: null,
+  offline: "Offline",
+  private: "Invite only",
+};
+
+/** How many ended sessions "Earlier" lists before it stops. */
+const EARLIER_MAX = 8;
+
+/**
+ * Every session, on every machine, in one column: what Claude Code's own
+ * sidebar is. It replaced a row of pills (Cloud / Your computer, "This
+ * computer online", "3 open · 180 to resume", "Claude, Codex signed in ·
+ * Claude: sign in again soon") and a tab strip that showed one machine at a
+ * time. Picking a session on the other machine switches to it.
+ */
+export function TerminalSidebar({
+  sessions,
+  tabsBySource,
+  sources,
+  source,
+  activeTab,
+  status,
+  onOpen,
+  onNew,
+  onResumed,
+}: {
+  sessions: readonly SessionIndexRow[];
+  /** Each machine's open tabs: its home terminal is listed from these. */
+  tabsBySource: Partial<Record<TerminalSource, readonly string[]>>;
+  sources: readonly TerminalSource[];
+  source: TerminalSource;
+  activeTab: string | null;
+  status: Partial<Record<TerminalSource, MachineStatus>>;
+  onOpen: (where: TerminalSource, tab: string) => void;
+  /** Start a session; null when nothing can start here now. */
+  onNew: (() => void) | null;
+  onResumed: () => void;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const machines = sources.filter(
+    (s): s is "cloud" | "machine" => s === "cloud" || s === "machine",
+  );
+  const owned = sessions.filter((s) => s.tab && sourceOfMachine(s.machine));
+
+  // One list, newest first, the way a coding agent's own app lists its
+  // conversations (G, 7 Dec 2026, a screenshot of Claude's): where a session
+  // runs is a small mark on its row, not a heading over it.
+  const rows: { where: "cloud" | "machine"; row: SessionIndexRow; home: boolean }[] = [];
+  for (const g of machines) {
+    const indexed = owned.filter(
+      (s) => s.liveness === "live_pty" && sourceOfMachine(s.machine) === g,
+    );
+    const known = new Set(indexed.map((s) => s.tab?.toLowerCase()));
+    for (const t of tabsBySource[g] ?? []) {
+      if (isHomeTab(t)) continue; // the machine's own terminal: its footer line
+      if (!known.has(t.toLowerCase())) rows.push({ where: g, row: startingRow(g, t), home: false });
+    }
+    for (const s of indexed) rows.push({ where: g, row: s, home: false });
+  }
+  // A stable order: a row never moves under the pointer (sorted by latest
+  // activity, the list reshuffled as a session printed, and a click landed
+  // on the neighbour — walk, 7 Dec 2026). Home terminals first, then by name.
+  rows.sort(
+    (a, b) =>
+      Number(b.home) - Number(a.home) ||
+      (a.row.projectKey ?? "").localeCompare(b.row.projectKey ?? "") ||
+      a.where.localeCompare(b.where),
+  );
+  const earlier = owned.filter((s) => s.liveness === "ended_resumable").slice(0, EARLIER_MAX);
+
+  async function resume(s: SessionIndexRow) {
+    setBusy(s.id);
+    const r = await resumeSession(s);
+    setNote(r.note);
+    setBusy(null);
+    if (r.ok) onResumed();
+  }
+
+  const mark = (where: "cloud" | "machine") =>
+    where === "cloud" ? (
+      <Cloud className="h-3.5 w-3.5" aria-label="Loki Cloud" />
+    ) : (
+      <Laptop className="h-3.5 w-3.5" aria-label="This computer" />
+    );
+
+  return (
+    <nav className="ui-term-sidebar" aria-label="Sessions">
+      {onNew && (
+        <button type="button" className="ui-term-sidebar-new" onClick={onNew}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          New session
+        </button>
+      )}
+      <section className="ui-term-sidebar-group">
+        <h2 className="ui-term-sidebar-head">Open</h2>
+        {rows.length === 0 ? (
+          <p className="ui-term-sidebar-empty">Nothing open. Start one above.</p>
+        ) : (
+          <ul>
+            {rows.map(({ where, row: s, home }) => {
+              const active = where === source && s.tab?.toLowerCase() === activeTab?.toLowerCase();
+              const title = home
+                ? `Home terminal`
+                : s.title
+                  ? `${readableTabName(s.projectKey)} · ${s.title}`
+                  : readableTabName(s.projectKey);
+              const meta = home
+                ? `Claude Code on ${where === "cloud" ? "Loki Cloud" : "this computer"}`
+                : s.id.startsWith("starting:")
+                  ? "Open"
+                  : [agentOf(s.provider), s.model, STATE_WORD[s.state]].filter(Boolean).join(" · ");
+              return (
+                <li key={`${where}:${s.id}`}>
+                  <button
+                    type="button"
+                    className={cn("ui-term-sidebar-row", active && "ui-term-sidebar-row-active")}
+                    aria-current={active ? "true" : undefined}
+                    onClick={() => s.tab && onOpen(where, s.tab)}
+                  >
+                    <span className="ui-term-sidebar-mark" aria-hidden="true">
+                      {home ? (
+                        <SquareTerminal className="h-4 w-4 text-text-tertiary" />
+                      ) : (
+                        <span className={STATE_DOT[s.state]} />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="ui-term-sidebar-title">{title}</span>
+                      <span className="ui-term-sidebar-meta">{meta}</span>
+                    </span>
+                    <span className="ui-term-sidebar-where">{mark(where)}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      {earlier.length > 0 && (
+        <section className="ui-term-sidebar-group">
+          <h2 className="ui-term-sidebar-head">Earlier</h2>
+          <ul>
+            {earlier.map((s) => (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  className="ui-term-sidebar-row"
+                  disabled={busy === s.id}
+                  onClick={() => void resume(s)}
+                  title="Reopen this session where it stopped"
+                >
+                  <span className="ui-term-sidebar-mark" aria-hidden="true">
+                    <span className="ui-dot ui-dot-neutral" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="ui-term-sidebar-title">{sessionLine(s)}</span>
+                    <span className="ui-term-sidebar-meta">
+                      {busy === s.id ? "Reopening…" : "Ended · press to resume"}
+                    </span>
+                  </span>
+                  <span className="ui-term-sidebar-where">
+                    {mark(sourceOfMachine(s.machine) === "machine" ? "machine" : "cloud")}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {note && <p className="ui-term-sidebar-empty">{note}</p>}
+        </section>
+      )}
+      {/* The machines, once, at the bottom: each line opens that machine's
+          own terminal (Claude Code in no project); "Machines" shows them all. */}
+      <footer className="ui-term-sidebar-foot">
+        {machines.map((g) => {
+          const st = status[g] ?? "unknown";
+          const homeHere = isHomeTab(activeTab) && g === source;
+          return (
+            <button
+              key={g}
+              type="button"
+              className={cn("ui-term-sidebar-machine", homeHere && "ui-term-sidebar-row-active")}
+              onClick={() => onOpen(g, HOME_TAB)}
+              title={`Open the terminal on ${GROUP_LABEL[g]}`}
+            >
+              {mark(g)}
+              <span className="min-w-0 flex-1 truncate text-left">{GROUP_LABEL[g]}</span>
+              <span className={st === "online" ? "text-status-positive" : "text-text-muted"}>
+                {st === "online" ? "online" : (STATUS_WORDS[st] ?? "…").toLowerCase()}
+              </span>
+            </button>
+          );
+        })}
+        <Link href="/machines" className="ui-term-sidebar-machines-link">
+          Machines
+        </Link>
+      </footer>
+    </nav>
+  );
+}

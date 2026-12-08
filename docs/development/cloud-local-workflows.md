@@ -10,13 +10,13 @@ Loki is a **hybrid** product: the hosted web app (cloud control plane) owns auth
 
 **Which builder runs a project is a stored decision, never a guess.** `pickDispatchChannel(project)` in `src/lib/execution-access.ts` reads the project only: a locus lock (a checkout that exists on one machine stays there; a checkout under the box clone root stays cloud), then the project's `builder_pref` ("Runs on" in Control → project profile), then the cloud floor (`DEFAULT_BUILDER_CHANNEL = "cloud"`). Runner presence and laptop power do not choose the builder. One narrow exception, `offlineFallbackChannel(project)`: a project that merely *prefers* this computer (no locus lock, cloneable repository) goes to the cloud builder when this computer is offline at dispatch time and the cloud is online — the chat says so (`reroutedFrom`), and the stored preference is untouched. Everything else that is offline queues the work visibly (`runnerConnected: false`); work already queued for a shut laptop has one tap to move it (`POST /api/control/reroute`, the Control hero's "Run it in the cloud"). A reroute stamps `reroutedAt` on the row, and the stall clock starts there, so the cloud is never blamed for the minutes the laptop ignored the work. Any other stall — work a connected builder is not picking up — has one tap too: "Stop waiting" (`POST /api/control/stop-waiting`) closes the stuck rows as failed dispatches, where Retry sends them again verbatim and Dismiss clears them. Every builder runs the agent in a PTY it owns (node-pty).
 
-**Cloud building is per account.** The founder builds on the box's own unit; any other account builds on the cloud only once the operator gives it a **private builder** (`users.private_builder`, System → Plans): its own Linux user, home, runner token and `loki-box-runner@<tenant>` unit, reconciled on the box from that flag (`scripts/hetzner/reconcile-tenants.sh`, `docs/architecture/private-builders.md`). The flag grants building, never the fleet's powers (`isFleetInfrastructureAllowed` stays the founder's). Everyone else runs through their own Fleet Runner on this computer (`src/lib/execution-access.ts`). Docs and UI must not pretend cloud building is universal.
+**Cloud building is per account.** The founder builds on the box's own unit; any other account builds on the cloud only once the operator gives it a **private builder** (`users.private_builder`, System → Plans): its own Linux user, home, runner token and `loki-box-runner@<tenant>` unit, reconciled on the box from that flag (`scripts/hetzner/reconcile-tenants.sh`, `docs/architecture/private-builders.md`). The flag grants building, never the fleet's powers (`isFleetInfrastructureAllowed` stays the founder's). Everyone else runs through their own Loki Desktop on this computer (`src/lib/execution-access.ts`). Docs and UI must not pretend cloud building is universal.
 
-User-facing copy lives in `src/config/executor-copy.ts`. Internal docs may still say Fleet Runner / box-runner.
+User-facing copy lives in `src/config/executor-copy.ts`. Internal docs may still say Loki Desktop / box-runner.
 
 > **Historical audit:** [user-flow-audit.md](./user-flow-audit.md) records a July 2026 snapshot. Its percentages and grades are not current product status.
 
-> **Fleet Runner desktop** = optional app on your computer. **box-runner** = the same engine headless on Hetzner. Together they are the **builder**.
+> **Loki Desktop** = optional app on your computer. **box-runner** = the same engine headless on Hetzner. Together they are the **builder**.
 
 ## Quick start for new users
 
@@ -26,13 +26,13 @@ User-facing copy lives in `src/config/executor-copy.ts`. Internal docs may still
 | 2. Onboarding — username, optional first project | Browser | No |
 | 3. **Go to Control** — explore, link GitHub repos, press Start building | Browser | No |
 | 4. Use goals, projects metadata, prompts library, Loki, settings | Browser | No |
-| 5. Connect Fleet Runner from `/download` if cloud execution is unavailable for your account | Desktop | Required for execution without eligible cloud access |
+| 5. Connect Loki Desktop from `/download` if cloud execution is unavailable for your account | Desktop | Required for execution without eligible cloud access |
 
 ### Desktop setup (required without eligible cloud access)
 
 Use this when you want agents to run on your machine instead of (or alongside) cloud workers:
 
-1. **Download Fleet Runner** from [`/download`](https://loki.orangecat.ch/download) — same UI as the website, plus a background executor.
+1. **Download Loki Desktop** from [`/download`](https://loki.orangecat.ch/download) — same UI as the website, plus a background executor.
 2. **Sign in** with the same Loki account (or paste an agent token from Settings).
 3. **Install at least one supported agent CLI** — the desktop app can guide you.
 4. **Launch at login** (Settings → Startup) so your machine stays connected.
@@ -47,13 +47,13 @@ Until a builder is online, Control **queues** dispatches. **Start building** als
 - **Separate from `loki-app`** — web deploys restart the site, not agent PTYs; deploy still **syncs + restarts** box-runner code via `scripts/deploy-hetzner.sh`.
 - **First install:** `bash scripts/hetzner/install-box-runner.sh`
 - Control shows **Cloud builder online** when the bridge connection is live and the runner reports a `box-*` version.
-- **Non-eligible accounts** get `cloud-builder-private` / `builder-required` from `resolveQueuedExecution` and must connect Fleet Runner locally.
+- **Non-eligible accounts** get `cloud-builder-private` / `builder-required` from `resolveQueuedExecution` and must connect Loki Desktop locally.
 
 The optional **desktop app** is the same queue on your computer. Eligible accounts may use both; each job goes to one claimant.
 
 ### Reliability
 
-Fleet Runner embeds the `home/` orchestration library and owns execution end-to-end. The old standalone worker and terminal multiplexer are retired:
+Loki Desktop embeds the `home/` orchestration library and owns execution end-to-end. The old standalone worker and terminal multiplexer are retired:
 
 | Mechanism | What it does |
 |-----------|----------------|
@@ -84,12 +84,12 @@ my sessions). A session pane that never connects says "not responding" after
 ## From another computer
 
 Presence is one row per **account**, so “This computer” means the one machine
-where this account’s Fleet Runner is connected — not the device reading the
+where this account’s Loki Desktop is connected — not the device reading the
 page. Open Loki on a second computer and every builder sentence is still about
 the first one.
 
 What follows from that, and what the product now does (2026-10-12, after the
-owner was sent to download Fleet Runner on a second Mac while the account’s
+owner was sent to download Loki Desktop on a second Mac while the account’s
 cloud builder sat online):
 
 - **An account that has the cloud builder needs no install, anywhere.** The
@@ -113,12 +113,12 @@ cloud builder sat online):
 |-----------|------------|----------------|
 | **Web app** | Hosted Hetzner box (`loki-app`) or local dev | Auth, Postgres, Control/Loki UI, command queue — **control plane only on prod** (`RUNTIME_AVAILABLE` unset) |
 | **box-runner** | Hetzner box (`loki-box-runner.service`) | Eligible-account cloud builder: polls queue, owned PTY agents, session stream for Terminal → Cloud builder |
-| **Fleet Runner** | Optional — operator's computer (Electron) | Runs project work on your computer; Terminal → Your computer |
+| **Loki Desktop** | Optional — operator's computer (Electron) | Runs project work on your computer; Terminal → Your computer |
 | **Hosted runner (Hermes)** | Optional — per project, `builder_pref = hosted` (Control → profile → Runs on) | No PTY: the task goes straight to Hermes in its own clone on the box, on the providers the box has keys for (Copilot, Gemini, Groq); every task ends in a pull request and the tracked run closes with it, so the outcome reaches the thread that asked. Needs no Claude credential — the unattended path when the box builder has none. |
 | **Hermes runner** | Hetzner sandbox | PR-mode offline dispatches when no builder claims |
 | **`home/` library** | Embedded in desktop runner | Local JSONL event loop; see `home/README.md` |
 
-**Production control flow:** Browser → API → Postgres queue → eligible cloud builder or Fleet Runner → owned PTY → agent CLI. Terminal session filtering does not change a project's `Runs on` setting; a direct start action names its builder and does not silently rewrite that setting.
+**Production control flow:** Browser → API → Postgres queue → eligible cloud builder or Loki Desktop → owned PTY → agent CLI. Terminal session filtering does not change a project's `Runs on` setting; a direct start action names its builder and does not silently rewrite that setting.
 
 Priority stack: `docs/architecture/priority-plan-2026-H2.md`.
 
@@ -142,7 +142,7 @@ Priority stack: `docs/architecture/priority-plan-2026-H2.md`.
 
 | Workflow | Local dependency |
 |----------|------------------|
-| Agent dispatch (Control) | Authorized cloud builder or connected Fleet Runner + supported agent CLI |
+| Agent dispatch (Control) | Authorized cloud builder or connected Loki Desktop + supported agent CLI |
 | Live agent-terminal list on Control (cloud) | Each runner pushes its owned-PTY tabs as `openTabs` → `runtime_snapshots` (one row per channel) |
 | Project orchestration (cloud queues; runner executes) | Authorized builder and project worker session |
 | Agent selection | Project `agentPref`, adapter capabilities and builder availability; do not infer support from terminal labels |
@@ -151,12 +151,12 @@ Priority stack: `docs/architecture/priority-plan-2026-H2.md`.
 | Calendar (Today) | Local `gog` |
 | GitHub CI on Projects | Local `gh` |
 | System stats (mem/disk/uptime) | Local shell |
-| Voice transcription (default) | Fleet Runner + ffmpeg + Whisper; or Groq in cloud |
+| Voice transcription (default) | Loki Desktop + ffmpeg + Whisper; or Groq in cloud |
 | Run cron job now | Local openclaw |
 | Auto-continue pause from web (cloud) | Queued `auto_continue` command → runner writes `/tmp` sentinel |
 | Push notifications (agent ready) | Browser subscribe + VAPID on server; `/api/push/notify` |
 | **Terminal session view** | `/terminal` streams the selected builder-owned PTY and accepts live input. |
-| **Plain shell** | A connected builder (cloud, or Fleet Runner), the operator account, a PIN set in Settings → Privacy. |
+| **Plain shell** | A connected builder (cloud, or Loki Desktop), the operator account, a PIN set in Settings → Privacy. |
 
 ### Terminal page (`/terminal`)
 
@@ -165,11 +165,11 @@ Two session sources behind one view (toggle **Cloud builder** | **Your computer*
 | Source | Substrate | When to use |
 |--------|-----------|-------------|
 | **Cloud builder** | Agent PTYs on Hetzner (box-runner) | Eligible accounts only — project dispatches run here when `Runs on` is set to cloud and the builder is online |
-| **Your computer** | Fleet Runner-owned agent PTYs on your computer | Live view of sessions on the connected machine |
+| **Your computer** | Loki Desktop-owned agent PTYs on your computer | Live view of sessions on the connected machine |
 
 Loki and Control do **not** connect to Terminal directly. They enqueue commands; the configured builder starts/injects into the agent CLI; Terminal is the watch surface (`source=cloud` or `source=machine`).
 
-**Your computer** lists the owned PTYs Fleet Runner reported through runtime state and streams the selected session. **Cloud builder** lists sessions owned by the hosted runner.
+**Your computer** lists the owned PTYs Loki Desktop reported through runtime state and streams the selected session. **Cloud builder** lists sessions owned by the hosted runner.
 
 ### Plain shell (Terminal → Plain shell)
 
@@ -212,7 +212,7 @@ their token through `POST /api/browser/step`. Design and limits:
  PostgreSQL (pending_commands, runtime_snapshots, runner_presence, …)
    ▲
    │  long-poll claim (SKIP LOCKED) + push runtime state
- Fleet Runner desktop  (embeds home/ watcher)
+ Loki Desktop  (embeds home/ watcher)
    │  inject → owned PTYs → agent CLIs
    ▼
  Your projects on disk
@@ -223,5 +223,5 @@ their token through `POST /api/browser/step`. Design and limits:
 - `AGENTS.md` — engineering conventions
 - `docs/infrastructure/postgres-portability.md` — vendor-neutral DB env vars, dump/restore, future Oracle/Hetzner migration
 - [The Database Kill Switch](/thoughts/the-database-kill-switch-neon-oracle-and-the-studio-stack) — postmortem, egress, Neon vs Oracle vs Hetzner
-- `home/README.md` — the local Bridge + Worker library embedded in Fleet Runner (the standalone Brain on `:3001` was retired)
+- `home/README.md` — the local Bridge + Worker library embedded in Loki Desktop (the standalone Brain on `:3001` was retired)
 - `docs/debt-reduction-roadmap.md` — orchestration consolidation plan

@@ -1,24 +1,49 @@
 import { getUserById } from "@/db/queries/users";
-import {
-  countRunsOnEngine,
-  monthStart,
-  welcomeSpendUsdThisMonth,
-} from "@/db/queries/build-allowance";
+import { countRunsOnEngine, monthStart } from "@/db/queries/build-allowance";
+import { lokiKeyCapReached } from "@/db/queries/loki-key-spend";
+import { isOperatorUser } from "@/lib/auth/operator";
+import { isDemoUserId } from "@/lib/demo-guard";
+import { DEMO_DENIAL_COPY } from "@/config/demo";
 import { buildAllowance, RUN_ENGINE, type BuildAllowance, type RunEngine } from "./allowance";
 
 export type ResolvedRunEngine =
   | { ok: true; choice: "own"; engine: typeof RUN_ENGINE.OWN; allowance: null }
-  | { ok: true; choice: "loki"; engine: RunEngine; allowance: BuildAllowance }
+  | {
+      ok: true;
+      choice: "loki";
+      engine: RunEngine;
+      allowance: BuildAllowance;
+      /** The operator asked for Loki's key, the month's cap is reached, and
+       *  the run goes on their own engine instead. */
+      fellBackToOwn?: true;
+    }
   | { ok: false; choice: "loki"; engine: null; allowance: BuildAllowance; message: string };
+
+const none = (reason: string): BuildAllowance => ({
+  engine: null,
+  welcomeLeft: 0,
+  planLeft: 0,
+  reason,
+});
 
 /**
  * The engine this account's NEXT build runs on. "own" (the default) is the
  * person's sign-in or a key marked for building: nothing to count, nothing
- * to refuse. "loki" is Loki's key within the welcome builds and the plan's
- * monthly builds; past them the dispatch is refused with the way forward in
- * the message, and the box stops writing Loki's key into the tenant's unit
- * (scripts/write-tenant-engines.ts). One reader for the dispatch gate, the
- * settings screen and the box.
+ * to refuse. "loki" is Loki's key, under ONE monthly cap on everything the
+ * key spends (config/welcome-changes.ts LOKI_KEY_MONTHLY_CAP_CHF):
+ *
+ * - the operator (lib/auth/operator.ts): Loki's key while the cap has room,
+ *   their own engine (the box's subscription) once it has none — never a
+ *   hard stop;
+ * - anyone else: the welcome builds, then the plan's, while the cap has room;
+ *   past either, refused with the way forward, and the box stops writing
+ *   Loki's key into their unit (scripts/write-tenant-engines.ts);
+ * - the demo tenant: never Loki's key (config/demo.ts is read-only).
+ *
+ * This answers from what is recorded; the dispatch then RESERVES the run's
+ * cost under a lock (db/queries/loki-key-spend.ts), which is what actually
+ * holds the cap against concurrent starts. One reader for the dispatch gate,
+ * the settings screen and the box.
  */
 export async function resolveRunEngine(
   userId: string,
@@ -27,10 +52,25 @@ export async function resolveRunEngine(
   const user = await getUserById(userId);
   if (!user || user.buildEngine !== "loki")
     return { ok: true, choice: "own", engine: RUN_ENGINE.OWN, allowance: null };
-  const [welcomeUsed, planUsedThisMonth, welcomeSpendUsdThisMonthValue] = await Promise.all([
+  if (await isDemoUserId(userId)) {
+    const message = DEMO_DENIAL_COPY.spend;
+    return { ok: false, choice: "loki", engine: null, allowance: none(message), message };
+  }
+  const capReached = await lokiKeyCapReached(now);
+  if (isOperatorUser(user)) {
+    const allowance: BuildAllowance = {
+      engine: null,
+      welcomeLeft: 0,
+      planLeft: 0,
+      reason: null,
+    };
+    return capReached
+      ? { ok: true, choice: "loki", engine: RUN_ENGINE.OWN, allowance, fellBackToOwn: true }
+      : { ok: true, choice: "loki", engine: RUN_ENGINE.LOKI_OPERATOR, allowance };
+  }
+  const [welcomeUsed, planUsedThisMonth] = await Promise.all([
     countRunsOnEngine(userId, RUN_ENGINE.LOKI_WELCOME),
     countRunsOnEngine(userId, RUN_ENGINE.LOKI_PLAN, monthStart(now)),
-    welcomeSpendUsdThisMonth(now),
   ]);
   const allowance = buildAllowance({
     account: {
@@ -40,7 +80,7 @@ export async function resolveRunEngine(
     },
     welcomeUsed,
     planUsedThisMonth,
-    welcomeSpendUsdThisMonth: welcomeSpendUsdThisMonthValue,
+    capReached,
     now,
   });
   if (allowance.engine) return { ok: true, choice: "loki", engine: allowance.engine, allowance };

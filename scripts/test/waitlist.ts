@@ -436,7 +436,7 @@ async function main() {
     const signedUp = s(q.signedUp);
     assert.match(
       signedUp.sql,
-      /delete from "waitlist_entries" where exists \(select 1 from "users" where lower\("users"\."email"\) = "waitlist_entries"\."email"\)/,
+      /delete from "waitlist_entries" where exists \(select 1 from "users" where lower\(btrim\(normalize\("users"\."email", NFKC\)\)\) = lower\(btrim\(normalize\("waitlist_entries"\."email", NFKC\)\)\)\)/,
     );
     const unconfirmed = s(q.unconfirmed);
     assert.match(
@@ -546,10 +546,11 @@ async function main() {
       readFileSync("src/app/sign-up/page.tsx", "utf8"),
       /if \(!signupsOpen\(\)\) redirect\(`\$\{WAITLIST_PATH\}/,
     );
-    // Invite pages: the waitlist for someone signed out; a signed-in person
-    // may still take a seat on a project.
+    // Project invitations: the waitlist for someone signed out; a signed-in
+    // person may still take a seat. (/invite/<token>, a sign-up invitation,
+    // is the way in: lib/auth/signup-invites.ts.)
     assert.match(
-      readFileSync("src/app/invite/layout.tsx", "utf8"),
+      readFileSync("src/app/invite/project/layout.tsx", "utf8"),
       /if \(!signupsOpen\(\) && !\(await getSessionUserId\(\)\)\) redirect\(`\$\{WAITLIST_PATH\}/,
     );
   });

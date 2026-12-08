@@ -38,9 +38,6 @@ export const GOALS_DUE_SOON_DAYS = 14;
 export const EVENTS_DUE_SOON_DAYS = 30;
 export const SUBSCRIPTIONS_UPCOMING_DAYS = 14;
 
-/** How many days before an invitation link expires. */
-export const INVITATION_EXPIRY_DAYS = 7;
-
 /** Shared cap for long free-text inputs (project briefs, roadmap/reconcile
  *  pastes, captured prompts). The UI `maxLength` and the API zod `.max` must
  *  agree — both import this so they can't drift. */

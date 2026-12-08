@@ -31,10 +31,12 @@ import {
 import { BOT_BROWSER_VIEWPORT, openableUrl } from "@/lib/bot-browser-rules";
 import {
   AGENTS_BOT_ID,
+  BROWSER_CLOSED_WORDS,
   BROWSER_LIVE_FPS,
   botLabel,
   browserMemCapMb,
   describePersonAction,
+  plainBrowserError,
   type BrowserLiveFrame,
   type PersonBrowserAction,
 } from "@/lib/bot-browser-live-rules";
@@ -72,6 +74,7 @@ function frameOf(s: Session, image: string): BrowserLiveFrame {
     url: s.page.url(),
     title: "",
     control: s.control,
+    agentUsed: s.agentUsed,
     asking: s.asking,
     last: s.last,
     picker: s.picker,
@@ -193,6 +196,14 @@ export async function watchBotBrowser(
   };
 }
 
+async function hostResolves(host: string): Promise<boolean> {
+  const { lookup } = await import("node:dns/promises");
+  return lookup(host).then(
+    () => true,
+    () => false,
+  );
+}
+
 export type PersonStepResult = { ok: true; key: string } | { ok: false; error: string };
 
 /** Runs in the page: the <select> now focused, for the viewer's picker. */
@@ -217,11 +228,17 @@ export async function personBrowserStep(
   wire();
   let s = key ? botBrowserByKey(key) : (botBrowsersOf(userId)[0] ?? null);
   if (s && s.userId !== userId) return { ok: false, error: "That browser is not yours." };
+  const fresh = !s;
   if (!s) {
     if (action.do !== "open") return { ok: false, error: "No browser is open. Open an address." };
     const opened = await openSession(botBrowserKey(userId, AGENTS_BOT_ID), {
       userId,
       botId: AGENTS_BOT_ID,
+    }).catch((e: unknown) => {
+      console.warn(
+        `[bot-browser] open failed: ${e instanceof Error ? e.message.split("\n")[0] : e}`,
+      );
+      return { ok: false as const, detail: BROWSER_CLOSED_WORDS.failed };
     });
     if (!opened.ok) return { ok: false, error: opened.detail };
     s = opened.session;
@@ -232,10 +249,11 @@ export async function personBrowserStep(
   session.queue = run.catch(() => undefined);
   const error = await run.catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
   session.lastUsedAt = Date.now();
-  if (botBrowserByKey(session.key)) announce(session);
-  return error
-    ? { ok: false, error: error.split("\n")[0].slice(0, 160) }
-    : { ok: true, key: session.key };
+  // A browser opened for this address and the address did not open: close it
+  // again, so the screen says why with "Try again" instead of a blank page.
+  if (error && fresh && action.do === "open") await closeSession(session, "closed");
+  else if (botBrowserByKey(session.key)) announce(session);
+  return error ? { ok: false, error: plainBrowserError(error) } : { ok: true, key: session.key };
 }
 
 /** Returns an error sentence, or null when it worked. */
@@ -284,7 +302,16 @@ async function personPerform(s: Session, action: PersonBrowserAction): Promise<s
         /^[a-z][a-z0-9+.-]*:/i.test(action.url) ? action.url : `https://${action.url}`,
       );
       if (!url.ok) return url.why;
-      await page.goto(url.url, { waitUntil: "domcontentloaded" });
+      try {
+        await page.goto(url.url, { waitUntil: "domcontentloaded" });
+      } catch (e) {
+        // The private-network guard aborts a host it cannot resolve, which
+        // reads as ERR_FAILED; a name that does not exist is a typo, not a block.
+        const msg = e instanceof Error ? e.message : String(e);
+        if (/ERR_FAILED/.test(msg) && !(await hostResolves(new URL(url.url).hostname)))
+          throw new Error("net::ERR_NAME_NOT_RESOLVED");
+        throw e;
+      }
       break;
     }
     case "choose":
