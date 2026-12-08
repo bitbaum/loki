@@ -339,6 +339,16 @@ async function main() {
     }
   });
 
+  await check("a picked model the key reaches but did not store leads the chain", () => {
+    const picked = ownModelFrom(config, { startAt: "anthropic/claude-haiku-5.5" });
+    assert.equal(picked.chain[0]!.model, "claude-haiku-5-5", "built, in Anthropic's spelling");
+    assert.equal(picked.chain[1]!.model, WIRE, "the stored model stays behind it");
+    assert.equal(keyForLink(picked.chain[0]!, picked), USER_KEY);
+    const stranger = ownModelFrom(config, { startAt: "openai/gpt-x" });
+    assert.equal(stranger.chain.length, 1, "a vendor with no key is never invented");
+    assert.equal(stranger.chain[0]!.model, WIRE);
+  });
+
   await check("the label names the vendor and model, never the key", () => {
     const label = ownModelFrom(config).label;
     assert.match(label, /Anthropic · claude-opus-5-5/);

@@ -140,6 +140,26 @@ const PERSONAL_ACTION_RE = new RegExp(
 const BUILD_WORD_RE =
   /\b(?:implement|build|fix|refactor|deploy|ship|feature|bug|page|component|endpoint|button|ui|screen|app|integration|code|repo|test|tests)\b/i;
 
+/**
+ * Asked for a piece of WRITING — an announcement, a post, an email, a
+ * summary — not for work on a repository. Found live on 2026-12-08: "Write a
+ * three-sentence announcement, for OrangeCat users, that Loki now has paid
+ * plans…" matched ACTION_VERB_RE ("write") with a project named in the
+ * sentence and was dispatched as a BUILD to OrangeCat's cloud runner, on
+ * Claude and on Grok alike; neither answered. Writing is answered in the
+ * chat. Narrow like PERSONAL_ACTION_RE: a text noun after the verb, and no
+ * build word, so "write tests for the parser" and "write the README page"
+ * still dispatch.
+ */
+const TEXT_REQUEST_RE =
+  /\b(?:write|draft|compose|rewrite|rephrase|word)\b[^.]{0,60}?\b(?:announcement|post|tweet|thread|blog|article|newsletter|press release|summary|paragraph|sentence|sentences|description|tagline|slogan|bio|caption|headline|title|letter|note|copy|blurb|outline|pitch|intro|reply|response|speech|script|poem|message|email|e-mail)s?\b/i;
+
+export function isTextRequest(text: string): boolean {
+  const t = text.trim();
+  if (!t || DEVELOP_READY_RE.test(t)) return false;
+  return TEXT_REQUEST_RE.test(t) && !BUILD_WORD_RE.test(t);
+}
+
 export function isPersonalActionRequest(text: string): boolean {
   const t = text.trim();
   if (!t || DEVELOP_READY_RE.test(t)) return false;
@@ -152,7 +172,7 @@ export function looksLikeDispatchTask(text: string): boolean {
   if (!t) return false;
   // An explicit build handoff outranks everything — "ok, now please build it".
   if (DEVELOP_READY_RE.test(t)) return true;
-  if (isPersonalActionRequest(t) || isBareConfirmation(t)) return false;
+  if (isPersonalActionRequest(t) || isTextRequest(t) || isBareConfirmation(t)) return false;
   if (CHAT_QUESTION_RE.test(t)) return false;
   if (INFO_REQUEST_RE.test(t)) return false;
   if (YES_NO_QUESTION_RE.test(t)) return false;
@@ -225,14 +245,19 @@ export async function resolveCommand(
   // do it" is the same: its meaning is in the previous answer, which only the
   // chat path reads (see lib/loki/confirmation.ts).
   const personal = isPersonalActionRequest(text);
-  if (personal || isBareConfirmation(text)) {
+  const writing = !personal && isTextRequest(text);
+  if (personal || writing || isBareConfirmation(text)) {
     return {
       kind: "chat",
       projectKey: null,
       intentId: null,
       prompt: text,
       needsProject: false,
-      reason: personal ? "personal action" : "reply to the previous answer",
+      reason: personal
+        ? "personal action"
+        : writing
+          ? "asked for writing"
+          : "reply to the previous answer",
     };
   }
 

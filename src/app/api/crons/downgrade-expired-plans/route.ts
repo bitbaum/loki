@@ -10,14 +10,19 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { requireCronAuth } from "@/lib/cron-auth";
-import { downgradeExpiredPlans } from "@/db/queries/billing-grants";
+import { downgradeExpiredPlanUsers } from "@/db/queries/billing-grants";
 import { logDebug } from "@/db/queries/debug-logs";
+import { endPlanEngine } from "@/lib/plan-engine/grant";
 
 export async function GET(req: NextRequest) {
   const denied = requireCronAuth(req);
   if (denied) return denied;
 
-  const downgraded = await downgradeExpiredPlans();
+  const ids = await downgradeExpiredPlanUsers();
+  // The key already stopped at its own expires_at at OpenRouter; this switches
+  // it off and removes the "Your plan" row so nothing shows a dead provider.
+  for (const id of ids) await endPlanEngine(id);
+  const downgraded = ids.length;
   await logDebug({
     source: "crons/downgrade-expired-plans",
     level: "info",
