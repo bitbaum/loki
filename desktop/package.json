@@ -23,7 +23,8 @@
   },
   "build": {
     "appId": "com.loki.fleet-runner",
-    "productName": "Fleet Runner",
+    "productName": "Loki Desktop",
+    "executableName": "fleet-runner",
     "artifactName": "Fleet-Runner-${os}-${arch}.${ext}",
     "directories": {
       "output": "dist",

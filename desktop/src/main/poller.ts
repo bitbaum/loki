@@ -1189,7 +1189,7 @@ async function openInstallerPty(agent: string): Promise<void> {
  * module can call it without re-implementing the UX shape.
  */
 export function formatTrayTooltip(s: PollerStatus): string {
-  const head = 'Fleet Runner'
+  const head = 'Loki Desktop'
   switch (s.state) {
     case 'idle':
       return `${head} · waiting for token (paste from Settings → Agent tokens)`

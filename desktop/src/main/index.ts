@@ -40,6 +40,11 @@ import { openWorkbenchWindow, workbenchPreloadPath } from './workbench-windows'
 // host) the user sees a branded offline page with a retry button, NOT
 // a half-working stub UI. The principle: be honest about cloud
 // dependency — Slack, Linear, Notion all do the same.
+// The app is called Loki Desktop now (8 Dec 2026), but its settings stay in
+// the folder Fleet Runner used: Electron names that folder after the product,
+// and a rename must not forget a person's window and settings.
+app.setPath('userData', join(app.getPath('appData'), 'Fleet Runner'))
+
 const RAW_URL_OVERRIDE = (process.env.LOKI_WEB_URL || '').trim()
 const isHttpOverride = RAW_URL_OVERRIDE.startsWith('http://') || RAW_URL_OVERRIDE.startsWith('https://')
 const WEB_SHELL_URL = isHttpOverride ? RAW_URL_OVERRIDE : APP_URL
@@ -118,7 +123,7 @@ function detectInstallFormat(): InstallFormat {
   if (process.platform === 'win32') return 'exe'
   if (process.platform === 'linux') {
     if (process.env.APPIMAGE) return 'appimage'
-    if (process.execPath.startsWith('/opt/Fleet Runner') || process.execPath.startsWith('/usr/lib/fleet-runner')) return 'deb'
+    if (process.execPath.startsWith('/opt/Loki Desktop') || process.execPath.startsWith('/opt/Fleet Runner') || process.execPath.startsWith('/usr/lib/fleet-runner')) return 'deb'
     return 'unknown'
   }
   return 'unknown'
@@ -156,7 +161,7 @@ const BRAND_ACCENT = '#E06B3A'
 // the user sees the brand mark + spinner instead of a black void while the
 // real web shell loads. Replaced by the real URL once loadURL resolves.
 function splashHtml(): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Fleet Runner</title>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Loki Desktop</title>
 <style>
   html,body{margin:0;height:100%;background:${BRAND_BG};color:${BRAND_FG};
     font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,system-ui,sans-serif;
@@ -177,7 +182,7 @@ function splashHtml(): string {
   <rect x="14" y="36" width="18" height="3.5" rx="1.5" fill="${BRAND_FG}" fill-opacity="0.45"/>
   <circle cx="47" cy="46" r="3" fill="${BRAND_ACCENT}"/>
 </svg>
-<div class="name">Fleet Runner</div>
+<div class="name">Loki Desktop</div>
 <div class="status">Connecting</div>
 <div class="spinner"></div>
 </body></html>`
@@ -188,7 +193,7 @@ function splashHtml(): string {
 // unstyled error. The retry button reloads via IPC (handled below) — the
 // user does not need to relaunch the app to recover.
 function offlineHtml(targetUrl: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Fleet Runner — offline</title>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Loki Desktop — offline</title>
 <style>
   html,body{margin:0;height:100%;background:${BRAND_BG};color:${BRAND_FG};
     font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,system-ui,sans-serif;
@@ -211,7 +216,7 @@ only the /control UI is offline.</p>
 <div class="target">${targetUrl}</div>
 <button onclick="window.location.assign('${targetUrl}')">Try again</button>
 <div class="hint">If this persists, check your connection. Closing and
-reopening Fleet Runner is safe — no local data depends on the web app
+reopening Loki Desktop is safe — no local data depends on the web app
 being up; the runner keeps pushing state so /control catches up
 instantly once it comes back.</div>
 </body></html>`
@@ -298,8 +303,8 @@ function buildAppMenu(): Menu {
     }
     void dialog.showMessageBox({
       type: 'info',
-      title: 'About Fleet Runner',
-      message: 'Fleet Runner',
+      title: 'About Loki Desktop',
+      message: 'Loki Desktop',
       detail:
         `Version ${app.getVersion()}\n\n` +
         'The local authoritative desktop application for the Loki AI agent fleet platform.\n\n' +
@@ -404,7 +409,7 @@ function buildAppMenu(): Menu {
         { label: 'License', click: openExternal(`${APP_URL}/license`) },
         ...(isMac ? [] : [
           { type: 'separator' as const },
-          { label: 'About Fleet Runner', click: showAbout },
+          { label: 'About Loki Desktop', click: showAbout },
         ]),
       ],
     },
@@ -787,10 +792,10 @@ async function handleDeepLinkUrl(url: string) {
     buttons: ['Cancel', 'Connect this machine'],
     defaultId: 0,
     cancelId: 0,
-    title: 'Connect Fleet Runner?',
+    title: 'Connect Loki Desktop?',
     message: 'Connect this machine to a Loki account?',
     detail:
-      'A link just asked to sign this Fleet Runner in. Only continue if YOU ' +
+      'A link just asked to sign this Loki Desktop in. Only continue if YOU ' +
       'just started this from your own Loki settings.\n\n' +
       'After connecting, this machine will run AI-agent commands dispatched ' +
       'to that account. If you did not initiate this, click Cancel.',
@@ -835,7 +840,7 @@ function warnIfSandboxOff(): void {
   console.warn(`[desktop] Chromium sandbox OFF: ${reason}`)
   if (!Notification.isSupported()) return
   new Notification({
-    title: 'Fleet Runner is running without the Chromium sandbox',
+    title: 'Loki Desktop is running without the Chromium sandbox',
     body: `Because ${reason}. Install the .deb, or allow unprivileged user namespaces, to turn it on.`,
     silent: true,
   }).show()
@@ -927,7 +932,7 @@ app.whenReady().then(async () => {
   // (which triggers the system About dialog). On Linux/Windows the menu
   // calls dialog.showMessageBox in buildAppMenu instead.
   app.setAboutPanelOptions({
-    applicationName: 'Fleet Runner',
+    applicationName: 'Loki Desktop',
     applicationVersion: app.getVersion(),
     copyright: '© 2026 Cato · Loki',
     website: APP_URL,
@@ -1091,8 +1096,8 @@ app.whenReady().then(async () => {
         broadcastUpdateState()
         if (Notification.isSupported()) {
           new Notification({
-            title: `Fleet Runner ${info.version} ready`,
-            body: 'Update downloaded — restart Fleet Runner to apply it.',
+            title: `Loki Desktop ${info.version} ready`,
+            body: 'Update downloaded — restart Loki Desktop to apply it.',
             silent: true,
             ...(APP_ICON_PATH ? { icon: APP_ICON_PATH } : {}),
           }).show()
@@ -1172,14 +1177,14 @@ function createTray() {
   // need." Order matters: Control (most common entry) first, then create
   // flows, then settings, then quit.
   const contextMenu = Menu.buildFromTemplate([
-    { label: 'Show Fleet Runner', click: () => surfaceAt('/control') },
+    { label: 'Show Loki Desktop', click: () => surfaceAt('/control') },
     { type: 'separator' },
     { label: 'Open Control',       click: () => surfaceAt('/control') },
     { label: 'New project…',       click: () => surfaceAt('/control/new-from-scratch') },
     { label: 'Decisions log',      click: () => surfaceAt('/decisions') },
     { label: 'Sign-in / Settings', click: () => surfaceAt('/settings') },
     { type: 'separator' },
-    { label: 'Quit Fleet Runner', click: () => app.quit() }
+    { label: 'Quit Loki Desktop', click: () => app.quit() }
   ])
   tray.setToolTip(formatTrayTooltip(getPollerStatus()))
   tray.setContextMenu(contextMenu)

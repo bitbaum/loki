@@ -13,6 +13,10 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   installed with nvm it said "claude: not found" and left a bare prompt. It now
   starts Claude in your own login shell, the way every session does, without
   Zellij's tip pop-up over it. Comes with Loki Desktop 0.8.76.
+- **Loki Desktop says Loki Desktop.** {#loki-desktop-own-name}
+  The window, menu, tray, About box and connect dialog still said "Fleet
+  Runner". They say Loki Desktop now; your settings and sign-in stay as they
+  were.
 
 ## 2026-12-07 — The Terminal like a coding app, Machines, first sites for newcomers
 
