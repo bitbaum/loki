@@ -44,6 +44,7 @@ import { ProjectPlannedKits } from "./ProjectPlannedKits";
 import { answer, cleanDescription, plainWords, projectTitle } from "@/lib/project-display";
 import { formatBtc } from "@/lib/format";
 import { SitePublishPanel } from "./SitePublishPanel";
+import { SiteShareRows } from "./SiteShareRows";
 import { previewUrl as sitePreviewUrl } from "@/lib/sites/kinds";
 import { sitesBaseDomain } from "@/lib/site-cd";
 
@@ -58,6 +59,7 @@ export function ProjectWorkspaceView({
   viewerMayOpenOrgRepo = false,
   viewerHasGithub = false,
   joined = false,
+  siteShare = null,
 }: {
   dossier: ProjectDossier;
   shareAction?: React.ReactNode;
@@ -79,6 +81,8 @@ export function ProjectWorkspaceView({
   viewerHasGithub?: boolean;
   /** Arrived straight from accepting an invitation: the guide leads with it. */
   joined?: boolean;
+  /** A private site, for its owner: the address and the code its gate asks for. */
+  siteShare?: { url: string; code: string | null } | null;
 }) {
   const { detail, userProject } = dossier;
   const project = detail.project;
@@ -211,6 +215,14 @@ export function ProjectWorkspaceView({
             title="Open the site"
             secondary={plainWords(links.prodUrl)}
             chevron
+          />
+        )}
+        {siteShare && (
+          <SiteShareRows
+            projectId={project.id}
+            name={projectTitle(project)}
+            siteUrl={siteShare.url}
+            code={siteShare.code}
           />
         )}
         {!dossier.readonly && (
