@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePageKeys } from "./use-page-keys";
+import { FIX_WHAT_MAX, fixRequest, type FixTarget } from "@/lib/browser-fix";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -74,7 +75,13 @@ function useBrowserStream() {
  * view leans in so a desktop page reads on a phone), the wheel floating on the
  * page, your keys only while you drive. Every answer is the server's.
  */
-export function ScreenPane() {
+export function ScreenPane({
+  fix,
+}: {
+  /** The session beside this browser, to tell what is wrong on the page
+   *  ("Fix this"); absent where no session is open. */
+  fix?: FixTarget;
+} = {}) {
   const { frame, connected, steps } = useBrowserStream();
   const live: Live | null = frame?.state === "live" ? frame : null;
   const [address, setAddress] = useState("");
@@ -284,6 +291,8 @@ export function ScreenPane() {
       </div>
 
       {live?.dialog && <p className="text-xs text-text-tertiary">{live.dialog}</p>}
+
+      {live && fix && <FixThis url={live.url} fix={fix} />}
 
       {onGoogleSignIn && (
         <p className="text-sm text-status-warning" role="note">
@@ -498,5 +507,52 @@ export function BrowserEntryRow({
         trailing={<span className="ui-term-resume-go">{shown ? "Hide" : "Open"}</span>}
       />
     </List>
+  );
+}
+
+/**
+ * "What's wrong on this page?" → the session's agent fixes it (lib/browser-fix).
+ * One line under the page, so watching and asking for a fix are one place.
+ */
+function FixThis({ url, fix }: { url: string; fix: FixTarget }) {
+  const [what, setWhat] = useState("");
+  const [sent, setSent] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!what.trim()) return;
+    setFailed(false);
+    try {
+      await fix.send(fixRequest(url, what));
+      setSent(what.trim());
+      setWhat("");
+    } catch {
+      setFailed(true);
+    }
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-1.5" aria-label="Fix this page">
+      <div className="flex gap-2">
+        <input
+          type="text"
+          className="ui-input min-h-11 min-w-0 flex-1"
+          placeholder="What's wrong on this page?"
+          aria-label="What's wrong on this page?"
+          maxLength={FIX_WHAT_MAX}
+          value={what}
+          onChange={(e) => setWhat(e.target.value)}
+        />
+        <button type="submit" className="ui-btn-primary min-h-11 shrink-0" disabled={!what.trim()}>
+          Fix this
+        </button>
+      </div>
+      <p className="text-xs text-text-tertiary" role="status">
+        {failed
+          ? `It did not reach ${fix.session}. Try again.`
+          : sent
+            ? `Sent to ${fix.session}: it fixes it and tells you when this page has the change.`
+            : `${fix.session} gets the page and your words, and fixes it. Nothing goes live without your yes.`}
+      </p>
+    </form>
   );
 }
