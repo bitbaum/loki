@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePageKeys } from "./use-page-keys";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -126,13 +127,17 @@ export function ScreenPane() {
     setText("");
   }
 
+  const { ref: pageRef, onKeyDown, onPaste, onWheel } = usePageKeys(act, youDrive);
   const last = live?.last ?? null;
+  // Google refuses automated browsers by design; say so instead of letting
+  // its sign-in fail ("Couldn't sign you in", G, 8 Dec 2026). No evasion.
+  const onGoogleSignIn = Boolean(live && /^https:\/\/accounts\.google\.com\//.test(live.url));
   // Opened by the person and used only by them: their browser, no agent in it.
   const agentUsed = live?.agentUsed ?? false;
   const caption = youDrive
     ? agentUsed
       ? "You have control — the agent is paused"
-      : "Tap the page to click. Type below to fill a field."
+      : "Tap the page, then type: your keys go to the page."
     : last
       ? `${last.by === "bot" ? live?.bot : "You"}: ${last.caption}`
       : `${live?.bot ?? "The agent"} is driving`;
@@ -214,7 +219,15 @@ export function ScreenPane() {
 
       <div className="ui-screen-stage">
         {live ? (
-          <div className="ui-screen-live">
+          <div
+            className="ui-screen-live"
+            ref={pageRef}
+            tabIndex={youDrive ? 0 : -1}
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            onWheel={onWheel}
+            aria-label={youDrive ? "The page: your keys go to it" : undefined}
+          >
             <RobotBrowser
               // The whole page, always: every part of it can be seen and
               // tapped. While the bot presses, the view leans in on the press.
@@ -229,7 +242,10 @@ export function ScreenPane() {
                 ...(last?.target && last.by === "bot" ? { target: last.target } : {}),
               }}
               label={`${live.bot}'s browser on ${live.url}`}
-              onTap={(p) => void act({ do: "tap", ...p })}
+              onTap={(p) => {
+                pageRef.current?.focus({ preventScroll: true });
+                void act({ do: "tap", ...p });
+              }}
             />
             {(agentUsed || !youDrive) && (
               <button
@@ -269,6 +285,13 @@ export function ScreenPane() {
 
       {live?.dialog && <p className="text-xs text-text-tertiary">{live.dialog}</p>}
 
+      {onGoogleSignIn && (
+        <p className="text-sm text-status-warning" role="note">
+          Google does not let automated browsers sign in. Use an email and password here, or sign in
+          from the browser on your own computer.
+        </p>
+      )}
+
       {live?.picker && (
         <label className="flex flex-col gap-1 text-sm text-text-secondary">
           Choose an option
@@ -293,7 +316,7 @@ export function ScreenPane() {
               type="text"
               autoCapitalize="off"
               autoCorrect="off"
-              placeholder="Type into the page"
+              placeholder="Or type here (on a phone)"
               aria-label="Type into the page"
               value={text}
               onChange={(e) => setText(e.target.value)}
