@@ -38,11 +38,14 @@ import {
   type CataloguePackage,
 } from "@/lib/packages/catalogue-parse";
 import snapshotJson from "./snapshot.generated.json";
+import { SOURCE_MIRROR } from "@/lib/register/repo-records";
 
 /** The repo that produces the facts. Its owner is the org the brief applies to. */
 export const FLEET_REPO = { owner: "bitbaum", repo: "fleet", branch: "main" } as const;
 
-const RAW_BASE = `https://raw.githubusercontent.com/${FLEET_REPO.owner}/${FLEET_REPO.repo}/${FLEET_REPO.branch}`;
+// The Gitea mirror: GitHub answers 404 to unauthenticated reads of this org
+// (see SOURCE_MIRROR in register/repo-records.ts).
+const RAW_BASE = `${SOURCE_MIRROR}/${FLEET_REPO.owner}/${FLEET_REPO.repo}/raw/branch/${FLEET_REPO.branch}`;
 export const FLEET_SOURCES = {
   packages: `${RAW_BASE}/registers/packages.json`,
   stack: `${RAW_BASE}/STACK.md`,
