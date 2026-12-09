@@ -79,6 +79,10 @@ export type SwitchAgentPayload = {
   toAgent: string;
   fromAgent?: string;
   model?: string;
+  /** Why ownership is transferring (manual, capacity_limit, context_exhausted, runner_unavailable). */
+  reason?: string;
+  /** Structured continuation brief previewed before dispatch for the incoming runner. */
+  handoffBrief?: string;
 };
 
 export type AutoContinuePayload = {

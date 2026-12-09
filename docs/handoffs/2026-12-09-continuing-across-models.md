@@ -21,10 +21,10 @@ The Control project card and profile already read the last saved project session
 | CT03 | Preview the handoff before dispatch. Include authoritative source links, changes, risks, checks and exact remaining acceptance. Keep unverified agent claims labelled. | A different model can identify and perform the next task without the predecessor’s raw transcript. |
 | CT04 | Change agent or model on the same project and checklist item. Save a checkpoint before releasing ownership. Handle a manual handoff, context exhaustion, usage limit and unavailable runner distinctly. | An interrupted run transfers exactly one active claim. No duplicate execution occurs when a previous runner comes back. |
 | CT05 | Make continuation recoverable if the old run cannot write a final summary. Reconstruct a limited checkpoint from the saved project context, branch, commits and observed evidence, showing what is unknown. | A killed run recommences without rewriting dirty work or treating a missing summary as success. |
-| CT06 | Record immutable handoff events with outgoing and incoming run, agent and model labels, timestamps, transferred item and evidence references. Reuse existing event and delivery data. | The activity history answers who did what, what was claimed, what was verified and which revision deployed. |
+| CT06 | Record immutable handoff events with outgoing and incoming run, agent and model labels, machine/builder channel (`cloud` vs `local`), timestamps, transferred item and evidence references. Reuse existing event and delivery data. | The activity history answers who did what, on which machine, what was claimed, what was verified and which revision deployed. |
 | CT07 | Preserve security and permission boundaries on transfer. Include selected project context by default; expose an explicit preview for larger author-approved attachments. | Another model does not receive credentials, raw transcripts or private user data simply because the previous run could read them. |
-| CT08 | Count token/provider budgets and resource limits per run where the adapter reports them. Surface a reason when a switch is proposed and preserve manual choice. | Budget exhaustion prompts a useful recovery path without a secret automatic restart, surprise charges or pretending a model has simply disappeared. |
-| CT09 | Treat receipts, PR state, deploy state and live checks as distinct events. Queue checks through the existing forge lane and prevent duplicate verification of the same candidate. | The next agent can tell a queued check from a passed check, and the UI links to the actual receipt or run. |
+| CT08 | Track token/provider budgets, 5-hour rate-limit windows and cooldown recovery timers per runner where the adapter reports them. Surface the reason and estimated recovery time when a switch is proposed, and preserve manual choice alongside autopilot failover. | Budget or rate-limit exhaustion prompts a useful recovery path with clear recovery countdowns, skips cooling-down runners during fallback, and avoids surprise charges or silent failures. |
+| CT09 | Treat receipts, PR state, deploy state and live checks as distinct events, attributed to the machine that ran them. Queue checks through the existing forge lane and prevent duplicate verification of the same candidate. | The next agent can tell a queued check from a passed check, see which machine ran the build/commit/push, and follow links to the actual receipt or run. |
 | CT10 | Verify UI and workflow using the Heidi PRD as an acceptance example. | One agent completes a small Heidi item, a different model takes the next item, and the owner can follow both in Loki without reconstructing the history manually. |
 
 ## Engine and machine controls
@@ -41,13 +41,14 @@ For a phone-width view, keep the active task, current engine and current machine
 
 ## Order and delivery
 
-1. Make the existing handoff portable and test exactly what is exported.
-2. Bind canonical checklist references and known implementation evidence to a shared project projection.
-3. Wire preview and transactional ownership to the existing dispatch/switch path. Add retry and idempotency tests before automatic recovery.
-4. Add the history view and run the two-model Heidi journey. Check mobile and desktop, empty and failed states, and exact commit/PR/deploy provenance.
-5. Review a public OrangeCat article after actual behaviour can be described. Keep the private Heidi transcript separate.
+1. Make the existing handoff portable and test exactly what is exported. *(Shipped: `SessionHandoff.tsx` + `scripts/test/session-handoff-export.ts`.)*
+2. Add cooldown / recovery-window detection (`src/lib/agent-cooldown.ts`), structured handoff packets with switch reason & machine provenance (`src/lib/session-handoff.ts`), and integrated preview + switch-with-handoff (`POST /api/control/switch-agent`, `SessionHandoff.tsx`, `CapacityIssueBanner.tsx`). *(Shipped in this branch.)*
+3. Add canonical PRD checklist parsing and per-runner / per-machine attribution view (`src/lib/prd-checklist.ts`, `src/components/control/PrdProgressPanel.tsx`). *(Shipped in this branch; wire to live repo PRD files per project next.)*
+4. Wire transactional ownership claims and immutable `handoff` events into the orchestration runner/dispatcher, plus retry and idempotency tests before automatic recovery handback.
+5. Run the two-model Heidi journey on mobile (390px) and desktop, checking empty/failed states and exact commit/PR/deploy provenance.
+6. Publish the public OrangeCat article describing verified behaviour while keeping private transcripts separate.
 
-No change to a project’s preferred model or active runner is made by copying a handoff. The continuation brief is a user-controlled transfer mechanism while the integrated flow is being built.
+Copying a handoff does not by itself change a project’s preferred model or active runner. Clicking **Switch & hand off** previews the brief, records the switch reason, and hands off to the selected ready runner.
 
 ## Implementation checkpoint
 
@@ -55,9 +56,9 @@ Observed on 2026-12-09 from Git and source in the two Loki worktrees. These item
 
 | Items | Agent and evidence | Next acceptance |
 |---|---|---|
-| CT03, CT05 | Codex committed the portable handoff export in `b8cab0510`. Antigravity Neon added a preview in the working tree on `feat/model-handoff-failover-prd`. | Confirm the incoming runner receives exactly the approved context after a restart. |
+| CT03, CT05 | Codex committed the portable handoff export in `b8cab0510`. Antigravity Neon added a preview on `feat/model-handoff-failover-prd`. | Confirm the incoming runner receives exactly the approved context after a restart. |
 | CT01, CT02, CT06, CT09 | Neon added a Markdown parser and preview component. The branch has no observed project binding or immutable handoff-event consumer. | Bind the canonical repo file to the project and show item, agent, machine and evidence from actual delivery events. |
 | CT04, CT08 | Neon's API change accepts a brief and places it on the pending command. The inspected references stop at dispatch. | Deliver the brief to the incoming runner and verify one ownership transfer on retries. Distinguish context exhaustion, temporary cooldown, weekly usage limits and sign-in failures. Use the provider reset window when available. |
 | CT11–CT13 | Codex specified Engine and Machine controls in `564284667`. Neon's worktree is based on the earlier export commit and has no integrated controls. | Carry these requirements forward with Neon's changes. Demonstrate the same-machine switch before attempting a verified cross-machine move. |
 
-The recovery worktree is `/home/g/dev/loki-wt/model-handoff-failover-prd`. Git showed Neon’s implementation as uncommitted when the quota interruption was reported. Preserve those files and review them against the incoming runner, event and project consumers before declaring the flow usable. The first acceptance run should use [Heidi's canonical delivery plan](https://github.com/bitbaum/heidi/blob/27f677c2d6083aea70a7b726e43367382233fb6a/docs/product/heidi-product-requirements.md) and its linked implementation checkpoint.
+The recovery worktree was `/home/g/dev/loki-wt/model-handoff-failover-prd`. Those files are now on `feat/continuation-v1` together with Codex's CT01–CT13 table. Review them against the incoming runner, event and project consumers before declaring the flow usable. The first acceptance run should use [Heidi's canonical delivery plan](https://github.com/bitbaum/heidi/blob/27f677c2d6083aea70a7b726e43367382233fb6a/docs/product/heidi-product-requirements.md) and its linked implementation checkpoint.

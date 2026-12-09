@@ -28,6 +28,9 @@ import { useProjectLifecycleSync } from "@/hooks/use-project-lifecycle-sync";
 import { useProjectCardActions } from "@/hooks/use-project-card-actions";
 import type { AutoInjectMode } from "@/config/beacon";
 import { CapacityIssueBanner } from "./CapacityIssueBanner";
+import { parseAgentCooldown, type RunnerCooldownState } from "@/lib/agent-cooldown";
+import { envelopeFromProject, formatContinuationBrief, type SwitchReason } from "@/lib/session-handoff";
+import { buildSessionHandoffFromProjectSession } from "./SessionHandoff";
 import {
   detectCapacityIssueFromProject,
   resolveNextFallbackAgent,
@@ -126,7 +129,10 @@ export function ProjectCard({
     if (capacityIssue) setCapacityDismissed(false);
   }
 
-  const performAgentSwitch = async (agentId: string) => {
+  const performAgentSwitch = async (
+    agentId: string,
+    opts?: { reason?: SwitchReason; handoffBrief?: string },
+  ) => {
     const currentAgent = resolveOutgoingAgent(project, localAgent);
     setLocalAgent(agentId);
     if (project.id) {
@@ -143,6 +149,8 @@ export function ProjectCard({
         dir: project.dir,
         toAgent: agentId,
         fromAgent: currentAgent ?? undefined,
+        ...(opts?.reason ? { reason: opts.reason } : {}),
+        ...(opts?.handoffBrief ? { handoffBrief: opts.handoffBrief } : {}),
       });
     } catch {
       /* best effort */
@@ -150,6 +158,9 @@ export function ProjectCard({
       setSwitchingAgent(false);
     }
   };
+
+  const handleHandoffToAgent = (agentId: string, brief: string, reason: SwitchReason) =>
+    performAgentSwitch(agentId, { reason, handoffBrief: brief });
 
   const handleSwitchAgent = async (agentId: string | null) => {
     if (!agentId) {
@@ -381,25 +392,20 @@ export function ProjectCard({
                 : "border-border-subtle bg-surface-base",
       )}
     >
-      {capacityIssue &&
-        suggestedFallback &&
-        (autoRerouteHandling ? (
-          <CapacityIssueBanner
-            currentAgentId={outgoingAgent ?? project.agentPref ?? "claude"}
-            nextAgentId={suggestedFallback}
-            auto
-            onSwitch={() => {}}
-          />
-        ) : !capacityDismissed && shouldShowManualCapacityBanner(autopilotOn, autoRerouteReason) ? (
-          <CapacityIssueBanner
-            currentAgentId={outgoingAgent ?? project.agentPref ?? "claude"}
-            nextAgentId={suggestedFallback}
-            switching={switchingAgent}
-            exhausted={autopilotOn && autoRerouteReason === "all-tried"}
-            onSwitch={() => performAgentSwitch(suggestedFallback)}
-            onDismiss={() => setCapacityDismissed(true)}
-          />
-        ) : null)}
+      {capacityIssue && suggestedFallback && (
+        <ProjectCapacityBanner
+          project={project}
+          activeId={outgoingAgent ?? project.agentPref ?? "claude"}
+          suggestedFallback={suggestedFallback}
+          autoRerouteHandling={autoRerouteHandling}
+          autoRerouteReason={autoRerouteReason}
+          autopilotOn={autopilotOn}
+          capacityDismissed={capacityDismissed}
+          switchingAgent={switchingAgent}
+          onSwitch={performAgentSwitch}
+          onDismiss={() => setCapacityDismissed(true)}
+        />
+      )}
 
       {/* Honest dispatch status — the REAL lifecycle of the last queued
           dispatch (queued → picked up → ran / failed / unconfirmed), polled
@@ -634,17 +640,13 @@ export function ProjectCard({
             inactiveLabel={undefined}
             countdownSeconds={countdownSeconds}
           />
-          {(display.isReady || display.isOrchestrationReady) && (
-            <SessionSummary project={project} isClosed={display.isClosed} />
-          )}
-          {display.tone === "idle" && project.session && !display.tabOpen && (
-            <div className="border-t border-border-subtle">
-              <p className="px-4 pt-4 text-xs font-medium text-text-muted sm:px-5 md:px-6">
-                Saved context from the last agent run
-              </p>
-              <SessionSummary project={project} isClosed={false} />
-            </div>
-          )}
+          <ProjectSessionBlock
+            project={project}
+            display={display}
+            availableAgents={availableAgents}
+            activeAgentId={outgoingAgent ?? localAgent ?? project.agentPref}
+            onHandoffToAgent={handleHandoffToAgent}
+          />
           {showPreviousRunPanel && latestOrchRun && (
             <LatestOrchestrationPanel run={latestOrchRun} nowMs={nowS * 1000} />
           )}
@@ -658,5 +660,127 @@ export function ProjectCard({
         </>
       )}
     </div>
+  );
+}
+
+function ProjectCapacityBanner({
+  project,
+  activeId,
+  suggestedFallback,
+  autoRerouteHandling,
+  autoRerouteReason,
+  autopilotOn,
+  capacityDismissed,
+  switchingAgent,
+  onSwitch,
+  onDismiss,
+}: {
+  project: ProjectState;
+  activeId: string;
+  suggestedFallback: string;
+  autoRerouteHandling: boolean;
+  autoRerouteReason: Parameters<typeof shouldShowManualCapacityBanner>[1];
+  autopilotOn: boolean;
+  capacityDismissed: boolean;
+  switchingAgent: boolean;
+  onSwitch: (
+    agentId: string,
+    opts?: { reason?: SwitchReason; handoffBrief?: string },
+  ) => Promise<void> | void;
+  onDismiss: () => void;
+}) {
+  const signalText = [
+    project.session?.status,
+    project.session?.health,
+    project.session?.next,
+    project.session?.done,
+    project.currentPrompt?.label,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const cooldown: RunnerCooldownState | null = parseAgentCooldown(activeId, signalText);
+  const handoffData = buildSessionHandoffFromProjectSession(project.session);
+
+  if (autoRerouteHandling) {
+    return (
+      <CapacityIssueBanner
+        currentAgentId={activeId}
+        nextAgentId={suggestedFallback}
+        cooldown={cooldown}
+        carriesHandoff={Boolean(handoffData)}
+        auto
+        onSwitch={() => {}}
+      />
+    );
+  }
+  if (capacityDismissed || !shouldShowManualCapacityBanner(autopilotOn, autoRerouteReason)) {
+    return null;
+  }
+
+  return (
+    <CapacityIssueBanner
+      currentAgentId={activeId}
+      nextAgentId={suggestedFallback}
+      cooldown={cooldown}
+      carriesHandoff={Boolean(handoffData)}
+      switching={switchingAgent}
+      exhausted={autopilotOn && autoRerouteReason === "all-tried"}
+      onSwitch={() => {
+        const brief = handoffData
+          ? formatContinuationBrief(
+              handoffData,
+              envelopeFromProject(project, {
+                fromAgent: activeId,
+                toAgent: suggestedFallback,
+                reason: "capacity_limit",
+              }),
+            )
+          : undefined;
+        void onSwitch(suggestedFallback, { reason: "capacity_limit", handoffBrief: brief });
+      }}
+      onDismiss={onDismiss}
+    />
+  );
+}
+
+function ProjectSessionBlock({
+  project,
+  display,
+  availableAgents,
+  activeAgentId,
+  onHandoffToAgent,
+}: {
+  project: ProjectState;
+  display: { isReady: boolean; isOrchestrationReady: boolean; isClosed: boolean; tone: string; tabOpen: boolean };
+  availableAgents?: AgentEntry[];
+  activeAgentId?: string | null;
+  onHandoffToAgent: (agentId: string, brief: string, reason: SwitchReason) => Promise<void> | void;
+}) {
+  return (
+    <>
+      {(display.isReady || display.isOrchestrationReady) && (
+        <SessionSummary
+          project={project}
+          isClosed={display.isClosed}
+          availableAgents={availableAgents}
+          activeAgentId={activeAgentId}
+          onHandoffToAgent={onHandoffToAgent}
+        />
+      )}
+      {display.tone === "idle" && project.session && !display.tabOpen && (
+        <div className="border-t border-border-subtle">
+          <p className="px-4 pt-4 text-xs font-medium text-text-muted sm:px-5 md:px-6">
+            Saved context from the last agent run
+          </p>
+          <SessionSummary
+            project={project}
+            isClosed={false}
+            availableAgents={availableAgents}
+            activeAgentId={activeAgentId}
+            onHandoffToAgent={onHandoffToAgent}
+          />
+        </div>
+      )}
+    </>
   );
 }
