@@ -48,3 +48,16 @@ For a phone-width view, keep the active task, current engine and current machine
 5. Review a public OrangeCat article after actual behaviour can be described. Keep the private Heidi transcript separate.
 
 No change to a project’s preferred model or active runner is made by copying a handoff. The continuation brief is a user-controlled transfer mechanism while the integrated flow is being built.
+
+## Implementation checkpoint
+
+Observed on 2026-12-09 from Git and source in the two Loki worktrees. These items are in development.
+
+| Items | Agent and evidence | Next acceptance |
+|---|---|---|
+| CT03, CT05 | Codex committed the portable handoff export in `b8cab0510`. Antigravity Neon added a preview in the working tree on `feat/model-handoff-failover-prd`. | Confirm the incoming runner receives exactly the approved context after a restart. |
+| CT01, CT02, CT06, CT09 | Neon added a Markdown parser and preview component. The branch has no observed project binding or immutable handoff-event consumer. | Bind the canonical repo file to the project and show item, agent, machine and evidence from actual delivery events. |
+| CT04, CT08 | Neon's API change accepts a brief and places it on the pending command. The inspected references stop at dispatch. | Deliver the brief to the incoming runner and verify one ownership transfer on retries. Distinguish context exhaustion, temporary cooldown, weekly usage limits and sign-in failures. Use the provider reset window when available. |
+| CT11–CT13 | Codex specified Engine and Machine controls in `564284667`. Neon's worktree is based on the earlier export commit and has no integrated controls. | Carry these requirements forward with Neon's changes. Demonstrate the same-machine switch before attempting a verified cross-machine move. |
+
+The recovery worktree is `/home/g/dev/loki-wt/model-handoff-failover-prd`. Git showed Neon’s implementation as uncommitted when the quota interruption was reported. Preserve those files and review them against the incoming runner, event and project consumers before declaring the flow usable. The first acceptance run should use [Heidi's canonical delivery plan](https://github.com/bitbaum/heidi/blob/27f677c2d6083aea70a7b726e43367382233fb6a/docs/product/heidi-product-requirements.md) and its linked implementation checkpoint.
