@@ -50,10 +50,7 @@ import {
   providerLabel,
   type QuotaAlternativeId,
 } from "@/config/quota-alternatives";
-import {
-  AGENT_FALLBACK_ORDER,
-  looksLikeAgentNoAnswer,
-} from "@/lib/agent-resolution";
+import { AGENT_FALLBACK_ORDER, looksLikeAgentNoAnswer } from "@/lib/agent-resolution";
 import {
   formatRecoveryCountdown,
   isCoolingDown,

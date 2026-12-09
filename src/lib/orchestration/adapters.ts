@@ -38,7 +38,8 @@ export const ADAPTER_DEFINITIONS: Record<AdapterId, AdapterDefinition> = {
       sessionHandoff: true,
       tabInjected: true,
     }),
-    notes: "Codex waits, closes and resumes on the same path as Claude. The resume command is `codex resume`.",
+    notes:
+      "Codex waits, closes and resumes on the same path as Claude. The resume command is `codex resume`.",
   },
   openclaw: {
     id: "openclaw",

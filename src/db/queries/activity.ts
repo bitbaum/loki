@@ -143,7 +143,9 @@ function runPlace(payload: RunRow["payload"]): string | null {
       : payload.oneOffChannel === "cloud"
         ? "Loki Cloud"
         : null;
-  const from = payload.reroutedFrom?.trim() ? `switched from ${getAdapterLabel(payload.reroutedFrom)}` : null;
+  const from = payload.reroutedFrom?.trim()
+    ? `switched from ${getAdapterLabel(payload.reroutedFrom)}`
+    : null;
   const bits = [where, from].filter(Boolean);
   return bits.length ? bits.join(", ") : null;
 }
@@ -167,9 +169,17 @@ function runToEvent(r: RunRow): ProjectActivityEvent {
     title: failed
       ? "Task failed"
       : `Task complete${r.outcome && r.outcome !== "success" ? ` (${r.outcome})` : ""}${shipped}`,
-    detail: [r.payload?.error ? oneLine(r.payload.error) : r.summary?.done ? oneLine(r.summary.done) : null, runPlace(r.payload)]
-      .filter(Boolean)
-      .join(" · ") || null,
+    detail:
+      [
+        r.payload?.error
+          ? oneLine(r.payload.error)
+          : r.summary?.done
+            ? oneLine(r.summary.done)
+            : null,
+        runPlace(r.payload),
+      ]
+        .filter(Boolean)
+        .join(" · ") || null,
     status: runStatus(r),
   };
 }

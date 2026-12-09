@@ -5,7 +5,12 @@ import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { getHetznerKey } from "@/db/queries/hetzner-keys";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
-import { buildPanel, providerAuth, type PanelRowView, type ProviderAuthState } from "@/lib/agents/provider-auth";
+import {
+  buildPanel,
+  providerAuth,
+  type PanelRowView,
+  type ProviderAuthState,
+} from "@/lib/agents/provider-auth";
 import {
   formatRecoveryCountdown,
   isCoolingDown,
@@ -79,7 +84,8 @@ export type MachinesResponse = {
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
 function authStatus(s: ProviderAuthState): { status: string; works: boolean } {
-  if (s.state === "expires") return { status: `Ready until ${DAY.format(new Date(s.expiresAt))}`, works: true };
+  if (s.state === "expires")
+    return { status: `Ready until ${DAY.format(new Date(s.expiresAt))}`, works: true };
   if (s.state === "signed_in") return { status: "Ready", works: true };
   if (s.state === "signed_out") return { status: "Signed out", works: false };
   if (s.state === "not_installed") return { status: "Not installed", works: false };
@@ -110,15 +116,19 @@ function toolRow(
   const kind = probeFailed && !busy ? limitKind(detail) : null;
   const observedAt = entry?.probe?.at ? Date.parse(entry.probe.at) : now;
   const cooldown =
-    kind === "usage" ? parseAgentCooldown(row.id, detail, Number.isFinite(observedAt) ? observedAt : now) : null;
+    kind === "usage"
+      ? parseAgentCooldown(row.id, detail, Number.isFinite(observedAt) ? observedAt : now)
+      : null;
   const outOfLimit = Boolean(cooldown && isCoolingDown(cooldown, now));
   const signInAgain = probeFailed && !busy && /sign in|log in|login|unauthor/i.test(detail);
 
   let status = base.status;
   let tone: MachineTool["tone"] = row.warn ? "warning" : base.works ? "positive" : "neutral";
-  let note: string | null = row.warn ? (row.note ?? null) : auth.state === "signed_out" && !row.canSignIn
-    ? "sign in from its terminal"
-    : null;
+  let note: string | null = row.warn
+    ? (row.note ?? null)
+    : auth.state === "signed_out" && !row.canSignIn
+      ? "sign in from its terminal"
+      : null;
 
   if (outOfLimit && cooldown) {
     status = "Out of limit";
@@ -208,7 +218,9 @@ export async function GET() {
     const list = await hetznerServersFor(userId, secret);
     const hostnames = new Set(
       snapshots
-        .map((s) => sanitizeMachineInfo((s as { machine?: unknown }).machine)?.hostname.toLowerCase())
+        .map((s) =>
+          sanitizeMachineInfo((s as { machine?: unknown }).machine)?.hostname.toLowerCase(),
+        )
         .filter(Boolean),
     );
     servers = list.ok

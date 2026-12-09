@@ -29,7 +29,11 @@ import { useProjectCardActions } from "@/hooks/use-project-card-actions";
 import type { AutoInjectMode } from "@/config/beacon";
 import { CapacityIssueBanner } from "./CapacityIssueBanner";
 import { parseAgentCooldown, type RunnerCooldownState } from "@/lib/agent-cooldown";
-import { envelopeFromProject, formatContinuationBrief, type SwitchReason } from "@/lib/session-handoff";
+import {
+  envelopeFromProject,
+  formatContinuationBrief,
+  type SwitchReason,
+} from "@/lib/session-handoff";
 import { buildSessionHandoffFromProjectSession } from "./SessionHandoff";
 import {
   detectCapacityIssueFromProject,
@@ -751,7 +755,13 @@ function ProjectSessionBlock({
   onHandoffToAgent,
 }: {
   project: ProjectState;
-  display: { isReady: boolean; isOrchestrationReady: boolean; isClosed: boolean; tone: string; tabOpen: boolean };
+  display: {
+    isReady: boolean;
+    isOrchestrationReady: boolean;
+    isClosed: boolean;
+    tone: string;
+    tabOpen: boolean;
+  };
   availableAgents?: AgentEntry[];
   activeAgentId?: string | null;
   onHandoffToAgent: (agentId: string, brief: string, reason: SwitchReason) => Promise<void> | void;

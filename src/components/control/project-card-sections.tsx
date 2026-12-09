@@ -306,7 +306,9 @@ export function SessionSummary({
   isClosed: boolean;
   availableAgents?: AgentEntry[];
   activeAgentId?: string | null;
-  cooldowns?: Readonly<Record<string, import("@/lib/agent-cooldown").RunnerCooldownState | undefined>>;
+  cooldowns?: Readonly<
+    Record<string, import("@/lib/agent-cooldown").RunnerCooldownState | undefined>
+  >;
   onHandoffToAgent?: (
     agentId: string,
     brief: string,

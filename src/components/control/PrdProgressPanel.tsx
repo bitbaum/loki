@@ -144,9 +144,7 @@ function PrdRow({ item }: { item: PrdChecklistItem }) {
                 {item.machine === "cloud" ? "Cloud" : "Local"}
               </span>
             )}
-            {item.evidence && (
-              <span className="font-mono text-text-tertiary">{item.evidence}</span>
-            )}
+            {item.evidence && <span className="font-mono text-text-tertiary">{item.evidence}</span>}
           </div>
         )}
       </div>

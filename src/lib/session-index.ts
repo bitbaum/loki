@@ -114,11 +114,7 @@ function shownModel(provider: string | null, model: string | null | undefined): 
 }
 
 /** "Out of limit · Recovers in 4h" while a usage wall is still ahead. */
-function usageNote(
-  error: string | null | undefined,
-  atMs: number,
-  now: number,
-): string | null {
+function usageNote(error: string | null | undefined, atMs: number, now: number): string | null {
   if (!error || limitKind(error) !== "usage") return null;
   const parsed = parseAgentCooldown("session", error, atMs);
   if (!parsed || !isCoolingDown(parsed, now)) return null;

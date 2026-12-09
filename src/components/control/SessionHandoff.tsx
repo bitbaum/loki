@@ -146,11 +146,7 @@ export function SessionHandoff({
   availableAgents?: AgentEntry[];
   activeAgentId?: string | null;
   cooldowns?: Readonly<Record<string, RunnerCooldownState | undefined>>;
-  onHandoffToAgent?: (
-    agentId: string,
-    brief: string,
-    reason: SwitchReason,
-  ) => Promise<void> | void;
+  onHandoffToAgent?: (agentId: string, brief: string, reason: SwitchReason) => Promise<void> | void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [handoffOpen, setHandoffOpen] = useState(false);

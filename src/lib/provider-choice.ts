@@ -111,7 +111,10 @@ export async function providerChoiceFor(
           defaultAdapter: DEFAULT_ADAPTER_ID,
         })
       : null);
-  const spent = spentProviders([...runs, ...probeEvidence(channel ? (snapshot ? [snapshot] : []) : allSnapshots)]);
+  const spent = spentProviders([
+    ...runs,
+    ...probeEvidence(channel ? (snapshot ? [snapshot] : []) : allSnapshots),
+  ]);
   // null, not [] — absent is not empty. No row for this channel means no
   // builder there has ever reported, which is UNKNOWN; rendering it as "none
   // installed" would disable every alternative on the strength of silence.

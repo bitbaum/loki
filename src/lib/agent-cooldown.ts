@@ -35,7 +35,20 @@ const RELATIVE_M_RE =
 const FIVE_HOUR_RE = /5[\s-]*h(?:our|r)?\s*(?:limit|window|quota|cap)/i;
 
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"] as const;
+const MONTHS = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+] as const;
 
 /** A busy spawn (ETXTBSY / EBUSY) is not a missing CLI and not a failed probe. */
 export function isSpawnBusyDetail(text: string | null | undefined): boolean {
@@ -51,7 +64,10 @@ export function limitKind(text: string | null | undefined): LimitKind | null {
   const trimmed = text?.trim() ?? "";
   if (!trimmed || isSpawnBusyDetail(trimmed)) return null;
   if (RUNNER_RE.test(trimmed) && !USAGE_RE.test(trimmed)) return "runner";
-  if (USAGE_RE.test(trimmed) || (looksLikeAgentCapacityIssue(trimmed) && !CONTEXT_RE.test(trimmed))) {
+  if (
+    USAGE_RE.test(trimmed) ||
+    (looksLikeAgentCapacityIssue(trimmed) && !CONTEXT_RE.test(trimmed))
+  ) {
     return "usage";
   }
   if (CONTEXT_RE.test(trimmed)) return "context";
@@ -227,4 +243,3 @@ export function formatRecoveryCountdown(
   if (hours > 0) return `Recovers in ${prefix}${hours}h`;
   return `Recovers in ${prefix}${mins}m`;
 }
-

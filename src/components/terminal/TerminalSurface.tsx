@@ -304,19 +304,7 @@ function Toolbar({
   );
 }
 
-export function TerminalSurface({
-  local,
-  immersive = false,
-  onToggleImmersive,
-  initialSource,
-  initialTab,
-  initialRunId = null,
-  initialExplain = false,
-  initialPrompt = null,
-  rail,
-  quiet = false,
-  toolbarExtra,
-}: {
+type TerminalSurfaceProps = {
   local: boolean;
   immersive?: boolean;
   /** Phone full-screen toggle — rendered inside the mobile control bar. */
@@ -346,7 +334,21 @@ export function TerminalSurface({
   quiet?: boolean;
   /** Page-level chips for the toolbar (who is signed in). */
   toolbarExtra?: React.ReactNode;
-}) {
+};
+
+export function TerminalSurface({
+  local,
+  immersive = false,
+  onToggleImmersive,
+  initialSource,
+  initialTab,
+  initialRunId = null,
+  initialExplain = false,
+  initialPrompt = null,
+  rail,
+  quiet = false,
+  toolbarExtra,
+}: TerminalSurfaceProps) {
   const termSource = useTerminalSource({ local, initialSource, initialTab });
   const {
     sources,
@@ -770,7 +772,8 @@ export function TerminalSurface({
           onExplain={projectKey ? explainer.ask : undefined}
           draft={sessionDraft}
           project={projectKey}
-          agentId={activeAgentId ?? "claude"} agentLabel={headerAgent ?? "Claude"}
+          agentId={activeAgentId ?? "claude"}
+          agentLabel={headerAgent ?? "Claude"}
           onUnavailable={() =>
             setNoTranscript((prev) => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)))
           }

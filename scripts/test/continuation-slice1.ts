@@ -49,7 +49,13 @@ const weekly = spentProviders(
 assert.match(weekly.codex ?? "", /hit a limit/);
 
 const context = spentProviders(
-  [{ adapter: "claude", error: "maximum context length exceeded", startedAt: new Date(NOW - 60_000) }],
+  [
+    {
+      adapter: "claude",
+      error: "maximum context length exceeded",
+      startedAt: new Date(NOW - 60_000),
+    },
+  ],
   NOW,
 );
 assert.equal(context.claude, undefined);
@@ -80,7 +86,10 @@ const chosen = chooseSessionModel({
 assert.equal(chosen.model, undefined);
 assert.equal(chosen.source, "cli-default");
 
-assert.equal(incomingEnginePrompt("  Keep the branch.  "), "Keep the branch.\n\nContinue the active item.");
+assert.equal(
+  incomingEnginePrompt("  Keep the branch.  "),
+  "Keep the branch.\n\nContinue the active item.",
+);
 assert.equal(incomingEnginePrompt("  "), "Continue the active item.");
 
 const held = planLimitSwitch({
