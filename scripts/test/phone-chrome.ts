@@ -29,13 +29,19 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 {
   // The empty terminal names a way forward and offers it as a button.
   const surface = read("src/components/terminal/TerminalSurface.tsx");
+  const empty = read("src/components/terminal/TerminalEmpty.tsx");
   const actions = read("src/components/terminal/TerminalOfflineActions.tsx");
-  ok(surface.includes("<TerminalOfflineActions"), "offline/gated empty state offers actions");
+  ok(empty.includes("<TerminalOfflineActions"), "offline/gated empty state offers actions");
+  ok(surface.includes("<TerminalEmpty"), "the terminal surface shows that empty state");
   // The switch moved into the actions component (2026-10-12), which also
   // decides whether a download is honest for this account — it is, only
   // while the cloud builder is private; an account with the cloud is offered
-  // the cloud first.
-  ok(surface.includes("onSwitch={setSource}"), "offline/gated empty state can switch builders");
+  // the cloud first. The empty state passes the surface's source setter through.
+  ok(
+    empty.includes("onSwitch={scope.onSourceChange}") &&
+      surface.includes("onSourceChange: setSource"),
+    "offline/gated empty state can switch builders",
+  );
   ok(
     actions.includes('onSwitch("machine")') && actions.includes('onSwitch("cloud")'),
     "…in both directions: to this computer, and to the cloud builder",

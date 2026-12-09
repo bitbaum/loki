@@ -33,12 +33,13 @@ const presence = read("src/app/api/builder/presence/route.ts");
 assert.match(presence, /cloudScope: user \? cloudBuilderScope\(user\) : null/);
 
 const surface = read("src/components/terminal/TerminalSurface.tsx");
+const empty = read("src/components/terminal/TerminalEmpty.tsx");
 assert.match(
-  surface,
+  empty,
   /presence\.cloudScope === "private"\)\s*return EXECUTOR_COPY\.terminal\.cloudPrivateOfflineHint/,
   "the empty terminal names this account's own builder",
 );
-assert.match(surface, /cloudScope === "none"\) return EXECUTOR_COPY\.terminal\.cloudNotYoursHint/);
+assert.match(empty, /cloudScope === "none"\) return EXECUTOR_COPY\.terminal\.cloudNotYoursHint/);
 assert.match(surface, /label: EXECUTOR_COPY\.builder\.ownCloudOffline/, "the chip too");
 
 // Not allowed on the cloud is gated, never "offline", even before open-tabs answers.

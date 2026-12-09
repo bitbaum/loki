@@ -305,7 +305,7 @@ check("the page opens on it, raw, with one line of chrome", () => {
   assert.match(surface, /const selected = userSelection \?\? resolvedInitialTab \?\? homeTab;/);
   assert.match(
     src("src/components/terminal/use-home-terminal.ts"),
-    /const homeTab = wanted && homeOpen \? HOME_TAB : null;/,
+    /const homeTab = wantedNow && homeOpen \? HOME_TAB : null;/,
   );
   // Raw: keys straight to the screen, no prompt box, no conversation, no panel.
   assert.match(surface, /const rawTab = isShell \|\| isHome;/);
@@ -317,7 +317,7 @@ check("the page opens on it, raw, with one line of chrome", () => {
   // (And with no sessions there is no strip at all: the empty state is the way in.)
   assert.match(
     surface,
-    /\{!quiet &&\s*!isHome &&\s*!homePending &&\s*\(stripTabs\.length > 0 \|\| ta\.launchOpen\) && \(\s*<TerminalAgentTabs/,
+    /\{!wide && !quiet &&\s*!isHome &&\s*!homePending &&\s*\(stripTabs\.length > 0 \|\| ta\.launchOpen\) && \(\s*<TerminalAgentTabs/,
   );
   assert.match(surface, /\{isHome && <HomeTerminalBar home=\{home\} \/>\}/);
   // It is not behind the shell's PIN.

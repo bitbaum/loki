@@ -156,6 +156,9 @@ export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialRea
   ["/api/telegram", "outbound"],
   ["/api/terminal", "terminal"],
   ["/api/command", "terminal"],
+  // The person's computers and their Hetzner servers. The list calls Hetzner
+  // with their key and reads the builder, so a shared demo never gets it.
+  ["/api/machines", "infrastructure"],
 
   // — spends API credit ——————————————————————————————————————————————
   ["/api/loki", "spend"],

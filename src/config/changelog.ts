@@ -29,6 +29,17 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.77",
+    tag: "fleet-runner-v0.8.77",
+    date: "2026-12-10T12:00:00Z",
+    highlights: [
+      "A usage limit on this computer is recorded, and a session can continue on the next engine when that switch is on.",
+      "A session starts on a model that belongs to the engine it is using.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.74",
     tag: "fleet-runner-v0.8.74",
     date: "2026-12-06T10:04:11Z",

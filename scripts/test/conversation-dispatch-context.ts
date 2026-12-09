@@ -3,6 +3,7 @@ import fs from "node:fs";
 import ts from "typescript";
 import { conversationDispatchPrompt } from "../../src/lib/loki/dispatch-context";
 import { stageForAgent } from "../../src/lib/composer-attachments";
+import { modelForAdapter } from "../../src/lib/session-model";
 async function main() {
   const history = [
     { role: "user", content: "Review the current homepage" },
@@ -61,6 +62,7 @@ async function main() {
   const bindings = {
     conversationDispatchPrompt,
     stageForAgent,
+    modelForAdapter,
     isGenericDevelopHandoff: () => false,
     injectPrompt: async (input: Record<string, unknown>) => {
       sent = input;
