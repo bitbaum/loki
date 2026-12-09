@@ -24,11 +24,11 @@
  */
 import {
   claudeModelArg,
+  claudeModelFamily,
   DEFAULT_CLAUDE_MODEL,
   sessionNameArg,
   strongestClaudeModel,
 } from "@/lib/agents/claude-models";
-import { claudeModelFamily } from "@/lib/model-limit-fallback";
 
 /**
  * A model name belongs to one engine. Handing Claude's name to Codex (or

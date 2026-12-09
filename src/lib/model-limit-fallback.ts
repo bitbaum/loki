@@ -33,7 +33,7 @@
  * on said. Switching it would answer a question the caller did not ask.
  */
 import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
-import { DEFAULT_CLAUDE_MODEL } from "@/lib/agents/claude-models";
+import { claudeModelFamily, DEFAULT_CLAUDE_MODEL } from "@/lib/agents/claude-models";
 import { CLAUDE_FAILOVER_AGENT } from "@/lib/claude-failover";
 
 export const MODEL_LIMIT_CODE = "model-limit";
@@ -63,12 +63,7 @@ export type ModelLimitDecision =
 
 export type LimitScope = "model" | "claude" | "unknown";
 
-/** "fable", "opus[1m]", "claude-opus-5-5" → "opus"; anything else → null. */
-export function claudeModelFamily(model: string | null | undefined): string | null {
-  const m = model?.trim().toLowerCase();
-  if (!m) return null;
-  return /(?:^|-)(fable|mythos|opus|sonnet|haiku)(?:$|[-[])/.exec(m)?.[1] ?? null;
-}
+export { claudeModelFamily };
 
 const STRONG = new Set(["fable", "mythos", "opus"]);
 const label = (family: string) => family[0]!.toUpperCase() + family.slice(1);

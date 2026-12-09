@@ -69,6 +69,18 @@ export function claudeModelArg(model: string | null | undefined): string | null 
   return null;
 }
 
+/**
+ * "fable", "opus[1m]", "claude-opus-5-5" → "opus"; anything else → null.
+ * Lives with the other pure model readers so a name check does not import
+ * the limit-fallback module. That module dynamically loads the retry path,
+ * and the desktop bundle would then try to pack Playwright.
+ */
+export function claudeModelFamily(model: string | null | undefined): string | null {
+  const m = model?.trim().toLowerCase();
+  if (!m) return null;
+  return /(?:^|-)(fable|mythos|opus|sonnet|haiku)(?:$|[-[])/.exec(m)?.[1] ?? null;
+}
+
 /** A session's display name for `claude --name`: one short readable line. */
 export function sessionNameArg(name: string | null | undefined): string | null {
   const n = name

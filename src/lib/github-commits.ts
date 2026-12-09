@@ -32,18 +32,22 @@ export async function fetchRecentGithubCommits(
   const parsed = parseGithubRepo(gitUrl);
   if (!parsed) return null;
   try {
+    // Commits are evidence, not live state — a short cache keeps profile
+    // loads off the GitHub rate limit without going stale. The desktop
+    // typecheck uses the DOM RequestInit, which has no `next` (the same
+    // split repo-evidence.ts exists for), so the cache option is named
+    // on the intersection and still reaches Next's fetch at runtime.
+    const init: RequestInit & { next?: { revalidate: number } } = {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+      },
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(5_000),
+    };
     const res = await fetch(
       `${GITHUB_API_BASE}/repos/${parsed.owner}/${parsed.repo}/commits?per_page=${limit}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/vnd.github+json",
-        },
-        // Commits are evidence, not live state — a short cache keeps profile
-        // loads off the GitHub rate limit without going stale.
-        next: { revalidate: 300 },
-        signal: AbortSignal.timeout(5_000),
-      },
+      init,
     );
     if (!res.ok) return null;
     const rows = (await res.json()) as Array<{
