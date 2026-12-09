@@ -27,6 +27,27 @@ export type OrchestrationRunPayload = {
   projectKey: string;
   projectPath: string;
   model?: string;
+  /** Why `model`: "asked" (named by the caller), "project", "owner-default"
+   *  (Sonnet) or "cli-default" (lib/session-model). An asked-for model at its
+   *  usage limit is refused, never switched (lib/model-limit-fallback). */
+  modelSource?: string;
+  /** This run was refused at a model's usage limit and sent again once on
+   *  this model (lib/model-limit-fallback). Set before the second dispatch. */
+  modelFallbackTo?: string;
+  /** The run that second dispatch opened. */
+  modelFallbackRunId?: string;
+  /** Why the second dispatch could not be sent, when it could not. */
+  modelFallbackError?: string;
+  /** Claude's whole limit was reached and this run was moved to this agent
+   *  (always "codex"; never Grok). Set before the second dispatch. */
+  providerFailoverTo?: string;
+  /** The run that move opened. */
+  providerFailoverRunId?: string;
+  /** Why the move could not be made, when it could not. */
+  providerFailoverError?: string;
+  /** This run IS the second dispatch, after the model named here hit its
+   *  limit. A run carrying it is never sent again: the loop guard. */
+  modelFallbackFrom?: string;
   /** Which engine paid for this run (lib/build-engine/allowance.ts RUN_ENGINE):
    *  the person's own, or Loki's as a welcome build or a plan build. Absent
    *  on runs older than the marker. Welcome and plan builds are COUNTED from

@@ -25,6 +25,8 @@ export async function agentAvoidingSpent(
 ): Promise<{ agent: string; rerouted: AgentReroute | null }> {
   const choice = await providerChoiceFor(userId, project, { current: preferred }).catch(() => null);
   if (!choice) return { agent: preferred, rerouted: null };
+  // routeAroundSpent itself restricts a spent Claude to Codex, then Gemini
+  // — never Grok, even when the operator ranked Grok first (DLE-27).
   const decided = routeAroundSpent({
     preferred,
     spent: choice.spent,

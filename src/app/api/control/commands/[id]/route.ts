@@ -11,6 +11,7 @@ import { SESSION_ENDED_CODE } from "@/lib/session-ended";
 import {
   closeRunUndelivered,
   getOrchestrationRunById,
+  mergeRunPayload,
   stampRunDelivered,
   stampRunInjectAck,
 } from "@/db/queries/orchestration-runs";
@@ -24,6 +25,12 @@ import {
 import { autoReimplementAfterRunnerNack } from "@/lib/feedback/auto-reimplement";
 import { autoRetryProjectRunAfterNack } from "@/lib/project-retry";
 import { runHandoff } from "@/lib/run-handoff";
+import {
+  decideModelLimit,
+  failOverToCodex,
+  failoverBlocker,
+  sendAgainOnFallbackModel,
+} from "@/lib/model-limit-fallback";
 import { loadRunTrack } from "@/lib/run-track-load";
 
 // GET /api/control/commands/:id — live dispatch status the transcript footer
@@ -174,6 +181,52 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           reason: error ?? "runner error",
           workspaceId,
         });
+        // Read before closing: a refusal at a MODEL's usage limit is answered
+        // by the model rule (lib/model-limit-fallback), not by a provider switch.
+        const openRun = await getOrchestrationRunById(userId, runId).catch(() => null);
+        const limit = decideModelLimit(error, openRun);
+        if (limit.kind === "refuse") {
+          // Asked for by name: refused with the limit and the way on said,
+          // never switched behind the caller's back.
+          await closeRunUndelivered(runId, userId, limit.reason).catch(() => {});
+          return NextResponse.json({ ok: true, modelLimit: "refused" });
+        }
+        if (limit.kind === "fallback") {
+          // Not asked for: the same request again, once, on Sonnet. Marked
+          // BEFORE the close so a caller waiting on the run sees a second run
+          // coming, and the loop guard holds if this is retried.
+          await mergeRunPayload(runId, { modelFallbackTo: limit.to }).catch(() => false);
+          await closeRunUndelivered(runId, userId, limit.reason, {
+            notify: false,
+            ladder: false,
+          }).catch(() => {});
+          await sendAgainOnFallbackModel(
+            userId,
+            runId,
+            limit.to,
+            openRun?.payload?.model ?? limit.family,
+          );
+          return NextResponse.json({ ok: true, modelLimit: "fallback" });
+        }
+        if (limit.kind === "failover") {
+          // Claude's shared limit: Sonnet is out too. Codex, said loudly, or
+          // a loud refusal naming why Codex cannot take it. Never Grok.
+          const blocked = await failoverBlocker(userId, openRun?.projectId ?? null);
+          if (blocked) {
+            await mergeRunPayload(runId, { providerFailoverError: blocked }).catch(() => false);
+            await closeRunUndelivered(
+              runId,
+              userId,
+              `Claude's usage limit is reached (${limit.evidence}); every Claude model shares it, so this run never started. ` +
+                `Loki could not move it to Codex: ${blocked}`,
+            ).catch(() => {});
+            return NextResponse.json({ ok: true, modelLimit: "claude-limit-no-codex" });
+          }
+          await mergeRunPayload(runId, { providerFailoverTo: limit.to }).catch(() => false);
+          await closeRunUndelivered(runId, userId, limit.reason).catch(() => {});
+          await failOverToCodex(userId, runId, limit);
+          return NextResponse.json({ ok: true, modelLimit: "failover" });
+        }
         // The prompt never landed — the run can't produce a handoff. Close it
         // now so it doesn't head-of-line block the project's queued dispatches.
         await closeRunUndelivered(runId, userId, error ?? "runner error").catch(() => {});

@@ -11,6 +11,7 @@ import {
   parseProviderOrder,
   rankProviders,
   spentProviders,
+  type InventoryFact,
   type ProviderOption,
 } from "@/lib/provider-switch";
 
@@ -120,11 +121,24 @@ export async function providerChoiceFor(
         (latest, row) => (!latest || row.updatedAt > latest ? row.updatedAt : latest),
         null,
       );
+  // Why an agent is missing from `installed`: absent, or there and signed out.
+  const inventory: Record<string, InventoryFact> = {};
+  for (const row of channel ? (snapshot ? [snapshot] : []) : allSnapshots) {
+    for (const e of row.providerInventory ?? []) {
+      const prev = inventory[e.id];
+      if (!prev || (!prev.installed && e.installed)) {
+        inventory[e.id] = { installed: e.installed, auth: e.auth, nextAction: e.nextAction };
+      }
+    }
+  }
   const options = rankProviders({
     current,
     order: parseProviderOrder(prefs?.agentOrder ?? null),
     installed,
     spent,
+    inventory,
+    where:
+      channel === "local" ? "this computer" : channel === "cloud" ? "the cloud runner" : undefined,
   });
 
   const currentMissing =

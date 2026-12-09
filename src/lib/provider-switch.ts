@@ -56,6 +56,7 @@ import {
   looksLikeAgentNoAnswer,
 } from "@/lib/agent-resolution";
 import { timeAgo } from "@/lib/dates";
+import { CLAUDE_FAILOVER_ORDER } from "@/lib/claude-failover";
 
 /** How long a capacity wall keeps a provider out of the chooser. */
 export const PROVIDER_SPENT_WINDOW_MS = 60 * 60 * 1000;
@@ -68,7 +69,21 @@ export const PROVIDER_SPENT_WINDOW_MS = 60 * 60 * 1000;
  * would then have read "(not installed)" beside a sentence saying it hit a
  * limit — two different claims about the same agent, one of them false.
  */
-export type ProviderBlock = "not-installed" | "spent";
+export type ProviderBlock = "not-installed" | "not-signed-in" | "spent";
+
+/**
+ * What one builder's provider inventory says about an agent it did NOT list
+ * as installed. The pusher drops an agent with no credential from
+ * `installedAgents`, so "not in the list" covered two different facts: the
+ * CLI is absent, or it is there and signed out. On 2026-12-07 the cloud
+ * runner had codex-cli 0.174.0 at ~/.local/bin/codex and the chooser said
+ * "Codex is not installed", while the fix was a sign-in (DLE-27).
+ */
+export type InventoryFact = {
+  installed: boolean;
+  auth?: string | null;
+  nextAction?: string | null;
+};
 
 /**
  * Where the `installed` evidence came from, as a sentence.
@@ -107,6 +122,7 @@ export function describeProviderEvidence(
 
 export const PROVIDER_BLOCK_NOTE: Record<ProviderBlock, string> = {
   "not-installed": "not installed",
+  "not-signed-in": "not signed in",
   // Covers both kinds of evidence spentProviders reads: a named limit, and an
   // agent that opened and never answered. The row's own reason says which.
   spent: "not answering",
@@ -171,6 +187,10 @@ export type ProviderRankInput = {
   installed?: readonly string[] | null;
   /** id → why it is spent, from `spentProviders`. */
   spent?: Readonly<Record<string, string>>;
+  /** id → the builder's own inventory entry, to say WHY one is not listed. */
+  inventory?: Readonly<Record<string, InventoryFact>>;
+  /** Which builder, for the sentence ("the cloud runner"). */
+  where?: string;
 };
 
 /**
@@ -192,6 +212,19 @@ export function rankProviders(input: ProviderRankInput): ProviderOption[] {
     .filter((id) => id !== current)
     .map((id): ProviderOption => {
       if (reported && !reported.has(id)) {
+        const fact = input.inventory?.[id];
+        if (fact?.installed && (fact.auth ?? "none") === "none") {
+          const where = input.where ?? "the connected runner";
+          return {
+            id,
+            label: providerLabel(id),
+            usable: false,
+            reason:
+              `${providerLabel(id)} is installed on ${where} but not signed in` +
+              (fact.nextAction ? ` — ${fact.nextAction}.` : "."),
+            block: "not-signed-in",
+          };
+        }
         return {
           id,
           label: providerLabel(id),
@@ -219,6 +252,20 @@ export function rankProviders(input: ProviderRankInput): ProviderOption[] {
 /** The one-tap target: the first provider in the operator's order that can answer. */
 export function nextProvider(options: readonly ProviderOption[]): ProviderOption | null {
   return options.find((o) => o.usable) ?? null;
+}
+
+/**
+ * The alternatives after Claude hits its usage limit: Codex, then Gemini,
+ * in that order, taken from the chooser's own rows so "not signed in" and
+ * "spent" still apply. Grok and Cursor are dropped even if the operator
+ * ranked them first (DLE-27).
+ */
+export function optionsAfterClaudeLimit(options: readonly ProviderOption[]): ProviderOption[] {
+  const byId = new Map(options.map((o) => [o.id, o]));
+  return CLAUDE_FAILOVER_ORDER.flatMap((id) => {
+    const o = byId.get(id);
+    return o ? [o] : [];
+  });
 }
 
 /** Why a run went to another agent than the one it was meant for. */
@@ -268,7 +315,15 @@ export function routeAroundSpent(input: {
   const spentBecause = input.spent[input.preferred];
   const because = input.notInstalled ?? spentBecause;
   if (!because) return { agent: input.preferred, rerouted: null };
-  const next = nextProvider(input.options);
+  // Claude's limit is shared. The next unnamed (or auto) dispatch must not
+  // follow the operator's ranking here: that list can put Grok first, and
+  // G's rule is never Grok after Claude is exhausted (DLE-27). A missing
+  // binary is not a limit, so that path keeps the ordinary ranking.
+  const options =
+    input.preferred === "claude" && !input.notInstalled && spentBecause
+      ? optionsAfterClaudeLimit(input.options)
+      : input.options;
+  const next = nextProvider(options);
   if (!next || next.id === input.preferred) return { agent: input.preferred, rerouted: null };
   return {
     agent: next.id,

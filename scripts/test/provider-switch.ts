@@ -27,8 +27,10 @@ import {
   serializeProviderOrder,
   spentProviders,
   routeAroundSpent,
+  optionsAfterClaudeLimit,
 } from "@/lib/provider-switch";
 import { AGENT_FALLBACK_ORDER } from "@/lib/agent-resolution";
+import { CLAUDE_FAILOVER_ORDER } from "@/lib/claude-failover";
 
 let passed = 0;
 const check = (label: string, fn: () => void) => {
@@ -440,5 +442,74 @@ check(
     assert.deepEqual(out, { agent: "grok", rerouted: null });
   },
 );
+
+check(
+  "an unnamed dispatch after Claude is exhausted never goes to Grok, even if the operator ranked Grok first",
+  () => {
+    // DLE-27: Claude's limit is shared. The operator's order can put Grok
+    // first (and used to, on this path). G's rule is Codex, then Gemini;
+    // never Grok.
+    const spent = { claude: "Claude Code hit a limit 1m ago — it may still be spent." };
+    const out = routeAroundSpent({
+      preferred: "claude",
+      spent,
+      options: rankFor("claude", spent, ["grok", "cursor", "codex", "gemini"]),
+    });
+    assert.equal(out.agent, "codex");
+    assert.notEqual(out.agent, "grok");
+    assert.equal(out.rerouted?.from, "claude");
+    assert.ok(
+      !CLAUDE_FAILOVER_ORDER.includes("grok" as never),
+      "the failover list itself never names Grok",
+    );
+  },
+);
+
+check("after Claude is exhausted, Gemini is next when Codex cannot answer", () => {
+  const spent = {
+    claude: "Claude Code hit a limit 1m ago — it may still be spent.",
+    codex: "Codex hit a limit 2m ago — it may still be spent.",
+  };
+  const out = routeAroundSpent({
+    preferred: "claude",
+    spent,
+    options: rankFor("claude", spent, ["grok", "codex", "gemini"]),
+  });
+  assert.equal(out.agent, "gemini", "Codex is spent; Gemini is next; Grok is not in the list");
+});
+
+check(
+  "after Claude is exhausted, Grok is not a last resort: keep Claude rather than send it there",
+  () => {
+    const spent = {
+      claude: "Claude Code hit a limit 1m ago — it may still be spent.",
+      codex: "Codex hit a limit 2m ago — it may still be spent.",
+      gemini: "Gemini hit a limit 3m ago — it may still be spent.",
+    };
+    const out = routeAroundSpent({
+      preferred: "claude",
+      spent,
+      options: rankFor("claude", spent, ["grok", "codex", "gemini"]),
+    });
+    assert.deepEqual(out, { agent: "claude", rerouted: null });
+  },
+);
+
+check("a spent Cursor still follows the operator's ranking, including Grok", () => {
+  const out = routeAroundSpent({
+    preferred: "cursor",
+    spent: CURSOR_SPENT,
+    options: rankFor("cursor", CURSOR_SPENT, ["grok", "codex"]),
+  });
+  assert.equal(out.agent, "grok", "the never-Grok rule is only for a spent Claude");
+});
+
+check("optionsAfterClaudeLimit is Codex then Gemini, and drops Grok", () => {
+  const rows = rankFor("claude", {}, ["grok", "cursor", "gemini", "codex"]);
+  assert.deepEqual(
+    optionsAfterClaudeLimit(rows).map((o) => o.id),
+    ["codex", "gemini"],
+  );
+});
 
 console.log(`\nprovider-switch: ${passed} checks passed`);
