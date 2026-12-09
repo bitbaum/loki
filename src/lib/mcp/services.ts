@@ -28,6 +28,15 @@ import { browserTaskPath, resolveBrowserTask, type BrowserRecipeId } from "@/con
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { enqueuePendingCommand, getCommandById } from "@/db/queries/pending-commands";
 import type { BookRequest, McpServices } from "@/lib/mcp/types";
+import { ORCHESTRATION_ADAPTER_IDS, type AdapterId } from "@/lib/orchestration/contract";
+
+/** A dispatch names an engine only when it is one Loki can launch. */
+function engineAdapter(id: string | undefined): AdapterId | undefined {
+  if (!id) return undefined;
+  return (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(id)
+    ? (id as AdapterId)
+    : undefined;
+}
 
 /** How long a read waits for a builder to answer, and how often it looks. */
 const SESSION_READ_WAIT_MS = 20_000;
@@ -74,19 +83,21 @@ export const lokiMcpServices: McpServices = {
 
   // notifyOnClose: the person is not watching a Loki tab — the outcome has to
   // come to them, exactly as it does for a dispatch asked for in Telegram.
-  dispatch: (userId, project, task, opts) =>
-    injectPrompt(
+  dispatch: (userId, project, task, opts) => {
+    const adapter = engineAdapter(opts?.adapter);
+    return injectPrompt(
       {
         tab: project,
         customPrompt: task,
         notifyOnClose: true,
         session: opts?.session,
         ...(opts?.builderChannel ? { builderChannel: opts.builderChannel } : {}),
-        ...(opts?.adapter ? { adapter: opts.adapter } : {}),
+        ...(adapter ? { adapter } : {}),
         ...(opts?.model ? { model: opts.model } : {}),
       },
       userId,
-    ),
+    );
+  },
 
   // operatorRequested: the owner asked for this in words, just now, through
   // the app they connected — the per-item card is what they would expect.

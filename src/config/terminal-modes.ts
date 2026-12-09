@@ -82,3 +82,14 @@ export const TERMINAL_RAIL_STORAGE_KEY = "loki:terminal-rail";
 /** The width at which the Loki rail sits beside the terminal rather than in a
  *  sheet. Must match `lg:` on `.ui-term-split-rail` in globals.css. */
 export const TERMINAL_RAIL_QUERY = "(min-width: 1024px)";
+
+/**
+ * The session index names a machine "cloud" or "local"; the page names its
+ * sources "cloud" and "machine". Compared directly, a session on this
+ * computer never matched "Your computer".
+ */
+export function sourceOfMachine(machine: string): TerminalSource | null {
+  if (machine === "cloud") return "cloud";
+  if (machine === "local" || machine === "machine") return "machine";
+  return null;
+}

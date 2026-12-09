@@ -17,8 +17,13 @@ export async function getJson<T>(url: string, options?: RequestInit): Promise<T>
  *   await patchJson(`/api/habits/${id}`, { done: true });
  *   await deleteJson(`/api/events/${id}`);
  */
-export function postJson(url: string, body: unknown) {
-  return fetch(url, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+export function postJson(url: string, body: unknown, init?: RequestInit) {
+  return fetch(url, {
+    ...init,
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body),
+  });
 }
 
 export function putJson(url: string, body: unknown) {

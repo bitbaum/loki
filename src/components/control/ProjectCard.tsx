@@ -28,6 +28,7 @@ import { useProjectLifecycleSync } from "@/hooks/use-project-lifecycle-sync";
 import { useProjectCardActions } from "@/hooks/use-project-card-actions";
 import type { AutoInjectMode } from "@/config/beacon";
 import { CapacityIssueBanner } from "./CapacityIssueBanner";
+import type { AgentEntry } from "./agent-switcher-popover";
 import { parseAgentCooldown, type RunnerCooldownState } from "@/lib/agent-cooldown";
 import {
   envelopeFromProject,
