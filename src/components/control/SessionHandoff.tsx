@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
+import { useClipboard } from "@/hooks/use-clipboard";
 import { cn } from "@/lib/utils";
 import { splitSessionItems } from "@/lib/session-content";
 import type { ProjectState } from "@/lib/control-types";
@@ -58,6 +59,29 @@ function compactHandoff(data: SessionHandoffData): SessionHandoffData | null {
   return cleaned;
 }
 
+/** Export the existing saved summary without silently including other project data. */
+type HandoffContext = Pick<ProjectState, "tab" | "git">;
+
+export function formatSessionHandoff(data: SessionHandoffData, context?: HandoffContext): string {
+  const sections = [
+    [copy.next, data.next],
+    [copy.inProgress, data.inProgress],
+    [copy.completed, data.completed],
+    [copy.facts, data.facts],
+  ] as const;
+  return [
+    `# ${copy.title}`,
+    ...(context?.tab ? ["", `Project: ${context.tab}`] : []),
+    ...(context?.git?.branch ? [`Branch: ${context.git.branch}`] : []),
+    ...(context?.git?.recentCommits[0]
+      ? [`Latest observed commit: ${context.git.recentCommits[0]}`]
+      : []),
+    ...sections.flatMap(([label, rows]) =>
+      rows.length ? ["", `## ${label}`, "", ...rows.map((row) => `- ${row}`)] : [],
+    ),
+  ].join("\n");
+}
+
 function BulletList({
   items,
   kind,
@@ -93,14 +117,17 @@ function BulletList({
 
 export function SessionHandoff({
   data,
+  context,
   surface = "section",
   microLabels = false,
 }: {
   data: SessionHandoffData | null;
+  context?: HandoffContext;
   surface?: "section" | "panel" | "plain";
   microLabels?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const { copy: copyHandoff, copied } = useClipboard();
   if (!data) return null;
 
   const needsExpand =
@@ -123,12 +150,21 @@ export function SessionHandoff({
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-3">
             <p className={labelClass}>{copy.title}</p>
-            {needsExpand && (
+            {needsExpand ? (
               <button
+                type="button"
                 onClick={() => setExpanded(true)}
-                className="shrink-0 whitespace-nowrap text-sm text-text-muted transition-colors hover:text-text-secondary"
+                className="min-h-11 shrink-0 text-sm text-text-muted hover:text-text-secondary"
               >
                 {copy.details}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => copyHandoff(formatSessionHandoff(data, context))}
+                className="min-h-11 shrink-0 text-sm text-text-primary underline underline-offset-4"
+              >
+                {copied ? copy.copied : copy.copy}
               </button>
             )}
           </div>
@@ -145,12 +181,22 @@ export function SessionHandoff({
     <div className={shellClass}>
       <div className="flex items-center justify-between">
         <span className={labelClass}>{copy.title}</span>
-        <button
-          onClick={() => setExpanded(false)}
-          className="text-sm text-text-muted transition-colors hover:text-text-secondary"
-        >
-          {copy.collapse}
-        </button>
+        <div className="flex flex-wrap items-center justify-end gap-x-3">
+          <button
+            type="button"
+            onClick={() => copyHandoff(formatSessionHandoff(data, context))}
+            className="min-h-11 text-sm text-text-primary underline underline-offset-4"
+          >
+            {copied ? copy.copied : copy.copy}
+          </button>
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="min-h-11 text-sm text-text-muted transition-colors hover:text-text-secondary"
+          >
+            {copy.collapse}
+          </button>
+        </div>
       </div>
       {data.next.length > 0 && (
         <div className="space-y-2.5">

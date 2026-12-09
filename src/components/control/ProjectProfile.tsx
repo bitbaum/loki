@@ -116,7 +116,7 @@ function ProjectContextSummary({ project }: { project: ProjectState }) {
 
       {handoff && (
         <div className="mt-4 border-t border-border-subtle pt-3">
-          <SessionHandoff data={handoff} surface="plain" microLabels />
+          <SessionHandoff data={handoff} context={project} surface="plain" microLabels />
         </div>
       )}
     </div>

@@ -635,14 +635,14 @@ export function ProjectCard({
             countdownSeconds={countdownSeconds}
           />
           {(display.isReady || display.isOrchestrationReady) && (
-            <SessionSummary session={project.session} isClosed={display.isClosed} />
+            <SessionSummary project={project} isClosed={display.isClosed} />
           )}
           {display.tone === "idle" && project.session && !display.tabOpen && (
             <div className="border-t border-border-subtle">
               <p className="px-4 pt-4 text-xs font-medium text-text-muted sm:px-5 md:px-6">
                 Saved context from the last agent run
               </p>
-              <SessionSummary session={project.session} isClosed={false} />
+              <SessionSummary project={project} isClosed={false} />
             </div>
           )}
           {showPreviousRunPanel && latestOrchRun && (

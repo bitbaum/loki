@@ -10,5 +10,7 @@
     "tests": "Tests",
     "todos": "Todos",
     "health": "Health"
-  }
+  },
+  "copy": "Copy handoff",
+  "copied": "Handoff copied"
 }
