@@ -4,8 +4,9 @@ import { listRecentRuns } from "@/db/queries/orchestration-runs";
 import { pickDispatchChannel } from "@/lib/execution-access";
 import { DEFAULT_ADAPTER_ID } from "@/lib/orchestration";
 import { isQuotaAlternativeId, providerLabel } from "@/config/quota-alternatives";
+import { isSpawnBusyDetail } from "@/lib/agent-cooldown";
 import {
-  PROVIDER_SPENT_WINDOW_MS,
+  SPENT_LOOKBACK_MS,
   currentProviderFor,
   nextProvider,
   parseProviderOrder,
@@ -13,6 +14,7 @@ import {
   spentProviders,
   type InventoryFact,
   type ProviderOption,
+  type ProviderRunEvidence,
 } from "@/lib/provider-switch";
 
 /**
@@ -87,7 +89,10 @@ export async function providerChoiceFor(
     channel ? Promise.resolve([]) : getRuntimeSnapshots(userId).catch(() => []),
     // Enough runs to see one capacity wall per agent inside the window; the
     // query is capped at 50 and the window does the rest of the filtering.
-    listRecentRuns(userId, { limit: 50, sinceMs: PROVIDER_SPENT_WINDOW_MS }).catch(() => []),
+    // A weekly limit is older than the one-hour fallback. Read far enough
+    // back that spentProviders can keep it; the one-hour window still drops
+    // a wall that named no clock.
+    listRecentRuns(userId, { limit: 50, sinceMs: SPENT_LOOKBACK_MS }).catch(() => []),
   ]);
 
   // What this project would run on right now — see currentProviderFor. A
@@ -106,7 +111,7 @@ export async function providerChoiceFor(
           defaultAdapter: DEFAULT_ADAPTER_ID,
         })
       : null);
-  const spent = spentProviders(runs);
+  const spent = spentProviders([...runs, ...probeEvidence(channel ? (snapshot ? [snapshot] : []) : allSnapshots)]);
   // null, not [] — absent is not empty. No row for this channel means no
   // builder there has ever reported, which is UNKNOWN; rendering it as "none
   // installed" would disable every alternative on the strength of silence.
@@ -159,4 +164,24 @@ export async function providerChoiceFor(
     installedKnown: installed !== null,
     evidence: { channel, observedAt: observedAt ? observedAt.toISOString() : null },
   };
+}
+
+/** A live terminal limit written into the probe cache, as run evidence. */
+function probeEvidence(
+  rows: ReadonlyArray<{
+    providerInventory?: ReadonlyArray<{
+      id: string;
+      probe?: { ok: boolean; at: string; detail: string } | null;
+    }> | null;
+  }>,
+): ProviderRunEvidence[] {
+  const out: ProviderRunEvidence[] = [];
+  for (const row of rows) {
+    for (const entry of row.providerInventory ?? []) {
+      const probe = entry.probe;
+      if (!probe || probe.ok || !probe.detail?.trim() || isSpawnBusyDetail(probe.detail)) continue;
+      out.push({ adapter: entry.id, error: probe.detail, startedAt: probe.at, outcome: null });
+    }
+  }
+  return out;
 }

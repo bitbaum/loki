@@ -28,6 +28,32 @@ import {
   sessionNameArg,
   strongestClaudeModel,
 } from "@/lib/agents/claude-models";
+import { claudeModelFamily } from "@/lib/model-limit-fallback";
+
+/**
+ * A model name belongs to one engine. Handing Claude's name to Codex (or
+ * the reverse) makes the incoming CLI refuse the launch. Unknown names are
+ * dropped so the CLI starts on its own default.
+ */
+const MODEL_OWNER: ReadonlyArray<{ owner: string; test: RegExp }> = [
+  { owner: "codex", test: /^(?:gpt|o1|o3|o4)(?:-|$)/i },
+  { owner: "gemini", test: /^gemini(?:-|$)/i },
+  { owner: "grok", test: /^grok(?:-|$)/i },
+];
+
+export function modelForAdapter(
+  adapter: string | null | undefined,
+  model: string | null | undefined,
+): string | undefined {
+  const trimmed = model?.trim();
+  if (!trimmed) return undefined;
+  const id = (adapter ?? "").trim().toLowerCase();
+  if (!id || id === "claude") return claudeModelArg(trimmed) ?? undefined;
+  if (claudeModelFamily(trimmed) || claudeModelArg(trimmed)) return undefined;
+  const owned = MODEL_OWNER.find((row) => row.test.test(trimmed));
+  if (owned && owned.owner !== id) return undefined;
+  return trimmed;
+}
 
 export type SessionModelSource = "asked" | "project" | "owner-default" | "cli-default";
 
@@ -54,8 +80,7 @@ export function chooseSessionModel(input: {
   /** LOKI_OWNER_DEFAULT_MODEL, passed in so the choice stays pure. */
   ownerDefault?: string | null;
 }): { model: string | undefined; source: SessionModelSource } {
-  const usable = (m: string | null | undefined) =>
-    input.adapter === "claude" ? (claudeModelArg(m) ?? undefined) : m?.trim() || undefined;
+  const usable = (m: string | null | undefined) => modelForAdapter(input.adapter, m);
   const asked = usable(input.asked);
   if (asked) return { model: asked, source: "asked" };
   const project = usable(input.projectPref);

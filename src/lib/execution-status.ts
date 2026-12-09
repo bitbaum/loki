@@ -13,6 +13,8 @@
  * Do not write a second copy of these sentences, and do not match a failure's
  * text in a component — add a code or a pattern here.
  */
+import { limitKind } from "@/lib/agent-cooldown";
+
 export type ExecutionStatusCode = "queued-for-loki" | "cloud-builder-private" | "builder-full";
 
 export type ExecutionStatus = {
@@ -34,7 +36,7 @@ export const EXECUTION_STATUS: Record<ExecutionStatusCode, ExecutionStatus> = {
     label: "Queued for Loki",
     line: QUEUED_LINE,
     ownerDetail:
-      "This account has no builder of its own (users.private_builder is off and no Fleet Runner is connected), so nothing was started. Take it over or add the person as a co-developer from the project's People tab.",
+      "This account has no builder of its own (users.private_builder is off and no Loki Desktop is connected), so nothing was started. Take it over or add the person as a co-developer from the project's People tab.",
   },
   "cloud-builder-private": {
     code: "cloud-builder-private",
@@ -185,6 +187,11 @@ export function sessionStateOf(input: {
   const run = input.run ?? null;
   if (input.live) {
     if (reason && reason !== "ci") return { state: "waiting", waitingReason: reason };
+    // A live screen that has hit a usage limit is not still working. Context
+    // exhaustion is not this: the same engine can start a fresh session.
+    if (run && !run.finished && run.error && limitKind(run.error) === "usage") {
+      return { state: "failed", waitingReason: null };
+    }
     if (input.turnInProgress || reason === "ci") return { state: "working", waitingReason: reason };
     if (run && !run.finished) return { state: "working", waitingReason: null };
     if (run?.finished)

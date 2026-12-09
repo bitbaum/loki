@@ -101,6 +101,8 @@ export type RunSource = {
     lastProgressAt?: unknown;
     lastStep?: unknown;
     blocked?: unknown;
+    oneOffChannel?: string | null;
+    reroutedFrom?: string | null;
   } | null;
   startedAt: Date;
   finishedAt: Date | null;
@@ -143,6 +145,10 @@ export type ActivityEvent = {
   isLocalChat: boolean;
   runId: string | null;
   promptId: string | null;
+  /** Where the work ran, when the run recorded it. */
+  machineLabel?: string | null;
+  /** The engine this run left, when Loki switched. */
+  switchedFrom?: string | null;
 };
 
 /** Human duration, e.g. "2m 14s" / "830ms" / "1h 3m". */
@@ -182,6 +188,26 @@ function runOutcome(run: RunSource, error: string, nowMs: number): ActivityOutco
 }
 
 /** Correlation key — the same triple both rows are written with. */
+function placeOf(payload: RunSource["payload"]): {
+  machineLabel?: string;
+  switchedFrom?: string;
+} {
+  if (!payload) return {};
+  const machineLabel =
+    payload.oneOffChannel === "local"
+      ? "this computer"
+      : payload.oneOffChannel === "cloud"
+        ? "Loki Cloud"
+        : undefined;
+  const switchedFrom = payload.reroutedFrom?.trim()
+    ? getAdapterLabel(payload.reroutedFrom)
+    : undefined;
+  return {
+    ...(machineLabel ? { machineLabel } : {}),
+    ...(switchedFrom ? { switchedFrom } : {}),
+  };
+}
+
 function pairKey(row: { projectKey: string; adapter: string; intent: string }): string {
   return `${row.projectKey} ${row.adapter} ${row.intent}`;
 }
@@ -272,6 +298,7 @@ export function buildActivityEvents(input: {
       isLocalChat: false,
       runId: run.id,
       promptId: prompt?.id ?? null,
+      ...placeOf(run.payload),
     });
   }
 

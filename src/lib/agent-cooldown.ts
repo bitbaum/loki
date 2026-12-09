@@ -1,4 +1,6 @@
-import { AGENT_FALLBACK_ORDER, looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
+import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
+
+export type LimitKind = "usage" | "context" | "runner";
 
 export type RunnerCooldownState = {
   agentId: string;
@@ -13,6 +15,16 @@ export type RunnerCooldownState = {
 const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Usage language, without the context-window phrases the capacity regex also matches. */
+const USAGE_RE =
+  /rate\s*limit|quota|credit|usage\s*limit|token\s*limit|weekly\s*limit|limit\s+left:\s*0%|hit your .{0,40}limit|out\s+of\s+(?:extra\s+)?(?:tokens|usage)|insufficient\s+quota|5[\s-]*h(?:our|r)?\s*(?:limit|window)/i;
+
+const CONTEXT_RE = /context\s*(?:window|length|limit)|maximum\s+context/i;
+
+const RUNNER_RE =
+  /runner (?:is )?(?:unavailable|offline|not connected)|builder (?:is )?(?:offline|unavailable)|no runner (?:is )?connected/i;
 
 const RELATIVE_HM_RE =
   /(?:resets?|try\s+again|available|recover(?:s|y)?|wait)\s+(?:in\s+)?(?:about\s+|~)?(\d+)\s*(?:h|hr|hrs|hour|hours)\s*(?:(?:and\s+)?(\d+)\s*(?:m|min|mins|minute|minutes))?/i;
@@ -22,9 +34,106 @@ const RELATIVE_M_RE =
 
 const FIVE_HOUR_RE = /5[\s-]*h(?:our|r)?\s*(?:limit|window|quota|cap)/i;
 
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"] as const;
+
+/** A busy spawn (ETXTBSY / EBUSY) is not a missing CLI and not a failed probe. */
+export function isSpawnBusyDetail(text: string | null | undefined): boolean {
+  return /ETXTBSY|EBUSY|text file busy/i.test(text ?? "");
+}
+
+/**
+ * Usage limit, context exhaustion, or the machine being down.
+ * Context and runner language are not an engine cooldown: the same engine
+ * can start fresh, or the machine is the problem.
+ */
+export function limitKind(text: string | null | undefined): LimitKind | null {
+  const trimmed = text?.trim() ?? "";
+  if (!trimmed || isSpawnBusyDetail(trimmed)) return null;
+  if (RUNNER_RE.test(trimmed) && !USAGE_RE.test(trimmed)) return "runner";
+  if (USAGE_RE.test(trimmed) || (looksLikeAgentCapacityIssue(trimmed) && !CONTEXT_RE.test(trimmed))) {
+    return "usage";
+  }
+  if (CONTEXT_RE.test(trimmed)) return "context";
+  return null;
+}
+
+function parseClock(text: string): { h: number; m: number } | null {
+  const ampm = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(text);
+  if (ampm) {
+    let h = Number.parseInt(ampm[1]!, 10);
+    const m = ampm[2] ? Number.parseInt(ampm[2], 10) : 0;
+    if (h < 1 || h > 12 || m > 59) return null;
+    const ap = ampm[3]!.toLowerCase();
+    if (h === 12) h = 0;
+    if (ap === "pm") h += 12;
+    return { h, m };
+  }
+  const hm = /\b(\d{1,2}):(\d{2})\b/.exec(text);
+  if (!hm) return null;
+  const h = Number.parseInt(hm[1]!, 10);
+  const m = Number.parseInt(hm[2]!, 10);
+  if (h > 23 || m > 59) return null;
+  return { h, m };
+}
+
+/**
+ * A clock or calendar reset, interpreted in UTC so the same phrase parses
+ * the same way on the laptop and in CI. A time already past rolls forward:
+ * a dated day to next year, a weekday by a week, a bare clock by a day.
+ */
+function parseResetAt(text: string, nowMs: number): number | null {
+  const clock = parseClock(text);
+  const wd = /\b(sun|mon|tue|wed|thu|fri|sat)(?:day|sday|nesday|rsday|urday)?\b/i.exec(text);
+  const dayMonth = /\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.exec(
+    text,
+  );
+  const monthDay = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})\b/i.exec(
+    text,
+  );
+  const now = new Date(nowMs);
+  const h = clock?.h ?? 0;
+  const m = clock?.m ?? 0;
+
+  let month: number | null = null;
+  let day: number | null = null;
+  if (dayMonth) {
+    day = Number.parseInt(dayMonth[1]!, 10);
+    month = MONTHS.indexOf(dayMonth[2]!.slice(0, 3).toLowerCase() as (typeof MONTHS)[number]);
+  } else if (monthDay) {
+    month = MONTHS.indexOf(monthDay[1]!.slice(0, 3).toLowerCase() as (typeof MONTHS)[number]);
+    day = Number.parseInt(monthDay[2]!, 10);
+  }
+  if (month !== null && month >= 0 && day !== null && day >= 1 && day <= 31) {
+    let t = Date.UTC(now.getUTCFullYear(), month, day, h, m, 0, 0);
+    if (t <= nowMs) t = Date.UTC(now.getUTCFullYear() + 1, month, day, h, m, 0, 0);
+    return t;
+  }
+
+  if (wd) {
+    const target = WEEKDAYS.indexOf(wd[1]!.slice(0, 3).toLowerCase() as (typeof WEEKDAYS)[number]);
+    if (target < 0) return null;
+    let add = (target - now.getUTCDay() + 7) % 7;
+    let t = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + add, h, m, 0, 0);
+    if (t <= nowMs) {
+      add += 7;
+      t = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + add, h, m, 0, 0);
+    }
+    return t;
+  }
+
+  if (clock && /\b(?:resets?|reset at|available at|until)\b/i.test(text)) {
+    let t = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), h, m, 0, 0);
+    if (t <= nowMs) t += DAY_MS;
+    return t;
+  }
+  return null;
+}
+
 /**
  * Extract a cooldown / recovery window from an agent error or session status line.
- * Returns null when the text does not look like a capacity or rate-limit wall.
+ * Returns null unless the text is a usage limit (context exhaustion and a
+ * missing runner are different problems).
  */
 export function parseAgentCooldown(
   agentId: string,
@@ -32,7 +141,7 @@ export function parseAgentCooldown(
   nowMs: number = Date.now(),
 ): RunnerCooldownState | null {
   const trimmed = text.trim();
-  if (!trimmed || !looksLikeAgentCapacityIssue(trimmed)) return null;
+  if (limitKind(trimmed) !== "usage") return null;
 
   const hm = RELATIVE_HM_RE.exec(trimmed);
   if (hm) {
@@ -49,9 +158,9 @@ export function parseAgentCooldown(
     }
   }
 
-  const m = RELATIVE_M_RE.exec(trimmed);
-  if (m) {
-    const mins = Number.parseInt(m[1]!, 10);
+  const minutes = RELATIVE_M_RE.exec(trimmed);
+  if (minutes) {
+    const mins = Number.parseInt(minutes[1]!, 10);
     if (mins > 0) {
       return {
         agentId,
@@ -60,6 +169,16 @@ export function parseAgentCooldown(
         estimated: false,
       };
     }
+  }
+
+  const at = parseResetAt(trimmed, nowMs);
+  if (at !== null) {
+    return {
+      agentId,
+      recoversAt: at,
+      reason: "Usage limit reached",
+      estimated: false,
+    };
   }
 
   if (FIVE_HOUR_RE.test(trimmed)) {
@@ -109,31 +228,3 @@ export function formatRecoveryCountdown(
   return `Recovers in ${prefix}${mins}m`;
 }
 
-/**
- * Pick the next installed runner that is NOT currently cooling down.
- * Honours the operator's preferred order, then falls back to AGENT_FALLBACK_ORDER.
- * If every alternative is cooling down, returns the one that recovers soonest.
- */
-export function resolveNextReadyAgent(
-  currentAgent: string | null | undefined,
-  availableIds: readonly string[],
-  cooldowns: Readonly<Record<string, RunnerCooldownState | undefined>>,
-  order: readonly string[] = AGENT_FALLBACK_ORDER,
-  nowMs: number = Date.now(),
-): { agentId: string; allCoolingDown: boolean } | null {
-  const available = new Set(availableIds);
-  const ranked = [...order, ...AGENT_FALLBACK_ORDER.filter((id) => !order.includes(id))];
-  const candidates = ranked.filter((id) => available.has(id) && id !== currentAgent);
-  if (candidates.length === 0) return null;
-
-  const ready = candidates.find((id) => !isCoolingDown(cooldowns[id], nowMs));
-  if (ready) return { agentId: ready, allCoolingDown: false };
-
-  // All alternatives are cooling down — pick the one with the earliest known recovery.
-  const sorted = [...candidates].sort((a, b) => {
-    const aAt = cooldowns[a]?.recoversAt ?? Number.POSITIVE_INFINITY;
-    const bAt = cooldowns[b]?.recoversAt ?? Number.POSITIVE_INFINITY;
-    return aAt - bAt;
-  });
-  return { agentId: sorted[0]!, allCoolingDown: true };
-}

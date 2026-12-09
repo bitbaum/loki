@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import {
@@ -26,11 +26,25 @@ import {
  * view it names whatever was remembered, without overwriting the remembered
  * choice — until the reader flips the switch, which is then saved as usual.
  */
+function phoneWidth(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
+}
+
 export function useTerminalView(agentId: string | null, browserAvailable = false) {
   const requested = useSearchParams().get("view");
   const [linked, setLinked] = useState<TerminalViewMode | null>(() =>
     requested === "chat" || requested === "terminal" || requested === "browser" ? requested : null,
   );
+  const [phone, setPhone] = useState(phoneWidth);
+  /** A choice made on this visit. A desktop "chat" memory must not open chat on a phone. */
+  const [visitPick, setVisitPick] = useState<TerminalSessionView | null>(null);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const apply = () => setPhone(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
   const [pref, setPref] = useLocalStorageState<TerminalSessionView>(
     TERMINAL_VIEW_STORAGE_KEY,
     "chat",
@@ -45,7 +59,13 @@ export function useTerminalView(agentId: string | null, browserAvailable = false
   );
   const chatAvailable = chatViewSupported(agentId);
   const sessionPick: TerminalSessionView =
-    linked === "chat" || linked === "terminal" ? linked : pref;
+    linked === "chat" || linked === "terminal"
+      ? linked
+      : visitPick
+        ? visitPick
+        : phone
+          ? "terminal"
+          : pref;
   const sessionView: TerminalSessionView = chatAvailable ? sessionPick : "terminal";
   const browserOpen = browserAvailable && (linked ? linked === "browser" : browserPref);
   const view: TerminalViewMode = browserOpen ? "browser" : sessionView;
@@ -57,6 +77,7 @@ export function useTerminalView(agentId: string | null, browserAvailable = false
     }
     setBrowserPref(false);
     setPref(next);
+    setVisitPick(next);
   };
   return {
     view,

@@ -66,9 +66,10 @@ export const TERMINAL_VIEW_STORAGE_KEY = "loki:terminal-view";
  *  beside the conversation on a wide screen, in its place on a phone. */
 export const TERMINAL_BROWSER_STORAGE_KEY = "loki:terminal-browser";
 
-/** Only Claude Code writes the session log the chat view reads. */
+/** Only Claude Code writes the session log the chat view reads.
+ *  An unknown engine is not Claude: the terminal is what shows it. */
 export function chatViewSupported(agentId: string | null | undefined): boolean {
-  return !agentId || agentId === "claude";
+  return agentId === "claude";
 }
 
 /** Persisted so reopening the terminal restores how you were working. */

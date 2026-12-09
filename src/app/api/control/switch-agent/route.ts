@@ -10,7 +10,8 @@ import { executionAccessErrorBody, resolveQueuedExecution } from "@/lib/executio
 import { sleep } from "@/lib/async";
 import { getUserProjects } from "@/db/queries/user-projects";
 
-import { SWITCH_REASONS } from "@/lib/session-handoff";
+import { incomingEnginePrompt, SWITCH_REASONS } from "@/lib/session-handoff";
+import { modelForAdapter } from "@/lib/session-model";
 
 const SwitchAgentBody = z.object({
   tab: z.string().trim().min(1).max(120),
@@ -27,6 +28,7 @@ export async function POST(req: NextRequest) {
   if (dataOrResp instanceof NextResponse) return dataOrResp;
 
   const { tab, dir, toAgent, fromAgent, model, reason, handoffBrief } = dataOrResp;
+  const forEngine = modelForAdapter(toAgent, model);
 
   if (!isAgentId(toAgent)) {
     return NextResponse.json({ error: `Unknown agent: ${toAgent}` }, { status: 400 });
@@ -54,7 +56,7 @@ export async function POST(req: NextRequest) {
       dir,
       toAgent,
       fromAgent: resolvedFrom,
-      model,
+      model: forEngine,
       ...(reason ? { reason } : {}),
       ...(handoffBrief ? { handoffBrief } : {}),
     });
@@ -89,9 +91,13 @@ export async function POST(req: NextRequest) {
       projectKey: tab,
       dir,
       agent: toAgent as AgentOption,
-      model,
+      model: forEngine,
       workspaceId,
     });
+    if (handoffBrief) {
+      const { writeInitialPromptWhenReady } = await import("@/lib/agent-execution/launch");
+      writeInitialPromptWhenReady(userId, tab, incomingEnginePrompt(handoffBrief));
+    }
     const outgoing = resolveOutgoingAgentForDir(dir, fromAgent);
     return NextResponse.json({
       ok: true,

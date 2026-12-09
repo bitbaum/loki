@@ -3629,6 +3629,149 @@
     @apply hidden min-h-0 w-96 shrink-0 lg:flex xl:w-[26rem];
   }
 
+  /* Wide terminal: sessions | work | monitor. The older multi-tab shell
+     (.ui-term-shell) stays a column; this grid is only the wide layout. */
+  .ui-term-wide {
+    @apply relative grid h-full min-h-0 gap-3;
+    grid-template-columns: var(--term-side, 15rem) minmax(0, 1fr) var(--term-pane, 26rem);
+  }
+  .ui-term-wide-no-monitor {
+    grid-template-columns: var(--term-side, 15rem) minmax(0, 1fr);
+  }
+  .ui-col-resizer {
+    @apply absolute inset-y-0 z-10 w-3 cursor-col-resize touch-none outline-none;
+  }
+  .ui-col-resizer::after {
+    content: "";
+    @apply absolute inset-y-2 left-1/2 w-px -translate-x-1/2 rounded-full bg-transparent transition-colors;
+  }
+  .ui-col-resizer:hover::after,
+  .ui-col-resizer:focus-visible::after,
+  .ui-col-resizer:active::after {
+    @apply w-0.5 bg-border-interactive;
+  }
+  .ui-term-shell-main {
+    @apply flex min-h-0 min-w-0 flex-col gap-2;
+  }
+  .ui-term-shell-header {
+    @apply flex min-h-9 items-center gap-2;
+  }
+  .ui-term-sidebar {
+    @apply flex min-h-0 flex-col gap-4 overflow-y-auto border-r border-border-subtle pr-3;
+  }
+  .ui-term-sidebar-new {
+    @apply inline-flex h-9 items-center gap-2 rounded-lg border border-border-subtle px-3 text-sm font-medium text-text-primary transition-colors hover:bg-surface-overlay;
+  }
+  .ui-term-sidebar-group {
+    @apply flex flex-col gap-0.5;
+  }
+  .ui-term-sidebar-head {
+    @apply flex items-center gap-2 px-2 pb-1 text-xs font-medium text-text-tertiary;
+  }
+  .ui-term-sidebar-empty {
+    @apply px-2 text-xs text-text-muted;
+  }
+  .ui-term-sidebar-row {
+    @apply flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-overlay disabled:opacity-60;
+  }
+  .ui-term-sidebar-row-active {
+    @apply bg-surface-raised;
+  }
+  .ui-term-sidebar-mark {
+    @apply inline-flex h-4 w-4 shrink-0 items-center justify-center;
+  }
+  .ui-term-sidebar-where {
+    @apply inline-flex shrink-0 text-text-muted;
+  }
+  .ui-term-sidebar-foot {
+    @apply mt-auto flex flex-col gap-1 border-t border-border-subtle px-2 pt-3 text-xs text-text-tertiary;
+  }
+  .ui-term-sidebar-machine {
+    @apply flex w-full items-center gap-1.5 rounded-md px-1 py-1 transition-colors hover:bg-surface-overlay hover:text-text-primary;
+  }
+  .ui-term-sidebar-machines-link {
+    @apply px-1 py-1 text-text-secondary underline-offset-2 hover:text-text-primary hover:underline;
+  }
+  .ui-term-sidebar-title {
+    @apply block truncate text-sm text-text-primary;
+  }
+  .ui-term-sidebar-meta {
+    @apply block truncate text-xs text-text-tertiary;
+  }
+  .ui-term-monitor {
+    @apply flex min-h-0 flex-col gap-2 border-l border-border-subtle pl-3;
+  }
+  .ui-term-monitor-head {
+    @apply flex min-h-9 items-center gap-2;
+  }
+  .ui-term-monitor-title {
+    @apply mr-auto text-sm font-medium text-text-primary;
+  }
+  .ui-term-monitor-toggle {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
+  }
+  .ui-term-pane-icon {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
+  }
+  .ui-term-pane-icon-on {
+    @apply bg-accent-muted text-accent-text hover:bg-accent-muted hover:text-accent-text;
+  }
+  .ui-term-monitor-body {
+    @apply flex min-h-0 flex-1;
+  }
+  .ui-machine {
+    @apply flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-raised p-4;
+  }
+  .ui-machine-head {
+    @apply flex items-start gap-3;
+  }
+  .ui-machine-name {
+    @apply truncate text-base font-medium text-text-primary;
+  }
+  .ui-machine-kind {
+    @apply mt-0.5 text-sm leading-relaxed text-text-secondary;
+  }
+  .ui-machine-state {
+    @apply inline-flex shrink-0 items-center gap-1.5 text-xs text-text-secondary;
+  }
+  .ui-machine-state-on {
+    @apply text-status-positive;
+  }
+  .ui-machine-facts {
+    @apply grid gap-x-4 gap-y-1 text-sm;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ui-machine-facts > dt {
+    @apply text-text-tertiary;
+  }
+  .ui-machine-facts > dd {
+    @apply min-w-0 text-text-primary;
+  }
+  .ui-machine-engines-title {
+    @apply text-xs font-medium text-text-secondary;
+  }
+  .ui-machine-engines {
+    @apply flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle;
+  }
+  .ui-machine-engine {
+    @apply flex min-h-11 items-center justify-between gap-3 px-3 py-1 text-sm;
+  }
+  .ui-machine-engine-name {
+    @apply text-text-primary;
+  }
+  .ui-machine-engine-status {
+    @apply truncate text-right text-xs text-text-tertiary;
+  }
+  .ui-machine-optional {
+    @apply ml-1.5 inline-block rounded-full border border-border-subtle px-2 py-0.5 align-middle text-xs font-normal text-text-tertiary;
+  }
+  .ui-machine-steps {
+    @apply list-decimal space-y-1 pl-5 text-sm text-text-secondary;
+  }
+  .ui-machine-server {
+    @apply flex items-start justify-between gap-3 px-3 py-2 text-sm;
+  }
+
   /* The Screen (components/screen/ScreenPane): browser chrome on top, the page
      filling what is left, the wheel floating on the page. */
   .ui-screen {

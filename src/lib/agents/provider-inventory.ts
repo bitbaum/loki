@@ -262,7 +262,7 @@ function run(
   bin: string,
   args: string[],
   timeoutMs: number,
-): Promise<{ ok: boolean; out: string }> {
+): Promise<{ ok: boolean; out: string; busy?: boolean }> {
   return new Promise((resolve) => {
     // stdin closed: an open pipe made Claude wait, warn and fail the probe.
     const child = execFile(
@@ -274,7 +274,16 @@ function run(
         env: { ...process.env, PATH: `${path.dirname(bin)}:${process.env.PATH ?? ""}` },
         maxBuffer: 1 << 20,
       },
-      (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout ?? ""}${stderr ?? ""}` }),
+      (err, stdout, stderr) => {
+        const out = `${stdout ?? ""}${stderr ?? ""}`;
+        const busy =
+          (err as NodeJS.ErrnoException | null)?.code === "ETXTBSY" ||
+          (err as NodeJS.ErrnoException | null)?.code === "EBUSY" ||
+          /ETXTBSY|EBUSY|text file busy/i.test(`${err?.message ?? ""} ${out}`);
+        // A busy binary is installed. Caching the failure made a signed-in
+        // CLI read as "not installed" the next time the chooser looked.
+        resolve({ ok: !err || busy, out, busy });
+      },
     );
     child.stdin?.end();
   });
@@ -363,10 +372,12 @@ export function nextActionFor(
         ? `sign in on this computer (run ${spec.bins[0] ?? spec.id} once) or set ${k}`
         : `set ${k}`;
   }
-  if (e.probe && !e.probe.ok)
-    return /quota|rate.?limit|429|exhaust|usage limit/i.test(e.probe.detail)
+  if (e.probe && !e.probe.ok) {
+    if (/ETXTBSY|EBUSY|text file busy/i.test(e.probe.detail)) return null;
+    return /quota|rate.?limit|429|exhaust|usage limit|weekly/i.test(e.probe.detail)
       ? "out of quota — wait for the reset or fail over"
       : `fix: ${e.probe.detail}`;
+  }
   if (spec.kind === "cli" && !e.probe) return "waiting for its first probe";
   return null;
 }
@@ -389,6 +400,26 @@ function writeCache(c: ProbeCache) {
   }
 }
 let probing = false;
+
+const notedLimit = new Map<string, { at: number; detail: string }>();
+
+/**
+ * A usage limit seen on a live terminal. Written into the same probe cache
+ * the next heartbeat already uploads, so Machines and the ranking see the
+ * recovery time without a new table. A busy spawn is not a failed probe.
+ * The same agent and the same text inside a minute is written once.
+ */
+export function recordObservedLimit(agentId: string, detail: string, at = Date.now()): void {
+  const id = agentId.trim().toLowerCase();
+  const text = detail.trim();
+  if (!id || !text || /ETXTBSY|EBUSY|text file busy/i.test(text)) return;
+  const prev = notedLimit.get(id);
+  if (prev && prev.detail === text && at - prev.at < 60_000) return;
+  notedLimit.set(id, { at, detail: text });
+  const cache = readCache();
+  cache[id] = { ok: false, at: new Date(at).toISOString(), detail: text.slice(0, 200) };
+  writeCache(cache);
+}
 
 /**
  * Inventory for this runner. Cheap: PATH lookup, `--version`, env/file
@@ -449,6 +480,7 @@ export async function probeProviderInventory(
       const c = readCache();
       for (const { spec, bin } of due) {
         const r = await run(bin, spec.probe!(bin), 120_000);
+        if (r.busy) continue;
         c[spec.id] = {
           ok: r.ok && /PONG/.test(r.out),
           at: new Date().toISOString(),
@@ -478,7 +510,9 @@ export function usableAgents(inv: readonly ProviderInventoryEntry[]): string[] {
         !(
           e.probe &&
           !e.probe.ok &&
-          !/quota|rate.?limit|429|exhaust|usage limit/i.test(e.probe.detail)
+          !/quota|rate.?limit|429|exhaust|usage limit|ETXTBSY|EBUSY|text file busy/i.test(
+            e.probe.detail,
+          )
         ),
     )
     .map((e) => e.id);

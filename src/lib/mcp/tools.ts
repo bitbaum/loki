@@ -227,12 +227,26 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
         .describe(
           "cloud: the always-on cloud runner; local: the owner's own computer. Omit to use the project's own setting. A project that exists on only one of them always runs there.",
         ),
+      engine: z
+        .object({
+          adapter: z.string().trim().min(1).max(40).optional(),
+          model: z.string().trim().min(1).max(80).optional(),
+        })
+        .optional()
+        .describe(
+          "Which engine does this task. adapter is the engine (claude, codex). model is passed only when it belongs to that engine; another engine's model name is dropped.",
+        ),
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     async run(args, { userId, services }) {
+      const { modelForAdapter } = await import("@/lib/session-model");
+      const adapter = args.engine?.adapter;
+      const model = modelForAdapter(adapter, args.engine?.model);
       const { status, body } = await services.dispatch(userId, args.project, args.task, {
         session: args.session,
         ...(args.builder ? { builderChannel: args.builder } : {}),
+        ...(adapter ? { adapter } : {}),
+        ...(model ? { model } : {}),
       });
       if (status === 404) {
         return toolError(

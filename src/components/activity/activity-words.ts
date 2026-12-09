@@ -84,13 +84,23 @@ export function plainLine(text: string, max = 140): string {
 /** One line for a row in the feed: how it went, then what came of it. */
 export function eventLine(event: ActivityEvent): string {
   const outcome = event.outcomeLabel;
-  if (event.status === "negative") return `${outcome} · ${plainFailure(event)}`;
+  if (event.status === "negative") return `${outcome} · ${plainFailure(event)}${whereOf(event)}`;
   // What it is, the way Home titles it (lib/task-title) — never the raw
   // instructions sent to the agent, flags and URLs included (2026-11-12).
   const what = event.done
     ? plainLine(event.done) || taskTitle(event.ask?.task ?? event.ask?.preview, event.intentId)
     : taskTitle(event.ask?.task ?? event.ask?.preview, event.intentId);
-  return what ? `${outcome} · ${what}` : outcome;
+  const line = what ? `${outcome} · ${what}` : outcome;
+  return `${line}${whereOf(event)}`;
+}
+
+function whereOf(event: ActivityEvent): string {
+  const bits = [
+    event.agentLabel,
+    event.machineLabel,
+    event.switchedFrom ? `switched from ${event.switchedFrom}` : null,
+  ].filter((part): part is string => Boolean(part));
+  return bits.length ? ` · ${bits.join(", ")}` : "";
 }
 
 /** Where a row opens: its run on the project's Watch page, else its session. */

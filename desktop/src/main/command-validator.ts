@@ -118,6 +118,9 @@ export interface SwitchAgentCommand {
     toAgent: string
     fromAgent?: string
     model?: string
+    /** What the incoming engine reads first. Omitted when the switch has none. */
+    handoffBrief?: string
+    reason?: string
   }
 }
 
@@ -453,7 +456,7 @@ function validateSwitchAgent(payload: Record<string, unknown>): ValidationResult
   if (typeof toAgent !== 'string' || toAgent.trim().length === 0) {
     return { ok: false, error: "switch_agent payload missing required string 'toAgent'" }
   }
-  for (const field of ['fromAgent', 'model'] as const) {
+  for (const field of ['fromAgent', 'model', 'handoffBrief', 'reason'] as const) {
     const v = payload[field]
     if (v !== undefined && typeof v !== 'string') {
       return { ok: false, error: `switch_agent payload field '${field}' must be a string if present` }
@@ -469,6 +472,12 @@ function validateSwitchAgent(payload: Record<string, unknown>): ValidationResult
         toAgent,
         fromAgent: payload.fromAgent as string | undefined,
         model: payload.model as string | undefined,
+        ...(typeof payload.handoffBrief === 'string' && payload.handoffBrief.trim()
+          ? { handoffBrief: payload.handoffBrief }
+          : {}),
+        ...(typeof payload.reason === 'string' && payload.reason.trim()
+          ? { reason: payload.reason }
+          : {}),
       },
     },
   }

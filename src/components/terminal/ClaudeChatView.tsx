@@ -64,6 +64,8 @@ export function ClaudeChatView({
   draft,
   project = null,
   waitingReason = null,
+  agentId = "claude",
+  agentLabel = "Claude",
 }: {
   /** Why the session's screen is waiting on the person, when it is. */
   waitingReason?: string | null;
@@ -81,9 +83,12 @@ export function ClaudeChatView({
   onKey: (bytes: string) => void | Promise<void>;
   onShowTerminal: () => void;
   /** The builder is connected but never sends this session's conversation
-   *  (an older Fleet Runner). The caller shows the terminal instead — a
+   *  (an older Loki Desktop). The caller shows the terminal instead — a
    *  screen explaining runner versions is a dead end, not a view. */
   onUnavailable?: () => void;
+  /** The engine actually in this session. Chat is Claude's log; the label still follows the session. */
+  agentId?: string;
+  agentLabel?: string;
 }) {
   const { items, connected, received, sessionId } = useClaudeTranscript(tab, channel);
   useEffect(() => {
@@ -159,6 +164,7 @@ export function ClaudeChatView({
               connected={connected}
               started={sessionId !== null}
               onShowTerminal={onShowTerminal}
+              agentLabel={agentLabel}
             />
           ) : (
             blocks.map((block) => <Block key={blockKey(block)} block={block} />)
@@ -237,8 +243,8 @@ export function ClaudeChatView({
           channel={channel}
           onKey={onKey}
           live={connected}
-          agent="claude"
-          agentLabel="Claude"
+          agent={agentId}
+          agentLabel={agentLabel}
           project={project}
           sendRequest={sendRequest}
           offerFeedback={asksForFeedback(reply)}
@@ -272,12 +278,14 @@ function ChatEmpty({
   connected,
   started,
   onShowTerminal,
+  agentLabel,
 }: {
   received: boolean;
   silent: boolean;
   connected: boolean;
   started: boolean;
   onShowTerminal: () => void;
+  agentLabel: string;
 }) {
   if (!received && !silent) {
     return (
@@ -289,10 +297,10 @@ function ChatEmpty({
   }
   const [title, body] = received
     ? started
-      ? ["Nothing said yet", "Write the first message below — it goes straight to Claude."]
+      ? ["Nothing said yet", `Write the first message below — it goes straight to ${agentLabel}.`]
       : [
-          "Claude hasn't started here yet",
-          "Write below to begin. If the agent in this session is not Claude, the terminal shows it.",
+          `${agentLabel} hasn't started here yet`,
+          "Write below to begin, or open the terminal to see the session as it is.",
         ]
     : connected
       ? // Only seen by a caller that does not take onUnavailable; the

@@ -52,14 +52,29 @@ import {
 } from "@/config/quota-alternatives";
 import {
   AGENT_FALLBACK_ORDER,
-  looksLikeAgentCapacityIssue,
   looksLikeAgentNoAnswer,
 } from "@/lib/agent-resolution";
+import {
+  formatRecoveryCountdown,
+  isCoolingDown,
+  limitKind,
+  parseAgentCooldown,
+  type RunnerCooldownState,
+} from "@/lib/agent-cooldown";
 import { timeAgo } from "@/lib/dates";
 import { CLAUDE_FAILOVER_ORDER } from "@/lib/claude-failover";
 
-/** How long a capacity wall keeps a provider out of the chooser. */
+/** How long a capacity wall with no recovery clock keeps a provider out. */
 export const PROVIDER_SPENT_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * How far back a weekly limit is still evidence. A wall that names a week
+ * and no clock must not expire after the one-hour fallback: that fallback
+ * is for "quota exceeded" with no duration, not for a weekly reset.
+ */
+export const SPENT_LOOKBACK_MS = 8 * 24 * 60 * 60 * 1000;
+
+const WEEKLY_RE = /\bweekly\b/i;
 
 /**
  * WHY a provider cannot answer — typed, not just prose.
@@ -376,6 +391,38 @@ export type ProviderRunEvidence = {
  * for any OTHER reason is not evidence about the provider and must not remove
  * it — "Codex crashed on a bad path once" is not "Codex cannot answer".
  */
+/**
+ * Why this run still keeps its provider out, or null when it does not.
+ * A parsed recovery time outranks the one-hour window. Context exhaustion
+ * and a missing runner are not engine cooldowns.
+ */
+function spentReason(
+  adapter: string,
+  error: string,
+  at: number,
+  nowMs: number,
+  windowMs: number,
+): string | null {
+  if (!Number.isFinite(at)) return null;
+  const kind = limitKind(error);
+  if (kind === "context" || kind === "runner") return null;
+  const noAnswer = looksLikeAgentNoAnswer(error);
+  if (kind !== "usage" && !noAnswer) return null;
+  if (kind === "usage") {
+    const parsed = parseAgentCooldown(adapter, error, at);
+    if (parsed?.recoversAt != null) {
+      if (parsed.recoversAt <= nowMs) return null;
+      const countdown = formatRecoveryCountdown(parsed, nowMs);
+      return `${providerLabel(adapter)} hit a limit — ${countdown}.`;
+    }
+    const horizon = WEEKLY_RE.test(error) ? SPENT_LOOKBACK_MS : windowMs;
+    if (nowMs - at > horizon) return null;
+    return `${providerLabel(adapter)} hit a limit ${minutesAgo(nowMs - at)} — it may still be spent.`;
+  }
+  if (nowMs - at > windowMs) return null;
+  return `${providerLabel(adapter)} opened but never answered ${minutesAgo(nowMs - at)} — it may still be stuck.`;
+}
+
 export function spentProviders(
   runs: readonly ProviderRunEvidence[],
   nowMs: number = Date.now(),
@@ -396,16 +443,53 @@ export function spentProviders(
     }
     const error = run.error?.trim();
     if (!error) continue;
-    const capacity = looksLikeAgentCapacityIssue(error);
-    if (!capacity && !looksLikeAgentNoAnswer(error)) continue;
-    const at = run.startedAt instanceof Date ? run.startedAt.getTime() : Date.parse(run.startedAt);
-    if (!Number.isFinite(at) || nowMs - at > windowMs) continue;
-    const ago = minutesAgo(nowMs - at);
-    out[run.adapter] = capacity
-      ? `${providerLabel(run.adapter)} hit a limit ${ago} — it may still be spent.`
-      : `${providerLabel(run.adapter)} opened but never answered ${ago} — it may still be stuck.`;
+    const reason = spentReason(run.adapter, error, toMs(run.startedAt), nowMs, windowMs);
+    if (reason) out[run.adapter] = reason;
   }
   return out;
+}
+
+/**
+ * Next installed engine that is not cooling down, using the same ranking as
+ * the chooser. When every alternative is cooling, the one that recovers
+ * soonest — so a weekly wall is not treated as "ready in an hour".
+ */
+export function resolveNextReadyAgent(
+  currentAgent: string | null | undefined,
+  availableIds: readonly string[],
+  cooldowns: Readonly<Record<string, RunnerCooldownState | undefined>>,
+  order: readonly string[] = AGENT_FALLBACK_ORDER,
+  nowMs: number = Date.now(),
+): { agentId: string; allCoolingDown: boolean } | null {
+  const current = (currentAgent ?? "").toLowerCase();
+  const available = availableIds.filter(isQuotaAlternativeId);
+  const candidates = preferredProviderOrder(order).filter(
+    (id) => available.includes(id) && id !== current,
+  );
+  if (candidates.length === 0) return null;
+
+  const spent: Record<string, string> = {};
+  for (const id of candidates) {
+    const cooldown = cooldowns[id];
+    if (isCoolingDown(cooldown, nowMs)) spent[id] = cooldown?.reason ?? "cooling down";
+  }
+  const next = nextProvider(
+    rankProviders({
+      current,
+      order,
+      installed: available,
+      spent,
+    }),
+  );
+  if (next && candidates.includes(next.id)) {
+    return { agentId: next.id, allCoolingDown: false };
+  }
+  const sorted = [...candidates].sort((a, b) => {
+    const aAt = cooldowns[a]?.recoversAt ?? Number.POSITIVE_INFINITY;
+    const bAt = cooldowns[b]?.recoversAt ?? Number.POSITIVE_INFINITY;
+    return aAt - bAt;
+  });
+  return { agentId: sorted[0]!, allCoolingDown: true };
 }
 
 function toMs(at: Date | string): number {

@@ -41,7 +41,7 @@ export function summaryPrompt(project: string, agent?: string | null): string {
     `What's going on with ${project}? The attached file is the coding agent's terminal as it looks right now.`,
     "Answer for someone who is not a programmer, in this shape and nothing else:",
     "1. If anything is failing, stuck or waiting on me, say that first, in one sentence, with what I need to do.",
-    "2. One or two sentences: what the agent is building right now and how far along it is. Name what I will see (a page, a feature, a fix), not file names or commands, unless that is all the screen shows.",
+    "2. One or two sentences: what is happening right now and the next step, in plain words. Name what I will see (a page, a feature, a fix). Do not answer with a shell command.",
     '3. One line starting "Autopilot: " — can it keep going without me? Either "nothing needs you, it carries on by itself" or exactly what will stop it.',
     `4. Up to three things I could tell it next, one per line, each starting with "${ACTION_MARKER} " and written as the instruction itself, the most useful first.`,
     "Short, plain, warm. No preamble, no headings. If the screen shows nothing useful, say so in one line.",
@@ -55,7 +55,7 @@ export function summaryPrompt(project: string, agent?: string | null): string {
  * agent cannot act on while signed out. A step that IS a command becomes a
  * button that types it (TerminalLokiRail, lib/terminal-commands.commandIn).
  */
-const COMMANDS_RULE = `The agent also understands its own commands, typed into the terminal. When the screen or my question calls for one (it says it is signed out, I want a different model, it is out of quota or memory), make that step the command alone, e.g. "${ACTION_MARKER} /login", and say in plain words what it will do. Never invent a command that is not in this list:`;
+const COMMANDS_RULE = `The body of the answer is plain words: the state, then the next step. Never put a shell command (git, pnpm, npm, ssh) in the explanation. The agent's own slash commands may be a step when the screen calls for one, written as the command alone, e.g. "${ACTION_MARKER} /login", with a plain sentence of what it will do. Never invent a command that is not in this list:`;
 
 /**
  * What an Ask from the terminal panel carries: which agent is running, the

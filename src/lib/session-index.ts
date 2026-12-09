@@ -25,6 +25,13 @@ import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
 import { isPersonTab } from "@/lib/home-terminal";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isSessionKeepReason, type SessionKeepReason } from "@/lib/session-keep";
+import {
+  formatRecoveryCountdown,
+  isCoolingDown,
+  limitKind,
+  parseAgentCooldown,
+} from "@/lib/agent-cooldown";
+import { modelForAdapter } from "@/lib/session-model";
 
 export type SessionOrigin = "loki_pty" | "hook_reported";
 
@@ -57,6 +64,8 @@ export type SessionRecord = {
   heavyLockWaitSince: string | null;
   /** Why Loki did not close it when it meant to (lib/session-keep), or null. */
   keptOpen: SessionKeepReason | null;
+  /** A usage limit still in force, in place of the generic state word. */
+  statusNote?: string | null;
 };
 
 export type IndexSnapshot = {
@@ -99,6 +108,23 @@ export type IndexHookSession = {
 export const RESUMABLE_FOR_MS = 14 * 24 * 60 * 60 * 1000;
 /** CLIs whose conversation can be continued in place (lib/agents/session-steering). */
 const RESUMABLE_PROVIDERS = new Set(["claude", "codex", "gemini"]);
+
+function shownModel(provider: string | null, model: string | null | undefined): string | null {
+  return modelForAdapter(provider, model) ?? null;
+}
+
+/** "Out of limit · Recovers in 4h" while a usage wall is still ahead. */
+function usageNote(
+  error: string | null | undefined,
+  atMs: number,
+  now: number,
+): string | null {
+  if (!error || limitKind(error) !== "usage") return null;
+  const parsed = parseAgentCooldown("session", error, atMs);
+  if (!parsed || !isCoolingDown(parsed, now)) return null;
+  const countdown = formatRecoveryCountdown(parsed, now);
+  return countdown && countdown !== "Ready now" ? `Out of limit · ${countdown}` : "Out of limit";
+}
 
 const lower = (s: string) => s.toLowerCase();
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -180,7 +206,8 @@ export function buildSessionIndex(input: {
         // The run holds the title a person may have renamed; the pane holds
         // what the CLI was started with.
         title: run?.title ?? pane?.label ?? null,
-        model: pane?.model ?? run?.model ?? null,
+        model: shownModel(pane?.agentCli ?? run?.adapter ?? null, pane?.model ?? run?.model),
+        statusNote: usageNote(run?.error, run?.startedAt?.getTime() ?? now, now),
         runId: run?.id ?? null,
         sessionId: pane?.sessionId ?? null,
         lastActivityAt: latest(
@@ -227,7 +254,8 @@ export function buildSessionIndex(input: {
       state,
       waitingReason: null,
       title: run.title,
-      model: run.model,
+      model: shownModel(run.adapter, run.model),
+      statusNote: usageNote(run.error, (run.finishedAt ?? run.startedAt).getTime(), now),
       runId: run.id,
       sessionId: null,
       lastActivityAt: iso(ended),
@@ -257,6 +285,7 @@ export function buildSessionIndex(input: {
       waitingReason: null,
       title: null,
       model: null,
+      statusNote: null,
       runId: null,
       sessionId: hook.sessionId,
       lastActivityAt: iso(hook.updatedAt),

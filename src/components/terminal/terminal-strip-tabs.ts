@@ -19,7 +19,12 @@ import { SESSION_STATUS_WORDS, type SessionStatus } from "@/lib/terminal-session
 import { SESSION_STATE_LABEL, type SessionState } from "@/lib/execution-status";
 
 /** The part of a session-index row the strip draws. */
-export type TabSession = { title: string | null; model: string | null; state: SessionState };
+export type TabSession = {
+  title: string | null;
+  model: string | null;
+  state: SessionState;
+  statusNote?: string | null;
+};
 
 /** Tabs are narrow: a title is cut at a word, with the whole of it in the tooltip. */
 function clipTitle(title: string, max = 28): string {
@@ -80,7 +85,7 @@ export function buildStripTabs(
           label !== tab ? tab : null,
           badge,
           session?.model ?? null,
-          session ? SESSION_STATE_LABEL[session.state] : null,
+          session?.statusNote ?? (session ? SESSION_STATE_LABEL[session.state] : null),
           statuses[tab] ? SESSION_STATUS_WORDS[statuses[tab]] : null,
         ]
           .filter(Boolean)

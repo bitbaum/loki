@@ -30,6 +30,8 @@ import { startPeek, stopPeek } from './peek-streamer'
 import { authFailureMessage, claudeReportedCapacityWall, detectAuthFailure } from './agent-auth'
 import { startRunProgress } from './run-progress'
 import { getAgentInstallCommand, listAgentRegistry, type AgentOption } from '@/lib/agent-registry'
+import { incomingEnginePrompt } from '@/lib/session-handoff'
+import { modelForAdapter } from '@/lib/session-model'
 import { executor } from '@/lib/agent-execution'
 import { SESSION_KEEP_LINE } from '@/lib/session-keep'
 import { resolveRunnerWorkspaceDir } from '@/lib/agent-execution/box-workspace-path'
@@ -995,7 +997,7 @@ async function handleCommand(
         break
       }
       case 'switch_agent': {
-        const { tab, dir, toAgent, fromAgent, model } = validation.command.payload
+        const { tab, dir, toAgent, fromAgent, model, handoffBrief } = validation.command.payload
         assertKnownLaunchAgent(toAgent)
         // Switching = replacing the owned process: terminate, settle, respawn.
         void fromAgent
@@ -1003,8 +1005,14 @@ async function handleCommand(
           await terminatePty(tab)
           await asleep(400)
         }
-        await launchAgentPty(tab, dir, toAgent as AgentOption, model)
+        // Another engine must not inherit this one's model name.
+        const forEngine = modelForAdapter(toAgent, model)
+        await launchAgentPty(tab, dir, toAgent as AgentOption, forEngine)
         clearHandoffSentinel(tab)
+        const prompt = incomingEnginePrompt(handoffBrief)
+        void waitForPtyReady(tab).then((ready) => setTimeout(() => {
+          try { injectPty(tab, prompt) } catch (e) { console.warn('[poller] handoff after switch failed:', (e as Error).message) }
+        }, ready ? 1500 : 0))
         ok = true
         break
       }

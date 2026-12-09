@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -40,9 +40,15 @@ function useBrowserStream() {
   const [frame, setFrame] = useState<BrowserLiveFrame | null>(null);
   const [connected, setConnected] = useState(false);
   const [steps, setSteps] = useState<Step[]>([]);
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const sawReady = useRef(false);
   useEffect(() => {
     const es = new EventSource("/api/browser/live");
-    es.addEventListener("ready", () => setConnected(true));
+    es.addEventListener("ready", () => {
+      sawReady.current = true;
+      setConnected(true);
+      setBlocked(null);
+    });
     es.addEventListener("frame", (e) => {
       const f = JSON.parse((e as MessageEvent<string>).data) as BrowserLiveFrame;
       setFrame(f);
@@ -56,10 +62,27 @@ function useBrowserStream() {
         );
       }
     });
-    es.onerror = () => setConnected(false);
+    es.onerror = () => {
+      setConnected(false);
+      if (sawReady.current) return;
+      void fetch("/api/browser/live")
+        .then((res) => {
+          if (sawReady.current) return;
+          setBlocked(
+            res.status === 401
+              ? "Sign in to watch the browser."
+              : "The browser is not available from here. Open the terminal to keep going.",
+          );
+        })
+        .catch(() => {
+          if (!sawReady.current) {
+            setBlocked("The browser is not available from here. Open the terminal to keep going.");
+          }
+        });
+    };
     return () => es.close();
   }, []);
-  return { frame, connected, steps };
+  return { frame, connected, steps, blocked };
 }
 
 /**
@@ -74,7 +97,7 @@ function useBrowserStream() {
  * page, your keys only while you drive. Every answer is the server's.
  */
 export function ScreenPane() {
-  const { frame, connected, steps } = useBrowserStream();
+  const { frame, connected, steps, blocked } = useBrowserStream();
   const live: Live | null = frame?.state === "live" ? frame : null;
   const [address, setAddress] = useState("");
   const [text, setText] = useState("");
@@ -257,6 +280,7 @@ export function ScreenPane() {
         ) : (
           <ScreenIdle
             connected={connected && Boolean(frame)}
+            blocked={blocked}
             reason={closedReason}
             peakMb={frame?.state === "closed" ? (frame.peakMb ?? null) : null}
             opening={busy ? lastUrl : null}
@@ -357,6 +381,7 @@ export function ScreenPane() {
  */
 function ScreenIdle({
   connected,
+  blocked,
   reason,
   peakMb,
   opening,
@@ -365,6 +390,7 @@ function ScreenIdle({
   onOpen,
 }: {
   connected: boolean;
+  blocked: string | null;
   reason: keyof typeof BROWSER_CLOSED_WORDS | null;
   peakMb: number | null;
   opening: string | null;
@@ -379,6 +405,13 @@ function ScreenIdle({
         <p className="text-sm text-text-secondary">
           Opening {opening.replace(/^https?:\/\//, "")}…
         </p>
+      </div>
+    );
+  }
+  if (blocked) {
+    return (
+      <div className="ui-screen-center" role="status">
+        <p className="max-w-xs text-sm text-text-secondary">{blocked}</p>
       </div>
     );
   }

@@ -106,3 +106,13 @@ export function envelopeFromProject(
     ...extra,
   };
 }
+
+/**
+ * What the incoming engine is given first: the handoff, then the one line
+ * that tells it to keep going. An empty brief is still that line.
+ */
+export function incomingEnginePrompt(brief: string | null | undefined): string {
+  const body = brief?.trim();
+  if (!body) return "Continue the active item.";
+  return `${body}\n\nContinue the active item.`;
+}

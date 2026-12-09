@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { timeAgo } from "@/lib/dates";
 import { STATUS_DOT_CLASS, formatActivityTime } from "@/components/activity/activity-shared";
 import type { ActivityKind, ProjectActivityEvent } from "@/db/queries/activity";
+import { getAdapterLabel } from "@/config/control-intents";
 
 /**
  * Per-project activity timeline — renders the unified activity SSOT
@@ -144,7 +145,7 @@ export function ActivityTimeline({ tab }: { tab: string }) {
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-micro text-text-muted">
                   <span>{SOURCE_LABEL[ev.source] ?? ev.source}</span>
-                  {ev.adapter && <span>· {ev.adapter}</span>}
+                  {ev.adapter && <span>· {getAdapterLabel(ev.adapter)}</span>}
                   {ev.detail && (
                     <span className="min-w-0 truncate text-text-tertiary" title={ev.detail}>
                       · {ev.detail}

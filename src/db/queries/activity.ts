@@ -6,7 +6,7 @@ import { orchestrationEvents } from "@/db/schema/orchestration-events";
 import { orchestrationRuns } from "@/db/schema/orchestration-runs";
 import { runStatus, toPromptDisplayFields } from "@/lib/activity-status";
 import type { StatusTone } from "@/lib/constants/statuses";
-import { getIntentLabel } from "@/config/control-intents";
+import { getAdapterLabel, getIntentLabel } from "@/config/control-intents";
 import type { OrchestrationEventType } from "@/lib/orchestration";
 import { DAY_MS } from "@/lib/constants/time";
 
@@ -103,7 +103,7 @@ type RunRow = {
   intent: string;
   state: string;
   outcome: string | null;
-  payload: { error?: string } | null;
+  payload: { error?: string; oneOffChannel?: string; reroutedFrom?: string } | null;
   summary: { done?: string; commit?: string } | null;
   finishedAt: Date | null;
 };
@@ -135,6 +135,19 @@ function dispatchToEvent(r: DispatchRow): ProjectActivityEvent {
   };
 }
 
+function runPlace(payload: RunRow["payload"]): string | null {
+  if (!payload) return null;
+  const where =
+    payload.oneOffChannel === "local"
+      ? "this computer"
+      : payload.oneOffChannel === "cloud"
+        ? "Loki Cloud"
+        : null;
+  const from = payload.reroutedFrom?.trim() ? `switched from ${getAdapterLabel(payload.reroutedFrom)}` : null;
+  const bits = [where, from].filter(Boolean);
+  return bits.length ? bits.join(", ") : null;
+}
+
 function runToEvent(r: RunRow): ProjectActivityEvent {
   const failed = r.outcome === "error" || r.state === "error" || Boolean(r.payload?.error);
   // Did the run actually ship? Surface the captured commit SHA in the title so the
@@ -154,11 +167,9 @@ function runToEvent(r: RunRow): ProjectActivityEvent {
     title: failed
       ? "Task failed"
       : `Task complete${r.outcome && r.outcome !== "success" ? ` (${r.outcome})` : ""}${shipped}`,
-    detail: r.payload?.error
-      ? oneLine(r.payload.error)
-      : r.summary?.done
-        ? oneLine(r.summary.done)
-        : null,
+    detail: [r.payload?.error ? oneLine(r.payload.error) : r.summary?.done ? oneLine(r.summary.done) : null, runPlace(r.payload)]
+      .filter(Boolean)
+      .join(" · ") || null,
     status: runStatus(r),
   };
 }

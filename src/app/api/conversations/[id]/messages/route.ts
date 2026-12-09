@@ -4,6 +4,7 @@ import { isBareConfirmation, offeredCommand } from "@/lib/loki/confirmation";
 import { holdBuildLine } from "@/lib/loki/build-line";
 import { nameThreadSoon } from "@/lib/loki/name-thread";
 import { conversationDispatchPrompt } from "@/lib/loki/dispatch-context";
+import { modelForAdapter } from "@/lib/session-model";
 /**
  * The Loki core: turn a human message into one of three outcomes and persist
  * the whole exchange. Steps (docs/loki-command-surface.md §3–§4):
@@ -182,17 +183,17 @@ async function persistDispatch(opts: DispatchOpts): Promise<ConversationMessage>
     Boolean(opts.intentId) &&
     isGenericDevelopHandoff(opts.sourceText) &&
     !(opts.attachments && opts.attachments.length > 0);
+  // The composer's picker lists Loki's chat chain. A name is passed only
+  // when it belongs to this engine; anything else is dropped so the agent
+  // keeps its own default.
+  const engineModel = modelForAdapter(opts.agent, opts.model);
   const inject = await injectPrompt(
     useIntentKey
       ? {
           tab: opts.projectKey,
           promptKey: opts.intentId!,
           adapter: opts.agent,
-          // No `model`: the composer's picker lists LOKI's chat chain (Groq /
-          // OpenRouter ids). Handing one to a project agent made Claude Code
-          // launch with a model name it does not have; the agent keeps its
-          // project's own model preference instead.
-          // A person typed this: tell them how it ended, in this thread.
+          ...(engineModel ? { model: engineModel } : {}),
           notifyOnClose: true,
           conversationId: opts.conversationId,
         }
@@ -201,6 +202,7 @@ async function persistDispatch(opts: DispatchOpts): Promise<ConversationMessage>
           customPrompt: agentTask,
           ...(staged.images.length ? { attachments: staged.images } : {}),
           adapter: opts.agent,
+          ...(engineModel ? { model: engineModel } : {}),
           notifyOnClose: true,
           conversationId: opts.conversationId,
         },

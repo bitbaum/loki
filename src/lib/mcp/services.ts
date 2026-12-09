@@ -82,6 +82,8 @@ export const lokiMcpServices: McpServices = {
         notifyOnClose: true,
         session: opts?.session,
         ...(opts?.builderChannel ? { builderChannel: opts.builderChannel } : {}),
+        ...(opts?.adapter ? { adapter: opts.adapter } : {}),
+        ...(opts?.model ? { model: opts.model } : {}),
       },
       userId,
     ),

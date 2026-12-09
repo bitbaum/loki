@@ -3,8 +3,8 @@ import {
   formatRecoveryCountdown,
   isCoolingDown,
   parseAgentCooldown,
-  resolveNextReadyAgent,
 } from "../../src/lib/agent-cooldown";
+import { resolveNextReadyAgent } from "../../src/lib/provider-switch";
 import { envelopeFromProject, formatContinuationBrief } from "../../src/lib/session-handoff";
 import { parsePrdChecklist, summarizePrdChecklist } from "../../src/lib/prd-checklist";
 

@@ -30,6 +30,12 @@ import { ensureGrokWorkspaceTrusted } from "./grok-prep";
 import { fetchWorkspaceSource, repoTokenEnv } from "./workspace-source";
 import { baseProjectKey } from "@/lib/run-tab";
 import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
+import { limitKind } from "@/lib/agent-cooldown";
+import { planLimitSwitch } from "@/lib/live-limit";
+import { incomingEnginePrompt } from "@/lib/session-handoff";
+import { modelForAdapter } from "@/lib/session-model";
+import { recordObservedLimit } from "@/lib/agents/provider-inventory";
+import { FAILOVER_ORDER } from "@/lib/agents/provider-auth";
 import { EXIT_SETTLE_MS, forgetTab, rememberTab } from "./tab-memory";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
 import { containerStartFailure, promptAcceptedEvidence, WORKING_MARKERS } from "@/lib/prompt-evidence";
@@ -43,6 +49,67 @@ const startedByTab = new Map<string, { model?: string; name?: string; sessionId?
 /** The exit watch on each tab's current PTY (tab-memory). */
 const exitWatch = new Map<string, () => void>();
 /** When each tab's screen last printed anything (epoch ms). */
+/** Tail of each tab's screen, so a limit split across writes is still one line. */
+const screenTail = new Map<string, string>();
+/** Tabs whose limit switch is in flight, so the old screen cannot relaunch twice. */
+const rerouting = new Set<string>();
+const switchesByTab = new Map<string, number>();
+/**
+ * Same-tab failover runs only when this is on. Unset is off: the runner does
+ * not treat a missing autopilot reading as permission to switch.
+ */
+function liveFailoverOn(): boolean {
+  return process.env.LOKI_LIVE_FAILOVER === "on";
+}
+
+function noteLiveLimit(tab: string, agent: AgentOption, data: string): void {
+  const key = tab.toLowerCase();
+  if (rerouting.has(key)) return;
+  const tail = `${screenTail.get(key) ?? ""}${data}`.slice(-800);
+  screenTail.set(key, tail);
+  const wall = capacityFailureFromScreen(tail, agent);
+  if (!wall) return;
+  const quoted = /The agent said: "([^"]*)"/.exec(wall)?.[1] ?? "";
+  if (limitKind(quoted) !== "usage") return;
+  recordObservedLimit(agent, quoted);
+  const dir = dirByTab.get(key);
+  const plan = planLimitSwitch({
+    text: quoted,
+    agentId: agent,
+    automationOn: liveFailoverOn(),
+    hasDir: Boolean(dir),
+    hasPendingSwitch: rerouting.has(key),
+    recentSwitchCount: switchesByTab.get(key) ?? 0,
+    availableIds: FAILOVER_ORDER,
+    order: FAILOVER_ORDER,
+  });
+  if (!plan.reroute || !dir) return;
+  rerouting.add(key);
+  switchesByTab.set(key, (switchesByTab.get(key) ?? 0) + 1);
+  screenTail.delete(key);
+  const toAgent = plan.toAgent;
+  queueMicrotask(() => {
+    void (async () => {
+      try {
+        await terminatePty(tab);
+        const model = modelForAdapter(toAgent, undefined);
+        await launchAgentPty(tab, dir, toAgent as AgentOption, model);
+        const prompt = incomingEnginePrompt(null);
+        void waitForPtyReady(tab).then((ready) =>
+          setTimeout(() => {
+            try {
+              injectPty(tab, prompt);
+            } catch {
+              /* the new session is up; the brief can be sent by hand */
+            }
+          }, ready ? 1500 : 0),
+        );
+      } finally {
+        setTimeout(() => rerouting.delete(key), 8000).unref?.();
+      }
+    })();
+  });
+}
 const lastOutputByTab = new Map<string, number>();
 
 /** When the session's screen last printed, or null before its first byte. */
@@ -214,7 +281,10 @@ export async function launchAgentPty(
   exitWatch.set(
     tab.toLowerCase(),
     executor.subscribe(runnerWorkspaceId(tab), 0, (e) => {
-      if (e.kind === "output") lastOutputByTab.set(tab.toLowerCase(), Date.now());
+      if (e.kind === "output") {
+        lastOutputByTab.set(tab.toLowerCase(), Date.now());
+        if (e.data) noteLiveLimit(tab, agent, e.data);
+      }
       if (e.kind !== "exit") return;
       setTimeout(() => forgetTab(tab, gen), EXIT_SETTLE_MS).unref();
     }),

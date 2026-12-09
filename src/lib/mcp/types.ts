@@ -87,7 +87,13 @@ export type McpServices = {
     userId: string,
     project: string,
     task: string,
-    opts?: { session?: "shared" | "fresh"; builderChannel?: "cloud" | "local" },
+    opts?: {
+      session?: "shared" | "fresh";
+      builderChannel?: "cloud" | "local";
+      /** Which engine does the work. A model is passed only when it belongs to that engine. */
+      adapter?: string;
+      model?: string;
+    },
   ): Promise<InjectResult>;
   book(userId: string, request: BookRequest): Promise<EnqueueReport>;
   projects(userId: string): Promise<ProjectSummary[]>;
