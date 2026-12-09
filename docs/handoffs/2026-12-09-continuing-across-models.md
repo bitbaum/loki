@@ -27,6 +27,18 @@ The Control project card and profile already read the last saved project session
 | CT09 | Treat receipts, PR state, deploy state and live checks as distinct events. Queue checks through the existing forge lane and prevent duplicate verification of the same candidate. | The next agent can tell a queued check from a passed check, and the UI links to the actual receipt or run. |
 | CT10 | Verify UI and workflow using the Heidi PRD as an acceptance example. | One agent completes a small Heidi item, a different model takes the next item, and the owner can follow both in Loki without reconstructing the history manually. |
 
+## Engine and machine controls
+
+Use one run view with two independently editable choices: **Engine** shows the CLI, model, provider connection and usage state. **Machine** shows the runner, location, availability and the capabilities relevant to the task. Show the effective pair and where the worktree lives. A browser session, verification job or deployment can run elsewhere, so show their actual machines on the relevant activity rows.
+
+| Item | Behaviour | Acceptance |
+|---|---|---|
+| CT11 | Show and change the engine and machine within the same run view. Show the effective choice, whether it is pinned or automatic, the reason a pairing is unavailable and the fallback policy. | From one screen the owner can change just the engine, just the runner, or both, preview the consequences and cancel. CLI sign-in, model availability, stale machine heartbeat and missing browser capability have distinct states. |
+| CT12 | Before moving to another machine, confirm the revision and working changes can be transferred, the target can run the chosen CLI, and the old writer has been fenced. Keep browser authentication on its authorised machine or profile. | Move a partially implemented item from Hetzner to the laptop without losing edits or granting the new runner unrelated credentials. If transfer cannot be verified, preserve the work and show an actionable blocker. |
+| CT13 | Show where work, browser use, verification, build and deployment actually happened, with links to receipts or runs where available. Keep manual control and no automatic fallback as valid settings. | The owner can trace a Heidi task completed on Hetzner, checked on the laptop and deployed elsewhere, and can see each automatic switch and its reason. |
+
+For a phone-width view, keep the active task, current engine and current machine visible together. Give the user one place to change the pairing. Put compatibility, account budget, worktree transfer and history behind the choices they affect. Reuse Loki’s current project profile, dispatch choices, runner telemetry and activity history.
+
 ## Order and delivery
 
 1. Make the existing handoff portable and test exactly what is exported.
