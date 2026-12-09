@@ -295,12 +295,17 @@ export function ProjectCardHeader({
 }
 
 export function SessionSummary({
-  session,
+  project,
   isClosed,
 }: {
-  session: ProjectState["session"];
+  project: ProjectState;
   isClosed: boolean;
 }) {
-  if (isClosed || !session) return null;
-  return <SessionHandoff data={buildSessionHandoffFromProjectSession(session)} />;
+  if (isClosed || !project.session) return null;
+  return (
+    <SessionHandoff
+      data={buildSessionHandoffFromProjectSession(project.session)}
+      context={project}
+    />
+  );
 }

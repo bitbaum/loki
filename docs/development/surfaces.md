@@ -334,3 +334,5 @@ extension/         → Loki for Firefox (Android and desktop): fills a form Loki
 | Memory | /memory | Private connected workspace: ecosystem roles, project purposes and next actions; research articles and canonical roadmap; recorded relationships and reusable foundations, with technical dependencies secondary; search and portable agent handoffs (`docs/architecture/knowledge-map.md`). Activity and data controls remain together below the map |
 | Thoughts | /thoughts | Published essays on architecture and execution systems |
 | Settings | /settings | Twelve sections: a list of rows on a phone (each opens with a back row; the back gesture returns to the list), a rail from lg. Deep links `#ai`, `#agent` open a section |
+
+See [continuing a project across models](../handoffs/2026-12-09-continuing-across-models.md) for the Control handoff and dispatch continuity requirements.
