@@ -10,19 +10,23 @@ import { executionAccessErrorBody, resolveQueuedExecution } from "@/lib/executio
 import { sleep } from "@/lib/async";
 import { getUserProjects } from "@/db/queries/user-projects";
 
+import { SWITCH_REASONS } from "@/lib/session-handoff";
+
 const SwitchAgentBody = z.object({
   tab: z.string().trim().min(1).max(120),
   dir: z.string().trim().min(1),
   toAgent: z.string().trim().min(1),
   fromAgent: z.string().trim().optional(),
   model: z.string().trim().optional(),
+  reason: z.enum(SWITCH_REASONS).optional(),
+  handoffBrief: z.string().trim().max(16_000).optional(),
 });
 
 export async function POST(req: NextRequest) {
   const dataOrResp = await readJsonBody(req, SwitchAgentBody);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
 
-  const { tab, dir, toAgent, fromAgent, model } = dataOrResp;
+  const { tab, dir, toAgent, fromAgent, model, reason, handoffBrief } = dataOrResp;
 
   if (!isAgentId(toAgent)) {
     return NextResponse.json({ error: `Unknown agent: ${toAgent}` }, { status: 400 });
@@ -51,6 +55,8 @@ export async function POST(req: NextRequest) {
       toAgent,
       fromAgent: resolvedFrom,
       model,
+      ...(reason ? { reason } : {}),
+      ...(handoffBrief ? { handoffBrief } : {}),
     });
     return NextResponse.json({
       ok: true,
@@ -58,6 +64,8 @@ export async function POST(req: NextRequest) {
       mode: "queued",
       commandId,
       fromAgent: resolvedFrom ?? null,
+      reason: reason ?? "manual",
+      handoffAttached: Boolean(handoffBrief),
       runnerConnected: execution.runnerConnected,
     });
   }
@@ -89,6 +97,8 @@ export async function POST(req: NextRequest) {
       ok: true,
       toAgent,
       fromAgent: outgoing ?? fromAgent ?? null,
+      reason: reason ?? "manual",
+      handoffAttached: Boolean(handoffBrief),
       quitAgents: wasLive && outgoing ? [outgoing] : [],
     });
   } catch (err) {

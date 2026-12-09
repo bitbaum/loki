@@ -297,15 +297,31 @@ export function ProjectCardHeader({
 export function SessionSummary({
   project,
   isClosed,
+  availableAgents,
+  activeAgentId,
+  cooldowns,
+  onHandoffToAgent,
 }: {
   project: ProjectState;
   isClosed: boolean;
+  availableAgents?: AgentEntry[];
+  activeAgentId?: string | null;
+  cooldowns?: Readonly<Record<string, import("@/lib/agent-cooldown").RunnerCooldownState | undefined>>;
+  onHandoffToAgent?: (
+    agentId: string,
+    brief: string,
+    reason: import("@/lib/session-handoff").SwitchReason,
+  ) => Promise<void> | void;
 }) {
   if (isClosed || !project.session) return null;
   return (
     <SessionHandoff
       data={buildSessionHandoffFromProjectSession(project.session)}
       context={project}
+      availableAgents={availableAgents}
+      activeAgentId={activeAgentId}
+      cooldowns={cooldowns}
+      onHandoffToAgent={onHandoffToAgent}
     />
   );
 }
