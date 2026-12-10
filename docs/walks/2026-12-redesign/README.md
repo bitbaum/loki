@@ -76,15 +76,19 @@ branch for that would also release the new navigation and the wording pass,
 which have not been walked on a phone.
 
 - **What it is:** the four commits that make the PRD page, on top of `main`
-  (`67eb32ef`), as the local branch `release/prd-page-only`. 48 files: the
-  page and its styles, the reader, the tests, the walk pictures.
+  (`67eb32ef`), plus one line that lists the new address for the demo
+  sandbox. It is the branch `release/prd-page-only` on GitHub, at `84680c8f`,
+  pushed by another session on this laptop the same evening. This session
+  built the same branch on its own, found that one already pushed and one
+  fix ahead, and dropped its copy. No pull request is open for it.
 - **What it adds to the app:** one new tab, "PRD", on every project page, and
   one new read-only address, `GET /api/v1/projects/:id/prd`. No migration. No
   existing page changes. A project with no PRD shows "no PRD yet".
-- **Checked on that branch, 10 Dec:** typecheck passes; the six PRD tests pass.
-  The full verify was not run (disk).
+- **Checked, 10 Dec:** this session's copy (the same four commits) passed
+  the typecheck and the six PRD tests. The pushed branch's last two commits
+  say its full verify was re-run; this session did not see that result.
 - **What it needs to show the redesign PRD in production**, none of it mine:
-  1. the branch pushed and opened as a pull request into `main` (it goes
+  1. the branch opened as a pull request into `main` (it goes
      around `next`, so it is G's call under the release model);
   2. `LOKI_PRD_PRIVATE_ROOT` set on the server to a folder that holds
      `loki/loki-redesign/LOKI-REDESIGN-PRD.md`, for as long as the PRD stays
