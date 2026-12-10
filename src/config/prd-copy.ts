@@ -1,0 +1,87 @@
+/**
+ * Every word the PRD page shows, in one place (redesign PRD 2.2, 2.10). The
+ * page's components carry no sentences of their own, so the wording can be
+ * checked, and later translated, without reading JSX.
+ */
+import type { PrdFilter, PrdStatus } from "@/lib/prd/status";
+
+export const PRD_STATUS_LABEL: Record<PrdStatus, string> = {
+  "not-started": "Not started",
+  "in-progress": "In progress",
+  held: "Held",
+  built: "Built · proof missing",
+  verified: "Verified",
+  live: "Live",
+};
+
+export const PRD_FILTER_LABEL: Record<PrdFilter, string> = {
+  all: "All",
+  open: "Open",
+  "needs-proof": "Needs proof",
+  held: "Held",
+};
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export const PRD_COPY = {
+  tab: "PRD",
+  /** The question the ring answers; every visual names its question (9A.1). */
+  ringQuestion: "How far along is this?",
+  ringLabel: "Progress",
+  verified: "verified",
+  checklist: "Checklist",
+  /** Why a session saying "done" changes nothing here. */
+  verifiedMeans:
+    "Verified means the change is merged, its tests pass on that commit and the walk is saved. A session saying “done” never counts.",
+  ringMeans: "Every ring is a phase, every arc one item, read from the centre outwards.",
+  next: "Next",
+  nothingNext: "Every item of this build has work linked to it.",
+  problems: "What this page could not read",
+  item: {
+    why: "Why it has this status",
+    evidence: "Evidence",
+    noEvidence: "Nothing links to this item yet.",
+    plan: "What the PRD says",
+    noPlan:
+      "The PRD's build plan has no text for this item. Its row in the item index is all there is.",
+    needs: "Sections it needs",
+    mockups: "Mockups",
+    tests: "Tests and evidence",
+    stop: "Stops for a decision",
+    session: "Session",
+  },
+  states: {
+    loading: "Reading the PRD and the build's evidence",
+    noRepository: {
+      title: "This project has no repository Loki can read",
+      body: "A PRD is a file in the project's repository. Connect a repository in Settings, and the PRD appears here.",
+    },
+    noPrd: {
+      title: "No PRD yet",
+      body: (branch: string | null) =>
+        branch
+          ? `Loki looked for docs/prd/ on the branch ${branch} and found none. A PRD put there appears here with its checklist.`
+          : "Loki looked for docs/prd/ in the repository and found none. A PRD put there appears here with its checklist.",
+    },
+    unreadable: {
+      title: "The repository did not answer",
+      body: "Loki could not read the project's repository just now, so it shows nothing rather than a guess.",
+      retry: "Try again",
+    },
+  },
+  count: {
+    items: (n: number) => plural(n, "item", "items"),
+    ofVerified: (verified: number, total: number) => `${verified} of ${total} verified`,
+    summary: (build: number, signUp: number) =>
+      signUp > 0
+        ? `${plural(build, "build step", "build steps")} and ${plural(signUp, "sign-up phase", "sign-up phases")}`
+        : plural(build, "build step", "build steps"),
+    nothingBuilt: "nothing built yet",
+  },
+  readFrom: (file: string) => `Read from ${file}`,
+  version: (version: string) => `PRD · v${version}`,
+  ringSummary: (counts: Record<PrdStatus, number> & { total: number }) =>
+    `${counts.verified + counts.live} of ${counts.total} items verified. ` +
+    `${counts.live} live, ${counts.built} built with proof missing, ${counts["in-progress"]} in progress, ` +
+    `${counts.held} held, ${counts["not-started"]} not started.`,
+} as const;

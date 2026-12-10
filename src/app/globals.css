@@ -10525,3 +10525,345 @@
     }
   }
 }
+
+/* ── The PRD page (redesign PRD 9A) ─────────────────────────────────────────
+   A project's PRD as a checklist whose statuses come from evidence, with the
+   rotorelief beside it. Monochrome: brightness says how far along an item is,
+   and colour appears only for real state (held is the warning colour, live
+   carries a fine positive edge). Logical properties throughout, so the page
+   mirrors in a right-to-left language. */
+@layer components {
+  .ui-prd {
+    @apply flex flex-col gap-4;
+  }
+  .ui-prd-head {
+    @apply flex flex-col gap-1;
+  }
+  .ui-prd-title-row {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-1;
+  }
+  .ui-prd-title {
+    font-size: var(--text-section);
+    @apply min-w-0 font-semibold leading-snug text-text-primary;
+  }
+  .ui-prd-version {
+    @apply inline-flex min-h-6 items-center rounded-full border border-border-default px-2.5 text-xs tabular-nums text-text-secondary;
+  }
+  .ui-prd-sub {
+    @apply text-sm text-text-tertiary;
+    overflow-wrap: anywhere;
+  }
+  .ui-prd-grid {
+    @apply grid items-start gap-4;
+  }
+  @media (min-width: 64rem) {
+    .ui-prd-grid {
+      grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
+    }
+  }
+  .ui-prd-side {
+    @apply flex min-w-0 flex-col gap-4;
+  }
+  .ui-prd-card {
+    @apply rounded-2xl border border-border-subtle bg-surface-base;
+  }
+  .ui-prd-kicker {
+    @apply text-xs font-semibold uppercase text-text-tertiary;
+    letter-spacing: 0.07em;
+  }
+
+  /* The ring. */
+  .ui-prd-progress {
+    @apply flex flex-col gap-4 p-5;
+  }
+  .ui-prd-ring-wrap {
+    @apply mx-auto w-full;
+    max-inline-size: 17.5rem;
+  }
+  .ui-prd-ring {
+    @apply block h-auto w-full;
+  }
+  .ui-prd-arc {
+    fill: none;
+    stroke-linecap: butt;
+    cursor: pointer;
+    stroke: var(--border-default);
+  }
+  .ui-prd-arc-not-started {
+    stroke: var(--border-default);
+  }
+  .ui-prd-arc-in-progress {
+    stroke: var(--text-secondary);
+    stroke-dasharray: 5 4;
+  }
+  .ui-prd-arc-held {
+    stroke: var(--status-warning);
+    stroke-dasharray: 2 4;
+  }
+  .ui-prd-arc-built {
+    stroke: var(--text-tertiary);
+  }
+  .ui-prd-arc-verified {
+    stroke: var(--text-primary);
+  }
+  .ui-prd-arc-live {
+    stroke: var(--text-primary);
+    filter: drop-shadow(0 0 1px var(--status-positive));
+  }
+  .ui-prd-ring-count {
+    fill: var(--text-primary);
+    font-size: 2.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-prd-ring-total {
+    fill: var(--text-tertiary);
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  .ui-prd-ring-caption {
+    fill: var(--text-tertiary);
+    font-size: 0.75rem;
+  }
+  .ui-prd-legend {
+    @apply grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-text-secondary;
+  }
+  .ui-prd-legend li {
+    @apply flex min-w-0 items-center gap-2;
+  }
+  .ui-prd-legend-count {
+    @apply tabular-nums text-text-tertiary;
+    margin-inline-start: auto;
+  }
+  .ui-prd-swatch {
+    @apply h-1.5 w-5 shrink-0 rounded-full;
+    background: var(--border-default);
+  }
+  .ui-prd-swatch-in-progress {
+    background: repeating-linear-gradient(90deg, var(--text-secondary) 0 4px, transparent 4px 7px);
+  }
+  .ui-prd-swatch-held {
+    background: repeating-linear-gradient(90deg, var(--status-warning) 0 2px, transparent 2px 5px);
+  }
+  .ui-prd-swatch-built {
+    background: var(--text-tertiary);
+  }
+  .ui-prd-swatch-verified {
+    background: var(--text-primary);
+  }
+  .ui-prd-swatch-live {
+    background: var(--text-primary);
+    box-shadow:
+      0 0 0 2px var(--surface-base),
+      0 0 0 3px var(--status-positive);
+  }
+  .ui-prd-note {
+    @apply text-xs leading-relaxed text-text-tertiary;
+  }
+  p.ui-prd-card.ui-prd-note {
+    @apply px-4 py-3;
+  }
+
+  /* Now, or next: the one card a phone reads first. */
+  .ui-prd-now {
+    @apply relative flex min-h-11 w-full flex-col gap-1 px-4 py-3 transition-colors hover:border-border-default;
+    text-align: start;
+    padding-inline-end: 2.5rem;
+  }
+  .ui-prd-now-title {
+    @apply flex min-w-0 items-baseline gap-2 text-sm font-medium text-text-primary;
+  }
+  .ui-prd-now-meta {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-prd-now-chevron {
+    @apply absolute h-4 w-4 text-text-tertiary;
+    inset-block-start: 50%;
+    inset-inline-end: 0.875rem;
+    translate: 0 -50%;
+  }
+  .ui-prd-id {
+    font-family: var(--font-mono);
+    @apply shrink-0 text-xs tabular-nums text-text-tertiary;
+  }
+
+  /* The checklist. */
+  .ui-prd-list {
+    @apply min-w-0 overflow-hidden;
+  }
+  .ui-prd-list-head {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-subtle px-4 py-3;
+  }
+  .ui-prd-list-title {
+    @apply text-sm font-semibold text-text-primary;
+  }
+  .ui-prd-list-count {
+    @apply text-xs tabular-nums text-text-tertiary;
+  }
+  .ui-prd-filters {
+    @apply flex max-w-full gap-0.5 overflow-x-auto rounded-full border border-border-subtle p-0.5;
+    margin-inline-start: auto;
+  }
+  .ui-prd-filter {
+    @apply min-h-8 shrink-0 rounded-full px-3 text-xs text-text-tertiary transition-colors hover:text-text-primary;
+  }
+  .ui-prd-filter-active {
+    @apply bg-surface-overlay font-medium text-text-primary;
+  }
+  .ui-prd-phase {
+    @apply flex items-center gap-3 px-4 pb-1.5 pt-3 text-xs font-semibold uppercase text-text-tertiary;
+    letter-spacing: 0.07em;
+  }
+  .ui-prd-phase-count {
+    @apply font-medium normal-case tracking-normal tabular-nums;
+    margin-inline-start: auto;
+  }
+  .ui-prd-row {
+    @apply grid min-h-11 w-full items-center gap-x-3 border-t border-border-subtle px-4 py-2 text-sm transition-colors hover:bg-surface-raised;
+    grid-template-columns: 1rem 3rem minmax(0, 1fr) auto 1rem;
+    text-align: start;
+  }
+  .ui-prd-row-text {
+    @apply flex min-w-0 flex-col;
+  }
+  .ui-prd-row-title {
+    @apply font-medium text-text-primary;
+    overflow-wrap: anywhere;
+  }
+  .ui-prd-row-status {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-prd-row-chips {
+    @apply hidden min-w-0 flex-wrap justify-end gap-1.5;
+  }
+  .ui-prd-row-chevron {
+    @apply h-4 w-4 text-text-tertiary;
+  }
+  [dir="rtl"] .ui-prd-row-chevron,
+  [dir="rtl"] .ui-prd-now-chevron {
+    scale: -1 1;
+  }
+  @media (min-width: 48rem) {
+    .ui-prd-row-chips {
+      @apply flex;
+    }
+    .ui-prd-row-status {
+      @apply hidden;
+    }
+    /* With no chips yet the row would say nothing about its state. */
+    .ui-prd-row-chips:empty + .ui-prd-row-chevron {
+      @apply text-text-muted;
+    }
+  }
+
+  /* A row's state mark: the same vocabulary as the ring. */
+  .ui-prd-mark {
+    @apply grid h-4 w-4 place-items-center rounded-full border-2;
+    border-color: var(--border-default);
+  }
+  .ui-prd-mark svg {
+    @apply h-2.5 w-2.5;
+    stroke-width: 3.5;
+  }
+  .ui-prd-mark-in-progress {
+    border-style: dashed;
+    border-color: var(--text-secondary);
+  }
+  .ui-prd-mark-held {
+    border-style: dashed;
+    border-color: var(--status-warning);
+  }
+  .ui-prd-mark-built {
+    border-color: var(--text-tertiary);
+    background: linear-gradient(90deg, var(--text-tertiary) 50%, transparent 50%);
+  }
+  .ui-prd-mark-verified,
+  .ui-prd-mark-live {
+    border-color: var(--text-primary);
+    background: var(--text-primary);
+    color: var(--surface-base);
+  }
+  .ui-prd-mark-live {
+    box-shadow:
+      0 0 0 2px var(--surface-base),
+      0 0 0 3px var(--status-positive);
+  }
+
+  /* Evidence chips: met is solid, missing or only claimed is dashed. */
+  .ui-prd-chips {
+    @apply flex flex-wrap gap-1.5;
+  }
+  .ui-prd-chip {
+    @apply inline-flex min-h-6 items-center rounded-full border border-border-default bg-surface-raised px-2 text-xs text-text-secondary;
+  }
+  a.ui-prd-chip {
+    @apply underline-offset-2 hover:text-text-primary hover:underline;
+  }
+  .ui-prd-chip-missing {
+    @apply border-dashed bg-transparent text-text-tertiary;
+  }
+
+  .ui-prd-problems {
+    @apply flex flex-col gap-2 px-4 py-3 text-sm text-text-secondary;
+  }
+  .ui-prd-problems ul {
+    @apply flex list-disc flex-col gap-1;
+    padding-inline-start: 1.125rem;
+  }
+
+  /* An item, opened. */
+  .ui-prd-sheet {
+    @apply flex flex-col gap-5 px-5 pb-6 pt-1;
+  }
+  .ui-prd-sheet section {
+    @apply flex flex-col gap-1.5;
+  }
+  .ui-prd-sheet-heading {
+    @apply text-xs font-semibold uppercase text-text-tertiary;
+    letter-spacing: 0.07em;
+  }
+  .ui-prd-sheet-text {
+    @apply text-sm leading-relaxed text-text-secondary;
+  }
+  .ui-prd-sheet-plan {
+    @apply text-sm leading-relaxed text-text-secondary;
+    overflow-wrap: anywhere;
+  }
+  .ui-prd-facts {
+    @apply flex flex-col border-t border-border-subtle;
+  }
+  .ui-prd-fact {
+    @apply grid gap-1 border-b border-border-subtle py-2.5 text-sm;
+  }
+  .ui-prd-fact dt {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-prd-fact dd {
+    @apply text-text-secondary;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 40rem) {
+    .ui-prd-fact {
+      grid-template-columns: 10rem minmax(0, 1fr);
+    }
+  }
+
+  .ui-prd-loading {
+    @apply flex min-h-40 flex-col items-center justify-center gap-3 text-sm text-text-tertiary;
+  }
+  .ui-prd-loading-ring {
+    @apply h-10 w-10 rounded-full border-2 border-border-default;
+    border-block-start-color: var(--text-secondary);
+    animation: ui-prd-turn 1.4s linear infinite;
+  }
+  @keyframes ui-prd-turn {
+    to {
+      rotate: 1turn;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-prd-loading-ring {
+      animation: none;
+    }
+  }
+}
