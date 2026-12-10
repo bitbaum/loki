@@ -398,7 +398,14 @@ export function ProjectWorkspaceView({
               // answer to "what is built and what is not".
               id: "prd",
               label: PRD_COPY.tab,
-              content: <PrdTab projectId={project.id} />,
+              content: (
+                <PrdTab
+                  projectId={project.id}
+                  // Only someone who may start work here is offered "Start a
+                  // session for this item".
+                  startIn={dossier.readonly ? null : (userProject?.name ?? project.name)}
+                />
+              ),
             },
             {
               // Every session of this project, with its true state, its AI

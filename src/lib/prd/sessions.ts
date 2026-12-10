@@ -158,3 +158,51 @@ export function readSessions(
   reports.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
   return { sessions, reports };
 }
+
+/**
+ * Sessions started for an item from the PRD page (redesign PRD 9A "Linking",
+ * R5.2), from the runs that carry the item on them. A run is evidence that a
+ * session is on the item, never that the item is done.
+ */
+export function sessionsFromRuns(
+  runs: ReadonlyArray<{
+    adapter: string | null;
+    startedAt: Date;
+    payload: {
+      prdBuild?: { slug: string; tab: string; item: string } | null;
+      model?: string | null;
+      lastProgressAt?: string | null;
+      oneOffChannel?: string | null;
+    } | null;
+  }>,
+  input: {
+    slug: string;
+    /** AI tool and machine names, as a person reads them. */
+    aiToolNames: Readonly<Record<string, string>>;
+    machineName: (channel: string) => string;
+    now: number;
+    /** How recently a run must have reported to count as working. */
+    workingWindowMs: number;
+  },
+): PrdSession[] {
+  const out: PrdSession[] = [];
+  for (const run of runs) {
+    const mark = run.payload?.prdBuild;
+    if (!mark || mark.slug !== input.slug) continue;
+    const last = run.payload?.lastProgressAt ?? null;
+    const lastMs = last ? Date.parse(last) : NaN;
+    out.push({
+      itemId: mark.item,
+      tab: mark.tab,
+      state:
+        Number.isFinite(lastMs) && input.now - lastMs < input.workingWindowMs ? "working" : "idle",
+      heldReason: null,
+      aiTool: run.adapter ? (input.aiToolNames[run.adapter] ?? run.adapter) : null,
+      model: run.payload?.model ?? null,
+      machine: input.machineName(run.payload?.oneOffChannel ?? "cloud"),
+      lastProgressAt: Number.isFinite(lastMs) ? new Date(lastMs).toISOString() : null,
+      claimedDone: false,
+    });
+  }
+  return out;
+}

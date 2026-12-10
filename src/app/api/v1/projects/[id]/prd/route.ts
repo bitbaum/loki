@@ -1,3 +1,8 @@
+import { listOpenRuns } from "@/db/queries/orchestration-runs";
+import { LOKI_CLOUD_NAME, UNNAMED_COMPUTER } from "@/lib/machine-name";
+import { sessionsFromRuns } from "@/lib/prd/sessions";
+import { AI_TOOL_NAMES } from "@/lib/project-sessions";
+import { WORKING_WINDOW_MS } from "@/lib/status/model";
 import { NextResponse } from "next/server";
 import { getProjectDossier } from "@/db/queries/project-dossier";
 import { listProjectSessionStates } from "@/db/queries/project-states";
@@ -54,6 +59,27 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       gitUrl,
     }),
   ).catch(() => []);
-  const prd = await loadPrdPage({ gitUrl, sessionRows });
+  // Sessions started for an item from this page: the owner's open runs that
+  // carry the item (R5.2). Their slug is matched once the PRD is known, so
+  // every marked run is passed and the loader keeps the ones for this PRD.
+  const ownerId = dossier.userProject?.userId ?? userId;
+  const marked = (await listOpenRuns(0).catch(() => [])).filter(
+    (run) => run.userId === ownerId && run.payload?.prdBuild,
+  );
+  const now = Date.now();
+  const sessionsFor = (slug: string) =>
+    sessionsFromRuns(marked, {
+      slug,
+      aiToolNames: AI_TOOL_NAMES,
+      machineName: (channel) => (channel === "cloud" ? LOKI_CLOUD_NAME : UNNAMED_COMPUTER),
+      now,
+      workingWindowMs: WORKING_WINDOW_MS,
+    });
+  const slugs = [...new Set(marked.map((run) => run.payload!.prdBuild!.slug))];
+  const prd = await loadPrdPage({
+    gitUrl,
+    sessionRows,
+    sessions: slugs.flatMap((slug) => sessionsFor(slug)),
+  });
   return jsonOk({ prd });
 }

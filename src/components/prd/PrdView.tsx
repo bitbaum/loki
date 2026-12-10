@@ -12,6 +12,17 @@ import { matchesFilter, PRD_STATUSES, type PrdChip, type PrdFilter } from "@/lib
 import { cn } from "@/lib/utils";
 import { PrdRotorelief } from "./PrdRotorelief";
 import { PrdDocument } from "./PrdDocument";
+import { postJson } from "@/lib/api/fetch";
+import { prdItemCanStart, prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/start";
+
+/** What "Start a session for this item" needs to know about the PRD and the project. */
+type PrdStart = {
+  projectName: string;
+  slug: string;
+  version: string | null;
+  versionWhen: string | null;
+  walkSet: string | null;
+};
 
 const FILTERS: PrdFilter[] = ["all", "open", "needs-proof", "held"];
 
@@ -85,7 +96,97 @@ function SessionReport({ report }: { report: PrdSessionReport }) {
   );
 }
 
-function ItemSheet({ item, onClose }: { item: PrdPageItem; onClose: () => void }) {
+function VersionLine({ change }: { change: PrdPageData["changes"][number] }) {
+  return (
+    <p className="ui-prd-sheet-text">
+      <strong className="font-medium text-text-primary">
+        {change.version} · {change.when}
+      </strong>{" "}
+      {change.text}
+    </p>
+  );
+}
+
+/**
+ * "Start a session for this item": one session, in the project's tab, told
+ * to build this item and marked as a PRD build, so Loki resumes it if it
+ * stalls (redesign PRD 0A, 9A, R5.2). Offered only while nothing is linked
+ * to the item, and only to someone who may start work on the project.
+ */
+function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
+  const copy = PRD_COPY.start;
+  const [state, setState] = useState<
+    | { kind: "idle" }
+    | { kind: "starting" }
+    | { kind: "started"; openUrl: string | null }
+    | { kind: "failed"; why: string }
+  >({ kind: "idle" });
+  const begin = async () => {
+    setState({ kind: "starting" });
+    try {
+      const res = await postJson("/api/control/tab-inject", {
+        tab: start.projectName,
+        prompt: prdItemPrompt({
+          slug: start.slug,
+          version: start.version,
+          versionWhen: start.versionWhen,
+          item,
+          walkSet: start.walkSet,
+        }),
+        title: prdItemSessionTitle(item),
+        prd: { slug: start.slug, item: item.id },
+      });
+      const body = (await res.json().catch(() => null)) as {
+        openUrl?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) return setState({ kind: "failed", why: body?.error ?? copy.failed });
+      setState({ kind: "started", openUrl: body?.openUrl ?? null });
+    } catch {
+      setState({ kind: "failed", why: copy.failed });
+    }
+  };
+  if (state.kind === "started") {
+    return (
+      <p className="ui-prd-sheet-text" role="status">
+        {copy.started}{" "}
+        {state.openUrl && (
+          <a href={state.openUrl} className="ui-btn-secondary min-h-11">
+            {copy.open}
+          </a>
+        )}
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        className="ui-btn-primary min-h-11 self-start"
+        onClick={() => void begin()}
+        disabled={state.kind === "starting"}
+      >
+        {state.kind === "starting" ? copy.starting : copy.button}
+      </button>
+      <p className="ui-prd-note">{copy.means}</p>
+      {state.kind === "failed" && (
+        <p className="ui-prd-sheet-text text-status-warning" role="alert">
+          {state.why}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ItemSheet({
+  item,
+  onClose,
+  start,
+}: {
+  item: PrdPageItem;
+  onClose: () => void;
+  start: PrdStart | null;
+}) {
   const copy = PRD_COPY.item;
   const facts: Array<[string, string | null]> = [
     [copy.needs, item.sections.length > 0 ? item.sections.join(", ") : null],
@@ -118,6 +219,11 @@ function ItemSheet({ item, onClose }: { item: PrdPageItem; onClose: () => void }
             <p className="ui-prd-sheet-text">{copy.noEvidence}</p>
           )}
         </section>
+        {start && prdItemCanStart(item.status) && (
+          <section>
+            <StartItem item={item} start={start} />
+          </section>
+        )}
         {session && (
           <section>
             <h3 className="ui-prd-sheet-heading">{copy.session}</h3>
@@ -161,10 +267,13 @@ function ItemSheet({ item, onClose }: { item: PrdPageItem; onClose: () => void }
 export function PrdView({
   data,
   projectId,
+  startIn = null,
 }: {
   data: PrdPageData;
   /** The project, for reading the PRD's sections. Absent in a fixture. */
   projectId?: string;
+  /** The project's tab name, when the viewer may start work on it. */
+  startIn?: string | null;
 }) {
   const [filter, setFilter] = useState<PrdFilter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -276,6 +385,39 @@ export function PrdView({
             </section>
           )}
 
+          {(data.changes.length > 0 || data.buildVersion) && (
+            <section className="ui-prd-card ui-prd-reports" aria-label={PRD_COPY.versions.title}>
+              <h3 className="ui-prd-kicker">{PRD_COPY.versions.title}</h3>
+              {/* Whether the build has read the PRD as it is now. A PRD may
+                  change while a build runs; a build that has not caught up
+                  is building from an older text. */}
+              {data.buildVersion && (
+                <p
+                  className={cn(
+                    "ui-prd-sheet-text",
+                    !data.buildVersion.caughtUp && "text-status-warning",
+                  )}
+                  role="status"
+                >
+                  {data.buildVersion.text}
+                </p>
+              )}
+              {data.changes.length > 0 && (
+                <>
+                  <VersionLine change={data.changes[0]} />
+                  {data.changes.length > 1 && (
+                    <details className="ui-prd-report-more">
+                      <summary>{PRD_COPY.versions.all(data.changes.length)}</summary>
+                      {data.changes.slice(1).map((change) => (
+                        <VersionLine key={change.version} change={change} />
+                      ))}
+                    </details>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+
           {data.statusLists.map((list) => (
             <section
               key={`${list.branch}:${list.set}`}
@@ -371,7 +513,24 @@ export function PrdView({
         </section>
       )}
 
-      {open && <ItemSheet item={open} onClose={() => setOpenId(null)} />}
+      {open && (
+        <ItemSheet
+          item={open}
+          onClose={() => setOpenId(null)}
+          start={
+            startIn
+              ? {
+                  projectName: startIn,
+                  slug: data.slug,
+                  version: data.version,
+                  versionWhen: data.versionWhen,
+                  // The folder the build keeps its evidence in, when it has one.
+                  walkSet: data.statusLists[0]?.set ?? null,
+                }
+              : null
+          }
+        />
+      )}
     </div>
   );
 }

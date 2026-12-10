@@ -58,6 +58,10 @@ const data = buildPrdPage({
       url: null,
     },
   ],
+  changes: [
+    { version: "2.3", when: "4 Jan 2027, 11:42", text: "the hours page was added." },
+    { version: "2.2", when: "3 Jan 2027, 18:05", text: "the shelves item was split." },
+  ],
   sections: sections.map(({ index, title, level }) => ({ index, title, level })),
   now: new Date("2027-01-04T12:00:00Z"),
 });
@@ -69,10 +73,17 @@ async function main() {
     label: "prd-truth",
     entry: `import{PrdView}from'./src/components/prd/PrdView';
             import{PrdTab}from'./src/components/prd/PrdTab';
-            window.stage={view:(p)=><PrdView data={p.data} projectId="ready"/>,tab:(p)=><PrdTab projectId={p.id}/>};`,
+            window.stage={view:(p)=><PrdView data={p.data} projectId="ready"/>,
+              start:(p)=><PrdView data={p.data} projectId="ready" startIn="corner-shop"/>,
+              tab:(p)=><PrdTab projectId={p.id}/>};`,
     routes: {
       "/api/v1/projects/ready/prd?section=0": { ok: true, section: sections[0] },
       "/api/v1/projects/ready/prd?section=1": { ok: true, section: sections[1] },
+      "/api/control/tab-inject": {
+        ok: true,
+        mode: "queued",
+        openUrl: "/terminal?source=cloud&tab=corner-shop",
+      },
       "/api/v1/projects/gone/prd": {
         ok: true,
         prd: {
@@ -105,6 +116,10 @@ async function main() {
         body,
         /Its own account, not checked, and it changes no status\. From the branch build\/january\./,
       );
+      // R5.8: the versions, and that this build has not read the newest one
+      // (its list names no version at all).
+      assert.match(body, /2\.3 · 4 Jan 2027, 11:42 the hours page was added\./);
+      assert.match(body, /does not say which PRD version it has read\. The PRD is at 2\.3\./);
       await page.getByText("Read the list").click();
       await page.getByText("Done in code").waitFor();
       if (WALK_DIR) {
@@ -131,6 +146,48 @@ async function main() {
       assert.equal(await sheet.locator("select").inputValue(), "1");
       if (WALK_DIR)
         await page.screenshot({ path: path.join(WALK_DIR, `prd-full-${view.name}.png`) });
+      await page.keyboard.press("Escape");
+
+      // R5.2: an item nothing links to can be started from its sheet, and the
+      // session is marked as building that item.
+      await stage.mount(page, "start", { data });
+      await page.locator(".ui-prd-row").first().waitFor();
+      const requests: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().endsWith("/api/control/tab-inject")) requests.push(r.postData() ?? "");
+      });
+      const notStarted = page.locator(".ui-prd-row", { hasText: "Not started" }).first();
+      await notStarted.click();
+      await page.getByRole("button", { name: "Start a session for this item" }).click();
+      await page.getByText("A session was started for this item.").waitFor();
+      const sentBody = JSON.parse(requests[0]!) as {
+        tab: string;
+        prompt: string;
+        title: string;
+        prd: { slug: string; item: string };
+      };
+      assert.equal(sentBody.tab, "corner-shop");
+      assert.equal(sentBody.prd.slug, "corner-shop");
+      assert.match(
+        sentBody.prompt,
+        new RegExp(
+          `^Build item ${sentBody.prd.item} of the PRD "corner-shop" \\(version 2\\.3, 4 Jan 2027, 11:42\\)`,
+        ),
+      );
+      assert.match(sentBody.prompt, /docs\/walks\/2027-01\//);
+      assert.ok(sentBody.title.startsWith(`${sentBody.prd.item} · `));
+      assert.equal(
+        await page.getByRole("link", { name: "Open it in the Terminal" }).getAttribute("href"),
+        "/terminal?source=cloud&tab=corner-shop",
+      );
+      await page.keyboard.press("Escape");
+      // An item with work already linked is not offered a second session.
+      await page.locator(".ui-prd-row", { hasText: "In progress" }).first().click();
+      await page.getByRole("dialog").waitFor();
+      assert.equal(
+        await page.getByRole("button", { name: "Start a session for this item" }).count(),
+        0,
+      );
       await page.keyboard.press("Escape");
 
       // 4. A file that could not be read is said as that.

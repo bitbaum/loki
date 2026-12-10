@@ -32,6 +32,7 @@ import {
 } from "./mirror";
 import { buildPrdPage, type PrdPageData, type PrdStatusList } from "./page-data";
 import { splitSections, type PrdSection } from "./sections";
+import { PRD_CHANGES_FILE, parsePrdChanges } from "./changes";
 import { parsePrd, type ParsedPrd } from "./parse";
 import { readSessions, type SessionStateRow } from "./sessions";
 import { itemIdsOf, type PrdEvidence, type PrdSession, type PrdTestResult } from "./status";
@@ -52,7 +53,13 @@ export type PrdLoadResult =
    */
   | { state: "file-unreadable"; looked: string };
 
-type PrdText = { slug: string; file: string; text: string };
+type PrdText = {
+  slug: string;
+  file: string;
+  text: string;
+  /** The change list kept beside the PRD (R5.8), when there is one. */
+  changes?: string | null;
+};
 
 /** PRDs kept in the private folder for this repository. */
 export function readPrivatePrds(root: string | undefined, repoName: string): PrdText[] {
@@ -70,6 +77,9 @@ export function readPrivatePrds(root: string | undefined, repoName: string): Prd
           slug,
           file: `${slug}/${file} (private)`,
           text: readFileSync(join(dir, file), "utf8"),
+          changes: existsSync(join(dir, PRD_CHANGES_FILE))
+            ? readFileSync(join(dir, PRD_CHANGES_FILE), "utf8")
+            : null,
         });
     } catch {
       // A folder that cannot be read is skipped; the repository is still tried.
@@ -146,6 +156,7 @@ export async function loadPrdPage(input: {
       unread,
       reports: read.reports,
       statusLists: mirrored.statusLists,
+      changes: parsePrdChanges(chosen.changes ?? ""),
       sections: mirrored.sections.map(({ index, title, level }) => ({ index, title, level })),
       now,
     }),
@@ -236,7 +247,14 @@ async function readMirrored(
     if (!ref) return { state: "no-prd", batchBranch };
     const text = await readPrdFile(repoPath, batchBranch, ref.path, fetcher);
     if (text === null) return null;
-    chosen = { slug: ref.slug, file: ref.path, text };
+    // The change list beside it, when the repository keeps one.
+    const changes = await readPrdFile(
+      repoPath,
+      batchBranch,
+      ref.path.replace(/[^/]+$/, PRD_CHANGES_FILE),
+      fetcher,
+    );
+    chosen = { slug: ref.slug, file: ref.path, text, changes };
   }
 
   const prd = parsePrd(chosen.text);

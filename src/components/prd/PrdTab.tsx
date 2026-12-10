@@ -10,7 +10,14 @@ import { PrdView } from "./PrdView";
 type PrdResponse = { ok: true; prd: PrdLoadResult };
 
 /** The PRD tab of a project: reads the page's data and shows one of its states. */
-export function PrdTab({ projectId }: { projectId: string }) {
+export function PrdTab({
+  projectId,
+  startIn = null,
+}: {
+  projectId: string;
+  /** The project's tab name, when the viewer may start work on it. */
+  startIn?: string | null;
+}) {
   const { data, loading, error, refetch } = useFetch<PrdResponse>(
     `/api/v1/projects/${projectId}/prd`,
     { timeoutMs: 35_000 },
@@ -70,5 +77,5 @@ export function PrdTab({ projectId }: { projectId: string }) {
       </EmptyState>
     );
   }
-  return <PrdView data={prd.data} projectId={projectId} />;
+  return <PrdView data={prd.data} projectId={projectId} startIn={startIn} />;
 }

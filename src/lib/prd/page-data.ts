@@ -2,6 +2,7 @@
  * The PRD page's data: a parsed PRD with each item's status from evidence,
  * grouped by phase (redesign PRD 9A). Pure; `load.ts` gathers the inputs.
  */
+import { buildVersionLine, type PrdChange } from "./changes";
 import { versionWhen } from "./parse";
 import type { ParsedPrd, PrdItem } from "./parse";
 import type { PrdSessionReport } from "./sessions";
@@ -53,6 +54,13 @@ export type PrdPageData = {
    * of what is done and not done. Claims, shown as such.
    */
   statusLists: PrdStatusList[];
+  /** The PRD's versions, newest first, from the change list beside it. */
+  changes: PrdChange[];
+  /**
+   * Whether the build has read the PRD's current version, by its own status
+   * list. Null when there is no build list to compare with.
+   */
+  buildVersion: { caughtUp: boolean; text: string } | null;
   /** The document's sections, for "Read the full PRD". */
   sections: Array<{ index: number; title: string; level: number }>;
 };
@@ -83,6 +91,7 @@ export function buildPrdPage(input: {
   unread?: string[];
   reports?: PrdSessionReport[];
   statusLists?: PrdStatusList[];
+  changes?: PrdChange[];
   sections?: PrdPageData["sections"];
   now: Date;
 }): PrdPageData {
@@ -135,6 +144,12 @@ export function buildPrdPage(input: {
     readAt: input.now.toISOString(),
     reports: input.reports ?? [],
     statusLists: input.statusLists ?? [],
+    changes: input.changes ?? [],
+    buildVersion: buildVersionLine({
+      current: prd.version,
+      changes: input.changes ?? [],
+      statusList: input.statusLists?.[0]?.text ?? null,
+    }),
     sections: input.sections ?? [],
   };
 }

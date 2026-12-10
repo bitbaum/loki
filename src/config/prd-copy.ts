@@ -114,6 +114,21 @@ export const PRD_COPY = {
     from: (branch: string) => `From the branch ${branch}`,
     open: "Read the list",
   },
+  /** The PRD's versions and whether the build has caught up (R5.8). */
+  versions: {
+    title: "Versions",
+    all: (n: number) => (n === 1 ? "1 version" : `All ${n} versions`),
+  },
+  /** Starting a session for one item. */
+  start: {
+    button: "Start a session for this item",
+    starting: "Starting…",
+    means:
+      "One session builds this item and nothing else, as a draft. If it stalls, Loki resumes it; nothing is merged.",
+    started: "A session was started for this item.",
+    open: "Open it in the Terminal",
+    failed: "The session could not be started. Nothing was changed.",
+  },
   /** Reading the PRD itself. */
   document: {
     open: "Read the full PRD",
