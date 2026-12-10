@@ -9,6 +9,10 @@ import {
   failureSignature,
   freshTrail,
   isFailedRequest,
+  isGatewayBlip,
+  gatewayBlip,
+  gatewayOutageFiles,
+  GATEWAY_GRACE_MS,
   isNoiseError,
   isNoticeableRequest,
   nextTapStreak,
@@ -63,6 +67,37 @@ check(() => {
   assert.equal(isFailedRequest(500), true);
   assert.equal(isFailedRequest(null), true);
   assert.equal(isFailedRequest(404), false);
+});
+check(() => {
+  // One poll that lands in a deploy's restart answers 502 from the proxy: the
+  // page asks again 5s later, so once is not filed (open-tabs, 2026-12-06).
+  assert.equal(isGatewayBlip("GET", 502), true);
+  assert.equal(isGatewayBlip("get", 504), true);
+  // A write that hits it may not have happened: still filed at once.
+  assert.equal(isGatewayBlip("POST", 502), false);
+  // The app's own errors are not the proxy's.
+  assert.equal(isGatewayBlip("GET", 500), false);
+  assert.equal(isGatewayBlip("GET", null), false);
+  // A restart answers 502 to every poll until the app is back: three routes
+  // in 16s on Loki's Terminal (2026-12-08). None of them files.
+  const t0 = 1_000_000;
+  let o = gatewayBlip(null, t0, "GET /api/control/open-tabs → 502");
+  assert.equal(gatewayOutageFiles(o, t0), false);
+  o = gatewayBlip(o, t0 + 3_000, "GET /api/builder/presence → 502");
+  assert.equal(
+    gatewayOutageFiles(o, t0 + 3_000),
+    false,
+    "a second blip in the same restart is not filed",
+  );
+  o = gatewayBlip(o, t0 + 16_000, "GET /api/control/session-index → 502");
+  assert.equal(gatewayOutageFiles(o, t0 + 16_000), false);
+  assert.equal(o?.text, "GET /api/control/open-tabs → 502", "the outage names its first blip");
+  assert.equal(o?.since, t0);
+  // An app that answers nothing for the whole grace is down: that files.
+  assert.equal(gatewayOutageFiles(o, t0 + GATEWAY_GRACE_MS), true);
+  // Once the app answered (watch.ts ends the outage), a later blip starts over.
+  assert.equal(gatewayOutageFiles(gatewayBlip(null, t0 + 120_000, "x"), t0 + 120_000), false);
+  assert.equal(gatewayOutageFiles(null, t0 + 999_999), false);
 });
 check(() => {
   let t: TrailEntry[] = [];
