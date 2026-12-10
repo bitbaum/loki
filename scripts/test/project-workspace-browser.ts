@@ -203,7 +203,7 @@ async function main() {
         await sections.open();
         assert.equal(
           await page.getByRole("option").count(),
-          7,
+          8, // the six it had, Plan and Settings, plus the PRD tab (redesign PRD R5)
           "all sections available without horizontal clipping",
         );
         await page.keyboard.press("Escape");
