@@ -50,7 +50,7 @@ Each item's folder holds its evidence and says what is missing.
 | R22 Baseline and budgets | Partly | The eight public pages are measured, live (`R22/public-2026-12-10.md`): JavaScript is 224 to 303 kB a page, over the proposed 200 kB everywhere; two accessibility findings, both fixed here. The signed-in screens, the Terminal and the server-side times are not measured |
 | R0.1a Capacity cleanup | Not done | Platform's. This laptop: 96% full, 10 GB free |
 | R0.2 Bring `next` level with `main` | Done through #1800 | The build branch contains `main` (up to the PRD page release), so `next` gets it when #1800 merges. No separate pull request, to spare the forge a run |
-| R0.3 Switching repair | Not done | |
+| R0.3 Switching repair | Partly | Its "three false statuses made true" are done on this branch (see R10). Porting the continuation branch is not |
 
 ## Phase 1: foundations
 
@@ -83,7 +83,7 @@ Each item's folder holds its evidence and says what is missing.
 | R12 Machines | Partly | The list is built to its sheet (`R12/README.md`). The opened machine, cleanup, moving work, More power are not |
 | R12.5, R12.6 Shared compute (added in PRD 5.2 to 5.4) | Not done | |
 | R9 Projects | Started | The Sessions tab on the project page: every session with its true state, its AI tool and the machine by its own name (`R9/README.md`). The seven-tab set, the new-project chooser and Missions are not done |
-| R10 Terminal | Started | A computer that still reports is never called offline, and is named by its hostname. The rest of the Terminal item is not done. Reported and not reproduced here, because it needs a live session: the terminal's size and a garbled display, and the left arrow key |
+| R10 Terminal | Started | The three false statuses the PRD names are fixed, each with a test: a computer that still reports is never called offline (and is named by its hostname); the header names an AI tool only when the runner reports it running there, never a default; "asking for permission" needs a real question on screen (the 9 Dec Grok case, reported 144 times, no longer triggers it). The rest of the Terminal item is not done. Reported and not reproduced here, because it needs a live session: the terminal's size and a garbled display, and the left arrow key |
 | R11, R12.2, R12.4, R9.1, R13 to R16.3 | Not done | |
 
 ## Phases 3 and 4

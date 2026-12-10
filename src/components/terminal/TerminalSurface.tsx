@@ -1,5 +1,6 @@
 "use client";
 
+import { reportedAgentFor } from "./terminal-agent";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -210,6 +211,8 @@ function phoneHeader(
     rawTab: unknown;
     activeAgentId: string | null;
     liveState: TerminalLiveState;
+    /** What the runner reports for the tab; the header names nothing else. */
+    tabContext: { liveAgents?: readonly string[] } | null;
   },
 ): { title: string; agentShown: string | null; state: TerminalLiveState } {
   const shell = h.source === "shell";
@@ -220,7 +223,10 @@ function phoneHeader(
   const title = shell
     ? "Shell"
     : (label ?? (h.activeTab ? projectTitle({ name: h.activeTab }) : "Sessions"));
-  const agentShown = shell || !h.activeTab || h.rawTab ? null : h.activeAgentId;
+  const agentShown =
+    shell || !h.activeTab || h.rawTab
+      ? null
+      : reportedAgentFor(h.tabContext?.liveAgents, h.activeAgentId);
   return { title, agentShown, state: !h.activeTab && !shell ? "idle" : h.liveState };
 }
 
@@ -551,7 +557,7 @@ export function TerminalSurface({
   // what is running in it, whether it is alive. Everything else is one tap
   // behind it, in the sheet.
   const activeStrip = stripTabs.find((t) => t.id === activeTab);
-  const hs = { source, activeTab, rawTab, activeAgentId, liveState };
+  const hs = { source, activeTab, rawTab, activeAgentId, liveState, tabContext };
   const {
     title: headerTitle,
     agentShown,
