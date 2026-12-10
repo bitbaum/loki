@@ -74,12 +74,19 @@ async function main() {
       await page.locator(".ui-brief").waitFor();
       const text = (await page.locator(".ui-brief").innerText()).replace(/\s+/g, " ");
       assert.match(text, /^Good morning Thursday, 10 December/);
-      const order = ["Overnight", "Needs you", "Being built", "Machines"].map((l) => text.indexOf(l));
-      assert.deepEqual([...order].sort((a, b) => a - b), order);
+      const order = ["Overnight", "Needs you", "Being built", "Machines"].map((l) =>
+        text.indexOf(l),
+      );
+      assert.deepEqual(
+        [...order].sort((a, b) => a - b),
+        order,
+      );
       assert.match(text, /Nothing is being built right now\. Checked 08:55\./);
       // Each line opens the place where you act.
       assert.deepEqual(
-        await page.locator(".ui-brief-line").evaluateAll((els) => els.map((e) => e.getAttribute("href"))),
+        await page
+          .locator(".ui-brief-line")
+          .evaluateAll((els) => els.map((e) => e.getAttribute("href"))),
         ["/activity", "/inbox#failed", "/terminal", "/machines"],
       );
       assert.deepEqual(await smallTapTargets(page, ".ui-brief a, .ui-brief button"), []);
@@ -91,7 +98,9 @@ async function main() {
       );
       if (WALK_DIR) {
         fs.mkdirSync(WALK_DIR, { recursive: true });
-        await page.locator(".ui-brief").screenshot({ path: path.join(WALK_DIR, `brief-${view.name}.png`) });
+        await page
+          .locator(".ui-brief")
+          .screenshot({ path: path.join(WALK_DIR, `brief-${view.name}.png`) });
       }
       // "Hide until tomorrow" hides it for the day.
       await page.getByRole("button", { name: "Hide until tomorrow" }).click();
