@@ -10535,6 +10535,7 @@
 @layer components {
   .ui-prd {
     @apply flex flex-col gap-4;
+    container: prd / inline-size;
   }
   .ui-prd-head {
     @apply flex flex-col gap-1;
@@ -10556,7 +10557,9 @@
   .ui-prd-grid {
     @apply grid items-start gap-4;
   }
-  @media (min-width: 64rem) {
+  /* By the room the page has, not the window: the app's sidebar and the
+     project page's own width both take from it. */
+  @container prd (min-width: 56rem) {
     .ui-prd-grid {
       grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
     }
@@ -10687,6 +10690,56 @@
     @apply shrink-0 text-xs tabular-nums text-text-tertiary;
   }
 
+  /* A session's own report: its words, set apart from the evidence. */
+  .ui-prd-reports {
+    @apply flex flex-col gap-2 px-4 py-3;
+  }
+  .ui-prd-report {
+    @apply flex flex-col gap-2;
+  }
+  .ui-prd-report-head {
+    @apply flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-text-tertiary;
+  }
+  .ui-prd-report-state {
+    @apply shrink-0 font-medium text-text-secondary;
+  }
+  .ui-prd-report-state-working {
+    @apply text-text-primary;
+  }
+  .ui-prd-report-meta {
+    @apply min-w-0;
+    overflow-wrap: anywhere;
+  }
+  .ui-prd-report-facts {
+    @apply flex flex-col gap-2 text-sm;
+  }
+  .ui-prd-report-facts dt {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-prd-report-facts dd {
+    @apply text-text-secondary;
+    overflow-wrap: anywhere;
+  }
+  /* Short until asked: the checklist below stays within a thumb's reach. */
+  .ui-prd-report-short dd {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .ui-prd-report-toggle {
+    @apply flex min-h-11 items-center self-start text-xs font-medium text-text-secondary underline-offset-4 hover:underline;
+  }
+  .ui-prd-report-more {
+    @apply flex flex-col gap-3 text-sm;
+  }
+  .ui-prd-report-more summary {
+    @apply flex min-h-11 cursor-pointer items-center text-xs text-text-tertiary;
+  }
+  .ui-prd-report-more[open] {
+    @apply gap-3;
+  }
+
   /* The checklist. */
   .ui-prd-list {
     @apply min-w-0 overflow-hidden;
@@ -10705,7 +10758,7 @@
     margin-inline-start: auto;
   }
   .ui-prd-filter {
-    @apply min-h-8 shrink-0 rounded-full px-3 text-xs text-text-tertiary transition-colors hover:text-text-primary;
+    @apply min-h-11 shrink-0 rounded-full px-3 text-xs text-text-tertiary transition-colors hover:text-text-primary;
   }
   .ui-prd-filter-active {
     @apply bg-surface-overlay font-medium text-text-primary;
@@ -10743,9 +10796,15 @@
   [dir="rtl"] .ui-prd-now-chevron {
     scale: -1 1;
   }
-  @media (min-width: 48rem) {
+  /* Chips sit beside the title only where the list itself is wide enough
+     for both; a window-width rule squeezed the title to one letter a line. */
+  .ui-prd-list {
+    container: prd-list / inline-size;
+  }
+  @container prd-list (min-width: 36rem) {
     .ui-prd-row-chips {
       @apply flex;
+      max-inline-size: 16rem;
     }
     .ui-prd-row-status {
       @apply hidden;

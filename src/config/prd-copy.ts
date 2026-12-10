@@ -37,6 +37,26 @@ export const PRD_COPY = {
   next: "Next",
   nothingNext: "Every item of this build has work linked to it.",
   problems: "What this page could not read",
+  /** A session's own report. Its words; the page checks none of them. */
+  report: {
+    title: "What the session says",
+    notChecked: "Its own report. Not checked, and it changes no status.",
+    state: {
+      working: "Working",
+      idle: "Open, not working",
+      held: "Held",
+      ended: "Ended",
+    },
+    did: "Did",
+    next: "Next",
+    commit: "Commit",
+    tests: "Tests",
+    wrote: (ago: string) => `wrote this ${ago}`,
+    neverWrote: "has not written a report",
+    showAll: "Show all of it",
+    showLess: "Show less",
+    more: (n: number) => (n === 1 ? "1 more session" : `${n} more sessions`),
+  },
   item: {
     why: "Why it has this status",
     evidence: "Evidence",
