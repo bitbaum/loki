@@ -127,7 +127,7 @@ export const NAV = {
     id: "machines",
     label: "Machines",
     description:
-      "Where your sessions run: Loki Cloud and your computers, their AI tools and capacity",
+      "Where your sessions run: Loki Cloud and your computers, what each has signed in and how much room it has",
     href: "/machines",
     icon: Server,
     active: true,
