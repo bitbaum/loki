@@ -83,6 +83,12 @@ export const PRD_COPY = {
           ? `Loki looked for docs/prd/ on the branch ${branch} and found none. A PRD put there appears here with its checklist.`
           : "Loki looked for docs/prd/ in the repository and found none. A PRD put there appears here with its checklist.",
     },
+    fileUnreadable: {
+      title: "The PRD file could not be read",
+      body: (looked: string) =>
+        `Loki looked for this project's PRD and ${looked}. That is not the same as having no PRD: the file is expected and could not be opened.`,
+      retry: "Try again",
+    },
     unreadable: {
       title: "The repository did not answer",
       body: "Loki could not read the project's repository just now, so it shows nothing rather than a guess.",
@@ -100,6 +106,25 @@ export const PRD_COPY = {
   },
   readFrom: (file: string) => `Read from ${file}`,
   version: (version: string) => `PRD · v${version}`,
+  /** The build's own status list, read from its unmerged branch. */
+  statusList: {
+    title: "What the build's own list says",
+    notChecked:
+      "Written by the build on its branch. Its own account, not checked, and it changes no status.",
+    from: (branch: string) => `From the branch ${branch}`,
+    open: "Read the list",
+  },
+  /** Reading the PRD itself. */
+  document: {
+    open: "Read the full PRD",
+    title: "The full PRD",
+    sections: (n: number) => plural(n, "section", "sections"),
+    pick: "Section",
+    loading: "Reading the section",
+    failed: "The section could not be read just now.",
+    previous: "Previous section",
+    next: "Next section",
+  },
   ringSummary: (counts: Record<PrdStatus, number> & { total: number }) =>
     `${counts.verified + counts.live} of ${counts.total} items verified. ` +
     `${counts.live} live, ${counts.built} built with proof missing, ${counts["in-progress"]} in progress, ` +

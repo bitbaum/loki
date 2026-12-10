@@ -14,17 +14,24 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { githubRepoPath } from "@/lib/register/repo-records";
+import { buildCommit } from "@/lib/build-ref";
+import { SOURCE_MIRROR } from "@/lib/register/repo-records";
 import {
   listPrds,
+  liveCheck,
+  mergedFrom,
   pickPrdFile,
   readBatchBranch,
+  readBranchCommits,
   readChecks,
-  readMerged,
+  readDefaultBranch,
   readOpenBranches,
   readPrdFile,
+  readStatusLists,
   readWalks,
 } from "./mirror";
-import { buildPrdPage, type PrdPageData } from "./page-data";
+import { buildPrdPage, type PrdPageData, type PrdStatusList } from "./page-data";
+import { splitSections, type PrdSection } from "./sections";
 import { parsePrd, type ParsedPrd } from "./parse";
 import { readSessions, type SessionStateRow } from "./sessions";
 import { itemIdsOf, type PrdEvidence, type PrdSession, type PrdTestResult } from "./status";
@@ -38,7 +45,12 @@ export type PrdLoadResult =
   /** The repository has no PRD yet. */
   | { state: "no-prd"; batchBranch: string | null }
   /** The mirror did not answer. */
-  | { state: "unreadable" };
+  | { state: "unreadable" }
+  /**
+   * A private PRD folder is set for this server and it could not be read.
+   * Said as that, with where it looked: it is not "this project has no PRD".
+   */
+  | { state: "file-unreadable"; looked: string };
 
 type PrdText = { slug: string; file: string; text: string };
 
@@ -69,8 +81,17 @@ export function readPrivatePrds(root: string | undefined, repoName: string): Prd
 const CACHE_TTL_MS = 60_000;
 /** The mirror's part of a page: the file and the merged-work evidence. */
 type Mirrored =
-  | { state: "ready"; chosen: PrdText; prd: ParsedPrd; evidence: PrdEvidence; unread: string[] }
-  | { state: "no-prd"; batchBranch: string | null };
+  | {
+      state: "ready";
+      chosen: PrdText;
+      prd: ParsedPrd;
+      evidence: PrdEvidence;
+      unread: string[];
+      statusLists: PrdStatusList[];
+      sections: PrdSection[];
+    }
+  | { state: "no-prd"; batchBranch: string | null }
+  | { state: "file-unreadable"; looked: string };
 const cache = new Map<string, { at: number; result: Mirrored }>();
 
 export function clearPrdCache(): void {
@@ -105,7 +126,7 @@ export async function loadPrdPage(input: {
     if (!mirrored) return { state: "unreadable" };
     cache.set(cacheKey, { at: now.getTime(), result: mirrored });
   }
-  if (mirrored.state === "no-prd") return mirrored;
+  if (mirrored.state === "no-prd" || mirrored.state === "file-unreadable") return mirrored;
 
   const { prd, chosen, unread } = mirrored;
   const known = prd.items.flatMap((i) => [i.id, ...i.alsoKnownAs]);
@@ -113,7 +134,7 @@ export async function loadPrdPage(input: {
   const evidence: PrdEvidence = {
     ...mirrored.evidence,
     sessions: [...(input.sessions ?? []), ...read.sessions],
-    isLive: input.isLive ?? (() => null),
+    isLive: input.isLive ?? mirrored.evidence.isLive,
   };
   return {
     state: "ready",
@@ -124,9 +145,70 @@ export async function loadPrdPage(input: {
       evidence,
       unread,
       reports: read.reports,
+      statusLists: mirrored.statusLists,
+      sections: mirrored.sections.map(({ index, title, level }) => ({ index, title, level })),
       now,
     }),
   };
+}
+
+/**
+ * One section of a project's PRD, as written, for "Read the full PRD". Null
+ * when there is no such section or the file cannot be read. The same file
+ * the page was built from: the cache is shared.
+ */
+export async function loadPrdSection(input: {
+  gitUrl: string | null | undefined;
+  slug?: string;
+  index: number;
+  fetcher?: typeof fetch;
+  privateRoot?: string;
+}): Promise<PrdSection | null> {
+  const repoPath = githubRepoPath(input.gitUrl);
+  if (!repoPath) return null;
+  const cacheKey = `${repoPath}#${input.slug ?? ""}`;
+  const hit = cache.get(cacheKey);
+  const mirrored =
+    hit && Date.now() - hit.at < CACHE_TTL_MS
+      ? hit.result
+      : await readMirrored(repoPath, input.slug, input.fetcher ?? fetch, input.privateRoot);
+  if (!mirrored || mirrored.state !== "ready") return null;
+  return mirrored.sections.find((section) => section.index === input.index) ?? null;
+}
+
+/**
+ * Why a private PRD folder cannot be used, or null when it can or none is
+ * set. Only the folder set for this server is judged: a repository with no
+ * folder of its own under it simply has no private PRD.
+ */
+export function privateFolderProblem(root: string | undefined, repoName: string): string | null {
+  if (!root) return null;
+  try {
+    if (!statSync(root).isDirectory()) return `the private PRD folder (${root}) is not a folder`;
+  } catch {
+    return `the private PRD folder (${root}) is gone or cannot be opened`;
+  }
+  const base = join(root, repoName);
+  if (!existsSync(base)) return null;
+  try {
+    const slugs = readdirSync(base).filter((slug) => {
+      try {
+        return statSync(join(base, slug)).isDirectory();
+      } catch {
+        return false;
+      }
+    });
+    for (const slug of slugs) {
+      const file = pickPrdFile(readdirSync(join(base, slug)));
+      if (!file) continue;
+      // Reading it is the test: a file that is there and cannot be read.
+      readFileSync(join(base, slug, file), "utf8");
+      return null;
+    }
+    return slugs.length > 0 ? `${base}: its folders hold no PRD file that could be found` : null;
+  } catch {
+    return `${base} cannot be read`;
+  }
 }
 
 /** Null when the mirror did not answer. */
@@ -138,7 +220,10 @@ async function readMirrored(
 ): Promise<Mirrored | null> {
   const batchBranch = await readBatchBranch(repoPath, fetcher);
   const repoName = repoPath.split("/")[1];
-  const privatePrds = readPrivatePrds(privateRoot ?? process.env[PRD_PRIVATE_ROOT_ENV], repoName);
+  const root = privateRoot ?? process.env[PRD_PRIVATE_ROOT_ENV];
+  const problem = privateFolderProblem(root, repoName);
+  if (problem) return { state: "file-unreadable", looked: problem };
+  const privatePrds = readPrivatePrds(root, repoName);
 
   let chosen: PrdText | null =
     (slug ? privatePrds.find((p) => p.slug === slug) : privatePrds[0]) ?? null;
@@ -163,17 +248,57 @@ async function readMirrored(
     tests: {},
     isLive: () => null,
     batchBranch: batchBranch ?? "next",
+    defaultBranch: null,
   };
+  let statusLists: PrdStatusList[] = [];
 
   if (!batchBranch) {
     unread.push("The repository's branches could not be read, so no build evidence is shown.");
   } else {
-    const [merged, open, walks] = await Promise.all([
-      readMerged(repoPath, batchBranch, fetcher),
-      readOpenBranches(repoPath, batchBranch, fetcher),
-      readWalks(repoPath, batchBranch, fetcher),
+    // What is merged: on the batch branch, and on the branch production is
+    // built from (an item released by itself never passes through the batch).
+    const defaultBranch = await readDefaultBranch(repoPath, fetcher);
+    const [batchCommits, defaultCommits, walks] = await Promise.all([
+      readBranchCommits(repoPath, batchBranch, fetcher),
+      defaultBranch && defaultBranch !== batchBranch
+        ? readBranchCommits(repoPath, defaultBranch, fetcher)
+        : Promise.resolve(null),
+      readWalks(repoPath, defaultBranch ?? batchBranch, fetcher),
     ]);
+    if (batchCommits === null) unread.push(`The commits on ${batchBranch} could not be read.`);
+    const onDefault = defaultCommits ?? (defaultBranch === batchBranch ? batchCommits : null);
+    evidence.defaultBranch = defaultBranch;
+    evidence.isLive = liveCheck(onDefault, buildCommit());
+    const merged = [
+      ...(defaultCommits ? mergedFrom(defaultCommits, defaultBranch!) : []),
+      ...mergedFrom(batchCommits ?? [], batchBranch),
+    ];
+    // What is pushed and not merged, with the items its commits name.
+    const mergedShas = new Set(
+      [...(batchCommits ?? []), ...(defaultCommits ?? [])].map((c) => c.sha),
+    );
+    const open = await readOpenBranches(repoPath, batchBranch, fetcher, {
+      skip: defaultBranch ? [defaultBranch] : [],
+      mergedShas,
+    });
     evidence.pullRequests = [...merged, ...open];
+    // The build's own status list, from each branch that carries items.
+    const carrying = open.filter((o) => (o.carries?.length ?? 0) > 0).slice(0, 2);
+    statusLists = (
+      await Promise.all(
+        carrying.map(async (o) =>
+          (await readStatusLists(repoPath, o.branch, fetcher)).map((list) => ({
+            branch: o.branch,
+            set: list.set,
+            text: list.text,
+            url: `${SOURCE_MIRROR}/${repoPath}/src/branch/${o.branch
+              .split("/")
+              .map(encodeURIComponent)
+              .join("/")}/docs/walks/${encodeURIComponent(list.set)}/README.md`,
+          })),
+        ),
+      )
+    ).flat();
     if (walks === null) unread.push("The walk folders could not be read.");
     else evidence.walks = walks;
 
@@ -203,5 +328,13 @@ async function readMirrored(
     evidence.tests = tests;
   }
 
-  return { state: "ready", chosen, prd, evidence, unread };
+  return {
+    state: "ready",
+    chosen,
+    prd,
+    evidence,
+    unread,
+    statusLists,
+    sections: splitSections(chosen.text),
+  };
 }

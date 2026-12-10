@@ -119,7 +119,7 @@ export function failedRunItems(
   const items: InboxItem[] = [];
   for (const [key, mine] of byProject) {
     // Failures since the last success, per cause.
-    const sinceSuccess: typeof mine = [];
+    const sinceSuccess: Array<(typeof mine)[number]> = [];
     for (const run of mine) {
       if (run.outcome === "success") break;
       sinceSuccess.push(run);

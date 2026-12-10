@@ -113,7 +113,7 @@ async function main() {
   assert.equal(d.nextItemId, "R0.1a");
   const r1 = d.phases[1].items[0];
   assert.equal(r1.pullRequest?.number, 12);
-  assert.ok(r1.chips.some((c) => c.label === "PR #12 merged" && c.met));
+  assert.ok(r1.chips.some((c) => c.label === "PR #12 merged into next" && c.met));
   assert.ok(r1.chips.some((c) => c.label === "Production build not read" && !c.met));
   const r01 = d.phases[0].items[0];
   assert.ok(r01.chips.some((c) => c.label === "Tests not run on this commit" && !c.met));

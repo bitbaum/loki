@@ -64,7 +64,7 @@ Each item's folder holds its evidence and says what is missing.
 | R4 Must-keep-working tests | Mostly | Every row of PRD 5.1 has a test of its rule (`R4/README.md`). Four rows still need the test the PRD names, which needs the app running with fixture tokens |
 | R4.1 Test accounts | Mostly | Four fixture people; the member and the client are on the owner's project; a test checks who sees what as each, against a scratch database. Walk accounts on production are not made |
 | R5 PRD page, read-only | **Done, not live** | Walked in the signed-in app on a scratch database. A release with only this page is prepared (below) |
-| R5.6 The PRD page tells the truth and shows the whole PRD (added in PRD 5.5) | Not done | Time on the version line, Live, work in flight, a missing file named, the full PRD to read, changing the PRD from the page |
+| R5.6 The PRD page tells the truth and shows the whole PRD (added in PRD 5.5) | **Mostly** | Five of six points: the time on the version line, Live read from the build production runs, merges on `main` and work on unmerged branches shown, the build's own list shown as a claim, "could not be read" with where it looked, and the full PRD to read by section. Changing the PRD from the page is not built (`R5.6/README.md`) |
 | R5.7 Write and edit the PRD and any text with any model (added in 5.7) | Not done | |
 | R5.8 PRD versions while a build runs (added in 5.9) | Partly | This build records the version it read and checks it (the table above). The page showing "the PRD changed" and a message into a running session are not built |
 | R21.1 Dated context (added in 5.6, 5.8) | Not done | |

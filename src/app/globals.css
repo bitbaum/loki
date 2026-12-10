@@ -3796,6 +3796,21 @@
   .ui-machine-engine {
     @apply flex min-h-11 items-center justify-between gap-3 px-3 py-1 text-sm;
   }
+  /* The PRD as written, and the build's own list: long text, set to read. */
+  .ui-prd-doc {
+    @apply min-w-0 text-sm leading-relaxed text-text-secondary;
+    overflow-wrap: anywhere;
+  }
+  .ui-prd-doc table {
+    @apply block max-w-full overflow-x-auto;
+  }
+  .ui-prd-doc-pick {
+    @apply block;
+  }
+  .ui-prd-doc-nav {
+    @apply flex justify-between gap-2;
+  }
+
   /* ── The morning brief at the top of the Inbox (redesign PRD 6.3) ────────
      A few lines, one sentence each; the label, the sentence, and where it
      opens. On a phone the label sits above the sentence. */

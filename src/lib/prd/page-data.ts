@@ -2,6 +2,7 @@
  * The PRD page's data: a parsed PRD with each item's status from evidence,
  * grouped by phase (redesign PRD 9A). Pure; `load.ts` gathers the inputs.
  */
+import { versionWhen } from "./parse";
 import type { ParsedPrd, PrdItem } from "./parse";
 import type { PrdSessionReport } from "./sessions";
 import {
@@ -29,6 +30,8 @@ export type PrdPageData = {
   title: string | null;
   version: string | null;
   versionDate: string | null;
+  /** "10 Dec 2026, 23:32": the version's date with its time. */
+  versionWhen: string | null;
   /** Where the file was read from, for the line under the title. */
   file: string;
   phases: PrdPagePhase[];
@@ -45,6 +48,23 @@ export type PrdPageData = {
   readAt: string;
   /** What the project's sessions say about the build, newest first. Claims. */
   reports: PrdSessionReport[];
+  /**
+   * The status lists the build keeps on its unmerged branch: its own account
+   * of what is done and not done. Claims, shown as such.
+   */
+  statusLists: PrdStatusList[];
+  /** The document's sections, for "Read the full PRD". */
+  sections: Array<{ index: number; title: string; level: number }>;
+};
+
+export type PrdStatusList = {
+  /** The branch it was read from. */
+  branch: string;
+  /** The folder under docs/walks it is kept in. */
+  set: string;
+  /** Its text, as written. */
+  text: string;
+  url: string | null;
 };
 
 export function phaseLabel(key: string, title: string | undefined): string {
@@ -62,6 +82,8 @@ export function buildPrdPage(input: {
   /** Evidence that could not be read, in words; added to the problems. */
   unread?: string[];
   reports?: PrdSessionReport[];
+  statusLists?: PrdStatusList[];
+  sections?: PrdPageData["sections"];
   now: Date;
 }): PrdPageData {
   const { prd, evidence } = input;
@@ -100,6 +122,7 @@ export function buildPrdPage(input: {
     title: prd.title,
     version: prd.version,
     versionDate: prd.versionDate,
+    versionWhen: versionWhen(prd.versionDate),
     file: input.file,
     phases,
     counts,
@@ -111,5 +134,7 @@ export function buildPrdPage(input: {
     batchBranch: evidence.batchBranch,
     readAt: input.now.toISOString(),
     reports: input.reports ?? [],
+    statusLists: input.statusLists ?? [],
+    sections: input.sections ?? [],
   };
 }

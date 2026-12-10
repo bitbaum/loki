@@ -41,6 +41,21 @@ export function PrdTab({ projectId }: { projectId: string }) {
       </EmptyState>
     );
   }
+  if (prd.state === "file-unreadable") {
+    return (
+      <EmptyState
+        icon={FileText}
+        title={copy.fileUnreadable.title}
+        action={
+          <button type="button" className="ui-btn-secondary" onClick={refetch}>
+            {copy.fileUnreadable.retry}
+          </button>
+        }
+      >
+        {copy.fileUnreadable.body(prd.looked)}
+      </EmptyState>
+    );
+  }
   if (prd.state === "no-repository") {
     return (
       <EmptyState icon={FileText} title={copy.noRepository.title}>
@@ -55,5 +70,5 @@ export function PrdTab({ projectId }: { projectId: string }) {
       </EmptyState>
     );
   }
-  return <PrdView data={prd.data} />;
+  return <PrdView data={prd.data} projectId={projectId} />;
 }

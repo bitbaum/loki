@@ -11,6 +11,7 @@ import type { PrdSessionReport } from "@/lib/prd/sessions";
 import { matchesFilter, PRD_STATUSES, type PrdChip, type PrdFilter } from "@/lib/prd/status";
 import { cn } from "@/lib/utils";
 import { PrdRotorelief } from "./PrdRotorelief";
+import { PrdDocument } from "./PrdDocument";
 
 const FILTERS: PrdFilter[] = ["all", "open", "needs-proof", "held"];
 
@@ -157,9 +158,17 @@ function ItemSheet({ item, onClose }: { item: PrdPageItem; onClose: () => void }
  * (redesign PRD 9A). Presentational: it is given the data and holds only what
  * the person chose on the page (the filter, the item opened).
  */
-export function PrdView({ data }: { data: PrdPageData }) {
+export function PrdView({
+  data,
+  projectId,
+}: {
+  data: PrdPageData;
+  /** The project, for reading the PRD's sections. Absent in a fixture. */
+  projectId?: string;
+}) {
   const [filter, setFilter] = useState<PrdFilter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
 
   const items = useMemo(() => data.phases.flatMap((p) => p.items), [data.phases]);
   const open = openId ? (items.find((i) => i.id === openId) ?? null) : null;
@@ -175,9 +184,9 @@ export function PrdView({ data }: { data: PrdPageData }) {
           <h2 className="ui-prd-title">{data.title ?? data.slug}</h2>
           {data.version && (
             <span className="ui-prd-version">
-              {[PRD_COPY.version(data.version), data.versionDate?.split(",")[0]]
-                .filter(Boolean)
-                .join(" · ")}
+              {/* The date with its time: a PRD can change several times in an
+                  evening, and the time is what tells two versions apart. */}
+              {[PRD_COPY.version(data.version), data.versionWhen].filter(Boolean).join(" · ")}
             </span>
           )}
         </div>
@@ -190,7 +199,23 @@ export function PrdView({ data }: { data: PrdPageData }) {
               : PRD_COPY.count.ofVerified(data.verified, data.counts.total),
           ].join(" · ")}
         </p>
+        {projectId && data.sections.length > 0 && (
+          <button
+            type="button"
+            className="ui-btn-secondary min-h-11 self-start"
+            onClick={() => setReading(true)}
+          >
+            {PRD_COPY.document.open}
+          </button>
+        )}
       </header>
+      {reading && projectId && (
+        <PrdDocument
+          projectId={projectId}
+          sections={data.sections}
+          onClose={() => setReading(false)}
+        />
+      )}
 
       <div className="ui-prd-grid">
         <section className="ui-prd-card ui-prd-progress" aria-label={PRD_COPY.ringLabel}>
@@ -250,6 +275,23 @@ export function PrdView({ data }: { data: PrdPageData }) {
               )}
             </section>
           )}
+
+          {data.statusLists.map((list) => (
+            <section
+              key={`${list.branch}:${list.set}`}
+              className="ui-prd-card ui-prd-reports"
+              aria-label={PRD_COPY.statusList.title}
+            >
+              <h3 className="ui-prd-kicker">{PRD_COPY.statusList.title}</h3>
+              <p className="ui-prd-note">
+                {PRD_COPY.statusList.notChecked} {PRD_COPY.statusList.from(list.branch)}.
+              </p>
+              <details className="ui-prd-report-more">
+                <summary>{PRD_COPY.statusList.open}</summary>
+                <MarkdownText text={list.text} className="ui-prd-doc" />
+              </details>
+            </section>
+          ))}
 
           <section className="ui-prd-card ui-prd-list" aria-label={PRD_COPY.checklist}>
             <div className="ui-prd-list-head">
