@@ -9,6 +9,7 @@ import os from 'os'
 import { readFileSync } from 'fs'
 import { execFile } from 'child_process'
 import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
+import { stoppedLanes } from './box-watch'
 
 let gpus: MachineGpu[] | null = null
 
@@ -59,6 +60,8 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       memTotalMb: Math.round(os.totalmem() / 1024 / 1024),
       memAvailableMb: availableMb(),
       gpus,
+      // Sessions this runner stopped itself in the last day, and why.
+      stopped: stoppedLanes(),
     }
   } catch {
     return null

@@ -32,6 +32,7 @@ import { homedir } from "os";
 import { enableTabMemory, restoreTabs } from "../desktop/src/main/tab-memory";
 import { closeIdleSessions, isPtyBacked, launchAgentPty } from "../desktop/src/main/pty-runtime";
 import { startLaneReconcile } from "../desktop/src/main/lane-census";
+import { startBoxWatch } from "../desktop/src/main/box-watch";
 import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
 import { newestGeminiSessionId } from "../desktop/src/main/session-transcript-read";
@@ -192,6 +193,10 @@ function main(): void {
   // Containers against sessions, once a minute: log-only until
   // LOKI_LANE_REAPER=act (admission control, design §4).
   startLaneReconcile();
+
+  // A box that has frozen or holds more memory than one box may: stopped,
+  // its session ended, and the next heartbeat drops the tab (box-watch).
+  startBoxWatch(() => void pushNow());
 
   // Nothing else holds the event loop open (poller/pusher run on timers), so
   // keep the process alive explicitly until a signal arrives.

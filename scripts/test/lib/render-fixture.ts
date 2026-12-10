@@ -116,7 +116,12 @@ export async function openStage(input: {
 
   let browser: Browser;
   try {
-    browser = await chromium.launch({ args: ["--no-sandbox"] });
+    // STAGE_CHROME: an installed Chrome, where Playwright's own download is
+    // not there (a laptop short of disk).
+    browser = await chromium.launch({
+      args: ["--no-sandbox"],
+      ...(process.env.STAGE_CHROME ? { executablePath: process.env.STAGE_CHROME } : {}),
+    });
   } catch (error) {
     if (process.env.CI) throw error;
     console.log(`↷ ${input.label} skipped: Chromium unavailable; CI runs it`);

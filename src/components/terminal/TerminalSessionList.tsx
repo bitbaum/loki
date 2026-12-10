@@ -1,5 +1,6 @@
 "use client";
 
+import { stoppedLaneShort } from "@/lib/agent-execution/box-watch";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { SESSION_STATE_LABEL, type SessionState } from "@/lib/execution-status";
@@ -120,6 +121,7 @@ export function TerminalSessionList({
                 : s.keptOpen
                   ? SESSION_KEEP_LINE[s.keptOpen]
                   : null,
+            s.stopped ? stoppedLaneShort(s.stopped.why) : null,
           ]
             .filter(Boolean)
             .join(" · ")}

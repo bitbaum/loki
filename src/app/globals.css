@@ -4370,6 +4370,11 @@
   .ui-term-miss-body {
     @apply text-xs text-text-muted;
   }
+  /* Why Loki stopped the session itself. It is the answer to "where did it
+     go", so it reads as body text, not as a footnote. */
+  .ui-term-stopped {
+    @apply text-sm text-text-secondary;
+  }
   .ui-term-miss-actions {
     @apply mt-3 flex flex-wrap items-center justify-center gap-2;
   }

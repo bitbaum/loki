@@ -14,3 +14,14 @@ fallback verify, 6.7 GB free fails on the laptop).
 decision yet. Cleaning is 7.4 (the runner removes files and re-checks each
 one); moving uses `src/lib/reroute-queue.ts`, which today only moves queued
 work from a shut laptop to the cloud. Neither was changed.
+
+## Added by the second session, 10 Dec
+
+One part of this item now acts: **memory per box**. The runner measures what
+each box holds and stops one that goes over its limit or is the largest on a
+machine that is out of memory (`../R0.5/README.md`, Part 1). That is the
+"one heavy step cannot freeze the other sessions" half of capacity.
+
+Still not built: cleaning regenerable files, moving work to the other machine
+and the timed wait. Disk on this laptop was 96% full (10 GB free) when this
+was written; nothing of the owner's was removed.

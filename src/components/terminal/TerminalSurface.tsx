@@ -707,6 +707,7 @@ export function TerminalSurface({
         <TerminalSessionMiss
           resume={resume}
           requestedTab={resolvedInitialTab!}
+          sessions={index.sessions}
           openSessions={stripTabs.map((t) => ({
             id: t.id,
             label: t.label,

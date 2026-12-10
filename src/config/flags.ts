@@ -160,6 +160,24 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_BOX_MEMORY_MAX",
+    kind: "setting",
+    owner: "Sandbox",
+    default: "4.5g",
+    changes:
+      "How much memory one agent container may hold before the runner stops it, so one heavy step cannot freeze the other sessions.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_BOX_WATCHDOG",
+    kind: "setting",
+    owner: "Sandbox",
+    default: "act",
+    changes:
+      "What the runner does with an agent container that has frozen or holds too much memory: act stops it and ends its session, log only says so, off stops the watch.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_BUILD_ENGINE_ANTHROPIC_KEY",
     kind: "secret",
     owner: "Build",

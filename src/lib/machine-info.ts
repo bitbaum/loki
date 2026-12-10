@@ -3,6 +3,8 @@
  * (desktop/src/main/pusher.ts → /api/control/runtime-state →
  * runtime_snapshots.machine). Read by the Machines page.
  */
+import { sanitizeStoppedLanes, type StoppedLane } from "@/lib/agent-execution/box-watch";
+
 export type MachineGpu = { name: string; memoryMb: number | null };
 
 export type MachineInfo = {
@@ -15,6 +17,12 @@ export type MachineInfo = {
   memTotalMb: number;
   memAvailableMb: number;
   gpus: MachineGpu[];
+  /**
+   * Sessions the runner stopped itself in the last day because their box
+   * froze or held too much memory (lib/agent-execution/box-watch). Absent
+   * from a runner that does not watch its boxes.
+   */
+  stopped?: StoppedLane[];
 };
 
 const num = (v: unknown, max: number): number | null =>
@@ -44,6 +52,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     memTotalMb,
     memAvailableMb: Math.min(memAvailableMb, memTotalMb),
     gpus,
+    ...(Array.isArray(r.stopped) ? { stopped: sanitizeStoppedLanes(r.stopped) } : {}),
   };
 }
 
