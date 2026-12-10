@@ -29,6 +29,18 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.77",
+    tag: "fleet-runner-v0.8.77",
+    date: "2026-12-10T20:00:00Z",
+    highlights: [
+      "On Loki Cloud, a session that stops answering or uses more memory than a session may have is stopped, and the Terminal says why with Resume beside it.",
+      "One frozen session no longer keeps other sessions from starting.",
+      "Nothing changes on your own computer in this release.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.76",
     tag: "fleet-runner-v0.8.76",
     date: "2026-12-08T02:00:00Z",
