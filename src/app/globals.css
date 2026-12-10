@@ -3836,6 +3836,79 @@
     @apply flex justify-end border-t border-border-subtle px-2;
   }
 
+  /* ── The Inbox's list (redesign PRD 6.3) ────────────────────────────────
+     One line per decision: who, what, how long ago, the one thing to do. On
+     a phone the sentence takes its own line under who it is about. */
+  .ui-dlist {
+    @apply flex flex-col gap-4;
+  }
+  .ui-dlist-headline {
+    @apply text-sm text-text-secondary;
+  }
+  .ui-dlist-note {
+    @apply flex flex-wrap items-center gap-3 text-sm text-text-secondary;
+  }
+  .ui-dlist-clear {
+    @apply flex items-center gap-2 text-base text-text-primary;
+  }
+  .ui-dlist-span {
+    @apply flex flex-col gap-2;
+  }
+  .ui-dlist-span-title {
+    @apply text-sm font-semibold text-text-primary;
+  }
+  .ui-dlist-span-title > span,
+  .ui-dlist-group-title > span {
+    @apply ml-1 font-normal text-text-tertiary;
+  }
+  .ui-dlist-group-title {
+    @apply px-1 pb-1 pt-2 text-xs font-medium text-text-secondary;
+  }
+  .ui-dlist-rows > li {
+    @apply border-t border-border-subtle;
+  }
+  .ui-dlist-row {
+    @apply grid min-h-12 items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm hover:bg-surface-raised;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "dot who age action"
+      ". text text text";
+  }
+  @media (min-width: 768px) {
+    .ui-dlist-row {
+      grid-template-columns: auto 11rem minmax(0, 1fr) 4rem 7rem;
+      grid-template-areas: "dot who text age action";
+    }
+  }
+  .ui-dlist-row > .ui-dot {
+    grid-area: dot;
+  }
+  .ui-dlist-who {
+    grid-area: who;
+    @apply truncate font-medium text-text-primary;
+  }
+  .ui-dlist-text {
+    grid-area: text;
+    @apply min-w-0 text-text-secondary;
+  }
+  .ui-dlist-age {
+    grid-area: age;
+    @apply text-right text-xs text-text-tertiary;
+  }
+  .ui-dlist-age-old {
+    @apply font-medium text-status-warning;
+  }
+  .ui-dlist-action {
+    grid-area: action;
+    @apply text-right text-sm text-text-primary;
+  }
+  .ui-dlist-older {
+    @apply rounded-xl border border-border-subtle px-3 py-2 text-sm text-text-secondary;
+  }
+  .ui-dlist-older > strong {
+    @apply mr-2 font-medium text-status-warning;
+  }
+
   /* ── The Machines list (redesign PRD 7.1) ───────────────────────────────
      A machine is a row: name and kind, state, disk and memory as measured,
      then a line for its AI tools and one for each session. On a phone the

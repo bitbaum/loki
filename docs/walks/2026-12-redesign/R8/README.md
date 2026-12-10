@@ -1,0 +1,61 @@
+# R8 — Inbox with the morning brief
+
+State: **partly**. The brief and the list of decisions are built and tested.
+The decision panel beside the list, the redirects of the pages it absorbs and
+the one count shared with the bell are not.
+
+## Built
+
+- **The morning brief** (`MorningBrief`, `GET /api/v1/brief`,
+  `src/lib/inbox/morning-brief.ts`): up to four lines, each one sentence, each
+  opening where you act. Overnight (20:00 to 08:00, the owner's zone), Needs
+  you, Being built, Machines. A line with no data is left out. "Hide until
+  tomorrow" hides it for the day on that device.
+- **The list** (`InboxList`, `GET /api/v1/inbox`, `src/lib/inbox/list.ts`):
+  every decision that waits, one line each: who, what, how long ago, the one
+  thing to do. Groups in a fixed order: Approvals, Visitor reports, Failed
+  runs, Suggested fixes, Studio requests. The last two weeks first; older
+  items apart and said to be old. Nothing is copied into a new table: an item
+  is read from where it lives and opens there.
+- States: loading; nothing needs you; could not be read (it never says
+  "empty" for a group it could not read).
+
+## The PRD's acceptance
+
+| Acceptance | Covered by |
+|---|---|
+| No session producing output: "Nothing is being built right now" and the check time | `morning-brief` |
+| One working session: its project, AI tool and machine by its real name | `morning-brief` |
+| The brief never shows a line that has no data | `morning-brief` |
+
+Also: `inbox-list` (groups, order, ages, one count), `inbox-load-db` (the
+loader against a scratch database: a visitor's report, failed runs after a
+success, an old item; nothing for a stranger), `morning-brief-browser` and
+`inbox-list-browser` (pictures here: `brief-*.png`, `inbox-list-*.png`,
+`inbox-empty-390-dark.png`).
+
+## Different from the sheet, with the reason
+
+- "Overnight" says what the run ledger holds ("Loki finished 5 runs: 4 done,
+  1 failed"). The sheet's sentence ("checked the live pages and filed 2
+  suggested fixes. Claude answered again at 07:20") mixes sources that are
+  not one reading yet.
+- "Needs you" counts approvals and the owner's alerts. Failed runs are in the
+  list below but not in that line's count yet; the one count for the bell,
+  the badge and this line is still to be made.
+- **No "Test items hidden" switch.** Nothing in the data marks an item as a
+  test, so there is nothing to hide. It needs a flag on the item first.
+- A suggested fix is what a software agent filed with its own seat. What
+  Loki's own review files is built without asking, so it is not a decision
+  and is not listed.
+- The decision opens on the page that already decides it (the report's page,
+  Approvals, the Terminal). The panel beside the list is not built.
+
+## Not built
+
+- The decision panel (what Loki saw, where, what it would change, Approve).
+- `/today`, `/approvals`, `/suggestions`, `/my-feedback` still have their own
+  pages; they redirect once the Inbox does what each did. "Sent by you".
+- What Home held (projects, the field to start work) is still on this page,
+  under the list, until Projects takes it (R9).
+- Standing approvals moving to Settings.

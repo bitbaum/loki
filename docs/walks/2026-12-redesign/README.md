@@ -1,5 +1,16 @@
 # Redesign build, 2026-12: what is done, partly done and not done
 
+## Which PRD this build has read
+
+| Read at (Europe/Zurich) | PRD version | What was picked up |
+|---|---|---|
+| 10 Dec, session start | 5.1 (15:00) | The version the build started from |
+| 10 Dec, 23:40 | **5.9 (23:32)** | The PRD moved from 5.1 to 5.9 between 23:00 and 23:32. Read `PRD-CHANGES.md` and the new items: **R12.5** and **R12.6** (shared compute, 7.11), **R5.6** (the PRD page tells the truth and shows the whole PRD), **R5.7** (write and edit the PRD and any text in Loki with any model), **R5.8** (PRD versions while a build runs), **R21.1** (dated context). All six are added to the lists below as not done. No item built so far is changed by them |
+
+The check (R5.8): before each new item, at each commit and before saying it is
+done, this build compares the PRD's version line with the last row above and
+reads `PRD-CHANGES.md` when it is newer.
+
 The one list. Updated at the end of every phase of work; last updated
 **10 Dec 2026, late evening, by the session on g-latitudee7470**.
 
@@ -53,6 +64,10 @@ Each item's folder holds its evidence and says what is missing.
 | R4 Must-keep-working tests | Mostly | Every row of PRD 5.1 has a test of its rule (`R4/README.md`). Four rows still need the test the PRD names, which needs the app running with fixture tokens |
 | R4.1 Test accounts | Mostly | Four fixture people; the member and the client are on the owner's project; a test checks who sees what as each, against a scratch database. Walk accounts on production are not made |
 | R5 PRD page, read-only | **Done, not live** | Walked in the signed-in app on a scratch database. A release with only this page is prepared (below) |
+| R5.6 The PRD page tells the truth and shows the whole PRD (added in PRD 5.5) | Not done | Time on the version line, Live, work in flight, a missing file named, the full PRD to read, changing the PRD from the page |
+| R5.7 Write and edit the PRD and any text with any model (added in 5.7) | Not done | |
+| R5.8 PRD versions while a build runs (added in 5.9) | Partly | This build records the version it read and checks it (the table above). The page showing "the PRD changed" and a message into a running session are not built |
+| R21.1 Dated context (added in 5.6, 5.8) | Not done | |
 | R5.1 to R5.5 | Not done | Suggestions this build would have filed are in `R5.5/` |
 | R6 Home-screen web app | Mostly | Opens on Loki, says so when offline, install help for the device in hand, push subscriptions carry a platform (additive migration 0148). No install walk on a real phone |
 | R21 Context packet | Rules only | Dispatch does not use it yet |
@@ -64,7 +79,10 @@ Each item's folder holds its evidence and says what is missing.
 | R12.1 Machine telemetry and care | Partly | Disk and swap are in the heartbeat of every machine; the machine card shows them, what needs care with its read time, and each session with its AI tool and state. Platform's checks and failed jobs are not fed in yet; no cleanup |
 | R12.3 Auto mode | Rules only | The choice is tested. Nothing calls it |
 | R7 Shell | Partly | Sidebar foot with one line per machine; the phone's More sheet and the avatar menu in the decided order. Top bar, search and bell are as before |
-| R8 to R11, R12, R12.2, R12.4, R9.1, R13 to R16.3 | Not done | |
+| R8 Inbox with the morning brief | Partly | The morning brief and the list of decisions are built (`R8/README.md`). The decision panel, the redirects of the pages it absorbs and the one count shared with the bell are not |
+| R12 Machines | Partly | The list is built to its sheet (`R12/README.md`). The opened machine, cleanup, moving work, More power are not |
+| R12.5, R12.6 Shared compute (added in PRD 5.2 to 5.4) | Not done | |
+| R9 to R11, R12.2, R12.4, R9.1, R13 to R16.3 | Not done | |
 
 ## Phases 3 and 4
 

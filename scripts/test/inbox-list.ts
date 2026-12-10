@@ -1,0 +1,120 @@
+// The Inbox's list (lib/inbox/list, redesign PRD 6.3): groups in a fixed
+// order, the last two weeks first, older items apart, one count. Pure.
+import assert from "node:assert/strict";
+import {
+  INBOX_RECENT_MS,
+  composeInboxList,
+  failedRunItems,
+  inboxAge,
+  type InboxItem,
+} from "../../src/lib/inbox/list";
+
+const now = Date.parse("2026-12-10T20:00:00Z");
+const ago = (ms: number) => new Date(now - ms).toISOString();
+const H = 3_600_000;
+const D = 24 * H;
+const clock = (t: number) => new Date(t).toISOString().slice(11, 16);
+const item = (over: Partial<InboxItem> & Pick<InboxItem, "id" | "group">): InboxItem => ({
+  who: "Loki",
+  text: "Something to decide.",
+  at: ago(H),
+  action: "Open",
+  href: "/inbox",
+  ...over,
+});
+
+// Ages, in the fewest words.
+assert.equal(inboxAge(ago(20_000), now, clock), "now");
+assert.equal(inboxAge(ago(25 * 60_000), now, clock), "25 min");
+assert.equal(inboxAge(ago(H), now, clock), "1 h");
+assert.equal(inboxAge(ago(9 * H), now, clock), "11:00");
+assert.equal(inboxAge(ago(3 * D), now, clock), "3 d");
+assert.equal(inboxAge("nonsense", now, clock), "");
+
+const list = composeInboxList({
+  now,
+  clock,
+  items: [
+    item({ id: "fix:1", group: "suggested-fixes", at: ago(H) }),
+    item({ id: "run:1", group: "failed-runs", at: ago(2 * H) }),
+    item({ id: "report:1", group: "visitor-reports", who: "Francesco Tarallo", at: ago(5 * D) }),
+    item({ id: "report:2", group: "visitor-reports", at: ago(3 * D) }),
+    item({ id: "approval:1", group: "approvals", at: ago(30 * 60_000) }),
+    item({ id: "old:1", group: "visitor-reports", who: "hometownvalor.com", at: ago(19 * D) }),
+    item({ id: "bad", group: "approvals", at: "nonsense" }),
+  ],
+});
+// One count, and what it is made of.
+assert.equal(list.total, 6);
+assert.equal(
+  list.headline,
+  "6 things need you: 5 from the last 2 weeks, 1 older. Each line is one decision.",
+);
+// Groups in the fixed order, only the ones with something in them.
+assert.deepEqual(
+  list.recent.map((g) => [g.label, g.rows.length]),
+  [
+    ["Approvals", 1],
+    ["Visitor reports", 2],
+    ["Failed runs", 1],
+    ["Suggested fixes", 1],
+  ],
+);
+// Newest first inside a group.
+assert.deepEqual(
+  list.recent[1]!.rows.map((r) => [r.id, r.age]),
+  [
+    ["report:2", "3 d"],
+    ["report:1", "5 d"],
+  ],
+);
+// Older than two weeks: apart, and said to be old.
+assert.deepEqual(
+  list.older.map((r) => [r.id, r.age, r.old]),
+  [["old:1", "19 d", true]],
+);
+assert.equal(INBOX_RECENT_MS, 14 * D);
+
+// Headlines at the edges.
+assert.equal(composeInboxList({ items: [], now, clock }).headline, "Nothing needs you.");
+assert.equal(
+  composeInboxList({ items: [item({ id: "a", group: "approvals" })], now, clock }).headline,
+  "1 thing needs you. Each line is one decision.",
+);
+assert.match(
+  composeInboxList({ items: [item({ id: "a", group: "approvals", at: ago(20 * D) })], now, clock })
+    .headline,
+  /^1 thing needs you, all older than 2 weeks/,
+);
+
+// Failed runs: one line per project and cause; a success since then clears them.
+const run = (projectKey: string, outcome: string | null, hoursAgo: number) => ({
+  id: `${projectKey}-${hoursAgo}`,
+  projectKey,
+  outcome,
+  startedAt: new Date(now - hoursAgo * H),
+  finishedAt: new Date(now - hoursAgo * H + 600_000),
+});
+const failed = failedRunItems(
+  [
+    run("botsmann", "timeout", 1),
+    run("botsmann", "timeout", 2),
+    run("botsmann", "hang", 3),
+    run("loki", "error", 4),
+    run("loki", "success", 5),
+    run("loki", "error", 6), // before the success: history
+    run("heidi", "success", 1),
+    run("heidi", "timeout", 2), // before the success: history
+    run("evig", "partial", 1), // not a failure
+  ],
+  (key) => key[0]!.toUpperCase() + key.slice(1),
+);
+assert.deepEqual(
+  failed.map((f) => [f.who, f.text, f.action]),
+  [
+    ["Botsmann", "3 runs ran out of time.", "Retry"],
+    ["Loki", "1 run stopped partway.", "Continue"],
+  ],
+);
+assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
+console.log("inbox-list: ok");

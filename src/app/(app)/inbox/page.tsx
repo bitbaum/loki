@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { PageLayout } from "@/components/ui/page-layout";
 import { ControlPanel } from "@/components/control/ControlPanel";
 import { MorningBrief } from "@/components/inbox/MorningBrief";
+import { InboxList } from "@/components/inbox/InboxList";
 import { PullToRefresh } from "@/components/shared/PullToRefresh";
 import { listSharedProjects } from "@/db/queries/project-access";
 import { getSessionUserId } from "@/lib/session";
@@ -21,6 +22,10 @@ export default async function InboxPage() {
         {/* The morning brief, in place of a separate Today page (redesign
             PRD 6.3): four lines at most, each opening where you act. */}
         <MorningBrief />
+        {/* Every decision that waits, one line each, from wherever it was
+            filed. What Home held (projects, the field to start work) follows
+            below until Projects takes it over (R9). */}
+        <InboxList />
         <Suspense fallback={null}>
           <ControlPanel sharedProjects={sharedProjects} />
         </Suspense>

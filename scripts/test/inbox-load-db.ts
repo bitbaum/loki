@@ -1,0 +1,121 @@
+/**
+ * The Inbox's loader against a real database (redesign PRD 6.3, R8): what a
+ * visitor filed, what a run failed at and what waits for a yes all arrive as
+ * one list with one count, for the account they belong to and nobody else.
+ *
+ * Only against a scratch database it was pointed at on purpose:
+ *   TEST_DATABASE_URL=postgres://…@127.0.0.1:…/…scratch… npx tsx scripts/test/inbox-load-db.ts
+ */
+import assert from "node:assert/strict";
+import { isScratchDatabase } from "../../src/lib/prd-build/scratch";
+
+const target = process.env.TEST_DATABASE_URL;
+if (!target || !isScratchDatabase(target)) {
+  console.log(
+    "inbox-load-db: SKIP — needs TEST_DATABASE_URL pointing at a scratch database on this machine.",
+  );
+  process.exit(0);
+}
+process.env.DATABASE_URL = target;
+
+async function main() {
+  const { ensureFixtureWorld } = await import("../prd-fixture-accounts");
+  const { db } = await import("@/db");
+  const { eq } = await import("drizzle-orm");
+  const { orchestrationRuns, siteFeedback, actions, pendingCommands, alerts } =
+    await import("@/db/schema");
+  const { createOrchestrationRun } = await import("@/db/queries/orchestration-runs");
+  const { ORCH_STATE } = await import("@/lib/orchestration");
+  const { loadInbox } = await import("@/lib/inbox/list-load");
+  const { loadMorningBrief } = await import("@/lib/inbox/morning-brief-load");
+
+  const world = await ensureFixtureWorld("fixture-password-for-tests");
+  const owner = world.accounts.owner;
+  const now = Date.now();
+  const H = 3_600_000;
+
+  for (const table of [orchestrationRuns, siteFeedback, actions, pendingCommands, alerts]) {
+    await db.delete(table).where(eq(table.userId, owner));
+  }
+
+  // A visitor's report, three days old, and one nineteen days old.
+  const report = (suggestion: string, daysAgo: number) =>
+    db.insert(siteFeedback).values({
+      userId: owner,
+      projectId: world.ownerProjectId,
+      suggestion,
+      page: "/contact",
+      status: "new",
+      source: "visitor",
+      createdAt: new Date(now - daysAgo * 24 * H),
+    });
+  await report("The opening hours are wrong.", 3);
+  await report("An old note about the footer.", 19);
+
+  // Two runs that ran out of time, after one that worked.
+  const run = async (outcome: "timeout" | "success", hoursAgo: number) => {
+    const created = await createOrchestrationRun({
+      userId: owner,
+      projectId: world.ownerProjectId,
+      adapter: "claude",
+      intent: "custom",
+      state: ORCH_STATE.CLOSED,
+      projectKey: "loki",
+      projectPath: "/tmp/fixture/loki",
+      payload: {
+        projectId: world.ownerProjectId,
+        projectKey: "loki",
+        projectPath: "/tmp/fixture/loki",
+      },
+    });
+    await db
+      .update(orchestrationRuns)
+      .set({
+        outcome,
+        startedAt: new Date(now - hoursAgo * H),
+        finishedAt: new Date(now - hoursAgo * H + 600_000),
+      })
+      .where(eq(orchestrationRuns.id, created.id));
+  };
+  await run("success", 9);
+  await run("timeout", 5);
+  await run("timeout", 2);
+
+  const inbox = await loadInbox(owner, now);
+  assert.deepEqual(inbox.unread, [], "every source was read");
+  assert.equal(inbox.total, 3);
+  assert.equal(
+    inbox.headline,
+    "3 things need you: 2 from the last 2 weeks, 1 older. Each line is one decision.",
+  );
+  assert.deepEqual(
+    inbox.recent.map((g) => [g.id, g.rows.map((r) => r.text)]),
+    [
+      ["visitor-reports", ["The opening hours are wrong."]],
+      ["failed-runs", ["2 runs ran out of time."]],
+    ],
+  );
+  assert.deepEqual(
+    inbox.older.map((r) => r.text),
+    ["An old note about the footer."],
+  );
+  assert.match(inbox.recent[0]!.rows[0]!.href, /^\/feedback\/[0-9a-f-]{36}$/);
+
+  // Nobody else's: the first-time person, on nothing, has an empty Inbox.
+  const stranger = await loadInbox(world.accounts["first-time"], now);
+  assert.equal(stranger.total, 0);
+  assert.equal(stranger.headline, "Nothing needs you.");
+
+  // The brief reads the same database without failing, and says only what it has.
+  const brief = await loadMorningBrief(owner, new Date(now));
+  assert.ok(Array.isArray(brief.lines));
+  assert.ok(brief.lines.every((l) => l.text.length > 0));
+
+  console.log("inbox-load-db: ok (3 decisions for the owner, none for a stranger)");
+  process.exit(0);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
