@@ -224,8 +224,8 @@ function SetInitialPasswordSection() {
     <div className="border-t border-border-subtle pt-4 space-y-3">
       <h3 className="text-sm font-medium text-text-primary">Set a password</h3>
       <p className="text-xs text-text-muted">
-        Add a password so you can sign in without an external provider — required before you can
-        disconnect your only connected account.
+        Add a password so you can sign in without an external sign-in service — required before you
+        can disconnect your only connected account.
       </p>
       <div className="space-y-2">
         <div className="space-y-1.5">

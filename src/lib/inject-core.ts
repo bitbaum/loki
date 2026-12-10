@@ -891,7 +891,7 @@ async function executeAndReport(
         ok: false,
         error: "No runner is online to run this.",
         nextAction:
-          "Cloud runner is offline. Ensure loki-box-runner is active on the box, or open Loki Desktop — then choose Implement again.",
+          "Cloud runner is offline. Ensure loki-box-runner is active on Loki Cloud, or open Loki Desktop — then choose Implement again.",
         code: "builder-offline",
         warning: "runner-offline",
         channel,

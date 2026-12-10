@@ -103,7 +103,7 @@ export function BillingSettings({
           <p className="ui-settings-lede">
             Engine time:{" "}
             <span className="font-medium text-text-primary">{usd(engine.remainingUsd)}</span> left
-            of {usd(engine.limitUsd)}. It stops there, never past it: the free engines and your own
+            of {usd(engine.limitUsd)}. It stops there, never past it: the free models and your own
             keys carry on.
           </p>
         )}

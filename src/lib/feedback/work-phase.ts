@@ -567,7 +567,7 @@ function derivePhase(
     return {
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Needs you",
-      detail: "Open Terminal — or switch provider / Restart Loki Desktop",
+      detail: "Open Terminal — or switch AI tool / Restart Loki Desktop",
       watchable: true,
       since,
       lastActivityAt: run.lastProgressAt,

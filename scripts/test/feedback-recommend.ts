@@ -254,7 +254,7 @@ r = recommendFor(
     status: FEEDBACK_STATUS.DISPATCHED,
     work: work({
       phase: FEEDBACK_WORK_PHASE.FAILED,
-      detail: "The agent ran out of quota — switch provider, or Retry once it resets.",
+      detail: "The agent ran out of quota — switch AI tool, or Retry once it resets.",
     }),
   },
   NOW,

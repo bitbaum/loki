@@ -41,7 +41,7 @@ export function MachineCardView({
             className={cn("ui-dot", m.online ? "ui-dot-positive" : "ui-dot-neutral")}
             aria-hidden="true"
           />
-          {m.online ? "On" : "Off"}
+          {m.online ? (m.takesWork ? "On" : "On, not taking new work") : "Off"}
         </span>
       </header>
 
@@ -51,9 +51,9 @@ export function MachineCardView({
         {/* Online is the live connection; the rest is the machine's last
             full report, every 5 minutes. "Online · seen 20 min ago" read
             as a contradiction (G, 7 Dec 2026). */}
-        <dt>{m.online ? C.facts.connected : C.facts.lastSeen}</dt>
+        <dt>{m.takesWork ? C.facts.connected : C.facts.lastSeen}</dt>
         <dd>
-          {m.online ? C.facts.now : ago(m.lastSeen)}
+          {m.takesWork ? C.facts.now : ago(m.lastSeen)}
           {m.version
             ? m.id === "cloud"
               ? ` · version ${m.version}`

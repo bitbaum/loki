@@ -38,7 +38,8 @@ const nextConfig: NextConfig = {
   // standalone/ and the traced externals (require-in-the-middle, node-pty)
   // become symlinks that escape the tree — both shipped a broken standalone
   // on 2026-07-28. `npm run build` always runs from the project dir.
-  outputFileTracingRoot: process.cwd(),
+  outputFileTracingRoot: "/home/ubuntu",
+  turbopack: { root: "/home/ubuntu" },
   // node-pty is a native addon (compiled .node) — it must stay external, never
   // bundled by Turbopack/webpack, and only runs in the Node runtime. It backs
   // the LocalPtyExecutor (Loki-owned agent PTYs). See

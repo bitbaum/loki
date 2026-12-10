@@ -16,7 +16,7 @@ export const MACHINES_COPY = {
     "The computers your work runs on. You don't need any of your own: Loki's are always there.",
 
   loki: {
-    title: "Loki's computers",
+    title: "Loki Cloud",
     // A client's requests are built by the studio on Loki's computers.
     client: "The Loki studio builds what you ask for here. Nothing to set up.",
     shared: "Shared. Every session runs in its own sealed space.",
@@ -38,7 +38,7 @@ export const MACHINES_COPY = {
     title: "Your servers",
     optional: "Optional",
     why: "If you rent servers from Hetzner, a company that rents computers in Germany and Finland, Loki can show them here: where they are, how big, whether they are on, and what they cost.",
-    noAccount: "No Hetzner account? You don't need one: Loki's computers do the work.",
+    noAccount: "No Hetzner account? You don't need one: Loki Cloud does the work.",
     connect: "Connect Hetzner",
     steps: [
       "Open Hetzner's console and pick the project your servers are in.",

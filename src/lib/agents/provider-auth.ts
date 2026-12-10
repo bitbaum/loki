@@ -191,7 +191,7 @@ export function panelSummary(rows: readonly PanelRowView[]): { label: string; to
   );
   const warning = rows.find((r) => r.warn);
   const names = signedIn.map((r) => r.label).join(", ");
-  const base = names ? `${names} signed in` : "No provider signed in";
+  const base = names ? `${names} signed in` : "No AI tool signed in";
   if (warning) return { label: `${base} · ${warning.label}: ${warning.note}`, tone: "warning" };
   return { label: base, tone: names ? "positive" : "warning" };
 }

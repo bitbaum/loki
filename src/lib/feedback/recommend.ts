@@ -150,7 +150,7 @@ export function recommendFor(input: RecommendInput, now = Date.now()): Recommend
       return {
         kind: RECOMMEND.RETRY,
         label: "Try again",
-        why: "The agent went quiet without finishing. A fresh run usually completes; Loki picks a provider that can answer.",
+        why: "The agent went quiet without finishing. A fresh run usually completes; Loki picks an AI tool that can answer.",
         runs: 1,
         priority: 30,
       };
@@ -169,7 +169,7 @@ export function recommendFor(input: RecommendInput, now = Date.now()): Recommend
       return {
         kind: RECOMMEND.RETRY,
         label: "Try again",
-        why: `${work.detail ?? "The attempt failed."} A fresh run on a provider that can answer is the usual fix.`,
+        why: `${work.detail ?? "The attempt failed."} A fresh run on an AI tool that can answer is the usual fix.`,
         runs: 1,
         priority: 30,
       };

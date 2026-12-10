@@ -67,7 +67,7 @@ const engineLabel = (plan: Plan): string =>
 
 /** The promise under every price: what happens at the limit, said before anyone pays. */
 export const PRICING_PROMISE =
-  "Never charged past your plan. When engine time runs out, Loki says so, the free engines are one tap away and your own keys keep working. Nothing renews by itself.";
+  "Never charged past your plan. When engine time runs out, Loki says so, the free models are one tap away and your own keys keep working. Nothing renews by itself.";
 
 export const PRICING_PLANS: PricingPlan[] = [
   {
@@ -152,7 +152,7 @@ export const PRICING_INCLUDED: string[] = [
   "One assistant — Loki — over the agents you already use: Claude, Codex, Cursor, Antigravity and Grok",
   "A feedback button for every site you run — what visitors report becomes work you can hand to an agent, and the visitor hears back when it is fixed",
   "One overview of every project and what its agents are doing",
-  "Agents work on your own computer with the free Loki Desktop app, or in a private space of your own on Loki's computers",
+  "Agents work on your own computer with the free Loki Desktop app, or in a private space of your own on Loki Cloud",
   "Whoever asks for a change pays for it their own way — nobody's request runs on another person's subscription",
   "Give a project a definition of done, and a run is checked against it before it counts as done",
   "Loki keeps your project's code for you, free — no GitHub account needed; take it to your own GitHub whenever you want",
@@ -185,7 +185,7 @@ export const PRICING_COMPARISON: { label: string; values: Record<Plan, string> }
     values: perPlan((p) => (isUnlimitedProjects(p) ? "Unlimited" : `${PLAN_LIMITS.projects[p]}`)),
   },
   {
-    label: "Answers on the free engines",
+    label: "Answers on the free models",
     values: perPlan((p) =>
       PLAN_LIMITS.aiAnswersMonthly[p] > 0
         ? `Daily share + ${PLAN_LIMITS.aiAnswersMonthly[p].toLocaleString("en-US")} a month`
@@ -213,7 +213,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What happens when it runs out?",
-    a: "Loki tells you in the answer and offers the free engines for it with one tap; your own keys keep working and your projects stay as they are. Buy the next pass early and what was left carries over.",
+    a: "Loki tells you in the answer and offers the free models for it with one tap; your own keys keep working and your projects stay as they are. Buy the next pass early and what was left carries over.",
   },
   {
     q: "Do I need a plan to use my own key?",

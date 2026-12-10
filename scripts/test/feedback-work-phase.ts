@@ -509,7 +509,7 @@ for (const prompt of [
   );
   assert.equal(injectDead.phase, FEEDBACK_WORK_PHASE.STUCK);
   assert.equal(injectDead.label, "Needs you");
-  assert.match(injectDead.detail ?? "", /Open Terminal|switch provider|Loki Desktop/);
+  assert.match(injectDead.detail ?? "", /Open Terminal|switch AI tool|Loki Desktop/);
   assert.match(injectDead.diagnostic ?? "", /generating|isn't generating/i);
 
   const alive = deriveFeedbackWork(

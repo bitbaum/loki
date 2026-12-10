@@ -220,7 +220,7 @@ export function SessionComposer({
       return true;
     } catch (e) {
       // The draft stays (return false) so a failed send is retryable.
-      setError(e instanceof Error ? e.message : "Not sent. Your words are still in the box.");
+      setError(e instanceof Error ? e.message : "Not sent. Your words are still in the text box.");
       return false;
     }
   };

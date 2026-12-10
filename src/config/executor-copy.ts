@@ -17,7 +17,7 @@ import { NAV } from "@/config/navigation";
  * app the same places are `EXECUTOR_COPY.cloud` / `thisComputer`.
  */
 export const PUBLIC_WHERE = {
-  cloud: "Loki's computers",
+  cloud: "Loki Cloud",
   local: "your own computer",
 } as const;
 
@@ -31,7 +31,7 @@ export const EXECUTOR_COPY = {
     /** The third tier: no PTY, no Claude credential — Hermes in its own clone on the box. */
     hostedChoice: "Hosted runner (Hermes)",
     hostedDetail:
-      "Runs in its own clone on the box with the providers the box already has keys for; every task ends in a pull request. Needs no Claude sign-in.",
+      "Runs in its own clone on Loki Cloud with the providers Loki Cloud already has keys for; every task ends in a pull request. Needs no Claude sign-in.",
     cloudOnline: "Cloud runner online",
     localComputerOnline: "This computer online",
     bothOnline: "Cloud + this computer online",
@@ -155,7 +155,7 @@ export const EXECUTOR_COPY = {
       "This account builds on Loki's cloud runner — there is nothing to install. Connect a computer of yours only when an agent should work on files that live there.",
     cloudOfflineTitle: "Cloud runner offline",
     cloudOfflineBody:
-      "The cloud runner is offline. Work stays queued — nothing is lost, and nothing needs installing: it is a service on the box that reconnects on its own once it is back.",
+      "The cloud runner is offline. Work stays queued — nothing is lost, and nothing needs installing: it is a service on Loki Cloud that reconnects on its own once it is back.",
     alsoThisComputer: "Also run agents on a computer of yours",
   },
 

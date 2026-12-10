@@ -63,9 +63,9 @@ export default async function PricingPage() {
         <div className="mx-auto max-w-2xl text-center">
           <h1 className="ui-public-page-title">Start free. Pay when you need more.</h1>
           <p className="ui-public-body-lg mx-auto mt-4 sm:mt-5">
-            Free runs on the free engines, and on your own key from any provider at no markup. A
-            paid plan adds frontier engine time in dollars, for chat and builds, capped at exactly
-            what the plan includes.
+            Free runs on the free models, and on your own key from any provider at no markup. A paid
+            plan adds frontier engine time in dollars, for chat and builds, capped at exactly what
+            the plan includes.
           </p>
         </div>
 
@@ -108,7 +108,7 @@ export default async function PricingPage() {
                 <p className="mt-2 text-sm font-medium text-accent-text">
                   {planEngineUsd(plan.key) > 0
                     ? `Includes $${planEngineUsd(plan.key)} of engine time`
-                    : "Free engines and your own keys"}
+                    : "Free models and your own keys"}
                 </p>
 
                 <p className="mt-3 text-sm leading-snug text-text-secondary">{plan.tagline}</p>

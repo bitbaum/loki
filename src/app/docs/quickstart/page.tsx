@@ -146,7 +146,7 @@ export default function QuickstartPage() {
           </h2>
           <p>
             Loki Desktop does not include the agents themselves. Install one and sign in to it on
-            this computer, following that provider&apos;s own instructions. Loki works with Claude
+            this computer, following that AI tool&apos;s own instructions. Loki works with Claude
             Code, Codex, Cursor, Antigravity and Grok. One is enough to start.
           </p>
           <p>

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getApiUserId } from "@/lib/session";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
+import { machineStatusOf } from "@/lib/status/model";
 import { getHetznerKey } from "@/db/queries/hetzner-keys";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
@@ -34,7 +35,10 @@ export type MachineCard = {
   name: string;
   /** What kind of machine, in a few words. */
   kind: string;
+  /** It reported within the heartbeat window. Never false for a live machine. */
   online: boolean;
+  /** On and connected, so a new session can start there. */
+  takesWork: boolean;
   lastSeen: string | null;
   version: string | null;
   /** "8 cores · 16 GB, 9 GB free · …", or a sentence for a shared machine. */
@@ -155,14 +159,44 @@ export async function GET() {
     if (cloud && role === "client") return null;
     if (!cloud && !snap) return null; // no computer has ever connected
     const info = snap?.machine ?? null;
-    const tools = buildPanel(snap?.providerInventory ?? null, Date.now(), toolsOn).map((row) =>
-      toolRow(row, snap?.providerInventory?.find((e) => e.id === row.id) ?? null, toolsOn),
-    );
+    const status = snap
+      ? machineStatusOf(
+          {
+            channel: snap.channel,
+            observedAt: snap.observedAt,
+            runnerVersion: snap.runnerVersion,
+            machine: snap.machine,
+            powerSource: snap.powerSource,
+            panes: snap.panes,
+            aiTools: snap.providerInventory,
+          },
+          { connected: cloud ? presence.cloud : presence.local, now: new Date() },
+        )
+      : null;
+    // A machine that sent no list has not said a tool is missing: its rows
+    // read "Not reported", never "Not installed" (missing is never zero).
+    const reported = Boolean(snap?.providerInventory);
+    const tools = buildPanel(snap?.providerInventory ?? null, Date.now(), toolsOn).map((row) => {
+      const tool = toolRow(
+        row,
+        snap?.providerInventory?.find((e) => e.id === row.id) ?? null,
+        toolsOn,
+      );
+      return reported || tool.status === "Off"
+        ? tool
+        : { ...tool, status: "Not reported", tone: "neutral" as const, note: null };
+    });
     return {
       id,
       name: cloud ? MACHINES_COPY.loki.title : (info?.hostname ?? MACHINES_COPY.computer.title),
-      kind: cloud ? "Loki's server in Falkenstein, Germany" : "Your computer, with Loki Desktop",
-      online: cloud ? presence.cloud : presence.local,
+      kind: cloud
+        ? "Loki's server in Falkenstein, Germany"
+        : "Your own computer, with Loki Desktop",
+      // On is the heartbeat alone (src/lib/status/model.ts): a machine that
+      // reports is never shown Off. Whether it can take new work is the
+      // second fact, and the screen says so instead of calling it Off.
+      online: status?.on ?? false,
+      takesWork: status?.takesWork ?? false,
       lastSeen: snap?.observedAt ? snap.observedAt.toISOString() : null,
       version: snap?.runnerVersion?.replace(/^box-/, "") ?? null,
       // Loki's computers are shared: the operator sees the server, an

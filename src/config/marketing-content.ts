@@ -53,7 +53,7 @@ export const WHERE_IT_RUNS = {
   lede: "Loki itself runs in your browser and on your phone. The agents need a computer to work on — you choose which one, per project.",
   options: [
     {
-      label: "Loki's computers",
+      label: "Loki Cloud",
       title: "Nothing to install",
       body: "An always-on server does the work, even while your laptop is closed. During the beta it is open to invited accounts.",
       cta: {
@@ -287,7 +287,7 @@ export const DESKTOP_DOWNLOAD = {
         "See every project and what each agent is doing",
         "Look back through past work and see what is waiting",
         "Send work from any browser or phone",
-        "Create projects, hand out work, and watch it done on Loki's computers where your account has them",
+        "Create projects, hand out work, and watch it done on Loki Cloud where your account has it",
       ],
     },
     desktop: {
@@ -300,7 +300,7 @@ export const DESKTOP_DOWNLOAD = {
         "Keeps working after you close your browser",
       ],
     },
-    note: "You can start on the web today. If your account cannot use Loki's computers yet, add Loki Desktop so agents have a computer to work on.",
+    note: "You can start on the web today. If your account cannot use Loki Cloud yet, add Loki Desktop so agents have a computer to work on.",
   },
 
   // Three steps that answer "what happens after I click download?"

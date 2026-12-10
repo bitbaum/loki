@@ -76,7 +76,7 @@ export function HomeComposer({
       );
       return true;
     } catch (e) {
-      setSaid(e instanceof Error ? e.message : "Not sent. Your words are still in the box.");
+      setSaid(e instanceof Error ? e.message : "Not sent. Your words are still in the text box.");
       return false;
     }
   };

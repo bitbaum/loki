@@ -82,7 +82,7 @@ export const ALERT_TYPES = {
     producer: "src/lib/notify/deliver.ts",
   },
   system_event: {
-    label: "Something the box or a bot noticed (no action needed from you)",
+    label: "Something Loki Cloud or a bot noticed (no action needed from you)",
     audience: "system",
     action: "Open",
     freshForDays: 2,

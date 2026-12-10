@@ -51,8 +51,8 @@ export function BuildEngineChoice() {
     <section className="ui-settings-section" aria-labelledby="build-engine-title">
       <SettingsSectionHeader
         id="build-engine-title"
-        title="Your engine for building"
-        lede="Whoever asks for a change pays for it, with their own engine, in their own runner. Nothing you build runs on anyone else's subscription, and nobody's runs on yours."
+        title="Your AI tool for building"
+        lede="Whoever asks for a change pays for it, with their own AI tool, in their own runner. Nothing you build runs on anyone else's subscription, and nobody's runs on yours."
       />
       <Segmented
         label="Build with"

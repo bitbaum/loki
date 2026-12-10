@@ -141,7 +141,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     highlights: [
       'A new session is no longer failed as "not signed in" because an older session in the same folder once was. Only what this run\'s agent says counts.',
       "Grok, Antigravity and other agents are checked from their own output, and a sign-in error names that agent and its own fix instead of Claude's token.",
-      "A brief that talks about rate limits no longer marks Claude out of quota: only Claude's own usage-limit error counts, and a provider that finished a task since its last limit is offered again.",
+      "A brief that talks about rate limits no longer marks Claude out of quota: only Claude's own usage-limit error counts, and an AI tool that finished a task since its last limit is offered again.",
     ],
     breaking: [],
     notes: "",
@@ -255,7 +255,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     date: "2026-10-21T22:30:00Z",
     highlights: [
       "Control counts a sealed run as working or awaiting you from the run's own progress, the same reading every other page uses.",
-      'A sealed container that never starts now says "container failed to start" with the reason, instead of blaming the AI provider for not accepting the prompt.',
+      'A sealed container that never starts now says "container failed to start" with the reason, instead of blaming the AI tool for not accepting the prompt.',
     ],
     breaking: [],
     notes: "",
@@ -296,7 +296,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.52",
     date: "2026-10-21T17:30:00Z",
     highlights: [
-      "The Fleet Runner now measures which AI providers it can actually build with — installed, signed in or keyed, and a real one-line prompt answered — and reports it, so Settings → Agent shows each provider's status and the exact next step, and failover only picks agents that can run.",
+      "The Fleet Runner now measures which AI tools it can actually build with — installed, signed in or keyed, and a real one-line prompt answered — and reports it, so Settings → Agent shows each AI tool's status and the exact next step, and failover only picks agents that can run.",
     ],
     breaking: [],
     notes: "",
@@ -307,7 +307,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     date: "2026-10-21T17:00:00Z",
     highlights: [
       "A terminal watching an agent no longer types its own replies to the agent's terminal questions into the agent's input, which kept Antigravity from ever receiving its task.",
-      "A run only shows as working once the agent has visibly started on the prompt; otherwise it fails with the reason and moves to the next AI provider.",
+      "A run only shows as working once the agent has visibly started on the prompt; otherwise it fails with the reason and moves to the next AI tool.",
       "Every cloud run starts on its own fresh branch off the main branch, instead of whatever branch the last run left behind.",
     ],
     breaking: [],
@@ -318,7 +318,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.50",
     date: "2026-10-20T10:00:00Z",
     highlights: [
-      "On the cloud, each agent is born with only its own environment: a shell, the engine key its account holds, and a token for the one repository it works on — never the builder's database password or the studio's GitHub token.",
+      "On the cloud, each agent is born with only its own environment: a shell, the AI tool key its account holds, and a token for the one repository it works on — never the builder's database password or the studio's GitHub token.",
       "The cloud builder asks Loki what to clone with its own token instead of reading the database itself, so a builder can run with no database password at all — the ground for one private builder per account.",
     ],
     breaking: [],
@@ -507,7 +507,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.33",
     date: "2026-09-25T00:00:00Z",
     highlights: [
-      "The cloud builder no longer reports offline while the box runner is connected and shipping work. Bridge presence now uses the same cloud/local channel as the heartbeat, so /terminal and the journal agree.",
+      "The cloud builder no longer reports offline while the Loki Cloud runner is connected and shipping work. Bridge presence now uses the same cloud/local channel as the heartbeat, so /terminal and the journal agree.",
     ],
     breaking: [],
     notes:
@@ -563,14 +563,14 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     tag: "fleet-runner-v0.8.28",
     date: "2026-09-17T09:00:00Z",
     highlights: [
-      "A provider quota screen is now reported as an exhausted usage limit with a provider-switch action, instead of being mistaken for model generation.",
+      "An AI tool's quota screen is now reported as an exhausted usage limit with an action to switch AI tool, instead of being mistaken for model generation.",
       "Grok weekly-limit screens and other zero-capacity messages stop the run honestly even when the terminal redraws after prompt delivery.",
-      "Retry now replaces a live terminal when the project provider changed, so choosing Cursor cannot silently inject into an old Grok session.",
-      "The provider switch command now follows the project's Cloud or This computer setting instead of silently defaulting to Cloud.",
+      "Retry now replaces a live terminal when the project's AI tool changed, so choosing Cursor cannot silently inject into an old Grok session.",
+      "The command that switches AI tool now follows the project's Cloud or This computer setting instead of silently defaulting to Cloud.",
     ],
     breaking: [],
     notes:
-      "Prompt delivery and model generation are separate facts. Fleet Runner now checks the provider screen before it tells Loki that generation began.",
+      "Prompt delivery and model generation are separate facts. Fleet Runner now checks the AI tool's screen before it tells Loki that generation began.",
   },
   {
     version: "0.8.27",
@@ -644,7 +644,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     ],
     breaking: [],
     notes:
-      "Server side ships in the same Loki deploy (the box runner restarts once idle). A desktop Fleet Runner on 0.8.20 keeps working; its runs simply show the pre-heartbeat phases until it updates.",
+      "Server side ships in the same Loki deploy (the Loki Cloud runner restarts once idle). A desktop Fleet Runner on 0.8.20 keeps working; its runs simply show the pre-heartbeat phases until it updates.",
   },
   {
     version: "0.8.20",
@@ -673,7 +673,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
       "The focus_tab command is retired. Watch the agent in the web terminal instead.",
     ],
     notes:
-      "One substrate. Since 0.8.3 the owned terminal was the default with zellij kept as a fallback for tabs it could not find, and the fallback is where every stuck dispatch ended up: a keystroke typed into a tab named 'Tab #9', a cold-start that spawned a session no terminal could show, a desired-state restore that reproduced the box's fleet on a laptop. This release deletes the fallback rather than hardening it again.",
+      "One substrate. Since 0.8.3 the owned terminal was the default with zellij kept as a fallback for tabs it could not find, and the fallback is where every stuck dispatch ended up: a keystroke typed into a tab named 'Tab #9', a cold-start that spawned a session no terminal could show, a desired-state restore that reproduced Loki Cloud's fleet on a laptop. This release deletes the fallback rather than hardening it again.",
   },
   {
     version: "0.8.18",

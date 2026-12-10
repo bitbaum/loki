@@ -165,7 +165,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         ...watch,
         code: "site_unreachable",
         tokenReady: !!token,
-        hint: "Fix the live site on the box, then tap “Put it on the site” again. Or open the project Widget card and copy the snippet by hand.",
+        hint: "Fix the live site on Loki Cloud, then tap “Put it on the site” again. Or open the project Widget card and copy the snippet by hand.",
       },
       { status: 422 },
     );
