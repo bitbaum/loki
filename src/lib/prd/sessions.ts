@@ -1,0 +1,160 @@
+/**
+ * What a project's sessions say about a PRD build, read from their handoffs
+ * (redesign PRD 9A, 0A.5). A session writes its handoff file; the runner
+ * already sends it to the server (`project_states`). This turns those rows
+ * into the two things the PRD page shows:
+ *
+ *   - the session's own report, word for word: what it says it did, what it
+ *     says is next, its commit, and when it last wrote. Shown as a claim.
+ *   - which items it names, so an item shows "A session is working on it" or
+ *     "Claimed done by the session · not counted".
+ *
+ * A session's word never changes an item's status past In progress: Built,
+ * Verified and Live come from merged work and checks only (status.ts).
+ *
+ * Pure: it is given rows and the PRD's item IDs.
+ */
+import type { PrdSession } from "./status";
+
+/** The handoff columns of a `project_states` row this needs. */
+export type SessionStateRow = {
+  tabName: string;
+  agentRunning: boolean;
+  /** "ready" | "working" | null, as the session wrote it. */
+  sessionStatus: string | null;
+  sessionDone: string | null;
+  sessionNext: string | null;
+  sessionCommit: string | null;
+  sessionTests: string | null;
+  sessionBlockReason: string | null;
+  sessionUpdatedAt: Date | string | null;
+  currentPromptLabel: string | null;
+  activeAgents: string[];
+  closedAt: Date | string | null;
+};
+
+/** A session's own account, for the card at the top of the PRD page. */
+export type PrdSessionReport = {
+  tab: string;
+  state: "working" | "idle" | "held" | "ended";
+  /** Why it is held, in words; null when it is not. */
+  heldReason: string | null;
+  /** What the session says it did. Its words, not a finding. */
+  done: string | null;
+  /** What the session says comes next. */
+  next: string | null;
+  /** The commit it names, when it names one. */
+  commit: string | null;
+  tests: string | null;
+  aiTool: string | null;
+  /** When the session last wrote its handoff, ISO; null when it never did. */
+  updatedAt: string | null;
+  /** Items its report names as done, and as being worked on. */
+  claims: string[];
+  workingOn: string[];
+};
+
+const AI_TOOL_NAMES: Record<string, string> = {
+  claude: "Claude Code",
+  codex: "Codex",
+  cursor: "Cursor",
+  gemini: "Gemini",
+  grok: "Grok",
+  antigravity: "Antigravity",
+};
+
+const HELD_WORDS: Record<string, string> = {
+  awaiting_user: "it is waiting for an answer from you",
+  external_dependency: "it is waiting for something outside Loki",
+  manual_pause: "it was paused by hand",
+};
+
+const iso = (value: Date | string | null): string | null =>
+  value === null ? null : value instanceof Date ? value.toISOString() : value;
+
+/** The item IDs of this PRD that a text names, in the order they appear. */
+export function itemIdsIn(text: string | null, known: ReadonlySet<string>): string[] {
+  if (!text) return [];
+  const found: string[] = [];
+  for (const match of text.matchAll(
+    /(?<![\w.])(R-?\d+(?:\.\d+)?[a-z]?|S\d+[a-z]?)(?![\w]|\.\d)/g,
+  )) {
+    const id = match[1];
+    if (known.has(id) && !found.includes(id)) found.push(id);
+  }
+  return found;
+}
+
+export function readSessions(
+  rows: SessionStateRow[],
+  knownIds: Iterable<string>,
+): { sessions: PrdSession[]; reports: PrdSessionReport[] } {
+  const known = new Set(knownIds);
+  const sessions: PrdSession[] = [];
+  const reports: PrdSessionReport[] = [];
+
+  for (const row of rows) {
+    const heldReason = row.sessionBlockReason
+      ? (HELD_WORDS[row.sessionBlockReason] ?? row.sessionBlockReason)
+      : null;
+    const working = row.agentRunning || row.sessionStatus === "working";
+    const state: PrdSessionReport["state"] = row.closedAt
+      ? "ended"
+      : heldReason
+        ? "held"
+        : working
+          ? "working"
+          : "idle";
+    const tool = row.activeAgents[0];
+    const aiTool = tool ? (AI_TOOL_NAMES[tool] ?? tool) : null;
+    const updatedAt = iso(row.sessionUpdatedAt);
+
+    const claims = itemIdsIn(row.sessionDone, known);
+    // What it is on now: the items its current task names; failing that, the
+    // first item its "next" line names. That line is a queue, and marking the
+    // whole queue In progress would show work nobody has started.
+    const fromTask = itemIdsIn(row.currentPromptLabel, known);
+    const workingOn = (
+      fromTask.length > 0 ? fromTask : itemIdsIn(row.sessionNext, known).slice(0, 1)
+    ).filter((id) => !claims.includes(id));
+
+    // A session that says nothing and names nothing is not part of the build.
+    const silent = !row.sessionDone && !row.sessionNext && !row.sessionCommit;
+    if (silent && workingOn.length === 0) continue;
+
+    reports.push({
+      tab: row.tabName,
+      state,
+      heldReason,
+      done: row.sessionDone,
+      next: row.sessionNext,
+      commit: row.sessionCommit && row.sessionCommit !== "none" ? row.sessionCommit : null,
+      tests: row.sessionTests,
+      aiTool,
+      updatedAt,
+      claims,
+      workingOn,
+    });
+
+    const base = {
+      tab: row.tabName,
+      aiTool,
+      model: null,
+      machine: null,
+      lastProgressAt: updatedAt,
+    };
+    for (const itemId of claims) {
+      // A claim alone links no live session to the item: it is shown as a
+      // claim and the item stays where its evidence puts it.
+      sessions.push({ ...base, itemId, state: "ended", heldReason: null, claimedDone: true });
+    }
+    if (state === "ended") continue;
+    for (const itemId of workingOn) {
+      sessions.push({ ...base, itemId, state, heldReason, claimedDone: false });
+    }
+  }
+
+  // The session that wrote last leads.
+  reports.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  return { sessions, reports };
+}
