@@ -129,9 +129,7 @@ export function presentDispatchCard(input: DispatchCardInput): DispatchCardView 
   const watch = project ? { label: "Watch it", href: watchHref(project, channel) } : null;
   const control = project ? { label: "Open on Home", href: controlHref(project) } : null;
   const all =
-    input.projectCount > 1
-      ? [{ label: `All ${input.projectCount} in Inbox`, href: "/inbox" }]
-      : [];
+    input.projectCount > 1 ? [{ label: `All ${input.projectCount} in Inbox`, href: "/inbox" }] : [];
   const only = (...links: (DispatchCardLink | null)[]) => [
     ...links.filter((l): l is DispatchCardLink => l !== null),
     ...all,

@@ -93,7 +93,6 @@ export function awayLines(s: AwaySummary): AwayLine[] {
       href: "/feedback",
     });
   }
-  if (lines.length === 0)
-    lines.push({ text: "Nothing moved. Nothing needs you.", href: "/inbox" });
+  if (lines.length === 0) lines.push({ text: "Nothing moved. Nothing needs you.", href: "/inbox" });
   return lines;
 }

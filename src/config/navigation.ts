@@ -139,7 +139,8 @@ export const NAV = {
   control: {
     id: "control",
     label: "Inbox",
-    description: "What needs you, what is being built, what was finished, and the box to start more",
+    description:
+      "What needs you, what is being built, what was finished, and the box to start more",
     href: "/inbox",
     icon: House,
     active: true,
