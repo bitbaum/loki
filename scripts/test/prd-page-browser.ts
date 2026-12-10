@@ -1,0 +1,237 @@
+// The PRD page in a browser (src/components/prd): dark and light, phone and
+// desktop, left-to-right and mirrored. It reads its statuses from evidence,
+// nothing overflows at 360, what a person taps is at least 44 px, and an item
+// opens with the evidence that set its status.
+//
+// With WALK_DIR set it also saves the walk's pictures there:
+//   WALK_DIR=docs/walks/2026-12-redesign/R5 npx tsx scripts/test/prd-page-browser.ts
+// Run: npx tsx scripts/test/prd-page-browser.ts
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { buildPrdPage } from "@/lib/prd/page-data";
+import { parsePrd } from "@/lib/prd/parse";
+import type { PrdEvidence } from "@/lib/prd/status";
+import { openStage, smallTapTargets, stageErrors, type StageView } from "./lib/render-fixture";
+
+const prd = parsePrd(fs.readFileSync("scripts/test/fixtures/prd/sample-prd.md", "utf8"));
+const pr = (title: string, mergeCommit: string, number: number) => ({
+  number,
+  title,
+  branch: "",
+  base: "next",
+  state: "merged" as const,
+  draft: false,
+  mergeCommit,
+  mergedAt: "2027-01-04T10:00:00Z",
+  url: `https://git.orangecat.ch/acme/shop/commit/${mergeCommit}`,
+});
+const evidence: PrdEvidence = {
+  pullRequests: [
+    pr("[R0.1] gate reading (#11)", "bbb", 11),
+    pr("[R1] One status module (#12)", "aaa", 12),
+    {
+      number: null,
+      title: "",
+      branch: "prd/r2-shelves",
+      base: "next",
+      state: "open",
+      draft: true,
+      mergeCommit: null,
+      mergedAt: null,
+      url: null,
+    },
+  ],
+  sessions: [
+    {
+      itemId: "R2",
+      tab: "shop~1",
+      state: "working",
+      heldReason: null,
+      aiTool: "Claude Code",
+      model: null,
+      machine: "Loki Cloud",
+      lastProgressAt: null,
+      claimedDone: false,
+    },
+    {
+      itemId: "R0.1a",
+      tab: "shop~2",
+      state: "held",
+      heldReason: "swap is over the gate",
+      aiTool: "Codex",
+      model: null,
+      machine: "g-latitudee7470",
+      lastProgressAt: null,
+      claimedDone: true,
+    },
+  ],
+  walks: { "R0.1": { files: ["gate.txt"] }, R1: { files: ["status.txt"] } },
+  tests: { R1: [{ commit: "aaa", passed: true }], "R0.1": [{ commit: "bbb", passed: true }] },
+  isLive: (commit) => commit === "bbb",
+  batchBranch: "next",
+};
+const data = buildPrdPage({
+  slug: "corner-shop",
+  file: "docs/prd/corner-shop/SHOP-PRD.md",
+  prd,
+  evidence,
+  now: new Date("2027-01-04T12:00:00Z"),
+});
+const untouched = buildPrdPage({
+  slug: "corner-shop",
+  file: "docs/prd/corner-shop/SHOP-PRD.md",
+  prd,
+  evidence: { ...evidence, pullRequests: [], sessions: [], walks: {}, tests: {} },
+  now: new Date("2027-01-04T12:00:00Z"),
+});
+
+const WALK_DIR = process.env.WALK_DIR;
+async function shot(page: import("playwright").Page, name: string) {
+  if (!WALK_DIR) return;
+  fs.mkdirSync(WALK_DIR, { recursive: true });
+  await page.screenshot({ path: path.join(WALK_DIR, name), fullPage: true });
+}
+
+async function main() {
+  const stage = await openStage({
+    label: "prd-page",
+    entry: `import{PrdView}from'./src/components/prd/PrdView';
+            import{PrdTab}from'./src/components/prd/PrdTab';
+            window.stage={view:(p)=><PrdView data={p.data}/>,tab:(p)=><PrdTab projectId={p.id}/>};`,
+    routes: {
+      "/api/v1/projects/none/prd": { ok: true, prd: { state: "no-prd", batchBranch: "next" } },
+      "/api/v1/projects/norepo/prd": { ok: true, prd: { state: "no-repository" } },
+      "/api/v1/projects/down/prd": { ok: true, prd: { state: "unreadable" } },
+      "/api/v1/projects/ready/prd": { ok: true, prd: { state: "ready", data } },
+    },
+  });
+  if (!stage) return;
+  try {
+    const views: Array<StageView & { name: string }> = [
+      { name: "360-dark", width: 360, height: 800, theme: "dark" },
+      { name: "390-dark", width: 390, height: 844, theme: "dark" },
+      { name: "390-light", width: 390, height: 844, theme: "light" },
+      { name: "768-dark", width: 768, height: 1024, theme: "dark" },
+      { name: "1280-dark", width: 1280, height: 800, theme: "dark" },
+      { name: "1280-light", width: 1280, height: 800, theme: "light" },
+      { name: "1920-dark", width: 1920, height: 1080, theme: "dark" },
+      { name: "390-dark-rtl", width: 390, height: 844, theme: "dark", dir: "rtl" },
+    ];
+    for (const view of views) {
+      const page = await stage.page(view);
+      await stage.mount(page, "view", { data });
+      await page.locator(".ui-prd-row").first().waitFor();
+
+      // Statuses as the evidence sets them, in build order.
+      const rows = await page
+        .locator(".ui-prd-row")
+        .evaluateAll((els) =>
+          els.map((el) => [
+            el.querySelector(".ui-prd-id")?.textContent,
+            [...(el.querySelector(".ui-prd-mark")?.classList ?? [])]
+              .find((c) => c.startsWith("ui-prd-mark-"))
+              ?.replace("ui-prd-mark-", ""),
+          ]),
+        );
+      assert.deepEqual(
+        rows,
+        [
+          ["R0.1", "live"],
+          ["R0.1a", "held"],
+          ["R1", "verified"],
+          ["R2", "in-progress"],
+          ["S0", "not-started"],
+        ],
+        `${view.name}: statuses`,
+      );
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        view.width,
+        `${view.name}: nothing overflows`,
+      );
+      assert.deepEqual(
+        await smallTapTargets(page, ".ui-prd-row, .ui-prd-now"),
+        [],
+        `${view.name}: rows are at least 44 px`,
+      );
+      // The ring says its counts in words, and draws one arc per item.
+      const label = await page.locator(".ui-prd-ring").getAttribute("aria-label");
+      assert.match(label ?? "", /^2 of 5 items verified\. 1 live, 0 built/);
+      assert.equal(await page.locator(".ui-prd-arc").count(), 5);
+      assert.equal(await page.locator(".ui-prd-arc-held").count(), 1);
+      // The card a phone reads first names the item being built, its AI tool
+      // and its machine by name.
+      await shot(page, `prd-${view.name}.png`);
+      const now = (await page.locator(".ui-prd-now").innerText()).replace(/\s+/g, " ");
+      assert.match(now, /R2/);
+      assert.match(now, /Claude Code · Loki Cloud/);
+      await shot(page, `prd-${view.name}.png`);
+
+      if (view.name === "390-dark" || view.name === "1280-dark") {
+        // Needs proof: nothing here is built without proof.
+        await page.getByRole("button", { name: "Held", exact: true }).click();
+        assert.equal(await page.locator(".ui-prd-row").count(), 1);
+        await page.getByRole("button", { name: "All", exact: true }).click();
+
+        // An item opens with the evidence that set its status, and the
+        // session's own claim is shown as not counted.
+        await page.locator(".ui-prd-row", { hasText: "R0.1a" }).click();
+        const sheet = page.getByRole("dialog");
+        await sheet.waitFor();
+        const text = (await sheet.innerText()).replace(/\s+/g, " ");
+        assert.match(text, /Held: swap is over the gate/);
+        assert.match(text, /Claimed done by the session · not counted/);
+        assert.match(text, /Never remove backups/, "the plan's own text is shown");
+        assert.match(text, /Codex · g-latitudee7470/);
+        await shot(page, `prd-item-${view.name}.png`);
+        await page.getByRole("button", { name: "Close" }).click();
+        await sheet.waitFor({ state: "detached" });
+
+        // An arc opens the same item.
+        await page.locator(".ui-prd-arc-verified").first().dispatchEvent("click");
+        await page.getByRole("dialog").waitFor();
+        assert.match(await page.getByRole("dialog").innerText(), /R1 · Status module/);
+        await page.getByRole("button", { name: "Close" }).click();
+      }
+      assert.deepEqual(stageErrors(page), [], `${view.name}: no page errors`);
+      await page.close();
+    }
+
+    // Nothing built yet: the page says so and names the next item.
+    {
+      const page = await stage.page({ width: 390, height: 844, theme: "dark" });
+      await stage.mount(page, "view", { data: untouched });
+      await page.locator(".ui-prd-row").first().waitFor();
+      const text = (await page.locator(".ui-prd").innerText()).replace(/\s+/g, " ");
+      assert.match(text, /nothing built yet/);
+      assert.match(await page.locator(".ui-prd-now").innerText(), /Next/i);
+      assert.match(await page.locator(".ui-prd-now").innerText(), /R0\.1/);
+      await shot(page, "prd-nothing-built-390-dark.png");
+      await page.close();
+    }
+
+    // The tab's states: each says what is true.
+    for (const [id, expected] of [
+      ["none", /No PRD yet/],
+      ["norepo", /no repository Loki can read/],
+      ["down", /did not answer/],
+      ["ready", /Corner shop/],
+    ] as const) {
+      const page = await stage.page({ width: 390, height: 844, theme: "dark" });
+      await stage.mount(page, "tab", { id });
+      await page.getByText(expected).first().waitFor();
+      if (id !== "ready") await shot(page, `prd-state-${id}-390-dark.png`);
+      assert.deepEqual(stageErrors(page), []);
+      await page.close();
+    }
+  } finally {
+    await stage.close();
+  }
+  console.log("prd-page-browser: ok");
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

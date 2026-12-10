@@ -8,6 +8,8 @@ import { ProjectIdentitySettings } from "./ProjectIdentitySettings";
 import { ProjectConnectionsSection } from "./ProjectConnectionsSection";
 import { ProjectPublishingSettings } from "./ProjectPublishingSettings";
 import { ProjectTabs } from "./ProjectTabs";
+import { PrdTab } from "@/components/prd/PrdTab";
+import { PRD_COPY } from "@/config/prd-copy";
 import { ProjectContextEditor } from "./ProjectContextEditor";
 import { ProjectFlags } from "./ProjectFlags";
 import { ProjectPlanSection } from "./ProjectPlanSection";
@@ -439,6 +441,14 @@ export function ProjectWorkspaceView({
                   </div>
                 </>
               ),
+            },
+            {
+              // The project's PRD as a checklist whose statuses come from
+              // evidence (redesign PRD 9A). Second, after Overview: it is the
+              // answer to "what is built and what is not".
+              id: "prd",
+              label: PRD_COPY.tab,
+              content: <PrdTab projectId={project.id} />,
             },
             ...(!dossier.canEditFeedback
               ? []
