@@ -704,6 +704,13 @@
     @apply bg-accent-muted text-text-primary;
   }
 
+  /* The sidebar's foot: one line per machine, its name and its state. */
+  .ui-sidebar-machines {
+    @apply mx-3 mb-3 flex flex-col border-t border-border-subtle pt-2;
+  }
+  .ui-sidebar-machine {
+    @apply flex min-h-9 items-center gap-2 rounded-md px-2 text-xs text-text-secondary hover:bg-surface-raised hover:text-text-primary;
+  }
   .ui-sidebar {
     position: sticky;
     top: 0;
@@ -3773,6 +3780,17 @@
   }
   .ui-machine-engine {
     @apply flex min-h-11 items-center justify-between gap-3 px-3 py-1 text-sm;
+  }
+  /* A session on the machine: what it is, then its AI tool and state. */
+  .ui-machine-session {
+    @apply flex min-h-11 items-center justify-between gap-3 px-3 py-1 text-sm;
+  }
+  /* What the machine needs. Quiet unless it is bad. */
+  .ui-machine-care {
+    @apply flex flex-col gap-1 rounded-lg border border-border-subtle px-3 py-2 text-sm text-text-secondary;
+  }
+  .ui-machine-care-bad {
+    @apply text-status-warning;
   }
   .ui-machine-engine-name {
     @apply text-text-primary;

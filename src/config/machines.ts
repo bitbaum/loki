@@ -79,6 +79,14 @@ export const MACHINES_COPY = {
 
   facts: {
     size: "Size",
+    disk: "Disk",
+    memory: "Memory",
+    swap: "Swap",
+    sessions: "Sessions",
+    care: "Needs care",
+    readingMissing: "Not reported",
+    openSession: "Open",
+    aiToolMissing: "AI tool not reported",
     connected: "Connected",
     lastSeen: "Last seen",
     working: "Working on",

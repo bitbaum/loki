@@ -63,7 +63,7 @@ const GB = 1024 ** 3;
 const gb = (bytes: number) =>
   bytes >= 10 * GB ? `${Math.round(bytes / GB)} GB` : `${(bytes / GB).toFixed(1)} GB`;
 const pct = (share: number) => `${Math.round(share * 100)}%`;
-const at = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+const utcClock = (ms: number) => new Date(ms).toISOString().slice(11, 16);
 const hours = (ms: number) => `${Math.round(ms / 3_600_000)} h`;
 
 const ORDER: SuggestionKind[] = ["fix", "use-idle", "owner-decides", "add-capacity"];
@@ -84,7 +84,12 @@ export function diskLevel(f: Pick<MachineFacts, "diskTotalBytes" | "diskFreeByte
   return { level: "ok", used };
 }
 
-export function suggestionsFor(f: MachineFacts, now: number): Suggestion[] {
+export function suggestionsFor(
+  f: MachineFacts,
+  now: number,
+  /** How a time of day is written for the reader; UTC when none is given. */
+  at: (ms: number) => string = utcClock,
+): Suggestion[] {
   const out: Suggestion[] = [];
   const add = (s: Omit<Suggestion, "machine">) => out.push({ machine: f.name, ...s });
   const disk = diskLevel(f);

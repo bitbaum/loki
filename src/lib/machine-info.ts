@@ -18,6 +18,15 @@ export type MachineInfo = {
   memAvailableMb: number;
   gpus: MachineGpu[];
   /**
+   * The disk that holds the machine's home folder, and its swap, as the
+   * runner measured them (redesign PRD 7.3.1). Absent from a runner that does
+   * not send them: that reads "not reported", never zero.
+   */
+  diskTotalMb?: number;
+  diskFreeMb?: number;
+  swapTotalMb?: number;
+  swapFreeMb?: number;
+  /**
    * Sessions the runner stopped itself in the last day because their box
    * froze or held too much memory (lib/agent-execution/box-watch). Absent
    * from a runner that does not watch its boxes.
@@ -27,6 +36,17 @@ export type MachineInfo = {
 
 const num = (v: unknown, max: number): number | null =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max ? v : null;
+
+/** A total and what is free of it: kept together or not at all. */
+function pair<A extends string, B extends string>(
+  total: number | null,
+  free: number | null,
+  totalKey: A,
+  freeKey: B,
+): Partial<Record<A | B, number>> {
+  if (total === null || free === null) return {};
+  return { [totalKey]: total, [freeKey]: Math.min(free, total) } as Partial<Record<A | B, number>>;
+}
 
 /** What a runner sent, kept only where it is well-formed; null when unusable. */
 export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
@@ -52,6 +72,8 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     memTotalMb,
     memAvailableMb: Math.min(memAvailableMb, memTotalMb),
     gpus,
+    ...pair(num(r.diskTotalMb, 1e10), num(r.diskFreeMb, 1e10), "diskTotalMb", "diskFreeMb"),
+    ...pair(num(r.swapTotalMb, 1e8), num(r.swapFreeMb, 1e8), "swapTotalMb", "swapFreeMb"),
     ...(Array.isArray(r.stopped) ? { stopped: sanitizeStoppedLanes(r.stopped) } : {}),
   };
 }
@@ -61,7 +83,7 @@ export function capacityLine(m: MachineInfo): string {
   const gb = (mb: number) => `${Math.round(mb / 1024)} GB`;
   const parts = [
     `${m.cpus} cores`,
-    `${gb(m.memTotalMb)}, ${gb(m.memAvailableMb)} free`,
+    `${gb(m.memTotalMb)} memory, ${gb(m.memAvailableMb)} free`,
     ...m.gpus.map((g) => (g.memoryMb ? `${g.name} ${gb(g.memoryMb)}` : g.name)),
   ];
   return parts.join(" · ");

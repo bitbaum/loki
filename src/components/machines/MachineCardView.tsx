@@ -60,6 +60,19 @@ export function MachineCardView({
               : ` · Loki Desktop ${m.version}`
             : ""}
         </dd>
+        {/* As the machine measured them. A reading it did not send says so:
+            missing is never shown as zero (redesign PRD 2.1, 7.3.1). */}
+        {(m.id !== "cloud" || m.disk || m.memory) && (
+          <>
+            <dt>{C.facts.disk}</dt>
+            <dd>{m.disk ?? C.facts.readingMissing}</dd>
+            <dt>{C.facts.memory}</dt>
+            <dd>
+              {m.memory ?? C.facts.readingMissing}
+              {m.swap ? ` · ${m.swap}` : ""}
+            </dd>
+          </>
+        )}
         <dt>{C.facts.working}</dt>
         <dd>
           {m.sessions.length === 0
@@ -67,6 +80,43 @@ export function MachineCardView({
             : `${m.sessions.length} session${m.sessions.length === 1 ? "" : "s"}`}
         </dd>
       </dl>
+
+      {m.care.length > 0 && (
+        <ul className="ui-machine-care" aria-label={C.facts.care}>
+          {m.care.map((c) => (
+            <li key={c.text} className={cn(c.level === "bad" && "ui-machine-care-bad")}>
+              {c.text}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {m.sessionRows.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="ui-machine-engines-title">{C.facts.sessions}</h3>
+          <ul className="ui-machine-engines" aria-label={C.facts.sessions}>
+            {m.sessionRows.map((s) => (
+              <li key={s.tab} className="ui-machine-session">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-text-primary">{s.name}</span>
+                  <span className="block truncate text-xs text-text-tertiary">
+                    {[s.aiTool ?? C.facts.aiToolMissing, s.model, s.line]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+                <Link
+                  href={`/terminal?source=${m.id === "cloud" ? "cloud" : "machine"}&tab=${encodeURIComponent(s.tab)}`}
+                  className="ui-btn-ghost min-h-11 px-3 text-xs"
+                  aria-label={`${C.facts.openSession} ${s.name}`}
+                >
+                  {C.facts.openSession}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {m.tools.length > 0 && (
         <div className="flex flex-col gap-2">

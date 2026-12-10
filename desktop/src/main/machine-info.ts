@@ -6,7 +6,7 @@
  * read is left out, and the page says "unknown".
  */
 import os from 'os'
-import { readFileSync } from 'fs'
+import { readFileSync, statfsSync } from 'fs'
 import { execFile } from 'child_process'
 import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
 import { stoppedLanes } from './box-watch'
@@ -48,6 +48,32 @@ function availableMb(): number {
   return Math.round(os.freemem() / 1024 / 1024)
 }
 
+/** The disk under the home folder: where sessions, caches and worktrees live. */
+function readDisk(): { diskTotalMb: number; diskFreeMb: number } | Record<string, never> {
+  try {
+    const s = statfsSync(os.homedir())
+    const mb = (blocks: number) => Math.round((blocks * s.bsize) / 1024 / 1024)
+    // bavail, not bfree: what this user can write, without root's reserve.
+    return s.blocks > 0 ? { diskTotalMb: mb(s.blocks), diskFreeMb: mb(s.bavail) } : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Swap, from /proc/meminfo. A machine with none reports a total of 0. */
+function readSwap(): { swapTotalMb: number; swapFreeMb: number } | Record<string, never> {
+  try {
+    const text = readFileSync('/proc/meminfo', 'utf8')
+    const kb = (key: string) => text.match(new RegExp(`^${key}:\\s+(\\d+)\\s*kB`, 'm'))?.[1]
+    const total = kb('SwapTotal')
+    const free = kb('SwapFree')
+    if (total === undefined || free === undefined) return {}
+    return { swapTotalMb: Math.round(Number(total) / 1024), swapFreeMb: Math.round(Number(free) / 1024) }
+  } catch {
+    return {}
+  }
+}
+
 export async function readMachineInfo(): Promise<MachineInfo | null> {
   try {
     if (gpus === null) gpus = await readGpus()
@@ -60,6 +86,8 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       memTotalMb: Math.round(os.totalmem() / 1024 / 1024),
       memAvailableMb: availableMb(),
       gpus,
+      ...readDisk(),
+      ...readSwap(),
       // Sessions this runner stopped itself in the last day, and why.
       stopped: stoppedLanes(),
     }

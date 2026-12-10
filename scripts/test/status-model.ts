@@ -4,8 +4,13 @@ import assert from "node:assert/strict";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 import {
   aiToolStatusOf,
+  diskLine,
+  memoryLine,
+  swapLine,
   machineLine,
   machineStatusOf,
+  presenceOf,
+  usageLine,
   sessionLine,
   sessionStatusOf,
   WORKING_WINDOW_MS,
@@ -205,5 +210,138 @@ assert.equal(aiToolStatusOf({ ...tool, installed: false }).state, "not-installed
 assert.equal(aiToolStatusOf({ ...tool, healthy: false }).state, "not-working");
 assert.equal(aiToolStatusOf({ ...tool, disabled: true }).state, "turned-off");
 assert.equal(aiToolStatusOf(tool).name, "Claude Code");
+
+// ── Disk and swap come from the machine's own heartbeat (PRD 7.3.1) ─────────
+{
+  // The laptop on 10 Dec at 10:46: 6.7 GB free of 233 GB, swap 96%.
+  const laptop = machineStatusOf(
+    snapshot({
+      machine: {
+        hostname: "g-latitudee7470",
+        cpus: 4,
+        load1: 1.2,
+        memTotalMb: 31900,
+        memAvailableMb: 9000,
+        diskTotalMb: 233 * 1024,
+        diskFreeMb: 6.7 * 1024,
+        swapTotalMb: 19000,
+        swapFreeMb: 760,
+      },
+    }),
+    { connected: true, now },
+  );
+  assert.equal(diskLine(laptop), "6.7 GB free of 233 GB");
+  assert.equal(swapLine(laptop), "Swap 96% used");
+  assert.equal(memoryLine(laptop), "8.8 GB free of 31 GB");
+  // The acceptance of 7.3.1: the card says so, with the read time.
+  assert.equal(laptop.care[0]!.kind, "fix");
+  assert.match(laptop.care[0]!.text, /^Disk 97% full, 6\.7 GB free · read \d\d:\d\d/);
+  assert.match(laptop.care[1]!.text, /^Swap 96% used/);
+
+  // A runner that does not send them: not reported, and no suggestion made up.
+  const old = machineStatusOf(snapshot(), { connected: true, now });
+  assert.equal(old.disk, null);
+  assert.equal(old.swap, null);
+  assert.equal(diskLine(old), null);
+  assert.equal(swapLine(old), null);
+  assert.deepEqual(old.care, []);
+
+  // A machine with no swap says so; that is a reading, not a gap.
+  const noSwap = machineStatusOf(
+    snapshot({
+      machine: {
+        hostname: "x",
+        memTotalMb: 8000,
+        memAvailableMb: 6000,
+        swapTotalMb: 0,
+        swapFreeMb: 0,
+      },
+    }),
+    { connected: true, now },
+  );
+  assert.equal(swapLine(noSwap), "No swap");
+  assert.deepEqual(noSwap.care, []);
+
+  // Off: the disk's last reading stays; swap and memory are not claimed.
+  const off = machineStatusOf(
+    snapshot({
+      observedAt: ago(RUNNER_OFFLINE_THRESHOLD_MS + 60_000),
+      machine: {
+        hostname: "g-latitudee7470",
+        memTotalMb: 31900,
+        memAvailableMb: 9000,
+        diskTotalMb: 233 * 1024,
+        diskFreeMb: 40 * 1024,
+        swapTotalMb: 19000,
+        swapFreeMb: 760,
+      },
+    }),
+    { connected: false, now },
+  );
+  assert.equal(diskLine(off), "40 GB free of 233 GB");
+  assert.equal(off.swap, null);
+  // A person's computer that is off is not a finding.
+  assert.deepEqual(off.care, []);
+  // Loki Cloud going quiet is one.
+  const cloudOff = machineStatusOf(
+    snapshot({ channel: "cloud", observedAt: ago(RUNNER_OFFLINE_THRESHOLD_MS + 60_000) }),
+    { connected: false, now },
+  );
+  assert.match(cloudOff.care[0]!.text, /^No word from Loki Cloud since/);
+}
+
+// ── A session the machine stopped itself is told for a day ──────────────────
+{
+  const m = machineStatusOf(
+    snapshot({
+      machine: {
+        hostname: "bitbaum",
+        memTotalMb: 16000,
+        memAvailableMb: 6000,
+        stopped: [
+          { tab: "loki~3e3e35b2", why: "not-answering", at: ago(60_000) },
+          { tab: "heidi", why: "over-memory", at: ago(25 * 3_600_000) },
+        ],
+      },
+    }),
+    { connected: true, now },
+  );
+  assert.deepEqual(
+    m.stopped.map((s) => s.tab),
+    ["loki~3e3e35b2"],
+  );
+}
+
+// ── Usage: out when a run said so, otherwise unknown, never full (PRD 7.9) ──
+{
+  assert.deepEqual(aiToolStatusOf(tool).usage, { state: "unknown" });
+  assert.equal(usageLine(aiToolStatusOf(tool).usage), "Usage unknown");
+  const out = aiToolStatusOf(tool, "You've hit your limit · resets 3am");
+  assert.equal(out.usage.state, "out");
+  assert.equal(usageLine(out.usage), "Out for now");
+  const m = machineStatusOf(
+    snapshot({ aiTools: [tool, { ...tool, id: "codex", label: "Codex" }] }),
+    { connected: true, now, outOfQuota: { codex: "usage limit reached" } },
+  );
+  assert.deepEqual(
+    m.aiTools!.map((t) => [t.id, t.usage.state]),
+    [
+      ["claude", "unknown"],
+      ["codex", "out"],
+    ],
+  );
+}
+
+// ── Which machines take work, from the same model ───────────────────────────
+{
+  const on = machineStatusOf(snapshot({ channel: "cloud" }), { connected: true, now });
+  const notConnected = machineStatusOf(snapshot(), { connected: false, now });
+  assert.deepEqual(presenceOf({ machines: [on, notConnected] }), {
+    cloud: true,
+    local: false,
+    any: true,
+  });
+  assert.deepEqual(presenceOf({ machines: [] }), { cloud: false, local: false, any: false });
+}
 
 console.log("status-model: ok");

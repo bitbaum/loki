@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { SidebarBrand } from "./sidebar/SidebarBrand";
 import { SidebarNav } from "./sidebar/SidebarNav";
+import { SidebarMachines } from "./sidebar/SidebarMachines";
 
 /**
  * The sidebar navigates. It does not act on the account.
@@ -14,6 +15,9 @@ import { SidebarNav } from "./sidebar/SidebarNav";
  * any viewport. The account actions moved to AccountMenu in the top bar; the
  * one real collapse control has always lived in SidebarBrand, and now it is
  * the only one.
+ *
+ * Its foot says which machines are on, one line each (SidebarMachines): a
+ * fact about where work runs, not an action on the account.
  */
 export function Sidebar({
   collapsed,
@@ -32,6 +36,7 @@ export function Sidebar({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <SidebarNav pathname={pathname} collapsed={collapsed} />
       </div>
+      <SidebarMachines collapsed={collapsed} />
     </aside>
   );
 }

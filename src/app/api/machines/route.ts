@@ -2,7 +2,17 @@ import { NextResponse } from "next/server";
 import { getApiUserId } from "@/lib/session";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
-import { machineStatusOf } from "@/lib/status/model";
+import {
+  diskLine,
+  machineStatusOf,
+  memoryLine,
+  ownerClock,
+  sessionLine,
+  swapLine,
+  type SessionStatus,
+} from "@/lib/status/model";
+import type { Suggestion } from "@/lib/machines/suggestions";
+import { readableTabName } from "@/components/terminal/terminal-tab-order";
 import { getHetznerKey } from "@/db/queries/hetzner-keys";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
@@ -45,6 +55,25 @@ export type MachineCard = {
   size: string | null;
   tools: MachineTool[];
   sessions: string[];
+  /** As measured by the machine; null reads "not reported". Loki Cloud's
+   *  are the owner's to see: an invited account sees what it gets of it. */
+  disk: string | null;
+  memory: string | null;
+  swap: string | null;
+  /** Each session there: what it is, which AI tool runs it, and its state. */
+  sessionRows: MachineSession[];
+  /** What the machine needs, most useful first; empty when nothing. */
+  care: Suggestion[];
+};
+
+export type MachineSession = {
+  tab: string;
+  name: string;
+  aiTool: string | null;
+  model: string | null;
+  state: SessionStatus["state"];
+  /** "Working", "Idle since 14:02", "Asking for permission"… */
+  line: string;
 };
 
 export type MachineServer = {
@@ -159,6 +188,8 @@ export async function GET() {
     if (cloud && role === "client") return null;
     if (!cloud && !snap) return null; // no computer has ever connected
     const info = snap?.machine ?? null;
+    // Loki Cloud is shared: its disk and memory are the operator's to see.
+    const seesReadings = !cloud || operator;
     const status = snap
       ? machineStatusOf(
           {
@@ -210,6 +241,20 @@ export async function GET() {
           : null,
       tools,
       sessions: (snap?.openTabs ?? []).filter((t) => !isPersonTab(t)),
+      disk: seesReadings && status ? diskLine(status) : null,
+      memory: seesReadings && status ? memoryLine(status) : null,
+      swap: seesReadings && status ? swapLine(status) : null,
+      sessionRows: (status?.sessions ?? [])
+        .filter((s) => !isPersonTab(s.tab))
+        .map((s) => ({
+          tab: s.tab,
+          name: s.label ? `${readableTabName(s.tab)} · ${s.label}` : readableTabName(s.tab),
+          aiTool: s.aiTool,
+          model: s.model,
+          state: s.state,
+          line: sessionLine(s, s.since ? ownerClock(Date.parse(s.since)) : null),
+        })),
+      care: seesReadings ? (status?.care ?? []) : [],
     };
   };
 
