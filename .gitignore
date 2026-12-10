@@ -81,3 +81,7 @@ desktop/resources/bin/
 
 /public/inspection-worker.mjs
 .screen-test-*/
+
+# The redesign PRD package is private while this repository is public. It is
+# a separate checkout at this path and is never committed (PRD R-1, D44).
+/docs/prd/loki-redesign
