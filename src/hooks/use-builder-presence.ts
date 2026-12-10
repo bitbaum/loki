@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { getJson } from "@/lib/api/fetch";
 import type { CloudBuilderScope } from "@/lib/cloud-builder-scope";
+import {
+  PRESENCE_RETRY_MS,
+  isTransientPresenceFailure,
+  keepLastPresence,
+} from "@/lib/builder-presence-poll";
 
 export type BuilderPresenceSnapshot = {
   runnerConnected: boolean | null;
@@ -41,19 +45,32 @@ const STALE_MS = 5_000;
  */
 let snapshot: BuilderPresenceSnapshot = EMPTY;
 let loadedAt = 0;
+/** When a poll last succeeded: how old the snapshot a failure may keep is. */
+let lastGoodAt = 0;
 let subscribers = 0;
 let timer: number | null = null;
+let retryTimer: number | null = null;
 const listeners = new Set<() => void>();
 
-async function load(): Promise<void> {
+type PresenceResponse = {
+  runnerConnected?: boolean | null;
+  runtimeAvailable?: boolean;
+  builderPresence?: { cloud: boolean; local: boolean; any: boolean } | null;
+  cloudBuilderAllowed?: boolean | null;
+  cloudScope?: CloudBuilderScope | null;
+};
+
+class PresenceHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${status}`);
+  }
+}
+
+async function load(isRetry = false): Promise<void> {
   try {
-    const data = await getJson<{
-      runnerConnected?: boolean | null;
-      runtimeAvailable?: boolean;
-      builderPresence?: { cloud: boolean; local: boolean; any: boolean } | null;
-      cloudBuilderAllowed?: boolean | null;
-      cloudScope?: CloudBuilderScope | null;
-    }>("/api/builder/presence");
+    const res = await fetch("/api/builder/presence");
+    if (!res.ok) throw new PresenceHttpError(res.status);
+    const data = (await res.json()) as PresenceResponse;
     snapshot = {
       runnerConnected: data.runnerConnected ?? data.builderPresence?.any ?? null,
       runtimeAvailable: data.runtimeAvailable === true,
@@ -65,11 +82,30 @@ async function load(): Promise<void> {
           ? data.cloudScope
           : null,
     };
-  } catch {
-    snapshot = EMPTY;
+    lastGoodAt = Date.now();
+  } catch (err) {
+    // A 502/503/504 or a dropped connection is the app being briefly away
+    // (deploy, watchdog restart), not news about the builders: keep the last
+    // answer while it is young and ask again soon (lib/builder-presence-poll).
+    const status = err instanceof PresenceHttpError ? err.status : null;
+    if (!keepLastPresence(status, lastGoodAt, Date.now())) snapshot = EMPTY;
+    if (isTransientPresenceFailure(status) && !isRetry) scheduleRetry();
   }
   loadedAt = Date.now();
   for (const notify of listeners) notify();
+}
+
+/**
+ * One quick second try after a transient failure. A retry that fails again
+ * does not schedule another: the 15s tick takes over, so an app that is down
+ * for a minute is not asked every three seconds by every open tab.
+ */
+function scheduleRetry(): void {
+  if (retryTimer !== null || subscribers === 0) return;
+  retryTimer = window.setTimeout(() => {
+    retryTimer = null;
+    if (subscribers > 0) void load(true);
+  }, PRESENCE_RETRY_MS);
 }
 
 function subscribe(notify: () => void): () => void {
@@ -80,9 +116,11 @@ function subscribe(notify: () => void): () => void {
   }
   return () => {
     listeners.delete(notify);
-    if (--subscribers === 0 && timer !== null) {
-      window.clearInterval(timer);
+    if (--subscribers === 0) {
+      if (timer !== null) window.clearInterval(timer);
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
       timer = null;
+      retryTimer = null;
     }
   };
 }

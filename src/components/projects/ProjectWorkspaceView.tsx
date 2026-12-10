@@ -450,6 +450,14 @@ export function ProjectWorkspaceView({
                 </>
               ),
             },
+            {
+              // The project's PRD as a checklist whose statuses come from
+              // evidence (redesign PRD 9A). Second, after Overview: it is the
+              // answer to "what is built and what is not".
+              id: "prd",
+              label: PRD_COPY.tab,
+              content: <PrdTab projectId={project.id} />,
+            },
             ...(!dossier.canEditFeedback
               ? []
               : [
