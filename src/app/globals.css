@@ -3796,6 +3796,46 @@
   .ui-machine-engine {
     @apply flex min-h-11 items-center justify-between gap-3 px-3 py-1 text-sm;
   }
+  /* ── The morning brief at the top of the Inbox (redesign PRD 6.3) ────────
+     A few lines, one sentence each; the label, the sentence, and where it
+     opens. On a phone the label sits above the sentence. */
+  .ui-brief {
+    @apply rounded-xl border border-border-subtle bg-surface-raised;
+  }
+  .ui-brief-head {
+    @apply flex flex-wrap items-baseline gap-x-3 px-4 pb-2 pt-3;
+  }
+  .ui-brief-title {
+    @apply text-base font-semibold text-text-primary;
+  }
+  .ui-brief-date {
+    @apply text-sm text-text-tertiary;
+  }
+  .ui-brief-line {
+    @apply grid min-h-11 items-center gap-x-4 gap-y-0.5 border-t border-border-subtle px-4 py-2 text-sm hover:bg-surface-base;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  @media (min-width: 768px) {
+    .ui-brief-line {
+      grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+    }
+  }
+  .ui-brief-label {
+    @apply col-span-2 flex items-center gap-2 text-xs text-text-tertiary md:col-span-1 md:text-sm;
+  }
+  .ui-brief-text {
+    @apply min-w-0 text-text-primary;
+  }
+  .ui-brief-aside {
+    @apply text-text-tertiary;
+  }
+  .ui-brief-where {
+    @apply flex shrink-0 items-center gap-1 text-xs text-text-tertiary;
+  }
+  .ui-brief-foot {
+    @apply flex justify-end border-t border-border-subtle px-2;
+  }
+
   /* ── The Machines list (redesign PRD 7.1) ───────────────────────────────
      A machine is a row: name and kind, state, disk and memory as measured,
      then a line for its AI tools and one for each session. On a phone the

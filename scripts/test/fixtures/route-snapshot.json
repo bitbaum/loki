@@ -383,6 +383,7 @@
     "/api/user-projects/[id] handler",
     "/api/user-projects/[id]/publish-orangecat handler",
     "/api/user-projects/[id]/solon-grant handler",
+    "/api/v1/brief handler",
     "/api/v1/projects/[id]/prd handler",
     "/api/v1/status handler",
     "/api/voice/snapshot handler",
