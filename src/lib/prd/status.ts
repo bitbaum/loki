@@ -31,7 +31,8 @@ export const PRD_STATUSES: readonly PrdStatus[] = [
 ];
 
 export type PrdPullRequest = {
-  number: number;
+  /** The pull request's number, or null for a pushed branch with no number known. */
+  number: number | null;
   title: string;
   /** The branch the work is on. */
   branch: string;
@@ -125,6 +126,9 @@ export function itemIdsOf(pr: Pick<PrdPullRequest, "title" | "branch">): string[
   return [...ids];
 }
 
+const openLabel = (pr: PrdPullRequest) =>
+  pr.number === null ? `Branch ${pr.branch} pushed` : `PR #${pr.number} open`;
+
 const IMAGE = /\.(png|jpe?g|webp)$/i;
 
 /**
@@ -172,7 +176,10 @@ export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
     const commit = merged.mergeCommit;
     chips.push({
       kind: "pr-merged",
-      label: `PR #${merged.number} merged`,
+      label:
+        merged.number === null
+          ? `Merged into ${evidence.batchBranch}`
+          : `PR #${merged.number} merged`,
       met: true,
       url: merged.url,
     });
@@ -230,8 +237,7 @@ export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
 
   if (held && !active) {
     chips.push({ kind: "held", label: `Held: ${held.heldReason}`, met: true });
-    if (open)
-      chips.push({ kind: "pr-open", label: `PR #${open.number} open`, met: true, url: open.url });
+    if (open) chips.push({ kind: "pr-open", label: openLabel(open), met: true, url: open.url });
     claimChip();
     return {
       status: "held",
@@ -251,14 +257,15 @@ export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
         met: true,
       });
     }
-    if (open)
-      chips.push({ kind: "pr-open", label: `PR #${open.number} open`, met: true, url: open.url });
+    if (open) chips.push({ kind: "pr-open", label: openLabel(open), met: true, url: open.url });
     claimChip();
     return {
       status: "in-progress",
       chips,
       reason: open
-        ? `Pull request #${open.number} carries this item and is not merged.`
+        ? open.number === null
+          ? `The branch ${open.branch} carries this item and is not merged.`
+          : `Pull request #${open.number} carries this item and is not merged.`
         : "A session carries this item.",
       session: active,
       pullRequest: open,
