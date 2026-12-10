@@ -10,6 +10,8 @@ import { ROUTES } from "@/config/auth";
 import { usePrivateZone } from "@/hooks/use-private-zone";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { useFeedbackButton } from "@/hooks/use-feedback-button";
+import { openFeedback } from "@/lib/open-feedback";
+import { useRouter } from "next/navigation";
 
 /**
  * The account menu — identity and the actions that belong to it.
@@ -38,6 +40,7 @@ export function AccountMenu() {
   const { configured, unlocked, lock } = usePrivateZone();
   const user = session?.user;
   const feedbackButton = useFeedbackButton();
+  const router = useRouter();
 
   const { status } = useStatus();
   const viewer = status?.viewer ?? "member";
@@ -106,14 +109,26 @@ export function AccountMenu() {
               },
             ]
           : []),
+        // One door to the feedback panel: while the top bar shows its spiral
+        // (FeedbackLauncher), that is the door and this row opens the help
+        // page. Without the spiral this row is the only way to report a
+        // problem, so it opens the panel itself (and the help page when the
+        // panel is not there).
         ...(help?.href
           ? [
-              {
-                id: help.id,
-                label: help.label,
-                href: help.href,
-                icon: <LifeBuoy className="h-4 w-4" aria-hidden="true" />,
-              },
+              feedbackButton.hidden === false
+                ? {
+                    id: help.id,
+                    label: help.label,
+                    href: help.href,
+                    icon: <LifeBuoy className="h-4 w-4" aria-hidden="true" />,
+                  }
+                : {
+                    id: help.id,
+                    label: help.label,
+                    icon: <LifeBuoy className="h-4 w-4" aria-hidden="true" />,
+                    onSelect: () => openFeedback(() => router.push(help.href ?? "/support")),
+                  },
             ]
           : []),
         // Loki Desktop: here until Machines has its "Add a machine" (R12).

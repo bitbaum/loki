@@ -12,10 +12,17 @@ export const dynamic = "force-dynamic";
  * Auth: the browser's cookie session. It answers for that account only.
  * Response: `{ ok: true, inbox: LoadedInbox }` (src/lib/inbox/list.ts).
  * `unread` names a group whose source could not be read: the screen says so
- * and never shows that group as empty. Read-only.
+ * and never shows that group as empty. `?count=1` answers `{ ok, total,
+ * unread }` only. Read-only.
  */
-export async function GET() {
+export async function GET(req: Request) {
   const userId = await getSessionUserId();
   if (!userId) return jsonError("Unauthorized", 401, { code: "unauthorized" });
-  return jsonOk({ inbox: await loadInbox(userId) });
+  const inbox = await loadInbox(userId);
+  // `?count=1`: only the number, for the navigation's badge. The same total
+  // the list's first line says, so the two cannot disagree.
+  if (new URL(req.url).searchParams.get("count") === "1") {
+    return jsonOk({ total: inbox.total, unread: inbox.unread });
+  }
+  return jsonOk({ inbox });
 }

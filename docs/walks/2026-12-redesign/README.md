@@ -37,6 +37,22 @@ Each item's folder holds its evidence and says what is missing.
 | The build session, 10 Dec until 17:56 Zurich | Loki Cloud | Phase 0 notes, the PRD page and its signed-in walk, navigation, flags, the wording pass, the status model, the rules-only items. **Its box froze at 17:56** (R0.5 says why). Nothing was lost |
 | The session after it, 10 Dec evening | g-latitudee7470 | The frozen-box watchdog, wired in; this list; the PRD-page-only release, prepared |
 
+## What this build broke on the way, and repaired
+
+The laptop was too loaded for the push check to run, so pushes went out with
+the audited override after a typecheck, a lint and the tests of the changed
+files. A run of every unit test on 11 Dec (742 files) found seven that these
+commits had broken. All are repaired; none had reached `main`.
+
+| What | Since | Repair |
+|---|---|---|
+| The avatar menu lost its way to "report a problem" when the top bar shows no feedback button | the menus (R7) | Restored: the "Help and report a problem" row opens the feedback panel then |
+| The Inbox list said "N things need you" with a count of its own, beside the old front door's | the Inbox list (R8) | The Inbox says "N decisions wait for you"; its list, its badge and the brief share that one number |
+| A guard that the story leads the project page | the Sessions tab (R9) | The guard now pins the seven tabs in the PRD's order and the story on the Overview |
+| Four guards that read the code by its text (the route list, the health route's build marker, the session-ended order, an unused function) | R5.6, R0.5 part 2 | Brought in line with the code; the unused function is deleted |
+
+From here on every unit test is run before a push, not only the changed ones.
+
 ## Phase 0: capacity and repair
 
 | Item | State | In plain words |
@@ -79,13 +95,14 @@ Each item's folder holds its evidence and says what is missing.
 |---|---|---|
 | R12.1 Machine telemetry and care | Partly | Disk and swap are in the heartbeat of every machine; the machine card shows them, what needs care with its read time, and each session with its AI tool and state. Platform's checks and failed jobs are not fed in yet; no cleanup |
 | R12.3 Auto mode | Rules only | The choice is tested. Nothing calls it |
-| R7 Shell | Partly | Sidebar foot with one line per machine; the phone's More sheet and the avatar menu in the decided order. Top bar, search and bell are as before |
-| R8 Inbox with the morning brief | Partly | The morning brief and the list of decisions are built (`R8/README.md`). The decision panel, the redirects of the pages it absorbs and the one count shared with the bell are not |
+| R7 Shell | Partly | Sidebar foot with one line per machine; the phone's More sheet and the avatar menu in the decided order; the Inbox's count beside Inbox in the sidebar and on the phone bar; search finds sessions, machines and Inbox lines too (`R7/README.md`). The top bar's search field and "N need you" pill, the bell panel and the help panel are not built |
+| R8 Inbox with the morning brief | Partly | The morning brief and the list of decisions are built (`R8/README.md`). The Inbox has one count: its list, its badge in the navigation and the brief say the same number. The old Today page still counts flagged projects and alerts too, so it can say another number until it is folded in. The decision panel and the redirects of the pages the Inbox absorbs are not built |
 | R12 Machines | Partly | The list is built to its sheet (`R12/README.md`). The opened machine, cleanup, moving work, More power are not |
 | R12.5, R12.6 Shared compute (added in PRD 5.2 to 5.4) | Not done | |
-| R9 Projects | Started | The Sessions tab on the project page: every session with its true state, its AI tool and the machine by its own name (`R9/README.md`). The seven-tab set, the new-project chooser and Missions are not done |
+| R9 Projects | Mostly | The project page has the seven tabs in the PRD's order: Overview · PRD · Sessions · Site · Feedback · Share · Settings. Story and Goals are on the Overview, what happened is under Sessions, People became Share; old links still open the right place. The Sessions tab shows every session with its true state, AI tool and machine; the Site tab shows the live address, the pages of the last walk and its findings; "New project" offers the three doors (from GitHub, a folder on a computer, from scratch), each saying what it needs (`R9/README.md`). Missions folded in, a session's name from its task and the list's phone card are not built |
 | R10 Terminal | Started | The three false statuses the PRD names are fixed, each with a test: a computer that still reports is never called offline (and is named by its hostname); the header names an AI tool only when the runner reports it running there, never a default; "asking for permission" needs a real question on screen (the 9 Dec Grok case, reported 144 times, no longer triggers it). The rest of the Terminal item is not done. Reported and not reproduced here, because it needs a live session: the terminal's size and a garbled display, and the left arrow key |
-| R11, R12.2, R12.4, R9.1, R13 to R16.3 | Not done | |
+| R13 Activity | Mostly | Every line names the AI tool and the machine (recorded on each run from now on; older runs say "machine not recorded"); repeated failures collapse into one line with a count; what Loki did by itself (watchdog actions, a machine stopping a session) is listed. Filters by AI tool and machine and the side panel are not built; no pictures yet (`R13/README.md`) |
+| R11, R12.2, R12.4, R9.1, R14 to R16.3 | Not done | |
 
 ## Phases 3 and 4
 

@@ -664,6 +664,10 @@
   .ui-mobile-nav-item {
     @apply relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-micro font-medium transition-colors min-h-11;
   }
+  /* The Inbox's count at the corner of its tab. */
+  .ui-tab-count {
+    @apply absolute right-1/4 top-1 min-w-4 rounded-full bg-accent-primary px-1 text-center text-micro font-semibold leading-4 text-surface-page;
+  }
   .ui-mobile-nav-item-active {
     @apply bg-accent-muted text-text-primary;
   }
@@ -3815,6 +3819,30 @@
      phone the facts wrap under the name. */
   .ui-psess {
     @apply flex flex-col gap-3;
+  }
+  /* A part of a project tab that used to be a tab of its own (Story, Goals,
+     What happened): set apart, under its own heading. */
+  .ui-ptab-part {
+    @apply mt-10 scroll-mt-24 border-t border-border-subtle pt-6;
+  }
+  .ui-ptab-heading {
+    @apply mb-4 text-lg font-semibold text-text-primary;
+  }
+  /* A project's Site tab: the live address, pages and findings of the last walk. */
+  .ui-psite {
+    @apply grid gap-4 md:grid-cols-2;
+  }
+  .ui-psite-card {
+    @apply flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-base p-4;
+  }
+  .ui-psite-address {
+    @apply inline-flex min-h-11 items-center gap-2 self-start text-base font-medium text-text-primary underline-offset-4 hover:underline;
+  }
+  .ui-psite-list > li {
+    @apply border-t border-border-subtle;
+  }
+  .ui-psite-row {
+    @apply flex min-h-11 items-center gap-3 py-2;
   }
   .ui-psess-empty {
     @apply flex flex-col gap-2;

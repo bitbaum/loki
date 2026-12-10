@@ -72,8 +72,12 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
   );
   const opener = read("src/lib/open-feedback.ts");
   ok(
-    menu.includes("Report a problem") &&
+    // The row is named in the one navigation config since the 2026-12
+    // redesign ("Help and report a problem", PRD 4.2); the menu still opens
+    // the feedback panel from it while the top bar has no spiral.
+    read("src/config/navigation.ts").includes('label: "Help and report a problem"') &&
       menu.includes("openFeedback(") &&
+      /feedbackButton\.hidden === false/.test(menu) &&
       opener.includes(".report()"),
     "menu offers Report a problem (while the top bar has no spiral)",
   );

@@ -48,7 +48,7 @@ const list = composeInboxList({
 assert.equal(list.total, 6);
 assert.equal(
   list.headline,
-  "6 things need you: 5 from the last 2 weeks, 1 older. Each line is one decision.",
+  "6 decisions wait for you: 5 from the last 2 weeks, 1 older. Each line is one.",
 );
 // Groups in the fixed order, only the ones with something in them.
 assert.deepEqual(
@@ -79,12 +79,12 @@ assert.equal(INBOX_RECENT_MS, 14 * D);
 assert.equal(composeInboxList({ items: [], now, clock }).headline, "Nothing needs you.");
 assert.equal(
   composeInboxList({ items: [item({ id: "a", group: "approvals" })], now, clock }).headline,
-  "1 thing needs you. Each line is one decision.",
+  "1 decision waits for you. Each line is one.",
 );
 assert.match(
   composeInboxList({ items: [item({ id: "a", group: "approvals", at: ago(20 * D) })], now, clock })
     .headline,
-  /^1 thing needs you, all older than 2 weeks/,
+  /^1 decision waits for you, all older than 2 weeks/,
 );
 
 // Failed runs: one line per project and cause; a success since then clears them.

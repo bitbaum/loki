@@ -183,14 +183,6 @@ export function mergedFrom(commits: readonly BranchCommit[], base: string): PrdP
   return merged;
 }
 
-export async function readMerged(
-  repoPath: string,
-  batchBranch: string,
-  fetcher: Fetcher = fetch,
-): Promise<PrdPullRequest[]> {
-  return mergedFrom((await readBranchCommits(repoPath, batchBranch, fetcher)) ?? [], batchBranch);
-}
-
 /** The branch production is built from. Null when the mirror did not answer. */
 export async function readDefaultBranch(
   repoPath: string,

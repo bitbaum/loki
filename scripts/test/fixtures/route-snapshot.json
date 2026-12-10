@@ -386,6 +386,7 @@
     "/api/v1/brief handler",
     "/api/v1/inbox handler",
     "/api/v1/projects/[id]/prd handler",
+    "/api/v1/projects/[id]/site handler",
     "/api/v1/status handler",
     "/api/voice/snapshot handler",
     "/api/voice/speak handler",

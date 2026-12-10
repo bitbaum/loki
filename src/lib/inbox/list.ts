@@ -25,6 +25,17 @@ export type InboxItem = {
   href: string;
 };
 
+/**
+ * The Inbox's own count, in its own words: the number of lines in its list,
+ * each one decision. The list's first line, the badge beside Inbox in the
+ * navigation and the morning brief all say this number. It is not the phrase
+ * the old front door owns (lib/needs-you, scripts/test/needs-you-one-owner):
+ * that one also counts flagged projects and alerts, which have no line here.
+ */
+export function decisionsWait(n: number): string {
+  return n === 1 ? "1 decision waits for you" : `${n} decisions wait for you`;
+}
+
 /** The order groups are listed in, and their names. */
 export const INBOX_GROUPS: ReadonlyArray<{ id: InboxGroupId; label: string }> = [
   { id: "approvals", label: "Approvals" },
@@ -40,7 +51,7 @@ export const INBOX_RECENT_MS = 14 * 24 * 3_600_000;
 export type InboxRow = InboxItem & { age: string; old: boolean };
 
 export type InboxList = {
-  /** "12 things need you: 7 from the last 2 weeks, 5 older." */
+  /** "12 decisions wait for you: 7 from the last 2 weeks, 5 older." */
   headline: string;
   total: number;
   recent: Array<{ id: InboxGroupId; label: string; rows: InboxRow[] }>;
@@ -90,10 +101,10 @@ export function composeInboxList(input: {
     total === 0
       ? "Nothing needs you."
       : older.length === 0
-        ? `${total} ${total === 1 ? "thing needs" : "things need"} you. Each line is one decision.`
+        ? `${decisionsWait(total)}. Each line is one.`
         : fresh.length === 0
-          ? `${total} ${total === 1 ? "thing needs" : "things need"} you, all older than 2 weeks. Each line is one decision.`
-          : `${total} things need you: ${fresh.length} from the last 2 weeks, ${older.length} older. Each line is one decision.`;
+          ? `${decisionsWait(total)}, all older than 2 weeks. Each line is one.`
+          : `${decisionsWait(total)}: ${fresh.length} from the last 2 weeks, ${older.length} older. Each line is one.`;
   return { headline, total, recent, recentCount: fresh.length, older };
 }
 

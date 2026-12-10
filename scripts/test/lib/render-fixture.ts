@@ -160,9 +160,13 @@ export async function openStage(input: {
         if (font) return r.fulfill({ contentType: "font/ttf", body: font });
         const hit = Object.keys(input.routes ?? {}).find((suffix) => url.endsWith(suffix));
         if (hit) {
+          // `{ status: 500, body }` stages a route that fails.
+          const staged = input.routes?.[hit] as { status?: unknown; body?: unknown } | undefined;
+          const fails = typeof staged?.status === "number" && "body" in (staged ?? {});
           return r.fulfill({
+            status: fails ? (staged!.status as number) : 200,
             contentType: "application/json",
-            body: JSON.stringify(input.routes?.[hit]),
+            body: JSON.stringify(fails ? staged!.body : input.routes?.[hit]),
           });
         }
         return r.fulfill({

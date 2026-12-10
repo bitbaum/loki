@@ -287,6 +287,29 @@ export async function stampRunDelivered(
  */
 
 /**
+ * Which machine took the run: recorded once, when its runner acknowledges
+ * the prompt. Never overwritten by a later ack of the same run.
+ */
+export async function stampRunMachine(
+  runId: string,
+  userId: string,
+  machine: { channel: string; hostname: string | null },
+): Promise<void> {
+  await db
+    .update(orchestrationRuns)
+    .set({
+      payload: sql`jsonb_set(COALESCE(payload, '{}'), '{ranOn}', ${JSON.stringify(machine)}::jsonb)`,
+    })
+    .where(
+      and(
+        eq(orchestrationRuns.id, runId),
+        eq(orchestrationRuns.userId, userId),
+        sql`(payload->'ranOn') IS NULL`,
+      ),
+    );
+}
+
+/**
  * Runner inject ack verdict on the open run — Feedback's one alive bit reads
  * payload.injectVerified (true = generating confirmed; false = inject-no-generate).
  */

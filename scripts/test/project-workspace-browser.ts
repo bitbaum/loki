@@ -1,3 +1,4 @@
+import { projectSiteView } from "../../src/lib/project-site";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -78,6 +79,29 @@ async function main() {
     ],
   });
   const out = path.resolve(".tmp/project-workspace");
+  // What the Site tab is given: the real rules over a fixture walk.
+  const SITE = projectSiteView({
+    liveUrl: "https://loki.orangecat.ch/",
+    review: {
+      id: "r1",
+      status: "finished",
+      updatedAt: "2026-12-10T20:40:00Z",
+      coverage: [
+        { url: "https://loki.orangecat.ch/", width: 1280, result: "visited", detail: "" },
+        { url: "https://loki.orangecat.ch/why", width: 390, result: "failed", detail: "timed out" },
+        { url: "https://loki.orangecat.ch/roadmap", width: 1280, result: "visited", detail: "" },
+      ],
+      findings: [
+        { id: "f1", title: "Small text on the roadmap", category: "visual", fixRequestedAt: null },
+        {
+          id: "f2",
+          title: "Footer link goes to an old page",
+          category: "functional",
+          fixRequestedAt: "2026-12-10T20:50:00Z",
+        },
+      ],
+    },
+  });
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   try {
@@ -103,6 +127,11 @@ async function main() {
             }),
           });
         }
+        if (/\/api\/v1\/projects\/[^/]+\/site$/.test(url.pathname))
+          return route.fulfill({
+            contentType: "application/json",
+            body: JSON.stringify({ ok: true, site: SITE }),
+          });
         if (url.pathname.startsWith("/api/projects/") && route.request().method() === "PATCH")
           return route.fulfill({
             status: 500,
@@ -177,11 +206,9 @@ async function main() {
         now: "Overview",
         prd: "PRD",
         sessions: "Sessions",
-        context: "Story",
+        site: "Site",
         feedback: "Feedback",
-        plan: "Plan",
-        activity: "Activity",
-        people: "People",
+        share: "Share",
         settings: "Settings",
       };
       const sections = {
@@ -212,7 +239,10 @@ async function main() {
           "the chosen tab is in view",
         );
         assert.ok(settingsTab && settingsTab.height >= 44, "a tab is a finger's size");
-        await sections.pick("context");
+        // The story is a part of the Overview (redesign PRD 9C.3).
+        await sections.pick("now");
+        await page.getByRole("heading", { name: "Story", exact: true }).waitFor();
+        await page.getByRole("heading", { name: "Goals", exact: true }).waitFor();
         await page.getByRole("button", { name: "Rename the project" }).click();
         await page
           .getByRole("textbox", { name: "Project name", exact: true })
@@ -227,28 +257,56 @@ async function main() {
         await page.getByTitle("Edit description").click();
         const textarea = page.locator("#context textarea").first();
         await textarea.fill("Draft that must survive section changes.");
-        await sections.pick("activity");
-        await sections.pick("context");
+        await sections.pick("sessions");
+        await page.getByRole("heading", { name: "What happened", exact: true }).waitFor();
+        await sections.pick("now");
         assert.equal(await textarea.inputValue(), "Draft that must survive section changes.");
+        await page.keyboard.press("Escape");
+        // The Site tab: the address, the pages of the last walk and what was found.
+        await sections.pick("site");
+        const sitePanel = page.locator("#site");
+        await sitePanel.getByText(SITE.headline).waitFor();
+        assert.match(await sitePanel.innerText(), /loki\.orangecat\.ch/);
+        assert.match(await sitePanel.innerText(), /\/why\s+Could not be opened: timed out/);
+        assert.match(
+          await sitePanel.innerText(),
+          /Small text on the roadmap\s+How it looks · Waits for your decision/,
+        );
+        assert.equal(
+          await sitePanel.getByRole("link", { name: "Walk through it" }).getAttribute("href"),
+          "/projects/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/review",
+        );
+        await page.screenshot({ path: path.join(out, `${width}-site.png`) });
+        // Share: who is in it, and what is public.
+        await sections.pick("share");
+        await page.getByRole("heading", { name: "What is public", exact: true }).waitFor();
+        await page.screenshot({ path: path.join(out, `${width}-share.png`) });
         await page.keyboard.press("Escape");
         await sections.pick("settings");
         // Every action in a settings row is one shape: "Website", "Own
         // domain", "Share", "List publicly" were ghost text beside a bordered
         // "Open repository" and a bare pencil (owner, 2026-10-19).
-        const shapes = await page.evaluate(() =>
-          [...document.querySelectorAll(".ui-setting-actions :is(a, button)")]
-            .filter((e) => !e.closest("[role=dialog]") && e.getClientRects().length > 0)
-            .map((e) => {
-              const s = getComputedStyle(e);
-              return {
-                label: (e.textContent ?? "").trim() || e.getAttribute("aria-label"),
-                h: Math.round(e.getBoundingClientRect().height),
-                border: s.borderTopWidth,
-                radius: s.borderTopLeftRadius,
-                size: s.fontSize,
-              };
-            }),
-        );
+        const readShapes = () =>
+          page.evaluate(() =>
+            [...document.querySelectorAll(".ui-setting-actions :is(a, button)")]
+              .filter((e) => !e.closest("[role=dialog]") && e.getClientRects().length > 0)
+              .map((e) => {
+                const s = getComputedStyle(e);
+                return {
+                  label: (e.textContent ?? "").trim() || e.getAttribute("aria-label"),
+                  h: Math.round(e.getBoundingClientRect().height),
+                  border: s.borderTopWidth,
+                  radius: s.borderTopLeftRadius,
+                  size: s.fontSize,
+                };
+              }),
+          );
+        // The rows about what is public moved to Share with the redesign; they
+        // are the same shape as the ones that stayed in Settings.
+        const inSettings = await readShapes();
+        await sections.pick("share");
+        const shapes = [...inSettings, ...(await readShapes())];
+        await sections.pick("settings");
         assert.ok(shapes.length >= 4, `settings actions found: ${JSON.stringify(shapes)}`);
         for (const key of ["h", "border", "radius", "size"] as const) {
           assert.equal(
@@ -258,17 +316,19 @@ async function main() {
           );
         }
         assert.ok(shapes[0]!.h >= 44, "and it is a finger's size");
+        await sections.pick("share");
         await page
-          .locator(".ui-setting-rows")
+          .locator("#share .ui-setting-rows")
           .last()
           .screenshot({ path: path.join(out, `${width}-settings-sharing.png`) });
+        await sections.pick("settings");
         await page
-          .locator(".ui-setting-rows")
+          .locator("#settings .ui-setting-rows")
           .first()
           .screenshot({ path: path.join(out, `${width}-settings-website.png`) });
       } else if (width === 1440) {
-        await page.getByRole("tab", { name: "Story", exact: true }).click();
-        await page.getByRole("tab", { name: "Story", exact: true }).press("End");
+        await page.getByRole("tab", { name: "Sessions", exact: true }).click();
+        await page.getByRole("tab", { name: "Sessions", exact: true }).press("End");
         assert.equal(
           await page
             .getByRole("tab", { name: "Settings", exact: true })
@@ -278,6 +338,8 @@ async function main() {
       }
       // Exercise stateful flows once at the narrowest width; every width still gets layout and theme checks.
       if (width === 320) {
+        // The share link's button sits with what is public, on the Share tab.
+        await sections.pick("share");
         await page.getByRole("button", { name: "Share", exact: true }).click();
         await page.getByRole("dialog", { name: "Share project" }).waitFor();
         assert.equal(
@@ -341,7 +403,7 @@ async function main() {
         await mount("?shared=1&role=editor");
         assert.equal(await page.getByText("Shared with you · Builder").count(), 1);
         assert.equal(await page.getByRole("link", { name: "Ask Loki" }).count(), 0);
-        await sections.pick("activity");
+        await sections.pick("sessions");
         await page.getByRole("link", { name: "Ask for a change" }).click();
         const box = page.getByRole("textbox", { name: "Ask for a change to Loki" });
         await box.waitFor();

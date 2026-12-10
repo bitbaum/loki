@@ -13,7 +13,9 @@ import {
   getOrchestrationRunById,
   stampRunDelivered,
   stampRunInjectAck,
+  stampRunMachine,
 } from "@/db/queries/orchestration-runs";
+import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { emitRunEvent } from "@/db/queries/run-events";
 import { getApiUserId } from "@/lib/session";
 import {
@@ -223,6 +225,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           userId,
           deliveredAt ?? command?.claimedAt?.toISOString() ?? undefined,
         ).catch(() => {});
+        // Which machine took it, for Activity and the project's sessions.
+        // Only when the command was sent to one channel: a command either
+        // runner may take does not say which took it, and nothing is guessed.
+        const channel = (command?.payload as { channel?: unknown } | null)?.channel;
+        if (channel === "local" || channel === "cloud") {
+          const snapshot = await getRuntimeSnapshot(userId, channel).catch(() => null);
+          await stampRunMachine(runId, userId, {
+            channel,
+            hostname: snapshot?.machine?.hostname ?? null,
+          }).catch(() => {});
+        }
         // One alive-bit input for Feedback: stamp inject ack onto the run so
         // work-phase does not wait on a separate command join.
         if (typeof verified === "boolean") {

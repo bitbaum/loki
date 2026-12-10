@@ -108,7 +108,7 @@ async function main() {
       const text = (await page.locator(".ui-dlist").innerText()).replace(/\s+/g, " ");
       assert.match(
         text,
-        /^7 things need you: 6 from the last 2 weeks, 1 older\. Each line is one decision\./,
+        /^7 decisions wait for you: 6 from the last 2 weeks, 1 older\. Each line is one\./,
       );
       const order = [
         "Approvals 1",

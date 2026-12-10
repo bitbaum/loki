@@ -50,6 +50,12 @@ export type OrchestrationRunPayload = {
   prdBuild?: PrdBuildMark;
   /** The run that continues this one, when the watchdog resumed it. */
   resumedAs?: string;
+  /**
+   * The machine that took the run, recorded when its runner acknowledged it
+   * (redesign PRD 6.6: every Activity line names the machine). Absent on runs
+   * from before this was recorded: shown as "not recorded", never guessed.
+   */
+  ranOn?: { channel: string; hostname: string | null };
   projectId?: string | null;
   projectKey: string;
   projectPath: string;

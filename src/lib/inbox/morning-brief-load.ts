@@ -1,11 +1,10 @@
 /**
  * Reads what the morning brief says (lib/inbox/morning-brief is the rules).
  * Every read is the same one another screen already makes: the status model,
- * the needs-you list, the run ledger. One that fails leaves its line out.
+ * the Inbox's list, the run ledger. One that fails leaves its line out.
  */
 import { listRecentRuns } from "@/db/queries/orchestration-runs";
-import { composeNeedsYou } from "@/lib/needs-you";
-import { loadNeedsYouExtras } from "@/lib/needs-you-server";
+import { loadInbox } from "./list-load";
 import { ownerClock } from "@/lib/status/model";
 import { readStatus } from "@/lib/status/read";
 import {
@@ -30,9 +29,9 @@ export type MorningBrief = {
 
 export async function loadMorningBrief(userId: string, now = new Date()): Promise<MorningBrief> {
   const window = overnightWindow(now, OWNER_ZONE);
-  const [status, extras, runs] = await Promise.all([
+  const [status, inbox, runs] = await Promise.all([
     readStatus(userId, now).catch(() => null),
-    loadNeedsYouExtras(userId).catch(() => null),
+    loadInbox(userId, now.getTime()).catch(() => null),
     listRecentRuns(userId, { limit: 50, sinceMs: now.getTime() - window.from + 6 * 3_600_000 })
       .then((rows) => rows)
       .catch(() => null),
@@ -51,17 +50,9 @@ export async function loadMorningBrief(userId: string, now = new Date()): Promis
     }
   }
 
-  const composed = extras
-    ? composeNeedsYou({
-        projects: [],
-        approvals: extras.approvals,
-        feedbackCount: 0,
-        widgetCount: 0,
-        alerts: extras.alerts,
-        systemAlertCount: extras.systemAlertCount,
-      })
-    : null;
-  const top = composed?.items.find((item) => item.tier !== "tidy") ?? null;
+  // "Needs you" is the Inbox's first line and the Inbox's count: the list
+  // below the brief, so the two cannot say different numbers.
+  const top = inbox ? (inbox.recent[0]?.rows[0] ?? inbox.older[0] ?? null) : null;
 
   const hour = Number(
     new Intl.DateTimeFormat("en-GB", {
@@ -81,8 +72,11 @@ export async function loadMorningBrief(userId: string, now = new Date()): Promis
     day: new Intl.DateTimeFormat("en-CA", { timeZone: OWNER_ZONE }).format(now),
     lines: morningBrief({
       overnight,
-      needsYou: composed
-        ? { top: top ? { label: top.label, href: top.href } : null, total: composed.total }
+      needsYou: inbox
+        ? {
+            top: top ? { label: `${top.who}: ${top.text}`, href: top.href } : null,
+            total: inbox.total,
+          }
         : null,
       status,
       clock: ownerClock,

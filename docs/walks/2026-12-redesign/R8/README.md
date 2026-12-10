@@ -1,8 +1,9 @@
 # R8 — Inbox with the morning brief
 
 State: **partly**. The brief and the list of decisions are built and tested.
+The Inbox's count is one number in the list, the navigation and the brief.
 The decision panel beside the list, the redirects of the pages it absorbs and
-the one count shared with the bell are not.
+the same count on the old Today page and the bell are not.
 
 ## Built
 
@@ -19,6 +20,27 @@ the one count shared with the bell are not.
   is read from where it lives and opens there.
 - States: loading; nothing needs you; could not be read (it never says
   "empty" for a group it could not read).
+
+## One count
+
+The Inbox has one number: the lines in its list, each one decision. The
+list's first line says it ("12 decisions wait for you"), the badge beside
+Inbox in the sidebar and on the phone bar's Inbox tab shows it
+(`useInboxCount`, one read for both), and the brief's "Needs you" line is the
+list's first item and "N more below".
+
+This is **not yet** the PRD's "one count everywhere from `lib/needs-you.ts`":
+
+- The old front door (Today, still reachable) says "N things need you" from
+  `lib/needs-you.ts`, which also counts flagged projects and alerts. Those
+  have no line in the Inbox, so the two numbers can differ. The Inbox does
+  not use that phrase (the existing guard `needs-you-one-owner` allows it in
+  one place only; an earlier commit of this build broke that guard and this
+  one repairs it).
+- The bell counts notifications, not decisions.
+
+To finish: give flagged projects and urgent alerts their lines in the Inbox,
+then redirect `/today` and make `lib/needs-you.ts` read the Inbox's list.
 
 ## The PRD's acceptance
 

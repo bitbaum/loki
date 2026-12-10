@@ -1,5 +1,7 @@
 import {
+  collapseRepeats,
   eventNeedsAttention,
+  eventWhere,
   filterActivityEvents,
   groupEventsByDay,
   tallyActivityEvents,
@@ -13,7 +15,8 @@ import { List, ListRow } from "@/components/ui/list-row";
 import { projectTally, splitBareDispatches } from "@/lib/activity-grouping";
 import { ActivityShowMenu } from "./ActivityScope";
 import { formatClockTime, formatDayHeading, titleFor, type ProjectNames } from "./activity-shared";
-import { eventLine, watchHref } from "./activity-words";
+import { eventLine, plainFailure, watchHref } from "./activity-words";
+import { DEFAULT_MACHINE_NAMES } from "@/lib/machine-name";
 
 const SHOW_LABEL: Record<ActivityFilter, string> = {
   all: "Everything",
@@ -46,8 +49,11 @@ export function EventStream({
   const tallies = tallyActivityEvents(events);
   // Running runs have their own section at the top (RunningNowCard); the
   // mixed feed does not repeat them unless "Running" is what was asked for.
-  const visible = filterActivityEvents(events, filter).filter(
-    (e) => filter !== "all" || e.outcome !== "running",
+  // Failures of one project with the same cause, next to each other, are one
+  // line that says how many (redesign PRD 6.6).
+  const visible = collapseRepeats(
+    filterActivityEvents(events, filter).filter((e) => filter !== "all" || e.outcome !== "running"),
+    plainFailure,
   );
   const groups = groupEventsByDay(visible);
   const titleOf = (key: string) => titleFor(names, key);
@@ -71,7 +77,10 @@ export function EventStream({
       // carries it — Partial rows were counted without the dot (2026-11-12).
       status={event.status === "negative" || eventNeedsAttention(event) ? "negative" : undefined}
       title={titleOf(event.projectKey)}
-      secondary={eventLine(event)}
+      // How it went, how many times, and which AI tool on which machine.
+      secondary={`${eventLine(event)}${
+        (event.repeats ?? 1) > 1 ? ` ×${event.repeats}` : ""
+      } · ${eventWhere(event, DEFAULT_MACHINE_NAMES)}`}
       trailing={formatClockTime(event.occurredAt)}
     />
   );

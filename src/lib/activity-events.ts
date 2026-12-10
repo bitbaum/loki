@@ -101,10 +101,29 @@ export type RunSource = {
     lastProgressAt?: unknown;
     lastStep?: unknown;
     blocked?: unknown;
+    /** The machine that took the run, recorded at its acknowledgement. */
+    ranOn?: { channel?: unknown; hostname?: unknown } | null;
+    oneOffChannel?: unknown;
   } | null;
   startedAt: Date;
   finishedAt: Date | null;
 };
+
+/** Where a run ran: the channel, and the machine's own name when recorded. */
+export type ActivityMachine = { channel: string; hostname: string | null };
+
+function machineOf(payload: RunSource["payload"]): ActivityMachine | null {
+  const ranOn = payload?.ranOn;
+  if (ranOn && typeof ranOn.channel === "string") {
+    return {
+      channel: ranOn.channel,
+      hostname: typeof ranOn.hostname === "string" && ranOn.hostname ? ranOn.hostname : null,
+    };
+  }
+  return typeof payload?.oneOffChannel === "string"
+    ? { channel: payload.oneOffChannel, hostname: null }
+    : null;
+}
 
 export type LocalChatSource = {
   id: string;
@@ -143,6 +162,10 @@ export type ActivityEvent = {
   isLocalChat: boolean;
   runId: string | null;
   promptId: string | null;
+  /** The machine it ran on; null when that was not recorded for this run. */
+  machine?: ActivityMachine | null;
+  /** How many like it this line stands for (collapseRepeats); absent is one. */
+  repeats?: number;
 };
 
 /** Human duration, e.g. "2m 14s" / "830ms" / "1h 3m". */
@@ -272,6 +295,7 @@ export function buildActivityEvents(input: {
       isLocalChat: false,
       runId: run.id,
       promptId: prompt?.id ?? null,
+      machine: machineOf(run.payload),
     });
   }
 
@@ -421,4 +445,52 @@ export function groupEventsByDay(
     else groups.push({ day, events: [event] });
   }
   return groups;
+}
+
+/**
+ * Repeats collapse (redesign PRD 6.6): failures of one project with the same
+ * cause, next to each other in the list, become one line that says how many.
+ * The newest stays as the line, so its time and its link are the latest.
+ * Only failures: two things that worked are two things that happened.
+ */
+export function collapseRepeats(
+  events: readonly ActivityEvent[],
+  causeOf: (event: ActivityEvent) => string,
+): ActivityEvent[] {
+  const out: ActivityEvent[] = [];
+  for (const event of events) {
+    const last = out[out.length - 1];
+    const failed = event.status === "negative";
+    if (
+      failed &&
+      last &&
+      last.status === "negative" &&
+      last.projectKey === event.projectKey &&
+      last.outcome === event.outcome &&
+      causeOf(last) === causeOf(event)
+    ) {
+      out[out.length - 1] = { ...last, repeats: (last.repeats ?? 1) + 1 };
+      continue;
+    }
+    out.push(event);
+  }
+  return out;
+}
+
+/**
+ * "Claude Code · g-latitudee7470", for a line's end. The machine by its own
+ * name; "Loki Cloud" for the cloud; and when the run did not record where it
+ * ran, that is said, not filled in.
+ */
+export function eventWhere(
+  event: Pick<ActivityEvent, "agentLabel" | "machine" | "isLocalChat">,
+  names: { cloud: string; local: string },
+): string {
+  if (event.isLocalChat) return event.agentLabel;
+  const machine = event.machine
+    ? event.machine.channel === "cloud"
+      ? names.cloud
+      : (event.machine.hostname ?? names.local)
+    : "machine not recorded";
+  return `${event.agentLabel} · ${machine}`;
 }

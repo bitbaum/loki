@@ -86,7 +86,7 @@ async function main() {
   assert.equal(inbox.total, 3);
   assert.equal(
     inbox.headline,
-    "3 things need you: 2 from the last 2 weeks, 1 older. Each line is one decision.",
+    "3 decisions wait for you: 2 from the last 2 weeks, 1 older. Each line is one.",
   );
   assert.deepEqual(
     inbox.recent.map((g) => [g.id, g.rows.map((r) => r.text)]),

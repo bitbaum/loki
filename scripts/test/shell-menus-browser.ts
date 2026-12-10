@@ -152,6 +152,44 @@ async function main() {
   } finally {
     await member.close();
   }
+  // The phone bar: the Inbox tab carries the Inbox's own count (PRD 6.2, one
+  // count everywhere), and nothing when the count could not be read.
+  for (const [name, route, expected] of [
+    ["count", { total: 12, unread: 3 }, "12 decisions wait for you"],
+    ["one", { total: 1, unread: 0 }, "1 decision waits for you"],
+    ["unread", { status: 500, body: { ok: false } }, null],
+    ["zero", { total: 0, unread: 0 }, null],
+  ] as const) {
+    const bar = await openStage({
+      label: `shell-bar-${name}`,
+      entry: `import{MobileNav}from'./src/components/shell/MobileNav';
+              window.stage={bar:()=><MobileNav/>};`,
+      routes: { "/api/v1/inbox?count=1": route },
+      modules: {
+        "next-auth/react": SESSION,
+        "@/hooks/use-private-zone": zone(true, false),
+        "@/components/feedback/FeedbackNavCount": "export const FeedbackNavCount = () => null;",
+      },
+    });
+    if (!bar) return;
+    try {
+      const page = await bar.page({ width: 390, height: 844, theme: "dark" });
+      await bar.mount(page, "bar");
+      const inbox = page.getByRole("link", { name: "Inbox" });
+      await inbox.waitFor();
+      if (expected) {
+        await page.getByLabel(expected).waitFor();
+        assert.equal(await page.getByLabel(expected).innerText(), String(route.total));
+        if (WALK_DIR && name === "count")
+          await page.screenshot({ path: path.join(WALK_DIR, "bar-inbox-count-390-dark.png") });
+      } else {
+        await page.waitForTimeout(400);
+        assert.equal(await page.locator(".ui-tab-count").count(), 0, `${name}: no count shown`);
+      }
+    } finally {
+      await bar.close();
+    }
+  }
   console.log("shell-menus-browser: ok");
 }
 
