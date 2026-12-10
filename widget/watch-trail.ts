@@ -99,6 +99,46 @@ export function isFailedRequest(status: number | null): boolean {
   return status === null || status >= 500;
 }
 
+/**
+ * A GET that the proxy in front of the app answered 502/504: the app itself
+ * was away for a moment (a deploy restarting it), not broken. The page asks
+ * again on its own, and a poll keeps what it last had, so once is not a fault.
+ * Filing it started an agent on a fix for nothing (GET /api/control/open-tabs
+ * → 502 on Loki's Terminal, 2026-12-06: one 5s poll during a restart).
+ * A write (POST, PUT…) that hits the same answer is still filed at once: the
+ * person's action may not have happened.
+ */
+export function isGatewayBlip(method: string, status: number | null): boolean {
+  return method.toUpperCase() === "GET" && (status === 502 || status === 504);
+}
+
+/**
+ * How long the app may stay away before a gateway blip is filed. A deploy's
+ * restart answers 502 to every poll until the new app is up: three routes in
+ * 16s on Loki's Terminal (open-tabs, builder/presence, session-index,
+ * 2026-12-08), so "a second blip files" still filed a restart. Only an app
+ * that answers nothing for this long is a fault.
+ */
+export const GATEWAY_GRACE_MS = 60_000;
+
+/** The proxy's 502/504s since the app last answered: when they began, and
+ *  the first one, which is what a report names. null: the app is answering. */
+export type GatewayOutage = { since: number; text: string } | null;
+
+/** A gateway blip at `now`: starts an outage, or keeps the one under way. */
+export function gatewayBlip(
+  outage: GatewayOutage,
+  now: number,
+  text: string,
+): NonNullable<GatewayOutage> {
+  return outage ?? { since: now, text };
+}
+
+/** Whether an outage is still unanswered at `now` after the grace: it files. */
+export function gatewayOutageFiles(outage: GatewayOutage, now: number): boolean {
+  return outage !== null && now - outage.since >= GATEWAY_GRACE_MS;
+}
+
 /** "GET /api/projects → 500" — path only: query strings carry tokens. A
  *  duration, when given, is in tenths of a second: "→ 200 in 4.2s". */
 export function describeRequest(
