@@ -1,3 +1,4 @@
+import { ProjectSessions } from "@/components/projects/ProjectSessions";
 import { ProjectStaleFields } from "@/components/projects/ProjectStaleFields";
 import { staleFields } from "@/lib/context-packet/stale-fields";
 import { ExternalLink, Eye, Globe, LayoutGrid } from "lucide-react";
@@ -400,6 +401,19 @@ export function ProjectWorkspaceView({
               content: <PrdTab projectId={project.id} />,
             },
             {
+              // Every session of this project, with its true state, its AI
+              // tool and the machine by its own name (redesign PRD 6.4).
+              id: "sessions",
+              label: "Sessions",
+              content: (
+                <ProjectSessions
+                  projectKeys={[project.name, userProject?.name].filter((key): key is string =>
+                    Boolean(key),
+                  )}
+                />
+              ),
+            },
+            {
               // The project's story: why it exists, who it is for, what it
               // does. Every dispatch briefs the agent from these fields, so this
               // is where an owner TELLS the project — and it was "Context", tab 4
@@ -461,14 +475,6 @@ export function ProjectWorkspaceView({
                   </div>
                 </>
               ),
-            },
-            {
-              // The project's PRD as a checklist whose statuses come from
-              // evidence (redesign PRD 9A). Second, after Overview: it is the
-              // answer to "what is built and what is not".
-              id: "prd",
-              label: PRD_COPY.tab,
-              content: <PrdTab projectId={project.id} />,
             },
             ...(!dossier.canEditFeedback
               ? []

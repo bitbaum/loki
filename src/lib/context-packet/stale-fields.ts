@@ -17,7 +17,8 @@ export type StaleField = {
 export function staleFields(
   attrMeta:
     Record<string, { value: string; updatedAt: string; reviewedAt?: string | null }> | undefined,
-  now: number,
+  /** The clock it is judged against; now, unless a test says otherwise. */
+  now: number = Date.now(),
 ): StaleField[] {
   const labels = new Map<string, string>(PROJECT_FIELDS.map((f) => [f.key, f.label]));
   // The registry's order first (the order the profile is read in), then the

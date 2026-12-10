@@ -19,15 +19,20 @@ const NONE: SessionIndexRow[] = [];
  * (/api/control/session-index): the tab strip's titles and model, the session
  * list, and the side panel's status all read this one answer.
  */
-export function useSessionIndex(): { sessions: SessionIndexRow[]; refresh: () => void } {
+export function useSessionIndex(): {
+  sessions: SessionIndexRow[];
+  /** True until the first answer: an empty list before it is not "none". */
+  loading: boolean;
+  refresh: () => void;
+} {
   // usePoll keeps the last answer through a failed read: offline for a moment
   // does not empty the list.
-  const { data, refetch } = usePoll<{ sessions?: SessionIndexRow[] }>(
+  const { data, loading, refetch } = usePoll<{ sessions?: SessionIndexRow[] }>(
     "/api/control/session-index?limit=200",
     REFRESH_MS,
   );
   const sessions = useMemo(() => (Array.isArray(data?.sessions) ? data.sessions : NONE), [data]);
-  return { sessions, refresh: refetch };
+  return { sessions, loading: loading && !data, refresh: refetch };
 }
 
 /** The session in a tab on a machine, when the index knows it. */

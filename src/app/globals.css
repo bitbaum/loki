@@ -3811,6 +3811,58 @@
     @apply flex justify-between gap-2;
   }
 
+  /* A project's sessions: what each was for, its state, where, when. On a
+     phone the facts wrap under the name. */
+  .ui-psess {
+    @apply flex flex-col gap-3;
+  }
+  .ui-psess-empty {
+    @apply flex flex-col gap-2;
+  }
+  .ui-psess-rows > li {
+    @apply border-t border-border-subtle;
+  }
+  .ui-psess-row {
+    @apply grid min-h-12 items-center gap-x-3 gap-y-0.5 px-2 py-2 text-sm hover:bg-surface-raised;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "dot name when chev"
+      ". state state state"
+      ". where where where";
+  }
+  @media (min-width: 768px) {
+    .ui-psess-row {
+      grid-template-columns: auto minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.6fr) 7rem auto;
+      grid-template-areas: "dot name state where when chev";
+    }
+  }
+  .ui-psess-row > .ui-dot {
+    grid-area: dot;
+  }
+  .ui-psess-name {
+    grid-area: name;
+    @apply truncate font-medium text-text-primary;
+  }
+  .ui-psess-state {
+    grid-area: state;
+    @apply min-w-0 text-text-secondary;
+  }
+  .ui-psess-stopped {
+    @apply text-text-tertiary;
+  }
+  .ui-psess-where {
+    grid-area: where;
+    @apply min-w-0 truncate text-text-tertiary;
+  }
+  .ui-psess-when {
+    grid-area: when;
+    @apply text-right text-xs text-text-tertiary;
+  }
+  .ui-psess-row > svg,
+  .ui-psess-chev {
+    grid-area: chev;
+  }
+
   /* Profile fields that may be stale, each with its three plain actions
      (redesign PRD R21.1). */
   .ui-stale {

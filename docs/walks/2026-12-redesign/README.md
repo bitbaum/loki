@@ -82,7 +82,9 @@ Each item's folder holds its evidence and says what is missing.
 | R8 Inbox with the morning brief | Partly | The morning brief and the list of decisions are built (`R8/README.md`). The decision panel, the redirects of the pages it absorbs and the one count shared with the bell are not |
 | R12 Machines | Partly | The list is built to its sheet (`R12/README.md`). The opened machine, cleanup, moving work, More power are not |
 | R12.5, R12.6 Shared compute (added in PRD 5.2 to 5.4) | Not done | |
-| R9 to R11, R12.2, R12.4, R9.1, R13 to R16.3 | Not done | |
+| R9 Projects | Started | The Sessions tab on the project page: every session with its true state, its AI tool and the machine by its own name (`R9/README.md`). The seven-tab set, the new-project chooser and Missions are not done |
+| R10 Terminal | Started | A computer that still reports is never called offline, and is named by its hostname. The rest of the Terminal item is not done. Reported and not reproduced here, because it needs a live session: the terminal's size and a garbled display, and the left arrow key |
+| R11, R12.2, R12.4, R9.1, R13 to R16.3 | Not done | |
 
 ## Phases 3 and 4
 

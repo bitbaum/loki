@@ -176,6 +176,7 @@ async function main() {
       const LABELS: Record<string, string> = {
         now: "Overview",
         prd: "PRD",
+        sessions: "Sessions",
         context: "Story",
         feedback: "Feedback",
         plan: "Plan",
