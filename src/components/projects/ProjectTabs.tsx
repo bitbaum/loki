@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { cn } from "@/lib/utils";
 import { trackUsage } from "@/lib/usage/track";
 
-/** One section model drives desktop tabs, the phone selector, and existing deep links. */
+/** One section model drives the tabs, on every screen size, and existing deep links. */
 export interface ProjectTab {
   id: string;
   label: string;
@@ -46,6 +45,14 @@ export function ProjectTabs({ tabs, initialId }: { tabs: ProjectTab[]; initialId
     return () => window.removeEventListener("hashchange", fromHash);
   }, [tabs]);
 
+  // The current tab is always in view: on a phone the row scrolls, and a tab
+  // opened from a link (#settings) may sit past its right edge.
+  useEffect(() => {
+    document
+      .getElementById(`tab-${active}`)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active]);
+
   const select = (id: string) => {
     setActive(id);
     trackUsage({ surface: "projects.workspace", action: "tap", target: id });
@@ -76,24 +83,12 @@ export function ProjectTabs({ tabs, initialId }: { tabs: ProjectTab[]; initialId
 
   return (
     <>
-      {/* Seven sections do not fit a phone as tabs, and a cut row of them
-          is what rule 7 forbids: on a phone the section is ONE button naming
-          where you are, which opens the rest as a sheet. It was a boxed
-          native select pinned under the top bar (design reset, 2026-10-21).
-          Nothing here sticks — the page scrolls as one. */}
-      <div className="ui-project-mobile-sections">
-        <ChoiceMenu
-          bare
-          align="start"
-          label="Project section"
-          value={active}
-          options={tabs.map((tab) => ({
-            value: tab.id,
-            label: tab.count ? `${tab.label} (${tab.count})` : tab.label,
-          }))}
-          onChange={select}
-        />
-      </div>
+      {/* The same tabs on a phone as on a computer: one row that scrolls
+          sideways under the project title, the current tab marked and kept in
+          view (redesign PRD 4.1 rule 3). It was one button that opened the
+          sections as a sheet, which hid every tab but the current one: a
+          place reachable on desktop in one tap took two on the phone and
+          could not be seen at all. */}
       <div role="tablist" aria-label="Project sections" className="ui-project-tabs">
         {tabs.map((tab, i) => (
           <button

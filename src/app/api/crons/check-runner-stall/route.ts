@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
         `${stall.stalledCount} dispatched command${stall.stalledCount === 1 ? " has" : "s have"} waited ` +
         `${stall.oldestSeconds}s with no runner executing them; stuck claims were reclaimed ` +
         `for retry. The runner is the cloud runner or Loki Desktop on a computer.`,
-      actionUrl: "/control",
+      actionUrl: "/inbox",
       metadata: { stalledCount: stall.stalledCount, oldestSeconds: stall.oldestSeconds },
     });
     // Not sent to Telegram: the stuck claims were reclaimed for retry and the

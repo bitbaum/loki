@@ -4,6 +4,7 @@ import {
   MOBILE_NAV_ITEMS,
   NAV,
   NAV_ITEMS,
+  SIDEBAR_PLACES,
   SIDEBAR_SECTIONS,
   SITE_NAV_ITEMS,
 } from "../../src/config/navigation";
@@ -18,16 +19,21 @@ import {
 // unrepresentable.
 
 const LOOP = [
-  // Four words first, a person's questions (2026-11-01, AGENTS.md "Why Loki
-  // exists"): Loki (the default screen), Home, Projects — bare, no header.
-  { id: "now", items: ["loki", "control", "projects"], bare: true },
+  // The redesign's sidebar (2026-12, PRD section 4): Ask Loki (the default
+  // screen), then Inbox, Projects, Terminal, Machines, Activity. Bare, no
+  // header. `control` is the Inbox's key: links across the app name it.
+  {
+    id: "now",
+    items: ["loki", "control", "projects", "terminal", "machines", "activity"],
+    bare: true,
+  },
   // Everything else folded, each group one question — never a drawer.
   { id: "waiting", items: ["approvals", "feedback"], bare: false },
   { id: "day", items: ["today", "suggestions"], bare: false },
   // "bots" opens the one list on OrangeCat (the bot's face is OrangeCat's,
   // its work is Loki's; one list, not two — #1495).
   { id: "talk", items: ["voice", "bots"], bare: false },
-  { id: "across", items: ["terminal", "machines", "missions", "activity", "prompts"], bare: false },
+  { id: "across", items: ["missions", "prompts"], bare: false },
   { id: "hood", items: ["packages", "system"], bare: false },
 ] as const;
 
@@ -55,11 +61,17 @@ for (const expected of LOOP) {
       `${expected.id} is folded until opened — the sidebar reads as four words`,
     );
 }
-// The bare section is exactly the phone's bottom bar: one list, two shapes.
+// The bare section is the sidebar's own places; the phone's bottom bar holds
+// four of them and the More sheet leads with the two that do not fit.
 assert.deepEqual(
   SIDEBAR_SECTIONS.find((s) => s.bare)?.items.map((i) => i.id),
-  MOBILE_NAV_ITEMS.map((i) => i.id),
-  "the four words and the bottom bar are the same list",
+  SIDEBAR_PLACES.map((i) => i.id),
+  "the sidebar's first group is the one list of its places",
+);
+assert.deepEqual(
+  SIDEBAR_PLACES.filter((i) => !MOBILE_NAV_ITEMS.includes(i)).map((i) => i.id),
+  ["machines", "activity"],
+  "Machines and Activity are the two the bottom bar cannot fit",
 );
 // Every folded page says what it is for on hover (SidebarNavItem title).
 for (const section of SIDEBAR_SECTIONS.filter((s) => !s.bare))
@@ -131,10 +143,11 @@ assert.equal(
 // the bar and the sheet describe different products.
 assert.deepEqual(
   MOBILE_NAV_ITEMS.map((i) => i.id),
-  ["loki", "control", "projects"],
-  "the bottom bar carries what is opened daily — Loki first, Home, Projects — and More holds the rest",
+  ["control", "projects", "terminal", "loki"],
+  "the bottom bar is Inbox, Projects, Terminal, Loki, and More holds the rest",
 );
-assert.equal(NAV.control.label, "Home", "Control is called Home");
+assert.equal(NAV.control.label, "Inbox", "the first place is called Inbox");
+assert.equal(NAV.control.href, "/inbox");
 for (const tab of MOBILE_NAV_ITEMS) {
   assert.ok(sidebarIds.includes(tab.id), `${tab.id} is a real sidebar destination`);
 }

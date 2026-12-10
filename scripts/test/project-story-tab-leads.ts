@@ -25,9 +25,12 @@ function assert(condition: boolean, message: string): void {
 const ids = [...src.matchAll(/^\s+id: "([a-z]+)",\s*$/gm)].map((m) => m[1]);
 assert(ids.length >= 5, `expected the project tabs, found ${JSON.stringify(ids)}`);
 assert(ids[0] === "now", `Now opens the page (got ${JSON.stringify(ids)})`);
+// The PRD tab is second since the 2026-12 redesign (PRD 4.1: Overview · PRD ·
+// …); the story still leads everything that came before it.
+assert(ids[1] === "prd", `the PRD tab comes straight after Now (got ${JSON.stringify(ids)})`);
 assert(
-  ids[1] === "context",
-  `the story tab comes straight after Now, before Feedback and Plan (got ${JSON.stringify(ids)})`,
+  ids[2] === "context",
+  `the story tab comes straight after the PRD, before Feedback and Plan (got ${JSON.stringify(ids)})`,
 );
 
 // The label is what a person reads; the id is what links use.

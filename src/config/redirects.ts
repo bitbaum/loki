@@ -1,0 +1,35 @@
+/**
+ * Old addresses and where they go (PRD section 4). An address is redirected
+ * only once the place it points at does everything the old page did; until
+ * then `waitsFor` names the build item that makes that true, and the old page
+ * stays. next.config.ts wires the rows that wait for nothing.
+ */
+export type RedirectRow = {
+  from: string;
+  to: string;
+  /** Kept for good: an address that mail and bookmarks carry. */
+  permanent: boolean;
+  waitsFor?: string;
+};
+
+export const REDIRECTS: RedirectRow[] = [
+  { from: "/control", to: "/inbox", permanent: false },
+  { from: "/home", to: "/inbox", permanent: false },
+  { from: "/agents", to: "/inbox", permanent: true },
+  { from: "/duet", to: "/inbox", permanent: false },
+  { from: "/today", to: "/inbox", permanent: false, waitsFor: "R8" },
+  { from: "/approvals", to: "/inbox", permanent: false, waitsFor: "R8" },
+  { from: "/suggestions", to: "/inbox", permanent: false, waitsFor: "R8" },
+  { from: "/my-feedback", to: "/inbox", permanent: false, waitsFor: "R8" },
+  { from: "/atlas", to: "/projects", permanent: true },
+  { from: "/missions", to: "/projects", permanent: false, waitsFor: "R9" },
+  { from: "/decisions", to: "/activity", permanent: false, waitsFor: "R13" },
+  { from: "/history", to: "/activity", permanent: false, waitsFor: "R13" },
+  { from: "/digests", to: "/activity", permanent: false, waitsFor: "R13" },
+  { from: "/screen", to: "/terminal?view=browser", permanent: false, waitsFor: "R10" },
+  { from: "/control/workspace", to: "/terminal", permanent: false, waitsFor: "R10" },
+  { from: "/system", to: "/machines", permanent: false, waitsFor: "R12" },
+];
+
+/** The rows next.config.ts serves today. */
+export const WIRED_REDIRECTS: RedirectRow[] = REDIRECTS.filter((row) => !row.waitsFor);

@@ -5,9 +5,9 @@ import { PullToRefresh } from "@/components/shared/PullToRefresh";
 import { listSharedProjects } from "@/db/queries/project-access";
 import { getSessionUserId } from "@/lib/session";
 
-export const metadata = { title: "Home" };
+export const metadata = { title: "Inbox" };
 
-export default async function ControlPage() {
+export default async function InboxPage() {
   const userId = await getSessionUserId();
   const sharedProjects = userId ? await listSharedProjects(userId).catch(() => []) : [];
   return (
@@ -16,7 +16,7 @@ export default async function ControlPage() {
           and next actions" was meaningless preamble taking space the runner-
           status banner needs. Title alone is enough; the chip strip + banner
           below tell the user what's actually happening. */}
-      <PageLayout title="Home">
+      <PageLayout title="Inbox">
         <Suspense fallback={null}>
           <ControlPanel sharedProjects={sharedProjects} />
         </Suspense>

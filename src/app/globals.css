@@ -696,6 +696,10 @@
   .ui-mobile-nav-row {
     @apply flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-left text-base font-medium text-text-primary transition-colors hover:bg-surface-raised;
   }
+  /* Sign out: last and apart, so it is not tapped by accident. */
+  .ui-mobile-nav-row-apart {
+    @apply mt-3 rounded-none border-t border-border-subtle pt-3 text-text-secondary;
+  }
   .ui-mobile-nav-row-active {
     @apply bg-accent-muted text-text-primary;
   }
@@ -6976,14 +6980,17 @@
   .ui-project-shared {
     @apply mt-1 text-sm text-text-secondary;
   }
-  .ui-project-mobile-sections {
-    @apply -mt-2 flex items-center md:hidden;
-  }
+  /* One row on every screen. On a phone it scrolls sideways; the scrollbar is
+     hidden because the cut-off tab at the edge already says there is more. */
   .ui-project-tabs {
-    @apply hidden gap-5 border-b border-border-subtle md:flex;
+    @apply flex gap-5 overflow-x-auto border-b border-border-subtle;
+    scrollbar-width: none;
+  }
+  .ui-project-tabs::-webkit-scrollbar {
+    display: none;
   }
   .ui-project-tab {
-    @apply relative inline-flex min-h-12 items-center gap-1.5 border-b-2 border-transparent px-1 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
+    @apply relative inline-flex min-h-12 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-1 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
   }
   .ui-project-tab-active {
     @apply border-text-primary text-text-primary;

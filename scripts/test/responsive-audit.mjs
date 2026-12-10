@@ -122,7 +122,7 @@ const PAGES = [
   "/today",
   "/loki",
   "/voice",
-  "/control",
+  "/inbox",
   "/projects",
   "/missions",
   // Package rows carry a name, a version and up to four tags that wrap; a
@@ -259,9 +259,6 @@ export const NOT_MEASURED = {
   "/f/[token]":
     "a signed one-tap Approve/Decline link: acts on a real report when opened, so it is never sampled",
   "/screen": "redirect to /terminal?view=browser — the browser is a view of the Terminal",
-  "/agents": "retired — 308 to /control, renders nothing",
-  "/atlas": "retired — 308 to /projects, renders nothing",
-  "/duet": "retired — redirect stub",
   "/digests": "retired — redirect stub onto /activity",
   "/decisions": "retired — redirect stub onto /activity",
   "/history": "retired — redirect stub onto /activity",

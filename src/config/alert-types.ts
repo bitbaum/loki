@@ -239,7 +239,7 @@ const ALERT_DESTINATION_ACTIONS: Record<string, string> = {
   "/approvals": "Review",
   "/feedback": "Open Feedback",
   "/projects": "Open Projects",
-  "/control": "Open Home",
+  "/inbox": "Open Inbox",
   "/system": "Open System",
   "/settings": "Open Settings",
   "/download": "Get the update",

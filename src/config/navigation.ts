@@ -133,11 +133,14 @@ export const NAV = {
     active: true,
     mobile: false,
   },
+  // The key stays `control` (links across the app name it); the place is the
+  // Inbox since the 2026-12 redesign (PRD section 4): what waits for you, what
+  // is being built and what got done, at /inbox. /control redirects there.
   control: {
     id: "control",
-    label: "Home",
-    description: "What needs you, what is being built, what got done — and the box to start more",
-    href: "/control",
+    label: "Inbox",
+    description: "What needs you, what is being built, what was finished, and the box to start more",
+    href: "/inbox",
     icon: House,
     active: true,
     mobile: true,
@@ -434,7 +437,9 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     label: "Loki",
     question: "Say it, see it, build it.",
     bare: true,
-    items: [NAV.loki, NAV.control, NAV.projects],
+    // The redesign's sidebar (PRD section 4): Ask Loki, then Inbox, Projects,
+    // Terminal, Machines, Activity.
+    items: [NAV.loki, NAV.control, NAV.projects, NAV.terminal, NAV.machines, NAV.activity],
   },
   // Everything else, folded until opened, in groups that each say the
   // question they answer — never a drawer called More, which is where
@@ -468,7 +473,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     label: "Across your projects",
     question: "What is every project doing, and what do I tell the agents?",
     foldedByDefault: true,
-    items: [NAV.terminal, NAV.machines, NAV.missions, NAV.activity, NAV.prompts],
+    items: [NAV.missions, NAV.prompts],
   },
   {
     id: "hood",
@@ -552,5 +557,113 @@ export const NAV_ITEMS: NavItem[] = Object.values(NAV);
  */
 export const CHAT_PLACES: NavItem[] = [NAV.control, NAV.projects, NAV.terminal];
 
-// Explicit order: what you open first is first.
-export const MOBILE_NAV_ITEMS: NavItem[] = [NAV.loki, NAV.control, NAV.projects];
+// The phone's bottom bar, in the redesign's order (PRD section 4): Inbox ·
+// Projects · Terminal · Loki, then More.
+export const MOBILE_NAV_ITEMS: NavItem[] = [NAV.control, NAV.projects, NAV.terminal, NAV.loki];
+
+// ─── One navigation config (redesign PRD 2.6, 4.1 rule 8) ────────────────────
+// The bottom bar, the More sheet, the avatar menu, the sidebar and the project
+// tabs are read from this file, so a place cannot be added on the computer and
+// forgotten on the phone. scripts/test/navigation-parity.ts compares the two.
+
+/** Who is looking: Business and the Private area are the owner's (PRD 4.2, D31). */
+export type NavViewer = "owner" | "member";
+
+/** A row of the phone's More sheet or of the avatar menu. */
+export type MenuEntry = {
+  id: string;
+  label: string;
+  /** A place has an address; an action (Look, Sign out) does not. */
+  href: string | null;
+  ownerOnly?: boolean;
+  /**
+   * The build item that makes this place exist. While it is set the entry is
+   * part of the order and is not drawn: a menu row that opens nothing is a
+   * lie. Remove it in the PR that builds the place.
+   */
+  arrivesWith?: string;
+};
+
+const MENU = {
+  machines: { id: "machines", label: NAV.machines.label, href: NAV.machines.href },
+  activity: { id: "activity", label: NAV.activity.label, href: NAV.activity.href },
+  business: {
+    id: "business",
+    label: "Business",
+    href: "/admin",
+    ownerOnly: true,
+    arrivesWith: "R16",
+  },
+  private: { id: "private", label: "Private area", href: "/unlock", ownerOnly: true },
+  settings: { id: "settings", label: NAV.settings.label, href: NAV.settings.href },
+  look: { id: "look", label: "Look", href: null },
+  help: { id: "help", label: "Help and report a problem", href: "/support" },
+  signOut: { id: "sign-out", label: "Sign out", href: null },
+} satisfies Record<string, MenuEntry>;
+
+/**
+ * The two menus are one menu with one order (PRD 4.2). The phone's More sheet
+ * also holds the two sidebar places the bottom bar cannot fit, first.
+ */
+const SHARED_MENU: MenuEntry[] = [
+  MENU.business,
+  MENU.private,
+  MENU.settings,
+  MENU.look,
+  MENU.help,
+  MENU.signOut,
+];
+const forViewer = (entries: MenuEntry[], viewer: NavViewer, built: boolean) =>
+  entries.filter((e) => (viewer === "owner" || !e.ownerOnly) && (!built || !e.arrivesWith));
+
+/** The avatar menu on a computer, top to bottom, after the account header. */
+export function avatarMenu(viewer: NavViewer, options: { builtOnly?: boolean } = {}): MenuEntry[] {
+  return forViewer(SHARED_MENU, viewer, options.builtOnly ?? false);
+}
+
+/** The phone's More sheet, top to bottom, after the account header. */
+export function moreSheet(viewer: NavViewer, options: { builtOnly?: boolean } = {}): MenuEntry[] {
+  return forViewer(
+    [MENU.machines, MENU.activity, ...SHARED_MENU],
+    viewer,
+    options.builtOnly ?? false,
+  );
+}
+
+/** The sidebar's own places on a computer: the bare first group. */
+export const SIDEBAR_PLACES: NavItem[] = [
+  NAV.loki,
+  NAV.control,
+  NAV.projects,
+  NAV.terminal,
+  NAV.machines,
+  NAV.activity,
+];
+
+/**
+ * How many taps a place is from anywhere, on each kind of screen: a bar item
+ * is one, a row of an open menu is two. Null is "not reachable". Addresses
+ * only; an action has no address to reach.
+ */
+export function tapsTo(viewer: NavViewer): {
+  desktop: Record<string, number>;
+  phone: Record<string, number>;
+} {
+  // Plain objects: `Map` in this file is the icon of that name.
+  const desktop: Record<string, number> = {};
+  const phone: Record<string, number> = {};
+  for (const item of SIDEBAR_PLACES) desktop[item.href] = 1;
+  for (const entry of avatarMenu(viewer, { builtOnly: true })) {
+    if (entry.href && !(entry.href in desktop)) desktop[entry.href] = 2;
+  }
+  for (const item of MOBILE_NAV_ITEMS) phone[item.href] = 1;
+  for (const entry of moreSheet(viewer, { builtOnly: true })) {
+    if (entry.href && !(entry.href in phone)) phone[entry.href] = 2;
+  }
+  return { desktop, phone };
+}
+
+// Old addresses and where they go live in config/redirects.ts: next.config.ts
+// reads that table when the server starts, and must not load the icons this
+// file imports to do it.
+export { REDIRECTS, WIRED_REDIRECTS, type RedirectRow } from "./redirects";

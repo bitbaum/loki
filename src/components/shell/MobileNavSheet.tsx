@@ -1,14 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink, Lock, X } from "lucide-react";
+import { ExternalLink, LifeBuoy, Lock, LogOut, Settings, X } from "lucide-react";
+import { signOut, useSession } from "next-auth/react";
 import {
   MOBILE_NAV_ITEMS,
   SIDEBAR_SECTIONS,
+  moreSheet,
   type NavItem,
   type SidebarSection,
 } from "@/config/navigation";
+import { ROUTES } from "@/config/auth";
 import { ORANGECAT_PUBLIC_ORIGIN } from "@/config/orangecat";
+import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { isCurrentPath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { usePrivateZone } from "@/hooks/use-private-zone";
@@ -89,6 +93,14 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
   // And the keyboard: focus stayed on the page behind, and the 22nd Tab stop
   // was a row under the backdrop.
   const sheetRef = useDialogFocus();
+  const { data: session } = useSession();
+  // The account's rows: the sheet's own order minus the places drawn above
+  // (Machines, Activity come from the sidebar's first group; the Private area
+  // is the lock row of its own group).
+  const accountRows = moreSheet("member", { builtOnly: true }).filter(
+    (entry) => !["machines", "activity"].includes(entry.id),
+  );
+  const accountLabel = session?.user?.name ?? session?.user?.email ?? "Account";
 
   return (
     <>
@@ -144,7 +156,10 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
 
             return (
               <div key={section.id} className="px-3 pb-2">
-                <p className="ui-mobile-nav-sheet-label">{section.label}</p>
+                {/* The first group is the sidebar's own places the bottom bar
+                    cannot fit (Machines, Activity): they lead the sheet and
+                    need no heading (redesign PRD 4.2). */}
+                {!section.bare && <p className="ui-mobile-nav-sheet-label">{section.label}</p>}
                 <div className="space-y-1">
                   {items.map((item) => (
                     <MobileNavRow
@@ -158,13 +173,64 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
               </div>
             );
           })}
+          {/* The account's own rows, in the one order both menus share
+              (config/navigation moreSheet, redesign PRD 4.2): Settings, Look,
+              Help and report a problem, then Sign out last and apart. This
+              sheet once had no footer because the avatar menu holds the same
+              rows; on a phone a person looks for them here, and two taps from
+              the bottom bar is the rule (4.1). */}
+          <div className="px-3 pb-2">
+            <p className="ui-mobile-nav-sheet-label">{accountLabel}</p>
+            <div className="space-y-1">
+              {accountRows.map((entry) =>
+                entry.id === "look" ? (
+                  <div key={entry.id} className="ui-mobile-nav-row">
+                    <span className="min-w-0 flex-1">{entry.label}</span>
+                    <ThemeToggle variant="cycle" showLabel />
+                  </div>
+                ) : entry.id === "sign-out" ? (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className="ui-mobile-nav-row ui-mobile-nav-row-apart w-full"
+                    onClick={() => signOut({ callbackUrl: ROUTES.SIGN_IN })}
+                  >
+                    <LogOut className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                  </button>
+                ) : (
+                  <Link
+                    key={entry.id}
+                    href={entry.href ?? "#"}
+                    onClick={onClose}
+                    className={cn(
+                      "ui-mobile-nav-row",
+                      entry.href &&
+                        isCurrentPath(pathname, entry.href) &&
+                        "ui-mobile-nav-row-active",
+                    )}
+                    aria-current={
+                      entry.href && isCurrentPath(pathname, entry.href) ? "page" : undefined
+                    }
+                  >
+                    {entry.id === "settings" ? (
+                      <Settings
+                        className="h-5 w-5 shrink-0 text-text-secondary"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <LifeBuoy
+                        className="h-5 w-5 shrink-0 text-text-secondary"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                  </Link>
+                ),
+              )}
+            </div>
+          </div>
         </div>
-
-        {/* No footer. This sheet used to end with Appearance + Settings +
-            Sign out — a second account menu, duplicating the sidebar footer's,
-            with neither of them called one and no account menu in the header
-            at all. All three now live in AccountMenu, which is in the top bar
-            on every viewport including this one. */}
       </div>
     </>
   );

@@ -94,7 +94,7 @@ function NewFromScratchForm() {
     // Control (once a runner has cloned it), its box is already filled with the
     // setup task. One less copy-paste; zero new plumbing.
     setDraft(projectName, firstTask);
-    router.push("/control");
+    router.push("/inbox");
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -156,7 +156,7 @@ function NewFromScratchForm() {
     const infra = result.infra ?? [];
     const firstTask = result.firstTask ?? "";
     return (
-      <PageLayout title="Project ready" back={{ href: "/control", label: "Back to Home" }}>
+      <PageLayout title="Project ready" back={{ href: "/inbox", label: "Back to Inbox" }}>
         <div className="max-w-2xl space-y-6">
           <div className="ui-card-shell space-y-5 p-5 sm:p-6">
             {/* What Loki already did, automatically */}
@@ -345,7 +345,7 @@ function NewFromScratchForm() {
     <PageLayout
       title="Start a new project"
       subtitle="Name it and say what you want to build. Loki makes a private place for the code and sets it up."
-      back={{ href: "/control", label: "Back to Home" }}
+      back={{ href: "/inbox", label: "Back to Inbox" }}
     >
       <div className="max-w-2xl space-y-6">
         {/* The card carried an h2 reading "Start a new project" directly under
@@ -469,7 +469,7 @@ function NewFromScratchForm() {
             )}
             {needsGithub && <LinkGithubButton callbackUrl="/control/new-from-scratch" />}
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
-              <Link href="/control" className="ui-btn-ghost">
+              <Link href="/inbox" className="ui-btn-ghost">
                 Cancel
               </Link>
               <button

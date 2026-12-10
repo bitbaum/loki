@@ -176,7 +176,7 @@ export default function OnboardingPage() {
         router.push(firstWordsHref(words));
         return;
       }
-      router.push(site ? `/projects/${site.entityProjectId}` : "/control");
+      router.push(site ? `/projects/${site.entityProjectId}` : "/inbox");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {

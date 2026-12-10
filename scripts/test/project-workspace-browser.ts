@@ -171,10 +171,11 @@ async function main() {
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,
       );
-      // On a phone the section is ONE button naming where you are, which
-      // opens the rest as a sheet (design reset rule 7) — not a <select>.
+      // On a phone the sections are the same tabs as on a computer, in one
+      // row that scrolls sideways, the current one marked (redesign PRD 4.1).
       const LABELS: Record<string, string> = {
         now: "Overview",
+        prd: "PRD",
         context: "Story",
         feedback: "Feedback",
         plan: "Plan",
@@ -183,31 +184,33 @@ async function main() {
         settings: "Settings",
       };
       const sections = {
-        button: () => page.getByRole("button", { name: /^Project section: / }),
-        open: async () => {
-          await sections.button().click();
-          await page.getByRole("listbox").waitFor();
-        },
         pick: async (id: string) => {
-          await sections.open();
-          await page.getByRole("option", { name: new RegExp(`^${LABELS[id]}`) }).click();
-          await page.getByRole("listbox").waitFor({ state: "hidden" });
+          await page.getByRole("tab", { name: new RegExp(`^${LABELS[id]}`) }).click();
         },
         current: async () =>
-          ((await sections.button().getAttribute("aria-label")) ?? "").replace(
-            /^Project section: /,
-            "",
-          ),
+          ((await page.getByRole("tab", { selected: true }).innerText()) ?? "")
+            .replace(/\s*\d+$/, "")
+            .trim(),
       };
       if (width === 320) {
-        await sections.open();
-        assert.equal(
-          await page.getByRole("option").count(),
-          7,
-          "all sections available without horizontal clipping",
+        assert.deepEqual(
+          (await page.getByRole("tab").allInnerTexts()).map((t) => t.replace(/\s*\d+$/, "").trim()),
+          Object.values(LABELS),
+          "every section is a tab on the phone, in the desktop order",
         );
-        await page.keyboard.press("Escape");
-        await page.getByRole("listbox").waitFor({ state: "hidden" });
+        // The row scrolls; the page does not.
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+          false,
+        );
+        // A tab past the edge comes into view when it is chosen.
+        await sections.pick("settings");
+        const settingsTab = await page.getByRole("tab", { name: "Settings" }).boundingBox();
+        assert.ok(
+          settingsTab && settingsTab.x >= 0 && settingsTab.x + settingsTab.width <= 320 + 1,
+          "the chosen tab is in view",
+        );
+        assert.ok(settingsTab && settingsTab.height >= 44, "a tab is a finger's size");
         await sections.pick("context");
         await page.getByRole("button", { name: "Rename the project" }).click();
         await page

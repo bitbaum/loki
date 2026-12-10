@@ -161,7 +161,7 @@ function versionAlertCopy(
         `It updates itself as soon as no agent is working, and new work waits a moment ` +
         `for that. Nothing to do unless this is still here in an hour.` +
         record,
-      actionUrl: "/control",
+      actionUrl: "/inbox",
     };
   }
   return {

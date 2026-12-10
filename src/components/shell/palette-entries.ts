@@ -86,7 +86,7 @@ export function buildPaletteEntries(input: {
       label: p.label,
       sub: `Prompt · ${p.category}`,
       icon: p.icon,
-      href: `/control?prompt=${encodeURIComponent(p.key)}`,
+      href: `/inbox?prompt=${encodeURIComponent(p.key)}`,
     }));
   const templates = PROMPT_TEMPLATES.map<PaletteEntry>((t: PromptTemplate) => ({
     kind: "prompt-template",
@@ -113,7 +113,7 @@ export function buildPaletteEntries(input: {
       label: projectTitle(p),
       sub: host ? `Project · ${host}` : "Project",
       icon: null,
-      href: `/control?focus=${encodeURIComponent(p.name)}`,
+      href: `/inbox?focus=${encodeURIComponent(p.name)}`,
     };
   });
   return [...nav, ...projectEntries, ...agent, ...templates];

@@ -84,7 +84,7 @@ export function awayLines(s: AwaySummary): AwayLine[] {
   if (s.runs.running > 0) {
     lines.push({
       text: `${s.runs.running} still ${s.runs.running === 1 ? "runs" : "run"}`,
-      href: "/control",
+      href: "/inbox",
     });
   }
   if (s.reports.arrived > 0) {
@@ -94,6 +94,6 @@ export function awayLines(s: AwaySummary): AwayLine[] {
     });
   }
   if (lines.length === 0)
-    lines.push({ text: "Nothing moved. Nothing needs you.", href: "/control" });
+    lines.push({ text: "Nothing moved. Nothing needs you.", href: "/inbox" });
   return lines;
 }

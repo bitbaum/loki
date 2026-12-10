@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
     const payload = {
       title: title ?? defaultTitle(kind, projectName),
       body: body ?? defaultBody(kind, next),
-      url: `/control?focus=${encodeURIComponent(tab)}`,
+      url: `/inbox?focus=${encodeURIComponent(tab)}`,
       tag: `${PUSH_TAG_PREFIX}${tab}`,
     };
 

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { WIRED_REDIRECTS } from "./src/config/redirects";
 
 // Build-time version stamp — baked into the client bundle as NEXT_PUBLIC_* so
 // the UI can show "which build is this" under the logo (and a changelog link).
@@ -67,11 +68,14 @@ const nextConfig: NextConfig = {
     // Assembled so the repo carries no literal of the retired product name.
     const OLD = ["fleet", "crown"].join("");
     return [
-      { source: "/agents", destination: "/control", permanent: true },
-      { source: "/atlas", destination: "/projects", permanent: true },
-      // Home is /control. People type /home (and copy said "Home shows why"):
-      // a 404 there was a dead end.
-      { source: "/home", destination: "/control", permanent: false },
+      // Old addresses of app pages, from the one table (redesign PRD
+      // section 4). Only rows whose new place already does what the old page
+      // did are wired; the rest keep their page until that is true.
+      ...WIRED_REDIRECTS.map((row) => ({
+        source: row.from,
+        destination: row.to,
+        permanent: row.permanent,
+      })),
       // The product was renamed on 2026-09-14; three article slugs carried the
       // old name and had been shared. Keep the links alive.
       {
