@@ -3,6 +3,7 @@
  * grouped by phase (redesign PRD 9A). Pure; `load.ts` gathers the inputs.
  */
 import type { ParsedPrd, PrdItem } from "./parse";
+import type { PrdSessionReport } from "./sessions";
 import {
   countStatuses,
   nextItem,
@@ -42,6 +43,8 @@ export type PrdPageData = {
   batchBranch: string;
   /** When the evidence was read, ISO. */
   readAt: string;
+  /** What the project's sessions say about the build, newest first. Claims. */
+  reports: PrdSessionReport[];
 };
 
 export function phaseLabel(key: string, title: string | undefined): string {
@@ -58,6 +61,7 @@ export function buildPrdPage(input: {
   evidence: PrdEvidence;
   /** Evidence that could not be read, in words; added to the problems. */
   unread?: string[];
+  reports?: PrdSessionReport[];
   now: Date;
 }): PrdPageData {
   const { prd, evidence } = input;
@@ -106,5 +110,6 @@ export function buildPrdPage(input: {
     problems: [...prd.problems, ...(input.unread ?? [])],
     batchBranch: evidence.batchBranch,
     readAt: input.now.toISOString(),
+    reports: input.reports ?? [],
   };
 }

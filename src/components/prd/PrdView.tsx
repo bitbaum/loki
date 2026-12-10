@@ -5,7 +5,9 @@ import { Check, ChevronRight } from "lucide-react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
 import { MarkdownText } from "@/components/ui/markdown-text";
 import { PRD_COPY, PRD_FILTER_LABEL, PRD_STATUS_LABEL } from "@/config/prd-copy";
+import { agoLabel } from "@/lib/agent/fact-utils";
 import type { PrdPageData, PrdPageItem } from "@/lib/prd/page-data";
+import type { PrdSessionReport } from "@/lib/prd/sessions";
 import { matchesFilter, PRD_STATUSES, type PrdChip, type PrdFilter } from "@/lib/prd/status";
 import { cn } from "@/lib/utils";
 import { PrdRotorelief } from "./PrdRotorelief";
@@ -28,6 +30,57 @@ function Chip({ chip }: { chip: PrdChip }) {
     </a>
   ) : (
     <span className={className}>{chip.label}</span>
+  );
+}
+
+function SessionReport({ report }: { report: PrdSessionReport }) {
+  const copy = PRD_COPY.report;
+  const ago = agoLabel(report.updatedAt);
+  const [whole, setWhole] = useState(false);
+  const facts: Array<[string, string | null]> = [
+    [copy.did, report.done],
+    [copy.next, report.next],
+    [copy.tests, report.tests],
+    [copy.commit, report.commit],
+  ];
+  return (
+    <div className="ui-prd-report">
+      <p className="ui-prd-report-head">
+        <span className={`ui-prd-report-state ui-prd-report-state-${report.state}`}>
+          {copy.state[report.state]}
+        </span>
+        <span className="ui-prd-report-meta">
+          {[
+            report.tab,
+            report.aiTool,
+            ago ? copy.wrote(ago) : copy.neverWrote,
+            report.state === "held" ? report.heldReason : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      </p>
+      <dl className={cn("ui-prd-report-facts", !whole && "ui-prd-report-short")}>
+        {facts.map(([label, value]) =>
+          value ? (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ) : null,
+        )}
+      </dl>
+      {facts.some(([, value]) => (value?.length ?? 0) > 140) && (
+        <button
+          type="button"
+          className="ui-prd-report-toggle"
+          aria-expanded={whole}
+          onClick={() => setWhole((v) => !v)}
+        >
+          {whole ? copy.showLess : copy.showAll}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -181,6 +234,22 @@ export function PrdView({ data }: { data: PrdPageData }) {
             </button>
           )}
           {!working && !next && <p className="ui-prd-card ui-prd-note">{PRD_COPY.nothingNext}</p>}
+
+          {data.reports.length > 0 && (
+            <section className="ui-prd-card ui-prd-reports" aria-label={PRD_COPY.report.title}>
+              <h3 className="ui-prd-kicker">{PRD_COPY.report.title}</h3>
+              <p className="ui-prd-note">{PRD_COPY.report.notChecked}</p>
+              <SessionReport report={data.reports[0]} />
+              {data.reports.length > 1 && (
+                <details className="ui-prd-report-more">
+                  <summary>{PRD_COPY.report.more(data.reports.length - 1)}</summary>
+                  {data.reports.slice(1).map((report) => (
+                    <SessionReport key={report.tab} report={report} />
+                  ))}
+                </details>
+              )}
+            </section>
+          )}
 
           <section className="ui-prd-card ui-prd-list" aria-label={PRD_COPY.checklist}>
             <div className="ui-prd-list-head">

@@ -25,7 +25,8 @@ import {
   readWalks,
 } from "./mirror";
 import { buildPrdPage, type PrdPageData } from "./page-data";
-import { parsePrd } from "./parse";
+import { parsePrd, type ParsedPrd } from "./parse";
+import { readSessions, type SessionStateRow } from "./sessions";
 import { itemIdsOf, type PrdEvidence, type PrdSession, type PrdTestResult } from "./status";
 
 export const PRD_PRIVATE_ROOT_ENV = "LOKI_PRD_PRIVATE_ROOT";
@@ -66,7 +67,11 @@ export function readPrivatePrds(root: string | undefined, repoName: string): Prd
 }
 
 const CACHE_TTL_MS = 60_000;
-const cache = new Map<string, { at: number; result: PrdLoadResult }>();
+/** The mirror's part of a page: the file and the merged-work evidence. */
+type Mirrored =
+  | { state: "ready"; chosen: PrdText; prd: ParsedPrd; evidence: PrdEvidence; unread: string[] }
+  | { state: "no-prd"; batchBranch: string | null };
+const cache = new Map<string, { at: number; result: Mirrored }>();
 
 export function clearPrdCache(): void {
   cache.clear();
@@ -78,6 +83,8 @@ export async function loadPrdPage(input: {
   slug?: string;
   /** Sessions started for an item, from the run records. */
   sessions?: PrdSession[];
+  /** The project's session rows; their handoffs are read against this PRD. */
+  sessionRows?: SessionStateRow[];
   /** Is this commit in the production build? Null when not known. */
   isLive?: (commit: string) => boolean | null;
   fetcher?: typeof fetch;
@@ -90,32 +97,60 @@ export async function loadPrdPage(input: {
   const now = input.now ?? new Date();
   const cacheKey = `${repoPath}#${input.slug ?? ""}`;
   // Sessions change by the second and are passed in; only the mirror's part
-  // is cached, so a cached page is rebuilt with the caller's sessions.
-  const hit = input.sessions || input.isLive ? undefined : cache.get(cacheKey);
-  if (hit && now.getTime() - hit.at < CACHE_TTL_MS) return hit.result;
+  // is cached, and every answer is built with the caller's sessions.
+  const hit = cache.get(cacheKey);
+  let mirrored: Mirrored | null = hit && now.getTime() - hit.at < CACHE_TTL_MS ? hit.result : null;
+  if (!mirrored) {
+    mirrored = await readMirrored(repoPath, input.slug, fetcher, input.privateRoot);
+    if (!mirrored) return { state: "unreadable" };
+    cache.set(cacheKey, { at: now.getTime(), result: mirrored });
+  }
+  if (mirrored.state === "no-prd") return mirrored;
 
+  const { prd, chosen, unread } = mirrored;
+  const known = prd.items.flatMap((i) => [i.id, ...i.alsoKnownAs]);
+  const read = readSessions(input.sessionRows ?? [], known);
+  const evidence: PrdEvidence = {
+    ...mirrored.evidence,
+    sessions: [...(input.sessions ?? []), ...read.sessions],
+    isLive: input.isLive ?? (() => null),
+  };
+  return {
+    state: "ready",
+    data: buildPrdPage({
+      slug: chosen.slug,
+      file: chosen.file,
+      prd,
+      evidence,
+      unread,
+      reports: read.reports,
+      now,
+    }),
+  };
+}
+
+/** Null when the mirror did not answer. */
+async function readMirrored(
+  repoPath: string,
+  slug: string | undefined,
+  fetcher: typeof fetch,
+  privateRoot: string | undefined,
+): Promise<Mirrored | null> {
   const batchBranch = await readBatchBranch(repoPath, fetcher);
   const repoName = repoPath.split("/")[1];
-  const privatePrds = readPrivatePrds(
-    input.privateRoot ?? process.env[PRD_PRIVATE_ROOT_ENV],
-    repoName,
-  );
+  const privatePrds = readPrivatePrds(privateRoot ?? process.env[PRD_PRIVATE_ROOT_ENV], repoName);
 
   let chosen: PrdText | null =
-    (input.slug ? privatePrds.find((p) => p.slug === input.slug) : privatePrds[0]) ?? null;
+    (slug ? privatePrds.find((p) => p.slug === slug) : privatePrds[0]) ?? null;
   if (!chosen) {
-    if (!batchBranch) return { state: "unreadable" };
+    if (!batchBranch) return null;
     const listed = (await listPrds(repoPath, batchBranch, fetcher)).sort((a, b) =>
       a.slug.localeCompare(b.slug),
     );
-    const ref = input.slug ? listed.find((p) => p.slug === input.slug) : listed[0];
-    if (!ref) {
-      const result: PrdLoadResult = { state: "no-prd", batchBranch };
-      cache.set(cacheKey, { at: now.getTime(), result });
-      return result;
-    }
+    const ref = slug ? listed.find((p) => p.slug === slug) : listed[0];
+    if (!ref) return { state: "no-prd", batchBranch };
     const text = await readPrdFile(repoPath, batchBranch, ref.path, fetcher);
-    if (text === null) return { state: "unreadable" };
+    if (text === null) return null;
     chosen = { slug: ref.slug, file: ref.path, text };
   }
 
@@ -123,10 +158,10 @@ export async function loadPrdPage(input: {
   const unread: string[] = [];
   const evidence: PrdEvidence = {
     pullRequests: [],
-    sessions: input.sessions ?? [],
+    sessions: [],
     walks: {},
     tests: {},
-    isLive: input.isLive ?? (() => null),
+    isLive: () => null,
     batchBranch: batchBranch ?? "next",
   };
 
@@ -168,10 +203,5 @@ export async function loadPrdPage(input: {
     evidence.tests = tests;
   }
 
-  const result: PrdLoadResult = {
-    state: "ready",
-    data: buildPrdPage({ slug: chosen.slug, file: chosen.file, prd, evidence, unread, now }),
-  };
-  if (!input.sessions && !input.isLive) cache.set(cacheKey, { at: now.getTime(), result });
-  return result;
+  return { state: "ready", chosen, prd, evidence, unread };
 }

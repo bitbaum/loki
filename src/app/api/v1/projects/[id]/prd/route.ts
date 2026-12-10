@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getProjectDossier } from "@/db/queries/project-dossier";
+import { listProjectSessionStates } from "@/db/queries/project-states";
 import { jsonError, jsonOk, readIdParam } from "@/lib/api/route-helpers";
 import { loadPrdPage } from "@/lib/prd/load";
+import { projectStateKeys } from "@/lib/project-build-status";
 import { getSessionUserId } from "@/lib/session";
 
 /**
@@ -25,6 +27,18 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!dossier) return jsonError("Not found", 404, { code: "not-found" });
 
   const gitUrl = dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl;
-  const prd = await loadPrdPage({ gitUrl });
+  // The sessions' own reports, read as the project's owner files them.
+  const project = dossier.detail.project;
+  const sessionRows = await listProjectSessionStates(
+    dossier.userProject?.userId ?? userId,
+    project.id,
+    projectStateKeys({
+      name: project.name,
+      userProjectName: dossier.userProject?.name,
+      dirPath: dossier.userProject?.dirPath,
+      gitUrl,
+    }),
+  ).catch(() => []);
+  const prd = await loadPrdPage({ gitUrl, sessionRows });
   return jsonOk({ prd });
 }
