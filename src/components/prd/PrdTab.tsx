@@ -1,0 +1,59 @@
+"use client";
+
+import { FileText } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PRD_COPY } from "@/config/prd-copy";
+import { useFetch } from "@/hooks/use-fetch";
+import type { PrdLoadResult } from "@/lib/prd/load";
+import { PrdView } from "./PrdView";
+
+type PrdResponse = { ok: true; prd: PrdLoadResult };
+
+/** The PRD tab of a project: reads the page's data and shows one of its states. */
+export function PrdTab({ projectId }: { projectId: string }) {
+  const { data, loading, error, refetch } = useFetch<PrdResponse>(
+    `/api/v1/projects/${projectId}/prd`,
+    { timeoutMs: 35_000 },
+  );
+  const copy = PRD_COPY.states;
+
+  if (loading && !data) {
+    return (
+      <div className="ui-prd-loading" role="status">
+        <span className="ui-prd-loading-ring" aria-hidden="true" />
+        {copy.loading}
+      </div>
+    );
+  }
+  const prd = data?.prd;
+  if (error || !prd || prd.state === "unreadable") {
+    return (
+      <EmptyState
+        icon={FileText}
+        title={copy.unreadable.title}
+        action={
+          <button type="button" className="ui-btn-secondary" onClick={refetch}>
+            {copy.unreadable.retry}
+          </button>
+        }
+      >
+        {copy.unreadable.body}
+      </EmptyState>
+    );
+  }
+  if (prd.state === "no-repository") {
+    return (
+      <EmptyState icon={FileText} title={copy.noRepository.title}>
+        {copy.noRepository.body}
+      </EmptyState>
+    );
+  }
+  if (prd.state === "no-prd") {
+    return (
+      <EmptyState icon={FileText} title={copy.noPrd.title}>
+        {copy.noPrd.body(prd.batchBranch)}
+      </EmptyState>
+    );
+  }
+  return <PrdView data={prd.data} />;
+}
