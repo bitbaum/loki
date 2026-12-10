@@ -165,6 +165,48 @@ ok(
   "a real definition of done is quoted verbatim",
 );
 
+// ── A PRD build is never told to merge ──────────────────────────────────────
+// A run that builds a handed-over PRD opens draft pull requests into `next`;
+// the release is one squash, made when every release check passes. The
+// auto-merge sentence must not reach it, and must keep reaching every other
+// dispatch.
+{
+  const ordinary = dispatchClosing(null);
+  const prd = dispatchClosing(null, { shipping: "prd-build" });
+  ok(/gh pr merge --auto --squash/.test(ordinary), "an ordinary dispatch still enables auto-merge");
+  ok(!/gh pr merge/.test(prd), "a PRD build is not given the merge command");
+  ok(!/enable auto-merge/i.test(prd), "a PRD build is not told to enable auto-merge");
+  ok(/draft pull request into `next`/.test(prd), "a PRD build opens a draft into next");
+  ok(/Do not merge it/.test(prd), "a PRD build is told not to merge");
+  ok(/does not exist/.test(prd), "a PRD build is still told that unpushed work does not exist");
+  for (const kind of PROJECT_DISPATCH_KINDS) {
+    const composed = composeDispatchPrompt(
+      kind,
+      kind === "fix_signal" ? "tech_debt" : undefined,
+      dossier({
+        attrs: { tech_debt: "The importer drops rows.", next_step: "Ship the importer." },
+        goals: [{ title: "x" }],
+        devLog: [{ next: "Ship the importer." }],
+        runs: [
+          {
+            intent: "x",
+            outcome: "timeout",
+            startedAt: T0,
+            finishedAt: new Date(T0.getTime() + 60_000),
+          },
+        ],
+      }),
+      { shipping: "prd-build" },
+    );
+    if (composed.prompt) {
+      ok(
+        !/gh pr merge/.test(composed.prompt),
+        `${kind}: the PRD-build prompt has no merge command`,
+      );
+    }
+  }
+}
+
 // ── Kickoff targets one milestone, in creation order ─────────────────────────
 
 const ordered =
