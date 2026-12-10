@@ -11,6 +11,7 @@ import { takePagePicture } from "@/lib/feedback/page-picture";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { readCached, writeCached } from "@/lib/media/private-cache";
 import { pictureName } from "@/lib/previews/picture-store";
+import { notifyCodeRequest } from "@/lib/previews/notify-code-request";
 
 /**
  * A prospect preview: a site Loki built for someone who is not a customer yet,
@@ -44,6 +45,8 @@ async function lookupProject(dir: string): Promise<Project> {
     widgetToken: token?.token ?? null,
     code: await getProjectPreviewCode(project),
     ownerCode: await getOwnerPreviewCode(project),
+    projectId: project.entityProjectId,
+    ownerId: project.userId,
   };
 }
 
@@ -81,6 +84,7 @@ const deps: PreviewDeps = {
     await writeFile(file, bytes);
   },
   takePicture: (url, opts) => takePagePicture(url, null, opts),
+  askForCode: notifyCodeRequest,
   allowAttempt: (clientKey) =>
     checkRateLimit(
       `preview-code:${clientKey}`,
