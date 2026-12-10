@@ -118,6 +118,13 @@ export const ALERT_TYPES = {
     freshForDays: 1,
     producer: "src/app/api/crons/check-runner-stall/route.ts",
   },
+  prd_build_paused: {
+    label: "A handed-over PRD is paused: nothing allowed can continue it",
+    audience: "operator",
+    action: "Open the Inbox",
+    freshForDays: 1,
+    producer: "src/lib/prd-build/watch-run.ts",
+  },
   pending_approvals: {
     label: "Actions are waiting for the operator",
     audience: "operator",

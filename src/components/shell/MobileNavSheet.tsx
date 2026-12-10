@@ -1,7 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink, LifeBuoy, Lock, LogOut, Settings, X } from "lucide-react";
+import {
+  Activity,
+  BarChart3,
+  ExternalLink,
+  LifeBuoy,
+  Lock,
+  LogOut,
+  Moon,
+  Server,
+  Settings,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import {
   MOBILE_NAV_ITEMS,
@@ -20,6 +32,8 @@ import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import { useOverlayLock } from "@/hooks/use-overlay-lock";
 import { FeedbackNavCount } from "@/components/feedback/FeedbackNavCount";
 import { useDialogFocus } from "@/hooks/use-dialog-focus";
+import { useStatus } from "@/hooks/use-status";
+import { machineMenuLine, machinesNeedingCare } from "@/lib/status/model";
 
 const TAB_IDS = new Set(MOBILE_NAV_ITEMS.map((item) => item.id));
 
@@ -32,17 +46,6 @@ function elsewhere(item: NavItem): string | null {
   if (!/^https?:\/\//.test(item.href)) return null;
   if (item.href.startsWith(ORANGECAT_PUBLIC_ORIGIN)) return "on OrangeCat";
   return `on ${new URL(item.href).hostname}`;
-}
-
-/**
- * What the lock row opens, said by name: "Unlock Memory, People, Crew and 5
- * more". It read "Unlock" alone, under "Private", with no hint of what was
- * behind it (audit, 2026-11-12).
- */
-function unlockLabel(items: NavItem[]): string {
-  const names = items.map((i) => i.label);
-  if (names.length <= 3) return `Unlock ${names.join(", ")}`;
-  return `Unlock ${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
 }
 
 function MobileNavRow({
@@ -82,6 +85,16 @@ function MobileNavRow({
   );
 }
 
+const MENU_ICON: Record<string, LucideIcon> = {
+  machines: Server,
+  activity: Activity,
+  business: BarChart3,
+  private: Lock,
+  settings: Settings,
+  look: Moon,
+  help: LifeBuoy,
+};
+
 export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClose: () => void }) {
   const { configured, unlocked } = usePrivateZone();
   const privateLocked = configured && !unlocked;
@@ -94,13 +107,21 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
   // was a row under the backdrop.
   const sheetRef = useDialogFocus();
   const { data: session } = useSession();
-  // The account's rows: the sheet's own order minus the places drawn above
-  // (Machines, Activity come from the sidebar's first group; the Private area
-  // is the lock row of its own group).
-  const accountRows = moreSheet("member", { builtOnly: true }).filter(
-    (entry) => !["machines", "activity"].includes(entry.id),
-  );
+  const { status } = useStatus();
+  const viewer = status?.viewer ?? "member";
+  // One menu, one order (config/navigation moreSheet, redesign PRD 4.2):
+  // Machines, Activity, Business (owner, once it exists), Private area,
+  // Settings, Look, Help and report a problem, then Sign out last and apart.
+  // A member who set a PIN before the rule keeps the row that opens it.
+  const rows = moreSheet(viewer === "owner" || configured ? "owner" : "member", {
+    builtOnly: true,
+  }).filter((entry) => entry.id !== "sign-out" && (entry.id !== "business" || viewer === "owner"));
   const accountLabel = session?.user?.name ?? session?.user?.email ?? "Account";
+  const needCare = machinesNeedingCare(status);
+  const privateSection = SIDEBAR_SECTIONS.find((section) => section.private);
+  // Pages that still have their own address until the place that takes them
+  // over is built (Inbox, Projects, Activity): reachable, below the menu.
+  const otherSections = SIDEBAR_SECTIONS.filter((section) => !section.bare && !section.private);
 
   return (
     <>
@@ -121,8 +142,15 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
         aria-label="More"
         data-fc-place="hidden"
       >
+        {/* Who is signed in, first: a person knows whose menu they opened
+            before they act (PRD 4.2, reason 1). */}
         <div className="ui-mobile-nav-sheet-header">
-          <span className="ui-mobile-nav-sheet-title">More</span>
+          <span className="min-w-0">
+            <span className="ui-mobile-nav-sheet-title block truncate">{accountLabel}</span>
+            <span className="block text-xs text-text-tertiary">
+              {viewer === "owner" ? "Owner" : "Member"} · signed in on this phone
+            </span>
+          </span>
           <button
             type="button"
             onClick={onClose}
@@ -134,32 +162,99 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
         </div>
 
         <div className="ui-mobile-nav-sheet-scroll">
-          {/* No "Feedback on this page" row: the feedback launcher is in the
-              top bar on every page with this sheet (FeedbackLauncher), and
-              the same way to the same panel, first in a menu of places, read
-              as one more unexplained thing (owner, 2026-10-19). */}
-          {SIDEBAR_SECTIONS.map((section) => {
+          <div className="space-y-1 px-3 pb-2">
+            {rows.map((entry) => {
+              const Icon = MENU_ICON[entry.id] ?? Settings;
+              const icon = (
+                <Icon className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
+              );
+              if (entry.id === "look") {
+                return (
+                  <div key={entry.id} className="ui-mobile-nav-row">
+                    {icon}
+                    <span className="min-w-0 flex-1">{entry.label}</span>
+                    <ThemeToggle variant="cycle" showLabel />
+                  </div>
+                );
+              }
+              const href = entry.href ?? "#";
+              const current = isCurrentPath(pathname, href);
+              const row = (
+                <Link
+                  href={href}
+                  onClick={onClose}
+                  className={cn("ui-mobile-nav-row", current && "ui-mobile-nav-row-active")}
+                  aria-current={current ? "page" : undefined}
+                >
+                  {icon}
+                  <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                  {entry.id === "machines" && needCare > 0 && (
+                    <span className="ui-mobile-nav-note">
+                      {needCare === 1 ? "1 needs care" : `${needCare} need care`}
+                    </span>
+                  )}
+                  {entry.id === "private" && (
+                    <span className="ui-mobile-nav-note">
+                      {privateLocked ? "locked · PIN" : configured ? "open" : "set a PIN"}
+                    </span>
+                  )}
+                  {entry.id === "business" && (
+                    <span className="ui-mobile-nav-note">owner only</span>
+                  )}
+                </Link>
+              );
+              if (entry.id === "machines") {
+                return (
+                  <div key={entry.id}>
+                    {row}
+                    {/* The same lines as the sidebar's foot on a computer:
+                        each machine by its own name, from the one status model. */}
+                    {(status?.machines.length ?? 0) > 0 && (
+                      <ul className="ui-mobile-nav-machines">
+                        {status!.machines.map((m) => (
+                          <li key={m.channel}>
+                            <span
+                              className={cn("ui-dot", m.on ? "ui-dot-positive" : "ui-dot-neutral")}
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 truncate">
+                              {m.name ?? "A computer with no name"} · {machineMenuLine(m)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              }
+              if (entry.id === "private" && privateSection && configured && unlocked) {
+                // Open: the places behind the PIN, under the row that names them.
+                return (
+                  <div key={entry.id}>
+                    {row}
+                    <div className="space-y-1 pl-8">
+                      {sheetItems(privateSection).map((item) => (
+                        <MobileNavRow
+                          key={item.id}
+                          item={item}
+                          pathname={pathname}
+                          onNavigate={onClose}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              }
+              return <div key={entry.id}>{row}</div>;
+            })}
+          </div>
+
+          {otherSections.map((section) => {
             const items = sheetItems(section);
             if (items.length === 0) return null;
-
-            if (section.private && privateLocked) {
-              return (
-                <div key={section.id} className="px-3 pb-2">
-                  <p className="ui-mobile-nav-sheet-label">{section.label}</p>
-                  <Link href="/unlock" onClick={onClose} className="ui-mobile-nav-row">
-                    <Lock className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">{unlockLabel(items)}</span>
-                  </Link>
-                </div>
-              );
-            }
-
             return (
               <div key={section.id} className="px-3 pb-2">
-                {/* The first group is the sidebar's own places the bottom bar
-                    cannot fit (Machines, Activity): they lead the sheet and
-                    need no heading (redesign PRD 4.2). */}
-                {!section.bare && <p className="ui-mobile-nav-sheet-label">{section.label}</p>}
+                <p className="ui-mobile-nav-sheet-label">{section.label}</p>
                 <div className="space-y-1">
                   {items.map((item) => (
                     <MobileNavRow
@@ -173,62 +268,16 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
               </div>
             );
           })}
-          {/* The account's own rows, in the one order both menus share
-              (config/navigation moreSheet, redesign PRD 4.2): Settings, Look,
-              Help and report a problem, then Sign out last and apart. This
-              sheet once had no footer because the avatar menu holds the same
-              rows; on a phone a person looks for them here, and two taps from
-              the bottom bar is the rule (4.1). */}
+
           <div className="px-3 pb-2">
-            <p className="ui-mobile-nav-sheet-label">{accountLabel}</p>
-            <div className="space-y-1">
-              {accountRows.map((entry) =>
-                entry.id === "look" ? (
-                  <div key={entry.id} className="ui-mobile-nav-row">
-                    <span className="min-w-0 flex-1">{entry.label}</span>
-                    <ThemeToggle variant="cycle" showLabel />
-                  </div>
-                ) : entry.id === "sign-out" ? (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className="ui-mobile-nav-row ui-mobile-nav-row-apart w-full"
-                    onClick={() => signOut({ callbackUrl: ROUTES.SIGN_IN })}
-                  >
-                    <LogOut className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                  </button>
-                ) : (
-                  <Link
-                    key={entry.id}
-                    href={entry.href ?? "#"}
-                    onClick={onClose}
-                    className={cn(
-                      "ui-mobile-nav-row",
-                      entry.href &&
-                        isCurrentPath(pathname, entry.href) &&
-                        "ui-mobile-nav-row-active",
-                    )}
-                    aria-current={
-                      entry.href && isCurrentPath(pathname, entry.href) ? "page" : undefined
-                    }
-                  >
-                    {entry.id === "settings" ? (
-                      <Settings
-                        className="h-5 w-5 shrink-0 text-text-secondary"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <LifeBuoy
-                        className="h-5 w-5 shrink-0 text-text-secondary"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                  </Link>
-                ),
-              )}
-            </div>
+            <button
+              type="button"
+              className="ui-mobile-nav-row ui-mobile-nav-row-apart w-full"
+              onClick={() => signOut({ callbackUrl: ROUTES.SIGN_IN })}
+            >
+              <LogOut className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">Sign out</span>
+            </button>
           </div>
         </div>
       </div>

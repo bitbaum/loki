@@ -109,26 +109,39 @@ and the stop is shown with its reason and a Resume next to it. If a day of
 logs shows false stops, `LOKI_BOX_WATCHDOG=log` turns it down without a
 release.
 
-## Part 2: a handed-over PRD resumes by itself (rules only, as before)
+## Part 2: a handed-over PRD resumes by itself (built, wired, tried against a database)
 
-Built by the first session: the decision (`src/lib/prd-build/watchdog.ts`)
-and its tests (`scripts/test/prd-watchdog.ts`): what happened to a session
-(stopped, crashed, idle, stuck) and what to do (resume on the same AI tool and
-machine with 1, 5, 15 minute waits, three times in six hours; then the first
-usable choice auto mode offers; another machine when the runner is gone; one
-message and a timed retry when nothing can continue).
+Added by the session on g-latitudee7470, 10 Dec, late evening.
 
-| PRD test | Covered by |
+| Piece | Where |
 |---|---|
-| kill the agent: it resumes | decision test (`stopped` → `resume`) |
-| kill the runner: the work moves | decision test (`crashed` → `switch`, another machine) |
-| quiet for 10 minutes: it resumes | decision test (`idle` → `resume`) |
-| three failures: the switch follows 7.10, never onto one that is out | decision test |
-| all tools out: one message, then a timed retry | decision test |
+| The decision (first session): stopped, crashed, idle, stuck; resume with 1, 5, 15 minute waits, three tries in six hours; then pause and say so | `src/lib/prd-build/watchdog.ts`, test `prd-watchdog` |
+| A run is marked as building a PRD item: on the run itself, so no table is added | `payload.prdBuild` (`src/db/schema/orchestration-runs.ts`); `POST /api/control/tab-inject` takes `prd: { slug, item, step }` |
+| Such a run is told how it ships: a draft into `next`, never a merge | `prdBuildClosing()` |
+| What to do for one run, over time: plan, wait, resume, pause | `src/lib/prd-build/watch-run.ts` (`planPrdWatch`), test `prd-watch-run` |
+| Looking and acting, every five minutes | `runPrdWatchdog`, `GET /api/crons/prd-watchdog`, scheduled `*:02/5` |
+| The resume a person gets is the resume the watchdog uses | `src/lib/lane-resume.ts` (moved out of the route) |
+| A stalled run that was resumed closes as partial and says where it continues; nobody is notified | `closeRunResumed` |
+| The owner is told once when nothing can continue | alert type `prd_build_paused` |
+| Each step is a line on the run | run event `watchdog` (planned, resumed, paused) |
 
-**Not built: the part that acts.** Nothing calls it. After Part 1 a frozen
-session is stopped and shown, and a person presses Resume; Loki does not yet
-press it. Wiring it needs a run marked as a PRD build, a place to keep the
-resume count (a column or a row: a migration, additive), and a real session to
-kill. The reaper (`/api/crons/reap-stale-runs`) still closes a quiet run after
-30 minutes, for PRD builds too.
+| PRD test | State |
+|---|---|
+| kill the agent: it resumes | `prd-watchdog-db`, against a scratch database: an open PRD run with no session is planned, then resumed in its own folder with a prompt naming the item, the step and what failed; the stalled run closes with where it continues |
+| quiet for 10 minutes: it resumes | `prd-watch-run` (the rule); the same path as above |
+| three failures: pause, one message | `prd-watchdog-db`: paused, one alert, no second alert five minutes later; six hours on it plans a resume by itself |
+| kill the runner: the work moves | **not yet**: with the machine gone it pauses and says so. Moving needs auto mode's ranked choices (R12.3) connected |
+| three failures: the switch follows 7.10 | **not yet**, same reason. It never invents a choice and never picks one reported out, because it picks none |
+
+What is still not true:
+
+- **No machine has run it.** The database half is real; the runner half is
+  the queue command a runner would pick up. A session killed on Loki Cloud
+  and seen to come back is the proof still owed.
+- **Nothing starts a PRD build from a screen yet.** A run is marked through
+  the API. The button is R5.2.
+- It does not read commits or failed checks, so "stuck" (no commit for an
+  hour, the same check failing three times) is not judged. Idle, stopped and
+  crashed are.
+- The reaper still closes any quiet run at its hour. The watchdog looks every
+  five minutes, so a PRD run is resumed first.

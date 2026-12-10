@@ -194,7 +194,14 @@ export default async function PricingPage() {
           <h2 id="compare-plans" className="ui-public-h3">
             The plans, row by row
           </h2>
-          <div className="mt-5 overflow-x-auto">
+          {/* A region that scrolls sideways on a phone must be reachable with
+              the keyboard too (the baseline's accessibility scan, 10 Dec 2026). */}
+          <div
+            className="mt-5 overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-labelledby="compare-plans"
+          >
             <table className="w-full min-w-xl text-left text-sm">
               <thead>
                 <tr className="border-b border-border-subtle text-text-secondary">

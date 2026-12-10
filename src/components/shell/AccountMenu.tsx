@@ -1,15 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Lock, MessageSquareWarning } from "lucide-react";
+import { BarChart3, Eye, EyeOff, LifeBuoy, Lock, Settings } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { AccountMenu as SharedAccountMenu, type AccountGroup } from "@bitbaum/accountkit";
-import { ACCOUNT_NAV_ITEMS } from "@/config/navigation";
+import { ACCOUNT_NAV_ITEMS, avatarMenu } from "@/config/navigation";
+import { useStatus } from "@/hooks/use-status";
 import { ROUTES } from "@/config/auth";
 import { usePrivateZone } from "@/hooks/use-private-zone";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
-import { openFeedback } from "@/lib/open-feedback";
 import { useFeedbackButton } from "@/hooks/use-feedback-button";
 
 /**
@@ -35,56 +34,103 @@ import { useFeedbackButton } from "@/hooks/use-feedback-button";
  * second, worse settings page.
  */
 export function AccountMenu() {
-  const router = useRouter();
   const { data: session } = useSession();
   const { configured, unlocked, lock } = usePrivateZone();
   const user = session?.user;
   const feedbackButton = useFeedbackButton();
 
+  const { status } = useStatus();
+  const viewer = status?.viewer ?? "member";
+  // One menu, one order, shared with the phone's More sheet (config/navigation
+  // avatarMenu, redesign PRD 4.2): Business (owner, once it exists), Private
+  // area, Settings, Look, Help and report a problem, Sign out last. Machines
+  // and Activity are not repeated: they are in the sidebar.
+  const order = avatarMenu(viewer === "owner" || configured ? "owner" : "member", {
+    builtOnly: true,
+  }).filter((entry) => entry.id !== "business" || viewer === "owner");
+  const place = (id: string) => order.find((entry) => entry.id === id) ?? null;
+  const business = place("business");
+  const privateArea = place("private");
+  const settings = place("settings");
+  const help = place("help");
+
   const groups: AccountGroup[] = [
     {
-      id: "places",
-      items: ACCOUNT_NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        return {
-          id: item.id,
-          label: item.label,
-          href: item.href,
-          icon: <Icon className="h-4 w-4" aria-hidden="true" />,
-        };
-      }),
-    },
-    {
-      id: "privacy",
-      items:
-        configured && unlocked
+      id: "work",
+      items: [
+        ...(business?.href
+          ? [
+              {
+                id: business.id,
+                label: `${business.label} · owner only`,
+                href: business.href,
+                icon: <BarChart3 className="h-4 w-4" aria-hidden="true" />,
+              },
+            ]
+          : []),
+        ...(privateArea?.href
+          ? [
+              {
+                id: privateArea.id,
+                // The state is part of the row: what a tap will meet.
+                label: `${privateArea.label} · ${
+                  configured ? (unlocked ? "open" : "locked · PIN") : "set a PIN"
+                }`,
+                href: privateArea.href,
+                icon: <Lock className="h-4 w-4" aria-hidden="true" />,
+              },
+            ]
+          : []),
+        ...(configured && unlocked
           ? [
               {
                 id: "lock",
-                label: "Lock private zone",
+                label: "Lock the private area",
                 icon: <Lock className="h-4 w-4" aria-hidden="true" />,
                 onSelect: () => lock(),
               },
             ]
-          : [],
+          : []),
+      ],
+    },
+    {
+      id: "you",
+      items: [
+        ...(settings?.href
+          ? [
+              {
+                id: settings.id,
+                label: settings.label,
+                href: settings.href,
+                icon: <Settings className="h-4 w-4" aria-hidden="true" />,
+              },
+            ]
+          : []),
+        ...(help?.href
+          ? [
+              {
+                id: help.id,
+                label: help.label,
+                href: help.href,
+                icon: <LifeBuoy className="h-4 w-4" aria-hidden="true" />,
+              },
+            ]
+          : []),
+        // Loki Desktop: here until Machines has its "Add a machine" (R12).
+        ...ACCOUNT_NAV_ITEMS.filter((item) => item.id !== "settings").map((item) => {
+          const Icon = item.icon;
+          return {
+            id: item.id,
+            label: item.label,
+            href: item.href,
+            icon: <Icon className="h-4 w-4" aria-hidden="true" />,
+          };
+        }),
+      ],
     },
     {
       id: "help",
       items: [
-        // One door to the feedback panel: while the top bar shows its spiral
-        // (FeedbackLauncher), that is the door, and this row was the same
-        // panel a second time (audit, 2026-11-12). Without the spiral it is
-        // the only way to report a problem.
-        ...(feedbackButton.hidden === false
-          ? []
-          : [
-              {
-                id: "report",
-                label: "Report a problem",
-                icon: <MessageSquareWarning className="h-4 w-4" aria-hidden="true" />,
-                onSelect: () => openFeedback(() => router.push("/support")),
-              },
-            ]),
         // The one place to switch the floating feedback button off and on
         // again, named for what it does. Only offered while there is a widget
         // to switch; the widget's own menu flips the same stored choice.
@@ -122,7 +168,7 @@ export function AccountMenu() {
       groups={groups}
       extra={
         <div className="flex flex-col gap-2 py-1">
-          <span>Appearance</span>
+          <span>Look</span>
           <ThemeToggle variant="segmented" />
         </div>
       }

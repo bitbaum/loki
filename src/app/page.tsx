@@ -144,15 +144,20 @@ export default async function LandingPage({
             request time. Absent when there is nothing to count, so the foot
             of the screen never holds a row of noughts. */}
         {proof.length > 0 && (
-          <dl className="ui-home-readout" aria-label={HOME_HERO_CONSOLE.label}>
+          <div className="ui-home-readout">
+            {/* The heading sits beside the list, not in it: a definition list
+                may hold only terms and their values (found by the baseline's
+                accessibility scan, 10 Dec 2026). */}
             <div className="ui-home-readout-name">{HOME_HERO_CONSOLE.label}</div>
-            {proof.map((m) => (
-              <div key={m.label} className="ui-home-readout-cell">
-                <dt className="ui-home-readout-label">{m.label}</dt>
-                <dd className="ui-home-readout-figure">{m.value}</dd>
-              </div>
-            ))}
-          </dl>
+            <dl className="contents" aria-label={HOME_HERO_CONSOLE.label}>
+              {proof.map((m) => (
+                <div key={m.label} className="ui-home-readout-cell">
+                  <dt className="ui-home-readout-label">{m.label}</dt>
+                  <dd className="ui-home-readout-figure">{m.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         )}
       </div>
 

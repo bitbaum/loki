@@ -1,5 +1,28 @@
 # R22 — baseline and budgets
 
+## What is measured (added 10 Dec, late evening)
+
+**The public pages, live**, read-only, with `scripts/prd-baseline.ts`:
+`public-2026-12-10.md`. Eight pages on a phone profile. In short:
+
+- **JavaScript sent is over the proposed 200 kB on every page measured**: 224
+  to 303 kB. The budget is a proposal; the baseline already misses it, and
+  that is reported here, not hidden. G sets the final number.
+- Largest contentful paint: 1.5 to 3.0 s, four of eight pages over the
+  proposed 2.5 s. The laptop was under load, so this is an upper bound.
+- Layout shift: 0 on seven pages, 0.05 on `/docs`.
+- Two accessibility findings (axe, WCAG 2.2 A and AA): a list on the landing
+  page whose markup is not a valid definition list, and a scrolling region on
+  Pricing that the keyboard cannot reach. Both are fixed on this branch
+  (see the pull request).
+- `/api/health`: p50 97 ms, p95 480 ms from this laptop, network included.
+
+**Still not measured:** the five signed-in screens, JavaScript per signed-in
+route, the Terminal's echo and first output, the read endpoints' p95 on the
+server itself, connection counts, and INP. Each needs the app running with
+data, or a production build; the table below says which.
+
+
 **Not measured.** This is the record of why, and of the little that could be
 read.
 

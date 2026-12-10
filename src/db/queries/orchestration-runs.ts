@@ -421,6 +421,40 @@ export async function closeRunAgentExited(runId: string, userId: string, reason:
 }
 
 /**
+ * A run of a handed-over PRD that stalled and was resumed by the watchdog
+ * (lib/prd-build/watch-run): the same work goes on in a new run, so this one
+ * closes as partial, with where it continues. Nobody is notified: a resume
+ * is the system working, and the owner hears only when nothing can continue.
+ */
+export async function closeRunResumed(runId: string, userId: string, resumedAs: string) {
+  const note = "Stalled, and resumed by Loki in the same work folder and conversation.";
+  const [closed] = await db
+    .update(orchestrationRuns)
+    .set({
+      state: ORCH_STATE.CLOSED,
+      outcome: ORCHESTRATION_OUTCOME.PARTIAL,
+      finishedAt: new Date(),
+      payload: sql`jsonb_set(jsonb_set(COALESCE(payload, '{}'), '{note}', to_jsonb(${note}::text)), '{resumedAs}', to_jsonb(${resumedAs}::text))`,
+    })
+    .where(
+      and(
+        eq(orchestrationRuns.id, runId),
+        eq(orchestrationRuns.userId, userId),
+        isNull(orchestrationRuns.finishedAt),
+      ),
+    )
+    .returning();
+  if (closed) {
+    void emitRunEvent(runId, userId, "closed", {
+      outcome: ORCHESTRATION_OUTCOME.PARTIAL,
+      by: "watchdog",
+      resumedAs,
+    });
+  }
+  return closed ?? null;
+}
+
+/**
  * The agent opened its PR and went quiet at its prompt with nothing left
  * uncommitted: the run is Done, and the PR is its result. Closing here (not at
  * a reaper) is what lets Feedback and Control stop saying "Working".

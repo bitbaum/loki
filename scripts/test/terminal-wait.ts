@@ -63,11 +63,11 @@ check("the cloud is offered first, and only to someone waiting on their computer
 check("it names who is not answering, in plain words", () => {
   assert.equal(
     terminalWaitView("no-answer", "local", false).title,
-    "Your computer isn't answering",
+    "The computer with Loki Desktop isn't answering",
   );
   assert.equal(
     terminalWaitView("no-answer", "cloud", false).title,
-    "The cloud builder isn't answering",
+    "Loki Cloud isn't answering",
   );
   assert.equal(terminalWaitView("opening", "local", true).ended, false);
 });

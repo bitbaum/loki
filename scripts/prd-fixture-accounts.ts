@@ -33,6 +33,24 @@ export type FixtureWorld = {
   gitUrl: string;
 };
 
+async function main() {
+  const url = process.env.DATABASE_URL ?? "";
+  if (!isScratchDatabase(url)) {
+    console.error(
+      'Refused: DATABASE_URL must be a database on this machine whose name contains "scratch".',
+    );
+    process.exit(2);
+  }
+  const password = process.env.FIXTURE_PASSWORD;
+  if (!password || password.length < 12) {
+    console.error("Refused: set FIXTURE_PASSWORD (12 characters or more). None is built in.");
+    process.exit(2);
+  }
+  // Imported inside, after the check, so nothing connects to a database it refused.
+  console.log(JSON.stringify(await ensureFixtureWorld(password), null, 2));
+  process.exit(0);
+}
+
 /**
  * Makes the accounts, the owner's project, and puts the member on it as an
  * editor and the client on it as a client. The first-time person is on
@@ -97,24 +115,6 @@ export async function ensureFixtureWorld(password: string): Promise<FixtureWorld
     .onConflictDoNothing();
 
   return { accounts: ids as FixtureWorld["accounts"], ownerProjectId: projectId, gitUrl };
-}
-
-async function main() {
-  const url = process.env.DATABASE_URL ?? "";
-  if (!isScratchDatabase(url)) {
-    console.error(
-      'Refused: DATABASE_URL must be a database on this machine whose name contains "scratch".',
-    );
-    process.exit(2);
-  }
-  const password = process.env.FIXTURE_PASSWORD;
-  if (!password || password.length < 12) {
-    console.error("Refused: set FIXTURE_PASSWORD (12 characters or more). None is built in.");
-    process.exit(2);
-  }
-  // Imported inside, after the check, so nothing connects to a database it refused.
-  console.log(JSON.stringify(await ensureFixtureWorld(password), null, 2));
-  process.exit(0);
 }
 
 // Run as a script; imported by tests for ensureFixtureWorld.

@@ -10,6 +10,7 @@ import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { listRecentRuns } from "@/db/queries/orchestration-runs";
 import { PROVIDERS } from "@/lib/agents/provider-inventory";
 import { PROVIDER_SPENT_WINDOW_MS, spentProviders } from "@/lib/provider-switch";
+import { isOperatorId } from "@/lib/auth/operator";
 import { machineStatusOf, type Status, type StatusSnapshot } from "./model";
 
 const AI_TOOL_NAMES: Record<string, string> = Object.fromEntries(
@@ -48,5 +49,9 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
       Number(b.channel === "cloud") - Number(a.channel === "cloud") ||
       (a.name ?? "￿").localeCompare(b.name ?? "￿"),
   );
-  return { machines, readAt: now.toISOString() };
+  return {
+    machines,
+    readAt: now.toISOString(),
+    viewer: isOperatorId(userId) ? "owner" : "member",
+  };
 }

@@ -72,6 +72,12 @@ export async function openStage(input: {
   entry: string;
   /** Answers for `fetch` calls the components make, by URL suffix. */
   routes?: Record<string, unknown>;
+  /**
+   * Modules replaced for the stage, by name: the source to use instead. For a
+   * module that needs the running app (a session, a provider), so a screen
+   * that reads one can still be drawn with fixture data.
+   */
+  modules?: Record<string, string>;
   label: string;
 }): Promise<Stage | null> {
   const css = await appCss();
@@ -103,6 +109,15 @@ export async function openStage(input: {
             contents:
               "export const usePathname=()=>'/';export const useRouter=()=>({push(){},replace(){},refresh(){},back(){}});export const useSearchParams=()=>new URLSearchParams();",
           }));
+          for (const [name, contents] of Object.entries(input.modules ?? {})) {
+            const exact = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`);
+            b.onResolve({ filter: exact }, () => ({ path: name, namespace: "stage-module" }));
+            b.onLoad({ filter: exact, namespace: "stage-module" }, () => ({
+              loader: "tsx",
+              resolveDir: process.cwd(),
+              contents,
+            }));
+          }
           b.onLoad({ filter: /link$/, namespace: "fixture" }, () => ({
             loader: "jsx",
             resolveDir: process.cwd(),

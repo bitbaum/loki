@@ -30,6 +30,7 @@ const KIND_SUMMARY: Record<RunEventKind, string> = {
   handoff: "Agent handed off",
   closed: "Run closed",
   reclassified: "Outcome corrected from evidence",
+  watchdog: "Stalled; Loki is resuming it",
   recorded: "Recorded in changelog",
   promoted: "Promoted to OrangeCat",
 };
@@ -46,6 +47,9 @@ const KIND_RANK: Record<RunEventKind, number> = {
   handoff: 70,
   closed: 80,
   reclassified: 85,
+  // Low: on the run that continues the work, the hops after it (claimed,
+  // launched, working) are the news, not that it was resumed.
+  watchdog: 15,
   recorded: 90,
   promoted: 100,
 };

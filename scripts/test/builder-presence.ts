@@ -18,12 +18,12 @@ if (isCloudRunnerVersion("0.8.9")) throw new Error("desktop version not cloud");
 if (builderCompactLabel("connected", "box-0.8.9") !== "Cloud runner online") {
   throw new Error("cloud label");
 }
-if (builderCompactLabel("connected", "0.8.9") !== "This computer online") {
+if (builderCompactLabel("connected", "0.8.9") !== "Computer online") {
   throw new Error("local label");
 }
 if (
   builderCompactLabel("connected", "0.8.9", { cloud: true, local: true }) !==
-  "Cloud + this computer online"
+  "Loki Cloud and computer online"
 ) {
   throw new Error("both label");
 }

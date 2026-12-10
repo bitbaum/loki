@@ -696,6 +696,17 @@
   .ui-mobile-nav-row {
     @apply flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-left text-base font-medium text-text-primary transition-colors hover:bg-surface-raised;
   }
+  /* What a row adds in a few words, at its end: "2 need care", "locked · PIN". */
+  .ui-mobile-nav-note {
+    @apply shrink-0 text-xs font-normal text-text-tertiary;
+  }
+  /* Under Machines: one line per machine, its name and its state. */
+  .ui-mobile-nav-machines {
+    @apply flex flex-col gap-1 pb-2 pl-11 pr-3 text-xs text-text-secondary;
+  }
+  .ui-mobile-nav-machines > li {
+    @apply flex min-w-0 items-center gap-2;
+  }
   /* Sign out: last and apart, so it is not tapped by accident. */
   .ui-mobile-nav-row-apart {
     @apply mt-3 rounded-none border-t border-border-subtle pt-3 text-text-secondary;

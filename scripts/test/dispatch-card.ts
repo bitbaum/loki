@@ -36,7 +36,7 @@ const queued = {
 const waitingLocal = { ...base, live: queued, warn: true, channel: "local" as const };
 
 const reported = presentDispatchCard({ ...waitingLocal, cloud: "private" });
-check("names the runner it waits for", reported.headline === "Waiting for this computer");
+check("names the runner it waits for", reported.headline === "Waiting for the computer with Loki Desktop");
 check(
   "with a private cloud, the next step is connecting Loki Desktop",
   !isDispatchCardAction(reported.primary) && reported.primary?.href === "/download",
@@ -80,7 +80,7 @@ const offlineNeedsYou = presentDispatchCard({
 });
 check(
   "an offline builder read as Needs you still names it",
-  offlineNeedsYou.headline === "Waiting for this computer",
+  offlineNeedsYou.headline === "Waiting for the computer with Loki Desktop",
 );
 check(
   "…and still offers to run it in the cloud",

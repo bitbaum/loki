@@ -324,7 +324,31 @@ export function memoryLine(
   return `${gbWords(m.memoryFreeMb * MB)} free of ${gbWords(m.memoryTotalMb * MB)}`;
 }
 
-export type Status = { machines: MachineStatus[]; readAt: string };
+export type Status = {
+  machines: MachineStatus[];
+  readAt: string;
+  /**
+   * Who is looking: the owner sees Business and the Private area, a member
+   * does not (redesign PRD 4.2, 5.3). Carried here because every menu already
+   * reads the status. Absent from an answer that predates it: read as member.
+   */
+  viewer?: "owner" | "member";
+};
+
+/** How many machines have something that needs care. */
+export function machinesNeedingCare(status: Pick<Status, "machines"> | null): number {
+  return (status?.machines ?? []).filter((m) => m.care.length > 0).length;
+}
+
+/** "online · disk 96%": the machine's state and its first finding, for a menu line. */
+export function machineMenuLine(m: MachineStatus): string {
+  const state = !m.on ? (m.lastSeen ? "off" : "never connected") : "online";
+  const finding = m.care[0]?.text
+    .split(" · ")[0]
+    ?.replace(/ full,.*$/, "")
+    .toLowerCase();
+  return finding ? `${state} · ${finding}` : state;
+}
 
 /** Which kinds of machine can take new work now, from the same model. */
 export function presenceOf(status: Pick<Status, "machines">): {

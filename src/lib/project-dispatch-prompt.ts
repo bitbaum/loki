@@ -50,6 +50,11 @@ const SHIP_AUTO_MERGE =
 const SHIP_PRD_BUILD =
   "Ship it: commit on a branch whose name carries the item's ID, push it, and open a draft pull request into `next` with the ID at the start of its title, before your run ends. Do not merge it, do not turn on automatic merging and do not deploy: `next` is released once, when every release check passes. Work left uncommitted in the workspace does not exist.";
 
+/** The shipping rule for a run that builds a PRD item, for a custom prompt. */
+export function prdBuildClosing(): string {
+  return SHIP_PRD_BUILD;
+}
+
 export function dispatchClosing(
   dod: string | null,
   options: { shipping?: DispatchShipping } = {},
