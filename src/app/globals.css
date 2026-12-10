@@ -3796,6 +3796,110 @@
   .ui-machine-engine {
     @apply flex min-h-11 items-center justify-between gap-3 px-3 py-1 text-sm;
   }
+  /* ── The Machines list (redesign PRD 7.1) ───────────────────────────────
+     A machine is a row: name and kind, state, disk and memory as measured,
+     then a line for its AI tools and one for each session. On a phone the
+     meters become words under the name. */
+  .ui-mgroup {
+    @apply flex flex-col gap-2;
+  }
+  .ui-mgroup-title {
+    @apply text-sm font-medium text-text-secondary;
+  }
+  .ui-mgroup-title > span {
+    @apply ml-1 font-normal text-text-tertiary;
+  }
+  .ui-mnext {
+    @apply flex items-center gap-3 rounded-xl border border-border-subtle px-4 py-3 text-sm text-text-secondary;
+  }
+  .ui-mnext strong {
+    @apply font-medium text-text-primary;
+  }
+  .ui-mrow {
+    @apply flex flex-col rounded-xl border border-border-subtle bg-surface-raised;
+  }
+  .ui-mrow-empty {
+    @apply gap-2 p-4;
+  }
+  .ui-mrow-head {
+    @apply flex min-h-16 w-full items-center gap-4 px-4 py-3 text-left;
+  }
+  .ui-mrow-icon {
+    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border-subtle text-text-secondary;
+  }
+  .ui-mrow-id {
+    @apply flex min-w-0 flex-1 flex-col;
+  }
+  .ui-mrow-name {
+    @apply truncate text-base font-medium text-text-primary;
+  }
+  .ui-mrow-kind {
+    @apply truncate text-sm text-text-secondary;
+  }
+  /* Phone only: the state and the disk in words. */
+  .ui-mrow-compact {
+    @apply truncate text-sm text-text-secondary md:hidden;
+  }
+  .ui-mrow-state {
+    @apply hidden shrink-0 items-center gap-1.5 text-sm text-text-secondary md:inline-flex;
+  }
+  .ui-mrow-state-on {
+    @apply text-status-positive;
+  }
+  .ui-mrow-meter {
+    @apply hidden w-56 shrink-0 flex-col gap-1 lg:flex;
+  }
+  .ui-mrow-meter-label {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-mrow-meter-value {
+    @apply truncate text-sm text-text-secondary;
+  }
+  .ui-mrow-meter-value > strong {
+    @apply font-medium text-text-primary;
+  }
+  .ui-mrow-meter-missing {
+    @apply truncate text-sm text-text-tertiary;
+  }
+  .ui-mrow-bar {
+    @apply block h-1 w-full overflow-hidden rounded-full bg-border-subtle;
+  }
+  /* Not reported: a dashed line, so an empty bar is never read as "empty disk". */
+  .ui-mrow-bar-missing {
+    @apply border-t border-dashed border-border-default bg-transparent;
+  }
+  .ui-mrow-bar-fill {
+    @apply block h-full rounded-full bg-text-secondary;
+  }
+  .ui-mrow-bar-warn,
+  .ui-mrow-bar-bad {
+    @apply bg-status-warning;
+  }
+  .ui-mrow-line {
+    @apply flex min-h-11 items-center gap-3 border-t border-border-subtle px-4 text-sm text-text-secondary;
+  }
+  .ui-mrow-line-label {
+    @apply w-16 shrink-0 text-text-tertiary;
+  }
+  .ui-mrow-session {
+    @apply hover:bg-surface-base;
+  }
+  .ui-mrow-session-name {
+    @apply min-w-0 shrink truncate font-medium text-text-primary;
+  }
+  .ui-mrow-session-tool {
+    @apply hidden min-w-0 flex-1 truncate text-text-tertiary sm:block;
+  }
+  .ui-mrow-session-state {
+    @apply ml-auto shrink-0 text-text-secondary;
+  }
+  .ui-mrow-detail {
+    @apply border-t border-border-subtle p-4;
+  }
+  .ui-madd {
+    @apply flex gap-3 rounded-xl border border-border-subtle p-4;
+  }
+
   /* A session on the machine: what it is, then its AI tool and state. */
   .ui-machine-session {
     @apply flex min-h-11 items-center justify-between gap-3 px-3 py-1 text-sm;

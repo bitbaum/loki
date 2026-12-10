@@ -65,10 +65,7 @@ check("it names who is not answering, in plain words", () => {
     terminalWaitView("no-answer", "local", false).title,
     "The computer with Loki Desktop isn't answering",
   );
-  assert.equal(
-    terminalWaitView("no-answer", "cloud", false).title,
-    "Loki Cloud isn't answering",
-  );
+  assert.equal(terminalWaitView("no-answer", "cloud", false).title, "Loki Cloud isn't answering");
   assert.equal(terminalWaitView("opening", "local", true).ended, false);
 });
 

@@ -264,7 +264,11 @@ async function main(): Promise<void> {
   const down = await completeAtVendor(input, (async () => {
     throw new TypeError("fetch failed");
   }) as typeof fetch);
-  assert.deepEqual(down, { ok: false, status: null, detail: "The AI company could not be reached." });
+  assert.deepEqual(down, {
+    ok: false,
+    status: null,
+    detail: "The AI company could not be reached.",
+  });
   console.log("  ✓ no words, or no answer, is a plain failure and never throws");
 
   console.log("orangecat model door: all passed");

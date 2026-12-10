@@ -23,27 +23,35 @@ export function MachineCardView({
   m,
   icon: Icon,
   onChange,
+  bare = false,
 }: {
   m: MachineCard;
   icon: LucideIcon;
   onChange: () => void;
+  /** Inside a list row that already shows the name, state and sessions. */
+  bare?: boolean;
 }) {
   return (
-    <section className="ui-machine" aria-label={m.name}>
-      <header className="ui-machine-head">
-        <Icon className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <h2 className="ui-machine-name">{m.name}</h2>
-          <p className="ui-machine-kind">{m.kind}</p>
-        </div>
-        <span className={cn("ui-machine-state", m.online && "ui-machine-state-on")}>
-          <span
-            className={cn("ui-dot", m.online ? "ui-dot-positive" : "ui-dot-neutral")}
-            aria-hidden="true"
-          />
-          {m.online ? (m.takesWork ? "On" : "On, not taking new work") : "Off"}
-        </span>
-      </header>
+    <section
+      className={cn(!bare && "ui-machine", bare && "flex flex-col gap-3")}
+      aria-label={bare ? `${m.name}, in detail` : m.name}
+    >
+      {!bare && (
+        <header className="ui-machine-head">
+          <Icon className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <h2 className="ui-machine-name">{m.name}</h2>
+            <p className="ui-machine-kind">{m.kind}</p>
+          </div>
+          <span className={cn("ui-machine-state", m.online && "ui-machine-state-on")}>
+            <span
+              className={cn("ui-dot", m.online ? "ui-dot-positive" : "ui-dot-neutral")}
+              aria-hidden="true"
+            />
+            {m.online ? (m.takesWork ? "Online" : "Online, not taking new work") : "Off"}
+          </span>
+        </header>
+      )}
 
       <dl className="ui-machine-facts">
         <dt>{C.facts.size}</dt>
@@ -91,7 +99,7 @@ export function MachineCardView({
         </ul>
       )}
 
-      {m.sessionRows.length > 0 && (
+      {!bare && m.sessionRows.length > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="ui-machine-engines-title">{C.facts.sessions}</h3>
           <ul className="ui-machine-engines" aria-label={C.facts.sessions}>

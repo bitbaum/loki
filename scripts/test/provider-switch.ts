@@ -325,7 +325,10 @@ check("a scoped answer names the machine it came from", () => {
     true,
   );
   assert.match(cloud, /cloud runner/);
-  assert.ok(!/the computer with Loki Desktop/.test(cloud), "the cloud answer must not name the laptop");
+  assert.ok(
+    !/the computer with Loki Desktop/.test(cloud),
+    "the cloud answer must not name the laptop",
+  );
 });
 
 check("with no project named, the list is the union and says so", () => {

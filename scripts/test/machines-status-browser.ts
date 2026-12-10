@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { Laptop } from "lucide-react";
-import { openStage, stageErrors, type StageView } from "./lib/render-fixture";
+import { openStage, smallTapTargets, stageErrors, type StageView } from "./lib/render-fixture";
 import {
   machineStatusOf,
   diskLine,
@@ -70,7 +70,7 @@ const clock = (iso: string) => new Date(iso).toISOString().slice(11, 16);
 const card = {
   id: "local",
   name: laptop.name,
-  kind: "Your own computer, with Loki Desktop",
+  kind: "Computer · Loki Desktop",
   online: laptop.on,
   takesWork: laptop.takesWork,
   lastSeen: laptop.lastSeen,
@@ -100,6 +100,51 @@ const card = {
     line: sessionLine(s, s.since ? clock(s.since) : null),
   })),
   care: laptop.care,
+  diskUsed: 1 - 6.7 / 233,
+  memoryUsed: 1 - 13300 / 31900,
+  diskLevel: "bad",
+  toolsLine: "Claude Code ready",
+};
+const cloudCard = {
+  id: "cloud",
+  name: "Loki Cloud",
+  kind: "Server · Falkenstein, Germany",
+  online: cloud.on,
+  takesWork: true,
+  lastSeen: cloud.lastSeen,
+  version: "0.8.77",
+  size: "8 cores · 16 GB memory, 7 GB free",
+  tools: [
+    {
+      id: "claude",
+      label: "Claude Code",
+      status: "Not reported",
+      tone: "neutral",
+      note: null,
+      switchable: false,
+      on: true,
+    },
+  ],
+  sessions: [],
+  // A runner that does not send its disk yet: not reported, never zero.
+  disk: null,
+  memory: "6.6 GB free of 16 GB",
+  swap: null,
+  sessionRows: [],
+  care: [],
+  diskUsed: null,
+  memoryUsed: 1 - 6800 / 15900,
+  diskLevel: "not-reported",
+  toolsLine: null,
+};
+const machines = {
+  role: "operator",
+  loki: cloudCard,
+  computer: card,
+  servers: { connected: false },
+  toolsOn: [],
+  building: "Being built now: Loki · Redesign. 1 idle on g-latitudee7470.",
+  nextStep: { ...laptop.care[0], machineId: "local" },
 };
 
 const WALK_DIR = process.env.WALK_DIR;
@@ -109,12 +154,15 @@ async function main() {
     label: "machines-status",
     entry: `import{MachineCardView}from'./src/components/machines/MachineCardView';
             import{SidebarMachines}from'./src/components/shell/sidebar/SidebarMachines';
+            import{MachinesView}from'./src/components/machines/MachinesView';
             import{Laptop}from'lucide-react';
             window.stage={
+              list:()=><MachinesView/>,
               card:(p)=><MachineCardView m={p.card} icon={Laptop} onChange={()=>{}}/>,
               foot:(p)=><div style={{width:288}}><SidebarMachines collapsed={false}/></div>};`,
     routes: {
       "/api/v1/status": { status: { machines: [cloud, laptop], readAt: now.toISOString() } },
+      "/api/machines": machines,
     },
   });
   if (!stage) return;
@@ -149,6 +197,69 @@ async function main() {
           fullPage: true,
         });
       }
+      // ── The list (PRD 7.1) ────────────────────────────────────────────────
+      await stage.mount(page, "list");
+      await page.locator(".ui-mrow").first().waitFor();
+      const list = (await page.locator("#app").innerText()).replace(/\s+/g, " ");
+      assert.match(list, /Being built now: Loki · Redesign\. 1 idle on g-latitudee7470\./);
+      // One quiet line for the most useful next step, named by machine.
+      assert.match(list, /g-latitudee7470: Disk 97% full, 6\.7 GB free · read \d\d:\d\d/);
+      // Groups in a fixed order, each with its count.
+      assert.ok(list.indexOf("Computers 1") < list.indexOf("Servers 1"));
+      assert.match(list, /g-latitudee7470 Computer · Loki Desktop/);
+      assert.match(list, /Loki Cloud Server · Falkenstein, Germany/);
+      // Each session: what it is, its AI tool and its state; it opens in the Terminal.
+      assert.match(list, /Loki · Redesign .*Working/);
+      const session = page.locator(".ui-mrow-session").first();
+      assert.match(
+        (await session.getAttribute("href")) ?? "",
+        /^\/terminal\?source=machine&tab=loki/,
+      );
+      if (view.width >= 1024) {
+        // Disk and memory as measured, with a meter; a reading not sent says so.
+        assert.match(list, /Disk 6\.7 GB free of 233 GB/);
+        assert.match(list, /Memory 13 GB free of 31 GB/);
+        assert.match(list, /Disk Not reported/);
+        assert.equal(await page.locator(".ui-mrow-bar-missing").count(), 1);
+        assert.equal(
+          await page.getByRole("meter", { name: "Disk used" }).getAttribute("aria-valuenow"),
+          "97",
+        );
+      } else {
+        // On a phone the state and the disk are words under the name.
+        assert.match(list, /Online · 6\.7 GB free of 233 GB/);
+      }
+      assert.doesNotMatch(list, /Your computer|This computer|engine/i);
+      assert.deepEqual(
+        await smallTapTargets(page, ".ui-mrow-head, .ui-mrow-session, .ui-btn-primary"),
+        [],
+      );
+      assert.ok(
+        (await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        )) <= 0,
+        `${view.name}: the list does not scroll sideways`,
+      );
+      const walk12 = WALK_DIR?.replace(/R1$/, "R12");
+      if (walk12) {
+        fs.mkdirSync(walk12, { recursive: true });
+        await page.screenshot({
+          path: path.join(walk12, `machines-${view.name}.png`),
+          fullPage: true,
+        });
+      }
+      // The detail opens in place: what needs care and every AI tool.
+      await page.locator(".ui-mrow-head").first().click();
+      await page.locator(".ui-mrow-detail").waitFor();
+      const detail = (await page.locator(".ui-mrow-detail").innerText()).replace(/\s+/g, " ");
+      assert.match(detail, /Swap 96% used/);
+      assert.match(detail, /Claude Code Ready/);
+      if (walk12)
+        await page.screenshot({
+          path: path.join(walk12, `machine-open-${view.name}.png`),
+          fullPage: true,
+        });
+
       // A reading the machine did not send says so; nothing is shown as zero.
       await stage.mount(page, "card", {
         card: { ...card, disk: null, memory: null, swap: null, care: [] },

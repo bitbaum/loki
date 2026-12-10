@@ -13,7 +13,22 @@ import { z } from "zod";
 export const MACHINES_COPY = {
   title: "Machines",
   intro:
-    "The computers your work runs on. You don't need any of your own: Loki's are always there.",
+    "The computers your work runs on. You don't need any of your own: Loki Cloud is always there.",
+  groups: { computers: "Computers", servers: "Servers" },
+  add: {
+    button: "Add a machine",
+    title: "Add a machine",
+    computer: {
+      title: "Connect a computer you own",
+      why: "Loki works with the files and apps on it, while it is on.",
+    },
+    server: {
+      title: "Connect a server you rent",
+      why: "Show your Hetzner servers here, with a read-only key.",
+      action: "Go to your servers",
+    },
+  },
+  nextStep: "See it",
 
   loki: {
     title: "Loki Cloud",
@@ -72,6 +87,7 @@ export const MACHINES_COPY = {
 
   tools: {
     title: "AI tools here",
+    short: "AI tools",
     why: "The AI tools signed in on this machine. Loki uses the ones that are on.",
     turnOn: "Turn on",
     turnOff: "Turn off",

@@ -36,7 +36,10 @@ const queued = {
 const waitingLocal = { ...base, live: queued, warn: true, channel: "local" as const };
 
 const reported = presentDispatchCard({ ...waitingLocal, cloud: "private" });
-check("names the runner it waits for", reported.headline === "Waiting for the computer with Loki Desktop");
+check(
+  "names the runner it waits for",
+  reported.headline === "Waiting for the computer with Loki Desktop",
+);
 check(
   "with a private cloud, the next step is connecting Loki Desktop",
   !isDispatchCardAction(reported.primary) && reported.primary?.href === "/download",

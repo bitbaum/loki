@@ -11,7 +11,7 @@ import {
   swapLine,
   type SessionStatus,
 } from "@/lib/status/model";
-import type { Suggestion } from "@/lib/machines/suggestions";
+import { diskLevel, topSuggestions, type Suggestion } from "@/lib/machines/suggestions";
 import { readableTabName } from "@/components/terminal/terminal-tab-order";
 import { getHetznerKey } from "@/db/queries/hetzner-keys";
 import { getExecutionAccess } from "@/lib/execution-access";
@@ -60,6 +60,13 @@ export type MachineCard = {
   disk: string | null;
   memory: string | null;
   swap: string | null;
+  /** How full, 0 to 1, for the meter under each line; null when not reported. */
+  diskUsed: number | null;
+  memoryUsed: number | null;
+  /** "ok", or how much attention the disk needs (lib/machines/suggestions). */
+  diskLevel: "ok" | "warn" | "bad" | "not-reported";
+  /** The AI tools in one line: "Claude Code ready · 2 not signed in". */
+  toolsLine: string | null;
   /** Each session there: what it is, which AI tool runs it, and its state. */
   sessionRows: MachineSession[];
   /** What the machine needs, most useful first; empty when nothing. */
@@ -99,6 +106,10 @@ export type MachinesResponse = {
     | { connected: true; ok: true; list: MachineServer[] }
     | { connected: true; ok: false; error: string };
   toolsOn: string[];
+  /** "Being built now: …", from the sessions on the machines shown. */
+  building: string;
+  /** The most useful next step across the machines, or null. */
+  nextStep: (Suggestion & { machineId: "cloud" | "local" }) | null;
 };
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
@@ -161,6 +172,49 @@ function toolRow(
 }
 
 /**
+ * The AI tools in one line: which are ready, by name, and how many of the
+ * rest are not, by reason. "Claude Code ready · 2 signed out · 1 not installed".
+ */
+export function toolsSummary(
+  tools: readonly Pick<MachineTool, "label" | "status" | "tone">[],
+): string {
+  const ready = tools.filter((t) => t.tone === "positive").map((t) => t.label);
+  const rest = new Map<string, number>();
+  for (const t of tools) {
+    if (t.tone === "positive") continue;
+    const why = t.status.toLowerCase();
+    rest.set(why, (rest.get(why) ?? 0) + 1);
+  }
+  const parts = [
+    ready.length > 0 ? `${ready.join(", ")} ready` : "No AI tool ready",
+    ...[...rest].map(([why, n]) => `${n} ${why}`),
+  ];
+  return parts.join(" · ");
+}
+
+/**
+ * What is being built now, for the page's first line: the sessions at work
+ * by name, then how many wait or sit idle, per machine. From the same rows
+ * the cards show.
+ */
+export function beingBuiltLine(
+  cards: ReadonlyArray<Pick<MachineCard, "name" | "sessionRows">>,
+): string {
+  const working = cards.flatMap((c) =>
+    c.sessionRows.filter((s) => s.state === "working").map((s) => s.name),
+  );
+  const rest: string[] = [];
+  for (const c of cards) {
+    const waiting = c.sessionRows.filter((s) => s.state === "waiting").length;
+    const idle = c.sessionRows.filter((s) => s.state === "idle").length;
+    if (waiting) rest.push(`${waiting} waiting for you on ${c.name}`);
+    if (idle) rest.push(`${idle} idle on ${c.name}`);
+  }
+  const first = `Being built now: ${working.length > 0 ? working.join(", ") : "nothing"}.`;
+  return rest.length > 0 ? `${first} ${rest.join(", ")}.` : first;
+}
+
+/**
  * GET /api/machines — the computers this account's work runs on, its own
  * servers, and the AI tools on each (docs/architecture/machines-and-engines.md).
  * Every account sees only its own: its computers, its Hetzner key's servers.
@@ -220,9 +274,7 @@ export async function GET() {
     return {
       id,
       name: cloud ? MACHINES_COPY.loki.title : (info?.hostname ?? MACHINES_COPY.computer.title),
-      kind: cloud
-        ? "Loki's server in Falkenstein, Germany"
-        : "Your own computer, with Loki Desktop",
+      kind: cloud ? "Server · Falkenstein, Germany" : "Computer · Loki Desktop",
       // On is the heartbeat alone (src/lib/status/model.ts): a machine that
       // reports is never shown Off. Whether it can take new work is the
       // second fact, and the screen says so instead of calling it Off.
@@ -241,6 +293,20 @@ export async function GET() {
           : null,
       tools,
       sessions: (snap?.openTabs ?? []).filter((t) => !isPersonTab(t)),
+      diskUsed:
+        seesReadings && status?.disk ? 1 - status.disk.freeBytes / status.disk.totalBytes : null,
+      memoryUsed:
+        seesReadings && status && status.memoryFreeMb !== null && status.memoryTotalMb
+          ? 1 - status.memoryFreeMb / status.memoryTotalMb
+          : null,
+      diskLevel:
+        seesReadings && status?.disk
+          ? diskLevel({
+              diskTotalBytes: status.disk.totalBytes,
+              diskFreeBytes: status.disk.freeBytes,
+            }).level
+          : "not-reported",
+      toolsLine: reported ? toolsSummary(tools) : null,
       disk: seesReadings && status ? diskLine(status) : null,
       memory: seesReadings && status ? memoryLine(status) : null,
       swap: seesReadings && status ? swapLine(status) : null,
@@ -284,12 +350,23 @@ export async function GET() {
       : { connected: true, ok: false, error: MACHINES_COPY.servers.errors[list.reason] };
   }
 
+  const loki = card("cloud");
+  const computer = card("local");
+  const shown = [computer, loki].filter((c): c is MachineCard => c !== null);
+  const top = topSuggestions(
+    shown.flatMap((c) => c.care),
+    1,
+  )[0];
   const body: MachinesResponse = {
     role,
-    loki: card("cloud"),
-    computer: card("local"),
+    loki,
+    computer,
     servers,
     toolsOn,
+    building: beingBuiltLine(shown),
+    nextStep: top
+      ? { ...top, machineId: shown.find((c) => c.name === top.machine)?.id ?? "local" }
+      : null,
   };
   return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
 }
