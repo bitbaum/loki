@@ -67,7 +67,7 @@ Each item's folder holds its evidence and says what is missing.
 | R5.6 The PRD page tells the truth and shows the whole PRD (added in PRD 5.5) | **Mostly** | Five of six points: the time on the version line, Live read from the build production runs, merges on `main` and work on unmerged branches shown, the build's own list shown as a claim, "could not be read" with where it looked, and the full PRD to read by section. Changing the PRD from the page is not built (`R5.6/README.md`) |
 | R5.7 Write and edit the PRD and any text with any model (added in 5.7) | Not done | |
 | R5.8 PRD versions while a build runs (added in 5.9) | Partly | This build records the version it read and checks it (the table above). The page showing "the PRD changed" and a message into a running session are not built |
-| R21.1 Dated context (added in 5.6, 5.8) | Not done | |
+| R21.1 Dated context (added in 5.6, 5.8) | **Mostly** | Every profile line an AI tool receives shows when it was changed and reviewed; a field untouched for 30 days is marked "may be stale"; the profile shows the count and fixes each in one click (Still true, Update, Remove, Review all). The brief, resources and OrangeCat text are not dated yet (`R21.1/README.md`) |
 | R5.1 to R5.5 | Not done | Suggestions this build would have filed are in `R5.5/` |
 | R6 Home-screen web app | Mostly | Opens on Loki, says so when offline, install help for the device in hand, push subscriptions carry a platform (additive migration 0148). No install walk on a real phone |
 | R21 Context packet | Rules only | Dispatch does not use it yet |

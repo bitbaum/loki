@@ -3811,6 +3811,43 @@
     @apply flex justify-between gap-2;
   }
 
+  /* Profile fields that may be stale, each with its three plain actions
+     (redesign PRD R21.1). */
+  .ui-stale {
+    @apply flex flex-col gap-3 rounded-xl border border-border-subtle p-4;
+  }
+  .ui-stale-head {
+    @apply flex flex-wrap items-center justify-between gap-2;
+  }
+  .ui-stale-title {
+    @apply text-base font-semibold text-text-primary;
+  }
+  .ui-stale-why {
+    @apply text-sm text-text-secondary;
+  }
+  .ui-stale-clear {
+    @apply flex items-center gap-2 text-sm text-text-secondary;
+  }
+  .ui-stale-list {
+    @apply flex flex-col;
+  }
+  .ui-stale-item {
+    @apply flex flex-col gap-2 border-t border-border-subtle py-3;
+  }
+  .ui-stale-label {
+    @apply text-sm font-medium text-text-primary;
+  }
+  .ui-stale-label > span {
+    @apply ml-2 text-xs font-normal text-text-tertiary;
+  }
+  .ui-stale-value {
+    @apply text-sm text-text-secondary;
+    overflow-wrap: anywhere;
+  }
+  .ui-stale-actions {
+    @apply flex flex-wrap gap-2;
+  }
+
   /* ── The morning brief at the top of the Inbox (redesign PRD 6.3) ────────
      A few lines, one sentence each; the label, the sentence, and where it
      opens. On a phone the label sits above the sentence. */

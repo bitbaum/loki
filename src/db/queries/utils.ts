@@ -57,6 +57,8 @@ export type AttributeMeta = {
   updatedAt: string;
   source: string | null;
   validUntil: string | null;
+  /** When it was last confirmed still true without a change; null when never. */
+  reviewedAt?: string | null;
 };
 
 /** key → value, from an already-fetched meta map. No second query. */
@@ -86,6 +88,7 @@ export async function fetchAttributesWithMetaByEntityIds(
       updatedAt: (attr.updatedAt ?? attr.createdAt).toISOString(),
       source: attr.source ?? null,
       validUntil: attr.validUntil ? attr.validUntil.toISOString() : null,
+      reviewedAt: attr.reviewedAt ? attr.reviewedAt.toISOString() : null,
     };
     grouped.set(attr.entityId, existing);
   }
@@ -142,6 +145,31 @@ export async function upsertEntityAttribute(
       set: { value, updatedAt: new Date() },
     });
   return true;
+}
+
+/**
+ * Marks an attribute as reviewed now: "still true", without changing its
+ * text or its changed date (redesign PRD R21.1). Returns the review time, or
+ * null when the account has no such attribute on that entity.
+ */
+export async function markEntityAttributeReviewed(
+  userId: string,
+  entityId: string,
+  key: string,
+  now: Date = new Date(),
+): Promise<Date | null> {
+  const rows = await db
+    .update(attributes)
+    .set({ reviewedAt: now })
+    .where(
+      and(
+        eq(attributes.entityId, entityId),
+        eq(attributes.key, key),
+        eq(attributes.userId, userId),
+      ),
+    )
+    .returning({ id: attributes.id });
+  return rows.length > 0 ? now : null;
 }
 
 /** Deletes the (entity, key) attribute for the current user. */

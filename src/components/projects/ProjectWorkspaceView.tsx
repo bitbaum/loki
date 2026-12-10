@@ -1,3 +1,5 @@
+import { ProjectStaleFields } from "@/components/projects/ProjectStaleFields";
+import { staleFields } from "@/lib/context-packet/stale-fields";
 import { ExternalLink, Eye, Globe, LayoutGrid } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -439,6 +441,16 @@ export function ProjectWorkspaceView({
                       />
                     )}
                   </div>
+                  {!dossier.readonly && (
+                    <div className="mt-7">
+                      {/* Fields that may be stale, with the fix one click away
+                          (redesign PRD R21.1). Empty when none is. */}
+                      <ProjectStaleFields
+                        projectId={project.id}
+                        fields={staleFields(detail.attrMeta)}
+                      />
+                    </div>
+                  )}
                   <div className="mt-7">
                     <ProjectFlags
                       projectId={project.id}

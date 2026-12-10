@@ -20,6 +20,12 @@ export const attributes = pgTable(
     validUntil: timestamp("valid_until", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    /**
+     * When someone last confirmed the value is still true without changing
+     * it (redesign PRD R21.1). Separate from `updatedAt`: reviewing a field
+     * does not edit it. Null until it is reviewed.
+     */
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   },
   (table) => [
     index("idx_attributes_entity_id").on(table.entityId),
