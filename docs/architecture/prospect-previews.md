@@ -115,6 +115,30 @@ cookie carries a fingerprint of the code). A code is saved only once the
 request has passed every check, so a refused create never logs out the
 previews that exist.
 
+The code can also be seen and changed on the project's **Overview**, in the
+**Code** row under "Open the site" (`POST /api/projects/[id]/site-code`): a
+preview with a code of its own changes that one, any other changes the
+operator's code, which opens all their previews.
+
+## Sharing it, and asking for the code
+
+Added 2026-12-08: the owner sent a friend the site, and the friend reached the
+gate with no code and no way to get one.
+
+- **Share it** (Overview, under "Open the site", owner only): the phone's share
+  sheet with a link that opens the site without typing. The code rides in the
+  fragment, `#code=…` (`lib/previews/share-link.ts`), which browsers never send
+  to a server; the gate's script posts it like a typed code and takes it out of
+  the address bar. `#loki-owner=` beside it is kept.
+- **No code? Ask for it** (the gate): the visitor gives an email address. The
+  owner hears it by phone push, Telegram and the bell (alert
+  `site_code_request`) with one button, **Send the code**: a signed link
+  (`lib/previews/code-request.ts`, 14 days, one project and one address) to
+  `/projects/[id]/send-code`, an app page, so the owner must be signed in.
+  Opening it mails the visitor the open-with-code link plus the code, once per
+  address per day. Asks have their own rate-limit budget beside wrong codes,
+  and the gate still names nobody.
+
 ## Ask Loki
 
 In Loki's chat, "create website for Murphy's Bar" runs the `create_website` tool
