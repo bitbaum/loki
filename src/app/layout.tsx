@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { SessionProvider } from "next-auth/react";
+import { RegisterServiceWorker } from "@/components/shell/RegisterServiceWorker";
 import { ThemeProvider } from "@/components/shell/ThemeProvider";
 import { DogfoodFeedbackWidget } from "@/components/shell/DogfoodFeedbackWidget";
 import { APP_DESCRIPTION, APP_NAME, APP_URL } from "@/config/brand";
@@ -78,6 +79,7 @@ export default function RootLayout({
         <SessionProvider>
           <ThemeProvider>{children}</ThemeProvider>
         </SessionProvider>
+        <RegisterServiceWorker />
         {/* Dogfood: Loki's own feedback widget, on every surface except a
             short excluded list (config/feedback-widget.ts). Active only where
             FEEDBACK_WIDGET_TOKEN is provisioned. It sits in the ROOT layout on
