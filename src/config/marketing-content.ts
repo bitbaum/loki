@@ -62,7 +62,7 @@ export const WHERE_IT_RUNS = {
       },
     },
     {
-      label: "Your computer",
+      label: "On a computer you own",
       title: "Loki Desktop, a free desktop app",
       body: "Agents work on your machine, with your files and your own agent subscriptions. Linux, Windows and Apple-silicon Macs.",
       cta: { label: "Get Loki Desktop", href: "/download" },
@@ -333,7 +333,7 @@ export const DESKTOP_DOWNLOAD = {
     {
       number: "03",
       title: "Give it your first piece of work",
-      body: "Open your project in Loki, choose This computer under Runs on, then write what you want done and send it. At least one agent needs to be installed and signed in on this computer.",
+      body: "Open your project in Loki, set it to run on your computer, then write what you want done and send it. At least one agent needs to be installed and signed in on this computer.",
     },
   ],
 

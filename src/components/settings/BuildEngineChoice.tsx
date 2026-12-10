@@ -61,9 +61,9 @@ export function BuildEngineChoice() {
             id: "own",
             label: "Your own",
             means:
-              "Your sign-in — start the agent in Sessions and type /login — or a key marked “also for building” under Your providers. Your vendor bills you; Loki counts nothing.",
+              "Your sign-in — start the agent in Sessions and type /login — or a key marked “also for building” under Your AI companies. Your vendor bills you; Loki counts nothing.",
           },
-          { id: "loki", label: "Loki's engine", means: lokiMeans(view) },
+          { id: "loki", label: "Loki's AI", means: lokiMeans(view) },
         ]}
         value={view.choice}
         onChange={(id) => void choose(id as "own" | "loki")}

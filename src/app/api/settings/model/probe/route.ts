@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     const stored = await getOwnModelKey(userId, body.vendor);
     if (!stored) {
       return jsonError(
-        custom ? "Add your endpoint first." : "Paste your key for this provider first.",
+        custom ? "Add your endpoint first." : "Paste your key for this AI company first.",
         400,
       );
     }

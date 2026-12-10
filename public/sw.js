@@ -66,7 +66,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "Loki", body: "Agent update", url: "/control", tag: "loki" };
+  let data = { title: "Loki", body: "Agent update", url: "/inbox", tag: "loki" };
   if (event.data) {
     try {
       data = { ...data, ...event.data.json() };
@@ -87,7 +87,7 @@ self.addEventListener("push", (event) => {
 });
 
 self.addEventListener("notificationclick", (event) => {
-  const url = event.notification.data?.url || "/control";
+  const url = event.notification.data?.url || "/inbox";
   event.notification.close();
   event.waitUntil(
     (async () => {

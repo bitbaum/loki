@@ -48,7 +48,7 @@ function composeInstallPrompt(
     "   - Plain HTML / other frameworks: the raw tag right before </body> in the base template.",
     "3. If the site already has its own floating button (an Ask or chat button) in a corner, change nothing: the launcher takes the other corner by itself, or a slim edge tab when both are taken. Do not add data-fc-bottom — it stacks the two into one tower.",
     "4. Verify: run the site locally and confirm the page loads without console errors from the embed. (The FAB itself may stay hidden — rendering is server-gated per token — absence of the button is NOT a failure; absence of errors is the check.) If the host has a Content-Security-Policy, add https://loki.orangecat.ch to script-src AND connect-src — otherwise the browser blocks widget.js even when the tag is in the HTML.",
-    "5. Ship it the way this repo ships changes (branch + PR if that's the convention). Deploy is on Hetzner — push/merge so the box picks it up. Smallest possible diff — the embed and nothing else.",
+    "5. Ship it the way this repo ships changes (branch + PR if that's the convention). Deploy is on Hetzner — push or merge so the server picks it up. Smallest possible diff — the embed and nothing else.",
     "6. HANDOFF: state the exact file(s) touched and the verification evidence. If you could not push or the live URL is down, say so plainly — do not claim the widget is live.",
   ]
     .filter(Boolean)

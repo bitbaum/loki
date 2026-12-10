@@ -46,7 +46,7 @@ export async function analyzeImages(input: {
   const chain = usableVisionChain();
   if (chain.length === 0) {
     const error = new Error(
-      "no vision provider configured (set OPENROUTER_API_KEY, or GROQ_VISION_MODEL if Groq has one again)",
+      "no vision model configured (set OPENROUTER_API_KEY, or GROQ_VISION_MODEL if Groq has one again)",
     );
     recordAIHealthFailure(error);
     throw error;

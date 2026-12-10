@@ -101,7 +101,7 @@ export function BillingSettings({
         </p>
         {engine && (
           <p className="ui-settings-lede">
-            Engine time:{" "}
+            AI time:{" "}
             <span className="font-medium text-text-primary">{usd(engine.remainingUsd)}</span> left
             of {usd(engine.limitUsd)}. It stops there, never past it: the free models and your own
             keys carry on.
@@ -112,7 +112,7 @@ export function BillingSettings({
             href={OWN_MODEL_SETTINGS_PATH}
             icon={KeyRound}
             title="Use your own key"
-            secondary="A stronger model, paid to your provider"
+            secondary="A stronger model, paid to the AI company"
             chevron
           />
           {!operator && <ListRow href="/pricing" icon={ListChecks} title="See plans" chevron />}
@@ -123,8 +123,8 @@ export function BillingSettings({
         <Section title="Get more room">
           {/* How a plan is paid is said once, at the foot (PRICING_BILLING_NOTE). */}
           <p className="ui-settings-lede">
-            A plan lifts the project limit and includes engine time on frontier models, in dollars,
-            for chat and builds. It is capped at exactly what the plan includes.
+            A plan lifts the project limit and includes AI time on frontier models, in dollars, for
+            chat and builds. It is capped at exactly what the plan includes.
           </p>
           {buyable.length > 0 ? (
             <List aria-label="Plans you can buy">

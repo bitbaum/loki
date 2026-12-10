@@ -103,7 +103,7 @@ export default function QuickstartPage() {
               {computerSteps}.
             </li>
             <li>
-              <strong>This computer</strong> — your own machine, through the{" "}
+              <strong>A computer you own</strong>, through the{" "}
               <Link href="/download" className="ui-public-link">
                 Loki Desktop
               </Link>{" "}
@@ -211,13 +211,14 @@ export default function QuickstartPage() {
           <h2 className="ui-public-prose-h2">6. Give an existing project work</h2>
           <p>
             For a project that already has a repository, set <strong>Runs on</strong> in Control →
-            the project&apos;s profile: Cloud runner if your account has it, or This computer. Then
-            pick the project in Control, write what you want done, and send it. If that runner is
-            offline, the request waits in the queue until it is back.
+            the project&apos;s profile: Loki Cloud if your account has it, or your own computer.
+            Then pick the project in Control, write what you want done, and send it. If that runner
+            is offline, the request waits in the queue until it is back.
           </p>
           <p>
-            To work in a session yourself, open Sessions and choose Cloud runner or Your computer.
-            That choice does not change where the project&apos;s own work runs.
+            To work in a session yourself, open the Terminal and choose Loki Cloud or your computer,
+            which is listed by its name. That choice does not change where the project&apos;s own
+            work runs.
           </p>
         </section>
 

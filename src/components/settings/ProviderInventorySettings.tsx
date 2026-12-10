@@ -62,8 +62,8 @@ function RunnerProviders({ runner: r }: { runner: ProviderRunnerView }) {
         <p className="ui-life-field-label">{name}</p>
         <p className="text-sm text-text-secondary">
           {r.channel === "cloud"
-            ? `Loki's computer last checked in ${checked}. This list will update when it checks in again.`
-            : `Your computer last checked in ${checked}. Open Loki Desktop on it to update this list.`}
+            ? `Loki Cloud last checked in ${checked}. This list will update when it checks in again.`
+            : `The computer with Loki Desktop last checked in ${checked}. Open Loki Desktop on it to update this list.`}
         </p>
       </div>
     );

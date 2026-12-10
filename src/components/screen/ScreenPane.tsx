@@ -484,7 +484,7 @@ export function BrowserEntryRow({
 type ScreenSource = "browser" | "computer";
 const SOURCE_OPTIONS = [
   { id: "browser", label: "Loki's browser" },
-  { id: "computer", label: "Your computer" },
+  { id: "computer", label: "A computer's screen" },
 ];
 const keepSource = (v: ScreenSource) => v;
 const readSource = (raw: string): ScreenSource => (raw === "computer" ? "computer" : "browser");

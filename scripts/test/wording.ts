@@ -14,26 +14,90 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 
-const RULES: Array<{ id: string; says: string; pattern: RegExp }> = [
-  { id: "engine", says: 'Say "AI tool", never "engine".', pattern: /\bengines?\b/i },
-  { id: "provider", says: 'Say "AI tool", never "provider".', pattern: /\bproviders?\b/i },
+/**
+ * What counts, per phrase. The PRD rules out a word in a sense, not a
+ * sequence of letters, so each rule says which uses are the ruled-out sense:
+ *
+ *   - "engine" and "provider" for an AI tool. A search engine is a search
+ *     engine.
+ *   - "Your computer" or "This computer" as the NAME of a machine: the whole
+ *     label ("This computer", "This computer online"), or written as a name
+ *     inside a sentence ("on This computer"). "Open Loki Desktop on your
+ *     computer" names no machine and stays.
+ *   - "the box" for Loki Cloud.
+ */
+const RULES: Array<{ id: string; says: string; counts: (text: string) => boolean }> = [
+  {
+    id: "engine",
+    says: 'Say "AI tool", never "engine".',
+    counts: (t) => /\bengines?\b/i.test(t.replace(/\bsearch engines?\b/gi, "")),
+  },
+  {
+    id: "provider",
+    says: 'Say "AI tool", never "provider".',
+    counts: (t) => /\bproviders?\b/i.test(t),
+  },
   {
     id: "your-computer",
     says: "A machine is named by its own name, never Your computer or This computer.",
-    pattern: /\b(your|this) computer\b/i,
+    counts: (t) => {
+      const text = t.trim().replace(/\s+/g, " ");
+      // The whole string is the label, alone or with a state word.
+      // Capitalised: a lowercase "this computer" is a piece of a sentence.
+      if (
+        /^(Your|This) computer(?:[ ,·(+-]+[\w ()+]{0,24})?$/.test(text) &&
+        text.split(" ").length <= 5
+      )
+        return true;
+      if (/^(cloud|loki cloud) (\+|and|or) (your|this) computer\b/i.test(text)) return true;
+      // Written as a name inside a sentence: capitalised where no sentence starts.
+      return /[a-z,→:] (This|Your) computer\b/.test(text);
+    },
   },
   {
     id: "the-box",
     says: 'Say "Loki Cloud", never "the box" or "Loki\'s computers".',
-    pattern: /\bthe box\b|\bLoki[’']s computers\b/i,
+    counts: (t) => /\bthe box\b|\bLoki[’']s (own )?computers?\b/i.test(t),
   },
 ];
+
+/**
+ * Files where a phrase is used in a sense the rules do not rule out, each
+ * with the reason. Everything else in the file is still checked.
+ */
+const ALLOWED: Record<string, { rule: string; why: string }[]> = {
+  "src/config/open-source-starters.ts": [
+    {
+      rule: "engine",
+      why: "Substrata describes itself as a research site and engine. That is its own word for what it is, not a name for an AI tool.",
+    },
+  ],
+  "src/config/prompt-library.ts": [
+    {
+      rule: "provider",
+      why: "A privacy audit prompt lists third-party services (an email provider). No AI tool is meant.",
+    },
+  ],
+  "src/config/compare.ts": [
+    {
+      rule: "your-computer",
+      why: "The public comparison says where OTHER products run (\"Your computer, or Anthropic's cloud\"). It names no machine of Loki's.",
+    },
+  ],
+};
+
+/** Not read by a person: a log line's tag, a query fragment. */
+function machineText(text: string): boolean {
+  const t = text.trim();
+  return /^\[[\w-]+\]/.test(t) || /->>?'/.test(t);
+}
 
 function files(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) files(full, out);
-    else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) out.push(full);
+    // A generated file is another repository's text, checked where it is written.
+    else if (/\.tsx?$/.test(entry.name) && !/\.(d|generated)\.ts$/.test(entry.name)) out.push(full);
   }
   return out;
 }
@@ -45,6 +109,9 @@ function readable(text: string): boolean {
   if (/^(ui-|flex|grid|SELECT|INSERT|UPDATE|DELETE|WITH)\b/.test(t)) return false;
   return /[A-Za-z]{3,}/.test(t);
 }
+
+/** A two-word string that is exactly a machine label is read by a person too. */
+const isLabel = (text: string) => /^(Your|This) computer$/.test(text.trim());
 
 const counts: Record<string, number> = Object.fromEntries(RULES.map((r) => [r.id, 0]));
 const uses: string[] = [];
@@ -67,9 +134,10 @@ for (const file of files("src")) {
     // An import path or a `typeof x === "…"` is not something a person reads.
     const isImport =
       node.parent && (ts.isImportDeclaration(node.parent) || ts.isExportDeclaration(node.parent));
-    if (text !== null && !isImport && readable(text)) {
+    if (text !== null && !isImport && !machineText(text) && (readable(text) || isLabel(text))) {
       for (const rule of RULES) {
-        if (rule.pattern.test(text)) {
+        if (ALLOWED[file]?.some((a) => a.rule === rule.id)) continue;
+        if (rule.counts(text)) {
           counts[rule.id] += 1;
           const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
           uses.push(

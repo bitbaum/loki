@@ -221,19 +221,20 @@ export function OwnModelSettings({
       <section className="ui-settings-section" aria-labelledby="providers-title">
         <SettingsSectionHeader
           id="providers-title"
-          title="Your providers"
+          title="Your AI companies"
           lede={
             <>
-              Keys you brought, in the order Loki tries them. Your provider bills every answer on
+              Keys you brought, in the order Loki tries them. The AI company bills every answer on
               your key and Loki counts nothing; Auto picks the model for each turn.{" "}
-              <Link href={MODEL_STORE_PATH}>Compare providers and prices →</Link>
+              <Link href={MODEL_STORE_PATH}>Compare AI companies and prices →</Link>
             </>
           }
         />
 
         {!loaded && (
           <p className="flex items-center gap-2 text-sm text-text-muted" role="status">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Reading your providers
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Reading your AI
+            companies
           </p>
         )}
 
@@ -369,7 +370,7 @@ export function OwnModelSettings({
                   onClick={() => setMode({ kind: "add" })}
                   disabled={busy}
                 >
-                  <Plus className="h-4 w-4" aria-hidden="true" /> Add a provider
+                  <Plus className="h-4 w-4" aria-hidden="true" /> Add an AI company
                 </button>
               </li>
             )}
@@ -378,8 +379,8 @@ export function OwnModelSettings({
 
         {loaded && available && models.length === 1 && mode.kind === "list" && (
           <p className="text-xs text-text-tertiary">
-            One provider is one point of failure. A second gives Auto a choice when this one is slow
-            or out of credit — and two models to compare on the same question.
+            One AI company is one point of failure. A second gives Auto a choice when this one is
+            slow or out of credit — and two models to compare on the same question.
           </p>
         )}
 
@@ -414,8 +415,8 @@ export function OwnModelSettings({
                     saved.kind === "change"
                       ? `${name} — model changed. Testing it now…`
                       : next[0]?.vendor === saved.vendor
-                        ? `${name} added as the first provider for Auto. Testing it…`
-                        : `${name} added as your ${ordinal(next.findIndex((m) => m.vendor === saved.vendor) + 1)} provider. Testing it…`,
+                        ? `${name} added as the first AI company for Auto. Testing it…`
+                        : `${name} added as your ${ordinal(next.findIndex((m) => m.vendor === saved.vendor) + 1)} AI company. Testing it…`,
                 });
                 void test(saved.vendor);
               }}

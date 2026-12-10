@@ -140,7 +140,7 @@ export const NAV = {
     id: "control",
     label: "Inbox",
     description:
-      "What needs you, what is being built, what was finished, and the box to start more",
+      "What needs you, what is being built, what was finished, and the field to start more",
     href: "/inbox",
     icon: House,
     active: true,
@@ -456,7 +456,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
   {
     id: "day",
     label: "Your day",
-    question: "What now, beyond the box — the day, and what is worth doing next.",
+    question: "What now, beyond the chat: the day, and what is worth doing next.",
     foldedByDefault: true,
     items: [NAV.today, NAV.suggestions],
   },

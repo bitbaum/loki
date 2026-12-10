@@ -131,7 +131,7 @@ export function AgentTokenSettings() {
 
   return (
     <section className="ui-settings-section">
-      <h2 className="font-medium text-text-primary">Your computer</h2>
+      <h2 className="font-medium text-text-primary">Connect a computer</h2>
       <p className="text-sm text-text-tertiary">
         To let agents work on your own computer, install the{" "}
         <a href="/download" className="underline">

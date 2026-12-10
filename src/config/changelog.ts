@@ -578,7 +578,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
       "An AI tool's quota screen is now reported as an exhausted usage limit with an action to switch AI tool, instead of being mistaken for model generation.",
       "Grok weekly-limit screens and other zero-capacity messages stop the run honestly even when the terminal redraws after prompt delivery.",
       "Retry now replaces a live terminal when the project's AI tool changed, so choosing Cursor cannot silently inject into an old Grok session.",
-      "The command that switches AI tool now follows the project's Cloud or This computer setting instead of silently defaulting to Cloud.",
+      "The command that switches AI tool now follows where the project is set to run instead of silently defaulting to the cloud.",
     ],
     breaking: [],
     notes:

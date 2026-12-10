@@ -78,7 +78,7 @@ export function checkEnv(): EnvIssue[] {
       issues.push({
         level: "error",
         key: `${a}/${b}`,
-        msg: `${label}: only one key set (missing ${missing}) — provider silently disabled`,
+        msg: `${label}: only one key set (missing ${missing}) — AI company silently disabled`,
       });
     }
   }

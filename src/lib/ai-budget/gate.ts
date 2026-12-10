@@ -99,7 +99,7 @@ const PLANS_PATH = "/pricing";
  * that only says "wait" leaves out the one thing that ends the wait now: the
  * person's own key, which Loki uses for their chats with no daily limit.
  */
-const OWN_MODEL_OFFER = `Or [add your own model key](${OWN_MODEL_SETTINGS_PATH}) from any provider you use — your chats then have no daily limit. A [paid plan](${PLANS_PATH}) will add a monthly allowance with no daily wait.`;
+const OWN_MODEL_OFFER = `Or [add your own model key](${OWN_MODEL_SETTINGS_PATH}) from any AI company you use — your chats then have no daily limit. A [paid plan](${PLANS_PATH}) will add a monthly allowance with no daily wait.`;
 
 /**
  * Plain words and a clock time. This used to say "you've used your share of
@@ -125,7 +125,7 @@ function explain(decision: ShareDecision, now: Date, timeZone: string | null): s
       // same lie as "try again shortly" on an exhausted daily quota.
       return `No free answers left today — full again ${atClock(nextUtcMidnight(now), now, timeZone)} (midnight UTC). ${OWN_MODEL_OFFER}`;
     case "no-capacity":
-      return `No AI provider is configured on this server. [Connect your own model](${OWN_MODEL_SETTINGS_PATH}) to use Loki now.`;
+      return `No AI company is configured on this server. [Connect your own model](${OWN_MODEL_SETTINGS_PATH}) to use Loki now.`;
     case "ok":
       return "";
   }

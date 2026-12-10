@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "The default agent on Loki's own computers is set by the site operator. On your computer, set it in the desktop app.",
+          "The default agent on Loki Cloud is set by the site operator. On your computer, set it in the desktop app.",
       },
       { status: 403 },
     );

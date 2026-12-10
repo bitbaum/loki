@@ -1,5 +1,6 @@
 "use client";
 
+import { InstallHelpCard } from "./InstallHelpCard";
 import { useCallback, useRef, useSyncExternalStore, Suspense } from "react";
 import {
   Bell,
@@ -84,7 +85,7 @@ const TABS = [
   { id: "ai", label: "AI", icon: Sparkles, about: "Your own models and what is left today" },
   { id: "privacy", label: "Privacy", icon: Lock, about: "Your PIN, and your data" },
   { id: "location", label: "Location", icon: MapPin, about: "Where you are, for weather and time" },
-  { id: "agent", label: "Agent", icon: Bot, about: "Your computer, agents and autopilot" },
+  { id: "agent", label: "Agent", icon: Bot, about: "Connecting a computer, agents and autopilot" },
   { id: "projects", label: "Projects", icon: FolderKanban, about: "Every project and your limit" },
   { id: "team", label: "Team", icon: Users, about: "Invite someone to work with you" },
   { id: "billing", label: "Billing", icon: CreditCard, about: "Your plan and payments" },
@@ -257,6 +258,7 @@ export function SettingsTabs({
           )}
           {shown === "notifications" && (
             <div className="space-y-6">
+              <InstallHelpCard />
               <PhonePushCard />
               <TelegramSettings operator={user.operator} />
               <NotificationSettings />

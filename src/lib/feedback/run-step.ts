@@ -171,16 +171,16 @@ function waitingBuilderStep(
     if (localOnline === false) {
       return {
         kind: "waiting_builder",
-        summary: "Open Loki Desktop on This computer",
+        summary: "Open Loki Desktop on your computer",
         detail:
-          "This job is on the This computer queue. Open Loki desktop / Loki Desktop to claim it — or Switch Runs on to Cloud.",
+          "This job waits for your computer. Open Loki Desktop there and it starts, or set the project to run on Loki Cloud.",
       };
     }
     return {
       kind: "waiting_builder",
-      summary: "Waiting for This computer to claim",
+      summary: "Waiting for your computer to take it",
       detail:
-        "Command is on the This computer queue. If this stays put, confirm Loki Desktop is polling — Telegram when it stalls.",
+        "This job waits for your computer. If it stays here, check that Loki Desktop is open there; Loki sends a Telegram message when it stalls.",
     };
   }
 
@@ -200,9 +200,9 @@ function waitingBuilderStep(
   if (localOnline === true && cloudOnline !== true) {
     return {
       kind: "waiting_builder",
-      summary: "Waiting for cloud runner — Switch to This computer",
+      summary: "Waiting for Loki Cloud, and your computer is on",
       detail:
-        "This computer is online, but this job is on the cloud queue. Set project Runs on → This computer (then Retry), or wait for the cloud runner.",
+        "Your computer is on, but this job waits for Loki Cloud. Set the project to run on your computer and retry, or wait for Loki Cloud.",
     };
   }
   if (localOnline === true) {
@@ -210,7 +210,7 @@ function waitingBuilderStep(
       kind: "waiting_builder",
       summary: "Waiting for cloud runner to claim",
       detail:
-        "Job is on the cloud queue (This computer is also online). Switch Runs on → This computer if you want Loki Desktop to claim it — or wait for cloud.",
+        "This job waits for Loki Cloud. Your computer is on too: set the project to run there if you want Loki Desktop to take it, or wait.",
     };
   }
   return {

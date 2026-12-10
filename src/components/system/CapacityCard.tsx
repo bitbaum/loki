@@ -87,7 +87,7 @@ export async function CapacityCard() {
                     {b.label ?? b.userId.slice(0, 8)}
                   </span>
                   <span className="text-text-secondary">
-                    {b.runs} runs{b.onLoki ? ` · ${b.onLoki} on Loki's engine` : ""}
+                    {b.runs} runs{b.onLoki ? ` · ${b.onLoki} on Loki's AI` : ""}
                   </span>
                   <span className="ml-auto text-xs text-text-tertiary">
                     {k(b.tokens)} tokens · {chf(b.costUsd)}

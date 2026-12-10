@@ -98,7 +98,7 @@ export function describeProviderEvidence(
   const where = !evidence?.channel
     ? "across your runners"
     : evidence.channel === "local"
-      ? "on This computer (Loki Desktop)"
+      ? "on the computer with Loki Desktop"
       : "on the cloud runner";
   const at = evidence?.observedAt ? Date.parse(evidence.observedAt) : NaN;
   const when = Number.isFinite(at) ? `, ${timeAgo(at)}` : "";

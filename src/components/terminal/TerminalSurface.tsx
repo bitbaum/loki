@@ -1,5 +1,7 @@
 "use client";
 
+import { useMachineNames } from "@/hooks/use-machine-names";
+import { machineNameFor } from "@/lib/machine-name";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
@@ -16,7 +18,6 @@ import { resolveTabAttachment, type PtyGeometry } from "@/lib/terminal-viewport"
 import {
   TERMINAL_RAIL_QUERY,
   TERMINAL_RAIL_STORAGE_KEY,
-  TERMINAL_SOURCES,
   sourceOfMachine,
   type TerminalSource,
 } from "@/config/terminal-modes";
@@ -519,9 +520,7 @@ export function TerminalSurface({
   const stripIn = { sessions: index.sessions, source, tabs, context, activeTab, ...news };
   const { activeSession, stripTabs } = useSessionStrip({ ...stripIn, ...ta });
 
-  // Where the sessions run, in the words the session sheet uses ("Cloud",
-  // "Your computer") — never "Cloud builder" on a person's screen.
-  const sourceLabel = TERMINAL_SOURCES.find((s) => s.id === source)?.label ?? "Cloud";
+  const machineNames = useMachineNames(); // each machine under its own name
 
   // A session on either machine: switch to its machine, then to its tab.
   const openSessionAt = (where: TerminalSource | null, tab: string | null) => {
@@ -568,7 +567,7 @@ export function TerminalSurface({
     openTabs: tabs,
     currentTab: activeTab,
     select: setUserSelection,
-    where: launchWhere(sources, source, setSource, presence),
+    where: launchWhere(sources, source, setSource, presence, machineNames),
   });
   const cont = { termSource, setUserSelection, liveState, activeAgentId, rawTab, activeTab };
   const moveToCloud = useSessionContinue(cont);
@@ -580,7 +579,7 @@ export function TerminalSurface({
       agent={headerAgent}
       state={headerState}
       status={activeStrip?.status ?? null}
-      builder={source === "shell" ? null : sourceLabel}
+      builder={source === "shell" ? null : machineNameFor(machineNames, source)}
       sessionCount={source === "shell" ? 0 : stripTabs.length}
       backHref={fleetSurfaceHref("control", projectKey ?? fleetProject)}
       onOpenSheet={() => setSheetOpen(true)}

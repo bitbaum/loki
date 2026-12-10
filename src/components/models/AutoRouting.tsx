@@ -206,7 +206,7 @@ export function AutoRouting({
           {view.catalogReadAt === null
             ? " — not read yet"
             : ` at ${new Date(view.catalogReadAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
-          . Your provider&apos;s own page has the price you are billed.
+          . The AI company&apos;s own page has the price you are billed.
         </p>
       )}
     </section>

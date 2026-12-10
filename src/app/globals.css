@@ -704,6 +704,10 @@
     @apply bg-accent-muted text-text-primary;
   }
 
+  /* Numbered steps a person follows on their own device. */
+  .ui-install-steps {
+    @apply flex list-decimal flex-col gap-1 pl-5 text-sm text-text-secondary;
+  }
   /* The sidebar's foot: one line per machine, its name and its state. */
   .ui-sidebar-machines {
     @apply mx-3 mb-3 flex flex-col border-t border-border-subtle pt-2;
