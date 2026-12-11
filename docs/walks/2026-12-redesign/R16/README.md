@@ -133,6 +133,21 @@ Tests: `business-model`, `business-model-parity`, `business-model-load`,
 
 Tests: `presentations`, `deck-browser`.
 
+- **Business model** (11 Dec; PRD 8.2, 9.2 point 2): the write-up, in the
+  PRD's five sections with a table of contents (What we charge for, How we
+  charge, What it costs us, Is it sustainable, Who buys). **It is composed,
+  not typed** (`src/lib/admin/business-writeup.ts`): the words are the ones
+  Pricing shows, the plans and prices are Pricing's, whether paying is on is
+  read from its switch, and the costs, the checks and break-even come from
+  the financial model. The PRD's own text for this section carried typed
+  figures that were out of date within weeks (`../R16.2/README.md`), which
+  is why. The section's shape is reusable (`src/lib/business/writeup.ts`,
+  `src/components/business/Writeup.tsx`). Tests: `business-writeup`,
+  `business-writeup-browser` (`writeup-*.png`).
+  Different from the PRD: there is no Edit button. Each sentence is edited
+  where it lives (the pricing copy), and it changes here with it; a second
+  place to edit the same words is what let them drift.
+
 ## Found while building it (on `main`, not from this build)
 
 Two queries handed a `Date` raw to SQL, which the database driver cannot
@@ -148,7 +163,8 @@ Both are fixed in their own commit, with a test that runs them
 
 ## Not built, and why
 
-- The business model write-up; opening a deck from a personal link; the
+- Opening a deck from a personal link; the revenue sides beyond the plans
+  (Cloud hours, GPU hours, the marketplace: nothing sells them yet); the
   sign-ups switch from the page (it is the server's setting today); the
   added views of Part II (passes, usage sold and used, the cost ledger per
   account, capacity, the break-even tracker).

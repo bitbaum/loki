@@ -3,6 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BusinessOverview } from "@/components/admin/BusinessOverview";
 import { FinancialModel } from "@/components/business/FinancialModel";
+import { Writeup } from "@/components/business/Writeup";
+import { lokiWriteup } from "@/lib/admin/business-writeup";
+import { deckFigures } from "@/lib/admin/deck-figures";
+import { paymentsOpen } from "@/lib/oc-pay";
 import { PRESENTATIONS } from "@/config/presentations";
 import { deckLine } from "@/lib/business/deck";
 import { ECOSYSTEM_LINKS } from "@/config/ecosystem";
@@ -75,6 +79,28 @@ export default async function BusinessPage() {
             <PrivateBuildersCard />
           </Suspense>
         </div>
+      </section>
+
+      <section
+        id="business-model"
+        aria-labelledby="business-model-title"
+        className="ui-biz-section scroll-mt-24"
+      >
+        <h2 id="business-model-title" className="ui-biz-heading">
+          Business model
+        </h2>
+        <p className="ui-biz-source">
+          Nothing here is typed twice. The words are the ones Pricing shows, the plans are
+          Pricing&apos;s, and the figures are read now from their sources; to change a sentence or a
+          price, change it where it lives.
+        </p>
+        <Writeup
+          sections={lokiWriteup({
+            figures: deckFigures({ metrics, finance }),
+            finance,
+            paymentsOpen: paymentsOpen(),
+          })}
+        />
       </section>
 
       <section id="model" aria-labelledby="model-title" className="ui-biz-section scroll-mt-24">
@@ -213,10 +239,6 @@ export default async function BusinessPage() {
           Not built yet
         </h2>
         <ul className="ui-biz-notbuilt">
-          <li>
-            <strong>Business model.</strong> The write-up with its sources, written once and quoted
-            by Pricing and the presentations.
-          </li>
           <li>
             <strong>Sharing a presentation.</strong> A personal link that opens a deck for one named
             person, with who opened what.

@@ -3931,6 +3931,12 @@
   }
   /* Business: the owner's area. Sections under plain headings, "Now" cards,
      figures with their sources. */
+  .ui-writeup-toc {
+    @apply flex flex-wrap gap-x-4 gap-y-1 text-sm;
+  }
+  .ui-writeup-toc a {
+    @apply inline-flex min-h-11 items-center text-text-secondary underline underline-offset-2 hover:text-text-primary;
+  }
   .ui-biz-decks {
     @apply flex flex-col rounded-xl border border-border-subtle;
   }
