@@ -13,8 +13,12 @@
  *   python3 -c "import yaml,json,sys; print(json.dumps(yaml.safe_load(open(sys.argv[1])), default=str))" inputs.yaml > inputs.json
  */
 export const BUSINESS_MODEL = {
-  /** Which plans in Finance's file are this product's. */
-  app: "loki",
+  /**
+   * What the AI a pass includes costs beyond its list price: the fee
+   * OpenRouter takes on credits (lib/plan.ts states it; read 7 Dec 2026).
+   * A vendor's public fee, not a figure of the company's.
+   */
+  aiCreditFeePct: 0.055,
   /** The cost line that is the server's bill, spread over the paying accounts. */
   hostingCostId: "hetzner_bitbaum",
 } as const;

@@ -14,7 +14,34 @@ import {
   type Check,
   type Model,
   type ModelInputs,
+  type PlanInput,
 } from "@/lib/business/model";
+import { PRICING_PLANS } from "@/config/plans";
+import { planEngineUsd } from "@/lib/plan";
+
+/**
+ * Loki's plans as the model reads them, from the SAME source the Pricing
+ * page reads (config/plans, lib/plan): the price, and the AI a pass includes
+ * at what it costs (its USD at list price, the credit fee on top, in CHF at
+ * Finance's rate). So a price or an allowance changed there changes here,
+ * and the checks run on what is really sold, not on a second list
+ * (redesign PRD 9.4 point 2). Free is not a sale and is not in the model.
+ */
+export function lokiPlans(fx: ModelInputs["fx"]): PlanInput[] {
+  return PRICING_PLANS.filter((p) => (p.priceMonthly ?? 0) > 0).map((p) => {
+    const usd = planEngineUsd(p.key);
+    return {
+      id: p.key,
+      name: p.name,
+      price: p.priceMonthly!,
+      periodDays: 30,
+      ai: usd > 0,
+      aiCapChf: usd > 0 ? usd * (1 + BUSINESS_MODEL.aiCreditFeePct) * fx.usdChf : null,
+      status: "fact",
+      source: "src/config/plans.ts and src/lib/plan.ts, as Pricing shows them",
+    };
+  });
+}
 
 export type LoadedBusinessModel =
   | { state: "ready"; inputs: ModelInputs; model: Model; checks: Check[] }
@@ -43,8 +70,9 @@ export function loadBusinessModel(
     return { state: "unusable", why: "The inputs file could not be read as JSON." };
   }
   const parsed = fromFinanceInputs(raw, {
-    app: BUSINESS_MODEL.app,
+    app: null,
     hostingCostId: BUSINESS_MODEL.hostingCostId,
+    plans: lokiPlans,
   });
   if ("error" in parsed) return { state: "unusable", why: parsed.error };
   const model = buildModel(parsed.inputs);

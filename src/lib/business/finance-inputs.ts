@@ -27,6 +27,13 @@ export function fromFinanceInputs(
     app: string | null;
     /** The cost line that is the hosting bill. */
     hostingCostId: string | null;
+    /**
+     * The product's own plans, made from the file's exchange rates. When
+     * given, the file's plans are not read: the prices a product sells at
+     * come from the product, so its pricing page and this model cannot
+     * disagree (PRD 9.4 point 2, "one connected source").
+     */
+    plans?: (fx: ModelInputs["fx"]) => PlanInput[];
   },
 ): { inputs: ModelInputs } | { error: string } {
   if (!isObj(raw)) return { error: "The file is not an object." };
@@ -79,8 +86,9 @@ export function fromFinanceInputs(
   if (product.hostingCostId && !costs.some((c) => c.id === product.hostingCostId))
     return { error: `The hosting line "${product.hostingCostId}" is not among the costs.` };
 
-  const plans: PlanInput[] = [];
-  for (const [i, p] of raw.plans.entries()) {
+  const rates = { usdChf: fx.usd_chf as number, eurChf: fx.eur_chf as number };
+  const plans: PlanInput[] = product.plans ? product.plans(rates) : [];
+  for (const [i, p] of (product.plans ? [] : raw.plans).entries()) {
     if (!isObj(p)) return { error: `plans[${i}] is not an object.` };
     if (product.app !== null && p.app !== product.app) continue;
     const s = status(p.status);
@@ -112,7 +120,7 @@ export function fromFinanceInputs(
   return {
     inputs: {
       asOf: str(raw.as_of),
-      fx: { usdChf: fx.usd_chf as number, eurChf: fx.eur_chf as number },
+      fx: rates,
       rules: {
         aiCapPct: rules.ai_cap_pct as number,
         saleCostCeilingPct: rules.sale_cost_ceiling_pct as number,

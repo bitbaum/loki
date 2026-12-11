@@ -85,9 +85,15 @@ a settled pass counted and a hand-granted plan not, calls per vendor).
   figure. To change this later is one function (`loadBusinessModel`).
   To make the file from Finance's `inputs.yaml`:
   `python3 -c "import yaml,json,sys; print(json.dumps(yaml.safe_load(open(sys.argv[1])), default=str))" inputs.yaml > inputs.json`
-  Only Loki's plans in Finance's file are shown. Salaries, the legal form
-  and the raise are in Finance's model and were not ported: they are the
-  company's, not a product's.
+  Salaries, the legal form and the raise are in Finance's model and were
+  not ported: they are the company's, not a product's.
+- **One source for prices and included AI (R16.2).** The model does not
+  read Loki's plans from Finance's file. It reads the price and the AI a
+  pass includes from the files Pricing reads (`lokiPlans`: `config/plans`,
+  `lib/plan`), costed with OpenRouter's fee on credits at Finance's
+  exchange rate. A price changed there changes here; a test holds the two
+  equal. With Finance's real inputs this shows two checks failing (included
+  AI over Finance's 30% rule on Pro and Team): `../R16.2/README.md`.
 - **Reusable (R16.1), for this part:** `src/lib/business/` imports nothing
   from Loki and names no product (a test reads the folder for both); the
   page section and the what-if (`src/components/business/`) are given a
