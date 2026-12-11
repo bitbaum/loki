@@ -27,7 +27,7 @@ async function main() {
       const query=new URLSearchParams(location.search); const shared=query.has('shared'); const role=query.get('role')||'viewer';
       const name=query.has('long')?'A project with a genuinely long name that must wrap on a phone':'Loki';
       const attrs={status:'production',mission:'Help people build useful software.',problem:'Working on software is fragmented.',solution:'One workspace from idea to working result.',customers:'People building projects.',next_step:'Simplify the first screen and make progress easy to follow.'};
-      const dossier={detail:{project:{id,name,description:'Life OS + AI agent fleet command center — the capability layer of the two-product system. '+ 'A long project brief belongs with its story, rather than taking over every page. '.repeat(12),gitUrl:'https://github.com/bitbaum/loki'},attrs,attrMeta:{},linkedGoals:[],linkedJobs:[],resources:[],devLog:[],relations:[]},ownerId:'owner',readonly:shared,viewerRole:shared?role:'owner',canEditFeedback:!shared,state:null,activity:[],outcomes:[],runs:[{id:'run-1',startedAt:new Date(Date.now()-30000),finishedAt:null,state:'running',outcome:null,payload:{},intent:'custom'}],userProject:{id:'catalog',name:'loki',gitUrl:'https://github.com/bitbaum/loki',liveUrl:'https://loki.orangecat.ch',codeCustody:'loki',isActive:true,listedPublicly:true},orangecatLinks:[],orangecatFunding:null,commits:[],builtAtMs:Date.now()};
+      const dossier={detail:{project:{id,name,description:'Life OS + AI agent fleet command center — the capability layer of the two-product system. '+ 'A long project brief belongs with its story, rather than taking over every page. '.repeat(12),gitUrl:'https://github.com/bitbaum/loki'},attrs,attrMeta:{},linkedGoals:[],linkedJobs:[],resources:[],devLog:[],relations:[]},ownerId:'owner',readonly:shared,viewerRole:shared?role:'owner',canEditFeedback:!shared,state:null,activity:[],outcomes:[],runs:[{id:'run-1',startedAt:new Date(Date.now()-30000),finishedAt:null,state:'running',outcome:null,payload:{},intent:'custom'},{id:'run-2',adapter:'grok',startedAt:new Date('2026-12-09T10:00:00Z'),finishedAt:new Date('2026-12-09T10:30:00Z'),state:'closed',outcome:'success',summary:{done:'Added the Site tab.'},payload:{},intent:'custom'}],userProject:{id:'catalog',name:'loki',gitUrl:'https://github.com/bitbaum/loki',liveUrl:'https://loki.orangecat.ch',codeCustody:'loki',isActive:true,listedPublicly:true},orangecatLinks:[],orangecatFunding:null,commits:[{sha:'c1',message:'feat(inbox): one count for the Inbox\\n\\nCo-Authored-By: Claude <noreply@anthropic.com>',author:'Cato',atMs:Date.parse('2026-12-10T09:00:00Z')},{sha:'c2',message:'chore: bump the desktop version',author:'Cato',atMs:Date.parse('2026-12-08T09:00:00Z')}],builtAtMs:Date.now()};
       createRoot(document.getElementById('app')).render(<div className="app-shell-frame flex min-h-screen bg-surface-page text-text-primary"><div className="app-main-column"><div className="ui-app-topbar" aria-hidden="true"></div><main className="app-main"><ProjectWorkspaceView dossier={dossier} shareAction={<ProjectSharePanel projectId={id} initialShare={null}/>}/></main></div><MobileNav/></div>);`,
     },
     bundle: true,
@@ -243,6 +243,24 @@ async function main() {
         await sections.pick("now");
         await page.getByRole("heading", { name: "Story", exact: true }).waitFor();
         await page.getByRole("heading", { name: "Goals", exact: true }).waitFor();
+        // The changelog (PRD 9C.3): what was built, when, by which AI tool
+        // where that is recorded; newest first; from commits and runs.
+        await page.getByRole("heading", { name: "Changelog", exact: true }).waitFor();
+        const changes = (await page.locator("#changelog").innerText()).replace(/\s+/g, " ");
+        assert.match(
+          changes,
+          /10 Dec One count for the Inbox Claude Code 9 Dec Added the Site tab\. Grok 8 Dec Bump the desktop version/,
+        );
+        assert.equal(
+          await page
+            .locator("#changelog")
+            .getByRole("link", { name: /Added the Site tab/ })
+            .getAttribute("href"),
+          "/projects/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/watch?run=run-2",
+        );
+        await page
+          .locator("#changelog")
+          .screenshot({ path: path.join(out, `${width}-changelog.png`) });
         await page.getByRole("button", { name: "Rename the project" }).click();
         await page
           .getByRole("textbox", { name: "Project name", exact: true })

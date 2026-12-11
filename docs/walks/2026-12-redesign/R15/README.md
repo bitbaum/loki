@@ -1,0 +1,49 @@
+# R15 — Settings
+
+State: **started**. The seven sections are built. The new screens inside them
+(Team and plan against the plan models, You › Your data, the Admin rows) are
+not.
+
+## Built
+
+- **Seven sections, in the PRD's order** (section 4): You · Notifications · AI
+  tools and models · Projects and automation · Team and plan · Developer ·
+  Admin. There were twelve. What each old section held is a part of a new
+  one, under its own heading:
+
+  | Section | Holds |
+  |---|---|
+  | You | Profile, Sign-in (was Account), Look (was Appearance), Voice, Location, Your PIN and your data (was Privacy) |
+  | Notifications | as before |
+  | AI tools and models | what is left, your own models, the AI tool builds run on, and "AI tools on your machines" (was Agent: the tools on each machine and the order they are tried in) |
+  | Projects and automation | every project and your limit, and "What runs by itself" |
+  | Team and plan | the people you work with, and "Plan and payments" (was Billing) |
+  | Developer | Loki Desktop and tokens |
+  | Admin | the server's own AI counters. The operator's only: nobody else is shown it, and its address opens nothing of it for them |
+
+- **Every old address still opens**: `#account`, `#privacy`, `#location`,
+  `#appearance`, `#agent`, `#byok`, `#autopilot`, `#billing`, `#tokens` and
+  the rest open the section they are in now and bring their part into view.
+- On a phone the seven are a list, each a row that opens it; no line of the
+  list is cut off at 390.
+
+Test and pictures: `settings-sections-browser` (the seven for the operator,
+six for anyone else; which panel sits where; eleven old addresses; the phone
+list), `settings-you-1280-dark.png`, `settings-list-390-dark.png`. The panels
+are stood in for by their names in this test: it checks where each sits.
+
+## Not built
+
+- **Team and plan** to its sheets (`k-usage-*`, `k-pass-*`, `k-team-*`):
+  usage from Loki as a meter, Cloud hours, seats and roles. The models they
+  read are not live (Part II S3 to S4); the PRD says to show "Not live yet"
+  until they are.
+- **You › Your data**: download everything and delete the account (6.12).
+  Deleting needs the deletion job and its test first.
+- **Admin**: the sign-ups switch and the "Open Business" row (Business is
+  R16).
+- **AI tools and models** redrawn from the current truth (each tool per
+  machine with its last real answer and what pays is on Machines, R12;
+  retiring the `gemini` entry for Antigravity is not done here).
+- Notification defaults for a new account (6.11) and the Private area's
+  landing.

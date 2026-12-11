@@ -21,6 +21,7 @@ import { isPersonTab } from "@/lib/home-terminal";
 import { capacityLine } from "@/lib/machine-info";
 import { openSecret } from "@/lib/secret-box";
 import { readAiTools } from "@/lib/machines/ai-tools";
+import { toolFactsLine } from "@/lib/machines/tool-facts";
 import { hetznerServersFor, serverPrice, serverSize } from "@/lib/machines/hetzner";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
@@ -38,6 +39,12 @@ export type MachineTool = {
   /** This account may switch it on or off (Grok, Cursor). */
   switchable: boolean;
   on: boolean;
+  /**
+   * What pays for it and when it last really answered, as the machine
+   * reported ("Subscription · Answered 10 Dec, 07:20"); null when the machine
+   * sent no list.
+   */
+  facts?: string | null;
 };
 
 export type MachineCard = {
@@ -113,6 +120,16 @@ export type MachinesResponse = {
 };
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+
+/** "10 Dec, 07:20" in the owner's zone, for when a tool last answered. */
+const SHORT_WHEN = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Zurich",
+});
+const shortWhen = (iso: string) => SHORT_WHEN.format(new Date(iso));
 
 /** One AI tool's row in a person's words (the panel speaks to operators). */
 function toolRow(
@@ -267,9 +284,10 @@ export async function GET() {
         snap?.providerInventory?.find((e) => e.id === row.id) ?? null,
         toolsOn,
       );
+      const entry = snap?.providerInventory?.find((e) => e.id === row.id) ?? null;
       return reported || tool.status === "Off"
-        ? tool
-        : { ...tool, status: "Not reported", tone: "neutral" as const, note: null };
+        ? { ...tool, facts: reported ? toolFactsLine(entry, shortWhen) : null }
+        : { ...tool, status: "Not reported", tone: "neutral" as const, note: null, facts: null };
     });
     return {
       id,

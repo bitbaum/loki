@@ -5,6 +5,7 @@
  *
  *   WALK_DIR=docs/walks/2026-12-redesign/R1 npx tsx scripts/test/machines-status-browser.ts
  */
+import { toolFactsLine } from "../../src/lib/machines/tool-facts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -85,6 +86,21 @@ const card = {
       note: null,
       switchable: false,
       on: true,
+      // The real rules over what a machine reports for one tool.
+      facts: toolFactsLine(
+        { installed: true, auth: "login", probe: { ok: true, at: ago(6 * 3_600_000), detail: "" } },
+        () => "10 Dec, 07:20",
+      ),
+    },
+    {
+      id: "codex",
+      label: "Codex",
+      status: "Signed out",
+      tone: "neutral",
+      note: null,
+      switchable: false,
+      on: true,
+      facts: toolFactsLine({ installed: true, auth: "none", probe: null }, () => ""),
     },
   ],
   sessions: laptop.sessions.map((s) => s.tab),
@@ -253,7 +269,26 @@ async function main() {
       await page.locator(".ui-mrow-detail").waitFor();
       const detail = (await page.locator(".ui-mrow-detail").innerText()).replace(/\s+/g, " ");
       assert.match(detail, /Swap 96% used/);
-      assert.match(detail, /Claude Code Ready/);
+      // Each AI tool: what pays and its last real answer, as the machine
+      // reported; one it never checked says so (redesign PRD 7.2).
+      assert.match(detail, /Claude Code Subscription · Answered 10 Dec, 07:20 Ready/);
+      assert.match(detail, /Codex Paid by and last answer: not checked yet Signed out/);
+      assert.match(detail, /Paid by is how the tool is signed in on this machine/);
+      assert.equal(
+        await page
+          .locator(".ui-mrow-detail")
+          .getByRole("link", { name: "Models and prices" })
+          .getAttribute("href"),
+        "/models",
+      );
+      await page
+        .locator(".ui-mrow-detail")
+        .getByRole("button", { name: "Check AI tools now" })
+        .waitFor();
+      assert.match(
+        detail,
+        /Read from this machine's report of \d\d:\d\d\. Reads each tool's sign-in; changes nothing\./,
+      );
       if (walk12)
         await page.screenshot({
           path: path.join(walk12, `machine-open-${view.name}.png`),

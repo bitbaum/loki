@@ -17,11 +17,20 @@ the opened machine, cleanup, moving work, More power and robots are not.
   is never drawn as zero or as an empty disk.
 - On a phone the meters are words under the name ("Online · 6.7 GB free of
   233 GB").
+- **A machine opened** (PRD 7.2), in place under its row: what needs care,
+  and every AI tool with its state, **what pays for it** (a subscription or
+  a key of your own, read from how it is signed in on that machine) and **when it
+  last really answered** (the time of the last real call the machine made;
+  a failed call says "Did not answer"). A tool the machine never checked
+  says "not checked yet". Under the list: what "paid by" means, a link to
+  Models and prices, and **Check AI tools now**, which asks for the machine's
+  newest report and says its time. It makes no call to any AI tool.
 - **Add a machine**: a computer you own (Loki Desktop) and a server you rent
   (the Hetzner key that already exists).
 - Names: the computer's hostname and "Loki Cloud".
 
-Test and pictures: `scripts/test/machines-status-browser.ts`,
+Tests and pictures: `machine-tool-facts` (rules),
+`scripts/test/machines-status-browser.ts`,
 `machines-390-dark.png`, `machines-1280-dark.png`, `machine-open-*.png`
 (fixture data; the laptop's readings are the PRD's own of 10 Dec).
 
@@ -40,8 +49,9 @@ Test and pictures: `scripts/test/machines-status-browser.ts`,
 
 ## Not built
 
-- The opened machine as its own view (health history, scheduled jobs, "Check
-  AI tools now", what pays for each tool).
+- The opened machine's health history and its scheduled jobs. Plan names
+  and renewal dates ("Loki plan", "out of quota until Mon") are not read by
+  anything yet, so they are not shown.
 - Suggestions kept in a table (`machine_suggestions`), cleanup from the UI
   (7.4), moving work between machines, More power, compute metering, the
   non-owner view (`k-member-machines-*`).

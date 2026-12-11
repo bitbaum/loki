@@ -77,7 +77,10 @@ const CHECKS: Check[] = [
     what: "settings sections",
     file: "src/components/settings/SettingsTabs.tsx",
     pattern: /all (\d+|[a-z-]+) sections/i,
-    live: () => (read("src/components/settings/SettingsTabs.tsx").match(/\{ id: "/g) ?? []).length,
+    // `{ id: "` with any space between: the formatter breaks a long entry
+    // over lines, and it is still one section.
+    live: () =>
+      (read("src/components/settings/SettingsTabs.tsx").match(/\{\s*id: "/g) ?? []).length,
   },
   {
     what: "terminal keycaps",

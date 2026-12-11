@@ -97,12 +97,17 @@ From here on every unit test is run before a push, not only the changed ones.
 | R12.3 Auto mode | Rules only | The choice is tested. Nothing calls it |
 | R7 Shell | Partly | Sidebar foot with one line per machine; the phone's More sheet and the avatar menu in the decided order; the Inbox's count beside Inbox in the sidebar and on the phone bar; search finds sessions, machines and Inbox lines too (`R7/README.md`). The top bar's search field and "N need you" pill, the bell panel and the help panel are not built |
 | R8 Inbox with the morning brief | Partly | The morning brief and the list of decisions are built (`R8/README.md`). The Inbox has one count: its list, its badge in the navigation and the brief say the same number. The old Today page still counts flagged projects and alerts too, so it can say another number until it is folded in. The decision panel and the redirects of the pages the Inbox absorbs are not built |
-| R12 Machines | Partly | The list is built to its sheet (`R12/README.md`). The opened machine, cleanup, moving work, More power are not |
+| R12 Machines | Partly | The list is built to its sheet; an opened machine shows each AI tool with what pays for it and when it last really answered, and "Check AI tools now" (`R12/README.md`). Health history, scheduled jobs, cleanup, moving work and More power are not built |
 | R12.5, R12.6 Shared compute (added in PRD 5.2 to 5.4) | Not done | |
 | R9 Projects | Mostly | The project page has the seven tabs in the PRD's order: Overview · PRD · Sessions · Site · Feedback · Share · Settings. Story and Goals are on the Overview, what happened is under Sessions, People became Share; old links still open the right place. The Sessions tab shows every session with its true state, AI tool and machine; the Site tab shows the live address, the pages of the last walk and its findings; "New project" offers the three doors (from GitHub, a folder on a computer, from scratch), each saying what it needs (`R9/README.md`). Missions folded in, a session's name from its task and the list's phone card are not built |
 | R10 Terminal | Started | The three false statuses the PRD names are fixed, each with a test: a computer that still reports is never called offline (and is named by its hostname); the header names an AI tool only when the runner reports it running there, never a default; "asking for permission" needs a real question on screen (the 9 Dec Grok case, reported 144 times, no longer triggers it). The rest of the Terminal item is not done. Reported and not reproduced here, because it needs a live session: the terminal's size and a garbled display, and the left arrow key |
 | R13 Activity | Mostly | Every line names the AI tool and the machine (recorded on each run from now on; older runs say "machine not recorded"); repeated failures collapse into one line with a count; what Loki did by itself (watchdog actions, a machine stopping a session) is listed. Filters by AI tool and machine and the side panel are not built; no pictures yet (`R13/README.md`) |
-| R11, R12.2, R12.4, R9.1, R14 to R16.3 | Not done | |
+| R12.2 AI tool and model usage | Started | The one reading and its sentence are built with the rule "missing, stale or unparseable is unknown, never full"; the brief says when an AI tool is out. A subscription's remaining share is read by nothing yet: the PRD's sources are still to verify, and the table is a migration (`R12.2/README.md`) |
+| R9.1 Mission, vision and changelog on the Overview | Mostly | The story (mission, vision and the other fields that brief an AI tool), the goals and a changelog are on the project Overview. The changelog is put together from commits, successful runs and reports, with the AI tool where it is recorded; nobody types it (`R9.1/README.md`). The "proposed" mark for a project from OrangeCat, the changelog on the share page and the links from PRD items are not built |
+| R14.1 Live status in every AI chat | Partly | In Ask Loki, the terminal's Loki rail and the prompt library's Run sheet, the status line names the current step in plain words (a phrase per tool, never its raw name; "Working on it" only when nothing more specific is known), and the steps it opens to name each tool in order. Marking the current step and a detail per step belong in the shared chat package and are not built; no pictures yet (`R14.1/README.md`) |
+| R14 Ask Loki and the composer pickers | Started | Under each answer, who paid: "Answered with your … key" or "Loki's free share"; nothing is claimed where it is not recorded (`R14/README.md`). The composer's AI tool picker with usage and the redrawn chat screens are not built |
+| R15 Settings | Started | Settings has the seven sections in the PRD's order (there were twelve); each old section is a part of a new one and every old address still opens its part; Admin is the operator's only (`R15/README.md`). Team and plan to its sheets, Your data (download, delete the account) and the Admin rows are not built |
+| R11, R12.4, R16 to R16.3 | Not done | |
 
 ## Phases 3 and 4
 
@@ -130,6 +135,17 @@ of the repository; whether that is set was not checked from here.
 3. **The soft memory limit on the server's runner group** (R0.5): remove it.
 4. **One day of the frozen-box watchdog on Loki Cloud in "log" mode**, then a
    box frozen on purpose, to prove both watchdogs on a real machine.
+
+5. **Folding Today into the Inbox.** The PRD redirects `/today` to the Inbox.
+   Today also holds the calendar, commitments, habits and check-ins, which
+   the PRD places in the Private area. Redirecting it now would take those
+   out of daily reach, so Today is left as it is and the Inbox does not yet
+   use Today's sentence ("N things need you"). Say whether Today may go once
+   the Private area's landing shows those, or earlier.
+6. **Missions.** The PRD folds `/missions` into Projects. Its two pages show
+   each project's mission, next step and a "continue" action; the project
+   Overview now shows the story and goals. The pages are left in place until
+   it is checked that nothing only they offer is lost.
 
 ## Where I disagree, with reasons
 

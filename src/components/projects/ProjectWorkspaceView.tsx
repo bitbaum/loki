@@ -1,8 +1,10 @@
+import { ProjectWhatHappened } from "./ProjectWhatHappened";
+import { ProjectChangelog } from "./ProjectChangelog";
 import { ProjectSite } from "./ProjectSite";
 import { ProjectSessions } from "@/components/projects/ProjectSessions";
 import { ProjectStaleFields } from "@/components/projects/ProjectStaleFields";
 import { staleFields } from "@/lib/context-packet/stale-fields";
-import { ExternalLink, Eye, Globe, LayoutGrid } from "lucide-react";
+import { Eye, Globe, LayoutGrid } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ownerSiteUrl } from "../../../widget/owner-pass";
@@ -20,7 +22,7 @@ import { ProjectPlanSection } from "./ProjectPlanSection";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { ProjectFeedbackSection } from "./ProjectFeedbackSection";
 import { ProjectMembersPanel } from "./ProjectMembersPanel";
-import { DoneSection, NextSection, NowSection } from "./ProjectDossierSections";
+import { NextSection } from "./ProjectDossierSections";
 import { projectIsClientWork } from "@/lib/register/portfolio";
 import { consentIso } from "@/lib/register/client-work";
 import { ProjectListingInvitation } from "./ProjectListingInvitation";
@@ -48,7 +50,6 @@ import { ProjectBuiltFrom } from "@/components/packages/ProjectBuiltFrom";
 import { KitPlanPreview } from "./KitPlanPreview";
 import { ProjectPlannedKits } from "./ProjectPlannedKits";
 import { answer, cleanDescription, plainWords, projectTitle } from "@/lib/project-display";
-import { formatBtc } from "@/lib/format";
 import { SitePublishPanel } from "./SitePublishPanel";
 import { previewUrl as sitePreviewUrl } from "@/lib/sites/kinds";
 import { sitesBaseDomain } from "@/lib/site-cd";
@@ -307,7 +308,7 @@ export function ProjectWorkspaceView({
               label: "Overview",
               // The member's ask box (MemberGuide), reached from the header and
               // from Today / Control by /projects/<id>#ask.
-              anchors: ["ask", "context", "plan"],
+              anchors: ["ask", "context", "plan", "changelog"],
               count: healthSignals.length,
               urgent: healthSignals.length > 0,
               content: (
@@ -458,6 +459,19 @@ export function ProjectWorkspaceView({
                       readonly={dossier.readonly}
                     />
                   </div>
+                  {/* What was built, when, by which AI tool (PRD 9C.3): from
+                      commits, runs and reports, never typed. */}
+                  <div id="changelog" className="ui-ptab-part">
+                    <h2 className="ui-ptab-heading">Changelog</h2>
+                    <ProjectChangelog
+                      dossier={dossier}
+                      runHref={
+                        dossier.readonly
+                          ? undefined
+                          : (runId) => `/projects/${project.id}/watch?run=${runId}`
+                      }
+                    />
+                  </div>
                 </>
               ),
             },
@@ -493,43 +507,11 @@ export function ProjectWorkspaceView({
                   />
                   <div id="activity" className="ui-ptab-part">
                     <h2 className="ui-ptab-heading">What happened</h2>
-                    <section className="space-y-6" aria-label="Activity">
-                      <NowSection dossier={dossier} interactive={false} showBrief={false} />
-                      <DoneSection
-                        dossier={dossier}
-                        runHref={
-                          dossier.readonly
-                            ? undefined
-                            : (runId) => `/projects/${project.id}/watch?run=${runId}`
-                        }
-                      />
-                      {primaryOrangeCatLink &&
-                        dossier.orangecatFunding &&
-                        dossier.orangecatFunding.totalBtc > 0 && (
-                          <div className="mt-5 flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-base p-4 sm:flex-row sm:items-center sm:justify-between">
-                            <div>
-                              <div className="ui-micro-label">Confirmed on OrangeCat</div>
-                              <div className="mt-1 text-xl font-semibold text-text-primary">
-                                {formatBtc(dossier.orangecatFunding.totalBtc)} BTC
-                              </div>
-                              <div className="mt-1 text-sm text-text-secondary">
-                                {dossier.orangecatFunding.contributorCount} confirmed{" "}
-                                {dossier.orangecatFunding.contributorCount === 1
-                                  ? "contribution"
-                                  : "contributions"}
-                              </div>
-                            </div>
-                            <a
-                              href={primaryOrangeCatLink.publicUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="ui-btn-secondary min-h-11 gap-1.5"
-                            >
-                              Share and fund <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                            </a>
-                          </div>
-                        )}
-                    </section>
+                    <ProjectWhatHappened
+                      dossier={dossier}
+                      projectId={project.id}
+                      fundingUrl={primaryOrangeCatLink?.publicUrl ?? null}
+                    />
                   </div>
                 </>
               ),

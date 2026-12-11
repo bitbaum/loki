@@ -139,6 +139,24 @@ export function morningBrief(input: MorningBriefInput): BriefLine[] {
         where: "Machines",
         tone: trouble.care[0]!.level === "bad" ? "bad" : "quiet",
       });
+    } else {
+      // No machine needs care, but an AI tool on one is out (redesign PRD
+      // 7.9, rule 4): said with the run's own words, so work is not sent to
+      // a tool that will refuse it.
+      const out = s.machines
+        .flatMap((m) => (m.aiTools ?? []).map((tool) => ({ machine: m.name, tool })))
+        .find(({ tool }) => tool.usage.state === "out");
+      if (out && out.tool.usage.state === "out") {
+        lines.push({
+          id: "machines",
+          label: "Machines",
+          text: `${out.tool.name}${out.machine ? ` on ${out.machine}` : ""} is out for now.`,
+          aside: out.tool.usage.note,
+          href: "/machines",
+          where: "Machines",
+          tone: "quiet",
+        });
+      }
     }
   }
 

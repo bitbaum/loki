@@ -5,6 +5,8 @@ import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import type { MachineCard, MachineTool } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
+import { NAV } from "@/config/navigation";
+import { ownerClock as clock } from "@/lib/status/model";
 import { postJson } from "@/lib/api/fetch";
 import { cn } from "@/lib/utils";
 
@@ -140,13 +142,31 @@ export function MachineCardView({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      {m.tools.length > 0 && (
+        <p className="text-xs text-text-tertiary">
+          {C.tools.paidBy}{" "}
+          <Link href={NAV.models.href} className="underline underline-offset-2">
+            {C.tools.modelsLink}
+          </Link>
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
         <Link
           href={`/terminal?source=${m.id === "cloud" ? "cloud" : "machine"}`}
           className="ui-btn-secondary min-h-11"
         >
           Open its terminal
         </Link>
+        {/* The machine re-reads each tool's sign-in with every report; this
+            asks for its newest one. It makes no call to any AI tool. */}
+        <button type="button" className="ui-btn-secondary min-h-11" onClick={onChange}>
+          {C.tools.checkNow}
+        </button>
+        {m.lastSeen && (
+          <span className="text-xs text-text-tertiary" role="status">
+            {C.tools.readAt(clock(Date.parse(m.lastSeen)))}
+          </span>
+        )}
       </div>
     </section>
   );
@@ -165,7 +185,12 @@ function ToolRow({ t, onChange }: { t: MachineTool; onChange: () => void }) {
   };
   return (
     <li className="ui-machine-engine">
-      <span className="ui-machine-engine-name">{t.label}</span>
+      <span className="min-w-0">
+        <span className="ui-machine-engine-name block">{t.label}</span>
+        {/* What pays for it and when it last really answered, as this
+            machine reported (redesign PRD 7.2). */}
+        {t.facts && <span className="block text-xs text-text-tertiary">{t.facts}</span>}
+      </span>
       <span className="flex items-center gap-3">
         <span
           className={cn(

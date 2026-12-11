@@ -91,6 +91,13 @@ export const MACHINES_COPY = {
     why: "The AI tools signed in on this machine. Loki uses the ones that are on.",
     turnOn: "Turn on",
     turnOff: "Turn off",
+    /** Under the list: what "paid by" means here. */
+    paidBy:
+      "Paid by is how the tool is signed in on this machine: a subscription or a key of your own. Plan names and renewal dates are not read yet.",
+    modelsLink: "Models and prices",
+    checkNow: "Check AI tools now",
+    readAt: (time: string) =>
+      `Read from this machine's report of ${time}. Reads each tool's sign-in; changes nothing.`,
   },
 
   facts: {

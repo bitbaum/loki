@@ -3828,6 +3828,32 @@
   .ui-ptab-heading {
     @apply mb-4 text-lg font-semibold text-text-primary;
   }
+  /* The project's changelog on its Overview: when, what, by which AI tool. */
+  .ui-pchange > li {
+    @apply border-t border-border-subtle;
+  }
+  .ui-pchange-row {
+    @apply grid min-h-11 items-baseline gap-x-3 gap-y-0.5 rounded-lg px-1 py-2 text-sm;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+  }
+  .ui-pchange-when {
+    @apply text-xs tabular-nums text-text-tertiary;
+  }
+  .ui-pchange-text {
+    @apply text-text-primary;
+  }
+  .ui-pchange-by {
+    grid-column: 2;
+    @apply text-xs text-text-tertiary;
+  }
+  @media (min-width: 768px) {
+    .ui-pchange-row {
+      grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+    }
+    .ui-pchange-by {
+      grid-column: 3;
+    }
+  }
   /* A project's Site tab: the live address, pages and findings of the last walk. */
   .ui-psite {
     @apply grid gap-4 md:grid-cols-2;
@@ -5893,6 +5919,10 @@
   /* Settings left-rail nav (lg+) — vertical section switcher beside the content
      pane. Fills the horizontal space an 11-tab bar overflowed off-screen; under
      lg the settings view falls back to the horizontal ui-tab bar. */
+  /* A part of a Settings section that was a section of its own. */
+  .ui-settings-part-title {
+    @apply mb-4 border-t border-border-subtle pt-6 text-base font-semibold text-text-primary;
+  }
   .ui-settings-navitem {
     @apply w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-text-tertiary transition-colors hover:bg-surface-raised hover:text-text-primary;
   }
