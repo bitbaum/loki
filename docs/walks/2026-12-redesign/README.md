@@ -45,9 +45,9 @@ Each item's folder holds its evidence and says what is missing.
 | The session after it, 10 Dec evening | g-latitudee7470 | The frozen-box watchdog, wired in; this list; the PRD-page-only release, prepared |
 | The same session, 10 Dec 22:20 to 11 Dec night | g-latitudee7470 | Through the PRD in order, a first working slice of most items of phases 1 to 3 (the tables below), each with its tests and, where a screen could be staged, its pictures. Every unit test is run before each push since 11 Dec |
 
-## Found on `main` while building: four things that are wrong in production
+## Found on `main` while building: five things that are wrong in production
 
-Not from this build. All four are on `main` and in production today. The
+Not from this build. All five are on `main` and in production today. The
 first two are fixed on this branch in one small commit of their own
 (`fix(db): a date handed raw to SQL …`) that can be released by itself.
 
@@ -69,6 +69,24 @@ first two are fixed on this branch in one small commit of their own
    beside it (until 01:00 in winter, 02:00 in summer). Found on a picture of
    the list; fixed with R13's filters (the day is now the reader's day), and
    the old test, which had the wrong day written into it, is corrected.
+
+5. **Nobody can download Loki Desktop from the live site** (read 11 Dec,
+   05:13). `main` serves the installers from Loki's own address since GitHub
+   hid the organisation, and the code is live, but the folder on the server
+   it serves from is empty: all four installers and the update manifests
+   answer 404 ("No such file."). What fills it is `scripts/publish-desktop.sh`
+   on `main`, run from a checkout that can reach the server
+   (`bash scripts/publish-desktop.sh`, or `--no-build` when `desktop/dist` is
+   built). It builds and copies to the server, so it is G's or Platform's to
+   run, not this build's. Until then every "Download" button is a dead end
+   and no installed Loki Desktop can update.
+
+   The same hiding made **every public link to GitHub a dead end** for
+   visitors (G, 05:12: "maybe cause we made repo private": yes). On this
+   branch the footer's "GitHub issues", the Support card, Privacy's contact,
+   the quickstart and the pull request numbers in the changelog no longer
+   lead there, and a guard keeps it so (`no-links-to-the-hidden-org`). Two
+   pages are left for G, below (decision 11).
 
 The cause of the first two is the same: a date handed raw to a SQL fragment, which the
 database driver cannot write. A test now runs both queries
@@ -119,7 +137,7 @@ branch either.
 | R0.1 Session-start gate | Read once | The swap figure was the sandbox's, not the server's |
 | R22 Baseline and budgets | Partly | The eight public pages are measured, live (`R22/public-2026-12-10.md`): JavaScript is 224 to 303 kB a page, over the proposed 200 kB everywhere; two accessibility findings, both fixed here. The signed-in screens, the Terminal and the server-side times are not measured |
 | R0.1a Capacity cleanup | Not done | Platform's. This laptop: 96% full, 10 GB free |
-| R0.2 Bring `next` level with `main` | Done through #1800 | The build branch contains `main` (up to the PRD page release), so `next` gets it when #1800 merges. No separate pull request, to spare the forge a run |
+| R0.2 Bring `next` level with `main` | Done through #1800 | The build branch contains `main` as of 11 Dec, 05:20 (`1b199b0ff`: the PRD page release, then Machines' check queue, Loki Desktop's installers from Loki's own address, and a private site shared in one tap), so `next` gets it when #1800 merges. The last two commits conflicted with this build in nine files, all in Machines and the desktop app; both sides are kept, and this build's desktop changes became version 0.8.78 because `main` released 0.8.77. No separate pull request, to spare the forge a run |
 | R0.3 Switching repair | Partly | Its "three false statuses made true" are done on this branch (see R10). Porting the continuation branch is not |
 
 ## Phase 1: foundations
@@ -178,7 +196,7 @@ branch either.
 | R17.2 The journey before and around sign-in | Partly | After signing in a person never lands on an auth page; the old addresses (`/chat`, `/login`, `/signin`, `/signup`, `/register`, `/welcome`) go to today's route in one hop; a sign-in that found no account is told so on the waitlist page; while sign-ups are paused the sign-in card offers the waitlist; onboarding opens with a welcome; signing out ends on a "See you soon" page; one prompt says "You were signed out" when the session ended, keeps what was typed and closes when signed in again (`R17.2/README.md`). The Caddy rule for invitations needs G's yes; Google through the shared sign-in, the pinned account package and the walks are not done |
 | R17 Public and account pages | Started | One story while sign-ups are paused: the public header, the phone menu, the landing and the block that ends each page offer "Join the waitlist" instead of "Start a project", from one function; the landing no longer says "Free" while nothing can be started (`R17/README.md`). Pricing's words while closed, the redraw to the sheets and the content pass are not done |
 | R24 Builder profile | Started | The profile counts the work: public projects, changes shipped in 30 days and twelve weeks of shipping, from finished work on public projects only; the activity list no longer names projects that are not public (`R24/README.md`). Reading name, photo, bio, follow and message from OrangeCat, the work updates and the owner's switches are not built |
-| R17.1 Content pass | Started | The content list is begun (`R17.1/content-list.md`): every public page searched for the claims the PRD rules out, with what was found, what changed and what is left. It is not yet a page-by-page read, and pricing's words wait for G |
+| R17.1 Content pass | Started | The content list is begun (`R17.1/content-list.md`): every public page searched for the claims the PRD rules out, with what was found, what changed and what is left. It is not yet a page-by-page read, and pricing's words wait for G. Every public link to the GitHub organisation, which is hidden from visitors, is gone from the footer, Support, Privacy, the quickstart and the changelog, with a guard; the License page and "build from source" wait for G (decision 11) |
 | R23 The widget walk | Not built as the PRD describes | Read in the code, not tried: three parts of it exist under other names. The widget's watch mode keeps a trail while the owner clicks through their own site and files what failed ("I click, Loki watches", for the owner only). "Watch the fix" walks a shipped change on the live site with a moving pointer (the re-walk). "Review" on a project is Loki clicking through the site and listing findings. What the PRD adds is not built: the two choices offered from the widget itself, for a visitor, with the walk attached to the report |
 | R18, R18.5, R19, R19.5, R20 | Not done | The walks need the running app; the release is not this session's. No release was attempted |
 
@@ -243,6 +261,16 @@ of the repository; whether that is set was not checked from here.
     warning and the owner's switch as a rule, which refuses to turn on until
     the guest's environment has passed its attack tests (`R12.9/README.md`).
     The three ways within the terms stay in the product as well.
+
+11. **What the site says about the code, now that it is closed.** Two
+    pages still say the code is open, and neither is a wording question:
+    the **License** page says "Loki is released under the MIT License" and
+    links to a `LICENSE` file no visitor can open; **Download** offers
+    "Build the desktop app from source" with a `git clone` that now asks
+    for a sign-in. The repository's own `LICENSE` file is MIT too. To
+    decide: what licence the site states from now on, and whether building
+    from source is offered. This build changed neither (legal meaning is a
+    stop point of R17.1).
 
 ## Where I disagree, with reasons
 

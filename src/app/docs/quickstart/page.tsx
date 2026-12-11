@@ -192,18 +192,10 @@ export default function QuickstartPage() {
             </li>
             <li>
               <strong>Loki keeps the code.</strong> You need no account anywhere else: the code
-              lives in a repository Loki holds for you, in the{" "}
-              <a
-                href="https://github.com/bitbaum"
-                className="ui-public-link"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                bitbaum organisation on GitHub
-              </a>
-              , for free. It is yours: once you have seen the site, Project settings offers to move
-              it to your own GitHub, and from then on you manage it there. You choose a starter:
-              Next.js, Python with FastAPI, Hono on Cloudflare Workers, plain HTML, or empty.
+              lives in a repository Loki holds for you, on GitHub , for free. It is yours: once you
+              have seen the site, Project settings offers to move it to your own GitHub, and from
+              then on you manage it there. You choose a starter: Next.js, Python with FastAPI, Hono
+              on Cloudflare Workers, plain HTML, or empty.
             </li>
             <li>
               <strong>Your site goes up.</strong> For the Next.js and empty starters, Loki can put
@@ -251,14 +243,9 @@ export default function QuickstartPage() {
           <h2 className="ui-public-prose-h2">Need help?</h2>
           <ul className="list-disc pl-6 space-y-2">
             <li>
-              <a
-                href="https://github.com/bitbaum/loki/issues"
-                className="ui-public-link"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open a GitHub issue
-              </a>{" "}
+              <Link href="/support" className="ui-public-link">
+                Get help
+              </Link>{" "}
               — bugs, feature requests, or questions.
             </li>
             <li>

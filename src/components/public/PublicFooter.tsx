@@ -63,11 +63,9 @@ const FOOTER_GROUPS = [
       // before this a signed-out person on a computer had no way to report a
       // problem. Where the sheet is not there, the link leads to Get help.
       { label: "Report a problem", href: "/support", report: true },
-      {
-        label: "GitHub issues",
-        href: "https://github.com/bitbaum/loki/issues",
-        external: true,
-      },
+      // "GitHub issues" stood here. The organisation is hidden from anyone
+      // not signed in to it, so the link answered 404 to every visitor
+      // (checked 11 Dec 2026). "Report a problem" above is the way in.
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
       { label: "License", href: "/license" },

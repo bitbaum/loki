@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { PublicSurface } from "@/components/public/PublicSurface";
+import { INVESTOR_DETAILS } from "@/config/marketing-content";
 import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
 import { WAITLIST_PRIVACY_SECTION } from "@/config/waitlist";
 
@@ -148,16 +150,15 @@ export default function PrivacyPage() {
         <section className="space-y-4 mb-10">
           <h2 className="ui-public-prose-h2">Contact</h2>
           <p>
-            For privacy questions, open an issue at{" "}
-            <a
-              href="https://github.com/bitbaum/loki/issues"
-              className="ui-public-link"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              github.com/bitbaum/loki/issues
-            </a>{" "}
-            or reach Cato via the address on the GitHub profile.
+            For privacy questions, write to{" "}
+            <a href={`mailto:${INVESTOR_DETAILS.contact}`} className="ui-public-link">
+              {INVESTOR_DETAILS.contact}
+            </a>
+            , or use{" "}
+            <Link href="/support" className="ui-public-link">
+              Get help
+            </Link>
+            .
           </p>
         </section>
 
