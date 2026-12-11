@@ -10,11 +10,14 @@ import { isCurrentPath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { MobileNavSheet } from "@/components/shell/MobileNavSheet";
 import { useKeyboardOpen } from "@/hooks/use-keyboard-inset";
+import { useT } from "@/components/i18n/Messages";
+import { navLabel } from "@/lib/i18n/nav";
 
 const KEYBOARD_OPEN_CLASS = "fc-keyboard-open";
 
 export function MobileNav() {
   const pathname = usePathname();
+  const t = useT();
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const onPrimaryTab = MOBILE_NAV_ITEMS.some((item) => isCurrentPath(pathname, item.href));
@@ -40,7 +43,12 @@ export function MobileNav() {
           this bar once carried that, and it took the launcher off every page.
           An open dialog still wins (widget/placement.ts). data-fc-avoid: the round
           button is draggable, and never onto this bar (widget/launcher.ts). */}
-      <nav className="ui-mobile-nav" aria-label="Primary" data-fc-place="tab" data-fc-avoid>
+      <nav
+        className="ui-mobile-nav"
+        aria-label={t("shell.primary")}
+        data-fc-place="tab"
+        data-fc-avoid
+      >
         {MOBILE_NAV_ITEMS.map((item) => {
           const isActive = isCurrentPath(pathname, item.href);
           const Icon = item.icon;
@@ -48,7 +56,7 @@ export function MobileNav() {
             <Link
               key={item.id}
               href={item.href}
-              aria-label={item.label}
+              aria-label={navLabel(t, item)}
               aria-current={isActive ? "page" : undefined}
               className={cn(
                 "ui-mobile-nav-item",
@@ -58,7 +66,7 @@ export function MobileNav() {
               <Icon className="h-5 w-5" />
               {/* How many decisions wait: the Inbox's own count, on its tab. */}
               {item.href === "/inbox" && <InboxTabCount />}
-              <span className="max-w-full truncate px-0.5">{item.label}</span>
+              <span className="max-w-full truncate px-0.5">{navLabel(t, item)}</span>
             </Link>
           );
         })}
@@ -71,10 +79,10 @@ export function MobileNav() {
             isMoreActive || sheetOpen ? "ui-mobile-nav-item-active" : "ui-mobile-nav-item-idle",
           )}
           aria-expanded={sheetOpen}
-          aria-label="More: everything else"
+          aria-label={t("shell.moreEverything")}
         >
           <Ellipsis className="h-5 w-5" />
-          <span>More</span>
+          <span>{t("shell.more")}</span>
         </button>
       </nav>
 

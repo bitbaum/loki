@@ -45,9 +45,11 @@ export const FOLLOW_BROWSER = "auto";
 /**
  * Two test languages for the walk (R18), never offered to a person and never
  * accepted in production: English text on a mirrored page, to find what does
- * not mirror. (The long-text one needs the catalogue and comes with it.)
+ * not mirror; and English made longer, to find what is cut off.
  */
 export const PSEUDO_RTL = "en-XB";
+/** English made about 40% longer (lib/i18n/messages), to find what is cut off. */
+export const PSEUDO_LONG = "en-XA";
 
 const byCode = (code: string) => LANGUAGES.find((l) => l.code.toLowerCase() === code.toLowerCase());
 
@@ -101,6 +103,7 @@ export function pickLanguage(input: {
   ] as const) {
     if (!value || value === FOLLOW_BROWSER) continue;
     if (input.allowPseudo && value === PSEUDO_RTL) return { code: PSEUDO_RTL, dir: "rtl", from };
+    if (input.allowPseudo && value === PSEUDO_LONG) return { code: PSEUDO_LONG, dir: "ltr", from };
     const chosen = match(value, usable);
     if (chosen) return { code: chosen.code, dir: chosen.dir, from };
   }

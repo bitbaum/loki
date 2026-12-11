@@ -32,6 +32,7 @@ import {
   Cpu,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import en from "../../messages/en.json";
 import { ORANGECAT_PUBLIC_ORIGIN } from "@/config/orangecat";
 import { MODEL_STORE_PATH } from "@/lib/own-model-path";
 
@@ -53,8 +54,8 @@ export type NavItem = {
 export const NAV = {
   today: {
     id: "today",
-    label: "Today",
-    description: "Daily overview & action queue",
+    label: en.nav.today,
+    description: en.navDescription.today,
     href: "/today",
     icon: Sun,
     active: true,
@@ -62,8 +63,8 @@ export const NAV = {
   },
   suggestions: {
     id: "suggestions",
-    label: "Suggestions",
-    description: "What to do next, across every front — pick one and Loki starts on it",
+    label: en.nav.suggestions,
+    description: en.navDescription.suggestions,
     href: "/suggestions",
     icon: Lightbulb,
     active: true,
@@ -71,8 +72,8 @@ export const NAV = {
   },
   loki: {
     id: "loki",
-    label: "Loki",
-    description: "Say what you want — Loki answers, or builds it with you",
+    label: en.nav.loki,
+    description: en.navDescription.loki,
     href: "/loki",
     icon: MessageSquare,
     active: true,
@@ -80,9 +81,8 @@ export const NAV = {
   },
   bots: {
     id: "bots",
-    label: "Bots",
-    description:
-      "Your bots on OrangeCat — the Cat, the fleet's specialists and the ones you made, one list; group chats too",
+    label: en.nav.bots,
+    description: en.navDescription.bots,
     // The list is OrangeCat's (the bot's face: profile, price, purse); Loki
     // is where a bot's work runs. One list, not two: this opens that one.
     href: `${ORANGECAT_PUBLIC_ORIGIN}/companions/talk`,
@@ -94,9 +94,8 @@ export const NAV = {
     id: "voice",
     // The same thing as the chat's Talk button, under the same name: "Voice"
     // beside "Talk" read as two features (owner, 2026-11-12).
-    label: "Talk",
-    description:
-      "A spoken conversation, screen on or off: Loki tells you what your projects are doing and listens",
+    label: en.nav.voice,
+    description: en.navDescription.voice,
     href: "/voice",
     icon: Headphones,
     active: true,
@@ -104,8 +103,8 @@ export const NAV = {
   },
   approvals: {
     id: "approvals",
-    label: "Approvals",
-    description: "Review & approve actions Loki proposed",
+    label: en.nav.approvals,
+    description: en.navDescription.approvals,
     href: "/approvals",
     icon: Inbox,
     active: true,
@@ -116,8 +115,8 @@ export const NAV = {
     // "Terminal" is the word people look for. It was "Sessions" from
     // 2026-10-19, and on 2026-11-11 the owner, signed in on a phone, could not
     // find the terminal anywhere: no menu said the word.
-    label: "Terminal",
-    description: "Your agents at work — read one as a chat, or watch its terminal",
+    label: en.nav.terminal,
+    description: en.navDescription.terminal,
     href: "/terminal",
     icon: SquareTerminal,
     active: true,
@@ -125,9 +124,8 @@ export const NAV = {
   },
   machines: {
     id: "machines",
-    label: "Machines",
-    description:
-      "Where your sessions run: Loki Cloud and your computers, what each has signed in and how much room it has",
+    label: en.nav.machines,
+    description: en.navDescription.machines,
     href: "/machines",
     icon: Server,
     active: true,
@@ -138,9 +136,8 @@ export const NAV = {
   // is being built and what got done, at /inbox. /control redirects there.
   control: {
     id: "control",
-    label: "Inbox",
-    description:
-      "What needs you, what is being built, what was finished, and the field to start more",
+    label: en.nav.control,
+    description: en.navDescription.control,
     href: "/inbox",
     icon: House,
     active: true,
@@ -148,8 +145,8 @@ export const NAV = {
   },
   projects: {
     id: "projects",
-    label: "Projects",
-    description: "Your project catalog — health, context & goals",
+    label: en.nav.projects,
+    description: en.navDescription.projects,
     href: "/projects",
     icon: FolderKanban,
     active: true,
@@ -157,8 +154,8 @@ export const NAV = {
   },
   missions: {
     id: "missions",
-    label: "Missions",
-    description: "Objectives, roadmaps and real execution evidence from your projects",
+    label: en.nav.missions,
+    description: en.navDescription.missions,
     href: "/missions",
     icon: Flag,
     active: true,
@@ -166,8 +163,8 @@ export const NAV = {
   },
   packages: {
     id: "packages",
-    label: "Packages",
-    description: "What the fleet is built from — shared packages and who is on which version",
+    label: en.nav.packages,
+    description: en.navDescription.packages,
     href: "/packages",
     icon: Boxes,
     active: true,
@@ -175,8 +172,8 @@ export const NAV = {
   },
   fleet: {
     id: "fleet",
-    label: "Fleet",
-    description: "Every project and where it lives — sites, profiles, and the gaps between",
+    label: en.nav.fleet,
+    description: en.navDescription.fleet,
     href: "/fleet",
     icon: LayoutGrid,
     active: true,
@@ -184,8 +181,8 @@ export const NAV = {
   },
   feedback: {
     id: "feedback",
-    label: "Feedback",
-    description: "Visitor & review reports across your fleet — triage and implement",
+    label: en.nav.feedback,
+    description: en.navDescription.feedback,
     href: "/feedback",
     icon: MessagesSquare,
     active: true,
@@ -196,8 +193,8 @@ export const NAV = {
   // it was the one page with a blank bar (2026-11-12).
   myFeedback: {
     id: "my-feedback",
-    label: "My feedback",
-    description: "Reports you sent, and where each one is",
+    label: en.nav["my-feedback"],
+    description: en.navDescription["my-feedback"],
     href: "/my-feedback",
     icon: MessagesSquare,
     active: true,
@@ -205,8 +202,8 @@ export const NAV = {
   },
   prompts: {
     id: "prompts",
-    label: "Prompts",
-    description: "Saved instructions for your agents — run one now, or on a schedule",
+    label: en.nav.prompts,
+    description: en.navDescription.prompts,
     href: "/prompts",
     icon: Zap,
     active: true,
@@ -214,8 +211,8 @@ export const NAV = {
   },
   activity: {
     id: "activity",
-    label: "Activity",
-    description: "Project status and event timeline",
+    label: en.nav.activity,
+    description: en.navDescription.activity,
     href: "/activity",
     icon: Newspaper,
     active: true,
@@ -223,8 +220,8 @@ export const NAV = {
   },
   system: {
     id: "system",
-    label: "System",
-    description: "Runtime health & scheduled jobs",
+    label: en.nav.system,
+    description: en.navDescription.system,
     href: "/system",
     icon: Server,
     active: true,
@@ -233,8 +230,8 @@ export const NAV = {
 
   memory: {
     id: "memory",
-    label: "Memory",
-    description: "Knowledge graph & entity activity",
+    label: en.nav.memory,
+    description: en.navDescription.memory,
     href: "/memory",
     icon: Brain,
     active: true,
@@ -242,8 +239,8 @@ export const NAV = {
   },
   thoughts: {
     id: "thoughts",
-    label: "Thoughts",
-    description: "Essays on architecture & systems",
+    label: en.nav.thoughts,
+    description: en.navDescription.thoughts,
     href: "/thoughts",
     icon: BookOpen,
     active: true,
@@ -252,8 +249,8 @@ export const NAV = {
 
   people: {
     id: "people",
-    label: "People",
-    description: "Your private address book — every user has their own",
+    label: en.nav.people,
+    description: en.navDescription.people,
     href: "/people",
     icon: Users,
     active: true,
@@ -261,8 +258,8 @@ export const NAV = {
   },
   robots: {
     id: "robots",
-    label: "Robots",
-    description: "Machines you own — profile, book, rent, or sell",
+    label: en.nav.robots,
+    description: en.navDescription.robots,
     href: "/robots",
     icon: Bot,
     active: true,
@@ -270,8 +267,8 @@ export const NAV = {
   },
   crew: {
     id: "crew",
-    label: "Crew",
-    description: "Humans in the loop — assign the work an agent can't do",
+    label: en.nav.crew,
+    description: en.navDescription.crew,
     href: "/crew",
     icon: Handshake,
     active: true,
@@ -279,8 +276,8 @@ export const NAV = {
   },
   goals: {
     id: "goals",
-    label: "Goals",
-    description: "Active goals & milestones",
+    label: en.nav.goals,
+    description: en.navDescription.goals,
     href: "/goals",
     icon: Target,
     active: true,
@@ -288,8 +285,8 @@ export const NAV = {
   },
   habits: {
     id: "habits",
-    label: "Habits",
-    description: "Daily streaks & 30-day heatmap",
+    label: en.nav.habits,
+    description: en.navDescription.habits,
     href: "/habits",
     icon: Repeat2,
     active: true,
@@ -297,8 +294,8 @@ export const NAV = {
   },
   events: {
     id: "events",
-    label: "Events",
-    description: "Deadlines & opportunities",
+    label: en.nav.events,
+    description: en.navDescription.events,
     href: "/events",
     icon: Calendar,
     active: true,
@@ -306,8 +303,8 @@ export const NAV = {
   },
   money: {
     id: "money",
-    label: "Money",
-    description: "Subscriptions & monthly burn",
+    label: en.nav.money,
+    description: en.navDescription.money,
     href: "/money",
     icon: Wallet,
     active: true,
@@ -317,8 +314,8 @@ export const NAV = {
   download: {
     id: "download",
     // "Download" alone did not say what gets downloaded (audit, 2026-11-12).
-    label: "Desktop app",
-    description: "Get Loki Desktop for your machine",
+    label: en.nav.download,
+    description: en.navDescription.download,
     href: "/download",
     icon: Download,
     active: true,
@@ -327,8 +324,8 @@ export const NAV = {
   // /mission and /philosophy merged into /why (2026-10-01).
   why: {
     id: "why",
-    label: "Why Loki",
-    description: "What it is for, and the rules it keeps",
+    label: en.nav.why,
+    description: en.navDescription.why,
     href: "/why",
     icon: Compass,
     active: true,
@@ -336,8 +333,8 @@ export const NAV = {
   },
   roadmap: {
     id: "roadmap",
-    label: "Roadmap",
-    description: "Product direction",
+    label: en.nav.roadmap,
+    description: en.navDescription.roadmap,
     href: "/roadmap",
     icon: Map,
     active: true,
@@ -345,8 +342,8 @@ export const NAV = {
   },
   investors: {
     id: "investors",
-    label: "Investors",
-    description: "For investors",
+    label: en.nav.investors,
+    description: en.navDescription.investors,
     href: "/investors",
     icon: TrendingUp,
     active: true,
@@ -354,8 +351,8 @@ export const NAV = {
   },
   whitepaper: {
     id: "whitepaper",
-    label: "Whitepaper",
-    description: "Technical architecture",
+    label: en.nav.whitepaper,
+    description: en.navDescription.whitepaper,
     href: "/whitepaper",
     icon: FileText,
     active: true,
@@ -366,8 +363,8 @@ export const NAV = {
   // Listed so the phone's top bar names the page and the palette finds it.
   models: {
     id: "models",
-    label: "Models",
-    description: "Every model, what it costs, and who you pay",
+    label: en.nav.models,
+    description: en.navDescription.models,
     href: MODEL_STORE_PATH,
     icon: Cpu,
     active: true,
@@ -375,8 +372,8 @@ export const NAV = {
   },
   settings: {
     id: "settings",
-    label: "Settings",
-    description: "Profile & team management",
+    label: en.nav.settings,
+    description: en.navDescription.settings,
     href: "/settings",
     icon: Settings,
     active: true,
@@ -435,8 +432,8 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
   // the kinds yet.
   {
     id: "now",
-    label: "Loki",
-    question: "Say it, see it, build it.",
+    label: en.navSection.now,
+    question: en.navSectionQuestion.now,
     bare: true,
     // The redesign's sidebar (PRD section 4): Ask Loki, then Inbox, Projects,
     // Terminal, Machines, Activity.
@@ -448,45 +445,45 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
   // page still exists at its address, and says what it is for on hover.
   {
     id: "waiting",
-    label: "Waiting for you",
-    question: "What is waiting for my yes?",
+    label: en.navSection.waiting,
+    question: en.navSectionQuestion.waiting,
     foldedByDefault: true,
     items: [NAV.approvals, NAV.feedback],
   },
   {
     id: "day",
-    label: "Your day",
-    question: "What now, beyond the chat: the day, and what is worth doing next.",
+    label: en.navSection.day,
+    question: en.navSectionQuestion.day,
     foldedByDefault: true,
     items: [NAV.today, NAV.suggestions],
   },
   {
     id: "talk",
-    label: "Other ways to talk",
+    label: en.navSection.talk,
     // Bots open the one list on OrangeCat (the bot's face is OrangeCat's,
     // its work is Loki's; one list, not two — #1495).
-    question: "Loki out loud, and the bots you talk to.",
+    question: en.navSectionQuestion.talk,
     foldedByDefault: true,
     items: [NAV.voice, NAV.bots],
   },
   {
     id: "across",
-    label: "Across your projects",
-    question: "What is every project doing, and what do I tell the agents?",
+    label: en.navSection.across,
+    question: en.navSectionQuestion.across,
     foldedByDefault: true,
     items: [NAV.missions, NAV.prompts],
   },
   {
     id: "hood",
-    label: "Under the hood",
-    question: "What is it all built on, and is it well?",
+    label: en.navSection.hood,
+    question: en.navSectionQuestion.hood,
     foldedByDefault: true,
     items: [NAV.packages, NAV.system],
   },
   {
     id: "private",
-    label: "Private",
-    question: "My own data.",
+    label: en.navSection.private,
+    question: en.navSectionQuestion.private,
     private: true,
     items: [
       NAV.memory,
@@ -517,7 +514,7 @@ export const PRIVATE_AREAS_PHRASE = new Intl.ListFormat("en", {
 
 /** Titles for pages that are reachable but not in NAV (the top bar's name). */
 export const UNLISTED_PAGE_TITLES: Record<string, string> = {
-  "/unlock": "Private",
+  "/unlock": en.pageTitle.unlock,
 };
 
 // ─── Account menu — SSOT for the header account dropdown ─────────────────────
@@ -590,15 +587,15 @@ const MENU = {
   activity: { id: "activity", label: NAV.activity.label, href: NAV.activity.href },
   business: {
     id: "business",
-    label: "Business",
+    label: en.menu.business,
     href: "/admin",
     ownerOnly: true,
   },
-  private: { id: "private", label: "Private area", href: "/unlock", ownerOnly: true },
+  private: { id: "private", label: en.menu.private, href: "/unlock", ownerOnly: true },
   settings: { id: "settings", label: NAV.settings.label, href: NAV.settings.href },
-  look: { id: "look", label: "Look", href: null },
-  help: { id: "help", label: "Help and report a problem", href: "/support" },
-  signOut: { id: "sign-out", label: "Sign out", href: null },
+  look: { id: "look", label: en.menu.look, href: null },
+  help: { id: "help", label: en.menu.help, href: "/support" },
+  signOut: { id: "sign-out", label: en.menu["sign-out"], href: null },
 } satisfies Record<string, MenuEntry>;
 
 /**

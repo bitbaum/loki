@@ -710,7 +710,13 @@
      on screen, where the same line would be permanent noise. */
   /* One place per row: an icon and its name — no description to cut off. */
   .ui-mobile-nav-row {
-    @apply flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-left text-base font-medium text-text-primary transition-colors hover:bg-surface-raised;
+    @apply flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-start text-base font-medium text-text-primary transition-colors hover:bg-surface-raised;
+  }
+  /* A row's name wraps and is never cut: a name about 40% longer in another
+     language ("Help and report a problem" in German) must still be read whole
+     (PRD 2.10). The row grows with it. */
+  .ui-mobile-nav-row-name {
+    @apply min-w-0 flex-1 break-words;
   }
   /* What a row adds in a few words, at its end: "2 need care", "locked · PIN". */
   .ui-mobile-nav-note {

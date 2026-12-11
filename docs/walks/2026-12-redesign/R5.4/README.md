@@ -1,6 +1,6 @@
 # R5.4 and R5.7: create a PRD in Loki, and change one
 
-Built 11 Dec 2026, about 09:15 Europe/Zurich, against PRD 5.13.
+Built 11 Dec 2026, about 09:00 Europe/Zurich, against PRD 5.13.
 
 ## What is there
 

@@ -3,8 +3,10 @@
 State: **started**. What needs no translation is built: Loki answers in the
 language the person writes in; the page says its language and the way its
 text runs from one rule; other scripts have fonts to fall back to; and
-left/right layout can no longer grow. The large part is **not built**: the
-message catalogue. Every visible string is still written in the components.
+left/right layout can no longer grow. **The message catalogue exists and the
+shell's navigation reads from it** (11 Dec): 108 keys. The large part is
+still ahead: 5,212 visible strings in 550 component files are written in the
+components.
 
 ## Built
 
@@ -35,14 +37,57 @@ message catalogue. Every visible string is still written in the components.
   to use. It is a count, not a ban: a terminal, code and a chart stay
   left-to-right on purpose.
 
+- **The message catalogue** (11 Dec; `messages/en.json`), in the format
+  `next-intl` reads: nested groups and ICU messages (placeholders, plurals,
+  select).
+  - *The reader* (`src/lib/i18n/messages.ts`, `src/components/i18n/
+    Messages.tsx`): `const t = useT(); t("shell.search")`. A key is typed
+    from the English file, so a key English lacks does not compile. Plural
+    forms and digits follow the language (`Intl.PluralRules`,
+    `Intl.NumberFormat`). A key another language lacks reads as English,
+    never as a blank or the key. The root layout gives the page's language
+    to everything under it.
+  - *One source*: `src/config/navigation.ts` now reads every label,
+    description, section name and menu row from the catalogue; no English
+    is written twice.
+  - *Moved so far*: the sidebar (entries, sections, the lock), the phone's
+    bottom bar, the phone's More sheet, the top bar's search. Five files
+    hold no visible text of their own, and a test keeps them so.
+  - *The long-text test language* (`en-XA`): English with accents and about
+    40% longer, derived from the catalogue with every placeholder and plural
+    left as it was. Like the mirrored one (`en-XB`), accepted from the
+    cookie outside production only and never offered.
+  - *What the two test languages found at once*, both repaired:
+    1. "Help and report a problem" was cut off with "…" in the More sheet
+       once longer. Menu rows now wrap; the row grows.
+    2. On a mirrored page the menu's names stayed at the left edge, away
+       from their icons at the right (`text-left`). Now `text-start`; the
+       left/right count is 440.
+    Pictures: `bar-*.png`, `more-*.png`.
+  - Tests: `message-catalogue` (the reader, one source, the long-text
+    language, converted files hold no text, every key asked for exists),
+    `languages-shell-browser` (the bottom bar and More sheet at 360 and 390
+    in both test languages: nothing cut, nothing off the side, no tabs
+    overlapping, names beside their icons when mirrored).
+
 ## Not built
 
-- **The message catalogue** (`messages/en.json`) and the library that reads
-  it (`next-intl`, which is not installed in this app; adding it is a
-  dependency change and was not made on a laptop with under 10 GB of disk
-  free).
-  Until it exists there is no test that fails on a hard-coded string, and no
-  long-text test language.
+- **`next-intl` is not installed**, so the reader is this build's own
+  (about 150 lines, the part of ICU the catalogue uses). The PRD names
+  `next-intl`. This app's `node_modules` on the laptop is the owner's
+  checkout, which a build session does not install into. The catalogue is
+  in `next-intl`'s format and a caller gives a key and values either way, so
+  the change is the reader and the provider, and no caller. **Provisional,
+  owner to confirm**: keep the small reader, or install `next-intl`.
+- **Moving the rest**: 5,212 strings in 550 files under `src/components`
+  and `src/app` (counted 11 Dec by `scripts/test/lib/visible-text.ts`, which
+  reads the syntax tree: JSX text and `aria-label`, `title`, `placeholder`,
+  `alt`, `label`). The test covers the files moved so far, not the tree: a
+  tree-wide rule today would fail every other lane's next screen. A file
+  joins the list when its last string has moved. Also not moved: words
+  built in `src/config/*-copy.ts` and `src/lib` (sentences made by code),
+  emails, notifications, server-rendered pages (the reader for a server
+  component is not written).
 - **The chooser** in Settings, the public footer and the phone menu. With
   one language there is nothing to choose; it comes with the second
   catalogue. The account has no field for the choice yet (a migration).

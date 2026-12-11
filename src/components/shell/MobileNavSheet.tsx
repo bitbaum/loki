@@ -34,6 +34,8 @@ import { FeedbackNavCount } from "@/components/feedback/FeedbackNavCount";
 import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { useStatus } from "@/hooks/use-status";
 import { machineMenuLine, machinesNeedingCare } from "@/lib/status/model";
+import { useT } from "@/components/i18n/Messages";
+import { menuLabel, navLabel, navSectionLabel } from "@/lib/i18n/nav";
 
 const TAB_IDS = new Set(MOBILE_NAV_ITEMS.map((item) => item.id));
 
@@ -60,6 +62,7 @@ function MobileNavRow({
   const isActive = isCurrentPath(pathname, item.href);
   const Icon = item.icon;
   const away = elsewhere(item);
+  const t = useT();
   return (
     <Link
       href={item.href}
@@ -72,7 +75,7 @@ function MobileNavRow({
           cut off with "…" on every phone (owner, 2026-10-21: "Talk to Loki
           with the screen off — it reads the fleet out …"). A menu of places
           is read by name; what a page is for, the page says. */}
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      <span className="ui-mobile-nav-row-name">{navLabel(t, item)}</span>
       {/* The same count the desktop sidebar shows: whether anything waits. */}
       {item.id === "feedback" && <FeedbackNavCount collapsed={false} />}
       {away && (
@@ -96,6 +99,7 @@ const MENU_ICON: Record<string, LucideIcon> = {
 };
 
 export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClose: () => void }) {
+  const t = useT();
   const { configured, unlocked } = usePrivateZone();
   const privateLocked = configured && !unlocked;
   // This is a dialog covering the app, so it owes the same two things every
@@ -139,7 +143,7 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
         className="ui-mobile-nav-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label="More"
+        aria-label={t("shell.more")}
         data-fc-place="hidden"
       >
         {/* Who is signed in, first: a person knows whose menu they opened
@@ -148,14 +152,16 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
           <span className="min-w-0">
             <span className="ui-mobile-nav-sheet-title block truncate">{accountLabel}</span>
             <span className="block text-xs text-text-tertiary">
-              {viewer === "owner" ? "Owner" : "Member"} · signed in on this phone
+              {t("shell.signedInOnThisPhone", {
+                role: viewer === "owner" ? t("shell.owner") : t("shell.member"),
+              })}
             </span>
           </span>
           <button
             type="button"
             onClick={onClose}
             className="ui-btn-icon min-h-11 min-w-11"
-            aria-label="Close navigation"
+            aria-label={t("shell.closeNavigation")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -172,7 +178,7 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
                 return (
                   <div key={entry.id} className="ui-mobile-nav-row">
                     {icon}
-                    <span className="min-w-0 flex-1">{entry.label}</span>
+                    <span className="ui-mobile-nav-row-name">{menuLabel(t, entry)}</span>
                     <ThemeToggle variant="cycle" showLabel />
                   </div>
                 );
@@ -187,19 +193,23 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
                   aria-current={current ? "page" : undefined}
                 >
                   {icon}
-                  <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                  <span className="ui-mobile-nav-row-name">{menuLabel(t, entry)}</span>
                   {entry.id === "machines" && needCare > 0 && (
                     <span className="ui-mobile-nav-note">
-                      {needCare === 1 ? "1 needs care" : `${needCare} need care`}
+                      {t("shell.needCare", { count: needCare })}
                     </span>
                   )}
                   {entry.id === "private" && (
                     <span className="ui-mobile-nav-note">
-                      {privateLocked ? "locked · PIN" : configured ? "open" : "set a PIN"}
+                      {privateLocked
+                        ? t("shell.privateLocked")
+                        : configured
+                          ? t("shell.privateOpen")
+                          : t("shell.privateSetPin")}
                     </span>
                   )}
                   {entry.id === "business" && (
-                    <span className="ui-mobile-nav-note">owner only</span>
+                    <span className="ui-mobile-nav-note">{t("shell.ownerOnly")}</span>
                   )}
                 </Link>
               );
@@ -218,7 +228,7 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
                               aria-hidden="true"
                             />
                             <span className="min-w-0 truncate">
-                              {m.name ?? "A computer with no name"} · {machineMenuLine(m)}
+                              {m.name ?? t("shell.computerWithNoName")} · {machineMenuLine(m)}
                             </span>
                           </li>
                         ))}
@@ -254,7 +264,7 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
             if (items.length === 0) return null;
             return (
               <div key={section.id} className="px-3 pb-2">
-                <p className="ui-mobile-nav-sheet-label">{section.label}</p>
+                <p className="ui-mobile-nav-sheet-label">{navSectionLabel(t, section)}</p>
                 <div className="space-y-1">
                   {items.map((item) => (
                     <MobileNavRow
@@ -276,7 +286,7 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
               onClick={() => signOut({ callbackUrl: ROUTES.SIGN_IN })}
             >
               <LogOut className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">Sign out</span>
+              <span className="ui-mobile-nav-row-name">{t("shell.signOut")}</span>
             </button>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { GeistMono } from "geist/font/mono";
 import { SessionProvider } from "next-auth/react";
 import { RegisterServiceWorker } from "@/components/shell/RegisterServiceWorker";
 import { ThemeProvider } from "@/components/shell/ThemeProvider";
+import { MessagesProvider } from "@/components/i18n/Messages";
 import { DogfoodFeedbackWidget } from "@/components/shell/DogfoodFeedbackWidget";
 import { APP_DESCRIPTION, APP_NAME, APP_URL } from "@/config/brand";
 import { themeColorFor } from "@/lib/palette";
@@ -101,7 +102,9 @@ export default async function RootLayout({
     >
       <body className="h-full" suppressHydrationWarning>
         <SessionProvider>
-          <ThemeProvider>{children}</ThemeProvider>
+          <ThemeProvider>
+            <MessagesProvider language={language.code}>{children}</MessagesProvider>
+          </ThemeProvider>
         </SessionProvider>
         <RegisterServiceWorker />
         {/* Dogfood: Loki's own feedback widget, on every surface except a
