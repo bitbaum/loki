@@ -3,7 +3,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { finalCta, positioningLine, startAction, storyLink } from "../../src/lib/public-story";
+import {
+  PAUSED_LINE,
+  finalCta,
+  landingHero,
+  positioningLine,
+  startAction,
+  storyLink,
+} from "../../src/lib/public-story";
 
 // The one action for someone new.
 assert.deepEqual(startAction(true), { label: "Start a project", href: "/sign-up" });
@@ -87,4 +94,34 @@ for (const file of [
 }
 assert.match(read("components/public/PublicHeaderActions.tsx"), /startAction\(signupsOpen\(\)\)/);
 assert.match(read("components/public/FinalCta.tsx"), /finalCta\(signupsOpen\(\), FINAL_CTA\)/);
+
+// ── The landing's first screen (PRD 6.1.1, sheets v5-landing-paused-*) ──────
+// A visitor while sign-ups are paused: the waitlist's email field, no counters.
+assert.deepEqual(landingHero({ signedIn: false, signupsAreOpen: false }), {
+  action: "waitlist",
+  counters: false,
+});
+// Open, or someone with an account: the composer and the counters, as before.
+assert.deepEqual(landingHero({ signedIn: false, signupsAreOpen: true }), {
+  action: "composer",
+  counters: true,
+});
+assert.deepEqual(landingHero({ signedIn: true, signupsAreOpen: false }), {
+  action: "composer",
+  counters: true,
+});
+// One sentence for the pause, wherever the waitlist is offered.
+assert.equal(finalCta(false, open).note, PAUSED_LINE);
+const landing = read("app/page.tsx");
+assert.match(landing, /landingHero\(\{ signedIn, signupsAreOpen: signupsOpen\(\) \}\)/);
+assert.match(
+  landing,
+  /hero\.counters && proof\.length > 0/,
+  "no counters on the paused first screen",
+);
+const heroForm = read("components/public/HeroWaitlist.tsx");
+assert.match(heroForm, /\{PAUSED_LINE\}/);
+// An email is collected, so the privacy line is under it, from its one source.
+assert.match(heroForm, /WAITLIST_PRIVACY_LINE/);
+assert.match(heroForm, /postJson\("\/api\/waitlist"/, "the same route as the waitlist page");
 console.log("public-story: ok");

@@ -1,0 +1,123 @@
+"use client";
+
+import Link from "next/link";
+import { useId, useState } from "react";
+import { ROUTES } from "@/config/auth";
+import {
+  WAITLIST_COPY as COPY,
+  WAITLIST_HONEYPOT_FIELD,
+  WAITLIST_PRIVACY_HREF,
+  WAITLIST_PRIVACY_LINE,
+} from "@/config/waitlist";
+import { postJson } from "@/lib/api/fetch";
+import { PAUSED_LINE } from "@/lib/public-story";
+
+/**
+ * The landing's one action while sign-ups are paused (redesign PRD 6.1.1,
+ * sheets v5-landing-paused-*): an email and "Join the waitlist", here, where
+ * the composer is when sign-ups are open. A composer that takes a sentence
+ * and then says sign-up is paused asks for work it cannot use.
+ *
+ * It posts to the same route as the waitlist page and says the same words
+ * after. The privacy line is under it because an email is collected here:
+ * the sheet does not draw it, the rule (config/waitlist) does not allow
+ * leaving it out.
+ */
+export function HeroWaitlist({ demo }: { demo: boolean }) {
+  const emailId = useId();
+  const [email, setEmail] = useState("");
+  const [trap, setTrap] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState("");
+  const privacy = WAITLIST_PRIVACY_LINE.en;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setState("sending");
+    try {
+      const res = await postJson("/api/waitlist", {
+        email,
+        [WAITLIST_HONEYPOT_FIELD]: trap || undefined,
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? COPY.failed);
+        setState("idle");
+        return;
+      }
+      setState("sent");
+    } catch {
+      setError(COPY.failedOffline);
+      setState("idle");
+    }
+  }
+
+  if (state === "sent") {
+    return (
+      <div className="ui-hero-waitlist" role="status">
+        <p className="ui-hero-waitlist-sent">{COPY.sentTitle}</p>
+        <p className="ui-hero-waitlist-note">{COPY.sentBody}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="ui-hero-waitlist">
+      <form onSubmit={submit} className="ui-hero-waitlist-form">
+        <label htmlFor={emailId} className="sr-only">
+          {COPY.emailLabel}
+        </label>
+        <input
+          id={emailId}
+          type="email"
+          name="email"
+          autoComplete="email"
+          inputMode="email"
+          required
+          placeholder={COPY.emailPlaceholder}
+          className="ui-hero-waitlist-input"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <div className="ui-waitlist-trap" aria-hidden="true">
+          <label htmlFor={`${emailId}-site`}>{COPY.trapLabel}</label>
+          <input
+            id={`${emailId}-site`}
+            type="text"
+            name={WAITLIST_HONEYPOT_FIELD}
+            tabIndex={-1}
+            autoComplete="off"
+            value={trap}
+            onChange={(e) => setTrap(e.target.value)}
+          />
+        </div>
+        <button type="submit" className="ui-public-cta-lg w-full" disabled={state === "sending"}>
+          {state === "sending" ? COPY.submitting : COPY.submit}
+        </button>
+      </form>
+      {error && (
+        <p className="ui-error" role="alert">
+          {error}
+        </p>
+      )}
+      <p className="ui-hero-waitlist-note">{PAUSED_LINE}</p>
+      <p className="ui-hero-waitlist-privacy">
+        {privacy.text}{" "}
+        <Link href={WAITLIST_PRIVACY_HREF} className="underline underline-offset-2">
+          {privacy.link}
+        </Link>
+      </p>
+      <p className="ui-hero-waitlist-links">
+        <Link href={ROUTES.SIGN_IN} className="ui-public-text-link">
+          {COPY.haveAccount} {COPY.signIn}
+        </Link>
+        {demo && (
+          <Link href={ROUTES.SIGN_IN} className="ui-public-text-link">
+            {COPY.exploreDemo}
+          </Link>
+        )}
+      </p>
+    </div>
+  );
+}

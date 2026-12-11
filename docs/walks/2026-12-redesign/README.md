@@ -148,7 +148,7 @@ branch either.
 | R1.1 Flag registry | Done | Every `LOKI_*` name is listed and a test enforces it. Business shows the switches only the owner turns on, with whether each is on (R16) |
 | R2 Navigation, redirects, phone equal to desktop | Mostly | Inbox, one menu config, project tabs on the phone. The phone's More sheet and the avatar menu follow the decided order, with the account first and each machine's line (R7). One table holds every old address: `/decisions`, `/history`, `/digests`, `/screen` and the old spellings of sign-in are served from it; `/today`, `/approvals`, `/suggestions`, `/my-feedback`, `/missions`, `/control/workspace` and `/system` keep their pages until the place they go to does what they did |
 | R3 Wording pass | **Done** | The test counts the ruled-out sense of each phrase and reads zero: no "engine", no "provider", no "the box", no "Your computer" as a machine's name. Machines are named by hostname where the name is known. The one strings file (for translation) is R3.1 |
-| R3.1 Languages | Started | Built: Loki answers in the language the person writes in (one sentence in every set of its instructions); the page's language and direction come from one rule (the account, this browser, the browser's list, English) that never returns a language without a catalogue; a mirrored test language for the walk; system fonts behind Geist for other scripts; a ratchet so left/right layout cannot grow (440 today). The message catalogue exists (`messages/en.json`, 108 keys, in the format `next-intl` reads) with a typed reader, and the shell's navigation reads from it: sidebar, bottom bar, More sheet, top bar search; a test keeps those five files free of written text. A long-text test language (about 40% longer) found two defects at once, both repaired: a menu row cut off with "…", and menu names left at the wrong edge on a mirrored page (`R3.1/README.md`). Not built: moving the other 5,212 strings in 550 files, the chooser, converting the 440. Provisional, owner to confirm: the reader is this build's own because `next-intl` is not installed here |
+| R3.1 Languages | Started | Built: Loki answers in the language the person writes in (one sentence in every set of its instructions); the page's language and direction come from one rule (the account, this browser, the browser's list, English) that never returns a language without a catalogue; a mirrored test language for the walk; system fonts behind Geist for other scripts; a ratchet so left/right layout cannot grow (440 today). The message catalogue exists (`src/messages/en.json`, 108 keys, in the format `next-intl` reads) with a typed reader, and the shell's navigation reads from it: sidebar, bottom bar, More sheet, top bar search; a test keeps those five files free of written text. A long-text test language (about 40% longer) found two defects at once, both repaired: a menu row cut off with "…", and menu names left at the wrong edge on a mirrored page (`R3.1/README.md`). Not built: moving the other 5,212 strings in 550 files, the chooser, converting the 440. Provisional, owner to confirm: the reader is this build's own because `next-intl` is not installed here |
 | R4 Must-keep-working tests | Mostly | Every row of PRD 5.1 has a test of its rule. The one-tap links and the shared views were also run against the running app on 11 Dec (`must-keep-working-live`, ten checks: a wrong, expired or gone link answers politely and never sends to sign-in; a shared project opens for a live link and stops the moment it is revoked) (`R4/README.md`). The payment webhook is replayed against a database (the same payment twice grants once and adds no days). Still owed: a valid link deciding its item, a live walkthrough and a shared task |
 | R4.1 Test accounts | Mostly | Four fixture people; the member and the client are on the owner's project; a test checks who sees what as each, against a scratch database. Walk accounts on production are not made |
 | R5 PRD page, read-only | **Done, not live** | Walked in the signed-in app on a scratch database. A release with only this page is prepared (below) |
@@ -194,7 +194,7 @@ branch either.
 | Item | State | What |
 |---|---|---|
 | R17.2 The journey before and around sign-in | Partly | After signing in a person never lands on an auth page; the old addresses (`/chat`, `/login`, `/signin`, `/signup`, `/register`, `/welcome`) go to today's route in one hop; a sign-in that found no account is told so on the waitlist page; while sign-ups are paused the sign-in card offers the waitlist; onboarding opens with a welcome; signing out ends on a "See you soon" page; one prompt says "You were signed out" when the session ended, keeps what was typed and closes when signed in again (`R17.2/README.md`). The Caddy rule for invitations needs G's yes; Google through the shared sign-in, the pinned account package and the walks are not done |
-| R17 Public and account pages | Started | One story while sign-ups are paused: the public header, the phone menu, the landing and the block that ends each page offer "Join the waitlist" instead of "Start a project", from one function; the landing no longer says "Free" while nothing can be started (`R17/README.md`). Pricing's words while closed, the redraw to the sheets and the content pass are not done |
+| R17 Public and account pages | Started | One story while sign-ups are paused: the public header, the phone menu, the landing and the block that ends each page offer "Join the waitlist" instead of "Start a project", from one function; the landing no longer says "Free" while nothing can be started (`R17/README.md`). The landing's first screen while paused is drawn to its sheet: an email field and "Join the waitlist" where the composer was, the quiet links under it, and no counters (provisional, owner to confirm: the demo link and removing the counters are suggestions D58 and D52). Pricing's words while closed, the other pages' redraw to their sheets and the content pass are not done |
 | R24 Builder profile | Started | The profile counts the work: public projects, changes shipped in 30 days and twelve weeks of shipping, from finished work on public projects only; the activity list no longer names projects that are not public (`R24/README.md`). Reading name, photo, bio, follow and message from OrangeCat, the work updates and the owner's switches are not built |
 | R17.1 Content pass | Started | The content list is begun (`R17.1/content-list.md`): every public page searched for the claims the PRD rules out, with what was found, what changed and what is left. It is not yet a page-by-page read, and pricing's words wait for G. Every public link to the GitHub organisation, which is hidden from visitors, is gone from the footer, Support, Privacy, the quickstart and the changelog, with a guard; the License page and "build from source" wait for G (decision 11) |
 | R23 The widget walk | Not built as the PRD describes | Read in the code, not tried: three parts of it exist under other names. The widget's watch mode keeps a trail while the owner clicks through their own site and files what failed ("I click, Loki watches", for the owner only). "Watch the fix" walks a shipped change on the live site with a moving pointer (the re-walk). "Review" on a project is Loki clicking through the site and listing findings. What the PRD adds is not built: the two choices offered from the widget itself, for a visitor, with the walk attached to the report |
@@ -211,27 +211,35 @@ of the repository; whether that is set was not checked from here.
 
 ## For G to decide (written down, not waited for)
 
-1. **The JavaScript budget.** The proposed 200 kB a page is already missed by
-   every public page (224 to 303 kB). Keep the number and make it a target
-   for the release, or set it from the baseline.
-2. **Members and the Private area.** The PRD says owner only at opening
-   (D31). An account that already set a PIN keeps its row, so nobody loses
-   what they have; a member without a PIN is not offered one. Say if existing
-   members should lose it too.
+1. **The JavaScript budget: provisional, owner to confirm.** The proposed
+   200 kB a page is already missed by every public page (224 to 303 kB).
+   Default taken: 200 kB stays the written target and nothing fails on it;
+   the measured sizes are the baseline. Measuring again needs a full build,
+   which this build does not run on the laptop. Say if a page growing past
+   its baseline should fail a check instead.
+2. **Members and the Private area: provisional, owner to confirm.** The PRD
+   says owner only at opening (D31). Default built: an account that already
+   set a PIN keeps its row, so nobody loses what they have; a member without
+   a PIN is not offered one. Say if existing members should lose it too.
 3. **The soft memory limit on the server's runner group** (R0.5): remove it.
 4. **One day of the frozen-box watchdog on Loki Cloud in "log" mode**, then a
    box frozen on purpose, to prove both watchdogs on a real machine.
 
-5. **Folding Today into the Inbox.** The PRD redirects `/today` to the Inbox.
+5. **Folding Today into the Inbox: provisional, owner to confirm.** Default
+   taken: Today stays. The PRD redirects `/today` to the Inbox.
    Today also holds the calendar, commitments, habits and check-ins, which
    the PRD places in the Private area. Redirecting it now would take those
    out of daily reach, so Today is left as it is and the Inbox does not yet
    use Today's sentence ("N things need you"). Say whether Today may go once
    the Private area's landing shows those, or earlier.
-6. **Missions.** The PRD folds `/missions` into Projects. Its two pages show
-   each project's mission, next step and a "continue" action; the project
-   Overview now shows the story and goals. The pages are left in place until
-   it is checked that nothing only they offer is lost.
+6. **Missions: provisional, owner to confirm.** Default taken: the pages
+   stay. The PRD folds `/missions` into Projects. Checked 11 Dec: two things
+   are offered only on a mission's page and nowhere on a project's: the
+   **Continue** action (start the next move from the last handoff in one
+   tap) and the **latest handoff** in words (what was done, the tests as
+   the agent reported them). Redirecting today would lose both. The
+   redirect is written and waits (`src/config/redirects.ts`); it goes on
+   when the project's Overview carries those two.
 
 7. **The financial model's numbers: provisional, owner to confirm.** The
    PRD puts the inputs of Finance's model in `src/config/business/model.ts`.

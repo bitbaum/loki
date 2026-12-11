@@ -1,0 +1,142 @@
+/**
+ * The landing's first screen while sign-ups are paused, in a real browser
+ * with the app's stylesheet (redesign PRD 6.1.1, sheets v5-landing-paused-*):
+ * an email and "Join the waitlist" where the composer is otherwise.
+ *
+ *   WALK_DIR=docs/walks/2026-12-redesign/R17 npx tsx scripts/test/landing-paused-browser.ts
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { openStage, stageErrors, type StageView } from "./lib/render-fixture";
+
+const WALK_DIR = process.env.WALK_DIR;
+const ENTRY = `import{HeroWaitlist}from'./src/components/public/HeroWaitlist';
+  import{HomeDisc}from'./src/components/public/HomeDisc';
+  import{MARKETING_HERO_PRIMARY,MARKETING_HERO_SECONDARY,MARKETING_TAGLINE}from'./src/config/brand';
+  window.stage={hero:(p)=><div className="ui-home-hero"><HomeDisc/><div className="ui-public-hero-fold ui-home-hero-fold"><div className="w-full max-w-5xl">
+    <h1 className="ui-public-hero-title"><span className="block">{MARKETING_HERO_PRIMARY}</span><span className="ui-public-hero-title-dim block">{MARKETING_HERO_SECONDARY}</span></h1>
+    <p className="ui-public-hero-lede">{MARKETING_TAGLINE}</p>
+    <HeroWaitlist demo={p.demo}/>
+    <p><a href="/change" className="ui-public-text-link">Change a website you have →</a></p>
+  </div></div></div>};`;
+
+async function main() {
+  const ok = await openStage({
+    label: "landing-paused",
+    entry: ENTRY,
+    routes: { "/api/waitlist": { ok: true } },
+  });
+  if (!ok) return;
+  const refused = await openStage({
+    label: "landing-paused-refused",
+    entry: ENTRY,
+    routes: {
+      "/api/waitlist": {
+        status: 429,
+        body: { error: "Too many tries from here. Please wait a few minutes." },
+      },
+    },
+  });
+  try {
+    const views: Array<StageView & { name: string }> = [
+      { name: "390-dark", width: 390, height: 844, theme: "dark" },
+      { name: "390-light", width: 390, height: 844, theme: "light" },
+      { name: "1280-dark", width: 1280, height: 800, theme: "dark" },
+    ];
+    for (const view of views) {
+      const page = await ok.page(view);
+      const sent: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().endsWith("/api/waitlist")) sent.push(r.postData() ?? "");
+      });
+      await ok.mount(page, "hero", { demo: true });
+      const form = page.locator(".ui-hero-waitlist");
+      await form.waitFor();
+      const text = (await form.innerText()).replace(/\s+/g, " ");
+      // The one action, the reason, and where the email goes.
+      await form.getByRole("button", { name: "Join the waitlist" }).waitFor();
+      assert.match(
+        text,
+        /Sign-up is paused for now\. Leave your email, and we'll invite you when it reopens\./,
+      );
+      assert.match(text, /We'll only use your email .* deleted whenever you ask\. Privacy/);
+      assert.equal(
+        await form.getByRole("link", { name: "Privacy" }).getAttribute("href"),
+        "/privacy#waitlist",
+      );
+      assert.equal(
+        await form
+          .getByRole("link", { name: "Already have an account? Sign in" })
+          .getAttribute("href"),
+        "/sign-in",
+      );
+      await form.getByRole("link", { name: "Explore the demo" }).waitFor();
+      // The field has a name a screen reader says, and the phone's email keyboard.
+      const email = form.getByLabel("Email");
+      assert.equal(await email.getAttribute("type"), "email");
+      assert.equal(await email.getAttribute("autocomplete"), "email");
+      // The trap is out of sight and out of the tab order.
+      const trap = form.locator(".ui-waitlist-trap input");
+      assert.equal(await trap.getAttribute("tabindex"), "-1");
+      assert.ok(((await trap.boundingBox())?.x ?? 0) < 0, "the trap is off the screen");
+      // (A link inside a sentence, "Privacy", is exempt from the size rule.)
+      if (view.width < 768)
+        for (const control of await form.locator("button, input[type=email], a.ui-public-text-link").all()) {
+          const box = await control.boundingBox();
+          assert.ok(box && box.height >= 44, `${view.name}: a control is under 44 px high`);
+        }
+      assert.equal(
+        await page.evaluate(
+          "document.documentElement.scrollWidth > document.documentElement.clientWidth",
+        ),
+        false,
+        `${view.name}: no sideways scroll`,
+      );
+      if (WALK_DIR) {
+        fs.mkdirSync(WALK_DIR, { recursive: true });
+        await page.waitForTimeout(900);
+        await page.screenshot({ path: path.join(WALK_DIR, `landing-paused-${view.name}.png`) });
+      }
+      // Joining: the email and nothing else is sent; the same words as the waitlist page after.
+      await email.fill("anna@example.com");
+      await form.getByRole("button", { name: "Join the waitlist" }).click();
+      await form.getByText("Check your inbox").waitFor();
+      assert.deepEqual(JSON.parse(sent[0]!), { email: "anna@example.com" });
+      assert.match(await form.innerText(), /We sent a link to confirm your address\./);
+      assert.equal(await form.getAttribute("role"), "status", "the answer is announced");
+      if (WALK_DIR)
+        await page.screenshot({
+          path: path.join(WALK_DIR, `landing-paused-sent-${view.name}.png`),
+        });
+      assert.deepEqual(stageErrors(page), [], `${view.name}: no errors on the page`);
+      await page.close();
+    }
+    // Without the demo: no link to it. Refused: the server's own words, the email kept.
+    if (refused) {
+      const page = await refused.page({ width: 390, height: 844, theme: "dark" });
+      await refused.mount(page, "hero", { demo: false });
+      const form = page.locator(".ui-hero-waitlist");
+      await form.waitFor();
+      assert.equal(await form.getByRole("link", { name: "Explore the demo" }).count(), 0);
+      await form.getByLabel("Email").fill("anna@example.com");
+      await form.getByRole("button", { name: "Join the waitlist" }).click();
+      await form.getByRole("alert").waitFor();
+      assert.equal(
+        await form.getByRole("alert").innerText(),
+        "Too many tries from here. Please wait a few minutes.",
+      );
+      assert.equal(await form.getByLabel("Email").inputValue(), "anna@example.com");
+      await page.close();
+    }
+  } finally {
+    await ok.close();
+    await refused?.close();
+  }
+  console.log("landing-paused-browser: ok");
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

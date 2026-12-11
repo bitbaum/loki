@@ -43,6 +43,10 @@ export function storyLink<T extends StoryLink>(
   return link;
 }
 
+/** What a visitor is told while sign-ups are paused, wherever the waitlist is offered. */
+export const PAUSED_LINE =
+  "Sign-up is paused for now. Leave your email, and we'll invite you when it reopens.";
+
 /** The block that ends a public page. */
 export function finalCta(
   signupsAreOpen: boolean,
@@ -51,7 +55,7 @@ export function finalCta(
   if (signupsAreOpen) return { ...whenOpen, href: ROUTES.SIGN_UP };
   return {
     title: "Join the waitlist.",
-    note: "Sign-up is paused for now. Leave your email, and we'll invite you when it reopens.",
+    note: PAUSED_LINE,
     cta: startAction(false).label,
     href: WAITLIST_PATH,
   };
@@ -72,4 +76,19 @@ export function positioningLine(
       .filter((part) => !/\bfree\b/i.test(part))
       .join(" · ");
   return { long: drop(whenOpen.long), short: drop(whenOpen.short) };
+}
+
+/**
+ * The landing's first screen (PRD 6.1.1, sheets v5-landing-paused-*).
+ * Someone with an account, and everyone while sign-ups are open, gets the
+ * composer: say what you want. A visitor while sign-ups are paused gets the
+ * waitlist's email field there instead, and no counters: the strip counts
+ * across every account and has no definition on the page (D52).
+ */
+export function landingHero(visitor: { signedIn: boolean; signupsAreOpen: boolean }): {
+  action: "composer" | "waitlist";
+  counters: boolean;
+} {
+  const paused = !visitor.signedIn && !visitor.signupsAreOpen;
+  return { action: paused ? "waitlist" : "composer", counters: !paused };
 }

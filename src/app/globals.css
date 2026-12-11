@@ -1780,6 +1780,35 @@
   .ui-public-hero-composer {
     @apply mx-auto mt-8 w-full max-w-xl text-left sm:mt-10;
   }
+  /* The landing's one action while sign-ups are paused: an email and the
+     button, where the composer is otherwise (sheets v5-landing-paused-*). */
+  .ui-hero-waitlist {
+    @apply mx-auto mt-8 flex w-full max-w-xl flex-col items-center gap-3 sm:mt-10;
+  }
+  .ui-hero-waitlist-form {
+    @apply relative flex w-full flex-col gap-3;
+  }
+  .ui-hero-waitlist-input {
+    @apply min-h-13 w-full rounded-full border border-border-default bg-surface-base px-5 text-base text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-border-strong;
+  }
+  .ui-hero-waitlist-note {
+    @apply max-w-md text-sm text-text-secondary;
+    text-wrap: pretty;
+  }
+  .ui-hero-waitlist-privacy {
+    @apply max-w-md text-xs text-text-tertiary;
+    text-wrap: pretty;
+  }
+  .ui-hero-waitlist-sent {
+    @apply text-xl font-semibold text-text-primary;
+  }
+  .ui-hero-waitlist-links {
+    @apply flex flex-wrap items-center justify-center gap-x-4;
+  }
+  /* Quiet beside the one action: for someone who is not new. */
+  .ui-hero-waitlist-links a {
+    @apply text-sm font-normal text-text-secondary hover:text-text-primary;
+  }
   /* The evidence, when there is no showcased project to frame: one quiet
      line of real counts. */
   .ui-public-hero-proof {

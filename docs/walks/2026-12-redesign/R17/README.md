@@ -36,6 +36,29 @@ page-by-page redraw to the `v5-*` sheets and the pricing words are not done.
 - Someone signed in still sees "Open Loki" in all of these, paused or not.
   "Sign in" stays "Sign in".
 
+- **The landing's first screen while sign-ups are paused** (11 Dec; sheets
+  `v5-landing-paused-*`). One function decides it (`landingHero`): a visitor
+  while sign-ups are paused gets an email field and **Join the waitlist**
+  where the composer is otherwise; someone with an account, and everyone
+  while sign-ups are open, gets the composer as before. Before this the
+  paused page took a sentence in the composer and then sent the person to
+  a page that said sign-up is paused.
+  - It posts to the same route as the waitlist page and says the same words
+    after ("Check your inbox"). Only the email is sent.
+  - Under it: "Sign-up is paused for now…", then, quietly, "Already have an
+    account? Sign in" and "Change a website you have".
+  - **Provisional, owner to confirm** (both are suggestions in the PRD):
+    "Explore the demo" beside the sign-in link (D58), shown only where the
+    demo is switched on and leading to the sign-in page, where the demo's
+    button and its note are; and **no counters strip** on the paused first
+    screen (D52). The strip still shows when sign-ups are open or the
+    person is signed in.
+  - Different from the sheet: the waitlist's privacy line is under the
+    field. The sheet does not draw it; an email is collected here, and the
+    line is the launch text that goes under every such form.
+  - Pictures: `landing-paused-*.png`. Tests: `landing-paused-browser`,
+    `public-story`.
+
 Test: `public-story` (the action open and paused; a link signed in, signed
 out and paused; the closing block's words while paused contain none of the
 words the PRD rules out; the five components ask the one function and none
@@ -47,8 +70,6 @@ writes the label itself), `build-paths`.
   yet", no buy button. The pricing page still says "Start free" and offers
   to reserve. These are public statements about money; they are the PRD's
   words (D51) and are left for a change G sees by itself.
-- The landing's paused first screen to its sheet (an email field in the
-  hero, "Already have an account? Sign in", the counters strip removed, D52).
 - "Free while Loki is in beta" inside longer texts (the whitepaper, Support,
   the docs' quickstart, the social picture): the content pass (R17.1).
 - The sign-in card to `v5-signin-card-*`, the invitation pages; the footer's "Company" column (the footer has three columns today,

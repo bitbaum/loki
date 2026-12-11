@@ -53,13 +53,13 @@ export function WaitlistForm({
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(data.error ?? "That didn't go through. Please try again.");
+        setError(data.error ?? COPY.failed);
         setState("idle");
         return;
       }
       setState("sent");
     } catch {
-      setError("That didn't go through. Check your connection and try again.");
+      setError(COPY.failedOffline);
       setState("idle");
     }
   }
@@ -120,7 +120,7 @@ export function WaitlistForm({
             assistive tech. A person never fills it; a bot that does is
             answered as if it had joined, and nothing is stored. */}
         <div className="ui-waitlist-trap" aria-hidden="true">
-          <label htmlFor="waitlist-website">Leave this empty</label>
+          <label htmlFor="waitlist-website">{COPY.trapLabel}</label>
           <input
             id="waitlist-website"
             type="text"
