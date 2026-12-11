@@ -41,6 +41,11 @@ import { openWorkbenchWindow, workbenchPreloadPath } from './workbench-windows'
 // host) the user sees a branded offline page with a retry button, NOT
 // a half-working stub UI. The principle: be honest about cloud
 // dependency — Slack, Linear, Notion all do the same.
+// The app is called Loki Desktop now (8 Dec 2026), but its settings stay in
+// the folder Fleet Runner used: Electron names that folder after the product,
+// and a rename must not forget a person's window and settings.
+app.setPath('userData', join(app.getPath('appData'), 'Fleet Runner'))
+
 const RAW_URL_OVERRIDE = (process.env.LOKI_WEB_URL || '').trim()
 const isHttpOverride = RAW_URL_OVERRIDE.startsWith('http://') || RAW_URL_OVERRIDE.startsWith('https://')
 const WEB_SHELL_URL = isHttpOverride ? RAW_URL_OVERRIDE : APP_URL
@@ -119,7 +124,7 @@ function detectInstallFormat(): InstallFormat {
   if (process.platform === 'win32') return 'exe'
   if (process.platform === 'linux') {
     if (process.env.APPIMAGE) return 'appimage'
-    if (process.execPath.startsWith('/opt/Fleet Runner') || process.execPath.startsWith('/usr/lib/fleet-runner')) return 'deb'
+    if (process.execPath.startsWith('/opt/Loki Desktop') || process.execPath.startsWith('/opt/Fleet Runner') || process.execPath.startsWith('/usr/lib/fleet-runner')) return 'deb'
     return 'unknown'
   }
   return 'unknown'
@@ -398,7 +403,7 @@ function buildAppMenu(): Menu {
         { label: 'Loki Website', click: openExternal(APP_URL) },
         { label: 'Quickstart Docs', click: openExternal(`${APP_URL}/docs/quickstart`) },
         { label: 'Report an Issue', click: openExternal('https://github.com/bitbaum/loki/issues/new') },
-        { label: 'View Releases', click: openExternal('https://github.com/bitbaum/loki-releases/releases') },
+        { label: 'View Releases', click: openExternal('https://loki.orangecat.ch/releases') },
         { type: 'separator' },
         { label: 'Privacy', click: openExternal(`${APP_URL}/privacy`) },
         { label: 'Terms', click: openExternal(`${APP_URL}/terms`) },
@@ -413,6 +418,54 @@ function buildAppMenu(): Menu {
 
   return Menu.buildFromTemplate(template)
 }
+
+/**
+ * ipcMain.handle that may run again: createWindow registers its handlers each
+ * time it makes the window, and Electron refuses a second handler for a
+ * channel — reopening Loki Desktop after closing its window showed an "Error"
+ * box instead of Loki (8 Dec 2026). The newest handler replaces the old.
+ */
+function ipcHandle(
+  channel: string,
+  listener: Parameters<typeof ipcMain.handle>[1],
+): void {
+  ipcMain.removeHandler(channel)
+  ipcMain.handle(channel, listener)
+}
+
+/**
+ * Bring the window to the front, making it again if it was closed. Closing the
+ * window keeps Loki Desktop running (it keeps your sessions alive), so the next
+ * launch, tray click or link must REOPEN it: they used to show only a window
+ * that still existed, and after a close nothing opened at all (G, 8 Dec 2026).
+ */
+function showMainWindow(path?: string): void {
+  openedByPerson = true
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow()
+    if (path) {
+      const target = new URL(path, WEB_SHELL_URL).toString()
+      mainWindow?.once('ready-to-show', () => {
+        mainWindow?.webContents.loadURL(target).catch(() => {})
+      })
+    }
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+  if (path) {
+    const target = new URL(path, WEB_SHELL_URL).toString()
+    mainWindow.webContents.loadURL(target).catch((e) => {
+      console.warn('[desktop] failed to load', target, e)
+    })
+  }
+}
+
+/** Started by the login service: no window until a person opens it. */
+const START_IN_BACKGROUND = process.argv.includes('--background')
+/** A person asked for the window (launcher, tray, link) since start. */
+let openedByPerson = false
 
 function createWindow(): void {
   const restored = loadWindowState()
@@ -447,9 +500,21 @@ function createWindow(): void {
   // screen). Doing this before show keeps the transition imperceptible.
   if (restored.isMaximized) mainWindow.maximize()
 
-  mainWindow.on('ready-to-show', () => {
-    mainWindow?.show()
-  })
+  // Started at login by its service (--background), Loki Desktop waits in the
+  // tray; opened by a person, it shows its window.
+  if (!START_IN_BACKGROUND || openedByPerson) {
+    mainWindow.on('ready-to-show', () => {
+      mainWindow?.show()
+    })
+    // On Wayland a window created hidden may never get 'ready-to-show' (the
+    // compositor does not draw a surface that is not mapped), so Loki Desktop
+    // ran with no window at all (G, 8 Dec 2026). The brand background already
+    // hides the first paint; show it regardless.
+    const created = mainWindow
+    setTimeout(() => {
+      if (!created.isDestroyed() && !created.isVisible()) created.show()
+    }, 1500)
+  }
 
   // Persist window geometry across launches. Debounced so a drag/resize
   // gesture doesn't write the file on every pixel of motion.
@@ -528,7 +593,7 @@ function createWindow(): void {
   // Token / connect support for using this app as the local runtime for hosted Loki.
   // All persistence + path SSOT lives in ./token-store; this section is only the IPC
   // surface + the restart-on-write side effects the renderer wants.
-  ipcMain.handle('save-token', async (_event, token: string) => {
+  ipcHandle('save-token', async (_event, token: string) => {
     const result = saveToken(token)
     if (result.ok) {
       // Pick up the new token immediately — without this the poller would
@@ -545,12 +610,12 @@ function createWindow(): void {
     return result
   })
 
-  ipcMain.handle('load-token', async () => loadToken())
+  ipcHandle('load-token', async () => loadToken())
 
   // Used by the in-window auto-mint flow (and Settings UI) when the user
   // wants to disconnect this machine from the control plane without quitting
   // the app — clears the saved token and stops the poller.
-  ipcMain.handle('clear-token', async () => {
+  ipcHandle('clear-token', async () => {
     const result = clearToken()
     if (result.ok) {
       stopPoller()
@@ -560,12 +625,12 @@ function createWindow(): void {
     return result
   })
 
-  ipcMain.handle('get-config-dir', async () => tokenDir)
+  ipcHandle('get-config-dir', async () => tokenDir)
 
   // Live connection status — the renderer (and any in-window React tree
   // running inside web-shell mode) can call this for an immediate snapshot,
   // and listen to the 'poller-status' event below for live updates.
-  ipcMain.handle('get-poller-status', async () => {
+  ipcHandle('get-poller-status', async () => {
     return getPollerStatus()
   })
 
@@ -574,7 +639,7 @@ function createWindow(): void {
   // app uses this (when running inside Loki Desktop) to surface the
   // Cursor-style "we see your local repos, import them?" CTA.
   // Roots are configurable via env; default covers the common layouts.
-  ipcMain.handle('get-local-dev-projects', async () => {
+  ipcHandle('get-local-dev-projects', async () => {
     const roots = (process.env.LOKI_DEV_ROOTS ?? '~/dev:~/code:~/Code:~/Projects')
       .split(':')
       .map((p) => p.trim().replace(/^~/, homedir()))
@@ -641,7 +706,7 @@ function createWindow(): void {
   // reports available (Anthropic ships installation out-of-band, the
   // binary check is a weak signal). Trusting the adapter aligns this UI
   // with every other call site that reads listAgentRegistry().
-  ipcMain.handle('get-installed-clis', async () => {
+  ipcHandle('get-installed-clis', async () => {
     const { commandExistsInPath } = await import('@/lib/agents/helpers')
     const { listAgentRegistry } = await import('@/lib/agent-registry')
     const registry = listAgentRegistry()
@@ -656,7 +721,7 @@ function createWindow(): void {
   // Peek tab — the retained output of the agent's owned PTY, in memory and
   // non-blocking. A tab with no live PTY has no screen to show; that is
   // returned as a specific error rather than a generic failure.
-  ipcMain.handle('peek-tab', async (_event, tab: string) => {
+  ipcHandle('peek-tab', async (_event, tab: string) => {
     if (typeof tab !== 'string' || tab.trim().length === 0) {
       return { ok: false as const, error: 'invalid tab name' }
     }
@@ -674,13 +739,13 @@ function createWindow(): void {
   // Update state — the renderer's UpdateBanner reads this on mount and
   // subscribes via 'update-state' events for live changes. The state is
   // null until electron-updater fires its first 'update-available' event.
-  ipcMain.handle('get-update-state', async () => latestUpdate)
+  ipcHandle('get-update-state', async () => latestUpdate)
 
   // Apply a downloaded update by quitting + re-launching. Only meaningful
   // for AppImage/dmg/exe — for .deb the renderer should show the manual
   // dpkg command (see UpdateBanner.tsx). Returns true on success; failure
   // (no update downloaded, autoUpdater not initialized) returns false.
-  ipcMain.handle('quit-and-install', async () => {
+  ipcHandle('quit-and-install', async () => {
     if (!latestUpdate || latestUpdate.phase !== 'downloaded') return false
     try {
       // electron-updater's quitAndInstall internally calls app.quit() + relaunch.
@@ -697,7 +762,7 @@ function createWindow(): void {
   // Workbench windows: the web shell asks, this process places (see
   // workbench-windows.ts for why the shell cannot open one itself). The
   // caller is whichever window asked — a popped-out pane may ask too.
-  ipcMain.handle('open-workbench-window', async (event, url: unknown, placement: unknown) => {
+  ipcHandle('open-workbench-window', async (event, url: unknown, placement: unknown) => {
     if (typeof url !== 'string') return { ok: false, error: 'no url' }
     return openWorkbenchWindow({
       caller: BrowserWindow.fromWebContents(event.sender),
@@ -711,7 +776,7 @@ function createWindow(): void {
   // Reload the web shell from the offline page's retry button. Posts a
   // simple "retry" message via window.postMessage that the offline.html
   // listens for via the preload bridge.
-  ipcMain.handle('reload-web-shell', async () => {
+  ipcHandle('reload-web-shell', async () => {
     if (!mainWindow) return false
     try {
       await mainWindow.loadURL(WEB_SHELL_URL)
@@ -779,10 +844,7 @@ async function handleDeepLinkUrl(url: string) {
   // token without an explicit, human, per-link confirmation. The legitimate
   // flow (user clicks "Connect this machine" in their own Loki settings)
   // costs one extra click; the attack costs the whole exploit.
-  if (mainWindow) {
-    if (!mainWindow.isVisible()) mainWindow.show()
-    mainWindow.focus()
-  }
+  showMainWindow()
   const confirmOptions = {
     type: 'warning' as const,
     buttons: ['Cancel', 'Connect this machine'],
@@ -881,11 +943,7 @@ if (!gotLock) {
   app.on('second-instance', (_event, argv) => {
     const url = argv.find((a) => a.startsWith('loki://'))
     if (url) void handleDeepLinkUrl(url)
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.show()
-      mainWindow.focus()
-    }
+    showMainWindow()
   })
 }
 
@@ -1057,10 +1115,12 @@ app.whenReady().then(async () => {
     try {
       autoUpdater.autoDownload = true
       autoUpdater.autoInstallOnAppQuit = true
+      // Loki serves its own releases (src/lib/desktop-releases): GitHub hid
+      // the bitbaum organisation from anyone not signed in, and every update
+      // check answered 404 (8 Dec 2026).
       autoUpdater.setFeedURL({
-        provider: 'github',
-        owner: 'bitbaum',
-        repo: 'loki-releases',
+        provider: 'generic',
+        url: 'https://loki.orangecat.ch/download/desktop',
       })
       autoUpdater.on('error', (err) => {
         console.warn('[desktop] auto-update error:', err?.message ?? err)
@@ -1101,7 +1161,7 @@ app.whenReady().then(async () => {
       })
       // Fire-and-forget — failures end up on the 'error' listener above.
       void autoUpdater.checkForUpdatesAndNotify()
-      console.log('[desktop] auto-update check kicked off (loki-releases)')
+      console.log('[desktop] auto-update check kicked off (loki.orangecat.ch/download/desktop)')
     } catch (e) {
       console.warn('[desktop] auto-update setup failed:', (e as Error).message)
     }
@@ -1117,13 +1177,12 @@ app.whenReady().then(async () => {
   })
 })
 
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
+// Closing the window does not quit: Loki Desktop runs your sessions and the
+// commands sent to this computer, so it stays in the tray (macOS: the dock)
+// until you choose Quit there. Quitting on close made the login service start
+// it again five seconds later (G, 8 Dec 2026).
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit()
-  }
+  /* stay running in the tray */
 })
 
 // Ensure the embedded watcher is stopped when the app exits (prevents
@@ -1157,15 +1216,7 @@ function createTray() {
 
   // Surface the window AND navigate to the given path. Used by the tray's
   // quick-link menu items.
-  const surfaceAt = (path: string) => {
-    if (!mainWindow) return
-    mainWindow.show()
-    mainWindow.focus()
-    const target = new URL(path, WEB_SHELL_URL).toString()
-    mainWindow.webContents.loadURL(target).catch((e) => {
-      console.warn('[desktop] tray: failed to load', target, e)
-    })
-  }
+  const surfaceAt = (path: string) => showMainWindow(path)
 
   // Quick-link items are deliberately minimal — anything that requires more
   // than one click belongs in the main window's chrome (sidebar, command
@@ -1211,13 +1262,8 @@ function createTray() {
   tray.setToolTip(formatTrayTooltip(getPollerStatus()))
   tray.setContextMenu(buildMenu())
   tray.on('click', () => {
-    if (mainWindow) {
-      if (mainWindow.isVisible()) {
-        mainWindow.hide()
-      } else {
-        mainWindow.show()
-      }
-    }
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) mainWindow.hide()
+    else showMainWindow()
   })
 }
 

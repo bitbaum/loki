@@ -357,12 +357,12 @@ export const DESKTOP_DOWNLOAD = {
         note: "Recommended · installs via package manager",
         // /releases/latest/download/... — GitHub redirects to the current
         // release, so this URL survives future version bumps.
-        url: "https://github.com/bitbaum/loki-releases/releases/latest/download/Fleet-Runner-linux-amd64.deb",
+        url: "/download/desktop/Fleet-Runner-linux-amd64.deb",
       },
       secondary: [
         {
           label: "AppImage (other distros)",
-          url: "https://github.com/bitbaum/loki-releases/releases/latest/download/Fleet-Runner-linux-x86_64.AppImage",
+          url: "/download/desktop/Fleet-Runner-linux-x86_64.AppImage",
         },
       ],
       afterDownload:
@@ -381,12 +381,12 @@ export const DESKTOP_DOWNLOAD = {
       primary: {
         label: "Download .zip",
         note: "Apple Silicon (M1 or newer) · no Intel build yet · one line installs it",
-        url: "https://github.com/bitbaum/loki-releases/releases/latest/download/Fleet-Runner-mac-arm64.zip",
+        url: "/download/desktop/Fleet-Runner-mac-arm64.zip",
       },
       secondary: [
         {
           label: ".dmg (drag to Applications)",
-          url: "https://github.com/bitbaum/loki-releases/releases/latest/download/Fleet-Runner-mac-arm64.dmg",
+          url: "/download/desktop/Fleet-Runner-mac-arm64.dmg",
         },
       ],
       // The .zip plus one Terminal line is the whole install, and it is the
@@ -407,7 +407,7 @@ export const DESKTOP_DOWNLOAD = {
       primary: {
         label: "Download installer",
         note: "x64",
-        url: "https://github.com/bitbaum/loki-releases/releases/latest/download/Fleet-Runner-win-x64.exe",
+        url: "/download/desktop/Fleet-Runner-win-x64.exe",
       },
       secondary: [],
       afterDownload:

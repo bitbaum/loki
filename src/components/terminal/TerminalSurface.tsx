@@ -69,6 +69,7 @@ import { useTerminalSource } from "./use-terminal-source";
 import { useSessionAgent } from "./use-session-agent";
 import { BrowserBeside, BrowserSessionBox, sessionLayout } from "./session-layout";
 import { TerminalWideShell, machineStatuses } from "./TerminalWideShell";
+import { useFixTarget } from "./use-fix-target";
 import { TerminalEmpty } from "./TerminalEmpty";
 import { ScreenPane } from "@/components/screen/ScreenPane";
 import { useTerminalTabActions } from "./use-terminal-tab-actions";
@@ -558,6 +559,8 @@ export function TerminalSurface({
     agentShown,
     state: headerState,
   } = phoneHeader(front, activeStrip?.label, hs);
+  const sessionName = isHome ? "Home terminal" : headerTitle;
+  const fixTarget = useFixTarget(activeTab && sessionName, sendReported);
   const headerAgent =
     agentShown && agentName(activeStrip?.badge, context?.agents.agents, agentShown);
   const launchProps = sessionLaunchProps({
@@ -948,13 +951,9 @@ export function TerminalSurface({
         onNew: launchProps ? () => setNewSessionOpen(true) : null,
         onResumed: index.refresh,
       }}
-      session={
-        activeTab
-          ? { title: isHome ? "Home terminal" : headerTitle, state: headerState, bar: sessionBar }
-          : null
-      }
+      session={activeTab ? { title: sessionName, state: headerState, bar: sessionBar } : null}
       column={column}
-      monitor={{ transport, mirror: Boolean(activeTab) && pane === "chat", font }}
+      monitor={{ transport, mirror: Boolean(activeTab) && pane === "chat", font, fix: fixTarget }}
     />
   );
 }

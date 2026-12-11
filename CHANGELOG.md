@@ -6,6 +6,55 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-08 — Machines show the line, a browser you can type into, "Fix this"
+
+- **Claude Code starts in your computer's own terminal.** {#home-terminal-claude-found}
+  The Terminal opened your computer's terminal, but where Claude Code was
+  installed with nvm it said "claude: not found" and left a bare prompt. It now
+  starts Claude in your own login shell, the way every session does, without
+  Zellij's tip pop-up over it. Comes with Loki Desktop 0.8.77.
+- **Loki Desktop opens when you open it, and stays when you close it.** {#loki-desktop-reopens}
+  On a Wayland desktop it ran with no window at all, and opening it again
+  showed nothing. Now: at login it waits in the tray; opening it from the menu
+  or the tray shows the window; closing the window keeps it running your
+  sessions; Quit in the tray quits. The window belongs to the Loki Desktop
+  launcher, so the panel shows its name and icon.
+- **Loki Desktop downloads and updates work again.** {#loki-desktop-downloads}
+  Every download link and every update check pointed at GitHub, which has
+  hidden that page from anyone not signed in since November: they answered
+  "not found". Loki now serves Loki Desktop itself, at
+  loki.orangecat.ch/download, and machines update themselves from there —
+  only ever to a newer version. The installer also adds a "Loki Desktop" menu
+  entry.
+- **Loki Desktop says Loki Desktop.** {#loki-desktop-own-name}
+  The window, menu, tray, About box and connect dialog still said "Fleet
+  Runner". They say Loki Desktop now; your settings and sign-in stay as they
+  were.
+- **Machines show how busy each one is, and the line.** {#machines-queue}
+  Heavy checks take turns on one computer, which made waits look like faults.
+  Each machine now says how busy it is ("Overloaded · load 20 on 4 cores") and
+  what runs and what waits, in order and in words ("Check before merging loki
+  #1795 · 3 in line · 40 min"). Loki Desktop reports a change within seconds.
+- **AI tools say what they are.** {#machines-ai-tools-plain}
+  One state per tool, one action, and the section says where it comes from
+  (what the machine found when it last checked) and what Off means.
+- **Type straight into the browser.** {#browser-type-into-page}
+  While you drive the browser in the Terminal, your keyboard goes to the page:
+  letters, paste, Enter, Tab, arrows, and the wheel scrolls. On a phone the box
+  below stays. On Google's sign-in page Loki now says plainly that Google does
+  not let automated browsers sign in.
+- **"Fix this".** {#browser-fix-this}
+  Under the page in the Terminal's browser: say what is wrong and press Fix
+  this. The session beside it gets the page and your words, fixes it, and tells
+  you when the page has the change. Nothing goes live without your yes.
+- **Send a page from your own browser.** {#own-browser-send-page}
+  The Loki extension gains a button: "Send this page to Loki". It sends the
+  page you are on (its address and a picture of it) to your Loki, where the
+  Terminal's browser panel shows it as "Your browser", with "Fix this" under
+  it. It is your own browser, signed in as you, so Google sign-in and every
+  other site just work. One page per press, nothing in the background; Loki
+  keeps it for two hours.
+
 ## 2026-12-07 — The Terminal like a coding app, Machines, first sites for newcomers
 
 - **The Terminal is laid out like a coding agent's own app.** {#terminal-three-columns}

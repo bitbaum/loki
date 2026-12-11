@@ -52,10 +52,15 @@ export function pickHomeMux(has: (bin: "zellij" | "tmux") => boolean): HomeMux {
  * What runs first in the session: Claude Code, and a login shell when it
  * exits, so leaving Claude (or Ctrl+Z) lands at a prompt in the same session
  * instead of ending it.
+ *
+ * Claude starts in the person's own interactive login shell, as every session
+ * does (`bash -lic`): a bare `claude` under /bin/sh never reads ~/.bashrc, so
+ * a Claude Code installed with nvm was "claude: not found" in the home
+ * terminal of a Loki Desktop running as a service (8 Dec 2026).
  */
 export const HOME_INNER_SCRIPT = `#!/bin/sh
 # Loki's home terminal (src/lib/home-terminal.ts). Written by the builder.
-claude
+"\${SHELL:-/bin/bash}" -lic claude
 exec "\${SHELL:-/bin/bash}" -l
 `;
 
@@ -75,7 +80,9 @@ export function homeLaunchCommand(mux: HomeMux, inner: string): string {
     return [
       `if zellij list-sessions --no-formatting --short 2>/dev/null | grep -qx ${q(s)}; then`,
       `exec zellij attach ${q(s)};`,
-      `else exec zellij --session ${q(s)} options --default-shell ${q(inner)}; fi`,
+      // No tips or release notes: Zellij's pop-up covered Claude in every new
+      // home terminal (8 Dec 2026).
+      `else exec zellij --session ${q(s)} options --default-shell ${q(inner)} --show-startup-tips false --show-release-notes false; fi`,
     ].join(" ");
   }
   if (mux === "tmux") return `exec tmux new-session -A -s ${q(s)} ${q(inner)}`;

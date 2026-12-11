@@ -242,8 +242,11 @@ async function main() {
     const q = await at(200, 268);
     await page.mouse.click(q.x, q.y);
     await page.waitForTimeout(300);
-    await page.getByLabel("Type into the page").fill("Gluten-free?");
-    await page.getByRole("button", { name: "Type", exact: true }).click();
+    // Typed on the keyboard, straight onto the page: the tap put the keys there
+    // (G, 8 Dec 2026: "I can't type into the page, only the box below").
+    await page.keyboard.type("Gluten-free", { delay: 30 });
+    await page.keyboard.type("?");
+    await page.waitForTimeout(800);
 
     // A native select has no picture: the viewer offers its options.
     const sel = await at(200, 428);

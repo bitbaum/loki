@@ -73,7 +73,7 @@ check("Zellij first, tmux second, else plain Claude Code — and it says which",
   assert.match(z, /then exec zellij attach 'loki';/);
   assert.match(
     z,
-    /else exec zellij --session 'loki' options --default-shell '\/home\/ubuntu\/\.loki\/bin\/loki-home-shell'; fi$/,
+    /else exec zellij --session 'loki' options --default-shell '\/home\/ubuntu\/\.loki\/bin\/loki-home-shell' --show-startup-tips false --show-release-notes false; fi$/,
   );
   assert.equal(homeLaunchCommand("tmux", inner), `exec tmux new-session -A -s 'loki' '${inner}'`);
   assert.equal(homeLaunchCommand("none", inner), `exec '${inner}'`);
@@ -81,7 +81,12 @@ check("Zellij first, tmux second, else plain Claude Code — and it says which",
   assert.match(homeLaunchCommand("none", "/tmp/it's"), /^exec '\/tmp\/it'\\''s'$/);
   // Claude Code first; a login shell when it exits, so the session does not end.
   assert.match(HOME_INNER_SCRIPT, /^#!\/bin\/sh\n/);
-  assert.match(HOME_INNER_SCRIPT, /\nclaude\nexec "\$\{SHELL:-\/bin\/bash\}" -l\n$/);
+  // Claude through the person's interactive login shell: nvm's claude is on
+  // that PATH, not on /bin/sh's.
+  assert.match(
+    HOME_INNER_SCRIPT,
+    /\n"\$\{SHELL:-\/bin\/bash\}" -lic claude\nexec "\$\{SHELL:-\/bin\/bash\}" -l\n$/,
+  );
   assert.equal(HOME_MUX_SESSION, "loki");
 });
 

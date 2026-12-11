@@ -29,6 +29,22 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.77",
+    tag: "fleet-runner-v0.8.77",
+    date: "2026-12-08T10:30:00Z",
+    highlights: [
+      "Claude Code starts in this computer's terminal on the Terminal page. Where Claude Code was installed with nvm, it said “claude: not found”.",
+      "No Zellij tip pop-up over Claude when that terminal opens.",
+      "The connect dialog and the update notice say Loki Desktop too, and its settings stay where they were.",
+      "It reports this computer's check queue (what runs, what waits) to the Machines page, within seconds of a change.",
+      "Loki Desktop opens its window when you open it (on Wayland it ran with none), waits in the tray at login, and keeps running when you close the window; Quit in the tray quits.",
+      "Updates come from loki.orangecat.ch, and only ever to a newer version. GitHub had hidden the old download page from anyone not signed in, so no machine could update.",
+      "Its window belongs to the Loki Desktop launcher, so your panel shows its name and icon.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.76",
     tag: "fleet-runner-v0.8.76",
     date: "2026-12-08T02:00:00Z",
