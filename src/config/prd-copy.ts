@@ -185,6 +185,39 @@ export const PRD_COPY = {
     open: "Open it in the Terminal",
     failed: "The session could not be started. Nothing was changed.",
   },
+  /** Creating a PRD, and changing one (9A.2; R5.4, R5.7). */
+  compose: {
+    createButton: "Create a PRD",
+    changeButton: "Change the PRD",
+    changeSection: "Change this section",
+    createTitle: "Create a PRD",
+    changeTitle: "Change the PRD",
+    createFor: (project: string) => `For ${project}`,
+    /** Where a pull request goes when the project names no branch of its own. */
+    defaultBranch: "the repository's main branch",
+    changeIn: (section: string) => `In or around: ${section}`,
+    titleLabel: "What the PRD is for",
+    titlePlaceholder: "A checkout that takes one tap",
+    wordsLabel: "In your own words",
+    wordsPlaceholder: "What you want, for whom, and what must be true when it is done",
+    changeLabel: "What should change, in your own words",
+    changePlaceholder: "What to add, take out or decide differently",
+    verbatim: "Your words go into the PRD as you wrote them, with the time.",
+    room: (left: number) =>
+      left <= 200 ? `${left} characters left here; say the rest to the session.` : "",
+    createMeans: (branch: string) =>
+      `A session in this project writes the PRD on the AI tool you use here: it reads what exists, asks only what that does not answer, and marks what it assumed as proposed. It arrives as a draft pull request into ${branch}; nothing is merged, and nothing is built.`,
+    changeMeans: (branch: string) =>
+      `A session in this project makes it a new version, keeps the earlier one, and adds a line to the change list. It arrives as a draft pull request into ${branch}; nothing is merged.`,
+    create: "Start writing it",
+    change: "Start the change",
+    sending: "Starting…",
+    createSent: "A session is writing the PRD. It appears here when its pull request is merged.",
+    changeSent:
+      "A session is making the change. The new version appears here when its pull request is merged.",
+    watch: "Watch it in the Terminal",
+    failed: "The session could not be started. Nothing was changed.",
+  },
   /** Reading the PRD itself. */
   document: {
     open: "Read the full PRD",

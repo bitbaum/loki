@@ -1,0 +1,123 @@
+/**
+ * Creating a PRD in Loki, and changing one (redesign PRD 9A.2, items R5.4
+ * and R5.7).
+ *
+ * How it is done here: Loki does not write the PRD with a model of its own.
+ * It starts a session in the project's tab, on whichever AI tool the person
+ * uses there, and tells it exactly what a Loki PRD holds and in which shape
+ * (the shape the PRD page reads: lib/prd/parse). The PRD arrives as a draft
+ * pull request, so nothing writes into a PRD except through one (PRD 9A.1).
+ * That is "any AI model the person can use" (R5.7) with nothing new to pay
+ * for, and the same road an item's build takes (lib/prd/start).
+ *
+ * The person's own words go in verbatim, with the time they were said, and
+ * the session is told to keep them so. They are never cut to fit: the form
+ * takes no more than fits (PRD_WORDS_MAX), and says more can be said in the
+ * session.
+ *
+ * Pure: the words that are sent.
+ */
+
+/** tab-inject takes 4000 characters; the instructions around the words take the rest. */
+export const PRD_WORDS_MAX = 1500;
+
+/** A PRD's folder name from a title: "Heidi's checkout" → "heidis-checkout". */
+export function prdSlug(title: string): string {
+  return title
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+}
+
+/** "11 Dec 2026, 08:45 Europe/Zurich": how a PRD writes a time. */
+export function prdWhen(at: Date, timeZone = "Europe/Zurich"): string {
+  const d = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone,
+  }).format(at);
+  const t = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone,
+  }).format(at);
+  return `${d}, ${t} ${timeZone}`;
+}
+
+const quote = (words: string) =>
+  words
+    .trim()
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+
+/**
+ * The shape the PRD page reads, said once for both instructions. A PRD that
+ * keeps it shows up on the page with its checklist the moment it is merged.
+ */
+const SHAPE = [
+  "Line 3 is the version line, exactly: **Version 1**, <day month year>, <hh:mm> Europe/Zurich: <what this version is>.",
+  'The build plan is a section of phases ("### Phase 0: <name>") whose items are bullets that open with a bold ID ("- **R1** …").',
+  'The item index is a table under a heading that starts "Appendix D", with the columns: ID | Phase | Item | Sections it needs | Mockups | Tests and evidence | Stop. One row per item, IDs R1, R2, R2.1 …, unique.',
+  "Decisions for the owner are a table: # | Decision | Recommendation | Why, with IDs D1, D2 …",
+].join("\n");
+
+export function createPrdPrompt(input: {
+  /** The project's name, as the person calls it. */
+  project: string;
+  title: string;
+  words: string;
+  saidAt: Date;
+  /** The branch pull requests go into. */
+  batchBranch: string;
+}): string {
+  const slug = prdSlug(input.title) || prdSlug(input.project) || "prd";
+  return [
+    `Write a PRD for ${input.project}: "${input.title.trim()}". Write it now, as version 1; do not start building anything.`,
+    "",
+    `The owner's own words, said ${prdWhen(input.saidAt)}. Put them in the PRD's first section verbatim, with that time, and never replace them with a paraphrase. Where the words and the PRD disagree, the words win:`,
+    quote(input.words),
+    "",
+    `Save it as docs/prd/${slug}/PRD.md. Read what exists first (the code, AGENTS.md, the docs, the design system, the live site if there is one) and ask the owner only what that does not answer. Do not wait for answers: whatever you assume, mark "proposed", and put each open question in the decisions table with your recommended answer.`,
+    "",
+    "It holds: the owner's words; the project's context (what it is, who it is for, its stack, its state today); ground rules from the project's own standing files; requirements per area and page with acceptance criteria; decisions for the owner; stop points; known gaps, said honestly; the build plan; the item index.",
+    "",
+    "Keep this shape, which the PRD page reads:",
+    SHAPE,
+    "",
+    `Open a draft pull request into ${input.batchBranch} with only that file, titled "[PRD] ${input.title.trim()}". Do not merge it.`,
+  ].join("\n");
+}
+
+export function changePrdPrompt(input: {
+  slug: string;
+  /** The version being changed, as the PRD writes it; null when it names none. */
+  version: string | null;
+  /** The section the person was reading, when they were reading one. */
+  section: string | null;
+  words: string;
+  saidAt: Date;
+  batchBranch: string;
+}): string {
+  return [
+    `Change the PRD "${input.slug}"${input.version ? ` (now version ${input.version})` : ""}${
+      input.section ? `, in or around its section "${input.section}"` : ""
+    }. Change only the PRD; do not build anything.`,
+    "",
+    `The owner's own words, said ${prdWhen(input.saidAt)}. Quote them in the PRD where the change is made, verbatim, with that time:`,
+    quote(input.words),
+    "",
+    "Make it a new version: keep the earlier file beside it under versions/, raise the number on the version line and say there in a few words what changed, and add one line to PRD-CHANGES.md (newest first), with the time. Change what the words ask and what follows from them, nothing else; where they leave something open, add a decision with your recommendation instead of deciding it.",
+    "",
+    "Keep the shape the PRD page reads:",
+    SHAPE,
+    "",
+    `Open a draft pull request into ${input.batchBranch} with only the PRD's files, titled "[PRD] ${input.slug}: <what changed>". Do not merge it.`,
+  ].join("\n");
+}

@@ -17,10 +17,13 @@ export function PrdDocument({
   projectId,
   sections,
   onClose,
+  onChange,
 }: {
   projectId: string;
   sections: PrdPageData["sections"];
   onClose: () => void;
+  /** Offered to someone who may start work: change the section being read. */
+  onChange?: (sectionTitle: string) => void;
 }) {
   const copy = PRD_COPY.document;
   const [at, setAt] = useState(0);
@@ -59,6 +62,15 @@ export function PrdDocument({
         </p>
       ) : (
         <MarkdownText text={data.section.text} className="ui-prd-doc" />
+      )}
+      {onChange && current && (
+        <button
+          type="button"
+          className="ui-btn-secondary min-h-11 self-start"
+          onClick={() => onChange(current.title)}
+        >
+          {PRD_COPY.compose.changeSection}
+        </button>
       )}
       <div className="ui-prd-doc-nav">
         <button

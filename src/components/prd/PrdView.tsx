@@ -11,6 +11,7 @@ import { PAUSED_BY_OWNER, type PrdSessionReport } from "@/lib/prd/sessions";
 import { aiToolsOnPage } from "@/lib/prd/visuals";
 import { handoverPlan } from "@/lib/prd/handover";
 import { PrdVisuals } from "./PrdVisuals";
+import { PrdCompose } from "./PrdCompose";
 import { canControl } from "@/lib/prd/controls";
 import { PrdSessionControls } from "./PrdSessionControls";
 import { matchesFilter, PRD_STATUSES, type PrdChip, type PrdFilter } from "@/lib/prd/status";
@@ -303,6 +304,8 @@ export function PrdView({
   const [openId, setOpenId] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [ringFull, setRingFull] = useState(false);
+  // Changing the PRD: for the whole of it, or the section being read (R5.7).
+  const [changing, setChanging] = useState<{ section: string | null } | null>(null);
 
   const items = useMemo(() => data.phases.flatMap((p) => p.items), [data.phases]);
   const open = openId ? (items.find((i) => i.id === openId) ?? null) : null;
@@ -345,21 +348,53 @@ export function PrdView({
               : PRD_COPY.count.ofVerified(data.verified, data.counts.total),
           ].join(" · ")}
         </p>
-        {projectId && data.sections.length > 0 && (
-          <button
-            type="button"
-            className="ui-btn-secondary min-h-11 self-start"
-            onClick={() => setReading(true)}
-          >
-            {PRD_COPY.document.open}
-          </button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {projectId && data.sections.length > 0 && (
+            <button
+              type="button"
+              className="ui-btn-secondary min-h-11"
+              onClick={() => setReading(true)}
+            >
+              {PRD_COPY.document.open}
+            </button>
+          )}
+          {startIn && (
+            <button
+              type="button"
+              className="ui-btn-ghost min-h-11"
+              onClick={() => setChanging({ section: null })}
+            >
+              {PRD_COPY.compose.changeButton}
+            </button>
+          )}
+        </div>
       </header>
       {reading && projectId && (
         <PrdDocument
           projectId={projectId}
           sections={data.sections}
           onClose={() => setReading(false)}
+          onChange={
+            startIn
+              ? (section) => {
+                  setReading(false);
+                  setChanging({ section });
+                }
+              : undefined
+          }
+        />
+      )}
+      {changing && startIn && (
+        <PrdCompose
+          mode={{
+            kind: "change",
+            slug: data.slug,
+            version: data.version,
+            section: changing.section,
+          }}
+          tab={startIn}
+          batchBranch={data.batchBranch}
+          onClose={() => setChanging(null)}
         />
       )}
 
