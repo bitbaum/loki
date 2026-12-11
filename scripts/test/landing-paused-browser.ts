@@ -82,7 +82,9 @@ async function main() {
       assert.ok(((await trap.boundingBox())?.x ?? 0) < 0, "the trap is off the screen");
       // (A link inside a sentence, "Privacy", is exempt from the size rule.)
       if (view.width < 768)
-        for (const control of await form.locator("button, input[type=email], a.ui-public-text-link").all()) {
+        for (const control of await form
+          .locator("button, input[type=email], a.ui-public-text-link")
+          .all()) {
           const box = await control.boundingBox();
           assert.ok(box && box.height >= 44, `${view.name}: a control is under 44 px high`);
         }
