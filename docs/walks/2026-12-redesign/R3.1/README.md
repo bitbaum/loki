@@ -37,9 +37,14 @@ components.
   to use. It is a count, not a ban: a terminal, code and a chart stay
   left-to-right on purpose.
 
-- **The message catalogue** (11 Dec; `messages/en.json`), in the format
+- **The message catalogue** (11 Dec; `src/messages/en.json`), in the format
   `next-intl` reads: nested groups and ICU messages (placeholders, plurals,
   select).
+  - *Where it is*: under `src/`, not at the top of the repository as the PRD
+    writes it. The server's runner reads the navigation config and is
+    shipped a named list of folders; a guard (`runner-ships-imports`)
+    failed on a top-level `messages/`. Everything under `src/` ships
+    everywhere already, so no deploy script had to change.
   - *The reader* (`src/lib/i18n/messages.ts`, `src/components/i18n/
     Messages.tsx`): `const t = useT(); t("shell.search")`. A key is typed
     from the English file, so a key English lacks does not compile. Plural

@@ -1,7 +1,7 @@
 /**
  * The message catalogue and how it is read (redesign PRD 2.10, item R3.1).
  *
- * `messages/en.json` holds the English text, in the format `next-intl`
+ * `src/messages/en.json` holds the English text, in the format `next-intl`
  * reads: nested groups, and ICU messages ("{name}", "{count, plural, one {#
  * item} other {# items}}", "{kind, select, a {…} other {…}}"). The PRD names
  * `next-intl` as the reader. It is not installed in this app (docs/walks/
@@ -20,7 +20,7 @@
  *
  * Pure.
  */
-import en from "../../../messages/en.json";
+import en from "@/messages/en.json";
 import { PSEUDO_LONG } from "./language";
 
 export type Catalogue = { readonly [key: string]: string | Catalogue };

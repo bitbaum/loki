@@ -1,4 +1,4 @@
-// The message catalogue and its reader (messages/en.json, lib/i18n/messages;
+// The message catalogue and its reader (src/messages/en.json, lib/i18n/messages;
 // redesign PRD 2.10, item R3.1).
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -63,7 +63,7 @@ const navigation = fs.readFileSync("src/config/navigation.ts", "utf8");
 assert.doesNotMatch(
   navigation,
   /^\s*(label|description|question):\s*\n?\s*"/m,
-  "config/navigation reads its words from messages/en.json",
+  "config/navigation reads its words from src/messages/en.json",
 );
 const t = translator("en");
 for (const item of Object.values(NAV)) {
@@ -133,7 +133,7 @@ for (const file of CATALOGUE_ONLY) {
   assert.deepEqual(
     found.map((f) => `${path.basename(file)}:${f.line} ${f.where} "${f.text}"`),
     [],
-    `${file} takes its words from messages/en.json: use useT() and add the key there`,
+    `${file} takes its words from src/messages/en.json: use useT() and add the key there`,
   );
 }
 // The rule does see hard-coded text.
@@ -164,7 +164,7 @@ for (const file of walk("src")) {
     asked++;
     assert.ok(
       lookup(ENGLISH, m[1]!) !== null,
-      `${file} asks for "${m[1]}", which messages/en.json lacks`,
+      `${file} asks for "${m[1]}", which src/messages/en.json lacks`,
     );
   }
 }

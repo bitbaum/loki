@@ -77,7 +77,7 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
     // panel (sheets u-help-*), whose "Report a problem" opens the feedback
     // sheet whether or not the top bar shows its spiral.
     // The words live in the message catalogue since R3.1; the config reads them.
-    read("messages/en.json").includes('"help": "Help and report a problem"') &&
+    read("src/messages/en.json").includes('"help": "Help and report a problem"') &&
       read("src/config/navigation.ts").includes("label: en.menu.help") &&
       menu.includes("setHelpOpen(true)") &&
       menu.includes("openFeedback(") &&

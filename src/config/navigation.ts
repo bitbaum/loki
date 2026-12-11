@@ -32,7 +32,7 @@ import {
   Cpu,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import en from "../../messages/en.json";
+import en from "@/messages/en.json";
 import { ORANGECAT_PUBLIC_ORIGIN } from "@/config/orangecat";
 import { MODEL_STORE_PATH } from "@/lib/own-model-path";
 
