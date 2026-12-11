@@ -37,6 +37,23 @@ Each item's folder holds its evidence and says what is missing.
 | The build session, 10 Dec until 17:56 Zurich | Loki Cloud | Phase 0 notes, the PRD page and its signed-in walk, navigation, flags, the wording pass, the status model, the rules-only items. **Its box froze at 17:56** (R0.5 says why). Nothing was lost |
 | The session after it, 10 Dec evening | g-latitudee7470 | The frozen-box watchdog, wired in; this list; the PRD-page-only release, prepared |
 
+## Found on `main` while building: two things that fail for everyone
+
+Not from this build. Both are on `main` and in production today. They are
+fixed on this branch in one small commit of their own
+(`fix(db): a date handed raw to SQL …`) that can be released by itself.
+
+1. **Nobody can confirm a waitlist entry.** The link in the "confirm your
+   email" message fails every time. Sign-ups are paused, so the waitlist is
+   the only door.
+2. **The owner's Revenue card on `/system` never shows.** Its query fails
+   every time and the card hides itself on a failure.
+
+The cause is the same: a date handed raw to a SQL fragment, which the
+database driver cannot write. A test now runs both queries
+(`sql-dates-db`) and a guard reads the source for the pattern
+(`no-raw-date-in-sql`).
+
 ## What this build broke on the way, and repaired
 
 The laptop was too loaded for the push check to run, so pushes went out with
@@ -107,7 +124,8 @@ From here on every unit test is run before a push, not only the changed ones.
 | R14.1 Live status in every AI chat | Partly | In Ask Loki, the terminal's Loki rail and the prompt library's Run sheet, the status line names the current step in plain words (a phrase per tool, never its raw name; "Working on it" only when nothing more specific is known), and the steps it opens to name each tool in order. Marking the current step and a detail per step belong in the shared chat package and are not built; no pictures yet (`R14.1/README.md`) |
 | R14 Ask Loki and the composer pickers | Started | Under each answer, who paid: "Answered with your … key" or "Loki's free share"; nothing is claimed where it is not recorded (`R14/README.md`). The composer's AI tool picker with usage and the redrawn chat screens are not built |
 | R15 Settings | Started | Settings has the seven sections in the PRD's order (there were twelve); each old section is a part of a new one and every old address still opens its part; Admin is the operator's only (`R15/README.md`). Team and plan to its sheets, Your data (download, delete the account) and the Admin rows are not built |
-| R11, R12.4, R16 to R16.3 | Not done | |
+| R16 Business area | Started | Loki's metrics export for the owner's admin is built: `GET /api/admin/metrics` in the shared shape, null for what is not recorded, 404 without its token (`R16/README.md`). The area itself, the financial model (its numbers wait for G, see below) and the presentations are not built |
+| R11, R12.4, R16.1 to R16.3 | Not done | |
 
 ## Phases 3 and 4
 
@@ -146,6 +164,14 @@ of the repository; whether that is set was not checked from here.
    each project's mission, next step and a "continue" action; the project
    Overview now shows the story and goals. The pages are left in place until
    it is checked that nothing only they offer is lost.
+
+7. **The financial model's numbers in this repository.** The PRD puts the
+   inputs of Finance's model (costs, salaries, the raise) in
+   `src/config/business/model.ts`. The repository is public today. They are
+   not copied in; the Business area's financial model waits for either the
+   repository being closed or G saying these numbers may be public.
+8. **Release the waitlist fix first.** It is one commit and independent of
+   the redesign.
 
 ## Where I disagree, with reasons
 
