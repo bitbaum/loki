@@ -43,3 +43,27 @@ State: **partly**.
   "working now"): the PRD's bar holds search, the count and the avatar only.
 - No picture of the search with the new rows: the stage has not drawn the
   palette yet.
+
+## The bell (11 Dec; sheets `u-bell-*`)
+
+"12 need you. The bell counts everything in the Inbox." Built to that:
+
+- The bell's number is the Inbox's own count (`useInboxCount`, the one read
+  the sidebar, the phone's bar and the top bar share). It counted notices
+  before, so it read 1 beside an Inbox reading 3 (seen in the running app).
+  No number while the count is not known; never a zero.
+- Its panel opens on the Inbox's first five lines (`src/lib/inbox/bell.ts`):
+  who and what, then the kind and how long ago; red only for what is wrong
+  now (a failed run, a machine past a limit). Each line opens where its
+  decision is made. Then one button, "Open Inbox", saying how many more.
+- What happened (a deploy finished, a notice) is still in the panel, under
+  its own heading with "Earlier" below, and is not counted.
+
+Tests: `inbox-bell` (the words, the lines, the order, and that the badge
+reads the one count), `alert-list-browser` (the panel in a browser;
+`bell-390-dark.png`).
+
+Different from the sheet: the sheet's panel holds only the Inbox's lines.
+The notices stay below them here, because nothing else lists them yet;
+they go to Activity when it does.
+

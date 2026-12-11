@@ -3,7 +3,8 @@
 State: **partly**. The brief and the list of decisions are built and tested.
 The Inbox's count is one number in the list, the navigation and the brief.
 The decision panel beside the list, the redirects of the pages it absorbs and
-the same count on the old Today page and the bell are not.
+the same count on the old Today page are not. The bell shows the Inbox's count
+since 11 Dec.
 
 ## Built
 
@@ -60,7 +61,8 @@ This is **not yet** the PRD's "one count everywhere from `lib/needs-you.ts`":
   not use that phrase (the existing guard `needs-you-one-owner` allows it in
   one place only; an earlier commit of this build broke that guard and this
   one repairs it).
-- The bell counts notifications, not decisions.
+- (Done 11 Dec: the bell is the Inbox's count and opens on its first lines,
+  as the sheets `u-bell-*` draw it; see `../R7/README.md`.)
 
 To finish: give flagged projects and urgent alerts their lines in the Inbox,
 then redirect `/today` and make `lib/needs-you.ts` read the Inbox's list.
@@ -85,9 +87,8 @@ success, an old item; nothing for a stranger), `morning-brief-browser` and
   1 failed"). The sheet's sentence ("checked the live pages and filed 2
   suggested fixes. Claude answered again at 07:20") mixes sources that are
   not one reading yet.
-- "Needs you" counts approvals and the owner's alerts. Failed runs are in the
-  list below but not in that line's count yet; the one count for the bell,
-  the badge and this line is still to be made.
+- "Needs you" is the Inbox's first line and how many more there are. Its
+  number is the one count the list, the badges and the bell show.
 - **No "Test items hidden" switch.** Nothing in the data marks an item as a
   test, so there is nothing to hide. It needs a flag on the item first.
 - A suggested fix is what a software agent filed with its own seat. What

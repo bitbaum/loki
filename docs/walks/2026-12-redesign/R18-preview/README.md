@@ -79,8 +79,8 @@ removed). Four public pages had been opened in the first look.
 
 - The sidebar still lists Approvals, Today and Suggestions: their pages stay
   until the Inbox does what each did (R2, R8).
-- The bell says 1 where the Inbox says 3: the bell counts notifications
-  (R8, suggestion 8 on the PRD page).
+- The bell said 1 where the Inbox said 3: it counted notices. Fixed after
+  this look: the bell is the Inbox's count, as its sheet draws it (R7).
 - The page asks the production bridge for live updates even from a dev
   server, and the browser refuses it. Not this build's; noted for whoever
   owns the bridge.

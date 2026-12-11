@@ -7325,6 +7325,13 @@
     font-size: var(--text-bar-title);
     @apply font-semibold text-text-primary;
   }
+  .ui-notification-sub {
+    @apply text-xs text-text-tertiary;
+  }
+  /* "Open Inbox": the panel's one button, the whole width, a finger high. */
+  .ui-notification-open {
+    @apply mx-4 my-3 flex min-h-11 items-center justify-center;
+  }
   .ui-notification-body {
     @apply min-h-0 flex-1 overflow-y-auto px-4 pb-3;
   }
