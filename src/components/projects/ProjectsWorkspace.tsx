@@ -23,7 +23,13 @@ import type { WorkingSession } from "@/lib/project-working-session";
 import type { ProjectGridRow } from "./project-grid-row";
 import { ProjectRow } from "./ProjectRow";
 
-const FILTER_PARAMS = new Set<ProjectsPageFilter>(["attention", "next-step", "team"]);
+const FILTER_PARAMS = new Set<ProjectsPageFilter>([
+  "working",
+  "attention",
+  "live",
+  "next-step",
+  "team",
+]);
 
 function parseFilter(raw: string | null): ProjectsPageFilter {
   if (raw && FILTER_PARAMS.has(raw as ProjectsPageFilter)) return raw as ProjectsPageFilter;
@@ -36,8 +42,12 @@ const SHOW: {
   label: string;
   count: (s: ProjectsPageStats) => number;
 }[] = [
+  // The sheet's four, in its order and its words (projects-phone-r3): All,
+  // Working, Needs you, Live. Then the two this list already had.
   { id: null, label: "All", count: (s) => s.total },
-  { id: "attention", label: "With a problem", count: (s) => s.attention },
+  { id: "working", label: "Working", count: (s) => s.working },
+  { id: "attention", label: "Needs you", count: (s) => s.attention },
+  { id: "live", label: "Live", count: (s) => s.live },
   { id: "next-step", label: "With a next step", count: (s) => s.withNextStep },
   { id: "team", label: "Shared with you", count: (s) => s.team },
 ];

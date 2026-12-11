@@ -67,6 +67,32 @@ async function main() {
       assert.match(row("Field notes"), /Building now · Grok(?! ·)/, view.name);
       assert.match(row("Corner shop"), /Needs you: 2 notes/, view.name);
       assert.doesNotMatch(row("Reading list"), /Building now/, view.name);
+      // The sheet's filters, with their counts (projects-phone-r3): All,
+      // Working, Needs you, Live. The list had "With a problem" for the third.
+      const show = (await page.locator(".ui-projects-menus").innerText()).replace(/\s+/g, " ");
+      assert.match(show, /Show: All \(4\)/, view.name);
+      await page.getByRole("button", { name: /^Show/ }).click();
+      const options = (await page.getByRole("option").allInnerTexts()).map((t) =>
+        t.replace(/\s+/g, " ").trim(),
+      );
+      assert.deepEqual(
+        options.slice(0, 4),
+        ["All (4)", "Working (2)", "Needs you (1)", "Live (1)"],
+        view.name,
+      );
+      await page.getByRole("option", { name: "Working (2)" }).click();
+      assert.deepEqual(
+        (await page.locator(".ui-listrow-title").allInnerTexts()).sort(),
+        ["Field notes", "Loki"],
+        `${view.name}: only what is being built`,
+      );
+      await page.getByRole("button", { name: /^Show/ }).click();
+      await page.getByRole("option", { name: "Live (1)" }).click();
+      assert.deepEqual(await page.locator(".ui-listrow-title").allInnerTexts(), ["Corner shop"]);
+      // Back to everything, for the rest of the checks and the picture.
+      await page.getByRole("button", { name: /^Show/ }).click();
+      await page.getByRole("option", { name: "All (4)" }).click();
+      assert.equal(await page.locator(".ui-listrow").count(), 4);
       // No machine is called "Your computer" (the sheet's word is stale).
       assert.ok(!rows.join(" ").includes("Your computer"), view.name);
       // Nothing runs off the side of a phone.
