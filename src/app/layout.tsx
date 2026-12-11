@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { cookies, headers } from "next/headers";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { SessionProvider } from "next-auth/react";
@@ -9,7 +8,7 @@ import { MessagesProvider } from "@/components/i18n/Messages";
 import { DogfoodFeedbackWidget } from "@/components/shell/DogfoodFeedbackWidget";
 import { APP_DESCRIPTION, APP_NAME, APP_URL } from "@/config/brand";
 import { themeColorFor } from "@/lib/palette";
-import { LANGUAGE_COOKIE, pickLanguage } from "@/lib/i18n/language";
+import { requestLanguage } from "@/lib/i18n/server";
 import "./globals.css";
 
 // Geist (a modern technical grotesk) + Geist Mono — the x.ai / grok / modern
@@ -67,32 +66,14 @@ export const viewport: Viewport = {
 // Client auth/onboarding pages use hooks; avoid static prerender failures (Next 16 + React 19).
 export const dynamic = "force-dynamic";
 
-/**
- * The page's language and the way its text runs (redesign PRD 2.10, R3.1):
- * this browser's choice, then the browser's own list, then English. English
- * is the only language with a catalogue today, so English is what it answers
- * for everyone; a read that fails is English too.
- */
-async function pageLanguage() {
-  try {
-    const [jar, head] = await Promise.all([cookies(), headers()]);
-    return pickLanguage({
-      cookie: jar.get(LANGUAGE_COOKIE)?.value,
-      acceptLanguage: head.get("accept-language"),
-      // The walk's mirrored test language is never accepted in production.
-      allowPseudo: process.env.NODE_ENV !== "production",
-    });
-  } catch {
-    return pickLanguage({});
-  }
-}
-
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const language = await pageLanguage();
+  // The page's language and the way its text runs (PRD 2.10, R3.1): this
+  // browser's choice, then the browser's own list, then English.
+  const language = await requestLanguage();
   return (
     <html
       lang={language.code}

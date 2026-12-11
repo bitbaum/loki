@@ -164,7 +164,9 @@
     "elsewhere": "Elsewhere",
     "studioSites": "Built by bitbaum, the studio: {count, plural, one {# more site} other {# more sites}}",
     "catalogue": "Projects built with Loki: the public catalogue →",
-    "runBy": "© {year} {app}, run by Cato"
+    "runBy": "© {year} {app}, run by Cato",
+    "openArrow": "Open {app} →",
+    "haveItBuilt": "Or have it built — with a partner, or by the studio →"
   },
   "help": {
     "title": "Help",

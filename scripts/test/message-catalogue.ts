@@ -122,7 +122,9 @@ assert.equal(pickLanguage({ cookie: PSEUDO_LONG }).code, "en");
 // docs/walks/2026-12-redesign/R3.1/README.md; a file joins this list when its
 // last string has moved.
 const CATALOGUE_ONLY = [
+  "src/components/public/FinalCta.tsx",
   "src/components/public/PublicFooter.tsx",
+  "src/components/public/PublicHeaderActions.tsx",
   "src/components/public/PublicNav.tsx",
   "src/components/shell/AppTopBar.tsx",
   "src/components/shell/HelpPanel.tsx",
@@ -162,7 +164,7 @@ const walk = (dir: string): string[] =>
 let asked = 0;
 for (const file of walk("src")) {
   const source = fs.readFileSync(file, "utf8");
-  if (!source.includes("useT(")) continue;
+  if (!source.includes("useT(") && !source.includes("getT(")) continue;
   for (const m of source.matchAll(/\bt\(\s*"([\w.-]+)"/g)) {
     asked++;
     assert.ok(
@@ -172,4 +174,20 @@ for (const file of walk("src")) {
   }
 }
 assert.ok(asked > 15);
+// One read of the request's language: the root layout (lang, dir) and a
+// server component's words ask the same function, so they cannot disagree.
+const layout = fs.readFileSync("src/app/layout.tsx", "utf8");
+assert.match(layout, /const language = await requestLanguage\(\);/);
+assert.doesNotMatch(
+  layout,
+  /LANGUAGE_COOKIE|accept-language/,
+  "the layout does not read the cookie itself",
+);
+const server = fs.readFileSync("src/lib/i18n/server.ts", "utf8");
+assert.match(
+  server,
+  /allowPseudo: process\.env\.NODE_ENV !== "production"/,
+  "no test language in production",
+);
+assert.match(server, /translator\(\(await requestLanguage\(\)\)\.code\)/);
 console.log(`message-catalogue: ok (${keys.length} keys, ${asked} asked for by name)`);

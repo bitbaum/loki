@@ -6,8 +6,10 @@ import { APP_NAME } from "@/config/brand";
 import { FINAL_CTA } from "@/config/marketing-content";
 import { BUILD_PAGE } from "@/config/build-paths";
 import { HeroWaitlist } from "@/components/public/HeroWaitlist";
+import { getT } from "@/lib/i18n/server";
 
-export function FinalCta({ signedIn = false }: { signedIn?: boolean } = {}) {
+export async function FinalCta({ signedIn = false }: { signedIn?: boolean } = {}) {
+  const t = await getT();
   // One story: while sign-ups are paused this block offers the waitlist, in
   // the waitlist's words (lib/public-story). Rendered on the server only.
   const open = signupsOpen();
@@ -35,12 +37,12 @@ export function FinalCta({ signedIn = false }: { signedIn?: boolean } = {}) {
             href={signedIn ? ROUTES.APP_HOME : cta.href}
             className="ui-public-cta-lg w-full sm:w-auto"
           >
-            {signedIn ? `Open ${APP_NAME}` : cta.cta}
+            {signedIn ? t("publicChrome.open", { app: APP_NAME }) : cta.cta}
           </Link>
         )}
         <p className="ui-public-meta mt-4">
           <Link href={BUILD_PAGE.path} className="ui-public-link-standalone">
-            Or have it built — with a partner, or by the studio →
+            {t("publicChrome.haveItBuilt")}
           </Link>
         </p>
       </div>

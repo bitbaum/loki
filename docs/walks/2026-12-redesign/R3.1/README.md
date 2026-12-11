@@ -4,8 +4,8 @@ State: **started**. What needs no translation is built: Loki answers in the
 language the person writes in; the page says its language and the way its
 text runs from one rule; other scripts have fonts to fall back to; and
 left/right layout can no longer grow. **The message catalogue exists and the
-shell's navigation reads from it** (11 Dec): 155 keys. The large part is
-still ahead: 5,189 visible strings in 547 component files are written in the
+shell's navigation reads from it** (11 Dec): 157 keys. The large part is
+still ahead: 5,185 visible strings in 545 component files are written in the
 components.
 
 ## Built
@@ -51,13 +51,16 @@ components.
     forms and digits follow the language (`Intl.PluralRules`,
     `Intl.NumberFormat`). A key another language lacks reads as English,
     never as a blank or the key. The root layout gives the page's language
-    to everything under it.
+    to everything under it. A page drawn on the server asks
+    `const t = await getT()` (`src/lib/i18n/server.ts`), which reads the
+    request's language once, the same read the layout uses for `lang` and
+    `dir`.
   - *One source*: `src/config/navigation.ts` now reads every label,
     description, section name and menu row from the catalogue; no English
     is written twice.
   - *Moved so far*: the sidebar (entries, sections, the lock), the phone's
     bottom bar, the phone's More sheet, the top bar's search, and the
-    public header's links, phone menu and footer, and the Help panel. Eight files hold no
+    public header's links, phone menu and footer, its header actions and closing block, and the Help panel. Ten files hold no
     visible text of their own, and a test keeps them so.
   - *The long-text test language* (`en-XA`): English with accents and about
     40% longer, derived from the catalogue with every placeholder and plural
@@ -85,15 +88,15 @@ components.
   in `next-intl`'s format and a caller gives a key and values either way, so
   the change is the reader and the provider, and no caller. **Provisional,
   owner to confirm**: keep the small reader, or install `next-intl`.
-- **Moving the rest**: 5,189 strings in 547 files under `src/components`
+- **Moving the rest**: 5,185 strings in 545 files under `src/components`
   and `src/app` (counted 11 Dec by `scripts/test/lib/visible-text.ts`, which
   reads the syntax tree: JSX text and `aria-label`, `title`, `placeholder`,
   `alt`, `label`). The test covers the files moved so far, not the tree: a
   tree-wide rule today would fail every other lane's next screen. A file
   joins the list when its last string has moved. Also not moved: words
   built in `src/config/*-copy.ts` and `src/lib` (sentences made by code),
-  emails, notifications, server-rendered pages (the reader for a server
-  component is not written).
+  emails, notifications, and most server-rendered pages (their reader
+  exists now; two components use it).
 - **The chooser** in Settings, the public footer and the phone menu. With
   one language there is nothing to choose; it comes with the second
   catalogue. The account has no field for the choice yet (a migration).
