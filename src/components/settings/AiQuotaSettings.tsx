@@ -62,7 +62,9 @@ export function AiQuotaSettings() {
         // tell "we could not look" from "there is nothing left" — the whole
         // point of the three states this panel draws.
         if (alive) {
-          setError("Could not read the providers just now — this says nothing about your quota.");
+          setError(
+            "Could not read the AI companies just now — this says nothing about your quota.",
+          );
         }
       } finally {
         if (alive) setLoading(false);
@@ -89,7 +91,7 @@ export function AiQuotaSettings() {
 
       {loading && !data && (
         <p className="flex items-center gap-2 text-sm text-text-muted" role="status">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Reading providers
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Reading AI companies
         </p>
       )}
 
@@ -104,7 +106,7 @@ export function AiQuotaSettings() {
 
           {data.providers.length === 0 && (
             <p className="text-sm text-text-muted">
-              No AI provider keys are configured, so Loki has nothing to answer with.
+              No AI company&apos;s key is configured, so Loki has nothing to answer with.
             </p>
           )}
 
@@ -116,7 +118,7 @@ export function AiQuotaSettings() {
             <details className="ui-disclosure">
               <summary className="ui-disclosure-summary">
                 <ChevronDown className="ui-disclosure-chevron" aria-hidden="true" />
-                <span>Every provider, in detail</span>
+                <span>Every AI company, in detail</span>
                 <span className="text-micro text-text-muted">{data.providers.length} counters</span>
               </summary>
               <div className="ui-disclosure-body space-y-2">

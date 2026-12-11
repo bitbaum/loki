@@ -220,16 +220,26 @@ export function detectPermissionPrompt(screen: string, tailLines = 18): string |
     .filter((l) => l.length > 0)
     .slice(-tailLines);
   const tail = lines.join("\n");
+  // The choices a CLI lists under its question. These are its own words for
+  // an approval and nothing else prints them.
   const choices =
-    /(?:^|\n)\s*(?:[●›>❯]\s*)?1[.)]\s*(?:allow|yes|approve|run)\b|allow once|allow for this session|yes, and don'?t ask again|yes, proceed|\brun \(once\)|\b(?:approve|deny)\b.*\b(?:approve|deny|reject)\b/i;
-  if (!choices.test(tail)) return null;
-  const question = [...lines]
-    .reverse()
-    .find(
-      (l) =>
-        /\?\s*$|^(?:allow|do you want|approve|run this|permission)/i.test(l) &&
-        !/^\s*(?:[●›>❯]\s*)?\d[.)]/.test(l),
-    );
+    /(?:^|\n)\s*(?:[●›>❯]\s*)?1[.)]\s*(?:allow|yes|approve|run)\b|allow once|allow for this session|yes, and don'?t ask again|yes, proceed|\brun \(once\)/i;
+  // Grok's are two plain words, "Approve" and "Deny", which ordinary output
+  // also contains (a plan that says "approve the fix or deny it", a key hint
+  // in its footer). On 9 Dec 2026 a working Grok session was reported 144
+  // times as asking for permission, every time with no question on screen.
+  // So the two words count only together with a question the tool asks.
+  const weakChoices = /\b(?:approve|deny)\b.*\b(?:approve|deny|reject)\b/i;
+  const strong = choices.test(tail);
+  if (!strong && !weakChoices.test(tail)) return null;
+  const question = [...lines].reverse().find(
+    (l) =>
+      /\?\s*$|^(?:allow|do you want|approve|run this|permission)/i.test(l) &&
+      !/^\s*(?:[●›>❯]\s*)?\d[.)]/.test(l) &&
+      // The line that offers the two words is the choices, not the question.
+      !weakChoices.test(l),
+  );
+  if (!strong && !question) return null;
   return (question ?? "The agent is asking for permission to run a tool.").slice(
     0,
     RUN_QUESTION_MAX_CHARS,

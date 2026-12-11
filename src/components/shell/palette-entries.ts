@@ -2,6 +2,8 @@ import { NAV_ITEMS, SIDEBAR_SECTIONS, type NavItem } from "@/config/navigation";
 import { CATEGORY_META, PROMPT_TEMPLATES, type PromptTemplate } from "@/config/prompt-library";
 import type { AgentPrompt } from "@/app/api/prompts/agent/route";
 import { projectTitle } from "@/lib/project-display";
+import { machineNameFor, machineNamesFrom } from "@/lib/machine-name";
+import { AI_TOOL_NAMES } from "@/lib/project-sessions";
 import { rankByQuery, searchHits, TEXT_SPEC, type Range, type SearchSpec } from "@/lib/search";
 
 export type PaletteEntry =
@@ -9,6 +11,12 @@ export type PaletteEntry =
   | { kind: "prompt-template"; key: string; label: string; sub: string; icon: null; href: string }
   | { kind: "nav"; key: string; label: string; sub: string; icon: null; href: string }
   | { kind: "project"; key: string; label: string; sub: string; icon: null; href: string }
+  // Sessions, machines and what waits in the Inbox (redesign PRD 6.2, sheet
+  // `u-search-*`): read from the same status and Inbox list the rest of the
+  // app reads, so a search result cannot say another state than its screen.
+  | { kind: "session"; key: string; label: string; sub: string; icon: null; href: string }
+  | { kind: "machine"; key: string; label: string; sub: string; icon: null; href: string }
+  | { kind: "inbox"; key: string; label: string; sub: string; icon: null; href: string }
   // Composer (Loki Phase 1): hand typed words to an agent as a task, and the
   // project picker shown when the command is project-ambiguous ("ask when
   // ambiguous"). Offered LAST and never on Enter by default: the box is
@@ -77,6 +85,10 @@ function siteHost(url: string | null | undefined): string | null {
 export function buildPaletteEntries(input: {
   agentPrompts: AgentPrompt[] | null | undefined;
   projects: UserProjectLite[] | null | undefined;
+  /** The status model's machines; absent while not read. */
+  machines?: readonly PaletteMachine[] | null;
+  /** The Inbox's rows; absent while not read. */
+  inbox?: readonly PaletteInboxRow[] | null;
 }): PaletteEntry[] {
   const agent = (input.agentPrompts ?? [])
     .filter((p) => p.style !== "internal")
@@ -86,7 +98,7 @@ export function buildPaletteEntries(input: {
       label: p.label,
       sub: `Prompt · ${p.category}`,
       icon: p.icon,
-      href: `/control?prompt=${encodeURIComponent(p.key)}`,
+      href: `/inbox?prompt=${encodeURIComponent(p.key)}`,
     }));
   const templates = PROMPT_TEMPLATES.map<PaletteEntry>((t: PromptTemplate) => ({
     kind: "prompt-template",
@@ -113,11 +125,121 @@ export function buildPaletteEntries(input: {
       label: projectTitle(p),
       sub: host ? `Project · ${host}` : "Project",
       icon: null,
-      href: `/control?focus=${encodeURIComponent(p.name)}`,
+      href: `/inbox?focus=${encodeURIComponent(p.name)}`,
     };
   });
-  return [...nav, ...projectEntries, ...agent, ...templates];
+  return [
+    ...nav,
+    ...projectEntries,
+    ...liveEntries(input.machines ?? [], input.inbox ?? []),
+    ...agent,
+    ...templates,
+  ];
 }
+
+export type PaletteMachine = {
+  channel: string;
+  name: string | null;
+  on: boolean;
+  takesWork: boolean;
+  sessions: ReadonlyArray<{
+    tab: string;
+    label: string | null;
+    state: "working" | "idle" | "waiting" | "unknown";
+    aiTool: string | null;
+  }>;
+};
+export type PaletteInboxRow = {
+  id: string;
+  who: string;
+  text: string;
+  age: string;
+  href: string;
+  groupLabel: string;
+};
+
+/** The Inbox's list as search rows: the last two weeks, then the older ones. */
+export function paletteInboxRows(
+  inbox:
+    | {
+        recent: ReadonlyArray<{
+          label: string;
+          rows: ReadonlyArray<Omit<PaletteInboxRow, "groupLabel">>;
+        }>;
+        older: ReadonlyArray<Omit<PaletteInboxRow, "groupLabel">>;
+      }
+    | null
+    | undefined,
+): PaletteInboxRow[] {
+  if (!inbox) return [];
+  const pick = (row: Omit<PaletteInboxRow, "groupLabel">, groupLabel: string) => ({
+    id: row.id,
+    who: row.who,
+    text: row.text,
+    age: row.age,
+    href: row.href,
+    groupLabel,
+  });
+  return [
+    ...inbox.recent.flatMap((g) => g.rows.map((row) => pick(row, g.label))),
+    ...inbox.older.map((row) => pick(row, "Older")),
+  ];
+}
+
+const SESSION_STATE: Record<PaletteMachine["sessions"][number]["state"], string> = {
+  working: "Working",
+  waiting: "Waiting for you",
+  idle: "Idle",
+  unknown: "State not reported",
+};
+
+/**
+ * Sessions, machines and Inbox lines as rows. A machine is named by its own
+ * name ("Loki Cloud" for the cloud); a session says its state, its AI tool
+ * when the session reported one, and its machine.
+ */
+function liveEntries(
+  machines: readonly PaletteMachine[],
+  inbox: readonly PaletteInboxRow[],
+): PaletteEntry[] {
+  const names = machineNamesFrom(machines);
+  const sessions = machines.flatMap((m) =>
+    m.sessions.map<PaletteEntry>((session) => ({
+      kind: "session",
+      key: `session:${m.channel}:${session.tab}`,
+      label: session.label?.trim() || session.tab,
+      sub: [
+        "Session",
+        SESSION_STATE[session.state],
+        session.aiTool ? aiToolName(session.aiTool) : "AI tool not reported",
+        machineNameFor(names, m.channel),
+      ].join(" · "),
+      icon: null,
+      href: `/terminal?tab=${encodeURIComponent(session.tab)}`,
+    })),
+  );
+  const machineRows = machines.map<PaletteEntry>((m) => ({
+    kind: "machine",
+    key: `machine:${m.channel}`,
+    label: machineNameFor(names, m.channel),
+    sub: `Machine · ${m.channel === "cloud" ? "server" : "computer"} · ${
+      m.takesWork ? "online" : m.on ? "on, not taking work" : "offline"
+    }`,
+    icon: null,
+    href: "/machines",
+  }));
+  const inboxRows = inbox.map<PaletteEntry>((row) => ({
+    kind: "inbox",
+    key: `inbox:${row.id}`,
+    label: `${row.who} · ${row.text}`,
+    sub: `Inbox · ${row.groupLabel} · ${row.age}`,
+    icon: null,
+    href: row.href,
+  }));
+  return [...sessions, ...machineRows, ...inboxRows];
+}
+
+const aiToolName = (id: string) => AI_TOOL_NAMES[id] ?? id;
 
 /**
  * The last tie-break once something is typed: between two equally good
@@ -125,6 +247,9 @@ export function buildPaletteEntries(input: {
  */
 const KIND_ORDER: readonly PaletteEntry["kind"][] = [
   "project",
+  "session",
+  "machine",
+  "inbox",
   "nav",
   "agent-prompt",
   "prompt-template",

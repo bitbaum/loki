@@ -323,3 +323,17 @@ export function parsePrd(markdown: string): ParsedPrd {
 export function isPrdItemId(text: string): boolean {
   return ITEM_ID.test(text);
 }
+
+/**
+ * The version line's date and time as a person reads it: "10 Dec 2026,
+ * 23:32". The zone word and "about" are dropped; the time is kept (the page
+ * once cut the line at its first comma and lost it).
+ */
+export function versionWhen(versionDate: string | null): string | null {
+  if (!versionDate) return null;
+  const when = versionDate
+    .replace(/\babout\s+/i, "")
+    .replace(/\s+[A-Z][A-Za-z]+\/[A-Za-z_]+\b.*$/, "")
+    .trim();
+  return when || null;
+}

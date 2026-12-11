@@ -364,7 +364,7 @@ export function StudioRequests({
                         <p className="text-sm text-text-secondary">
                           {view.builderUserId
                             ? view.projectId
-                              ? "The builder holds a seat on the linked project and builds in a Loki of their own, on their own engine."
+                              ? "The builder holds a seat on the linked project and builds in a Loki of their own, on their own AI tool."
                               : "The builder has a Loki account. Link a project above and they get a seat on it."
                             : "The builder has no Loki account yet. They sign in with OrangeCat from their portal, and the seat follows."}
                         </p>

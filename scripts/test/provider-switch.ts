@@ -319,13 +319,16 @@ check("a scoped answer names the machine it came from", () => {
     { channel: "local", observedAt: new Date(Date.now() - 4 * 60_000).toISOString() },
     true,
   );
-  assert.match(local, /This computer/);
+  assert.match(local, /the computer with Loki Desktop/);
   const cloud = describeProviderEvidence(
     { channel: "cloud", observedAt: new Date(Date.now() - 4 * 60_000).toISOString() },
     true,
   );
   assert.match(cloud, /cloud runner/);
-  assert.ok(!/This computer/.test(cloud), "the cloud answer must not name the laptop");
+  assert.ok(
+    !/the computer with Loki Desktop/.test(cloud),
+    "the cloud answer must not name the laptop",
+  );
 });
 
 check("with no project named, the list is the union and says so", () => {

@@ -27,6 +27,12 @@ export const FIXTURE_ACCOUNTS = [
 
 const emailOf = (key: string) => `${key}@fixture.invalid`;
 
+export type FixtureWorld = {
+  accounts: Record<(typeof FIXTURE_ACCOUNTS)[number]["key"], string>;
+  ownerProjectId: string;
+  gitUrl: string;
+};
+
 async function main() {
   const url = process.env.DATABASE_URL ?? "";
   if (!isScratchDatabase(url)) {
@@ -40,10 +46,20 @@ async function main() {
     console.error("Refused: set FIXTURE_PASSWORD (12 characters or more). None is built in.");
     process.exit(2);
   }
+  // Imported inside, after the check, so nothing connects to a database it refused.
+  console.log(JSON.stringify(await ensureFixtureWorld(password), null, 2));
+  process.exit(0);
+}
 
-  // Imported after the check, so nothing connects to a database it refused.
+/**
+ * Makes the accounts, the owner's project, and puts the member on it as an
+ * editor and the client on it as a client. The first-time person is on
+ * nothing. Running it again changes nothing that exists. The caller has
+ * already checked the database is a scratch one.
+ */
+export async function ensureFixtureWorld(password: string): Promise<FixtureWorld> {
   const { db } = await import("@/db");
-  const { users, entities, userProjects } = await import("@/db/schema");
+  const { users, entities, userProjects, projectMemberships } = await import("@/db/schema");
   const { hashPassword } = await import("@/lib/password");
   const passwordHash = await hashPassword(password);
 
@@ -87,12 +103,24 @@ async function main() {
       .values({ userId: ids.owner, name, gitUrl, entityProjectId: entity.id });
     projectId = entity.id;
   }
+  if (!projectId) throw new Error("The fixture owner's project has no id.");
 
-  console.log(JSON.stringify({ accounts: ids, ownerProjectId: projectId, gitUrl }, null, 2));
-  process.exit(0);
+  // Who else is on it (PRD 5.3): one person who builds, one it is built for.
+  await db
+    .insert(projectMemberships)
+    .values([
+      { projectId, userId: ids.member, role: "editor" },
+      { projectId, userId: ids.client, role: "client" },
+    ])
+    .onConflictDoNothing();
+
+  return { accounts: ids as FixtureWorld["accounts"], ownerProjectId: projectId, gitUrl };
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+// Run as a script; imported by tests for ensureFixtureWorld.
+if (process.argv[1]?.endsWith("prd-fixture-accounts.ts")) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

@@ -164,7 +164,7 @@ export function AttentionBar({
                 ? { label: REMEDY_LABEL[FAILURE_REMEDY.RETRY], run: () => void retry(group) }
                 : null;
           const why = failedRetry.has(f.id)
-            ? "That did not go through. Try once more, or start again from the box above."
+            ? "That did not go through. Try once more, or start again from the text box above."
             : failureBody(f.error);
           return (
             <ListRow

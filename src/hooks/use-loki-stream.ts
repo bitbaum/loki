@@ -1,5 +1,6 @@
 "use client";
 
+import { NEXT_ROUND_STEP, toolStepWords } from "@/lib/loki/step-words";
 import { useCallback, useRef, useState } from "react";
 import { extractReplies } from "@bitbaum/chatkit";
 import type { Thinking, ThinkingStep } from "@bitbaum/chatkit/react";
@@ -166,10 +167,14 @@ export function useLokiStream({
               break;
             case "round":
               // The first round is the turn itself; a further one is a step.
-              if (event.round > 1) steps = appendStep(steps, `Round ${event.round}`);
+              // In plain words, not "Round 2" (redesign PRD 6.2.1).
+              if (event.round > 1) steps = appendStep(steps, NEXT_ROUND_STEP);
               setLive((prev) => ({ ...(prev ?? EMPTY), round: event.round, steps }));
               break;
             case "tool":
+              // A tool that starts is a step, in plain words: the list the
+              // status line opens to names what was looked at, in order.
+              if (event.phase === "start") steps = appendStep(steps, toolStepWords(event.name));
               setLive((prev) => {
                 const base = prev ?? EMPTY;
                 // Merge on name so a tool moves running → done in place rather
@@ -187,6 +192,7 @@ export function useLokiStream({
                 return {
                   ...base,
                   tools,
+                  steps,
                   work: applyToolStep(base.work, {
                     kind: "tool",
                     name: event.name,

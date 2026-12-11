@@ -1,23 +1,56 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Loader2, MapPin, Navigation, X } from "lucide-react";
 import { patchJson } from "@/lib/api/fetch";
 import type { UserPreferencesData } from "@/db/queries/user-preferences";
 import { TOAST_SHORT_MS } from "@/lib/constants/timings";
 import { DateInput } from "@/components/ui/date-input";
 
-const TIMEZONES = Intl.supportedValuesOf("timeZone");
-
-/** This device's timezone. Settings sections mount in the browser (the open
- *  section is the URL hash), so this is the phone's own answer. */
-function deviceTimezone(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
-  } catch {
-    return "";
+/**
+ * The time zones this browser knows, and this device's own.
+ *
+ * Both are the browser's answer, and the server's differs: Node and a browser
+ * list different zones, and the server has no device. This part used to be
+ * drawn only after a tap, in the browser, and read both while rendering. Since
+ * Settings has seven sections it is on the page from the first load, and the
+ * two answers disagreed: React threw the server's page away on every visit
+ * to Settings (found 11 Dec 2026, the first time the page was opened in a
+ * browser from this branch).
+ *
+ * So the server and the first render in the browser both get "nothing yet"
+ * (an empty list, no device zone), and the browser's own answer arrives right
+ * after. Each is read once and kept: a store's answer must not change between
+ * two reads.
+ */
+const NO_ZONES: string[] = [];
+let browserZones: string[] | null = null;
+function zonesOfThisBrowser(): string[] {
+  if (browserZones === null) {
+    try {
+      browserZones = Intl.supportedValuesOf("timeZone");
+    } catch {
+      browserZones = NO_ZONES;
+    }
   }
+  return browserZones;
+}
+let deviceZone: string | null = null;
+function zoneOfThisDevice(): string {
+  if (deviceZone === null) {
+    try {
+      deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+    } catch {
+      deviceZone = "";
+    }
+  }
+  return deviceZone;
+}
+const never = () => () => {};
+
+/** The list a select offers: the browser's zones, and always the one chosen. */
+function zoneOptions(zones: string[], chosen: string): string[] {
+  return chosen && !zones.includes(chosen) ? [chosen, ...zones] : zones;
 }
 
 type Props = { initialPrefs: UserPreferencesData };
@@ -30,8 +63,11 @@ export function LocationSettings({ initialPrefs }: Props) {
   const [homeCity, setHomeCity] = useState(initialPrefs.homeCity ?? "");
   // No home timezone yet: start from the device's, so one tap on Save sets it
   // instead of a search through ~420 zone names.
-  const [deviceTz] = useState(deviceTimezone);
-  const [homeTimezone, setHomeTimezone] = useState(initialPrefs.homeTimezone ?? deviceTz);
+  const zones = useSyncExternalStore(never, zonesOfThisBrowser, () => NO_ZONES);
+  const deviceTz = useSyncExternalStore(never, zoneOfThisDevice, () => "");
+  // Null until the person picks: then it is the saved zone, or this device's.
+  const [homeTimezonePick, setHomeTimezone] = useState<string | null>(null);
+  const homeTimezone = homeTimezonePick ?? initialPrefs.homeTimezone ?? deviceTz;
   const [homeSaving, setHomeSaving] = useState(false);
   const [homeError, setHomeError] = useState("");
   const [homeSaved, setHomeSaved] = useState(false);
@@ -170,7 +206,7 @@ export function LocationSettings({ initialPrefs }: Props) {
               className="ui-input"
             >
               <option value="">Select timezone</option>
-              {TIMEZONES.map((tz) => (
+              {zoneOptions(zones, homeTimezone).map((tz) => (
                 <option key={tz} value={tz}>
                   {tz.replace(/_/g, " ")}
                   {tz === deviceTz ? " (this device's)" : ""}
@@ -246,7 +282,7 @@ export function LocationSettings({ initialPrefs }: Props) {
               className="ui-input"
             >
               <option value="">Same as home</option>
-              {TIMEZONES.map((tz) => (
+              {zoneOptions(zones, currentTimezone).map((tz) => (
                 <option key={tz} value={tz}>
                   {tz.replace(/_/g, " ")}
                 </option>

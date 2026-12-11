@@ -1,0 +1,112 @@
+// A project's Sessions tab (lib/project-sessions; redesign PRD 6.4): the
+// true state, the AI tool, the model and the machine by its own name. Pure.
+import assert from "node:assert/strict";
+import { projectSessionRows, projectSessionsBadge } from "../../src/lib/project-sessions";
+
+const now = Date.parse("2026-12-10T21:45:00Z");
+const ago = (ms: number) => new Date(now - ms).toISOString();
+const base = {
+  projectKey: "loki",
+  provider: "claude",
+  model: null as string | null,
+  title: null as string | null,
+  stopped: null,
+};
+const rows = projectSessionRows({
+  now,
+  projectKeys: ["Loki"],
+  aiToolNames: { claude: "Claude Code", grok: "Grok" },
+  machineNames: { cloud: "Loki Cloud", local: "g-latitudee7470" },
+  sessions: [
+    {
+      ...base,
+      id: "cloud:loki~a",
+      tab: "loki~a",
+      machine: "cloud",
+      title: "Name sessions after their task",
+      state: "done",
+      liveness: "ended",
+      lastActivityAt: ago(30 * 3_600_000),
+      openUrl: null,
+    },
+    {
+      ...base,
+      id: "local:loki~b",
+      tab: "loki~b",
+      machine: "local",
+      provider: "grok",
+      title: "Continuation slice 1",
+      state: "working",
+      liveness: "live_pty",
+      lastActivityAt: ago(20_000),
+      openUrl: "/terminal?source=machine&tab=loki~b",
+    },
+    {
+      ...base,
+      id: "cloud:loki~c",
+      tab: "loki~c",
+      machine: "cloud",
+      model: "fable",
+      title: "Dev Loki brief",
+      state: "idle",
+      liveness: "ended_resumable",
+      lastActivityAt: ago(40 * 60_000),
+      stopped: { why: "not-answering" as const, at: ago(40 * 60_000) },
+      openUrl: "/terminal?source=cloud&tab=loki~c",
+    },
+    {
+      ...base,
+      id: "cloud:loki~d",
+      tab: "loki~d",
+      machine: "cloud",
+      provider: null,
+      state: "waiting",
+      liveness: "live_pty",
+      lastActivityAt: ago(5 * 60_000),
+      openUrl: "/terminal?source=cloud&tab=loki~d",
+    },
+    // Another project's session is not this project's.
+    {
+      ...base,
+      id: "cloud:heidi",
+      tab: "heidi",
+      projectKey: "heidi",
+      machine: "cloud",
+      state: "working",
+      liveness: "live_pty",
+      lastActivityAt: ago(1000),
+      openUrl: null,
+    },
+  ],
+});
+
+// What needs the person first, then what is working, then the rest by time.
+assert.deepEqual(
+  rows.map((r) => [r.name, r.state]),
+  [
+    ["Session with no name recorded", "Asking you"],
+    ["Continuation slice 1", "Working"],
+    ["Dev Loki brief", "Ended"],
+    ["Name sessions after their task", "Finished"],
+  ],
+);
+// The machine by its own name; the AI tool by its name; the model when recorded.
+assert.equal(rows[1]!.where, "Grok · g-latitudee7470");
+assert.equal(rows[2]!.where, "Claude Code · fable · Loki Cloud");
+// Nothing is a default: an AI tool that was not recorded says so.
+assert.equal(rows[0]!.where, "AI tool not recorded · Loki Cloud");
+assert.equal(rows[1]!.when, "now");
+assert.equal(rows[0]!.when, "5 min ago");
+assert.equal(rows[2]!.when, "40 min ago");
+assert.match(rows[3]!.when, /^\w{3} \d\d:\d\d$/);
+// A session Loki stopped itself says why.
+assert.equal(rows[2]!.stopped, "Stopped by Loki: it had stopped answering");
+assert.equal(rows[2]!.live, false);
+assert.equal(rows[1]!.href, "/terminal?source=machine&tab=loki~b");
+for (const r of rows)
+  assert.doesNotMatch(`${r.where} ${r.state}`, /your computer|this computer|engine/i);
+
+assert.equal(projectSessionsBadge(rows), "1 asking you");
+assert.equal(projectSessionsBadge(rows.filter((r) => r.tone !== "attention")), "1 working");
+assert.equal(projectSessionsBadge([]), null);
+console.log("project-sessions: ok");

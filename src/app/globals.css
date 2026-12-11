@@ -224,8 +224,13 @@
   /* Geist + Geist Mono — the x.ai / grok / modern-product grotesk. Wired in
      src/app/layout.tsx via the `geist` package (--font-geist-*). SSOT: change
      the typeface here and in layout.tsx only. */
-  --font-sans: var(--font-geist-sans);
-  --font-heading: var(--font-geist-sans);
+  /* After Geist, the system's own fonts: Geist does not carry Chinese,
+     Japanese, Korean, Arabic, Hindi or Thai, and the system fonts do, so no
+     script shows as boxes (redesign PRD 2.10, R3.1). */
+  --font-sans:
+    var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+  --font-heading:
+    var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
   --font-mono: var(--font-geist-mono);
   /* 12px — compact metadata, labels, badges, the phone tab bar. THE FLOOR:
      nothing in Loki renders smaller. It was 10px, with an 8px "nano" below
@@ -664,6 +669,17 @@
   .ui-mobile-nav-item {
     @apply relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-micro font-medium transition-colors min-h-11;
   }
+  /* "12 need you" in the top bar, from a tablet's width up. */
+  .ui-topbar-need {
+    @apply hidden min-h-9 items-center gap-1.5 rounded-full border border-border-subtle px-3 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary md:inline-flex;
+  }
+  .ui-topbar-need-n {
+    @apply font-semibold tabular-nums text-status-warning;
+  }
+  /* The Inbox's count at the corner of its tab. */
+  .ui-tab-count {
+    @apply absolute right-1/4 top-1 min-w-4 rounded-full bg-accent-primary px-1 text-center text-micro font-semibold leading-4 text-surface-page;
+  }
   .ui-mobile-nav-item-active {
     @apply bg-accent-muted text-text-primary;
   }
@@ -696,10 +712,36 @@
   .ui-mobile-nav-row {
     @apply flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-left text-base font-medium text-text-primary transition-colors hover:bg-surface-raised;
   }
+  /* What a row adds in a few words, at its end: "2 need care", "locked · PIN". */
+  .ui-mobile-nav-note {
+    @apply shrink-0 text-xs font-normal text-text-tertiary;
+  }
+  /* Under Machines: one line per machine, its name and its state. */
+  .ui-mobile-nav-machines {
+    @apply flex flex-col gap-1 pb-2 pl-11 pr-3 text-xs text-text-secondary;
+  }
+  .ui-mobile-nav-machines > li {
+    @apply flex min-w-0 items-center gap-2;
+  }
+  /* Sign out: last and apart, so it is not tapped by accident. */
+  .ui-mobile-nav-row-apart {
+    @apply mt-3 rounded-none border-t border-border-subtle pt-3 text-text-secondary;
+  }
   .ui-mobile-nav-row-active {
     @apply bg-accent-muted text-text-primary;
   }
 
+  /* Numbered steps a person follows on their own device. */
+  .ui-install-steps {
+    @apply flex list-decimal flex-col gap-1 pl-5 text-sm text-text-secondary;
+  }
+  /* The sidebar's foot: one line per machine, its name and its state. */
+  .ui-sidebar-machines {
+    @apply mx-3 mb-3 flex flex-col border-t border-border-subtle pt-2;
+  }
+  .ui-sidebar-machine {
+    @apply flex min-h-9 items-center gap-2 rounded-md px-2 text-xs text-text-secondary hover:bg-surface-raised hover:text-text-primary;
+  }
   .ui-sidebar {
     position: sticky;
     top: 0;
@@ -3770,6 +3812,563 @@
   .ui-machine-engine {
     @apply flex min-h-11 items-center justify-between gap-3 px-3 py-1 text-sm;
   }
+  /* The PRD as written, and the build's own list: long text, set to read. */
+  .ui-prd-doc {
+    @apply min-w-0 text-sm leading-relaxed text-text-secondary;
+    overflow-wrap: anywhere;
+  }
+  .ui-prd-doc table {
+    @apply block max-w-full overflow-x-auto;
+  }
+  .ui-prd-doc-pick {
+    @apply block;
+  }
+  .ui-prd-doc-nav {
+    @apply flex justify-between gap-2;
+  }
+
+  /* A project's sessions: what each was for, its state, where, when. On a
+     phone the facts wrap under the name. */
+  .ui-psess {
+    @apply flex flex-col gap-3;
+  }
+  /* A part of a project tab that used to be a tab of its own (Story, Goals,
+     What happened): set apart, under its own heading. */
+  .ui-ptab-part {
+    @apply mt-10 scroll-mt-24 border-t border-border-subtle pt-6;
+  }
+  .ui-ptab-heading {
+    @apply mb-4 text-lg font-semibold text-text-primary;
+  }
+  /* Under the Inbox's list: the way to what the person sent themselves. */
+  .ui-dlist-foot {
+    @apply mt-2 text-sm;
+  }
+  .ui-dlist-foot-link {
+    @apply inline-flex min-h-11 items-center text-text-secondary underline-offset-4 hover:text-text-primary hover:underline;
+  }
+  /* The controls of one build session on the PRD page. */
+  .ui-prd-controls {
+    @apply mt-3 flex flex-col gap-3 border-t border-border-subtle pt-3;
+  }
+  /* The PRD list's phase filter: a plain select, a finger's size. */
+  /* The PRD page's visual aids: three cards, each with its question. Side by
+     side when the page has room, one under another on a phone. */
+  .ui-prd-visuals {
+    @apply grid gap-4;
+  }
+  @container prd (min-width: 64rem) {
+    .ui-prd-visuals {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .ui-prd-vis {
+    @apply flex min-w-0 flex-col gap-3 p-4 text-sm text-text-secondary;
+  }
+  .ui-prd-vis-full {
+    @apply p-0;
+  }
+  /* The rotorelief opened to be looked at: as large as the sheet allows. */
+  .ui-prd-ring-full {
+    @apply mx-auto w-full max-w-2xl;
+  }
+  .ui-prd-vis-head {
+    @apply flex items-start justify-between gap-2;
+  }
+  .ui-prd-vis-open {
+    @apply -m-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-tertiary transition-colors hover:bg-surface-raised hover:text-text-primary;
+  }
+  .ui-prd-vis-none,
+  .ui-prd-vis-source,
+  .ui-prd-vis-words {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-prd-vis-more {
+    @apply min-h-11 self-start text-xs font-medium text-text-secondary underline underline-offset-2 hover:text-text-primary;
+  }
+  .ui-prd-vis-machines,
+  .ui-prd-vis-holds {
+    @apply flex flex-col gap-2;
+  }
+  .ui-prd-vis-machine {
+    @apply flex flex-col gap-2 rounded-xl border border-border-subtle p-3;
+  }
+  .ui-prd-vis-machine-name {
+    @apply font-medium text-text-primary;
+    overflow-wrap: anywhere;
+  }
+  .ui-prd-vis-ids {
+    @apply flex min-w-0 flex-wrap gap-1.5;
+  }
+  .ui-prd-vis-id {
+    @apply inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border-default bg-surface-raised px-3 text-xs font-medium text-text-primary transition-colors hover:border-border-strong;
+  }
+  .ui-prd-vis-id-note {
+    @apply font-normal text-text-tertiary;
+  }
+  .ui-prd-vis-hold {
+    @apply flex flex-wrap items-center gap-2;
+  }
+  .ui-prd-vis-arrow {
+    @apply text-text-tertiary;
+  }
+  /* The day as a line: the time, a rule, what happened. */
+  .ui-prd-vis-line {
+    @apply flex flex-col;
+  }
+  .ui-prd-vis-event {
+    @apply grid gap-x-3 border-s border-border-default py-1.5 ps-3;
+    grid-template-columns: 3rem minmax(0, 1fr);
+  }
+  .ui-prd-vis-time {
+    @apply text-xs text-text-tertiary tabular-nums;
+  }
+  .ui-prd-vis-event-text {
+    overflow-wrap: anywhere;
+  }
+  .ui-prd-phase-pick {
+    @apply min-h-11 max-w-full rounded-full border border-border-subtle bg-surface-base px-3 text-xs font-medium text-text-secondary;
+  }
+  /* Business: the owner's area. Sections under plain headings, "Now" cards,
+     figures with their sources. */
+  .ui-biz-section {
+    @apply mt-10 flex flex-col gap-3;
+  }
+  .ui-biz-heading {
+    @apply text-lg font-semibold text-text-primary;
+  }
+  .ui-biz-cards {
+    @apply grid gap-3 md:grid-cols-2;
+  }
+  .ui-biz-card {
+    @apply flex flex-col gap-2 rounded-xl border border-border-subtle bg-surface-base p-4;
+  }
+  .ui-biz-card-title {
+    @apply text-base font-semibold text-text-primary;
+  }
+  .ui-biz-status {
+    @apply self-start rounded-full border border-border-subtle px-2.5 py-0.5 text-xs font-medium text-text-secondary;
+  }
+  .ui-biz-status-decide {
+    @apply border-transparent bg-accent-muted text-status-warning;
+  }
+  .ui-biz-figures {
+    @apply grid gap-3 sm:grid-cols-2;
+  }
+  .ui-biz-figure {
+    @apply flex flex-col gap-1 rounded-xl border border-border-subtle bg-surface-base p-4;
+  }
+  .ui-biz-figure dt {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-biz-figure-value {
+    @apply text-2xl font-semibold tabular-nums text-text-primary;
+  }
+  .ui-biz-figure-none {
+    @apply text-base font-medium text-text-secondary;
+  }
+  .ui-biz-source {
+    @apply text-xs leading-relaxed text-text-tertiary;
+  }
+  .ui-biz-switches > li {
+    @apply grid items-baseline gap-x-3 gap-y-0.5 border-t border-border-subtle py-2.5 text-sm;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ui-biz-switches > li > .ui-biz-source {
+    grid-column: 1 / -1;
+  }
+  .ui-biz-notbuilt {
+    @apply flex flex-col gap-2 text-sm leading-relaxed text-text-secondary;
+  }
+  .ui-biz-notbuilt strong {
+    @apply font-medium text-text-primary;
+  }
+  /* The build's suggestions for the PRD: a numbered list, each opening to its reason. */
+  .ui-prd-suggestions {
+    @apply flex list-decimal flex-col gap-1 pl-5 text-sm text-text-primary;
+  }
+  .ui-prd-suggestions summary {
+    @apply min-h-11 cursor-pointer py-2.5;
+  }
+  /* A builder's public profile: two counted figures and twelve weeks of shipping. */
+  .ui-profile-figures {
+    @apply flex gap-8;
+  }
+  .ui-profile-figures dt {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-profile-figures dd {
+    @apply text-2xl font-semibold tabular-nums text-text-primary;
+  }
+  .ui-profile-weeks {
+    @apply mt-4 flex h-12 items-end gap-1;
+  }
+  .ui-profile-week {
+    @apply flex-1 rounded-sm bg-border-subtle;
+  }
+  .ui-profile-week-on {
+    @apply bg-text-secondary;
+  }
+  /* The project's changelog on its Overview: when, what, by which AI tool. */
+  .ui-pchange > li {
+    @apply border-t border-border-subtle;
+  }
+  .ui-pchange-row {
+    @apply grid min-h-11 items-baseline gap-x-3 gap-y-0.5 rounded-lg px-1 py-2 text-sm;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+  }
+  .ui-pchange-when {
+    @apply text-xs tabular-nums text-text-tertiary;
+  }
+  .ui-pchange-text {
+    @apply text-text-primary;
+  }
+  .ui-pchange-by {
+    grid-column: 2;
+    @apply text-xs text-text-tertiary;
+  }
+  @media (min-width: 768px) {
+    .ui-pchange-row {
+      grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+    }
+    .ui-pchange-by {
+      grid-column: 3;
+    }
+  }
+  /* A project's Site tab: the live address, pages and findings of the last walk. */
+  .ui-psite {
+    @apply grid gap-4 md:grid-cols-2;
+  }
+  .ui-psite-card {
+    @apply flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-base p-4;
+  }
+  .ui-psite-address {
+    @apply inline-flex min-h-11 items-center gap-2 self-start text-base font-medium text-text-primary underline-offset-4 hover:underline;
+  }
+  .ui-psite-list > li {
+    @apply border-t border-border-subtle;
+  }
+  .ui-psite-row {
+    @apply flex min-h-11 items-center gap-3 py-2;
+  }
+  .ui-psess-empty {
+    @apply flex flex-col gap-2;
+  }
+  .ui-psess-rows > li {
+    @apply border-t border-border-subtle;
+  }
+  .ui-psess-row {
+    @apply grid min-h-12 items-center gap-x-3 gap-y-0.5 px-2 py-2 text-sm hover:bg-surface-raised;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "dot name when chev"
+      ". state state state"
+      ". where where where";
+  }
+  @media (min-width: 768px) {
+    .ui-psess-row {
+      grid-template-columns: auto minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.6fr) 7rem auto;
+      grid-template-areas: "dot name state where when chev";
+    }
+  }
+  .ui-psess-row > .ui-dot {
+    grid-area: dot;
+  }
+  .ui-psess-name {
+    grid-area: name;
+    @apply truncate font-medium text-text-primary;
+  }
+  .ui-psess-state {
+    grid-area: state;
+    @apply min-w-0 text-text-secondary;
+  }
+  .ui-psess-stopped {
+    @apply text-text-tertiary;
+  }
+  .ui-psess-where {
+    grid-area: where;
+    @apply min-w-0 truncate text-text-tertiary;
+  }
+  .ui-psess-when {
+    grid-area: when;
+    @apply text-right text-xs text-text-tertiary;
+  }
+  .ui-psess-row > svg,
+  .ui-psess-chev {
+    grid-area: chev;
+  }
+
+  /* Profile fields that may be stale, each with its three plain actions
+     (redesign PRD R21.1). */
+  .ui-stale {
+    @apply flex flex-col gap-3 rounded-xl border border-border-subtle p-4;
+  }
+  .ui-stale-head {
+    @apply flex flex-wrap items-center justify-between gap-2;
+  }
+  .ui-stale-title {
+    @apply text-base font-semibold text-text-primary;
+  }
+  .ui-stale-why {
+    @apply text-sm text-text-secondary;
+  }
+  .ui-stale-clear {
+    @apply flex items-center gap-2 text-sm text-text-secondary;
+  }
+  .ui-stale-list {
+    @apply flex flex-col;
+  }
+  .ui-stale-item {
+    @apply flex flex-col gap-2 border-t border-border-subtle py-3;
+  }
+  .ui-stale-label {
+    @apply text-sm font-medium text-text-primary;
+  }
+  .ui-stale-label > span {
+    @apply ml-2 text-xs font-normal text-text-tertiary;
+  }
+  .ui-stale-value {
+    @apply text-sm text-text-secondary;
+    overflow-wrap: anywhere;
+  }
+  .ui-stale-actions {
+    @apply flex flex-wrap gap-2;
+  }
+
+  /* ── The morning brief at the top of the Inbox (redesign PRD 6.3) ────────
+     A few lines, one sentence each; the label, the sentence, and where it
+     opens. On a phone the label sits above the sentence. */
+  .ui-brief {
+    @apply rounded-xl border border-border-subtle bg-surface-raised;
+  }
+  .ui-brief-head {
+    @apply flex flex-wrap items-baseline gap-x-3 px-4 pb-2 pt-3;
+  }
+  .ui-brief-title {
+    @apply text-base font-semibold text-text-primary;
+  }
+  .ui-brief-date {
+    @apply text-sm text-text-tertiary;
+  }
+  .ui-brief-line {
+    @apply grid min-h-11 items-center gap-x-4 gap-y-0.5 border-t border-border-subtle px-4 py-2 text-sm hover:bg-surface-base;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  @media (min-width: 768px) {
+    .ui-brief-line {
+      grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+    }
+  }
+  .ui-brief-label {
+    @apply col-span-2 flex items-center gap-2 text-xs text-text-tertiary md:col-span-1 md:text-sm;
+  }
+  .ui-brief-text {
+    @apply min-w-0 text-text-primary;
+  }
+  .ui-brief-aside {
+    @apply text-text-tertiary;
+  }
+  .ui-brief-where {
+    @apply flex shrink-0 items-center gap-1 text-xs text-text-tertiary;
+  }
+  .ui-brief-foot {
+    @apply flex justify-end border-t border-border-subtle px-2;
+  }
+
+  /* ── The Inbox's list (redesign PRD 6.3) ────────────────────────────────
+     One line per decision: who, what, how long ago, the one thing to do. On
+     a phone the sentence takes its own line under who it is about. */
+  .ui-dlist {
+    @apply flex flex-col gap-4;
+  }
+  .ui-dlist-headline {
+    @apply text-sm text-text-secondary;
+  }
+  .ui-dlist-note {
+    @apply flex flex-wrap items-center gap-3 text-sm text-text-secondary;
+  }
+  .ui-dlist-clear {
+    @apply flex items-center gap-2 text-base text-text-primary;
+  }
+  .ui-dlist-span {
+    @apply flex flex-col gap-2;
+  }
+  .ui-dlist-span-title {
+    @apply text-sm font-semibold text-text-primary;
+  }
+  .ui-dlist-span-title > span,
+  .ui-dlist-group-title > span {
+    @apply ml-1 font-normal text-text-tertiary;
+  }
+  .ui-dlist-group-title {
+    @apply px-1 pb-1 pt-2 text-xs font-medium text-text-secondary;
+  }
+  .ui-dlist-rows > li {
+    @apply border-t border-border-subtle;
+  }
+  .ui-dlist-row {
+    @apply grid min-h-12 items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm hover:bg-surface-raised;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "dot who age action"
+      ". text text text";
+  }
+  @media (min-width: 768px) {
+    .ui-dlist-row {
+      grid-template-columns: auto 11rem minmax(0, 1fr) 4rem 7rem;
+      grid-template-areas: "dot who text age action";
+    }
+  }
+  .ui-dlist-row > .ui-dot {
+    grid-area: dot;
+  }
+  .ui-dlist-who {
+    grid-area: who;
+    @apply truncate font-medium text-text-primary;
+  }
+  .ui-dlist-text {
+    grid-area: text;
+    @apply min-w-0 text-text-secondary;
+  }
+  .ui-dlist-age {
+    grid-area: age;
+    @apply text-right text-xs text-text-tertiary;
+  }
+  .ui-dlist-age-old {
+    @apply font-medium text-status-warning;
+  }
+  .ui-dlist-action {
+    grid-area: action;
+    @apply text-right text-sm text-text-primary;
+  }
+  .ui-dlist-older {
+    @apply rounded-xl border border-border-subtle px-3 py-2 text-sm text-text-secondary;
+  }
+  .ui-dlist-older > strong {
+    @apply mr-2 font-medium text-status-warning;
+  }
+
+  /* ── The Machines list (redesign PRD 7.1) ───────────────────────────────
+     A machine is a row: name and kind, state, disk and memory as measured,
+     then a line for its AI tools and one for each session. On a phone the
+     meters become words under the name. */
+  .ui-mgroup {
+    @apply flex flex-col gap-2;
+  }
+  .ui-mgroup-title {
+    @apply text-sm font-medium text-text-secondary;
+  }
+  .ui-mgroup-title > span {
+    @apply ml-1 font-normal text-text-tertiary;
+  }
+  .ui-mnext {
+    @apply flex items-center gap-3 rounded-xl border border-border-subtle px-4 py-3 text-sm text-text-secondary;
+  }
+  .ui-mnext strong {
+    @apply font-medium text-text-primary;
+  }
+  .ui-mrow {
+    @apply flex flex-col rounded-xl border border-border-subtle bg-surface-raised;
+  }
+  .ui-mrow-empty {
+    @apply gap-2 p-4;
+  }
+  /* An empty row's line is a sentence that says why; it wraps, it is not cut. */
+  .ui-mrow-empty .ui-mrow-kind {
+    @apply whitespace-normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .ui-mrow-head {
+    @apply flex min-h-16 w-full items-center gap-4 px-4 py-3 text-left;
+  }
+  .ui-mrow-icon {
+    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border-subtle text-text-secondary;
+  }
+  .ui-mrow-id {
+    @apply flex min-w-0 flex-1 flex-col;
+  }
+  .ui-mrow-name {
+    @apply truncate text-base font-medium text-text-primary;
+  }
+  .ui-mrow-kind {
+    @apply truncate text-sm text-text-secondary;
+  }
+  /* Phone only: the state and the disk in words. */
+  .ui-mrow-compact {
+    @apply truncate text-sm text-text-secondary md:hidden;
+  }
+  .ui-mrow-state {
+    @apply hidden shrink-0 items-center gap-1.5 text-sm text-text-secondary md:inline-flex;
+  }
+  .ui-mrow-state-on {
+    @apply text-status-positive;
+  }
+  .ui-mrow-meter {
+    @apply hidden w-56 shrink-0 flex-col gap-1 lg:flex;
+  }
+  .ui-mrow-meter-label {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-mrow-meter-value {
+    @apply truncate text-sm text-text-secondary;
+  }
+  .ui-mrow-meter-value > strong {
+    @apply font-medium text-text-primary;
+  }
+  .ui-mrow-meter-missing {
+    @apply truncate text-sm text-text-tertiary;
+  }
+  .ui-mrow-bar {
+    @apply block h-1 w-full overflow-hidden rounded-full bg-border-subtle;
+  }
+  /* Not reported: a dashed line, so an empty bar is never read as "empty disk". */
+  .ui-mrow-bar-missing {
+    @apply border-t border-dashed border-border-default bg-transparent;
+  }
+  .ui-mrow-bar-fill {
+    @apply block h-full rounded-full bg-text-secondary;
+  }
+  .ui-mrow-bar-warn,
+  .ui-mrow-bar-bad {
+    @apply bg-status-warning;
+  }
+  .ui-mrow-line {
+    @apply flex min-h-11 items-center gap-3 border-t border-border-subtle px-4 text-sm text-text-secondary;
+  }
+  .ui-mrow-line-label {
+    @apply w-16 shrink-0 text-text-tertiary;
+  }
+  .ui-mrow-session {
+    @apply hover:bg-surface-base;
+  }
+  .ui-mrow-session-name {
+    @apply min-w-0 shrink truncate font-medium text-text-primary;
+  }
+  .ui-mrow-session-tool {
+    @apply hidden min-w-0 flex-1 truncate text-text-tertiary sm:block;
+  }
+  .ui-mrow-session-state {
+    @apply ml-auto shrink-0 text-text-secondary;
+  }
+  .ui-mrow-detail {
+    @apply border-t border-border-subtle p-4;
+  }
+  .ui-madd {
+    @apply flex gap-3 rounded-xl border border-border-subtle p-4;
+  }
+
+  /* A session on the machine: what it is, then its AI tool and state. */
+  .ui-machine-session {
+    @apply flex min-h-11 items-center justify-between gap-3 px-3 py-1 text-sm;
+  }
+  /* What the machine needs. Quiet unless it is bad. */
+  .ui-machine-care {
+    @apply flex flex-col gap-1 rounded-lg border border-border-subtle px-3 py-2 text-sm text-text-secondary;
+  }
+  .ui-machine-care-bad {
+    @apply text-status-warning;
+  }
   .ui-machine-engine-name {
     @apply text-text-primary;
   }
@@ -4370,6 +4969,11 @@
   }
   .ui-term-miss-body {
     @apply text-xs text-text-muted;
+  }
+  /* Why Loki stopped the session itself. It is the answer to "where did it
+     go", so it reads as body text, not as a footnote. */
+  .ui-term-stopped {
+    @apply text-sm text-text-secondary;
   }
   .ui-term-miss-actions {
     @apply mt-3 flex flex-wrap items-center justify-center gap-2;
@@ -5507,6 +6111,14 @@
   /* Settings left-rail nav (lg+) — vertical section switcher beside the content
      pane. Fills the horizontal space an 11-tab bar overflowed off-screen; under
      lg the settings view falls back to the horizontal ui-tab bar. */
+  /* "You are signed in again", for a moment, after a session was renewed. */
+  .ui-session-back {
+    @apply fixed inset-x-4 bottom-[calc(var(--mobile-chrome-bottom,0px)+1rem)] z-50 mx-auto max-w-md rounded-xl border border-border-default bg-surface-base px-4 py-3 text-sm text-text-primary shadow-panel-strong;
+  }
+  /* A part of a Settings section that was a section of its own. */
+  .ui-settings-part-title {
+    @apply mb-4 border-t border-border-subtle pt-6 text-base font-semibold text-text-primary;
+  }
   .ui-settings-navitem {
     @apply w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-text-tertiary transition-colors hover:bg-surface-raised hover:text-text-primary;
   }
@@ -6713,6 +7325,48 @@
     font-size: var(--text-bar-title);
     @apply font-semibold text-text-primary;
   }
+  /* Help and report a problem (sheets u-help-*). */
+  .ui-help {
+    @apply flex flex-col gap-4;
+  }
+  .ui-help-search {
+    @apply flex min-h-11 items-center gap-2 rounded-xl border border-border-default bg-surface-base px-3;
+  }
+  .ui-help-search-input {
+    @apply min-w-0 flex-1 bg-transparent py-2 text-sm text-text-primary outline-none placeholder:text-text-tertiary;
+  }
+  .ui-help-group {
+    @apply flex flex-col rounded-xl border border-border-subtle;
+  }
+  .ui-help-kicker {
+    @apply px-4 pt-3 pb-2 text-xs font-semibold uppercase text-text-tertiary;
+    letter-spacing: 0.07em;
+  }
+  .ui-help-guide {
+    @apply flex min-h-14 items-center gap-3 border-t border-border-subtle px-4 py-2 transition-colors hover:bg-surface-raised;
+  }
+  .ui-help-guide-icon {
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-default text-text-secondary;
+  }
+  .ui-help-guide-title {
+    @apply block text-sm font-medium text-text-primary;
+  }
+  .ui-help-guide-short {
+    @apply block text-xs text-text-tertiary;
+  }
+  .ui-help-none {
+    @apply px-4 pb-3 text-sm text-text-secondary;
+  }
+  .ui-help-report {
+    @apply gap-0 pb-4;
+  }
+  .ui-notification-sub {
+    @apply text-xs text-text-tertiary;
+  }
+  /* "Open Inbox": the panel's one button, the whole width, a finger high. */
+  .ui-notification-open {
+    @apply mx-4 my-3 flex min-h-11 items-center justify-center;
+  }
   .ui-notification-body {
     @apply min-h-0 flex-1 overflow-y-auto px-4 pb-3;
   }
@@ -6981,14 +7635,17 @@
   .ui-project-shared {
     @apply mt-1 text-sm text-text-secondary;
   }
-  .ui-project-mobile-sections {
-    @apply -mt-2 flex items-center md:hidden;
-  }
+  /* One row on every screen. On a phone it scrolls sideways; the scrollbar is
+     hidden because the cut-off tab at the edge already says there is more. */
   .ui-project-tabs {
-    @apply hidden gap-5 border-b border-border-subtle md:flex;
+    @apply flex gap-5 overflow-x-auto border-b border-border-subtle;
+    scrollbar-width: none;
+  }
+  .ui-project-tabs::-webkit-scrollbar {
+    display: none;
   }
   .ui-project-tab {
-    @apply relative inline-flex min-h-12 items-center gap-1.5 border-b-2 border-transparent px-1 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
+    @apply relative inline-flex min-h-12 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-1 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
   }
   .ui-project-tab-active {
     @apply border-text-primary text-text-primary;
@@ -7393,6 +8050,23 @@
     @apply mt-1.5;
   }
   .ui-home-failure .ui-listrow-secondary-text {
+    @apply line-clamp-2 whitespace-normal;
+  }
+  /* Activity's lines end with the AI tool and the machine (redesign PRD 6.6).
+     On one line a phone cut exactly that off, so the line takes a second. */
+  /* What Loki did by itself is a sentence per line; it is read whole. */
+  .ui-activity-self .ui-listrow-title {
+    @apply whitespace-normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .ui-activity-stream .ui-listrow-secondary {
+    @apply items-start;
+  }
+  .ui-activity-stream .ui-listrow-secondary .ui-dot {
+    @apply mt-1.5;
+  }
+  .ui-activity-stream .ui-listrow-secondary-text {
     @apply line-clamp-2 whitespace-normal;
   }
   /* Work saved for Loki to start (HomeQueued): the status's whole sentence

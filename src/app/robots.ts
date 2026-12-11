@@ -13,10 +13,12 @@ export default function robots(): MetadataRoute.Robots {
         allow: ["/"],
         disallow: [
           "/api/",
-          "/control",
+          "/inbox",
           "/today",
           "/projects",
           "/system",
+          "/admin",
+          "/signed-out",
           "/memory",
           "/goals",
           "/people",

@@ -119,13 +119,13 @@ export async function PUT(req: NextRequest) {
   // The plan's key is made by Loki when a pass is paid (lib/plan-engine);
   // choosing its model is fine, pasting a key under its name is not.
   if (adding && body.vendor === PLAN_VENDOR_ID) {
-    return jsonError("Your plan's engine key comes with a paid pass; it cannot be pasted.", 400);
+    return jsonError("Your plan's AI key comes with a paid pass; it cannot be pasted.", 400);
   }
   if (!adding) {
     const changed = await setOwnModelChoice(userId, body.vendor, body.model);
     if (!changed) {
       return jsonError(
-        custom ? "Add your endpoint first." : "Paste your key for this provider first.",
+        custom ? "Add your endpoint first." : "Paste your key for this AI company first.",
         400,
       );
     }
@@ -206,7 +206,7 @@ export async function DELETE(req: NextRequest) {
   const body = await readJsonBody(req, DeleteBody);
   if (body instanceof NextResponse) return body;
   if (body.vendor === PLAN_VENDOR_ID) {
-    return jsonError("Your plan's engine time ends with the pass; nothing to remove.", 400);
+    return jsonError("Your plan's AI time ends with the pass; nothing to remove.", 400);
   }
   await deleteOwnModel(userId, body.vendor);
   return jsonOk({ models: (await listOwnModels(userId)).map(view) });

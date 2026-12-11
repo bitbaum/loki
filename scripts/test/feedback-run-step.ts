@@ -47,7 +47,7 @@ const waitingLocal = summarizeRunStep({
   localOnline: true,
 });
 assert.equal(waitingLocal.kind, "waiting_builder");
-assert.match(waitingLocal.summary, /This computer/i);
+assert.match(waitingLocal.summary, /your computer/i);
 assert.doesNotMatch(waitingLocal.summary, /cloud/i);
 
 const cloudQueuedLocalOnline = summarizeRunStep({
@@ -60,8 +60,8 @@ const cloudQueuedLocalOnline = summarizeRunStep({
   cloudOnline: false,
 });
 assert.equal(cloudQueuedLocalOnline.kind, "waiting_builder");
-assert.match(cloudQueuedLocalOnline.summary, /Switch to This computer/i);
-assert.match(cloudQueuedLocalOnline.detail ?? "", /Runs on/i);
+assert.match(cloudQueuedLocalOnline.summary, /your computer is on/i);
+assert.match(cloudQueuedLocalOnline.detail ?? "", /run on your computer/i);
 
 const localOffline = summarizeRunStep({
   latestKind: "dispatched",
@@ -116,7 +116,7 @@ const localOfflineStuck = deriveFeedbackWork(FEEDBACK_STATUS.DISPATCHED, {
   localOnline: false,
 });
 assert.equal(localOfflineStuck.phase, FEEDBACK_WORK_PHASE.STUCK);
-assert.match(localOfflineStuck.detail ?? "", /Loki Desktop|This computer/i);
+assert.match(localOfflineStuck.detail ?? "", /Loki Desktop|your computer/i);
 
 const youngOnline = deriveFeedbackWork(FEEDBACK_STATUS.DISPATCHED, {
   id: "r2",
@@ -136,7 +136,7 @@ const youngOnline = deriveFeedbackWork(FEEDBACK_STATUS.DISPATCHED, {
 assert.equal(youngOnline.phase, FEEDBACK_WORK_PHASE.QUEUED);
 assert.equal(youngOnline.waitingOn, WAITING_ON.MACHINE);
 assert.ok(youngOnline.stepSummary);
-assert.match(youngOnline.stepSummary ?? "", /Switch to This computer/i);
+assert.match(youngOnline.stepSummary ?? "", /your computer is on/i);
 assert.equal(youngOnline.watchable, true);
 
 console.log("feedback-run-step: ok");
@@ -191,7 +191,7 @@ assert.match(
     channel: "local",
     localOnline: true,
   }).detail ?? "",
-  /Loki Desktop is polling/,
+  /Loki Desktop is open there/,
 );
 
 // ── The row agrees with the panel ──────────────────────────────────────────

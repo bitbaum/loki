@@ -28,6 +28,9 @@ export const RUN_EVENT_KINDS = [
   // a SECOND "closed", so a run's history read "closed, closed" and
   // looked like two runs ending (2026-09-25).
   "reclassified",
+  // The watchdog of a handed-over PRD noticed a stall and said what it will
+  // do, or did it (detail.action: planned | resumed | paused; detail.text).
+  "watchdog",
   "recorded", // changelog entry appended from the handoff
   "promoted", // changelog entry promoted to the OrangeCat wall
 ] as const;

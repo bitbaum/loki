@@ -37,7 +37,9 @@ assert.equal(
 );
 assert.ok(APP_URL.startsWith("https://"), "a link a person can open");
 
-const inject = read("src/app/api/control/tab-inject/route.ts");
+// The resumed answer is built in lib/lane-resume, which the route and the
+// PRD watchdog share.
+const inject = read("src/app/api/control/tab-inject/route.ts") + read("src/lib/lane-resume.ts");
 assert.equal(
   (inject.match(/openUrl: sessionOpenUrl\(/g) ?? []).length,
   4,

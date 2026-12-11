@@ -280,7 +280,7 @@ export function ModelPicker({
             <span className="ui-loki-model-row-text">
               <span className="ui-loki-model-row-title">Add your own key</span>
               <span className="ui-loki-model-row-sub">
-                Compare providers and prices, or connect a model you pay for.
+                Compare AI companies and prices, or connect a model you pay for.
               </span>
             </span>
             <KeyRound className="ui-loki-model-check" aria-hidden />

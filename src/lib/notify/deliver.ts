@@ -94,6 +94,7 @@ async function deliver(userId: string, input: NoticeRequest, now: number): Promi
     urgency: notice.urgency,
     actions: notice.actions,
     seen: (prev.seen ?? 0) + 1,
+    lastSeenAt: now,
     ...(notice.class ? { class: notice.class } : {}),
     // The marker the retry looks for. Only this code writes it, so a notice
     // recorded before it can never be re-sent after a deploy.

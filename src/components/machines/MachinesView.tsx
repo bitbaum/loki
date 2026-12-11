@@ -1,80 +1,142 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Cloud, Laptop } from "lucide-react";
+import { Cloud, Laptop, Server, Wrench } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
+import { PageActionButton } from "@/components/ui/page-action";
+import { Modal } from "@/components/ui/modal";
 import { usePoll } from "@/hooks/use-poll";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
-import { MachineCardView } from "./MachineCardView";
+import { MachineRow } from "./MachineRow";
 import { ServersSection } from "./ServersSection";
 
 /**
- * The computers a person's work runs on (docs/architecture/machines-and-
- * engines.md), the same page for every account — Agata's shows her own, as
- * George's shows his (G, 7 Dec 2026: "Full page, her own").
+ * Machines (redesign PRD 7.1): the computers a person's work runs on, the
+ * same page for every account, each account seeing only its own.
  *
- * Read top to bottom it answers: where does my work run (Loki's computers,
- * always there), and what could I add if I want to — my own computer, my own
- * servers. Each optional part says what it is for and exactly what to do, in
- * words a person without servers understands.
+ * The first line says what is being built now. Under it, one quiet line for
+ * the most useful next step, when a machine needs care. Then the machines in
+ * fixed groups, Computers and Servers, each a row with its disk and memory as
+ * measured, its AI tools in a line, and its sessions; the detail opens in
+ * place. A group with nothing in it is not drawn, except a computer of one's
+ * own, which says how to add one.
  */
 export function MachinesView() {
   const { data, loading, refetch } = usePoll<MachinesResponse>("/api/machines", 15_000);
+  const [adding, setAdding] = useState(false);
+  const addTitle = useId();
 
   return (
-    <PageLayout title={C.title} subtitle={C.intro} maxWidth="max-w-3xl">
+    <PageLayout
+      title={C.title}
+      subtitle={data?.building ?? C.intro}
+      maxWidth="max-w-6xl"
+      // The page's one action, in the shared shape: a round "+" in the top bar
+      // on a phone, a pill with its words from md up. As a full button it left
+      // the phone's title three letters ("Machi…", seen 11 Dec in the app).
+      action={<PageActionButton label={C.add.button} onClick={() => setAdding(true)} />}
+    >
       {loading && !data ? (
         <p className="text-sm text-text-secondary">Looking at your machines…</p>
       ) : data ? (
-        <div className="flex flex-col gap-3">
-          {data.loki ? (
-            <MachineCardView m={data.loki} icon={Cloud} onChange={refetch} />
-          ) : (
-            <section className="ui-machine" aria-label={C.loki.title}>
-              <header className="ui-machine-head">
-                <Cloud className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                  <h2 className="ui-machine-name">{C.loki.title}</h2>
-                  <p className="ui-machine-kind">{C.loki.client}</p>
-                </div>
-              </header>
-            </section>
+        <div className="flex flex-col gap-5">
+          {data.nextStep && (
+            <p className="ui-mnext" role="status">
+              <Wrench className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <strong>{data.nextStep.machine}:</strong> {data.nextStep.text}
+              </span>
+            </p>
           )}
 
-          {data.computer ? (
-            <MachineCardView m={data.computer} icon={Laptop} onChange={refetch} />
-          ) : (
-            <section className="ui-machine" aria-label={C.computer.title}>
-              <header className="ui-machine-head">
-                <Laptop className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                  <h2 className="ui-machine-name">
-                    {C.computer.title}{" "}
-                    <span className="ui-machine-optional">{C.computer.optional}</span>
-                  </h2>
-                  <p className="ui-machine-kind">{C.computer.why}</p>
-                </div>
-              </header>
-              <BrowserFacts />
-              <ol className="ui-machine-steps">
-                {C.computer.steps.map((s) => (
-                  <li key={s}>{s}</li>
-                ))}
-              </ol>
-              <div>
-                <Link href="/download" className="ui-btn-primary min-h-11">
+          <section className="ui-mgroup" aria-labelledby="machines-computers">
+            <h2 id="machines-computers" className="ui-mgroup-title">
+              {C.groups.computers} <span>{data.computer ? 1 : 0}</span>
+            </h2>
+            {data.computer ? (
+              <MachineRow m={data.computer} icon={Laptop} onChange={refetch} />
+            ) : (
+              <div className="ui-mrow ui-mrow-empty">
+                <p className="ui-mrow-name">
+                  {C.computer.title}{" "}
+                  <span className="ui-machine-optional">{C.computer.optional}</span>
+                </p>
+                <p className="ui-mrow-kind">{C.computer.why}</p>
+                <BrowserFacts />
+                <Link href="/download" className="ui-btn-secondary min-h-11 self-start">
                   {C.computer.action}
                 </Link>
               </div>
-            </section>
-          )}
+            )}
+          </section>
 
-          <ServersSection servers={data.servers} role={data.role} onChange={refetch} />
+          <section className="ui-mgroup" aria-labelledby="machines-servers">
+            <h2 id="machines-servers" className="ui-mgroup-title">
+              {C.groups.servers}{" "}
+              <span>
+                {(data.loki ? 1 : 0) +
+                  (data.servers.connected && data.servers.ok ? data.servers.list.length : 0)}
+              </span>
+            </h2>
+            {data.loki ? (
+              <MachineRow m={data.loki} icon={Cloud} onChange={refetch} />
+            ) : (
+              <div className="ui-mrow ui-mrow-empty">
+                <p className="ui-mrow-name">{C.loki.title}</p>
+                <p className="ui-mrow-kind">{C.loki.client}</p>
+              </div>
+            )}
+            <div id="servers">
+              <ServersSection servers={data.servers} role={data.role} onChange={refetch} />
+            </div>
+          </section>
+
+          {/* A group is named only when it has machines, except this quiet
+              line (redesign PRD section 4): no GPU is connected, and no price
+              is shown, because none is read from a source yet. */}
+          <p className="ui-mgroup-title">{C.gpusNone}</p>
         </div>
       ) : (
         <p className="text-sm text-text-secondary">Machines did not load. Reload the page.</p>
+      )}
+
+      {adding && (
+        <Modal onClose={() => setAdding(false)} position="bottom-mobile" labelledBy={addTitle}>
+          <h2 id={addTitle} className="text-base font-semibold text-text-primary">
+            {C.add.title}
+          </h2>
+          <div className="ui-madd">
+            <Laptop className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-text-primary">{C.add.computer.title}</p>
+              <p className="text-sm text-text-secondary">{C.add.computer.why}</p>
+              <ol className="ui-install-steps mt-2">
+                {C.computer.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+              <Link href="/download" className="ui-btn-primary mt-3 min-h-11">
+                {C.computer.action}
+              </Link>
+            </div>
+          </div>
+          <div className="ui-madd">
+            <Server className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-text-primary">{C.add.server.title}</p>
+              <p className="text-sm text-text-secondary">{C.add.server.why}</p>
+              <a
+                href="#servers"
+                className="ui-btn-secondary mt-3 min-h-11"
+                onClick={() => setAdding(false)}
+              >
+                {C.add.server.action}
+              </a>
+            </div>
+          </div>
+        </Modal>
       )}
     </PageLayout>
   );

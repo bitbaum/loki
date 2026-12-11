@@ -1,5 +1,8 @@
 "use client";
 
+import { reportedAgentFor } from "./terminal-agent";
+import { useMachineNames } from "@/hooks/use-machine-names";
+import { machineNameFor } from "@/lib/machine-name";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
@@ -16,7 +19,6 @@ import { resolveTabAttachment, type PtyGeometry } from "@/lib/terminal-viewport"
 import {
   TERMINAL_RAIL_QUERY,
   TERMINAL_RAIL_STORAGE_KEY,
-  TERMINAL_SOURCES,
   sourceOfMachine,
   type TerminalSource,
 } from "@/config/terminal-modes";
@@ -210,6 +212,8 @@ function phoneHeader(
     rawTab: unknown;
     activeAgentId: string | null;
     liveState: TerminalLiveState;
+    /** What the runner reports for the tab; the header names nothing else. */
+    tabContext: { liveAgents?: readonly string[] } | null;
   },
 ): { title: string; agentShown: string | null; state: TerminalLiveState } {
   const shell = h.source === "shell";
@@ -220,7 +224,10 @@ function phoneHeader(
   const title = shell
     ? "Shell"
     : (label ?? (h.activeTab ? projectTitle({ name: h.activeTab }) : "Sessions"));
-  const agentShown = shell || !h.activeTab || h.rawTab ? null : h.activeAgentId;
+  const agentShown =
+    shell || !h.activeTab || h.rawTab
+      ? null
+      : reportedAgentFor(h.tabContext?.liveAgents, h.activeAgentId);
   return { title, agentShown, state: !h.activeTab && !shell ? "idle" : h.liveState };
 }
 
@@ -520,9 +527,7 @@ export function TerminalSurface({
   const stripIn = { sessions: index.sessions, source, tabs, context, activeTab, ...news };
   const { activeSession, stripTabs } = useSessionStrip({ ...stripIn, ...ta });
 
-  // Where the sessions run, in the words the session sheet uses ("Cloud",
-  // "Your computer") — never "Cloud builder" on a person's screen.
-  const sourceLabel = TERMINAL_SOURCES.find((s) => s.id === source)?.label ?? "Cloud";
+  const machineNames = useMachineNames(); // each machine under its own name
 
   // A session on either machine: switch to its machine, then to its tab.
   const openSessionAt = (where: TerminalSource | null, tab: string | null) => {
@@ -553,7 +558,7 @@ export function TerminalSurface({
   // what is running in it, whether it is alive. Everything else is one tap
   // behind it, in the sheet.
   const activeStrip = stripTabs.find((t) => t.id === activeTab);
-  const hs = { source, activeTab, rawTab, activeAgentId, liveState };
+  const hs = { source, activeTab, rawTab, activeAgentId, liveState, tabContext };
   const {
     title: headerTitle,
     agentShown,
@@ -571,7 +576,7 @@ export function TerminalSurface({
     openTabs: tabs,
     currentTab: activeTab,
     select: setUserSelection,
-    where: launchWhere(sources, source, setSource, presence),
+    where: launchWhere(sources, source, setSource, presence, machineNames),
   });
   const cont = { termSource, setUserSelection, liveState, activeAgentId, rawTab, activeTab };
   const moveToCloud = useSessionContinue(cont);
@@ -583,7 +588,7 @@ export function TerminalSurface({
       agent={headerAgent}
       state={headerState}
       status={activeStrip?.status ?? null}
-      builder={source === "shell" ? null : sourceLabel}
+      builder={source === "shell" ? null : machineNameFor(machineNames, source)}
       sessionCount={source === "shell" ? 0 : stripTabs.length}
       backHref={fleetSurfaceHref("control", projectKey ?? fleetProject)}
       onOpenSheet={() => setSheetOpen(true)}
@@ -710,6 +715,7 @@ export function TerminalSurface({
         <TerminalSessionMiss
           resume={resume}
           requestedTab={resolvedInitialTab!}
+          sessions={index.sessions}
           openSessions={stripTabs.map((t) => ({
             id: t.id,
             label: t.label,

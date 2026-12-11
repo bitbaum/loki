@@ -51,8 +51,8 @@ export function BuildEngineChoice() {
     <section className="ui-settings-section" aria-labelledby="build-engine-title">
       <SettingsSectionHeader
         id="build-engine-title"
-        title="Your engine for building"
-        lede="Whoever asks for a change pays for it, with their own engine, in their own runner. Nothing you build runs on anyone else's subscription, and nobody's runs on yours."
+        title="Your AI tool for building"
+        lede="Whoever asks for a change pays for it, with their own AI tool, in their own runner. Nothing you build runs on anyone else's subscription, and nobody's runs on yours."
       />
       <Segmented
         label="Build with"
@@ -61,9 +61,9 @@ export function BuildEngineChoice() {
             id: "own",
             label: "Your own",
             means:
-              "Your sign-in — start the agent in Sessions and type /login — or a key marked “also for building” under Your providers. Your vendor bills you; Loki counts nothing.",
+              "Your sign-in — start the agent in Sessions and type /login — or a key marked “also for building” under Your AI companies. Your vendor bills you; Loki counts nothing.",
           },
-          { id: "loki", label: "Loki's engine", means: lokiMeans(view) },
+          { id: "loki", label: "Loki's AI", means: lokiMeans(view) },
         ]}
         value={view.choice}
         onChange={(id) => void choose(id as "own" | "loki")}

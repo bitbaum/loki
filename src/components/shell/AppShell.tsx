@@ -27,6 +27,7 @@ import {
   SIDEBAR_COLLAPSED_BY_DEFAULT,
 } from "@/config/shell";
 import { OwnSitePass } from "./OwnSitePass";
+import { SessionExpiredPrompt } from "./SessionExpiredPrompt";
 import { FeedbackWidgetProvider } from "./FeedbackWidgetContext";
 
 export function AppShell({
@@ -122,6 +123,8 @@ export function AppShell({
           <RefreshOnFocus />
           <CommandPalette />
           <FleetRunnerAutoMint />
+          {/* One prompt when a request finds the session ended. */}
+          <SessionExpiredPrompt />
           <UpdateBanner />
         </div>
       </FeedbackWidgetProvider>

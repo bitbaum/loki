@@ -44,7 +44,7 @@ async function main() {
         const all=[{id:'substrata',label:'substrata',status:'working',badge:'claude'},{id:'orangecat',label:'orangecat',status:'needs-you'},
           {id:'substrata~1a2b3c4d',label:'substrata 2',status:'done'},{id:'heidi',label:'heidi',status:'idle'}];
         function App(){
-          if(q.has('empty'))return <main className="app-page app-page-compact"><TerminalMobileHeader title="Cloud runner" state="idle" builder="Cloud runner" sessionCount={0} backHref="/control" onOpenSheet={()=>{}} onOpenMore={()=>{}}/></main>;
+          if(q.has('empty'))return <main className="app-page app-page-compact"><TerminalMobileHeader title="Cloud runner" state="idle" builder="Cloud runner" sessionCount={0} backHref="/inbox" onOpenSheet={()=>{}} onOpenMore={()=>{}}/></main>;
           const sessions=all.slice(0,Number(q.get('n')||1));
           const [active,setActive]=useState(sessions[0].id);
           const [open,setOpen]=useState(q.has('new'));
@@ -53,7 +53,7 @@ async function main() {
           return <main className="app-page app-page-compact">
             <TerminalMobileHeader title={sessions.find(s=>s.id===active).label} agent="Claude" state="live"
               status={sessions.find(s=>s.id===active).status} builder="Cloud runner" sessionCount={sessions.length}
-              backHref="/control" onOpenSheet={()=>setSheet(true)} onOpenMore={()=>{}}
+              backHref="/inbox" onOpenSheet={()=>setSheet(true)} onOpenMore={()=>{}}
               view="chat" onViewChange={()=>{}}/>
             {sheet&&<TerminalSessionSheet onClose={()=>setSheet(false)} source="cloud" sources={['cloud','machine']}
               onSourceChange={()=>{}} tabs={sessions.map(s=>({id:s.id,label:s.label,status:q.has('nostatus')&&s.id==='heidi'?null:s.status,badge:s.badge}))} activeTab={active}
@@ -146,7 +146,7 @@ async function main() {
         title.width >= title.textWidth,
         `the current session keeps its whole name (${title.width} < ${title.textWidth})`,
       );
-      for (const name of ["Back to Home", /^More/])
+      for (const name of ["Back to Inbox", /^More/])
         assert(
           (await page
             .getByRole(typeof name === "string" ? "link" : "button", { name })

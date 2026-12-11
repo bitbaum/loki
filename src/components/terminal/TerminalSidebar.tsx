@@ -1,5 +1,7 @@
 "use client";
 
+import { useMachineNames } from "@/hooks/use-machine-names";
+import { machineNameFor } from "@/lib/machine-name";
 import { useState } from "react";
 import { Cloud, Laptop, Plus, SquareTerminal } from "lucide-react";
 import { HOME_TAB, isHomeTab } from "@/lib/home-terminal";
@@ -76,11 +78,6 @@ const STATE_WORD: Record<SessionState, string> = {
 
 /** Where a group's sessions run, and whether anything can run there now. */
 export type MachineStatus = "online" | "offline" | "private" | "unknown";
-
-const GROUP_LABEL: Record<"cloud" | "machine", string> = {
-  cloud: "Loki Cloud",
-  machine: "This computer",
-};
 
 const STATUS_WORDS: Record<MachineStatus, string | null> = {
   online: null,
@@ -163,11 +160,12 @@ export function TerminalSidebar({
     if (r.ok) onResumed();
   }
 
+  const names = useMachineNames();
   const mark = (where: "cloud" | "machine") =>
     where === "cloud" ? (
       <Cloud className="h-3.5 w-3.5" aria-label="Loki Cloud" />
     ) : (
-      <Laptop className="h-3.5 w-3.5" aria-label="This computer" />
+      <Laptop className="h-3.5 w-3.5" aria-label={names.local} />
     );
 
   return (
@@ -192,7 +190,7 @@ export function TerminalSidebar({
                   ? `${readableTabName(s.projectKey)} · ${s.title}`
                   : readableTabName(s.projectKey);
               const meta = home
-                ? `Claude Code on ${where === "cloud" ? "Loki Cloud" : "this computer"}`
+                ? `Claude Code on ${machineNameFor(names, where)}`
                 : s.id.startsWith("starting:")
                   ? "Open"
                   : [agentOf(s.provider), s.model, STATE_WORD[s.state]].filter(Boolean).join(" · ");
@@ -267,10 +265,10 @@ export function TerminalSidebar({
               type="button"
               className={cn("ui-term-sidebar-machine", homeHere && "ui-term-sidebar-row-active")}
               onClick={() => onOpen(g, HOME_TAB)}
-              title={`Open the terminal on ${GROUP_LABEL[g]}`}
+              title={`Open the terminal on ${machineNameFor(names, g)}`}
             >
               {mark(g)}
-              <span className="min-w-0 flex-1 truncate text-left">{GROUP_LABEL[g]}</span>
+              <span className="min-w-0 flex-1 truncate text-left">{machineNameFor(names, g)}</span>
               <span className={st === "online" ? "text-status-positive" : "text-text-muted"}>
                 {st === "online" ? "online" : (STATUS_WORDS[st] ?? "…").toLowerCase()}
               </span>

@@ -1,3 +1,4 @@
+import { projectSiteView } from "../../src/lib/project-site";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -26,7 +27,7 @@ async function main() {
       const query=new URLSearchParams(location.search); const shared=query.has('shared'); const role=query.get('role')||'viewer';
       const name=query.has('long')?'A project with a genuinely long name that must wrap on a phone':'Loki';
       const attrs={status:'production',mission:'Help people build useful software.',problem:'Working on software is fragmented.',solution:'One workspace from idea to working result.',customers:'People building projects.',next_step:'Simplify the first screen and make progress easy to follow.'};
-      const dossier={detail:{project:{id,name,description:'Life OS + AI agent fleet command center — the capability layer of the two-product system. '+ 'A long project brief belongs with its story, rather than taking over every page. '.repeat(12),gitUrl:'https://github.com/bitbaum/loki'},attrs,attrMeta:{},linkedGoals:[],linkedJobs:[],resources:[],devLog:[],relations:[]},ownerId:'owner',readonly:shared,viewerRole:shared?role:'owner',canEditFeedback:!shared,state:null,activity:[],outcomes:[],runs:[{id:'run-1',startedAt:new Date(Date.now()-30000),finishedAt:null,state:'running',outcome:null,payload:{},intent:'custom'}],userProject:{id:'catalog',name:'loki',gitUrl:'https://github.com/bitbaum/loki',liveUrl:'https://loki.orangecat.ch',codeCustody:'loki',isActive:true,listedPublicly:true},orangecatLinks:[],orangecatFunding:null,commits:[],builtAtMs:Date.now()};
+      const dossier={detail:{project:{id,name,description:'Life OS + AI agent fleet command center — the capability layer of the two-product system. '+ 'A long project brief belongs with its story, rather than taking over every page. '.repeat(12),gitUrl:'https://github.com/bitbaum/loki'},attrs,attrMeta:{},linkedGoals:[],linkedJobs:[],resources:[],devLog:[],relations:[]},ownerId:'owner',readonly:shared,viewerRole:shared?role:'owner',canEditFeedback:!shared,state:null,activity:[],outcomes:[],runs:[{id:'run-1',startedAt:new Date(Date.now()-30000),finishedAt:null,state:'running',outcome:null,payload:{},intent:'custom'},{id:'run-2',adapter:'grok',startedAt:new Date('2026-12-09T10:00:00Z'),finishedAt:new Date('2026-12-09T10:30:00Z'),state:'closed',outcome:'success',summary:{done:'Added the Site tab.'},payload:{},intent:'custom'}],userProject:{id:'catalog',name:'loki',gitUrl:'https://github.com/bitbaum/loki',liveUrl:'https://loki.orangecat.ch',codeCustody:'loki',isActive:true,listedPublicly:true},orangecatLinks:[],orangecatFunding:null,commits:[{sha:'c1',message:'feat(inbox): one count for the Inbox\\n\\nCo-Authored-By: Claude <noreply@anthropic.com>',author:'Cato',atMs:Date.parse('2026-12-10T09:00:00Z')},{sha:'c2',message:'chore: bump the desktop version',author:'Cato',atMs:Date.parse('2026-12-08T09:00:00Z')}],builtAtMs:Date.now()};
       createRoot(document.getElementById('app')).render(<div className="app-shell-frame flex min-h-screen bg-surface-page text-text-primary"><div className="app-main-column"><div className="ui-app-topbar" aria-hidden="true"></div><main className="app-main"><ProjectWorkspaceView dossier={dossier} shareAction={<ProjectSharePanel projectId={id} initialShare={null}/>}/></main></div><MobileNav/></div>);`,
     },
     bundle: true,
@@ -78,6 +79,29 @@ async function main() {
     ],
   });
   const out = path.resolve(".tmp/project-workspace");
+  // What the Site tab is given: the real rules over a fixture walk.
+  const SITE = projectSiteView({
+    liveUrl: "https://loki.orangecat.ch/",
+    review: {
+      id: "r1",
+      status: "finished",
+      updatedAt: "2026-12-10T20:40:00Z",
+      coverage: [
+        { url: "https://loki.orangecat.ch/", width: 1280, result: "visited", detail: "" },
+        { url: "https://loki.orangecat.ch/why", width: 390, result: "failed", detail: "timed out" },
+        { url: "https://loki.orangecat.ch/roadmap", width: 1280, result: "visited", detail: "" },
+      ],
+      findings: [
+        { id: "f1", title: "Small text on the roadmap", category: "visual", fixRequestedAt: null },
+        {
+          id: "f2",
+          title: "Footer link goes to an old page",
+          category: "functional",
+          fixRequestedAt: "2026-12-10T20:50:00Z",
+        },
+      ],
+    },
+  });
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   try {
@@ -103,6 +127,11 @@ async function main() {
             }),
           });
         }
+        if (/\/api\/v1\/projects\/[^/]+\/site$/.test(url.pathname))
+          return route.fulfill({
+            contentType: "application/json",
+            body: JSON.stringify({ ok: true, site: SITE }),
+          });
         if (url.pathname.startsWith("/api/projects/") && route.request().method() === "PATCH")
           return route.fulfill({
             status: 500,
@@ -171,44 +200,67 @@ async function main() {
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,
       );
-      // On a phone the section is ONE button naming where you are, which
-      // opens the rest as a sheet (design reset rule 7) — not a <select>.
+      // On a phone the sections are the same tabs as on a computer, in one
+      // row that scrolls sideways, the current one marked (redesign PRD 4.1).
       const LABELS: Record<string, string> = {
         now: "Overview",
-        context: "Story",
+        prd: "PRD",
+        sessions: "Sessions",
+        site: "Site",
         feedback: "Feedback",
-        plan: "Plan",
-        activity: "Activity",
-        people: "People",
+        share: "Share",
         settings: "Settings",
       };
       const sections = {
-        button: () => page.getByRole("button", { name: /^Project section: / }),
-        open: async () => {
-          await sections.button().click();
-          await page.getByRole("listbox").waitFor();
-        },
         pick: async (id: string) => {
-          await sections.open();
-          await page.getByRole("option", { name: new RegExp(`^${LABELS[id]}`) }).click();
-          await page.getByRole("listbox").waitFor({ state: "hidden" });
+          await page.getByRole("tab", { name: new RegExp(`^${LABELS[id]}`) }).click();
         },
         current: async () =>
-          ((await sections.button().getAttribute("aria-label")) ?? "").replace(
-            /^Project section: /,
-            "",
-          ),
+          ((await page.getByRole("tab", { selected: true }).innerText()) ?? "")
+            .replace(/\s*\d+$/, "")
+            .trim(),
       };
       if (width === 320) {
-        await sections.open();
-        assert.equal(
-          await page.getByRole("option").count(),
-          8, // the six it had, Plan and Settings, plus the PRD tab (redesign PRD R5)
-          "all sections available without horizontal clipping",
+        assert.deepEqual(
+          (await page.getByRole("tab").allInnerTexts()).map((t) => t.replace(/\s*\d+$/, "").trim()),
+          Object.values(LABELS),
+          "every section is a tab on the phone, in the desktop order",
         );
-        await page.keyboard.press("Escape");
-        await page.getByRole("listbox").waitFor({ state: "hidden" });
-        await sections.pick("context");
+        // The row scrolls; the page does not.
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+          false,
+        );
+        // A tab past the edge comes into view when it is chosen.
+        await sections.pick("settings");
+        const settingsTab = await page.getByRole("tab", { name: "Settings" }).boundingBox();
+        assert.ok(
+          settingsTab && settingsTab.x >= 0 && settingsTab.x + settingsTab.width <= 320 + 1,
+          "the chosen tab is in view",
+        );
+        assert.ok(settingsTab && settingsTab.height >= 44, "a tab is a finger's size");
+        // The story is a part of the Overview (redesign PRD 9C.3).
+        await sections.pick("now");
+        await page.getByRole("heading", { name: "Story", exact: true }).waitFor();
+        await page.getByRole("heading", { name: "Goals", exact: true }).waitFor();
+        // The changelog (PRD 9C.3): what was built, when, by which AI tool
+        // where that is recorded; newest first; from commits and runs.
+        await page.getByRole("heading", { name: "Changelog", exact: true }).waitFor();
+        const changes = (await page.locator("#changelog").innerText()).replace(/\s+/g, " ");
+        assert.match(
+          changes,
+          /10 Dec One count for the Inbox Claude Code 9 Dec Added the Site tab\. Grok 8 Dec Bump the desktop version/,
+        );
+        assert.equal(
+          await page
+            .locator("#changelog")
+            .getByRole("link", { name: /Added the Site tab/ })
+            .getAttribute("href"),
+          "/projects/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/watch?run=run-2",
+        );
+        await page
+          .locator("#changelog")
+          .screenshot({ path: path.join(out, `${width}-changelog.png`) });
         await page.getByRole("button", { name: "Rename the project" }).click();
         await page
           .getByRole("textbox", { name: "Project name", exact: true })
@@ -223,28 +275,56 @@ async function main() {
         await page.getByTitle("Edit description").click();
         const textarea = page.locator("#context textarea").first();
         await textarea.fill("Draft that must survive section changes.");
-        await sections.pick("activity");
-        await sections.pick("context");
+        await sections.pick("sessions");
+        await page.getByRole("heading", { name: "What happened", exact: true }).waitFor();
+        await sections.pick("now");
         assert.equal(await textarea.inputValue(), "Draft that must survive section changes.");
+        await page.keyboard.press("Escape");
+        // The Site tab: the address, the pages of the last walk and what was found.
+        await sections.pick("site");
+        const sitePanel = page.locator("#site");
+        await sitePanel.getByText(SITE.headline).waitFor();
+        assert.match(await sitePanel.innerText(), /loki\.orangecat\.ch/);
+        assert.match(await sitePanel.innerText(), /\/why\s+Could not be opened: timed out/);
+        assert.match(
+          await sitePanel.innerText(),
+          /Small text on the roadmap\s+How it looks · Waits for your decision/,
+        );
+        assert.equal(
+          await sitePanel.getByRole("link", { name: "Walk through it" }).getAttribute("href"),
+          "/projects/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/review",
+        );
+        await page.screenshot({ path: path.join(out, `${width}-site.png`) });
+        // Share: who is in it, and what is public.
+        await sections.pick("share");
+        await page.getByRole("heading", { name: "What is public", exact: true }).waitFor();
+        await page.screenshot({ path: path.join(out, `${width}-share.png`) });
         await page.keyboard.press("Escape");
         await sections.pick("settings");
         // Every action in a settings row is one shape: "Website", "Own
         // domain", "Share", "List publicly" were ghost text beside a bordered
         // "Open repository" and a bare pencil (owner, 2026-10-19).
-        const shapes = await page.evaluate(() =>
-          [...document.querySelectorAll(".ui-setting-actions :is(a, button)")]
-            .filter((e) => !e.closest("[role=dialog]") && e.getClientRects().length > 0)
-            .map((e) => {
-              const s = getComputedStyle(e);
-              return {
-                label: (e.textContent ?? "").trim() || e.getAttribute("aria-label"),
-                h: Math.round(e.getBoundingClientRect().height),
-                border: s.borderTopWidth,
-                radius: s.borderTopLeftRadius,
-                size: s.fontSize,
-              };
-            }),
-        );
+        const readShapes = () =>
+          page.evaluate(() =>
+            [...document.querySelectorAll(".ui-setting-actions :is(a, button)")]
+              .filter((e) => !e.closest("[role=dialog]") && e.getClientRects().length > 0)
+              .map((e) => {
+                const s = getComputedStyle(e);
+                return {
+                  label: (e.textContent ?? "").trim() || e.getAttribute("aria-label"),
+                  h: Math.round(e.getBoundingClientRect().height),
+                  border: s.borderTopWidth,
+                  radius: s.borderTopLeftRadius,
+                  size: s.fontSize,
+                };
+              }),
+          );
+        // The rows about what is public moved to Share with the redesign; they
+        // are the same shape as the ones that stayed in Settings.
+        const inSettings = await readShapes();
+        await sections.pick("share");
+        const shapes = [...inSettings, ...(await readShapes())];
+        await sections.pick("settings");
         assert.ok(shapes.length >= 4, `settings actions found: ${JSON.stringify(shapes)}`);
         for (const key of ["h", "border", "radius", "size"] as const) {
           assert.equal(
@@ -254,17 +334,19 @@ async function main() {
           );
         }
         assert.ok(shapes[0]!.h >= 44, "and it is a finger's size");
+        await sections.pick("share");
         await page
-          .locator(".ui-setting-rows")
+          .locator("#share .ui-setting-rows")
           .last()
           .screenshot({ path: path.join(out, `${width}-settings-sharing.png`) });
+        await sections.pick("settings");
         await page
-          .locator(".ui-setting-rows")
+          .locator("#settings .ui-setting-rows")
           .first()
           .screenshot({ path: path.join(out, `${width}-settings-website.png`) });
       } else if (width === 1440) {
-        await page.getByRole("tab", { name: "Story", exact: true }).click();
-        await page.getByRole("tab", { name: "Story", exact: true }).press("End");
+        await page.getByRole("tab", { name: "Sessions", exact: true }).click();
+        await page.getByRole("tab", { name: "Sessions", exact: true }).press("End");
         assert.equal(
           await page
             .getByRole("tab", { name: "Settings", exact: true })
@@ -274,6 +356,8 @@ async function main() {
       }
       // Exercise stateful flows once at the narrowest width; every width still gets layout and theme checks.
       if (width === 320) {
+        // The share link's button sits with what is public, on the Share tab.
+        await sections.pick("share");
         await page.getByRole("button", { name: "Share", exact: true }).click();
         await page.getByRole("dialog", { name: "Share project" }).waitFor();
         assert.equal(
@@ -337,7 +421,7 @@ async function main() {
         await mount("?shared=1&role=editor");
         assert.equal(await page.getByText("Shared with you · Builder").count(), 1);
         assert.equal(await page.getByRole("link", { name: "Ask Loki" }).count(), 0);
-        await sections.pick("activity");
+        await sections.pick("sessions");
         await page.getByRole("link", { name: "Ask for a change" }).click();
         const box = page.getByRole("textbox", { name: "Ask for a change to Loki" });
         await box.waitFor();

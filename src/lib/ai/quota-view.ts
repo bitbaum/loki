@@ -377,7 +377,7 @@ export function bindingRows(views: QuotaRowView[]): QuotaRowView[] {
 }
 
 export function summarise(rows: QuotaRowView[]): string {
-  if (rows.length === 0) return "No AI providers are configured.";
+  if (rows.length === 0) return "No AI companies are configured.";
   const known = rows.filter((r) => r.state === "known");
   const exhausted = rows.filter((r) => r.state === "exhausted" && !r.shortfall);
   // Counted apart from "spent": the tank is not empty, it is merely too low for

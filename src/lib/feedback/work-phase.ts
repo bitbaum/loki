@@ -247,7 +247,7 @@ function builderOfflineAsk(localQueue: boolean, cloudCanTake: boolean): string {
   if (localQueue && cloudCanTake)
     return "This computer is offline — the cloud runner can take it now";
   return localQueue
-    ? "Open Loki Desktop on This computer — or use cloud runner, then Retry"
+    ? "Open Loki Desktop on your computer, or use Loki Cloud, then Retry"
     : "The cloud runner is offline — the work waits and starts when it reconnects, or Retry";
 }
 
@@ -567,7 +567,7 @@ function derivePhase(
     return {
       phase: FEEDBACK_WORK_PHASE.STUCK,
       label: "Needs you",
-      detail: "Open Terminal — or switch provider / Restart Loki Desktop",
+      detail: "Open Terminal — or switch AI tool / Restart Loki Desktop",
       watchable: true,
       since,
       lastActivityAt: run.lastProgressAt,
@@ -624,8 +624,8 @@ function derivePhase(
         // long ago. Whether that work survived on the machine is not something
         // this can see, so it does not say.
         diagnostic: `Worked ${worked}, then the ${
-          localQueue ? "This computer (Loki Desktop)" : "cloud"
-        } builder went offline — silent ${silent}.`,
+          localQueue ? "computer with Loki Desktop" : "cloud runner"
+        } went offline — silent ${silent}.`,
       };
     }
     return {

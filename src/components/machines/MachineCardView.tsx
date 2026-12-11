@@ -5,6 +5,8 @@ import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import type { MachineCard, MachineTool } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
+import { NAV } from "@/config/navigation";
+import { ownerClock as clock } from "@/lib/status/model";
 import { postJson } from "@/lib/api/fetch";
 import { cn } from "@/lib/utils";
 
@@ -23,27 +25,35 @@ export function MachineCardView({
   m,
   icon: Icon,
   onChange,
+  bare = false,
 }: {
   m: MachineCard;
   icon: LucideIcon;
   onChange: () => void;
+  /** Inside a list row that already shows the name, state and sessions. */
+  bare?: boolean;
 }) {
   return (
-    <section className="ui-machine" aria-label={m.name}>
-      <header className="ui-machine-head">
-        <Icon className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <h2 className="ui-machine-name">{m.name}</h2>
-          <p className="ui-machine-kind">{m.kind}</p>
-        </div>
-        <span className={cn("ui-machine-state", m.online && "ui-machine-state-on")}>
-          <span
-            className={cn("ui-dot", m.online ? "ui-dot-positive" : "ui-dot-neutral")}
-            aria-hidden="true"
-          />
-          {m.online ? "On" : "Off"}
-        </span>
-      </header>
+    <section
+      className={cn(!bare && "ui-machine", bare && "flex flex-col gap-3")}
+      aria-label={bare ? `${m.name}, in detail` : m.name}
+    >
+      {!bare && (
+        <header className="ui-machine-head">
+          <Icon className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <h2 className="ui-machine-name">{m.name}</h2>
+            <p className="ui-machine-kind">{m.kind}</p>
+          </div>
+          <span className={cn("ui-machine-state", m.online && "ui-machine-state-on")}>
+            <span
+              className={cn("ui-dot", m.online ? "ui-dot-positive" : "ui-dot-neutral")}
+              aria-hidden="true"
+            />
+            {m.online ? (m.takesWork ? "Online" : "Online, not taking new work") : "Off"}
+          </span>
+        </header>
+      )}
 
       <dl className="ui-machine-facts">
         <dt>{C.facts.size}</dt>
@@ -57,15 +67,50 @@ export function MachineCardView({
         {/* Online is the live connection; the rest is the machine's last
             full report, every 5 minutes. "Online · seen 20 min ago" read
             as a contradiction (G, 7 Dec 2026). */}
-        <dt>{m.online ? C.facts.connected : C.facts.lastSeen}</dt>
+        <dt>{m.takesWork ? C.facts.connected : C.facts.lastSeen}</dt>
         <dd>
-          {m.online ? C.facts.now : ago(m.lastSeen)}
+          {m.takesWork ? C.facts.now : ago(m.lastSeen)}
           {m.version
             ? m.id === "cloud"
               ? ` · version ${m.version}`
               : ` · Loki Desktop ${m.version}`
             : ""}
         </dd>
+        {/* As the machine measured them. A reading it did not send says so:
+            missing is never shown as zero (redesign PRD 2.1, 7.3.1). */}
+        {(m.id !== "cloud" || m.disk || m.memory) && (
+          <>
+            <dt>{C.facts.disk}</dt>
+            <dd>{m.disk ?? C.facts.readingMissing}</dd>
+            <dt>{C.facts.memory}</dt>
+            <dd>
+              {m.memory ?? C.facts.readingMissing}
+              {m.swap ? ` · ${m.swap}` : ""}
+            </dd>
+          </>
+        )}
+        {/* What is installed, with the time it was read, and the rule for
+            what is not (redesign PRD 7.11, R12.7). Loki Cloud's is the
+            owner's to see, like its other readings. */}
+        {(m.id !== "cloud" || m.software) && (
+          <>
+            <dt>{C.facts.software}</dt>
+            <dd>
+              {m.software ? (
+                <>
+                  {m.software.installed}
+                  <span className="block text-xs text-text-tertiary">
+                    {[m.software.missing, m.software.read, C.facts.installs]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </>
+              ) : (
+                C.facts.softwareMissing
+              )}
+            </dd>
+          </>
+        )}
         <dt>{C.facts.working}</dt>
         <dd>
           {m.sessions.length === 0
@@ -73,6 +118,43 @@ export function MachineCardView({
             : `${m.sessions.length} session${m.sessions.length === 1 ? "" : "s"}`}
         </dd>
       </dl>
+
+      {m.care.length > 0 && (
+        <ul className="ui-machine-care" aria-label={C.facts.care}>
+          {m.care.map((c) => (
+            <li key={c.text} className={cn(c.level === "bad" && "ui-machine-care-bad")}>
+              {c.text}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {!bare && m.sessionRows.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="ui-machine-engines-title">{C.facts.sessions}</h3>
+          <ul className="ui-machine-engines" aria-label={C.facts.sessions}>
+            {m.sessionRows.map((s) => (
+              <li key={s.tab} className="ui-machine-session">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-text-primary">{s.name}</span>
+                  <span className="block truncate text-xs text-text-tertiary">
+                    {[s.aiTool ?? C.facts.aiToolMissing, s.model, s.line]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+                <Link
+                  href={`/terminal?source=${m.id === "cloud" ? "cloud" : "machine"}&tab=${encodeURIComponent(s.tab)}`}
+                  className="ui-btn-ghost min-h-11 px-3 text-xs"
+                  aria-label={`${C.facts.openSession} ${s.name}`}
+                >
+                  {C.facts.openSession}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {m.queue && <QueueView queue={m.queue} />}
 
@@ -90,13 +172,31 @@ export function MachineCardView({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      {m.tools.length > 0 && (
+        <p className="text-xs text-text-tertiary">
+          {C.tools.paidBy}{" "}
+          <Link href={NAV.models.href} className="underline underline-offset-2">
+            {C.tools.modelsLink}
+          </Link>
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
         <Link
           href={`/terminal?source=${m.id === "cloud" ? "cloud" : "machine"}`}
           className="ui-btn-secondary min-h-11"
         >
           Open its terminal
         </Link>
+        {/* The machine re-reads each tool's sign-in with every report; this
+            asks for its newest one. It makes no call to any AI tool. */}
+        <button type="button" className="ui-btn-secondary min-h-11" onClick={onChange}>
+          {C.tools.checkNow}
+        </button>
+        {m.lastSeen && (
+          <span className="text-xs text-text-tertiary" role="status">
+            {C.tools.readAt(clock(Date.parse(m.lastSeen)))}
+          </span>
+        )}
       </div>
     </section>
   );
@@ -150,7 +250,12 @@ function ToolRow({ t, onChange }: { t: MachineTool; onChange: () => void }) {
   };
   return (
     <li className="ui-machine-engine">
-      <span className="ui-machine-engine-name">{t.label}</span>
+      <span className="min-w-0">
+        <span className="ui-machine-engine-name block">{t.label}</span>
+        {/* What pays for it and when it last really answered, as this
+            machine reported (redesign PRD 7.2). */}
+        {t.facts && <span className="block text-xs text-text-tertiary">{t.facts}</span>}
+      </span>
       <span className="flex items-center gap-3">
         <span
           className={cn(

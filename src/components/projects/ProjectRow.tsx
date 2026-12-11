@@ -1,6 +1,7 @@
 import { ListRow, RowInitial } from "@/components/ui/list-row";
 import { projectTitle } from "@/lib/project-display";
 import { projectListLine, projectListTrailing, type ProjectRunNow } from "@/lib/project-list-line";
+import type { WorkingSession } from "@/lib/project-working-session";
 import type { ProjectGridRow } from "./project-grid-row";
 
 /**
@@ -20,6 +21,7 @@ export function ProjectRow({
   lastDispatchAt,
   newNotes = 0,
   runNow = null,
+  working = null,
   nowMs,
   secondary,
 }: {
@@ -29,12 +31,19 @@ export function ProjectRow({
   /** Notes from the site nobody has looked at yet. */
   newNotes?: number;
   runNow?: ProjectRunNow | null;
+  /** The AI tool and machine building it now, when it is building. */
+  working?: WorkingSession | null;
   nowMs?: number;
   /** Say something else under the name (an archived copy says so). */
   secondary?: string;
 }) {
   const title = projectTitle(project);
-  const line = projectListLine(project, { lastRunAt: lastDispatchAt, newNotes, runNow });
+  const line = projectListLine(project, {
+    lastRunAt: lastDispatchAt,
+    newNotes,
+    runNow,
+    working,
+  });
   return (
     <ListRow
       href={`/projects/${project.id}`}

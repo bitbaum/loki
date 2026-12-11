@@ -44,6 +44,12 @@ export type PrdPullRequest = {
   mergeCommit: string | null;
   mergedAt: string | null;
   url: string | null;
+  /**
+   * Item IDs read from the subjects of the commits an unmerged branch holds
+   * (`[R7] …`). A branch whose name carries no ID still carries the items
+   * its commits name.
+   */
+  carries?: string[];
 };
 
 export type PrdSession = {
@@ -87,6 +93,11 @@ export type PrdEvidence = {
   isLive: (commit: string) => boolean | null;
   /** The branch a batch is built on before its release. */
   batchBranch: string;
+  /**
+   * The branch production is built from. A merge there counts as merged too:
+   * an item released by itself never passes through the batch branch.
+   */
+  defaultBranch?: string | null;
 };
 
 export type PrdChip = {
@@ -116,8 +127,10 @@ const ID_LEADING = /^((?:R-?\d+(?:\.\d+)?[a-z]?|S\d+[a-z]?))(?=$|[^A-Za-z0-9.]|\
  * branch segment that opens with the ID (`r12-machines`, `prd/R0.1a-cleanup`).
  * `R1` is never read out of `R12` or `R1.1`.
  */
-export function itemIdsOf(pr: Pick<PrdPullRequest, "title" | "branch">): string[] {
-  const ids = new Set<string>();
+export function itemIdsOf(
+  pr: Pick<PrdPullRequest, "title" | "branch"> & { carries?: string[] },
+): string[] {
+  const ids = new Set<string>(pr.carries ?? []);
   for (const m of pr.title.matchAll(ID_IN_BRACKETS)) ids.add(m[1]);
   for (const segment of pr.branch.split("/")) {
     const m = ID_LEADING.exec(segment);
@@ -127,7 +140,12 @@ export function itemIdsOf(pr: Pick<PrdPullRequest, "title" | "branch">): string[
 }
 
 const openLabel = (pr: PrdPullRequest) =>
-  pr.number === null ? `Branch ${pr.branch} pushed` : `PR #${pr.number} open`;
+  pr.number === null ? `Branch ${pr.branch} pushed, not merged` : `PR #${pr.number} open`;
+
+/** Every item ID written in brackets in a line of text. */
+export function bracketIds(text: string): string[] {
+  return [...text.matchAll(ID_IN_BRACKETS)].map((m) => m[1]);
+}
 
 const IMAGE = /\.(png|jpe?g|webp)$/i;
 
@@ -154,7 +172,10 @@ export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
   const mine = evidence.pullRequests.filter((pr) => itemIdsOf(pr).some((id) => ids.has(id)));
   const merged =
     mine.find(
-      (pr) => pr.state === "merged" && pr.base === evidence.batchBranch && pr.mergeCommit,
+      (pr) =>
+        pr.state === "merged" &&
+        pr.mergeCommit &&
+        (pr.base === evidence.batchBranch || pr.base === evidence.defaultBranch),
     ) ?? null;
   const open = mine.find((pr) => pr.state === "open") ?? null;
   const sessions = evidence.sessions.filter((s) => ids.has(s.itemId));
@@ -178,11 +199,14 @@ export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
       kind: "pr-merged",
       label:
         merged.number === null
-          ? `Merged into ${evidence.batchBranch}`
-          : `PR #${merged.number} merged`,
+          ? `Merged into ${merged.base}`
+          : `PR #${merged.number} merged into ${merged.base}`,
       met: true,
       url: merged.url,
     });
+    // Whether production runs it is a fact of its own: shown as soon as it
+    // is true, though the item is Live only once it is also verified.
+    const live = evidence.isLive(commit);
     const results = (evidence.tests[item.id] ?? []).filter((t) => t.commit === commit);
     const testsPass = results.length > 0 && results.every((t) => t.passed);
     const testsFail = results.some((t) => !t.passed);
@@ -195,6 +219,7 @@ export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
     chips.push({ kind: "walk", label: walk ? "Walk saved" : "Walk missing", met: walk });
 
     if (!(testsPass && walk)) {
+      if (live === true) chips.push({ kind: "live", label: "In the production build", met: true });
       claimChip();
       const missing = [
         testsPass ? null : "its tests passing on the merge commit",
@@ -205,12 +230,13 @@ export function statusOf(item: PrdItem, evidence: PrdEvidence): PrdItemStatus {
       return {
         status: "built",
         chips,
-        reason: `Merged into ${evidence.batchBranch}. Proof missing: ${missing}.`,
+        reason: `Merged into ${merged.base}${
+          live === true ? " and in the production build" : ""
+        }. Proof missing: ${missing}.`,
         session: active,
         pullRequest: merged,
       };
     }
-    const live = evidence.isLive(commit);
     if (live === true) {
       chips.push({ kind: "live", label: "In the production build", met: true });
       return {

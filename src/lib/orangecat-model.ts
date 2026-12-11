@@ -227,8 +227,8 @@ export async function completeAtVendor(
       status: null,
       detail:
         name === "TimeoutError" || name === "AbortError"
-          ? "The provider did not answer in time."
-          : "The provider could not be reached.",
+          ? "The AI company did not answer in time."
+          : "The AI company could not be reached.",
     };
   }
   const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
@@ -246,7 +246,7 @@ export async function completeAtVendor(
     return {
       ok: false,
       status: res.status,
-      detail: vendorSentence(body) || `The provider answered ${res.status}.`,
+      detail: vendorSentence(body) || `The AI company answered ${res.status}.`,
     };
   }
   const choice = (Array.isArray(body?.choices) ? body.choices[0] : null) as {
@@ -256,7 +256,7 @@ export async function completeAtVendor(
   const content = typeof choice?.message?.content === "string" ? choice.message.content : "";
   const toolCalls = readToolCalls(choice?.message?.tool_calls);
   if (!content.trim() && toolCalls.length === 0) {
-    return { ok: false, status: 502, detail: "The provider answered with no words." };
+    return { ok: false, status: 502, detail: "The AI company answered with no words." };
   }
   const usage = (body?.usage ?? {}) as Record<string, unknown>;
   return {

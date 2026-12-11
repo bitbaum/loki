@@ -67,7 +67,7 @@ export function runCloseButtons(
   return [
     [
       {
-        text: `Open ${run.projectKey} on Home`,
+        text: `Open ${run.projectKey} in Inbox`,
         url: `${APP_URL}/control?focus=${encodeURIComponent(run.projectKey)}`,
       },
     ],

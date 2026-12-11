@@ -36,7 +36,10 @@ const queued = {
 const waitingLocal = { ...base, live: queued, warn: true, channel: "local" as const };
 
 const reported = presentDispatchCard({ ...waitingLocal, cloud: "private" });
-check("names the runner it waits for", reported.headline === "Waiting for this computer");
+check(
+  "names the runner it waits for",
+  reported.headline === "Waiting for the computer with Loki Desktop",
+);
 check(
   "with a private cloud, the next step is connecting Loki Desktop",
   !isDispatchCardAction(reported.primary) && reported.primary?.href === "/download",
@@ -63,7 +66,7 @@ check("…and it says nothing needs installing", /nothing to install/.test(owner
 const cloudDown = presentDispatchCard({ ...waitingLocal, cloud: "offline" });
 check(
   "cloud down for an account that has it: Control, not a download",
-  !isDispatchCardAction(cloudDown.primary) && cloudDown.primary?.href === "/control?focus=loki",
+  !isDispatchCardAction(cloudDown.primary) && cloudDown.primary?.href === "/inbox?focus=loki",
 );
 check(
   "…and it names both runners as offline",
@@ -80,7 +83,7 @@ const offlineNeedsYou = presentDispatchCard({
 });
 check(
   "an offline builder read as Needs you still names it",
-  offlineNeedsYou.headline === "Waiting for this computer",
+  offlineNeedsYou.headline === "Waiting for the computer with Loki Desktop",
 );
 check(
   "…and still offers to run it in the cloud",
@@ -92,7 +95,7 @@ const unknown = presentDispatchCard(waitingLocal);
 check(
   "before presence is known, the download is a quiet secondary, never the primary",
   !isDispatchCardAction(unknown.primary) &&
-    unknown.primary?.href === "/control?focus=loki" &&
+    unknown.primary?.href === "/inbox?focus=loki" &&
     unknown.secondary.some((l) => l.href === "/download"),
 );
 
@@ -121,7 +124,7 @@ const failed = presentDispatchCard({ ...base, failed: true });
 check(
   "a failure goes to Control",
   !isDispatchCardAction(failed.primary) &&
-    failed.primary?.href === "/control?focus=loki" &&
+    failed.primary?.href === "/inbox?focus=loki" &&
     failed.tone === "negative",
 );
 
@@ -178,7 +181,7 @@ check("a finished run shows its result", done.primary?.label === "See the result
 const many = presentDispatchCard({ ...base, projectCount: 3 });
 check(
   "a fan-out links to all of them",
-  many.secondary.some((l) => l.label === "All 3 on Home"),
+  many.secondary.some((l) => l.label === "All 3 in Inbox"),
 );
 
 check("no project, no links", presentDispatchCard({ ...base, project: null }).primary === null);

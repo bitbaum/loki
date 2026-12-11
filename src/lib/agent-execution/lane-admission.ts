@@ -25,7 +25,16 @@ export const LANE_STUCK_STOPPING_MS = 60_000;
 /** Every lane container's name starts with this (sandboxContainerName). */
 export const LANE_CONTAINER_PREFIX = "fc-ws-";
 
-export type LaneState = "running" | "stopping" | "exited" | "created" | "other";
+/**
+ * `unanswering`: the box has processes but its own lookup did not answer
+ * (box-watch). It holds memory, so it counts wherever `running` does; the
+ * watchdog, not the reaper, decides when it is frozen.
+ */
+export type LaneState = "running" | "stopping" | "exited" | "created" | "unanswering" | "other";
+
+/** Holds a place and memory: running, or alive and not answering. */
+export const laneIsLive = (l: { state: LaneState }) =>
+  l.state === "running" || l.state === "unanswering";
 
 export type LaneContainer = {
   name: string;
@@ -168,8 +177,8 @@ export type AdmissionVerdict =
  * May a new lane start now? Checked before the git worktree step, so a
  * request that has to wait costs nothing (design §1, cause 3).
  *
- * Only `running` counts against the caps. Stopping, exited and created
- * containers do not, but one stuck stopping for over a minute holds new
+ * Only live lanes (running, or alive and not answering) count against the
+ * caps. Stopping, exited and created containers do not, but one stuck stopping for over a minute holds new
  * starts until the reaper clears it: its memory is not free yet.
  */
 export function admitLane(input: AdmissionInput): AdmissionVerdict {
@@ -201,7 +210,7 @@ export function admitLane(input: AdmissionInput): AdmissionVerdict {
   if (stuck.length > 0) {
     return { admit: false, reason: "stuck", detail: `${stuck[0]!.name} is still stopping` };
   }
-  const running = input.lanes.filter((l) => l.state === "running").length;
+  const running = input.lanes.filter(laneIsLive).length;
   if (input.working >= workingMax) {
     return {
       admit: false,
@@ -231,8 +240,9 @@ export function countWorking(
 ): number {
   let working = 0;
   for (const l of lanes) {
-    if (l.state !== "running") continue;
-    if (!l.tab) {
+    if (!laneIsLive(l)) continue;
+    // Not answering is not idle: nobody can say what it is doing.
+    if (!l.tab || l.state === "unanswering") {
       working += 1;
       continue;
     }
@@ -280,7 +290,7 @@ export function reconcileLanes(input: {
   const held = new Set(input.sessionTabs.map((t) => t.toLowerCase()));
   const containerTabs = new Set<string>();
   for (const l of input.lanes) {
-    if (l.tab && (l.state === "running" || l.state === "created")) {
+    if (l.tab && (laneIsLive(l) || l.state === "created")) {
       containerTabs.add(l.tab.toLowerCase());
     }
     if (l.state === "stopping") {

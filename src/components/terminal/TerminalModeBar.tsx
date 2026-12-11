@@ -1,10 +1,11 @@
 "use client";
 
+import { useMachineNames } from "@/hooks/use-machine-names";
 import { useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  TERMINAL_SOURCES,
+  terminalSourcesNamed,
   type TerminalViewMode,
   type TerminalSource,
 } from "@/config/terminal-modes";
@@ -83,7 +84,9 @@ export function TerminalToolbar({
    *  session is open. */
   session?: React.ReactNode;
 }) {
-  const sourceOptions = TERMINAL_SOURCES.filter((s) => sources.includes(s.id));
+  const sourceOptions = terminalSourcesNamed(useMachineNames()).filter((s) =>
+    sources.includes(s.id),
+  );
   const hasScope = sourceOptions.length > 1 || honesty || extra;
   if (!hasScope && !session) return null;
 

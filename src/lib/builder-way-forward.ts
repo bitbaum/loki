@@ -111,17 +111,17 @@ function ownBuilderLine(
   // repeats these sentences nearly verbatim.
   if (access.presence.any) {
     return access.presence.cloud
-      ? "yes — Loki's own computers are building for this account"
+      ? "yes — Loki Cloud is building for this account"
       : "yes — the Loki desktop app is connected on the operator's computer";
   }
   const way = builderWayForward({
     cloud: cloudBuilderState(access.cloudBuilderAllowed, access.presence),
   });
   if (way === "connect-fleet-runner") {
-    return "no — nothing can be built for this account yet. Building needs a computer, and Loki's own computers are not available to this account, so the one way is the Loki desktop app on a computer the operator owns ([Get the desktop app](/download)). Nothing they do in this chat changes that";
+    return "no — nothing can be built for this account yet. Building needs a computer, and Loki Cloud is not available to this account, so the one way is the Loki desktop app on a computer the operator owns ([Get the desktop app](/download)). Nothing they do in this chat changes that";
   }
   if (way === "wait-for-cloud") {
-    return "not right now — Loki's own computers are offline, a problem on Loki's side with nothing for the operator to install or fix; work already sent starts when they are back";
+    return "not right now — Loki Cloud is offline, a problem on Loki's side with nothing for the operator to install or fix; work already sent starts when it is back";
   }
   return "not known yet — no computer has reported in";
 }

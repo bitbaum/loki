@@ -1,3 +1,4 @@
+import { DEFAULT_MACHINE_NAMES, machineNameFor, type MachineNames } from "@/lib/machine-name";
 import type { TerminalSource } from "@/config/terminal-modes";
 import type { BuilderPresenceSnapshot } from "@/hooks/use-builder-presence";
 import type { ComponentProps } from "react";
@@ -40,18 +41,19 @@ export function sessionLaunchProps(args: {
   };
 }
 
-/** Cloud / This computer, for the new-session form; why not, when not. */
+/** Loki Cloud or the person's computer, for the new-session form; why not, when not. */
 export function launchWhere(
   sources: readonly TerminalSource[],
   source: TerminalSource,
   onChange: (source: TerminalSource) => void,
   presence: Pick<BuilderPresenceSnapshot, "builderPresence" | "cloudBuilderAllowed">,
+  names: MachineNames = DEFAULT_MACHINE_NAMES,
 ): NonNullable<ComponentProps<typeof TerminalLaunch>["where"]> {
   const options = sources
     .filter((s) => s === "cloud" || s === "machine")
     .map((s) => ({
       id: s,
-      label: s === "cloud" ? "Cloud" : "This computer",
+      label: machineNameFor(names, s),
       disabledReason:
         s === "cloud" && presence.cloudBuilderAllowed === false
           ? "The cloud is for invited accounts during the beta."

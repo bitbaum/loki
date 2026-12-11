@@ -63,9 +63,9 @@ export default async function PricingPage() {
         <div className="mx-auto max-w-2xl text-center">
           <h1 className="ui-public-page-title">Start free. Pay when you need more.</h1>
           <p className="ui-public-body-lg mx-auto mt-4 sm:mt-5">
-            Free runs on the free engines, and on your own key from any provider at no markup. A
-            paid plan adds frontier engine time in dollars, for chat and builds, capped at exactly
-            what the plan includes.
+            Free runs on the free models, and on your own key from any AI company at no markup. A
+            paid plan adds frontier AI time in dollars, for chat and builds, capped at exactly what
+            the plan includes.
           </p>
         </div>
 
@@ -107,8 +107,8 @@ export default async function PricingPage() {
                     the one figure that says what the money buys. */}
                 <p className="mt-2 text-sm font-medium text-accent-text">
                   {planEngineUsd(plan.key) > 0
-                    ? `Includes $${planEngineUsd(plan.key)} of engine time`
-                    : "Free engines and your own keys"}
+                    ? `Includes $${planEngineUsd(plan.key)} of AI time`
+                    : "Free models and your own keys"}
                 </p>
 
                 <p className="mt-3 text-sm leading-snug text-text-secondary">{plan.tagline}</p>
@@ -194,7 +194,14 @@ export default async function PricingPage() {
           <h2 id="compare-plans" className="ui-public-h3">
             The plans, row by row
           </h2>
-          <div className="mt-5 overflow-x-auto">
+          {/* A region that scrolls sideways on a phone must be reachable with
+              the keyboard too (the baseline's accessibility scan, 10 Dec 2026). */}
+          <div
+            className="mt-5 overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-labelledby="compare-plans"
+          >
             <table className="w-full min-w-xl text-left text-sm">
               <thead>
                 <tr className="border-b border-border-subtle text-text-secondary">
@@ -241,14 +248,14 @@ export default async function PricingPage() {
               <p className="mt-1 text-sm font-medium text-accent-text">CHF 0 to Loki</p>
               <p className="mt-3 text-sm leading-snug text-text-secondary">
                 Anthropic, OpenAI, xAI, Google, OpenRouter, Mistral, DeepSeek and more, on any plan,
-                Free included. Your provider bills you directly; Loki adds nothing on top.
+                Free included. The AI company bills you directly; Loki adds nothing on top.
               </p>
             </div>
             <div className="ui-public-price-card">
               <h3 className="text-base font-semibold text-text-primary">Teams and organisations</h3>
               <p className="mt-1 text-sm font-medium text-accent-text">Talk to us</p>
               <p className="mt-3 text-sm leading-snug text-text-secondary">
-                Passes for a whole team, shared engine time, and a pilot for your field.
+                Passes for a whole team, shared AI time, and a pilot for your field.
               </p>
             </div>
           </div>

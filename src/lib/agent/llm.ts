@@ -585,7 +585,7 @@ export function cutOffReason(finishReason: string | null | undefined): string | 
     case "SAFETY":
     case "recitation":
     case "RECITATION":
-      return `stopped by the provider's filter (${finishReason})`;
+      return `stopped by the AI company's filter (${finishReason})`;
     default:
       // Unrecognised is reported VERBATIM rather than swallowed or guessed at.
       // Vendors add reasons; a new one meaning "cut off" must not read as
@@ -870,7 +870,7 @@ export async function callModelWithTools(
 ): Promise<ModelTurn> {
   const chain = input.own ? input.own.chain : chainFrom(input.model ?? process.env.LOKI_MODEL);
   if (chain.length === 0) {
-    const error = new Error("no chat provider configured (set GROQ_API_KEY or OPENROUTER_API_KEY)");
+    const error = new Error("no chat model configured (set GROQ_API_KEY or OPENROUTER_API_KEY)");
     recordAIHealthFailure(error);
     throw error;
   }

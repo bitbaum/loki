@@ -20,7 +20,7 @@ export function explainRunFailure(
   opts: { tried?: readonly string[] } = {},
 ): string {
   const text = (error ?? "").toLowerCase();
-  if (!text.trim()) return "It stopped without saying why — Retry, or switch provider.";
+  if (!text.trim()) return "It stopped without saying why — Retry, or switch AI tool.";
   // A queue state is not a failure: say what it is, in the status model's words.
   const queued = executionLineFor(error);
   if (queued) return queued;
@@ -42,7 +42,7 @@ export function explainRunFailure(
       return `Every agent Loki could reach is out of quota (tried ${tried.join(", ")}) — sign in another agent on your runner under Settings → Agent, or Retry once a quota resets.`;
     if (tried.length === 1)
       return `${tried[0]} ran out of quota and no other agent on your runner can answer — sign one in under Settings → Agent, or Retry once it resets.`;
-    return "The agent ran out of quota — switch provider, or Retry once it resets.";
+    return "The agent ran out of quota — switch AI tool, or Retry once it resets.";
   }
   // Before the generic "never reached" line: the runner says the agent DID
   // open and take the prompt, and that it was the agent that stayed silent.
@@ -56,7 +56,7 @@ export function explainRunFailure(
       "inject did not stick",
     )
   )
-    return "The agent opened but never answered — Retry runs it on the next provider.";
+    return "The agent opened but never answered — Retry runs it on the next AI tool.";
   if (has(text, "dispatch failed before the prompt reached the agent"))
     return "It never reached an agent — Retry, or check the runner is online.";
   if (

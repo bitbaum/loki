@@ -63,6 +63,9 @@ const AI_TOOL_NAMES: Record<string, string> = {
   antigravity: "Antigravity",
 };
 
+/** Why a build its owner paused is held, as the page says it. */
+export const PAUSED_BY_OWNER = "You paused it. It waits for your word to go on.";
+
 const HELD_WORDS: Record<string, string> = {
   awaiting_user: "it is waiting for an answer from you",
   external_dependency: "it is waiting for something outside Loki",
@@ -157,4 +160,75 @@ export function readSessions(
   // The session that wrote last leads.
   reports.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
   return { sessions, reports };
+}
+
+/**
+ * Sessions started for an item from the PRD page (redesign PRD 9A "Linking",
+ * R5.2), from the runs that carry the item on them. A run is evidence that a
+ * session is on the item, never that the item is done.
+ */
+export function sessionsFromRuns(
+  runs: ReadonlyArray<{
+    adapter: string | null;
+    startedAt: Date;
+    payload: {
+      prdBuild?: {
+        slug: string;
+        tab: string;
+        item: string;
+        /** What the watchdog last decided for it, in its own words. */
+        nextWhy?: string | null;
+        /** Set when the watchdog paused it and told the owner. */
+        toldOwnerAt?: number | null;
+        /** Set while its owner has paused it. */
+        pausedByOwnerAt?: number | null;
+      } | null;
+      model?: string | null;
+      lastProgressAt?: string | null;
+      oneOffChannel?: string | null;
+      /** The machine that took the run, recorded when its runner acknowledged it. */
+      ranOn?: { channel?: string | null; hostname?: string | null } | null;
+    } | null;
+  }>,
+  input: {
+    slug: string;
+    /** AI tool and machine names, as a person reads them. */
+    aiToolNames: Readonly<Record<string, string>>;
+    machineName: (channel: string) => string;
+    now: number;
+    /** How recently a run must have reported to count as working. */
+    workingWindowMs: number;
+  },
+): PrdSession[] {
+  const out: PrdSession[] = [];
+  for (const run of runs) {
+    const mark = run.payload?.prdBuild;
+    if (!mark || mark.slug !== input.slug) continue;
+    const last = run.payload?.lastProgressAt ?? null;
+    const lastMs = last ? Date.parse(last) : NaN;
+    // Paused by the watchdog, with the owner told: held, and why in the
+    // watchdog's own sentence (which AI tool could not continue, which could).
+    const byOwner = Boolean(mark.pausedByOwnerAt);
+    const paused = byOwner || Boolean(mark.toldOwnerAt && mark.nextWhy);
+    // Where it ran: the machine that took it by its own name when that was
+    // recorded, else the channel it was sent to.
+    const ranOn = run.payload?.ranOn;
+    const channel = ranOn?.channel ?? run.payload?.oneOffChannel ?? "cloud";
+    out.push({
+      itemId: mark.item,
+      tab: mark.tab,
+      state: paused
+        ? "held"
+        : Number.isFinite(lastMs) && input.now - lastMs < input.workingWindowMs
+          ? "working"
+          : "idle",
+      heldReason: byOwner ? PAUSED_BY_OWNER : paused ? mark.nextWhy! : null,
+      aiTool: run.adapter ? (input.aiToolNames[run.adapter] ?? run.adapter) : null,
+      model: run.payload?.model ?? null,
+      machine: channel !== "cloud" && ranOn?.hostname ? ranOn.hostname : input.machineName(channel),
+      lastProgressAt: Number.isFinite(lastMs) ? new Date(lastMs).toISOString() : null,
+      claimedDone: false,
+    });
+  }
+  return out;
 }

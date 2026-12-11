@@ -39,7 +39,7 @@ assert.match(one, /Settings → Agent/);
 const many = explainRunFailure(q, { tried: ["Claude Code", "Codex"] });
 assert.match(many, /tried Claude Code, Codex/);
 assert.match(many, /Settings → Agent|Retry/);
-assert.match(explainRunFailure(q), /switch provider/);
+assert.match(explainRunFailure(q), /switch AI tool/);
 
 // A tapped build never says "Done"; a new run is a new decision.
 assert.doesNotMatch(takenWords({ kind: RECOMMEND.RETRY, label: "Try again", runs: 1 }), /^Done/);

@@ -154,7 +154,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     // fleet's own machine deletes folders on it.
     if (!(await isFleetInfrastructureAllowed(userId))) {
       return NextResponse.json(
-        { error: "This account has no folders on Loki's computers to delete." },
+        { error: "This account has no folders on Loki Cloud to delete." },
         { status: 403 },
       );
     }

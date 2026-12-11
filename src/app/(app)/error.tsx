@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { openFeedback } from "@/lib/open-feedback";
 
 export default function ErrorPage({
   error,
@@ -11,6 +13,7 @@ export default function ErrorPage({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
   // Report the digest + path to debug_logs so production crashes are
   // diagnosable without asking the user to share DevTools output. Fire
   // and forget — never block the error UI on a logging failure.
@@ -47,6 +50,20 @@ export default function ErrorPage({
           </button>
         }
       />
+      {/* A second failure needs a way to say so (redesign PRD 6.1.1): the
+          report sheet, or the help page where the sheet is not there. */}
+      <p className="mt-4 flex justify-center text-sm">
+        <a
+          href="/support"
+          className="ui-auth-hint-link inline-flex min-h-11 items-center"
+          onClick={(event) => {
+            event.preventDefault();
+            openFeedback(() => router.push("/support"));
+          }}
+        >
+          Still broken? Tell us
+        </a>
+      </p>
     </div>
   );
 }

@@ -1,0 +1,141 @@
+/**
+ * Reads the Inbox's list (lib/inbox/list is the rules) from the places that
+ * already hold each kind of decision. Nothing is copied into a table of its
+ * own: an item is decided where it lives, and it leaves this list when it
+ * leaves that place. A read that fails leaves its group out and says so.
+ */
+import { getPendingActions } from "@/db/queries/actions";
+import { listBuildRequests } from "@/db/queries/build-requests";
+import { listRecentRuns } from "@/db/queries/orchestration-runs";
+import { listUserFeedback, listWaitingReports } from "@/db/queries/site-feedback";
+import { isOperatorId } from "@/lib/auth/operator";
+import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
+import { isPrivateZoneLocked } from "@/lib/private-zone";
+import { projectTitle } from "@/lib/project-display";
+import { ownerClock } from "@/lib/status/model";
+import { readStatus } from "@/lib/status/read";
+import {
+  composeInboxList,
+  failedRunItems,
+  machineCareItems,
+  type InboxGroupId,
+  type InboxItem,
+  type InboxList,
+} from "./list";
+
+const DAY = 24 * 3_600_000;
+const title = (name: string) => projectTitle({ name });
+/**
+ * Where one report is decided: the Feedback page, on its project, with that
+ * report's sheet open. (There is no page per report; an address shaped like
+ * one, which this list used at first, led nowhere.)
+ */
+const feedbackHref = (projectName: string, id: string) =>
+  `/feedback?project=${encodeURIComponent(projectName)}&focus=${encodeURIComponent(id)}`;
+
+export type LoadedInbox = InboxList & {
+  /** Groups whose source could not be read just now. */
+  unread: InboxGroupId[];
+};
+
+export async function loadInbox(userId: string, now = Date.now()): Promise<LoadedInbox> {
+  const unread: InboxGroupId[] = [];
+  const read = async <T>(group: InboxGroupId, fn: () => Promise<T>, empty: T): Promise<T> => {
+    try {
+      return await fn();
+    } catch (e) {
+      console.error(`[inbox] ${group} could not be read:`, (e as Error).message);
+      unread.push(group);
+      return empty;
+    }
+  };
+
+  const [locked, pending, reports, runs, feedback, requests] = await Promise.all([
+    isPrivateZoneLocked(userId).catch(() => true),
+    read("approvals", () => getPendingActions(userId), []),
+    read("visitor-reports", () => listWaitingReports(userId, 60), []),
+    read("failed-runs", () => listRecentRuns(userId, { limit: 50, sinceMs: 30 * DAY }), []),
+    read("suggested-fixes", () => listUserFeedback(userId, 200), []),
+    read(
+      "studio-requests",
+      async () => (isOperatorId(userId) ? await listBuildRequests() : []),
+      [],
+    ),
+  ]);
+
+  const items: InboxItem[] = [];
+
+  // Approvals. Behind the PIN only their number may be said.
+  if (locked && pending.length > 0) {
+    items.push({
+      id: "approvals:locked",
+      group: "approvals",
+      who: "Loki",
+      text: `${pending.length} ${pending.length === 1 ? "action waits" : "actions wait"} for your yes, behind your PIN.`,
+      at: pending[0]!.createdAt.toISOString(),
+      action: "Unlock",
+      href: "/unlock",
+    });
+  } else {
+    for (const action of pending) {
+      items.push({
+        id: `approval:${action.id}`,
+        group: "approvals",
+        who: "Loki",
+        text: action.title,
+        at: action.createdAt.toISOString(),
+        action: "Review",
+        href: "/approvals",
+      });
+    }
+  }
+
+  for (const report of reports) {
+    items.push({
+      id: `report:${report.id}`,
+      group: "visitor-reports",
+      who: title(report.projectName),
+      text: report.text,
+      at: report.createdAt,
+      action: "Open",
+      href: feedbackHref(report.projectName, report.id),
+    });
+  }
+
+  items.push(...failedRunItems(runs, title));
+
+  // What a software agent filed with its own seat waits for a yes, like a
+  // visitor's note. What Loki's own review files is built without asking and
+  // so is not a decision.
+  for (const row of feedback) {
+    if (row.status !== FEEDBACK_STATUS.NEW || row.source !== FEEDBACK_SOURCE.AGENT) continue;
+    items.push({
+      id: `fix:${row.id}`,
+      group: "suggested-fixes",
+      who: title(row.projectName),
+      text: row.suggestion.length > 160 ? `${row.suggestion.slice(0, 160)}…` : row.suggestion,
+      at: row.createdAt.toISOString(),
+      action: "Approve fix",
+      href: feedbackHref(row.projectName, row.id),
+    });
+  }
+
+  for (const request of requests) {
+    if (request.status !== "waiting") continue;
+    items.push({
+      id: `request:${request.id}`,
+      group: "studio-requests",
+      who: request.website,
+      text: "A build request waits for your decision.",
+      at: request.createdAt.toISOString(),
+      action: "Decide",
+      href: "/feedback/studio",
+    });
+  }
+
+  // A machine that crossed a limit, from the one status model.
+  const status = await read("machines", () => readStatus(userId, new Date(now)), null);
+  if (status) items.push(...machineCareItems(status.machines, status.readAt));
+
+  return { ...composeInboxList({ items, now, clock: ownerClock }), unread };
+}

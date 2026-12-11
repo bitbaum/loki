@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LOKI_STATUS_COPY } from "@/lib/loki/stream";
+import { liveStepWords } from "@/lib/loki/step-words";
 import type { LiveTurn } from "@/hooks/use-loki-stream";
 
 /**
- * "12s · Running list projects" — the live line under a Loki turn in flight,
+ * "12s · Looking through your projects" — the live line under a Loki turn in flight,
  * with its clock. A turn runs tens of seconds; "Working on it" with no clock
  * is, on a phone, indistinguishable from a hang. Shared by the terminal's
  * Loki rail and the prompt library's Run sheet.
@@ -21,11 +21,13 @@ export function useLiveStatus(live: LiveTurn | null): string | undefined {
   if (!live || !since) return undefined;
   const s = Math.max(0, Math.floor((now - since) / 1000));
   const clock = s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
-  const running = live.tools.findLast((t) => t.phase === "start");
-  const doing = live.status
-    ? LOKI_STATUS_COPY[live.status]
-    : running
-      ? `Running ${running.name.replace(/_/g, " ")}`
-      : LOKI_STATUS_COPY.thinking;
+  // The current step in plain words (lib/loki/step-words): never a raw tool
+  // name, and the generic line only when nothing more specific is known.
+  const doing = liveStepWords({
+    status: live.status,
+    runningTools: live.tools.filter((t) => t.phase === "start").map((t) => t.name),
+    round: live.round,
+    answering: live.preview.trim().length > 0,
+  });
   return `${clock} · ${doing}`;
 }

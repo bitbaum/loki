@@ -110,7 +110,7 @@ export function watchHref(project: string, channel: BuilderChannel | null): stri
 
 const NAV_HOME = NAV.control.label;
 
-const controlHref = (project: string) => `/control?focus=${encodeURIComponent(project)}`;
+const controlHref = (project: string) => `/inbox?focus=${encodeURIComponent(project)}`;
 
 /**
  * A dispatch message's words as a person reads them. Messages saved before
@@ -129,9 +129,7 @@ export function presentDispatchCard(input: DispatchCardInput): DispatchCardView 
   const watch = project ? { label: "Watch it", href: watchHref(project, channel) } : null;
   const control = project ? { label: "Open on Home", href: controlHref(project) } : null;
   const all =
-    input.projectCount > 1
-      ? [{ label: `All ${input.projectCount} on Home`, href: "/control" }]
-      : [];
+    input.projectCount > 1 ? [{ label: `All ${input.projectCount} in Inbox`, href: "/inbox" }] : [];
   const only = (...links: (DispatchCardLink | null)[]) => [
     ...links.filter((l): l is DispatchCardLink => l !== null),
     ...all,
