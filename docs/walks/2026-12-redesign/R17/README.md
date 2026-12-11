@@ -56,6 +56,10 @@ page-by-page redraw to the `v5-*` sheets and the pricing words are not done.
   - Different from the sheet: the waitlist's privacy line is under the
     field. The sheet does not draw it; an email is collected here, and the
     line is the launch text that goes under every such form.
+  - **The block that ends each public page** holds the same email field
+    while paused (sheet `v5-public-footer-desktop`): the field, the button
+    and the privacy line, under the block's own "Sign-up is paused for
+    now…". It was a button to the waitlist page.
   - Pictures: `landing-paused-*.png`. Tests: `landing-paused-browser`,
     `public-story`.
 

@@ -1774,6 +1774,10 @@
   .ui-hero-waitlist {
     @apply mx-auto mt-8 flex w-full max-w-xl flex-col items-center gap-3 sm:mt-10;
   }
+  /* In the block that ends a page the block sets the space above it. */
+  .ui-public-section .ui-hero-waitlist {
+    @apply mt-0 max-w-md;
+  }
   .ui-hero-waitlist-form {
     @apply relative flex w-full flex-col gap-3;
   }

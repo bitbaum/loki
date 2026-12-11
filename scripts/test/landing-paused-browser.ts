@@ -17,7 +17,7 @@ const ENTRY = `import{HeroWaitlist}from'./src/components/public/HeroWaitlist';
   window.stage={hero:(p)=><div className="ui-home-hero"><HomeDisc/><div className="ui-public-hero-fold ui-home-hero-fold"><div className="w-full max-w-5xl">
     <h1 className="ui-public-hero-title"><span className="block">{MARKETING_HERO_PRIMARY}</span><span className="ui-public-hero-title-dim block">{MARKETING_HERO_SECONDARY}</span></h1>
     <p className="ui-public-hero-lede">{MARKETING_TAGLINE}</p>
-    <HeroWaitlist demo={p.demo}/>
+    <HeroWaitlist demo={p.demo} closing={p.closing}/>
     <p><a href="/change" className="ui-public-text-link">Change a website you have →</a></p>
   </div></div></div>};`;
 
@@ -112,6 +112,19 @@ async function main() {
           path: path.join(WALK_DIR, `landing-paused-sent-${view.name}.png`),
         });
       assert.deepEqual(stageErrors(page), [], `${view.name}: no errors on the page`);
+      await page.close();
+    }
+    // In the block that ends a page: the field, the button and the privacy
+    // line; the block says why above it, and the header offers Sign in.
+    {
+      const page = await ok.page({ width: 390, height: 844, theme: "dark" });
+      await ok.mount(page, "hero", { demo: true, closing: true });
+      const form = page.locator(".ui-hero-waitlist");
+      await form.getByRole("button", { name: "Join the waitlist" }).waitFor();
+      assert.equal(await form.getByRole("link", { name: /Sign in/ }).count(), 0);
+      assert.equal(await form.getByRole("link", { name: "Explore the demo" }).count(), 0);
+      assert.doesNotMatch(await form.innerText(), /Sign-up is paused for now/);
+      assert.equal(await form.getByRole("link", { name: "Privacy" }).count(), 1);
       await page.close();
     }
     // Without the demo: no link to it. Refused: the server's own words, the email kept.

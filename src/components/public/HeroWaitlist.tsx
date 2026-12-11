@@ -23,7 +23,17 @@ import { PAUSED_LINE } from "@/lib/public-story";
  * the sheet does not draw it, the rule (config/waitlist) does not allow
  * leaving it out.
  */
-export function HeroWaitlist({ demo }: { demo: boolean }) {
+export function HeroWaitlist({
+  demo = false,
+  closing = false,
+}: {
+  demo?: boolean;
+  /**
+   * In the block that ends a page: the field and the button only. The block
+   * says why above it, and the header already offers Sign in.
+   */
+  closing?: boolean;
+}) {
   const emailId = useId();
   const [email, setEmail] = useState("");
   const [trap, setTrap] = useState("");
@@ -101,23 +111,25 @@ export function HeroWaitlist({ demo }: { demo: boolean }) {
           {error}
         </p>
       )}
-      <p className="ui-hero-waitlist-note">{PAUSED_LINE}</p>
+      {!closing && <p className="ui-hero-waitlist-note">{PAUSED_LINE}</p>}
       <p className="ui-hero-waitlist-privacy">
         {privacy.text}{" "}
         <Link href={WAITLIST_PRIVACY_HREF} className="underline underline-offset-2">
           {privacy.link}
         </Link>
       </p>
-      <p className="ui-hero-waitlist-links">
-        <Link href={ROUTES.SIGN_IN} className="ui-public-text-link">
-          {COPY.haveAccount} {COPY.signIn}
-        </Link>
-        {demo && (
+      {!closing && (
+        <p className="ui-hero-waitlist-links">
           <Link href={ROUTES.SIGN_IN} className="ui-public-text-link">
-            {COPY.exploreDemo}
+            {COPY.haveAccount} {COPY.signIn}
           </Link>
-        )}
-      </p>
+          {demo && (
+            <Link href={ROUTES.SIGN_IN} className="ui-public-text-link">
+              {COPY.exploreDemo}
+            </Link>
+          )}
+        </p>
+      )}
     </div>
   );
 }

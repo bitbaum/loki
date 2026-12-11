@@ -93,7 +93,12 @@ for (const file of [
   assert.doesNotMatch(page, /href=\{ROUTES\.SIGN_UP\}/);
 }
 assert.match(read("components/public/PublicHeaderActions.tsx"), /startAction\(signupsOpen\(\)\)/);
-assert.match(read("components/public/FinalCta.tsx"), /finalCta\(signupsOpen\(\), FINAL_CTA\)/);
+assert.match(read("components/public/FinalCta.tsx"), /finalCta\(open, FINAL_CTA\)/);
+// Paused and signed out, the closing block holds the email field itself.
+assert.match(
+  read("components/public/FinalCta.tsx"),
+  /const joinHere = !signedIn && !open;[\s\S]*joinHere \? \(\s*<HeroWaitlist closing \/>/,
+);
 
 // ── The landing's first screen (PRD 6.1.1, sheets v5-landing-paused-*) ──────
 // A visitor while sign-ups are paused: the waitlist's email field, no counters.
