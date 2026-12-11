@@ -177,5 +177,25 @@
     "documentation": "Documentation page",
     "report": "Report a problem",
     "reportWhat": "Say what went wrong. Loki attaches this page and the time."
+  },
+  "bell": {
+    "close": "Close notifications",
+    "loading": "Loading…",
+    "inboxFailed": "The Inbox could not be read just now.",
+    "needsYou": "Needs you",
+    "nothing": "Nothing in the Inbox needs you.",
+    "openInbox": "{more, plural, =0 {Open Inbox} other {Open Inbox · # more}}",
+    "whatHappened": "What happened",
+    "failed": "Notifications did not load.",
+    "tryAgain": "Try again",
+    "earlier": "Earlier",
+    "earlierList": "Earlier notifications",
+    "clearing": "Clearing…",
+    "clearAll": "Clear all",
+    "onSystem": "On the System page",
+    "system": "System",
+    "dismiss": "Dismiss",
+    "dismissWhat": "Dismiss: {title}",
+    "times": "{count} times"
   }
 }

@@ -15,6 +15,7 @@ import { timeAgo } from "@/lib/dates";
 import { ALERT_SEVERITY } from "@/lib/constants/statuses";
 import { BELL_COUNTS, bellLines, bellTitle } from "@/lib/inbox/bell";
 import type { InboxList } from "@/lib/inbox/list";
+import { useT } from "@/components/i18n/Messages";
 
 /** An alert as the bell receives it (app/api/alerts). */
 type BellRow = Alert & { earlier?: boolean };
@@ -47,6 +48,7 @@ function systemLine(n: number): string {
  * and one tap clears the lot.
  */
 export function NotificationPanel({ onClose, titleId }: { onClose: () => void; titleId?: string }) {
+  const t = useT();
   const { data, loading, error, refetch } = useFetch<{ alerts: BellRow[] }>("/api/alerts");
   // What needs you: the Inbox's own list, its first lines (sheets u-bell-*).
   const inbox = useFetch<{ inbox: InboxList }>("/api/v1/inbox");
@@ -91,7 +93,7 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
           type="button"
           onClick={onClose}
           className="ui-topbar-btn"
-          aria-label="Close notifications"
+          aria-label={t("bell.close")}
         >
           <X className="h-5 w-5" aria-hidden />
         </button>
@@ -106,12 +108,14 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
         }}
       >
         {/* The Inbox's first lines, then the way to the rest. */}
-        {inbox.loading && !inbox.data && <p className="ui-notification-quiet">Loading…</p>}
+        {inbox.loading && !inbox.data && (
+          <p className="ui-notification-quiet">{t("bell.loading")}</p>
+        )}
         {inbox.error && !inbox.data && (
-          <p className="ui-notification-quiet">The Inbox could not be read just now.</p>
+          <p className="ui-notification-quiet">{t("bell.inboxFailed")}</p>
         )}
         {needs && needs.lines.length > 0 && (
-          <List aria-label="Needs you">
+          <List aria-label={t("bell.needsYou")}>
             {needs.lines.map((line) => (
               <ListRow
                 key={line.id}
@@ -124,29 +128,29 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
           </List>
         )}
         {needs && needs.lines.length === 0 && (
-          <p className="ui-notification-quiet">Nothing in the Inbox needs you.</p>
+          <p className="ui-notification-quiet">{t("bell.nothing")}</p>
         )}
         <Link href="/inbox" className="ui-btn-primary ui-notification-open">
-          {needs && needs.more > 0 ? `Open Inbox · ${needs.more} more` : "Open Inbox"}
+          {t("bell.openInbox", { more: needs?.more ?? 0 })}
         </Link>
 
         {/* What happened: notices, uncounted. They were the bell's number. */}
         {data && (current.length > 0 || earlier.length > 0 || onSystem > 0) && (
-          <SectionHeading title="What happened" />
+          <SectionHeading title={t("bell.whatHappened")} />
         )}
-        {loading && !data && <p className="ui-notification-quiet">Loading…</p>}
+        {loading && !data && <p className="ui-notification-quiet">{t("bell.loading")}</p>}
 
         {error && !data && (
           <div className="ui-notification-quiet">
-            Notifications did not load.{" "}
+            {t("bell.failed")}{" "}
             <button type="button" className="ui-section-link" onClick={() => refetch()}>
-              Try again
+              {t("bell.tryAgain")}
             </button>
           </div>
         )}
 
         {current.length > 0 && (
-          <List aria-label="What happened">
+          <List aria-label={t("bell.whatHappened")}>
             {currentGroups.map((g) => (
               <AlertRow key={g.key} group={g} onDismiss={dismiss} />
             ))}
@@ -154,9 +158,9 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
         )}
 
         {earlier.length > 0 && (
-          <section aria-label="Earlier" className="ui-notification-earlier">
+          <section aria-label={t("bell.earlier")} className="ui-notification-earlier">
             <SectionHeading
-              title="Earlier"
+              title={t("bell.earlier")}
               right={
                 <button
                   type="button"
@@ -168,11 +172,11 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
                     setClearing(false);
                   }}
                 >
-                  {clearing ? "Clearing…" : "Clear all"}
+                  {clearing ? t("bell.clearing") : t("bell.clearAll")}
                 </button>
               }
             />
-            <List aria-label="Earlier notifications">
+            <List aria-label={t("bell.earlierList")}>
               {earlierGroups.map((g) => (
                 <AlertRow key={g.key} group={g} onDismiss={dismiss} quiet />
               ))}
@@ -181,8 +185,12 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
         )}
 
         {onSystem > 0 && (
-          <List aria-label="On the System page">
-            <ListRow href="/system#system-alerts" title={systemLine(onSystem)} trailing="System" />
+          <List aria-label={t("bell.onSystem")}>
+            <ListRow
+              href="/system#system-alerts"
+              title={systemLine(onSystem)}
+              trailing={t("bell.system")}
+            />
           </List>
         )}
       </div>
@@ -202,8 +210,11 @@ function AlertRow({
 }) {
   const newest = group.rows[0]!;
   const times = group.rows.length;
+  const t = useT();
   const summary =
-    times > 1 ? `${times} times · ${group.summary}`.replace(/ · $/, "") : group.summary;
+    times > 1
+      ? `${t("bell.times", { count: times })} · ${group.summary}`.replace(/ · $/, "")
+      : group.summary;
   const status =
     newest.severity === ALERT_SEVERITY.URGENT
       ? ("negative" as const)
@@ -223,8 +234,8 @@ function AlertRow({
         <button
           type="button"
           className="ui-btn-icon"
-          aria-label={`Dismiss: ${group.title}`}
-          title="Dismiss"
+          aria-label={t("bell.dismissWhat", { title: group.title })}
+          title={t("bell.dismiss")}
           onClick={() => onDismiss(group.rows.map((r) => r.id))}
         >
           <X className="h-4 w-4" aria-hidden />
