@@ -262,15 +262,30 @@ of the repository; whether that is set was not checked from here.
     the guest's environment has passed its attack tests (`R12.9/README.md`).
     The three ways within the terms stay in the product as well.
 
-11. **What the site says about the code, now that it is closed.** Two
-    pages still say the code is open, and neither is a wording question:
-    the **License** page says "Loki is released under the MIT License" and
-    links to a `LICENSE` file no visitor can open; **Download** offers
-    "Build the desktop app from source" with a `git clone` that now asks
-    for a sign-in. The repository's own `LICENSE` file is MIT too. To
-    decide: what licence the site states from now on, and whether building
-    from source is offered. This build changed neither (legal meaning is a
-    stop point of R17.1).
+11. **What the site says about the code, now that it is closed.** The site
+    still says the code is open, in six places, and none is a wording
+    question:
+    - the **landing page's first line**, above the headline: "Free while in
+      beta · Open source" (with sign-ups paused this build shows only "Open
+      source"), and the same words on the **picture shown when the site is
+      shared**;
+    - the block that ends each public page: "Open source under the MIT
+      licence";
+    - the **License** page: "Loki is released under the MIT License", with a
+      link to a `LICENSE` file no visitor can open;
+    - **`/take`**: "Start your own copy of an open-source Bitbaum project …
+      MIT, no permission needed";
+    - the **whitepaper**: "Because Loki is MIT-licensed, running it on your
+      own infrastructure is possible";
+    - **Download**: "Build the desktop app from source", with a `git clone`
+      that now asks for a sign-in.
+
+    The repository's own `LICENSE` file is MIT too. To decide: what licence
+    the site states from now on, whether `/take` and building from source
+    stay, and what the landing's first line says instead. This build changed
+    none of them (legal meaning is a stop point of R17.1); each is one line
+    to change once decided, and they are listed in
+    `R17.1/content-list.md`.
 
 ## Where I disagree, with reasons
 

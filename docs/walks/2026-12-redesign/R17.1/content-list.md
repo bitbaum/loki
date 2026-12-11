@@ -29,6 +29,21 @@ name, and where "open source" or "MIT" is said.
 | In-app labels | all of `src/` | "engine", "provider", "Your computer", "the box" | None left (the wording test holds each at zero, R3) | — |
 | Download, Changelog, Releases, Docs (other pages), Investors, legal pages, Fleet profiles, emails | — | Searched: none of the ruled-out claims | — | A read of each, as a first-time visitor |
 
+## The code is closed and the site says it is open (11 Dec)
+
+GitHub hides the organisation from anyone not signed in, and the PRD (5.12)
+says the code is to stay closed. Found by opening the pages signed out:
+
+| Where | What it says | Done |
+|---|---|---|
+| Footer, Support, Privacy, Docs quickstart, Changelog | Links to GitHub issues, pull requests and the organisation, each a 404 for a visitor | Removed or replaced with Get help and the contact address; a guard keeps it so (`no-links-to-the-hidden-org`) |
+| Landing, first line (`MARKETING_POSITIONING` in `src/config/brand.ts`) and the social picture | "Free while in beta · Open source" | **For G** (decision 11) |
+| The block that ends each public page (`FINAL_CTA.note`) | "Open source under the MIT licence" | **For G** |
+| License page | "Loki is released under the MIT License", linking a file no visitor can open | **For G** |
+| `/take` (`src/app/take/page.tsx`, `src/config/open-source-starters.ts`) | "Start your own copy of an open-source Bitbaum project … MIT, no permission needed" | **For G** |
+| Whitepaper (`content/whitepaper.md`) | "Because Loki is MIT-licensed, running it on your own infrastructure is possible" | **For G** |
+| Download, "For developers" (`DESKTOP_DOWNLOAD.developer.buildFromSource`) | A `git clone` of the repository | **For G** |
+
 ## What a read still has to check
 
 Features, names, prices, the AI tools named, Loki Cloud, the PRD feature,
