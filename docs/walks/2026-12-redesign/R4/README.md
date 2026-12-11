@@ -1,17 +1,17 @@
 # R4 — must-keep-working tests
 
-State: **partly**. Every row of PRD 5.1 has a test of its rule. Four rows do
-not yet have the test the PRD names, because that test needs the app running
-with a database, and it is written down which.
+State: **mostly**. Every row of PRD 5.1 has a test of its rule. The link
+pages now also have the test the PRD names, run against the running app on
+11 Dec (below). Two things are still owed, and it is written down which.
 
 ## Row by row
 
 | Row in 5.1 | What is tested today | Test | What the PRD's own test still needs |
 |---|---|---|---|
 | `/p/[slug]/[[...path]]` previews | The route on real requests, database and disk as a map: a stranger, a person with the code, a guessed path | `previews-route`, `previews` | nothing |
-| `/w/[token]`, `/feedback/[id]/watch-fix` | Who may watch, and that the route checks it | `watch-shared-access`, `project-watch`, `watch-pinned-run` | a fixture token against a running app (200, and the polite page when expired) |
-| `/a/[token]`, `/f/[token]`, `/claim-feedback` | The tokens: made, read, refused when wrong or old | `action-link`, `feedback-claim-token` | the three pages rendered for valid, done and expired |
-| `/share/project/[token]`, `/share/task/[token]` | What a shared view may show | `project-share-visibility` | valid and revoked against a running app |
+| `/w/[token]`, `/feedback/[id]/watch-fix` | Who may watch, and that the route checks it | `watch-shared-access`, `project-watch`, `watch-pinned-run` | **Run 11 Dec** against the running app: a wrong link lands on the front page, never an error. Still owed: a live link's walkthrough, which needs a fixture report with a live page |
+| `/a/[token]`, `/f/[token]`, `/claim-feedback` | The tokens: made, read, refused when wrong or old | `action-link`, `feedback-claim-token` | **Run 11 Dec** for wrong, expired and gone (a polite page each, never sign-in). Still owed: a valid link that decides its item, and "already decided" |
+| `/share/project/[token]`, `/share/task/[token]` | What a shared view may show | `project-share-visibility` | **Run 11 Dec**: a live link opens the project without signing in, and stops opening the moment it is revoked; a wrong link is "not found" |
 | `/invite/*`, `/verify-email/*`, `/reset-password/*`, `/waitlist/confirm`, `/waitlist/leave` | The invite rule on every path that makes an account; the waitlist's promises; who may get a reset link; an invite token does not leak | `signup-invites`, `signup-invites-db`, `waitlist`, `reset-eligibility`, `invite-token-leak` | nothing for the rules; the pages are in the address list |
 | `/projects/go/[name]`, `/studio/left`, `/studio/return`, `/studio-private` | Each hop called: it sends a person on, to the studio's address only, also when asked to go elsewhere | `must-keep-working-flows` (new) | nothing |
 | `/.well-known/oauth-protected-resource`, `/api/mcp` | The discovery document names `/api/mcp`, who issues the credential and the scopes; the server's rules | `must-keep-working-flows` (new), `mcp-server` | nothing |
@@ -26,7 +26,21 @@ with a database, and it is written down which.
 - **28 crons, not 29.** The PRD counts 29. The repository at `67eb32ef` has 28
   folders under `src/app/api/crons` with a route. Nothing was removed by this
   build; the snapshot pins the 28 that exist.
-- The four tests still owed all need the same thing: the app started against
-  a scratch database with fixture tokens. `scripts/prd-fixture-accounts.ts`
-  makes the accounts; the tokens and the run are not written yet. They belong
-  with R18's walk, which starts the app anyway.
+- **The link pages against the running app** (`must-keep-working-live`, run
+  11 Dec 2026, 06:39, against a dev server on the branch and a scratch
+  database with the fixture people; it skips in a unit run because it needs
+  a server). Ten checks, all passed:
+  - `/a/[token]` and `/f/[token]`: a wrong link and an expired one say
+    "This link is no longer valid"; a correctly signed link whose action or
+    report is gone says "That item is gone" / "That report is gone".
+  - `/claim-feedback` with a wrong link answers, without an error.
+  - `/w/[token]` with a wrong link sends the person to the front page.
+  - `/share/project/[token]`: wrong is "not found"; a live link opens the
+    project with no sign-in; revoked, the same link is "not found" at once.
+  - `/share/task/[token]`: wrong is "not found".
+  - None of them answers with an error page, and none sends a person to the
+    sign-in form: the link is the whole credential.
+- **Still owed:** a valid `/a` and `/f` link deciding its item (and "already
+  decided" on the second tap), a live `/w` walkthrough, a live shared task,
+  and the OrangeCat payment webhook's replay against a database. Each needs
+  one more fixture row; the script and the way to run the app are there.
