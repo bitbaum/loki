@@ -72,7 +72,12 @@ export async function joinWaitlist(
 export async function confirmWaitlist(token: string, now: Date = new Date()): Promise<boolean> {
   const rows = await db
     .update(waitlistEntries)
-    .set({ confirmedAt: sql`coalesce(${waitlistEntries.confirmedAt}, ${now})` })
+    // The time as text with its type: postgres-js cannot serialise a Date
+    // handed raw to a `sql` template, and this threw on every confirmation
+    // (found 11 Dec 2026; scripts/test/no-raw-date-in-sql.ts ends the class).
+    .set({
+      confirmedAt: sql`coalesce(${waitlistEntries.confirmedAt}, ${now.toISOString()}::timestamptz)`,
+    })
     .where(eq(waitlistEntries.tokenHash, hashWaitlistToken(token)))
     .returning({ id: waitlistEntries.id });
   return rows.length > 0;
