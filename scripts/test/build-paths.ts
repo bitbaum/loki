@@ -83,7 +83,11 @@ assert.match(
 // 2026-12 redesign: sign-up when sign-ups are open, the waitlist while they
 // are paused. Never sign-in: a newcomer has no account to sign in to.
 const story = readFileSync("src/lib/public-story.ts", "utf8");
-assert.match(finalCta, /finalCta\(signupsOpen\(\), FINAL_CTA\)/, "the block asks the one function");
+assert.match(
+  finalCta,
+  /const open = signupsOpen\(\);\s*const cta = finalCta\(open, FINAL_CTA\)/,
+  "the block asks the one function",
+);
 assert.match(
   story,
   /if \(signupsAreOpen\) return \{ \.\.\.whenOpen, href: ROUTES\.SIGN_UP \}/,
