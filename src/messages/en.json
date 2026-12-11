@@ -165,5 +165,15 @@
     "studioSites": "Built by bitbaum, the studio: {count, plural, one {# more site} other {# more sites}}",
     "catalogue": "Projects built with Loki: the public catalogue →",
     "runBy": "© {year} {app}, run by Cato"
+  },
+  "help": {
+    "title": "Help",
+    "subtitle": "Help and report a problem",
+    "search": "Search the docs",
+    "guides": "Guides",
+    "noneBefore": "No guide says that. All {count} are on the",
+    "documentation": "Documentation page",
+    "report": "Report a problem",
+    "reportWhat": "Say what went wrong. Loki attaches this page and the time."
   }
 }

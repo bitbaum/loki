@@ -4,8 +4,8 @@ State: **started**. What needs no translation is built: Loki answers in the
 language the person writes in; the page says its language and the way its
 text runs from one rule; other scripts have fonts to fall back to; and
 left/right layout can no longer grow. **The message catalogue exists and the
-shell's navigation reads from it** (11 Dec): 147 keys. The large part is
-still ahead: 5,200 visible strings in 548 component files are written in the
+shell's navigation reads from it** (11 Dec): 155 keys. The large part is
+still ahead: 5,189 visible strings in 547 component files are written in the
 components.
 
 ## Built
@@ -57,7 +57,7 @@ components.
     is written twice.
   - *Moved so far*: the sidebar (entries, sections, the lock), the phone's
     bottom bar, the phone's More sheet, the top bar's search, and the
-    public header's links, phone menu and footer. Seven files hold no
+    public header's links, phone menu and footer, and the Help panel. Eight files hold no
     visible text of their own, and a test keeps them so.
   - *The long-text test language* (`en-XA`): English with accents and about
     40% longer, derived from the catalogue with every placeholder and plural
@@ -85,7 +85,7 @@ components.
   in `next-intl`'s format and a caller gives a key and values either way, so
   the change is the reader and the provider, and no caller. **Provisional,
   owner to confirm**: keep the small reader, or install `next-intl`.
-- **Moving the rest**: 5,200 strings in 548 files under `src/components`
+- **Moving the rest**: 5,189 strings in 547 files under `src/components`
   and `src/app` (counted 11 Dec by `scripts/test/lib/visible-text.ts`, which
   reads the syntax tree: JSX text and `aria-label`, `title`, `placeholder`,
   `alt`, `label`). The test covers the files moved so far, not the tree: a

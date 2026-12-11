@@ -81,7 +81,8 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
       read("src/config/navigation.ts").includes("label: en.menu.help") &&
       menu.includes("setHelpOpen(true)") &&
       menu.includes("openFeedback(") &&
-      read("src/components/shell/HelpPanel.tsx").includes("Report a problem") &&
+      read("src/components/shell/HelpPanel.tsx").includes('t("help.report")') &&
+      read("src/messages/en.json").includes('"report": "Report a problem"') &&
       opener.includes(".report()"),
     "menu offers Report a problem, with or without the spiral in the top bar",
   );

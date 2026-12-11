@@ -125,6 +125,7 @@ const CATALOGUE_ONLY = [
   "src/components/public/PublicFooter.tsx",
   "src/components/public/PublicNav.tsx",
   "src/components/shell/AppTopBar.tsx",
+  "src/components/shell/HelpPanel.tsx",
   "src/components/shell/MobileNav.tsx",
   "src/components/shell/MobileNavSheet.tsx",
   "src/components/shell/sidebar/SidebarNav.tsx",

@@ -58,5 +58,10 @@ assert.match(menu, /onSelect: \(\) => setHelpOpen\(true\)/);
 assert.match(menu, /openFeedback\(\(\) => router\.push\(help\?\.href \?\? "\/support"\)\)/);
 const panel = fs.readFileSync("src/components/shell/HelpPanel.tsx", "utf8");
 assert.doesNotMatch(panel, /<textarea/, "the panel has no second place to write a report");
-assert.match(panel, /Loki attaches this page and the time\./);
+// Its words are in the message catalogue since R3.1; the panel asks for them.
+assert.match(panel, /t\("help\.reportWhat"\)/);
+assert.match(
+  fs.readFileSync("src/messages/en.json", "utf8"),
+  /"reportWhat": "Say what went wrong\. Loki attaches this page and the time\."/,
+);
 console.log("help-panel: ok");
