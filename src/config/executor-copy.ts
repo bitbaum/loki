@@ -264,9 +264,12 @@ export const EXECUTOR_COPY = {
     // nothing about the fleet's runner (lib/cloud-builder-scope).
     cloudPrivateOfflineHint:
       "This account's own cloud builder is not connected. It is separate from the cloud runner that builds Loki's own projects, so that one being up does not run work here. Work you send waits until this account's builder is back.",
-    // No cloud builder for this account at all.
+    // No Loki Cloud for this account at all (redesign PRD 6.5, sheet
+    // `k-terminal-nocloud-*`): whose it is not, and the way that works today.
+    // It said "You can't see this cloud runner: it works for its owner's
+    // account", which named the refusal and no way on.
     cloudNotYoursHint:
-      "You can't see this cloud runner: it works for its owner's account, not this one. Work you send here does not run on it.",
+      "Loki Cloud is not part of your account yet. Run this on your own computer: Loki Desktop connects it in two minutes, your AI tools sign in there with your own plans, and your files stay on it.",
     // Connected to the peek stream but no screen frames arrived → the runner is
     // wedged (e.g. its outbound fetch is failing). Honest, actionable — not a
     // black pane labelled "live".

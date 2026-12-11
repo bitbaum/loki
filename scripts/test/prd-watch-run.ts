@@ -9,6 +9,7 @@ import {
   type PrdSessionFacts,
 } from "../../src/lib/prd-build/watch-run";
 import { WATCHDOG_BACKOFF_MS, WATCHDOG_IDLE_MS } from "../../src/lib/prd-build/watchdog";
+import { choicesFromStatus } from "../../src/lib/prd-build/choices";
 
 const T0 = Date.parse("2026-12-10T16:00:00Z");
 const MIN = 60_000;
@@ -125,4 +126,116 @@ if (paused.kind === "pause") {
 const crashed = planPrdWatch({ run: run(), session: null, machineOn: false, now: gone });
 assert.equal(crashed.kind, "pause");
 
+// What it may continue on (lib/prd-build/choices, R12.3): read from the
+// status model. A tool reported out is not resumed on; another signed-in
+// tool is named, and nothing is moved by itself.
+{
+  const tool = (id: string, name: string, over: Record<string, unknown> = {}) => ({
+    id,
+    name,
+    state: "ready" as const,
+    usage: { state: "unknown" as const },
+    ...over,
+  });
+  const machine = (channel: string, name: string, tools: unknown[], takesWork = true) =>
+    ({ channel, name, on: true, takesWork, aiTools: tools }) as never;
+  const current = { aiTool: "claude", channel: "cloud" };
+
+  // Nothing reported: nothing refused, nothing offered.
+  assert.deepEqual(choicesFromStatus(null, current), {
+    currentUsable: true,
+    currentWhy: null,
+    alternatives: [],
+  });
+  // Healthy: the tool it ran on is usable; the other signed-in tool is listed.
+  const healthy = choicesFromStatus(
+    {
+      machines: [
+        machine("cloud", "bitbaum", [
+          tool("claude", "Claude Code"),
+          tool("codex", "Codex", { state: "signed-out" }),
+        ]),
+        machine("local", "g-latitudee7470", [tool("codex", "Codex")]),
+      ],
+    },
+    current,
+  );
+  assert.equal(healthy.currentUsable, true);
+  assert.deepEqual(
+    healthy.alternatives.map((a) => [a.aiTool, a.machine, a.usable]),
+    [["Codex", "g-latitudee7470", true]], // a signed-out tool is not somewhere work could go
+  );
+  // The tool it ran on is out: said, with why.
+  const out = choicesFromStatus(
+    {
+      machines: [
+        machine("cloud", "bitbaum", [
+          tool("claude", "Claude Code", { usage: { state: "out", note: "hit a limit" } }),
+        ]),
+        machine("local", "g-latitudee7470", [tool("codex", "Codex")], false),
+      ],
+    },
+    current,
+  );
+  assert.equal(out.currentUsable, false);
+  assert.equal(out.currentWhy, "Claude Code is out for now");
+  // A tool on a machine that is not taking work is listed, and not usable.
+  assert.deepEqual(
+    out.alternatives.map((a) => [a.aiTool, a.usable]),
+    [["Codex", false]],
+  );
+
+  // In the plan: out with nothing else usable is a pause, not another try on the same tool.
+  const stalled = planPrdWatch({
+    run: run(),
+    session: null,
+    machineOn: true,
+    choices: out,
+    now: T0 + 60 * MIN,
+  });
+  assert.equal(stalled.kind, "pause", "it does not resume on a tool that is out");
+
+  // Out, and another tool could: the pause names both, and nothing is moved.
+  const couldMove = planPrdWatch({
+    run: run(),
+    session: null,
+    machineOn: true,
+    choices: {
+      currentUsable: false,
+      currentWhy: "Claude Code is out for now",
+      alternatives: [
+        {
+          aiTool: "Codex",
+          model: null,
+          effort: null,
+          machine: "g-latitudee7470",
+          usable: true,
+          usableAt: null,
+        },
+      ],
+    },
+    now: T0 + 60 * MIN,
+  });
+  assert.equal(couldMove.kind, "pause");
+  if (couldMove.kind === "pause") {
+    assert.match(
+      couldMove.message,
+      /^R12 is paused: Claude Code on Loki Cloud cannot continue it \(Claude Code is out for now\)\. Codex on g-latitudee7470 is signed in and could\./,
+    );
+    assert.match(couldMove.message, /does not move a PRD's work to another AI tool by itself yet/);
+    assert.equal(couldMove.tellOwner, true);
+    assert.equal(couldMove.nextAt, T0 + 90 * MIN);
+  }
+  // With the choices saying it is usable, the plan is the same as before them.
+  assert.deepEqual(
+    planPrdWatch({
+      run: run(),
+      session: null,
+      machineOn: true,
+      choices: healthy,
+      now: T0 + 60 * MIN,
+    }),
+    planPrdWatch({ run: run(), session: null, machineOn: true, now: T0 + 60 * MIN }),
+  );
+}
 console.log("prd-watch-run: ok");

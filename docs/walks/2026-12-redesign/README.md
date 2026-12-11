@@ -12,7 +12,12 @@ done, this build compares the PRD's version line with the last row above and
 reads `PRD-CHANGES.md` when it is newer.
 
 The one list. Updated at the end of every phase of work; last updated
-**10 Dec 2026, late evening, by the session on g-latitudee7470**.
+**11 Dec 2026, about 02:00, by the session on g-latitudee7470**.
+
+**Read first:** three things are wrong in production today, found while
+building and fixed on this branch (the section "Found on `main`" below). The
+first, that nobody can confirm a waitlist entry, is one small commit that can
+be released by itself.
 
 **One thing is released: the PRD page** (pull request #1801, on `main` as
 `5c739d7b`). Everything else is on the branch
@@ -36,6 +41,7 @@ Each item's folder holds its evidence and says what is missing.
 |---|---|---|
 | The build session, 10 Dec until 17:56 Zurich | Loki Cloud | Phase 0 notes, the PRD page and its signed-in walk, navigation, flags, the wording pass, the status model, the rules-only items. **Its box froze at 17:56** (R0.5 says why). Nothing was lost |
 | The session after it, 10 Dec evening | g-latitudee7470 | The frozen-box watchdog, wired in; this list; the PRD-page-only release, prepared |
+| The same session, 10 Dec 22:20 to 11 Dec night | g-latitudee7470 | Through the PRD in order, a first working slice of most items of phases 1 to 3 (the tables below), each with its tests and, where a screen could be staged, its pictures. Every unit test is run before each push since 11 Dec |
 
 ## Found on `main` while building: three things that are wrong in production
 
@@ -48,7 +54,6 @@ first two are fixed on this branch in one small commit of their own
    the only door.
 2. **The owner's Revenue card on `/system` never shows.** Its query fails
    every time and the card hides itself on a failure.
-
 3. **A public profile (`/u/<handle>`) named the person's private projects.**
    Its "Fleet activity" list showed the name of every project a run had
    finished on, public or not, including client work the client had not
@@ -66,7 +71,8 @@ database driver cannot write. A test now runs both queries
 The laptop was too loaded for the push check to run, so pushes went out with
 the audited override after a typecheck, a lint and the tests of the changed
 files. A run of every unit test on 11 Dec (742 files) found seven that these
-commits had broken. All are repaired; none had reached `main`.
+commits had broken, and a later check found an eighth. All are repaired; none
+had reached `main`.
 
 | What | Since | Repair |
 |---|---|---|
@@ -74,6 +80,7 @@ commits had broken. All are repaired; none had reached `main`.
 | The Inbox list said "N things need you" with a count of its own, beside the old front door's | the Inbox list (R8) | The Inbox says "N decisions wait for you"; its list, its badge and the brief share that one number |
 | A guard that the story leads the project page | the Sessions tab (R9) | The guard now pins the seven tabs in the PRD's order and the story on the Overview |
 | Four guards that read the code by its text (the route list, the health route's build marker, the session-ended order, an unused function) | R5.6, R0.5 part 2 | Brought in line with the code; the unused function is deleted |
+| Each visitor report and suggested fix in the Inbox's list linked to an address no page answers (`/feedback/<id>`) | the Inbox list (R8) | A report now opens on the Feedback page with its sheet open (`?focus=`, which the page now reads). A test checks every in-app link these rules build against the list of real pages (`links-are-real-pages`, 120 links) |
 
 From here on every unit test is run before a push, not only the changed ones.
 
@@ -109,7 +116,9 @@ From here on every unit test is run before a push, not only the changed ones.
 | R5.8 PRD versions while a build runs (added in 5.9) | **Mostly** | This build records the version it read and checks it before each item and commit (the table above). The PRD page lists the versions from the change list beside the PRD and says whether the build has caught up ("The PRD changed after the build last read it: … not yet read: 5.6, 5.9"). A session started from the page is told to check the version. A message into a session that is already running is not built |
 | R21.1 Dated context (added in 5.6, 5.8) | **Mostly** | Every profile line an AI tool receives shows when it was changed and reviewed; a field untouched for 30 days is marked "may be stale"; the profile shows the count and fixes each in one click (Still true, Update, Remove, Review all). The brief, resources and OrangeCat text are not dated yet (`R21.1/README.md`) |
 | R5.2 Hand over a PRD | Started | "Start a session for this item" on an item's sheet: one session, told to build that item only, marked as a PRD build so the watchdog resumes it, shown on its item (`R5.2/README.md`). The whole PRD, the one yes and the release by itself are not built |
-| R5.1, R5.3, R5.4, R5.5 | Not done | Suggestions this build would have filed are in `R5.5/` |
+| R5.5 PRD suggestions from the build | Started | A build writes its suggestions in `PRD-SUGGESTIONS.md` beside this list and the PRD page shows them under "Suggestions from the build", with the rule that none changes the PRD (`R5.5/README.md`; this build has 14). The review session, the Inbox group and accepting one from the page are not built |
+| R5.1 The interactive PRD page | Partly | On the page today: the rotorelief with one arc per item, a tap on an arc or a row opening the item with its evidence, the filters by status and by phase, "Next" (the next item nothing links to), and starting a session for an item. Not built: the filter by AI tool, "Ask the PRD", the machine map, the build timeline, the dependency view, and each visual opening full screen |
+| R5.3 Controls and notifications at the PRD level, R5.4 Create a PRD in Loki | Not done | |
 | R6 Home-screen web app | Mostly | Opens on Loki, says so when offline, install help for the device in hand, push subscriptions carry a platform (additive migration 0148). No install walk on a real phone |
 | R21 Context packet | Rules only | Dispatch does not use it yet |
 
@@ -118,13 +127,13 @@ From here on every unit test is run before a push, not only the changed ones.
 | Item | State | In plain words |
 |---|---|---|
 | R12.1 Machine telemetry and care | Partly | Disk and swap are in the heartbeat of every machine; the machine card shows them, what needs care with its read time, and each session with its AI tool and state. Platform's checks and failed jobs are not fed in yet; no cleanup |
-| R12.3 Auto mode | Rules only | The choice is tested. Nothing calls it |
-| R7 Shell | Partly | Sidebar foot with one line per machine; the phone's More sheet and the avatar menu in the decided order; the Inbox's count beside Inbox in the sidebar and on the phone bar; search finds sessions, machines and Inbox lines too (`R7/README.md`). The top bar's search field and "N need you" pill, the bell panel and the help panel are not built |
+| R12.3 Auto mode | Started | The choice (candidates, hard filters, scoring, the reason) is tested. Its first use: the watchdog of a handed-over PRD reads which AI tools are signed in and whether the one a build ran on is reported out; it no longer resumes on a tool that is out, and when another could continue it pauses and names it. Nothing moves a build to another AI tool by itself yet, and the scoring is not what picks |
+| R7 Shell | Mostly | Sidebar foot with one line per machine; the phone's More sheet and the avatar menu in the decided order; the Inbox's count beside Inbox in the sidebar, on the phone bar and in the top bar ("12 need you"), one number read once; search finds sessions, machines and Inbox lines too (`R7/README.md`). The bell panel and the help panel to their sheets are not built |
 | R8 Inbox with the morning brief | Partly | The morning brief and the list of decisions are built (`R8/README.md`). The Inbox has one count: its list, its badge in the navigation and the brief say the same number. The old Today page still counts flagged projects and alerts too, so it can say another number until it is folded in. The decision panel and the redirects of the pages the Inbox absorbs are not built |
-| R12 Machines | Partly | The list is built to its sheet; an opened machine shows each AI tool with what pays for it and when it last really answered, and "Check AI tools now" (`R12/README.md`). Health history, scheduled jobs, cleanup, moving work and More power are not built |
+| R12 Machines | Partly | The list is built to its sheet; an opened machine shows each AI tool with what pays for it and when it last really answered, and "Check AI tools now"; the cleanup's safety rules are written and tested first, and nothing removes anything yet (`R12/README.md`). Health history, scheduled jobs, the cleanup's runner part and screen, moving work and More power are not built |
 | R12.5, R12.6 Shared compute (added in PRD 5.2 to 5.4) | Not done | |
 | R9 Projects | Mostly | The project page has the seven tabs in the PRD's order: Overview · PRD · Sessions · Site · Feedback · Share · Settings. Story and Goals are on the Overview, what happened is under Sessions, People became Share; old links still open the right place. The Sessions tab shows every session with its true state, AI tool and machine; the Site tab shows the live address, the pages of the last walk and its findings; "New project" offers the three doors (from GitHub, a folder on a computer, from scratch), each saying what it needs (`R9/README.md`). Missions folded in, a session's name from its task and the list's phone card are not built |
-| R10 Terminal | Started | The three false statuses the PRD names are fixed, each with a test: a computer that still reports is never called offline (and is named by its hostname); the header names an AI tool only when the runner reports it running there, never a default; "asking for permission" needs a real question on screen (the 9 Dec Grok case, reported 144 times, no longer triggers it). The rest of the Terminal item is not done. Reported and not reproduced here, because it needs a live session: the terminal's size and a garbled display, and the left arrow key |
+| R10 Terminal | Started | The three false statuses the PRD names are fixed, each with a test: a computer that still reports is never called offline (and is named by its hostname); the header names an AI tool only when the runner reports it running there, never a default; "asking for permission" needs a real question on screen (the 9 Dec Grok case, reported 144 times, no longer triggers it). The rest of the Terminal item is not done. Reported and not reproduced here, because it needs a live session: the terminal's size and a garbled display, and the left arrow key An account with no Loki Cloud is told so in the PRD's words, with the way that works today (Loki Desktop on its own computer), not that a runner is "offline" |
 | R13 Activity | Mostly | Every line names the AI tool and the machine (recorded on each run from now on; older runs say "machine not recorded"); repeated failures collapse into one line with a count; what Loki did by itself (watchdog actions, a machine stopping a session) is listed. Filters by AI tool and machine and the side panel are not built; no pictures yet (`R13/README.md`) |
 | R12.2 AI tool and model usage | Started | The one reading and its sentence are built with the rule "missing, stale or unparseable is unknown, never full"; the brief says when an AI tool is out. A subscription's remaining share is read by nothing yet: the PRD's sources are still to verify, and the table is a migration (`R12.2/README.md`) |
 | R9.1 Mission, vision and changelog on the Overview | Mostly | The story (mission, vision and the other fields that brief an AI tool), the goals and a changelog are on the project Overview. The changelog is put together from commits, successful runs and reports, with the AI tool where it is recorded; nobody types it (`R9.1/README.md`). The "proposed" mark for a project from OrangeCat, the changelog on the share page and the links from PRD items are not built |
@@ -141,7 +150,8 @@ From here on every unit test is run before a push, not only the changed ones.
 | R17.2 The journey before and around sign-in | Partly | After signing in a person never lands on an auth page; the old addresses (`/chat`, `/login`, `/signin`, `/signup`, `/register`, `/welcome`) go to today's route in one hop; a sign-in that found no account is told so on the waitlist page; while sign-ups are paused the sign-in card offers the waitlist; onboarding opens with a welcome; signing out ends on a "See you soon" page; one prompt says "You were signed out" when the session ended, keeps what was typed and closes when signed in again (`R17.2/README.md`). The Caddy rule for invitations needs G's yes; Google through the shared sign-in, the pinned account package and the walks are not done |
 | R17 Public and account pages | Started | One story while sign-ups are paused: the public header, the phone menu, the landing and the block that ends each page offer "Join the waitlist" instead of "Start a project", from one function; the landing no longer says "Free" while nothing can be started (`R17/README.md`). Pricing's words while closed, the redraw to the sheets and the content pass are not done |
 | R24 Builder profile | Started | The profile counts the work: public projects, changes shipped in 30 days and twelve weeks of shipping, from finished work on public projects only; the activity list no longer names projects that are not public (`R24/README.md`). Reading name, photo, bio, follow and message from OrangeCat, the work updates and the owner's switches are not built |
-| R17.1, R23, R18, R18.5, R19, R19.5, R20 | Not done | No release was attempted |
+| R17.1 Content pass | Started | The content list is begun (`R17.1/content-list.md`): every public page searched for the claims the PRD rules out, with what was found, what changed and what is left. It is not yet a page-by-page read, and pricing's words wait for G |
+| R23, R18, R18.5, R19, R19.5, R20 | Not done | No release was attempted |
 
 ## The PRD-page-only release (done)
 

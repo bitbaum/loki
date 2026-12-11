@@ -21,6 +21,15 @@ the same count on the old Today page and the bell are not.
 - States: loading; nothing needs you; could not be read (it never says
   "empty" for a group it could not read).
 
+## Where a line opens
+
+A visitor report or a suggested fix opens on the Feedback page, on its
+project, with that report's sheet open (`/feedback?project=…&focus=<id>`; the
+page now reads `focus`). An earlier commit of this build linked them to
+`/feedback/<id>`, which no page answers; `links-are-real-pages` now checks
+every link the list, the brief, search and Activity build against the list of
+real pages.
+
 ## One count
 
 The Inbox has one number: the lines in its list, each one decision. The

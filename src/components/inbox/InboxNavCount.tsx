@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useInboxCount } from "@/hooks/use-inbox-count";
 import { decisionsWait } from "@/lib/inbox/list";
 
@@ -35,5 +36,20 @@ export function InboxTabCount() {
     <span className="ui-tab-count" aria-label={decisionsWait(count)}>
       {count > 99 ? "99+" : count}
     </span>
+  );
+}
+
+/**
+ * The same count in the top bar from a tablet's width up, as the sheets draw
+ * it ("12 need you"): a link to the Inbox. Said in full for a screen reader.
+ */
+export function InboxTopCount() {
+  const count = useInboxCount();
+  if (!count) return null;
+  return (
+    <Link href="/inbox" className="ui-topbar-need" aria-label={decisionsWait(count)}>
+      <span className="ui-topbar-need-n">{count > 99 ? "99+" : count}</span>
+      {count === 1 ? "needs you" : "need you"}
+    </Link>
   );
 }

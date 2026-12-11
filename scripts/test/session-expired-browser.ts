@@ -46,7 +46,7 @@ async function main() {
     routes: {
       "/api/v1/inbox": { status: 401, body: { error: "Unauthorized" } },
       "/api/v1/brief": { status: 401, body: { error: "Unauthorized" } },
-      "/api/private/notes": { status: 401, body: { error: "locked" } },
+      "/api/people": { status: 401, body: { error: "locked" } },
       "/api/v1/status": { status: { machines: [] } },
     },
     modules: {
@@ -77,7 +77,7 @@ async function main() {
       // A 401 while the person IS signed in (an endpoint behind a PIN): nothing.
       await page.evaluate(() => {
         (window as unknown as { signedIn: boolean }).signedIn = true;
-        return fetch("/api/private/notes");
+        return fetch("/api/people");
       });
       await page.waitForTimeout(300);
       assert.equal(

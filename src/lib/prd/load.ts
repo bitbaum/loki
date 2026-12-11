@@ -11,6 +11,7 @@
  * The evidence always comes from the repository. What could not be read is
  * listed on the page; it is never taken as "nothing there".
  */
+import { parsePrdSuggestions } from "./suggestions";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { githubRepoPath } from "@/lib/register/repo-records";
@@ -309,6 +310,7 @@ async function readMirrored(
             branch: o.branch,
             set: list.set,
             text: list.text,
+            suggestions: parsePrdSuggestions(list.suggestions ?? ""),
             url: `${SOURCE_MIRROR}/${repoPath}/src/branch/${o.branch
               .split("/")
               .map(encodeURIComponent)

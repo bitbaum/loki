@@ -664,6 +664,13 @@
   .ui-mobile-nav-item {
     @apply relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-micro font-medium transition-colors min-h-11;
   }
+  /* "12 need you" in the top bar, from a tablet's width up. */
+  .ui-topbar-need {
+    @apply hidden min-h-9 items-center gap-1.5 rounded-full border border-border-subtle px-3 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary md:inline-flex;
+  }
+  .ui-topbar-need-n {
+    @apply font-semibold tabular-nums text-status-warning;
+  }
   /* The Inbox's count at the corner of its tab. */
   .ui-tab-count {
     @apply absolute right-1/4 top-1 min-w-4 rounded-full bg-accent-primary px-1 text-center text-micro font-semibold leading-4 text-surface-page;
@@ -3827,6 +3834,17 @@
   }
   .ui-ptab-heading {
     @apply mb-4 text-lg font-semibold text-text-primary;
+  }
+  /* The PRD list's phase filter: a plain select, a finger's size. */
+  .ui-prd-phase-pick {
+    @apply min-h-11 max-w-full rounded-full border border-border-subtle bg-surface-base px-3 text-xs font-medium text-text-secondary;
+  }
+  /* The build's suggestions for the PRD: a numbered list, each opening to its reason. */
+  .ui-prd-suggestions {
+    @apply flex list-decimal flex-col gap-1 pl-5 text-sm text-text-primary;
+  }
+  .ui-prd-suggestions summary {
+    @apply min-h-11 cursor-pointer py-2.5;
   }
   /* A builder's public profile: two counted figures and twelve weeks of shipping. */
   .ui-profile-figures {

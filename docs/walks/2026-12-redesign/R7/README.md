@@ -14,6 +14,10 @@ State: **partly**.
   the phone bar's Inbox tab, one number read once for both (`useInboxCount`).
   Nothing is shown at zero or when the count could not be read (picture
   `bar-inbox-count-390-dark.png`).
+- **The top bar** (from a tablet's width up): the search field says what it
+  finds ("Search projects, sessions, machines"), and the Inbox's count is
+  there as the sheets draw it ("12 need you"), a link to the Inbox, read
+  from the same one number (picture `top-count-1280-dark.png`).
 - **Search finds sessions, machines and Inbox lines** besides projects and
   pages (`palette-entries`; test `palette-entries`). A session row says its
   state, its AI tool when the session reported one, and its machine by name;
@@ -33,7 +37,9 @@ State: **partly**.
 
 ## Not built
 
-- The top bar's search field and the "N need you" pill in the top bar.
-- The bell panel and the help panel to their sheets.
+- The bell panel and the help panel to their sheets. The bell still counts
+  notifications; the count of decisions is the pill beside it.
+- The live-state pills that are still in the top bar (the runner's and
+  "working now"): the PRD's bar holds search, the count and the avatar only.
 - No picture of the search with the new rows: the stage has not drawn the
   palette yet.

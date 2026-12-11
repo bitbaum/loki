@@ -106,7 +106,10 @@ export function FeedbackInbox() {
   const isTaken = (f: { id: string; dispatchedRunId?: string | null }, rec: Recommendation) =>
     taken.has(decisionKey(f, rec));
   /** The report opened in the sheet, and whether "Do all" is being confirmed. */
-  const [openId, setOpenId] = useState<string | null>(null);
+  // `?focus=<id>` opens that report's sheet: the Inbox's list and the waiting
+  // reports link to one report this way. The parameter was written by those
+  // links and read by nothing, so they opened the list and not the report.
+  const [openId, setOpenId] = useState<string | null>(() => searchParams.get("focus"));
   const [confirmAll, setConfirmAll] = useState(false);
   // Every project named the way a person names it, never its folder key:
   // the route's projectTitle, keyed by the name the filter uses.

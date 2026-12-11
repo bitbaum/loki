@@ -8,6 +8,7 @@
  */
 import assert from "node:assert/strict";
 import { isScratchDatabase } from "../../src/lib/prd-build/scratch";
+import { isRealPage } from "./lib/real-route";
 
 const target = process.env.TEST_DATABASE_URL;
 if (!target || !isScratchDatabase(target)) {
@@ -99,7 +100,13 @@ async function main() {
     inbox.older.map((r) => r.text),
     ["An old note about the footer."],
   );
-  assert.match(inbox.recent[0]!.rows[0]!.href, /^\/feedback\/[0-9a-f-]{36}$/);
+  // A report opens on the Feedback page, on its project, with its sheet
+  // open. (There is no page per report: the address this asserted before,
+  // /feedback/<id>, led nowhere.) And every link of the list is a real page.
+  assert.match(inbox.recent[0]!.rows[0]!.href, /^\/feedback\?project=[^&]+&focus=[0-9a-f-]{36}$/);
+  for (const row of [...inbox.recent.flatMap((g) => g.rows), ...inbox.older]) {
+    assert.ok(isRealPage(row.href), `${row.href} is a page that exists`);
+  }
 
   // Nobody else's: the first-time person, on nothing, has an empty Inbox.
   const stranger = await loadInbox(world.accounts["first-time"], now);

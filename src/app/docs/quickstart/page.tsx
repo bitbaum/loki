@@ -1,3 +1,5 @@
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { startAction } from "@/lib/public-story";
 import Link from "next/link";
 import { Laptop, Smartphone } from "lucide-react";
 import { PublicSurface } from "@/components/public/PublicSurface";
@@ -26,6 +28,8 @@ const STEPS = [
 ] as const;
 
 export default function QuickstartPage() {
+  const paused = !signupsOpen();
+  const start = startAction(!paused);
   const anywhere = STEPS.filter((s) => !s.desktop);
   const needsComputer = STEPS.filter((s) => s.desktop);
   const first = needsComputer[0]?.n;
@@ -78,6 +82,17 @@ export default function QuickstartPage() {
 
         <section id="sign-in" className="mb-10 space-y-4 sm:mb-12">
           <h2 className="ui-public-prose-h2">1. Create your account</h2>
+          {/* One story (lib/public-story): with sign-ups paused this step
+              cannot be done yet, and the page says so before describing it. */}
+          {paused && (
+            <p role="note">
+              Sign-up is paused for now.{" "}
+              <Link href={start.href} className="ui-public-link">
+                {start.label}
+              </Link>{" "}
+              and we&apos;ll invite you when it reopens. This step is what you do then.
+            </p>
+          )}
           <p>
             Go to{" "}
             <Link href="/sign-up" className="ui-public-link">

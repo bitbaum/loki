@@ -13,8 +13,13 @@
  * subscription's own status output. No reader here sends a prompt.
  */
 
-/** What pays; the same four values as a run's `paid_by`. */
-export type UsageKind = "subscription" | "own_key" | "loki_credit" | "free_pool";
+import { AUTO_MODE, readQuota, type PaidBy } from "@/lib/auto-mode/router";
+
+/**
+ * What pays: the same four values as a run's `paid_by`, defined once with
+ * the auto-mode router (lib/auto-mode/router), which chooses by them.
+ */
+export type UsageKind = PaidBy;
 
 export type UsageReading = {
   /** "claude", "groq": the AI tool or vendor. */
@@ -40,8 +45,12 @@ export type UsageReading = {
   readAt: string;
 };
 
-/** Older than this, a reading is not shown as the present (proposal; the owner sets it). */
-export const USAGE_STALE_MS = 6 * 3_600_000;
+/**
+ * Older than this, a reading is not shown as the present. One number, the
+ * router's: what auto mode treats as unknown and what a person is shown as
+ * unknown cannot differ.
+ */
+export const USAGE_STALE_MS = AUTO_MODE.staleReadingMs;
 /** A warning goes to the bell at these shares used (proposals). */
 export const USAGE_WARN_AT = 0.8;
 
@@ -63,19 +72,39 @@ export function usageState(reading: UsageReading | null, now: number): UsageStat
   const readAt = Date.parse(reading.readAt);
   if (!Number.isFinite(readAt)) return { state: "unknown", why: "not understood" };
   // A window that has started again since the reading: what was left then
-  // says nothing about now. And a reading too old to stand for the present.
+  // says nothing about now, whatever it said.
   const reset = reading.resetsAt ? Date.parse(reading.resetsAt) : NaN;
   if (Number.isFinite(reset) && reset <= now) return { state: "unknown", why: "stale" };
-  if (now - readAt > USAGE_STALE_MS) return { state: "unknown", why: "stale" };
-  const share = shareOf(reading);
-  // An amount with no limit is known only when it is nothing: 0 left is out.
-  if (share === null) {
-    return finite(reading.left) && reading.left <= 0
-      ? { state: "known", leftShare: 0, out: true }
-      : { state: "unknown", why: "not understood" };
-  }
-  if (share < 0 || share > 1) return { state: "unknown", why: "not understood" };
-  return { state: "known", leftShare: share, out: share <= 0 };
+
+  // The share, when the reading gives one that can be understood. An amount
+  // with no limit is known only when it is nothing: 0 left is out.
+  const raw = shareOf(reading);
+  const share =
+    raw !== null && raw >= 0 && raw <= 1
+      ? raw
+      : raw === null && finite(reading.left) && reading.left <= 0
+        ? 0
+        : null;
+  // Out, known or unknown is decided in one place: the router's own rule
+  // (lib/auto-mode/router readQuota), so this sentence and auto mode's choice
+  // rest on the same reading of the same facts.
+  const judged = readQuota(
+    {
+      remaining: share,
+      resetsAt: Number.isFinite(reset) ? reset : null,
+      out: share !== null && share <= 0,
+      source: reading.source,
+      readAt,
+    },
+    now,
+  );
+  if (judged.state === "out") return { state: "known", leftShare: 0, out: true };
+  if (judged.state === "known" && judged.remaining !== null)
+    return { state: "known", leftShare: judged.remaining, out: false };
+  return {
+    state: "unknown",
+    why: now - readAt > USAGE_STALE_MS ? "stale" : "not understood",
+  };
 }
 
 const KIND_WORDS: Record<UsageKind, (toolName: string) => string> = {

@@ -27,6 +27,7 @@ import {
   type Stall,
   type WatchdogChoice,
 } from "./watchdog";
+import { choicesFromStatus, type WatchdogChoices } from "./choices";
 
 export type PrdRunFacts = {
   runId: string;
@@ -64,6 +65,12 @@ export function planPrdWatch(input: {
   session: PrdSessionFacts | null;
   /** The machine that holds the session reported recently. */
   machineOn: boolean;
+  /**
+   * What it may continue on, from the status model (lib/prd-build/choices).
+   * Absent: nothing is known, so the session's own AI tool counts as usable
+   * and no other is offered.
+   */
+  choices?: WatchdogChoices;
   now: number;
 }): PrdWatchPlan {
   const { run, session, now } = input;
@@ -100,11 +107,14 @@ export function planPrdWatch(input: {
     stall,
     current,
     resumes: mark.resumes ?? [],
-    // Auto mode's ranked alternatives are not connected yet (R12.3): the
-    // watchdog resumes where the session was, and when its tries are used
-    // it pauses and says so. It never invents a choice.
-    alternatives: [],
-    currentUsable: true,
+    // The other AI tools that are signed in on machines that take work,
+    // usable ones first (lib/prd-build/choices, from the status model). Auto
+    // mode's scoring of them is not connected yet (R12.3), and nothing here
+    // moves a build to another AI tool by itself: a "switch" decision below
+    // becomes a pause that names the tool that could continue.
+    alternatives: input.choices?.alternatives ?? [],
+    // A tool reported out is not resumed on: it would only fail again.
+    currentUsable: input.choices?.currentUsable ?? true,
     now,
   });
 
@@ -132,14 +142,16 @@ export function planPrdWatch(input: {
       text: action.activity,
     };
   }
-  // A switch needs alternatives; none are passed, so the decision never
-  // returns one. Kept as a pause so a future caller cannot fall through.
+  // Another AI tool could continue. Moving a PRD's work to it is the owner's
+  // step for now: the pause says which tool cannot, why, and which could.
+  const why = input.choices?.currentWhy ?? "it used its tries";
+  const could = `${action.to.aiTool} on ${action.to.machine}`;
   return {
     kind: "pause",
     nextAt: now + 30 * 60_000,
-    tellOwner: !mark.toldOwnerAt,
-    message: `${mark.item} is paused: a switch was decided and nothing here can carry it out yet.`,
-    text: `${mark.item}: paused.`,
+    tellOwner: !mark.toldOwnerAt || now >= (mark.nextAt ?? 0),
+    message: `${mark.item} is paused: ${run.aiTool} on ${run.machine} cannot continue it (${why}). ${could} is signed in and could. Loki does not move a PRD's work to another AI tool by itself yet: start it there from the PRD page, or it continues by itself when ${run.aiTool} can again. Loki looks again in 30 minutes.`,
+    text: `${mark.item}: paused (${why}); ${could} could continue it.`,
   };
 }
 
@@ -219,6 +231,10 @@ export async function runPrdWatchdog(now: number = Date.now()): Promise<PrdWatch
             : null,
           // A status that could not be read is not a machine that is off.
           machineOn: machine ? machine.on : status === null,
+          choices: choicesFromStatus(status, {
+            aiTool: session?.provider ?? row.adapter ?? "claude",
+            channel,
+          }),
           now,
         });
 

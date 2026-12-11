@@ -114,6 +114,14 @@ export const PRD_COPY = {
     from: (branch: string) => `From the branch ${branch}`,
     open: "Read the list",
   },
+  /** The list's phase filter (9A.1). */
+  phasePick: { label: "Phase", all: "All phases" },
+  /** What the build suggests the PRD should say (9A.3, R5.5). */
+  suggestions: {
+    title: (n: number) => `Suggestions from the build · ${n}`,
+    rule: "None of these changes the PRD. To accept one, change the PRD in a new version. One that is not answered changes nothing and holds nothing up.",
+    from: (branch: string) => `Written by the build on ${branch}`,
+  },
   /** The PRD's versions and whether the build has caught up (R5.8). */
   versions: {
     title: "Versions",

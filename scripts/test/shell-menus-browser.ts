@@ -190,6 +190,41 @@ async function main() {
       await bar.close();
     }
   }
+  // The top bar, from a tablet's width up: the same count as a link to the
+  // Inbox, as the sheets draw it ("12 need you"). Not on a phone, where the
+  // bottom bar's Inbox tab carries it.
+  const top = await openStage({
+    label: "shell-top-count",
+    entry: `import{InboxTopCount}from'./src/components/inbox/InboxNavCount';
+            window.stage={top:()=><header className="ui-app-topbar"><div className="ui-app-topbar-right"><InboxTopCount/></div></header>};`,
+    routes: { "/api/v1/inbox?count=1": { total: 12, unread: 3 } },
+  });
+  if (!top) return;
+  try {
+    const wide = await top.page({ width: 1280, height: 800, theme: "dark" });
+    await top.mount(wide, "top");
+    const link = wide.getByRole("link", { name: "12 decisions wait for you" });
+    await link.waitFor();
+    assert.equal((await link.innerText()).replace(/\s+/g, " "), "12 need you");
+    assert.equal(await link.getAttribute("href"), "/inbox");
+    if (WALK_DIR)
+      await wide.screenshot({
+        path: path.join(WALK_DIR, "top-count-1280-dark.png"),
+        clip: { x: 0, y: 0, width: 1280, height: 80 },
+      });
+    const phone = await top.page({ width: 390, height: 844, theme: "dark" });
+    await top.mount(phone, "top");
+    await phone.waitForTimeout(400);
+    assert.equal(
+      await phone
+        .locator(".ui-topbar-need")
+        .isVisible()
+        .catch(() => false),
+      false,
+    );
+  } finally {
+    await top.close();
+  }
   console.log("shell-menus-browser: ok");
 }
 

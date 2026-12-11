@@ -2,6 +2,7 @@
  * The PRD page's data: a parsed PRD with each item's status from evidence,
  * grouped by phase (redesign PRD 9A). Pure; `load.ts` gathers the inputs.
  */
+import type { PrdSuggestion } from "./suggestions";
 import { buildVersionLine, type PrdChange } from "./changes";
 import { versionWhen } from "./parse";
 import type { ParsedPrd, PrdItem } from "./parse";
@@ -73,6 +74,8 @@ export type PrdStatusList = {
   /** Its text, as written. */
   text: string;
   url: string | null;
+  /** What the build suggests the PRD should say (9A.3); empty when nothing. */
+  suggestions?: PrdSuggestion[];
 };
 
 export function phaseLabel(key: string, title: string | undefined): string {

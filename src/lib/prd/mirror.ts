@@ -11,6 +11,7 @@
  *
  * Every function takes the fetcher, so tests run without a network.
  */
+import { PRD_SUGGESTIONS_FILE } from "./suggestions";
 import { SOURCE_MIRROR } from "@/lib/register/repo-records";
 import {
   bracketIds,
@@ -296,19 +297,25 @@ export async function readStatusLists(
   repoPath: string,
   ref: string,
   fetcher: Fetcher = fetch,
-): Promise<Array<{ set: string; text: string }>> {
+): Promise<Array<{ set: string; text: string; suggestions: string | null }>> {
   const sets = await getJson<ContentEntry[]>(
     `${API}/${repoPath}/contents/docs/walks?ref=${encodeURIComponent(ref)}`,
     fetcher,
   );
   if (!Array.isArray(sets)) return [];
-  const lists: Array<{ set: string; text: string }> = [];
+  const lists: Array<{ set: string; text: string; suggestions: string | null }> = [];
   for (const dir of sets.filter((e) => e.type === "dir").slice(0, 4)) {
     const text = await getText(
       `${API}/${repoPath}/raw/${enc(`docs/walks/${dir.name}/README.md`)}?ref=${encodeURIComponent(ref)}`,
       fetcher,
     );
-    if (text) lists.push({ set: dir.name, text });
+    if (!text) continue;
+    // What the build suggests the PRD should say, kept beside its list.
+    const suggestions = await getText(
+      `${API}/${repoPath}/raw/${enc(`docs/walks/${dir.name}/${PRD_SUGGESTIONS_FILE}`)}?ref=${encodeURIComponent(ref)}`,
+      fetcher,
+    );
+    lists.push({ set: dir.name, text, suggestions: suggestions || null });
   }
   return lists;
 }

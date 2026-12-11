@@ -6,6 +6,7 @@
  *
  *   WALK_DIR=docs/walks/2026-12-redesign/R5.6 npx tsx scripts/test/prd-truth-browser.ts
  */
+import { parsePrdSuggestions } from "../../src/lib/prd/suggestions";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -56,6 +57,10 @@ const data = buildPrdPage({
       set: "2027-01",
       text: "# What is done\n\n| Item | State |\n|---|---|\n| R1 | Done in code |\n| R2 | Partly |\n",
       url: null,
+      // What the build suggests the PRD should say, read by the real parser.
+      suggestions: parsePrdSuggestions(
+        "# Suggestions\n\n1. **Say what a walk is for an item with no screen.** R3 has none, so no picture can be saved for it.\n2. **Name the opening hours' source.** The hours page reads a file nobody owns.\n",
+      ),
     },
   ],
   changes: [
@@ -120,6 +125,30 @@ async function main() {
       // (its list names no version at all).
       assert.match(body, /2\.3 · 4 Jan 2027, 11:42 the hours page was added\./);
       assert.match(body, /does not say which PRD version it has read\. The PRD is at 2\.3\./);
+      // R5.5: what the build suggests the PRD should say, each opening to
+      // its reason; and that none of it changes the PRD.
+      const suggested = page.getByRole("region", { name: "Suggestions from the build · 2" });
+      await suggested.waitFor();
+      assert.match(
+        (await suggested.innerText()).replace(/\s+/g, " "),
+        /None of these changes the PRD\. To accept one, change the PRD in a new version\./,
+      );
+      await suggested.getByText("Say what a walk is for an item with no screen").click();
+      await suggested.getByText("R3 has none, so no picture can be saved for it.").waitFor();
+      // 9A.1: the list filters by phase.
+      const phasePick = page.getByRole("combobox", { name: "Phase" });
+      assert.equal(await phasePick.count(), 1, "the fixture has more than one phase");
+      {
+        const options = await phasePick.locator("option").allInnerTexts();
+        assert.equal(options[0], "All phases");
+        const rowsBefore = await page.locator(".ui-prd-row").count();
+        await phasePick.selectOption({ index: 1 });
+        const rowsOne = await page.locator(".ui-prd-row").count();
+        assert.ok(rowsOne > 0 && rowsOne < rowsBefore, "one phase shows fewer rows");
+        assert.equal(await page.locator(".ui-prd-phase").count(), 1, "and only its heading");
+        await phasePick.selectOption("all");
+        assert.equal(await page.locator(".ui-prd-row").count(), rowsBefore);
+      }
       await page.getByText("Read the list").click();
       await page.getByText("Done in code").waitFor();
       if (WALK_DIR) {

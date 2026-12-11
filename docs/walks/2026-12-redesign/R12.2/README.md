@@ -10,6 +10,10 @@ remaining share is still read by nothing.
   what pays (the four `paid_by` values), the window, what is left, the reset,
   the source and the read time. `usageWords` says it the PRD's way: "Claude ·
   your Claude plan · 64% of the week left · resets Mon 09:00 · read 12:40".
+- **One rule, not two.** Whether a reading is out, known or unknown is
+  decided by the auto-mode router's own `readQuota` (R12.3), and the
+  six-hour limit is the router's number: what a person is shown as unknown
+  and what auto mode treats as unknown cannot differ.
 - **Unknown, never full** (`usageState`): a reading that is missing, older
   than 6 hours, from a window that has started again since, or that cannot
   be understood (a share outside 0 to 1, an amount with no limit) reads

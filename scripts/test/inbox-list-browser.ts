@@ -23,7 +23,7 @@ const items: InboxItem[] = [
     text: "Replace the external link on the “Listen” button.",
     at: ago(5 * D),
     action: "Open",
-    href: "/feedback/1",
+    href: "/feedback?project=loki&focus=1",
   },
   {
     id: "report:2",

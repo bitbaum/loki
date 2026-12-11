@@ -23,7 +23,13 @@ import {
 
 const DAY = 24 * 3_600_000;
 const title = (name: string) => projectTitle({ name });
-const feedbackHref = (id: string) => `/feedback/${encodeURIComponent(id)}`;
+/**
+ * Where one report is decided: the Feedback page, on its project, with that
+ * report's sheet open. (There is no page per report; an address shaped like
+ * one, which this list used at first, led nowhere.)
+ */
+const feedbackHref = (projectName: string, id: string) =>
+  `/feedback?project=${encodeURIComponent(projectName)}&focus=${encodeURIComponent(id)}`;
 
 export type LoadedInbox = InboxList & {
   /** Groups whose source could not be read just now. */
@@ -90,7 +96,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       text: report.text,
       at: report.createdAt,
       action: "Open",
-      href: feedbackHref(report.id),
+      href: feedbackHref(report.projectName, report.id),
     });
   }
 
@@ -108,7 +114,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       text: row.suggestion.length > 160 ? `${row.suggestion.slice(0, 160)}…` : row.suggestion,
       at: row.createdAt.toISOString(),
       action: "Approve fix",
-      href: feedbackHref(row.id),
+      href: feedbackHref(row.projectName, row.id),
     });
   }
 

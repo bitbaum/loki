@@ -352,7 +352,7 @@ check("hand-picked slips land on the project first", () => {
               who: "Loki",
               text: "A call from the widget failed",
               age: "3 d",
-              href: "/feedback/1",
+              href: "/feedback?project=loki&focus=1",
             },
           ],
         },
@@ -395,7 +395,7 @@ check("hand-picked slips land on the project first", () => {
     const row = find("widget failed", "inbox");
     same(row?.label, "Loki · A call from the widget failed");
     same(row?.sub, "Inbox · Visitor reports · 3 d");
-    same(row?.href, "/feedback/1");
+    same(row?.href, "/feedback?project=loki&focus=1");
   });
   check("with nothing read, nothing is invented", () => {
     const none = buildPaletteEntries({ agentPrompts: [], projects: PROJECTS });

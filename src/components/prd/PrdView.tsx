@@ -276,6 +276,8 @@ export function PrdView({
   startIn?: string | null;
 }) {
   const [filter, setFilter] = useState<PrdFilter>("all");
+  // One phase, or all of them (redesign PRD 9A.1: filter by phase).
+  const [phaseKey, setPhaseKey] = useState<string>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
 
@@ -435,6 +437,35 @@ export function PrdView({
             </section>
           ))}
 
+          {/* What the build suggests the PRD should say (9A.3). The owner
+              decides; nothing here changes the PRD. */}
+          {data.statusLists
+            .filter((list) => (list.suggestions?.length ?? 0) > 0)
+            .map((list) => (
+              <section
+                key={`suggestions:${list.branch}:${list.set}`}
+                className="ui-prd-card ui-prd-reports"
+                aria-label={PRD_COPY.suggestions.title(list.suggestions!.length)}
+              >
+                <h3 className="ui-prd-kicker">
+                  {PRD_COPY.suggestions.title(list.suggestions!.length)}
+                </h3>
+                <p className="ui-prd-note">
+                  {PRD_COPY.suggestions.rule} {PRD_COPY.suggestions.from(list.branch)}.
+                </p>
+                <ol className="ui-prd-suggestions">
+                  {list.suggestions!.map((s) => (
+                    <li key={s.n}>
+                      <details>
+                        <summary>{s.title}</summary>
+                        <p className="ui-prd-sheet-text">{s.text}</p>
+                      </details>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ))}
+
           <section className="ui-prd-card ui-prd-list" aria-label={PRD_COPY.checklist}>
             <div className="ui-prd-list-head">
               <h3 className="ui-prd-list-title">{PRD_COPY.checklist}</h3>
@@ -451,9 +482,25 @@ export function PrdView({
                     {PRD_FILTER_LABEL[f]}
                   </button>
                 ))}
+                {data.phases.length > 1 && (
+                  <select
+                    className="ui-prd-phase-pick"
+                    aria-label={PRD_COPY.phasePick.label}
+                    value={phaseKey}
+                    onChange={(e) => setPhaseKey(e.target.value)}
+                  >
+                    <option value="all">{PRD_COPY.phasePick.all}</option>
+                    {data.phases.map((phase) => (
+                      <option key={phase.key} value={phase.key}>
+                        {phase.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             </div>
             {data.phases.map((phase) => {
+              if (phaseKey !== "all" && phase.key !== phaseKey) return null;
               const shown = phase.items.filter((i) => matchesFilter(i.status, filter));
               if (shown.length === 0) return null;
               return (
