@@ -29,6 +29,14 @@ export const REDIRECTS: RedirectRow[] = [
   { from: "/screen", to: "/terminal?view=browser", permanent: false, waitsFor: "R10" },
   { from: "/control/workspace", to: "/terminal", permanent: false, waitsFor: "R10" },
   { from: "/system", to: "/machines", permanent: false, waitsFor: "R12" },
+  // Old spellings a person still types or has bookmarked (PRD 6.1.1, "Found
+  // live" item 3). None of them is a page of its own.
+  { from: "/chat", to: "/loki", permanent: true },
+  { from: "/login", to: "/sign-in", permanent: true },
+  { from: "/signin", to: "/sign-in", permanent: true },
+  { from: "/signup", to: "/sign-up", permanent: true },
+  { from: "/register", to: "/sign-up", permanent: true },
+  { from: "/welcome", to: "/onboarding", permanent: true },
 ];
 
 /** The rows next.config.ts serves today. */

@@ -202,6 +202,8 @@ const PUBLIC_PAGES = [
   "/sign-in",
   "/sign-in/error",
   "/sign-up",
+  // Where signing out ends: a resting page, seen with no session.
+  "/signed-out",
   // Public while sign-ups are closed: a refused sign-in lands here signed out.
   "/waitlist",
   "/waitlist/confirm",

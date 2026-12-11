@@ -1,3 +1,5 @@
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { positioningLine } from "@/lib/public-story";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
@@ -100,6 +102,12 @@ export default async function LandingPage({
 
   // The evidence line under the hero: counts that are not zero.
   const proof = fleet.metrics.filter((m) => String(m.value) !== "0");
+  // The small line above the headline: it does not say "free" while nothing
+  // can be started (lib/public-story).
+  const positioning = positioningLine(signupsOpen(), {
+    long: MARKETING_POSITIONING,
+    short: MARKETING_POSITIONING_SHORT,
+  });
 
   // One page, read top to bottom on a phone: a first screen that fills the
   // window (the promise, the one action, the evidence along its foot), then
@@ -118,8 +126,8 @@ export default async function LandingPage({
         <div className="ui-public-hero-fold ui-home-hero-fold">
           <div className="w-full max-w-5xl">
             <p className="ui-public-hero-badge">
-              <span className="sm:hidden">{MARKETING_POSITIONING_SHORT}</span>
-              <span className="hidden sm:inline">{MARKETING_POSITIONING}</span>
+              <span className="sm:hidden">{positioning.short}</span>
+              <span className="hidden sm:inline">{positioning.long}</span>
             </p>
 
             <h1 className="ui-public-hero-title">

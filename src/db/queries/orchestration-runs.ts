@@ -1605,3 +1605,31 @@ export async function setRunSessionTitle(userId: string, runId: string, title: s
     .returning({ id: orchestrationRuns.id });
   return rows.length > 0;
 }
+
+/**
+ * When work finished successfully on the named projects since a time, for a
+ * count (a public profile's shipping figures, lib/profile-shipping). Times
+ * only: nothing about what the work was leaves the database here.
+ */
+export async function listShippedTimes(
+  userId: string,
+  projectKeys: readonly string[],
+  since: Date,
+  limit = 5000,
+): Promise<Date[]> {
+  if (projectKeys.length === 0) return [];
+  const rows = await db
+    .select({ finishedAt: orchestrationRuns.finishedAt })
+    .from(orchestrationRuns)
+    .where(
+      and(
+        eq(orchestrationRuns.userId, userId),
+        eq(orchestrationRuns.outcome, "success"),
+        inArray(orchestrationRuns.projectKey, [...projectKeys]),
+        gt(orchestrationRuns.finishedAt, since),
+      ),
+    )
+    .orderBy(desc(orchestrationRuns.finishedAt))
+    .limit(limit);
+  return rows.flatMap((row) => (row.finishedAt ? [row.finishedAt] : []));
+}

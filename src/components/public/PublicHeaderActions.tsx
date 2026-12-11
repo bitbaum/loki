@@ -1,3 +1,5 @@
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { startAction } from "@/lib/public-story";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { ROUTES } from "@/config/auth";
@@ -24,6 +26,7 @@ export async function PublicHeaderActions({
 } = {}) {
   const session = await auth();
   const signedIn = Boolean(session?.user);
+  const start = startAction(signupsOpen());
 
   return (
     <div className="flex min-w-0 items-center gap-2">
@@ -68,14 +71,15 @@ export async function PublicHeaderActions({
           >
             Sign in
           </Link>
-          {/* "Start a project" everywhere it leads to sign-up: the hero, the
-              rows and the menu said it four different ways on one page. */}
-          <Link href={ROUTES.SIGN_UP} className="ui-public-primary-action-compact">
-            Start a project
+          {/* One action for someone new, said one way everywhere: "Start a
+              project", or "Join the waitlist" while sign-ups are paused
+              (lib/public-story). */}
+          <Link href={start.href} className="ui-public-primary-action-compact">
+            {start.label}
           </Link>
         </>
       )}
-      {showMenu && <PublicNavTrigger signedIn={signedIn} />}
+      {showMenu && <PublicNavTrigger signedIn={signedIn} start={start} />}
     </div>
   );
 }

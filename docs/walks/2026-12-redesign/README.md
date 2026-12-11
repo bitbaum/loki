@@ -37,10 +37,10 @@ Each item's folder holds its evidence and says what is missing.
 | The build session, 10 Dec until 17:56 Zurich | Loki Cloud | Phase 0 notes, the PRD page and its signed-in walk, navigation, flags, the wording pass, the status model, the rules-only items. **Its box froze at 17:56** (R0.5 says why). Nothing was lost |
 | The session after it, 10 Dec evening | g-latitudee7470 | The frozen-box watchdog, wired in; this list; the PRD-page-only release, prepared |
 
-## Found on `main` while building: two things that fail for everyone
+## Found on `main` while building: three things that are wrong in production
 
-Not from this build. Both are on `main` and in production today. They are
-fixed on this branch in one small commit of their own
+Not from this build. All three are on `main` and in production today. The
+first two are fixed on this branch in one small commit of their own
 (`fix(db): a date handed raw to SQL …`) that can be released by itself.
 
 1. **Nobody can confirm a waitlist entry.** The link in the "confirm your
@@ -49,7 +49,14 @@ fixed on this branch in one small commit of their own
 2. **The owner's Revenue card on `/system` never shows.** Its query fails
    every time and the card hides itself on a failure.
 
-The cause is the same: a date handed raw to a SQL fragment, which the
+3. **A public profile (`/u/<handle>`) named the person's private projects.**
+   Its "Fleet activity" list showed the name of every project a run had
+   finished on, public or not, including client work the client had not
+   agreed to show. Fixed with R24's first slice (the list now holds only the
+   projects the page itself shows); it is in the commit for R17 and R24, not
+   in the small one.
+
+The cause of the first two is the same: a date handed raw to a SQL fragment, which the
 database driver cannot write. A test now runs both queries
 (`sql-dates-db`) and a guard reads the source for the pattern
 (`no-raw-date-in-sql`).
@@ -129,8 +136,12 @@ From here on every unit test is run before a push, not only the changed ones.
 
 ## Phases 3 and 4
 
-R17, R17.1, R17.2, R23, R24, R18, R18.5, R19, R19.5, R20: not done. No release
-was attempted.
+| Item | State | What |
+|---|---|---|
+| R17.2 The journey before and around sign-in | Partly | After signing in a person never lands on an auth page; the old addresses (`/chat`, `/login`, `/signin`, `/signup`, `/register`, `/welcome`) go to today's route in one hop; a sign-in that found no account is told so on the waitlist page; while sign-ups are paused the sign-in card offers the waitlist; onboarding opens with a welcome; signing out ends on a "See you soon" page; one prompt says "You were signed out" when the session ended, keeps what was typed and closes when signed in again (`R17.2/README.md`). The Caddy rule for invitations needs G's yes; Google through the shared sign-in, the pinned account package and the walks are not done |
+| R17 Public and account pages | Started | One story while sign-ups are paused: the public header, the phone menu, the landing and the block that ends each page offer "Join the waitlist" instead of "Start a project", from one function; the landing no longer says "Free" while nothing can be started (`R17/README.md`). Pricing's words while closed, the redraw to the sheets and the content pass are not done |
+| R24 Builder profile | Started | The profile counts the work: public projects, changes shipped in 30 days and twelve weeks of shipping, from finished work on public projects only; the activity list no longer names projects that are not public (`R24/README.md`). Reading name, photo, bio, follow and message from OrangeCat, the work updates and the owner's switches are not built |
+| R17.1, R23, R18, R18.5, R19, R19.5, R20 | Not done | No release was attempted |
 
 ## The PRD-page-only release (done)
 

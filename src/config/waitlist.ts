@@ -60,6 +60,13 @@ export const WAITLIST_COPY = {
   title: "Sign-up is paused",
   description:
     "Loki isn't taking new accounts for a little while. Leave your email and we'll invite you as soon as it reopens.",
+  /**
+   * For someone who tried to sign in and has no account (redesign PRD 6.1.1
+   * "Found live" item 5): said in place of the general sentence, so the page
+   * answers what just happened.
+   */
+  noAccountDescription:
+    "That sign-in has no Loki account yet. Loki isn't taking new accounts for a little while: leave your email and we'll invite you as soon as it reopens.",
   emailLabel: "Email",
   nameLabel: "Name (optional)",
   useCaseLabel: "What would you use Loki for? (optional)",

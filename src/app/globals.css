@@ -3828,6 +3828,25 @@
   .ui-ptab-heading {
     @apply mb-4 text-lg font-semibold text-text-primary;
   }
+  /* A builder's public profile: two counted figures and twelve weeks of shipping. */
+  .ui-profile-figures {
+    @apply flex gap-8;
+  }
+  .ui-profile-figures dt {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-profile-figures dd {
+    @apply text-2xl font-semibold tabular-nums text-text-primary;
+  }
+  .ui-profile-weeks {
+    @apply mt-4 flex h-12 items-end gap-1;
+  }
+  .ui-profile-week {
+    @apply flex-1 rounded-sm bg-border-subtle;
+  }
+  .ui-profile-week-on {
+    @apply bg-text-secondary;
+  }
   /* The project's changelog on its Overview: when, what, by which AI tool. */
   .ui-pchange > li {
     @apply border-t border-border-subtle;
@@ -5919,6 +5938,10 @@
   /* Settings left-rail nav (lg+) — vertical section switcher beside the content
      pane. Fills the horizontal space an 11-tab bar overflowed off-screen; under
      lg the settings view falls back to the horizontal ui-tab bar. */
+  /* "You are signed in again", for a moment, after a session was renewed. */
+  .ui-session-back {
+    @apply fixed inset-x-4 bottom-[calc(var(--mobile-chrome-bottom,0px)+1rem)] z-50 mx-auto max-w-md rounded-xl border border-border-default bg-surface-base px-4 py-3 text-sm text-text-primary shadow-panel-strong;
+  }
   /* A part of a Settings section that was a section of its own. */
   .ui-settings-part-title {
     @apply mb-4 border-t border-border-subtle pt-6 text-base font-semibold text-text-primary;

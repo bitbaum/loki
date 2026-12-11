@@ -2,7 +2,7 @@ import { SignInForm } from "@/components/auth/SignInForm";
 import { getEnabledAuthProviders, sharedSigninLabel } from "@/lib/auth-providers";
 import { accountKitMethods } from "@/lib/auth/shared/screens";
 import { redirect } from "next/navigation";
-import { SIGNUPS_PAUSED_CODE, WAITLIST_PATH } from "@/lib/auth/signup-gate";
+import { SIGNUPS_PAUSED_CODE, WAITLIST_PATH, signupsOpen } from "@/lib/auth/signup-gate";
 
 // Server component — reads env (via the auth-providers SSOT) on the server and
 // passes the result as props. This prevents the hydration mismatch that
@@ -32,6 +32,7 @@ export default async function SignInPage({
       magicLinkEnabled={providers.magicLink}
       localAuthEnabled={providers.localOwnerKeyTab}
       demoEnabled={providers.demo}
+      signupsPaused={!signupsOpen()}
       accountKit={accountKitMethods()}
     />
   );

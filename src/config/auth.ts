@@ -16,6 +16,8 @@ export const ROUTES = {
   VERIFY_EMAIL: "/verify-email",
   ONBOARDING: "/onboarding",
   SIGN_OUT: "/sign-out",
+  /** Where signing out ends: a resting page, reachable with no session. */
+  SIGNED_OUT: "/signed-out",
   // Post-auth default: Loki's chat. The owner's call (2026-11-01): a good
   // chat, reachable in one step, is the screen that opens when people open
   // the app — say it, and the rest of the app is one tap away. It was

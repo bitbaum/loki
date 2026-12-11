@@ -1,5 +1,6 @@
 "use client";
 
+import { OnboardingWelcome } from "@/components/auth/OnboardingWelcome";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -54,7 +55,9 @@ function stepIndex(step: OnboardingStep, withSite: boolean): number {
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { update } = useSession();
+  const { update, data: session } = useSession();
+  // A new person is welcomed before the first form (redesign PRD 6.1.1).
+  const [welcomed, setWelcomed] = useState(false);
   const [bootstrapping, setBootstrapping] = useState(true);
   const [step, setStep] = useState<OnboardingStep>("username");
   const [isTeamInvitee, setIsTeamInvitee] = useState(false);
@@ -305,12 +308,20 @@ export default function OnboardingPage() {
       </AuthShell>
     );
   }
+  // Only for someone at the very start; a person sent back here with a
+  // reason (a taken handle) sees the form and the reason, not a greeting.
+  const onWelcome = step === "username" && !welcomed && !error;
 
   return (
     <AuthShell>
-      <AuthProgressBar activeStep={stepIndex(step, site !== null)} steps={site ? 4 : 3} />
+      {/* The welcome is not a step: the steps start after it. */}
+      {!onWelcome && (
+        <AuthProgressBar activeStep={stepIndex(step, site !== null)} steps={site ? 4 : 3} />
+      )}
 
-      {step === "username" ? (
+      {onWelcome ? (
+        <OnboardingWelcome name={session?.user?.name} onStart={() => setWelcomed(true)} />
+      ) : step === "username" ? (
         <>
           <AuthHeading
             title="Choose your handle"
