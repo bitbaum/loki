@@ -120,5 +120,50 @@
   },
   "pageTitle": {
     "unlock": "Private"
+  },
+  "publicNav": {
+    "why": "Why Loki",
+    "pricing": "Pricing",
+    "thoughts": "Thoughts",
+    "docs": "Docs",
+    "download": "Download",
+    "how-it-works": "How it works",
+    "compare": "Compare",
+    "no-screen": "No screen",
+    "roadmap": "Roadmap",
+    "whitepaper": "Whitepaper",
+    "fleet": "Fleet",
+    "changelog": "Changelog",
+    "releases": "Releases",
+    "build": "Build something",
+    "change": "Change a website",
+    "take": "Make it yours",
+    "investors": "Investors",
+    "support": "Support",
+    "report": "Report a problem",
+    "license": "License",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "orangecat": "OrangeCat",
+    "solon": "Solon",
+    "bitbaum": "bitbaum"
+  },
+  "publicNavGroup": {
+    "product": "Product",
+    "start": "Start",
+    "company": "Company"
+  },
+  "publicChrome": {
+    "site": "Site",
+    "openNavigation": "Open navigation",
+    "closeNavigation": "Close navigation",
+    "siteNavigation": "Site navigation",
+    "signIn": "Sign in",
+    "open": "Open {app}",
+    "appearance": "Appearance",
+    "elsewhere": "Elsewhere",
+    "studioSites": "Built by bitbaum, the studio: {count, plural, one {# more site} other {# more sites}}",
+    "catalogue": "Projects built with Loki: the public catalogue →",
+    "runBy": "© {year} {app}, run by Cato"
   }
 }

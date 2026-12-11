@@ -59,6 +59,37 @@ page-by-page redraw to the `v5-*` sheets and the pricing words are not done.
   - Pictures: `landing-paused-*.png`. Tests: `landing-paused-browser`,
     `public-story`.
 
+- **The header, the footer and the phone menu from one list** (11 Dec; PRD
+  4.1, 4.3 points 5 and 8; sheets `v5-public-footer-desktop`,
+  `v5-public-menu-v2-phone`). Each kept a list of its own and they had
+  drifted: the phone menu left out No screen, Whitepaper, Releases, License
+  and Terms. Now `src/config/public-chrome.ts` is the one list:
+  - *Header* on a computer: Why Loki, Pricing, Thoughts, Docs, Download as
+    plain links. The "Product" drop-down is gone.
+  - *Footer*: the mark and the mission, then **Product, Start, Company**;
+    "Report a problem" in Company beside Support. The header's five places
+    are not repeated.
+  - *Phone menu*: the five places large, then the one action and Sign in,
+    then the footer's three groups two to a row, then the sibling sites.
+    A browser test compares the two: the phone menu reaches every place a
+    computer does.
+  - Their words are in the message catalogue (R3.1); in the long-text test
+    language nothing in the menu is cut.
+  - The sitemap reads the same list.
+  - Different from the sheet, on purpose: the footer's bottom line stays
+    "© 2026 Loki, run by Cato" (the sheet adds "Open source under the MIT
+    licence", which is G's call, and "Zurich", which no page states); the
+    language chooser is not drawn (one language); the folded list of the
+    studio's sites stays (it is why those sites have a link from anywhere);
+    the phone menu keeps Appearance (a signed-out person's only way to
+    change the theme on a phone) and lists the sibling sites, which the
+    sheet leaves out, so that it reaches everything the footer does.
+  - Gone from the footer: "Loki on OrangeCat" (the Support page links
+    it) and "Sign in" (the header's). `src/lib/visitor-link.ts` served only
+    the old footer and is removed with its test.
+  - Pictures: `footer-*.png`, `menu-*.png`. Tests: `public-chrome`,
+    `public-chrome-browser`.
+
 Test: `public-story` (the action open and paused; a link signed in, signed
 out and paused; the closing block's words while paused contain none of the
 words the PRD rules out; the five components ask the one function and none
@@ -72,7 +103,8 @@ writes the label itself), `build-paths`.
   words (D51) and are left for a change G sees by itself.
 - "Free while Loki is in beta" inside longer texts (the whitepaper, Support,
   the docs' quickstart, the social picture): the content pass (R17.1).
-- The sign-in card to `v5-signin-card-*`, the invitation pages; the footer's "Company" column (the footer has three columns today,
-  and "Report a problem" sits under "Help and legal").
+- The sign-in card to `v5-signin-card-*`, the invitation pages.
+- The language chooser in the footer and the phone menu (comes with the
+  second language); the floor band behind the footer.
 - Pictures: the public pages are drawn on the server with the session and
   the database; this build has not run the app.

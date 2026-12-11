@@ -892,36 +892,6 @@
   .ui-public-nav-link {
     @apply inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-4 text-sm text-text-secondary transition-colors hover:text-text-primary;
   }
-  /* Mega-menu trigger button — looks like a nav link, but with a chevron and
-     hover/expanded affordances. */
-  .ui-public-nav-trigger {
-    @apply inline-flex min-h-11 items-center gap-1.5 rounded-lg px-4 text-sm text-text-secondary transition-colors hover:text-text-primary;
-  }
-  /* Dropdown panel anchored to the trigger — grid of label + description per
-     destination. */
-  .ui-public-nav-panel {
-    width: min(560px, calc(100vw - 48px));
-    @apply grid grid-cols-2 gap-2 rounded-2xl border border-border-subtle bg-surface-base p-3;
-    box-shadow: var(--shadow-panel-strong);
-  }
-  .ui-public-nav-panel-wrap {
-    @apply absolute left-0 top-full z-30 pt-2;
-  }
-  .ui-public-nav-panel-section {
-    @apply min-w-0;
-  }
-  .ui-public-nav-panel-section-label {
-    @apply px-4 pb-2 pt-1 text-xs font-medium text-text-tertiary;
-  }
-  .ui-public-nav-panel-item {
-    @apply block rounded-xl px-4 py-3 transition-colors hover:bg-surface-raised;
-  }
-  .ui-public-nav-panel-item-label {
-    @apply block text-sm font-medium text-text-primary;
-  }
-  .ui-public-nav-panel-item-desc {
-    @apply mt-0.5 block text-xs text-text-tertiary;
-  }
   /* Mobile drawer toggle (hamburger / close) — square button on the public nav.
      44px is the WCAG 2.5.5 floor; the old 36px square failed it on every
      public page. */
@@ -953,13 +923,17 @@
     @apply flex flex-col gap-2.5;
   }
   .ui-public-drawer-section-label {
-    @apply mb-1 px-1 text-section font-semibold text-text-primary;
+    @apply mb-1 px-1 text-xs font-medium uppercase tracking-widest text-text-tertiary;
+  }
+  /* A group's links, two to a row; a long name wraps and is never cut. */
+  .ui-public-drawer-grid {
+    @apply grid grid-cols-2 gap-x-4;
+  }
+  .ui-public-drawer-link {
+    @apply flex min-h-11 items-center break-words border-b border-border-subtle px-1 py-2 text-base text-text-secondary transition-colors hover:text-text-primary;
   }
   .ui-public-drawer-section {
     @apply space-y-1;
-  }
-  .ui-public-drawer-subsection-label {
-    @apply px-1 pb-1 pt-4 text-sm text-text-tertiary first:pt-0;
   }
   /* min-h-14 (56px) rows: a comfortable phone target, and tall enough to carry
      the label + its one-line description without the two colliding. */
@@ -1207,8 +1181,23 @@
      copyright line were white-on-white — invisible on the light theme, which
      is what a phone in Auto mode shows in daylight. The white/* pattern is
      only sanctioned inside the surfaces that are always dark. */
+  /* The mark and the mission, then the three groups: stacked on a phone,
+     side by side on a computer (sheets v5-public-footer-*). */
+  .ui-public-footer-top {
+    @apply mb-8 flex flex-col gap-8 border-t border-border-subtle pt-8 lg:flex-row lg:gap-16;
+  }
+  .ui-public-footer-brand {
+    @apply flex flex-col gap-2 lg:w-72 lg:shrink-0;
+  }
+  .ui-public-footer-mission {
+    @apply max-w-xs text-sm text-text-tertiary;
+    text-wrap: pretty;
+  }
   .ui-public-footer-grid {
-    @apply mb-8 grid grid-cols-2 gap-x-6 gap-y-8 border-t border-border-subtle pt-8 sm:gap-12 lg:grid-cols-4;
+    @apply grid flex-1 grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 sm:gap-12;
+  }
+  .ui-public-footer-elsewhere {
+    @apply flex flex-wrap gap-x-4;
   }
   .ui-public-footer-heading {
     @apply mb-1 text-sm font-medium text-text-primary;
@@ -2705,13 +2694,7 @@
     display: none;
   }
   .ui-public-drawer-item-label {
-    @apply block text-base font-medium text-text-primary;
-  }
-  /* Wraps, at most two lines. One truncated line cut every description off
-     mid-sentence ("From a sentence to a working site — and under t…"), so the
-     text meant to say where a link goes was never readable (2026-11-12). */
-  .ui-public-drawer-item-desc {
-    @apply mt-0.5 line-clamp-2 text-sm text-text-tertiary;
+    @apply block text-2xl font-semibold tracking-tight text-text-primary;
   }
 
   /* Loki Desktop download/install band. It follows the page theme:
@@ -10333,7 +10316,6 @@
   /* The marketing surfaces have their own namespace but not their own
      fingers. These are the nav on every public page. */
   .ui-public-nav-link,
-  .ui-public-nav-trigger,
   .ui-public-nav-action,
   .ui-public-nav-toggle,
   .ui-public-link,

@@ -122,6 +122,8 @@ assert.equal(pickLanguage({ cookie: PSEUDO_LONG }).code, "en");
 // docs/walks/2026-12-redesign/R3.1/README.md; a file joins this list when its
 // last string has moved.
 const CATALOGUE_ONLY = [
+  "src/components/public/PublicFooter.tsx",
+  "src/components/public/PublicNav.tsx",
   "src/components/shell/AppTopBar.tsx",
   "src/components/shell/MobileNav.tsx",
   "src/components/shell/MobileNavSheet.tsx",
