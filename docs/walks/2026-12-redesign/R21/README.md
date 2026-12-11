@@ -28,3 +28,21 @@ per AI tool; the report says "estimate".
 - OrangeCat hand-off v2.
 - Snapshot tests per dispatch kind against real prompts, and the eval cases.
 - The continuation excerpt as a database row (the D11 migration).
+
+## The first step: measure today's packets (11 Dec)
+
+The PRD's first step for this item is "measure and record the size of today's
+packets so G can set the budget". Every dispatch already keeps the prompt it
+sent, so the measure is a read of those, by kind of work:
+
+    npx tsx scripts/prd-context-sizes.ts 30
+
+It prints, per kind and for all kinds, how many prompts were sent and their
+size in estimated tokens (half at most, nine in ten at most, the largest). It
+prints sizes only, never a prompt's text, and changes nothing
+(`src/lib/context-packet/sizes.ts`; test `context-packet-sizes`).
+
+**Not measured yet.** This build ran it against a scratch database only,
+which has no prompts. The figures G needs come from production, and reading
+production is not this session's to do: whoever may read it runs the one
+line above and puts the table here.

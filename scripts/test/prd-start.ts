@@ -107,5 +107,73 @@ assert.equal(prdItemCanStart("verified"), false);
       ["R13", "idle", "Claude Code", "fable", "Loki Cloud", false],
     ],
   );
+
+  // A build the watchdog paused is held, with the watchdog's own sentence;
+  // and a run says the machine that really took it, by its own name.
+  const opts = {
+    slug: "loki-redesign",
+    aiToolNames: { claude: "Claude Code" },
+    machineName: (c: string) => (c === "cloud" ? "Loki Cloud" : "Computer"),
+    now,
+    workingWindowMs: 10 * 60_000,
+  };
+  const [paused] = sessionsFromRuns(
+    [
+      {
+        adapter: "claude",
+        startedAt: new Date(now),
+        payload: {
+          prdBuild: {
+            slug: "loki-redesign",
+            tab: "loki",
+            item: "R12",
+            toldOwnerAt: now - 60_000,
+            nextWhy:
+              "R12: paused (Claude Code is out for now); Codex on g-latitudee7470 could continue it.",
+          },
+          lastProgressAt: new Date(now - 60_000).toISOString(),
+          ranOn: { channel: "local", hostname: "g-latitudee7470" },
+          oneOffChannel: "cloud",
+        },
+      },
+    ],
+    opts,
+  );
+  assert.equal(paused!.state, "held", "paused is held, even with a recent beat");
+  assert.equal(
+    paused!.heldReason,
+    "R12: paused (Claude Code is out for now); Codex on g-latitudee7470 could continue it.",
+  );
+  assert.equal(
+    paused!.machine,
+    "g-latitudee7470",
+    "the machine that took it, not where it was sent",
+  );
+  // A plan that was only written down (a resume due soon) is not a hold.
+  const [planned] = sessionsFromRuns(
+    [
+      {
+        adapter: "claude",
+        startedAt: new Date(now),
+        payload: {
+          prdBuild: {
+            slug: "loki-redesign",
+            tab: "loki",
+            item: "R12",
+            nextWhy: "Resuming in 1 min.",
+          },
+          ranOn: { channel: "cloud", hostname: "bitbaum" },
+        },
+      },
+    ],
+    opts,
+  );
+  assert.equal(planned!.state, "idle");
+  assert.equal(planned!.heldReason, null);
+  assert.equal(
+    planned!.machine,
+    "Loki Cloud",
+    "the cloud is Loki Cloud whatever its host is called",
+  );
 }
 console.log("prd-start: ok");

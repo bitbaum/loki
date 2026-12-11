@@ -111,6 +111,11 @@ async function main() {
     assert.deepEqual(await open("Team and plan"), ["TeamSettings", "BillingSettings"]);
     assert.deepEqual(await open("Developer"), ["AgentTokenSettings"]);
     assert.deepEqual(await open("Admin"), ["AiFleetSettings", "AiQuotaSettings"]);
+    // Admin keeps a row to the Business area (PRD 9.2).
+    assert.equal(
+      await page.getByRole("link", { name: /Open Business/ }).getAttribute("href"),
+      "/admin",
+    );
     assert.deepEqual(await open("Notifications"), [
       "InstallHelpCard",
       "PhonePushCard",

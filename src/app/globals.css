@@ -3835,9 +3835,74 @@
   .ui-ptab-heading {
     @apply mb-4 text-lg font-semibold text-text-primary;
   }
+  /* Under the Inbox's list: the way to what the person sent themselves. */
+  .ui-dlist-foot {
+    @apply mt-2 text-sm;
+  }
+  .ui-dlist-foot-link {
+    @apply inline-flex min-h-11 items-center text-text-secondary underline-offset-4 hover:text-text-primary hover:underline;
+  }
+  /* The controls of one build session on the PRD page. */
+  .ui-prd-controls {
+    @apply mt-3 flex flex-col gap-3 border-t border-border-subtle pt-3;
+  }
   /* The PRD list's phase filter: a plain select, a finger's size. */
   .ui-prd-phase-pick {
     @apply min-h-11 max-w-full rounded-full border border-border-subtle bg-surface-base px-3 text-xs font-medium text-text-secondary;
+  }
+  /* Business: the owner's area. Sections under plain headings, "Now" cards,
+     figures with their sources. */
+  .ui-biz-section {
+    @apply mt-10 flex flex-col gap-3;
+  }
+  .ui-biz-heading {
+    @apply text-lg font-semibold text-text-primary;
+  }
+  .ui-biz-cards {
+    @apply grid gap-3 md:grid-cols-2;
+  }
+  .ui-biz-card {
+    @apply flex flex-col gap-2 rounded-xl border border-border-subtle bg-surface-base p-4;
+  }
+  .ui-biz-card-title {
+    @apply text-base font-semibold text-text-primary;
+  }
+  .ui-biz-status {
+    @apply self-start rounded-full border border-border-subtle px-2.5 py-0.5 text-xs font-medium text-text-secondary;
+  }
+  .ui-biz-status-decide {
+    @apply border-transparent bg-accent-muted text-status-warning;
+  }
+  .ui-biz-figures {
+    @apply grid gap-3 sm:grid-cols-2;
+  }
+  .ui-biz-figure {
+    @apply flex flex-col gap-1 rounded-xl border border-border-subtle bg-surface-base p-4;
+  }
+  .ui-biz-figure dt {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-biz-figure-value {
+    @apply text-2xl font-semibold tabular-nums text-text-primary;
+  }
+  .ui-biz-figure-none {
+    @apply text-base font-medium text-text-secondary;
+  }
+  .ui-biz-source {
+    @apply text-xs leading-relaxed text-text-tertiary;
+  }
+  .ui-biz-switches > li {
+    @apply grid items-baseline gap-x-3 gap-y-0.5 border-t border-border-subtle py-2.5 text-sm;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ui-biz-switches > li > .ui-biz-source {
+    grid-column: 1 / -1;
+  }
+  .ui-biz-notbuilt {
+    @apply flex flex-col gap-2 text-sm leading-relaxed text-text-secondary;
+  }
+  .ui-biz-notbuilt strong {
+    @apply font-medium text-text-primary;
   }
   /* The build's suggestions for the PRD: a numbered list, each opening to its reason. */
   .ui-prd-suggestions {

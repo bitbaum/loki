@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
+import { openFeedback } from "@/lib/open-feedback";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Menu, X, ExternalLink } from "lucide-react";
 import { PUBLIC_NAV, ROUTES, type PublicNavEntry } from "@/config/auth";
@@ -253,6 +255,7 @@ function PublicNavDrawer({
   // page while Tab walked the links BEHIND it: forty presses reached none of
   // the menu's own (measured 2026-11-12).
   const focusRef = useDialogFocus();
+  const router = useRouter();
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
@@ -330,6 +333,23 @@ function PublicNavDrawer({
               onClose={onClose}
             />
           ))}
+          {/* Opens the report sheet where the page has it, as the footer's
+              link does (redesign PRD 6.1.1); a plain link to Get help where
+              it does not. */}
+          <a
+            href="/support"
+            className="ui-public-drawer-item"
+            onClick={(event) => {
+              event.preventDefault();
+              onClose();
+              openFeedback(() => router.push("/support"));
+            }}
+          >
+            <span className="min-w-0">
+              <span className="ui-public-drawer-item-label">Report a problem</span>
+            </span>
+            <ChevronRight className="ui-public-drawer-item-icon" aria-hidden />
+          </a>
         </section>
       </div>
 

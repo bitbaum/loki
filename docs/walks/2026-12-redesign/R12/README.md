@@ -55,11 +55,12 @@ kept; a stale plan and a double confirm are refused), `machine-tool-facts`
   under it. The sheet names it "Falkenstein" and puts "Loki Cloud" in the
   kind line; the wording rule (2.2) and the sidebar's foot say Loki Cloud.
 - "Online", not the status model's earlier "On": the sheet's word.
-- **No GPU row.** The sheet shows one price, "picked by code from the saved
-  provider list" with its source and read time. That list
-  (`sources/prices-2026-12-10.json`) is not in the package this build reads,
-  and a price is not something to type in by hand. The row comes with the
-  price source.
+- **The GPU line has no price.** The list ends with the quiet line "GPUs ·
+  none yet", the one group that is named while empty (section 4). The sheet
+  also shows one price, "picked by code from the saved provider list" with
+  its source and read time. That list (`sources/prices-2026-12-10.json`) is
+  not in the package this build reads, and a price is not something to type
+  in by hand, so no price is shown.
 - No robots group: robots are still in the private area (R12 moves them).
 
 ## Not built

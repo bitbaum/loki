@@ -30,6 +30,20 @@ page now reads `focus`). An earlier commit of this build linked them to
 every link the list, the brief, search and Activity build against the list of
 real pages.
 
+## A machine that crossed a limit
+
+Besides the brief's Machines line and the machine's own card, a machine that
+needs attention now (a disk past its limit, a job that keeps failing) is one
+line in the Inbox, in a last group "Machines": its most pressing need, the
+time of the reading, and "Open" to Machines (PRD 7.3.1 point 4). What is
+merely worth knowing makes no line.
+
+## Sent by you
+
+What a person reported themselves is not a decision that waits for them. It
+keeps its own list (`/my-feedback`), one tap from the foot of the Inbox's
+list ("Sent by you").
+
 ## One count
 
 The Inbox has one number: the lines in its list, each one decision. The

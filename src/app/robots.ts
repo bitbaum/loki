@@ -17,6 +17,8 @@ export default function robots(): MetadataRoute.Robots {
           "/today",
           "/projects",
           "/system",
+          "/admin",
+          "/signed-out",
           "/memory",
           "/goals",
           "/people",

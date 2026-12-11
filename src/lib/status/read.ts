@@ -11,6 +11,8 @@ import { listRecentRuns } from "@/db/queries/orchestration-runs";
 import { PROVIDERS } from "@/lib/agents/provider-inventory";
 import { PROVIDER_SPENT_WINDOW_MS, spentProviders } from "@/lib/provider-switch";
 import { isOperatorId } from "@/lib/auth/operator";
+import { getActiveAlerts } from "@/db/queries/alerts";
+import { platformFacts } from "@/lib/machines/platform-facts";
 import { machineStatusOf, type Status, type StatusSnapshot } from "./model";
 
 const AI_TOOL_NAMES: Record<string, string> = Object.fromEntries(
@@ -20,11 +22,31 @@ const AI_TOOL_NAMES: Record<string, string> = Object.fromEntries(
 export async function readStatus(userId: string, now: Date = new Date()): Promise<Status> {
   // "Connected" is the rule every other reader of presence already uses
   // (connection flags that expire with the heartbeat), not a second one.
-  const [snapshots, presence, runs] = await Promise.all([
+  const operator = isOperatorId(userId);
+  const [snapshots, presence, runs, alerts] = await Promise.all([
     getRuntimeSnapshots(userId),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     listRecentRuns(userId, { limit: 50, sinceMs: PROVIDER_SPENT_WINDOW_MS }).catch(() => []),
+    // Platform's checks on the server reach Loki as the operator's alerts
+    // (POST /api/notify/box). They are facts about Loki Cloud, and only the
+    // operator's to see.
+    operator ? getActiveAlerts(userId).catch(() => []) : Promise.resolve([]),
   ]);
+  const platform = operator
+    ? platformFacts(
+        alerts
+          .filter((a) => (a.metadata as { source?: unknown } | null)?.source === "box")
+          .map((a) => {
+            const lastSeenAt = (a.metadata as { lastSeenAt?: unknown } | null)?.lastSeenAt;
+            return {
+              title: a.title,
+              description: a.description,
+              at: typeof lastSeenAt === "number" ? new Date(lastSeenAt) : a.createdAt,
+            };
+          }),
+        now.getTime(),
+      )
+    : null;
   const outOfQuota = spentProviders(runs, now.getTime());
   const machines = snapshots.map((row) => {
     const snapshot: StatusSnapshot = {
@@ -41,6 +63,7 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
       now,
       aiToolNames: AI_TOOL_NAMES,
       outOfQuota,
+      platform: row.channel === "cloud" ? platform : null,
     });
   });
   // Loki Cloud first, then by name; a machine with no name last.
@@ -52,6 +75,6 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
   return {
     machines,
     readAt: now.toISOString(),
-    viewer: isOperatorId(userId) ? "owner" : "member",
+    viewer: operator ? "owner" : "member",
   };
 }

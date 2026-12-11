@@ -264,6 +264,8 @@ async function main() {
           fullPage: true,
         });
       }
+      // The one group named while empty: a quiet line, with no price on it.
+      assert.equal(await page.getByText("GPUs · none yet", { exact: true }).count(), 1);
       // The detail opens in place: what needs care and every AI tool.
       await page.locator(".ui-mrow-head").first().click();
       await page.locator(".ui-mrow-detail").waitFor();

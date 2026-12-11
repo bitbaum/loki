@@ -82,6 +82,10 @@ async function main() {
   await run("timeout", 5);
   await run("timeout", 2);
 
+  // No machine has reported for this account: another test may have left one.
+  const { runtimeSnapshots } = await import("@/db/schema");
+  await db.delete(runtimeSnapshots).where(eq(runtimeSnapshots.userId, owner));
+
   const inbox = await loadInbox(owner, now);
   assert.deepEqual(inbox.unread, [], "every source was read");
   assert.equal(inbox.total, 3);
@@ -106,6 +110,37 @@ async function main() {
   assert.match(inbox.recent[0]!.rows[0]!.href, /^\/feedback\?project=[^&]+&focus=[0-9a-f-]{36}$/);
   for (const row of [...inbox.recent.flatMap((g) => g.rows), ...inbox.older]) {
     assert.ok(isRealPage(row.href), `${row.href} is a page that exists`);
+  }
+
+  // A machine that crossed a limit is one more line, in its own last group
+  // (PRD 7.3.1 point 4): a computer whose disk is 97% full.
+  await db.insert(runtimeSnapshots).values({
+    userId: owner,
+    channel: "local",
+    openTabs: [],
+    panes: [],
+    observedAt: new Date(now - 20_000),
+    runnerVersion: "0.8.77",
+    machine: {
+      hostname: "g-latitudee7470",
+      memTotalMb: 31_900,
+      memAvailableMb: 13_300,
+      diskTotalMb: 233 * 1024,
+      diskFreeMb: 6.7 * 1024,
+    } as never,
+  });
+  try {
+    const withMachine = await loadInbox(owner, now);
+    assert.equal(withMachine.total, 4);
+    const machines = withMachine.recent.find((g) => g.id === "machines");
+    assert.ok(machines, "the Machines group is there");
+    assert.equal(withMachine.recent.at(-1)!.id, "machines", "and it is the last group");
+    assert.equal(machines!.rows.length, 1);
+    assert.equal(machines!.rows[0]!.who, "g-latitudee7470");
+    assert.match(machines!.rows[0]!.text, /^Disk 97% full, 6\.7 GB free/);
+    assert.equal(machines!.rows[0]!.href, "/machines");
+  } finally {
+    await db.delete(runtimeSnapshots).where(eq(runtimeSnapshots.userId, owner));
   }
 
   // Nobody else's: the first-time person, on nothing, has an empty Inbox.

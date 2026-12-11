@@ -169,10 +169,20 @@ export function sessionsFromRuns(
     adapter: string | null;
     startedAt: Date;
     payload: {
-      prdBuild?: { slug: string; tab: string; item: string } | null;
+      prdBuild?: {
+        slug: string;
+        tab: string;
+        item: string;
+        /** What the watchdog last decided for it, in its own words. */
+        nextWhy?: string | null;
+        /** Set when the watchdog paused it and told the owner. */
+        toldOwnerAt?: number | null;
+      } | null;
       model?: string | null;
       lastProgressAt?: string | null;
       oneOffChannel?: string | null;
+      /** The machine that took the run, recorded when its runner acknowledged it. */
+      ranOn?: { channel?: string | null; hostname?: string | null } | null;
     } | null;
   }>,
   input: {
@@ -191,15 +201,25 @@ export function sessionsFromRuns(
     if (!mark || mark.slug !== input.slug) continue;
     const last = run.payload?.lastProgressAt ?? null;
     const lastMs = last ? Date.parse(last) : NaN;
+    // Paused by the watchdog, with the owner told: held, and why in the
+    // watchdog's own sentence (which AI tool could not continue, which could).
+    const paused = Boolean(mark.toldOwnerAt && mark.nextWhy);
+    // Where it ran: the machine that took it by its own name when that was
+    // recorded, else the channel it was sent to.
+    const ranOn = run.payload?.ranOn;
+    const channel = ranOn?.channel ?? run.payload?.oneOffChannel ?? "cloud";
     out.push({
       itemId: mark.item,
       tab: mark.tab,
-      state:
-        Number.isFinite(lastMs) && input.now - lastMs < input.workingWindowMs ? "working" : "idle",
-      heldReason: null,
+      state: paused
+        ? "held"
+        : Number.isFinite(lastMs) && input.now - lastMs < input.workingWindowMs
+          ? "working"
+          : "idle",
+      heldReason: paused ? mark.nextWhy! : null,
       aiTool: run.adapter ? (input.aiToolNames[run.adapter] ?? run.adapter) : null,
       model: run.payload?.model ?? null,
-      machine: input.machineName(run.payload?.oneOffChannel ?? "cloud"),
+      machine: channel !== "cloud" && ranOn?.hostname ? ranOn.hostname : input.machineName(channel),
       lastProgressAt: Number.isFinite(lastMs) ? new Date(lastMs).toISOString() : null,
       claimedDone: false,
     });

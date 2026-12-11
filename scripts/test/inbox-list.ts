@@ -3,7 +3,9 @@
 import assert from "node:assert/strict";
 import {
   INBOX_RECENT_MS,
+  INBOX_GROUPS,
   composeInboxList,
+  machineCareItems,
   failedRunItems,
   inboxAge,
   type InboxItem,
@@ -117,4 +119,55 @@ assert.deepEqual(
   ],
 );
 assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
+// A machine that crossed a limit is one Inbox line (PRD 7.3.1 point 4): only
+// what needs attention now, one line per machine, its most pressing.
+{
+  const items = machineCareItems(
+    [
+      {
+        channel: "local",
+        name: "g-latitudee7470",
+        lastSeen: "2026-12-10T08:55:00Z",
+        care: [
+          { level: "warn", text: "Swap 70% used" },
+          {
+            level: "bad",
+            text: "Disk 97% full, 6.7 GB free · read 08:55 · see what is taking space.",
+          },
+          { level: "bad", text: "A second bad thing" },
+        ],
+      },
+      // Worth knowing is not a decision: no line.
+      {
+        channel: "cloud",
+        name: "bitbaum",
+        lastSeen: null,
+        care: [{ level: "warn", text: "Load is high" }],
+      },
+      { channel: "cloud", name: null, lastSeen: null, care: [] },
+    ],
+    "2026-12-10T09:00:00Z",
+  );
+  assert.deepEqual(items, [
+    {
+      id: "machine:local",
+      group: "machines",
+      who: "g-latitudee7470",
+      text: "Disk 97% full, 6.7 GB free · read 08:55 · see what is taking space.",
+      at: "2026-12-10T08:55:00Z",
+      action: "Open",
+      href: "/machines",
+    },
+  ]);
+  // It is listed last, under its own heading.
+  const withMachine = composeInboxList({ items, now, clock });
+  assert.equal(withMachine.total, 1);
+  assert.deepEqual(
+    [...withMachine.recent.map((g) => g.label), ...(withMachine.older.length ? ["Older"] : [])].at(
+      -1,
+    ),
+    withMachine.older.length ? "Older" : "Machines",
+  );
+  assert.equal(INBOX_GROUPS.at(-1)!.id, "machines");
+}
 console.log("inbox-list: ok");

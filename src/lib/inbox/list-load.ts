@@ -13,9 +13,11 @@ import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
 import { isPrivateZoneLocked } from "@/lib/private-zone";
 import { projectTitle } from "@/lib/project-display";
 import { ownerClock } from "@/lib/status/model";
+import { readStatus } from "@/lib/status/read";
 import {
   composeInboxList,
   failedRunItems,
+  machineCareItems,
   type InboxGroupId,
   type InboxItem,
   type InboxList,
@@ -130,6 +132,10 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       href: "/feedback/studio",
     });
   }
+
+  // A machine that crossed a limit, from the one status model.
+  const status = await read("machines", () => readStatus(userId, new Date(now)), null);
+  if (status) items.push(...machineCareItems(status.machines, status.readAt));
 
   return { ...composeInboxList({ items, now, clock: ownerClock }), unread };
 }

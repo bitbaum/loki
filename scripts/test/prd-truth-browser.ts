@@ -210,6 +210,67 @@ async function main() {
         "/terminal?source=cloud&tab=corner-shop",
       );
       await page.keyboard.press("Escape");
+
+      // R5.3: the controls of a build session, the same on a phone and a
+      // computer: watch it, send it a note, ask it to stop.
+      const report = {
+        tab: "corner-shop~a1",
+        state: "working" as const,
+        heldReason: null,
+        done: "The hours page.",
+        next: "The shelves.",
+        commit: null,
+        tests: null,
+        aiTool: "Claude Code",
+        updatedAt: new Date("2027-01-04T11:50:00Z").toISOString(),
+        claims: [],
+        workingOn: ["R2"],
+      };
+      await stage.mount(page, "start", { data: { ...data, reports: [report] } });
+      const controls = page.locator(".ui-prd-controls");
+      await controls.waitFor();
+      assert.equal(
+        await controls.getByRole("link", { name: "Watch" }).getAttribute("href"),
+        "/terminal?tab=corner-shop~a1",
+      );
+      const sentBefore = requests.length;
+      const send = controls.getByRole("button", { name: "Send the note" });
+      assert.equal(await send.isDisabled(), true, "an empty note is not sent");
+      await controls
+        .getByRole("textbox", { name: "Note to the session" })
+        .fill("Do the shelves next.");
+      await send.click();
+      await controls.getByText("Sent. The session reads it before its next step.").waitFor();
+      const note = JSON.parse(requests[sentBefore]!) as {
+        tab: string;
+        prompt: string;
+        prd?: unknown;
+      };
+      assert.equal(note.tab, "corner-shop~a1");
+      assert.match(note.prompt, /^A note from the owner about this build\./);
+      assert.match(note.prompt, /Do the shelves next\.$/);
+      assert.equal(note.prd, undefined, "a note steers the session; it does not start a build");
+      await controls.getByRole("button", { name: "Ask it to stop" }).click();
+      await controls.getByText(/^Asked\. It finishes the step it is on/).waitFor();
+      assert.match(
+        (JSON.parse(requests[sentBefore + 1]!) as { prompt: string }).prompt,
+        /^The owner asks you to stop this build\. Finish the step you are on, commit it, write your handoff/,
+      );
+      for (const control of await controls.locator("a, button").all()) {
+        const box = await control.boundingBox();
+        assert.ok(box && box.height >= 44, "each control is a finger's size");
+      }
+      if (WALK_DIR)
+        await controls.screenshot({ path: path.join(WALK_DIR, `prd-controls-${view.name}.png`) });
+      // A session that has ended has nothing to steer; a viewer who may not
+      // start work is shown no controls.
+      await stage.mount(page, "start", {
+        data: { ...data, reports: [{ ...report, state: "ended" }] },
+      });
+      await page.locator(".ui-prd-report").first().waitFor();
+      assert.equal(await page.locator(".ui-prd-controls").count(), 0);
+      await stage.mount(page, "start", { data });
+      await page.locator(".ui-prd-row").first().waitFor();
       // An item with work already linked is not offered a second session.
       await page.locator(".ui-prd-row", { hasText: "In progress" }).first().click();
       await page.getByRole("dialog").waitFor();

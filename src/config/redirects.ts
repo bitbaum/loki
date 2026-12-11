@@ -23,10 +23,12 @@ export const REDIRECTS: RedirectRow[] = [
   { from: "/my-feedback", to: "/inbox", permanent: false, waitsFor: "R8" },
   { from: "/atlas", to: "/projects", permanent: true },
   { from: "/missions", to: "/projects", permanent: false, waitsFor: "R9" },
-  { from: "/decisions", to: "/activity", permanent: false, waitsFor: "R13" },
-  { from: "/history", to: "/activity", permanent: false, waitsFor: "R13" },
-  { from: "/digests", to: "/activity", permanent: false, waitsFor: "R13" },
-  { from: "/screen", to: "/terminal?view=browser", permanent: false, waitsFor: "R10" },
+  // These four were page files holding one redirect each; the table serves
+  // them now. A query on the old address is carried over (/digests?window=…).
+  { from: "/decisions", to: "/activity", permanent: false },
+  { from: "/history", to: "/activity", permanent: false },
+  { from: "/digests", to: "/activity", permanent: false },
+  { from: "/screen", to: "/terminal?view=browser", permanent: false },
   { from: "/control/workspace", to: "/terminal", permanent: false, waitsFor: "R10" },
   { from: "/system", to: "/machines", permanent: false, waitsFor: "R12" },
   // Old spellings a person still types or has bookmarked (PRD 6.1.1, "Found

@@ -117,6 +117,11 @@ async function main() {
         "Suggested fixes 1",
         "Older than 2 weeks · 1",
       ].map((l) => text.indexOf(l));
+      // What the person sent themselves has its own list, one tap from here.
+      assert.equal(
+        await page.getByRole("link", { name: "Sent by you" }).getAttribute("href"),
+        "/my-feedback",
+      );
       assert.ok(
         order.every((i) => i >= 0),
         `${view.name}: every group is there (${order})`,

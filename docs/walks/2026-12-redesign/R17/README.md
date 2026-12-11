@@ -22,6 +22,17 @@ page-by-page redraw to the `v5-*` sheets and the pricing words are not done.
     waitlist while paused).
 - The small line above the landing's headline no longer says "Free" while
   nothing can be started ("Open source").
+- **"Report a problem" in the public footer and in the phone menu**, on
+  every signed-out page: it
+  opens the report sheet where the page has it, and is a plain link to "Get
+  help" where it does not. Before this a signed-out person on a computer had
+  no way to report a problem (test in `waitlist-card-browser`).
+- **An error page for the public pages** (`src/app/error.tsx`, sheets
+  `v5-error-*`): "Something went wrong on our side.", **Try again**, and
+  "Still broken? Tell us" (the report sheet, or Get help where the sheet is
+  not there). Without it a failure outside the signed-in shell showed the
+  framework's bare page. The signed-in error page has the same "Tell us"
+  link now.
 - Someone signed in still sees "Open Loki" in all of these, paused or not.
   "Sign in" stays "Sign in".
 
@@ -40,7 +51,7 @@ writes the label itself), `build-paths`.
   hero, "Already have an account? Sign in", the counters strip removed, D52).
 - "Free while Loki is in beta" inside longer texts (the whitepaper, Support,
   the docs' quickstart, the social picture): the content pass (R17.1).
-- The sign-in card to `v5-signin-card-*`, the signed-out page, the not-found
-  and error pages, the invitation pages, "Report a problem" in the footer.
+- The sign-in card to `v5-signin-card-*`, the invitation pages; the footer's "Company" column (the footer has three columns today,
+  and "Report a problem" sits under "Help and legal").
 - Pictures: the public pages are drawn on the server with the session and
   the database; this build has not run the app.

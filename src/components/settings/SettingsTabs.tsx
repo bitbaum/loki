@@ -365,6 +365,16 @@ export function SettingsTabs({
           )}
           {shown === "admin" && user.operator && (
             <div className="space-y-6">
+              {/* The business side has its own place (redesign PRD 9.2). */}
+              <List aria-label="Business">
+                <ListRow
+                  href="/admin"
+                  icon={KeyRound}
+                  title="Open Business"
+                  secondary="Plans, revenue, sign-ups and the figures behind them"
+                  chevron
+                />
+              </List>
               <AiFleetSettings />
               <AiQuotaSettings />
             </div>

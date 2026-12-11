@@ -37,5 +37,7 @@ lines for what Loki did), and the existing `activity-events`,
 ## Not built
 
 - Filters by AI tool and by machine; the panel that explains one event.
-- `/decisions`, `/history` and `/digests` folding into Activity.
+- (Done 11 Dec: `/decisions`, `/history` and `/digests` go to Activity from
+  the one redirect table; they were three page files holding one redirect
+  each. A query on `/digests` is carried over.)
 - Pictures at 390 and 1280: they need the signed-in app with data.

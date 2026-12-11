@@ -154,8 +154,6 @@ for (const row of REDIRECTS) add(`the redirect from ${row.from}`, row.to);
 // Every link written out in the source (href="/…", href: "/…"): a typo or a
 // page that was removed shows up here.
 const NOT_YET: Record<string, string> = {
-  "/admin":
-    "the Business area (R16): listed in the navigation config and filtered out of both menus until its page exists (avatarMenu's builtOnly)",
   "/memory/all": "an example in a comment of components/ui/section-heading.tsx",
 };
 {

@@ -8,7 +8,12 @@
  * (lib/inbox/list-load.ts) reads them from the places that already hold them.
  */
 export type InboxGroupId =
-  "approvals" | "visitor-reports" | "failed-runs" | "suggested-fixes" | "studio-requests";
+  | "approvals"
+  | "visitor-reports"
+  | "failed-runs"
+  | "suggested-fixes"
+  | "studio-requests"
+  | "machines";
 
 export type InboxItem = {
   /** Unique across groups ("report:<id>"). */
@@ -43,7 +48,43 @@ export const INBOX_GROUPS: ReadonlyArray<{ id: InboxGroupId; label: string }> = 
   { id: "failed-runs", label: "Failed runs" },
   { id: "suggested-fixes", label: "Suggested fixes" },
   { id: "studio-requests", label: "Studio requests" },
+  // A machine that crossed a limit (redesign PRD 7.3.1 point 4): the one
+  // place besides the brief and its card where the owner hears it.
+  { id: "machines", label: "Machines" },
 ];
+
+/**
+ * A machine's needs as Inbox lines: only what needs attention now (a limit
+ * crossed), never what is merely worth knowing, and one line per machine,
+ * its most pressing. Pure.
+ */
+export function machineCareItems(
+  machines: ReadonlyArray<{
+    channel: string;
+    name: string | null;
+    lastSeen: string | null;
+    care: ReadonlyArray<{ level: "bad" | "warn"; text: string }>;
+  }>,
+  readAt: string,
+): InboxItem[] {
+  const items: InboxItem[] = [];
+  for (const machine of machines) {
+    const worst = machine.care.find((c) => c.level === "bad");
+    if (!worst) continue;
+    const name = machine.name ?? (machine.channel === "cloud" ? "Loki Cloud" : "Computer");
+    items.push({
+      id: `machine:${machine.channel}`,
+      group: "machines",
+      who: name,
+      text: `${worst.text.replace(/[.\s]+$/, "")}.`,
+      // The reading's own time: when the machine last reported it.
+      at: machine.lastSeen ?? readAt,
+      action: "Open",
+      href: "/machines",
+    });
+  }
+  return items;
+}
 
 /** Older than this, an item is listed apart: it may already be fixed. */
 export const INBOX_RECENT_MS = 14 * 24 * 3_600_000;

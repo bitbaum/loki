@@ -65,9 +65,21 @@ assert.deepEqual(
   moreSheet("member").map((e) => e.id),
   ["machines", "activity", "settings", "look", "help", "sign-out"],
 );
-// A row that opens nothing is not drawn: Business waits for the item that builds it.
-assert.ok(!moreSheet("owner", { builtOnly: true }).some((e) => e.id === "business"));
-assert.equal(moreSheet("owner").find((e) => e.id === "business")?.arrivesWith, "R16");
+// Business exists since R16's first page (/admin): it is drawn for the owner,
+// in both menus, and for nobody else. A row that opens nothing is still never
+// drawn: an entry with `arrivesWith` is left out of the built menus.
+assert.ok(moreSheet("owner", { builtOnly: true }).some((e) => e.id === "business"));
+assert.ok(avatarMenu("owner", { builtOnly: true }).some((e) => e.id === "business"));
+assert.ok(!moreSheet("member", { builtOnly: true }).some((e) => e.id === "business"));
+assert.equal(moreSheet("owner").find((e) => e.id === "business")?.arrivesWith, undefined);
+for (const viewer of ["owner", "member"] as const) {
+  for (const entry of [
+    ...moreSheet(viewer, { builtOnly: true }),
+    ...avatarMenu(viewer, { builtOnly: true }),
+  ]) {
+    assert.equal(entry.arrivesWith, undefined, `${entry.id} is drawn, so its place exists`);
+  }
+}
 
 // ── Equal: at most two taps on the phone to anywhere desktop reaches ────────
 for (const viewer of ["owner", "member"] as NavViewer[]) {

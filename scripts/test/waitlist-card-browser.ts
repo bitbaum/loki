@@ -78,6 +78,32 @@ async function main() {
         await page.close();
       }
     }
+
+    // The public footer, on every signed-out page: "Report a problem" opens
+    // the report sheet where the page has it (redesign PRD 6.1.1), and is a
+    // plain link to Get help where it does not.
+    const page = await stage.page({ width: 1280, height: 800, theme: "dark" });
+    await stage.mount(page, "card", { from: null });
+    const report = page.getByRole("link", { name: "Report a problem" });
+    await report.waitFor();
+    assert.equal(
+      await report.getAttribute("href"),
+      "/support",
+      "a link that works without the sheet",
+    );
+    // As a string: a function written here would carry a helper of the test
+    // runner that the page does not have.
+    await page.evaluate(
+      "window.opened = 0; window.Loki = { ready: true, open: function () { window.opened += 1; } };",
+    );
+    await report.click();
+    assert.equal(
+      await page.evaluate(() => (window as unknown as { opened: number }).opened),
+      1,
+      "with the sheet on the page, it opens the sheet",
+    );
+    assert.equal(new URL(page.url()).pathname, "/", "and does not leave the page");
+    await page.close();
   } finally {
     await stage.close();
   }

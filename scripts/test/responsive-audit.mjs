@@ -119,6 +119,8 @@ const VIEWPORTS = [
  * screen — so the audit degrades to what it measured before rather than failing.
  */
 const PAGES = [
+  // Business: the owner's area (the audit runs as the operator).
+  "/admin",
   "/today",
   "/loki",
   "/voice",
@@ -260,10 +262,6 @@ const PUBLIC_PAGES = [
 export const NOT_MEASURED = {
   "/f/[token]":
     "a signed one-tap Approve/Decline link: acts on a real report when opened, so it is never sampled",
-  "/screen": "redirect to /terminal?view=browser — the browser is a view of the Terminal",
-  "/digests": "retired — redirect stub onto /activity",
-  "/decisions": "retired — redirect stub onto /activity",
-  "/history": "retired — redirect stub onto /activity",
   "/blog": "307 to /thoughts, renders nothing",
   "/frontier": "retired — 308 to /thoughts, renders nothing",
   "/mission": "308 to /why, renders nothing",

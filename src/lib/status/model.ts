@@ -20,6 +20,7 @@
  *
  * Pure: rows in, status out. The reader is src/lib/status/read.ts.
  */
+import type { PlatformFacts } from "@/lib/machines/platform-facts";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 import { recentStops, type StoppedLane } from "@/lib/agent-execution/box-watch";
 import { MACHINE_THRESHOLDS } from "@/config/machine-thresholds";
@@ -211,6 +212,8 @@ export function machineStatusOf(
     aiToolNames?: Readonly<Record<string, string>>;
     /** AI tools a recent run found out of quota: id → the run's words. */
     outOfQuota?: Readonly<Record<string, string>>;
+    /** What Platform's checks found on this machine; absent for a machine they do not watch. */
+    platform?: PlatformFacts | null;
   },
 ): MachineStatus {
   // The machine's own list names its tools; the caller's names fill the rest.
@@ -258,16 +261,26 @@ export function machineStatusOf(
   };
   return {
     ...status,
-    care: suggestionsFor(machineFactsOf(status, input.now), input.now.getTime(), ownerClock),
+    care: suggestionsFor(
+      machineFactsOf(status, input.now, input.platform),
+      input.now.getTime(),
+      ownerClock,
+    ),
   };
 }
 
 /**
- * The machine's readings in the shape the suggestions read. What the
- * heartbeat does not carry yet (a cleanup plan, failed scheduled jobs, what
- * only the owner decides) is empty or null: no suggestion is made from it.
+ * The machine's readings in the shape the suggestions read. Failed scheduled
+ * jobs and the last automatic cleanup come from Platform's checks when they
+ * are given. What nothing carries yet (a cleanup plan, what only the owner
+ * decides) is empty or null: no suggestion is made from it.
  */
-export function machineFactsOf(m: Omit<MachineStatus, "care">, now: Date): MachineFacts {
+export function machineFactsOf(
+  m: Omit<MachineStatus, "care">,
+  now: Date,
+  /** What Platform's checks found on this machine (lib/machines/platform-facts). */
+  platform?: PlatformFacts | null,
+): MachineFacts {
   const MB = 1024 * 1024;
   const seen = ms(m.lastSeen);
   return {
@@ -288,8 +301,8 @@ export function machineFactsOf(m: Omit<MachineStatus, "care">, now: Date): Machi
     heartbeatIntervalMs: !m.on && m.channel === "cloud" ? RUNNER_OFFLINE_THRESHOLD_MS / 3 : null,
     readAt: seen ?? now.getTime(),
     cleanupWouldFreeBytes: null,
-    lastCleanup: null,
-    failedUnits: [],
+    lastCleanup: platform?.lastCleanup ?? null,
+    failedUnits: platform?.failedUnits ?? [],
     idleSessions: m.sessions
       .filter((s) => s.state === "idle" && s.since)
       .map((s) => ({ name: s.label ?? s.tab, idleMs: now.getTime() - Date.parse(s.since!) }))

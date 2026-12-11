@@ -8,6 +8,8 @@ import { PRD_COPY, PRD_FILTER_LABEL, PRD_STATUS_LABEL } from "@/config/prd-copy"
 import { agoLabel } from "@/lib/agent/fact-utils";
 import type { PrdPageData, PrdPageItem } from "@/lib/prd/page-data";
 import type { PrdSessionReport } from "@/lib/prd/sessions";
+import { canControl } from "@/lib/prd/controls";
+import { PrdSessionControls } from "./PrdSessionControls";
 import { matchesFilter, PRD_STATUSES, type PrdChip, type PrdFilter } from "@/lib/prd/status";
 import { cn } from "@/lib/utils";
 import { PrdRotorelief } from "./PrdRotorelief";
@@ -45,7 +47,14 @@ function Chip({ chip }: { chip: PrdChip }) {
   );
 }
 
-function SessionReport({ report }: { report: PrdSessionReport }) {
+function SessionReport({
+  report,
+  control = false,
+}: {
+  report: PrdSessionReport;
+  /** The viewer may steer this project's sessions: show the controls. */
+  control?: boolean;
+}) {
   const copy = PRD_COPY.report;
   const ago = agoLabel(report.updatedAt);
   const [whole, setWhole] = useState(false);
@@ -92,6 +101,9 @@ function SessionReport({ report }: { report: PrdSessionReport }) {
           {whole ? copy.showLess : copy.showAll}
         </button>
       )}
+      {/* Watch, a note, ask it to stop: the same on a phone and a computer,
+          wherever the session runs (redesign PRD 0A.5). */}
+      {control && canControl(report.state) && <PrdSessionControls tab={report.tab} />}
     </div>
   );
 }
@@ -375,12 +387,12 @@ export function PrdView({
             <section className="ui-prd-card ui-prd-reports" aria-label={PRD_COPY.report.title}>
               <h3 className="ui-prd-kicker">{PRD_COPY.report.title}</h3>
               <p className="ui-prd-note">{PRD_COPY.report.notChecked}</p>
-              <SessionReport report={data.reports[0]} />
+              <SessionReport report={data.reports[0]} control={Boolean(startIn)} />
               {data.reports.length > 1 && (
                 <details className="ui-prd-report-more">
                   <summary>{PRD_COPY.report.more(data.reports.length - 1)}</summary>
                   {data.reports.slice(1).map((report) => (
-                    <SessionReport key={report.tab} report={report} />
+                    <SessionReport key={report.tab} report={report} control={Boolean(startIn)} />
                   ))}
                 </details>
               )}

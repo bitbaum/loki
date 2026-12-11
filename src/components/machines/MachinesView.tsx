@@ -92,6 +92,11 @@ export function MachinesView() {
               <ServersSection servers={data.servers} onChange={refetch} />
             </div>
           </section>
+
+          {/* A group is named only when it has machines, except this quiet
+              line (redesign PRD section 4): no GPU is connected, and no price
+              is shown, because none is read from a source yet. */}
+          <p className="ui-mgroup-title">{C.gpusNone}</p>
         </div>
       ) : (
         <p className="text-sm text-text-secondary">Machines did not load. Reload the page.</p>

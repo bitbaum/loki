@@ -118,7 +118,17 @@ async function main() {
       assert.match(text, /Loki Cloud · online/);
       assert.match(text, /g-latitudee7470 · online · disk 96%/);
       assert.match(text, /Private area locked · PIN/);
-      assert.doesNotMatch(text, /Your computer|This computer|Business/);
+      // Business exists since R16's first page: the owner's row, marked as theirs.
+      assert.match(text, /Business owner only/);
+      assert.ok(
+        text.indexOf("Business") < text.indexOf("Private area"),
+        "Business comes before the Private area",
+      );
+      assert.equal(
+        await dialog.getByRole("link", { name: /Business/ }).getAttribute("href"),
+        "/admin",
+      );
+      assert.doesNotMatch(text, /Your computer|This computer/);
       assert.deepEqual(await smallTapTargets(page, "[role=dialog] a, [role=dialog] button"), []);
       const sideways = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

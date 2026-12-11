@@ -593,7 +593,6 @@ const MENU = {
     label: "Business",
     href: "/admin",
     ownerOnly: true,
-    arrivesWith: "R16",
   },
   private: { id: "private", label: "Private area", href: "/unlock", ownerOnly: true },
   settings: { id: "settings", label: NAV.settings.label, href: NAV.settings.href },

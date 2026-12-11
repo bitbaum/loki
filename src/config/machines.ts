@@ -15,6 +15,8 @@ export const MACHINES_COPY = {
   intro:
     "The computers your work runs on. You don't need any of your own: Loki Cloud is always there.",
   groups: { computers: "Computers", servers: "Servers" },
+  /** The one group that is named while it is empty (redesign PRD section 4). */
+  gpusNone: "GPUs · none yet",
   add: {
     button: "Add a machine",
     title: "Add a machine",

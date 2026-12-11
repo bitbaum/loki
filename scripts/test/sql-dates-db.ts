@@ -22,7 +22,7 @@ async function main() {
   const { db } = await import("@/db");
   const { eq } = await import("drizzle-orm");
   const { waitlistEntries } = await import("@/db/schema");
-  const { joinWaitlist, confirmWaitlist } = await import("@/db/queries/waitlist");
+  const { joinWaitlist, confirmWaitlist, waitlistCounts } = await import("@/db/queries/waitlist");
   const { getRevenueSummary } = await import("@/db/queries/revenue");
 
   // The waitlist's double opt-in: the link confirms, once, and keeps its first time.
@@ -46,6 +46,10 @@ async function main() {
       .where(eq(waitlistEntries.email, email));
     assert.equal(again?.confirmedAt?.toISOString(), first.toISOString());
     assert.equal(await confirmWaitlist("no-such-token"), false);
+    // The owner's Business page counts the list: this entry is on it, confirmed, not invited.
+    const counts = await waitlistCounts();
+    assert.ok(counts.waiting >= 1 && counts.confirmed >= 1, JSON.stringify(counts));
+    assert.ok(counts.confirmed <= counts.waiting && counts.invited <= counts.waiting);
   } finally {
     await db.delete(waitlistEntries).where(eq(waitlistEntries.email, email));
   }

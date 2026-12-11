@@ -123,6 +123,13 @@ export function InboxList() {
           </ul>
         </div>
       )}
+      {/* What you reported yourself is not a decision that waits for you; it
+          has its own list (redesign PRD section 4: "Sent by you"). */}
+      <p className="ui-dlist-foot">
+        <Link href="/my-feedback" className="ui-dlist-foot-link">
+          Sent by you
+        </Link>
+      </p>
     </section>
   );
 }

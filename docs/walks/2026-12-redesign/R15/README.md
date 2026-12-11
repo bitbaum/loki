@@ -38,12 +38,20 @@ are stood in for by their names in this test: it checks where each sits.
   usage from Loki as a meter, Cloud hours, seats and roles. The models they
   read are not live (Part II S3 to S4); the PRD says to show "Not live yet"
   until they are.
-- **You › Your data**: download everything and delete the account (6.12).
-  Deleting needs the deletion job and its test first.
-- **Admin**: the sign-ups switch and the "Open Business" row (Business is
-  R16).
+- **You › Your data** as 6.12 describes it. What exists today, under You:
+  downloading everything Loki stores about the account as one file ("Your PIN
+  and your data"), and deleting the account after typing its email or
+  username ("Sign-in"). Deleting is at once and for good. Not built: the 30
+  days in which signing in undoes it, the sites going offline and Loki
+  Desktop disconnecting first, the kept payment records, and the test that
+  nothing else of the account remains.
+- **Admin**: the sign-ups switch (it is the server's setting today). The
+  "Open Business" row is there (R16).
 - **AI tools and models** redrawn from the current truth (each tool per
   machine with its last real answer and what pays is on Machines, R12;
   retiring the `gemini` entry for Antigravity is not done here).
-- Notification defaults for a new account (6.11) and the Private area's
-  landing.
+- Notification defaults for a new account (6.11), checked in part: the
+  digest email is off by default, as 6.11 says. Offering Web Push and
+  Telegram at onboarding's last step, and "at most one a day" for "a session
+  needs you" by email, were not checked. The Private area's landing is not
+  built.
