@@ -25,6 +25,7 @@ import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 import { recentStops, type StoppedLane } from "@/lib/agent-execution/box-watch";
 import { MACHINE_THRESHOLDS } from "@/config/machine-thresholds";
 import { suggestionsFor, type MachineFacts, type Suggestion } from "@/lib/machines/suggestions";
+import type { MachineSoftware } from "@/lib/machines/software";
 
 /** How recently a session must have printed to count as Working (PRD 2.1). */
 export const WORKING_WINDOW_MS = 10 * 60_000;
@@ -46,6 +47,8 @@ export type StatusSnapshot = {
     swapTotalMb?: number | null;
     swapFreeMb?: number | null;
     stopped?: StoppedLane[] | null;
+    gpus?: Array<{ memoryMb: number | null }> | null;
+    software?: MachineSoftware | null;
   } | null;
   powerSource: "ac" | "battery" | null;
   panes: Array<{
@@ -121,6 +124,10 @@ export type MachineStatus = {
   disk: { totalBytes: number; freeBytes: number } | null;
   /** Null when not reported; a machine with no swap reports a total of 0. */
   swap: { totalBytes: number; usedBytes: number } | null;
+  /** Its largest GPU's memory; 0 when it has none; null when not reported. */
+  gpuMemoryBytes: number | null;
+  /** The tools a job can need, as last read; null when the machine sent no list. */
+  software: MachineSoftware | null;
   /** Sessions the machine stopped itself in the last day, and why. */
   stopped: StoppedLane[];
   /** What the machine needs, most useful first (lib/machines/suggestions). */
@@ -253,6 +260,12 @@ export function machineStatusOf(
       on && swapTotal !== null && swapFree !== null
         ? { totalBytes: swapTotal * MB, usedBytes: Math.max(0, swapTotal - swapFree) * MB }
         : null,
+    // Neither changes because the machine went quiet: the last reading
+    // stays. A GPU whose memory was not read counts as present, at 1 byte.
+    gpuMemoryBytes: Array.isArray(snapshot.machine?.gpus)
+      ? Math.max(0, ...snapshot.machine.gpus.map((g) => (g.memoryMb ?? 0) * MB || 1))
+      : null,
+    software: snapshot.machine?.software ?? null,
     stopped: recentStops(snapshot.machine?.stopped ?? [], input.now.getTime()),
     sessions,
     aiTools: snapshot.aiTools

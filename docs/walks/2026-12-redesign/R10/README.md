@@ -22,6 +22,27 @@ the pickers of the `k-terminal-*` sheets are not built.
   stay on it." The button under it leads to Loki Desktop
   (`terminal-whose-runner`).
 
+## The left arrow key (reported 10 Dec; a cause found in the code and fixed)
+
+The terminal sends keys one request at a time, and whatever was typed while a
+request was in flight went out together as the next one. Under any delay,
+three presses of the left arrow reached the session as one write of nine
+bytes, and "y" then Enter as one write of two. An AI tool's screen reads
+several keys in one write as pasted text (this repository recorded that on
+19 Oct for commands, and the runner's own typing code learned it for
+prompts): the arrows did nothing or left "[D[D" in the field, and the Enter
+became a new line instead of sending.
+
+Now each key is its own write (`splitKeystrokes` in
+`src/lib/session-keystrokes.ts`): every arrow, function key, Alt and a
+letter, Enter, Tab, Backspace and Ctrl and a letter alone; a run of ordinary
+characters together; a paste whole. Test: `split-keystrokes` (nothing is
+lost or reordered, whatever is typed).
+
+**Not confirmed in a live session.** The cause fits the report and the fix
+is tested as a rule; whether it is the whole of what was seen needs someone
+to hold the left arrow in a session on a slow connection.
+
 ## Not built
 
 - The header and right panel of `k-terminal-desktop` and `k-terminal-phone`:
@@ -33,4 +54,6 @@ the pickers of the `k-terminal-*` sheets are not built.
 - "Join the Loki Cloud beta list": there is no such list yet, so no button
   offers it.
 - Not reproduced without a live session, so not changed: the terminal's size
-  on a phone, garbled display after a resize, and the left-arrow key.
+  on a phone and garbled display after a resize. The code that keeps the
+  session's width equal to the grid's (`src/lib/terminal-size-sync.ts`) was
+  read and no fault was found by reading; it needs the live case.

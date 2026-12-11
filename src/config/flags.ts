@@ -201,10 +201,9 @@ export const FLAGS = [
     owner: "Billing",
     default: "off",
     changes:
-      "Planned: opens the sale of time on the owner's machines to other people. No code reads it yet.",
+      "Opens the sale of machine time to other people. Today it only lets the price rules quote money (lib/compute/pricing); nothing is sold or charged by any code yet. Free sharing and compute credit do not need it.",
     turnedOnBy: "owner",
     guarded: true,
-    plannedOnly: true,
     onWhen: { is: "1" },
   },
   {

@@ -64,3 +64,42 @@ shows this list under "Suggestions from the build" (9A.3, R5.5).
     `main` failed on every call for this reason (the waitlist's confirmation
     and the revenue summary). Suggest the walk in R18 include confirming a
     waitlist entry end to end, which would have found it.
+15. **A guest on the owner's subscription is against both providers' terms.**
+    7.11 (5.11, 5.12) asks for a guest to use the owner's Claude or Codex
+    subscription through the owner's terminal. Anthropic's Consumer Terms
+    (effective 8 Oct 2025, section 2) say not to "make your Account available
+    to anyone else", and the Claude Code legal page does not permit a product
+    "to route requests through Free, Pro, Max, or Ultra plan credentials on
+    behalf of their users". OpenAI's terms say the same of an account. A
+    sandbox does not change whose account does the work. Suggest 7.11 offer
+    instead: the guest's own subscription on the owner's machine, open-weight
+    models on the owner's hardware, or a paid seat (R12.8, with sources).
+16. **The RPC coordinator is llama.cpp, not Ollama.** 7.11's case B has
+    Ollama coordinate a remote GPU through llama.cpp's RPC backend. The RPC
+    page's coordinator is `llama-cli` or `llama-server` with `--rpc`; Ollama's
+    FAQ offers no such option (R12.8).
+17. **Ollama's API has no sign-in.** 7.11 says another computer can call an
+    Ollama set to listen on the network. Ollama's own FAQ describes no
+    sign-in and points to a proxy. Suggest 7.11 say that Ollama never listens
+    beyond its own computer and that Loki Desktop forwards prompts over its
+    own connection (R12.8), and cite the first-party page.
+18. **The guest cannot be fully protected from the machine's owner.** R12.9
+    point 6 says the owner's machine "must not be able to read" the guest's
+    data. Whoever owns a machine can read what runs on it. Suggest the PRD
+    promise what can be kept: the guest is told before the first use, no
+    secret is sent, and private work runs on the person's own machines or on
+    Loki Cloud.
+19. **The placement example breaks 7.3's limits.** 7.11's example of 11 Dec
+    02:00 chooses Falkenstein with its disk at 95.0% and its swap at about
+    64%. 7.3 stops a heavy step at 95% disk and a new session on Loki Cloud
+    at 60% swap, and step 2 of the same decision says to drop a machine past
+    those limits. The build follows the limits: with those readings the
+    session waits (R12.7). Suggest the example say so, or 7.3 say which
+    limits only warn.
+20. **The AI tool and the guest's shell cannot share an environment.** R12.9
+    point 1 runs Claude under the owner's login inside the guest's locked
+    environment while the login stays invisible. A process that uses a login
+    holds it in memory; a guest who can run commands beside it can read it.
+    Suggest the PRD say: whatever holds a credential runs in its owner's
+    environment, and only the guest's shell and the commands run for the
+    guest run in the locked one (R12.9, section 1b).

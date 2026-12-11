@@ -1,6 +1,7 @@
 "use client";
 
 import { stripTerminalReports } from "@/lib/terminal-reports";
+import { splitKeystrokes } from "@/lib/session-keystrokes";
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import {
   AlertTriangle,
@@ -673,7 +674,10 @@ export function TerminalView({
 
       // Serialize keystrokes through a single in-flight send chain so bytes never
       // race out of order under fast typing (the bug the server terminal had:
-      // "echo" rendering as "ehco"). Bursts coalesce into fewer requests too.
+      // "echo" rendering as "ehco"). A burst of ordinary characters goes out
+      // as one request; an arrow, Enter or any other key goes out on its own,
+      // because a TUI reads several keys in one write as pasted text
+      // (lib/session-keystrokes, splitKeystrokes).
       let inputBuffer = "";
       let flushing = false;
       const flushInput = async () => {
@@ -683,7 +687,7 @@ export function TerminalView({
           while (inputBuffer) {
             const data = inputBuffer;
             inputBuffer = "";
-            await transport.sendKey(data);
+            for (const key of splitKeystrokes(data)) await transport.sendKey(key);
           }
         } finally {
           flushing = false;

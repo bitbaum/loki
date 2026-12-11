@@ -47,14 +47,15 @@ export default async function ProjectsPage({
   const prefillName = typeof params.name === "string" ? params.name : undefined;
   const prefillDescription =
     typeof params.description === "string" ? params.description.slice(0, 500) : undefined;
-  const [ownProjects, orgProjects, lastDispatchByProject, feedbackSummary, runNowByProject] =
-    await Promise.all([
+  const [ownProjects, orgProjects, lastDispatchByProject, feedbackSummary, now] = await Promise.all(
+    [
       getProjects(userId),
       getOrgEntityProjects(userId),
       getProjectsLastDispatch(userId).catch(() => ({}) as Record<string, string>),
       listFeedbackSummary(userId).catch(() => []),
-      getProjectsRunNow(userId).catch(() => ({})),
-    ]);
+      getProjectsRunNow(userId).catch(() => ({ runNow: {}, working: {} })),
+    ],
+  );
   const projects: ProjectGridRow[] = [...ownProjects, ...orgProjects];
   // Notes nobody has looked at yet — "Needs you: 3 notes" on the row. The
   // ones already sent to an agent are the agent's, not the person's.
@@ -104,7 +105,8 @@ export default async function ProjectsPage({
             projects={projects}
             lastDispatchByProject={lastDispatchByProject}
             newNotesByProject={newNotesByProject}
-            runNowByProject={runNowByProject}
+            runNowByProject={now.runNow}
+            workingByProject={now.working}
             emptyAction={chooser("button")}
           />
         </Suspense>

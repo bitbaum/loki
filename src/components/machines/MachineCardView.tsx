@@ -83,6 +83,28 @@ export function MachineCardView({
             </dd>
           </>
         )}
+        {/* What is installed, with the time it was read, and the rule for
+            what is not (redesign PRD 7.11, R12.7). Loki Cloud's is the
+            owner's to see, like its other readings. */}
+        {(m.id !== "cloud" || m.software) && (
+          <>
+            <dt>{C.facts.software}</dt>
+            <dd>
+              {m.software ? (
+                <>
+                  {m.software.installed}
+                  <span className="block text-xs text-text-tertiary">
+                    {[m.software.missing, m.software.read, C.facts.installs]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </>
+              ) : (
+                C.facts.softwareMissing
+              )}
+            </dd>
+          </>
+        )}
         <dt>{C.facts.working}</dt>
         <dd>
           {m.sessions.length === 0

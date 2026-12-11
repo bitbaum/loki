@@ -6,10 +6,17 @@
  * read is left out, and the page says "unknown".
  */
 import os from 'os'
-import { readFileSync, statfsSync } from 'fs'
+import { existsSync, readFileSync, statfsSync } from 'fs'
+import path from 'path'
 import { execFile } from 'child_process'
 import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
 import { stoppedLanes } from './box-watch'
+import {
+  SOFTWARE_PROBES,
+  SOFTWARE_REREAD_MS,
+  versionIn,
+  type MachineSoftware,
+} from '@/lib/machines/software'
 
 let gpus: MachineGpu[] | null = null
 
@@ -74,6 +81,43 @@ function readSwap(): { swapTotalMb: number; swapFreeMb: number } | Record<string
   }
 }
 
+/** One command's first line of output, or null when it is not there or does not answer. */
+function ask(command: string, args: string[]): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile(command, args, { timeout: 4_000 }, (error, stdout, stderr) => {
+      if (error) return resolve(null)
+      resolve((String(stdout) || String(stderr)).split('\n')[0]?.trim() ?? '')
+    })
+  })
+}
+
+let software: MachineSoftware | null = null
+
+/**
+ * Which of the tools a job can need are installed here (lib/machines/software).
+ * Looked up at most every half hour and kept in between: software does not
+ * change between heartbeats, and eight processes a heartbeat would be waste.
+ */
+async function readSoftware(now: number): Promise<MachineSoftware> {
+  if (software && now - software.readAt < SOFTWARE_REREAD_MS) return software
+  const tools: MachineSoftware['tools'] = []
+  for (const probe of SOFTWARE_PROBES) {
+    let answer: string | null = null
+    for (const [command, ...args] of probe.commands) {
+      answer = await ask(command, args)
+      if (answer !== null) break
+    }
+    const kept = (probe.homeDirs ?? []).some((dir) => existsSync(path.join(os.homedir(), dir)))
+    tools.push({
+      id: probe.id,
+      installed: answer !== null || kept,
+      version: answer !== null ? versionIn(answer) : null,
+    })
+  }
+  software = { readAt: now, tools }
+  return software
+}
+
 export async function readMachineInfo(): Promise<MachineInfo | null> {
   try {
     if (gpus === null) gpus = await readGpus()
@@ -90,6 +134,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       ...readSwap(),
       // Sessions this runner stopped itself in the last day, and why.
       stopped: stoppedLanes(),
+      software: await readSoftware(Date.now()),
     }
   } catch {
     return null

@@ -4,6 +4,7 @@
  * runtime_snapshots.machine). Read by the Machines page.
  */
 import { sanitizeStoppedLanes, type StoppedLane } from "@/lib/agent-execution/box-watch";
+import { sanitizeSoftware, type MachineSoftware } from "@/lib/machines/software";
 
 export type MachineGpu = { name: string; memoryMb: number | null };
 
@@ -32,6 +33,12 @@ export type MachineInfo = {
    * from a runner that does not watch its boxes.
    */
   stopped?: StoppedLane[];
+  /**
+   * The tools a job can need that are installed here, with the time the
+   * runner looked (lib/machines/software). Absent from a runner that does not
+   * look: "not reported".
+   */
+  software?: MachineSoftware;
 };
 
 const num = (v: unknown, max: number): number | null =>
@@ -57,6 +64,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
   const memTotalMb = num(r.memTotalMb, 1e8);
   const memAvailableMb = num(r.memAvailableMb, 1e8);
   if (!hostname || cpus === null || memTotalMb === null || memAvailableMb === null) return null;
+  const software = sanitizeSoftware(r.software);
   const gpus = Array.isArray(r.gpus)
     ? r.gpus
         .slice(0, 16)
@@ -75,6 +83,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...pair(num(r.diskTotalMb, 1e10), num(r.diskFreeMb, 1e10), "diskTotalMb", "diskFreeMb"),
     ...pair(num(r.swapTotalMb, 1e8), num(r.swapFreeMb, 1e8), "swapTotalMb", "swapFreeMb"),
     ...(Array.isArray(r.stopped) ? { stopped: sanitizeStoppedLanes(r.stopped) } : {}),
+    ...(software ? { software } : {}),
   };
 }
 

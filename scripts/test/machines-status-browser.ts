@@ -120,6 +120,12 @@ const card = {
   memoryUsed: 1 - 13300 / 31900,
   diskLevel: "bad",
   toolsLine: "Claude Code ready",
+  // As the machine last read it (redesign PRD 7.11, R12.7).
+  software: {
+    installed: "git 2.43.0 · Node 22.11.0 · pnpm 10.2.0 · Docker 27.3.1 · Headless browser",
+    missing: "Not installed: Podman, Ollama",
+    read: "read 01:40",
+  },
 };
 const cloudCard = {
   id: "cloud",
@@ -152,6 +158,7 @@ const cloudCard = {
   memoryUsed: 1 - 6800 / 15900,
   diskLevel: "not-reported",
   toolsLine: null,
+  software: null,
 };
 const machines = {
   role: "operator",
@@ -271,6 +278,12 @@ async function main() {
       await page.locator(".ui-mrow-detail").waitFor();
       const detail = (await page.locator(".ui-mrow-detail").innerText()).replace(/\s+/g, " ");
       assert.match(detail, /Swap 96% used/);
+      // The software a job can need, the time it was read, and the rule for
+      // what is missing (redesign PRD 7.11, R12.7).
+      assert.match(
+        detail,
+        /Software git 2\.43\.0 · Node 22\.11\.0 · pnpm 10\.2\.0 · Docker 27\.3\.1 · Headless browser Not installed: Podman, Ollama · read 01:40 · Loki installs nothing on this machine/,
+      );
       // Each AI tool: what pays and its last real answer, as the machine
       // reported; one it never checked says so (redesign PRD 7.2).
       assert.match(detail, /Claude Code Subscription · Answered 10 Dec, 07:20 Ready/);

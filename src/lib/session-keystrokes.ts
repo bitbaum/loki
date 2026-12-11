@@ -59,3 +59,54 @@ export function typeCommand(
     await onKey(ENTER);
   });
 }
+
+/**
+ * Keys typed in the terminal, one write each.
+ *
+ * The terminal view sends keys one request at a time, and whatever was typed
+ * while a request was in flight went out together as the next one. So under
+ * any delay "←←←" reached the PTY as one write of nine bytes, and "y" then
+ * Enter as "y\r". A TUI reads a multi-character write as pasted text (the
+ * lesson above, and the runner's own injectPty): the arrows did nothing or
+ * left "[D[D" in the composer, and the Enter became a newline instead of a
+ * submit. Reported as "the left arrow does not work" (10 Dec 2026).
+ *
+ * This splits what is to be sent into what a keyboard would have produced:
+ * each escape sequence (an arrow, a function key, Alt and a letter, a mouse
+ * report) and each control key (Enter, Tab, Backspace, Ctrl and a letter) on
+ * its own; a run of ordinary characters together, since typing "ab" as one
+ * write only pastes "ab"; a bracketed paste whole, however long.
+ */
+// CSI: ESC [ parameters, intermediates, one final byte. SS3: ESC O and one
+// byte (arrows in application mode, F1 to F4). The old mouse report is ESC [ M
+// and three bytes. OSC and DCS end at BEL or ST. Otherwise ESC and one
+// character is Alt and that key.
+const ESC_SEQUENCE_RE =
+  /^\x1b(?:\[M[\s\S]{3}|\[[0-9:;<=>?]*[ -/]*[@-~]|O[\s\S]|[\]P][\s\S]*?(?:\x07|\x1b\\)|[\s\S])?/;
+const isControl = (ch: string) => ch < " " || ch === "\x7f";
+
+export function splitKeystrokes(data: string): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < data.length) {
+    if (data.startsWith(PASTE_START, i)) {
+      const end = data.indexOf(PASTE_END, i);
+      const stop = end === -1 ? data.length : end + PASTE_END.length;
+      out.push(data.slice(i, stop));
+      i = stop;
+    } else if (data[i] === ESC) {
+      const seq = data.slice(i).match(ESC_SEQUENCE_RE)![0];
+      out.push(seq);
+      i += seq.length;
+    } else if (isControl(data[i]!)) {
+      out.push(data[i]!);
+      i += 1;
+    } else {
+      let j = i + 1;
+      while (j < data.length && !isControl(data[j]!)) j += 1;
+      out.push(data.slice(i, j));
+      i = j;
+    }
+  }
+  return out;
+}

@@ -22,6 +22,7 @@ import { capacityLine } from "@/lib/machine-info";
 import { openSecret } from "@/lib/secret-box";
 import { readAiTools } from "@/lib/machines/ai-tools";
 import { toolFactsLine } from "@/lib/machines/tool-facts";
+import { softwareWords } from "@/lib/machines/software";
 import { hetznerServersFor, serverPrice, serverSize } from "@/lib/machines/hetzner";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
@@ -72,6 +73,11 @@ export type MachineCard = {
   memoryUsed: number | null;
   /** "ok", or how much attention the disk needs (lib/machines/suggestions). */
   diskLevel: "ok" | "warn" | "bad" | "not-reported";
+  /**
+   * The tools a job can need, as the machine last read them (redesign PRD
+   * 7.11, the machine profile); null reads "not reported".
+   */
+  software: { installed: string; missing: string | null; read: string } | null;
   /** The AI tools in one line: "Claude Code ready · 2 not signed in". */
   toolsLine: string | null;
   /** Each session there: what it is, which AI tool runs it, and its state. */
@@ -324,6 +330,7 @@ export async function GET() {
               diskFreeBytes: status.disk.freeBytes,
             }).level
           : "not-reported",
+      software: seesReadings ? softwareWords(status?.software ?? null, ownerClock) : null,
       toolsLine: reported ? toolsSummary(tools) : null,
       disk: seesReadings && status ? diskLine(status) : null,
       memory: seesReadings && status ? memoryLine(status) : null,

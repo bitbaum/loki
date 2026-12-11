@@ -53,6 +53,14 @@ story on the Overview, the old links), `project-site` (rules),
 (`sessions-390-dark.png`, `sessions-1280-dark.png`,
 `sessions-none-390-dark.png`).
 
+- **The list says who is building** (`src/lib/project-working-session.ts`;
+  sheet `projects-phone-r3`): a project that is building reads "Building now
+  · Claude Code · g-latitudee7470": the AI tool of its open run, and the
+  machine that took the run, by the machine's own name (Loki Cloud for the
+  cloud). A run from before the machine was recorded names its AI tool only;
+  nothing is filled in. Tests: `project-working-session`,
+  `projects-list-browser` (pictures `projects-list-*.png`).
+
 ## Different from the sheet, with the reason
 
 - The Site sheet shows a picture of the live page and each page's check time.
@@ -70,12 +78,16 @@ story on the Overview, the old links), `project-site` (rules),
   "Loki's computers". The PRD calls that sample stale: the tab names the
   machine by its hostname and says Loki Cloud.
 - No panel beside the list: a row opens the Terminal, where the session is.
+- The list's row keeps the words it had ("Building now", "Needs you: 2
+  notes"), not the sheet's "Working". On a 390 px phone a long machine name
+  is cut with "…" at the end of the line; the whole name is on the project's
+  Sessions tab.
 
 ## Not built
 
 - A session's name from its task: the tab shows the title a session was
   given. One started without a title has none, and says so.
-- Missions folded in, the phone card with one session, the list's "last
-  session" line.
+- Missions folded in, the filter chips with counts ("Working 1", "Needs you
+  3", "Live"), the session's task on the row.
 - The three doors as a page of cards (the sheet): they are rows in the sheet
   that "New project" opens, which is one tap fewer.

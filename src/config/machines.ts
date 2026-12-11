@@ -107,6 +107,10 @@ export const MACHINES_COPY = {
     disk: "Disk",
     memory: "Memory",
     swap: "Swap",
+    software: "Software",
+    /** The owner's rule for tools a job needs and the machine lacks. None can be set yet. */
+    installs: "Loki installs nothing on this machine",
+    softwareMissing: "Not reported yet: update Loki Desktop to see it",
     sessions: "Sessions",
     care: "Needs care",
     readingMissing: "Not reported",
