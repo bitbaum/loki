@@ -27,6 +27,9 @@ export const MACHINES_COPY = {
     optional: "Optional",
     why: "Let Loki work with the files and apps on your laptop or desktop. It works only while the computer is on.",
     action: "Get Loki Desktop",
+    // What the browser can honestly say about this computer, before Loki
+    // Desktop can say more (G, 8 Dec 2026). Never more than it knows.
+    fromBrowser: "This computer, as your browser describes it",
     steps: [
       "Download Loki Desktop and open it.",
       "Sign in with this Loki account.",
@@ -71,14 +74,25 @@ export const MACHINES_COPY = {
   },
 
   tools: {
-    title: "AI tools here",
-    why: "The AI tools signed in on this machine. Loki uses the ones that are on.",
+    title: "AI tools on this machine",
+    // Where it comes from, and what "Off" means (G, 8 Dec 2026: "where does
+    // that information even come from, and what off/turn on means").
+    why: "What this machine found when it last checked its AI tools. Off means Loki won't start that tool here.",
     turnOn: "Turn on",
     turnOff: "Turn off",
   },
 
+  queue: {
+    title: "Taking turns here",
+    why: "Heavy checks run one at a time on this computer, so a wait means a line, not a fault. This is the line now.",
+    running: "Running now",
+    waiting: "Waiting",
+    idle: "Nothing is running or waiting.",
+  },
+
   facts: {
     size: "Size",
+    busy: "Busy",
     connected: "Connected",
     lastSeen: "Last seen",
     working: "Working on",

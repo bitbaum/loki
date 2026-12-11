@@ -44,7 +44,10 @@
 
 set -euo pipefail
 
-RELEASES_REPO="${FLEET_RUNNER_RELEASES_REPO:-bitbaum/loki-releases}"
+# Loki serves its own releases (src/lib/desktop-releases.ts): GitHub hid the
+# bitbaum organisation from anyone not signed in, so the old address,
+# github.com/bitbaum/loki-releases, answered 404 to every timer (8 Dec 2026).
+RELEASES_URL="${LOKI_DESKTOP_RELEASES_URL:-https://loki.orangecat.ch/download/desktop}"
 APP_DIR="$HOME/Applications"
 CURRENT_LINK="$APP_DIR/FleetRunner"                # stable — never versioned
 UNIT_DIR="$HOME/.config/systemd/user"
@@ -77,15 +80,21 @@ need() { command -v "$1" >/dev/null 2>&1 || die "missing required tool: $1"; }
 # The releases repo is public, so this works with no token — which matters: the
 # timer runs unattended and must not depend on a `gh auth` session.
 
-latest_tag() {
-  curl -fsSL "https://api.github.com/repos/${RELEASES_REPO}/releases/latest" \
-    | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1
-}
-
 # latest-linux.yml is the same manifest electron-updater reads, so the timer
 # and the in-app updater can never disagree about what "latest" means.
 manifest() {
-  curl -fsSL "https://github.com/${RELEASES_REPO}/releases/download/$1/latest-linux.yml"
+  curl -fsSL "${RELEASES_URL}/latest-linux.yml"
+}
+
+latest_version() {
+  manifest | sed -n 's/^version: *//p' | head -1
+}
+
+# Is $1 newer than $2? Only ever upgrade: the timer once would have put a
+# machine on 0.8.77 back on the published 0.8.71, because it installed any
+# version that was merely different (8 Dec 2026).
+newer() {
+  [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]
 }
 
 # The symlink IS the record of what is installed — not a version file that can
@@ -113,9 +122,9 @@ asset_sha512() {
 # Nothing touches the symlink until the download is checksum-verified AND the
 # extracted tree is confirmed to contain a runnable binary.
 fetch_and_install() {
-  local tag="$1" yml version expected_sha actual image dest previous
+  local yml version expected_sha actual image dest previous
 
-  yml="$(manifest "$tag")" || die "cannot read latest-linux.yml for $tag"
+  yml="$(manifest)" || die "cannot read ${RELEASES_URL}/latest-linux.yml"
   version="$(echo "$yml" | sed -n 's/^version: *//p' | head -1)"
   expected_sha="$(echo "$yml" | asset_sha512)"
   [ -n "$version" ] || die "manifest has no version"
@@ -126,9 +135,7 @@ fetch_and_install() {
   image="$WORK_DIR/$ASSET"
 
   log "downloading $ASSET ($version)…"
-  curl -fsSL -o "$image" \
-    "https://github.com/${RELEASES_REPO}/releases/download/${tag}/${ASSET}" \
-    || die "download failed"
+  curl -fsSL -o "$image" "${RELEASES_URL}/${ASSET}" || die "download failed"
 
   actual="$(openssl dgst -sha512 -binary "$image" | openssl base64 -A)"
   [ "$actual" = "$expected_sha" ] || die "checksum mismatch — refusing to install
@@ -206,11 +213,14 @@ Type=simple
 # STABLE path — a symlink, never a versioned directory. The updater flips the
 # symlink, so this line survives every upgrade untouched. Baking a version in
 # here is what pinned this box to 0.8.11 while the app kept announcing 0.8.12.
-ExecStart=${CURRENT_LINK}/fleet-runner --disable-gpu --disable-gpu-compositing
+# --background: at login it waits in the tray; opening it shows the window.
+ExecStart=${CURRENT_LINK}/fleet-runner --background --disable-gpu --disable-gpu-compositing
 Environment=WAYLAND_DISPLAY=wayland-0
 Environment=DISPLAY=:0
 Environment=ELECTRON_OZONE_PLATFORM_HINT=auto
-Restart=always
+# Quit in the tray means quit; only a crash brings it back. (Restart=always
+# undid every Quit five seconds later.)
+Restart=on-failure
 RestartSec=5
 StandardOutput=journal
 StandardError=journal
@@ -252,6 +262,45 @@ EOF
 
   systemctl --user daemon-reload
   log "units written to $UNIT_DIR"
+  write_launcher
+}
+
+# The menu entry and its icon. The installer never wrote one, so the only
+# launcher a person had was a years-old .deb's "Fleet Runner" (8 Dec 2026).
+# It points at the stable link, so an upgrade needs no new entry.
+write_launcher() {
+  local apps="$HOME/.local/share/applications" icons="$HOME/.local/share/icons/hicolor"
+  mkdir -p "$apps"
+  cat > "$apps/loki-desktop.desktop" <<EOF2
+[Desktop Entry]
+Type=Application
+Name=Loki Desktop
+Comment=Loki on this computer: your sessions, your terminal, your machines
+Exec=${CURRENT_LINK}/fleet-runner %U
+Icon=loki-desktop
+Terminal=false
+Categories=Development;
+MimeType=x-scheme-handler/loki;
+StartupWMClass=loki-desktop
+EOF2
+  # The icon ships inside the app (resources/icons/<size>.png).
+  local size src
+  for size in 16x16 24x24 32x32 48x48 64x64 128x128 256x256 512x512; do
+    src="$CURRENT_LINK/resources/icons/$size.png"
+    [ -f "$src" ] || continue
+    mkdir -p "$icons/$size/apps"
+    cp "$src" "$icons/$size/apps/loki-desktop.png"
+  done
+  # An old system-wide "Fleet Runner" entry (from a .deb) is hidden for this
+  # person; removing the package itself needs sudo, which this never asks for.
+  if [ -f /usr/share/applications/fleet-runner.desktop ]; then
+    printf '[Desktop Entry]\nType=Application\nName=Fleet Runner\nHidden=true\nNoDisplay=true\n' \
+      > "$apps/fleet-runner.desktop"
+  fi
+  command -v xdg-mime >/dev/null && xdg-mime default loki-desktop.desktop x-scheme-handler/loki || true
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" >/dev/null 2>&1 || true
+  command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f -t "$icons" >/dev/null 2>&1 || true
+  log "launcher written: $apps/loki-desktop.desktop"
 }
 
 # ── Modes ─────────────────────────────────────────────────────────────────────
@@ -266,30 +315,28 @@ unit_state() {
 }
 
 do_status() {
-  local tag published
-  tag="$(latest_tag)" || true
-  published="${tag#fleet-runner-v}"
+  local published
+  published="$(latest_version)" || true
   echo "installed:  $(installed_version)"
-  echo "published:  ${published:-<unreachable>}  (${RELEASES_REPO})"
+  echo "published:  ${published:-<unreachable>}  (${RELEASES_URL})"
   echo "binary:     $CURRENT_LINK/fleet-runner -> $(readlink "$CURRENT_LINK" 2>/dev/null || echo '<no symlink>')"
   echo "service:    $(unit_state "$SERVICE")"
   echo "timer:      $(unit_state "$UPDATE_TIMER")"
 }
 
 do_update() {
-  local tag published current
-  tag="$(latest_tag)"
-  [ -n "$tag" ] || die "could not resolve the latest release from $RELEASES_REPO"
-  published="${tag#fleet-runner-v}"
+  local published current
+  published="$(latest_version)"
+  [ -n "$published" ] || die "could not read the latest release from $RELEASES_URL"
   current="$(installed_version)"
 
-  if [ "$published" = "$current" ] && [ -x "$CURRENT_LINK/fleet-runner" ]; then
-    log "already current ($current) — nothing to do"
+  if [ -x "$CURRENT_LINK/fleet-runner" ] && ! newer "$published" "$current"; then
+    log "up to date ($current; published $published) — nothing to do"
     return 0
   fi
 
   log "update: $current → $published"
-  fetch_and_install "$tag"
+  fetch_and_install
   # Restart only after a verified swap. A failed download or extraction exits
   # non-zero above and leaves the running version untouched.
   if systemctl --user is-active --quiet "$SERVICE"; then
@@ -301,10 +348,8 @@ do_update() {
 }
 
 do_install() {
-  local tag
-  tag="$(latest_tag)"
-  [ -n "$tag" ] || die "could not resolve the latest release from $RELEASES_REPO"
-  fetch_and_install "$tag"
+  [ -n "$(latest_version)" ] || die "could not read the latest release from $RELEASES_URL"
+  fetch_and_install
   write_units
   systemctl --user enable --now "$UPDATE_TIMER" >/dev/null 2>&1 || \
     die "could not enable $UPDATE_TIMER"
