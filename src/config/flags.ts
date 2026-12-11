@@ -196,6 +196,15 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_BUSINESS_INPUTS_FILE",
+    kind: "setting",
+    owner: "Business",
+    default: "unset: Business says the model's inputs are not on this server and shows no figure",
+    changes:
+      "The path on the server of Finance's inputs as JSON (costs, fees, rules). Business reads it to show the financial model. The numbers are the company's and are kept out of the repository.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_COMPUTE_SALES_OPEN",
     kind: "switch",
     owner: "Billing",

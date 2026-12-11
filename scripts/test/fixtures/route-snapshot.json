@@ -15,6 +15,7 @@
     "/api/activity/capture handler",
     "/api/activity/digest handler",
     "/api/activity/session-end handler",
+    "/api/admin/business-model handler",
     "/api/admin/metrics handler",
     "/api/admin/queued-builds handler",
     "/api/agent-tokens handler",

@@ -56,6 +56,46 @@ refuses a non-owner before it reads anything), `navigation-parity` and
 `admin-metrics-db` (the reads against a scratch database: activity, sign-ups,
 a settled pass counted and a hand-granted plan not, calls per vendor).
 
+- **The financial model** (11 Dec; PRD 9.2 point 4), in three parts:
+  - *The model itself* (`src/lib/business/model.ts`): Finance's rules, the
+    part every product shares, written again in TypeScript. The cost ledger
+    per month in CHF, what each plan costs to serve at most (the payment
+    fee, AI at its cap, a share of the server), what a sale leaves, how many
+    sales break even, a what-if for customers per plan with runway when cash
+    is given, the two tables as CSV, and Finance's checks ("no sale loses
+    money", AI at most its share of the price, the sale-cost ceiling,
+    "unknown is never zero").
+  - *Parity with Finance's own scripts* (`business-model-parity`): where
+    `gen.py` and `inputs.yaml` are on the machine, both are run on the same
+    inputs and compared. Run here on 11 Dec against the real inputs: all 10
+    cost lines, all 12 plans, the burn and break-even match. Nothing of
+    Finance's is copied into the repository to make it run; without the
+    files it skips.
+  - *On Business* ("Financial model"): the checks, the plans table, the
+    ledger with a status and a source on every line, the downloads (owner
+    only, 404 for anyone else), the what-if. On a phone each row is a block
+    with every figure on its own line, so none is behind a sideways scroll.
+    Pictures: `model-*.png` (a sample product with sample numbers).
+- **Where the numbers are: provisional, owner to confirm (decision 7).** The
+  PRD puts Finance's inputs in `src/config/business/model.ts`. They are the
+  company's costs and fees, and the repository is readable outside the
+  company, so they are not in it. Business reads Finance's inputs as JSON
+  from a file on the server (`LOKI_BUSINESS_INPUTS_FILE`); without it the
+  section says "The model's inputs are not on this server" and shows no
+  figure. To change this later is one function (`loadBusinessModel`).
+  To make the file from Finance's `inputs.yaml`:
+  `python3 -c "import yaml,json,sys; print(json.dumps(yaml.safe_load(open(sys.argv[1])), default=str))" inputs.yaml > inputs.json`
+  Only Loki's plans in Finance's file are shown. Salaries, the legal form
+  and the raise are in Finance's model and were not ported: they are the
+  company's, not a product's.
+- **Reusable (R16.1), for this part:** `src/lib/business/` imports nothing
+  from Loki and names no product (a test reads the folder for both); the
+  page section and the what-if (`src/components/business/`) are given a
+  model and know no product. Tested with a sample product that is not Loki.
+
+Tests: `business-model`, `business-model-parity`, `business-model-load`,
+`business-model-browser`.
+
 ## Found while building it (on `main`, not from this build)
 
 Two queries handed a `Date` raw to SQL, which the database driver cannot
@@ -71,10 +111,6 @@ Both are fixed in their own commit, with a test that runs them
 
 ## Not built, and why
 
-- **The financial model** (Finance's `gen.py` and `check.py` in TypeScript,
-  with its inputs in `src/config/business/model.ts`). Its inputs are the
-  company's costs, salaries and raise figures. This repository is public
-  today, so they are not copied in until G says so (see the main list).
 - The business model write-up; the two decks and personal links; the
   sign-ups switch from the page (it is the server's setting today); the
   added views of Part II (passes, usage sold and used, the cost ledger per
@@ -82,4 +118,5 @@ Both are fixed in their own commit, with a test that runs them
 - The whole page was not drawn with real data: it reads the database on the
   server, and this build has not run the app. The top of it is staged with
   fixture facts through the real rules.
-- R16.1 (Business as one reusable module) and R16.2 (owner price changes).
+- R16.1 for the rest of Business (the Overview, Plans and Sign-ups sections
+  still read Loki directly) and R16.2 (owner price changes).

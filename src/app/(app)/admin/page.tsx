@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BusinessOverview } from "@/components/admin/BusinessOverview";
+import { FinancialModel } from "@/components/business/FinancialModel";
+import { loadBusinessModel } from "@/lib/admin/business-model";
 import { PageLayout } from "@/components/ui/page-layout";
 import { CardSkeleton } from "@/components/ui/card";
 import { RevenueCard } from "@/components/system/RevenueCard";
@@ -43,6 +45,7 @@ export default async function BusinessPage() {
     waitlistCounts().catch(() => null),
   ]);
   const figures = businessFigures(metrics);
+  const finance = loadBusinessModel();
   const cards = nowCards({ metrics, signupsOpen: open, waitlist });
 
   return (
@@ -69,6 +72,41 @@ export default async function BusinessPage() {
             <PrivateBuildersCard />
           </Suspense>
         </div>
+      </section>
+
+      <section id="model" aria-labelledby="model-title" className="ui-biz-section scroll-mt-24">
+        <h2 id="model-title" className="ui-biz-heading">
+          Financial model
+        </h2>
+        {finance.state === "ready" ? (
+          <FinancialModel
+            model={finance.model}
+            checks={finance.checks}
+            downloads={{
+              ledger: "/api/admin/business-model?table=ledger",
+              plans: "/api/admin/business-model?table=plans",
+            }}
+          />
+        ) : finance.state === "not-set" ? (
+          <>
+            <p className="text-base text-text-primary">
+              The model&apos;s inputs are not on this server.
+            </p>
+            <p className="text-sm text-text-secondary">
+              The costs, fees and rules are the company&apos;s and are kept out of the repository.
+              Put Finance&apos;s inputs on the server as JSON and name the file in
+              LOKI_BUSINESS_INPUTS_FILE. Until then no figure is shown here: the cost ledger, what a
+              sale costs at most, break-even and the checks all come from that file.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="text-base text-text-primary">
+              The model&apos;s inputs could not be used.
+            </p>
+            <p className="text-sm text-text-secondary">{finance.why} No figure is shown.</p>
+          </>
+        )}
       </section>
 
       <section
@@ -132,12 +170,6 @@ export default async function BusinessPage() {
           <li>
             <strong>Business model.</strong> The write-up with its sources, written once and quoted
             by Pricing and the presentations.
-          </li>
-          <li>
-            <strong>Financial model.</strong> What-if inputs, the cost ledger and the checks
-            (&quot;no sale loses money&quot;). Its inputs are the company&apos;s costs, salaries and
-            raise figures, and this repository is public today, so they are not copied in without
-            your word.
           </li>
           <li>
             <strong>Presentations.</strong> Decks shared by a personal link, with who opened what.

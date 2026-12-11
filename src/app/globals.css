@@ -3931,6 +3931,113 @@
   }
   /* Business: the owner's area. Sections under plain headings, "Now" cards,
      figures with their sources. */
+  /* The financial model: blocks under plain titles, tables that scroll
+     inside themselves on a phone, a what-if with its answer beside it. */
+  .ui-fin {
+    @apply flex flex-col gap-6;
+  }
+  .ui-fin-block {
+    @apply flex min-w-0 flex-col gap-2;
+  }
+  .ui-fin-title {
+    @apply text-sm font-semibold text-text-primary;
+  }
+  .ui-fin-ok {
+    @apply text-sm text-text-secondary;
+  }
+  .ui-fin-bad {
+    @apply text-sm font-medium text-status-negative;
+  }
+  .ui-fin-note {
+    @apply text-sm text-status-warning;
+  }
+  .ui-fin-list {
+    @apply flex list-disc flex-col gap-1 ps-5 text-sm text-text-secondary;
+  }
+  .ui-fin-scroll {
+    @apply max-w-full overflow-x-auto rounded-xl border border-border-subtle;
+  }
+  .ui-fin-table {
+    @apply w-full text-sm tabular-nums;
+    border-collapse: collapse;
+  }
+  .ui-fin-table th,
+  .ui-fin-table td {
+    @apply border-t border-border-subtle px-3 py-2 align-top whitespace-nowrap text-text-secondary;
+    text-align: start;
+  }
+  .ui-fin-table thead th {
+    @apply border-t-0 text-xs font-medium text-text-tertiary;
+  }
+  .ui-fin-table tbody th {
+    @apply font-medium text-text-primary;
+  }
+  .ui-fin-table td.ui-fin-source {
+    @apply min-w-48 whitespace-normal text-xs text-text-tertiary;
+  }
+  .ui-fin-status {
+    @apply ms-1 text-xs font-normal text-text-tertiary;
+  }
+  /* On a phone a wide table hid its last columns (all-in, break-even, the
+     source) behind a sideways scroll nothing pointed to. There each row is a
+     block: its name, then every figure on a line of its own with its label. */
+  @media (max-width: 47.99rem) {
+    .ui-fin-scroll {
+      @apply overflow-x-visible;
+    }
+    .ui-fin-table,
+    .ui-fin-table tbody,
+    .ui-fin-table tr,
+    .ui-fin-table th,
+    .ui-fin-table td {
+      display: block;
+    }
+    .ui-fin-table thead {
+      @apply sr-only;
+    }
+    .ui-fin-table tbody tr {
+      @apply border-t border-border-subtle px-3 py-2;
+    }
+    .ui-fin-table tbody tr:first-child {
+      @apply border-t-0;
+    }
+    .ui-fin-table tbody th,
+    .ui-fin-table tbody td {
+      @apply border-t-0 px-0 py-0.5 whitespace-normal;
+    }
+    .ui-fin-table tbody td {
+      @apply flex justify-between gap-4;
+    }
+    .ui-fin-table tbody td::before {
+      content: attr(data-label);
+      @apply shrink-0 text-text-tertiary;
+    }
+    .ui-fin-table td.ui-fin-source {
+      @apply min-w-0;
+      text-align: end;
+    }
+  }
+  .ui-fin-whatif {
+    @apply flex flex-col gap-4;
+  }
+  .ui-fin-fields {
+    @apply grid gap-3;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  }
+  .ui-fin-field {
+    @apply flex flex-col gap-1 text-xs text-text-secondary;
+  }
+  .ui-fin-result {
+    @apply grid gap-x-4 gap-y-1 text-sm;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ui-fin-result dt {
+    @apply text-text-secondary;
+  }
+  .ui-fin-result dd {
+    @apply text-text-primary tabular-nums;
+    text-align: end;
+  }
   .ui-biz-section {
     @apply mt-10 flex flex-col gap-3;
   }

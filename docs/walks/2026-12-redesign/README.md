@@ -185,7 +185,7 @@ branch either.
 | R14.1 Live status in every AI chat | Partly | In Ask Loki, the terminal's Loki rail and the prompt library's Run sheet, the status line names the current step in plain words (a phrase per tool, never its raw name; "Working on it" only when nothing more specific is known), and the steps it opens to name each tool in order. Marking the current step and a detail per step belong in the shared chat package and are not built; no pictures yet (`R14.1/README.md`) |
 | R14 Ask Loki and the composer pickers | Started | Under each answer, who paid: "Answered with your … key" or "Loki's free share"; nothing is claimed where it is not recorded (`R14/README.md`). The composer's AI tool picker with usage and the redrawn chat screens are not built |
 | R15 Settings | Partly | Settings has the seven sections in the PRD's order (there were twelve); each old section is a part of a new one and every old address still opens its part; Admin is the operator's only and has a row to Business (`R15/README.md`). Downloading the account's data and deleting the account exist under You. Team and plan to its sheets, the 30 days to undo a deletion, and the notification defaults are not built |
-| R16 Business area | Partly | Business exists at `/admin`, for the owner only (anyone else gets "not found"), in the owner's menus: "Now" cards made from facts, four key figures each with its source, plans and revenue, sign-ups and the waitlist, the switches only the owner turns on. Loki's metrics export for the owner's unified admin is built (`GET /api/admin/metrics`, 404 without its token). What Loki does not record reads "not recorded", never zero (`R16/README.md`). The business model write-up, the financial model (its numbers wait for G, see below) and the presentations are not built |
+| R16 Business area | Partly | Business exists at `/admin`, for the owner only (anyone else gets "not found"), in the owner's menus: "Now" cards made from facts, four key figures each with its source, plans and revenue, sign-ups and the waitlist, the switches only the owner turns on. Loki's metrics export for the owner's unified admin is built (`GET /api/admin/metrics`, 404 without its token). What Loki does not record reads "not recorded", never zero (`R16/README.md`). The financial model is built: Finance's rules in TypeScript, matching Finance's own scripts on the real inputs (10 cost lines, 12 plans), with its checks, a what-if and downloads; its numbers are read from a file on the server, not the repository (provisional, owner to confirm). The business model write-up and the presentations are not built |
 | R12.4 The auto-mode record and its display | Started | On the PRD page, a build the watchdog paused shows as Held on its item with the watchdog's own sentence (which AI tool could not continue and which could), and a build names the machine that really took it. The record per item (tool, model, effort, reason), the quality evidence and the Settings table are not built |
 | R11 Browser walk, R16.1 to R16.3 | Not done | The walk through a site exists as "Review" on a project (now reached from the Site tab); it is not redrawn to the `browser-*` sheets |
 
@@ -233,11 +233,16 @@ of the repository; whether that is set was not checked from here.
    Overview now shows the story and goals. The pages are left in place until
    it is checked that nothing only they offer is lost.
 
-7. **The financial model's numbers in this repository.** The PRD puts the
-   inputs of Finance's model (costs, salaries, the raise) in
-   `src/config/business/model.ts`. The repository is public today. They are
-   not copied in; the Business area's financial model waits for either the
-   repository being closed or G saying these numbers may be public.
+7. **The financial model's numbers: provisional, owner to confirm.** The
+   PRD puts the inputs of Finance's model in `src/config/business/model.ts`.
+   They are the company's costs and fees, so they are **not** in the
+   repository. Built on that default (11 Dec): Business reads Finance's
+   inputs as JSON from a file on the server (`LOKI_BUSINESS_INPUTS_FILE`)
+   and shows the model from it; with no file it says the inputs are not on
+   this server and shows no figure. To see the model live, put the file on
+   the server and name it (`R16/README.md` says how to make it from
+   `inputs.yaml`). If G would rather have the numbers in the repository
+   once it is closed everywhere, it is one function to change.
 8. **Release the waitlist fix first.** It is one commit and independent of
    the redesign.
 
