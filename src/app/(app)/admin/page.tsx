@@ -3,6 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BusinessOverview } from "@/components/admin/BusinessOverview";
 import { FinancialModel } from "@/components/business/FinancialModel";
+import { PRESENTATIONS } from "@/config/presentations";
+import { deckLine } from "@/lib/business/deck";
+import { ECOSYSTEM_LINKS } from "@/config/ecosystem";
 import { loadBusinessModel } from "@/lib/admin/business-model";
 import { PageLayout } from "@/components/ui/page-layout";
 import { CardSkeleton } from "@/components/ui/card";
@@ -110,6 +113,49 @@ export default async function BusinessPage() {
       </section>
 
       <section
+        id="presentations"
+        aria-labelledby="presentations-title"
+        className="ui-biz-section scroll-mt-24"
+      >
+        <h2 id="presentations-title" className="ui-biz-heading">
+          Presentations
+        </h2>
+        <ul className="ui-biz-decks">
+          {PRESENTATIONS.map((deck) => (
+            <li key={deck.slug}>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium text-text-primary">{deck.title}</span>
+                <span className="block text-xs text-text-tertiary">{deckLine(deck)}</span>
+              </span>
+              <Link
+                href={`/admin/presentations/${deck.slug}`}
+                className="ui-btn-secondary min-h-11"
+              >
+                Preview
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm text-text-secondary">
+          Their words are the site&apos;s own and their numbers are read from their sources when a
+          deck is opened; nothing is typed into a slide. Both are drafts for you to finish.
+        </p>
+        <p className="text-sm text-text-secondary">
+          Sharing a deck by a personal link, seeing who opened what and turning a link off happen in
+          the project&apos;s room on OrangeCat. Loki keeps no second count. A deck cannot be opened
+          from such a link here yet: that needs the room to hand the link to Loki.
+        </p>
+        <a
+          href={ECOSYSTEM_LINKS.loki}
+          target="_blank"
+          rel="noreferrer"
+          className="ui-btn-secondary min-h-11 self-start"
+        >
+          Open Loki on OrangeCat
+        </a>
+      </section>
+
+      <section
         id="sign-ups"
         aria-labelledby="signups-title"
         className="ui-biz-section scroll-mt-24"
@@ -172,7 +218,8 @@ export default async function BusinessPage() {
             by Pricing and the presentations.
           </li>
           <li>
-            <strong>Presentations.</strong> Decks shared by a personal link, with who opened what.
+            <strong>Sharing a presentation.</strong> A personal link that opens a deck for one named
+            person, with who opened what.
           </li>
         </ul>
       </section>

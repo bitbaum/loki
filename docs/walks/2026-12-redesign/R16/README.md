@@ -102,6 +102,37 @@ a settled pass counted and a hand-granted plan not, calls per vendor).
 Tests: `business-model`, `business-model-parity`, `business-model-load`,
 `business-model-browser`.
 
+- **Presentations** (11 Dec; PRD 9.2 point 5), the part that needs nobody:
+  - *A deck is data* (`src/lib/business/deck.ts`, reusable): slides of a few
+    words; a slide names a figure by key and the product supplies it when the
+    deck is shown. A figure with no reading reads "Not recorded" with the
+    reason; it is never left out and never zero.
+  - *The two decks the PRD names* (`src/config/presentations.ts`): "Loki:
+    overview for investors" (9 slides) and "Loki for studios" (5), both
+    drafts for the owner to finish. **Their words are the site's own**: every
+    sentence is read from the copy the public pages already show (the
+    mission, the investors page, the three steps, where the work runs, the
+    pricing promise), so a deck cannot say what the site does not. **Their
+    numbers are never typed**: a test fails on a digit in a slide's words.
+    Prices come from Pricing, accounts and revenue from the same export the
+    owner's admin reads, costs and break-even from the financial model.
+  - *The viewer* (`src/components/business/Deck.tsx`, to the sheets
+    `n-share-deck-*`): one slide at a time, whose view it is, "n of N", Next,
+    Back, the arrow keys, dots, "Contact the founder", every figure with its
+    source (a link where there is one), the mark's rings and the floor on
+    the opening slide. Nothing moves by itself. Pictures: `deck-*.png`.
+  - *On Business*: the decks listed with "Preview"; the preview page
+    (`/admin/presentations/<slug>`) is the owner's only, checked before
+    anything is read, and not indexed.
+  - *Sharing*: the PRD says personal links, who opened what and revoking
+    live in the project's room on OrangeCat, and that Loki builds no second
+    tracking. Loki cannot call the room from here, so Business links out to
+    Loki's page on OrangeCat and says so. **A deck cannot yet be opened from
+    a personal link**: that needs the room to hand the link to Loki (an
+    OrangeCat change, outside this build).
+
+Tests: `presentations`, `deck-browser`.
+
 ## Found while building it (on `main`, not from this build)
 
 Two queries handed a `Date` raw to SQL, which the database driver cannot
@@ -117,7 +148,7 @@ Both are fixed in their own commit, with a test that runs them
 
 ## Not built, and why
 
-- The business model write-up; the two decks and personal links; the
+- The business model write-up; opening a deck from a personal link; the
   sign-ups switch from the page (it is the server's setting today); the
   added views of Part II (passes, usage sold and used, the cost ledger per
   account, capacity, the break-even tracker).

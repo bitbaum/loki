@@ -3931,6 +3931,112 @@
   }
   /* Business: the owner's area. Sections under plain headings, "Now" cards,
      figures with their sources. */
+  .ui-biz-decks {
+    @apply flex flex-col rounded-xl border border-border-subtle;
+  }
+  .ui-biz-decks > li {
+    @apply flex items-center gap-3 border-t border-border-subtle px-4 py-3;
+  }
+  .ui-biz-decks > li:first-child {
+    @apply border-t-0;
+  }
+  /* A presentation: one slide at a time, no app chrome (sheets
+     n-share-deck-*). The opening slide carries the mark's rings and the
+     floor, drawn from the theme's own inks. Nothing moves. */
+  .ui-deck {
+    @apply mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-3 px-4 py-4;
+  }
+  .ui-deck-head {
+    @apply flex items-center justify-between gap-3;
+  }
+  .ui-deck-product {
+    @apply text-base font-semibold text-text-primary;
+  }
+  .ui-deck-count {
+    @apply text-sm text-text-tertiary tabular-nums;
+  }
+  .ui-deck-notice {
+    @apply flex items-start gap-2 text-sm text-text-secondary;
+  }
+  .ui-deck-slide {
+    @apply relative flex flex-1 flex-col justify-center gap-4 overflow-hidden rounded-2xl border border-border-subtle bg-surface-base p-6 md:p-12;
+    min-height: 60dvh;
+  }
+  .ui-deck-slide-cover {
+    background-image:
+      linear-gradient(to top, var(--surface-base) 0%, transparent 38%),
+      repeating-radial-gradient(
+        circle at 70% 42%,
+        transparent 0 2.25rem,
+        color-mix(in oklab, var(--text-primary) 5%, transparent) 2.25rem 4.5rem
+      ),
+      repeating-linear-gradient(
+        135deg,
+        transparent 0 1.25rem,
+        color-mix(in oklab, var(--text-primary) 4%, transparent) 1.25rem 2.5rem
+      );
+    background-position: center, center, bottom;
+    background-size:
+      100% 100%,
+      100% 100%,
+      100% 34%;
+    background-repeat: no-repeat;
+  }
+  .ui-deck-kicker {
+    @apply text-xs font-semibold uppercase text-text-tertiary;
+    letter-spacing: 0.14em;
+  }
+  .ui-deck-title {
+    @apply text-2xl font-semibold text-text-primary md:text-4xl;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+  .ui-deck-slide-cover .ui-deck-title {
+    @apply text-3xl md:text-5xl;
+  }
+  .ui-deck-body {
+    @apply max-w-prose text-base text-text-secondary md:text-lg;
+  }
+  .ui-deck-bullets {
+    @apply flex max-w-prose list-disc flex-col gap-2 ps-5 text-base text-text-secondary;
+  }
+  .ui-deck-figures {
+    @apply grid gap-3;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  }
+  .ui-deck-figure {
+    @apply flex flex-col gap-0.5 rounded-xl border border-border-subtle p-3;
+  }
+  .ui-deck-figure dt {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-deck-figure dd {
+    @apply text-xl font-semibold text-text-primary tabular-nums;
+  }
+  .ui-deck-figure dd.ui-deck-figure-none {
+    @apply text-base font-normal text-text-tertiary;
+  }
+  .ui-deck-figure dd.ui-deck-source {
+    @apply text-xs font-normal text-text-tertiary;
+  }
+  .ui-deck-actions {
+    @apply mt-2 flex flex-wrap gap-2;
+  }
+  .ui-deck-dots {
+    @apply flex justify-center;
+  }
+  /* A dot is small to look at and a finger wide to press. */
+  .ui-deck-dot {
+    @apply relative h-11 w-6;
+  }
+  .ui-deck-dot::after {
+    content: "";
+    @apply absolute inset-0 m-auto h-1.5 w-1.5 rounded-full bg-border-strong;
+  }
+  .ui-deck-dot-on::after {
+    @apply w-4 bg-text-primary;
+  }
+
   /* The financial model: blocks under plain titles, tables that scroll
      inside themselves on a phone, a what-if with its answer beside it. */
   .ui-fin {
