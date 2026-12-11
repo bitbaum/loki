@@ -21,6 +21,14 @@ export function DevLogList({ entries }: { entries: DevLogEntry[] }) {
             <div className="min-w-0 flex-1">
               {entry.done && <p className="ui-devlog-done">{plainWords(entry.done)}</p>}
               {entry.next && <p className="ui-devlog-next">Next: {plainWords(entry.next)}</p>}
+              {/* The agent's own word on its tests, said as that: it was shown
+                  only on a mission's page, the one thing a project's page
+                  lacked (redesign PRD 6.3, Missions fold into Projects). */}
+              {entry.tests?.trim() && (
+                <p className="ui-devlog-next">
+                  Tests, as the agent reported them: {plainWords(entry.tests)}
+                </p>
+              )}
             </div>
             <span className="ui-listrow-trail">{dateStr}</span>
           </li>

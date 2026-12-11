@@ -233,13 +233,18 @@ of the repository; whether that is set was not checked from here.
    use Today's sentence ("N things need you"). Say whether Today may go once
    the Private area's landing shows those, or earlier.
 6. **Missions: provisional, owner to confirm.** Default taken: the pages
-   stay. The PRD folds `/missions` into Projects. Checked 11 Dec: two things
-   are offered only on a mission's page and nowhere on a project's: the
-   **Continue** action (start the next move from the last handoff in one
-   tap) and the **latest handoff** in words (what was done, the tests as
-   the agent reported them). Redirecting today would lose both. The
-   redirect is written and waits (`src/config/redirects.ts`); it goes on
-   when the project's Overview carries those two.
+   stay for now. The PRD folds `/missions` into Projects. Checked twice on
+   11 Dec. **My first reading was wrong** (it said the Continue action and
+   the latest handoff were only on a mission's page). Read again against the
+   code: a project's page already starts the next move with the same action
+   ("Make it happen", the same two kinds) and lists each handoff's "done"
+   and "next" under Recent work. The one thing only a mission's page showed
+   was the handoff's line on its tests; a project's page shows it now.
+   What Missions still has that Projects does not is a view, not an action:
+   its list can be filtered to "Needs a plan" and "Reported done". The
+   redirect is written and waits (`src/config/redirects.ts`); turning it on
+   also takes the entry out of the navigation. Say if those two filters
+   should come to the Projects list first.
 
 7. **The financial model's numbers: provisional, owner to confirm.** The
    PRD puts the inputs of Finance's model in `src/config/business/model.ts`.
