@@ -7325,6 +7325,41 @@
     font-size: var(--text-bar-title);
     @apply font-semibold text-text-primary;
   }
+  /* Help and report a problem (sheets u-help-*). */
+  .ui-help {
+    @apply flex flex-col gap-4;
+  }
+  .ui-help-search {
+    @apply flex min-h-11 items-center gap-2 rounded-xl border border-border-default bg-surface-base px-3;
+  }
+  .ui-help-search-input {
+    @apply min-w-0 flex-1 bg-transparent py-2 text-sm text-text-primary outline-none placeholder:text-text-tertiary;
+  }
+  .ui-help-group {
+    @apply flex flex-col rounded-xl border border-border-subtle;
+  }
+  .ui-help-kicker {
+    @apply px-4 pt-3 pb-2 text-xs font-semibold uppercase text-text-tertiary;
+    letter-spacing: 0.07em;
+  }
+  .ui-help-guide {
+    @apply flex min-h-14 items-center gap-3 border-t border-border-subtle px-4 py-2 transition-colors hover:bg-surface-raised;
+  }
+  .ui-help-guide-icon {
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-default text-text-secondary;
+  }
+  .ui-help-guide-title {
+    @apply block text-sm font-medium text-text-primary;
+  }
+  .ui-help-guide-short {
+    @apply block text-xs text-text-tertiary;
+  }
+  .ui-help-none {
+    @apply px-4 pb-3 text-sm text-text-secondary;
+  }
+  .ui-help-report {
+    @apply gap-0 pb-4;
+  }
   .ui-notification-sub {
     @apply text-xs text-text-tertiary;
   }

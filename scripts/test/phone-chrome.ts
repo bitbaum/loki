@@ -73,13 +73,15 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
   const opener = read("src/lib/open-feedback.ts");
   ok(
     // The row is named in the one navigation config since the 2026-12
-    // redesign ("Help and report a problem", PRD 4.2); the menu still opens
-    // the feedback panel from it while the top bar has no spiral.
+    // redesign ("Help and report a problem", PRD 4.2). It opens the Help
+    // panel (sheets u-help-*), whose "Report a problem" opens the feedback
+    // sheet whether or not the top bar shows its spiral.
     read("src/config/navigation.ts").includes('label: "Help and report a problem"') &&
+      menu.includes("setHelpOpen(true)") &&
       menu.includes("openFeedback(") &&
-      /feedbackButton\.hidden === false/.test(menu) &&
+      read("src/components/shell/HelpPanel.tsx").includes("Report a problem") &&
       opener.includes(".report()"),
-    "menu offers Report a problem (while the top bar has no spiral)",
+    "menu offers Report a problem, with or without the spiral in the top bar",
   );
 }
 {

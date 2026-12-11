@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { BarChart3, Eye, EyeOff, LifeBuoy, Lock, Settings } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
@@ -9,6 +10,7 @@ import { useStatus } from "@/hooks/use-status";
 import { ROUTES } from "@/config/auth";
 import { usePrivateZone } from "@/hooks/use-private-zone";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
+import { HelpPanel } from "@/components/shell/HelpPanel";
 import { useFeedbackButton } from "@/hooks/use-feedback-button";
 import { openFeedback } from "@/lib/open-feedback";
 import { useRouter } from "next/navigation";
@@ -56,6 +58,7 @@ export function AccountMenu() {
   const privateArea = place("private");
   const settings = place("settings");
   const help = place("help");
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const groups: AccountGroup[] = [
     {
@@ -109,26 +112,17 @@ export function AccountMenu() {
               },
             ]
           : []),
-        // One door to the feedback panel: while the top bar shows its spiral
-        // (FeedbackLauncher), that is the door and this row opens the help
-        // page. Without the spiral this row is the only way to report a
-        // problem, so it opens the panel itself (and the help page when the
-        // panel is not there).
+        // Help and report a problem (sheets u-help-*): the guides with a
+        // search over them, and the way to report. Reporting opens the
+        // feedback sheet, or the help page where that sheet is not there.
         ...(help?.href
           ? [
-              feedbackButton.hidden === false
-                ? {
-                    id: help.id,
-                    label: help.label,
-                    href: help.href,
-                    icon: <LifeBuoy className="h-4 w-4" aria-hidden="true" />,
-                  }
-                : {
-                    id: help.id,
-                    label: help.label,
-                    icon: <LifeBuoy className="h-4 w-4" aria-hidden="true" />,
-                    onSelect: () => openFeedback(() => router.push(help.href ?? "/support")),
-                  },
+              {
+                id: help.id,
+                label: help.label,
+                icon: <LifeBuoy className="h-4 w-4" aria-hidden="true" />,
+                onSelect: () => setHelpOpen(true),
+              },
             ]
           : []),
         // Loki Desktop: here until Machines has its "Add a machine" (R12).
@@ -172,23 +166,34 @@ export function AccountMenu() {
   ];
 
   return (
-    <SharedAccountMenu
-      user={{
-        name: user?.name,
-        email: user?.email,
-        image: user?.image,
-        // No name: the menu shows @handle, not "Account".
-        handle: (user as { username?: string | null } | undefined)?.username ?? undefined,
-      }}
-      groups={groups}
-      extra={
-        <div className="flex flex-col gap-2 py-1">
-          <span>Look</span>
-          <ThemeToggle variant="segmented" />
-        </div>
-      }
-      renderLink={(props) => <Link {...props} />}
-      onSignOut={() => signOut({ callbackUrl: ROUTES.SIGN_IN })}
-    />
+    <>
+      {helpOpen && (
+        <HelpPanel
+          onClose={() => setHelpOpen(false)}
+          onReport={() => {
+            setHelpOpen(false);
+            openFeedback(() => router.push(help?.href ?? "/support"));
+          }}
+        />
+      )}
+      <SharedAccountMenu
+        user={{
+          name: user?.name,
+          email: user?.email,
+          image: user?.image,
+          // No name: the menu shows @handle, not "Account".
+          handle: (user as { username?: string | null } | undefined)?.username ?? undefined,
+        }}
+        groups={groups}
+        extra={
+          <div className="flex flex-col gap-2 py-1">
+            <span>Look</span>
+            <ThemeToggle variant="segmented" />
+          </div>
+        }
+        renderLink={(props) => <Link {...props} />}
+        onSignOut={() => signOut({ callbackUrl: ROUTES.SIGN_IN })}
+      />
+    </>
   );
 }

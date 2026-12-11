@@ -67,3 +67,27 @@ Different from the sheet: the sheet's panel holds only the Inbox's lines.
 The notices stay below them here, because nothing else lists them yet;
 they go to Activity when it does.
 
+## Help and report a problem (11 Dec; sheets `u-help-*`)
+
+The account menu's "Help and report a problem" opens a panel
+(`HelpPanel`): a search over the guides, the guides (the sheet's three
+first: Quickstart, Install Loki Desktop, Feedback widget, with its words),
+and "Report a problem".
+
+- **One list of guides** for the Documentation page and the panel
+  (`src/config/docs-guides.ts`), so the two cannot name different pages.
+- **The search** is over the five guides' titles and words. When nothing
+  matches it says so and points to the Documentation page; it does not look
+  inside the pages.
+- **Report a problem** opens the feedback sheet, with or without the spiral
+  in the top bar (before, the row opened it only when the spiral was
+  hidden). Where that sheet is not there it opens the help page.
+
+Different from the sheet: the sheet draws a text field for the report inside
+the panel. A report is written in one place in Loki, the feedback sheet,
+which attaches the page and the time by itself; a second field here would
+be a second thing to keep right. The button opens the first.
+
+Tests: `help-panel` (the list, the search, one source, the wiring),
+`help-panel-browser` (`help-*.png`), `phone-chrome`.
+
