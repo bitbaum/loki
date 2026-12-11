@@ -2,8 +2,9 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
-import { Cloud, Laptop, Plus, Server, Wrench } from "lucide-react";
+import { Cloud, Laptop, Server, Wrench } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
+import { PageActionButton } from "@/components/ui/page-action";
 import { Modal } from "@/components/ui/modal";
 import { usePoll } from "@/hooks/use-poll";
 import type { MachinesResponse } from "@/app/api/machines/route";
@@ -32,12 +33,10 @@ export function MachinesView() {
       title={C.title}
       subtitle={data?.building ?? C.intro}
       maxWidth="max-w-6xl"
-      action={
-        <button type="button" className="ui-btn-primary min-h-11" onClick={() => setAdding(true)}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          {C.add.button}
-        </button>
-      }
+      // The page's one action, in the shared shape: a round "+" in the top bar
+      // on a phone, a pill with its words from md up. As a full button it left
+      // the phone's title three letters ("Machi…", seen 11 Dec in the app).
+      action={<PageActionButton label={C.add.button} onClick={() => setAdding(true)} />}
     >
       {loading && !data ? (
         <p className="text-sm text-text-secondary">Looking at your machines…</p>

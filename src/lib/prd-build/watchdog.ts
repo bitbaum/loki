@@ -15,6 +15,7 @@
  * watchdog asks for a new choice (auto mode, PRD 7.10) and is told which
  * choices are possible; a tool or model reported out is never among them.
  */
+import { aiToolName } from "./tool-name";
 
 /** No progress for this long, while not waiting on a question, is idle. */
 export const WATCHDOG_IDLE_MS = 10 * 60_000;
@@ -152,7 +153,7 @@ export type WatchdogAction =
     };
 
 const label = (c: WatchdogChoice) =>
-  [c.aiTool, c.model, c.effort].filter(Boolean).join(" · ") + ` on ${c.machine}`;
+  [aiToolName(c.aiTool), c.model, c.effort].filter(Boolean).join(" · ") + ` on ${c.machine}`;
 
 /**
  * What a resumed session is told: which item, which step, and what failed

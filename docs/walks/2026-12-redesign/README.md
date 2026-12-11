@@ -91,7 +91,19 @@ had reached `main`.
 | Four guards that read the code by its text (the route list, the health route's build marker, the session-ended order, an unused function) | R5.6, R0.5 part 2 | Brought in line with the code; the unused function is deleted |
 | Each visitor report and suggested fix in the Inbox's list linked to an address no page answers (`/feedback/<id>`) | the Inbox list (R8) | A report now opens on the Feedback page with its sheet open (`?focus=`, which the page now reads). A test checks every in-app link these rules build against the list of real pages (`links-are-real-pages`, 120 links) |
 
+| **The app could not be built or started anywhere but on one server.** `next.config.ts` had that server's home folder written in place of "the folder the build runs in". On that server the release would have traced the whole home folder into itself | the first session's commit of 10 Dec (R3, R1, R4), made inside the server's sandbox | Restored to what `main` has. A guard now reads the config for any machine's own path (`next-config-root`). For a worktree whose `node_modules` is a link (how lanes on a laptop are set up) the dev root is worked out from where the link points, in development only; a build is untouched (checked) |
+
 From here on every unit test is run before a push, not only the changed ones.
+
+**How the last row was found, and what it says about this build's evidence.**
+No test builds the app, and until 11 Dec 03:40 nobody had started it from
+this branch outside that server: every picture in these folders comes from a
+component staged in a browser with fixture data. On 11 Dec a dev server was
+started from the branch for the first time, against a scratch database with
+the four fixture people (nothing of G's, every outside key blanked), and the
+page audit was run on the main screens. What it found is in
+`R18-preview/README.md`. It is a preview, not the walk of R18: that is on
+the release build, by the release's own rules.
 
 ## Phase 0: capacity and repair
 

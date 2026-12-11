@@ -18,6 +18,7 @@
  * commits (so "no commit for an hour" is not judged) and a repeating failed
  * check.
  */
+import { aiToolName } from "./tool-name";
 import type { PrdBuildMark } from "@/db/schema/orchestration-runs";
 import {
   decideWatchdog,
@@ -129,7 +130,7 @@ export function planPrdWatch(input: {
       attempt: action.attempt,
       prompt: action.prompt,
       stall,
-      text: `${mark.item}: resumed on ${run.aiTool} on ${run.machine} (try ${action.attempt}).`,
+      text: `${mark.item}: resumed on ${aiToolName(run.aiTool)} on ${run.machine} (try ${action.attempt}).`,
     };
   }
   if (action.type === "tell-owner") {
@@ -145,12 +146,12 @@ export function planPrdWatch(input: {
   // Another AI tool could continue. Moving a PRD's work to it is the owner's
   // step for now: the pause says which tool cannot, why, and which could.
   const why = input.choices?.currentWhy ?? "it used its tries";
-  const could = `${action.to.aiTool} on ${action.to.machine}`;
+  const could = `${aiToolName(action.to.aiTool)} on ${action.to.machine}`;
   return {
     kind: "pause",
     nextAt: now + 30 * 60_000,
     tellOwner: !mark.toldOwnerAt || now >= (mark.nextAt ?? 0),
-    message: `${mark.item} is paused: ${run.aiTool} on ${run.machine} cannot continue it (${why}). ${could} is signed in and could. Loki does not move a PRD's work to another AI tool by itself yet: start it there from the PRD page, or it continues by itself when ${run.aiTool} can again. Loki looks again in 30 minutes.`,
+    message: `${mark.item} is paused: ${aiToolName(run.aiTool)} on ${run.machine} cannot continue it (${why}). ${could} is signed in and could. Loki does not move a PRD's work to another AI tool by itself yet: start it there from the PRD page, or it continues by itself when ${run.aiTool} can again. Loki looks again in 30 minutes.`,
     text: `${mark.item}: paused (${why}); ${could} could continue it.`,
   };
 }

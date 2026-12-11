@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs";
 import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import path from "node:path";
 import { WIRED_REDIRECTS } from "./src/config/redirects";
 
 // Build-time version stamp — baked into the client bundle as NEXT_PUBLIC_* so
@@ -30,6 +31,35 @@ const PKG_VERSION = (() => {
   }
 })();
 
+/**
+ * The folder the bundler may read from. Everywhere a release is built it is
+ * the project's own folder, `process.cwd()`.
+ *
+ * One case needs more, in development only: a worktree whose `node_modules`
+ * is a link to another checkout's (how the lanes on a laptop are set up, so
+ * that no second copy is installed). Turbopack refuses to follow a link out
+ * of its root, so `next dev` could not start there at all. Then the root is
+ * the nearest folder that holds both. It is worked out from where the link
+ * points; no machine's path is written here (scripts/test/next-config-root).
+ */
+function projectRoot(): string {
+  const cwd = process.cwd();
+  if (process.env.NODE_ENV === "production") return cwd;
+  try {
+    const modules = realpathSync(path.join(cwd, "node_modules"));
+    if (modules.startsWith(cwd + path.sep)) return cwd;
+    const here = cwd.split(path.sep);
+    const there = modules.split(path.sep);
+    let shared = 0;
+    while (shared < here.length && shared < there.length && here[shared] === there[shared])
+      shared += 1;
+    return here.slice(0, shared).join(path.sep) || path.sep;
+  } catch {
+    return cwd;
+  }
+}
+const ROOT = projectRoot();
+
 const nextConfig: NextConfig = {
   output: "standalone",
   // Pin file tracing to the project dir. Without this, a build run inside a
@@ -38,8 +68,10 @@ const nextConfig: NextConfig = {
   // standalone/ and the traced externals (require-in-the-middle, node-pty)
   // become symlinks that escape the tree — both shipped a broken standalone
   // on 2026-07-28. `npm run build` always runs from the project dir.
-  outputFileTracingRoot: "/home/ubuntu",
-  turbopack: { root: "/home/ubuntu" },
+  outputFileTracingRoot: ROOT,
+  // Only set when it differs: a build, and a checkout with its own
+  // node_modules, get exactly what they had before.
+  ...(ROOT === process.cwd() ? {} : { turbopack: { root: ROOT } }),
   // node-pty is a native addon (compiled .node) — it must stay external, never
   // bundled by Turbopack/webpack, and only runs in the Node runtime. It backs
   // the LocalPtyExecutor (Loki-owned agent PTYs). See

@@ -112,17 +112,19 @@ export async function ActivityView({
           window holds no run of the owner's own. */}
       {selfLines.length > 0 && (
         <Section title="What Loki did by itself">
-          <List aria-label="What Loki did by itself">
-            {selfLines.map((line) => (
-              <ListRow
-                key={line.id}
-                href={line.href}
-                status={line.tone === "warning" ? "negative" : undefined}
-                title={line.text}
-                trailing={formatClockTime(line.at)}
-              />
-            ))}
-          </List>
+          <div className="ui-activity-self">
+            <List aria-label="What Loki did by itself">
+              {selfLines.map((line) => (
+                <ListRow
+                  key={line.id}
+                  href={line.href}
+                  status={line.tone === "warning" ? "negative" : undefined}
+                  title={line.text}
+                  trailing={formatClockTime(line.at)}
+                />
+              ))}
+            </List>
+          </div>
         </Section>
       )}
 
