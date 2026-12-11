@@ -93,16 +93,14 @@ async function main() {
       expiresAt: new Date(now.getTime() + 20 * DAY),
       amountBtc: "0.0005",
     });
-    await db
-      .insert(aiUsage)
-      .values({
-        day,
-        provider: "groq",
-        model: "fixture-model",
-        feature: TAG,
-        tokens: 100,
-        calls: 7,
-      });
+    await db.insert(aiUsage).values({
+      day,
+      provider: "groq",
+      model: "fixture-model",
+      feature: TAG,
+      tokens: 100,
+      calls: 7,
+    });
 
     const after = await loadAdminMetrics({ ...period, now: new Date() });
     const delta = (pick: (e: typeof after) => number | null | undefined) =>
