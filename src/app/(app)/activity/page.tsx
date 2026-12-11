@@ -7,7 +7,14 @@ export const metadata = { title: "Activity" };
 export default async function ActivityPage({
   searchParams,
 }: {
-  searchParams: Promise<{ window?: string; project?: string; density?: string; status?: string }>;
+  searchParams: Promise<{
+    window?: string;
+    project?: string;
+    density?: string;
+    status?: string;
+    tool?: string;
+    machine?: string;
+  }>;
 }) {
   const userId = await requirePageUserId();
   const params = await searchParams;
@@ -18,6 +25,8 @@ export default async function ActivityPage({
       window={params.window}
       project={params.project}
       status={params.status}
+      tool={params.tool}
+      machine={params.machine}
     />
   );
 }

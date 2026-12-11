@@ -103,3 +103,8 @@ shows this list under "Suggestions from the build" (9A.3, R5.5).
     Suggest the PRD say: whatever holds a credential runs in its owner's
     environment, and only the guest's shell and the commands run for the
     guest run in the locked one (R12.9, section 1b).
+21. **Which item needs which.** 9A.1 asks for a dependency view ("what is
+    blocking R12?"). The item index has no column for it, so the page reads
+    the items each item's own text names (R5.1). Suggest a "Needs" column in
+    the index (Appendix D), so the view is exact and a session can be told
+    what must be done first.

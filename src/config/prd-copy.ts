@@ -128,6 +128,36 @@ export const PRD_COPY = {
   },
   /** The list's phase filter (9A.1). */
   phasePick: { label: "Phase", all: "All phases" },
+  toolPick: { label: "AI tool", all: "All AI tools" },
+  /**
+   * The visual aids beside the rotorelief (9A.1, R5.1). Each has the one
+   * question it answers written on it, and says where its data comes from.
+   */
+  visuals: {
+    openFull: (question: string) => `Open full screen: ${question}`,
+    more: (n: number) => `${n} more`,
+    state: { working: "working", idle: "idle", held: "held", ended: "ended" },
+    machines: {
+      question: "Which machine runs which session?",
+      source: "From the sessions open on this PRD's items, as their runs recorded them.",
+      none: "No session is open on any item.",
+      notRecorded: "Machine not recorded",
+    },
+    today: {
+      question: "What happened today?",
+      source:
+        "Changes merged, sessions' last progress and sessions' own reports, with their recorded times.",
+      none: "Nothing is recorded for today yet.",
+    },
+    holding: {
+      question: "What is holding an item?",
+      source:
+        "Read from each item's own text in the PRD: the other items it names that are not verified. It is what the PRD names, not a drawn plan.",
+      none: "No unverified item names another unverified item.",
+      names: "←",
+      namesWords: "names, not verified:",
+    },
+  },
   /** What the build suggests the PRD should say (9A.3, R5.5). */
   suggestions: {
     title: (n: number) => `Suggestions from the build · ${n}`,

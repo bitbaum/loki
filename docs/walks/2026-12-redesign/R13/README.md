@@ -28,16 +28,37 @@ Tests: `activity-lines` (the machine on a line, "not recorded", repeats, the
 lines for what Loki did), and the existing `activity-events`,
 `activity-words`, `activity-grouping`.
 
+- **Filters by AI tool and by machine** (`whereOptions`, `filterByWhere`,
+  `ActivityWhereMenus`): two menus on their own line under "What happened",
+  each offering what the window's lines name, with how many. "Machine not
+  recorded" is offered as what it is, last. One AI tool, one machine, or
+  both; the count beside "Show" follows; the address keeps the choice
+  (`/activity?tool=…&machine=…`). A menu appears only where there is a
+  choice.
+- **Nothing cut on a phone**: a line takes a second row when it needs one,
+  because the AI tool and the machine are at its end and one row cut exactly
+  them off.
+- **The day is the reader's day.** A bug on `main`, found on the first
+  picture of this list: days were cut by the UTC date, so what happened at
+  00:22 in Zurich stood under "Yesterday" with "00:22" beside it. Fixed
+  (`groupEventsByDay` takes the zone the page writes its times in).
+
+Tests added: `activity-where`, `activity-stream-browser`. Pictures here:
+`activity-*.png` (the list), `activity-one-machine-*.png` (narrowed to Loki
+Cloud).
+
 ## Different from the sheet, with the reason
 
-- The sheet has filters for AI tool and machine and a panel beside the list.
-  The page keeps its existing scope (time, project, what to show); the AI
-  tool and machine are on each line. The filters and the panel are not built.
+- The sheet has a panel beside the list that explains one event. A line
+  opens the run on its project's page instead; the panel is not built.
+- The filters apply to "What happened". The sentence at the top and "Needs
+  you" stay of the whole window, and say so by sitting above the menus.
 
 ## Not built
 
-- Filters by AI tool and by machine; the panel that explains one event.
+- The panel that explains one event.
 - (Done 11 Dec: `/decisions`, `/history` and `/digests` go to Activity from
   the one redirect table; they were three page files holding one redirect
   each. A query on `/digests` is carried over.)
-- Pictures at 390 and 1280: they need the signed-in app with data.
+- Pictures of the whole page signed in, with real data: they need the
+  running app (R18).

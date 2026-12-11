@@ -13,6 +13,8 @@ const SIZE_CLASSES = {
   lg: "max-w-lg",
   xl: "max-w-xl",
   "2xl": "max-w-2xl",
+  /** The whole screen but its margin: for a drawing that is opened to be looked at. */
+  full: "max-w-none md:h-full",
 } as const;
 
 type Size = keyof typeof SIZE_CLASSES;

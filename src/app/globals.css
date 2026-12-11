@@ -224,8 +224,13 @@
   /* Geist + Geist Mono — the x.ai / grok / modern-product grotesk. Wired in
      src/app/layout.tsx via the `geist` package (--font-geist-*). SSOT: change
      the typeface here and in layout.tsx only. */
-  --font-sans: var(--font-geist-sans);
-  --font-heading: var(--font-geist-sans);
+  /* After Geist, the system's own fonts: Geist does not carry Chinese,
+     Japanese, Korean, Arabic, Hindi or Thai, and the system fonts do, so no
+     script shows as boxes (redesign PRD 2.10, R3.1). */
+  --font-sans:
+    var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+  --font-heading:
+    var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
   --font-mono: var(--font-geist-mono);
   /* 12px — compact metadata, labels, badges, the phone tab bar. THE FLOOR:
      nothing in Loki renders smaller. It was 10px, with an 8px "nano" below
@@ -3847,6 +3852,80 @@
     @apply mt-3 flex flex-col gap-3 border-t border-border-subtle pt-3;
   }
   /* The PRD list's phase filter: a plain select, a finger's size. */
+  /* The PRD page's visual aids: three cards, each with its question. Side by
+     side when the page has room, one under another on a phone. */
+  .ui-prd-visuals {
+    @apply grid gap-4;
+  }
+  @container prd (min-width: 64rem) {
+    .ui-prd-visuals {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .ui-prd-vis {
+    @apply flex min-w-0 flex-col gap-3 p-4 text-sm text-text-secondary;
+  }
+  .ui-prd-vis-full {
+    @apply p-0;
+  }
+  /* The rotorelief opened to be looked at: as large as the sheet allows. */
+  .ui-prd-ring-full {
+    @apply mx-auto w-full max-w-2xl;
+  }
+  .ui-prd-vis-head {
+    @apply flex items-start justify-between gap-2;
+  }
+  .ui-prd-vis-open {
+    @apply -m-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-tertiary transition-colors hover:bg-surface-raised hover:text-text-primary;
+  }
+  .ui-prd-vis-none,
+  .ui-prd-vis-source,
+  .ui-prd-vis-words {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-prd-vis-more {
+    @apply min-h-11 self-start text-xs font-medium text-text-secondary underline underline-offset-2 hover:text-text-primary;
+  }
+  .ui-prd-vis-machines,
+  .ui-prd-vis-holds {
+    @apply flex flex-col gap-2;
+  }
+  .ui-prd-vis-machine {
+    @apply flex flex-col gap-2 rounded-xl border border-border-subtle p-3;
+  }
+  .ui-prd-vis-machine-name {
+    @apply font-medium text-text-primary;
+    overflow-wrap: anywhere;
+  }
+  .ui-prd-vis-ids {
+    @apply flex min-w-0 flex-wrap gap-1.5;
+  }
+  .ui-prd-vis-id {
+    @apply inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border-default bg-surface-raised px-3 text-xs font-medium text-text-primary transition-colors hover:border-border-strong;
+  }
+  .ui-prd-vis-id-note {
+    @apply font-normal text-text-tertiary;
+  }
+  .ui-prd-vis-hold {
+    @apply flex flex-wrap items-center gap-2;
+  }
+  .ui-prd-vis-arrow {
+    @apply text-text-tertiary;
+  }
+  /* The day as a line: the time, a rule, what happened. */
+  .ui-prd-vis-line {
+    @apply flex flex-col;
+  }
+  .ui-prd-vis-event {
+    @apply grid gap-x-3 border-s border-border-default py-1.5 ps-3;
+    grid-template-columns: 3rem minmax(0, 1fr);
+  }
+  .ui-prd-vis-time {
+    @apply text-xs text-text-tertiary tabular-nums;
+  }
+  .ui-prd-vis-event-text {
+    overflow-wrap: anywhere;
+  }
   .ui-prd-phase-pick {
     @apply min-h-11 max-w-full rounded-full border border-border-subtle bg-surface-base px-3 text-xs font-medium text-text-secondary;
   }
@@ -7918,6 +7997,17 @@
     @apply mt-1.5;
   }
   .ui-home-failure .ui-listrow-secondary-text {
+    @apply line-clamp-2 whitespace-normal;
+  }
+  /* Activity's lines end with the AI tool and the machine (redesign PRD 6.6).
+     On one line a phone cut exactly that off, so the line takes a second. */
+  .ui-activity-stream .ui-listrow-secondary {
+    @apply items-start;
+  }
+  .ui-activity-stream .ui-listrow-secondary .ui-dot {
+    @apply mt-1.5;
+  }
+  .ui-activity-stream .ui-listrow-secondary-text {
     @apply line-clamp-2 whitespace-normal;
   }
   /* Work saved for Loki to start (HomeQueued): the status's whole sentence

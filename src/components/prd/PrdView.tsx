@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Maximize2 } from "lucide-react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
 import { MarkdownText } from "@/components/ui/markdown-text";
 import { PRD_COPY, PRD_FILTER_LABEL, PRD_STATUS_LABEL } from "@/config/prd-copy";
 import { agoLabel } from "@/lib/agent/fact-utils";
 import type { PrdPageData, PrdPageItem } from "@/lib/prd/page-data";
 import type { PrdSessionReport } from "@/lib/prd/sessions";
+import { aiToolsOnPage } from "@/lib/prd/visuals";
+import { PrdVisuals } from "./PrdVisuals";
 import { canControl } from "@/lib/prd/controls";
 import { PrdSessionControls } from "./PrdSessionControls";
 import { matchesFilter, PRD_STATUSES, type PrdChip, type PrdFilter } from "@/lib/prd/status";
@@ -290,11 +292,15 @@ export function PrdView({
   const [filter, setFilter] = useState<PrdFilter>("all");
   // One phase, or all of them (redesign PRD 9A.1: filter by phase).
   const [phaseKey, setPhaseKey] = useState<string>("all");
+  // One AI tool's sessions, or all (9A.1: filter by AI tool).
+  const [tool, setTool] = useState<string>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
+  const [ringFull, setRingFull] = useState(false);
 
   const items = useMemo(() => data.phases.flatMap((p) => p.items), [data.phases]);
   const open = openId ? (items.find((i) => i.id === openId) ?? null) : null;
+  const tools = useMemo(() => aiToolsOnPage(items), [items]);
   const next = data.nextItemId ? (items.find((i) => i.id === data.nextItemId) ?? null) : null;
   const build = items.filter((i) => i.track === "build").length;
   const working = items.find((i) => i.session && i.status === "in-progress") ?? null;
@@ -342,10 +348,39 @@ export function PrdView({
 
       <div className="ui-prd-grid">
         <section className="ui-prd-card ui-prd-progress" aria-label={PRD_COPY.ringLabel}>
-          <p className="ui-prd-kicker">{PRD_COPY.ringQuestion}</p>
+          <div className="ui-prd-vis-head">
+            <p className="ui-prd-kicker">{PRD_COPY.ringQuestion}</p>
+            <button
+              type="button"
+              className="ui-prd-vis-open"
+              aria-label={PRD_COPY.visuals.openFull(PRD_COPY.ringQuestion)}
+              onClick={() => setRingFull(true)}
+            >
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
           <div className="ui-prd-ring-wrap">
             <PrdRotorelief data={data} onSelect={setOpenId} />
           </div>
+          {ringFull && (
+            <DetailSheet
+              title={PRD_COPY.ringQuestion}
+              subtitle={PRD_COPY.ringSummary(data.counts)}
+              onClose={() => setRingFull(false)}
+              size="full"
+            >
+              <div className="ui-prd-ring-full">
+                <PrdRotorelief
+                  data={data}
+                  size={560}
+                  onSelect={(id) => {
+                    setRingFull(false);
+                    setOpenId(id);
+                  }}
+                />
+              </div>
+            </DetailSheet>
+          )}
           <ul className="ui-prd-legend">
             {PRD_STATUSES.map((status) => (
               <li key={status}>
@@ -478,6 +513,8 @@ export function PrdView({
               </section>
             ))}
 
+          <PrdVisuals data={data} items={items} onSelect={setOpenId} />
+
           <section className="ui-prd-card ui-prd-list" aria-label={PRD_COPY.checklist}>
             <div className="ui-prd-list-head">
               <h3 className="ui-prd-list-title">{PRD_COPY.checklist}</h3>
@@ -509,11 +546,29 @@ export function PrdView({
                     ))}
                   </select>
                 )}
+                {tools.length > 0 && (
+                  <select
+                    className="ui-prd-phase-pick"
+                    aria-label={PRD_COPY.toolPick.label}
+                    value={tool}
+                    onChange={(e) => setTool(e.target.value)}
+                  >
+                    <option value="all">{PRD_COPY.toolPick.all}</option>
+                    {tools.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             </div>
             {data.phases.map((phase) => {
               if (phaseKey !== "all" && phase.key !== phaseKey) return null;
-              const shown = phase.items.filter((i) => matchesFilter(i.status, filter));
+              const shown = phase.items.filter(
+                (i) =>
+                  matchesFilter(i.status, filter) && (tool === "all" || i.session?.aiTool === tool),
+              );
               if (shown.length === 0) return null;
               return (
                 <div key={phase.key}>

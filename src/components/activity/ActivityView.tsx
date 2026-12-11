@@ -37,11 +37,16 @@ export async function ActivityView({
   window,
   project,
   status,
+  tool,
+  machine,
 }: {
   userId: string;
   window?: string;
   project?: string;
   status?: string;
+  /** One AI tool's lines, one machine's, or both, in "What happened". */
+  tool?: string;
+  machine?: string;
 }) {
   const [digest, snapshot, projects] = await Promise.all([
     getProjectDigest(userId, { window, projectKey: project }),
@@ -49,6 +54,7 @@ export async function ActivityView({
     getProjects(userId).catch(() => []),
   ]);
   const filter = normalizeActivityFilter(status);
+  const where = { tool: tool?.trim() || null, machine: machine?.trim() || null };
   const hasActivity = digest.events.length > 0;
   // Every project is named the way a person names it (projectTitle), and
   // its row opens that project's Watch page.
@@ -90,6 +96,7 @@ export async function ActivityView({
           window={digest.window}
           project={digest.projectKey}
           filter={filter}
+          where={where}
           projects={digest.projects.map((p) => ({ key: p.key, title: titleOf(p.key) }))}
         />
         {hasActivity && (
@@ -132,6 +139,7 @@ export async function ActivityView({
           <EventStream
             events={digest.events}
             filter={filter}
+            where={where}
             digestWindow={digest.window}
             projectKey={digest.projectKey}
             names={names}

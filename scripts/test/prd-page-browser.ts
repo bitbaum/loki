@@ -194,6 +194,92 @@ async function main() {
         assert.match(await page.getByRole("dialog").innerText(), /R1 · Status module/);
         await page.getByRole("button", { name: "Close" }).click();
       }
+      // ── The visual aids (9A.1, R5.1): each names its question, is drawn
+      // from the page's data, and says the same in words ───────────────────
+      const visuals = page.locator(".ui-prd-visuals");
+      const vis = (await visuals.innerText()).replace(/\s+/g, " ");
+      for (const question of [
+        "Which machine runs which session?",
+        "What happened today?",
+        "What is holding an item?",
+      ])
+        assert.ok(vis.toLowerCase().includes(question.toLowerCase()), `${view.name}: ${question}`);
+      // The machine by its own name, with the item, its AI tool and its state.
+      assert.match(vis, /Loki Cloud R2 Claude Code · working/);
+      assert.match(vis, /g-latitudee7470 R0\.1a Codex · held/);
+      // Today, with the recorded time in the owner's zone (10:00 UTC is 11:00).
+      assert.match(vis, /11:00 #1[12] merged into next: R/);
+      // The words a screen reader gets say the same as the drawing.
+      assert.match(
+        await visuals.locator(".sr-only").first().innerText(),
+        /^Loki Cloud: R2 \(Claude Code, working\)\. g-latitudee7470: R0\.1a \(Codex, held\)\.$/,
+      );
+      assert.deepEqual(
+        await smallTapTargets(page, ".ui-prd-vis-id, .ui-prd-vis-open, .ui-prd-vis-more"),
+        [],
+        `${view.name}: the visual aids' buttons are at least 44 px`,
+      );
+      if (WALK_DIR) {
+        const dir = path.join(WALK_DIR, "..", "R5.1");
+        fs.mkdirSync(dir, { recursive: true });
+        await visuals.screenshot({ path: path.join(dir, `visuals-${view.name}.png`) });
+      }
+      if (view.name === "390-dark" || view.name === "1280-dark") {
+        // Each opens full screen, and a tap on an item there opens that item.
+        await page
+          .getByRole("button", { name: "Open full screen: Which machine runs which session?" })
+          .click();
+        const full = page.getByRole("dialog");
+        await full.waitFor();
+        assert.match(
+          (await full.innerText()).replace(/\s+/g, " "),
+          /From the sessions open on this PRD's items, as their runs recorded them\./,
+        );
+        if (WALK_DIR)
+          await page.screenshot({
+            path: path.join(WALK_DIR, "..", "R5.1", `visual-full-${view.name}.png`),
+          });
+        // Full screen is the screen: the sheet fills the window but its margin.
+        const box = await full.boundingBox();
+        assert.ok(box && box.width >= view.width - 40, `${view.name}: full width (${box?.width})`);
+        if (view.width >= 768)
+          assert.ok(
+            box && box.height >= view.height - 40,
+            `${view.name}: full height (${box?.height})`,
+          );
+        await full.getByRole("button", { name: /^R2/ }).click();
+        await page.getByRole("dialog").getByText("R2 ·").first().waitFor();
+        await page.getByRole("button", { name: "Close" }).click();
+        await page.getByRole("dialog").waitFor({ state: "detached" });
+
+        // The rotorelief opens full screen too, and an arc there opens its item.
+        await page
+          .getByRole("button", { name: "Open full screen: How far along is this?" })
+          .click();
+        const ring = page.getByRole("dialog");
+        await ring.waitFor();
+        assert.match(await ring.innerText(), /2 of 5 items verified/);
+        assert.equal(await ring.locator(".ui-prd-arc").count(), 5);
+        if (WALK_DIR)
+          await page.screenshot({
+            path: path.join(WALK_DIR, "..", "R5.1", `ring-full-${view.name}.png`),
+          });
+        await ring.locator(".ui-prd-arc-held").dispatchEvent("click");
+        await page.getByRole("dialog").getByText("R0.1a ·").first().waitFor();
+        await page.getByRole("button", { name: "Close" }).click();
+        await page.getByRole("dialog").waitFor({ state: "detached" });
+
+        // The filter by AI tool: only the items a session of that tool is on.
+        await page.getByLabel("AI tool").selectOption("Codex");
+        assert.deepEqual(await page.locator(".ui-prd-row .ui-prd-id").allInnerTexts(), ["R0.1a"]);
+        await page.getByLabel("AI tool").selectOption("all");
+        assert.equal(await page.locator(".ui-prd-row").count(), 5);
+      }
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        view.width,
+        `${view.name}: nothing overflows with the visual aids`,
+      );
       assert.deepEqual(stageErrors(page), [], `${view.name}: no page errors`);
       await page.close();
     }

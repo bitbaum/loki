@@ -53,14 +53,22 @@ export function activityHref(opts: {
   window?: DigestWindow;
   project?: string | null;
   filter?: ActivityFilter;
+  /** One AI tool's lines, one machine's, or both (lib/activity-events). */
+  tool?: string | null;
+  machine?: string | null;
 }): string {
   const params = new URLSearchParams();
   if (opts.window && opts.window !== "day") params.set("window", opts.window);
   if (opts.project) params.set("project", opts.project);
   if (opts.filter && opts.filter !== "all") params.set("status", opts.filter);
+  if (opts.tool) params.set("tool", opts.tool);
+  if (opts.machine) params.set("machine", opts.machine);
   const qs = params.toString();
   return qs ? `/activity?${qs}` : "/activity";
 }
+
+/** The zone every time and day on this page is written in. */
+export const ACTIVITY_TIMEZONE = DEFAULT_TIMEZONE;
 
 // ─── Time formatting ─────────────────────────────────────────────────────────
 //
