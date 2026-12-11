@@ -55,6 +55,26 @@ px unless named otherwise:
 No page scrolled sideways at any width. No page but Settings had an error of
 its own.
 
+## A second look: every signed-in page (04:32 to 05:10)
+
+After the fixes above were pushed, the app was started again the same way
+and each signed-in page that the repository's audit lists was opened once at
+390 px, dark, as the fixture owner. **34 of the 35 opened with no error of
+their own and no sideways scroll**, among them Inbox, Projects, Machines,
+Activity, Settings, Business, the Terminal, Today, Approvals, Feedback,
+Models, Memory and its siblings (People, Money, Habits, Events, Goals) and
+the import pages. So the Settings error was the only one of its kind on the
+signed-in side. The one left, `/control/new-from-scratch`, moves on to
+another page by itself before it can be measured.
+
+**The public pages were not swept.** The first attempt stopped on `/change`:
+the page answered, and then the browser gave no reply for eight minutes,
+with the laptop at load 10 to 19. Whether that is the page or the load is
+not known; it is not this build's page and it was not looked into. The
+server was stopped at 05:10 because the laptop was at load 19 and 5.3 GB of
+free disk (the build output of a dev server grows to over 2 GB; it was
+removed). Four public pages had been opened in the first look.
+
 ## Seen and left as it is
 
 - The sidebar still lists Approvals, Today and Suggestions: their pages stay
