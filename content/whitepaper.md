@@ -121,13 +121,13 @@ Loki makes this visible together so operators can reason about their actual situ
 
 Loki is a hosted product with four levels: a free tier and three paid tiers. Prices are announced (CHF 15, 40 and 90 a month) and nothing is charged until Loki's company can receive payment; /pricing shows them as such. The product enforces two differences between tiers: how many projects you can have, and how many builds a month run on Loki's own engine. Builds on your own sign-in or key are never counted; every feature is on every plan.
 
-**Free** — for your first projects. Everything in Loki, with your own agent sign-ins and keys, limited to 3 projects — enough to see the whole loop working. Three welcome builds run on Loki's engine before you bring your own.
+**Free** — for your first projects. Everything in Loki, with your own agent sign-ins and keys, limited to 3 projects — enough to see the whole loop working. Three welcome builds run on Loki's AI before you bring your own.
 
-**Personal** — for one builder managing up to 5 projects, with 10 builds a month on Loki's engine.
+**Personal** — for one builder managing up to 5 projects, with 10 builds a month on Loki's AI.
 
-**Pro** — for builders running many projects at once, with no project ceiling and 40 builds a month on Loki's engine.
+**Pro** — for builders running many projects at once, with no project ceiling and 40 builds a month on Loki's AI.
 
-**Team** — for groups sharing a fleet: no project ceiling, 100 builds a month on Loki's engine, plus shared projects and roles.
+**Team** — for groups sharing a fleet: no project ceiling, 100 builds a month on Loki's AI, plus shared projects and roles.
 
 Because Loki is MIT-licensed, running it on your own infrastructure is possible — the architecture runs on a single machine with PostgreSQL — but a self-hosting guide does not exist yet.
 

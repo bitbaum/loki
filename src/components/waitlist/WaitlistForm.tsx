@@ -24,7 +24,14 @@ import { postJson } from "@/lib/api/fetch";
  * two optional fields, one button. Consent is the submit plus the emailed
  * link; nothing is pre-ticked. The honeypot is a field no person sees.
  */
-export function WaitlistForm({ locale }: { locale: WaitlistLocale }) {
+export function WaitlistForm({
+  locale,
+  from = null,
+}: {
+  locale: WaitlistLocale;
+  /** Where the person came from: "sign-in" when a sign-in found no account. */
+  from?: string | null;
+}) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [useCase, setUseCase] = useState("");
@@ -72,7 +79,10 @@ export function WaitlistForm({ locale }: { locale: WaitlistLocale }) {
 
   return (
     <AuthCard>
-      <AuthHeading title={COPY.title} description={COPY.description} />
+      <AuthHeading
+        title={COPY.title}
+        description={from === "sign-in" ? COPY.noAccountDescription : COPY.description}
+      />
       <form onSubmit={submit} className="ui-auth-card" noValidate={false}>
         <AuthField label={COPY.emailLabel}>
           <AuthInput

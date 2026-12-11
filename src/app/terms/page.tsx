@@ -45,7 +45,7 @@ export default function TermsPage() {
             </li>
             <li>
               Don&apos;t abuse the platform by automating it for purposes that break the terms of
-              the AI providers your agents call (Anthropic, xAI, etc.). Their terms apply to your
+              the AI companies your agents call (Anthropic, xAI, etc.). Their terms apply to your
               use of their models through Loki.
             </li>
             <li>
@@ -82,13 +82,13 @@ export default function TermsPage() {
             The service is provided &ldquo;as is&rdquo; without warranty of any kind, express or
             implied. The maintainer is not liable for damages arising from use of the service —
             including but not limited to lost data, lost time, incorrect agent output, or
-            interactions with third-party AI providers. Use it because it&apos;s useful, not because
+            interactions with third-party AI companies. Use it because it&apos;s useful, not because
             someone promised you a service level.
           </p>
           <p>
-            Agent dispatch invokes external AI providers using your API keys. Loki is not
-            responsible for charges incurred against those keys — set your own quotas with each
-            provider.
+            Agent dispatch invokes external AI companies using your API keys. Loki is not
+            responsible for charges incurred against those keys — set your own quotas with each AI
+            company.
           </p>
         </section>
 

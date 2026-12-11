@@ -16,6 +16,7 @@
  * not similar. getProjectContext uses this same assembly so the page a human
  * reads and the exact context an agent receives cannot drift apart.
  */
+import { DATED_CONTEXT_RULE, datedLine, type Dated } from "@/lib/context-packet/dated";
 import { getDataSiteSummary, type DataSiteSummary } from "@/db/queries/sites";
 import { listReporterFeedback } from "@/db/queries/site-feedback";
 import { attachReporterView } from "@/lib/feedback/attach-reporter-view";
@@ -259,6 +260,10 @@ export function renderProjectDossierForAgent(dossier: ProjectDossier): string {
   // so what an agent reads is described in exactly one place. Only the two rows
   // that are not attr-backed stay bespoke: Health is computed, and Operator
   // notes live on user_projects rather than in the attributes table.
+  // Each attr-backed row carries its dates (redesign PRD R21.1): when it was
+  // changed, when it was reviewed, and "may be stale" when neither is recent.
+  const now = Date.now();
+  const dates = new Map<string, Dated>();
   const profile: Array<[string, string | undefined | null]> = [];
   for (const field of PROJECT_FIELDS) {
     if (!field.inAgentDossier) continue;
@@ -267,13 +272,25 @@ export function renderProjectDossierForAgent(dossier: ProjectDossier): string {
     // An imported snapshot or a retired sentence is not a fact to build from.
     const value = factReachesAgent(raw, detail.attrMeta?.[field.key]?.source ?? null) ? raw : null;
     profile.push([field.dossierLabel ?? field.label, value]);
+    const meta = detail.attrMeta?.[field.key];
+    // The stack may come from the project row, which has no date of its own.
+    if (meta && attrs[field.key] !== undefined)
+      dates.set(field.dossierLabel ?? field.label, {
+        changedAt: meta.updatedAt,
+        reviewedAt: meta.reviewedAt ?? null,
+      });
     if (field.key === PROJECT_ATTR.STATUS) profile.push(["Health", health]);
   }
   profile.push(["Operator notes", userProject?.notes]);
   const filledProfile = profile.filter(([, value]) => value?.trim()) as Array<[string, string]>;
   if (filledProfile.length > 0) {
     lines.push("## Profile");
-    for (const [label, value] of filledProfile) lines.push(`- ${label}: ${value}`);
+    lines.push(DATED_CONTEXT_RULE);
+    for (const [label, value] of filledProfile) {
+      const dated = dates.get(label);
+      // Health is computed now, and operator notes carry no date of their own.
+      lines.push(dated ? datedLine(label, value, dated, now) : `- ${label}: ${value}`);
+    }
   }
 
   // Fields the operator added themselves. See lib/project-custom-context.ts

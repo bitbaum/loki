@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
       const changed = await setForOrangecat(user.id, request.vendor, request.on);
       if (!changed) {
         return NextResponse.json(
-          { error: "no such key", detail: "There is no key for that provider in Loki to share." },
+          { error: "no such key", detail: "There is no key for that AI company in Loki to share." },
           { status: 404 },
         );
       }

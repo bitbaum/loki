@@ -1,5 +1,8 @@
 "use client";
 
+import { stoppedLaneShort } from "@/lib/agent-execution/box-watch";
+import { useMachineNames } from "@/hooks/use-machine-names";
+import { machineNameFor } from "@/lib/machine-name";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { SESSION_STATE_LABEL, type SessionState } from "@/lib/execution-status";
@@ -15,8 +18,6 @@ const STATE_DOT: Record<SessionState, string> = {
   idle: "ui-dot-neutral",
   done: "ui-dot-neutral",
 };
-
-const MACHINE_LABEL: Record<string, string> = { cloud: "Cloud", local: "Your computer" };
 
 /**
  * Reopen an ended session in its own folder, on its own conversation: what
@@ -70,6 +71,7 @@ export function TerminalSessionList({
   /** Something was resumed: read the list again. */
   onChanged: () => void;
 }) {
+  const names = useMachineNames();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -112,7 +114,7 @@ export function TerminalSessionList({
           {[
             SESSION_STATE_LABEL[s.state],
             s.model,
-            MACHINE_LABEL[s.machine] ?? s.machine,
+            machineNameFor(names, s.machine),
             s.heavyLockSince
               ? SESSION_KEEP_LINE["lock-held"]
               : s.heavyLockWaitSince
@@ -120,6 +122,7 @@ export function TerminalSessionList({
                 : s.keptOpen
                   ? SESSION_KEEP_LINE[s.keptOpen]
                   : null,
+            s.stopped ? stoppedLaneShort(s.stopped.why) : null,
           ]
             .filter(Boolean)
             .join(" · ")}

@@ -209,7 +209,7 @@ export function OwnModelForm({
     <div className="space-y-4">
       {!changeOnly && (
         <div>
-          <p className="ui-micro-label mb-2">1 · Your provider</p>
+          <p className="ui-micro-label mb-2">1 · The AI company</p>
           <div className="space-y-3">
             {VENDOR_KIND_ORDER.map((group) => {
               const options = VENDORS.filter((v) => v.kind === group.kind);

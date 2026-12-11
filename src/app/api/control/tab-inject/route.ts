@@ -33,16 +33,17 @@ import { emitRunEvent } from "@/db/queries/run-events";
 import { injectPrompt } from "@/lib/inject-core";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import type { UserProject } from "@/db/schema";
+import type { PrdBuildMark } from "@/db/schema/orchestration-runs";
 import { isShellTab } from "@/lib/shell-session";
 import { isHomeTab } from "@/lib/home-terminal";
-import { sessionEndedBody, sessionEndedResponse } from "@/lib/session-ended";
+import { sessionEndedResponse } from "@/lib/session-ended";
 import { tabHasEnded } from "@/lib/runner-tabs";
+import { resumeLane } from "@/lib/lane-resume";
+import { prdBuildClosing } from "@/lib/project-dispatch-prompt";
 import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
 import { findSession } from "@/lib/session-index-load";
 import { planLaneSteer, type LaneSteerPlan } from "@/lib/session-steer";
 import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
-import type { AgentImage } from "@/lib/agent-attachments";
-import type { RunnerChannel } from "@/db/schema/pending-commands";
 
 const Body = z.object({
   tab: z.string().trim().min(1).max(120),
@@ -57,6 +58,18 @@ const Body = z.object({
   title: z.string().trim().min(1).max(80).optional(),
   /** "resume": reopen the tab's ended session in its own work folder. */
   session: z.enum(["resume"]).optional(),
+  /**
+   * The run builds one item of a handed-over PRD (redesign PRD 0A): it ships
+   * as a draft into `next`, never merges, and if it stops it is resumed by
+   * the watchdog instead of being closed (lib/prd-build/watch-run).
+   */
+  prd: z
+    .object({
+      slug: z.string().trim().min(1).max(80),
+      item: z.string().trim().min(1).max(20),
+      step: z.string().trim().max(200).optional(),
+    })
+    .optional(),
 });
 
 // Every successful tab-inject dispatch enters the same activity ledger as
@@ -79,6 +92,8 @@ async function recordTabDispatch(opts: {
    *  can read a MISSING stamp as proof the prompt never landed — the queued
    *  path gets the same stamp later, from the runner ack. */
   delivered?: boolean;
+  /** The run builds an item of a handed-over PRD. */
+  prdBuild?: PrdBuildMark;
 }): Promise<string | null> {
   const { userId, tab, project, adapter } = opts;
   const projectId = project?.entityProjectId ?? null;
@@ -104,6 +119,7 @@ async function recordTabDispatch(opts: {
           projectKey,
           projectPath,
           ...(opts.delivered ? { deliveredAt: new Date().toISOString() } : {}),
+          ...(opts.prdBuild ? { prdBuild: opts.prdBuild } : {}),
         },
       });
       runId = run.id;
@@ -176,119 +192,16 @@ async function withHold(body: Record<string, unknown>): Promise<Record<string, u
   };
 }
 
-/**
- * Resume a lane in place: a new tracked run in the SAME lane (same tab, same
- * work folder, same conversation), queued for the builder that has the
- * folder. The builder answers `session-ended` if the folder is gone.
- */
-async function resumeLane(
-  userId: string,
-  input: {
-    tab: string;
-    plan: Extract<LaneSteerPlan, { kind: "resume" }>;
-    projects: UserProject[];
-    prompt: string;
-    label: string;
-    images: AgentImage[];
-    askedModel?: string;
-    title: string | null;
-    model: string | null;
-    /** The lane is live: reopen it on the asked model at its next idle point. */
-    applyModel?: boolean;
-  },
-): Promise<{ status: number; body: Record<string, unknown> }> {
-  const { tab, plan } = input;
-  const project = input.projects.find((p) => p.name.toLowerCase() === plan.project.toLowerCase());
-  const dir = project
-    ? (project.dirPath ?? coldStartWorkspaceDir(project.name, project.gitUrl))
-    : null;
-  if (!project || !dir) return { status: 409, body: sessionEndedBody(tab, "send") };
-  const adapter = (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(plan.provider)
-    ? (plan.provider as AdapterId)
-    : DEFAULT_ADAPTER_ID;
-  const channel = (plan.machine === "local" ? "local" : "cloud") as RunnerChannel;
-  // A resumed conversation keeps its model unless the caller names another.
-  const model =
-    (await sessionModelFor(userId, { adapter, asked: input.askedModel ?? input.model, channel }))
-      .model ?? undefined;
-  const sessionTitle = sessionTitleFor({ title: input.title, request: input.label });
-  const promptLabel = input.label.slice(0, 40);
-  const projectId = project.entityProjectId ?? null;
-  const run = await createOrchestrationRun({
-    userId,
-    projectId,
-    adapter,
-    intent: "custom",
-    state: ORCH_STATE.WAITING,
-    projectKey: project.name,
-    projectPath: dir,
-    payload: {
-      projectId,
-      projectKey: project.name,
-      projectPath: dir,
-      sessionTab: tab,
-      resumeOf: plan.resumeOf,
-      ...(model ? { model } : {}),
-      ...(sessionTitle ? { sessionTitle } : {}),
-    },
-  });
-  void emitRunEvent(run.id, userId, "dispatched", {
-    intent: "custom",
-    projectKey: project.name,
-    promptLabel,
-  });
-  insertPromptHistory(userId, {
-    projectId,
-    projectKey: project.name,
-    projectPath: dir,
-    adapter,
-    intent: "custom",
-    customPrompt: input.label,
-    resolvedPrompt: input.prompt,
-    runId: run.id,
-  }).catch((err) => console.error("[tab-inject] db write failed:", err));
-  const commandId = await enqueueDispatchCommand(userId, {
-    tab,
-    channel,
-    dir,
-    agent: adapter,
-    prompt: input.prompt,
-    ...(input.images.length > 0 ? { attachments: input.images } : {}),
-    promptLabel,
-    ...(model ? { model } : {}),
-    ...(sessionTitle ? { name: sessionTitle } : {}),
-    projectKey: project.name,
-    runId: run.id,
-    resume: true,
-    resumeOf: plan.resumeOf,
-    ...(input.applyModel ? { applyModel: true } : {}),
-  });
-  return {
-    status: 200,
-    body: {
-      ok: true,
-      mode: input.applyModel ? "model-change" : "resume",
-      message: input.applyModel
-        ? `The session is reopened on ${model ?? "the asked model"} at its next idle point, in its own conversation; the prompt is delivered then.`
-        : "The session is being reopened in its own work folder; the prompt is delivered when it is up.",
-      commandId,
-      statusUrl: `/api/control/commands/${commandId}`,
-      tab,
-      channel,
-      runId: run.id,
-      resumeOf: plan.resumeOf,
-      openUrl: sessionOpenUrl(tab, channel, run.id),
-    },
-  };
-}
-
 export async function POST(req: NextRequest) {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const dataOrResp = await readJsonBody(req, Body);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
-  const { tab, prompt, attachments: rawAttachments, model: askedModel, title } = dataOrResp;
+  const { tab, prompt, attachments: rawAttachments, model: askedModel, title, prd } = dataOrResp;
+  const prdBuild = prd
+    ? { slug: prd.slug, tab, item: prd.item, step: prd.step ?? null }
+    : undefined;
   // A plain shell takes keys from a signed-in, unlocked person only
   // (tab-inject-raw); a prompt for one was queued here, answered 200, and then
   // refused by the runner, so the caller was told it worked.
@@ -336,7 +249,9 @@ export async function POST(req: NextRequest) {
         model: project.modelPref ?? undefined,
       })
     : null;
-  const promptToSend = assembled?.ok ? assembled.prompt : promptWithAttachments;
+  const assembledPrompt = assembled?.ok ? assembled.prompt : promptWithAttachments;
+  // A PRD build is told how it ships: a draft into `next`, never a merge.
+  const promptToSend = prdBuild ? `${assembledPrompt}\n\n${prdBuildClosing()}` : assembledPrompt;
   // The LABEL stays the words the human typed. An attachment can add thousands
   // of characters of machine-written description, and labelling the dispatch
   // with the top of that makes every screenshot-driven task read identically
@@ -373,6 +288,7 @@ export async function POST(req: NextRequest) {
       resolvedPrompt: promptToSend,
       promptLabel,
       delivered: true,
+      prdBuild,
     });
     return NextResponse.json({
       ok: true,
@@ -439,10 +355,13 @@ export async function POST(req: NextRequest) {
         plan: reopen ?? (plan as Extract<LaneSteerPlan, { kind: "resume" }>),
         applyModel: Boolean(reopen),
         projects,
-        prompt: promptWithAttachments,
+        prompt: prdBuild
+          ? `${promptWithAttachments}\n\n${prdBuildClosing()}`
+          : promptWithAttachments,
         label: prompt,
         images: staged.images,
         askedModel,
+        prdBuild,
         title: title ?? session?.title ?? null,
         model: session?.model ?? null,
       });
@@ -483,6 +402,7 @@ export async function POST(req: NextRequest) {
     customPrompt: prompt,
     resolvedPrompt: promptToSend,
     promptLabel,
+    prdBuild,
   });
   if (project?.dirPath) {
     const commandId = await enqueueDispatchCommand(userId, {

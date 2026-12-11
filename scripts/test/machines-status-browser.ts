@@ -1,0 +1,345 @@
+/**
+ * The machine card and the sidebar's machine lines, in a real browser with
+ * the app's stylesheet (redesign PRD section 4, 7.1, 7.3.1; items R1, R7,
+ * R12.1). Fixture data: the laptop's readings are the PRD's own of 10 Dec.
+ *
+ *   WALK_DIR=docs/walks/2026-12-redesign/R1 npx tsx scripts/test/machines-status-browser.ts
+ */
+import { toolFactsLine } from "../../src/lib/machines/tool-facts";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { Laptop } from "lucide-react";
+import { openStage, smallTapTargets, stageErrors, type StageView } from "./lib/render-fixture";
+import {
+  machineStatusOf,
+  diskLine,
+  memoryLine,
+  swapLine,
+  sessionLine,
+} from "../../src/lib/status/model";
+
+void Laptop;
+const now = new Date();
+const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+const laptop = machineStatusOf(
+  {
+    channel: "local",
+    observedAt: ago(20_000),
+    runnerVersion: "0.8.77",
+    machine: {
+      hostname: "g-latitudee7470",
+      cpus: 4,
+      load1: 1.2,
+      memTotalMb: 31900,
+      memAvailableMb: 13300,
+      diskTotalMb: 233 * 1024,
+      diskFreeMb: 6.7 * 1024,
+      swapTotalMb: 19000,
+      swapFreeMb: 760,
+    },
+    powerSource: "ac",
+    panes: [
+      {
+        tab: "loki~7ab92eba",
+        agentCli: "claude",
+        model: "fable",
+        label: "Redesign",
+        lastOutputAt: ago(30_000),
+      },
+      { tab: "heidi", agentCli: "claude", lastOutputAt: ago(3 * 3_600_000) },
+    ],
+    aiTools: [
+      { id: "claude", label: "Claude Code", installed: true, auth: "login", healthy: true },
+    ],
+  },
+  { connected: true, now },
+);
+const cloud = machineStatusOf(
+  {
+    channel: "cloud",
+    observedAt: ago(40_000),
+    runnerVersion: "box-0.8.77",
+    machine: { hostname: "bitbaum", memTotalMb: 15900, memAvailableMb: 6800 },
+    powerSource: null,
+    panes: [],
+    aiTools: null,
+  },
+  { connected: false, now },
+);
+const clock = (iso: string) => new Date(iso).toISOString().slice(11, 16);
+const card = {
+  id: "local",
+  name: laptop.name,
+  kind: "Computer · Loki Desktop",
+  online: laptop.on,
+  takesWork: laptop.takesWork,
+  lastSeen: laptop.lastSeen,
+  version: "0.8.77",
+  size: "4 cores · 31 GB memory, 13 GB free",
+  tools: [
+    {
+      id: "claude",
+      label: "Claude Code",
+      status: "Ready",
+      tone: "positive",
+      note: null,
+      switchable: false,
+      on: true,
+      // The real rules over what a machine reports for one tool.
+      facts: toolFactsLine(
+        { installed: true, auth: "login", probe: { ok: true, at: ago(6 * 3_600_000), detail: "" } },
+        () => "10 Dec, 07:20",
+      ),
+    },
+    {
+      id: "codex",
+      label: "Codex",
+      status: "Signed out",
+      tone: "neutral",
+      note: null,
+      switchable: false,
+      on: true,
+      facts: toolFactsLine({ installed: true, auth: "none", probe: null }, () => ""),
+    },
+  ],
+  sessions: laptop.sessions.map((s) => s.tab),
+  disk: diskLine(laptop),
+  memory: memoryLine(laptop),
+  swap: swapLine(laptop),
+  sessionRows: laptop.sessions.map((s) => ({
+    tab: s.tab,
+    name: s.label ? `Loki · ${s.label}` : "Heidi",
+    aiTool: s.aiTool,
+    model: s.model,
+    state: s.state,
+    line: sessionLine(s, s.since ? clock(s.since) : null),
+  })),
+  care: laptop.care,
+  diskUsed: 1 - 6.7 / 233,
+  memoryUsed: 1 - 13300 / 31900,
+  diskLevel: "bad",
+  toolsLine: "Claude Code ready",
+  // As the machine last read it (redesign PRD 7.11, R12.7).
+  software: {
+    installed: "git 2.43.0 · Node 22.11.0 · pnpm 10.2.0 · Docker 27.3.1 · Headless browser",
+    missing: "Not installed: Podman, Ollama",
+    read: "read 01:40",
+  },
+};
+const cloudCard = {
+  id: "cloud",
+  name: "Loki Cloud",
+  kind: "Server · Falkenstein, Germany",
+  online: cloud.on,
+  takesWork: true,
+  lastSeen: cloud.lastSeen,
+  version: "0.8.77",
+  size: "8 cores · 16 GB memory, 7 GB free",
+  tools: [
+    {
+      id: "claude",
+      label: "Claude Code",
+      status: "Not reported",
+      tone: "neutral",
+      note: null,
+      switchable: false,
+      on: true,
+    },
+  ],
+  sessions: [],
+  // A runner that does not send its disk yet: not reported, never zero.
+  disk: null,
+  memory: "6.6 GB free of 16 GB",
+  swap: null,
+  sessionRows: [],
+  care: [],
+  diskUsed: null,
+  memoryUsed: 1 - 6800 / 15900,
+  diskLevel: "not-reported",
+  toolsLine: null,
+  software: null,
+};
+const machines = {
+  role: "operator",
+  loki: cloudCard,
+  computer: card,
+  servers: { connected: false },
+  toolsOn: [],
+  building: "Being built now: Loki · Redesign. 1 idle on g-latitudee7470.",
+  nextStep: { ...laptop.care[0], machineId: "local" },
+};
+
+const WALK_DIR = process.env.WALK_DIR;
+
+async function main() {
+  const stage = await openStage({
+    label: "machines-status",
+    entry: `import{MachineCardView}from'./src/components/machines/MachineCardView';
+            import{SidebarMachines}from'./src/components/shell/sidebar/SidebarMachines';
+            import{MachinesView}from'./src/components/machines/MachinesView';
+            import{Laptop}from'lucide-react';
+            window.stage={
+              list:()=><MachinesView/>,
+              card:(p)=><MachineCardView m={p.card} icon={Laptop} onChange={()=>{}}/>,
+              foot:(p)=><div style={{width:288}}><SidebarMachines collapsed={false}/></div>};`,
+    routes: {
+      "/api/v1/status": { status: { machines: [cloud, laptop], readAt: now.toISOString() } },
+      "/api/machines": machines,
+    },
+  });
+  if (!stage) return;
+  try {
+    const views: Array<StageView & { name: string }> = [
+      { name: "390-dark", width: 390, height: 844, theme: "dark" },
+      { name: "390-light", width: 390, height: 844, theme: "light" },
+      { name: "1280-dark", width: 1280, height: 800, theme: "dark" },
+    ];
+    for (const view of views) {
+      const page = await stage.page(view);
+      await stage.mount(page, "card", { card });
+      await page.locator(".ui-machine").waitFor();
+      const text = (await page.locator(".ui-machine").innerText()).replace(/\s+/g, " ");
+      // The acceptance of 7.3.1: disk and swap from its own heartbeat, and the
+      // finding with its read time.
+      assert.match(text, /Disk 6\.7 GB free of 233 GB/);
+      assert.match(text, /Swap 96% used/);
+      assert.match(text, /Disk 97% full, 6\.7 GB free · read \d\d:\d\d/);
+      // Each session: what it is, its AI tool and its state.
+      assert.match(text, /Loki · Redesign Claude Code · fable · Working/);
+      assert.match(text, /Heidi Claude Code · Idle since \d\d:\d\d/);
+      assert.doesNotMatch(text, /Your computer|engine/i);
+      const sideways = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      assert.ok(sideways <= 0, `${view.name}: no sideways scroll`);
+      if (WALK_DIR) {
+        fs.mkdirSync(WALK_DIR, { recursive: true });
+        await page.screenshot({
+          path: path.join(WALK_DIR, `machine-card-${view.name}.png`),
+          fullPage: true,
+        });
+      }
+      // ── The list (PRD 7.1) ────────────────────────────────────────────────
+      await stage.mount(page, "list");
+      await page.locator(".ui-mrow").first().waitFor();
+      const list = (await page.locator("#app").innerText()).replace(/\s+/g, " ");
+      assert.match(list, /Being built now: Loki · Redesign\. 1 idle on g-latitudee7470\./);
+      // One quiet line for the most useful next step, named by machine.
+      assert.match(list, /g-latitudee7470: Disk 97% full, 6\.7 GB free · read \d\d:\d\d/);
+      // Groups in a fixed order, each with its count.
+      assert.ok(list.indexOf("Computers 1") < list.indexOf("Servers 1"));
+      assert.match(list, /g-latitudee7470 Computer · Loki Desktop/);
+      assert.match(list, /Loki Cloud Server · Falkenstein, Germany/);
+      // Each session: what it is, its AI tool and its state; it opens in the Terminal.
+      assert.match(list, /Loki · Redesign .*Working/);
+      const session = page.locator(".ui-mrow-session").first();
+      assert.match(
+        (await session.getAttribute("href")) ?? "",
+        /^\/terminal\?source=machine&tab=loki/,
+      );
+      if (view.width >= 1024) {
+        // Disk and memory as measured, with a meter; a reading not sent says so.
+        assert.match(list, /Disk 6\.7 GB free of 233 GB/);
+        assert.match(list, /Memory 13 GB free of 31 GB/);
+        assert.match(list, /Disk Not reported/);
+        assert.equal(await page.locator(".ui-mrow-bar-missing").count(), 1);
+        assert.equal(
+          await page.getByRole("meter", { name: "Disk used" }).getAttribute("aria-valuenow"),
+          "97",
+        );
+      } else {
+        // On a phone the state and the disk are words under the name.
+        assert.match(list, /Online · 6\.7 GB free of 233 GB/);
+      }
+      assert.doesNotMatch(list, /Your computer|This computer|engine/i);
+      assert.deepEqual(
+        await smallTapTargets(page, ".ui-mrow-head, .ui-mrow-session, .ui-btn-primary"),
+        [],
+      );
+      assert.ok(
+        (await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        )) <= 0,
+        `${view.name}: the list does not scroll sideways`,
+      );
+      const walk12 = WALK_DIR?.replace(/R1$/, "R12");
+      if (walk12) {
+        fs.mkdirSync(walk12, { recursive: true });
+        await page.screenshot({
+          path: path.join(walk12, `machines-${view.name}.png`),
+          fullPage: true,
+        });
+      }
+      // The one group named while empty: a quiet line, with no price on it.
+      assert.equal(await page.getByText("GPUs · none yet", { exact: true }).count(), 1);
+      // The detail opens in place: what needs care and every AI tool.
+      await page.locator(".ui-mrow-head").first().click();
+      await page.locator(".ui-mrow-detail").waitFor();
+      const detail = (await page.locator(".ui-mrow-detail").innerText()).replace(/\s+/g, " ");
+      assert.match(detail, /Swap 96% used/);
+      // The software a job can need, the time it was read, and the rule for
+      // what is missing (redesign PRD 7.11, R12.7).
+      assert.match(
+        detail,
+        /Software git 2\.43\.0 · Node 22\.11\.0 · pnpm 10\.2\.0 · Docker 27\.3\.1 · Headless browser Not installed: Podman, Ollama · read 01:40 · Loki installs nothing on this machine/,
+      );
+      // Each AI tool: what pays and its last real answer, as the machine
+      // reported; one it never checked says so (redesign PRD 7.2).
+      assert.match(detail, /Claude Code Subscription · Answered 10 Dec, 07:20 Ready/);
+      assert.match(detail, /Codex Paid by and last answer: not checked yet Signed out/);
+      assert.match(detail, /Paid by is how the tool is signed in on this machine/);
+      assert.equal(
+        await page
+          .locator(".ui-mrow-detail")
+          .getByRole("link", { name: "Models and prices" })
+          .getAttribute("href"),
+        "/models",
+      );
+      await page
+        .locator(".ui-mrow-detail")
+        .getByRole("button", { name: "Check AI tools now" })
+        .waitFor();
+      assert.match(
+        detail,
+        /Read from this machine's report of \d\d:\d\d\. Reads each tool's sign-in; changes nothing\./,
+      );
+      if (walk12)
+        await page.screenshot({
+          path: path.join(walk12, `machine-open-${view.name}.png`),
+          fullPage: true,
+        });
+
+      // A reading the machine did not send says so; nothing is shown as zero.
+      await stage.mount(page, "card", {
+        card: { ...card, disk: null, memory: null, swap: null, care: [] },
+      });
+      await page.getByText("Not reported").first().waitFor();
+      assert.equal(await page.locator(".ui-machine-care").count(), 0);
+
+      if (view.width >= 768) {
+        await stage.mount(page, "foot", {});
+        await page.locator(".ui-sidebar-machine").first().waitFor();
+        const lines = await page.locator(".ui-sidebar-machine").allInnerTexts();
+        assert.deepEqual(
+          lines.map((l) => l.replace(/\s+/g, " ").trim()),
+          ["Loki Cloud On, not taking new work", "g-latitudee7470 Working on 1 session"],
+        );
+        if (WALK_DIR)
+          await page.locator(".ui-sidebar-machines").screenshot({
+            path: path.join(WALK_DIR, `sidebar-machines-${view.name}.png`),
+          });
+      }
+      assert.deepEqual(stageErrors(page), []);
+      await page.close();
+    }
+    console.log("machines-status-browser: ok");
+  } finally {
+    await stage.close();
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

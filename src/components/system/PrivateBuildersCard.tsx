@@ -34,7 +34,7 @@ export async function PrivateBuildersCard() {
         {on.length === 0 ? (
           <EmptyState>
             Nobody but you builds on the cloud yet. Switch an account on below: within a minute it
-            has its own runner on the box, and its Sessions page shows it.
+            has its own runner on Loki Cloud, and its Sessions page shows it.
           </EmptyState>
         ) : (
           <ul className="divide-y divide-border-subtle">

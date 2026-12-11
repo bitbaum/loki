@@ -29,14 +29,14 @@ export function ProviderInventorySettings() {
   useEffect(() => {
     getJson<{ runners: ProviderRunnerView[] }>("/api/control/providers")
       .then((d) => setRunners(d.runners))
-      .catch(() => setError("Could not load your providers — reload to try again."));
+      .catch(() => setError("Could not load your AI tools — reload to try again."));
   }, []);
 
   return (
     <section className="ui-settings-section">
-      <SectionHeading title="AI providers" />
+      <SectionHeading title="AI tools" />
       <p className="-mt-1 text-sm text-text-secondary">
-        What each computer can build with. A provider counts as working only once it has answered a
+        What each computer can build with. An AI tool counts as working only once it has answered a
         real question.
       </p>
       {error && <p className="ui-error">{error}</p>}
@@ -62,8 +62,8 @@ function RunnerProviders({ runner: r }: { runner: ProviderRunnerView }) {
         <p className="ui-life-field-label">{name}</p>
         <p className="text-sm text-text-secondary">
           {r.channel === "cloud"
-            ? `Loki's computer last checked in ${checked}. This list will update when it checks in again.`
-            : `Your computer last checked in ${checked}. Open Loki Desktop on it to update this list.`}
+            ? `Loki Cloud last checked in ${checked}. This list will update when it checks in again.`
+            : `The computer with Loki Desktop last checked in ${checked}. Open Loki Desktop on it to update this list.`}
         </p>
       </div>
     );
@@ -74,7 +74,7 @@ function RunnerProviders({ runner: r }: { runner: ProviderRunnerView }) {
       <div>
         <p className="ui-life-field-label">{name}</p>
         <p className="text-sm text-text-secondary">
-          The app on this computer is older than this list. Update it to see its providers.
+          The app on this computer is older than this list. Update it to see its AI tools.
         </p>
       </div>
     );
@@ -107,7 +107,7 @@ function RunnerProviders({ runner: r }: { runner: ProviderRunnerView }) {
           ))}
         </List>
       ) : (
-        <p className="text-sm text-text-secondary">No provider is set up here yet.</p>
+        <p className="text-sm text-text-secondary">No AI tool is set up here yet.</p>
       )}
       {unused.length > 0 && (
         <button type="button" onClick={() => setShowAll((v) => !v)} className="ui-btn-ghost">

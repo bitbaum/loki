@@ -1,16 +1,33 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Maximize2 } from "lucide-react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
 import { MarkdownText } from "@/components/ui/markdown-text";
 import { PRD_COPY, PRD_FILTER_LABEL, PRD_STATUS_LABEL } from "@/config/prd-copy";
 import { agoLabel } from "@/lib/agent/fact-utils";
 import type { PrdPageData, PrdPageItem } from "@/lib/prd/page-data";
-import type { PrdSessionReport } from "@/lib/prd/sessions";
+import { PAUSED_BY_OWNER, type PrdSessionReport } from "@/lib/prd/sessions";
+import { aiToolsOnPage } from "@/lib/prd/visuals";
+import { handoverPlan } from "@/lib/prd/handover";
+import { PrdVisuals } from "./PrdVisuals";
+import { canControl } from "@/lib/prd/controls";
+import { PrdSessionControls } from "./PrdSessionControls";
 import { matchesFilter, PRD_STATUSES, type PrdChip, type PrdFilter } from "@/lib/prd/status";
 import { cn } from "@/lib/utils";
 import { PrdRotorelief } from "./PrdRotorelief";
+import { PrdDocument } from "./PrdDocument";
+import { postJson } from "@/lib/api/fetch";
+import { prdItemCanStart, prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/start";
+
+/** What "Start a session for this item" needs to know about the PRD and the project. */
+type PrdStart = {
+  projectName: string;
+  slug: string;
+  version: string | null;
+  versionWhen: string | null;
+  walkSet: string | null;
+};
 
 const FILTERS: PrdFilter[] = ["all", "open", "needs-proof", "held"];
 
@@ -33,7 +50,17 @@ function Chip({ chip }: { chip: PrdChip }) {
   );
 }
 
-function SessionReport({ report }: { report: PrdSessionReport }) {
+function SessionReport({
+  report,
+  control = false,
+  paused = false,
+}: {
+  report: PrdSessionReport;
+  /** The viewer may steer this project's sessions: show the controls. */
+  control?: boolean;
+  /** Its owner has paused the build it runs. */
+  paused?: boolean;
+}) {
   const copy = PRD_COPY.report;
   const ago = agoLabel(report.updatedAt);
   const [whole, setWhole] = useState(false);
@@ -80,11 +107,106 @@ function SessionReport({ report }: { report: PrdSessionReport }) {
           {whole ? copy.showLess : copy.showAll}
         </button>
       )}
+      {/* Watch, a note, ask it to stop: the same on a phone and a computer,
+          wherever the session runs (redesign PRD 0A.5). */}
+      {control && canControl(report.state) && (
+        <PrdSessionControls tab={report.tab} paused={paused} />
+      )}
     </div>
   );
 }
 
-function ItemSheet({ item, onClose }: { item: PrdPageItem; onClose: () => void }) {
+function VersionLine({ change }: { change: PrdPageData["changes"][number] }) {
+  return (
+    <p className="ui-prd-sheet-text">
+      <strong className="font-medium text-text-primary">
+        {change.version} · {change.when}
+      </strong>{" "}
+      {change.text}
+    </p>
+  );
+}
+
+/**
+ * "Start a session for this item": one session, in the project's tab, told
+ * to build this item and marked as a PRD build, so Loki resumes it if it
+ * stalls (redesign PRD 0A, 9A, R5.2). Offered only while nothing is linked
+ * to the item, and only to someone who may start work on the project.
+ */
+function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
+  const copy = PRD_COPY.start;
+  const [state, setState] = useState<
+    | { kind: "idle" }
+    | { kind: "starting" }
+    | { kind: "started"; openUrl: string | null }
+    | { kind: "failed"; why: string }
+  >({ kind: "idle" });
+  const begin = async () => {
+    setState({ kind: "starting" });
+    try {
+      const res = await postJson("/api/control/tab-inject", {
+        tab: start.projectName,
+        prompt: prdItemPrompt({
+          slug: start.slug,
+          version: start.version,
+          versionWhen: start.versionWhen,
+          item,
+          walkSet: start.walkSet,
+        }),
+        title: prdItemSessionTitle(item),
+        prd: { slug: start.slug, item: item.id },
+      });
+      const body = (await res.json().catch(() => null)) as {
+        openUrl?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) return setState({ kind: "failed", why: body?.error ?? copy.failed });
+      setState({ kind: "started", openUrl: body?.openUrl ?? null });
+    } catch {
+      setState({ kind: "failed", why: copy.failed });
+    }
+  };
+  if (state.kind === "started") {
+    return (
+      <p className="ui-prd-sheet-text" role="status">
+        {copy.started}{" "}
+        {state.openUrl && (
+          <a href={state.openUrl} className="ui-btn-secondary min-h-11">
+            {copy.open}
+          </a>
+        )}
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        className="ui-btn-primary min-h-11 self-start"
+        onClick={() => void begin()}
+        disabled={state.kind === "starting"}
+      >
+        {state.kind === "starting" ? copy.starting : copy.button}
+      </button>
+      <p className="ui-prd-note">{copy.means}</p>
+      {state.kind === "failed" && (
+        <p className="ui-prd-sheet-text text-status-warning" role="alert">
+          {state.why}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ItemSheet({
+  item,
+  onClose,
+  start,
+}: {
+  item: PrdPageItem;
+  onClose: () => void;
+  start: PrdStart | null;
+}) {
   const copy = PRD_COPY.item;
   const facts: Array<[string, string | null]> = [
     [copy.needs, item.sections.length > 0 ? item.sections.join(", ") : null],
@@ -117,6 +239,11 @@ function ItemSheet({ item, onClose }: { item: PrdPageItem; onClose: () => void }
             <p className="ui-prd-sheet-text">{copy.noEvidence}</p>
           )}
         </section>
+        {start && prdItemCanStart(item.status) && (
+          <section>
+            <StartItem item={item} start={start} />
+          </section>
+        )}
         {session && (
           <section>
             <h3 className="ui-prd-sheet-heading">{copy.session}</h3>
@@ -157,12 +284,40 @@ function ItemSheet({ item, onClose }: { item: PrdPageItem; onClose: () => void }
  * (redesign PRD 9A). Presentational: it is given the data and holds only what
  * the person chose on the page (the filter, the item opened).
  */
-export function PrdView({ data }: { data: PrdPageData }) {
+export function PrdView({
+  data,
+  projectId,
+  startIn = null,
+}: {
+  data: PrdPageData;
+  /** The project, for reading the PRD's sections. Absent in a fixture. */
+  projectId?: string;
+  /** The project's tab name, when the viewer may start work on it. */
+  startIn?: string | null;
+}) {
   const [filter, setFilter] = useState<PrdFilter>("all");
+  // One phase, or all of them (redesign PRD 9A.1: filter by phase).
+  const [phaseKey, setPhaseKey] = useState<string>("all");
+  // One AI tool's sessions, or all (9A.1: filter by AI tool).
+  const [tool, setTool] = useState<string>("all");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const [ringFull, setRingFull] = useState(false);
 
   const items = useMemo(() => data.phases.flatMap((p) => p.items), [data.phases]);
   const open = openId ? (items.find((i) => i.id === openId) ?? null) : null;
+  const tools = useMemo(() => aiToolsOnPage(items), [items]);
+  const plan = useMemo(() => handoverPlan(items), [items]);
+  // The tabs whose build its owner has paused, as the builds' own runs record it.
+  const pausedTabs = useMemo(
+    () =>
+      new Set(
+        items
+          .filter((i) => i.session?.heldReason === PAUSED_BY_OWNER)
+          .map((i) => i.session!.tab.toLowerCase()),
+      ),
+    [items],
+  );
   const next = data.nextItemId ? (items.find((i) => i.id === data.nextItemId) ?? null) : null;
   const build = items.filter((i) => i.track === "build").length;
   const working = items.find((i) => i.session && i.status === "in-progress") ?? null;
@@ -175,9 +330,9 @@ export function PrdView({ data }: { data: PrdPageData }) {
           <h2 className="ui-prd-title">{data.title ?? data.slug}</h2>
           {data.version && (
             <span className="ui-prd-version">
-              {[PRD_COPY.version(data.version), data.versionDate?.split(",")[0]]
-                .filter(Boolean)
-                .join(" · ")}
+              {/* The date with its time: a PRD can change several times in an
+                  evening, and the time is what tells two versions apart. */}
+              {[PRD_COPY.version(data.version), data.versionWhen].filter(Boolean).join(" · ")}
             </span>
           )}
         </div>
@@ -190,14 +345,59 @@ export function PrdView({ data }: { data: PrdPageData }) {
               : PRD_COPY.count.ofVerified(data.verified, data.counts.total),
           ].join(" · ")}
         </p>
+        {projectId && data.sections.length > 0 && (
+          <button
+            type="button"
+            className="ui-btn-secondary min-h-11 self-start"
+            onClick={() => setReading(true)}
+          >
+            {PRD_COPY.document.open}
+          </button>
+        )}
       </header>
+      {reading && projectId && (
+        <PrdDocument
+          projectId={projectId}
+          sections={data.sections}
+          onClose={() => setReading(false)}
+        />
+      )}
 
       <div className="ui-prd-grid">
         <section className="ui-prd-card ui-prd-progress" aria-label={PRD_COPY.ringLabel}>
-          <p className="ui-prd-kicker">{PRD_COPY.ringQuestion}</p>
+          <div className="ui-prd-vis-head">
+            <p className="ui-prd-kicker">{PRD_COPY.ringQuestion}</p>
+            <button
+              type="button"
+              className="ui-prd-vis-open"
+              aria-label={PRD_COPY.visuals.openFull(PRD_COPY.ringQuestion)}
+              onClick={() => setRingFull(true)}
+            >
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
           <div className="ui-prd-ring-wrap">
             <PrdRotorelief data={data} onSelect={setOpenId} />
           </div>
+          {ringFull && (
+            <DetailSheet
+              title={PRD_COPY.ringQuestion}
+              subtitle={PRD_COPY.ringSummary(data.counts)}
+              onClose={() => setRingFull(false)}
+              size="full"
+            >
+              <div className="ui-prd-ring-full">
+                <PrdRotorelief
+                  data={data}
+                  size={560}
+                  onSelect={(id) => {
+                    setRingFull(false);
+                    setOpenId(id);
+                  }}
+                />
+              </div>
+            </DetailSheet>
+          )}
           <ul className="ui-prd-legend">
             {PRD_STATUSES.map((status) => (
               <li key={status}>
@@ -234,22 +434,119 @@ export function PrdView({ data }: { data: PrdPageData }) {
             </button>
           )}
           {!working && !next && <p className="ui-prd-card ui-prd-note">{PRD_COPY.nothingNext}</p>}
+          {/* What is set aside for the owner, and what waits on it (0A.2
+              step 5): a held item does not stop the build. */}
+          {plan.aside && (
+            <p className="ui-prd-card ui-prd-note" role="status">
+              {plan.aside}
+            </p>
+          )}
 
           {data.reports.length > 0 && (
             <section className="ui-prd-card ui-prd-reports" aria-label={PRD_COPY.report.title}>
               <h3 className="ui-prd-kicker">{PRD_COPY.report.title}</h3>
               <p className="ui-prd-note">{PRD_COPY.report.notChecked}</p>
-              <SessionReport report={data.reports[0]} />
+              <SessionReport
+                report={data.reports[0]}
+                control={Boolean(startIn)}
+                paused={pausedTabs.has(data.reports[0].tab.toLowerCase())}
+              />
               {data.reports.length > 1 && (
                 <details className="ui-prd-report-more">
                   <summary>{PRD_COPY.report.more(data.reports.length - 1)}</summary>
                   {data.reports.slice(1).map((report) => (
-                    <SessionReport key={report.tab} report={report} />
+                    <SessionReport
+                      key={report.tab}
+                      report={report}
+                      control={Boolean(startIn)}
+                      paused={pausedTabs.has(report.tab.toLowerCase())}
+                    />
                   ))}
                 </details>
               )}
             </section>
           )}
+
+          {(data.changes.length > 0 || data.buildVersion) && (
+            <section className="ui-prd-card ui-prd-reports" aria-label={PRD_COPY.versions.title}>
+              <h3 className="ui-prd-kicker">{PRD_COPY.versions.title}</h3>
+              {/* Whether the build has read the PRD as it is now. A PRD may
+                  change while a build runs; a build that has not caught up
+                  is building from an older text. */}
+              {data.buildVersion && (
+                <p
+                  className={cn(
+                    "ui-prd-sheet-text",
+                    !data.buildVersion.caughtUp && "text-status-warning",
+                  )}
+                  role="status"
+                >
+                  {data.buildVersion.text}
+                </p>
+              )}
+              {data.changes.length > 0 && (
+                <>
+                  <VersionLine change={data.changes[0]} />
+                  {data.changes.length > 1 && (
+                    <details className="ui-prd-report-more">
+                      <summary>{PRD_COPY.versions.all(data.changes.length)}</summary>
+                      {data.changes.slice(1).map((change) => (
+                        <VersionLine key={change.version} change={change} />
+                      ))}
+                    </details>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+
+          {data.statusLists.map((list) => (
+            <section
+              key={`${list.branch}:${list.set}`}
+              className="ui-prd-card ui-prd-reports"
+              aria-label={PRD_COPY.statusList.title}
+            >
+              <h3 className="ui-prd-kicker">{PRD_COPY.statusList.title}</h3>
+              <p className="ui-prd-note">
+                {PRD_COPY.statusList.notChecked} {PRD_COPY.statusList.from(list.branch)}.
+              </p>
+              <details className="ui-prd-report-more">
+                <summary>{PRD_COPY.statusList.open}</summary>
+                <MarkdownText text={list.text} className="ui-prd-doc" />
+              </details>
+            </section>
+          ))}
+
+          {/* What the build suggests the PRD should say (9A.3). The owner
+              decides; nothing here changes the PRD. */}
+          {data.statusLists
+            .filter((list) => (list.suggestions?.length ?? 0) > 0)
+            .map((list) => (
+              <section
+                key={`suggestions:${list.branch}:${list.set}`}
+                className="ui-prd-card ui-prd-reports"
+                aria-label={PRD_COPY.suggestions.title(list.suggestions!.length)}
+              >
+                <h3 className="ui-prd-kicker">
+                  {PRD_COPY.suggestions.title(list.suggestions!.length)}
+                </h3>
+                <p className="ui-prd-note">
+                  {PRD_COPY.suggestions.rule} {PRD_COPY.suggestions.from(list.branch)}.
+                </p>
+                <ol className="ui-prd-suggestions">
+                  {list.suggestions!.map((s) => (
+                    <li key={s.n}>
+                      <details>
+                        <summary>{s.title}</summary>
+                        <p className="ui-prd-sheet-text">{s.text}</p>
+                      </details>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ))}
+
+          <PrdVisuals data={data} items={items} onSelect={setOpenId} />
 
           <section className="ui-prd-card ui-prd-list" aria-label={PRD_COPY.checklist}>
             <div className="ui-prd-list-head">
@@ -267,10 +564,44 @@ export function PrdView({ data }: { data: PrdPageData }) {
                     {PRD_FILTER_LABEL[f]}
                   </button>
                 ))}
+                {data.phases.length > 1 && (
+                  <select
+                    className="ui-prd-phase-pick"
+                    aria-label={PRD_COPY.phasePick.label}
+                    value={phaseKey}
+                    onChange={(e) => setPhaseKey(e.target.value)}
+                  >
+                    <option value="all">{PRD_COPY.phasePick.all}</option>
+                    {data.phases.map((phase) => (
+                      <option key={phase.key} value={phase.key}>
+                        {phase.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {tools.length > 0 && (
+                  <select
+                    className="ui-prd-phase-pick"
+                    aria-label={PRD_COPY.toolPick.label}
+                    value={tool}
+                    onChange={(e) => setTool(e.target.value)}
+                  >
+                    <option value="all">{PRD_COPY.toolPick.all}</option>
+                    {tools.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             </div>
             {data.phases.map((phase) => {
-              const shown = phase.items.filter((i) => matchesFilter(i.status, filter));
+              if (phaseKey !== "all" && phase.key !== phaseKey) return null;
+              const shown = phase.items.filter(
+                (i) =>
+                  matchesFilter(i.status, filter) && (tool === "all" || i.session?.aiTool === tool),
+              );
               if (shown.length === 0) return null;
               return (
                 <div key={phase.key}>
@@ -329,7 +660,24 @@ export function PrdView({ data }: { data: PrdPageData }) {
         </section>
       )}
 
-      {open && <ItemSheet item={open} onClose={() => setOpenId(null)} />}
+      {open && (
+        <ItemSheet
+          item={open}
+          onClose={() => setOpenId(null)}
+          start={
+            startIn
+              ? {
+                  projectName: startIn,
+                  slug: data.slug,
+                  version: data.version,
+                  versionWhen: data.versionWhen,
+                  // The folder the build keeps its evidence in, when it has one.
+                  walkSet: data.statusLists[0]?.set ?? null,
+                }
+              : null
+          }
+        />
+      )}
     </div>
   );
 }

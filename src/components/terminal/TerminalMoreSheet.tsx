@@ -134,7 +134,7 @@ export function TerminalMoreSheet({
                 ? "Always on in a shell: keys go straight to it"
                 : liveKeys
                   ? "On: keys go straight to the session"
-                  : "Off: you type in the box"
+                  : "Off: you type in the text box"
             }
             onClick={liveKeysFixed ? undefined : () => onLiveKeysChange(!liveKeys)}
             label={`Live keystrokes: ${liveKeys ? "on" : "off"}`}

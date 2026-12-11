@@ -2,7 +2,7 @@
   "name": "Loki",
   "short_name": "Loki",
   "description": "Describe a website or app in plain words. AI coding agents build it, put it online, and keep improving it.",
-  "start_url": "/control",
+  "start_url": "/loki",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

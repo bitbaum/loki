@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { PublicSurface } from "@/components/public/PublicSurface";
 import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
 import { ownRecord } from "@/lib/register/own-record";
@@ -28,20 +28,13 @@ export const metadata = {
 
 export const revalidate = 300;
 
-const PR_BASE = "https://github.com/bitbaum/loki/pull/";
-
-/** "(#937, #943)" → each number a link to the pull request it names. */
+/**
+ * "(#937, #943)" stays as written. Each number was a link to its pull
+ * request; the repository is hidden from anyone not signed in to it, so every
+ * one of them answered 404 to a visitor (checked 11 Dec 2026).
+ */
 function withPrLinks(text: string): ReactNode {
-  const parts = text.split(/(#\d{2,5}\b)/);
-  return parts.map((part, i) =>
-    /^#\d+$/.test(part) ? (
-      <a key={i} href={`${PR_BASE}${part.slice(1)}`} className="ui-public-link">
-        {part}
-      </a>
-    ) : (
-      <Fragment key={i}>{part}</Fragment>
-    ),
-  );
+  return text;
 }
 
 function monthKey(date: string): string {

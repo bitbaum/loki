@@ -1,0 +1,13 @@
+Loki Cloud · session-start · pass · read 2026-12-10T15:12:28.839Z
+  swap: pass. Needs swap under 60%; it is 0%.
+
+Loki Cloud · heavy-step · pass · read 2026-12-10T15:12:28.839Z
+  disk: pass. Needs disk under 95%; it is 94% full, 9.5 GB free.
+  memory: pass. Needs 3.0 GB of memory available; 14.6 GB is.
+  heavy-lock: pass. The heavy-step lock is free.
+
+Loki Cloud · fallback-verify · FAIL · read 2026-12-10T15:12:28.839Z
+  disk: FAIL. Needs disk under 90%; it is 94% full, 9.5 GB free.
+  memory: pass. Needs 5.0 GB of memory available; 14.6 GB is.
+  heavy-lock: pass. The heavy-step lock is free.
+  load: pass. Needs load under 4; it is 0.00.

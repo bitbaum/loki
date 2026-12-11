@@ -1,8 +1,13 @@
+import { listOpenRuns } from "@/db/queries/orchestration-runs";
+import { LOKI_CLOUD_NAME, UNNAMED_COMPUTER } from "@/lib/machine-name";
+import { sessionsFromRuns } from "@/lib/prd/sessions";
+import { AI_TOOL_NAMES } from "@/lib/project-sessions";
+import { WORKING_WINDOW_MS } from "@/lib/status/model";
 import { NextResponse } from "next/server";
 import { getProjectDossier } from "@/db/queries/project-dossier";
 import { listProjectSessionStates } from "@/db/queries/project-states";
 import { jsonError, jsonOk, readIdParam } from "@/lib/api/route-helpers";
-import { loadPrdPage } from "@/lib/prd/load";
+import { loadPrdPage, loadPrdSection } from "@/lib/prd/load";
 import { projectStateKeys } from "@/lib/project-build-status";
 import { getSessionUserId } from "@/lib/session";
 
@@ -14,10 +19,13 @@ import { getSessionUserId } from "@/lib/session";
  * dossier is read as this account, so a project the account is not on answers
  * 404, the same as one that does not exist.
  *
+ * With `?section=<n>` it answers one section of the PRD as written:
+ * `{ ok: true, section: { title, text } }`.
+ *
  * Response: `{ ok: true, prd: PrdLoadResult }` (src/lib/prd/load.ts is the
  * one definition of the shape). Read-only: nothing here writes.
  */
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const userId = await getSessionUserId();
   if (!userId) return jsonError("Unauthorized", 401, { code: "unauthorized" });
   const idOrResp = await readIdParam(params);
@@ -27,6 +35,18 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!dossier) return jsonError("Not found", 404, { code: "not-found" });
 
   const gitUrl = dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl;
+
+  // `?section=<n>`: one section of the PRD as written, for "Read the full
+  // PRD". The same authorization as the page: it is this project's file.
+  const wanted = new URL(req.url).searchParams.get("section");
+  if (wanted !== null) {
+    const index = Number(wanted);
+    if (!Number.isInteger(index) || index < 0 || index > 10_000)
+      return jsonError("Invalid section", 400, { code: "invalid-section" });
+    const section = await loadPrdSection({ gitUrl, index });
+    if (!section) return jsonError("Not found", 404, { code: "not-found" });
+    return jsonOk({ section: { title: section.title, text: section.text } });
+  }
   // The sessions' own reports, read as the project's owner files them.
   const project = dossier.detail.project;
   const sessionRows = await listProjectSessionStates(
@@ -39,6 +59,27 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       gitUrl,
     }),
   ).catch(() => []);
-  const prd = await loadPrdPage({ gitUrl, sessionRows });
+  // Sessions started for an item from this page: the owner's open runs that
+  // carry the item (R5.2). Their slug is matched once the PRD is known, so
+  // every marked run is passed and the loader keeps the ones for this PRD.
+  const ownerId = dossier.userProject?.userId ?? userId;
+  const marked = (await listOpenRuns(0).catch(() => [])).filter(
+    (run) => run.userId === ownerId && run.payload?.prdBuild,
+  );
+  const now = Date.now();
+  const sessionsFor = (slug: string) =>
+    sessionsFromRuns(marked, {
+      slug,
+      aiToolNames: AI_TOOL_NAMES,
+      machineName: (channel) => (channel === "cloud" ? LOKI_CLOUD_NAME : UNNAMED_COMPUTER),
+      now,
+      workingWindowMs: WORKING_WINDOW_MS,
+    });
+  const slugs = [...new Set(marked.map((run) => run.payload!.prdBuild!.slug))];
+  const prd = await loadPrdPage({
+    gitUrl,
+    sessionRows,
+    sessions: slugs.flatMap((slug) => sessionsFor(slug)),
+  });
   return jsonOk({ prd });
 }

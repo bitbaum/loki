@@ -95,7 +95,7 @@ s = rowStory(
     work: work({
       phase: FEEDBACK_WORK_PHASE.FAILED,
       label: "Failed",
-      detail: "The agent ran out of quota — switch provider, or Retry once it resets.",
+      detail: "The agent ran out of quota — switch AI tool, or Retry once it resets.",
     }),
   },
   NOW,
@@ -212,8 +212,8 @@ assert.equal(s.next, "Nobody started this in 21 days.");
 
 // A borrowed line names the moves the row actually offers.
 assert.equal(
-  inOwnersWords("The agent ran out of quota — switch provider, or Retry once it resets."),
-  "The agent ran out of quota — switch provider, or Try again once it resets.",
+  inOwnersWords("The agent ran out of quota — switch AI tool, or Retry once it resets."),
+  "The agent ran out of quota — switch AI tool, or Try again once it resets.",
 );
 assert.equal(inOwnersWords("Open Terminal — or Retry"), "Watch in Terminal — or Try again");
 assert.equal(

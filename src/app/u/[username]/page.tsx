@@ -1,3 +1,5 @@
+import { listShippedTimes } from "@/db/queries/orchestration-runs";
+import { publicRunsOnly, shippingStats, shippingWords } from "@/lib/profile-shipping";
 import { cache } from "react";
 import { getUserByUsername } from "@/db/queries/users";
 import Link from "next/link";
@@ -67,9 +69,27 @@ export default async function PublicProfilePage({
 
   // Fleet liveness — recent agent runs. Public-safe: project + coarse state +
   // time only, never the run summary. This is what a repo list / Linktree can't show.
-  const recentRuns = (await getRecentOrchestrationRuns(user.id, 168, 6).catch(() => [])).filter(
-    (r) => r.finishedAt,
-  );
+  // Only runs on projects this page shows: a run on a project that is not
+  // public (client work without consent, a project with no public face) put
+  // that project's name on a public page.
+  const publicNames = projects.map((p) => p.name);
+  const recentRuns = publicRunsOnly(
+    (await getRecentOrchestrationRuns(user.id, 168, 40).catch(() => [])).filter(
+      (r) => r.finishedAt,
+    ),
+    publicNames,
+  ).slice(0, 6);
+  // Shipping, counted by Loki from finished work on the public projects
+  // (redesign PRD 6.9.1): never typed.
+  const now = new Date();
+  const shipping = shippingStats({
+    shippedAt: await listShippedTimes(
+      user.id,
+      publicNames,
+      new Date(now.getTime() - 12 * 7 * 24 * 3_600_000),
+    ).catch(() => []),
+    now,
+  });
 
   return (
     <PublicSurface right={<PublicHeaderActions />}>
@@ -82,6 +102,43 @@ export default async function PublicProfilePage({
             <p className="text-sm text-text-secondary">@{username}</p>
           </div>
         </div>
+
+        {/* Shipping: counted, with where the count comes from. Absent when
+            there is no public project to count for. */}
+        {projects.length > 0 && (
+          <section className="mt-10" aria-labelledby="shipping-title">
+            <h2 id="shipping-title" className="sr-only">
+              Shipping
+            </h2>
+            <dl className="ui-profile-figures">
+              <div>
+                <dt>Public projects</dt>
+                <dd>{projects.length}</dd>
+              </div>
+              <div>
+                <dt>Shipped in 30 days</dt>
+                <dd>{shipping.shipped30}</dd>
+              </div>
+            </dl>
+            {/* Twelve weeks, oldest first. The words say the same for someone
+                who cannot see the bars. */}
+            <div className="ui-profile-weeks" role="img" aria-label={shippingWords(shipping)}>
+              {shipping.weeks.map((count, i) => (
+                <span
+                  key={i}
+                  className={count > 0 ? "ui-profile-week ui-profile-week-on" : "ui-profile-week"}
+                  style={{
+                    height: `${shipping.peak > 0 ? Math.max(8, (count / shipping.peak) * 100) : 8}%`,
+                  }}
+                />
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-text-tertiary">
+              {shippingWords(shipping)} Counted by {APP_NAME} from work that finished on these
+              public projects.
+            </p>
+          </section>
+        )}
 
         {/* Building */}
         <section className="mt-12">

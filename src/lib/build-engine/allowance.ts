@@ -27,7 +27,7 @@ export const isLokiKeyEngine = (engine: string | null | undefined): boolean =>
 
 /** Said when the month's cap on Loki's key is reached, to anyone but the operator. */
 export const LOKI_KEY_CAP_REACHED_MESSAGE =
-  "Loki's engine is used up for everyone this month. Build on your own sign-in or key, or try again next month.";
+  "Loki's AI is used up for everyone this month. Build on your own sign-in or key, or try again next month.";
 
 export type BuildAllowanceInput = {
   account: { plan: Plan; planStatus: PlanStatus | null; planExpiresAt: Date | null };
@@ -72,7 +72,7 @@ export function buildAllowance(input: BuildAllowanceInput): BuildAllowance {
     capReached && (welcomeLeft > 0 || planLeft > 0)
       ? LOKI_KEY_CAP_REACHED_MESSAGE
       : PLAN_LIMITS.buildsMonthly[input.account.plan] > 0 && planLive
-        ? `Your plan's ${PLAN_LIMITS.buildsMonthly[input.account.plan]} builds on Loki's engine are used up this month. Build on your own sign-in or key until it resets.`
-        : "Your welcome builds are used up. Build on your own sign-in or key, or choose a plan with builds on Loki's engine.";
+        ? `Your plan's ${PLAN_LIMITS.buildsMonthly[input.account.plan]} builds on Loki's AI are used up this month. Build on your own sign-in or key until it resets.`
+        : "Your welcome builds are used up. Build on your own sign-in or key, or choose a plan with builds on Loki's AI.";
   return { engine: null, welcomeLeft, planLeft, reason };
 }

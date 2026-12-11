@@ -162,7 +162,7 @@ export function DispatchFooter({
         primary: primaryProject
           ? { label: "Watch it", href: watchHref(primaryProject, channel) }
           : null,
-        secondary: [{ label: `All ${projectKeys.length} on Home`, href: "/control" }],
+        secondary: [{ label: `All ${projectKeys.length} in Inbox`, href: "/inbox" }],
       }
     : presentDispatchCard({
         live,

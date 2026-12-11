@@ -12,6 +12,9 @@ import {
   FolderOpen,
   FolderKanban,
   History as HistoryIcon,
+  Inbox,
+  Server,
+  SquareTerminal,
   Loader2,
   Sparkles,
 } from "lucide-react";
@@ -23,10 +26,13 @@ import {
   buildPaletteEntries,
   enterTarget,
   filterPaletteEntries,
+  paletteInboxRows,
   type PaletteEntry,
+  type PaletteMachine,
   type PaletteRow,
   type UserProjectLite,
 } from "./palette-entries";
+import type { InboxList } from "@/lib/inbox/list";
 import { useCommandComposer } from "./use-command-composer";
 import {
   PALETTE_RECENT_STORAGE_KEY,
@@ -130,9 +136,21 @@ export function CommandPalette() {
     return () => window.clearTimeout(t);
   }, [open]);
 
+  // Sessions, machines and Inbox lines: the same two reads their own screens
+  // make, asked only while the box is open.
+  const { data: live } = useFetch<{ status?: { machines?: PaletteMachine[] } }>(
+    open ? "/api/v1/status" : null,
+  );
+  const { data: waiting } = useFetch<{ inbox?: InboxList }>(open ? "/api/v1/inbox" : null);
   const entries = useMemo<PaletteEntry[]>(
-    () => buildPaletteEntries({ agentPrompts, projects }),
-    [agentPrompts, projects],
+    () =>
+      buildPaletteEntries({
+        agentPrompts,
+        projects,
+        machines: live?.status?.machines,
+        inbox: paletteInboxRows(waiting?.inbox),
+      }),
+    [agentPrompts, projects, live, waiting],
   );
 
   const filtered = useMemo<PaletteRow[]>(
@@ -226,7 +244,9 @@ export function CommandPalette() {
             onKeyDown={onKeyDown}
             multiline={false}
             ariaLabel="Search Loki"
-            placeholder={pending ? "Pick a project (type to filter)…" : "Search projects and pages"}
+            placeholder={
+              pending ? "Pick a project (type to filter)…" : "Search projects, sessions, machines"
+            }
             className="ui-palette-input"
             inputProps={{ spellCheck: false, autoComplete: "off" }}
             disabled={busy}
@@ -270,6 +290,9 @@ export function CommandPalette() {
                   {entry.kind === "prompt-template" && <Zap className="h-3.5 w-3.5" />}
                   {entry.kind === "nav" && <FolderOpen className="h-3.5 w-3.5" />}
                   {entry.kind === "project" && <FolderKanban className="h-3.5 w-3.5" />}
+                  {entry.kind === "session" && <SquareTerminal className="h-3.5 w-3.5" />}
+                  {entry.kind === "machine" && <Server className="h-3.5 w-3.5" />}
+                  {entry.kind === "inbox" && <Inbox className="h-3.5 w-3.5" />}
                   {entry.kind === "run-command" && <Sparkles className="h-3.5 w-3.5" />}
                   {entry.kind === "pick-project" && <FolderKanban className="h-3.5 w-3.5" />}
                 </span>

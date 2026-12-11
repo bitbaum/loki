@@ -20,7 +20,7 @@ export type ProviderFacts = Pick<
 
 /** Where the runner lives, in the owner's words. */
 export function runnerName(channel: string): string {
-  return channel === "cloud" ? "Loki's computer" : "Your computer";
+  return channel === "cloud" ? "Loki Cloud" : "Computer with Loki Desktop";
 }
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, "g");
@@ -50,13 +50,13 @@ export function isUnused(p: ProviderFacts): boolean {
 
 /** The row's one line: what is true, then what to do, without builder words. */
 export function providerPlainLine(p: ProviderFacts, channel: string): string {
-  const where = channel === "cloud" ? "Loki's computer" : "your computer";
+  const where = channel === "cloud" ? "Loki Cloud" : "your computer";
   if (p.quota) return "Used up for now. Loki uses another one until it resets.";
   if (p.healthy) return p.version ? `Working · version ${p.version}` : "Working";
   if (p.kind === "cli" && !p.installed) return `Not set up on ${where}`;
   if (p.auth === "none") {
     return channel === "cloud"
-      ? "Not set up on Loki's computer"
+      ? "Not set up on Loki Cloud"
       : "Signed out. Open it once on your computer to sign in again.";
   }
   if (p.probe && !p.probe.ok) {
@@ -65,7 +65,7 @@ export function providerPlainLine(p: ProviderFacts, channel: string): string {
     if (KEY_REFUSED.test(detail)) return "Its key was refused";
     if (SIGNED_OUT.test(detail)) {
       return channel === "cloud"
-        ? "Signed out on Loki's computer"
+        ? "Signed out on Loki Cloud"
         : "Signed out. Open it once on your computer to sign in again.";
     }
     return "Did not answer when Loki tried it";

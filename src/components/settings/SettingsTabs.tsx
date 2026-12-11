@@ -1,21 +1,16 @@
 "use client";
 
-import { useCallback, useRef, useSyncExternalStore, Suspense } from "react";
+import { InstallHelpCard } from "./InstallHelpCard";
+import { useCallback, useEffect, useRef, useSyncExternalStore, Suspense } from "react";
 import {
   Bell,
-  Bot,
   ChevronLeft,
-  CreditCard,
   FolderKanban,
   KeyRound,
   Lock,
-  MapPin,
-  Mic,
-  Palette,
   Sparkles,
   User,
   Users,
-  type LucideIcon,
 } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { cn } from "@/lib/utils";
@@ -76,39 +71,62 @@ type Props = {
 /** Every section, with the line its row says on a phone — what is in it, in
  *  the words a person would look for. */
 const TABS = [
-  { id: "profile", label: "Profile", icon: User, about: "Your name, username and photo" },
-  { id: "account", label: "Account", icon: KeyRound, about: "Email, password and how you sign in" },
+  { id: "you", label: "You", icon: User, about: "Name, sign-in, look, your data" },
   { id: "notifications", label: "Notifications", icon: Bell, about: "Phone, Telegram, digests" },
-  { id: "appearance", label: "Appearance", icon: Palette, about: "Light, dark or automatic" },
-  { id: "voice", label: "Voice", icon: Mic, about: "How Loki writes and speaks for you" },
-  { id: "ai", label: "AI", icon: Sparkles, about: "Your own models and what is left today" },
-  { id: "privacy", label: "Privacy", icon: Lock, about: "Your PIN, and your data" },
-  { id: "location", label: "Location", icon: MapPin, about: "Where you are, for weather and time" },
-  { id: "agent", label: "Agent", icon: Bot, about: "Your computer, agents and autopilot" },
-  { id: "projects", label: "Projects", icon: FolderKanban, about: "Every project and your limit" },
-  { id: "team", label: "Team", icon: Users, about: "Invite someone to work with you" },
-  { id: "billing", label: "Billing", icon: CreditCard, about: "Your plan and payments" },
-] as const satisfies readonly { id: string; label: string; icon: LucideIcon; about: string }[];
+  {
+    id: "ai",
+    label: "AI tools and models",
+    icon: Sparkles,
+    about: "Your tools, your models, what is left",
+  },
+  {
+    id: "projects",
+    label: "Projects and automation",
+    icon: FolderKanban,
+    about: "Projects, your limit, what runs alone",
+  },
+  {
+    id: "team",
+    label: "Team and plan",
+    icon: Users,
+    about: "People, your plan, payments",
+  },
+  { id: "developer", label: "Developer", icon: KeyRound, about: "Loki Desktop and tokens" },
+  { id: "admin", label: "Admin", icon: Lock, about: "This server: its own AI counters" },
+] as const;
 
 type TabId = (typeof TABS)[number]["id"];
 
-// URL-hash aliases for incoming deep links — keeps existing URLs working
-// even if the tab id changes. Direct tab id matches are auto-included.
+// Every address Settings ever had still opens: the section it is in now, and
+// the place inside it (an element with that id, scrolled into view). The
+// twelve old sections became seven with the 2026-12 redesign (PRD section 4).
 const HASH_TO_TAB: Record<string, TabId> = {
-  tokens: "agent", // /control's RunnerStatusBanner deep-links to #tokens
-  "agent-token": "agent",
-  "agent-tokens": "agent",
+  profile: "you",
+  account: "you",
+  appearance: "you",
+  look: "you",
+  voice: "you",
+  location: "you",
+  privacy: "you",
+  data: "you",
   // "Use your own model" links — from the budget refusal, docs, other apps.
   model: "ai",
   "own-model": "ai",
   byok: "ai",
   keys: "ai",
-  // "Allowance" on Control's Tonight card — the night's settings live with the agent's.
-  autopilot: "agent",
+  // The AI tools on each machine and the order they are tried in.
+  agent: "ai",
+  // "Allowance" on the Tonight card — the night's settings.
+  autopilot: "projects",
+  billing: "team",
+  plan: "team",
+  tokens: "developer", // the runner status banner deep-links to #tokens
+  "agent-token": "developer",
+  "agent-tokens": "developer",
 };
 
 // The section the URL hash names, or null for none — on a phone that is the
-// list of sections; from lg up, Profile. Pure, so it can be the store's
+// list of sections; from lg up, You. Pure, so it can be the store's
 // client snapshot (see useSyncExternalStore in SettingsTabs).
 function resolveInitialTab(): TabId | null {
   if (typeof window === "undefined") return null;
@@ -162,7 +180,7 @@ export function SettingsTabs({
    * refusal's "connect your own model") open the right tab with no mismatch —
    * and hash changes while already here (Back, in-app links) still follow.
    */
-  const activeTab = useSyncExternalStore(subscribeToTab, resolveInitialTab, serverTab);
+  const hashTab = useSyncExternalStore(subscribeToTab, resolveInitialTab, serverTab);
 
   /**
    * Choosing a section writes the hash, so the address can be shared,
@@ -192,14 +210,28 @@ export function SettingsTabs({
     window.dispatchEvent(new Event(TAB_EVENT));
   }, []);
 
-  // From lg up there is always a section open; Profile when none is named.
-  const shown: TabId = activeTab ?? "profile";
+  // Admin is the operator's; nobody else is shown it or can open it by address.
+  const tabs = TABS.filter((tab) => tab.id !== "admin" || user.operator);
+  const openTab = hashTab && tabs.some((tab) => tab.id === hashTab) ? hashTab : null;
+  // From lg up there is always a section open; You when none is named.
+  const shown: TabId = openTab ?? "you";
+
+  // An old address that named a place inside a section (#account, #billing,
+  // #tokens): the section is open; bring that place into view.
+  useEffect(() => {
+    const raw = window.location.hash.slice(1).toLowerCase();
+    if (!raw || raw === shown) return;
+    const frame = requestAnimationFrame(() =>
+      document.getElementById(raw)?.scrollIntoView({ block: "start" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [shown, openTab]);
 
   return (
     <div className="lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-10">
-      {/* The rail, lg up: all 12 sections at once. */}
+      {/* The rail, lg up: all 7 sections at once (6 for anyone but the operator). */}
       <nav className="hidden lg:flex lg:flex-col lg:gap-0.5 lg:self-start" aria-label="Settings">
-        {TABS.map((tab) => (
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => selectTab(tab.id, false)}
@@ -213,9 +245,9 @@ export function SettingsTabs({
 
       {/* Below lg with nothing chosen: the list of sections, each a row that
           opens it — the tab strip it replaced ran off the screen at "Not". */}
-      {activeTab === null && (
+      {openTab === null && (
         <List aria-label="Settings" className="lg:hidden">
-          {TABS.map((tab) => (
+          {tabs.map((tab) => (
             <ListRow
               key={tab.id}
               onClick={() => selectTab(tab.id, true)}
@@ -228,7 +260,7 @@ export function SettingsTabs({
         </List>
       )}
 
-      <div className={cn("ui-settings-pane min-w-0", activeTab === null && "max-lg:hidden")}>
+      <div className={cn("ui-settings-pane min-w-0", openTab === null && "max-lg:hidden")}>
         <div className="lg:hidden">
           <button type="button" onClick={backToList} className="ui-settings-back">
             <ChevronLeft className="h-5 w-5" aria-hidden />
@@ -243,65 +275,145 @@ export function SettingsTabs({
           {TABS.find((t) => t.id === shown)?.label}
         </h2>
         <div>
-          {shown === "profile" && (
-            <ProfileSettings
-              user={{ id: user.id, name: user.name, username: user.username, image: user.image }}
-            />
-          )}
-          {shown === "account" && (
-            <AccountSettings
-              user={{ email: user.email, hasPassword: user.hasPassword, name: user.name }}
-              orangecatEnabled={orangecatEnabled}
-              security={security}
-            />
+          {shown === "you" && (
+            <div className="space-y-10">
+              <Part id="profile" title="Profile">
+                <ProfileSettings
+                  user={{
+                    id: user.id,
+                    name: user.name,
+                    username: user.username,
+                    image: user.image,
+                  }}
+                />
+              </Part>
+              <Part id="account" title="Sign-in">
+                <AccountSettings
+                  user={{ email: user.email, hasPassword: user.hasPassword, name: user.name }}
+                  orangecatEnabled={orangecatEnabled}
+                  security={security}
+                />
+              </Part>
+              <Part id="appearance" title="Look">
+                <AppearanceSettings />
+              </Part>
+              <Part id="voice" title="Voice">
+                <VoiceSettings initialPrefs={userPrefs} />
+              </Part>
+              <Part id="location" title="Location">
+                <LocationSettings initialPrefs={userPrefs} />
+              </Part>
+              <Part id="privacy" title="Your PIN and your data">
+                <PrivacySettings />
+              </Part>
+            </div>
           )}
           {shown === "notifications" && (
             <div className="space-y-6">
+              <InstallHelpCard />
               <PhonePushCard />
               <TelegramSettings operator={user.operator} />
               <NotificationSettings />
             </div>
           )}
-          {shown === "appearance" && <AppearanceSettings />}
-          {shown === "voice" && <VoiceSettings initialPrefs={userPrefs} />}
           {shown === "ai" && (
-            <div className="space-y-6">
+            <div className="space-y-10">
               {/* What is left on every source, then the levers in the order a
                   person reaches for them: the keys (and what Auto picks from
-                  them), the engine builds run on, and — for the operator only —
-                  the server's own vendor counters. */}
-              <AiBudgetSettings />
-              <OwnModelSettings cloudBuilder={user.cloudBuilder} />
-              {user.cloudBuilder && <BuildEngineChoice />}
-              {user.operator && <AiFleetSettings />}
-              {user.operator && <AiQuotaSettings />}
-            </div>
-          )}
-          {shown === "privacy" && <PrivacySettings />}
-          {shown === "location" && <LocationSettings initialPrefs={userPrefs} />}
-          {shown === "agent" && (
-            <div className="space-y-6">
-              <ProviderInventorySettings />
-              <ProviderOrderSettings initialPrefs={userPrefs} />
-              <AgentTokenSettings />
-              <BeaconSettings />
+                  them), the AI tool builds run on. */}
+              <div className="space-y-6">
+                <AiBudgetSettings />
+                <OwnModelSettings cloudBuilder={user.cloudBuilder} />
+                {user.cloudBuilder && <BuildEngineChoice />}
+              </div>
+              {/* The AI tools on each machine, and the order they are tried
+                  in. It was the "Agent" section. */}
+              <Part id="agent" title="AI tools on your machines">
+                <div className="space-y-6">
+                  <ProviderInventorySettings />
+                  <ProviderOrderSettings initialPrefs={userPrefs} />
+                </div>
+              </Part>
             </div>
           )}
           {shown === "projects" && (
-            <ProjectsSettings
-              projects={projects}
-              teamProjects={teamProjects}
-              projectLimit={projectLimit}
-            />
+            <div className="space-y-10">
+              <ProjectsSettings
+                projects={projects}
+                teamProjects={teamProjects}
+                projectLimit={projectLimit}
+              />
+              <Part id="autopilot" title="What runs by itself">
+                <BeaconSettings />
+              </Part>
+            </div>
           )}
-          {shown === "team" && <TeamSettings invitations={invitations} canInvite={user.operator} />}
-          {shown === "billing" && (
-            <Suspense>
-              <BillingSettings {...billing} operator={user.operator} />
-            </Suspense>
+          {shown === "team" && (
+            <div className="space-y-10">
+              <TeamSettings invitations={invitations} canInvite={user.operator} />
+              <Part id="billing" title="Plan and payments">
+                <Suspense>
+                  <BillingSettings {...billing} operator={user.operator} />
+                </Suspense>
+              </Part>
+            </div>
+          )}
+          {shown === "developer" && (
+            <Part id="tokens" title="Loki Desktop and tokens" first>
+              <AgentTokenSettings />
+            </Part>
+          )}
+          {shown === "admin" && user.operator && (
+            <div className="space-y-6">
+              {/* The business side has its own place (redesign PRD 9.2). */}
+              <List aria-label="Business">
+                <ListRow
+                  href="/admin"
+                  icon={KeyRound}
+                  title="Open Business"
+                  secondary="Plans, revenue, sign-ups and the figures behind them"
+                  chevron
+                />
+              </List>
+              <AiFleetSettings />
+              <AiQuotaSettings />
+            </div>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * A part of a section that was a section of its own (Account, Billing…):
+ * under its own heading, with the id its old address named, so a link to it
+ * still lands on it.
+ */
+function Part({
+  id,
+  title,
+  first = false,
+  children,
+}: {
+  id: string;
+  title: string;
+  first?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24">
+      {!first && (
+        <h3 id={`${id}-title`} className="ui-settings-part-title">
+          {title}
+        </h3>
+      )}
+      {first && (
+        <h3 id={`${id}-title`} className="sr-only">
+          {title}
+        </h3>
+      )}
+      {children}
+    </section>
   );
 }

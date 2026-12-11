@@ -82,7 +82,7 @@ export const ALERT_TYPES = {
     producer: "src/lib/notify/deliver.ts",
   },
   system_event: {
-    label: "Something the box or a bot noticed (no action needed from you)",
+    label: "Something Loki Cloud or a bot noticed (no action needed from you)",
     audience: "system",
     action: "Open",
     freshForDays: 2,
@@ -117,6 +117,13 @@ export const ALERT_TYPES = {
     action: "Open Home",
     freshForDays: 1,
     producer: "src/app/api/crons/check-runner-stall/route.ts",
+  },
+  prd_build_paused: {
+    label: "A handed-over PRD is paused: nothing allowed can continue it",
+    audience: "operator",
+    action: "Open the Inbox",
+    freshForDays: 1,
+    producer: "src/lib/prd-build/watch-run.ts",
   },
   pending_approvals: {
     label: "Actions are waiting for the operator",
@@ -245,7 +252,7 @@ const ALERT_DESTINATION_ACTIONS: Record<string, string> = {
   "/approvals": "Review",
   "/feedback": "Open Feedback",
   "/projects": "Open Projects",
-  "/control": "Open Home",
+  "/inbox": "Open Inbox",
   "/system": "Open System",
   "/settings": "Open Settings",
   "/download": "Get the update",

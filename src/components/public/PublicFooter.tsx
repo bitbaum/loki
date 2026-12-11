@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { ChevronDown } from "lucide-react";
 import { useInsideFleetRunner } from "@/hooks/use-inside-fleet-runner";
@@ -10,6 +10,7 @@ import { ECOSYSTEM, ECOSYSTEM_LINKS } from "@/config/ecosystem";
 import { FLEET_SITES } from "@/config/fleet-sites";
 import { ROUTES } from "@/config/auth";
 import { visitorLink } from "@/lib/visitor-link";
+import { openFeedback } from "@/lib/open-feedback";
 
 // PublicFooter — links to legal pages and support surfaces on every
 // unauthenticated marketing page. Rendered by PublicSurface so individual
@@ -58,11 +59,13 @@ const FOOTER_GROUPS = [
       // fund the project, and went to the help desk, whose own H1 is "Get
       // help". The label says what the page is.
       { label: "Get help", href: "/support" },
-      {
-        label: "GitHub issues",
-        href: "https://github.com/bitbaum/loki/issues",
-        external: true,
-      },
+      // Opens the report sheet where the page has it (redesign PRD 6.1.1):
+      // before this a signed-out person on a computer had no way to report a
+      // problem. Where the sheet is not there, the link leads to Get help.
+      { label: "Report a problem", href: "/support", report: true },
+      // "GitHub issues" stood here. The organisation is hidden from anyone
+      // not signed in to it, so the link answered 404 to every visitor
+      // (checked 11 Dec 2026). "Report a problem" above is the way in.
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
       { label: "License", href: "/license" },
@@ -78,6 +81,7 @@ export function PublicFooter() {
   // itself, so it is not offered again.
   const signedIn = useSession().status === "authenticated";
   const pathname = usePathname();
+  const router = useRouter();
 
   return (
     <footer className="ui-public-footer mx-auto max-w-6xl px-4 pb-10 sm:px-6 sm:pb-12">
@@ -101,6 +105,18 @@ export function PublicFooter() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="ui-public-link-standalone text-sm"
+                  >
+                    {link.label}
+                  </a>
+                ) : "report" in link && link.report ? (
+                  <a
+                    key={link.label}
+                    href={link.href}
+                    className="ui-public-link-standalone text-sm"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      openFeedback(() => router.push(link.href));
+                    }}
                   >
                     {link.label}
                   </a>

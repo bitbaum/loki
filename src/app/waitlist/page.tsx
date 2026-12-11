@@ -17,12 +17,18 @@ export const metadata: Metadata = {
  * (lib/auth/signup-gate.ts): /sign-up, the invite pages, and a refused
  * sign-in. The moment sign-ups open, this page hands over to /sign-up.
  */
-export default async function WaitlistPage() {
+export default async function WaitlistPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string | string[] }>;
+}) {
   if (signupsOpen()) redirect(ROUTES.SIGN_UP);
+  // "sign-in": a sign-in that found no account was sent here; the page says so.
+  const from = [(await searchParams).from].flat()[0] ?? null;
   const locale = waitlistLocale((await headers()).get("accept-language"));
   return (
     <AuthShell>
-      <WaitlistForm locale={locale} />
+      <WaitlistForm locale={locale} from={from === "sign-in" ? from : null} />
     </AuthShell>
   );
 }

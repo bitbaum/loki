@@ -2,6 +2,17 @@ import { NextResponse } from "next/server";
 import { getApiUserId } from "@/lib/session";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
+import {
+  diskLine,
+  machineStatusOf,
+  memoryLine,
+  ownerClock,
+  sessionLine,
+  swapLine,
+  type SessionStatus,
+} from "@/lib/status/model";
+import { diskLevel, topSuggestions, type Suggestion } from "@/lib/machines/suggestions";
+import { readableTabName } from "@/components/terminal/terminal-tab-order";
 import { getHetznerKey } from "@/db/queries/hetzner-keys";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
@@ -10,6 +21,8 @@ import { isPersonTab } from "@/lib/home-terminal";
 import { busyLine, capacityLine, workLabel, type WorkItem } from "@/lib/machine-info";
 import { openSecret } from "@/lib/secret-box";
 import { readAiTools } from "@/lib/machines/ai-tools";
+import { toolFactsLine } from "@/lib/machines/tool-facts";
+import { softwareWords } from "@/lib/machines/software";
 import { hetznerServersFor, serverPrice, serverSize } from "@/lib/machines/hetzner";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
@@ -27,6 +40,12 @@ export type MachineTool = {
   /** This account may switch it on or off (Grok, Cursor). */
   switchable: boolean;
   on: boolean;
+  /**
+   * What pays for it and when it last really answered, as the machine
+   * reported ("Subscription · Answered 10 Dec, 07:20"); null when the machine
+   * sent no list.
+   */
+  facts?: string | null;
 };
 
 export type MachineCard = {
@@ -34,7 +53,10 @@ export type MachineCard = {
   name: string;
   /** What kind of machine, in a few words. */
   kind: string;
+  /** It reported within the heartbeat window. Never false for a live machine. */
   online: boolean;
+  /** On and connected, so a new session can start there. */
+  takesWork: boolean;
   lastSeen: string | null;
   version: string | null;
   /** "8 cores · 16 GB, 9 GB free · …", or a sentence for a shared machine. */
@@ -46,6 +68,37 @@ export type MachineCard = {
   /** Heavy work taking turns here: what runs now and what waits, oldest
    *  first, in words; null where the machine has no queue. */
   queue: { running: QueueItem | null; waiting: QueueItem[] } | null;
+  /** As measured by the machine; null reads "not reported". Loki Cloud's
+   *  are the owner's to see: an invited account sees what it gets of it. */
+  disk: string | null;
+  memory: string | null;
+  swap: string | null;
+  /** How full, 0 to 1, for the meter under each line; null when not reported. */
+  diskUsed: number | null;
+  memoryUsed: number | null;
+  /** "ok", or how much attention the disk needs (lib/machines/suggestions). */
+  diskLevel: "ok" | "warn" | "bad" | "not-reported";
+  /**
+   * The tools a job can need, as the machine last read them (redesign PRD
+   * 7.11, the machine profile); null reads "not reported".
+   */
+  software: { installed: string; missing: string | null; read: string } | null;
+  /** The AI tools in one line: "Claude Code ready · 2 not signed in". */
+  toolsLine: string | null;
+  /** Each session there: what it is, which AI tool runs it, and its state. */
+  sessionRows: MachineSession[];
+  /** What the machine needs, most useful first; empty when nothing. */
+  care: Suggestion[];
+};
+
+export type MachineSession = {
+  tab: string;
+  name: string;
+  aiTool: string | null;
+  model: string | null;
+  state: SessionStatus["state"];
+  /** "Working", "Idle since 14:02", "Asking for permission"… */
+  line: string;
 };
 
 export type QueueItem = { what: string; since: string };
@@ -73,11 +126,25 @@ export type MachinesResponse = {
     | { connected: true; ok: true; list: MachineServer[] }
     | { connected: true; ok: false; error: string };
   toolsOn: string[];
+  /** "Being built now: …", from the sessions on the machines shown. */
+  building: string;
+  /** The most useful next step across the machines, or null. */
+  nextStep: (Suggestion & { machineId: "cloud" | "local" }) | null;
 };
 
 const queueItem = (w: WorkItem): QueueItem => ({ what: workLabel(w.label), since: w.since });
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+
+/** "10 Dec, 07:20" in the owner's zone, for when a tool last answered. */
+const SHORT_WHEN = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Zurich",
+});
+const shortWhen = (iso: string) => SHORT_WHEN.format(new Date(iso));
 
 /** One AI tool's row in a person's words (the panel speaks to operators). */
 function toolRow(
@@ -139,6 +206,49 @@ function toolRow(
 }
 
 /**
+ * The AI tools in one line: which are ready, by name, and how many of the
+ * rest are not, by reason. "Claude Code ready · 2 signed out · 1 not installed".
+ */
+export function toolsSummary(
+  tools: readonly Pick<MachineTool, "label" | "status" | "tone">[],
+): string {
+  const ready = tools.filter((t) => t.tone === "positive").map((t) => t.label);
+  const rest = new Map<string, number>();
+  for (const t of tools) {
+    if (t.tone === "positive") continue;
+    const why = t.status.toLowerCase();
+    rest.set(why, (rest.get(why) ?? 0) + 1);
+  }
+  const parts = [
+    ready.length > 0 ? `${ready.join(", ")} ready` : "No AI tool ready",
+    ...[...rest].map(([why, n]) => `${n} ${why}`),
+  ];
+  return parts.join(" · ");
+}
+
+/**
+ * What is being built now, for the page's first line: the sessions at work
+ * by name, then how many wait or sit idle, per machine. From the same rows
+ * the cards show.
+ */
+export function beingBuiltLine(
+  cards: ReadonlyArray<Pick<MachineCard, "name" | "sessionRows">>,
+): string {
+  const working = cards.flatMap((c) =>
+    c.sessionRows.filter((s) => s.state === "working").map((s) => s.name),
+  );
+  const rest: string[] = [];
+  for (const c of cards) {
+    const waiting = c.sessionRows.filter((s) => s.state === "waiting").length;
+    const idle = c.sessionRows.filter((s) => s.state === "idle").length;
+    if (waiting) rest.push(`${waiting} waiting for you on ${c.name}`);
+    if (idle) rest.push(`${idle} idle on ${c.name}`);
+  }
+  const first = `Being built now: ${working.length > 0 ? working.join(", ") : "nothing"}.`;
+  return rest.length > 0 ? `${first} ${rest.join(", ")}.` : first;
+}
+
+/**
  * GET /api/machines — the computers this account's work runs on, its own
  * servers, and the AI tools on each (docs/architecture/machines-and-engines.md).
  * Every account sees only its own: its computers, its Hetzner key's servers.
@@ -166,14 +276,45 @@ export async function GET() {
     if (cloud && role === "client") return null;
     if (!cloud && !snap) return null; // no computer has ever connected
     const info = snap?.machine ?? null;
-    const tools = buildPanel(snap?.providerInventory ?? null, Date.now(), toolsOn).map((row) =>
-      toolRow(row, snap?.providerInventory?.find((e) => e.id === row.id) ?? null, toolsOn),
-    );
+    // Loki Cloud is shared: its disk and memory are the operator's to see.
+    const seesReadings = !cloud || operator;
+    const status = snap
+      ? machineStatusOf(
+          {
+            channel: snap.channel,
+            observedAt: snap.observedAt,
+            runnerVersion: snap.runnerVersion,
+            machine: snap.machine,
+            powerSource: snap.powerSource,
+            panes: snap.panes,
+            aiTools: snap.providerInventory,
+          },
+          { connected: cloud ? presence.cloud : presence.local, now: new Date() },
+        )
+      : null;
+    // A machine that sent no list has not said a tool is missing: its rows
+    // read "Not reported", never "Not installed" (missing is never zero).
+    const reported = Boolean(snap?.providerInventory);
+    const tools = buildPanel(snap?.providerInventory ?? null, Date.now(), toolsOn).map((row) => {
+      const tool = toolRow(
+        row,
+        snap?.providerInventory?.find((e) => e.id === row.id) ?? null,
+        toolsOn,
+      );
+      const entry = snap?.providerInventory?.find((e) => e.id === row.id) ?? null;
+      return reported || tool.status === "Off"
+        ? { ...tool, facts: reported ? toolFactsLine(entry, shortWhen) : null }
+        : { ...tool, status: "Not reported", tone: "neutral" as const, note: null, facts: null };
+    });
     return {
       id,
       name: cloud ? MACHINES_COPY.loki.title : (info?.hostname ?? MACHINES_COPY.computer.title),
-      kind: cloud ? "Loki's server in Falkenstein, Germany" : "Your computer, with Loki Desktop",
-      online: cloud ? presence.cloud : presence.local,
+      kind: cloud ? "Server · Falkenstein, Germany" : "Computer · Loki Desktop",
+      // On is the heartbeat alone (src/lib/status/model.ts): a machine that
+      // reports is never shown Off. Whether it can take new work is the
+      // second fact, and the screen says so instead of calling it Off.
+      online: status?.on ?? false,
+      takesWork: status?.takesWork ?? false,
       lastSeen: snap?.observedAt ? snap.observedAt.toISOString() : null,
       version: snap?.runnerVersion?.replace(/^box-/, "") ?? null,
       // Loki's computers are shared: the operator sees the server, an
@@ -187,6 +328,35 @@ export async function GET() {
           : null,
       tools,
       sessions: (snap?.openTabs ?? []).filter((t) => !isPersonTab(t)),
+      diskUsed:
+        seesReadings && status?.disk ? 1 - status.disk.freeBytes / status.disk.totalBytes : null,
+      memoryUsed:
+        seesReadings && status && status.memoryFreeMb !== null && status.memoryTotalMb
+          ? 1 - status.memoryFreeMb / status.memoryTotalMb
+          : null,
+      diskLevel:
+        seesReadings && status?.disk
+          ? diskLevel({
+              diskTotalBytes: status.disk.totalBytes,
+              diskFreeBytes: status.disk.freeBytes,
+            }).level
+          : "not-reported",
+      software: seesReadings ? softwareWords(status?.software ?? null, ownerClock) : null,
+      toolsLine: reported ? toolsSummary(tools) : null,
+      disk: seesReadings && status ? diskLine(status) : null,
+      memory: seesReadings && status ? memoryLine(status) : null,
+      swap: seesReadings && status ? swapLine(status) : null,
+      sessionRows: (status?.sessions ?? [])
+        .filter((s) => !isPersonTab(s.tab))
+        .map((s) => ({
+          tab: s.tab,
+          name: s.label ? `${readableTabName(s.tab)} · ${s.label}` : readableTabName(s.tab),
+          aiTool: s.aiTool,
+          model: s.model,
+          state: s.state,
+          line: sessionLine(s, s.since ? ownerClock(Date.parse(s.since)) : null),
+        })),
+      care: seesReadings ? (status?.care ?? []) : [],
       // Load is the operator's to see on Loki's shared server.
       busy: info && (!cloud || operator) ? busyLine(info) : null,
       queue:
@@ -225,12 +395,23 @@ export async function GET() {
       : { connected: true, ok: false, error: MACHINES_COPY.servers.errors[list.reason] };
   }
 
+  const loki = card("cloud");
+  const computer = card("local");
+  const shown = [computer, loki].filter((c): c is MachineCard => c !== null);
+  const top = topSuggestions(
+    shown.flatMap((c) => c.care),
+    1,
+  )[0];
   const body: MachinesResponse = {
     role,
-    loki: card("cloud"),
-    computer: card("local"),
+    loki,
+    computer,
     servers,
     toolsOn,
+    building: beingBuiltLine(shown),
+    nextStep: top
+      ? { ...top, machineId: shown.find((c) => c.name === top.machine)?.id ?? "local" }
+      : null,
   };
   return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
 }

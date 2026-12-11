@@ -45,7 +45,7 @@ export async function notifyRunClosed(run: OrchestrationRun): Promise<void> {
       pushToUser(run.userId, {
         title: `${run.projectKey} · ${run.outcome ?? "closed"}`,
         body: message.split("\n").slice(1).join(" ").slice(0, 240) || "Run finished",
-        url: `/control?focus=${encodeURIComponent(run.projectKey)}`,
+        url: `/inbox?focus=${encodeURIComponent(run.projectKey)}`,
         tag: `${PUSH_TAG_PREFIX}${run.projectKey}`,
       }),
       (async () => {

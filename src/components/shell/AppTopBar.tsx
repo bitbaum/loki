@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCommandPalette } from "@/hooks/use-command-palette";
 import { NotificationsPill } from "./NotificationsPill";
+import { InboxTopCount } from "@/components/inbox/InboxNavCount";
 import { WorkingNowButton } from "./WorkingNowButton";
 import { FeedbackLauncher } from "./FeedbackLauncher";
 import { FleetRunnerStatusPill } from "@/components/desktop/FleetRunnerStatusPill";
@@ -59,7 +60,7 @@ export function AppTopBar({
   const pageHasHeading = useMainHasHeading();
   // A page BELOW a nav entry that draws its own h1 ("Start a new project"
   // under /control) names itself. Showing the parent's label too put three
-  // names on one screen: "Home" here, "Back to Home", and the page's title.
+  // names on one screen: "Home" here, "Back to Inbox", and the page's title.
   const childWithOwnTitle = pageHasHeading && !!currentNavItem && pathname !== currentNavItem.href;
   const barLabel = childWithOwnTitle ? "" : pageLabel;
 
@@ -81,7 +82,7 @@ export function AppTopBar({
         aria-label="Search"
       >
         <Search className="h-3.5 w-3.5 shrink-0 text-text-tertiary" aria-hidden="true" />
-        <span className="ui-app-topbar-search-label">Search projects and pages…</span>
+        <span className="ui-app-topbar-search-label">Search projects, sessions, machines</span>
         <kbd className="ui-palette-kbd ml-auto">{platformHint}</kbd>
       </button>
       <div className="ui-app-topbar-right">
@@ -97,6 +98,8 @@ export function AppTopBar({
         <FleetRunnerStatusPill />
         <WorkingNowButton />
         <FeedbackLauncher enabled={feedbackWidget} />
+        {/* How many decisions wait: the Inbox's own count, one tap from it. */}
+        <InboxTopCount />
         <NotificationsPill />
         <TopbarActionSlot />
         <AccountMenu />

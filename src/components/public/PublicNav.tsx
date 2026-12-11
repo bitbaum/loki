@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
+import { openFeedback } from "@/lib/open-feedback";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Menu, X, ExternalLink } from "lucide-react";
 import { PUBLIC_NAV, ROUTES, type PublicNavEntry } from "@/config/auth";
@@ -76,7 +78,18 @@ export function PublicNav() {
 
 /** Phone/tablet menu button + drawer. Hidden from `md` up, where PublicNav's
  *  mega-menu is the navigation. */
-export function PublicNavTrigger({ signedIn = false }: { signedIn?: boolean }) {
+export function PublicNavTrigger({
+  signedIn = false,
+  start = { label: "Join the waitlist", href: "/waitlist" },
+}: {
+  signedIn?: boolean;
+  /**
+   * The one action for someone new, decided on the server (lib/public-story).
+   * The default is the closed one: a menu drawn without it never offers an
+   * account that cannot be made.
+   */
+  start?: { label: string; href: string };
+}) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -107,7 +120,7 @@ export function PublicNavTrigger({ signedIn = false }: { signedIn?: boolean }) {
       >
         <Menu className="h-5 w-5" />
       </button>
-      {open && <PublicNavDrawer signedIn={signedIn} onClose={() => setOpen(false)} />}
+      {open && <PublicNavDrawer signedIn={signedIn} start={start} onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -228,12 +241,21 @@ function DrawerRow({
   );
 }
 
-function PublicNavDrawer({ signedIn, onClose }: { signedIn: boolean; onClose: () => void }) {
+function PublicNavDrawer({
+  signedIn,
+  start,
+  onClose,
+}: {
+  signedIn: boolean;
+  start: { label: string; href: string };
+  onClose: () => void;
+}) {
   // Focus enters the menu, Tab stays inside it, and closing hands focus back
   // to the button that opened it. Before this the full-screen menu covered the
   // page while Tab walked the links BEHIND it: forty presses reached none of
   // the menu's own (measured 2026-11-12).
   const focusRef = useDialogFocus();
+  const router = useRouter();
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
@@ -268,8 +290,8 @@ function PublicNavDrawer({ signedIn, onClose }: { signedIn: boolean; onClose: ()
             </Link>
           ) : (
             <>
-              <Link href={ROUTES.SIGN_UP} onClick={onClose} className="ui-public-cta w-full">
-                Start a project
+              <Link href={start.href} onClick={onClose} className="ui-public-cta w-full">
+                {start.label}
               </Link>
               <Link href={ROUTES.SIGN_IN} onClick={onClose} className="ui-public-cta-ghost w-full">
                 Sign in
@@ -311,6 +333,23 @@ function PublicNavDrawer({ signedIn, onClose }: { signedIn: boolean; onClose: ()
               onClose={onClose}
             />
           ))}
+          {/* Opens the report sheet where the page has it, as the footer's
+              link does (redesign PRD 6.1.1); a plain link to Get help where
+              it does not. */}
+          <a
+            href="/support"
+            className="ui-public-drawer-item"
+            onClick={(event) => {
+              event.preventDefault();
+              onClose();
+              openFeedback(() => router.push("/support"));
+            }}
+          >
+            <span className="min-w-0">
+              <span className="ui-public-drawer-item-label">Report a problem</span>
+            </span>
+            <ChevronRight className="ui-public-drawer-item-icon" aria-hidden />
+          </a>
         </section>
       </div>
 

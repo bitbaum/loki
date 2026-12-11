@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BookOpen, Download, MessageSquare, Network, ShieldCheck } from "lucide-react";
 import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
 import { PublicSurface } from "@/components/public/PublicSurface";
+import { DOCS_GUIDES } from "@/config/docs-guides";
 
 export const metadata = {
   title: "Documentation",
@@ -9,38 +10,15 @@ export const metadata = {
     "Start with Loki: create an account, choose where agents run, and turn an idea into a project.",
 };
 
-const guides = [
-  {
-    title: "Quickstart",
-    body: "From a new account to an idea turned into a repository and a site.",
-    href: "/docs/quickstart",
-    icon: BookOpen,
-  },
-  {
-    title: "Install Loki Desktop",
-    body: "The desktop app that lets agents work on your own computer. Linux, Windows and Apple Silicon Macs.",
-    href: "/download",
-    icon: Download,
-  },
-  {
-    title: "Feedback widget",
-    body: "Put a feedback button on any site you run — what visitors report becomes work for an agent.",
-    href: "/docs/feedback-widget",
-    icon: MessageSquare,
-  },
-  {
-    title: "How Loki works",
-    body: "The whitepaper: where agents run, how work is handed over, and what needs your approval.",
-    href: "/whitepaper",
-    icon: Network,
-  },
-  {
-    title: "What runs without you",
-    body: "What a visitor can and cannot set off, and how to pause or revoke the widget.",
-    href: "/docs/feedback-widget#security",
-    icon: ShieldCheck,
-  },
-] as const;
+// The list is shared with the Help panel (config/docs-guides); the icons are this page's.
+const ICON = {
+  quickstart: BookOpen,
+  desktop: Download,
+  widget: MessageSquare,
+  how: Network,
+  "runs-without-you": ShieldCheck,
+} as const;
+const guides = DOCS_GUIDES.map((guide) => ({ ...guide, icon: ICON[guide.id] }));
 
 export default function DocsPage() {
   return (

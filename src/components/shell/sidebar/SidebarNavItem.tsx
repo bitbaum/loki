@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { NavItem } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 import { FeedbackNavCount } from "@/components/feedback/FeedbackNavCount";
+import { InboxNavCount } from "@/components/inbox/InboxNavCount";
 
 export function SidebarNavItem({
   item,
@@ -69,6 +70,8 @@ export function SidebarNavItem({
         {/* Live counts stay per-item components (a query, not nav config) —
             the nav item itself remains a static definition. */}
         {item.id === "feedback" && <FeedbackNavCount collapsed={collapsed} />}
+        {/* The Inbox's own count: how many decisions wait. */}
+        {item.href === "/inbox" && <InboxNavCount collapsed={collapsed} />}
       </Link>
       {collapsed &&
         tooltipPos &&

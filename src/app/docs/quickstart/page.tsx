@@ -1,3 +1,5 @@
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { startAction } from "@/lib/public-story";
 import Link from "next/link";
 import { Laptop, Smartphone } from "lucide-react";
 import { PublicSurface } from "@/components/public/PublicSurface";
@@ -26,6 +28,8 @@ const STEPS = [
 ] as const;
 
 export default function QuickstartPage() {
+  const paused = !signupsOpen();
+  const start = startAction(!paused);
   const anywhere = STEPS.filter((s) => !s.desktop);
   const needsComputer = STEPS.filter((s) => s.desktop);
   const first = needsComputer[0]?.n;
@@ -78,6 +82,17 @@ export default function QuickstartPage() {
 
         <section id="sign-in" className="mb-10 space-y-4 sm:mb-12">
           <h2 className="ui-public-prose-h2">1. Create your account</h2>
+          {/* One story (lib/public-story): with sign-ups paused this step
+              cannot be done yet, and the page says so before describing it. */}
+          {paused && (
+            <p role="note">
+              Sign-up is paused for now.{" "}
+              <Link href={start.href} className="ui-public-link">
+                {start.label}
+              </Link>{" "}
+              and we&apos;ll invite you when it reopens. This step is what you do then.
+            </p>
+          )}
           <p>
             Go to{" "}
             <Link href="/sign-up" className="ui-public-link">
@@ -103,7 +118,7 @@ export default function QuickstartPage() {
               {computerSteps}.
             </li>
             <li>
-              <strong>This computer</strong> — your own machine, through the{" "}
+              <strong>A computer you own</strong>, through the{" "}
               <Link href="/download" className="ui-public-link">
                 Loki Desktop
               </Link>{" "}
@@ -146,7 +161,7 @@ export default function QuickstartPage() {
           </h2>
           <p>
             Loki Desktop does not include the agents themselves. Install one and sign in to it on
-            this computer, following that provider&apos;s own instructions. Loki works with Claude
+            this computer, following that AI tool&apos;s own instructions. Loki works with Claude
             Code, Codex, Cursor, Antigravity and Grok. One is enough to start.
           </p>
           <p>
@@ -177,18 +192,10 @@ export default function QuickstartPage() {
             </li>
             <li>
               <strong>Loki keeps the code.</strong> You need no account anywhere else: the code
-              lives in a repository Loki holds for you, in the{" "}
-              <a
-                href="https://github.com/bitbaum"
-                className="ui-public-link"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                bitbaum organisation on GitHub
-              </a>
-              , for free. It is yours: once you have seen the site, Project settings offers to move
-              it to your own GitHub, and from then on you manage it there. You choose a starter:
-              Next.js, Python with FastAPI, Hono on Cloudflare Workers, plain HTML, or empty.
+              lives in a repository Loki holds for you, on GitHub , for free. It is yours: once you
+              have seen the site, Project settings offers to move it to your own GitHub, and from
+              then on you manage it there. You choose a starter: Next.js, Python with FastAPI, Hono
+              on Cloudflare Workers, plain HTML, or empty.
             </li>
             <li>
               <strong>Your site goes up.</strong> For the Next.js and empty starters, Loki can put
@@ -211,13 +218,14 @@ export default function QuickstartPage() {
           <h2 className="ui-public-prose-h2">6. Give an existing project work</h2>
           <p>
             For a project that already has a repository, set <strong>Runs on</strong> in Control →
-            the project&apos;s profile: Cloud runner if your account has it, or This computer. Then
-            pick the project in Control, write what you want done, and send it. If that runner is
-            offline, the request waits in the queue until it is back.
+            the project&apos;s profile: Loki Cloud if your account has it, or your own computer.
+            Then pick the project in Control, write what you want done, and send it. If that runner
+            is offline, the request waits in the queue until it is back.
           </p>
           <p>
-            To work in a session yourself, open Sessions and choose Cloud runner or Your computer.
-            That choice does not change where the project&apos;s own work runs.
+            To work in a session yourself, open the Terminal and choose Loki Cloud or your computer,
+            which is listed by its name. That choice does not change where the project&apos;s own
+            work runs.
           </p>
         </section>
 
@@ -235,14 +243,9 @@ export default function QuickstartPage() {
           <h2 className="ui-public-prose-h2">Need help?</h2>
           <ul className="list-disc pl-6 space-y-2">
             <li>
-              <a
-                href="https://github.com/bitbaum/loki/issues"
-                className="ui-public-link"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open a GitHub issue
-              </a>{" "}
+              <Link href="/support" className="ui-public-link">
+                Get help
+              </Link>{" "}
               — bugs, feature requests, or questions.
             </li>
             <li>

@@ -1,7 +1,11 @@
 /**
  * The runner's admission gate for new lanes (lib/agent-execution/lane-admission):
- * podman's own list of containers and /proc/meminfo, read before any git
- * work, so a request that has to wait costs the shared checkout nothing.
+ * the lane containers and /proc/meminfo, read before any git work, so a
+ * request that has to wait costs the shared checkout nothing.
+ *
+ * The containers are counted one lookup each (./box-watch boxCensus), not
+ * with `podman ps`: on 10 Dec 2026 one frozen box made `podman ps` hang, so
+ * the census said nothing about any lane and nothing new could start.
  *
  * Only on the cloud builder's sealed runner (LOKI_EXECUTOR=sandbox with
  * podman). A person's own Loki Desktop keeps its open-tab cap alone.
@@ -13,14 +17,15 @@ import path from "path";
 import {
   admitLane,
   countWorking,
+  laneIsLive,
   laneRefusal,
   parseMeminfo,
-  parsePodmanPs,
   reconcileLanes,
   trackStopping,
   type LaneContainer,
 } from "@/lib/agent-execution/lane-admission";
 import { closeLaneContainer, type LaneExec } from "@/lib/agent-execution/lane-close";
+import { boxCensus } from "./box-watch";
 import { listPtyTabs, ptyKeepReason, ptyLastOutputAt, terminatePty } from "./pty-runtime";
 
 export function laneGateEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -38,17 +43,16 @@ const exec: LaneExec = (cmd, args, timeoutMs) =>
     );
   });
 
-async function podmanPs(): Promise<string | null> {
-  const r = await exec("podman", ["ps", "-a", "--format", "json"], 8_000);
-  return r.ok ? r.stdout : null;
-}
-
 let stoppingSince = new Map<string, number>();
 
-/** The lanes podman knows, for the gate and (later) the reconcile. */
+/** The lane containers, for the gate and the reconcile. Null when it could not be read. */
 export async function laneCensus(now = Date.now()): Promise<LaneContainer[] | null> {
-  const json = await podmanPs();
-  const lanes = json === null ? null : parsePodmanPs(json);
+  let lanes: LaneContainer[] | null = null;
+  try {
+    lanes = (await boxCensus()).lanes;
+  } catch (e) {
+    console.warn(`[lane-census] failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
   if (lanes) stoppingSince = trackStopping(stoppingSince, lanes, now);
   return lanes;
 }
@@ -62,7 +66,7 @@ export async function laneAdmission(tab: string): Promise<string | null> {
   if (!laneGateEnabled()) return null;
   const now = Date.now();
   const lanes = await laneCensus(now);
-  if (lanes?.some((l) => l.state === "running" && l.tab?.toLowerCase() === tab.toLowerCase())) {
+  if (lanes?.some((l) => laneIsLive(l) && l.tab?.toLowerCase() === tab.toLowerCase())) {
     return null;
   }
   let memory = null;
@@ -107,7 +111,7 @@ export function startLaneReconcile(env: Record<string, string | undefined> = pro
       const now = Date.now();
       const lanes = await laneCensus(now);
       if (!lanes) {
-        console.warn("[lane-reaper] podman did not answer; nothing reconciled");
+        console.warn("[lane-reaper] the lane census failed; nothing reconciled");
         return;
       }
       for (const a of reconcileLanes({ lanes, sessionTabs: listPtyTabs(), stoppingSince, now })) {

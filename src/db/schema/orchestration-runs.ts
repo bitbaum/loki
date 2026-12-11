@@ -22,7 +22,45 @@ import type { KitRunRecord } from "@/lib/kit-plan/types";
 
 import type { FixShipping } from "@/lib/feedback/fix-shipping";
 
+/**
+ * A run that builds one item of a handed-over PRD (redesign PRD 0A, R0.5).
+ * Kept on the run, so the watchdog needs no table of its own.
+ */
+export type PrdBuildMark = {
+  /** The PRD's folder name under docs/prd/. */
+  slug: string;
+  /** The tab the session runs in. */
+  tab: string;
+  /** The item's ID, as the PRD writes it ("R12.1"). */
+  item: string;
+  /** The step the handoff names, when it names one. */
+  step?: string | null;
+  /** When this item was resumed by the watchdog, epoch ms each. */
+  resumes?: number[];
+  /** The watchdog's next action is due no earlier than this, epoch ms. */
+  nextAt?: number | null;
+  /** What it will do then, said once in Activity when it was decided. */
+  nextWhy?: string | null;
+  /** When the owner was told nothing can continue, epoch ms. */
+  toldOwnerAt?: number | null;
+  /**
+   * When the owner paused this build, epoch ms; null or absent when it is not
+   * paused. The watchdog leaves a paused build alone (lib/prd-build/owner-pause).
+   */
+  pausedByOwnerAt?: number | null;
+};
+
 export type OrchestrationRunPayload = {
+  /** Set when the run builds an item of a handed-over PRD. */
+  prdBuild?: PrdBuildMark;
+  /** The run that continues this one, when the watchdog resumed it. */
+  resumedAs?: string;
+  /**
+   * The machine that took the run, recorded when its runner acknowledged it
+   * (redesign PRD 6.6: every Activity line names the machine). Absent on runs
+   * from before this was recorded: shown as "not recorded", never guessed.
+   */
+  ranOn?: { channel: string; hostname: string | null };
   projectId?: string | null;
   projectKey: string;
   projectPath: string;

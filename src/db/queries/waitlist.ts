@@ -72,7 +72,12 @@ export async function joinWaitlist(
 export async function confirmWaitlist(token: string, now: Date = new Date()): Promise<boolean> {
   const rows = await db
     .update(waitlistEntries)
-    .set({ confirmedAt: sql`coalesce(${waitlistEntries.confirmedAt}, ${now})` })
+    // The time as text with its type: postgres-js cannot serialise a Date
+    // handed raw to a `sql` template, and this threw on every confirmation
+    // (found 11 Dec 2026; scripts/test/no-raw-date-in-sql.ts ends the class).
+    .set({
+      confirmedAt: sql`coalesce(${waitlistEntries.confirmedAt}, ${now.toISOString()}::timestamptz)`,
+    })
     .where(eq(waitlistEntries.tokenHash, hashWaitlistToken(token)))
     .returning({ id: waitlistEntries.id });
   return rows.length > 0;
@@ -168,4 +173,24 @@ export async function purgeWaitlist(now: Date = new Date()): Promise<WaitlistPur
     signedUp: signedUp.length,
     rateRows: rateRows.length,
   };
+}
+
+/**
+ * How many people are on the waitlist, for the owner's Business page: all of
+ * them, those who confirmed their address, and those already invited.
+ * Counts only; no address leaves the table here.
+ */
+export async function waitlistCounts(): Promise<{
+  waiting: number;
+  confirmed: number;
+  invited: number;
+}> {
+  const [row] = await db
+    .select({
+      waiting: sql<number>`count(*)::int`,
+      confirmed: sql<number>`count(${waitlistEntries.confirmedAt})::int`,
+      invited: sql<number>`count(${waitlistEntries.invitedAt})::int`,
+    })
+    .from(waitlistEntries);
+  return { waiting: row?.waiting ?? 0, confirmed: row?.confirmed ?? 0, invited: row?.invited ?? 0 };
 }

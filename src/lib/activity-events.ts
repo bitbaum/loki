@@ -101,10 +101,29 @@ export type RunSource = {
     lastProgressAt?: unknown;
     lastStep?: unknown;
     blocked?: unknown;
+    /** The machine that took the run, recorded at its acknowledgement. */
+    ranOn?: { channel?: unknown; hostname?: unknown } | null;
+    oneOffChannel?: unknown;
   } | null;
   startedAt: Date;
   finishedAt: Date | null;
 };
+
+/** Where a run ran: the channel, and the machine's own name when recorded. */
+export type ActivityMachine = { channel: string; hostname: string | null };
+
+function machineOf(payload: RunSource["payload"]): ActivityMachine | null {
+  const ranOn = payload?.ranOn;
+  if (ranOn && typeof ranOn.channel === "string") {
+    return {
+      channel: ranOn.channel,
+      hostname: typeof ranOn.hostname === "string" && ranOn.hostname ? ranOn.hostname : null,
+    };
+  }
+  return typeof payload?.oneOffChannel === "string"
+    ? { channel: payload.oneOffChannel, hostname: null }
+    : null;
+}
 
 export type LocalChatSource = {
   id: string;
@@ -143,6 +162,10 @@ export type ActivityEvent = {
   isLocalChat: boolean;
   runId: string | null;
   promptId: string | null;
+  /** The machine it ran on; null when that was not recorded for this run. */
+  machine?: ActivityMachine | null;
+  /** How many like it this line stands for (collapseRepeats); absent is one. */
+  repeats?: number;
 };
 
 /** Human duration, e.g. "2m 14s" / "830ms" / "1h 3m". */
@@ -272,6 +295,7 @@ export function buildActivityEvents(input: {
       isLocalChat: false,
       runId: run.id,
       promptId: prompt?.id ?? null,
+      machine: machineOf(run.payload),
     });
   }
 
@@ -409,16 +433,152 @@ export function tallyActivityEvents(events: ActivityEvent[]): ActivityTallies {
   };
 }
 
-/** Calendar-day buckets in feed order, so a date is never repeated 20 times. */
+/**
+ * Calendar-day buckets in feed order, so a date is never repeated 20 times.
+ *
+ * The day is the day in the reader's zone, the same zone the heading
+ * ("Today", "Yesterday") and the clock on each line are written in. It was
+ * the UTC date: something that happened at 00:22 in Zurich was filed under
+ * "Yesterday" with "00:22" beside it, every night until 01:00 (02:00 in
+ * summer). Found 11 Dec 2026 on a picture of this list.
+ */
 export function groupEventsByDay(
   events: ActivityEvent[],
+  timeZone: string,
 ): { day: string; events: ActivityEvent[] }[] {
+  // en-CA writes a date as YYYY-MM-DD, the shape the heading compares with.
+  const dayOf = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
   const groups: { day: string; events: ActivityEvent[] }[] = [];
   for (const event of events) {
-    const day = event.occurredAt.slice(0, 10);
+    const at = new Date(event.occurredAt);
+    const day = Number.isNaN(at.getTime()) ? event.occurredAt.slice(0, 10) : dayOf.format(at);
     const last = groups[groups.length - 1];
     if (last?.day === day) last.events.push(event);
     else groups.push({ day, events: [event] });
   }
   return groups;
+}
+
+/**
+ * Repeats collapse (redesign PRD 6.6): failures of one project with the same
+ * cause, next to each other in the list, become one line that says how many.
+ * The newest stays as the line, so its time and its link are the latest.
+ * Only failures: two things that worked are two things that happened.
+ */
+export function collapseRepeats(
+  events: readonly ActivityEvent[],
+  causeOf: (event: ActivityEvent) => string,
+): ActivityEvent[] {
+  const out: ActivityEvent[] = [];
+  for (const event of events) {
+    const last = out[out.length - 1];
+    const failed = event.status === "negative";
+    if (
+      failed &&
+      last &&
+      last.status === "negative" &&
+      last.projectKey === event.projectKey &&
+      last.outcome === event.outcome &&
+      causeOf(last) === causeOf(event)
+    ) {
+      out[out.length - 1] = { ...last, repeats: (last.repeats ?? 1) + 1 };
+      continue;
+    }
+    out.push(event);
+  }
+  return out;
+}
+
+/**
+ * "Claude Code · g-latitudee7470", for a line's end. The machine by its own
+ * name; "Loki Cloud" for the cloud; and when the run did not record where it
+ * ran, that is said, not filled in.
+ */
+export function eventWhere(
+  event: Pick<ActivityEvent, "agentLabel" | "machine" | "isLocalChat">,
+  names: { cloud: string; local: string },
+): string {
+  if (event.isLocalChat) return event.agentLabel;
+  const machine = event.machine
+    ? event.machine.channel === "cloud"
+      ? names.cloud
+      : (event.machine.hostname ?? names.local)
+    : "machine not recorded";
+  return `${event.agentLabel} · ${machine}`;
+}
+
+/**
+ * The machine's name alone, as `eventWhere` says it; null when the run did
+ * not record where it ran (and for a chat on the person's own computer,
+ * which is not a run on a machine).
+ */
+export function eventMachineName(
+  event: Pick<ActivityEvent, "machine" | "isLocalChat">,
+  names: { cloud: string; local: string },
+): string | null {
+  if (event.isLocalChat || !event.machine) return null;
+  return event.machine.channel === "cloud" ? names.cloud : (event.machine.hostname ?? names.local);
+}
+
+/** The filter value that means "the machine was not recorded". */
+export const MACHINE_NOT_RECORDED = "not-recorded";
+
+export type ActivityWhere = {
+  /** An AI tool by the name the lines show; null for all. */
+  tool: string | null;
+  /** A machine by its own name, or MACHINE_NOT_RECORDED; null for all. */
+  machine: string | null;
+};
+
+type WhereOption = { value: string; label: string; count: number };
+
+/**
+ * The AI tools and the machines that the window's events name, each with how
+ * many events, most first (redesign PRD 6.6: filters by AI tool and machine).
+ * "Machine not recorded" is offered as what it is, last.
+ */
+export function whereOptions(
+  events: readonly Pick<ActivityEvent, "agentLabel" | "machine" | "isLocalChat">[],
+  names: { cloud: string; local: string },
+): { tools: WhereOption[]; machines: WhereOption[] } {
+  const tools = new Map<string, number>();
+  const machines = new Map<string, number>();
+  for (const event of events) {
+    tools.set(event.agentLabel, (tools.get(event.agentLabel) ?? 0) + 1);
+    if (event.isLocalChat) continue;
+    const machine = eventMachineName(event, names) ?? MACHINE_NOT_RECORDED;
+    machines.set(machine, (machines.get(machine) ?? 0) + 1);
+  }
+  const list = (map: Map<string, number>, lastValue?: string): WhereOption[] =>
+    [...map.entries()]
+      .map(([value, count]) => ({
+        value,
+        label: value === MACHINE_NOT_RECORDED ? "Machine not recorded" : value,
+        count,
+      }))
+      .sort(
+        (a, b) =>
+          Number(a.value === lastValue) - Number(b.value === lastValue) ||
+          b.count - a.count ||
+          a.label.localeCompare(b.label),
+      );
+  return { tools: list(tools), machines: list(machines, MACHINE_NOT_RECORDED) };
+}
+
+/** The events of one AI tool, one machine, or both. A value that names nothing shows nothing. */
+export function filterByWhere<
+  T extends Pick<ActivityEvent, "agentLabel" | "machine" | "isLocalChat">,
+>(events: readonly T[], where: ActivityWhere, names: { cloud: string; local: string }): T[] {
+  if (!where.tool && !where.machine) return [...events];
+  return events.filter((event) => {
+    if (where.tool && event.agentLabel !== where.tool) return false;
+    if (!where.machine) return true;
+    if (event.isLocalChat) return false;
+    return (eventMachineName(event, names) ?? MACHINE_NOT_RECORDED) === where.machine;
+  });
 }

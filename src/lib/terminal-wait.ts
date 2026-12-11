@@ -67,8 +67,8 @@ export type TerminalWaitView = {
 };
 
 const WHO: Record<BuilderChannel, string> = {
-  local: "Your computer",
-  cloud: "The cloud builder",
+  local: "The computer with Loki Desktop",
+  cloud: "Loki Cloud",
 };
 
 /**

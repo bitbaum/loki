@@ -615,7 +615,7 @@ function FeedbackTriage({
                       act(
                         f.id,
                         () => postJson(`/api/feedback/${f.id}/dispatch`, { agent }),
-                        "Provider switch failed",
+                        "Could not switch AI tool",
                       )
                     }
                   />

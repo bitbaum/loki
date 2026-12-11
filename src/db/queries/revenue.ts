@@ -52,8 +52,11 @@ export async function getRevenueSummary(now = new Date()): Promise<RevenueSummar
     or(isNull(users.planExpiresAt), gt(users.planExpiresAt, now)),
   );
 
-  // A settled pass in force: the only thing that makes a plan revenue.
-  const paying = sql`exists (select 1 from ${ocBillingGrants} g where g.user_id = ${users.id} and g.expires_at > ${now} and nullif(g.amount_btc, '') is not null)`;
+  // A settled pass in force: the only thing that makes a plan revenue. The
+  // time goes in as text with its type: postgres-js cannot serialise a Date
+  // handed raw to a `sql` template, and this query threw every time, so the
+  // owner's Revenue card never showed (found 11 Dec 2026).
+  const paying = sql`exists (select 1 from ${ocBillingGrants} g where g.user_id = ${users.id} and g.expires_at > ${now.toISOString()}::timestamptz and nullif(g.amount_btc, '') is not null)`;
 
   const [planRows, grantedRow, freeRow, grantAgg, recent, reservations] = await Promise.all([
     db

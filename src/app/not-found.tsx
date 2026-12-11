@@ -30,10 +30,20 @@ export default function NotFound() {
             size="lg"
             action={
               <Link href="/" className="ui-btn-secondary min-h-11">
-                Go to the start
+                Go home
               </Link>
             }
           />
+          {/* Two more ways on (redesign PRD 6.1.1, sheets `v5-notfound-v2-*`):
+              look for it, or say where the link was. */}
+          <p className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm">
+            <Link href="/docs" className="ui-auth-hint-link inline-flex min-h-11 items-center">
+              Search the docs
+            </Link>
+            <Link href="/support" className="ui-auth-hint-link inline-flex min-h-11 items-center">
+              Tell us where it was
+            </Link>
+          </p>
         </div>
       </main>
     </PublicSurface>

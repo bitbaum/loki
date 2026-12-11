@@ -1,13 +1,61 @@
 /**
- * Loki service worker — handles Web Push events.
+ * Loki service worker: Web Push, and one honest page when there is no network.
  *
  * Scope: root ("/") so notifications fire regardless of which app page is open
  * (or none — that's the point of background push).
  *
- * Two events:
+ * Three events:
  *  - "push"             — show the OS notification using the payload body
  *  - "notificationclick" — bring an open tab to focus, or open one at the URL
+ *  - "fetch"            — a page load that cannot reach the server gets a page
+ *                         that says so. Nothing is cached: no private page and
+ *                         no answer of the API is ever kept on the device.
  */
+
+const OFFLINE_PAGE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loki · offline</title>
+<style>
+  :root { color-scheme: dark light; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+         font: 16px/1.5 system-ui, sans-serif; background: #0a0a0a; color: #ebebeb; }
+  main { max-width: 22rem; padding: 2rem 1.5rem; }
+  h1 { font-size: 1.25rem; margin: 0 0 0.5rem; }
+  p { margin: 0 0 1.5rem; color: #a3a3a3; }
+  button { min-height: 44px; padding: 0 1.25rem; border-radius: 999px; border: 1px solid #525252;
+           background: transparent; color: inherit; font: inherit; }
+  @media (prefers-color-scheme: light) {
+    body { background: #f4f4f4; color: #0a0a0a; }
+    p { color: #525252; }
+    button { border-color: #a3a3a3; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>You are offline</h1>
+  <p>Loki could not reach its server, so this page was not loaded. Work that is running keeps running; it does not need this screen.</p>
+  <button type="button" onclick="location.reload()">Try again</button>
+</main>
+</body>
+</html>`;
+
+self.addEventListener("fetch", (event) => {
+  // Only page loads. Everything else goes to the network untouched.
+  if (event.request.mode !== "navigate") return;
+  event.respondWith(
+    fetch(event.request).catch(
+      () =>
+        new Response(OFFLINE_PAGE, {
+          status: 503,
+          headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+        }),
+    ),
+  );
+});
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -18,7 +66,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "Loki", body: "Agent update", url: "/control", tag: "loki" };
+  let data = { title: "Loki", body: "Agent update", url: "/inbox", tag: "loki" };
   if (event.data) {
     try {
       data = { ...data, ...event.data.json() };
@@ -39,7 +87,7 @@ self.addEventListener("push", (event) => {
 });
 
 self.addEventListener("notificationclick", (event) => {
-  const url = event.notification.data?.url || "/control";
+  const url = event.notification.data?.url || "/inbox";
   event.notification.close();
   event.waitUntil(
     (async () => {

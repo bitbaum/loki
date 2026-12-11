@@ -92,7 +92,7 @@ export function TerminalMobileHeader({
     <div className="ui-term-mhead">
       <div className="ui-term-mhead-row">
         {backHref ? (
-          <Link href={backHref} className="ui-term-mhead-ghost" aria-label="Back to Home">
+          <Link href={backHref} className="ui-term-mhead-ghost" aria-label="Back to Inbox">
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </Link>
         ) : null}

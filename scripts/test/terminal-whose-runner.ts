@@ -25,7 +25,14 @@ assert.equal(
 assert.equal(cloudBuilderScope(null), "none");
 
 assert.match(EXECUTOR_COPY.terminal.cloudPrivateOfflineHint, /This account's own cloud builder/);
-assert.match(EXECUTOR_COPY.terminal.cloudNotYoursHint, /^You can't see this cloud runner/);
+// Whose it is not, and the way that works today (the 2026-12 redesign's
+// words, sheet k-terminal-nocloud): never "offline", which it is not.
+assert.match(
+  EXECUTOR_COPY.terminal.cloudNotYoursHint,
+  /^Loki Cloud is not part of your account yet\./,
+);
+assert.match(EXECUTOR_COPY.terminal.cloudNotYoursHint, /Loki Desktop/);
+assert.doesNotMatch(EXECUTOR_COPY.terminal.cloudNotYoursHint, /offline|cloud runner/i);
 assert.doesNotMatch(EXECUTOR_COPY.builder.ownCloudOffline, /^Cloud runner offline$/);
 
 const read = (p: string) => fs.readFileSync(p, "utf8");

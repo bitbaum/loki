@@ -156,7 +156,7 @@ export async function implementFeedback(
   // would look exactly like a switch that worked.
   const requestedAgent = opts.agent;
   if (requestedAgent && !isQuotaAlternativeId(requestedAgent)) {
-    return { status: 400, body: { error: `Unknown provider: ${requestedAgent}` } };
+    return { status: 400, body: { error: `Unknown AI tool: ${requestedAgent}` } };
   }
   if (requestedAgent && requestedAgent !== row.agentPref) {
     await updateUserProject(row.userProjectId, executionUserId, { agentPref: requestedAgent });

@@ -87,7 +87,7 @@ export async function grantPlanEngine(
     // Stored nowhere = usable nowhere: switch the new key off rather than leave it live.
     console.error(`[plan-engine] could not store the key for ${input.userId}:`, e);
     await retire(input.userId, null).catch(() => undefined);
-    return { ok: false, reason: "vendor", detail: "The engine key could not be stored." };
+    return { ok: false, reason: "vendor", detail: "The AI key could not be stored." };
   }
   const old = await retire(input.userId, made.hash).catch((e: unknown) => ({ error: String(e) }));
   if ("error" in old) console.error(`[plan-engine] older keys not retired: ${old.error}`);
@@ -115,7 +115,7 @@ export async function endPlanEngine(
 async function warnIfUnderfunded(): Promise<void> {
   const f = await planFunding(lokiPlanKeys());
   if ("error" in f || f.shortUsd <= 0) return;
-  const message = `plan engine time sold ($${f.promisedUsd}) exceeds the OpenRouter balance ($${f.balanceUsd}) by $${f.shortUsd} — top up before it is spent`;
+  const message = `plan AI time sold ($${f.promisedUsd}) exceeds the OpenRouter balance ($${f.balanceUsd}) by $${f.shortUsd} — top up before it is spent`;
   console.error(`[plan-engine] ${message}`);
   const { logDebug } = await import("@/db/queries/debug-logs");
   await logDebug({ source: "plan-engine", level: "warn", message, meta: f }).catch(() => {});

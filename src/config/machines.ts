@@ -13,10 +13,27 @@ import { z } from "zod";
 export const MACHINES_COPY = {
   title: "Machines",
   intro:
-    "The computers your work runs on. You don't need any of your own: Loki's are always there.",
+    "The computers your work runs on. You don't need any of your own: Loki Cloud is always there.",
+  groups: { computers: "Computers", servers: "Servers" },
+  /** The one group that is named while it is empty (redesign PRD section 4). */
+  gpusNone: "GPUs · none yet",
+  add: {
+    button: "Add a machine",
+    title: "Add a machine",
+    computer: {
+      title: "Connect a computer you own",
+      why: "Loki works with the files and apps on it, while it is on.",
+    },
+    server: {
+      title: "Connect a server you rent",
+      why: "Show your Hetzner servers here, with a read-only key.",
+      action: "Go to your servers",
+    },
+  },
+  nextStep: "See it",
 
   loki: {
-    title: "Loki's computers",
+    title: "Loki Cloud",
     // A client's requests are built by the studio on Loki's computers.
     client: "The Loki studio builds what you ask for here. Nothing to set up.",
     shared: "Shared. Every session runs in its own sealed space.",
@@ -41,7 +58,7 @@ export const MACHINES_COPY = {
     title: "Your servers",
     optional: "Optional",
     why: "If you rent servers from Hetzner, a company that rents computers in Germany and Finland, Loki can show them here: where they are, how big, whether they are on, and what they cost.",
-    noAccount: "No Hetzner account? You don't need one: Loki's computers do the work.",
+    noAccount: "No Hetzner account? You don't need one: Loki Cloud does the work.",
     connect: "Connect Hetzner",
     steps: [
       "Open Hetzner's console and pick the project your servers are in.",
@@ -75,11 +92,19 @@ export const MACHINES_COPY = {
 
   tools: {
     title: "AI tools on this machine",
+    short: "AI tools",
     // Where it comes from, and what "Off" means (G, 8 Dec 2026: "where does
     // that information even come from, and what off/turn on means").
     why: "What this machine found when it last checked its AI tools. Off means Loki won't start that tool here.",
     turnOn: "Turn on",
     turnOff: "Turn off",
+    /** Under the list: what "paid by" means here. */
+    paidBy:
+      "Paid by is how the tool is signed in on this machine: a subscription or a key of your own. Plan names and renewal dates are not read yet.",
+    modelsLink: "Models and prices",
+    checkNow: "Check AI tools now",
+    readAt: (time: string) =>
+      `Read from this machine's report of ${time}. Reads each tool's sign-in; changes nothing.`,
   },
 
   queue: {
@@ -92,6 +117,18 @@ export const MACHINES_COPY = {
 
   facts: {
     size: "Size",
+    disk: "Disk",
+    memory: "Memory",
+    swap: "Swap",
+    software: "Software",
+    /** The owner's rule for tools a job needs and the machine lacks. None can be set yet. */
+    installs: "Loki installs nothing on this machine",
+    softwareMissing: "Not reported yet: update Loki Desktop to see it",
+    sessions: "Sessions",
+    care: "Needs care",
+    readingMissing: "Not reported",
+    openSession: "Open",
+    aiToolMissing: "AI tool not reported",
     busy: "Busy",
     connected: "Connected",
     lastSeen: "Last seen",

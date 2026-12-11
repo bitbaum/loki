@@ -1,3 +1,9 @@
+import {
+  LOKI_CLOUD_NAME,
+  UNNAMED_COMPUTER,
+  machineNameFor,
+  type MachineNames,
+} from "@/lib/machine-name";
 /**
  * Terminal modes — SSOT for where a terminal session runs and how it is shown.
  *
@@ -33,12 +39,14 @@ export type TerminalModeOption<T extends string> = {
 export const TERMINAL_SOURCES: TerminalModeOption<TerminalSource>[] = [
   {
     id: "cloud",
-    label: "Cloud",
+    label: LOKI_CLOUD_NAME,
     hint: "Works from any device.",
   },
   {
     id: "machine",
-    label: "Your computer",
+    // The kind, until the computer has told Loki its name
+    // (terminalSourcesNamed puts the name here).
+    label: UNNAMED_COMPUTER,
     hint: "The computer where Loki Desktop is open.",
   },
   {
@@ -92,4 +100,15 @@ export function sourceOfMachine(machine: string): TerminalSource | null {
   if (machine === "cloud") return "cloud";
   if (machine === "local" || machine === "machine") return "machine";
   return null;
+}
+
+/**
+ * The sources with each machine under its own name (redesign PRD 2.2):
+ * "Loki Cloud" and the computer's hostname, from the one status model
+ * (hooks/use-machine-names).
+ */
+export function terminalSourcesNamed(names: MachineNames): TerminalModeOption<TerminalSource>[] {
+  return TERMINAL_SOURCES.map((s) =>
+    s.id === "cloud" || s.id === "machine" ? { ...s, label: machineNameFor(names, s.id) } : s,
+  );
 }

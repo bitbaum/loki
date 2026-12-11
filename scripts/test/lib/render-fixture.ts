@@ -72,6 +72,12 @@ export async function openStage(input: {
   entry: string;
   /** Answers for `fetch` calls the components make, by URL suffix. */
   routes?: Record<string, unknown>;
+  /**
+   * Modules replaced for the stage, by name: the source to use instead. For a
+   * module that needs the running app (a session, a provider), so a screen
+   * that reads one can still be drawn with fixture data.
+   */
+  modules?: Record<string, string>;
   label: string;
 }): Promise<Stage | null> {
   const css = await appCss();
@@ -103,6 +109,15 @@ export async function openStage(input: {
             contents:
               "export const usePathname=()=>'/';export const useRouter=()=>({push(){},replace(){},refresh(){},back(){}});export const useSearchParams=()=>new URLSearchParams();",
           }));
+          for (const [name, contents] of Object.entries(input.modules ?? {})) {
+            const exact = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`);
+            b.onResolve({ filter: exact }, () => ({ path: name, namespace: "stage-module" }));
+            b.onLoad({ filter: exact, namespace: "stage-module" }, () => ({
+              loader: "tsx",
+              resolveDir: process.cwd(),
+              contents,
+            }));
+          }
           b.onLoad({ filter: /link$/, namespace: "fixture" }, () => ({
             loader: "jsx",
             resolveDir: process.cwd(),
@@ -116,7 +131,12 @@ export async function openStage(input: {
 
   let browser: Browser;
   try {
-    browser = await chromium.launch({ args: ["--no-sandbox"] });
+    // STAGE_CHROME: an installed Chrome, where Playwright's own download is
+    // not there (a laptop short of disk).
+    browser = await chromium.launch({
+      args: ["--no-sandbox"],
+      ...(process.env.STAGE_CHROME ? { executablePath: process.env.STAGE_CHROME } : {}),
+    });
   } catch (error) {
     if (process.env.CI) throw error;
     console.log(`↷ ${input.label} skipped: Chromium unavailable; CI runs it`);
@@ -140,9 +160,13 @@ export async function openStage(input: {
         if (font) return r.fulfill({ contentType: "font/ttf", body: font });
         const hit = Object.keys(input.routes ?? {}).find((suffix) => url.endsWith(suffix));
         if (hit) {
+          // `{ status: 500, body }` stages a route that fails.
+          const staged = input.routes?.[hit] as { status?: unknown; body?: unknown } | undefined;
+          const fails = typeof staged?.status === "number" && "body" in (staged ?? {});
           return r.fulfill({
+            status: fails ? (staged!.status as number) : 200,
             contentType: "application/json",
-            body: JSON.stringify(input.routes?.[hit]),
+            body: JSON.stringify(fails ? staged!.body : input.routes?.[hit]),
           });
         }
         return r.fulfill({

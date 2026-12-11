@@ -18,7 +18,7 @@ export function ControlDispatchButton({
         // "control:prefill" was a dead write — nothing ever read it, so the
         // prompt silently vanished. Deep-link to the project's card instead
         // (the same ?focus= path push notifications use).
-        router.push(`/control?focus=${encodeURIComponent(tab)}`);
+        router.push(`/inbox?focus=${encodeURIComponent(tab)}`);
       }}
       className={className}
       title="Send to Control agent"

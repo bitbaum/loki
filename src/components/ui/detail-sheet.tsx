@@ -34,7 +34,7 @@ export function DetailSheet({
   /** One grey line under the title — the fact the row's trailing slot showed. */
   subtitle?: React.ReactNode;
   onClose: () => void;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "full";
   children: React.ReactNode;
 }) {
   const titleId = useId();

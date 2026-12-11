@@ -119,10 +119,12 @@ const VIEWPORTS = [
  * screen — so the audit degrades to what it measured before rather than failing.
  */
 const PAGES = [
+  // Business: the owner's area (the audit runs as the operator).
+  "/admin",
   "/today",
   "/loki",
   "/voice",
-  "/control",
+  "/inbox",
   "/projects",
   "/missions",
   // Package rows carry a name, a version and up to four tags that wrap; a
@@ -202,6 +204,8 @@ const PUBLIC_PAGES = [
   "/sign-in",
   "/sign-in/error",
   "/sign-up",
+  // Where signing out ends: a resting page, seen with no session.
+  "/signed-out",
   // Public while sign-ups are closed: a refused sign-in lands here signed out.
   "/waitlist",
   "/waitlist/confirm",
@@ -260,13 +264,6 @@ export const NOT_MEASURED = {
     "a signed one-tap Approve/Decline link: acts on a real report when opened, so it is never sampled",
   "/projects/[id]/send-code":
     "a signed one-tap Send the code link: mails a private site's code when opened, so it is never sampled",
-  "/screen": "redirect to /terminal?view=browser — the browser is a view of the Terminal",
-  "/agents": "retired — 308 to /control, renders nothing",
-  "/atlas": "retired — 308 to /projects, renders nothing",
-  "/duet": "retired — redirect stub",
-  "/digests": "retired — redirect stub onto /activity",
-  "/decisions": "retired — redirect stub onto /activity",
-  "/history": "retired — redirect stub onto /activity",
   "/blog": "307 to /thoughts, renders nothing",
   "/frontier": "retired — 308 to /thoughts, renders nothing",
   "/mission": "308 to /why, renders nothing",

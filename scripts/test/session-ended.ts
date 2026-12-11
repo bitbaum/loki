@@ -78,7 +78,7 @@ check("tab-inject and peek-tab ask the one question before queueing", () => {
   assert.ok(
     inject.indexOf("tabHasEnded(userId") <
       inject.indexOf(
-        "recordTabDispatch({\n    userId,\n    tab,\n    project,\n    adapter,\n    customPrompt: prompt,\n    resolvedPrompt: promptToSend,\n    promptLabel,\n  });",
+        "recordTabDispatch({\n    userId,\n    tab,\n    project,\n    adapter,\n    customPrompt: prompt,\n    resolvedPrompt: promptToSend,\n    promptLabel,\n    prdBuild,\n  });",
       ),
     "and before a run is recorded for a prompt that goes nowhere",
   );

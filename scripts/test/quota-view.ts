@@ -184,7 +184,7 @@ check("a partial outage names both halves rather than averaging them away", () =
 });
 
 check("no providers at all is stated plainly, not as zero remaining", () => {
-  assert.match(summarise([]), /No AI providers are configured/);
+  assert.match(summarise([]), /No AI companies are configured/);
 });
 
 // ── A skip is not an outage ─────────────────────────────────────────────────

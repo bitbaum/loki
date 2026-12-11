@@ -559,7 +559,7 @@ function FixThis({ url, fix }: { url: string; fix: FixTarget }) {
 type ScreenSource = "browser" | "computer" | "own";
 const SOURCE_OPTIONS = [
   { id: "browser", label: "Loki's browser" },
-  { id: "computer", label: "Your computer" },
+  { id: "computer", label: "A computer's screen" },
 ];
 /** Shown only while a page sent from your own browser is there to see. */
 const OWN_OPTION = { id: "own", label: "Your browser" };
