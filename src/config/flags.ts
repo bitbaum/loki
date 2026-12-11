@@ -265,6 +265,15 @@ export const FLAGS = [
     aliased: true,
   },
   {
+    name: "LOKI_DESKTOP_RELEASES_DIR",
+    kind: "setting",
+    owner: "Loki Desktop",
+    default: "/opt/loki/desktop-releases",
+    changes:
+      "The folder on the server that Loki Desktop's installers and update manifests are served from, at /download/desktop/<file> (lib/desktop-releases). scripts/publish-desktop.sh fills it.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_EXECUTOR",
     kind: "switch",
     owner: "Sandbox",

@@ -13,7 +13,6 @@ export const metadata = {
   description: "Loki Desktop releases: what changed in each version of the desktop app, and why.",
 };
 
-const RELEASES_GH_BASE = "https://github.com/bitbaum/loki-releases/releases/tag";
 /** How many of the current line's releases read in full before the rest fold. */
 const CURRENT_LINE_SHOWN = 5;
 
@@ -66,14 +65,11 @@ function ReleaseArticle({ release, isLatest }: { release: FleetRunnerRelease; is
       )}
 
       <div className="ui-changelog-foot">
-        <a
-          href={`${RELEASES_GH_BASE}/${release.tag}`}
-          target="_blank"
-          rel="noreferrer"
-          className="ui-changelog-link"
-        >
-          Binaries →
-        </a>
+        {/* The installers live on Loki itself now (lib/desktop-releases); the
+            GitHub pages these linked to answer 404 to anyone signed out. */}
+        <Link href="/download" className="ui-changelog-link">
+          Download →
+        </Link>
         <span className="ui-changelog-tag">{release.tag}</span>
       </div>
     </article>
@@ -113,14 +109,6 @@ export default function ReleasesPage() {
               <Link href="/download" className="ui-changelog-link">
                 Download latest →
               </Link>
-              <a
-                href="https://github.com/bitbaum/loki-releases/releases"
-                target="_blank"
-                rel="noreferrer"
-                className="ui-changelog-link"
-              >
-                GitHub releases →
-              </a>
             </div>
             {/* Compact version index — current-line versions jump to their entry;
               archived versions jump to their collapsed minor-line group. */}

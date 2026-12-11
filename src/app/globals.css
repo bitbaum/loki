@@ -4432,7 +4432,12 @@
     @apply relative flex min-h-0 flex-1 flex-col;
   }
   .ui-screen-live {
-    @apply relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-xl border border-border-subtle bg-surface-raised;
+    @apply relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-xl border border-border-subtle bg-surface-raised outline-none;
+  }
+  /* While you drive, the page has your keyboard: show it, like a focused field. */
+  .ui-screen-live:focus-visible,
+  .ui-screen-live:focus {
+    @apply border-border-interactive;
   }
   .ui-screen-wheel,
   .ui-screen-wheel-you {

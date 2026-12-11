@@ -1,6 +1,7 @@
 {
   "name": "fleet-runner",
-  "version": "0.8.77",
+  "desktopName": "loki-desktop.desktop",
+  "version": "0.8.78",
   "description": "Loki Desktop — the Loki desktop agent runtime: owns the agent terminals on this computer for projects set to run here.",
   "main": "./out/main/index.js",
   "author": {
@@ -23,7 +24,8 @@
   },
   "build": {
     "appId": "com.loki.fleet-runner",
-    "productName": "Fleet Runner",
+    "productName": "Loki Desktop",
+    "executableName": "fleet-runner",
     "artifactName": "Fleet-Runner-${os}-${arch}.${ext}",
     "directories": {
       "output": "dist",
@@ -62,6 +64,13 @@
       ]
     },
     "linux": {
+      "syncDesktopName": true,
+      "desktop": {
+        "entry": {
+          "Name": "Loki Desktop",
+          "StartupWMClass": "loki-desktop"
+        }
+      },
       "icon": "resources/icons",
       "target": [
         "AppImage",

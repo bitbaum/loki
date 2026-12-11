@@ -169,6 +169,12 @@ export const ALERT_TYPES = {
     action: "Review",
     producer: "src/lib/build-requests/notify.ts",
   },
+  site_code_request: {
+    label: "Someone at a private site asked for its code",
+    audience: "operator",
+    action: "Send the code",
+    producer: "src/lib/previews/notify-code-request.ts",
+  },
   queued_build: {
     label: "A new account's build is waiting for Loki to start it",
     audience: "operator",

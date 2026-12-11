@@ -18,7 +18,7 @@ import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
 import { buildPanel, type PanelRowView } from "@/lib/agents/provider-auth";
 import { isPersonTab } from "@/lib/home-terminal";
-import { capacityLine } from "@/lib/machine-info";
+import { busyLine, capacityLine, workLabel, type WorkItem } from "@/lib/machine-info";
 import { openSecret } from "@/lib/secret-box";
 import { readAiTools } from "@/lib/machines/ai-tools";
 import { toolFactsLine } from "@/lib/machines/tool-facts";
@@ -35,7 +35,7 @@ export type MachineTool = {
   /** "Ready", "Ready until 11 Dec", "Not working", "Signed out", "Off"… */
   status: string;
   tone: "positive" | "warning" | "neutral";
-  /** What to do about it, in a few words; null when nothing. */
+  /** The one thing to do about it, in a few words; null when nothing. */
   note: string | null;
   /** This account may switch it on or off (Grok, Cursor). */
   switchable: boolean;
@@ -63,6 +63,11 @@ export type MachineCard = {
   size: string | null;
   tools: MachineTool[];
   sessions: string[];
+  /** "Very busy · load 20 on 4 cores", from its last report. */
+  busy: string | null;
+  /** Heavy work taking turns here: what runs now and what waits, oldest
+   *  first, in words; null where the machine has no queue. */
+  queue: { running: QueueItem | null; waiting: QueueItem[] } | null;
   /** As measured by the machine; null reads "not reported". Loki Cloud's
    *  are the owner's to see: an invited account sees what it gets of it. */
   disk: string | null;
@@ -96,6 +101,8 @@ export type MachineSession = {
   line: string;
 };
 
+export type QueueItem = { what: string; since: string };
+
 export type MachineServer = {
   id: number;
   name: string;
@@ -124,6 +131,8 @@ export type MachinesResponse = {
   /** The most useful next step across the machines, or null. */
   nextStep: (Suggestion & { machineId: "cloud" | "local" }) | null;
 };
+
+const queueItem = (w: WorkItem): QueueItem => ({ what: workLabel(w.label), since: w.since });
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
@@ -166,7 +175,7 @@ function toolRow(
       label: row.label,
       status: "Not working",
       tone: "warning",
-      note: "sign in again on this machine",
+      note: "sign in again in this machine's terminal",
       switchable,
       on,
     };
@@ -188,7 +197,9 @@ function toolRow(
     label: row.label,
     status,
     tone: row.warn ? "warning" : works ? "positive" : "neutral",
-    note: row.warn ? (row.note ?? null) : signInHere,
+    // "Ready until 11 Dec" already says when; "sign in again soon" beside it
+    // said it twice (G, 8 Dec 2026). A Gemini API key is still worth a word.
+    note: row.warn && s.state !== "expires" ? (row.note ?? null) : signInHere,
     switchable,
     on,
   };
@@ -346,6 +357,15 @@ export async function GET() {
           line: sessionLine(s, s.since ? ownerClock(Date.parse(s.since)) : null),
         })),
       care: seesReadings ? (status?.care ?? []) : [],
+      // Load is the operator's to see on Loki's shared server.
+      busy: info && (!cloud || operator) ? busyLine(info) : null,
+      queue:
+        info?.work && (!cloud || operator)
+          ? {
+              running: info.work.running ? queueItem(info.work.running) : null,
+              waiting: info.work.waiting.map(queueItem),
+            }
+          : null,
     };
   };
 

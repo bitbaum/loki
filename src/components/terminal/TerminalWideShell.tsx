@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Globe, SquareTerminal, X } from "lucide-react";
 import { ScreenPane } from "@/components/screen/ScreenPane";
+import type { FixTarget } from "@/lib/browser-fix";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { cn } from "@/lib/utils";
 import { ColumnResizer, useColumnWidth } from "@/components/ui/ColumnResizer";
@@ -53,6 +54,8 @@ export function TerminalWideShell({
     /** The middle shows the conversation: the Monitor may show the terminal. */
     mirror: boolean;
     font: ReturnType<typeof useTerminalFont>;
+    /** The open session, for the browser's "Fix this". */
+    fix?: FixTarget;
   };
 }) {
   const [open, setOpen] = useLocalStorageState<boolean>(
@@ -166,7 +169,7 @@ export function TerminalWideShell({
             {view === "terminal" && monitor.transport && canMirror ? (
               <TerminalView transport={monitor.transport} fill font={monitor.font} compactChrome />
             ) : (
-              <ScreenPane />
+              <ScreenPane fix={monitor.fix} />
             )}
           </div>
         </aside>

@@ -13,6 +13,9 @@
 //   - a request with parameters that fail the recipe is refused.
 //
 // Needs Chromium; skips with a reason off CI, fails under CI.
+// The extension's background is a service worker; let Playwright see (and
+// route) its requests, as "Send this page to Loki" makes them there.
+process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = "1";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -148,6 +151,62 @@ async function main() {
     await direct.waitForTimeout(2000);
     const d = await state(direct);
     ok(d.tabPresses === 0 && d.owner === "Bitbaum", "an npm page Loki did not open is untouched");
+
+    // "Send this page to Loki": the page in front goes to the person's own
+    // Loki account (G, 8 Dec 2026). A browser does not send Loki's SameSite=Lax
+    // session cookie with an extension's request, so the extension's script on
+    // Loki's own pages fetches a "send pages" key there and the button sends it.
+    await context.route("https://loki.orangecat.ch/api/browser/own-page/key", (route) =>
+      route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          key: "opk1.u1.9999999999999.sig",
+          expiresAt: Date.now() + 30 * 86_400_000,
+        }),
+      }),
+    );
+    let received: { body: Record<string, string>; auth: string } | null = null;
+    await context.route("https://loki.orangecat.ch/api/browser/own-page", async (route) => {
+      received = {
+        body: JSON.parse(route.request().postData() ?? "{}"),
+        auth: (await route.request().allHeaders()).authorization ?? "",
+      };
+      await route.fulfill({ contentType: "application/json", body: '{"ok":true}' });
+    });
+    const [worker] = context.serviceWorkers();
+    const press = (url: string) =>
+      worker.evaluate(async (u) => {
+        const g = globalThis as unknown as {
+          __lokiSendPage: (
+            tab: object,
+            capture: () => Promise<string>,
+          ) => Promise<{ ok: boolean; why?: string }>;
+        };
+        // The toolbar press grants activeTab (the tab's address and its
+        // picture); a test cannot press it, so it hands both over itself.
+        return g.__lokiSendPage(
+          { url: u, title: "Access" },
+          async () => "data:image/jpeg;base64,/9j/4AAQ",
+        );
+      }, url);
+    const page = "https://www.npmjs.com/package/@bitbaum/chatkit/access";
+
+    const before = await press(page);
+    ok(
+      !before.ok && /Open Loki in this browser/.test(before.why ?? ""),
+      "before Loki was opened, it says to open Loki",
+    );
+
+    const lokiAgain = await context.newPage();
+    await lokiAgain.goto("https://loki.orangecat.ch/terminal");
+    await lokiAgain.waitForTimeout(1500);
+    const sent = await press(page);
+    ok(sent.ok, `the page was sent (${JSON.stringify(sent)})`);
+    const got = received as { body: Record<string, string>; auth: string } | null;
+    ok(got?.body.url === page, "Loki got the page's address");
+    ok(Boolean(got?.body.image?.startsWith("data:image/jpeg;base64,")), "and a picture of it");
+    ok(got?.auth === "Bearer opk1.u1.9999999999999.sig", "with the key from Loki's own page");
   } finally {
     await context.close();
     rmSync(profile, { recursive: true, force: true });

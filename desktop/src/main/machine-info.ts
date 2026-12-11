@@ -17,6 +17,7 @@ import {
   versionIn,
   type MachineSoftware,
 } from '@/lib/machines/software'
+import { readWorkQueue } from './work-queue'
 
 let gpus: MachineGpu[] | null = null
 
@@ -122,6 +123,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
   try {
     if (gpus === null) gpus = await readGpus()
     const load = os.loadavg()[0]
+    const work = readWorkQueue()
     return {
       hostname: os.hostname(),
       platform: process.platform,
@@ -135,6 +137,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       // Sessions this runner stopped itself in the last day, and why.
       stopped: stoppedLanes(),
       software: await readSoftware(Date.now()),
+      ...(work ? { work } : {}),
     }
   } catch {
     return null

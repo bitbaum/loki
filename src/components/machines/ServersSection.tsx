@@ -16,9 +16,11 @@ const STATE_DOT = { running: "ui-dot-positive", off: "ui-dot-neutral", busy: "ui
  */
 export function ServersSection({
   servers,
+  role,
   onChange,
 }: {
   servers: MachinesResponse["servers"];
+  role: MachinesResponse["role"];
   onChange: () => void;
 }) {
   const [key, setKey] = useState("");
@@ -109,7 +111,9 @@ export function ServersSection({
               {C.servers.connect}
             </button>
           </div>
-          {!servers.connected && (
+          {/* "You don't need one" is for someone without servers, not for
+              the person who runs Loki's (G, 8 Dec 2026). */}
+          {!servers.connected && role !== "operator" && (
             <p className="text-xs text-text-tertiary">{C.servers.noAccount}</p>
           )}
         </div>

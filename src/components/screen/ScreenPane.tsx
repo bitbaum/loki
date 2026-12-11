@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePageKeys } from "./use-page-keys";
+import { OwnBrowserView, useOwnPage } from "./OwnBrowserView";
+import { FIX_WHAT_MAX, fixRequest, type FixTarget } from "@/lib/browser-fix";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -76,7 +79,8 @@ function useBrowserStream() {
  * view leans in so a desktop page reads on a phone), the wheel floating on the
  * page, your keys only while you drive. Every answer is the server's.
  */
-function BotBrowserPane() {
+/** Loki's own browser: the one Cat Bot and Loki's agents drive. */
+function BotBrowserPane({ fix }: { fix?: FixTarget }) {
   const { frame, connected, steps } = useBrowserStream();
   const live: Live | null = frame?.state === "live" ? frame : null;
   const [address, setAddress] = useState("");
@@ -129,13 +133,17 @@ function BotBrowserPane() {
     setText("");
   }
 
+  const { ref: pageRef, onKeyDown, onPaste, onWheel } = usePageKeys(act, youDrive);
   const last = live?.last ?? null;
+  // Google refuses automated browsers by design; say so instead of letting
+  // its sign-in fail ("Couldn't sign you in", G, 8 Dec 2026). No evasion.
+  const onGoogleSignIn = Boolean(live && /^https:\/\/accounts\.google\.com\//.test(live.url));
   // Opened by the person and used only by them: their browser, no agent in it.
   const agentUsed = live?.agentUsed ?? false;
   const caption = youDrive
     ? agentUsed
       ? "You have control — the agent is paused"
-      : "Tap the page to click. Type below to fill a field."
+      : "Tap the page, then type: your keys go to the page."
     : last
       ? `${last.by === "bot" ? live?.bot : "You"}: ${last.caption}`
       : `${live?.bot ?? "The agent"} is driving`;
@@ -217,7 +225,15 @@ function BotBrowserPane() {
 
       <div className="ui-screen-stage">
         {live ? (
-          <div className="ui-screen-live">
+          <div
+            className="ui-screen-live"
+            ref={pageRef}
+            tabIndex={youDrive ? 0 : -1}
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            onWheel={onWheel}
+            aria-label={youDrive ? "The page: your keys go to it" : undefined}
+          >
             <RobotBrowser
               // The whole page, always: every part of it can be seen and
               // tapped. While the bot presses, the view leans in on the press.
@@ -232,7 +248,10 @@ function BotBrowserPane() {
                 ...(last?.target && last.by === "bot" ? { target: last.target } : {}),
               }}
               label={`${live.bot}'s browser on ${live.url}`}
-              onTap={(p) => void act({ do: "tap", ...p })}
+              onTap={(p) => {
+                pageRef.current?.focus({ preventScroll: true });
+                void act({ do: "tap", ...p });
+              }}
             />
             {(agentUsed || !youDrive) && (
               <button
@@ -272,6 +291,15 @@ function BotBrowserPane() {
 
       {live?.dialog && <p className="text-xs text-text-tertiary">{live.dialog}</p>}
 
+      {live && fix && <FixThis url={live.url} fix={fix} />}
+
+      {onGoogleSignIn && (
+        <p className="text-sm text-status-warning" role="note">
+          Google does not let automated browsers sign in. Use an email and password here, or sign in
+          from the browser on your own computer.
+        </p>
+      )}
+
       {live?.picker && (
         <label className="flex flex-col gap-1 text-sm text-text-secondary">
           Choose an option
@@ -296,7 +324,7 @@ function BotBrowserPane() {
               type="text"
               autoCapitalize="off"
               autoCorrect="off"
-              placeholder="Type into the page"
+              placeholder="Or type here (on a phone)"
               aria-label="Type into the page"
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -481,38 +509,106 @@ export function BrowserEntryRow({
   );
 }
 
-type ScreenSource = "browser" | "computer";
+/**
+ * "What's wrong on this page?" → the session's agent fixes it (lib/browser-fix).
+ * One line under the page, so watching and asking for a fix are one place.
+ */
+function FixThis({ url, fix }: { url: string; fix: FixTarget }) {
+  const [what, setWhat] = useState("");
+  const [sent, setSent] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!what.trim()) return;
+    setFailed(false);
+    try {
+      await fix.send(fixRequest(url, what));
+      setSent(what.trim());
+      setWhat("");
+    } catch {
+      setFailed(true);
+    }
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-1.5" aria-label="Fix this page">
+      <div className="flex gap-2">
+        <input
+          type="text"
+          className="ui-input min-h-11 min-w-0 flex-1"
+          placeholder="What's wrong on this page?"
+          aria-label="What's wrong on this page?"
+          maxLength={FIX_WHAT_MAX}
+          value={what}
+          onChange={(e) => setWhat(e.target.value)}
+        />
+        <button type="submit" className="ui-btn-primary min-h-11 shrink-0" disabled={!what.trim()}>
+          Fix this
+        </button>
+      </div>
+      <p className="text-xs text-text-tertiary" role="status">
+        {failed
+          ? `It did not reach ${fix.session}. Try again.`
+          : sent
+            ? `Sent to ${fix.session}: it fixes it and tells you when this page has the change.`
+            : `${fix.session} gets the page and your words, and fixes it. Nothing goes live without your yes.`}
+      </p>
+    </form>
+  );
+}
+
+type ScreenSource = "browser" | "computer" | "own";
 const SOURCE_OPTIONS = [
   { id: "browser", label: "Loki's browser" },
   { id: "computer", label: "A computer's screen" },
 ];
+/** Shown only while a page sent from your own browser is there to see. */
+const OWN_OPTION = { id: "own", label: "Your browser" };
 const keepSource = (v: ScreenSource) => v;
-const readSource = (raw: string): ScreenSource => (raw === "computer" ? "computer" : "browser");
+const readSource = (raw: string): ScreenSource =>
+  raw === "computer" ? "computer" : raw === "own" ? "own" : "browser";
 
 /**
  * Terminal's Browser view: what the agents see, as a picture you can take
  * over. Two screens: Loki's own browser (lib/bot-browser), and your
  * computer's whole screen (lib/computer-screen), so watching Claude work on
- * the computer is the same gesture as watching it in the cloud. The choice is
- * remembered.
+ * the computer is the same gesture as watching it in the cloud. A page sent
+ * from your own browser (the Loki extension) is a third: your browser, signed
+ * in as you (G, 8 Dec 2026). "Fix this" under a page tells the session beside
+ * it what is wrong. The choice is remembered.
  */
-export function ScreenPane() {
+export function ScreenPane({
+  fix,
+}: {
+  /** The session beside this browser, to tell what is wrong on the page
+   *  ("Fix this"); absent where no session is open. */
+  fix?: FixTarget;
+} = {}) {
+  const own = useOwnPage();
   const [source, setSource] = useLocalStorageState<ScreenSource>(
     "loki-screen-source",
     "browser",
     keepSource,
     readSource,
   );
+  const shown: ScreenSource = source === "own" && !own.page ? "browser" : source;
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <Segmented
         label="Which screen"
-        options={SOURCE_OPTIONS}
-        value={source}
+        options={own.page ? [...SOURCE_OPTIONS, OWN_OPTION] : SOURCE_OPTIONS}
+        value={shown}
         onChange={(id) => setSource(readSource(id))}
       />
       <div className="min-h-0 flex-1">
-        {source === "computer" ? <ComputerScreenPane /> : <BotBrowserPane />}
+        {shown === "computer" ? (
+          <ComputerScreenPane />
+        ) : shown === "own" && own.page ? (
+          <OwnBrowserView page={own.page} onForget={() => setSource("browser")}>
+            {fix && <FixThis url={own.page.url} fix={fix} />}
+          </OwnBrowserView>
+        ) : (
+          <BotBrowserPane fix={fix} />
+        )}
       </div>
     </div>
   );

@@ -17,6 +17,7 @@ import {
 } from "@/lib/previews/access";
 import { beforeAfterPage } from "@/lib/previews/before-after-page";
 import { previewGatePage, previewNotFoundPage, previewsOffPage } from "@/lib/previews/gate-page";
+import { CodeRequestBody, type CodeRequest } from "@/lib/previews/code-request";
 import {
   IMPROVEMENTS_FILE,
   LOKI_PATH,
@@ -50,7 +51,17 @@ export type PreviewDeps = {
     code?: string | null;
     /** The owner's own code, when the preview has a code of its own beside it. */
     ownerCode?: string | null;
+    /** The project and its owner, for "Ask for the code". */
+    projectId?: string | null;
+    ownerId?: string | null;
   } | null>;
+  /** Tell the owner someone asked for the code (lib/previews/notify-code-request). */
+  askForCode?(input: {
+    projectId: string;
+    ownerId: string;
+    name: string;
+    request: CodeRequest;
+  }): Promise<void>;
   /** A file's bytes, or null when it is missing or not a file. */
   readFile(file: string): Promise<Uint8Array | null>;
   /** Keep a picture Loki took (creates the folder it goes in). */
@@ -352,15 +363,38 @@ async function picture(
   return jpeg(bytes);
 }
 
-/** The code, from the gate's script (JSON) or a plain form post. */
-async function readCode(req: Request): Promise<string> {
+/** The code, from the gate's script (JSON) or a plain form post; or an ask. */
+async function readGateBody(req: Request): Promise<{ code: string; ask?: unknown }> {
   if ((req.headers.get("content-type") ?? "").includes("application/json")) {
-    const body = (await req.json().catch(() => null)) as { code?: unknown } | null;
-    return typeof body?.code === "string" ? body.code : "";
+    const body = (await req.json().catch(() => null)) as { code?: unknown; ask?: unknown } | null;
+    return { code: typeof body?.code === "string" ? body.code : "", ask: body?.ask };
   }
   const form = await req.formData().catch(() => null);
   const value = form?.get("code");
-  return typeof value === "string" ? value : "";
+  return { code: typeof value === "string" ? value : "" };
+}
+
+/** "Ask for the code": the owner is told; the visitor only hears it was asked. */
+async function askForCode(
+  ask: unknown,
+  clientKey: string,
+  found: NonNullable<Awaited<ReturnType<typeof locate>>>,
+  deps: PreviewDeps,
+): Promise<Response> {
+  const reply = (body: object, status = 200) =>
+    Response.json(body, { status, headers: PRIVATE_HEADERS });
+  const { projectId, ownerId } = found.project;
+  if (!deps.askForCode || !projectId || !ownerId) {
+    return reply({ error: "Asking is not available here. Ask the person who sent the link." }, 503);
+  }
+  // Its own budget: a mistyped code must not use up the ask, nor the reverse.
+  if (!deps.allowAttempt(`ask:${clientKey}`)) {
+    return reply({ error: "Already asked. Wait a few minutes before asking again." }, 429);
+  }
+  const parsed = CodeRequestBody.safeParse(ask);
+  if (!parsed.success) return reply({ error: "Enter an email address the code can go to." }, 400);
+  await deps.askForCode({ projectId, ownerId, name: found.project.name, request: parsed.data });
+  return reply({ ok: true, asked: true });
 }
 
 export async function handlePreviewPost(
@@ -380,10 +414,12 @@ export async function handlePreviewPost(
       ? Response.json({ error }, { status, headers: PRIVATE_HEADERS })
       : htmlResponse(gateFor(req, slug, error), status);
 
+  const body = await readGateBody(req);
+  if (json && body.ask !== undefined) return askForCode(body.ask, clientKey, found, deps);
   if (!deps.allowAttempt(clientKey)) {
     return fail("Too many tries. Wait a few minutes and try again.", 429);
   }
-  const typed = await readCode(req);
+  const typed = body.code;
   // Every accepted code is compared, so the time taken says nothing about which.
   const code = codes.filter((c) => previewCodeMatches(typed, c))[0];
   if (!code) {

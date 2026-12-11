@@ -262,6 +262,8 @@ const PUBLIC_PAGES = [
 export const NOT_MEASURED = {
   "/f/[token]":
     "a signed one-tap Approve/Decline link: acts on a real report when opened, so it is never sampled",
+  "/projects/[id]/send-code":
+    "a signed one-tap Send the code link: mails a private site's code when opened, so it is never sampled",
   "/blog": "307 to /thoughts, renders nothing",
   "/frontier": "retired — 308 to /thoughts, renders nothing",
   "/mission": "308 to /why, renders nothing",

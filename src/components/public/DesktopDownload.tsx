@@ -374,7 +374,7 @@ function ComingSoonPanel({
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           <a
-            href="https://github.com/bitbaum/loki-releases/releases"
+            href="/releases"
             target="_blank"
             rel="noopener noreferrer"
             className="ui-public-download-cta"
