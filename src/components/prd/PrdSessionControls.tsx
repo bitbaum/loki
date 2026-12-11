@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { postJson } from "@/lib/api/fetch";
 import { PRD_COPY } from "@/config/prd-copy";
-import { PRD_NOTE_MAX, STOP_NOTE, ownerNote } from "@/lib/prd/controls";
+import { GO_ON_NOTE, PAUSE_NOTE, PRD_NOTE_MAX, STOP_NOTE, ownerNote } from "@/lib/prd/controls";
 
 /**
  * Watch, send a note, ask it to stop: the controls of one build session, on
@@ -12,7 +12,14 @@ import { PRD_NOTE_MAX, STOP_NOTE, ownerNote } from "@/lib/prd/controls";
  * the same wherever the session runs: the words are queued for the machine
  * that holds the work.
  */
-export function PrdSessionControls({ tab }: { tab: string }) {
+export function PrdSessionControls({
+  tab,
+  paused = false,
+}: {
+  tab: string;
+  /** Its owner has paused it: the control offered is "Go on". */
+  paused?: boolean;
+}) {
   const copy = PRD_COPY.controls;
   const noteId = useId();
   const [note, setNote] = useState("");
@@ -36,6 +43,31 @@ export function PrdSessionControls({ tab }: { tab: string }) {
     }
   };
   const busy = state.kind === "sending";
+  // What the page was given, until a tap here changes it.
+  const [pausedNow, setPausedNow] = useState(paused);
+
+  /**
+   * Pause: recorded on the build first (so the watchdog leaves it alone),
+   * then the session is told. Go on: the record is cleared first, then the
+   * session is told. If the record cannot be written, nothing is sent.
+   */
+  const setPaused = async (pause: boolean) => {
+    setState({ kind: "sending" });
+    try {
+      const res = await postJson("/api/control/prd-build", {
+        tab,
+        action: pause ? "pause" : "go-on",
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        return setState({ kind: "failed", why: body?.error ?? copy.pauseFailed });
+      }
+    } catch {
+      return setState({ kind: "failed", why: copy.pauseFailed });
+    }
+    setPausedNow(pause);
+    await send(pause ? PAUSE_NOTE : GO_ON_NOTE, pause ? copy.pauseSent : copy.goOnSent);
+  };
 
   return (
     <div className="ui-prd-controls">
@@ -46,6 +78,14 @@ export function PrdSessionControls({ tab }: { tab: string }) {
         >
           {copy.watch}
         </Link>
+        <button
+          type="button"
+          className="ui-btn-secondary min-h-11"
+          disabled={busy}
+          onClick={() => void setPaused(!pausedNow)}
+        >
+          {pausedNow ? copy.goOn : copy.pause}
+        </button>
         <button
           type="button"
           className="ui-btn-ghost min-h-11"

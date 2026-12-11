@@ -55,3 +55,14 @@ are stood in for by their names in this test: it checks where each sits.
   Telegram at onboarding's last step, and "at most one a day" for "a session
   needs you" by email, were not checked. The Private area's landing is not
   built.
+
+## Repaired after the first look at the running app (11 Dec)
+
+With seven sections, "You" is on the page from the first load, and it holds
+the Location part, which used to be drawn only after a tap. That part read
+the browser's list of time zones and the device's own zone while rendering;
+the server's answers differ, so on every visit to Settings React threw the
+server-drawn page away and drew it again. No test saw it: the staged
+component is drawn in the browser only. The Location part now gets both
+after its first render. Found and checked in the running app at four widths
+(`../R18-preview/README.md`).

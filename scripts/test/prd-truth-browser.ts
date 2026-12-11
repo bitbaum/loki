@@ -89,6 +89,7 @@ async function main() {
         mode: "queued",
         openUrl: "/terminal?source=cloud&tab=corner-shop",
       },
+      "/api/control/prd-build": { ok: true, paused: true, item: "R2" },
       "/api/v1/projects/gone/prd": {
         ok: true,
         prd: {
@@ -182,8 +183,13 @@ async function main() {
       await stage.mount(page, "start", { data });
       await page.locator(".ui-prd-row").first().waitFor();
       const requests: string[] = [];
+      // Pause and Go on: what was recorded and what was told, in order.
+      const order: string[] = [];
       page.on("request", (r) => {
         if (r.url().endsWith("/api/control/tab-inject")) requests.push(r.postData() ?? "");
+        if (r.url().endsWith("/api/control/prd-build"))
+          order.push(`record:${(JSON.parse(r.postData() ?? "{}") as { action?: string }).action}`);
+        else if (r.url().endsWith("/api/control/tab-inject")) order.push("tell");
       });
       const notStarted = page.locator(".ui-prd-row", { hasText: "Not started" }).first();
       await notStarted.click();
@@ -256,6 +262,23 @@ async function main() {
         (JSON.parse(requests[sentBefore + 1]!) as { prompt: string }).prompt,
         /^The owner asks you to stop this build\. Finish the step you are on, commit it, write your handoff/,
       );
+      // Pause: recorded on the build first, then the session is told; the
+      // button becomes "Go on", which clears the record and tells it again.
+      order.length = 0;
+      const told = requests.length;
+      await controls.getByRole("button", { name: "Pause", exact: true }).click();
+      await controls
+        .getByText(/^Paused\. It finishes the step it is on, commits, and waits\./)
+        .waitFor();
+      assert.deepEqual(order, ["record:pause", "tell"], "recorded before the session is told");
+      assert.match(
+        (JSON.parse(requests[told]!) as { prompt: string }).prompt,
+        /^The owner pauses this build\./,
+      );
+      await controls.getByRole("button", { name: "Go on", exact: true }).click();
+      await controls.getByText("It has been told to go on.").waitFor();
+      assert.deepEqual(order, ["record:pause", "tell", "record:go-on", "tell"]);
+      assert.equal(await controls.getByRole("button", { name: "Pause", exact: true }).count(), 1);
       for (const control of await controls.locator("a, button").all()) {
         const box = await control.boundingBox();
         assert.ok(box && box.height >= 44, "each control is a finger's size");

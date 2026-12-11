@@ -43,6 +43,11 @@ export type PrdBuildMark = {
   nextWhy?: string | null;
   /** When the owner was told nothing can continue, epoch ms. */
   toldOwnerAt?: number | null;
+  /**
+   * When the owner paused this build, epoch ms; null or absent when it is not
+   * paused. The watchdog leaves a paused build alone (lib/prd-build/owner-pause).
+   */
+  pausedByOwnerAt?: number | null;
 };
 
 export type OrchestrationRunPayload = {

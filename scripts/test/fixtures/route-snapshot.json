@@ -86,6 +86,7 @@
     "/api/control/peek-stream handler",
     "/api/control/peek-tab handler",
     "/api/control/peek-tab/[id] handler",
+    "/api/control/prd-build handler",
     "/api/control/providers handler",
     "/api/control/providers/auth handler",
     "/api/control/providers/login handler",

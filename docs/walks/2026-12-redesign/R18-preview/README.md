@@ -1,6 +1,6 @@
 # A first look at the running app (a preview, not R18)
 
-On 11 Dec 2026, about 03:40 to 04:05 Europe/Zurich, the app was started from
+On 11 Dec 2026, 03:30 to 03:58 Europe/Zurich, the app was started from
 this branch for the first time outside the server it was begun on, and its
 main screens were opened in a browser. This is **not** the walk of R18: that
 is on the release build, with the release's own rules. It is what R18 will

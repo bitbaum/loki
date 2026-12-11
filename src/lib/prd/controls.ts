@@ -27,6 +27,17 @@ export function ownerNote(note: string): string {
 export const STOP_NOTE =
   "The owner asks you to stop this build. Finish the step you are on, commit it, write your handoff with what is done and what is next, then stop. Do not start another item.";
 
+/**
+ * Pausing a build, and saying go on. A pause is recorded on the build before
+ * the session is told (POST /api/control/prd-build), so the watchdog does not
+ * take the quiet for a stall and resume it.
+ */
+export const PAUSE_NOTE =
+  "The owner pauses this build. Finish the step you are on, commit it, and write where you are. Then wait: do not start another step or another item until the owner says to go on.";
+
+export const GO_ON_NOTE =
+  "The owner says to go on with this build. Check the PRD's version line first, then continue from where you paused.";
+
 /** Whether a session can be sent words at all. */
 export function canControl(state: "working" | "idle" | "held" | "ended"): boolean {
   return state !== "ended";

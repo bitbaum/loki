@@ -25,10 +25,22 @@ Tests: `prd-start` (what the session is told; runs as sessions),
 `prd-truth-browser` (the button, the request it sends, and that an item with
 work linked is not offered a second session).
 
+- **The order of a whole PRD, as a rule** (`src/lib/prd/handover.ts`, test
+  `prd-handover`): which item starts next (the first, in the index's order,
+  that nothing links to), one at a time until capacity allows more; and the
+  PRD's rule for a question the build cannot answer (0A.2, step 5): the item
+  is set aside for the owner, the items whose own text names it wait, and
+  the rest goes on. It also says when only the owner can move the build on.
+- **On the page:** "Set aside for you: R12 (it is waiting for an answer from
+  you). R12.1, R12.2 wait on that; the rest goes on." It appears when an item
+  is held (`prd-page-browser`).
+
 ## Not built
 
-- Handing over the **whole PRD**: the order of items, starting the next one
-  when one is verified, parking an item that needs the owner.
+- **Starting the next item by itself.** The rule says what would start; no
+  code starts it. That needs the PRD to be handed over (the one yes, below):
+  until someone has said yes to a PRD there is nothing that may be started
+  without asking.
 - **The one yes** (0A.1): the signed approval row, the phone form.
 - Upload or pick a PRD; the item index built by Loki.
 - The release by itself when every check passes (R19, R20).

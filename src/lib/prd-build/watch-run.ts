@@ -76,6 +76,9 @@ export function planPrdWatch(input: {
 }): PrdWatchPlan {
   const { run, session, now } = input;
   const mark = run.mark;
+  // Its owner paused it: it is quiet because it was asked to be. Nothing is
+  // planned, resumed or reported until its owner says go on.
+  if (mark.pausedByOwnerAt) return { kind: "none", clearPlan: Boolean(mark.nextAt) };
   const observation: SessionObservation = {
     processAlive: session?.live ?? false,
     runnerAlive: input.machineOn,

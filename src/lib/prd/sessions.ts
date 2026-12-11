@@ -63,6 +63,9 @@ const AI_TOOL_NAMES: Record<string, string> = {
   antigravity: "Antigravity",
 };
 
+/** Why a build its owner paused is held, as the page says it. */
+export const PAUSED_BY_OWNER = "You paused it. It waits for your word to go on.";
+
 const HELD_WORDS: Record<string, string> = {
   awaiting_user: "it is waiting for an answer from you",
   external_dependency: "it is waiting for something outside Loki",
@@ -177,6 +180,8 @@ export function sessionsFromRuns(
         nextWhy?: string | null;
         /** Set when the watchdog paused it and told the owner. */
         toldOwnerAt?: number | null;
+        /** Set while its owner has paused it. */
+        pausedByOwnerAt?: number | null;
       } | null;
       model?: string | null;
       lastProgressAt?: string | null;
@@ -203,7 +208,8 @@ export function sessionsFromRuns(
     const lastMs = last ? Date.parse(last) : NaN;
     // Paused by the watchdog, with the owner told: held, and why in the
     // watchdog's own sentence (which AI tool could not continue, which could).
-    const paused = Boolean(mark.toldOwnerAt && mark.nextWhy);
+    const byOwner = Boolean(mark.pausedByOwnerAt);
+    const paused = byOwner || Boolean(mark.toldOwnerAt && mark.nextWhy);
     // Where it ran: the machine that took it by its own name when that was
     // recorded, else the channel it was sent to.
     const ranOn = run.payload?.ranOn;
@@ -216,7 +222,7 @@ export function sessionsFromRuns(
         : Number.isFinite(lastMs) && input.now - lastMs < input.workingWindowMs
           ? "working"
           : "idle",
-      heldReason: paused ? mark.nextWhy! : null,
+      heldReason: byOwner ? PAUSED_BY_OWNER : paused ? mark.nextWhy! : null,
       aiTool: run.adapter ? (input.aiToolNames[run.adapter] ?? run.adapter) : null,
       model: run.payload?.model ?? null,
       machine: channel !== "cloud" && ranOn?.hostname ? ranOn.hostname : input.machineName(channel),

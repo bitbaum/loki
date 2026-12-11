@@ -7,8 +7,9 @@ import { MarkdownText } from "@/components/ui/markdown-text";
 import { PRD_COPY, PRD_FILTER_LABEL, PRD_STATUS_LABEL } from "@/config/prd-copy";
 import { agoLabel } from "@/lib/agent/fact-utils";
 import type { PrdPageData, PrdPageItem } from "@/lib/prd/page-data";
-import type { PrdSessionReport } from "@/lib/prd/sessions";
+import { PAUSED_BY_OWNER, type PrdSessionReport } from "@/lib/prd/sessions";
 import { aiToolsOnPage } from "@/lib/prd/visuals";
+import { handoverPlan } from "@/lib/prd/handover";
 import { PrdVisuals } from "./PrdVisuals";
 import { canControl } from "@/lib/prd/controls";
 import { PrdSessionControls } from "./PrdSessionControls";
@@ -52,10 +53,13 @@ function Chip({ chip }: { chip: PrdChip }) {
 function SessionReport({
   report,
   control = false,
+  paused = false,
 }: {
   report: PrdSessionReport;
   /** The viewer may steer this project's sessions: show the controls. */
   control?: boolean;
+  /** Its owner has paused the build it runs. */
+  paused?: boolean;
 }) {
   const copy = PRD_COPY.report;
   const ago = agoLabel(report.updatedAt);
@@ -105,7 +109,9 @@ function SessionReport({
       )}
       {/* Watch, a note, ask it to stop: the same on a phone and a computer,
           wherever the session runs (redesign PRD 0A.5). */}
-      {control && canControl(report.state) && <PrdSessionControls tab={report.tab} />}
+      {control && canControl(report.state) && (
+        <PrdSessionControls tab={report.tab} paused={paused} />
+      )}
     </div>
   );
 }
@@ -301,6 +307,17 @@ export function PrdView({
   const items = useMemo(() => data.phases.flatMap((p) => p.items), [data.phases]);
   const open = openId ? (items.find((i) => i.id === openId) ?? null) : null;
   const tools = useMemo(() => aiToolsOnPage(items), [items]);
+  const plan = useMemo(() => handoverPlan(items), [items]);
+  // The tabs whose build its owner has paused, as the builds' own runs record it.
+  const pausedTabs = useMemo(
+    () =>
+      new Set(
+        items
+          .filter((i) => i.session?.heldReason === PAUSED_BY_OWNER)
+          .map((i) => i.session!.tab.toLowerCase()),
+      ),
+    [items],
+  );
   const next = data.nextItemId ? (items.find((i) => i.id === data.nextItemId) ?? null) : null;
   const build = items.filter((i) => i.track === "build").length;
   const working = items.find((i) => i.session && i.status === "in-progress") ?? null;
@@ -417,17 +434,33 @@ export function PrdView({
             </button>
           )}
           {!working && !next && <p className="ui-prd-card ui-prd-note">{PRD_COPY.nothingNext}</p>}
+          {/* What is set aside for the owner, and what waits on it (0A.2
+              step 5): a held item does not stop the build. */}
+          {plan.aside && (
+            <p className="ui-prd-card ui-prd-note" role="status">
+              {plan.aside}
+            </p>
+          )}
 
           {data.reports.length > 0 && (
             <section className="ui-prd-card ui-prd-reports" aria-label={PRD_COPY.report.title}>
               <h3 className="ui-prd-kicker">{PRD_COPY.report.title}</h3>
               <p className="ui-prd-note">{PRD_COPY.report.notChecked}</p>
-              <SessionReport report={data.reports[0]} control={Boolean(startIn)} />
+              <SessionReport
+                report={data.reports[0]}
+                control={Boolean(startIn)}
+                paused={pausedTabs.has(data.reports[0].tab.toLowerCase())}
+              />
               {data.reports.length > 1 && (
                 <details className="ui-prd-report-more">
                   <summary>{PRD_COPY.report.more(data.reports.length - 1)}</summary>
                   {data.reports.slice(1).map((report) => (
-                    <SessionReport key={report.tab} report={report} control={Boolean(startIn)} />
+                    <SessionReport
+                      key={report.tab}
+                      report={report}
+                      control={Boolean(startIn)}
+                      paused={pausedTabs.has(report.tab.toLowerCase())}
+                    />
                   ))}
                 </details>
               )}

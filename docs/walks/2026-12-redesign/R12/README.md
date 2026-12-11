@@ -73,3 +73,13 @@ kept; a stale plan and a double confirm are refused), `machine-tool-facts`
   with these tests, and a record in Activity of the space freed), moving work
   between machines, More power, compute metering, the
   non-owner view (`k-member-machines-*`).
+
+## Repaired after the first look at the running app (11 Dec)
+
+- On a phone the page's title read "Machi…": the header held a full "Add a
+  machine" button. It is the shared header action now (a round "+" in the
+  top bar on a phone, a pill with its words from 768 px).
+- The empty computer row's sentence was cut with "…"; it wraps.
+
+Both were invisible in the staged pictures, where the page is drawn without
+the app's top bar (`../R18-preview/README.md`).

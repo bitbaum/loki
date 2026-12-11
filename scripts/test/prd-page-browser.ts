@@ -194,6 +194,13 @@ async function main() {
         assert.match(await page.getByRole("dialog").innerText(), /R1 · Status module/);
         await page.getByRole("button", { name: "Close" }).click();
       }
+      // What is set aside for the owner is said on the page, with its reason
+      // (0A.2 step 5): the held item, and that the rest goes on.
+      assert.match(
+        (await page.locator("#app").innerText()).replace(/\s+/g, " "),
+        /Set aside for you: R0\.1a \(swap is over the gate\)\. The rest goes on\./,
+        `${view.name}: what is set aside`,
+      );
       // ── The visual aids (9A.1, R5.1): each names its question, is drawn
       // from the page's data, and says the same in words ───────────────────
       const visuals = page.locator(".ui-prd-visuals");

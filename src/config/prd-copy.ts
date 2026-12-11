@@ -118,6 +118,12 @@ export const PRD_COPY = {
   controls: {
     watch: "Watch",
     stop: "Ask it to stop",
+    pause: "Pause",
+    goOn: "Go on",
+    pauseSent:
+      "Paused. It finishes the step it is on, commits, and waits. Loki will not resume it by itself.",
+    goOnSent: "It has been told to go on.",
+    pauseFailed: "The pause could not be recorded, so nothing was sent. Try again.",
     noteLabel: "Note to the session",
     notePlaceholder: "Do this item next, or skip that one, or anything it should know",
     sendNote: "Send the note",
