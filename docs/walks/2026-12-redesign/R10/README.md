@@ -76,6 +76,10 @@ G, 11 Dec 10:39 and 10:41 (PRD 6.5.1). What is built so far:
   "… reports but is not connected: what is typed or sent to it from Loki
   does not arrive. It reconnects by itself; if this stays, restart Loki on
   that machine." Tests: `status-model`, `machines-status-browser`.
+  In the Terminal, where it matters most, the line for a machine in this
+  state now says the same: "… is on, but its connection to Loki dropped:
+  what you type here does not reach it. It reconnects by itself; if this
+  stays, restart Loki on that machine." (`terminal-machine-words`).
 - **R10.2, nothing rewritten.** The browser's terminal had
   `convertEol: true` for a machine's stream. Every frame of that stream is
   the PTY's own bytes (the live deltas, the replay when a window opens, the
