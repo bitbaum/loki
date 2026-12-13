@@ -50,7 +50,7 @@ const URL_USER_ONLY = /\b(https?:\/\/)([^\s/@:"'`<>]+)@/gi;
 const HEX_TOKEN = /\b(token\s+)([0-9a-f]{40})\b/gi;
 
 /** Base64 runs long enough to hold "user:secret". */
-const BASE64 = /(?<![A-Za-z0-9+/=_-])([A-Za-z0-9+/]{12,}={0,2})(?![A-Za-z0-9+/=_-])/g;
+const BASE64 = /(?<![A-Za-z0-9+/_-])([A-Za-z0-9+/]{12,}={0,2})(?![A-Za-z0-9+/=_-])/g;
 
 function decodeBase64(s: string): string | null {
   try {

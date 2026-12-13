@@ -146,8 +146,11 @@ export async function githubOrgTokenWorks(
         checkedAt,
         refusedAt: prev?.state === "refused" ? prev.refusedAt : checkedAt,
       };
-    } else {
+    } else if (res.ok) {
       health = { state: "works", checkedAt };
+    } else {
+      // A 5xx or a rate limit is GitHub having a moment: unknown, not dead.
+      health = { state: "unknown", checkedAt };
     }
   } catch {
     health = { state: "unknown", checkedAt };
