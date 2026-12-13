@@ -22,7 +22,11 @@ import { extraheaderKey, gitAuthEnv, stripUrlCredentials } from "../../src/lib/g
 import { installConsoleRedaction, redactConsoleArgs } from "../../src/lib/console-redact";
 import { sanitizeActivityPreview } from "../../src/lib/activity-display";
 import { commandFailure } from "../../src/lib/salvage-plan";
-import { isTokenRefusal, saysTokenRefused, PUSH_TOKEN_REFUSED } from "../../src/lib/git-token-refused";
+import {
+  isTokenRefusal,
+  saysTokenRefused,
+  PUSH_TOKEN_REFUSED,
+} from "../../src/lib/git-token-refused";
 
 let n = 0;
 const check = (name: string, fn: () => void) => {
@@ -54,8 +58,14 @@ check("git's own stderr is left as it is", () => {
 });
 
 check("Authorization / Proxy-Authorization: basic, bearer, token, any case", () => {
-  assert.equal(redactSecrets("Authorization: Bearer abc.def.ghi"), "Authorization: Bearer [REDACTED]");
-  assert.equal(redactSecrets("authorization: token 1234567890abcdef"), "authorization: token [REDACTED]");
+  assert.equal(
+    redactSecrets("Authorization: Bearer abc.def.ghi"),
+    "Authorization: Bearer [REDACTED]",
+  );
+  assert.equal(
+    redactSecrets("authorization: token 1234567890abcdef"),
+    "authorization: token [REDACTED]",
+  );
   assert.equal(
     redactSecrets("Proxy-Authorization: Basic dXNlcjpwYXNzd29yZA=="),
     "Proxy-Authorization: Basic [REDACTED]",
@@ -96,7 +106,10 @@ check("URL userinfo: user:pass@ and token@", () => {
     redactSecrets(`https://${FAKE}@github.com/x/y.git`),
     "https://[REDACTED]@github.com/x/y.git",
   );
-  assert.equal(redactSecrets("https://abc123secret@gitea.local/x"), "https://[REDACTED]@gitea.local/x");
+  assert.equal(
+    redactSecrets("https://abc123secret@gitea.local/x"),
+    "https://[REDACTED]@gitea.local/x",
+  );
 });
 
 check("token shapes: gho_ ghp_ ghs_ ghu_ ghr_ github_pat_ ck_ sk-ant- glpat-", () => {
@@ -219,7 +232,10 @@ check("entries the environment already has are kept; this one is appended", () =
 
 check("no token: the environment unchanged; another host keys its own origin", () => {
   assert.deepEqual(gitAuthEnv(null, { base: { PATH: "/bin" } }), { PATH: "/bin" });
-  assert.equal(extraheaderKey("https://gitea.example.com/o/r.git"), "http.https://gitea.example.com/.extraheader");
+  assert.equal(
+    extraheaderKey("https://gitea.example.com/o/r.git"),
+    "http.https://gitea.example.com/.extraheader",
+  );
   assert.equal(extraheaderKey("git@github.com:o/r.git"), "http.https://github.com/.extraheader");
   assert.equal(stripUrlCredentials(`https://x:${FAKE}@github.com/o/r`), "https://github.com/o/r");
 });
@@ -239,7 +255,10 @@ check("no source file builds a git argv or URL with a credential", () => {
   // The hosted runner clones and pushes with the env, and the URL as given.
   const hermes = readFileSync("src/lib/hosted-runner/run-hermes.ts", "utf8");
   assert.match(hermes, /"clone", "--depth", "1", "--no-tags", gitUrl, dir\]/);
-  assert.match(hermes, /HEAD:refs\/heads\/\$\{branch\}`\], \{\s*timeout: EXEC_TIMEOUT_LONG_MS,\s*env: gitEnv/);
+  assert.match(
+    hermes,
+    /HEAD:refs\/heads\/\$\{branch\}`\], \{\s*timeout: EXEC_TIMEOUT_LONG_MS,\s*env: gitEnv/,
+  );
   const analyze = readFileSync("src/lib/hosted-runner/analyze.ts", "utf8");
   assert.match(analyze, /"clone", "--depth", "1", "--no-tags", gitUrl, dir\]/);
   assert.match(analyze, /env: gitAuthEnv\(/);
@@ -274,7 +293,9 @@ check("installConsoleRedaction wraps every method once", () => {
 console.log("token refused");
 
 check("a refused token is named, not left as git's raw words", () => {
-  assert.ok(isTokenRefusal("remote: Invalid username or token. Password authentication is not supported"));
+  assert.ok(
+    isTokenRefusal("remote: Invalid username or token. Password authentication is not supported"),
+  );
   assert.ok(!isTokenRefusal("remote: Permission to x/y.git denied to bot.\nerror: 403"));
   const e = Object.assign(new Error("Command failed: git push"), {
     stderr: `remote: Invalid username or token.\nfatal: Authentication failed for 'https://github.com/x/y.git/'`,

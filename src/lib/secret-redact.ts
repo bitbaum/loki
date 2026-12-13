@@ -38,7 +38,8 @@ const AUTH_HEADER =
   /\b((?:proxy-)?authorization\s*[:=]\s*)(basic|bearer|token)(\s+)([^\s"'`\\,;)]+)/gi;
 
 /** An extraheader whose header is not an Authorization one: keep the name, drop the value. */
-const EXTRAHEADER = /(\.extraheader\s*[=:]\s*["']?)(?!(?:proxy-)?authorization\b)([\w-]+:\s*)([^\s"'`\\]+)/gi;
+const EXTRAHEADER =
+  /(\.extraheader\s*[=:]\s*["']?)(?!(?:proxy-)?authorization\b)([\w-]+:\s*)([^\s"'`\\]+)/gi;
 
 /** `https://user:pass@host`: keep the user, drop the password. Any scheme. */
 const URL_USER_PASS = /\b([a-z][a-z0-9+.-]*:\/\/)([^\s/@:"'`<>]+):([^\s/@"'`<>]+)@/gi;
@@ -59,9 +60,11 @@ function decodeBase64(s: string): string | null {
       typeof atob === "function"
         ? atob(s)
         : // Older runtimes without a global atob.
-          (globalThis as { Buffer?: { from(s: string, e: string): { toString(e: string): string } } })
-            .Buffer?.from(s, "base64")
-            .toString("latin1");
+          (
+            globalThis as {
+              Buffer?: { from(s: string, e: string): { toString(e: string): string } };
+            }
+          ).Buffer?.from(s, "base64").toString("latin1");
     return bin ?? null;
   } catch {
     return null;

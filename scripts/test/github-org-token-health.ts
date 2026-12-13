@@ -29,9 +29,8 @@ const thrower: typeof fetch = (async () => {
 async function main() {
   // The alert module reads the db client at import; nothing here queries it.
   process.env.DATABASE_URL ||= "postgres://test:test@127.0.0.1:5432/test";
-  const { mayRaiseAgain, pushTokenAlert, PUSH_TOKEN_ALERT_EVERY_MS } = await import(
-    "../../src/lib/alerts/push-token-refused"
-  );
+  const { mayRaiseAgain, pushTokenAlert, PUSH_TOKEN_ALERT_EVERY_MS } =
+    await import("../../src/lib/alerts/push-token-refused");
   let n = 0;
   const check = async (name: string, fn: () => Promise<void>) => {
     resetOrgTokenHealthCache();
@@ -51,7 +50,11 @@ async function main() {
   });
 
   await check("401 -> refused (401), with the plain sentence", async () => {
-    const h = await githubOrgTokenWorks({ token: FAKE, fetchImpl: answer(401), now: Date.UTC(2026, 11, 13, 14, 0) });
+    const h = await githubOrgTokenWorks({
+      token: FAKE,
+      fetchImpl: answer(401),
+      now: Date.UTC(2026, 11, 13, 14, 0),
+    });
     assert.equal(h.state, "refused");
     const w = orgTokenHealthWords(h, () => "13 Dec 15:00");
     assert.equal(w.label, "refused (401)");
@@ -62,7 +65,10 @@ async function main() {
   });
 
   await check("403 -> refused; 500 -> not checked (GitHub having a moment, not dead)", async () => {
-    assert.equal((await githubOrgTokenWorks({ token: FAKE, fetchImpl: answer(403) })).state, "refused");
+    assert.equal(
+      (await githubOrgTokenWorks({ token: FAKE, fetchImpl: answer(403) })).state,
+      "refused",
+    );
     resetOrgTokenHealthCache();
     const h = await githubOrgTokenWorks({ token: FAKE, fetchImpl: answer(500) });
     assert.equal(h.state, "unknown");
@@ -86,7 +92,11 @@ async function main() {
     await githubOrgTokenWorks({ token: FAKE, fetchImpl: answer(200), now: t0 });
     await githubOrgTokenWorks({ token: FAKE, fetchImpl: answer(200), now: t0 + 60_000 });
     assert.equal(calls, 1);
-    await githubOrgTokenWorks({ token: FAKE, fetchImpl: answer(200), now: t0 + ORG_TOKEN_CHECK_TTL_MS });
+    await githubOrgTokenWorks({
+      token: FAKE,
+      fetchImpl: answer(200),
+      now: t0 + ORG_TOKEN_CHECK_TTL_MS,
+    });
     assert.equal(calls, 2);
   });
 

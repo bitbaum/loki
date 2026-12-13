@@ -55,12 +55,15 @@ const ALLOWED: { file: string; fragment: string; why: string }[] = [
   },
 ];
 
-const RAW = /\b(?:e|err|error)\.message\b|\(e as Error\)\.message|\.stderr\b|\.stdout\b|String\((?:e|err|error)\)/;
+const RAW =
+  /\b(?:e|err|error)\.message\b|\(e as Error\)\.message|\.stderr\b|\.stdout\b|String\((?:e|err|error)\)/;
 const SAFE = /redactSecrets|redactedErrorText|commandFailure/;
 
 function files(p: string): string[] {
   if (statSync(p).isFile()) return [p];
-  return readdirSync(p).flatMap((f) => files(join(p, f))).filter((f) => /\.(ts|tsx)$/.test(f));
+  return readdirSync(p)
+    .flatMap((f) => files(join(p, f)))
+    .filter((f) => /\.(ts|tsx)$/.test(f));
 }
 
 const violations: string[] = [];
@@ -81,4 +84,6 @@ assert.deepEqual(
   [],
   `Child-process error text used without redactSecrets/redactedErrorText:\n${violations.join("\n")}`,
 );
-console.log("no-raw-child-errors\n  ✓ every child-process error in the runner goes through the redactor");
+console.log(
+  "no-raw-child-errors\n  ✓ every child-process error in the runner goes through the redactor",
+);

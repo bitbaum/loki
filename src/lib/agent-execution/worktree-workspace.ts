@@ -151,9 +151,7 @@ export function ensureWorktreeWorkspace(tab: string, primaryDir: string, runId: 
     console.log(`[worktree] ${tab}: dispatch runs in ${wtDir} (branch ${branch} from ${base})`);
     return wtDir;
   } catch (e) {
-    console.warn(
-      `[worktree] ${tab}: falling back to primary checkout: ${redactedErrorText(e)}`,
-    );
+    console.warn(`[worktree] ${tab}: falling back to primary checkout: ${redactedErrorText(e)}`);
     return primaryDir;
   }
 }
@@ -210,9 +208,7 @@ export function existingWorktreeWorkspace(
     console.log(`[worktree] ${tab}: resumed in ${wtDir} (branch ${branch})`);
     return wtDir;
   } catch (e) {
-    console.warn(
-      `[worktree] ${tab}: nothing to resume: ${redactedErrorText(e)}`,
-    );
+    console.warn(`[worktree] ${tab}: nothing to resume: ${redactedErrorText(e)}`);
     return null;
   }
 }
@@ -356,9 +352,7 @@ export function removeWorktreeIfClean(
     try {
       git(primaryDir, ["worktree", "remove", "--force", wtDir], 120_000);
     } catch (e) {
-      console.warn(
-        `[worktree] ${tab}/${runId}: remove failed: ${redactedErrorText(e)}`,
-      );
+      console.warn(`[worktree] ${tab}/${runId}: remove failed: ${redactedErrorText(e)}`);
       return "kept-dirty";
     }
   }

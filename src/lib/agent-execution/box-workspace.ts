@@ -258,9 +258,7 @@ export function startRunBranch(dir: string, runId: string, token: string | null)
     git(["checkout", "-B", branch, `origin/${base}`]);
     return branch;
   } catch (e) {
-    console.warn(
-      `[box-prepare] could not start ${branch} in ${dir}: ${redactedErrorText(e)}`,
-    );
+    console.warn(`[box-prepare] could not start ${branch} in ${dir}: ${redactedErrorText(e)}`);
     return null;
   }
 }

@@ -68,9 +68,8 @@ const leaks = (what: string, text: string) => {
 };
 
 async function main() {
-  const { ensureBoxWorkspace, startRunBranch } = await import(
-    "../../src/lib/agent-execution/box-workspace"
-  );
+  const { ensureBoxWorkspace, startRunBranch } =
+    await import("../../src/lib/agent-execution/box-workspace");
   const { guardSinkRow, redactSecrets } = await import("../../src/lib/secret-redact");
   const { PUSH_TOKEN_REFUSED } = await import("../../src/lib/git-token-refused");
   let n = 0;
@@ -99,25 +98,32 @@ async function main() {
 
   out("git-auth-failing-clone");
 
-  await check("a failing clone: no token in argv, console, the error or the run's failure", async () => {
-    let thrown: Error | null = null;
-    try {
-      await ensureBoxWorkspace("nerd", "/home/g/dev/nerd-not-on-this-machine", {
-        gitUrl: "https://github.com/x/y.git",
-        token: FAKE,
-      });
-    } catch (e) {
-      thrown = e as Error;
-    }
-    assert.ok(thrown, "the clone of a repository that does not exist must fail");
-    const argv = readFileSync(argvLog, "utf8");
-    assert.match(argv, /^clone --depth 50 https:\/\/github\.com\/x\/y\.git /m, "the real clone ran");
-    leaks("git's argv", argv);
-    leaks("the console", said.join("\n"));
-    leaks("the thrown error", `${thrown.message}\n${thrown.stack ?? ""}`);
-    leaks("the run's failure rows", runFailureRows(thrown.message));
-    assert.match(thrown.message, /git failed while cloning https:\/\/github\.com\/x\/y\.git/);
-  });
+  await check(
+    "a failing clone: no token in argv, console, the error or the run's failure",
+    async () => {
+      let thrown: Error | null = null;
+      try {
+        await ensureBoxWorkspace("nerd", "/home/g/dev/nerd-not-on-this-machine", {
+          gitUrl: "https://github.com/x/y.git",
+          token: FAKE,
+        });
+      } catch (e) {
+        thrown = e as Error;
+      }
+      assert.ok(thrown, "the clone of a repository that does not exist must fail");
+      const argv = readFileSync(argvLog, "utf8");
+      assert.match(
+        argv,
+        /^clone --depth 50 https:\/\/github\.com\/x\/y\.git /m,
+        "the real clone ran",
+      );
+      leaks("git's argv", argv);
+      leaks("the console", said.join("\n"));
+      leaks("the thrown error", `${thrown.message}\n${thrown.stack ?? ""}`);
+      leaks("the run's failure rows", runFailureRows(thrown.message));
+      assert.match(thrown.message, /git failed while cloning https:\/\/github\.com\/x\/y\.git/);
+    },
+  );
 
   await check("a refused token reads 'GitHub refused the push token'", async () => {
     process.env.FAKE_GIT_REFUSE = "1";
@@ -173,10 +179,14 @@ async function main() {
     // A git that prints its own config shows the header arrived: auth works
     // exactly as with -c, only not on the command line.
     const { gitAuthEnv } = await import("../../src/lib/git-auth-env");
-    const shown = execFileSync(realGit, ["config", "--get-all", "http.https://github.com/.extraheader"], {
-      env: gitAuthEnv(FAKE),
-      encoding: "utf8",
-    }).trim();
+    const shown = execFileSync(
+      realGit,
+      ["config", "--get-all", "http.https://github.com/.extraheader"],
+      {
+        env: gitAuthEnv(FAKE),
+        encoding: "utf8",
+      },
+    ).trim();
     assert.equal(shown, `AUTHORIZATION: basic ${B64}`);
   });
 
@@ -187,7 +197,13 @@ main()
   .catch((e) => {
     process.stderr.write = realStderrWrite;
     // Redacted even here: a failing assertion must not print the fake either.
-    out(String(e instanceof Error ? e.stack : e).split(FAKE).join("[fake]").split(B64).join("[b64]"));
+    out(
+      String(e instanceof Error ? e.stack : e)
+        .split(FAKE)
+        .join("[fake]")
+        .split(B64)
+        .join("[b64]"),
+    );
     process.exitCode = 1;
   })
   .finally(() => rmSync(root, { recursive: true, force: true }));

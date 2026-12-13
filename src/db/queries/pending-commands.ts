@@ -750,7 +750,11 @@ export async function retireSupersededDispatches(userIds: string[]): Promise<num
       .set({
         claimedAt: new Date(),
         executedAt: new Date(),
-        result: { ok: false, error: `Not delivered: ${redactSecrets(reason)}`, warning: "superseded" },
+        result: {
+          ok: false,
+          error: `Not delivered: ${redactSecrets(reason)}`,
+          warning: "superseded",
+        },
       })
       .where(and(eq(pendingCommands.id, row.id), isNull(pendingCommands.claimedAt)))
       .returning({ id: pendingCommands.id });

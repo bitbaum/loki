@@ -79,7 +79,11 @@ async function main() {
   const { SECRET_SINK_FIELDS, guardSinkRow } = await import("../../src/lib/secret-redact");
   let n = 0;
   const sinks = new Set<string>();
-  const check = async (sink: keyof typeof SECRET_SINK_FIELDS, name: string, write: () => Promise<unknown>) => {
+  const check = async (
+    sink: keyof typeof SECRET_SINK_FIELDS,
+    name: string,
+    write: () => Promise<unknown>,
+  ) => {
     recorded.length = 0;
     // A helper may stumble on the fake's empty answers after its write
     // (`row.id` of nothing): the write is what is checked.
@@ -161,7 +165,13 @@ async function main() {
   );
   const notices = await import("../../src/db/queries/notices");
   await check("alerts", "insertNotice / updateNotice", async () => {
-    await notices.insertNotice({ userId: USER, type: "notice", severity: "info", title: "t", description: LEAK });
+    await notices.insertNotice({
+      userId: USER,
+      type: "notice",
+      severity: "info",
+      title: "t",
+      description: LEAK,
+    });
     await notices.updateNotice(RUN, { description: LEAK });
   });
 
@@ -184,13 +194,22 @@ async function main() {
 
   const escalations = await import("../../src/db/queries/run-escalations");
   await check("run_escalations", "advanceEscalation last_error", () =>
-    escalations.advanceEscalation({ userId: USER, projectKey: "nerd", runId: RUN, outcome: "error", error: LEAK }),
+    escalations.advanceEscalation({
+      userId: USER,
+      projectKey: "nerd",
+      runId: RUN,
+      outcome: "error",
+      error: LEAK,
+    }),
   );
 
   const projects = await import("../../src/db/queries/user-projects");
   // findFirst on the fake yields [] (truthy), so the dev log is written.
   await check("user_projects", "appendProjectDevLog dev_log", () =>
-    projects.appendProjectDevLog(USER, "nerd", { at: new Date().toISOString(), text: LEAK } as never),
+    projects.appendProjectDevLog(USER, "nerd", {
+      at: new Date().toISOString(),
+      text: LEAK,
+    } as never),
   );
 
   const events = await import("../../src/db/queries/orchestration-events");
@@ -205,7 +224,13 @@ async function main() {
   );
   await check("orchestration_events", "createOrchestrationEventOnce detail", () =>
     events.createOrchestrationEventOnce(
-      { userId: USER, projectKey: "nerd", eventType: "dispatch", source: "test", detail: LEAK } as never,
+      {
+        userId: USER,
+        projectKey: "nerd",
+        eventType: "dispatch",
+        source: "test",
+        detail: LEAK,
+      } as never,
       "k",
     ),
   );
@@ -216,22 +241,34 @@ async function main() {
   globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
     sentToEmbedder.push(String(init?.body ?? ""));
     const input = (JSON.parse(String(init?.body)) as { input: string[] }).input;
-    return new Response(JSON.stringify({ data: input.map((_, index) => ({ index, embedding: [0.1, 0.2] })) }));
+    return new Response(
+      JSON.stringify({ data: input.map((_, index) => ({ index, embedding: [0.1, 0.2] })) }),
+    );
   }) as typeof fetch;
   const knowledge = await import("../../src/db/queries/knowledge-embeddings");
-  await check("knowledge_embeddings", "upsertKnowledgeBatch chunk, source and metadata", async () => {
-    await knowledge.upsertKnowledgeBatch(USER, [
-      { sourceType: "dev_log", sourceId: "nerd", chunk: LEAK, metadata: { title: LEAK } },
-    ]);
-    const sent = sentToEmbedder.join("\n");
-    assert.ok(sent.length > 0 && !sent.includes(FAKE) && !sent.includes(B64), "the embedder saw the token");
-  });
+  await check(
+    "knowledge_embeddings",
+    "upsertKnowledgeBatch chunk, source and metadata",
+    async () => {
+      await knowledge.upsertKnowledgeBatch(USER, [
+        { sourceType: "dev_log", sourceId: "nerd", chunk: LEAK, metadata: { title: LEAK } },
+      ]);
+      const sent = sentToEmbedder.join("\n");
+      assert.ok(
+        sent.length > 0 && !sent.includes(FAKE) && !sent.includes(B64),
+        "the embedder saw the token",
+      );
+    },
+  );
 
   // Every sink of the field map has a test above.
-  for (const sink of Object.keys(SECRET_SINK_FIELDS)) assert.ok(sinks.has(sink), `no test for ${sink}`);
+  for (const sink of Object.keys(SECRET_SINK_FIELDS))
+    assert.ok(sinks.has(sink), `no test for ${sink}`);
   // And the choke point itself, per sink, over each field it guards.
   for (const [sink, fields] of Object.entries(SECRET_SINK_FIELDS)) {
-    const row = Object.fromEntries(fields.map((f) => [f, f.endsWith("Log") ? [{ text: LEAK }] : LEAK]));
+    const row = Object.fromEntries(
+      fields.map((f) => [f, f.endsWith("Log") ? [{ text: LEAK }] : LEAK]),
+    );
     const guarded = JSON.stringify(guardSinkRow(sink as keyof typeof SECRET_SINK_FIELDS, row));
     assert.ok(!guarded.includes(FAKE) && !guarded.includes(B64), `${sink}: guardSinkRow`);
   }
@@ -242,6 +279,12 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(String(e instanceof Error ? e.stack : e).split(FAKE).join("[fake]").split(B64).join("[b64]"));
+  console.error(
+    String(e instanceof Error ? e.stack : e)
+      .split(FAKE)
+      .join("[fake]")
+      .split(B64)
+      .join("[b64]"),
+  );
   process.exitCode = 1;
 });

@@ -50,9 +50,7 @@ function ConnectedAccountsSection({
   const { data, refetch } = useFetch<{
     accounts: ConnectedAccount[];
     serverGithubToken?: OrgTokenHealth | null;
-  }>(
-    "/api/me/connected-accounts",
-  );
+  }>("/api/me/connected-accounts");
   const [disconnecting, setDisconnecting] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);

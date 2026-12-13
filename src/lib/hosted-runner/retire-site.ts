@@ -175,6 +175,9 @@ export async function runRetireSite(
     const e = err as { stdout?: string; stderr?: string; message?: string };
     // The script's refusals ("is infrastructure", "LIVE client engagement") are
     // the useful part of a failure; a bare non-zero exit is not.
-    return { ok: false, error: redactSecrets((e.stderr || e.stdout || e.message || "retire failed").trim()) };
+    return {
+      ok: false,
+      error: redactSecrets((e.stderr || e.stdout || e.message || "retire failed").trim()),
+    };
   }
 }
