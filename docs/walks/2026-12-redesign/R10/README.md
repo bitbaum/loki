@@ -76,12 +76,24 @@ G, 11 Dec 10:39 and 10:41 (PRD 6.5.1). What is built so far:
   "… reports but is not connected: what is typed or sent to it from Loki
   does not arrive. It reconnects by itself; if this stays, restart Loki on
   that machine." Tests: `status-model`, `machines-status-browser`.
-- **R10.2, live output unchanged.** The browser's terminal had
-  `convertEol: true` for a machine's stream. That stream carries the PTY's
-  own bytes when the AI tool runs in a PTY Loki owns, and there a bare line
-  feed means "down one row, same column". It is off now; a snapshot frame
-  (lines of text) gets its line ends in `frameForTerminal`. Test:
-  `terminal-frames`.
+- **R10.2, nothing rewritten.** The browser's terminal had
+  `convertEol: true` for a machine's stream. Every frame of that stream is
+  the PTY's own bytes (the live deltas, the replay when a window opens, the
+  server's remembered screen), and there a bare line feed means "down one
+  row, same column". It converts nothing now.
+- **R10.2, a second window does not reset the first.** For every window
+  that opened, the machine stopped and restarted its stream and re-sent the
+  history as a "snapshot", which every open window took as a reset: opening
+  the session on a phone wiped the screen and scrollback on the computer.
+  The machine now keeps a running stream and sends the screen in a frame
+  marked `join`; a window that is already live does not take it
+  (`takesFrame`). Test: `terminal-frames`.
+- **Why one session still has one size.** A session's AI tool draws for one
+  width and height. Loki's window and a local terminal attached to the same
+  background session are two clients of it, and the tool redraws for
+  whichever resized last. That is why resizing one garbles the other. An
+  own size per window needs each window to be its own client with its own
+  drawing; it is not built.
 
 Not seen working on a real machine: the retry against a bridge that answers
 401 and then 200, and a full-screen tool drawn through the new path. Both

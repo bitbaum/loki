@@ -3958,6 +3958,17 @@
   .ui-biz-source-link {
     @apply inline-flex min-h-11 items-center underline underline-offset-2;
   }
+  /* A machine's card: every AI tool session it reports, one per line. */
+  .ui-machine-census {
+    @apply mt-2 flex flex-col gap-2 text-xs text-text-secondary;
+  }
+  .ui-machine-census > li {
+    @apply flex min-w-0 flex-col;
+  }
+  /* A folder is a path: it breaks anywhere rather than run off the card. */
+  .ui-machine-census-folder {
+    @apply break-all font-mono text-text-tertiary;
+  }
   .ui-writeup-toc {
     @apply flex flex-wrap gap-x-4 gap-y-1 text-sm;
   }

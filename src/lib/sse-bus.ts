@@ -25,7 +25,27 @@ export function emitStateChanged(userId: string) {
 // `append: true` marks a raw-PTY byte delta (the viewer xterm.write()s it onto
 // the existing buffer). Absent/false = a full snapshot of the PTY buffer (the
 // viewer reset()s then writes). One channel, two producers.
-export type PeekFrame = { seq: number; frame: string; at: number; append?: boolean };
+export type PeekFrame = {
+  seq: number;
+  frame: string;
+  at: number;
+  append?: boolean;
+  /**
+   * The screen again, sent because another window opened. A window that is
+   * already live must not take it: it would reset its screen and its
+   * scrollback for no reason (see `takesFrame`).
+   */
+  join?: boolean;
+};
+
+/**
+ * Whether a window takes a frame. Pure. Everything but a `join` frame is for
+ * every window. A `join` frame is for the windows that are not live yet (the
+ * one that just opened, showing the remembered screen or nothing).
+ */
+export function takesFrame(frame: Pick<PeekFrame, "join">, viewer: { live: boolean }): boolean {
+  return !(frame.join && viewer.live);
+}
 /** Alias of the shared BuilderChannel union — kept for existing importers. */
 export type PeekBuilderChannel = BuilderChannel;
 

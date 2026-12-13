@@ -23,7 +23,12 @@ import { startTranscript, stopAllTranscripts, stopTranscript } from './transcrip
 
 const MAX_FRAME = 256_000    // matches the cloud route's cap
 
-type Stream = { stop: () => void }
+/** `live`: a real stream of the PTY's bytes; false for the placeholder of a tab with no PTY yet. */
+type Stream = { stop: () => void; live: boolean }
+
+/** What a window shows for a tab with no AI tool in it. Terminal bytes: it brings its own carriage returns. */
+const NO_AGENT = (tab: string): string =>
+  `\r\n\x1b[2m[no live agent in "${tab}" — launch one from Control to watch it here]\x1b[0m\r\n`
 const streams = new Map<string, Stream>()
 
 const key = (tab: string) => tab.toLowerCase()
@@ -39,12 +44,21 @@ async function postFrame(
   seq: number,
   frame: string,
   append: boolean,
+  /** The screen again for a window that just opened; windows already live ignore it. */
+  join = false,
 ): Promise<void> {
   const channel = runnerChannel()
   await fetch(`${base}/api/control/peek-frame`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tab, seq, frame, append, ...(channel ? { channel } : {}) }),
+    body: JSON.stringify({
+      tab,
+      seq,
+      frame,
+      append,
+      ...(join ? { join: true } : {}),
+      ...(channel ? { channel } : {}),
+    }),
   }).catch(() => { /* transient — drop this delta; the stream self-heals */ })
 }
 
@@ -53,14 +67,26 @@ export function startPeek(base: string, token: string, tab: string): void {
   // every peek_start re-sends its snapshot, peek_stop ends both.
   // A shell has no conversation to read.
   if (!isPersonTab(tab)) startTranscript(base, token, tab)
-  if (streams.has(key(tab))) {
-    // A new SSE viewer joined an already-streamed tab. The cloud fanout does
-    // not retain frames, so replay the current screen for this viewer instead
-    // of waiting forever for the next byte from a quiet agent.
+  const running = streams.get(key(tab))
+  if (running?.live) {
+    // Another window opened on a tab that is already streamed. The stream
+    // stays as it is: restarting it sent every open window a reset, so
+    // opening the session on a phone wiped the scrollback on the computer
+    // (G, 11 Dec 2026). The new window gets the screen in a frame marked
+    // `join`, which windows that are already live do not take.
     const snapshot = peekPtyBuffer(tab);
     if (snapshot !== null) {
-      void postFrame(base, token, tab, 0, snapshot.slice(-MAX_FRAME), false)
+      void postFrame(base, token, tab, 0, snapshot.slice(-MAX_FRAME), false, true)
     }
+    return
+  }
+  // A placeholder from before the AI tool started: replace it with the real stream.
+  if (running && isPtyBacked(tab)) {
+    running.stop()
+    streams.delete(key(tab))
+  } else if (running) {
+    // Still no AI tool in this tab: say so to the window that just opened.
+    void postFrame(base, token, tab, 0, NO_AGENT(tab), true, true)
     return
   }
   if (isPtyBacked(tab)) {
@@ -70,8 +96,8 @@ export function startPeek(base: string, token: string, tab: string): void {
     // peek — it blocks the event loop and wedges the poller (see header). Send
     // one async info frame and register a no-op stream so repeated peek_starts
     // don't pile up. peek_start still acks instantly.
-    void postFrame(base, token, tab, 0, `\r\n\x1b[2m[no live agent in "${tab}" — launch one from Control to watch it here]\x1b[0m\r\n`, true)
-    streams.set(key(tab), { stop: () => {} })
+    void postFrame(base, token, tab, 0, NO_AGENT(tab), true)
+    streams.set(key(tab), { stop: () => {}, live: false })
   }
 }
 
@@ -99,7 +125,7 @@ function startPtyStream(base: string, token: string, tab: string): void {
   })
   replaying = false
   if (initial) enqueue(initial.length > MAX_FRAME ? initial.slice(initial.length - MAX_FRAME) : initial, false)
-  streams.set(key(tab), { stop: unsub })
+  streams.set(key(tab), { stop: unsub, live: true })
 }
 
 export function stopPeek(tab: string): void {

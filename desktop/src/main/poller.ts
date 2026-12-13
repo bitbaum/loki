@@ -1077,9 +1077,9 @@ async function handleCommand(
       case 'peek_start': {
         // Live terminal: start streaming this tab's screen to the cloud until a
         // peek_stop (last viewer left). See docs/architecture/embedded-terminal.md.
-        // Stop first so a stream started before the PTY launch upgrades to the
-        // owned-PTY byte stream once the agent is up.
-        stopPeek(validation.command.payload.tab)
+        // startPeek joins a stream that is already running (no restart, so
+        // no reset for the windows already open) and replaces a placeholder
+        // started before the AI tool was up with the real byte stream.
         startPeek(base, token, validation.command.payload.tab)
         ok = true
         break

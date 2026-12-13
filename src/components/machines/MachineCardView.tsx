@@ -116,6 +116,30 @@ export function MachineCardView({
             </dd>
           </>
         )}
+        {/* Every session of every AI tool there, as the tools report them:
+            the ones Loki did not start are in it too (PRD 6.5.1 point 5). */}
+        {m.reported && (
+          <>
+            <dt>{C.facts.allSessions}</dt>
+            <dd>
+              {m.reported.line}
+              <span className="block text-xs text-text-tertiary">read {m.reported.read}</span>
+              {m.reported.rows.length > 0 && (
+                <ul className="ui-machine-census">
+                  {m.reported.rows.map(([name, tool, state, folder], i) => (
+                    <li key={i}>
+                      <span className="font-medium text-text-primary">{name}</span>
+                      <span>
+                        {tool} · {state}
+                      </span>
+                      <span className="ui-machine-census-folder">{folder}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </dd>
+          </>
+        )}
         <dt>{C.facts.working}</dt>
         <dd>
           {m.sessions.length === 0
