@@ -56,6 +56,8 @@ export function createStatusStore(deps: StatusStoreDeps) {
   let timer: unknown = null;
   let failures = 0;
   let inFlight = false;
+  /** When the last request was sent; null before the first. */
+  let askedAt: number | null = null;
 
   const set = (next: StatusView) => {
     view = next;
@@ -73,6 +75,7 @@ export function createStatusStore(deps: StatusStoreDeps) {
   const ask = async () => {
     if (inFlight || listeners.size === 0) return;
     inFlight = true;
+    askedAt = deps.now();
     try {
       const status = await deps.fetchStatus();
       failures = 0;
@@ -95,8 +98,18 @@ export function createStatusStore(deps: StatusStoreDeps) {
     get: () => view,
     subscribe(listener: () => void) {
       listeners.add(listener);
-      // The first reader starts the polling; later ones share it.
-      if (listeners.size === 1) void ask();
+      // The first reader starts the polling; later ones share it. A reader
+      // that comes back within one poll of the last request does not ask
+      // again: it waits for the next poll like everyone else. Without this,
+      // a page with ONE reader that re-subscribed after every answer (React
+      // does, when it is handed a new subscribe function each render) asked
+      // again the moment each answer arrived: thousands of requests in
+      // minutes, found in the running app on 13 Dec 2026.
+      if (listeners.size === 1) {
+        const sinceAsked = askedAt === null ? null : deps.now() - askedAt;
+        if (sinceAsked === null || sinceAsked >= STATUS_POLL_MS) void ask();
+        else if (timer === null && !inFlight) schedule();
+      }
       return () => {
         listeners.delete(listener);
         if (listeners.size === 0 && timer !== null) {
