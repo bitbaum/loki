@@ -159,9 +159,9 @@ async function main() {
     const argv = readFileSync(argvLog, "utf8");
     assert.match(argv, /fetch --depth 50 origin/, "the real fetch ran");
     leaks("git's argv", argv);
-    const console = said.join("\n");
-    assert.match(console, /\[box-prepare\] git sync failed for/);
-    leaks("the console", console);
+    const logged = said.join("\n");
+    assert.match(logged, /\[box-prepare\] git sync failed for/);
+    leaks("the console", logged);
   });
 
   await check("a failing run-branch fetch: no token in argv or console", async () => {
@@ -170,9 +170,9 @@ async function main() {
     const argv = readFileSync(argvLog, "utf8");
     assert.match(argv, /fetch --depth 50 origin/);
     leaks("git's argv", argv);
-    const console = said.join("\n");
-    assert.match(console, /\[box-prepare\] could not start/);
-    leaks("the console", console);
+    const logged = said.join("\n");
+    assert.match(logged, /\[box-prepare\] could not start/);
+    leaks("the console", logged);
   });
 
   await check("the token still reaches git, in its environment", async () => {

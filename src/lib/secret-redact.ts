@@ -61,7 +61,7 @@ function decodeBase64(s: string): string | null {
         ? atob(s)
         : // Older runtimes without a global atob.
           (
-            globalThis as {
+            globalThis as unknown as {
               Buffer?: { from(s: string, e: string): { toString(e: string): string } };
             }
           ).Buffer?.from(s, "base64").toString("latin1");
@@ -156,7 +156,7 @@ const OPAQUE_KEYS = new Set(["dataBase64", "fk"]);
 
 export function redactSecretsDeep<T>(value: T, depth = 0): T {
   try {
-    if (typeof value === "string") return redactSecrets(value) as T;
+    if (typeof value === "string") return redactSecrets(value as string) as unknown as T;
     if (value === null || typeof value !== "object" || depth > 12) return value;
     if (Array.isArray(value)) {
       let changed = false;
@@ -165,7 +165,7 @@ export function redactSecretsDeep<T>(value: T, depth = 0): T {
         if (r !== v) changed = true;
         return r;
       });
-      return (changed ? out : value) as T;
+      return (changed ? out : value) as unknown as T;
     }
     const proto = Object.getPrototypeOf(value);
     if (proto !== Object.prototype && proto !== null) return value;
@@ -176,7 +176,7 @@ export function redactSecretsDeep<T>(value: T, depth = 0): T {
       if (r !== v) changed = true;
       out[k] = r;
     }
-    return (changed ? out : value) as T;
+    return (changed ? out : value) as unknown as T;
   } catch {
     return value;
   }
@@ -228,9 +228,9 @@ export type SecretSink = keyof typeof SECRET_SINK_FIELDS;
 /** `row` with the sink's text columns redacted (see SECRET_SINK_FIELDS). */
 export function guardSinkRow<T extends object>(sink: SecretSink, row: T): T {
   return redactFields(
-    row as Record<string, unknown>,
+    row as unknown as Record<string, unknown>,
     SECRET_SINK_FIELDS[sink] as readonly string[],
-  ) as T;
+  ) as unknown as T;
 }
 
 /** Does this text still carry something the redactor would take out? */
