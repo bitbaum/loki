@@ -36,8 +36,9 @@ Added in PRD 5.14 (6.5.1 point 5; G, 11 Dec 2026, 10:41). Built 13 Dec.
 
 - Refusing the second session when it is started (the rule is not yet asked
   at launch).
-- The Terminal's left panel, the project's Sessions tab and the switcher
-  reading the census.
+- (Built since: the session index every screen reads merges the census,
+  and the Terminal's session list shows the sessions started outside Loki;
+  see `../R10/README.md`.)
 - Cleaning up hung processes of ended sessions.
 - Opening in Loki a session that was started outside it.
 

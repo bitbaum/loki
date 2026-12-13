@@ -29,6 +29,18 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.79",
+    tag: "fleet-runner-v0.8.79",
+    date: "2026-12-13T08:40:00Z",
+    highlights: [
+      "Its live connection to Loki comes back by itself after any failure. Before, one refused sign-in ended it until Loki Desktop was restarted, and what was typed in the browser did not arrive.",
+      "Opening a session in a second window no longer clears the screen and the scrollback of the first.",
+      "It reports every AI tool session on this machine, started in Loki or not, with the folder each works in.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.78",
     tag: "fleet-runner-v0.8.78",
     date: "2026-12-11T04:30:00Z",

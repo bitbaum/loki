@@ -3958,6 +3958,11 @@
   .ui-biz-source-link {
     @apply inline-flex min-h-11 items-center underline underline-offset-2;
   }
+  /* A session's folder in the terminal's list: its last two parts, which
+     say which project and which worktree. */
+  .ui-term-session-folder {
+    @apply block truncate font-mono text-xs text-text-muted;
+  }
   /* A machine's card: every AI tool session it reports, one per line. */
   .ui-machine-census {
     @apply mt-2 flex flex-col gap-2 text-xs text-text-secondary;

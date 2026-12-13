@@ -95,6 +95,17 @@ G, 11 Dec 10:39 and 10:41 (PRD 6.5.1). What is built so far:
   own size per window needs each window to be its own client with its own
   drawing; it is not built.
 
+- **R10.3, the session list.** The chip in the terminal's bar ("2 open ·
+  1 to resume · 2 outside Loki") opens one list in three groups: open now,
+  ended and can be resumed, and on your machines started outside Loki. Each
+  row: what it is for, its state, AI tool, machine, and the last two parts
+  of its folder (the project and the worktree). A session Loki cannot open
+  has no button and the list says so. Pictures: `sessions-*.png`. Test:
+  `terminal-switcher-browser`. The staged test caught a defect of this
+  build before it left: the list had imported the server's list of AI
+  tools, which reads files and cannot load in a browser; the name now
+  comes with the row from the server.
+
 Not seen working on a real machine: the retry against a bridge that answers
 401 and then 200, and a full-screen tool drawn through the new path. Both
 need a Loki Desktop build on a machine, which is a release.
