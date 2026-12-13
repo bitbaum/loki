@@ -33,6 +33,7 @@ import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
 import { EXIT_SETTLE_MS, forgetTab, rememberTab } from "./tab-memory";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
 import { containerStartFailure, promptAcceptedEvidence, WORKING_MARKERS } from "@/lib/prompt-evidence";
+import { redactedErrorText } from "@/lib/secret-redact";
 
 const agentByTab = new Map<string, AgentOption>();
 /** The directory each tab's agent was actually launched in (after box
@@ -135,7 +136,8 @@ export async function launchAgentPty(
         if (branch) console.log(`[box-prepare] ${tab}: run ${opts.runId} starts on ${branch}`);
       }
     } catch (e) {
-      const reason = e instanceof Error ? e.message : String(e);
+      // The reason becomes the dispatch's failure text: redacted (2026-12-13).
+      const reason = redactedErrorText(e);
       console.error(`[box-prepare] ${tab}: ${reason}`);
       // A directory that is not on this builder is another machine's path.
       // Handing it on used to end as "Sandbox cwd does not exist:

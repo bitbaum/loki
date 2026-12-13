@@ -44,7 +44,7 @@ import { ORCHESTRATION_OUTCOME, orchestrationRuns } from "@/db/schema/orchestrat
 import { summaryFromHandoff } from "./summary";
 import { runEffectiveStartMs } from "./close-from-session";
 import type { OrchestrationTaskSummary } from "./contract";
-import { guardSinkRow } from "@/lib/secret-redact";
+import { guardSinkRow, redactedErrorText } from "@/lib/secret-redact";
 
 /** The reaped-run fields this pass needs. */
 export type ReapedRunForHandoff = {
@@ -110,7 +110,7 @@ export async function attachHandoffToReapedPartials(reaped: ReapedRunForHandoff[
         // this pass was in flight.
         .where(and(eq(orchestrationRuns.id, run.id), isNull(orchestrationRuns.summary)));
     } catch (err) {
-      console.error("[reap-handoff]", run.id, err instanceof Error ? err.message : err);
+      console.error("[reap-handoff]", run.id, redactedErrorText(err));
     }
   }
 }

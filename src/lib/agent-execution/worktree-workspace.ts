@@ -33,6 +33,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { execFileSync } from "child_process";
+import { redactedErrorText } from "@/lib/secret-redact";
 
 /** Master switch, default OFF for safe rollout (the same flag pattern that
  *  carried owned PTYs from opt-in to the only substrate; worktrees start
@@ -151,7 +152,7 @@ export function ensureWorktreeWorkspace(tab: string, primaryDir: string, runId: 
     return wtDir;
   } catch (e) {
     console.warn(
-      `[worktree] ${tab}: falling back to primary checkout: ${e instanceof Error ? e.message : String(e)}`,
+      `[worktree] ${tab}: falling back to primary checkout: ${redactedErrorText(e)}`,
     );
     return primaryDir;
   }
@@ -210,7 +211,7 @@ export function existingWorktreeWorkspace(
     return wtDir;
   } catch (e) {
     console.warn(
-      `[worktree] ${tab}: nothing to resume: ${e instanceof Error ? e.message : String(e)}`,
+      `[worktree] ${tab}: nothing to resume: ${redactedErrorText(e)}`,
     );
     return null;
   }
@@ -356,7 +357,7 @@ export function removeWorktreeIfClean(
       git(primaryDir, ["worktree", "remove", "--force", wtDir], 120_000);
     } catch (e) {
       console.warn(
-        `[worktree] ${tab}/${runId}: remove failed: ${e instanceof Error ? e.message : String(e)}`,
+        `[worktree] ${tab}/${runId}: remove failed: ${redactedErrorText(e)}`,
       );
       return "kept-dirty";
     }

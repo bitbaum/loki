@@ -23,7 +23,7 @@ import { repoTokenFor } from "@/lib/run-evidence-live";
 import { findRepoWorkEvidence } from "@/lib/github-evidence";
 import { ENTITY_TYPE } from "@/lib/constants/statuses";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
-import { redactSecretsDeep } from "@/lib/secret-redact";
+import { redactSecretsDeep, redactedErrorText } from "@/lib/secret-redact";
 
 export type ReapedRunForEvidence = {
   id: string;
@@ -144,7 +144,7 @@ export async function correctTimeoutReapsWithRepoEvidence(
         });
       }
     } catch (err) {
-      console.error("[reap-evidence]", run.id, err instanceof Error ? err.message : err);
+      console.error("[reap-evidence]", run.id, redactedErrorText(err));
     }
   }
 }
