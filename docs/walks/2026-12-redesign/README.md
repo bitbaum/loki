@@ -215,6 +215,32 @@ the server still needs `LOKI_PRD_PRIVATE_ROOT` set to a folder holding
 `loki/loki-redesign/LOKI-REDESIGN-PRD.md`, for as long as the PRD stays out
 of the repository; whether that is set was not checked from here.
 
+## Urgent, found 13 Dec: the live site may be asking for status in a loop
+
+Found by running this branch as the real app on 13 Dec, about 10:25: **8,267
+requests to `/api/v1/status` in a few minutes**. The cause is in the status
+store this build wrote (R1), and it is in the snapshot released to `main`
+on 11 Dec (#1803), so it is on the live site:
+
+- the status hook handed React a new subscribe function on every render, so
+  React unsubscribed and subscribed again after every answer;
+- the store asks at once whenever its first reader arrives.
+
+With two or more readers on a page nothing happens. With exactly one (a
+phone has no sidebar, so that is the likely case there) every answer
+triggers the next request: about two a second, for as long as the page is
+open.
+
+Fixed on this branch at both ends (the hook hands React the same functions;
+a reader that comes straight back does not ask again), with a test that
+re-subscribes two hundred times and expects one request. Seen in the real
+app after the fix: 28 status requests for 28 page loads.
+
+**This one fix is worth releasing by itself, ahead of the rest.** It is two
+small files (`src/hooks/use-status.ts`, `src/lib/status/store.ts`) and its
+test (`scripts/test/status-store.ts`). I have not looked at the live
+server's request log, so I cannot say how many requests it really gets.
+
 ## For G to decide (written down, not waited for)
 
 1. **The JavaScript budget: provisional, owner to confirm.** The proposed

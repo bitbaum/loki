@@ -4544,6 +4544,13 @@
   .ui-mrow-empty {
     @apply gap-2 p-4;
   }
+  /* In the empty row the fact's name is a whole phrase ("This computer, as
+     your browser describes it"): beside it, the value was squeezed to one
+     word a line and ran out of the card on a phone (audit of the running
+     app, 13 Dec 2026). The value goes under its name here. */
+  .ui-mrow-empty .ui-machine-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
   /* An empty row's line is a sentence that says why; it wraps, it is not cut. */
   .ui-mrow-empty .ui-mrow-kind {
     @apply whitespace-normal;
