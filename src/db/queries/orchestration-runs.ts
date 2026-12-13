@@ -1242,7 +1242,7 @@ export async function stampRunEvidence(
   await db
     .update(orchestrationRuns)
     .set({
-      payload: sql`jsonb_set(COALESCE(payload, '{}'), '{evidence}', ${JSON.stringify(evidence)}::jsonb)`,
+      payload: sql`jsonb_set(COALESCE(payload, '{}'), '{evidence}', ${JSON.stringify(redactSecretsDeep(evidence))}::jsonb)`,
     })
     .where(
       and(
