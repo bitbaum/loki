@@ -101,3 +101,57 @@ export async function getRepoWriteToken(
     userToken,
   );
 }
+
+import type { OrgTokenHealth } from "@/lib/github-org-token-words";
+export { orgTokenHealthWords, type OrgTokenHealth } from "@/lib/github-org-token-words";
+
+/** How long one answer stands. A settings page must not cost a GitHub call per view. */
+export const ORG_TOKEN_CHECK_TTL_MS = 10 * 60_000;
+
+let orgTokenCache: { at: number; health: OrgTokenHealth } | null = null;
+
+/** Test seam: forget the cached answer. */
+export function resetOrgTokenHealthCache(): void {
+  orgTokenCache = null;
+}
+
+/**
+ * Does `GITHUB_ORG_TOKEN` still work? Coding sessions push with it, so a
+ * refused one stops every push while nothing said so (2026-12-13). Modelled
+ * on githubTokenWorks: GET /user with a 5 s timeout; only 401/403 mean the
+ * credential is refused; a network error or a 5xx is unknown, never dead.
+ * The answer is cached for ten minutes. The token itself is never returned.
+ */
+export async function githubOrgTokenWorks(
+  opts: { fetchImpl?: typeof fetch; now?: number; token?: string | null } = {},
+): Promise<OrgTokenHealth> {
+  const token = opts.token !== undefined ? opts.token : getOrgGithubToken();
+  if (!token) return { state: "not-set" };
+  const now = opts.now ?? Date.now();
+  if (orgTokenCache && now - orgTokenCache.at < ORG_TOKEN_CHECK_TTL_MS) return orgTokenCache.health;
+  const checkedAt = new Date(now).toISOString();
+  const doFetch = opts.fetchImpl ?? fetch;
+  let health: OrgTokenHealth;
+  try {
+    const { GITHUB_API_BASE } = await import("@/lib/github-api");
+    const res = await doFetch(`${GITHUB_API_BASE}/user`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.status === 401 || res.status === 403) {
+      const prev = orgTokenCache?.health;
+      health = {
+        state: "refused",
+        status: res.status,
+        checkedAt,
+        refusedAt: prev?.state === "refused" ? prev.refusedAt : checkedAt,
+      };
+    } else {
+      health = { state: "works", checkedAt };
+    }
+  } catch {
+    health = { state: "unknown", checkedAt };
+  }
+  orgTokenCache = { at: now, health };
+  return health;
+}
