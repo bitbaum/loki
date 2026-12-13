@@ -18,8 +18,25 @@ export type ExtensionApi = {
   tabs: {
     create(props: { url: string }): Promise<{ id?: number }>;
     onRemoved: { addListener(listener: (tabId: number) => void): void };
+    captureVisibleTab(
+      windowId?: number,
+      options?: { format?: "jpeg" | "png"; quality?: number },
+    ): Promise<string>;
+  };
+  action: {
+    onClicked: {
+      addListener(
+        listener: (tab: { id?: number; url?: string; title?: string; windowId?: number }) => void,
+      ): void;
+    };
+    setBadgeText(details: { text: string; tabId?: number }): Promise<void>;
+    setTitle(details: { title: string; tabId?: number }): Promise<void>;
   };
   storage: {
+    local: {
+      get(key: string): Promise<Record<string, unknown>>;
+      set(items: Record<string, unknown>): Promise<void>;
+    };
     session: {
       get(key: string): Promise<Record<string, unknown>>;
       set(items: Record<string, unknown>): Promise<void>;
@@ -35,4 +52,6 @@ export const api: ExtensionApi = (g.browser ?? g.chrome) as ExtensionApi;
 export type ExtensionMessage =
   | { kind: "start"; recipe: string; params: Record<string, string> }
   | { kind: "task-for-tab" }
-  | { kind: "finished"; state: "ready" | "timeout" };
+  | { kind: "finished"; state: "ready" | "timeout" }
+  | { kind: "own-page-key-status" }
+  | { kind: "own-page-key"; key: string; expiresAt: number };

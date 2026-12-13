@@ -1,0 +1,169 @@
+/**
+ * Every word the Machines page says, in one place (G, 7 Dec 2026: "avoid
+ * jargon… make it super easy for them to understand what's going on and what
+ * we want from them").
+ *
+ * The page is the same for every account — a client like Agata sees her own
+ * computers and her own servers, nobody else's. Only what Loki's own
+ * computers show differs by role (docs/architecture/machines-and-engines.md).
+ * Everything after the first card is optional and says so.
+ */
+import { z } from "zod";
+
+export const MACHINES_COPY = {
+  title: "Machines",
+  intro:
+    "The computers your work runs on. You don't need any of your own: Loki Cloud is always there.",
+  groups: { computers: "Computers", servers: "Servers" },
+  /** The one group that is named while it is empty (redesign PRD section 4). */
+  gpusNone: "GPUs · none yet",
+  add: {
+    button: "Add a machine",
+    title: "Add a machine",
+    computer: {
+      title: "Connect a computer you own",
+      why: "Loki works with the files and apps on it, while it is on.",
+    },
+    server: {
+      title: "Connect a server you rent",
+      why: "Show your Hetzner servers here, with a read-only key.",
+      action: "Go to your servers",
+    },
+  },
+  nextStep: "See it",
+
+  loki: {
+    title: "Loki Cloud",
+    // A client's requests are built by the studio on Loki's computers.
+    client: "The Loki studio builds what you ask for here. Nothing to set up.",
+    shared: "Shared. Every session runs in its own sealed space.",
+  },
+
+  computer: {
+    title: "Your own computer",
+    optional: "Optional",
+    why: "Let Loki work with the files and apps on your laptop or desktop. It works only while the computer is on.",
+    action: "Get Loki Desktop",
+    // What the browser can honestly say about this computer, before Loki
+    // Desktop can say more (G, 8 Dec 2026). Never more than it knows.
+    fromBrowser: "This computer, as your browser describes it",
+    steps: [
+      "Download Loki Desktop and open it.",
+      "Sign in with this Loki account.",
+      "Your computer appears here within a minute.",
+    ],
+  },
+
+  servers: {
+    title: "Your servers",
+    optional: "Optional",
+    why: "If you rent servers from Hetzner, a company that rents computers in Germany and Finland, Loki can show them here: where they are, how big, whether they are on, and what they cost.",
+    noAccount: "No Hetzner account? You don't need one: Loki Cloud does the work.",
+    connect: "Connect Hetzner",
+    steps: [
+      "Open Hetzner's console and pick the project your servers are in.",
+      "Go to Security, then API tokens, and press Generate API token.",
+      "Name it “Loki”, choose Read, press Generate, and copy the key.",
+    ],
+    consoleUrl: "https://console.hetzner.cloud/projects",
+    consoleLabel: "Open Hetzner's console",
+    keyLabel: "Paste the key here",
+    keyHint: "Read-only: Loki can look at your servers, never change, start or delete them.",
+    save: "Connect",
+    saving: "Checking the key…",
+    forget: "Disconnect Hetzner",
+    oneProject:
+      "A key sees one Hetzner project. Servers in another project need that project's key.",
+    none: "Connected. This Hetzner project has no servers yet.",
+    errors: {
+      rejected:
+        "Hetzner did not accept that key. Copy it again from the console and paste it whole.",
+      unreachable: "Hetzner did not answer. Try again in a minute.",
+      rateLimited: "Too many tries. Wait a few minutes and try again.",
+    },
+    status: {
+      running: "On",
+      off: "Off",
+      busy: "Changing",
+    },
+    connectedToLoki: "Loki works here",
+    notConnected: "Not used by Loki",
+  },
+
+  tools: {
+    title: "AI tools on this machine",
+    short: "AI tools",
+    // Where it comes from, and what "Off" means (G, 8 Dec 2026: "where does
+    // that information even come from, and what off/turn on means").
+    why: "What this machine found when it last checked its AI tools. Off means Loki won't start that tool here.",
+    turnOn: "Turn on",
+    turnOff: "Turn off",
+    /** Under the list: what "paid by" means here. */
+    paidBy:
+      "Paid by is how the tool is signed in on this machine: a subscription or a key of your own. Plan names and renewal dates are not read yet.",
+    modelsLink: "Models and prices",
+    checkNow: "Check AI tools now",
+    readAt: (time: string) =>
+      `Read from this machine's report of ${time}. Reads each tool's sign-in; changes nothing.`,
+  },
+
+  queue: {
+    title: "Taking turns here",
+    why: "Heavy checks run one at a time on this computer, so a wait means a line, not a fault. This is the line now.",
+    running: "Running now",
+    waiting: "Waiting",
+    idle: "Nothing is running or waiting.",
+  },
+
+  facts: {
+    size: "Size",
+    disk: "Disk",
+    memory: "Memory",
+    swap: "Swap",
+    software: "Software",
+    /** The owner's rule for tools a job needs and the machine lacks. None can be set yet. */
+    installs: "Loki installs nothing on this machine",
+    softwareMissing: "Not reported yet: update Loki Desktop to see it",
+    sessions: "Sessions",
+    care: "Needs care",
+    readingMissing: "Not reported",
+    openSession: "Open",
+    aiToolMissing: "AI tool not reported",
+    busy: "Busy",
+    connected: "Connected",
+    lastSeen: "Last seen",
+    working: "Working on",
+    now: "now",
+    nothing: "Nothing",
+    notReported: "Not reported yet: update Loki Desktop to see it",
+  },
+} as const;
+
+/** Hetzner's data centres, as a person names them. */
+export const HETZNER_PLACES: Record<string, string> = {
+  fsn1: "Falkenstein, Germany",
+  nbg1: "Nuremberg, Germany",
+  hel1: "Helsinki, Finland",
+  ash: "Ashburn, USA",
+  hil: "Hillsboro, USA",
+  sin: "Singapore",
+};
+
+/** How often one account may try a Hetzner key, per hour. */
+export const HETZNER_KEY_TRIES_PER_HOUR = 10;
+/** How long a server list stands before Loki asks Hetzner again. */
+export const HETZNER_LIST_TTL_MS = 60_000;
+
+export const SaveHetznerKeyBody = z.object({
+  // Hetzner Cloud API tokens are 64 characters; allow some room, never a page.
+  key: z.string().trim().min(20).max(200),
+});
+
+/** The AI tools a person may switch on or off for their own account. */
+export const SWITCHABLE_AI_TOOLS = ["grok", "cursor"] as const;
+export type SwitchableAiTool = (typeof SWITCHABLE_AI_TOOLS)[number];
+
+export const SetAiToolBody = z.object({
+  tool: z.enum(SWITCHABLE_AI_TOOLS),
+  on: z.boolean(),
+});

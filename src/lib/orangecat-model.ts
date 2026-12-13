@@ -20,7 +20,13 @@
  *    bounded bill, not an open one.
  */
 import { z } from "zod";
-import { CUSTOM_VENDOR_ID, VENDOR_IDS, vendorById, type VendorId } from "@/config/model-vendors";
+import {
+  CUSTOM_VENDOR_ID,
+  SAMPLING_REFUSED,
+  VENDOR_IDS,
+  vendorById,
+  type VendorId,
+} from "@/config/model-vendors";
 
 /** Calls per account, across all its bots: a busy day of chat, not a crawl. */
 export const ORANGECAT_MODEL_CALLS_PER_HOUR = 240;
@@ -221,16 +227,26 @@ export async function completeAtVendor(
       status: null,
       detail:
         name === "TimeoutError" || name === "AbortError"
-          ? "The provider did not answer in time."
-          : "The provider could not be reached.",
+          ? "The AI company did not answer in time."
+          : "The AI company could not be reached.",
     };
   }
   const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  // A model that refuses sampling parameters (Anthropic's current ones refuse
+  // any `temperature`) gets the same request once more without them, as the
+  // chat walker does (lib/agent/llm.ts) — a bot's turn must not die on it.
+  if (
+    res.status === 400 &&
+    input.temperature !== undefined &&
+    SAMPLING_REFUSED.test(JSON.stringify(body ?? ""))
+  ) {
+    return completeAtVendor({ ...input, temperature: undefined }, fetchImpl);
+  }
   if (!res.ok) {
     return {
       ok: false,
       status: res.status,
-      detail: vendorSentence(body) || `The provider answered ${res.status}.`,
+      detail: vendorSentence(body) || `The AI company answered ${res.status}.`,
     };
   }
   const choice = (Array.isArray(body?.choices) ? body.choices[0] : null) as {
@@ -240,7 +256,7 @@ export async function completeAtVendor(
   const content = typeof choice?.message?.content === "string" ? choice.message.content : "";
   const toolCalls = readToolCalls(choice?.message?.tool_calls);
   if (!content.trim() && toolCalls.length === 0) {
-    return { ok: false, status: 502, detail: "The provider answered with no words." };
+    return { ok: false, status: 502, detail: "The AI company answered with no words." };
   }
   const usage = (body?.usage ?? {}) as Record<string, unknown>;
   return {

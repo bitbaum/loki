@@ -94,7 +94,7 @@ export function FillHandoff({
           ? `Opened ${task.host} in a new tab. Loki is filling it — check it, then press ${button}. If it asks you to sign in, sign in; Loki carries on.`
           : filler === "fleet-runner"
             ? `Opening in Loki's browser window. Check it, then press ${button}.`
-            : `Sent to Fleet Runner on your computer. It opens filled, waiting for you to press ${button}.`,
+            : `Sent to Loki Desktop on your computer. It opens filled, waiting for you to press ${button}.`,
     });
   }
 

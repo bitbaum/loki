@@ -14,6 +14,9 @@ import { getUserProjectByEntityId } from "@/db/queries/user-projects";
 import { reconcileSiteLiveUrl } from "@/lib/site-live-reconcile";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { getGithubToken } from "@/lib/github-token";
+import { getProjectPreviewCode } from "@/db/queries/preview-code";
+import { previewCodeFor } from "@/lib/previews/access";
+import { isPreviewDir } from "@/lib/previews/root";
 
 import { FleetProjectRoute } from "@/components/projects/FleetProjectRoute";
 
@@ -51,10 +54,20 @@ export default async function ProjectPage({
   // The owner looking at a project with a repository but no live URL is the
   // moment to ask again whether its site went live since registration. Not
   // awaited: the page never waits on GitHub; the next load shows the answer.
+  // A private site (a preview behind its code): its owner can share it and
+  // see the code it asks for, right under "Open the site".
+  let siteShare: { url: string; code: string | null } | null = null;
   if (dossier.ownerId === session.user.id) {
     const up = await getUserProjectByEntityId(session.user.id, id).catch(() => null);
     if (up && !up.liveUrl && up.gitUrl) {
       void reconcileSiteLiveUrl(session.user.id, id, up.id).catch(() => undefined);
+    }
+    if (up?.liveUrl && isPreviewDir(up.dirPath)) {
+      const own = await getProjectPreviewCode({
+        userId: session.user.id,
+        entityProjectId: id,
+      }).catch(() => null);
+      siteShare = { url: up.liveUrl, code: previewCodeFor(own) };
     }
   }
 
@@ -88,6 +101,7 @@ export default async function ProjectPage({
         viewerIsSiteOperator={viewerIsSiteOperator}
         viewerMayOpenOrgRepo={viewerMayOpenOrgRepo}
         viewerHasGithub={viewerHasGithub}
+        siteShare={siteShare}
         // The owner and every Builder get a pass: it is what makes a note on
         // the site build at once (lib/feedback/pass-rule.ts, mayHoldPass).
         ownerPass={mayHoldPass(dossier.viewerRole) ? createOwnerPass(id, session.user.id) : null}

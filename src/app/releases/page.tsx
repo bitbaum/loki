@@ -9,11 +9,10 @@ import { longDate } from "@/lib/dates";
 // list too, under the title "Changelog"; it stopped at 2026-07-31 while still
 // badged "Latest" — a second, stale copy of a record that has one home.
 export const metadata = {
-  title: "Fleet Runner releases",
-  description: "Fleet Runner releases: what changed in each version of the desktop app, and why.",
+  title: "Loki Desktop releases",
+  description: "Loki Desktop releases: what changed in each version of the desktop app, and why.",
 };
 
-const RELEASES_GH_BASE = "https://github.com/bitbaum/loki-releases/releases/tag";
 /** How many of the current line's releases read in full before the rest fold. */
 const CURRENT_LINE_SHOWN = 5;
 
@@ -36,7 +35,7 @@ function ReleaseArticle({ release, isLatest }: { release: FleetRunnerRelease; is
         {isLatest && <span className="ui-changelog-current">Latest</span>}
       </div>
 
-      <h3 className="ui-changelog-entry-title">Fleet Runner {release.version}</h3>
+      <h3 className="ui-changelog-entry-title">Loki Desktop {release.version}</h3>
 
       {release.notes && <p className="ui-changelog-notes">{release.notes}</p>}
 
@@ -66,14 +65,11 @@ function ReleaseArticle({ release, isLatest }: { release: FleetRunnerRelease; is
       )}
 
       <div className="ui-changelog-foot">
-        <a
-          href={`${RELEASES_GH_BASE}/${release.tag}`}
-          target="_blank"
-          rel="noreferrer"
-          className="ui-changelog-link"
-        >
-          Binaries →
-        </a>
+        {/* The installers live on Loki itself now (lib/desktop-releases); the
+            GitHub pages these linked to answer 404 to anyone signed out. */}
+        <Link href="/download" className="ui-changelog-link">
+          Download →
+        </Link>
         <span className="ui-changelog-tag">{release.tag}</span>
       </div>
     </article>
@@ -99,9 +95,9 @@ export default function ReleasesPage() {
         <div className="ui-changelog-page">
           <header>
             <div className="ui-changelog-eyebrow">Releases</div>
-            <h1 className="ui-changelog-title">Fleet Runner releases</h1>
+            <h1 className="ui-changelog-title">Loki Desktop releases</h1>
             <p className="ui-changelog-lede">
-              Each version of Fleet Runner, the desktop app that runs agents on your own computer.
+              Each version of Loki Desktop, the desktop app that runs agents on your own computer.
               The latest is <span className="ui-changelog-code">v{CURRENT_RELEASE.version}</span>,
               published {longDate(CURRENT_RELEASE.date)}. What changed in Loki itself is on the{" "}
               <Link href="/changelog" className="ui-changelog-link">
@@ -113,14 +109,6 @@ export default function ReleasesPage() {
               <Link href="/download" className="ui-changelog-link">
                 Download latest →
               </Link>
-              <a
-                href="https://github.com/bitbaum/loki-releases/releases"
-                target="_blank"
-                rel="noreferrer"
-                className="ui-changelog-link"
-              >
-                GitHub releases →
-              </a>
             </div>
             {/* Compact version index — current-line versions jump to their entry;
               archived versions jump to their collapsed minor-line group. */}

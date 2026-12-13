@@ -2,7 +2,7 @@
  * The plain shell — SSOT for what it is, what may touch it and for how long.
  *
  * A plain shell is a bash login shell in a PTY a BUILDER owns (the cloud
- * builder's box-runner, or Fleet Runner on a person's computer): no project,
+ * builder's box-runner, or Loki Desktop on a person's computer): no project,
  * no agent CLI, no inject wrapper. It rides the same transport as every agent
  * session — the command queue to open it, peek-stream to read it, the bridge's
  * rawkey lane to type into it — so there is one terminal, not a second one.
@@ -100,7 +100,7 @@ export const SHELL_REFUSALS = {
   "rate-limited": "Too many shells opened in a short while. Wait a few minutes and try again.",
   sandboxed: "This runner runs sealed builds only, so it does not offer a shell.",
   "runner-outdated":
-    "Update Fleet Runner to use the shell. The version running there is too old to take what you type.",
+    "Update Loki Desktop to use the shell. The version running there is too old to take what you type.",
 } as const;
 
 export type ShellRefusal = keyof typeof SHELL_REFUSALS;

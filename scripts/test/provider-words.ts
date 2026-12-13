@@ -25,13 +25,13 @@ const base: ProviderFacts = {
 };
 const JARGON = /env|\/opt|curl|install:|fix:|_API_KEY|runner/i;
 
-check("cloud is Loki's computer", runnerName("cloud") === "Loki's computer");
-check("local is your computer", runnerName("local") === "Your computer");
+check("cloud is Loki Cloud", runnerName("cloud") === "Loki Cloud");
+check("local is named by its kind", runnerName("local") === "Computer with Loki Desktop");
 
 const missing = { ...base, installed: false, nextAction: "install: curl https://x | bash" };
 check(
   "not installed → plain words",
-  providerPlainLine(missing, "cloud") === "Not set up on Loki's computer",
+  providerPlainLine(missing, "cloud") === "Not set up on Loki Cloud",
 );
 check("not installed is folded away", isUnused(missing));
 check(

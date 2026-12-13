@@ -56,6 +56,7 @@ export async function loadSessionIndex(
       observedAt: s.observedAt,
       openTabs: s.openTabs,
       panes: s.panes,
+      stopped: s.machine?.stopped ?? null,
     })),
     runs: indexRuns.filter((r) => r.projectKey),
     hookSessions: hooks.map((h) => ({

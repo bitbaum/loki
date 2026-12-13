@@ -6,10 +6,11 @@
  * sat there the prompts were untestable. They are the product: every "Make it
  * happen" run is only as good as this text.
  *
- * The bitbaum house rules (lib/fleet-brief) are NOT added here: this text
- * travels through injectPrompt, and the assemblers there add the brief to
- * every dispatch into a bitbaum repo, this one included. Adding it here too
- * would send it twice.
+ * The bitbaum house rules (lib/fleet-brief) are NOT added here, and nowhere
+ * else on the way to the agent either: the prompt assemblers stopped pasting
+ * the fleet catalogue into every task, because it buried the requested change
+ * (scripts/test/dispatch-does-not-inject-fleet-catalog.ts). An agent reads the
+ * repository's AGENTS.md and looks the fleet registers up when it needs them.
  */
 import { HEALTH_SIGNAL_BASE } from "@/components/projects/project-detail-types";
 import type { ProjectDossier } from "@/db/queries/project-dossier";
@@ -32,12 +33,37 @@ export type ComposedPrompt = { prompt: string; error?: never } | { prompt?: neve
  * empty" clause — so for a seeded repo it never applied at all. Work that is
  * not pushed is work nobody can see, review, or build on.
  */
-export function dispatchClosing(dod: string | null): string {
+/**
+ * How a run ships its work.
+ *
+ * An ordinary dispatch ships by itself: a green pull request merges and
+ * deploys. A run that builds a handed-over PRD does not. Its pull requests go
+ * into `next` as drafts, and `next` is released once, by Loki, when every
+ * release check passes. Telling such a run to turn on auto-merge would ask it
+ * for the one thing it must never do, so that sentence is not given to it.
+ */
+export type DispatchShipping = "auto-merge" | "prd-build";
+
+const SHIP_AUTO_MERGE =
+  "Ship it: commit on a branch, push it, open a PR, and enable auto-merge on it (`gh pr merge --auto --squash`) before your run ends — CI is the reviewer, and a green PR merges and deploys without anyone pressing a button. Work left uncommitted in the workspace does not exist.";
+
+const SHIP_PRD_BUILD =
+  "Ship it: commit on a branch whose name carries the item's ID, push it, and open a draft pull request into `next` with the ID at the start of its title, before your run ends. Do not merge it, do not turn on automatic merging and do not deploy: `next` is released once, when every release check passes. Work left uncommitted in the workspace does not exist.";
+
+/** The shipping rule for a run that builds a PRD item, for a custom prompt. */
+export function prdBuildClosing(): string {
+  return SHIP_PRD_BUILD;
+}
+
+export function dispatchClosing(
+  dod: string | null,
+  options: { shipping?: DispatchShipping } = {},
+): string {
   return [
     dod
       ? `Definition of done: ${dod}`
       : "Verify your work before claiming done — run the relevant tests or exercise the change.",
-    "Ship it: commit on a branch, push it, open a PR, and enable auto-merge on it (`gh pr merge --auto --squash`) before your run ends — CI is the reviewer, and a green PR merges and deploys without anyone pressing a button. Work left uncommitted in the workspace does not exist.",
+    options.shipping === "prd-build" ? SHIP_PRD_BUILD : SHIP_AUTO_MERGE,
     // The walkthrough is not only for visitor feedback: the owner watching a
     // project run wants the same account an engineer gives — what changed,
     // why, what it helps, what it costs — and Watch plays it from the pull
@@ -57,7 +83,11 @@ export function composeDispatchPrompt(
    * wears. Rendered by the caller, which holds the live catalogue; this
    * function stays pure.
    */
-  extras: { builtFrom?: string } = {},
+  extras: {
+    builtFrom?: string;
+    /** "prd-build" for a run that is part of a handed-over PRD. */
+    shipping?: DispatchShipping;
+  } = {},
 ): ComposedPrompt {
   const attrs = dossier.detail.attrs;
   const name = dossier.detail.project.name;
@@ -66,7 +96,7 @@ export function composeDispatchPrompt(
     dodRaw && factReachesAgent(dodRaw, dossier.detail.attrMeta?.definition_of_done?.source ?? null)
       ? dodRaw
       : null;
-  const closing = dispatchClosing(dod);
+  const closing = dispatchClosing(dod, { shipping: extras.shipping });
 
   if (kind === "fix_signal") {
     const signal = HEALTH_SIGNAL_BASE.find((s) => s.key === signalKey);

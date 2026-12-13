@@ -78,7 +78,7 @@ if (
 
 // What inject-core REQUESTS: a lock or a stored choice, never the cloud
 // floor. Passing the floor as the request turned every fresh account's first
-// dispatch into a 403 with Fleet Runner connected (2026-10-20).
+// dispatch into a 403 with Loki Desktop connected (2026-10-20).
 if (requestedDispatchChannel({ builderPref: null, gitUrl: "https://github.com/x/y" }) !== null)
   throw new Error("nobody chose: nothing is requested");
 if (requestedDispatchChannel({ builderPref: "local" }) !== "local")

@@ -22,6 +22,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { getOwnModelKey } from "@/db/queries/user-model-keys";
 import { ownModelVerdict } from "@/lib/own-model-verdict";
 import { probeOwnKey } from "@/lib/models/probe";
+import { suggestedModel } from "@/lib/models/routing";
 import { ENDPOINT_MAX_LENGTH } from "@/lib/models/endpoint-guard";
 
 export const runtime = "nodejs";
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
     const stored = await getOwnModelKey(userId, body.vendor);
     if (!stored) {
       return jsonError(
-        custom ? "Add your endpoint first." : "Paste your key for this provider first.",
+        custom ? "Add your endpoint first." : "Paste your key for this AI company first.",
         400,
       );
     }
@@ -64,12 +65,17 @@ export async function POST(req: NextRequest) {
   // "unfunded", and the way forward (its billing page) rides along.
   const state = ownModelVerdict(probe);
   const vendor = vendorById(body.vendor)!;
+  // Preselect what Auto would use for most turns, not the strongest.
+  const suggestion = probe.ok
+    ? await suggestedModel(body.vendor, probe.models).catch(() => null)
+    : null;
   return jsonOk({
     works: probe.ok,
     state,
     message: probe.message,
     models: probe.models,
-    suggested: probe.suggested,
+    suggested: suggestion?.model ?? probe.suggested,
+    suggestedWhy: suggestion?.why ?? null,
     billing: { billingUrl: vendor.billingUrl, limit: vendor.limit },
   });
 }

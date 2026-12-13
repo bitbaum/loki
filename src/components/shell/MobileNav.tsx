@@ -1,5 +1,6 @@
 "use client";
 
+import { InboxTabCount } from "@/components/inbox/InboxNavCount";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -55,6 +56,8 @@ export function MobileNav() {
               )}
             >
               <Icon className="h-5 w-5" />
+              {/* How many decisions wait: the Inbox's own count, on its tab. */}
+              {item.href === "/inbox" && <InboxTabCount />}
               <span className="max-w-full truncate px-0.5">{item.label}</span>
             </Link>
           );

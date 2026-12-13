@@ -30,6 +30,7 @@ const KIND_SUMMARY: Record<RunEventKind, string> = {
   handoff: "Agent handed off",
   closed: "Run closed",
   reclassified: "Outcome corrected from evidence",
+  watchdog: "Stalled; Loki is resuming it",
   recorded: "Recorded in changelog",
   promoted: "Promoted to OrangeCat",
 };
@@ -46,6 +47,9 @@ const KIND_RANK: Record<RunEventKind, number> = {
   handoff: 70,
   closed: 80,
   reclassified: 85,
+  // Low: on the run that continues the work, the hops after it (claimed,
+  // launched, working) are the news, not that it was resumed.
+  watchdog: 15,
   recorded: 90,
   promoted: 100,
 };
@@ -66,7 +70,7 @@ export function summarizeRunStep(input: {
    * cloud for copy, but still offer the local CTA when This computer is online.
    */
   channel?: BuilderChannel | null;
-  /** Fleet Runner (This computer) presence at attach time. */
+  /** Loki Desktop (This computer) presence at attach time. */
   localOnline?: boolean;
   /** Cloud box-runner presence at attach time. */
   cloudOnline?: boolean;
@@ -100,7 +104,7 @@ export function summarizeRunStep(input: {
   }
   if (input.lastProgressAt) {
     // Output once is not output now. A run whose builder went quiet an hour
-    // ago printed "Agent is working" beside "Needs you: Open Fleet Runner" —
+    // ago printed "Agent is working" beside "Needs you: Open Loki Desktop" —
     // one row, two opposite claims (run ccaf19cf, 2026-09-25).
     if (!isRunProgressFresh(input.lastProgressAt, input.now)) {
       return {
@@ -140,7 +144,7 @@ export function summarizeRunStep(input: {
     // An unclaimed command has two very different causes, and only one of them
     // is anybody's fault. The per-project gate withholds a command while an
     // older run for that project is still open — no runner ever sees it, so
-    // "confirm Fleet Runner is polling" sends the reader to inspect a healthy
+    // "confirm Loki Desktop is polling" sends the reader to inspect a healthy
     // machine. Name the run that holds the lane instead.
     if (input.queuedBehind) {
       const ahead = input.queuedBehind.label?.trim();
@@ -171,16 +175,16 @@ function waitingBuilderStep(
     if (localOnline === false) {
       return {
         kind: "waiting_builder",
-        summary: "Open Fleet Runner on This computer",
+        summary: "Open Loki Desktop on your computer",
         detail:
-          "This job is on the This computer queue. Open Loki desktop / Fleet Runner to claim it — or Switch Runs on to Cloud.",
+          "This job waits for your computer. Open Loki Desktop there and it starts, or set the project to run on Loki Cloud.",
       };
     }
     return {
       kind: "waiting_builder",
-      summary: "Waiting for This computer to claim",
+      summary: "Waiting for your computer to take it",
       detail:
-        "Command is on the This computer queue. If this stays put, confirm Fleet Runner is polling — Telegram when it stalls.",
+        "This job waits for your computer. If it stays here, check that Loki Desktop is open there; Loki sends a Telegram message when it stalls.",
     };
   }
 
@@ -200,9 +204,9 @@ function waitingBuilderStep(
   if (localOnline === true && cloudOnline !== true) {
     return {
       kind: "waiting_builder",
-      summary: "Waiting for cloud runner — Switch to This computer",
+      summary: "Waiting for Loki Cloud, and your computer is on",
       detail:
-        "This computer is online, but this job is on the cloud queue. Set project Runs on → This computer (then Retry), or wait for the cloud runner.",
+        "Your computer is on, but this job waits for Loki Cloud. Set the project to run on your computer and retry, or wait for Loki Cloud.",
     };
   }
   if (localOnline === true) {
@@ -210,7 +214,7 @@ function waitingBuilderStep(
       kind: "waiting_builder",
       summary: "Waiting for cloud runner to claim",
       detail:
-        "Job is on the cloud queue (This computer is also online). Switch Runs on → This computer if you want Fleet Runner to claim it — or wait for cloud.",
+        "This job waits for Loki Cloud. Your computer is on too: set the project to run there if you want Loki Desktop to take it, or wait.",
     };
   }
   return {

@@ -154,9 +154,9 @@ export function ModelStore({ initial }: { initial: ModelStoreData }) {
         <div className="min-w-0 flex-1 text-sm">
           {data.connected.length === 0 ? (
             <p className="text-text-secondary">
-              Loki answers you on its shared free pool. Add a compatible provider key to use its
-              models. Your provider sets the price and spending limit; adding another provider gives
-              Auto alternatives.{" "}
+              Loki answers you on its shared free pool. Add a key from a compatible AI company to
+              use its models. The AI company sets the price and spending limit; adding another AI
+              company gives Auto alternatives.{" "}
               <Link
                 href={ownModelAddPath("openrouter")}
                 className="text-accent-text underline-offset-2 hover:underline"
@@ -257,8 +257,8 @@ export function ModelStore({ initial }: { initial: ModelStoreData }) {
           its public catalogue
           {readAt === null ? " — not read yet" : ` (read at ${readAt})`}. Intelligence is Artificial
           Analysis&apos; index as OpenRouter relays it; &quot;open weights&quot; means the lab
-          published them on Hugging Face. Direct providers and your own endpoint may have different
-          costs; check the provider&apos;s billing page.
+          published them on Hugging Face. Direct AI companies and your own endpoint may have
+          different costs; check the AI company&apos;s billing page.
         </p>
       </footer>
     </div>

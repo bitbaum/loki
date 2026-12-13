@@ -8,7 +8,7 @@ This is the product acceptance contract. A status badge, accepted command, local
 2. **Immediate orientation:** The row opens Watch and gives one-tap paths to Terminal and the same run's Loki chat. It names the selected machine and provider before work starts.
 3. **Truthful execution:** Each state is backed by evidence: queued means a named runner has not claimed it; submitted means the prompt reached the CLI; generating requires post-submit model activity; shipped requires a PR or deployment fact; live requires a production check.
 4. **Visible completion:** The result returns to the feedback row and chat with the PR, commit, deploy state, and live page to verify. The reporter can see whether their report is received, underway, shipped, or rejected.
-5. **Actionable failure:** Every failure states what failed, the observed cause, and the next action. Examples: “Open Fleet Runner on this computer,” “Cursor is not logged in,” or “Grok weekly quota is exhausted; switch provider.” A bare Retry is never the only explanation.
+5. **Actionable failure:** Every failure states what failed, the observed cause, and the next action. Examples: “Open Loki Desktop on this computer,” “Cursor is not logged in,” or “Grok weekly quota is exhausted; switch provider.” A bare Retry is never the only explanation.
 
 ## Trust and low anxiety
 
@@ -42,7 +42,7 @@ The project is the authorization boundary. The initial roles are deliberately sm
 - Loki distinguishes installed, authenticated, available capacity, last successful interaction, and current outage. “Installed” does not imply “can answer.”
 - Switching provider is available at the point of failure and persists for the project. Loki offers only options it has evidence can run on the chosen machine.
 - A successful prompt delivery is `submitted`. Only model activity after delivery is `generating`.
-- Fleet Runner and cloud runner implement the same command and event contracts, so moving work does not change the mental model.
+- Loki Desktop and cloud runner implement the same command and event contracts, so moving work does not change the mental model.
 
 ## Loki chat
 

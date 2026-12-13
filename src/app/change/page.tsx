@@ -29,19 +29,6 @@ export default async function ChangeWebsitePage({
     <PublicSurface right={<PublicHeaderActions />}>
       <main className="ui-public-container pb-14 pt-10 sm:pt-16">
         <div className="mx-auto max-w-2xl space-y-6">
-          {/* One title and one paragraph. The note under it ("want something
-              of your own instead? choose …") repeated the choice the form
-              shows right below it. */}
-          <div>
-            <h1 className="ui-public-page-title">See what your site is costing you.</h1>
-            <p className="ui-public-body-lg mt-4">
-              Name your website. Before anything is built, Loki reads it the way a new visitor and
-              Google do and tells you, in plain words, what is losing you visitors and enquiries —
-              and what is already right. You keep the fixes you want, add anything else in your own
-              words, and Loki&apos;s agents build the new version. Your live site is not touched
-              until you have reviewed it.
-            </p>
-          </div>
           <WebsiteChangeBrief signedIn={Boolean(session?.user)} />
         </div>
       </main>

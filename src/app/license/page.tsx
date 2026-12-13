@@ -61,7 +61,7 @@ export default function LicensePage() {
             Loki bundles open-source dependencies including but not limited to Electron, React,
             Next.js, Tailwind, and Drizzle. Each is governed by its own license, included in the
             source tree under <code>node_modules/</code> for the JavaScript ecosystem and in the
-            released Fleet Runner binary&apos;s LICENSES files for the native components. The MIT
+            released Loki Desktop binary&apos;s LICENSES files for the native components. The MIT
             grant on this project does not override those upstream licenses.
           </p>
         </section>

@@ -36,7 +36,37 @@ export const PLAN_LIMITS = {
     pro: 40,
     team: 100,
   },
+  /**
+   * Engine time a paid pass includes, in USD at the vendor's list price
+   * (lib/plan-engine): frontier models for chat AND builds, on a key OpenRouter
+   * caps at exactly this. Profitable by construction (George, 2026-12-07:
+   * "no money to operate at a loss"): even fully spent, with 1 USD = 1 CHF and
+   * OpenRouter's 5.5% on credits, it costs under half the price —
+   * Personal CHF 5.28 of 15, Pro 15.83 of 40, Team 42.20 of 90. A Team's is
+   * the account's, shared by its seats. Proposed figures; one edit here.
+   */
+  engineUsdPerPass: {
+    free: 0,
+    personal: 5,
+    pro: 15,
+    team: 40,
+  },
 } satisfies Record<string, Record<Plan, number>>;
+
+/** Engine time one paid pass of this plan includes, in USD. 0 = none. */
+export function planEngineUsd(plan: Plan): number {
+  return PLAN_LIMITS.engineUsdPerPass[plan];
+}
+
+/**
+ * Roughly how many everyday frontier answers that buys, for the page: an
+ * answer of ~2,000 tokens in and 700 out on Sonnet-class pricing ($2 / $10
+ * per million, OpenRouter's catalogue 2026-12-07) is about $0.011.
+ */
+export const SONNET_CLASS_USD_PER_ANSWER = 0.011;
+export function approxFrontierAnswers(usd: number): number {
+  return Math.floor(usd / SONNET_CLASS_USD_PER_ANSWER / 100) * 100;
+}
 
 /** What one plan answer is counted as, against the monthly allowance. */
 export const PLAN_TOKENS_PER_ANSWER = 8_000;

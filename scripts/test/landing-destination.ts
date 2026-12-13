@@ -2,7 +2,7 @@
  * Inline self-tests for the "/" destination rule.
  * Run: npm run test:landing-destination
  *
- * The regression this guards: Fleet Runner opens at OS startup and loads
+ * The regression this guards: Loki Desktop opens at OS startup and loads
  * APP_URL with no path. Before this rule the owner's first screen every
  * morning was the marketing hero instead of the command deck. Nothing else
  * in the suite would notice if that came back.
@@ -22,7 +22,7 @@ function runTests(): void {
     console.log(`  ✓ ${label}`);
   };
 
-  check("signed-in operator inside Fleet Runner lands on the command deck", () => {
+  check("signed-in operator inside Loki Desktop lands on the command deck", () => {
     const to = landingRedirect({ insideRunner: true, signedIn: true, params: {} });
     assert(to === ROUTES.RUNNER_HOME, `expected ${ROUTES.RUNNER_HOME}, got ${to}`);
   });

@@ -118,13 +118,13 @@ async function main() {
       assert(fresh.composer.bottom <= fresh.viewport, "the input sits inside the screen");
       assert.equal(fresh.overflow, false);
       await page.getByRole("button", { name: "Loki menu" }).click();
-      await page.getByRole("menuitem", { name: "Home" }).click();
+      await page.getByRole("menuitem", { name: "Inbox" }).click();
       assert.equal(
         await page.evaluate(
           () => (window as unknown as { __lastNavigation: string }).__lastNavigation,
         ),
-        "/control",
-        "Home is one tap from the start screen's menu",
+        "/inbox",
+        "Inbox is one tap from the start screen's menu",
       );
       assert.equal(resolvePlaceDirective(fresh.places), "tab");
       await mount("?c=00000000-0000-4000-8000-000000000001");

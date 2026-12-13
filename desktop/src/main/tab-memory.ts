@@ -16,7 +16,7 @@
  * Codex by `codex resume --last`); the
  * other agents come back as a fresh session in the same folder.
  *
- * Off unless the box-runner turns it on: a laptop's Fleet Runner closing is a
+ * Off unless the box-runner turns it on: a laptop's Loki Desktop closing is a
  * person closing an app, and reopening their agents behind their back would
  * be a surprise, not a fix.
  */

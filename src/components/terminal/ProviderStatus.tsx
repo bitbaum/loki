@@ -128,7 +128,7 @@ export function ProviderChip({ className }: { className?: string }) {
         aria-expanded={open}
         aria-controls="provider-sign-in"
         aria-label={`AI sign-in: ${chip.word}`}
-        title="Which AI providers are signed in on the builder"
+        title="Which AI tools are signed in on the builder"
         onClick={() => setOpen((v) => !v)}
       >
         <span className={cn("ui-dot", TONE_DOT[chip.tone])} aria-hidden="true" />

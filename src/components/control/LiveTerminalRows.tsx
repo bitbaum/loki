@@ -42,7 +42,7 @@ type Props = {
  * ~150 lines and obscures the panel's actual orchestration (header,
  * composer, empty states).
  *
- * The Peek button uses Fleet Runner IPC when available and otherwise falls
+ * The Peek button uses Loki Desktop IPC when available and otherwise falls
  * back to the runner-backed pending_commands path, so it is useful from web
  * and mobile too.
  */

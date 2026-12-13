@@ -25,6 +25,7 @@ import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
 import { isPersonTab } from "@/lib/home-terminal";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isSessionKeepReason, type SessionKeepReason } from "@/lib/session-keep";
+import type { BoxStopWhy, StoppedLane } from "@/lib/agent-execution/box-watch";
 
 export type SessionOrigin = "loki_pty" | "hook_reported";
 
@@ -57,6 +58,11 @@ export type SessionRecord = {
   heavyLockWaitSince: string | null;
   /** Why Loki did not close it when it meant to (lib/session-keep), or null. */
   keptOpen: SessionKeepReason | null;
+  /**
+   * Set on an ended session Loki stopped itself because its box froze or
+   * held too much memory (lib/agent-execution/box-watch): why, and when.
+   */
+  stopped?: { why: BoxStopWhy; at: string } | null;
 };
 
 export type IndexSnapshot = {
@@ -64,6 +70,8 @@ export type IndexSnapshot = {
   observedAt: Date | null;
   openTabs: readonly string[] | null;
   panes: readonly PaneRecord[] | null;
+  /** Sessions the runner stopped itself in the last day (machine.stopped). */
+  stopped?: readonly StoppedLane[] | null;
 };
 
 export type IndexRun = {
@@ -206,6 +214,14 @@ export function buildSessionIndex(input: {
     const ended = run.finishedAt ?? run.lastProgressAt ?? run.startedAt;
     const resumable =
       RESUMABLE_PROVIDERS.has(run.adapter ?? "") && now - ended.getTime() < RESUMABLE_FOR_MS;
+    // A stop counts for this run only when it came after the run began.
+    const stop = input.snapshots
+      .filter((snap) => snap.channel === machine)
+      .flatMap((snap) => [...(snap.stopped ?? [])])
+      .find(
+        (st) =>
+          lower(st.tab) === lower(run.sessionTab!) && Date.parse(st.at) >= run.startedAt.getTime(),
+      );
     const { state } = sessionStateOf({
       live: false,
       run: {
@@ -236,6 +252,7 @@ export function buildSessionIndex(input: {
       heavyLockSince: null,
       heavyLockWaitSince: null,
       keptOpen: null,
+      stopped: stop ? { why: stop.why, at: stop.at } : null,
     });
   }
 

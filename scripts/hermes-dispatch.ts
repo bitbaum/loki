@@ -3,7 +3,7 @@
  * hermes-dispatch — send a coding task to the hosted Hermes runner ON PURPOSE.
  *
  * inject-core only routes to Hermes as an automatic fallback (a WORK dispatch
- * queued while the local Fleet Runner is offline). This is the intentional path:
+ * queued while the local Loki Desktop is offline). This is the intentional path:
  * queue a task for a project and let the hosted runner do it laptop-off.
  *
  * The task is enqueued as a `hosted_dispatch` command; the

@@ -47,5 +47,5 @@ export const AGENT_SWITCH_COPY = {
 
 /** The session sheet's "Runs on" row for the owner's own computer. */
 export const RUNS_ON_COPY = {
-  machineOffline: "Offline: open Fleet Runner on it",
+  machineOffline: "Offline: open Loki Desktop on it",
 } as const;

@@ -32,6 +32,7 @@ import { evaluate, typoCases, words } from "@bitbaum/searchkit";
 import { NAV_ITEMS } from "@/config/navigation";
 import {
   buildPaletteEntries,
+  paletteInboxRows,
   enterTarget,
   filterPaletteEntries,
   PALETTE_RESULT_LIMIT,
@@ -316,6 +317,94 @@ check("hand-picked slips land on the project first", () => {
     );
   }
 });
+
+// Sessions, machines and Inbox lines are found too (redesign PRD 6.2, sheet
+// `u-search-*`), each saying what its own screen says.
+{
+  const live = buildPaletteEntries({
+    agentPrompts: [],
+    projects: PROJECTS,
+    machines: [
+      {
+        channel: "local",
+        name: "g-latitudee7470",
+        on: true,
+        takesWork: true,
+        sessions: [
+          {
+            tab: "loki~7ab92eba",
+            label: "Continuation slice 1",
+            state: "working",
+            aiTool: "claude",
+          },
+          { tab: "heidi~1", label: null, state: "waiting", aiTool: null },
+        ],
+      },
+      { channel: "cloud", name: "bitbaum", on: true, takesWork: false, sessions: [] },
+    ],
+    inbox: paletteInboxRows({
+      recent: [
+        {
+          label: "Visitor reports",
+          rows: [
+            {
+              id: "report:1",
+              who: "Loki",
+              text: "A call from the widget failed",
+              age: "3 d",
+              href: "/feedback?project=loki&focus=1",
+            },
+          ],
+        },
+      ],
+      older: [],
+    }),
+  });
+  const rows = (query: string) =>
+    filterPaletteEntries({ entries: live, query, recent: [], pending: false, projectNames: [] });
+  const same = (got: unknown, want: unknown) =>
+    assert(got === want, `expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
+  const find = (query: string, kind: string) => rows(query).find((r) => r.kind === kind);
+
+  check("a session is found by its name, with state, AI tool and machine", () => {
+    const row = find("continuation", "session");
+    same(row?.label, "Continuation slice 1");
+    same(row?.sub, "Session · Working · Claude Code · g-latitudee7470");
+    same(row?.href, "/terminal?tab=loki~7ab92eba");
+  });
+  check("a session that reported no AI tool says so; no name falls back to its tab", () => {
+    const row = find("heidi~1", "session");
+    same(row?.label, "heidi~1");
+    same(row?.sub, "Session · Waiting for you · AI tool not reported · g-latitudee7470");
+  });
+  check("a machine is found by its own name; the cloud is Loki Cloud", () => {
+    same(find("latitude", "machine")?.sub, "Machine · computer · online");
+    const cloud = find("loki cloud", "machine");
+    same(cloud?.label, "Loki Cloud");
+    same(cloud?.sub, "Machine · server · on, not taking work");
+    assert(
+      !live.some(
+        (e) =>
+          (e.kind === "session" || e.kind === "machine") &&
+          /your computer|this computer/i.test(`${e.label} ${e.sub}`),
+      ),
+      "no machine is called your computer",
+    );
+  });
+  check("an Inbox line is found by its words and opens where it is decided", () => {
+    const row = find("widget failed", "inbox");
+    same(row?.label, "Loki · A call from the widget failed");
+    same(row?.sub, "Inbox · Visitor reports · 3 d");
+    same(row?.href, "/feedback?project=loki&focus=1");
+  });
+  check("with nothing read, nothing is invented", () => {
+    const none = buildPaletteEntries({ agentPrompts: [], projects: PROJECTS });
+    assert(
+      !none.some((e) => ["session", "machine", "inbox"].includes(e.kind)),
+      "no live rows without the reads",
+    );
+  });
+}
 
 async function main() {
   // Two of 544 are not first, and each is a real collision rather than a

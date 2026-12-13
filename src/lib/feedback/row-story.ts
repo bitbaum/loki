@@ -158,7 +158,7 @@ export function rowStory(input: RowStoryInput, now = Date.now()): RowStory {
         };
       return {
         headline: "The attempt failed.",
-        next: inOwnersWords(work.detail) ?? "Try again, on another provider if this one ran out.",
+        next: inOwnersWords(work.detail) ?? "Try again, on another AI tool if this one ran out.",
         tone: "you",
       };
     }

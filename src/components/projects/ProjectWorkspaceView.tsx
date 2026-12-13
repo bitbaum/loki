@@ -1,4 +1,10 @@
-import { ExternalLink, Eye, Globe, LayoutGrid } from "lucide-react";
+import { ProjectWhatHappened } from "./ProjectWhatHappened";
+import { ProjectChangelog } from "./ProjectChangelog";
+import { ProjectSite } from "./ProjectSite";
+import { ProjectSessions } from "@/components/projects/ProjectSessions";
+import { ProjectStaleFields } from "@/components/projects/ProjectStaleFields";
+import { staleFields } from "@/lib/context-packet/stale-fields";
+import { Eye, Globe, LayoutGrid } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ownerSiteUrl } from "../../../widget/owner-pass";
@@ -8,13 +14,15 @@ import { ProjectIdentitySettings } from "./ProjectIdentitySettings";
 import { ProjectConnectionsSection } from "./ProjectConnectionsSection";
 import { ProjectPublishingSettings } from "./ProjectPublishingSettings";
 import { ProjectTabs } from "./ProjectTabs";
+import { PrdTab } from "@/components/prd/PrdTab";
+import { PRD_COPY } from "@/config/prd-copy";
 import { ProjectContextEditor } from "./ProjectContextEditor";
 import { ProjectFlags } from "./ProjectFlags";
 import { ProjectPlanSection } from "./ProjectPlanSection";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { ProjectFeedbackSection } from "./ProjectFeedbackSection";
 import { ProjectMembersPanel } from "./ProjectMembersPanel";
-import { DoneSection, NextSection, NowSection } from "./ProjectDossierSections";
+import { NextSection } from "./ProjectDossierSections";
 import { projectIsClientWork } from "@/lib/register/portfolio";
 import { consentIso } from "@/lib/register/client-work";
 import { ProjectListingInvitation } from "./ProjectListingInvitation";
@@ -42,8 +50,8 @@ import { ProjectBuiltFrom } from "@/components/packages/ProjectBuiltFrom";
 import { KitPlanPreview } from "./KitPlanPreview";
 import { ProjectPlannedKits } from "./ProjectPlannedKits";
 import { answer, cleanDescription, plainWords, projectTitle } from "@/lib/project-display";
-import { formatBtc } from "@/lib/format";
 import { SitePublishPanel } from "./SitePublishPanel";
+import { SiteShareRows } from "./SiteShareRows";
 import { previewUrl as sitePreviewUrl } from "@/lib/sites/kinds";
 import { sitesBaseDomain } from "@/lib/site-cd";
 
@@ -58,6 +66,7 @@ export function ProjectWorkspaceView({
   viewerMayOpenOrgRepo = false,
   viewerHasGithub = false,
   joined = false,
+  siteShare = null,
 }: {
   dossier: ProjectDossier;
   shareAction?: React.ReactNode;
@@ -79,6 +88,8 @@ export function ProjectWorkspaceView({
   viewerHasGithub?: boolean;
   /** Arrived straight from accepting an invitation: the guide leads with it. */
   joined?: boolean;
+  /** A private site, for its owner: the address and the code its gate asks for. */
+  siteShare?: { url: string; code: string | null } | null;
 }) {
   const { detail, userProject } = dossier;
   const project = detail.project;
@@ -213,6 +224,14 @@ export function ProjectWorkspaceView({
             chevron
           />
         )}
+        {siteShare && (
+          <SiteShareRows
+            projectId={project.id}
+            name={projectTitle(project)}
+            siteUrl={siteShare.url}
+            code={siteShare.code}
+          />
+        )}
         {!dossier.readonly && (
           <ListRow
             href={workbenchHref(project.id)}
@@ -301,7 +320,7 @@ export function ProjectWorkspaceView({
               label: "Overview",
               // The member's ask box (MemberGuide), reached from the header and
               // from Today / Control by /projects/<id>#ask.
-              anchors: ["ask"],
+              anchors: ["ask", "context", "plan", "changelog"],
               count: healthSignals.length,
               urgent: healthSignals.length > 0,
               content: (
@@ -384,62 +403,143 @@ export function ProjectWorkspaceView({
                   )}
                   {showKickoff && <KitPlanPreview dossier={dossier} clientWork={clientWork} />}
                   {shortcuts}
+                  {/* The project's story: why it exists, who it is for, what
+                      it does. Every dispatch briefs the AI tool from these
+                      fields, so this is where an owner TELLS the project. It
+                      was a tab ("Context", then "Story"); the redesign puts
+                      it on the Overview (PRD 9C.3), under its own heading, and
+                      #context still opens it. */}
+                  <div id="context" className="ui-ptab-part">
+                    <h2 className="ui-ptab-heading">Story</h2>
+                    <ProjectIdentitySettings
+                      projectId={project.id}
+                      userProjectId={userProject?.id ?? null}
+                      description={cleanDescription(project.description)}
+                      status={attrs.status ?? null}
+                      health={health}
+                      readonly={dossier.readonly}
+                    />
+                    <ProjectContextEditor
+                      projectId={project.id}
+                      projectName={workspaceKey}
+                      attrs={attrs}
+                      gitUrl={userProject?.gitUrl ?? project.gitUrl ?? null}
+                      resources={detail.resources ?? []}
+                      readonly={dossier.readonly}
+                    />
+                    <div className="mt-7">
+                      <ProjectBuiltFrom
+                        userProjectId={userProject?.id ?? null}
+                        hasRepo={Boolean(userProject?.gitUrl)}
+                        readonly={dossier.readonly || !ownerPass}
+                      />
+                      {userProject && (
+                        <ProjectPlannedKits
+                          ownerId={dossier.ownerId}
+                          entityProjectId={project.id}
+                          userProjectId={userProject.id}
+                          plan={userProject.kitPlan ?? null}
+                        />
+                      )}
+                    </div>
+                    {!dossier.readonly && (
+                      <div className="mt-7">
+                        {/* Fields that may be stale, with the fix one click away
+                              (redesign PRD R21.1). Empty when none is. */}
+                        <ProjectStaleFields
+                          projectId={project.id}
+                          fields={staleFields(detail.attrMeta)}
+                        />
+                      </div>
+                    )}
+                    <div className="mt-7">
+                      <ProjectFlags
+                        projectId={project.id}
+                        attrs={attrs}
+                        attrMeta={detail.attrMeta}
+                        readonly={dossier.readonly}
+                      />
+                    </div>
+                  </div>
+                  <div id="plan" className="ui-ptab-part">
+                    <h2 className="ui-ptab-heading">Goals</h2>
+                    <ProjectPlanSection
+                      projectId={project.id}
+                      projectName={project.name}
+                      attrs={attrs}
+                      goals={detail.linkedGoals}
+                      readonly={dossier.readonly}
+                    />
+                  </div>
+                  {/* What was built, when, by which AI tool (PRD 9C.3): from
+                      commits, runs and reports, never typed. */}
+                  <div id="changelog" className="ui-ptab-part">
+                    <h2 className="ui-ptab-heading">Changelog</h2>
+                    <ProjectChangelog
+                      dossier={dossier}
+                      runHref={
+                        dossier.readonly
+                          ? undefined
+                          : (runId) => `/projects/${project.id}/watch?run=${runId}`
+                      }
+                    />
+                  </div>
                 </>
               ),
             },
             {
-              // The project's story: why it exists, who it is for, what it
-              // does. Every dispatch briefs the agent from these fields, so this
-              // is where an owner TELLS the project — and it was "Context", tab 4
-              // of 6, behind Feedback and Plan. George, 2026-09-25, looking for
-              // exactly this on Skif: "where would I tell the story?" The id stays
-              // `context` so #context links keep working.
-              id: "context",
-              label: "Story",
+              // The project's PRD as a checklist whose statuses come from
+              // evidence (redesign PRD 9A). Second, after Overview: it is the
+              // answer to "what is built and what is not".
+              id: "prd",
+              label: PRD_COPY.tab,
+              content: (
+                <PrdTab
+                  projectId={project.id}
+                  // Only someone who may start work here is offered "Start a
+                  // session for this item".
+                  startIn={dossier.readonly ? null : (userProject?.name ?? project.name)}
+                />
+              ),
+            },
+            {
+              // Every session of this project, with its true state, its AI
+              // tool and the machine by its own name (redesign PRD 6.4).
+              id: "sessions",
+              label: "Sessions",
+              // What happened was a tab of its own ("Activity"); links to
+              // #activity open this tab at that place.
+              anchors: ["activity"],
               content: (
                 <>
-                  <ProjectIdentitySettings
-                    projectId={project.id}
-                    userProjectId={userProject?.id ?? null}
-                    description={cleanDescription(project.description)}
-                    status={attrs.status ?? null}
-                    health={health}
-                    readonly={dossier.readonly}
-                  />
-                  <ProjectContextEditor
-                    projectId={project.id}
-                    projectName={workspaceKey}
-                    attrs={attrs}
-                    gitUrl={userProject?.gitUrl ?? project.gitUrl ?? null}
-                    resources={detail.resources ?? []}
-                    readonly={dossier.readonly}
-                  />
-                  <div className="mt-7">
-                    <ProjectBuiltFrom
-                      userProjectId={userProject?.id ?? null}
-                      hasRepo={Boolean(userProject?.gitUrl)}
-                      readonly={dossier.readonly || !ownerPass}
-                    />
-                    {userProject && (
-                      <ProjectPlannedKits
-                        ownerId={dossier.ownerId}
-                        entityProjectId={project.id}
-                        userProjectId={userProject.id}
-                        plan={userProject.kitPlan ?? null}
-                      />
+                  <ProjectSessions
+                    projectKeys={[project.name, userProject?.name].filter((key): key is string =>
+                      Boolean(key),
                     )}
-                  </div>
-                  <div className="mt-7">
-                    <ProjectFlags
+                  />
+                  <div id="activity" className="ui-ptab-part">
+                    <h2 className="ui-ptab-heading">What happened</h2>
+                    <ProjectWhatHappened
+                      dossier={dossier}
                       projectId={project.id}
-                      attrs={attrs}
-                      attrMeta={detail.attrMeta}
-                      readonly={dossier.readonly}
+                      fundingUrl={primaryOrangeCatLink?.publicUrl ?? null}
                     />
                   </div>
                 </>
               ),
             },
+            ...(dossier.readonly
+              ? []
+              : [
+                  {
+                    // The live site, the pages of the last walk through it and
+                    // what was found (redesign PRD 6.4). The owner's: a walk
+                    // can ask for fixes.
+                    id: "site",
+                    label: "Site",
+                    content: <ProjectSite projectId={project.id} />,
+                  },
+                ]),
             ...(!dossier.canEditFeedback
               ? []
               : [
@@ -451,78 +551,38 @@ export function ProjectWorkspaceView({
                     ),
                   },
                 ]),
-            {
-              id: "plan",
-              label: "Plan",
-              content: (
-                <ProjectPlanSection
-                  projectId={project.id}
-                  projectName={project.name}
-                  attrs={attrs}
-                  goals={detail.linkedGoals}
-                  readonly={dossier.readonly}
-                />
-              ),
-            },
-            {
-              id: "activity",
-              label: "Activity",
-              content: (
-                <>
-                  <section className="space-y-6" aria-label="Activity">
-                    <NowSection dossier={dossier} interactive={false} showBrief={false} />
-                    <DoneSection
-                      dossier={dossier}
-                      runHref={
-                        dossier.readonly
-                          ? undefined
-                          : (runId) => `/projects/${project.id}/watch?run=${runId}`
-                      }
-                    />
-                    {primaryOrangeCatLink &&
-                      dossier.orangecatFunding &&
-                      dossier.orangecatFunding.totalBtc > 0 && (
-                        <div className="mt-5 flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-base p-4 sm:flex-row sm:items-center sm:justify-between">
-                          <div>
-                            <div className="ui-micro-label">Confirmed on OrangeCat</div>
-                            <div className="mt-1 text-xl font-semibold text-text-primary">
-                              {formatBtc(dossier.orangecatFunding.totalBtc)} BTC
-                            </div>
-                            <div className="mt-1 text-sm text-text-secondary">
-                              {dossier.orangecatFunding.contributorCount} confirmed{" "}
-                              {dossier.orangecatFunding.contributorCount === 1
-                                ? "contribution"
-                                : "contributions"}
-                            </div>
-                          </div>
-                          <a
-                            href={primaryOrangeCatLink.publicUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="ui-btn-secondary min-h-11 gap-1.5"
-                          >
-                            Share and fund <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                          </a>
-                        </div>
-                      )}
-                  </section>
-                </>
-              ),
-            },
             ...(dossier.readonly
               ? []
               : [
-                  // Who else is in it — its own tab, one tap from the header's
-                  // Invite button, not a panel at the bottom of Settings.
+                  // Who else is in it and what is public (redesign PRD 6.4,
+                  // sheet `pages-project-share-*`). It was "People"; links to
+                  // #people still open it.
                   {
-                    id: "people",
-                    label: "People",
+                    id: "share",
+                    label: "Share",
+                    anchors: ["people"],
                     content: (
-                      <ProjectMembersPanel
-                        projectId={project.id}
-                        projectName={projectTitle(project)}
-                        defaultRole={userProject?.clientWork ? "client" : "viewer"}
-                      />
+                      <>
+                        <ProjectMembersPanel
+                          projectId={project.id}
+                          projectName={projectTitle(project)}
+                          defaultRole={userProject?.clientWork ? "client" : "viewer"}
+                        />
+                        {/* What is public, and to whom (it sat in Settings). */}
+                        <div className="ui-ptab-part">
+                          <h2 className="ui-ptab-heading">What is public</h2>
+                          <ProjectPublishingSettings
+                            projectId={project.id}
+                            userProject={userProject}
+                            clientWork={clientWork}
+                            clientConsentAt={clientConsentAt}
+                            awaitingClientConsent={awaitingClientConsent}
+                            viewerIsSiteOperator={viewerIsSiteOperator}
+                            shareAction={shareAction}
+                          />
+                          {inviteToCatalogue && <ProjectListingInvitation projectId={project.id} />}
+                        </div>
+                      </>
                     ),
                   },
                   {
@@ -539,16 +599,6 @@ export function ProjectWorkspaceView({
                           ownerPass={ownerPass}
                           siteAddress={siteAddress}
                         />
-                        <ProjectPublishingSettings
-                          projectId={project.id}
-                          userProject={userProject}
-                          clientWork={clientWork}
-                          clientConsentAt={clientConsentAt}
-                          awaitingClientConsent={awaitingClientConsent}
-                          viewerIsSiteOperator={viewerIsSiteOperator}
-                          shareAction={shareAction}
-                        />
-                        {inviteToCatalogue && <ProjectListingInvitation projectId={project.id} />}
                         <ProjectSettingsPanel
                           projectId={project.id}
                           projectName={project.name}

@@ -37,7 +37,8 @@ export async function POST(req: NextRequest) {
   const user = await getUserById(userId);
   if (!user) return jsonError("No such user.", 404);
   // The operator builds on the box's own unit; the flag is for everyone else.
-  if (isOperatorUser(user)) return jsonError("The operator's runner is the box's own unit.", 409);
+  if (isOperatorUser(user))
+    return jsonError("The operator's runner is Loki Cloud's own unit.", 409);
 
   await setPrivateBuilder(userId, enabled);
   await logDebug({

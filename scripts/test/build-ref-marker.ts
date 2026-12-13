@@ -129,9 +129,15 @@ check("GITHUB_SHA never overrides the commit that was actually checked out", () 
 check("/api/health reports the commit, and never guesses one", () => {
   const health = readFileSync(join(root, "src/app/api/health/route.ts"), "utf8");
   assert(/commit:\s*BUILD_COMMIT/.test(health), "/api/health must expose the build commit");
-  assert(health.includes(".build-ref"), "/api/health must read the build-ref marker");
+  // The marker is read in one place (lib/build-ref) since the PRD page also
+  // needs the build's commit; the health route takes it from there.
+  const reader = readFileSync(join(root, "src/lib/build-ref.ts"), "utf8");
   assert(
-    /return null;/.test(health),
+    /from "@\/lib\/build-ref"/.test(health) && reader.includes(".build-ref"),
+    "/api/health must read the build-ref marker",
+  );
+  assert(
+    /cached = null;/.test(reader) && /string \| null/.test(reader),
     "an unreadable marker must report null, not a fabricated value",
   );
 });

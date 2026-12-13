@@ -667,7 +667,7 @@ const setAwayTool = defineTool({
  * "Set this up on npm for me." A step behind the operator's own login used to
  * end in Loki listing fields to type. Now it ends in a link to /fill, which
  * hands the form to whatever the operator's device has — the Loki extension in
- * Firefox (phones too), Fleet Runner's window on a computer — and stops at the
+ * Firefox (phones too), Loki Desktop's window on a computer — and stops at the
  * final button (config/browser-tasks.ts). A link rather than a queued window:
  * the person chooses the device they are holding, so nothing pops open on a
  * computer at home while they are on their phone.
@@ -675,7 +675,7 @@ const setAwayTool = defineTool({
 const fillWebFormTool = defineTool({
   name: "fill_web_form",
   kind: "propose",
-  description: `Fill a known web form for the operator on their own device (the Loki extension in Firefox, or Fleet Runner on a computer), stopping at the final button for them to press. Returns a link to give them. Use instead of telling them which fields to type. Recipes: ${BROWSER_RECIPE_IDS.map((id) => `${id} (params: ${BROWSER_RECIPES[id].params.join(", ")})`).join("; ")}.`,
+  description: `Fill a known web form for the operator on their own device (the Loki extension in Firefox, or Loki Desktop on a computer), stopping at the final button for them to press. Returns a link to give them. Use instead of telling them which fields to type. Recipes: ${BROWSER_RECIPE_IDS.map((id) => `${id} (params: ${BROWSER_RECIPES[id].params.join(", ")})`).join("; ")}.`,
   params: z.object({
     recipe: z.enum(BROWSER_RECIPE_IDS as [string, ...string[]]),
     params: z.record(z.string(), z.string()),

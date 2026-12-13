@@ -26,6 +26,21 @@ export function activeAgentFor({
   return live ?? pref ?? fallback ?? null;
 }
 
+/**
+ * The AI tool a session's header may NAME: only one the runner reports
+ * running in that tab (redesign PRD 2.1: "the AI tool and model on a session
+ * header come from the run record, never a default"). `activeAgentFor` falls
+ * back to the project's preference and then to the account's default, which
+ * is right for choosing what a switch starts from and wrong for saying what
+ * is running: a tab with nothing reported was labelled with the default.
+ */
+export function reportedAgentFor(
+  liveAgents: readonly string[] | null | undefined,
+  activeAgentId: string | null,
+): string | null {
+  return activeAgentId && (liveAgents ?? []).includes(activeAgentId) ? activeAgentId : null;
+}
+
 /** Per-builder display names for tabs, keyed by the tab's real id. A name is
  *  only a label — the id the runner knows the session by never changes. */
 export type TabAliases = Record<string, string>;

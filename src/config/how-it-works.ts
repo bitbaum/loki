@@ -70,7 +70,7 @@ export const HOW_DEEP: HowSection[] = [
       // src/lib/inject-core.ts, pending_commands, scripts/box-runner.ts, desktop/src/main/poller.ts
       "A dispatch becomes a queued command. A runner polls for commands it may claim, claims one, launches the agent in a terminal it owns (a PTY), delivers the prompt, and reports back.",
       "State fans out live to every open browser, desktop app and phone through a small event bridge (server-sent events).",
-      "Because runners only connect out, a computer running Fleet Runner needs no open port and no inbound firewall rule.",
+      "Because runners only connect out, a computer running Loki Desktop needs no open port and no inbound firewall rule.",
     ],
   },
   {
@@ -80,7 +80,7 @@ export const HOW_DEEP: HowSection[] = [
     points: [
       // docs/development/cloud-local-workflows.md, src/lib/execution-access.ts
       "Cloud runner: an always-on server. During the beta it is for invited accounts; repositories it creates live in the bitbaum GitHub organisation.",
-      "This computer: Fleet Runner, a desktop app for Linux, Windows and Apple-silicon Macs. Agents use your files, your tools and your own agent subscriptions.",
+      "This computer: Loki Desktop, a desktop app for Linux, Windows and Apple-silicon Macs. Agents use your files, your tools and your own agent subscriptions.",
       "Hosted runner: works from its own copy of the repository and ends every task in a pull request. Lightly used so far.",
       "If the chosen runner is offline, the work waits in the queue where you can see it — it is never quietly sent somewhere else.",
     ],

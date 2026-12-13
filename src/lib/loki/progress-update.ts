@@ -118,7 +118,7 @@ const tidy = (s: string | null | undefined, max = FIELD_MAX): string | null => {
 /** A handoff `next` that only says there is nothing to do is not a next step. */
 const NOTHING = /^(none|nothing|n\/a|-|—|no(ne)? (follow[- ]?ups?|next steps?))\.?$/i;
 
-/** A page of Loki, by the name its menu gives it ("/control" → "Home"). */
+/** A page of Loki, by the name its menu gives it ("/inbox" → "Inbox"). */
 function lokiPageName(path: string): string | null {
   const item = Object.values(NAV).find((n) => n.href === path);
   return item ? item.label : null;

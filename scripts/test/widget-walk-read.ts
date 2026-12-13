@@ -96,7 +96,7 @@ const listed = cleanWalkRead(
         where: "Whole site",
         parts: [],
       },
-      { text: "Is Fleet Runner still used?", kind: "question", where: "", parts: [4] },
+      { text: "Is Loki Desktop still used?", kind: "question", where: "", parts: [4] },
       { text: "", kind: "change" },
     ],
     asides: ["Thank you."],
@@ -111,7 +111,7 @@ assert.equal(listed.items[2].where, null, "no where is null, not empty");
 assert.equal(listed.kind, "change", "a list with a change is a change");
 assert.equal(
   listed.ask,
-  "1. Home page, signed in: Signed-in people should not land on this page; show their chats or the terminal, with an easy way to switch.\n2. Whole site: Check for stale pages and documents.\n3. Is Fleet Runner still used?",
+  "1. Home page, signed in: Signed-in people should not land on this page; show their chats or the terminal, with an easy way to switch.\n2. Whole site: Check for stale pages and documents.\n3. Is Loki Desktop still used?",
   "an old card shows the list as one instruction",
 );
 assert.equal(

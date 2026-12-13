@@ -9,7 +9,9 @@ export default function SignOutPage() {
   useEffect(() => {
     // A sign-out that began on the studio site ends there (/studio/left).
     const studio = new URLSearchParams(window.location.search).get("then") === "studio";
-    signOut({ callbackUrl: studio ? "/studio/left" : ROUTES.SIGN_IN });
+    // Signing out ends on a page that says it worked (/signed-out), not on
+    // the sign-in form.
+    signOut({ callbackUrl: studio ? "/studio/left" : ROUTES.SIGNED_OUT });
   }, []);
 
   return (

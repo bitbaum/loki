@@ -19,7 +19,7 @@ Production: https://loki.orangecat.ch
 
 - **Agent operations**: launch, monitor, switch, and dispatch supported agents across real project workspaces.
 - **Hybrid control plane**: hosted Next.js app owns auth, database, product UI,
-  and team state; an eligible cloud builder or connected Fleet Runner owns workspaces, shell, git, and agent CLIs.
+  and team state; an eligible cloud builder or connected Loki Desktop owns workspaces, shell, git, and agent CLIs.
 - **Project execution memory**: per-project handoffs, queues, recent outcomes,
   lifecycle signals, git state, and saved context are visible in one place.
 - **Beside the agents**: Today, people, crew (humans you hand work to), goals,
@@ -43,7 +43,7 @@ work: publishing requires a separate owner choice.
 | --- | --- | --- |
 | Individual builder | One Loki for projects, agents, commitments, and execution memory | Pro subscription (planned) |
 | Team / studio | Shared project state, team visibility, agent dispatch, audit trail | Per-seat team plan (planned) |
-| Agent runtime | Eligible accounts use the shared cloud builder; others can connect Fleet Runner on their computer | Paid runtime seats / usage tiers (planned) |
+| Agent runtime | Eligible accounts use the shared cloud builder; others can connect Loki Desktop on their computer | Paid runtime seats / usage tiers (planned) |
 | Execution intelligence | Queue drain, health gates, outcomes, continuation policies | Premium automation tier (planned) |
 | Enterprise / investor diligence | Operating telemetry, governance, security, and project health | Managed deployment / annual contract (planned) |
 
@@ -164,7 +164,7 @@ On a fresh database, visit `/setup` to create the first user.
 Work runs on the cloud builder by default; a project runs on your computer
 when its profile says so ("Runs on" in Control) or when its checkout exists
 only there. Shared cloud building is restricted to eligible accounts, so other
-accounts need a connected Fleet Runner; see `src/lib/execution-access.ts`. To
+accounts need a connected Loki Desktop; see `src/lib/execution-access.ts`. To
 connect your machine:
 
 ```bash
@@ -196,7 +196,7 @@ Then open `/setup` to create the first user. From there:
   only the fallback.
 - **OrangeCat is optional**: `NEXT_PUBLIC_ORANGECAT_URL` points links at your
   own copy or stays unset; sign-in works with GitHub or e-mail alone.
-- **Agents run on your machine** via the Fleet Runner (`desktop/`) or on any
+- **Agents run on your machine** via the Loki Desktop (`desktop/`) or on any
   box you give the runner script; the Hetzner builder is bitbaum's, not a
   requirement.
 - **The contract is `.env.example`**: every variable `src/` reads is named
@@ -220,7 +220,7 @@ carry its own (`src/config/brand.ts` is one file).
 
 - Secrets stay out of Git; use `.env.example` as the contract.
 - Production uses direct and pooled Postgres URLs separately.
-- Fleet Runner and builder access use per-user `ck_*` agent tokens.
+- Loki Desktop and builder access use per-user `ck_*` agent tokens.
 - Legacy daemon tokens remain accepted only behind an explicit server-side opt-in flag.
 - Private surfaces can be PIN-gated server-side.
 - Dependency audit runs daily and high+ findings block the audit workflow.

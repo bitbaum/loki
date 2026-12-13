@@ -350,6 +350,23 @@ export function buildRequestTemplate(input: {
 }
 
 /**
+ * The code to a private site, sent because the visitor asked for it at the
+ * site's gate and the owner tapped Send (lib/previews/code-request). The
+ * button opens the site with the code already in it; the code is written out
+ * as well, for a browser that drops the link's fragment.
+ */
+export function siteCodeTemplate(input: { name: string; openUrl: string; code: string }) {
+  const subject = `Your code for ${input.name}`;
+  const body = `
+    <h2 style="margin:0 0 8px 0;font-size:22px;font-weight:700;color:${EMAIL_THEME.ink};">Here you go</h2>
+    ${p(`You asked to see <strong>${escapeHtml(input.name)}</strong>. This opens it:`)}
+    ${btn(escapeHtml(input.openUrl), "Open the site")}
+    ${p(`If it asks for a code, it is <strong>${escapeHtml(input.code)}</strong>.`)}`;
+  const text = `You asked to see ${input.name}.\n\nOpen it: ${input.openUrl}\nIf it asks for a code, it is: ${input.code}`;
+  return { subject, html: emailShell(body), text };
+}
+
+/**
  * An invitation into one project. The project and inviter names are
  * user-authored, so they are escaped exactly like the feedback template's.
  */

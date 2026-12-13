@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize2, Minimize2, PanelRight } from "lucide-react";
+import { Cloud, Maximize2, Minimize2, PanelRight } from "lucide-react";
 
 /**
  * The pane controls at the end of the terminal's status row (desktop): Loki
@@ -15,7 +15,10 @@ export function TerminalPaneActions({
   loki,
   immersive,
   onToggleImmersive,
+  onContinueInCloud,
 }: {
+  /** Move this computer's session to the cloud (lib/continue-in-cloud). */
+  onContinueInCloud?: () => void;
   /** Omitted when there is no project for the panel to be about. */
   loki?: { shown: boolean; pressable: boolean; onToggle: () => void };
   immersive: boolean;
@@ -23,6 +26,17 @@ export function TerminalPaneActions({
 }) {
   return (
     <>
+      {onContinueInCloud && !immersive && (
+        <button
+          type="button"
+          className="ui-term-pane-btn"
+          onClick={onContinueInCloud}
+          title="Move this session to the cloud, so it keeps going when this computer is off"
+        >
+          <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+          Continue in the cloud
+        </button>
+      )}
       {loki && !immersive && (
         <button
           type="button"

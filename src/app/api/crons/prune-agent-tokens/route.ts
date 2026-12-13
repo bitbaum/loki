@@ -14,7 +14,7 @@ import { requireCronAuth } from "@/lib/cron-auth";
  * but legacy stale rows + the long tail of inactive sessions still need
  * a cleanup pass.
  *
- * Why only event-stream tokens: other labels (e.g. "Fleet Runner (auto)",
+ * Why only event-stream tokens: other labels (e.g. "Loki Desktop (auto)",
  * user-named tokens from Settings) represent persistent integrations.
  * Deleting them would silently break the runner. The pruner stays narrow
  * by label so future token kinds with different retention policies don't

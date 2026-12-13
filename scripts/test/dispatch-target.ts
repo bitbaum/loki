@@ -22,7 +22,7 @@ check("the three choices read as one sentence", () => {
     model: "opus",
     channel: "local",
   });
-  assert.equal(v.line, "Claude Code · opus · This computer");
+  assert.equal(v.line, "Claude Code · opus · Computer (Loki Desktop)");
 });
 
 check("a project that pinned no runner does not invent one", () => {

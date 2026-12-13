@@ -36,7 +36,7 @@ export function ProviderSwitch({
   projectId,
   busy,
   compact,
-  hint = "Runs this again on the provider you pick, and remembers it for this project.",
+  hint = "Runs this again on the AI tool you pick, and remembers it for this project.",
   onSwitch,
   primary = false,
   fallback = null,
@@ -91,8 +91,8 @@ export function ProviderSwitch({
         onClick={() => setMenuOpen((v) => !v)}
         disabled={busy}
         className="ui-btn-icon"
-        title="Choose a different provider"
-        aria-label="Choose a different provider"
+        title="Choose a different AI tool"
+        aria-label="Choose a different AI tool"
         aria-expanded={menuOpen}
       >
         <ChevronDown className="h-3.5 w-3.5" />
@@ -121,7 +121,7 @@ export function ProviderSwitch({
             })),
           ]}
           activeAgentId=""
-          title="Try another provider"
+          title="Try another AI tool"
           // The chooser disables rows on one builder's capability report, so
           // it says which machine answered and when — and when none has, that
           // the availability here is unknown rather than empty.

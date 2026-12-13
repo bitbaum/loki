@@ -19,7 +19,9 @@ import path from "path";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { listBuildEngineKeys } from "@/db/queries/user-model-keys";
+import { getOwnModelKey, listBuildEngineKeys } from "@/db/queries/user-model-keys";
+import { PLAN_VENDOR_ID } from "@/config/model-vendors";
+import { claudeCodeGatewayEnv } from "@bitbaum/ai-kit/plan-keys";
 import { tenantShortId } from "@/lib/agent-execution/box-workspace-path";
 import { renderEnvFile } from "@/lib/tenant-engines-env";
 import { resolveRunEngine } from "@/lib/build-engine/resolve";
@@ -50,10 +52,17 @@ async function main(): Promise<void> {
     // month's ONE cap (lib/build-engine/resolve.ts). At the cap the key is
     // withdrawn from the unit; an operator who fell back builds on their own.
     const onLokiKey = engine.choice === "loki" && engine.ok && isLokiKeyEngine(engine.engine);
+    // On Loki's engine, the person's plan key wins when they hold one: capped
+    // by OpenRouter at their plan's engine time, reached through Claude Code's
+    // gateway setting (@bitbaum/ai-kit/plan-keys). Else the platform key.
+    const planKey = onLokiKey
+      ? ((await getOwnModelKey(t.id, PLAN_VENDOR_ID).catch(() => null))?.apiKey ?? null)
+      : null;
     const keys = onLokiKey
-      ? lokiKey
-        ? [{ env: "ANTHROPIC_API_KEY", value: lokiKey }]
-        : []
+      ? Object.entries(claudeCodeGatewayEnv(planKey ?? lokiKey)).map(([env, value]) => ({
+          env,
+          value,
+        }))
       : engine.choice === "loki" && !("fellBackToOwn" in engine && engine.fellBackToOwn)
         ? []
         : await listBuildEngineKeys(t.id);

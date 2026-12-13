@@ -1,7 +1,7 @@
 /**
  * Thin HTTP boundary over the hosted-dispatch SSOT (src/lib/hosted-runner/dispatch.ts).
  * Lets the Control "Run in cloud" button send a coding task to the hosted Hermes
- * runner ON PURPOSE — regardless of whether the local Fleet Runner is online (the
+ * runner ON PURPOSE — regardless of whether the local Loki Desktop is online (the
  * inject auto-route only fires when it's offline). Parse → auth → delegate.
  */
 import { NextRequest, NextResponse } from "next/server";

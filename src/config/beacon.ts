@@ -36,7 +36,7 @@ export const TRANSCRIPTION_PROVIDERS: readonly {
   {
     value: "local",
     label: "Loki's own only",
-    note: "never leaves Loki's computer; slower",
+    note: "never leaves Loki Cloud; slower",
   },
 ];
 

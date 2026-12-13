@@ -119,10 +119,12 @@ const VIEWPORTS = [
  * screen — so the audit degrades to what it measured before rather than failing.
  */
 const PAGES = [
+  // Business: the owner's area (the audit runs as the operator).
+  "/admin",
   "/today",
   "/loki",
   "/voice",
-  "/control",
+  "/inbox",
   "/projects",
   "/missions",
   // Package rows carry a name, a version and up to four tags that wrap; a
@@ -154,6 +156,7 @@ const PAGES = [
   "/my-feedback",
   "/unlock",
   "/terminal",
+  "/machines",
   "/prompts",
   "/activity",
   "/system",
@@ -201,6 +204,8 @@ const PUBLIC_PAGES = [
   "/sign-in",
   "/sign-in/error",
   "/sign-up",
+  // Where signing out ends: a resting page, seen with no session.
+  "/signed-out",
   // Public while sign-ups are closed: a refused sign-in lands here signed out.
   "/waitlist",
   "/waitlist/confirm",
@@ -257,13 +262,8 @@ const PUBLIC_PAGES = [
 export const NOT_MEASURED = {
   "/f/[token]":
     "a signed one-tap Approve/Decline link: acts on a real report when opened, so it is never sampled",
-  "/screen": "redirect to /terminal?view=browser — the browser is a view of the Terminal",
-  "/agents": "retired — 308 to /control, renders nothing",
-  "/atlas": "retired — 308 to /projects, renders nothing",
-  "/duet": "retired — redirect stub",
-  "/digests": "retired — redirect stub onto /activity",
-  "/decisions": "retired — redirect stub onto /activity",
-  "/history": "retired — redirect stub onto /activity",
+  "/projects/[id]/send-code":
+    "a signed one-tap Send the code link: mails a private site's code when opened, so it is never sampled",
   "/blog": "307 to /thoughts, renders nothing",
   "/frontier": "retired — 308 to /thoughts, renders nothing",
   "/mission": "308 to /why, renders nothing",
@@ -272,7 +272,7 @@ export const NOT_MEASURED = {
   "/sign-out": "an action, not a page",
   "/onboarding": "first-run flow: needs a brand-new account to render its real state",
   "/control/workspace": "needs a selected workspace in session state",
-  "/control/import-local": "needs a local Fleet Runner connected",
+  "/control/import-local": "needs a local Loki Desktop connected",
   "/claim-feedback": "needs a one-time claim token from a widget report",
   "/verify-email": "needs a live verification token",
   "/forgot-password": "needs a live reset token",

@@ -1,7 +1,7 @@
 /**
  * Shared inject prompt assembly — SSOT for what text reaches an agent on dispatch.
  *
- * Used by inject-core on BOTH local and cloud paths so phone → cloud → Fleet Runner
+ * Used by inject-core on BOTH local and cloud paths so phone → cloud → Loki Desktop
  * carries the same intent templates as Control → orchestration/run. Broad
  * intents may include project context; explicit user tasks stay focused.
  * Local-only session enrichment (zellij state, Loki handoffs) stays in inject-core.

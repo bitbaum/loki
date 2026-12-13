@@ -18,6 +18,11 @@ import {
   describeRequest,
   freshTrail,
   isFailedRequest,
+  isGatewayBlip,
+  gatewayBlip,
+  gatewayOutageFiles,
+  GATEWAY_GRACE_MS,
+  type GatewayOutage,
   isNoticeableRequest,
   nextTapStreak,
   explainChecks,
@@ -266,6 +271,20 @@ export function installWatch(opts: {
     fail({ kind: "error", text: reason });
   });
 
+  // The proxy's 502/504s on GETs since the app last answered (see
+  // GATEWAY_GRACE_MS): any answer ends it; still none after the grace files.
+  let outage: GatewayOutage = null;
+  let outageTimer: ReturnType<typeof setTimeout> | null = null;
+  const endOutage = () => {
+    outage = null;
+    if (outageTimer) clearTimeout(outageTimer);
+    outageTimer = null;
+  };
+  const fileOutage = () => {
+    const text = outage?.text;
+    endOutage();
+    if (text) fail({ kind: "request", text });
+  };
   const onRequest = (method: string, url: string, status: number | null, ms: number) => {
     const href = new URL(url, location.href).href;
     if (opts.isOwnRequest(href)) {
@@ -275,6 +294,20 @@ export function installWatch(opts: {
     // The page answered the tap, so the button was not dead.
     streak = null;
     const text = describeRequest(method, url, status);
+    if (isGatewayBlip(method, status)) {
+      // A restart answers 502 until the app is back: kept in the trail, and
+      // filed only if the app still has not answered after the grace.
+      const now = Date.now();
+      const current = gatewayBlip(outage, now, text);
+      outage = current;
+      add("request", text);
+      if (gatewayOutageFiles(current, now)) fileOutage();
+      else if (!outageTimer)
+        outageTimer = setTimeout(fileOutage, Math.max(0, current.since + GATEWAY_GRACE_MS - now));
+      return;
+    }
+    // Any answer from the app itself means it is up again.
+    if (status !== null && status !== 502 && status !== 504) endOutage();
     if (isFailedRequest(status)) fail({ kind: "request", text });
     else if (isNoticeableRequest(status, ms)) {
       const slow = ms >= SLOW_REQUEST_MS;

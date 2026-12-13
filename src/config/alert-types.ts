@@ -82,7 +82,7 @@ export const ALERT_TYPES = {
     producer: "src/lib/notify/deliver.ts",
   },
   system_event: {
-    label: "Something the box or a bot noticed (no action needed from you)",
+    label: "Something Loki Cloud or a bot noticed (no action needed from you)",
     audience: "system",
     action: "Open",
     freshForDays: 2,
@@ -95,7 +95,7 @@ export const ALERT_TYPES = {
     producer: "src/app/api/crons/check-telemetry/route.ts",
   },
   runner_version_stale: {
-    label: "A machine is running a Fleet Runner we replaced",
+    label: "A machine is running a Loki Desktop we replaced",
     audience: "system",
     producer: "src/app/api/crons/check-runner-version/route.ts",
   },
@@ -117,6 +117,13 @@ export const ALERT_TYPES = {
     action: "Open Home",
     freshForDays: 1,
     producer: "src/app/api/crons/check-runner-stall/route.ts",
+  },
+  prd_build_paused: {
+    label: "A handed-over PRD is paused: nothing allowed can continue it",
+    audience: "operator",
+    action: "Open the Inbox",
+    freshForDays: 1,
+    producer: "src/lib/prd-build/watch-run.ts",
   },
   pending_approvals: {
     label: "Actions are waiting for the operator",
@@ -161,6 +168,12 @@ export const ALERT_TYPES = {
     audience: "operator",
     action: "Review",
     producer: "src/lib/build-requests/notify.ts",
+  },
+  site_code_request: {
+    label: "Someone at a private site asked for its code",
+    audience: "operator",
+    action: "Send the code",
+    producer: "src/lib/previews/notify-code-request.ts",
   },
   queued_build: {
     label: "A new account's build is waiting for Loki to start it",
@@ -239,7 +252,7 @@ const ALERT_DESTINATION_ACTIONS: Record<string, string> = {
   "/approvals": "Review",
   "/feedback": "Open Feedback",
   "/projects": "Open Projects",
-  "/control": "Open Home",
+  "/inbox": "Open Inbox",
   "/system": "Open System",
   "/settings": "Open Settings",
   "/download": "Get the update",

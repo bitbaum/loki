@@ -1,0 +1,203 @@
+/**
+ * Every word the PRD page shows, in one place (redesign PRD 2.2, 2.10). The
+ * page's components carry no sentences of their own, so the wording can be
+ * checked, and later translated, without reading JSX.
+ */
+import type { PrdFilter, PrdStatus } from "@/lib/prd/status";
+
+export const PRD_STATUS_LABEL: Record<PrdStatus, string> = {
+  "not-started": "Not started",
+  "in-progress": "In progress",
+  held: "Held",
+  built: "Built · proof missing",
+  verified: "Verified",
+  live: "Live",
+};
+
+export const PRD_FILTER_LABEL: Record<PrdFilter, string> = {
+  all: "All",
+  open: "Open",
+  "needs-proof": "Needs proof",
+  held: "Held",
+};
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export const PRD_COPY = {
+  tab: "PRD",
+  /** The question the ring answers; every visual names its question (9A.1). */
+  ringQuestion: "How far along is this?",
+  ringLabel: "Progress",
+  verified: "verified",
+  checklist: "Checklist",
+  /** Why a session saying "done" changes nothing here. */
+  verifiedMeans:
+    "Verified means the change is merged, its tests pass on that commit and the walk is saved. A session saying “done” never counts.",
+  ringMeans: "Every ring is a phase, every arc one item, read from the centre outwards.",
+  next: "Next",
+  nothingNext: "Every item of this build has work linked to it.",
+  problems: "What this page could not read",
+  /** A session's own report. Its words; the page checks none of them. */
+  report: {
+    title: "What the session says",
+    notChecked: "Its own report. Not checked, and it changes no status.",
+    state: {
+      working: "Working",
+      idle: "Open, not working",
+      held: "Held",
+      ended: "Ended",
+    },
+    did: "Did",
+    next: "Next",
+    commit: "Commit",
+    tests: "Tests",
+    wrote: (ago: string) => `wrote this ${ago}`,
+    neverWrote: "has not written a report",
+    showAll: "Show all of it",
+    showLess: "Show less",
+    more: (n: number) => (n === 1 ? "1 more session" : `${n} more sessions`),
+  },
+  item: {
+    why: "Why it has this status",
+    evidence: "Evidence",
+    noEvidence: "Nothing links to this item yet.",
+    plan: "What the PRD says",
+    noPlan:
+      "The PRD's build plan has no text for this item. Its row in the item index is all there is.",
+    needs: "Sections it needs",
+    mockups: "Mockups",
+    tests: "Tests and evidence",
+    stop: "Stops for a decision",
+    session: "Session",
+  },
+  states: {
+    loading: "Reading the PRD and the build's evidence",
+    noRepository: {
+      title: "This project has no repository Loki can read",
+      body: "A PRD is a file in the project's repository. Connect a repository in Settings, and the PRD appears here.",
+    },
+    noPrd: {
+      title: "No PRD yet",
+      body: (branch: string | null) =>
+        branch
+          ? `Loki looked for docs/prd/ on the branch ${branch} and found none. A PRD put there appears here with its checklist.`
+          : "Loki looked for docs/prd/ in the repository and found none. A PRD put there appears here with its checklist.",
+    },
+    fileUnreadable: {
+      title: "The PRD file could not be read",
+      body: (looked: string) =>
+        `Loki looked for this project's PRD and ${looked}. That is not the same as having no PRD: the file is expected and could not be opened.`,
+      retry: "Try again",
+    },
+    unreadable: {
+      title: "The repository did not answer",
+      body: "Loki could not read the project's repository just now, so it shows nothing rather than a guess.",
+      retry: "Try again",
+    },
+  },
+  count: {
+    items: (n: number) => plural(n, "item", "items"),
+    ofVerified: (verified: number, total: number) => `${verified} of ${total} verified`,
+    summary: (build: number, signUp: number) =>
+      signUp > 0
+        ? `${plural(build, "build step", "build steps")} and ${plural(signUp, "sign-up phase", "sign-up phases")}`
+        : plural(build, "build step", "build steps"),
+    nothingBuilt: "nothing built yet",
+  },
+  readFrom: (file: string) => `Read from ${file}`,
+  version: (version: string) => `PRD · v${version}`,
+  /** The build's own status list, read from its unmerged branch. */
+  statusList: {
+    title: "What the build's own list says",
+    notChecked:
+      "Written by the build on its branch. Its own account, not checked, and it changes no status.",
+    from: (branch: string) => `From the branch ${branch}`,
+    open: "Read the list",
+  },
+  /** Controls of one build session, on the PRD page (0A.5, R5.3). */
+  controls: {
+    watch: "Watch",
+    stop: "Ask it to stop",
+    pause: "Pause",
+    goOn: "Go on",
+    pauseSent:
+      "Paused. It finishes the step it is on, commits, and waits. Loki will not resume it by itself.",
+    goOnSent: "It has been told to go on.",
+    pauseFailed: "The pause could not be recorded, so nothing was sent. Try again.",
+    noteLabel: "Note to the session",
+    notePlaceholder: "Do this item next, or skip that one, or anything it should know",
+    sendNote: "Send the note",
+    sending: "Sending…",
+    noteSent: "Sent. The session reads it before its next step.",
+    stopSent: "Asked. It finishes the step it is on, commits, writes where it stopped, and stops.",
+    failed: "That could not be sent. Try again.",
+  },
+  /** The list's phase filter (9A.1). */
+  phasePick: { label: "Phase", all: "All phases" },
+  toolPick: { label: "AI tool", all: "All AI tools" },
+  /**
+   * The visual aids beside the rotorelief (9A.1, R5.1). Each has the one
+   * question it answers written on it, and says where its data comes from.
+   */
+  visuals: {
+    openFull: (question: string) => `Open full screen: ${question}`,
+    more: (n: number) => `${n} more`,
+    state: { working: "working", idle: "idle", held: "held", ended: "ended" },
+    machines: {
+      question: "Which machine runs which session?",
+      source: "From the sessions open on this PRD's items, as their runs recorded them.",
+      none: "No session is open on any item.",
+      notRecorded: "Machine not recorded",
+    },
+    today: {
+      question: "What happened today?",
+      source:
+        "Changes merged, sessions' last progress and sessions' own reports, with their recorded times.",
+      none: "Nothing is recorded for today yet.",
+    },
+    holding: {
+      question: "What is holding an item?",
+      source:
+        "Read from each item's own text in the PRD: the other items it names that are not verified. It is what the PRD names, not a drawn plan.",
+      none: "No unverified item names another unverified item.",
+      names: "←",
+      namesWords: "names, not verified:",
+    },
+  },
+  /** What the build suggests the PRD should say (9A.3, R5.5). */
+  suggestions: {
+    title: (n: number) => `Suggestions from the build · ${n}`,
+    rule: "None of these changes the PRD. To accept one, change the PRD in a new version. One that is not answered changes nothing and holds nothing up.",
+    from: (branch: string) => `Written by the build on ${branch}`,
+  },
+  /** The PRD's versions and whether the build has caught up (R5.8). */
+  versions: {
+    title: "Versions",
+    all: (n: number) => (n === 1 ? "1 version" : `All ${n} versions`),
+  },
+  /** Starting a session for one item. */
+  start: {
+    button: "Start a session for this item",
+    starting: "Starting…",
+    means:
+      "One session builds this item and nothing else, as a draft. If it stalls, Loki resumes it; nothing is merged.",
+    started: "A session was started for this item.",
+    open: "Open it in the Terminal",
+    failed: "The session could not be started. Nothing was changed.",
+  },
+  /** Reading the PRD itself. */
+  document: {
+    open: "Read the full PRD",
+    title: "The full PRD",
+    sections: (n: number) => plural(n, "section", "sections"),
+    pick: "Section",
+    loading: "Reading the section",
+    failed: "The section could not be read just now.",
+    previous: "Previous section",
+    next: "Next section",
+  },
+  ringSummary: (counts: Record<PrdStatus, number> & { total: number }) =>
+    `${counts.verified + counts.live} of ${counts.total} items verified. ` +
+    `${counts.live} live, ${counts.built} built with proof missing, ${counts["in-progress"]} in progress, ` +
+    `${counts.held} held, ${counts["not-started"]} not started.`,
+} as const;

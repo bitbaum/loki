@@ -26,6 +26,11 @@ export const BOT_BROWSER_KEYS = [
   "Backspace",
   "ArrowDown",
   "ArrowUp",
+  "ArrowLeft",
+  "ArrowRight",
+  "Delete",
+  "Home",
+  "End",
   "PageDown",
   "PageUp",
 ] as const;

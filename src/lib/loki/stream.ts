@@ -64,11 +64,21 @@ export type LokiStreamEvent =
   | { type: "error"; error: string; status?: number };
 
 export type LokiStatusLabel =
-  "reading-images" | "thinking" | "dispatching" | "verifying" | "saving";
+  | "reading-images"
+  | "reading-records"
+  | "thinking"
+  | "more-room"
+  | "dispatching"
+  | "verifying"
+  | "saving";
 
 /** What each status says to the operator. SSOT so the client renders no copy of its own. */
 export const LOKI_STATUS_COPY: Record<LokiStatusLabel, string> = {
   "reading-images": "Reading your screenshot",
+  // The two stages that used to run behind a bare "Working on it" (2026-12-08):
+  // gathering the records, and the second pass after an answer ran out of room.
+  "reading-records": "Reading your records",
+  "more-room": "The answer ran long — finishing it with more room",
   thinking: "Working on it",
   dispatching: "Sending this to your project",
   verifying: "Checking the answer against your records",

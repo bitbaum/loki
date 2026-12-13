@@ -104,7 +104,7 @@ export const TELEMETRY_PATHS: TelemetryPath[] = [
       "gap — which is how far a path can drift when nothing measures it.\n" +
       "NOTE: no `writerCrons`, and that is the root cause rather than an " +
       "oversight. Its only writer is a script a human must remember to run, on " +
-      "a machine the box cannot reach — which is not automation, it is a habit. " +
+      "a machine the server cannot reach — which is not automation, it is a habit. " +
       "This check cannot restart the ingest; it can only stop the silence from " +
       "being mistaken for calm.",
   },

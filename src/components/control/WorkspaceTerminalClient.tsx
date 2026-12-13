@@ -59,7 +59,7 @@ export function WorkspaceTerminalClient() {
 
   return (
     <div className="app-page app-page-compact app-viewport-pane flex flex-col gap-2 md:gap-3">
-      <Link href="/control" className="ui-btn-ghost ui-btn-xs self-start gap-1.5">
+      <Link href="/inbox" className="ui-btn-ghost ui-btn-xs self-start gap-1.5">
         <ArrowLeft className="h-3.5 w-3.5" /> Back to Control
       </Link>
       <div className="flex flex-wrap items-center gap-2">
@@ -86,10 +86,10 @@ export function WorkspaceTerminalClient() {
             <>This embedded terminal runs on the server hosting Loki. </>
           )}
           To have an agent work on a project, use <strong>Dispatch</strong> on it in{" "}
-          <Link href="/control" className="text-accent-text underline">
+          <Link href="/inbox" className="text-accent-text underline">
             Control
           </Link>{" "}
-          — it runs on your connected Fleet Runner or the cloud runner.
+          — it runs on your connected Loki Desktop or the cloud runner.
         </div>
       </details>
       <div className="ui-callout-warning hidden md:flex">
@@ -104,10 +104,10 @@ export function WorkspaceTerminalClient() {
             <>This embedded terminal runs on the server hosting Loki. </>
           )}
           To have an agent work on a project, use <strong>Dispatch</strong> on it in{" "}
-          <Link href="/control" className="text-accent-text underline">
+          <Link href="/inbox" className="text-accent-text underline">
             Control
           </Link>{" "}
-          — it runs on your connected Fleet Runner or the cloud runner.
+          — it runs on your connected Loki Desktop or the cloud runner.
         </div>
       </div>
 

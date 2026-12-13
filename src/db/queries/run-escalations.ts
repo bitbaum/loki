@@ -117,7 +117,7 @@ export async function advanceEscalation(input: {
         description:
           `The escalation ladder (retry → patch → replan) is exhausted and autopilot is braked. ` +
           `Last failure: ${(input.error ?? input.outcome).slice(0, 300)}`,
-        actionUrl: "/control",
+        actionUrl: "/inbox",
         metadata: { projectKey: input.projectKey, runId: input.runId, failStreak },
       });
       if (created) {

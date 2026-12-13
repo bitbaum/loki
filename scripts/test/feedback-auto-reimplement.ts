@@ -33,7 +33,7 @@ assert.deepEqual(decideAutoReimplement(CAPACITY, null), {
 });
 assert.deepEqual(decideAutoReimplement(NO_GEN, {}), {
   retry: true,
-  because: "the agent opened but never accepted the prompt, so it runs on the next provider",
+  because: "the agent opened but never accepted the prompt, so it runs on the next AI tool",
   failover: true,
   failoverWhy: "never accepted the prompt",
 });

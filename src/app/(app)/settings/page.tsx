@@ -19,6 +19,9 @@ import { PRICING_PLANS } from "@/config/plans";
 import type { Plan } from "@/db/schema/users";
 import { ROUTES } from "@/config/auth";
 import { getPlanReservation } from "@/db/queries/plan-reservations";
+import { getOwnModelKey } from "@/db/queries/user-model-keys";
+import { PLAN_VENDOR_ID } from "@/config/model-vendors";
+import { planKeyRemaining } from "@bitbaum/ai-kit/plan-keys";
 
 export const metadata = { title: "Settings" };
 
@@ -81,6 +84,11 @@ export default async function SettingsPage() {
     if (url) payUrls[p.key] = url;
   }
 
+  // The plan's engine time left, as OpenRouter counts it on the person's own
+  // capped key (lib/plan-engine) — read from the vendor, so it cannot drift.
+  const planKey = await getOwnModelKey(user.id, PLAN_VENDOR_ID).catch(() => null);
+  const engine = planKey?.apiKey ? await planKeyRemaining(planKey.apiKey).catch(() => null) : null;
+
   return (
     <PageLayout title="Settings" maxWidth="max-w-4xl">
       <SettingsTabs
@@ -111,6 +119,7 @@ export default async function SettingsPage() {
           })),
           payUrls,
           reservedPlan: reservation?.plan ?? null,
+          engine,
         }}
         userPrefs={userPrefs ?? EMPTY_USER_PREFERENCES}
         projects={projects}

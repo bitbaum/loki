@@ -325,7 +325,7 @@ async function main(): Promise<void> {
     const { published, send } = bus(false);
     assert.deepEqual(await send(TYPED), { status: 409, code: "runner-outdated" });
     assert.deepEqual(published, []);
-    assert.match(SHELL_REFUSALS["runner-outdated"], /Update Fleet Runner/);
+    assert.match(SHELL_REFUSALS["runner-outdated"], /Update Loki Desktop/);
   });
 
   await check("a sealed runner gets a sealed payload, without the typed bytes", async () => {

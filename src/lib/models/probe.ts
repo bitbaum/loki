@@ -32,7 +32,7 @@ export async function probeOwnKey(
     return probeByokKey(config.vendor, config.apiKey, opts);
   }
   const vendor = vendorById(config.vendor);
-  if (!vendor) return fail(null, "Unknown provider.");
+  if (!vendor) return fail(null, "Unknown AI company.");
   const key = config.apiKey.trim();
   if (/[\r\n\s]/.test(key)) return fail(null, "That doesn't look like a key.");
 

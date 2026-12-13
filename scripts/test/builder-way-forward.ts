@@ -6,7 +6,7 @@ Object.assign(globalThis, { React });
 /**
  * The way forward from "nothing is running this work", per account.
  * Case from the report (2026-10-12): the owner on a second computer was sent
- * to download Fleet Runner while the account's cloud builder sat online.
+ * to download Loki Desktop while the account's cloud builder sat online.
  */
 import {
   builderWayForward,
@@ -50,7 +50,7 @@ check(
   builderWayForward({ cloud: "offline", waitingOn: "local" }) === "wait-for-cloud",
 );
 check(
-  "private cloud: Fleet Runner is the only builder",
+  "private cloud: Loki Desktop is the only builder",
   builderWayForward({ cloud: "private", waitingOn: "local" }) === "connect-fleet-runner",
 );
 check("unknown stays unknown", builderWayForward({ cloud: "unknown" }) === "unknown");

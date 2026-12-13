@@ -1,3 +1,9 @@
+import {
+  LOKI_CLOUD_NAME,
+  UNNAMED_COMPUTER,
+  machineNameFor,
+  type MachineNames,
+} from "@/lib/machine-name";
 /**
  * Terminal modes — SSOT for where a terminal session runs and how it is shown.
  *
@@ -33,13 +39,15 @@ export type TerminalModeOption<T extends string> = {
 export const TERMINAL_SOURCES: TerminalModeOption<TerminalSource>[] = [
   {
     id: "cloud",
-    label: "Cloud",
+    label: LOKI_CLOUD_NAME,
     hint: "Works from any device.",
   },
   {
     id: "machine",
-    label: "Your computer",
-    hint: "The computer where Fleet Runner is open.",
+    // The kind, until the computer has told Loki its name
+    // (terminalSourcesNamed puts the name here).
+    label: UNNAMED_COMPUTER,
+    hint: "The computer where Loki Desktop is open.",
   },
   {
     id: "shell",
@@ -81,3 +89,26 @@ export const TERMINAL_RAIL_STORAGE_KEY = "loki:terminal-rail";
 /** The width at which the Loki rail sits beside the terminal rather than in a
  *  sheet. Must match `lg:` on `.ui-term-split-rail` in globals.css. */
 export const TERMINAL_RAIL_QUERY = "(min-width: 1024px)";
+
+/**
+ * The session index names a machine "cloud" or "local"; the page names its
+ * sources "cloud" and "machine". Compared directly, a session on the owner's
+ * computer never matched "Your computer": its title and model never showed,
+ * and opening it from the list could not switch there (7 Dec 2026).
+ */
+export function sourceOfMachine(machine: string): TerminalSource | null {
+  if (machine === "cloud") return "cloud";
+  if (machine === "local" || machine === "machine") return "machine";
+  return null;
+}
+
+/**
+ * The sources with each machine under its own name (redesign PRD 2.2):
+ * "Loki Cloud" and the computer's hostname, from the one status model
+ * (hooks/use-machine-names).
+ */
+export function terminalSourcesNamed(names: MachineNames): TerminalModeOption<TerminalSource>[] {
+  return TERMINAL_SOURCES.map((s) =>
+    s.id === "cloud" || s.id === "machine" ? { ...s, label: machineNameFor(names, s.id) } : s,
+  );
+}

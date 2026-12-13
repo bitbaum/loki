@@ -308,7 +308,7 @@ export function TerminalLokiRail({
             operator's preferred order, only providers that can answer. */}
           {view?.quotaDeath && canSwitchAgent && (
             <div className="mt-3 flex flex-col gap-1.5">
-              <p className="text-xs font-medium text-text-primary">Try another provider</p>
+              <p className="text-xs font-medium text-text-primary">Try another AI tool</p>
               <ProviderSwitch
                 projectId={projectId}
                 busy={switching}

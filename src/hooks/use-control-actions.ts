@@ -52,7 +52,7 @@ export function buildControlActions(deps: {
     // Same-machine fast path (POST localhost:3001/api/inject → home/server.ts
     // → bash inject_prompt) was retired in Session 4 of killing-the-bash-
     // runner (2026-06-11). Every inject now goes through the cloud
-    // /api/inject endpoint; Fleet Runner desktop polls /api/control/commands
+    // /api/inject endpoint; Loki Desktop desktop polls /api/control/commands
     // and types the resulting prompt into zellij. Same end-state, one
     // transport instead of two, no bash anywhere.
     const res = await postJson("/api/inject", {
@@ -124,7 +124,7 @@ export function buildControlActions(deps: {
     const body = await res.json().catch(() => ({}));
     if (body.warning === "runner-offline") {
       setError(
-        body.message ?? "Fleet Runner is offline — queued; it will run when the runner reconnects.",
+        body.message ?? "Loki Desktop is offline — queued; it will run when the runner reconnects.",
       );
     }
     await refresh(true);

@@ -133,7 +133,7 @@ windows but the pane bus below.
 `lib/workbench/windows.ts` opens a window — the robot's pane, or the real
 site — in the best way the platform offers, in this order:
 
-1. **Fleet Runner.** The desktop app's main window sends every
+1. **Loki Desktop.** The desktop app's main window sends every
    `window.open` to the default browser (`desktop/src/main/index.ts`, the
    window-open handler), so inside it the workbench asks through the
    bridge (`window.fleetRunner.openWorkbenchWindow`, v0.8.63+). The main

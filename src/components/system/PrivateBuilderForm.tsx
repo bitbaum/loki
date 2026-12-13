@@ -35,7 +35,7 @@ export function PrivateBuilderForm({
       setNote({
         ok: true,
         text: chosen.on
-          ? `${chosen.label}'s runner stops within a minute; their home on the box is kept.`
+          ? `${chosen.label}'s runner stops within a minute; their home on Loki Cloud is kept.`
           : `${chosen.label} gets their own runner within a minute. They sign in from Sessions: start claude, type /login.`,
       });
       router.refresh();

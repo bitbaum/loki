@@ -93,7 +93,7 @@ export default async function PlanCheckoutPage({ params }: { params: Promise<{ p
           >
             Add your own model key
           </Link>{" "}
-          — it works now, on every plan, and your provider bills you directly.
+          — it works now, on every plan, and the AI company bills you directly.
         </p>
         <p className="mx-auto mt-3 max-w-md text-center text-sm">
           <Link href="/pricing" className="ui-public-link-standalone min-h-11">

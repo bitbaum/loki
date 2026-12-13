@@ -41,7 +41,7 @@ export type KickoffRunState = {
   /**
    * The agent was refused because this account has no builder it may use: the
    * shared cloud builder is private to eligible accounts, so the way forward is
-   * the person's own computer (Fleet Runner), offered as a button.
+   * the person's own computer (Loki Desktop), offered as a button.
    */
   needsBuilder?: boolean;
   /**

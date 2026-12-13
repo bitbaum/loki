@@ -3,7 +3,7 @@
 /**
  * One capture of an agent session's screen, from the browser.
  *
- * Fleet Runner's desktop bridge answers directly when present; otherwise the
+ * Loki Desktop's desktop bridge answers directly when present; otherwise the
  * capture goes through the runner-backed pending_commands path (enqueue, then
  * poll), which works from web and mobile. Shared by Control's peek drawer and
  * the project Watch page — it used to live inside the drawer alone.
@@ -51,5 +51,5 @@ export async function peekTabOnce(
     if (body.status === "error") throw new Error(body.error || "Peek failed");
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  throw new Error("Fleet Runner did not claim the peek request within 45s — is it running?");
+  throw new Error("Loki Desktop did not claim the peek request within 45s — is it running?");
 }

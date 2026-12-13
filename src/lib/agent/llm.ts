@@ -28,6 +28,7 @@
  * model routinely breaks nested-JSON escaping. The format is chosen for the
  * weakest model expected to run it, not the strongest.
  */
+import { SAMPLING_REFUSED } from "@/config/model-vendors";
 import {
   HTTP_TIMEOUT_LONG_MS,
   MODEL_CALL_TOTAL_MS,
@@ -36,9 +37,15 @@ import {
 } from "@/lib/constants/time";
 import { createCallTimeout } from "@/lib/agent/call-timeout";
 import { classifyGroqLimit, groqRetryAfterSeconds, humanizeWait } from "@/lib/agent/groq-error";
-import { chainFrom, linkPromptCeilingTokens, type ChatLink } from "@/config/chat-models";
+import {
+  chainFrom,
+  linkOutputTokens,
+  linkPromptCeilingTokens,
+  type ChatLink,
+} from "@/config/chat-models";
 import { isOwnEndpointLink, keyForLink, type OwnModel } from "@/lib/own-model";
 import { guardedFetch } from "@/lib/models/endpoint-guard";
+import { appUrl } from "@/lib/email";
 import { recordAIHealthFailure, recordAIHealthSuccess } from "@/lib/ai/health";
 import { recordVendorQuota, recordPreflightSkip, recordRefusal } from "@/lib/ai/record-quota";
 import { readSseChunks } from "@/lib/agent/sse-stream";
@@ -353,6 +360,7 @@ async function callOneLink(
   link: ChatLink,
   input: ModelCallInput,
   tools: Array<Record<string, unknown>>,
+  sampling = true,
 ): Promise<ModelTurn> {
   // Bounded by silence, not a stopwatch: a reasoning model on the user's own
   // key may think for a minute before its first token, and a long answer may
@@ -365,7 +373,7 @@ async function callOneLink(
     totalMs: MODEL_CALL_TOTAL_MS,
   });
   try {
-    return await callOneLinkWithin(link, input, tools, timeout);
+    return await callOneLinkWithin(link, input, tools, timeout, sampling);
   } catch (e) {
     const why = timeout.reason();
     if (why) throw new LinkError("other", `${link.model} ${why}`);
@@ -380,6 +388,7 @@ async function callOneLinkWithin(
   input: ModelCallInput,
   tools: Array<Record<string, unknown>>,
   timeout: ReturnType<typeof createCallTimeout>,
+  sampling = true,
 ): Promise<ModelTurn> {
   const key = keyForLink(link, input.own);
   // undefined = no key to send (the link is refused); "" = a user's keyless
@@ -400,6 +409,13 @@ async function callOneLinkWithin(
     headers: {
       "Content-Type": "application/json",
       ...(key ? { Authorization: `Bearer ${key}` } : {}),
+      // OpenRouter attributes a call to an app only from these two headers.
+      // Without them 7.6M of last month's 7.8M tokens on the fleet's shared
+      // key read "Unknown" (2026-12-08), and nobody could tell which product
+      // was using the free pool.
+      ...(link.provider.baseUrl.includes("openrouter.ai")
+        ? { "HTTP-Referer": appUrl(), "X-Title": "Loki" }
+        : {}),
       ...(input.own?.extraHeaders ?? {}),
     },
     body: JSON.stringify({
@@ -414,8 +430,8 @@ async function callOneLinkWithin(
       // day's ration would drain for free on exactly the turns an operator
       // watches, which are the expensive ones.
       ...(input.sink ? { stream: true, stream_options: { include_usage: true } } : {}),
-      max_tokens: input.maxTokens ?? 1400,
-      temperature: input.temperature ?? 0.2,
+      max_tokens: input.maxTokens ?? linkOutputTokens(link),
+      ...(sampling ? { temperature: input.temperature ?? 0.2 } : {}),
     }),
     signal: timeout.signal,
   });
@@ -442,6 +458,13 @@ async function callOneLinkWithin(
     // models instead of failing on them.
     if (res.status === 400 && /tool/i.test(body) && tools.length > 0) {
       throw new LinkError("other", `native tools rejected: ${body.slice(0, 120)}`);
+    }
+    // Same shape for sampling: Anthropic's current models refuse any
+    // `temperature` ("`temperature` is deprecated for this model"), which
+    // failed every Claude turn on a person's own key (2026-12-07). Retried on
+    // the same link without it, not looked up in a table of who accepts what.
+    if (res.status === 400 && sampling && SAMPLING_REFUSED.test(body)) {
+      throw new LinkError("other", `sampling rejected: ${body.slice(0, 120)}`);
     }
     if (res.status === 429) {
       const kind = classifyGroqLimit(body);
@@ -562,7 +585,7 @@ export function cutOffReason(finishReason: string | null | undefined): string | 
     case "SAFETY":
     case "recitation":
     case "RECITATION":
-      return `stopped by the provider's filter (${finishReason})`;
+      return `stopped by the AI company's filter (${finishReason})`;
     default:
       // Unrecognised is reported VERBATIM rather than swallowed or guessed at.
       // Vendors add reasons; a new one meaning "cut off" must not read as
@@ -799,17 +822,24 @@ export async function readStreamedBody(
  * model into the chain on that evidence is how free-model rot goes unnoticed.
  */
 export async function callModelLinkOnce(link: ChatLink, input: ModelCallInput): Promise<ModelTurn> {
-  try {
-    return await callOneLink(link, input, input.tools);
-  } catch (e) {
-    if (
-      e instanceof LinkError &&
-      /native tools rejected/.test(e.message) &&
-      input.tools.length > 0
-    ) {
-      return callOneLink(link, input, []);
+  let tools = input.tools;
+  let sampling = true;
+  for (let attemptNo = 0; ; attemptNo++) {
+    try {
+      return await callOneLink(link, input, tools, sampling);
+    } catch (e) {
+      if (attemptNo < 2 && e instanceof LinkError) {
+        if (/native tools rejected/.test(e.message) && tools.length > 0) {
+          tools = [];
+          continue;
+        }
+        if (/sampling rejected/.test(e.message) && sampling) {
+          sampling = false;
+          continue;
+        }
+      }
+      throw e;
     }
-    throw e;
   }
 }
 
@@ -840,7 +870,7 @@ export async function callModelWithTools(
 ): Promise<ModelTurn> {
   const chain = input.own ? input.own.chain : chainFrom(input.model ?? process.env.LOKI_MODEL);
   if (chain.length === 0) {
-    const error = new Error("no chat provider configured (set GROQ_API_KEY or OPENROUTER_API_KEY)");
+    const error = new Error("no chat model configured (set GROQ_API_KEY or OPENROUTER_API_KEY)");
     recordAIHealthFailure(error);
     throw error;
   }
@@ -872,9 +902,13 @@ export async function callModelWithTools(
         continue;
       }
     }
-    // Two attempts at most: the second drops the native `tools` field for a
-    // model that rejected it.
-    for (const tools of [input.tools, [] as Array<Record<string, unknown>>]) {
+    // At most three attempts on one link: as asked; without the native
+    // `tools` field for a model that rejected it; without `temperature` for
+    // one that refuses sampling parameters. Each refusal drops only what it
+    // named, so a model refusing both still gets its turn.
+    let tools: Array<Record<string, unknown>> = input.tools;
+    let sampling = true;
+    for (let attemptNo = 0; attemptNo < 3; attemptNo++) {
       // Per-ATTEMPT emission tracking. A link can fail after it has already
       // written prose to the screen; the next link then answers from scratch,
       // so what the operator has read is void and has to be taken back rather
@@ -894,7 +928,7 @@ export async function callModelWithTools(
           }
         : input;
       try {
-        const turn = await callOneLink(link, attempt, tools);
+        const turn = await callOneLink(link, attempt, tools, sampling);
         if (failures.length > 0 || skipped.length > 0) {
           console.warn(
             `[loki] answered on ${turn.model}` +
@@ -923,9 +957,15 @@ export async function callModelWithTools(
           e instanceof LinkError
             ? e
             : new LinkError("other", e instanceof Error ? e.message : String(e));
-        // Retry this same link without native tools, once.
-        if (err.kind === "other" && /native tools rejected/.test(err.message) && tools.length > 0)
+        // Retry this same link without what it refused, once each.
+        if (err.kind === "other" && /native tools rejected/.test(err.message) && tools.length > 0) {
+          tools = [];
           continue;
+        }
+        if (err.kind === "other" && /sampling rejected/.test(err.message) && sampling) {
+          sampling = false;
+          continue;
+        }
         failures.push(err.message);
         kinds.add(err.kind);
         if (err.kind === "daily") drained.add(link.provider.id);

@@ -2,7 +2,7 @@
 #
 # Install / redeploy the headless Loki box-runner (P1).
 #
-# The box-runner is the desktop Fleet Runner's core (poller + pusher + bridge +
+# The box-runner is Loki Desktop's core (poller + pusher + bridge +
 # owned PTYs) running as a systemd service on the box — no Electron, always-on,
 # survives web-app deploys. It deletes the "laptop must be on" dependency:
 # dispatches execute server-side in Loki-owned PTYs.
@@ -50,7 +50,7 @@ bash "$(dirname "$0")/apply-box-agent-contract.sh" "$HOST"
 echo "→ box-runner: writing systemd unit"
 ssh "$HOST" "cat > /etc/systemd/system/loki-box-runner.service" <<'UNIT'
 [Unit]
-Description=Loki box-runner (headless Fleet Runner — drains pending_commands, owns agent PTYs)
+Description=Loki box-runner (headless Loki Desktop — drains pending_commands, owns agent PTYs)
 After=network-online.target loki-app.service
 Wants=network-online.target
 StartLimitIntervalSec=0

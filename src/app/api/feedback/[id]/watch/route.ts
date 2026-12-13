@@ -30,7 +30,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     : null;
   // Hydrated, not bare: Watch must give the same answer as the row it was
   // opened from. A bare snapshot has no builder presence, so an offline
-  // Fleet Runner read as "Starting" here while the row said "Needs you".
+  // Loki Desktop read as "Starting" here while the row said "Needs you".
   const snap = await hydrateFeedbackSnapshot(row.ownerUserId, run);
   const work = deriveFeedbackWork(row.feedback.status, snap);
 

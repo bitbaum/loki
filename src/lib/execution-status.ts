@@ -34,7 +34,7 @@ export const EXECUTION_STATUS: Record<ExecutionStatusCode, ExecutionStatus> = {
     label: "Queued for Loki",
     line: QUEUED_LINE,
     ownerDetail:
-      "This account has no builder of its own (users.private_builder is off and no Fleet Runner is connected), so nothing was started. Take it over or add the person as a co-developer from the project's People tab.",
+      "This account has no builder of its own (users.private_builder is off and no Loki Desktop is connected), so nothing was started. Take it over or add the person as a co-developer from the project's People tab.",
   },
   "cloud-builder-private": {
     code: "cloud-builder-private",

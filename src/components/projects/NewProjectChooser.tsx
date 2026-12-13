@@ -2,7 +2,9 @@
 
 import { useId, useState } from "react";
 import { createPortal } from "react-dom";
-import { FolderPlus, Globe } from "lucide-react";
+import { FolderGit2, Globe, Laptop, Sparkles } from "lucide-react";
+import { useMachineNames } from "@/hooks/use-machine-names";
+import { UNNAMED_COMPUTER } from "@/lib/machine-name";
 import { Modal } from "@/components/ui/modal";
 import { List, ListRow } from "@/components/ui/list-row";
 import { PageActionButton } from "@/components/ui/page-action";
@@ -13,13 +15,15 @@ type Form = "site" | "add" | null;
 
 /**
  * The /projects page's ONE primary action (design reset rule 5): a round `+`
- * that asks which kind of new project — "Build a site" or "Add an existing
- * project" — and opens that form. There were two black buttons side by side
- * ("Build a preview", "Add") above the list (owner, 2026-10-21).
+ * that asks how the new project comes in. Three doors (redesign PRD 6.4,
+ * sheet `u-new-project-*`): from GitHub, a folder on a computer, from
+ * scratch. Each says what it needs. The first two were reachable only from
+ * the empty Home screen; from scratch is the form that was "Add an existing
+ * project".
  *
- * An account the fleet does not build sites for (lib/execution-access) is
- * never offered the site — the old form ended in a refusal — so for it the
- * `+` opens "Add" directly: one option is not a choice.
+ * "Build a site for someone" is a fourth row for an account the fleet builds
+ * sites for (lib/execution-access); nobody else is offered it, because that
+ * form ended in a refusal.
  */
 export function NewProjectChooser({
   canBuildSite,
@@ -43,7 +47,13 @@ export function NewProjectChooser({
   const [form, setForm] = useState<Form>(autoOpen ? "add" : null);
   const titleId = useId();
 
-  const start = () => (canBuildSite ? setChoosing(true) : setForm("add"));
+  const machineNames = useMachineNames();
+  // The computer by its own name when it has reported one; no name is made up.
+  const folderNeeds =
+    machineNames.local === UNNAMED_COMPUTER
+      ? "Needs Loki Desktop on that computer"
+      : `${machineNames.local} · needs Loki Desktop`;
+  const start = () => setChoosing(true);
   const pick = (next: Form) => {
     setChoosing(false);
     setForm(next);
@@ -78,17 +88,31 @@ export function NewProjectChooser({
             </p>
             <List className="mx-0">
               <ListRow
-                onClick={() => pick("site")}
-                icon={Globe}
-                title="Build a site"
-                secondary="A first website for someone"
+                href="/control/import"
+                icon={FolderGit2}
+                title="From GitHub"
+                secondary="Needs GitHub connected"
+              />
+              <ListRow
+                href="/control/import-local"
+                icon={Laptop}
+                title="A folder on a computer"
+                secondary={folderNeeds}
               />
               <ListRow
                 onClick={() => pick("add")}
-                icon={FolderPlus}
-                title="Add an existing project"
-                secondary="Name it and say what it is"
+                icon={Sparkles}
+                title="From scratch"
+                secondary="Say what to build · nothing to connect"
               />
+              {canBuildSite && (
+                <ListRow
+                  onClick={() => pick("site")}
+                  icon={Globe}
+                  title="Build a site for someone"
+                  secondary="A first website, private behind a code"
+                />
+              )}
             </List>
           </Modal>,
           document.body,

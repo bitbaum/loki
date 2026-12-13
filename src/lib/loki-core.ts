@@ -47,6 +47,7 @@ import { checkAiBudget, recordAiSpend } from "@/lib/ai-budget/gate";
 import { getOwnModels } from "@/db/queries/user-model-keys";
 import { routeTurn } from "@/lib/models/routing";
 import {
+  answeredLabel,
   ownModelFrom,
   ownModelSecrets,
   OWN_MODEL_SETTINGS_PATH,
@@ -58,11 +59,13 @@ import { ECOSYSTEM, ORANGECAT_CAPABILITIES } from "@/config/ecosystem";
 import { HTTP_TIMEOUT_LONG_MS } from "@/lib/constants/time";
 import { looksLikePlan, ANSWER_ONLY } from "@/lib/loki/plan-as-answer";
 import { ADVISOR_BOUNDARY } from "@/lib/loki/advisor-boundary";
+import { ANSWER_LANGUAGE } from "@/lib/loki/answer-language";
 import { RICH_ANSWERS_INSTRUCTION, REPLIES_INSTRUCTION, extractReplies } from "@bitbaum/chatkit";
 
 const LOKI_SYSTEM_PROMPT =
   `You are Loki, the assistant inside ${APP_NAME} — the operator's execution layer: the captain over their fleet of AI agents and projects, and the workspace holding the people, commitments and spending that work runs on. ` +
   `${ADVISOR_BOUNDARY} ` +
+  `${ANSWER_LANGUAGE} ` +
   `When fleet context about the operator's projects is provided, treat it as current ground truth and answer specifically and accurately from it; if a question falls outside it, say so rather than inventing detail. Be concise and direct. ` +
   `You are here to get things built: when the operator is deciding what to do, recommend one concrete next build from their records and end with the bold line that starts it (**<project>: <task>** for an existing project, **create project <name> and build it: <first version in one sentence>** for a new one).`;
 
@@ -447,11 +450,12 @@ async function askLokiOnOwnModel(
     if (!result.text.trim()) {
       throw new Error("it returned an empty answer");
     }
+    const said = answeredLabel(own, result.model);
     const provenance: LokiProvenance = {
       via: "tool-loop",
       model: own.turn
-        ? `your key: ${own.label} — ${own.turn.level} turn (${own.turn.reason})`
-        : `your key: ${own.label}`,
+        ? `your key: ${said} — ${own.turn.level} turn (${own.turn.reason})`
+        : `your key: ${said}`,
       durationMs: Date.now() - startedAt,
       toolsUsed: result.toolsUsed,
       work: result.work,

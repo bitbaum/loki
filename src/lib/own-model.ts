@@ -3,6 +3,7 @@ import {
   CUSTOM_VENDOR_ID,
   ownKeyLabel,
   vendorById,
+  wireModelId,
   type OwnKeyConfig,
   type VendorId,
 } from "@/config/model-vendors";
@@ -69,6 +70,7 @@ function linkFor(config: OwnKeyConfig, model: string): ChatLink {
   if (!vendor) throw new Error(`Unknown vendor: ${config.vendor}`);
   const baseUrl = vendor.baseUrl ?? config.baseUrl;
   if (!baseUrl) throw new Error(`${config.vendor}: no endpoint`);
+  model = wireModelId(vendor.id, model);
   return {
     provider: {
       id: vendor.id,
@@ -117,9 +119,24 @@ export function ownModelFrom(
   }
   if (startAt) {
     const i = chain.findIndex(
-      (l) => l.model === startAt || `${l.provider.id}/${l.model}` === startAt,
+      (l) =>
+        l.model === startAt ||
+        l.model === wireModelId(l.provider.id, startAt) ||
+        `${l.provider.id}/${l.model}` === startAt,
     );
     if (i > 0) chain.unshift(...chain.splice(i, 1));
+    // A model the key REACHES but did not store ("anthropic/claude-opus-5-5"
+    // on a key saved with Sonnet): the picker lists every model a key reaches
+    // (2026-12-08: "Can't we use Opus?"), so a pick names its vendor and Loki
+    // builds that link in front rather than ignoring the choice. A vendor the
+    // person holds no key for is never invented.
+    if (i < 0) {
+      const slash = startAt.indexOf("/");
+      const vendorId = slash > 0 ? startAt.slice(0, slash) : "";
+      const model = slash > 0 ? startAt.slice(slash + 1) : "";
+      const config = byVendor.get(vendorId as VendorId);
+      if (config && model) chain.unshift(linkFor(config, model));
+    }
   }
   const first = chain[0]!;
   const firstConfig = byVendor.get(first.provider.id as VendorId) ?? list[0]!;
@@ -131,6 +148,23 @@ export function ownModelFrom(
       ? firstConfig.label
       : (vendorById(firstConfig.vendor)?.label ?? firstConfig.vendor);
   return { chain, env, ...(extraHeaders ? { extraHeaders } : {}), label, vendor };
+}
+
+/**
+ * The footer's label for the link that ANSWERED, not the one planned.
+ *
+ * `own.label` names the first link. When it refused and a later one answered,
+ * the footer still said "Answered with your Anthropic key · claude-haiku-5.5"
+ * over a reply Grok wrote (2026-12-07) — which made the person's whole
+ * question, "is Claude better than Grok here?", unanswerable. `answered` is
+ * `ModelTurn.model` (`vendor/model`); unknown or empty falls back to the plan.
+ */
+export function answeredLabel(own: Pick<OwnModel, "chain" | "label">, answered: string): string {
+  const i = own.chain.findIndex((l) => `${l.provider.id}/${l.model}` === answered);
+  if (i <= 0) return own.label;
+  const name = (l: ChatLink) => `${vendorById(l.provider.id)?.label ?? l.provider.id} · ${l.model}`;
+  const refused = own.chain.slice(0, i).map(name).join(", ");
+  return `${name(own.chain[i]!)} (after ${refused} refused)`;
 }
 
 /** True for a link that carries a user's own key rather than one of the server's. */

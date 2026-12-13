@@ -71,7 +71,7 @@ export function deployWorkflowYaml(slug: string): string {
 # ${owner}/loki/.github/workflows/selfhost-deploy.yml
 #
 # Seeded by Loki kickoff / register-cd so the repo is CD-ready once
-# scripts/hetzner/register-site.sh (or auto-register on the box) adds the
+# scripts/hetzner/register-site.sh (or auto-register on the server) adds the
 # apps.conf row and deploy secret.
 on:
   workflow_dispatch: {}

@@ -1,0 +1,78 @@
+/**
+ * GET /api/screen/live
+ *
+ * The computer's screen, live (lib/computer-screen). The first viewer makes
+ * Loki Desktop start capturing (`screen_start`), the last one stops it.
+ * Session auth only: the owner watching their own computer.
+ */
+import { NextRequest } from "next/server";
+import { getSessionUserId } from "@/lib/session";
+import { sseBus } from "@/lib/sse-bus";
+import {
+  addScreenViewer,
+  lastScreenFrame,
+  removeScreenViewer,
+  screenChannel,
+} from "@/lib/computer-screen-bus";
+import { enqueuePendingCommand } from "@/db/queries/pending-commands";
+import { SSE_KEEPALIVE_MS } from "@/lib/constants/time";
+import type { ScreenFrame } from "@/lib/computer-screen";
+
+export const dynamic = "force-dynamic";
+
+const event = (name: string, data: unknown) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+
+export async function GET(req: NextRequest) {
+  const userId = await getSessionUserId();
+  if (!userId)
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  const queue = (type: "screen_start" | "screen_stop") =>
+    enqueuePendingCommand({ userId, type, payload: { channel: "local" } }).catch(() => {});
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const enc = new TextEncoder();
+      const send = (text: string) => {
+        try {
+          controller.enqueue(enc.encode(text));
+        } catch {
+          /* viewer gone */
+        }
+      };
+      // Every viewer asks: the runner starts once and sends a frame at once.
+      addScreenViewer(userId);
+      await queue("screen_start");
+      send(event("ready", {}));
+      const last = lastScreenFrame(userId);
+      if (last) send(event("frame", last));
+      const onFrame = (f: ScreenFrame) => send(event("frame", f));
+      sseBus.on(screenChannel(userId), onFrame);
+      let ended = false;
+      const end = () => {
+        if (ended) return;
+        ended = true;
+        clearInterval(keepalive);
+        sseBus.off(screenChannel(userId), onFrame);
+        if (removeScreenViewer(userId)) void queue("screen_stop");
+        try {
+          controller.close();
+        } catch {
+          /* already closed */
+        }
+      };
+      const keepalive = setInterval(() => send(": keepalive\n\n"), SSE_KEEPALIVE_MS);
+      req.signal.addEventListener("abort", end);
+    },
+  });
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+      Connection: "keep-alive",
+    },
+  });
+}

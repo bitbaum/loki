@@ -1,0 +1,93 @@
+/**
+ * The Projects list in a real browser with the app's stylesheet (redesign PRD
+ * 6.4, item R9): a project that is building says which AI tool builds it and
+ * on which machine, by the machine's own name. Fixture data.
+ *
+ *   WALK_DIR=docs/walks/2026-12-redesign/R9 npx tsx scripts/test/projects-list-browser.ts
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { openStage, stageErrors, type StageView } from "./lib/render-fixture";
+
+const now = Date.now();
+const ago = (ms: number) => new Date(now - ms).toISOString();
+const H = 3_600_000;
+const project = (id: string, name: string, over: Record<string, unknown> = {}) => ({
+  id,
+  name,
+  description: null,
+  attrs: {},
+  attrMeta: {},
+  ...over,
+});
+const props = {
+  projects: [
+    project("p1", "Corner shop", { liveUrl: "https://corner.example", siteOk: true }),
+    project("p2", "Loki"),
+    project("p3", "Field notes"),
+    project("p4", "Reading list"),
+  ],
+  lastDispatchByProject: { p1: ago(26 * H), p2: ago(60_000), p3: ago(2 * 60_000) },
+  newNotesByProject: { p1: 2 },
+  runNowByProject: { p2: "building", p3: "building" },
+  // Loki's run recorded its machine; Field notes' run is from before that was
+  // recorded, so only its AI tool is named.
+  workingByProject: {
+    p2: { aiTool: "Claude Code", machine: "g-latitudee7470" },
+    p3: { aiTool: "Grok", machine: null },
+  },
+};
+const WALK_DIR = process.env.WALK_DIR;
+
+async function main() {
+  const stage = await openStage({
+    label: "projects-list",
+    entry: `import{ProjectsWorkspace}from'./src/components/projects/ProjectsWorkspace';
+            window.stage={list:(p)=><ProjectsWorkspace {...p}/>};`,
+    routes: {},
+  });
+  if (!stage) return;
+  try {
+    const views: Array<StageView & { name: string }> = [
+      { name: "390-dark", width: 390, height: 844, theme: "dark" },
+      { name: "390-light", width: 390, height: 844, theme: "light" },
+      { name: "1280-dark", width: 1280, height: 800, theme: "dark" },
+    ];
+    for (const view of views) {
+      const page = await stage.page(view);
+      await stage.mount(page, "list", props);
+      await page.locator(".ui-listrow").first().waitFor();
+      const rows = (await page.locator(".ui-listrow").allInnerTexts()).map((t) =>
+        t.replace(/\s+/g, " "),
+      );
+      const row = (name: string) => rows.find((r) => r.includes(name)) ?? "";
+      assert.match(row("Loki"), /Building now · Claude Code · g-latitudee7470/, view.name);
+      // A machine that was not recorded is left out, never filled in.
+      assert.match(row("Field notes"), /Building now · Grok(?! ·)/, view.name);
+      assert.match(row("Corner shop"), /Needs you: 2 notes/, view.name);
+      assert.doesNotMatch(row("Reading list"), /Building now/, view.name);
+      // No machine is called "Your computer" (the sheet's word is stale).
+      assert.ok(!rows.join(" ").includes("Your computer"), view.name);
+      // Nothing runs off the side of a phone.
+      const wide = await page.evaluate(
+        "document.documentElement.scrollWidth > document.documentElement.clientWidth",
+      );
+      assert.equal(wide, false, `${view.name}: no sideways scroll`);
+      if (WALK_DIR) {
+        fs.mkdirSync(WALK_DIR, { recursive: true });
+        await page.screenshot({ path: path.join(WALK_DIR, `projects-list-${view.name}.png`) });
+      }
+      assert.deepEqual(stageErrors(page), [], `${view.name}: no errors on the page`);
+      await page.close();
+    }
+  } finally {
+    await stage.close();
+  }
+  console.log("projects-list-browser: ok");
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

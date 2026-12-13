@@ -49,11 +49,14 @@ export function LokiSignIn({
   methods,
   next,
   signUpHref,
+  signUpLabel,
   initialError,
 }: {
   methods: SignInMethods;
   next: string;
   signUpHref: string;
+  /** What the link says; "Join the waitlist" while sign-ups are paused. */
+  signUpLabel?: string;
   initialError: boolean;
 }) {
   return (
@@ -67,7 +70,7 @@ export function LokiSignIn({
       initialError={initialError}
       signUpLink={
         <Link href={signUpHref} className="ui-auth-hint-link">
-          {L.createAccount}
+          {signUpLabel ?? L.createAccount}
         </Link>
       }
     />

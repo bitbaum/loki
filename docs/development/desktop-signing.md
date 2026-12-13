@@ -1,4 +1,4 @@
-# Fleet Runner desktop — release & code-signing runbook
+# Loki Desktop — release & code-signing runbook
 
 The multi-platform build+publish pipeline already exists
 (`.github/workflows/desktop-release.yml`): a `fleet-runner-v*` tag builds macOS
@@ -8,7 +8,7 @@ Mac/Windows users and running an agent.
 
 ## What an unsigned Mac build looks like to the person who downloads it
 
-**“Fleet Runner is damaged and can’t be opened. You should move it to the
+**“Loki Desktop is damaged and can’t be opened. You should move it to the
 Trash.”** That is Gatekeeper’s wording on a current macOS for an app that
 carries no Apple Developer ID signature — not a corrupt download. The owner
 read it as a broken file on 2026-10-12. Control-click → Open does not clear
@@ -16,7 +16,7 @@ this dialog (it only ever cleared the older “unidentified developer” one);
 removing the quarantine flag does:
 
 ```
-xattr -cr "/Applications/Fleet Runner.app"
+xattr -cr "/Applications/Loki Desktop.app"
 ```
 
 `/download` therefore leads with the `.zip` and one Terminal line

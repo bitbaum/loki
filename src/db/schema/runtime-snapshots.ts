@@ -1,3 +1,4 @@
+import type { MachineInfo } from "@/lib/machine-info";
 import { pgTable, uuid, text, timestamp, jsonb, primaryKey } from "drizzle-orm/pg-core";
 import { users } from "./users";
 import type { RunnerChannel } from "./pending-commands";
@@ -102,6 +103,13 @@ export const runtimeSnapshots = pgTable(
      * array means no panes observed (legacy snapshots upgrade transparently).
      */
     panes: jsonb("panes").$type<PaneRecord[]>().notNull().default([]),
+    /**
+     * What the machine is, as its runner last measured it: its name, cores,
+     * load, memory and GPUs (lib/machine-info). The Machines page reads it
+     * (docs/architecture/machines-and-engines.md). Null = a runner that
+     * predates it: unknown, never "no capacity".
+     */
+    machine: jsonb("machine").$type<MachineInfo>(),
     /**
      * Wall power vs battery, as the runner last observed it.
      *

@@ -1,7 +1,7 @@
 ---
 created_date: 2026-07-01
 last_modified_date: 2026-09-23
-last_modified_summary: Updates the execution flow and Terminal wording to the current cloud-builder and Fleet Runner model.
+last_modified_summary: Updates the execution flow and Terminal wording to the current cloud-builder and Loki Desktop model.
 ---
 
 # Effective Loop Operations
@@ -11,7 +11,7 @@ Loki can run real project loops today when three conditions are true:
 1. The project has an executable `user_projects` row with a `dir_path`.
 2. A builder is connected for that user:
    - eligible accounts: the shared Cloud builder can claim `cloud` commands
-   - other accounts or local projects: Fleet Runner on the configured computer must be connected
+   - other accounts or local projects: Loki Desktop on the configured computer must be connected
 3. Fleet/project autopilot is on and the project is not busy, blocked, over the concurrency cap, or already pending.
 
 If any of those are false, the product must say why instead of pretending work started.
@@ -21,7 +21,7 @@ If any of those are false, the product must say why instead of pretending work s
 - **Control Start building / Build selected:** `/api/control/fleet-kick` -> `kickFleet()` -> `injectPrompt(next_best)`.
 - **Loki "develop all / build fleet":** same `kickFleet()` path.
 - **Loki "move forward" with one project:** `injectPrompt(next_best)`.
-- **Agent finishes and reports ready:** Fleet Runner asks `/api/control/dispatch`; safety gates return `queue`, `nextbest`, or `off`.
+- **Agent finishes and reports ready:** Loki Desktop asks `/api/control/dispatch`; safety gates return `queue`, `nextbest`, or `off`.
 - **The night:** `/api/crons/autopilot-night` -> `implementFeedback()` for the inbox's open reports under the account's run budget, and `injectPrompt(customPrompt: review)` for one site read — never a bare `next_best` (retired `nudge-idle`, 2026-10-10; see `src/config/autopilot-night.ts`).
 
 `injectPrompt()` is the SSOT dispatch spine. It assembles project context/RAG, opens run tracking, applies tenant execution policy, and queues the runner's self-healing `dispatch` command when a project has `dir_path`.
@@ -59,7 +59,7 @@ It uses the same `injectPrompt` / `implementFeedback` path as Control, Loki and 
 
 ## Public Release Boundary
 
-This is ready for founder dogfood and controlled beta users. Eligible accounts can use the shared cloud builder; other execution uses Fleet Runner on the configured computer.
+This is ready for founder dogfood and controlled beta users. Eligible accounts can use the shared cloud builder; other execution uses Loki Desktop on the configured computer.
 
 It is not ready for broad public hosted-agent release until Cloud execution is per-tenant sandboxed. The shared box-runner is intentionally private because it owns real filesystem, PTYs, CLI auth, and agent credentials.
 

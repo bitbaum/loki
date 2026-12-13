@@ -54,7 +54,7 @@ Rules that matter:
 ```bash
 bash .../loki.sh dispatch <project> "<task>"
 ```
-Sends the task to the project's agent via the Fleet Runner (local machine) or
+Sends the task to the project's agent via the Loki Desktop (local machine) or
 queues it if the runner is offline (it then auto-falls-back to the hosted
 runner when the project has a git URL). The run is tagged notifyOnClose, so
 the outcome is pushed to George's Telegram when it finishes — tell George the

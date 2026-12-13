@@ -6,7 +6,8 @@ import { Modal } from "@/components/ui/modal";
 import { List, ListRow } from "@/components/ui/list-row";
 import { Section } from "@/components/ui/section-heading";
 import type { AgentEntry } from "@/components/control/agent-switcher-popover";
-import { TERMINAL_SOURCES, type TerminalSource } from "@/config/terminal-modes";
+import { terminalSourcesNamed, type TerminalSource } from "@/config/terminal-modes";
+import { useMachineNames } from "@/hooks/use-machine-names";
 import { AGENT_SWITCH_COPY, RUNS_ON_COPY } from "@/config/terminal-copy";
 import { badgeNames } from "./terminal-strip-tabs";
 import {
@@ -108,7 +109,9 @@ export function TerminalSessionSheet({
   const [showQuiet, setShowQuiet] = useState(false);
   const ordered = orderSessions(tabs ?? [], activeTab);
   const listed = showQuiet ? [...ordered.first, ...ordered.quiet] : ordered.first;
-  const sourceOptions = TERMINAL_SOURCES.filter((s) => sources.includes(s.id));
+  const sourceOptions = terminalSourcesNamed(useMachineNames()).filter((s) =>
+    sources.includes(s.id),
+  );
   const check = <Check className="h-5 w-5 text-text-primary" aria-label="In use" />;
 
   return (

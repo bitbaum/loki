@@ -172,7 +172,11 @@ export function AutoRouting({
         )}
         <Segmented
           label="Stance"
-          options={STANCES.map((s) => ({ id: s.id, label: s.label, means: s.line }))}
+          options={STANCES.map((s) => ({
+            id: s.id,
+            label: s.label,
+            means: view.stanceLines?.[s.id] ? `${s.line} ${view.stanceLines[s.id]}` : s.line,
+          }))}
           value={view.stance}
           onChange={(id) => {
             if (busy === null) void put({ stance: id as Stance }, "stance");
@@ -202,7 +206,7 @@ export function AutoRouting({
           {view.catalogReadAt === null
             ? " — not read yet"
             : ` at ${new Date(view.catalogReadAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
-          . Your provider&apos;s own page has the price you are billed.
+          . The AI company&apos;s own page has the price you are billed.
         </p>
       )}
     </section>

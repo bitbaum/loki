@@ -17,7 +17,7 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
   "frontier-digest": "Research summaries",
   "frontier-judge": "Judging research ideas",
   "frontier-propose": "Proposing research ideas",
-  "hosted-runner-analyze": "Checking Loki's computer",
+  "hosted-runner-analyze": "Checking Loki Cloud",
   "instant-preview": "Instant previews",
   "loki-chat": "Chat with Loki",
   "loki-chat-fallback": "Chat with Loki (backup model)",

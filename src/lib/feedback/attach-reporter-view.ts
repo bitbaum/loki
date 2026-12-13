@@ -15,7 +15,7 @@
  *
  * One consequence worth keeping on purpose: without applyRunContext the
  * snapshot carries no `builderOffline` or `builderChannel`, so the phase layer
- * cannot produce a builder ask ("Open Fleet Runner on This computer") even by
+ * cannot produce a builder ask ("Open Loki Desktop on This computer") even by
  * accident. The reporter gets the phase; the machine stays the operator's.
  */
 import { getRunsByIdsForReporter } from "@/db/queries/orchestration-runs";

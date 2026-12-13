@@ -9,7 +9,7 @@
 >   and `/beacon/live` 404s. Anything below that treats Beacon as live
 >   architecture — "stabilize Beacon as a client", "the always-on-top desktop
 >   overlay" — describes something that no longer exists. What replaced it is
->   Fleet Runner's `notifyOnIdle` + autopilot dispatch.
+>   Loki Desktop's `notifyOnIdle` + autopilot dispatch.
 > - Its file links were absolute paths into one machine's home directory and
 >   were broken for every other reader; they are now repo-relative.
 >

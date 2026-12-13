@@ -27,8 +27,8 @@ export function MissingCLIsBanner() {
   const [installing, setInstalling] = useState<string | null>(null);
 
   // Hidden when:
-  //  - Not running inside Fleet Runner (no IPC) → always null
-  //  - Inside Fleet Runner but the build is older than v0.6.0 (no
+  //  - Not running inside Loki Desktop (no IPC) → always null
+  //  - Inside Loki Desktop but the build is older than v0.6.0 (no
   //    getInstalledCLIs method) → null, since older builds didn't have
   //    the scan endpoint
   //  - All checked tools detected → null
@@ -90,7 +90,7 @@ export function MissingCLIsBanner() {
           <div>
             <span className="font-medium text-text-primary">Missing local tools</span>
             <p className="text-sm text-text-secondary mt-0.5">
-              Fleet Runner runs agents on this computer. The following weren&apos;t found on your
+              Loki Desktop runs agents on this computer. The following weren&apos;t found on your
               PATH:
             </p>
           </div>
@@ -121,7 +121,7 @@ export function MissingCLIsBanner() {
         </div>
 
         <p className="ui-micro-label text-text-tertiary">
-          Each &quot;Install&quot; runs the installer in a terminal Fleet Runner owns — watch it in
+          Each &quot;Install&quot; runs the installer in a terminal Loki Desktop owns — watch it in
           the web terminal.{" "}
           <Link href="/docs/quickstart" className="text-accent-text underline">
             Need help?

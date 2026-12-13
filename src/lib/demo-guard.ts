@@ -8,7 +8,7 @@
  *
  * This layer answers a different question — "may this USER cause this EFFECT?"
  * — at the only places the effect can actually happen: enqueuePendingCommand,
- * which is the one row Fleet Runner polls to type into a real shell, and the
+ * which is the one row Loki Desktop polls to type into a real shell, and the
  * paid RAG reindex. It does not import the route policy,
  * so no edit to that list can weaken it. Two layers, two failure modes.
  *

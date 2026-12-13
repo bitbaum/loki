@@ -89,7 +89,7 @@ export const BUILD_REQUEST_FAILURES = {
 export const BUILD_REQUEST_COPY = {
   waiting: {
     title: "A person reads it first",
-    body: "Every new version is built on Loki’s own computers, so a person reads each request before one starts. You will get an email when it starts, and this page will show the progress.",
+    body: "Every new version is built on Loki Cloud, so a person reads each request before one starts. You will get an email when it starts, and this page will show the progress.",
     operator: "Waiting for your decision.",
     mail: null,
   },

@@ -1,3 +1,4 @@
+import { sanitizeMachineInfo } from "@/lib/machine-info";
 import { NextRequest, NextResponse } from "next/server";
 import { sanitizeInventory } from "@/lib/agents/provider-inventory";
 import {
@@ -97,6 +98,7 @@ export async function POST(req: NextRequest) {
     openTabs?: unknown;
     installedAgents?: unknown;
     providerInventory?: unknown;
+    machine?: unknown;
     observedAt?: unknown;
     panes?: unknown;
     runnerVersion?: unknown;
@@ -158,6 +160,7 @@ export async function POST(req: NextRequest) {
       runnerVersion,
       powerSource,
       providerInventory: sanitizeInventory(body.providerInventory),
+      machine: sanitizeMachineInfo(body.machine) ?? undefined,
     }).catch((err) => console.error("[runtime-state] runtime snapshot write failed:", err));
     // A session that began asking the person something: one `blocked` hop on
     // its run, so every reader of the ledger says so.

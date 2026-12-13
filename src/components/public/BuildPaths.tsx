@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BUILD_PATHS } from "@/config/build-paths";
-import { visitorLink } from "@/lib/visitor-link";
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { storyLink } from "@/lib/public-story";
 
 /**
  * The three doors, as rows — the landing page and /build render the same
@@ -16,10 +17,16 @@ export function BuildPaths({
   /** Signed in, "Start a project" leads into Loki instead of to sign-up. */
   signedIn?: boolean;
 }) {
+  // Rendered on the server only: while sign-ups are paused, a door that led
+  // to sign-up leads to the waitlist (lib/public-story).
+  const signupsAreOpen = signupsOpen();
   return (
     <ul className={`ui-public-rows ${className}`.trim()}>
       {BUILD_PATHS.map((entry) => {
-        const { label: cta, href } = visitorLink({ label: entry.cta, href: entry.href }, signedIn);
+        const { label: cta, href } = storyLink(
+          { label: entry.cta, href: entry.href },
+          { signedIn, signupsAreOpen },
+        );
         const path = { ...entry, cta, href };
         const external = path.href.startsWith("http");
         return (

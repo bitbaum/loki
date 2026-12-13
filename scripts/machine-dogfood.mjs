@@ -1,7 +1,7 @@
 /**
- * Fleet Runner / This computer dogfood — X05 full path when local builder is online.
+ * Loki Desktop / This computer dogfood — X05 full path when local builder is online.
  *
- * Skips cleanly (exit 0) when no desktop Fleet Runner is connected.
+ * Skips cleanly (exit 0) when no Loki Desktop is connected.
  *
  * Usage:
  *   node scripts/machine-dogfood.mjs
@@ -89,7 +89,7 @@ async function main() {
     report.steps.push({ step: "builder-presence", audit: presence });
 
     if (!localOnline) {
-      report.skipped = "no local Fleet Runner connected";
+      report.skipped = "no local Loki Desktop connected";
       report.ok = !force;
       console.log(JSON.stringify(report, null, 2));
       if (force) process.exitCode = 1;

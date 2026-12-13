@@ -532,7 +532,7 @@ function meaningOf(
     actions.push({
       id: "bring-key",
       label: "Bring your own key",
-      why: "Your chats run on your own account with that provider, with no daily limit from Loki.",
+      why: "Your chats run on your own account with that AI company, with no daily limit from Loki.",
       href: "/models",
     });
   }

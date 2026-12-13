@@ -80,15 +80,16 @@ check("ALL THREE are offered, not only the ones already set", () => {
 
 check("it is mounted where a person writes about a project", () => {
   assert(VIEW.includes("<ProjectFlags"), "the panel is not mounted anywhere");
-  // The Context (Story) tab's content runs from its id to the next tab's id.
-  // Measured by tab, not by distance: an 800-character window broke the
-  // first time another panel ("Planned", 2026-10-14) sat between the two.
-  const tab = VIEW.indexOf('id: "context"');
-  const next = VIEW.indexOf('id: "', tab + 1);
-  const story = tab >= 0 ? VIEW.slice(tab, next > tab ? next : undefined) : "";
+  // The story is a part of the Overview since the 2026-12 redesign
+  // (`<div id="context">`, PRD 9C.3): its content runs from there to the
+  // next part. Measured by part, not by distance: an 800-character window
+  // broke the first time another panel ("Planned", 2026-10-14) sat between.
+  const part = VIEW.indexOf('<div id="context"');
+  const next = VIEW.indexOf('<div id="plan"', part + 1);
+  const story = part >= 0 ? VIEW.slice(part, next > part ? next : undefined) : "";
   assert(
     story.includes("<ProjectContextEditor") && story.includes("<ProjectFlags"),
-    "the panel is not on the Context tab, beside the other things a person writes",
+    "the panel is not in the story, beside the other things a person writes",
   );
 });
 

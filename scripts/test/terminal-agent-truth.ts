@@ -11,6 +11,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import {
   activeAgentFor,
+  reportedAgentFor,
   parseTabAliases,
   withTabAlias,
 } from "@/components/terminal/terminal-agent";
@@ -129,6 +130,15 @@ ok(
   /\/api\/control\/close-tab/.test(actions) && /closeTab\(id\)/.test(surface),
   "closing a tab calls the close-tab route",
 );
+
+// What the header may NAME: only an AI tool the runner reports in that tab.
+ok(reportedAgentFor(["cursor"], "cursor") === "cursor", "a reported AI tool is named");
+ok(
+  reportedAgentFor([], "claude") === null,
+  "nothing reported: the header names no AI tool, not the preference or the default",
+);
+ok(reportedAgentFor(undefined, "claude") === null, "no list from the runner: nothing is named");
+ok(reportedAgentFor(["grok"], null) === null, "no active AI tool: nothing is named");
 
 if (fail) {
   console.error(`terminal-agent-truth: ${fail} failed, ${pass} passed`);

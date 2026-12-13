@@ -140,12 +140,30 @@ async function main() {
         .first()
         .waitFor({ timeout: 60_000 });
       await shot("terminal-cloud-invite-only");
-      await page.getByRole("button", { name: "Your computer" }).first().click();
+      // A phone switches with the pill; a wide screen with the machine's line.
+      await page
+        .getByRole("button", { name: /^(Your computer|This computer)/ })
+        .first()
+        .click();
       await shot("terminal-your-computer");
       await page.goto(`${BASE}/loki`);
       const box = page.getByPlaceholder(/ask anything|Message|Ask/i).first();
       await box.fill("What can you do for me?");
       await shot("chat-typed");
+      // A first site, from the landing box's sentence (Agata, 4 Dec 2026).
+      await page.goto(
+        `${BASE}/control/new-from-scratch?brief=${encodeURIComponent(
+          "A site for my beauty salon in Zürich: treatments, prices, opening hours and booking.",
+        )}`,
+      );
+      await page.waitForURL((u) => u.pathname === "/change", { timeout: 60_000 });
+      await page.getByRole("button", { name: /Build my site/ }).waitFor({ timeout: 60_000 });
+      await shot("new-site-brief");
+      await page.getByRole("button", { name: /Build my site/ }).click();
+      await page.waitForURL((u) => u.pathname.startsWith("/change/requests/"), {
+        timeout: 60_000,
+      });
+      await shot("new-site-requested");
       await page.goto(`${BASE}/approvals`);
       await shot("approvals");
       await page.goto(`${BASE}/settings`);
@@ -202,9 +220,11 @@ async function main() {
       await person("owner", async (page, shot) => {
         await signIn(page, owner);
         await page.goto(`${BASE}/terminal`, { timeout: 120_000 });
-        await shot("owner-terminal-opening");
-        await page.getByRole("button", { name: "Open the terminal" }).waitFor({ timeout: 90_000 });
-        await shot("owner-terminal-no-answer");
+        await page.waitForTimeout(8_000);
+        await shot("owner-terminal");
+        await page.goto(`${BASE}/machines`);
+        await page.getByText("Loki Cloud").first().waitFor({ timeout: 60_000 });
+        await shot("owner-machines");
       });
     }
   }

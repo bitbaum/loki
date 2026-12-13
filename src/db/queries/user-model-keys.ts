@@ -3,6 +3,7 @@ import { sealSecret, openSecret } from "@bitbaum/ai-kit/seal";
 import { byokKeyHint } from "@bitbaum/ai-kit/byok";
 import {
   CUSTOM_VENDOR_ID,
+  PLAN_VENDOR_ID,
   vendorById,
   type OwnKeyConfig,
   type VendorId,
@@ -73,11 +74,18 @@ function summaryOf(row: typeof userModelKeys.$inferSelect): OwnModelSummary | nu
 }
 
 async function rowsFor(userId: string) {
-  return db
+  const rows = await db
     .select()
     .from(userModelKeys)
     .where(eq(userModelKeys.userId, userId))
     .orderBy(asc(userModelKeys.position), asc(userModelKeys.createdAt));
+  // The plan's engine key (lib/plan-engine) always walks after the person's
+  // own keys, whatever order they were added in: their own keys are theirs to
+  // spend first, the plan's engine time is the backstop.
+  return [
+    ...rows.filter((r) => r.vendor !== PLAN_VENDOR_ID),
+    ...rows.filter((r) => r.vendor === PLAN_VENDOR_ID),
+  ];
 }
 
 /** What the user brought, without the keys, in chain order. Empty when nothing. */

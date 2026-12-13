@@ -113,7 +113,7 @@ async function startOnce(
   // served at <name>-2 while the project says <name>.
   const root = previewsRoot()!;
   const name = await firstFreeName(
-    websiteProjectName(input.website, input.mode),
+    websiteProjectName(input.website, input.mode, input.changes),
     async (n) => existsSync(path.join(root, n)) || (await isProjectNameTaken(n)),
   );
   // Nobody can open a preview without a code, and a stranger who just named
@@ -123,14 +123,18 @@ async function startOnce(
     : (input.code ?? ((await getPreviewCode(userId)) ? undefined : newAccessCode()));
   const livePages = consulted?.ok
     ? consulted.consultation.pages.filter((p) => p.ok).map((p) => p.url)
-    : [input.website];
+    : input.website
+      ? [input.website]
+      : [];
   // The project's one line, shown on its tile: the site by its name, not its
   // URL (`https://center-com.ru/` read as an address, not as a description).
-  const site = siteName(input.website);
+  const site = input.website ? siteName(input.website) : "";
   const about =
-    input.mode === "refresh"
-      ? `New version of ${site}${input.changes ? ` — ${input.changes}` : ""}`
-      : `My own site, inspired by ${site} — ${input.changes}`;
+    input.mode === "new"
+      ? input.changes
+      : input.mode === "refresh"
+        ? `New version of ${site}${input.changes ? ` — ${input.changes}` : ""}`
+        : `My own site, inspired by ${site} — ${input.changes}`;
 
   const created = await createPreview(userId, {
     name,

@@ -33,7 +33,11 @@ export type BillingView = {
   payUrls: Partial<Record<Plan, string>>;
   /** The plan this person reserved while payments are not open, if any. */
   reservedPlan: Plan | null;
+  /** Engine time left on the plan's capped key, as OpenRouter counts it; null without one. */
+  engine?: { limitUsd: number; remainingUsd: number; expiresAt: string | null } | null;
 };
+
+const usd = (n: number) => `$${n.toFixed(2)}`;
 
 /**
  * What plan you are on, how long it runs, how to buy more, and the record.
@@ -60,6 +64,7 @@ export function BillingSettings({
   grants,
   payUrls,
   reservedPlan,
+  engine = null,
   operator = false,
 }: BillingView & {
   /** The person who runs this Loki: no project limit, their own keys. Telling
@@ -94,12 +99,20 @@ export function BillingSettings({
         <p className="ui-settings-lede">
           {operator ? "You run this Loki. No limits apply." : <>You are on {planLine}</>}
         </p>
+        {engine && (
+          <p className="ui-settings-lede">
+            AI time:{" "}
+            <span className="font-medium text-text-primary">{usd(engine.remainingUsd)}</span> left
+            of {usd(engine.limitUsd)}. It stops there, never past it: the free models and your own
+            keys carry on.
+          </p>
+        )}
         <List aria-label="Your plan">
           <ListRow
             href={OWN_MODEL_SETTINGS_PATH}
             icon={KeyRound}
             title="Use your own key"
-            secondary="A stronger model, paid to your provider"
+            secondary="A stronger model, paid to the AI company"
             chevron
           />
           {!operator && <ListRow href="/pricing" icon={ListChecks} title="See plans" chevron />}
@@ -110,8 +123,8 @@ export function BillingSettings({
         <Section title="Get more room">
           {/* How a plan is paid is said once, at the foot (PRICING_BILLING_NOTE). */}
           <p className="ui-settings-lede">
-            A plan lifts the project limit and adds a monthly allowance of answers with no daily
-            wait.
+            A plan lifts the project limit and includes AI time on frontier models, in dollars, for
+            chat and builds. It is capped at exactly what the plan includes.
           </p>
           {buyable.length > 0 ? (
             <List aria-label="Plans you can buy">

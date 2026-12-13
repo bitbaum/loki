@@ -89,7 +89,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({
         ok: true,
         confirmed: false,
-        plan: [`site ${dataSite.slug}: ${dataSite.state} → ${next}`, "nothing on the box changes"],
+        plan: [
+          `site ${dataSite.slug}: ${dataSite.state} → ${next}`,
+          "nothing on Loki Cloud changes",
+        ],
       });
     }
     const site = await setSiteState(dataSite.id, next);

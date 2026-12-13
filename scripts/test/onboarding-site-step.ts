@@ -54,8 +54,8 @@ assert.match(page, /Let an agent add it/, "an agent adds the line when there is 
 assert.match(page, /Open your site with Loki →/, "and the site opens with Loki on it");
 assert.match(
   page,
-  /router\.push\(site \? `\/projects\/\$\{site\.entityProjectId\}` : "\/control"\)/,
-  "someone with a site lands on it, not on Control",
+  /router\.push\(site \? `\/projects\/\$\{site\.entityProjectId\}` : "\/inbox"\)/,
+  "someone with a site lands on it, not on the Inbox",
 );
 assert.match(
   page,

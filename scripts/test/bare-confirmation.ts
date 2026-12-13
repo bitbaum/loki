@@ -74,7 +74,7 @@ check("no answer, no offer", offeredCommand(undefined) === null);
 
 // Live, 2026-10-17: a person-only step in command shape.
 const installOffer =
-  "Nothing can build until a computer is connected.\n**prodtest-bakery: install the Fleet Runner desktop app and connect it**";
+  "Nothing can build until a computer is connected.\n**prodtest-bakery: install the Loki Desktop app and connect it**";
 check(
   "a step only the person can take is not offered to a yes",
   offeredCommand(installOffer) === null,
@@ -85,7 +85,7 @@ for (const line of [
   "bakery: add your API key in Settings",
   "bakery: verify your email",
   "bakery: decide whether to keep the old menu",
-  "bakery: restart the Fleet Runner",
+  "bakery: restart Loki Desktop",
 ]) {
   check(`"${line}" is the person's step`, isPersonOnlyStep(line));
 }
@@ -100,9 +100,7 @@ for (const line of [
 }
 check(
   "the person-only line is rewritten as a plain sentence",
-  demotePersonOnlyOffer(installOffer).endsWith(
-    "\nInstall the Fleet Runner desktop app and connect it.",
-  ),
+  demotePersonOnlyOffer(installOffer).endsWith("\nInstall the Loki Desktop app and connect it."),
 );
 check(
   "an agent offer is left exactly as written",

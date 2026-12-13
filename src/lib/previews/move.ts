@@ -45,7 +45,7 @@ export async function movePreview(
     return {
       ok: false,
       status: 403,
-      error: "Previews live on Loki's own computers, which this account does not have.",
+      error: "Previews live on Loki Cloud, which this account does not have.",
     };
   const root = previewsRoot();
   if (!root) return { ok: false, status: 503, error: "Previews are not set up on this server." };

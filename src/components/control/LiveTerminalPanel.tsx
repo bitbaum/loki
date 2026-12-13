@@ -110,7 +110,7 @@ export function LiveTerminalPanel({
           {!runnerNeverSeen && (
             <p className="mt-0.5 text-micro text-text-tertiary">
               {runnerSyncStale
-                ? "Showing last-known workspace state — Fleet Runner sync is stale."
+                ? "Showing last-known workspace state — Loki Desktop sync is stale."
                 : hiddenTabCount > 0
                   ? `Tabs whose name matches a registered project (${rows.length} of ${openTabCount} open). Agents in unnamed or unmatched tabs run unseen here — their dispatches still show on the project cards.`
                   : "Tabs whose name matches a registered project. Agents in unnamed or unmatched tabs run unseen here — their dispatches still show on the project cards."}
@@ -152,32 +152,27 @@ export function LiveTerminalPanel({
           </div>
           <p className="font-medium text-text-secondary">No live workspace data — yet</p>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-text-tertiary">
-            The cloud can&apos;t see the agent terminals on your machine until Fleet Runner pushes
+            The cloud can&apos;t see the agent terminals on your machine until Loki Desktop pushes
             state to it.
           </p>
-          {/* Fleet Runner is the only local runtime — the bash runner was
+          {/* Loki Desktop is the only local runtime — the bash runner was
               deleted 2026-06-11 (killing-the-bash-daemon, Session 4b). Inside
               the desktop app there's nothing to download: the user just needs
               to pair (banner above), so don't show a circular download link. */}
           {insideRunner ? (
             <p className="mt-3 text-xs text-text-tertiary">
-              You&apos;re running Fleet Runner — pair it from the banner above (or Settings → Agent
+              You&apos;re running Loki Desktop — pair it from the banner above (or Settings → Agent
               tokens) and your workspaces appear here within 30s.
             </p>
           ) : (
             <>
               <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm">
-                <a
-                  href="https://github.com/bitbaum/loki-releases/releases/latest"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="ui-btn-primary"
-                >
-                  Download Fleet Runner (desktop app)
+                <a href="/download" target="_blank" rel="noreferrer" className="ui-btn-primary">
+                  Download Loki Desktop (desktop app)
                 </a>
               </div>
               <p className="mt-3 text-xs text-text-tertiary">
-                Fleet Runner auto-mints a token from your signed-in session — install, launch, your
+                Loki Desktop auto-mints a token from your signed-in session — install, launch, your
                 workspaces appear here within 30s.
               </p>
             </>

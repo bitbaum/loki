@@ -1,6 +1,6 @@
 /**
  * Where a workbench window goes, from the display list — the one rule the
- * browser popup and Fleet Runner's real windows share.
+ * browser popup and Loki Desktop's real windows share.
  *
  * Run: npx tsx scripts/test/workbench-placement.ts
  */
@@ -34,7 +34,7 @@ assert.deepEqual(
     caller: { x: 0, y: 25, width: 720, height: 875 },
   },
 );
-// Fleet Runner's shell will not go under 800px: it keeps that, the new
+// Loki Desktop's shell will not go under 800px: it keeps that, the new
 // window takes the rest, and the two still meet instead of overlapping.
 assert.deepEqual(
   placeWorkbenchWindow({

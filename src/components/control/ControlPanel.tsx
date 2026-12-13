@@ -139,7 +139,7 @@ export function ControlPanel({
     const label = switchableRegistry.find((e) => e.id === agentId)?.label ?? agentId;
     setQueuedNotice(`Opening install tab for ${label}...`);
     setTimeout(() => setQueuedNotice(null), 6000);
-    // Best effort — Fleet Runner (if running) opens the tab via the command queue.
+    // Best effort — Loki Desktop (if running) opens the tab via the command queue.
     await postJson("/api/agent/install-cli", { agent: agentId }).catch(() => {});
   };
 
@@ -390,7 +390,7 @@ export function ControlPanel({
           header stays deleted: it taught nothing the table did not. */}
       {/* Suppress the runner banner during the zero-project empty state —
           EmptyStateWelcome below already pitches "Start a project" / "Install
-          Fleet Runner" with the full card grid, and rendering both led to
+          Loki Desktop" with the full card grid, and rendering both led to
           the same two CTAs appearing twice on the same screen. The banner
           still fires for users with projects but no runner (legit warning:
           they can't dispatch) and for runner-was-online-now-offline (legit
@@ -434,7 +434,7 @@ export function ControlPanel({
         <ControlEmptyState
           registeredCount={data.inventory?.trackedProjectCount ?? 0}
           onAddManual={() => setNewProjectOpen(true)}
-          // Bootstrap requires the local Fleet Runner runner (writes to ~/dev,
+          // Bootstrap requires the local Loki Desktop runner (writes to ~/dev,
           // shells out to `gh repo create`); hide the CTA when runtime isn't
           // available so we don't 503 the user on click.
           onBootstrap={runtimeAvailable ? () => setBootstrapOpen(true) : undefined}

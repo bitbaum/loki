@@ -64,7 +64,7 @@ the job needs, and revoking it ends it.
 | Per-user data isolation, per-user AI fair share | SHIPPED |
 | Per-project roles + email invites (#872) | SHIPPED |
 | Crew: hand a task to a person via share link; paid task → OrangeCat service (#391) | SHIPPED, but crew are the operator's *contacts*, not accounts, and publishing uses the studio's OrangeCat key |
-| Agent execution for non-founders: own Fleet Runner | SHIPPED (`src/lib/execution-access.ts`) |
+| Agent execution for non-founders: own Loki Desktop | SHIPPED (`src/lib/execution-access.ts`) |
 | Shared cloud builder / deploy onto the studio box for non-founders | GATED on purpose (multitenancy-execution-plan.md, `site-cd-register.ts`) |
 | OrangeCat services (hourly/fixed), availability, bookings | SHIPPED in OrangeCat, unused by Loki except `services.create` |
 | Builder profile (skills, availability, rate, pay link), opt-in public | MISSING |
@@ -105,7 +105,7 @@ Each slice ships on its own and is useful alone.
   not promise revenue shares (`bitbaum/site/PURPOSE.md`); a share, if ever,
   is decided in Solon.
 - **Builders' projects do not deploy onto the studio box.** They build on their
-  own Fleet Runner and ship through their own accounts until hosted execution is
+  own Loki Desktop and ship through their own accounts until hosted execution is
   isolated.
 
 ## Guardrails

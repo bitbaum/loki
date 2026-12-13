@@ -138,4 +138,28 @@ const working = deriveBuildStatus({
 });
 assert.equal(working.kind, "building");
 
+// ── Only when the tool really asks (redesign PRD 2.1, R0.3) ──────────────────
+// 9 Dec 2026: a working Grok session was reported 144 times as "asking for
+// permission to run a tool", each time with no question on its screen. The
+// words "approve" and "deny" alone are ordinary output.
+const grokWorking = [
+  "● Editing src/lib/provider-switch.ts",
+  "  The owner can approve the fix or deny it from the Inbox.",
+  "  Running tests…",
+  "  esc to interrupt · ctrl+c to quit",
+].join("\n");
+assert.equal(detectPermissionPrompt(grokWorking), null, "plain words are not a permission prompt");
+// Grok really asking: its question is on screen above the two choices.
+const grokAsking = [
+  "  Grok wants to run: rm -rf dist",
+  "  Allow this command?",
+  "  Approve    Deny",
+].join("\n");
+assert.equal(detectPermissionPrompt(grokAsking), "Allow this command?");
+// The other tools' own choice lines still count without a question line.
+assert.equal(
+  detectPermissionPrompt(["  some output", "  1. Allow once", "  2. Deny"].join("\n")),
+  "The agent is asking for permission to run a tool.",
+);
+
 console.log("✓ permission prompts read as Needs you");

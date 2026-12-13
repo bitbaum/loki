@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
   if (body instanceof NextResponse) return body;
 
   const config = await getOwnModelKey(userId, body.vendor);
-  if (!config) return jsonError("No key stored for this provider.", 404);
+  if (!config) return jsonError("No key stored for this AI company.", 404);
   const own = { ...ownModelFrom([config]), userId };
 
   const startedAt = Date.now();

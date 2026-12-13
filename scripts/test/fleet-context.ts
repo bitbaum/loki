@@ -15,7 +15,7 @@ if (fleetSurfaceHref("profile", project) !== "/projects?project=BiasLens%20alpha
 if (fleetSurfaceHref("chat", project) !== "/loki?project=BiasLens%20alpha") {
   throw new Error("chat deep link");
 }
-if (fleetSurfaceHref("control", project) !== "/control?focus=BiasLens%20alpha") {
+if (fleetSurfaceHref("control", project) !== "/inbox?focus=BiasLens%20alpha") {
   throw new Error("control deep link");
 }
 if (fleetSurfaceHref("terminal", project) !== "/terminal?project=BiasLens%20alpha") {

@@ -25,7 +25,7 @@ assert.equal(
 );
 // The ones that were already worded.
 assert.equal(said("no running agent for 'substrata' on this runner"), "The agent did not start.");
-assert.equal(said("usage limit reached"), "The AI provider's limit ran out.");
+assert.equal(said("usage limit reached"), "The AI tool's limit ran out.");
 assert.equal(said(null), "It failed without saying why.");
 // The ones the owner read raw on 2026-11-12.
 assert.equal(

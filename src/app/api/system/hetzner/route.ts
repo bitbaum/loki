@@ -94,7 +94,7 @@ export async function GET() {
 
   if (!existsSync(/*turbopackIgnore: true*/ HETZNER_STATE_FILE)) {
     return NextResponse.json(
-      untracked("Capacity watch runs on the box; this host has no reading to show."),
+      untracked("Capacity watch runs on Loki Cloud; this host has no reading to show."),
     );
   }
 

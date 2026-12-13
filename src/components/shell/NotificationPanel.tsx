@@ -1,18 +1,20 @@
 "use client";
 
 import { useId, useState } from "react";
-import { BellOff, X } from "lucide-react";
+import Link from "next/link";
+import { X } from "lucide-react";
 import { useFetch } from "@/hooks/use-fetch";
 import type { Alert } from "@/db/schema/alerts";
 import { List, ListRow } from "@/components/ui/list-row";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { EmptyState } from "@/components/ui/empty-state";
 import { splitDescription } from "@/components/alerts/AlertList";
 import { groupBell, splitBell, type BellGroup } from "@/lib/alerts/relevance";
 import { bellWords } from "@/lib/notify/intrusion-words";
 import { patchJson } from "@/lib/api/fetch";
 import { timeAgo } from "@/lib/dates";
 import { ALERT_SEVERITY } from "@/lib/constants/statuses";
+import { BELL_COUNTS, bellLines, bellTitle } from "@/lib/inbox/bell";
+import type { InboxList } from "@/lib/inbox/list";
 
 /** An alert as the bell receives it (app/api/alerts). */
 type BellRow = Alert & { earlier?: boolean };
@@ -46,6 +48,9 @@ function systemLine(n: number): string {
  */
 export function NotificationPanel({ onClose, titleId }: { onClose: () => void; titleId?: string }) {
   const { data, loading, error, refetch } = useFetch<{ alerts: BellRow[] }>("/api/alerts");
+  // What needs you: the Inbox's own list, its first lines (sheets u-bell-*).
+  const inbox = useFetch<{ inbox: InboxList }>("/api/v1/inbox");
+  const needs = inbox.data ? bellLines(inbox.data.inbox) : null;
   const [gone, setGone] = useState<Set<string>>(() => new Set());
   const [clearing, setClearing] = useState(false);
   const ownId = useId();
@@ -76,9 +81,12 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
   return (
     <div className="ui-notification-sheet">
       <header className="ui-notification-header">
-        <h2 id={headingId} className="ui-notification-title">
-          Notifications
-        </h2>
+        <div className="min-w-0 flex-1">
+          <h2 id={headingId} className="ui-notification-title">
+            {bellTitle(inbox.data ? inbox.data.inbox.total : null)}
+          </h2>
+          <p className="ui-notification-sub">{BELL_COUNTS}</p>
+        </div>
         <button
           type="button"
           onClick={onClose}
@@ -97,6 +105,35 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
           if (isLink(e.target)) onClose();
         }}
       >
+        {/* The Inbox's first lines, then the way to the rest. */}
+        {inbox.loading && !inbox.data && <p className="ui-notification-quiet">Loading…</p>}
+        {inbox.error && !inbox.data && (
+          <p className="ui-notification-quiet">The Inbox could not be read just now.</p>
+        )}
+        {needs && needs.lines.length > 0 && (
+          <List aria-label="Needs you">
+            {needs.lines.map((line) => (
+              <ListRow
+                key={line.id}
+                href={line.href}
+                title={line.title}
+                secondary={line.secondary}
+                status={line.tone}
+              />
+            ))}
+          </List>
+        )}
+        {needs && needs.lines.length === 0 && (
+          <p className="ui-notification-quiet">Nothing in the Inbox needs you.</p>
+        )}
+        <Link href="/inbox" className="ui-btn-primary ui-notification-open">
+          {needs && needs.more > 0 ? `Open Inbox · ${needs.more} more` : "Open Inbox"}
+        </Link>
+
+        {/* What happened: notices, uncounted. They were the bell's number. */}
+        {data && (current.length > 0 || earlier.length > 0 || onSystem > 0) && (
+          <SectionHeading title="What happened" />
+        )}
         {loading && !data && <p className="ui-notification-quiet">Loading…</p>}
 
         {error && !data && (
@@ -108,16 +145,8 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
           </div>
         )}
 
-        {data && current.length === 0 && earlier.length === 0 && onSystem === 0 && (
-          <EmptyState icon={BellOff} title="You're all caught up" size="sm" />
-        )}
-
-        {data && current.length === 0 && (earlier.length > 0 || onSystem > 0) && (
-          <p className="ui-notification-quiet">Nothing new needs you.</p>
-        )}
-
         {current.length > 0 && (
-          <List aria-label="Needs you">
+          <List aria-label="What happened">
             {currentGroups.map((g) => (
               <AlertRow key={g.key} group={g} onDismiss={dismiss} />
             ))}

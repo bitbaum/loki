@@ -22,7 +22,7 @@ type Props = {
 function whereItLives(p: UserProject): string {
   if (p.gitUrl && p.dirPath) return "GitHub and your computer";
   if (p.gitUrl) return "On GitHub";
-  if (p.dirPath) return "Your computer";
+  if (p.dirPath) return "In a folder on your computer";
   return "No code connected yet";
 }
 

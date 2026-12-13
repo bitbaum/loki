@@ -287,6 +287,29 @@ export async function stampRunDelivered(
  */
 
 /**
+ * Which machine took the run: recorded once, when its runner acknowledges
+ * the prompt. Never overwritten by a later ack of the same run.
+ */
+export async function stampRunMachine(
+  runId: string,
+  userId: string,
+  machine: { channel: string; hostname: string | null },
+): Promise<void> {
+  await db
+    .update(orchestrationRuns)
+    .set({
+      payload: sql`jsonb_set(COALESCE(payload, '{}'), '{ranOn}', ${JSON.stringify(machine)}::jsonb)`,
+    })
+    .where(
+      and(
+        eq(orchestrationRuns.id, runId),
+        eq(orchestrationRuns.userId, userId),
+        sql`(payload->'ranOn') IS NULL`,
+      ),
+    );
+}
+
+/**
  * Runner inject ack verdict on the open run — Feedback's one alive bit reads
  * payload.injectVerified (true = generating confirmed; false = inject-no-generate).
  */
@@ -416,6 +439,40 @@ export async function closeRunAgentExited(runId: string, userId: string, reason:
       reason,
     });
     void notifyRunClosed(closed);
+  }
+  return closed ?? null;
+}
+
+/**
+ * A run of a handed-over PRD that stalled and was resumed by the watchdog
+ * (lib/prd-build/watch-run): the same work goes on in a new run, so this one
+ * closes as partial, with where it continues. Nobody is notified: a resume
+ * is the system working, and the owner hears only when nothing can continue.
+ */
+export async function closeRunResumed(runId: string, userId: string, resumedAs: string) {
+  const note = "Stalled, and resumed by Loki in the same work folder and conversation.";
+  const [closed] = await db
+    .update(orchestrationRuns)
+    .set({
+      state: ORCH_STATE.CLOSED,
+      outcome: ORCHESTRATION_OUTCOME.PARTIAL,
+      finishedAt: new Date(),
+      payload: sql`jsonb_set(jsonb_set(COALESCE(payload, '{}'), '{note}', to_jsonb(${note}::text)), '{resumedAs}', to_jsonb(${resumedAs}::text))`,
+    })
+    .where(
+      and(
+        eq(orchestrationRuns.id, runId),
+        eq(orchestrationRuns.userId, userId),
+        isNull(orchestrationRuns.finishedAt),
+      ),
+    )
+    .returning();
+  if (closed) {
+    void emitRunEvent(runId, userId, "closed", {
+      outcome: ORCHESTRATION_OUTCOME.PARTIAL,
+      by: "watchdog",
+      resumedAs,
+    });
   }
   return closed ?? null;
 }
@@ -1547,4 +1604,32 @@ export async function setRunSessionTitle(userId: string, runId: string, title: s
     .where(and(eq(orchestrationRuns.id, runId), eq(orchestrationRuns.userId, userId)))
     .returning({ id: orchestrationRuns.id });
   return rows.length > 0;
+}
+
+/**
+ * When work finished successfully on the named projects since a time, for a
+ * count (a public profile's shipping figures, lib/profile-shipping). Times
+ * only: nothing about what the work was leaves the database here.
+ */
+export async function listShippedTimes(
+  userId: string,
+  projectKeys: readonly string[],
+  since: Date,
+  limit = 5000,
+): Promise<Date[]> {
+  if (projectKeys.length === 0) return [];
+  const rows = await db
+    .select({ finishedAt: orchestrationRuns.finishedAt })
+    .from(orchestrationRuns)
+    .where(
+      and(
+        eq(orchestrationRuns.userId, userId),
+        eq(orchestrationRuns.outcome, "success"),
+        inArray(orchestrationRuns.projectKey, [...projectKeys]),
+        gt(orchestrationRuns.finishedAt, since),
+      ),
+    )
+    .orderBy(desc(orchestrationRuns.finishedAt))
+    .limit(limit);
+  return rows.flatMap((row) => (row.finishedAt ? [row.finishedAt] : []));
 }

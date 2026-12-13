@@ -268,7 +268,7 @@ try {
     (machineAudit.hasPane ||
       machineAudit.hasNoAgentNotice ||
       machineAudit.emptyText.includes("No agents on this computer") ||
-      machineAudit.emptyText.includes("Fleet Runner"));
+      machineAudit.emptyText.includes("Loki Desktop"));
 
   report.ok =
     afterDispatch.kind === "Dispatched" &&

@@ -3,17 +3,15 @@
 import { useId, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Bell } from "lucide-react";
-import { useFetch } from "@/hooks/use-fetch";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { NARROW_QUERY } from "@/hooks/use-is-narrow";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
-import { groupBell, splitBell } from "@/lib/alerts/relevance";
-import { bellWords } from "@/lib/notify/intrusion-words";
+import { useInboxCount } from "@/hooks/use-inbox-count";
+import { bellTitle } from "@/lib/inbox/bell";
 import { NotificationPanel } from "./NotificationPanel";
 import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { useEscapeToClose } from "@/hooks/use-escape-to-close";
-import type { Alert } from "@/db/schema/alerts";
 
 /**
  * Quiet status pill in the app top bar. Three resting states:
@@ -31,7 +29,10 @@ const onServer = () => false;
 
 export function NotificationsPill() {
   const [panelOpen, setPanelOpen] = useState(false);
-  const { data, refetch } = useFetch<{ alerts: (Alert & { earlier?: boolean })[] }>("/api/alerts");
+  // The bell's number is the Inbox's (redesign PRD 6.2, sheets u-bell-*):
+  // one count, read once for the sidebar, the phone's bar, the top bar and
+  // here. Null while it is not known: a bell with no number, never a zero.
+  const inboxCount = useInboxCount();
   const phone = useMediaQuery(NARROW_QUERY);
   const sheetTitleId = useId();
 
@@ -60,23 +61,11 @@ export function NotificationsPill() {
   const mounted = useSyncExternalStore(subscribeNothing, onClient, onServer);
   if (!mounted) return null;
 
-  // Things that HAPPENED (a run failed, a deploy finished). The feedback
-  // queue is not one of them: it is work waiting, and Home's "To review"
-  // already counts it — the bell added it again and read "9+" beside a
-  // "Feedback to triage 13" row on the same screen (owner, 2026-10-19).
-  // It counts only what is still news (lib/alerts/relevance): a red "9+"
-  // over nudges 8, 19 and 28 days old was a number no action could lower
-  // (owner, 2026-10-21). Older ones are listed under "Earlier", uncounted.
-  // Rows that say the same thing count once, as the sheet shows them once.
-  const totalCount = groupBell(splitBell(data?.alerts ?? []).current, (a) => ({
-    title: bellWords(a).title,
-    summary: "",
-  })).length;
-  const close = () => {
-    setPanelOpen(false);
-    // A dismissal inside the panel lowers the count when it closes.
-    refetch();
-  };
+  // It counted notifications: things that HAPPENED (a run failed, a deploy
+  // finished), which read 1 beside an Inbox reading 3. Those are still in
+  // the panel, under "What happened", uncounted.
+  const totalCount = inboxCount ?? 0;
+  const close = () => setPanelOpen(false);
   const hasAlerts = totalCount > 0;
 
   // Icon-only — the bell state communicates whether there are notifications.
@@ -88,20 +77,14 @@ export function NotificationsPill() {
         type="button"
         onClick={() => setPanelOpen(!panelOpen)}
         className={cn("ui-topbar-btn relative", hasAlerts && "text-text-primary")}
-        title={
-          hasAlerts ? `${totalCount} notification${totalCount === 1 ? "" : "s"}` : "Notifications"
-        }
-        aria-label={
-          hasAlerts
-            ? `${totalCount > 9 ? "More than 9" : totalCount} notifications`
-            : "Notifications"
-        }
+        title={bellTitle(inboxCount)}
+        aria-label={bellTitle(inboxCount)}
         aria-haspopup="dialog"
         aria-expanded={panelOpen}
       >
         <Bell className="h-5 w-5" />
         {hasAlerts && (
-          <span className="ui-notification-badge">{totalCount > 9 ? "9+" : totalCount}</span>
+          <span className="ui-notification-badge">{totalCount > 99 ? "99+" : totalCount}</span>
         )}
       </button>
 

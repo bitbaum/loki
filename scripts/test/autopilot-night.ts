@@ -326,7 +326,7 @@ const report = (id: string, projectId: string, over: Partial<NightReport> = {}):
         feedbackId: "a",
         projectName: "kestrel",
         runId: null,
-        why: "Injection failed: no builder online. Connect Fleet Runner on this computer to run agent work.",
+        why: "Injection failed: no builder online. Connect Loki Desktop on this computer to run agent work.",
       },
     ],
     reads: [],

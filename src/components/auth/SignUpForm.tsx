@@ -1,5 +1,6 @@
 "use client";
 
+import { safeCallbackUrl } from "@/lib/auth/callback-url";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
@@ -36,9 +37,7 @@ export function SignUpForm({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") ?? ROUTES.ONBOARDING;
-  const safeCallback =
-    callbackUrl.startsWith("/") && !callbackUrl.startsWith("//") ? callbackUrl : ROUTES.ONBOARDING;
+  const safeCallback = safeCallbackUrl(searchParams.get("callbackUrl"), ROUTES.ONBOARDING);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");

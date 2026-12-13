@@ -11,7 +11,7 @@ export const metadata = { title: "Fill a form" };
  * Where every form hand-off starts (config/browser-tasks.ts). Loki's chat and
  * MCP tool link here instead of listing fields to type. The page shows what
  * will be filled, then hands it to whatever this device has: the Loki
- * extension in Firefox (phones included), Fleet Runner's window on a computer,
+ * extension in Firefox (phones included), Loki Desktop's window on a computer,
  * or — with neither — the computer, plus every value one tap from the
  * clipboard so it is quick by hand too. No dead end on any device.
  */

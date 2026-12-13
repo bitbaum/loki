@@ -18,7 +18,7 @@
 //
 // Name evaluation criteria (from first principles + product positioning):
 // - Must preserve "fleet" language in copy (run your fleet, fleet scale,
-//   fleet command, Fleet Runner, robotic fleets, orchestration).
+//   fleet command, Loki Desktop, robotic fleets, orchestration).
 // - Must evoke active human command / control plane / direction / judgment
 //   (not passive ride/surf, not just "the tool for X").
 // - Tone: serious infrastructure for power users & future robotics, not toy or
@@ -27,7 +27,7 @@
 // - Ownable: clean .com/.app, socials, no major TM conflicts (esp. avoid Disney
 //   "Muppet", heavy existing industrial "Crown fleet", etc.).
 // - Short, memorable slug; works as wordmark + icon; easy to say/spell.
-// - Supports shared cloud execution plus optional local Fleet Runner, all
+// - Supports shared cloud execution plus optional local Loki Desktop, all
 //   steered through one remote control plane.
 // See docs/branding-design.md for the full rationale, name selection criteria,
 // visual identity rules, and why Loki was selected/stuck with over

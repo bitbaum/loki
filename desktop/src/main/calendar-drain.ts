@@ -1,5 +1,5 @@
 /**
- * Fleet Runner calendar-event drain.
+ * Loki Desktop calendar-event drain.
  *
  * Calendar writes run through the locally-authenticated `gog` CLI, which only
  * exists on the operator's machine. Approvals, though, usually happen on the

@@ -593,7 +593,7 @@ function liveStage(f: Facts): TrackStage {
       at: fix?.mergedAt ?? null,
       facts: deployFact.length
         ? deployFact
-        : [{ text: "The build runs on GitHub, then the box swaps to it and health-checks." }],
+        : [{ text: "The build runs on GitHub, then Loki Cloud swaps to it and health-checks." }],
     });
   return stage("live", label, "next");
 }

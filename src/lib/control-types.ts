@@ -254,7 +254,7 @@ export type ControlData = {
   /** Cloud vs local builder SSE channels (bridge). null on local runtime host. */
   builderPresence: { cloud: boolean; local: boolean; any: boolean } | null;
   /** May this account use the shared cloud builder? Decides whether "connect
-   *  Fleet Runner" is ever the way forward (lib/builder-way-forward). null on
+   *  Loki Desktop" is ever the way forward (lib/builder-way-forward). null on
    *  local runtime host. */
   cloudBuilderAllowed: boolean | null;
   /** Does the hosted runner serve this account? It serves one

@@ -153,7 +153,15 @@ export function useTerminalSource({
     setMode((m) => ({ ...m, source: next }));
   };
 
+  // Both machines' open tabs, for the wide page's sidebar (it lists every
+  // machine at once).
+  const tabsBySource: Partial<Record<TerminalSource, readonly string[]>> = {
+    [primarySource]: primaryTabs.tabs,
+    ...(otherSource ? { [otherSource]: otherSourceTabs.tabs } : {}),
+  };
+
   return {
+    tabsBySource,
     sources,
     source,
     setSource,

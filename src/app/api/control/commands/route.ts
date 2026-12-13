@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
     .filter(Boolean);
   const channelParam = Channel.safeParse(request.nextUrl.searchParams.get("channel"));
   // Legacy-desktop compat: a poller that declares NO channel is an older
-  // packaged Fleet Runner (<= 0.8.9, built before channel declaration) —
+  // packaged Loki Desktop (<= 0.8.9, built before channel declaration) —
   // always a user-owned LOCAL machine. Treat it as "local" so channel-pinned
   // dispatches (projectPreferredChannel) still reach it. The shared cloud
   // builder is provisioned by install-box-runner.sh, which has always set

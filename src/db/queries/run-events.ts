@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { runEvents, type NewRunEvent, type RunEventKind } from "@/db/schema/run-events";
+import { orchestrationRuns } from "@/db/schema/orchestration-runs";
 
 // Dedup/plumbing acks that aren't a real cause — a re-claim of an already-done
 // command emits a "blocked: already-done" event that would otherwise masquerade
@@ -88,5 +89,43 @@ export async function listRunEventsForRun(
     kind: r.kind,
     detail: (r.detail as Record<string, unknown> | null) ?? null,
     createdAt: r.createdAt,
+  }));
+}
+
+/**
+ * What Loki's watchdog did for this account since a time: each planned
+ * resume, resume and pause, newest first, with the project it was about.
+ * Activity lists them (redesign PRD 0A.2: every watchdog action is an
+ * Activity line).
+ */
+export async function listWatchdogEvents(
+  userId: string,
+  since: Date,
+  limit = 50,
+): Promise<{ id: string; at: Date; action: string; text: string; projectKey: string | null }[]> {
+  const rows = await db
+    .select({
+      id: runEvents.id,
+      at: runEvents.createdAt,
+      detail: runEvents.detail,
+      projectKey: orchestrationRuns.projectKey,
+    })
+    .from(runEvents)
+    .leftJoin(orchestrationRuns, eq(orchestrationRuns.id, runEvents.runId))
+    .where(
+      and(
+        eq(runEvents.userId, userId),
+        eq(runEvents.kind, "watchdog"),
+        gt(runEvents.createdAt, since),
+      ),
+    )
+    .orderBy(desc(runEvents.createdAt))
+    .limit(limit);
+  return rows.map((r) => ({
+    id: r.id,
+    at: r.at,
+    action: typeof r.detail?.action === "string" ? r.detail.action : "",
+    text: typeof r.detail?.text === "string" ? r.detail.text : "",
+    projectKey: r.projectKey ?? null,
   }));
 }

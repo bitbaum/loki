@@ -49,7 +49,7 @@ export async function startProviderLogin(
   } = {},
 ): Promise<LoginStart> {
   const plan = loginPlan(id);
-  if (!plan) return { ok: false, error: "This provider's sign-in is locked." };
+  if (!plan) return { ok: false, error: "This AI tool's sign-in is locked." };
   const spec = PROVIDERS.find((p) => p.id === id);
   const resolveBin = deps.resolveBin ?? (() => (spec ? findBin(spec.bins) : null));
   // Gemini: OAuth only. API-key mode is refused, never used.

@@ -1,3 +1,5 @@
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { positioningLine } from "@/lib/public-story";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
@@ -49,7 +51,7 @@ export default async function LandingPage({
   if ((await getUserCount()) === 0) redirect("/setup");
 
   // Inside the desktop app the visitor already has the runner — pitching them
-  // a download is circular. Drop every "Download Fleet Runner" CTA in that case.
+  // a download is circular. Drop every "Download Loki Desktop" CTA in that case.
   const insideRunner = await isFleetRunnerRequest();
   const params = await searchParams;
 
@@ -67,7 +69,7 @@ export default async function LandingPage({
     signedIn = true;
   }
 
-  // Fleet Runner launches at OS startup and loads APP_URL with no path, so a
+  // Loki Desktop launches at OS startup and loads APP_URL with no path, so a
   // signed-in operator's first sight of the day was the marketing hero — a
   // pitch aimed at a stranger, which suggests nothing to do and costs a click
   // before any agent can be launched. See landingRedirect for the full rule.
@@ -100,6 +102,12 @@ export default async function LandingPage({
 
   // The evidence line under the hero: counts that are not zero.
   const proof = fleet.metrics.filter((m) => String(m.value) !== "0");
+  // The small line above the headline: it does not say "free" while nothing
+  // can be started (lib/public-story).
+  const positioning = positioningLine(signupsOpen(), {
+    long: MARKETING_POSITIONING,
+    short: MARKETING_POSITIONING_SHORT,
+  });
 
   // One page, read top to bottom on a phone: a first screen that fills the
   // window (the promise, the one action, the evidence along its foot), then
@@ -118,8 +126,8 @@ export default async function LandingPage({
         <div className="ui-public-hero-fold ui-home-hero-fold">
           <div className="w-full max-w-5xl">
             <p className="ui-public-hero-badge">
-              <span className="sm:hidden">{MARKETING_POSITIONING_SHORT}</span>
-              <span className="hidden sm:inline">{MARKETING_POSITIONING}</span>
+              <span className="sm:hidden">{positioning.short}</span>
+              <span className="hidden sm:inline">{positioning.long}</span>
             </p>
 
             <h1 className="ui-public-hero-title">
@@ -144,15 +152,20 @@ export default async function LandingPage({
             request time. Absent when there is nothing to count, so the foot
             of the screen never holds a row of noughts. */}
         {proof.length > 0 && (
-          <dl className="ui-home-readout" aria-label={HOME_HERO_CONSOLE.label}>
+          <div className="ui-home-readout">
+            {/* The heading sits beside the list, not in it: a definition list
+                may hold only terms and their values (found by the baseline's
+                accessibility scan, 10 Dec 2026). */}
             <div className="ui-home-readout-name">{HOME_HERO_CONSOLE.label}</div>
-            {proof.map((m) => (
-              <div key={m.label} className="ui-home-readout-cell">
-                <dt className="ui-home-readout-label">{m.label}</dt>
-                <dd className="ui-home-readout-figure">{m.value}</dd>
-              </div>
-            ))}
-          </dl>
+            <dl className="contents" aria-label={HOME_HERO_CONSOLE.label}>
+              {proof.map((m) => (
+                <div key={m.label} className="ui-home-readout-cell">
+                  <dt className="ui-home-readout-label">{m.label}</dt>
+                  <dd className="ui-home-readout-figure">{m.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         )}
       </div>
 

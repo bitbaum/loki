@@ -25,7 +25,7 @@ A runner — local OR hosted — is just a process that:
    (`inferOutcome` / the DoD gate) and updates `project_states` so Control
    reflects live state.
 
-The hosted runner does all four — the only difference from the Fleet Runner is
+The hosted runner does all four — the only difference from the Loki Desktop is
 *where it runs* and *how the agent is sandboxed*.
 
 ## The hard constraint: isolation
@@ -92,6 +92,6 @@ This is the precondition for "anyone can sign up and have the fleet build."
   a direct DB connection from inside the sandbox.
 
 ## Non-goals (for now)
-Replacing the local Fleet Runner — it stays the right tool for "develop on my
+Replacing the local Loki Desktop — it stays the right tool for "develop on my
 own machine with my own tools." The hosted runner is the *default* so a project
 is never dark; the local runner is the power-user/offline-first option.

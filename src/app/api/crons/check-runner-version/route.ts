@@ -1,4 +1,4 @@
-// Cron target — is any machine still running a Fleet Runner we replaced?
+// Cron target — is any machine still running a Loki Desktop we replaced?
 //
 // WHY A CRON AND NOT JUST FLEET DOCTOR
 // ------------------------------------
@@ -161,14 +161,14 @@ function versionAlertCopy(
         `It updates itself as soon as no agent is working, and new work waits a moment ` +
         `for that. Nothing to do unless this is still here in an hour.` +
         record,
-      actionUrl: "/control",
+      actionUrl: "/inbox",
     };
   }
   return {
     title:
       computers === 1
-        ? "Fleet Runner needs an update on one computer"
-        : `Fleet Runner needs an update on ${computers} computers`,
+        ? "Loki Desktop needs an update on one computer"
+        : `Loki Desktop needs an update on ${computers} computers`,
     description:
       `It is running an older version, so recent fixes are not on it yet. Install the ` +
       `latest from Download — on a .deb install, run the new installer yourself.` +

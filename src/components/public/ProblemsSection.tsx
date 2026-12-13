@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { PROBLEMS_SECTION, PROBLEM_SCALES } from "@/config/problems-we-solve";
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { storyLink } from "@/lib/public-story";
 
 /**
  * "What it solves": one person's problems first, then the ones communities
@@ -24,6 +26,9 @@ export function ProblemsSection({ featured }: { featured?: readonly string[] }) 
       ]
     : PROBLEM_SCALES;
   const total = PROBLEM_SCALES.reduce((n, scale) => n + scale.items.length, 0);
+  // Rendered on the server only: while sign-ups are paused, a row that led
+  // to sign-up leads to the waitlist, in its words (lib/public-story).
+  const visitor = { signedIn: false, signupsAreOpen: signupsOpen() };
 
   return (
     <section
@@ -40,15 +45,18 @@ export function ProblemsSection({ featured }: { featured?: readonly string[] }) 
           <div key={scale.id} className="ui-public-section-gap">
             {scale.title && <h3 className="ui-public-h3">{scale.title}</h3>}
             <ul className="ui-public-rows mt-2">
-              {scale.items.map((item) => (
-                <li key={item.id} className="flex min-w-0">
-                  <Link href={item.link.href} className="ui-public-start-card w-full min-w-0">
-                    <span className="ui-public-start-card-title">{item.problem}</span>
-                    <span className="ui-public-start-card-body">{item.solution}</span>
-                    <span className="ui-public-start-card-link">{item.link.label} →</span>
-                  </Link>
-                </li>
-              ))}
+              {scale.items.map((item) => {
+                const link = storyLink(item.link, visitor);
+                return (
+                  <li key={item.id} className="flex min-w-0">
+                    <Link href={link.href} className="ui-public-start-card w-full min-w-0">
+                      <span className="ui-public-start-card-title">{item.problem}</span>
+                      <span className="ui-public-start-card-body">{item.solution}</span>
+                      <span className="ui-public-start-card-link">{link.label} →</span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}

@@ -10,8 +10,8 @@ import { enqueueBrowserTaskCommand } from "@/db/queries/pending-commands";
 
 /**
  * POST { recipe, params } — "send it to my computer": queue the form for
- * Fleet Runner's browser window (config/browser-tasks.ts). The /fill page
- * calls this when the device in hand cannot fill it, and Fleet Runner's own
+ * Loki Desktop's browser window (config/browser-tasks.ts). The /fill page
+ * calls this when the device in hand cannot fill it, and Loki Desktop's own
  * window calls it to fill right there.
  */
 const Body = z.object({

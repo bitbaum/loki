@@ -57,7 +57,7 @@ export function decideAutoReimplement(
   ) {
     return {
       retry: true,
-      because: "the agent opened but never accepted the prompt, so it runs on the next provider",
+      because: "the agent opened but never accepted the prompt, so it runs on the next AI tool",
       failover: true,
       failoverWhy: "never accepted the prompt",
     };
@@ -79,7 +79,7 @@ export function decideAutoReimplement(
     // agent that just stayed silent.
     return {
       retry: true,
-      because: "the agent opened but never answered, so it runs on the next provider",
+      because: "the agent opened but never answered, so it runs on the next AI tool",
     };
   }
   if (PROTOCOL_RE.test(text)) return { retry: false, reason: "not-retryable" };

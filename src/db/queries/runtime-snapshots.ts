@@ -1,3 +1,4 @@
+import type { MachineInfo } from "@/lib/machine-info";
 import { and, desc, eq, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/db";
 import { runtimeSnapshots, type PaneRecord } from "@/db/schema/runtime-snapshots";
@@ -22,6 +23,7 @@ export type RuntimeSnapshotUpsert = {
   /** Absent = the runner could not tell us. Stored as NULL, read as UNKNOWN. */
   powerSource?: "ac" | "battery";
   providerInventory?: ProviderInventoryEntry[];
+  machine?: MachineInfo;
 };
 
 export async function upsertRuntimeSnapshotIfNewer(input: RuntimeSnapshotUpsert) {
@@ -35,6 +37,7 @@ export async function upsertRuntimeSnapshotIfNewer(input: RuntimeSnapshotUpsert)
     runnerVersion,
     powerSource,
     providerInventory,
+    machine,
   } = input;
   const snapshot = {
     userId,
@@ -47,6 +50,7 @@ export async function upsertRuntimeSnapshotIfNewer(input: RuntimeSnapshotUpsert)
     ...(runnerVersion ? { runnerVersion } : {}),
     ...(powerSource ? { powerSource } : {}),
     ...(providerInventory ? { providerInventory } : {}),
+    ...(machine ? { machine } : {}),
   };
   const [inserted] = await db
     .insert(runtimeSnapshots)

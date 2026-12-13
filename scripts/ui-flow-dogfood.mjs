@@ -171,7 +171,7 @@ async function runG07(page) {
         .waitFor({ timeout: 120_000 })
         .then(() => "sent"),
       page
-        .getByText(/Fleet Runner is offline|Failed to run task/i)
+        .getByText(/Loki Desktop is offline|Failed to run task/i)
         .waitFor({ timeout: 120_000 })
         .then(() => "error"),
     ]).catch(() => "timeout");

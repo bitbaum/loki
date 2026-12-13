@@ -33,9 +33,7 @@ const base: AwaySummary = {
   reports: { arrived: 0, live: 0 },
   needsYou: 0,
 };
-assert.deepEqual(awayLines(base), [
-  { text: "Nothing moved. Nothing needs you.", href: "/control" },
-]);
+assert.deepEqual(awayLines(base), [{ text: "Nothing moved. Nothing needs you.", href: "/inbox" }]);
 
 const busy = awayLines({
   ...base,

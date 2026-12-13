@@ -1,6 +1,7 @@
 "use client";
 
 import { stripTerminalReports } from "@/lib/terminal-reports";
+import { splitKeystrokes } from "@/lib/session-keystrokes";
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import {
   AlertTriangle,
@@ -313,7 +314,7 @@ function openingTracker(setOpened: (s: OpenState) => void, markFramed: () => voi
  * The ONE xterm view, parameterized by its transport (terminal-transport.ts).
  * Renders a workspace's / agent's byte stream, optionally captures keystrokes,
  * and keeps the PTY sized to the viewport. The substrate (server-owned PTY vs
- * Fleet Runner machine PTY) is entirely in the `transport` — this component is
+ * Loki Desktop machine PTY) is entirely in the `transport` — this component is
  * substrate-agnostic.
  *
  * Two layouts:
@@ -328,6 +329,10 @@ function openingTracker(setOpened: (s: OpenState) => void, markFramed: () => voi
  *  window means the runner isn't actually serving — surface that instead of a
  *  black pane falsely labelled "live". */
 const STALL_MS = 6000;
+/** Never connected at all in this long: the builder is not answering. The
+ *  same "not responding" as a stall, so no pane says "connecting…" forever
+ *  (owner's phone, 2026-12-07; lib/terminal-wait). */
+const NO_CONNECT_MS = 15_000;
 
 export function TerminalView({
   transport,
@@ -669,7 +674,10 @@ export function TerminalView({
 
       // Serialize keystrokes through a single in-flight send chain so bytes never
       // race out of order under fast typing (the bug the server terminal had:
-      // "echo" rendering as "ehco"). Bursts coalesce into fewer requests too.
+      // "echo" rendering as "ehco"). A burst of ordinary characters goes out
+      // as one request; an arrow, Enter or any other key goes out on its own,
+      // because a TUI reads several keys in one write as pasted text
+      // (lib/session-keystrokes, splitKeystrokes).
       let inputBuffer = "";
       let flushing = false;
       const flushInput = async () => {
@@ -679,7 +687,7 @@ export function TerminalView({
           while (inputBuffer) {
             const data = inputBuffer;
             inputBuffer = "";
-            await transport.sendKey(data);
+            for (const key of splitKeystrokes(data)) await transport.sendKey(key);
           }
         } finally {
           flushing = false;
@@ -776,19 +784,22 @@ export function TerminalView({
       // the stream said "ready" but the runner never streamed the screen —
       // an honest "not responding" beats a black pane labelled "live".
       let framed = false;
-      let stallTimer = 0;
+      // Armed at once: never connecting at all ends as "not responding" too.
+      let stallTimer = window.setTimeout(() => setStalled(true), NO_CONNECT_MS);
       const clearStallTimer = () => {
         if (stallTimer) {
           window.clearTimeout(stallTimer);
           stallTimer = 0;
         }
       };
-      const armStall = () => {
+      // Connected: no frame in STALL_MS is a stall. Not connected: none in
+      // NO_CONNECT_MS is "not responding" too, so nothing waits forever.
+      const armStall = (ms = STALL_MS) => {
         if (framed) return;
         clearStallTimer();
         stallTimer = window.setTimeout(() => {
           if (!framed) setStalled(true);
-        }, STALL_MS);
+        }, ms);
       };
       const markFramed = () => {
         framed = true;
@@ -813,8 +824,8 @@ export function TerminalView({
           setConnected(c);
           if (c) armStall();
           else {
-            clearStallTimer();
             setStalled(false);
+            armStall(NO_CONNECT_MS);
           }
         },
       });

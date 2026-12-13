@@ -5,7 +5,7 @@
 // drops into the intent panel's "More" row with just the project key; it does
 // NOT thread through the hand-rolled useProjectCardActions dispatch state.
 //
-// Unlike the composer's Send (which needs the local Fleet Runner or auto-routes
+// Unlike the composer's Send (which needs the local Loki Desktop or auto-routes
 // to Hermes only when it's offline), this ALWAYS goes to the hosted runner:
 // clone → Hermes → PR, laptop-off, never auto-merged. Progress shows in Activity.
 

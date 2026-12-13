@@ -1,0 +1,1 @@
+ALTER TABLE "attributes" ADD COLUMN "reviewed_at" timestamp with time zone;

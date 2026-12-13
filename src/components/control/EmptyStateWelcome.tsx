@@ -59,7 +59,7 @@ export function EmptyStateWelcome({
   onAddManual: () => void;
   onBootstrap?: () => void;
 }) {
-  // Users already inside Fleet Runner shouldn't see "Install Fleet Runner" —
+  // Users already inside Loki Desktop shouldn't see "Install Loki Desktop" —
   // they have it. SSOT detection lives in useInsideFleetRunner.
   const insideFleetRunner = useInsideFleetRunner();
 
@@ -107,8 +107,8 @@ export function EmptyStateWelcome({
         >
           Add without git
         </button>
-        {/* Fleet Runner is offered once on Home, by "Connect your computer"
-            above this card; a second "Get Fleet Runner" here was the same way
+        {/* Loki Desktop is offered once on Home, by "Connect your computer"
+            above this card; a second "Get Loki Desktop" here was the same way
             twice on a first visit (walk, 6 Dec 2026). */}
         {insideFleetRunner && (
           <Link

@@ -1,3 +1,9 @@
+import { listWatchdogEvents } from "@/db/queries/run-events";
+import { systemLines } from "@/lib/activity-system-lines";
+import { readStatus } from "@/lib/status/read";
+import { List, ListRow } from "@/components/ui/list-row";
+import { Section } from "@/components/ui/section-heading";
+import { formatClockTime } from "./activity-shared";
 import Link from "next/link";
 import { Activity } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
@@ -31,11 +37,16 @@ export async function ActivityView({
   window,
   project,
   status,
+  tool,
+  machine,
 }: {
   userId: string;
   window?: string;
   project?: string;
   status?: string;
+  /** One AI tool's lines, one machine's, or both, in "What happened". */
+  tool?: string;
+  machine?: string;
 }) {
   const [digest, snapshot, projects] = await Promise.all([
     getProjectDigest(userId, { window, projectKey: project }),
@@ -43,6 +54,7 @@ export async function ActivityView({
     getProjects(userId).catch(() => []),
   ]);
   const filter = normalizeActivityFilter(status);
+  const where = { tool: tool?.trim() || null, machine: machine?.trim() || null };
   const hasActivity = digest.events.length > 0;
   // Every project is named the way a person names it (projectTitle), and
   // its row opens that project's Watch page.
@@ -58,6 +70,12 @@ export async function ActivityView({
     `${RANGE_LABEL[digest.window].replace(/^the last /, "the ")} before`,
   );
   const attentionEvents = digest.summaryEvents.filter(eventNeedsAttention);
+  const sinceMs = Date.parse(digest.since);
+  const [watchdog, machineStatus] = await Promise.all([
+    listWatchdogEvents(userId, new Date(sinceMs)).catch(() => []),
+    readStatus(userId).catch(() => null),
+  ]);
+  const selfLines = systemLines({ watchdog, machines: machineStatus?.machines ?? [], sinceMs });
   const context = [
     summary.agentLabel ? `${summary.agentLabel} of agent time` : null,
     momentum.label,
@@ -78,6 +96,7 @@ export async function ActivityView({
           window={digest.window}
           project={digest.projectKey}
           filter={filter}
+          where={where}
           projects={digest.projects.map((p) => ({ key: p.key, title: titleOf(p.key) }))}
         />
         {hasActivity && (
@@ -87,6 +106,27 @@ export async function ActivityView({
           </div>
         )}
       </div>
+
+      {/* What Loki did by itself: the watchdog's actions and a machine
+          stopping a session (redesign PRD 0A.2, 6.6). Shown also when the
+          window holds no run of the owner's own. */}
+      {selfLines.length > 0 && (
+        <Section title="What Loki did by itself">
+          <div className="ui-activity-self">
+            <List aria-label="What Loki did by itself">
+              {selfLines.map((line) => (
+                <ListRow
+                  key={line.id}
+                  href={line.href}
+                  status={line.tone === "warning" ? "negative" : undefined}
+                  title={line.text}
+                  trailing={formatClockTime(line.at)}
+                />
+              ))}
+            </List>
+          </div>
+        </Section>
+      )}
 
       {hasActivity ? (
         <>
@@ -101,6 +141,7 @@ export async function ActivityView({
           <EventStream
             events={digest.events}
             filter={filter}
+            where={where}
             digestWindow={digest.window}
             projectKey={digest.projectKey}
             names={names}

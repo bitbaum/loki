@@ -47,7 +47,7 @@ function renderIntentBody(request: OrchestrationTaskRequest): string {
   // UI and (formerly) the bash bridge used. Session 5 of killing-the-bash-
   // runner (2026-06-11) added the role line + self-throttle primitive +
   // worked examples to those bodies; without this lookup, autopilot fires
-  // through Fleet Runner's /api/inject would still get the old generic
+  // through Loki Desktop's /api/inject would still get the old generic
   // body (caught live when an autopilot fire delivered the pre-Session-5
   // text post-deploy). Other intents fall through to their inline cases.
   const fromLibrary = autopilotBody(request.intent);

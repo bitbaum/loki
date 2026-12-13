@@ -157,6 +157,18 @@ export type ProvenanceLine = {
   unsupported: string[];
 };
 
+/**
+ * Who paid for the answer, in words, or null when that is not recorded. An
+ * answer on the person's own key says so itself ("Answered with your xAI
+ * key"), so this covers the rest.
+ */
+export function whoPaid(p: Pick<LokiProvenance, "via" | "model">): string | null {
+  if (/^your key: /.test(p.model)) return null;
+  if (p.via === "gateway") return null;
+  if (p.via === "groq-fallback" || /^loki\//.test(p.model)) return "Loki's free share";
+  return null;
+}
+
 /** "2.3s", "2.5 min" — a turn's length, said the way a person would. */
 function durationWords(ms: number): string {
   const s = ms / 1000;
@@ -185,6 +197,13 @@ export function describeProvenance(p: LokiProvenance): ProvenanceLine {
   } else {
     const { model, vendor } = splitModelId(p.model);
     if (model) details.push(vendor ? `${model} · ${vendor}` : model);
+    // Who pays (redesign PRD 5 and R14: "who answers, shown under each
+    // answer"). An answer on Loki's own models comes out of the account's
+    // free share of them: the chain is the free one (config/chat-models), and
+    // nothing on it is billed to the person. The gateway is someone's own
+    // setup, so nothing is claimed for it.
+    const paidBy = whoPaid(p);
+    if (paidBy) segments.push(paidBy);
   }
   // A degraded path is said up front: a fallback answer must not pass as
   // the real one.

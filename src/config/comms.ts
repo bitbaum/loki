@@ -160,7 +160,7 @@ export const COMMS_COPY = {
   telegramInbox: {
     downTitle: "Messages to the Telegram chat are not reaching Loki",
     downBody: (detail: string) =>
-      `The gateway is up, but Telegram says ${detail}. Pictures and messages you send the chat bot are not read or acted on. On the box: bash ~/dev/loki/scripts/hetzner/doctor-messaging.sh 24 shows the bot's webhook and the gateway's Telegram errors.`,
+      `The gateway is up, but Telegram says ${detail}. Pictures and messages you send the chat bot are not read or acted on. On Loki Cloud: bash ~/dev/loki/scripts/hetzner/doctor-messaging.sh 24 shows the bot's webhook and the gateway's Telegram errors.`,
     downTelegram: (detail: string) =>
       `📭 Loki: what you send this chat is not reaching me — ${detail}. Nothing sent here since is being read or booked.`,
   },

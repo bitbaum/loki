@@ -20,7 +20,7 @@ import { safeParseModelJson } from "@/lib/ai/model-json";
 import type { FrontierItem } from "./types";
 
 // Short, stable grounding so proposals stay on-target for what Loki is.
-const LOKI_MISSION = `Loki is a multi-user SaaS platform for commanding AI agent fleets across projects: builders register projects and launch/monitor/govern vendor-agnostic AI agents (claude, cursor, codex, gemini, grok) from one control plane. It is model-agnostic, self-hosted, and its north star is captain-mode: see and govern across the agents you've deployed. A local "Fleet Runner" desktop executes dispatches; the cloud orchestrates.`;
+const LOKI_MISSION = `Loki is a multi-user SaaS platform for commanding AI agent fleets across projects: builders register projects and launch/monitor/govern vendor-agnostic AI agents (claude, cursor, codex, gemini, grok) from one control plane. It is model-agnostic, self-hosted, and its north star is captain-mode: see and govern across the agents you've deployed. A local "Loki Desktop" desktop executes dispatches; the cloud orchestrates.`;
 
 export type DraftProposal = { title: string; rationale: string; sourceUrls: string[] };
 
@@ -41,7 +41,7 @@ const LOKI_ARCHITECTURE = `Loki's subsystems a proposal can target:
 - Control plane: dispatch intents to agents, real-time SSE status, per-project cards, git-sync guard.
 - Vendor-agnostic agents: adapter pattern over claude/cursor/codex/gemini/grok, AGENT_FALLBACK_ORDER, auto-reroute on capacity walls.
 - Orchestration: orchestration_runs (open→close with inferred outcome), session.md handoffs, outcome capture.
-- Fleet Runner (local desktop executor): owns PTYs, types into agent stdin, bridge SSE.
+- Loki Desktop (local desktop executor): owns PTYs, types into agent stdin, bridge SSE.
 - Self-improvement: the frontier digest + this proposal loop + cross-model verifier.
 - Life-OS surfaces: people, money, goals, habits, events, prompts library.
 - Governance/captain-mode: see + govern across deployed agents (the north star).`;

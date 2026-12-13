@@ -62,10 +62,10 @@ export async function GET(req: NextRequest) {
             : `${broken} AI models Loki relies on stopped working`,
         description:
           `The features below are failing until the model names in the code are updated.\n\n` +
-          `${rotted} removed from the provider, ${refused} still listed but refusing the request ` +
+          `${rotted} removed by the AI company, ${refused} still listed but refusing the request ` +
           `Loki builds. Every feature below is failing now, silently:\n${detail}\n\n` +
           `Fix: a removed id needs a live one in the constant it comes from; a refused id needs the ` +
-          `request changed — the provider's message above names the parameter. Then re-run ` +
+          `request changed — the AI company's message above names the parameter. Then re-run ` +
           `\`npm run check:models\`.`,
         actionUrl: "/system",
         metadata: {
@@ -103,7 +103,7 @@ export async function GET(req: NextRequest) {
           ].join(", ")
         : unchecked > 0
           ? `${report.presentCount} pinned id(s) present; ${unchecked} UNCHECKED (catalogue unreadable) — not a pass for those`
-          : `All ${report.presentCount} pinned model id(s) exist at their provider`,
+          : `All ${report.presentCount} pinned model id(s) exist at their AI company`,
     meta: {
       rotted,
       refused,

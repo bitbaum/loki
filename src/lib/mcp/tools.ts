@@ -247,7 +247,7 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
         body.hostedDispatchId !== undefined
           ? "the hosted cloud runner"
           : body.channel === "local"
-            ? "the owner's Fleet Runner"
+            ? "the owner's Loki Desktop"
             : "the cloud runner";
       const how =
         body.mode === "queued"
@@ -275,7 +275,7 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
 
   loki_browser_task: define({
     title: "Fill a web form for the owner",
-    description: `Get a link that fills a known web form for the owner on their own device — the Loki extension in Firefox (phones too) or Fleet Runner on a computer — and stops at the final button for the owner to press. Use it whenever a step needs the owner's account on a site (a settings page behind their login or passkey) instead of telling them which fields to type. It never submits. Recipes and their params: ${BROWSER_RECIPE_IDS.map((id) => `${id} (${BROWSER_RECIPES[id].params.join(", ")})`).join("; ")}. Give the owner the link; do not claim the change is made.`,
+    description: `Get a link that fills a known web form for the owner on their own device — the Loki extension in Firefox (phones too) or Loki Desktop on a computer — and stops at the final button for the owner to press. Use it whenever a step needs the owner's account on a site (a settings page behind their login or passkey) instead of telling them which fields to type. It never submits. Recipes and their params: ${BROWSER_RECIPE_IDS.map((id) => `${id} (${BROWSER_RECIPES[id].params.join(", ")})`).join("; ")}. Give the owner the link; do not claim the change is made.`,
     input: z.object({
       recipe: z.enum(BROWSER_RECIPE_IDS as [string, ...string[]]),
       params: z.record(z.string(), z.string().trim().min(1).max(200)),
@@ -290,7 +290,7 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
         );
       }
       return text(
-        `Give the owner this link: ${handoff.link} — it opens "${handoff.title}", fills it on the device they are holding (or sends it to Fleet Runner on their computer), and stops at "${handoff.button}" for them to press and confirm. It is not done until they press it.`,
+        `Give the owner this link: ${handoff.link} — it opens "${handoff.title}", fills it on the device they are holding (or sends it to Loki Desktop on their computer), and stops at "${handoff.button}" for them to press and confirm. It is not done until they press it.`,
         { link: handoff.link },
       );
     },
@@ -366,7 +366,7 @@ export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
         const parts = [
           clip(p.description, 100),
           p.liveUrl ? `live at ${p.liveUrl}` : "",
-          p.builderPref === "local" ? "runs on Fleet Runner" : "runs in the cloud",
+          p.builderPref === "local" ? "runs on Loki Desktop" : "runs in the cloud",
           p.lastDispatchAt ? `last dispatch ${p.lastDispatchAt.slice(0, 10)}` : "never dispatched",
         ].filter(Boolean);
         return `- ${p.name}: ${parts.join(" · ")}`;

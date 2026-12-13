@@ -7,7 +7,7 @@
  * never reached the activity ledger. Dispatched work was recorded (inject-core,
  * tab-inject); typed work was invisible. Classic "exists but not wired".
  *
- * Fleet Runner is the right installer: it is the component guaranteed to live
+ * Loki Desktop is the right installer: it is the component guaranteed to live
  * on the machine where the user types into Claude, and it owns the ck_* token.
  * On startup (and whenever a token is saved) it ensures:
  *
@@ -58,9 +58,9 @@ function baseUrl(): string {
  */
 function hookScriptBody(event: string, endpoint: string, purpose: string): string {
   return `#!/usr/bin/env bash
-# Loki ${event} hook — managed by Fleet Runner (capture-hook.ts).
+# Loki ${event} hook — managed by Loki Desktop (capture-hook.ts).
 # ${purpose}
-# Do not edit; Fleet Runner rewrites this file on startup.
+# Do not edit; Loki Desktop rewrites this file on startup.
 TOKEN_FILE="${tokenPath}"
 payload="$(cat)"
 [ -r "$TOKEN_FILE" ] || exit 0

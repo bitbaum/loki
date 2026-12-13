@@ -10,6 +10,7 @@ import { Section } from "@/components/ui/section-heading";
 import { fleetSurfaceHref } from "@/lib/fleet-context";
 import { useKickoffRunForTab, type KickoffRun } from "@/lib/kickoff-run";
 import { KICKOFF_STEP_LABEL } from "@/lib/project-kickoff";
+import { stoppedLaneSentence, type BoxStopWhy } from "@/lib/agent-execution/box-watch";
 
 /**
  * What a ?tab= deep link that matched nothing gets instead of somebody else's
@@ -31,7 +32,13 @@ export function TerminalSessionMiss({
   openSessions = [],
   onOpenSession,
   resume,
+  sessions = [],
 }: {
+  /** Every session Loki knows. One of them may say Loki stopped this tab
+   *  itself (a frozen box, too much memory); the reason is said here, above
+   *  the row that starts it again. Before 10 Dec 2026 a frozen session
+   *  stayed "open" and a refresh attached to it again. */
+  sessions?: readonly { tab: string | null; stopped?: { why: BoxStopWhy } | null }[];
   /** What a Resume row needs (TerminalResume's props): this project's row is
    *  drawn when it can start here. The Sessions drawer sends a project that
    *  is not open to this screen, and "Start it from Loki" was one detour too
@@ -49,6 +56,9 @@ export function TerminalSessionMiss({
   if (kickoff && kickoff.dispatch !== "running") {
     return <KickoffInProgress run={kickoff} tab={requestedTab} />;
   }
+  const stopped =
+    sessions.find((r) => r.tab?.toLowerCase() === requestedTab.toLowerCase() && r.stopped)?.stopped
+      ?.why ?? null;
   const own = (resume?.projects ?? []).filter(
     (p) => p.name.toLowerCase() === requestedTab.toLowerCase(),
   );
@@ -81,6 +91,11 @@ export function TerminalSessionMiss({
   return (
     <div className="ui-term-miss">
       <p className="ui-term-miss-title">{name} isn’t open</p>
+      {stopped ? (
+        <p className="ui-term-stopped" role="status">
+          {stoppedLaneSentence(stopped)}
+        </p>
+      ) : null}
       {canResume && resume ? (
         <TerminalResume {...resume} projects={own} />
       ) : (

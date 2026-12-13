@@ -11,7 +11,7 @@ import { signIn } from "next-auth/react";
  */
 export default function XLoginComplete() {
   useEffect(() => {
-    void signIn("x-1a", { callbackUrl: "/control" });
+    void signIn("x-1a", { callbackUrl: "/loki" });
   }, []);
 
   return (

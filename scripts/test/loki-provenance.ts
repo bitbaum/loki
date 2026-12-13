@@ -16,6 +16,7 @@
 import assert from "node:assert/strict";
 import {
   describeProvenance,
+  whoPaid,
   pickProvenance,
   readProvenance,
   splitModelId,
@@ -183,6 +184,20 @@ const FLAGGED: LokiProvenance = {
     assert.equal(line.segments[0], "Answered with your xAI key");
     assert.ok(line.segments.includes("2.5 min"), line.segments.join(" · "));
     assert.match(line.details[0]!, /grok-4\.7/);
+  });
+
+  check("an answer says who paid for it, and claims nothing it does not know", () => {
+    // Loki's own models: the account's free share of them.
+    assert.ok(describeProvenance(CLEAN).segments.includes("Loki's free share"));
+    assert.equal(whoPaid({ via: "groq-fallback", model: "groq/llama" }), "Loki's free share");
+    // The person's own key says so itself; it is not also called free.
+    const own = describeProvenance({ ...CLEAN, model: "your key: xAI · grok-4.7" });
+    assert.equal(own.segments[0], "Answered with your xAI key");
+    assert.ok(!own.segments.includes("Loki's free share"));
+    // The gateway is someone's own setup: nothing is claimed.
+    assert.equal(whoPaid({ via: "gateway", model: "loki/x" }), null);
+    // A model id nobody recognises: nothing is claimed.
+    assert.equal(whoPaid({ via: "tool-loop", model: "something-else" }), null);
   });
 
   check("a degraded path says so — a fallback answer must not pass as the real one", () => {

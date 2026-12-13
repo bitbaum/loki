@@ -39,7 +39,7 @@ function readTokenFile(): string {
 }
 
 function readRunnerEnv(): Record<string, string> {
-  // Fleet Runner writes runner.env; older installs wrote daemon.env. Prefer the
+  // Loki Desktop writes runner.env; older installs wrote daemon.env. Prefer the
   // current name, fall back to the legacy file so existing machines keep working.
   const dir = `${homedir()}/.config/loki`;
   const path = existsSync(/*turbopackIgnore: true*/ `${dir}/runner.env`)
@@ -79,7 +79,7 @@ async function columnExists(table: string, column: string): Promise<boolean> {
 async function checkSystemdUnits(): Promise<DoctorCheck[]> {
   const out: DoctorCheck[] = [];
   // Session 4 of killing-the-bash-daemon: only the local Next.js prod wrapper
-  // remains as a Loki systemd unit. Fleet Runner desktop is a regular
+  // remains as a Loki systemd unit. Loki Desktop desktop is a regular
   // Electron app the user launches from their tray menu — it has no
   // systemd unit to probe (its process tree appears under app-fleet-
   // runner@.service if the user enabled systemd integration, but that's
@@ -127,7 +127,7 @@ async function checkClaudeHooks(): Promise<DoctorCheck[]> {
   const out: DoctorCheck[] = [];
   // Session 4 of killing-the-bash-daemon retired the bash bridge that the
   // Stop hook used to exec. The hook is now expected to be a no-op (or
-  // absent) — Fleet Runner's embedded watcher (home/watcher.ts) detects the
+  // absent) — Loki Desktop's embedded watcher (home/watcher.ts) detects the
   // status:ready transition by filesystem mtime and triggers dispatch via
   // its own TS module (desktop/src/main/dispatch.ts). A hook that still
   // points at the deleted bridge is broken; flag it.
@@ -143,7 +143,7 @@ async function checkClaudeHooks(): Promise<DoctorCheck[]> {
       "Claude Stop hook",
       !stopReferencesDeadBridge ? "pass" : "fail",
       !stopExists
-        ? "No stop.sh installed — Fleet Runner's filesystem watcher triggers dispatch instead."
+        ? "No stop.sh installed — Loki Desktop's filesystem watcher triggers dispatch instead."
         : stopReferencesDeadBridge
           ? "stop.sh still points at the retired bash bridge — rewrite to `exit 0` or remove the file entirely."
           : "stop.sh is a no-op (correct post-migration state).",
@@ -152,7 +152,7 @@ async function checkClaudeHooks(): Promise<DoctorCheck[]> {
 
   // Typed-prompt capture: without the UserPromptSubmit hook, prompts typed
   // directly into a Claude tab never reach /api/activity/capture, so Activity
-  // only shows dispatched work. Fleet Runner installs it on startup
+  // only shows dispatched work. Loki Desktop installs it on startup
   // (desktop/src/main/capture-hook.ts); warn — not fail — because dispatch-only
   // setups work fine without it, they just under-report.
   const captureScript = `${homedir()}/.claude/hooks/loki-capture.sh`;
@@ -174,7 +174,7 @@ async function checkClaudeHooks(): Promise<DoctorCheck[]> {
     // The June-era hook posts to localhost:3000 and silently drops every
     // prompt on a normal setup. If it is still registered the sensor LOOKS
     // wired but records nothing — the exact failure that went unnoticed for
-    // two months. Fleet Runner ≥0.8.12 deregisters it on startup.
+    // two months. Loki Desktop ≥0.8.12 deregisters it on startup.
     legacyCaptureRegistered = submitHooks.some(
       (h) => typeof h.command === "string" && h.command.includes("fleet-user-prompt.sh"),
     );
@@ -191,8 +191,8 @@ async function checkClaudeHooks(): Promise<DoctorCheck[]> {
       captureHealthy
         ? "UserPromptSubmit hook installed — directly-typed prompts reach Activity."
         : legacyCaptureRegistered
-          ? "Legacy fleet-user-prompt.sh is still registered — it posts to localhost and drops prompts. Restart Fleet Runner (≥0.8.12) to migrate to loki-capture.sh."
-          : "Not installed — directly-typed Claude prompts won't appear in Activity. Start Fleet Runner (it installs the hook once a token is saved).",
+          ? "Legacy fleet-user-prompt.sh is still registered — it posts to localhost and drops prompts. Restart Loki Desktop (≥0.8.12) to migrate to loki-capture.sh."
+          : "Not installed — directly-typed Claude prompts won't appear in Activity. Start Loki Desktop (it installs the hook once a token is saved).",
     ),
   );
   return out;

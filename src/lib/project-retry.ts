@@ -75,7 +75,7 @@ export async function retryProjectRun(
   }
 
   if (opts.agent && !isQuotaAlternativeId(opts.agent)) {
-    return { ok: false, status: 400, error: `Unknown provider: ${opts.agent}` };
+    return { ok: false, status: 400, error: `Unknown AI tool: ${opts.agent}` };
   }
   const up = await getUserProjectByEntityId(userId, run.projectId).catch(() => null);
 
@@ -114,7 +114,7 @@ export async function retryProjectRun(
         status: 409,
         error: notInstalled
           ? `${providerLabel(failedOn)} is not installed on the runner, and no other agent there can take it.`
-          : "No other provider can answer right now.",
+          : "No other AI tool can answer right now.",
       };
     }
     agent = decided.agent;

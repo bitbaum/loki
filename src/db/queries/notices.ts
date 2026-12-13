@@ -20,6 +20,12 @@ export type NoticeMeta = {
   deliveredAt?: number;
   /** Times the same key was raised at all (including held ones). */
   seen?: number;
+  /**
+   * Epoch ms the key was last raised. The row's own creation time is the
+   * FIRST time: a line repeated for three days is one row made three days
+   * ago, and only this says it was said again just now.
+   */
+  lastSeenAt?: number;
   /** Why the last occurrence did not go out, when it did not. */
   heldBecause?: string;
   /** "decision" / "signin": outside the daily caps (lib/notify/policy.ts). */

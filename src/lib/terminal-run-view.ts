@@ -125,7 +125,7 @@ export function nextActionForWork(work: FeedbackWorkView, quotaDeath = false): s
   // that sentence went stale the moment the chooser started filtering to the
   // ones actually installed — the prose promised Cursor while the button below
   // it said Cursor was not installed.
-  if (quotaDeath) return "Quota empty — switch to a provider that still has some.";
+  if (quotaDeath) return "Quota empty — switch to an AI tool that still has some.";
   if (work.queueReason) return work.queueReason;
   if (work.detail) return work.detail;
   if (work.phase === FEEDBACK_WORK_PHASE.WORKING) return WORKING_NEXT_ACTION;

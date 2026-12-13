@@ -11,7 +11,7 @@
  * A browser session only: this is a person's own screen, and no token opens
  * or reads it. On the cloud builder it is the founder's alone — a tenant's
  * unit runs sealed builds and has no terminal of its own. On a person's
- * computer it is whoever's Fleet Runner that is.
+ * computer it is whoever's Loki Desktop that is.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { z, readJsonBody } from "@/lib/api/route-helpers";
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
         error:
           channel === "cloud"
             ? "The cloud builder is not connected right now."
-            : "Your computer is not connected. Open Fleet Runner on it.",
+            : "Your computer is not connected. Open Loki Desktop on it.",
         code: "offline",
       },
       { status: 409 },

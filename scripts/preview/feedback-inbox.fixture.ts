@@ -59,7 +59,7 @@ export const FIXTURE = {
         phase: "failed",
         waitingOn: "you",
         label: "Failed",
-        detail: "The agent ran out of quota — switch provider, or Retry once it resets.",
+        detail: "The agent ran out of quota — switch AI tool, or Retry once it resets.",
         diagnostic:
           "Dispatch failed before the prompt reached the agent: claude cannot generate because its usage limit is exhausted. Switch this project to a provider with available capacity, then Retry.",
         watchable: true,

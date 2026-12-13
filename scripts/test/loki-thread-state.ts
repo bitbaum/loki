@@ -69,6 +69,15 @@ assert.equal(
   deriveThreadState(thread("g", { lastKind: "outcome", lastOutcome: "timeout" }), NOW).kind,
   "needs-you",
 );
+// A failure from four days ago keeps its label but no longer leads the list.
+{
+  const old = deriveThreadState(
+    thread("g2", { lastKind: "outcome", lastOutcome: "timeout", lastAt: ago(4 * 24 * 60) }),
+    NOW,
+  );
+  assert.equal(old.kind, "quiet");
+  assert.equal(old.label, "Did not finish");
+}
 // A plain answer that arrived after the last read is unread; after a read, quiet.
 assert.equal(deriveThreadState(thread("h"), NOW).kind, "unread");
 assert.equal(deriveThreadState(thread("i", { lastReadAt: ago(5) }), NOW).kind, "quiet");

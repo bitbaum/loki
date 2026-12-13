@@ -81,7 +81,7 @@ export async function getReusableEventStreamToken(
  * agent_tokens table bounded.
  *
  * Returns the number of rows deleted, for telemetry. Other label values
- * ("Fleet Runner (auto)", custom-named tokens) are NEVER touched —
+ * ("Loki Desktop (auto)", custom-named tokens) are NEVER touched —
  * removing them would break the runner silently.
  */
 export async function deleteStaleEventStreamTokens(

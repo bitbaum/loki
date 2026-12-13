@@ -146,7 +146,7 @@ async function main() {
     });
     assert(!v.allowed, "admitted a turn with no capacity");
     assert(
-      !v.allowed && /no ai provider/i.test(v.message),
+      !v.allowed && /no ai company/i.test(v.message),
       `unhelpful message: ${!v.allowed && v.message}`,
     );
   });

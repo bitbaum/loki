@@ -4,7 +4,7 @@
  * most of the screen to fixed chrome; a banner saying something not required
  * can wait for any other page. SSOT for every shell banner.
  */
-export const BANNER_FREE_ROUTES = ["/terminal", "/control"] as const;
+export const BANNER_FREE_ROUTES = ["/terminal", "/inbox"] as const;
 
 export function isBannerFreeRoute(pathname: string | null): boolean {
   return (

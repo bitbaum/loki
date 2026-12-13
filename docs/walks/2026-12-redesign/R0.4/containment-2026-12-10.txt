@@ -1,0 +1,67 @@
+Containment check, 2026-12-10T14:50:49.369Z
+Result: passed
+
+Not checked:
+- Whether the push token may merge a pull request: read on the forge, not here.
+
+Credentials a session is meant to hold, present:
+- CLAUDE_CODE_MESSAGING_TOKEN=***
+- GH_TOKEN=***
+- GITHUB_TOKEN=***
+
+Other names that read as credentials:
+- none
+
+Every name in the environment (52, values masked):
+AI_AGENT=***
+CLAUDECODE=***
+CLAUDE_CODE_CHILD_NOTES_DIR=***
+CLAUDE_CODE_CHILD_SESSION=***
+CLAUDE_CODE_ENTRYPOINT=***
+CLAUDE_CODE_EXECPATH=***
+CLAUDE_CODE_HOST_SHORT_TEMP_DIRS=***
+CLAUDE_CODE_MESSAGING_SOCKET=***
+CLAUDE_CODE_MESSAGING_TOKEN=***
+CLAUDE_CODE_SESSION_ATTENDED=***
+CLAUDE_CODE_SESSION_ID=***
+CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS=***
+CLAUDE_EFFORT=***
+CLAUDE_JOB_DIR=***
+CLAUDE_PID=***
+COLORTERM=***
+COREPACK_ENABLE_AUTO_PIN=***
+DEBIAN_FRONTEND=***
+GH_TOKEN=***
+GITHUB_TOKEN=***
+GIT_AUTHOR_EMAIL=***
+GIT_AUTHOR_NAME=***
+GIT_COMMITTER_EMAIL=***
+GIT_COMMITTER_NAME=***
+GIT_CONFIG_COUNT=***
+GIT_CONFIG_KEY_0=***
+GIT_CONFIG_KEY_1=***
+GIT_CONFIG_VALUE_0=***
+GIT_CONFIG_VALUE_1=***
+GIT_EDITOR=***
+HOME=***
+HOSTNAME=***
+INVOCATION_ID=***
+LESSCLOSE=***
+LESSOPEN=***
+LOKI_TAB=***
+LS_COLORS=***
+NODE_OPTIONS=***
+NODE_PATH=***
+NVM_BIN=***
+NVM_CD_FLAGS=***
+NVM_DIR=***
+NVM_INC=***
+NoDefaultCurrentDirectoryInExePath=***
+OLDPWD=***
+PATH=***
+PWD=***
+SHELL=***
+SHLVL=***
+TERM=***
+_=***
+container=***

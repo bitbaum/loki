@@ -20,7 +20,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { vendorById } from "@/config/model-vendors";
+import { vendorById, wireModelId } from "@/config/model-vendors";
 import { logDebug } from "@/db/queries/debug-logs";
 import { getOrangecatModelKey, listOwnModels, setForOrangecat } from "@/db/queries/user-model-keys";
 import { getUserByOrangeCatActorId } from "@/db/queries/users";
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
       const changed = await setForOrangecat(user.id, request.vendor, request.on);
       if (!changed) {
         return NextResponse.json(
-          { error: "no such key", detail: "There is no key for that provider in Loki to share." },
+          { error: "no such key", detail: "There is no key for that AI company in Loki to share." },
           { status: 404 },
         );
       }
@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
     const done = await completeAtVendor({
       baseUrl: vendor.baseUrl,
       apiKey: key.apiKey,
-      model: request.model ?? key.model,
+      model: wireModelId(vendor.id, request.model ?? key.model),
       messages: request.messages,
       temperature: request.temperature,
       maxTokens: request.maxTokens,

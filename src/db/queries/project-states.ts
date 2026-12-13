@@ -399,6 +399,27 @@ export async function getProjectStateForProject(userId: string, projectId: strin
   return rows[0] ?? null;
 }
 
+/**
+ * Every session row of a project: its own rows, and the rows of sessions
+ * started beside it, whose tab is the project's key, a tilde and the
+ * session's short id (`loki~3e3e35b2`). The PRD page reads each one's handoff
+ * (src/lib/prd/sessions.ts). Same keys as `getProjectStateForProject`.
+ */
+export async function listProjectSessionStates(userId: string, projectId: string, keys: string[]) {
+  const lowered = [...new Set(keys.map((key) => key.trim().toLowerCase()).filter(Boolean))];
+  const key = sql`lower(${projectStates.projectKey})`;
+  const matches = [
+    eq(projectStates.projectId, projectId),
+    ...(lowered.length > 0 ? [inArray(key, lowered)] : []),
+    // A tilde is not a LIKE wildcard; the key's own % and _ are escaped.
+    ...lowered.map((k) => sql`${key} like ${k.replace(/[\\%_]/g, "\\$&") + "~%"}`),
+  ];
+  return db
+    .select()
+    .from(projectStates)
+    .where(and(eq(projectStates.userId, userId), or(...matches)));
+}
+
 export async function getProjectStatesByUserId(
   userId: string,
 ): Promise<(typeof projectStates.$inferSelect)[]> {

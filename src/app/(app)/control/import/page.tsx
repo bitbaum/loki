@@ -49,7 +49,7 @@ export default function ImportFromGithubPage() {
       // If everything landed cleanly, jump to /control. Otherwise stay on
       // this page so the user can see what was skipped.
       if (data.skipped.length === 0) {
-        router.push("/control");
+        router.push("/inbox");
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");
@@ -105,7 +105,7 @@ export default function ImportFromGithubPage() {
           />
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
-            <Link href="/control" className="ui-btn-ghost">
+            <Link href="/inbox" className="ui-btn-ghost">
               Skip for now
             </Link>
             <button

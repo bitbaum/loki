@@ -179,12 +179,16 @@ export function ModelPicker({
     (option) => option.id === value && !option.own,
   );
   const row = (option: LokiModelOption, locked: boolean) => {
-    const { name, blurb } = describeChatModel(option.id);
+    // Own-key rows carry the catalogue's name ("Claude Opus 5.5"): a vendor
+    // id read as words printed "Claude Sonnet 5 5" (2026-12-08).
+    const { name, blurb } = option.own
+      ? { name: option.label, blurb: "" }
+      : describeChatModel(option.id);
     const note =
       !option.own && budget?.freePool && budget.freePool.state !== "ok"
         ? budget.freePool.line
         : (headroom.get(`${option.provider}/${option.id}`) ?? null);
-    const spend = option.own ? ownSpend(option.provider, option.id) : null;
+    const spend = option.own ? ownSpend(option.provider, option.model ?? option.id) : null;
     const left = option.own
       ? spend?.left
         ? spend.left.short
@@ -203,7 +207,7 @@ export function ModelPicker({
         name={name}
         blurb={
           option.own
-            ? `Your key · ${providerName(option.provider)}`
+            ? `Your key · ${providerName(option.provider)}${option.cost ? ` · ${option.cost}` : ""}`
             : option.usable
               ? `${blurb} · ${providerName(option.provider)}`
               : `${option.reason ?? note ?? "Not available on this connection"} · ${providerName(option.provider)}`
@@ -276,7 +280,7 @@ export function ModelPicker({
             <span className="ui-loki-model-row-text">
               <span className="ui-loki-model-row-title">Add your own key</span>
               <span className="ui-loki-model-row-sub">
-                Compare providers and prices, or connect a model you pay for.
+                Compare AI companies and prices, or connect a model you pay for.
               </span>
             </span>
             <KeyRound className="ui-loki-model-check" aria-hidden />

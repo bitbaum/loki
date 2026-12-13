@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import {
   isPersonalActionRequest,
+  isTextRequest,
   looksLikeDispatchTask,
   resolveCommand,
 } from "@/lib/command-resolve";
@@ -56,6 +57,28 @@ async function main() {
   });
   assert.equal(b.kind, "command");
   assert.equal(b.projectKey, "prodtest-bakery");
+
+  // Asked for writing: answered in the chat, never built (2026-12-08 — this
+  // exact sentence was dispatched to OrangeCat's cloud runner on two engines).
+  const writing = [
+    "Write a three-sentence announcement, for OrangeCat users, that Loki now has paid plans with engine time included and that bringing your own key stays free.",
+    "Draft a short post for prodtest-bakery about the new opening hours",
+    "Write me a summary of what happened on prodtest-bakery this week",
+    "Compose a reply to the reviewer on prodtest-bakery",
+  ];
+  for (const t of writing) {
+    assert.ok(isTextRequest(t), `writing: ${t}`);
+    assert.ok(!looksLikeDispatchTask(t), `not dispatched: ${t}`);
+    const r = await resolveCommand({ text: t, projects: ["prodtest-bakery", "orangecat"] });
+    assert.equal(r.kind, "chat", `answered, not built: ${t}`);
+  }
+  // Work that happens to involve writing still dispatches.
+  for (const t of [
+    "write tests for the parser on prodtest-bakery",
+    "write the README page for the app",
+  ]) {
+    assert.ok(!isTextRequest(t), `build, not writing: ${t}`);
+  }
   console.log("✓ personal action routing");
 }
 

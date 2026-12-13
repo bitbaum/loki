@@ -27,7 +27,7 @@ const ALERTS = [
     id: "a1",
     type: "runner_version_stale",
     severity: "warning",
-    title: "Fleet Runner needs an update on one computer",
+    title: "Loki Desktop needs an update on one computer",
     description:
       "It is running an older version, so recent fixes are not on it yet. Install the latest from Download — on a .deb install, run the new installer yourself.\n\nlocal: 0.8.40 (published 0.8.46, 6 behind)\n\nAn old build does not fail outright.",
     actionUrl: "/download",
@@ -39,7 +39,7 @@ const ALERTS = [
     severity: "info",
     title: "New partner application",
     description:
-      'Application: "George I built pretty much everything on this platform I\'m the one who could build bimbal and everything else on it and a few more words so that it wraps past two lines on a phone"',
+      'Application: "I built pretty much everything on this platform I\'m the one who could build bimbal and everything else on it and a few more words so that it wraps past two lines on a phone"',
     actionUrl: "/studio/requests/x",
     createdAt: hourAgo,
   },
@@ -67,6 +67,47 @@ const OLD = {
   actionUrl: "/studio/requests/y",
   createdAt: new Date(Date.now() - 19 * 86_400_000).toISOString(),
   earlier: true,
+};
+
+const INBOX = {
+  headline: "7 decisions wait for you",
+  total: 7,
+  recentCount: 7,
+  older: [],
+  recent: [
+    {
+      id: "approvals",
+      label: "Approvals",
+      rows: [
+        {
+          id: "a",
+          group: "approvals",
+          who: "hometownvalor.com",
+          text: "Build request.",
+          at: "",
+          action: "Review",
+          href: "/approvals",
+          age: "19 d",
+          old: false,
+        },
+      ],
+    },
+    {
+      id: "failed-runs",
+      label: "Failed runs",
+      rows: ["b", "c", "d", "e", "f", "g"].map((id) => ({
+        id,
+        group: "failed-runs",
+        who: "Botsmann",
+        text: `6 runs ran out of time (${id}).`,
+        at: "",
+        action: "Retry",
+        href: "/terminal?tab=botsmann",
+        age: "2 h",
+        old: false,
+      })),
+    },
+  ],
 };
 
 async function main() {
@@ -131,6 +172,12 @@ async function main() {
         patched.push(url);
         return r.fulfill({ contentType: "application/json", body: '{"ok":true}' });
       }
+      // The bell opens on the Inbox's first lines (sheets u-bell-*).
+      if (url.endsWith("/api/v1/inbox"))
+        return r.fulfill({
+          contentType: "application/json",
+          body: JSON.stringify({ ok: true, inbox: INBOX }),
+        });
       if (url.endsWith("/api/alerts"))
         return r.fulfill({
           contentType: "application/json",
@@ -171,11 +218,36 @@ async function main() {
             ).length,
         );
       assert.equal(tall, 0, "bell: one grey line per alert");
-      const now = await page
+      // The bell is the Inbox: its count as the title, its first five lines,
+      // and the way to the rest. Notices follow, uncounted.
+      const head = (await page.locator(".ui-notification-header").innerText()).replace(/\s+/g, " ");
+      assert.match(head, /^7 need you The bell counts everything in the Inbox/);
+      const needs = await page
         .getByRole("list", { name: "Needs you" })
+        .locator(".ui-listrow")
+        .allInnerTexts();
+      assert.equal(needs.length, 5, "bell: the Inbox's first five lines");
+      assert.match(
+        needs[0]!.replace(/\s+/g, " "),
+        /^hometownvalor\.com · Build request Approval · 19 d/,
+      );
+      assert.match(
+        needs[1]!.replace(/\s+/g, " "),
+        /^Botsmann · 6 runs ran out of time \(b\) Failed run · 2 h/,
+      );
+      const open = page.getByRole("link", { name: "Open Inbox · 2 more" });
+      assert.equal(await open.getAttribute("href"), "/inbox");
+      const box = await open.boundingBox();
+      assert.ok(box && box.height >= 44, "bell: Open Inbox is a finger high");
+      const now = await page
+        .getByRole("list", { name: "What happened" })
         .locator(".ui-listrow-title")
         .allTextContents();
-      assert.equal(now.length, 3, "bell: the three fresh alerts need you");
+      assert.equal(now.length, 3, "bell: the three fresh notices, under What happened");
+      if (process.env.WALK_DIR) {
+        fs.mkdirSync(process.env.WALK_DIR, { recursive: true });
+        await page.screenshot({ path: path.join(process.env.WALK_DIR, "bell-390-dark.png") });
+      }
       const earlier = await page
         .getByRole("list", { name: "Earlier notifications" })
         .locator(".ui-listrow-title")
@@ -184,10 +256,10 @@ async function main() {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
       await page.screenshot({ path: ".tmp/alerts/bell-390.png" });
       await page
-        .getByRole("button", { name: "Dismiss: Fleet Runner needs an update on one computer" })
+        .getByRole("button", { name: "Dismiss: Loki Desktop needs an update on one computer" })
         .click();
       await page
-        .getByText("Fleet Runner needs an update on one computer")
+        .getByText("Loki Desktop needs an update on one computer")
         .waitFor({ state: "detached" });
       await page.getByRole("button", { name: "Clear all" }).click();
       await page.getByText("Older partner application").waitFor({ state: "detached" });

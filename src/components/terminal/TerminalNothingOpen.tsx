@@ -1,5 +1,7 @@
 "use client";
 
+import { useMachineNames } from "@/hooks/use-machine-names";
+import { machineNameFor } from "@/lib/machine-name";
 import type { ComponentProps } from "react";
 import Link from "next/link";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -7,7 +9,7 @@ import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { BrowserEntryRow, ScreenPane } from "@/components/screen/ScreenPane";
 import {
   TERMINAL_RAIL_QUERY,
-  TERMINAL_SOURCES,
+  terminalSourcesNamed,
   type TerminalSource,
 } from "@/config/terminal-modes";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -48,6 +50,7 @@ export function TerminalNothingOpen({
   /** The view state, when the builder offers its browser here. */
   browser: ReturnType<typeof useTerminalView> | null;
 }) {
+  const names = useMachineNames();
   // Where there is room the page draws the browser in the column beside this
   // (sessionLayout's browserBeside): the list stays, and the row hides it.
   // Drawn here as well, a wide screen showed two browsers side by side (walk,
@@ -74,8 +77,8 @@ export function TerminalNothingOpen({
       </div>
     );
   }
-  const runsOn = TERMINAL_SOURCES.filter((s) => sources.includes(s.id));
-  const where = source === "machine" ? "your computer" : "the cloud";
+  const runsOn = terminalSourcesNamed(names).filter((s) => sources.includes(s.id));
+  const where = machineNameFor(names, source === "machine" ? "machine" : "cloud");
   // A first visit: nothing to resume yet. The page said "Start one where you
   // left off" over an empty list — a heading with nothing under it. Say what
   // is missing and offer the one step that adds it.

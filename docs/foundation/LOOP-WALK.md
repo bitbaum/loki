@@ -19,7 +19,7 @@ Every stop must show all three:
 
 - **What failed:** builder, workspace, authentication, provider response, verification, CI, or deploy.
 - **Why Loki believes that:** the observed event or terminal state.
-- **What to do next:** one primary action, such as open Fleet Runner, log in, switch provider, open Terminal, or retry.
+- **What to do next:** one primary action, such as open Loki Desktop, log in, switch provider, open Terminal, or retry.
 
 Do not use “Failed — Retry” when the required action is different. Do not call a run Working from a timer or from PTY boot output.
 

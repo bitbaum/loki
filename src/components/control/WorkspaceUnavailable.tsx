@@ -26,7 +26,7 @@ export function WorkspaceUnavailable({ error, code }: { error: string; code?: st
             <p>
               To run agents on your own computer,{" "}
               <Link href="/download" className="text-accent-text underline">
-                install Fleet Runner
+                install Loki Desktop
               </Link>
               .
             </p>

@@ -389,11 +389,11 @@ const note = {
   const live = buildProgressUpdate({
     stage: UPDATE_STAGE.LIVE,
     project: "loki",
-    where: "/control",
+    where: "/inbox",
     links: [{ label: "What changed", href: "https://github.com/bitbaum/loki/pull/1156" }],
   });
   assert.deepEqual([...supersededUpdates([stored, null, live])], [0]);
-  assert.match(live.headline, /live on Home\./, "Loki's own page by its menu name");
+  assert.match(live.headline, /live on Inbox\./, "Loki's own page by its menu name");
 
   // What was left unsaid becomes one question to send.
   assert.match(askForMissing({ missing: ["helps", "costs"], asked: "fix it" }), /help.*cost/);

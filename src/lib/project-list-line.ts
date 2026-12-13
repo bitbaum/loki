@@ -3,6 +3,7 @@ import { HEALTH_SIGNAL_BASE } from "@/components/projects/project-detail-types";
 import { PROJECT_STAGE, resolveProjectStage } from "@/lib/constants/statuses";
 import { signalIsLive } from "@/lib/project-signals";
 import { shortTimeAgo } from "@/lib/dates";
+import { buildingNowLine, type WorkingSession } from "@/lib/project-working-session";
 
 /**
  * What one row of /projects says about a project — design reset rule 3
@@ -45,12 +46,15 @@ export function projectListLine(
     lastRunAt,
     newNotes = 0,
     runNow = null,
+    working = null,
   }: {
     /** ISO of the newest agent run on this project; null = never. */
     lastRunAt?: string | null;
     /** Notes from the site nobody has looked at yet. */
     newNotes?: number;
     runNow?: ProjectRunNow | null;
+    /** Who is building it now: its AI tool and machine, as far as recorded. */
+    working?: WorkingSession | null;
   } = {},
 ): ProjectListLine {
   if (project.liveUrl && project.siteOk === false)
@@ -61,7 +65,7 @@ export function projectListLine(
       return { text: SIGNAL_WORDS[signal.kind] ?? signal.label, tone: "negative" };
   }
 
-  if (runNow === "building") return { text: "Building now", tone: "positive" };
+  if (runNow === "building") return { text: buildingNowLine(working), tone: "positive" };
   if (runNow === "queued") return { text: "Starting", tone: "positive" };
   if (runNow === "needs_you") return { text: "Needs you: the agent is waiting", tone: "warning" };
   if (runNow === "stalled") return { text: "Didn't start — try again", tone: "warning" };

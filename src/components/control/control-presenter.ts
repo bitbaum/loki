@@ -1081,7 +1081,7 @@ export function buildProjectOperationsSnapshot(
   // internal-data state for the system. The recency is shown separately by
   // the row's timestamp column, so the prefix doesn't need to duplicate it.
   // Historical evidence: name the FRESHEST recorded signal, not a blanket
-  // "Idle". Agents the user runs outside Fleet Runner (their own terminal,
+  // "Idle". Agents the user runs outside Loki Desktop (their own terminal,
   // kitty, multi-project shells) are invisible to live process detection —
   // but runs and dispatches still land in Loki. "orangecat — Idle today" while its
   // last run finished 40 minutes ago (2026-08-13) read as a dead project;

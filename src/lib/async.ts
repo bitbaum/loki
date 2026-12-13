@@ -8,7 +8,7 @@
  *              cannot be compiled into it at all.
  *   desktop/ — it CAN resolve this (`@/*` → `../src`), but it ships as a
  *              VERSIONED release: every byte changed under desktop/ obliges a
- *              version bump and a published Fleet Runner build, enforced by
+ *              version bump and a published Loki Desktop build, enforced by
  *              scripts/test/desktop-release-drift.ts. Three lines of helper is
  *              not worth asking every machine to update.
  */

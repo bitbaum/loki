@@ -19,6 +19,7 @@ import {
   type ProjectsSort,
 } from "@/lib/projects-page-stats";
 import { isArchivedProject, isEarlierCopy, type ProjectRunNow } from "@/lib/project-list-line";
+import type { WorkingSession } from "@/lib/project-working-session";
 import type { ProjectGridRow } from "./project-grid-row";
 import { ProjectRow } from "./ProjectRow";
 
@@ -56,6 +57,7 @@ export function ProjectsWorkspace({
   lastDispatchByProject = {},
   newNotesByProject = {},
   runNowByProject = {},
+  workingByProject = {},
   emptyAction,
 }: {
   projects: ProjectGridRow[];
@@ -65,6 +67,8 @@ export function ProjectsWorkspace({
   newNotesByProject?: Record<string, number>;
   /** entity id → what is running there now (absent = nothing). */
   runNowByProject?: Record<string, ProjectRunNow>;
+  /** Who is building a project that is building now (its AI tool and machine). */
+  workingByProject?: Record<string, WorkingSession>;
   /** The button an empty list offers — the same choice as the page's `+`. */
   emptyAction?: React.ReactNode;
 }) {
@@ -152,6 +156,7 @@ export function ProjectsWorkspace({
       lastDispatchAt={lastDispatchByProject[p.id] ?? null}
       newNotes={newNotesByProject[p.id] ?? 0}
       runNow={runNowByProject[p.id] ?? null}
+      working={workingByProject[p.id] ?? null}
       nowMs={nowMs}
       secondary={secondary}
     />

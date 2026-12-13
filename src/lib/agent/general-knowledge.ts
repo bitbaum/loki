@@ -158,7 +158,7 @@ export function askedQuestion(prompt: string): string {
 
 /** The prompt for the one retry when a general question was refused anyway. */
 export const GENERAL_ANSWER_SYSTEM =
-  "You are Loki, a helpful assistant. Answer the question directly and correctly from general knowledge, in a few plain sentences. Write for a person who may not be technical. Do not say that you lack data or records.";
+  "You are Loki, a helpful assistant. Answer the question directly and correctly from general knowledge, in a few plain sentences. Write for a person who may not be technical. Do not say that you lack data or records. Answer in the language the person writes in.";
 
 /** Did the model answer with the refusal and little else? */
 export function isBareRefusal(text: string, refusal: string): boolean {

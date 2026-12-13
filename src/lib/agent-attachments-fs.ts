@@ -12,7 +12,7 @@ export function agentAttachmentsDir(): string {
 /**
  * Write each image to a file and return the prompt with its placeholders
  * replaced by those files' absolute paths. Runs where the agent runs (the box
- * runner, the desktop Fleet Runner, or a local Loki with its own PTYs). A file
+ * runner, the desktop Loki Desktop, or a local Loki with its own PTYs). A file
  * that cannot be written becomes a sentence in the prompt, never a crash of the
  * delivery: the words still reach the agent.
  */

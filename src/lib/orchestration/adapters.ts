@@ -91,7 +91,7 @@ export const ADAPTER_DEFINITIONS: Record<AdapterId, AdapterDefinition> = {
       cloudQueueable: true,
     }),
     notes:
-      "Cursor Agent CLI (cursor-agent) on This computer or cloud runner — must be on PATH and logged in.",
+      "Cursor Agent CLI (cursor-agent) on your computer or on Loki Cloud; it must be on PATH and signed in.",
   },
 };
 

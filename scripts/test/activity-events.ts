@@ -270,13 +270,41 @@ check("consecutive events on one day share a single header", () => {
     ],
     runs: [],
   });
-  const groups = groupEventsByDay(events);
+  const groups = groupEventsByDay(events, "UTC");
   assert.deepEqual(
     groups.map((g) => g.day),
     ["2026-08-26", "2026-08-25"],
   );
   assert.equal(groups[0].events.length, 2);
   assert.equal(groups[1].events.length, 1);
+});
+
+check("the day is the reader's day, the one the clock beside it is in", () => {
+  // 23:00 UTC on the 25th is 01:00 on the 26th in Zurich. It was filed under
+  // the 25th ("Yesterday") with "01:00" beside it: the day was cut in UTC and
+  // the clock written in Zurich (found 11 Dec 2026).
+  const events = buildActivityEvents({
+    prompts: [
+      prompt({ id: "p1", projectKey: "a", dispatchedAt: new Date("2026-08-26T09:00:00Z") }),
+      prompt({ id: "p3", projectKey: "c", dispatchedAt: new Date("2026-08-25T23:00:00Z") }),
+      prompt({ id: "p4", projectKey: "d", dispatchedAt: new Date("2026-08-25T21:59:00Z") }),
+    ],
+    runs: [],
+  });
+  const groups = groupEventsByDay(events, "Europe/Zurich");
+  assert.deepEqual(
+    groups.map((g) => [g.day, g.events.length]),
+    [
+      ["2026-08-26", 2],
+      ["2026-08-25", 1],
+    ],
+  );
+  // In winter the gap is one hour: 23:30 UTC is 00:30 the next day in Zurich.
+  const winter = buildActivityEvents({
+    prompts: [prompt({ id: "w", projectKey: "a", dispatchedAt: new Date("2026-12-10T23:30:00Z") })],
+    runs: [],
+  });
+  assert.equal(groupEventsByDay(winter, "Europe/Zurich")[0].day, "2026-12-11");
 });
 
 console.log("\nintentId — what a retry replays");

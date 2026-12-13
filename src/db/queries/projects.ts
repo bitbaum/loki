@@ -36,6 +36,9 @@ import { z } from "zod";
 import { AUTO_INJECT_MODE_VALUES, type AutoInjectMode } from "@/config/beacon";
 import { deriveBuildStatus } from "@/lib/project-build-status";
 import type { ProjectRunNow } from "@/lib/project-list-line";
+import { workingSessions, type WorkingSession } from "@/lib/project-working-session";
+import { PROVIDERS } from "@/lib/agents/provider-inventory";
+import { LOKI_CLOUD } from "@/lib/status/model";
 
 export const RECENT_INTERACTION_LIMIT = 5;
 
@@ -447,12 +450,17 @@ export async function getProjectsLastDispatch(userId: string): Promise<Record<st
 export async function getProjectsRunNow(
   userId: string,
   nowMs = Date.now(),
-): Promise<Record<string, ProjectRunNow>> {
+): Promise<{
+  runNow: Record<string, ProjectRunNow>;
+  /** For a project that is building: the AI tool and machine of its open run. */
+  working: Record<string, WorkingSession>;
+}> {
   const since = new Date(nowMs - 24 * 60 * 60 * 1000);
   const [runs, states] = await Promise.all([
     db
       .select({
         projectId: orchestrationRuns.projectId,
+        adapter: orchestrationRuns.adapter,
         startedAt: orchestrationRuns.startedAt,
         finishedAt: orchestrationRuns.finishedAt,
         outcome: orchestrationRuns.outcome,
@@ -498,7 +506,16 @@ export async function getProjectsRunNow(
     });
     if (status.kind !== "idle") out[id] = status.kind;
   }
-  return out;
+  // Who is building, only where the row says "Building now": the open run's
+  // AI tool, and the machine that took it when that was recorded.
+  const open = workingSessions(runs, {
+    aiTools: Object.fromEntries(PROVIDERS.map((p) => [p.id, p.label])),
+    cloud: LOKI_CLOUD,
+  });
+  const working: Record<string, WorkingSession> = {};
+  for (const [id, session] of Object.entries(open))
+    if (out[id] === "building") working[id] = session;
+  return { runNow: out, working };
 }
 
 /** Returns entity-level project profiles belonging to org peers (read-only for the viewer). */

@@ -15,7 +15,9 @@ import {
   STANCES,
   autoPicks,
   chainFor,
+  perAnswer,
   resolvePicks,
+  stanceLines,
   tierFor,
   type Candidate,
 } from "@/lib/models/auto-picks";
@@ -108,6 +110,17 @@ check("the chain: the pick, nearest tiers up before down, then defaults, no dupl
   assert.deepEqual(standard, ["kimi-k2.6", "claude-fable-5.1", "kimi-tiny", "kimi-k3"]);
   const heavy = chainFor("frontier", picks, defaults).map((l) => l.model);
   assert.deepEqual(heavy, ["claude-fable-5.1", "kimi-k2.6", "kimi-tiny", "kimi-k3"]);
+});
+
+check("each stance says where hard work lands and roughly what an answer costs", () => {
+  const picks = autoPicks(KEYS);
+  const lines = stanceLines(picks, KEYS);
+  // Thrifty sends heavy turns to the standard pick; balanced and best to frontier.
+  assert.match(lines.thrifty!, /^Hard work on kimi-k2\.6, about \$0\.003 an answer\.$/);
+  assert.match(lines.balanced!, /^Hard work on claude-fable-5\.1, about \$0\.06 an answer\.$/);
+  assert.equal(lines.best, lines.balanced);
+  assert.equal(perAnswer({ inPerM: null, outPerM: null }), null);
+  assert.equal(perAnswer({ inPerM: 0.1, outPerM: 0.4 }), "under $0.001 an answer");
 });
 
 console.log(`\nauto-picks: ${passed} passed`);

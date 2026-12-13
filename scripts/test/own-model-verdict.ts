@@ -71,6 +71,12 @@ check("every vendor a reader can pay has a billing page and a word for its cap",
       assert.equal(v.billingUrl, null, "your own endpoint has no bill");
       continue;
     }
+    if (v.kind === "plan") {
+      // Billed by the Loki plan itself: its page is Loki's own settings.
+      assert.equal(v.billingUrl, "/settings#billing", "plan bills through Loki");
+      assert.ok((v.limit ?? "").length > 3, "plan limit word");
+      continue;
+    }
     assert.ok(v.billingUrl, `${id} has no billing page`);
     assert.match(v.billingUrl, /^https:\/\//, `${id} billing url`);
     assert.ok((v.limit ?? "").length > 3, `${id} limit word`);

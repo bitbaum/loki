@@ -122,6 +122,28 @@ const GROQ_TPM_DEFAULT = 8000;
 const LARGE_CONTEXT_PROMPT_TOKENS = 24_000;
 /** Reply reserve — the completion is charged against the same window. */
 const REPLY_RESERVE_TOKENS = 1400;
+
+/**
+ * The output budget one call asks for, by link.
+ *
+ * 1400 for every link made reasoning models fail by design (measured
+ * 2026-12-08): Claude Sonnet spent it thinking and stopped after 122 and 2,081
+ * characters, so every turn paid a second full call at 4096 (loop.ts cut-off
+ * retry) — 33 s instead of ~15; OpenRouter's free reasoners returned 54
+ * characters and nothing to retry with. A ceiling is not a charge: a vendor
+ * bills the tokens written, so room to think costs nothing extra.
+ * - Groq's free tier keeps the reserve: its minute window charges the
+ *   completion against the same 8000 tokens the prompt uses.
+ * - A person's own key gets the retry's 4096 up front.
+ * - Other free links get 3072: free, and reasoning models need the room.
+ */
+export const OWN_KEY_OUTPUT_TOKENS = 4096;
+export const FREE_OUTPUT_TOKENS = 3072;
+export function linkOutputTokens(link: ChatLink): number {
+  if (onGroqFreeTier(link)) return REPLY_RESERVE_TOKENS;
+  if (isOwnKeyLink(link)) return OWN_KEY_OUTPUT_TOKENS;
+  return FREE_OUTPUT_TOKENS;
+}
 /** Headroom for the char/4 estimator's slop. */
 const HEADROOM = 0.85;
 

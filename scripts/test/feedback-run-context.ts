@@ -35,7 +35,7 @@ function snap(over: Partial<FeedbackRunSnapshot> = {}): FeedbackRunSnapshot {
 const UP = { cloud: true, local: true, any: true };
 const LOCAL_DOWN = { cloud: true, local: false, any: true };
 
-// A local project whose Fleet Runner is off, with the cloud box up. The open
+// A local project whose Loki Desktop is off, with the cloud box up. The open
 // pending row is long gone (the runner acks within ~8s of injecting), so the
 // channel has to come from the project's stored routing decision.
 {

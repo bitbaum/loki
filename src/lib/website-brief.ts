@@ -52,7 +52,16 @@ export const WebsiteBriefBody = z.object({
  * check ids; the instruction an agent reads comes from config/site-consult,
  * never from the browser.
  */
+/** A website address, or nothing — "Start from scratch" has none yet. */
+const WebsiteOrNone = z
+  .string()
+  .trim()
+  .max(COMMISSION.maxWebsite)
+  .transform((v) => (v === "" ? "" : normalizeWebsite(v)))
+  .pipe(z.string({ error: "Enter a public website address, such as your-company.ch." }));
+
 export const WebsiteBuildBody = WebsiteBriefBody.extend({
+  website: WebsiteOrNone.default(""),
   requestId: z.uuid(),
   changes: z.string().trim().max(COMMISSION.maxChanges).default(""),
   fixes: z.array(z.enum(CONSULT_CHECK_IDS)).max(CONSULT_CHECK_IDS.length).default([]),
@@ -62,14 +71,20 @@ export const WebsiteBuildBody = WebsiteBriefBody.extend({
   /** The access code for the preview, when the person chooses one now; saved
    *  as theirs for every preview (the same field POST /api/previews takes). */
   code: z.string().trim().min(3).max(40).optional(),
-}).refine(
-  (b) =>
-    b.changes.length > 0 || (b.mode === "refresh" && (b.fixes.length > 0 || b.answers.length > 0)),
-  {
-    message: "Pick something to fix, or describe what you would like to change.",
-    path: ["changes"],
-  },
-);
+})
+  .refine(
+    (b) =>
+      b.changes.length > 0 ||
+      (b.mode === "refresh" && (b.fixes.length > 0 || b.answers.length > 0)),
+    {
+      message: "Pick something to fix, or describe what you would like to change.",
+      path: ["changes"],
+    },
+  )
+  .refine((b) => b.mode === "new" || b.website !== "", {
+    message: "Enter a public website address, such as your-company.ch.",
+    path: ["website"],
+  });
 export type WebsiteBuildInput = z.infer<typeof WebsiteBuildBody>;
 
 /**
@@ -79,12 +94,40 @@ export type WebsiteBuildInput = z.infer<typeof WebsiteBuildBody>;
  * duplicate-submit guard is the request id in the project's metadata
  * (startBriefProject), and -2, -3 are added only if the name is taken.
  */
-export function websiteProjectName(website: string, mode: WebsiteMode = "refresh"): string {
+export function websiteProjectName(
+  website: string,
+  mode: WebsiteMode = "refresh",
+  /** For "Start from scratch": the person's own words, which name the site. */
+  words = "",
+): string {
+  if (mode === "new") return nameFromWords(words);
   const base = siteName(website);
   return mode === "refresh" ? base : `${base}-${WEBSITE_MODES[mode].nameSuffix}`;
 }
 
+const NAME_STOPWORDS = new Set(
+  "a an the my our for of in at and with to site website web page new i we me us is are on by from shop".split(
+    " ",
+  ),
+);
+
+/**
+ * A project name from a person's own description: the words that say what it
+ * is ("A site for my beauty salon in Zürich" → "beauty-salon-zurich").
+ */
+export function nameFromWords(words: string): string {
+  const parts = words
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 1 && !NAME_STOPWORDS.has(w))
+    .slice(0, 3);
+  return parts.length > 0 ? parts.join("-") : "my-site";
+}
+
 export function websiteBuildBrief(input: WebsiteBuildInput): string {
+  if (input.mode === "new") return [...newWhat(input), ...NEW_HOW].join("\n");
   return input.mode === "inspired" ? inspiredBrief(input) : refreshBrief(input);
 }
 
@@ -98,8 +141,31 @@ export function websitePreviewRequest(
   input: WebsiteBuildInput,
   tour: readonly string[] = [],
 ): string {
+  if (input.mode === "new") return newWhat(input).join("\n");
   return (input.mode === "inspired" ? inspiredWhat(input) : refreshWhat(input, tour)).join("\n");
 }
+
+/**
+ * A first site for someone who has none: their words are the whole brief. A
+ * small business owner states what they know; the rest is never invented — a
+ * missing price or address reads "coming soon", not a guess that someone
+ * then believes (Agata's beauty salon, 4 Dec 2026, was the case).
+ */
+function newWhat(input: WebsiteBuildInput): string[] {
+  return [
+    "Create a first website for this person, from scratch. They have no site yet.",
+    "What they want it to be (their exact words):",
+    input.changes,
+    "",
+    "Use only what they said and what is publicly verifiable about a business they name. Do not invent prices, opening hours, addresses, staff, reviews or awards: where something is missing, show it as “coming soon” and list it as a question for them.",
+    "Make it warm, clear and phone-first: what they offer, how to reach them, and the one action a visitor should take (book, call, visit).",
+  ];
+}
+
+const NEW_HOW = [
+  "Build and test it in this project's own folder and preview. Nothing is published anywhere else.",
+  "Verify the main journeys on mobile and desktop. Present the preview, the questions for the owner, and test evidence for review.",
+];
 
 /** The consultation's chosen fixes, as agent instructions — deduplicated, in SSOT order. */
 function chosenFixes(fixes: readonly string[]): string[] {

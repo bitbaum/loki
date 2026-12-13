@@ -1,5 +1,7 @@
 "use client";
 
+import { WAITLIST_PATH } from "@/lib/auth/signup-gate";
+import { safeCallbackUrl } from "@/lib/auth/callback-url";
 import { signIn } from "next-auth/react";
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -42,6 +44,7 @@ function FormInner({
   magicLinkEnabled,
   localAuthEnabled,
   demoEnabled,
+  signupsPaused,
   accountKit,
 }: {
   githubEnabled: boolean;
@@ -55,14 +58,26 @@ function FormInner({
   magicLinkEnabled: boolean;
   localAuthEnabled: boolean;
   demoEnabled: boolean;
+  /** Sign-ups are closed: the way in for someone new is the waitlist. */
+  signupsPaused: boolean;
   /** AccountKit's own sign-in card (AUTH_RUNTIME=accountkit), or null on Auth.js. */
   accountKit: SignInMethods | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") ?? ROUTES.APP_HOME;
-  const safeCallback =
-    callbackUrl.startsWith("/") && !callbackUrl.startsWith("//") ? callbackUrl : ROUTES.APP_HOME;
+  // A place on this site, never an auth page, old addresses mapped
+  // (lib/auth/callback-url).
+  const safeCallback = safeCallbackUrl(searchParams.get("callbackUrl"), ROUTES.APP_HOME);
+  // For someone with no account: creating one, or the waitlist while
+  // sign-ups are paused (redesign PRD 6.1.1 "Found live" item 6). The link
+  // said "Create an account" and led to a page that sent them on to the
+  // waitlist.
+  const newHere = signupsPaused
+    ? { href: `${WAITLIST_PATH}?from=sign-in`, label: "Join the waitlist" as string | undefined }
+    : {
+        href: keepCallback(ROUTES.SIGN_UP, safeCallback, ROUTES.APP_HOME),
+        label: undefined as string | undefined,
+      };
 
   const urlError = searchParams.get("error");
   const urlErrorMsg =
@@ -175,7 +190,8 @@ function FormInner({
           <LokiSignIn
             methods={accountKit}
             next={safeCallback}
-            signUpHref={keepCallback(ROUTES.SIGN_UP, safeCallback, ROUTES.APP_HOME)}
+            signUpHref={newHere.href}
+            signUpLabel={newHere.label}
             initialError={Boolean(urlError)}
           />
         </AuthCard>
@@ -238,11 +254,8 @@ function FormInner({
             </Link>
             <p className="ui-auth-hint">
               {L.noAccount}{" "}
-              <Link
-                href={keepCallback(ROUTES.SIGN_UP, safeCallback, ROUTES.APP_HOME)}
-                className="ui-auth-hint-link"
-              >
-                {L.createAccount}
+              <Link href={newHere.href} className="ui-auth-hint-link">
+                {newHere.label ?? L.createAccount}
               </Link>
             </p>
           </form>
@@ -310,6 +323,7 @@ export function SignInForm({
   magicLinkEnabled,
   localAuthEnabled,
   demoEnabled,
+  signupsPaused = false,
   accountKit = null,
 }: {
   githubEnabled: boolean;
@@ -323,6 +337,7 @@ export function SignInForm({
   magicLinkEnabled: boolean;
   localAuthEnabled: boolean;
   demoEnabled: boolean;
+  signupsPaused?: boolean;
   accountKit?: SignInMethods | null;
 }) {
   return (
@@ -337,6 +352,7 @@ export function SignInForm({
         magicLinkEnabled={magicLinkEnabled}
         localAuthEnabled={localAuthEnabled}
         demoEnabled={demoEnabled}
+        signupsPaused={signupsPaused}
         accountKit={accountKit}
       />
     </Suspense>

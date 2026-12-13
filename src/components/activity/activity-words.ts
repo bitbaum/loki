@@ -23,7 +23,7 @@ export function plainFailure(event: Pick<ActivityEvent, "error" | "outcome">): s
     return "The agent opened but never answered.";
   if (/no running agent|could not (be )?start|never started|not delivered/.test(lower))
     return "The agent did not start.";
-  if (/usage limit|quota|rate limit|credit/.test(lower)) return "The AI provider's limit ran out.";
+  if (/usage limit|quota|rate limit|credit/.test(lower)) return "The AI tool's limit ran out.";
   // The rest of the builder's own sentences live on 2026-11-12.
   // Before the runner check: "you stopped waiting … after no runner picked it up".
   if (/stopped waiting/.test(lower)) return "You cancelled it before it started.";

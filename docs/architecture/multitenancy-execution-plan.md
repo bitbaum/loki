@@ -15,7 +15,7 @@ The current always-on box-runner is a founder cloud builder. It owns real PTYs, 
 Therefore:
 
 - Founder / allowlisted accounts may use the shared `cloud` builder channel.
-- Other accounts must use their own Fleet Runner (`local` builder channel).
+- Other accounts must use their own Loki Desktop (`local` builder channel).
 - If no builder is connected for a non-cloud-enabled account, dispatch fails clearly with `builder-required` instead of queueing forever.
 - Explicit Cloud terminal/input requests for non-cloud-enabled accounts return `cloud-builder-private`.
 
@@ -33,7 +33,7 @@ The current slice chooses product honesty over fake availability.
 ## Path To Scalable Hosted Execution
 
 1. Keep control-plane data user/org scoped.
-2. External beta users are not on the cloud allowlist, so their projects run through Fleet Runner desktop until hosted execution is sandboxed. Routing is still the stored rule (locus lock → `builder_pref` → cloud floor); for a non-allowlisted account `decideQueuedExecution` resolves the cloud floor to their connected runner or a clear `builder-required`.
+2. External beta users are not on the cloud allowlist, so their projects run through Loki Desktop until hosted execution is sandboxed. Routing is still the stored rule (locus lock → `builder_pref` → cloud floor); for a non-allowlisted account `decideQueuedExecution` resolves the cloud floor to their connected runner or a clear `builder-required`.
 3. Build and harden hosted sandbox execution before enabling Cloud broadly:
    - one workspace per sandbox (`SandboxExecutor` substrate exists behind `LOKI_EXECUTOR=sandbox`)
    - fresh clone from `git_url` under `LOKI_SANDBOX_WORKSPACE_ROOT`

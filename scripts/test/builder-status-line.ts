@@ -33,7 +33,7 @@ check(
   builderStatusLine({
     cloudBuilderAllowed: true,
     presence: { cloud: true, local: false, any: true },
-  }).startsWith("yes — Loki's own computers"),
+  }).startsWith("yes — Loki Cloud"),
 );
 check(
   "own computer connected, even on a private-cloud account",
@@ -62,7 +62,7 @@ check(
   builderStatusLine(
     { cloudBuilderAllowed: true, presence: { cloud: true, local: false, any: true } },
     [{ name: "petvity", askUrl: "u" }],
-  ).startsWith("yes — Loki's own computers"),
+  ).startsWith("yes — Loki Cloud"),
 );
 check(`no "runner" or "builder" in the member line`, !/runner|builder/i.test(member));
 

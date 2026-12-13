@@ -8,7 +8,7 @@
 > `user_projects.builder_pref` ("Runs on" in Control → project profile) → cloud floor
 > (`DEFAULT_BUILDER_CHANNEL = "cloud"`). Runner presence and laptop battery route
 > nothing; an offline chosen builder queues visibly (`runnerConnected: false`), never
-> reroutes. Fleet Runner 0.8.19 and the box runner own every agent PTY; zellij,
+> reroutes. Loki Desktop 0.8.19 and the box runner own every agent PTY; zellij,
 > `src/lib/zellij.ts`, `src/lib/terminals/*`, `home/worker.ts` and the focus-tab command
 > are deleted. This document and `docs/development/cloud-local-workflows.md` supersede
 > `docs/archive/fleet-runner-pty-ownership.md` and `docs/archive/desktop-app-migration-plan.md`.
@@ -25,11 +25,11 @@
 > **Remaining follow-ups before "any project, any agent":** (a) complete `claude /login`
 > for interactive scopes; (b) clone-on-demand for all git-backed projects (partially
 > shipped in `box-workspace.ts`); (c) `SandboxExecutor` before multi-tenant (P3).
-**One line:** Run Loki's already-built owned-PTY executor on the always-on box, so dispatches execute server-side with no laptop. Make the desktop Fleet Runner *optional*, not the keystone.
+**One line:** Run Loki's already-built owned-PTY executor on the always-on box, so dispatches execute server-side with no laptop. Make Loki Desktop *optional*, not the keystone.
 
 ## Context (the problem this deletes)
 
-Today the whole platform's value is gated on the **desktop Fleet Runner being up**. The box is a *stateless control plane* by design — `RUNTIME_AVAILABLE` is unset, so every dispatch **queues** for the laptop to poll and execute. That contradicts the product's own promise: "Run your fleet. From anywhere" really means "…as long as your laptop is awake." The fix is not to make the desktop's reconnect more reliable — it's to **move execution onto the captain** (the always-on box) so the laptop stops being load-bearing. This is move #2 after the hosted Hermes runner (move #1).
+Today the whole platform's value is gated on the **Loki Desktop being up**. The box is a *stateless control plane* by design — `RUNTIME_AVAILABLE` is unset, so every dispatch **queues** for the laptop to poll and execute. That contradicts the product's own promise: "Run your fleet. From anywhere" really means "…as long as your laptop is awake." The fix is not to make the desktop's reconnect more reliable — it's to **move execution onto the captain** (the always-on box) so the laptop stops being load-bearing. This is move #2 after the hosted Hermes runner (move #1).
 
 ## The key finding: the executor is already built and host-agnostic
 
@@ -46,7 +46,7 @@ This is not a from-scratch build. The execution engine already exists and is **s
 
 Box readiness check (2026-06-25): `RUNTIME_AVAILABLE` unset · CLIs installed: **hermes only** (claude/grok/codex/cursor MISSING; no multiplexer needed) · node-pty **OK** · isolation primitives **docker + unshare** present.
 
-## The decision: a headless Fleet Runner on the box (not RUNTIME_AVAILABLE on the web app)
+## The decision: a headless Loki Desktop on the box (not RUNTIME_AVAILABLE on the web app)
 
 There are two ways to make the box execute. The naïve one has two real problems:
 
@@ -54,7 +54,7 @@ There are two ways to make the box execute. The naïve one has two real problems
 - ✗ **Deploy = agent death.** `deploy-hetzner.sh` restarts `loki-app` on every ship → kills every running agent PTY.
 - ✗ **No isolation.** All users' agents run inside the one server process as the `ubuntu` user. Fine for one tenant, unacceptable for many.
 
-**Option B — a headless Fleet Runner *process* on the box (recommended).** The desktop IS a Fleet Runner; run one **on the box, headless**. It does exactly what the desktop does — polls `pending_commands`, executes via the same `LocalPtyExecutor`, sets presence online — but it's always-on and **survives web-app deploys** because it's a separate `systemd` service. It reuses the desktop's runner core (`desktop/src/main/pty-runtime.ts` + the queue poller), just without Electron.
+**Option B — a headless Loki Desktop *process* on the box (recommended).** The desktop IS a Loki Desktop; run one **on the box, headless**. It does exactly what the desktop does — polls `pending_commands`, executes via the same `LocalPtyExecutor`, sets presence online — but it's always-on and **survives web-app deploys** because it's a separate `systemd` service. It reuses the desktop's runner core (`desktop/src/main/pty-runtime.ts` + the queue poller), just without Electron.
 - ✓ Always-on → presence always "online" → dispatches execute immediately, no "runner offline."
 - ✓ Independent lifecycle from the web app (deploys don't kill agents).
 - ✓ Mirrors the existing dual-executor split cleanly: the box-runner is a runner like the desktop, streaming via the **runner transport** (`peek-stream`) the UI already supports.
@@ -65,7 +65,7 @@ There are two ways to make the box execute. The naïve one has two real problems
 ## Architecture (Option B)
 
 ```
-Web app (Next, stateless control plane)         Box-runner (headless Fleet Runner, systemd)
+Web app (Next, stateless control plane)         Box-runner (headless Loki Desktop, systemd)
   /api/inject → injectPrompt → executeInject       polls pending_commands (claimedAt IS NULL)
      │ RUNTIME_AVAILABLE=false on the web app          │
      └─ enqueue inject/dispatch ──────────────────────┘ claims + executes:
@@ -101,7 +101,7 @@ Two complementary cloud executors, both killing the laptop dependency:
 2. **P1 — headless box-runner (single-tenant).** Factor the desktop runner core into a headless package; run it as `loki-box-runner.service`; it polls the queue, executes via `LocalPtyExecutor`, sets presence online for the owner, streams via peek. Now Control/Terminal are live with the laptop off. **This is the milestone that deletes the dependency for you.**
 3. **P2 — more CLIs.** grok, codex, cursor — install + auth, incremental.
 4. **P3 — `SandboxExecutor`.** Docker-backed substrate shipped behind `LOKI_EXECUTOR=sandbox`; public multi-tenant box execution still waits for per-user credentials, metering, and entitlement gates.
-5. **P4 — demote the desktop.** SHIPPED 2026-09-11: cloud is the default builder (`DEFAULT_BUILDER_CHANNEL = "cloud"`), Fleet Runner is the *optional* per-project choice ("Runs on"), and both run the same owned-PTY executor. "From anywhere" is literally true.
+5. **P4 — demote the desktop.** SHIPPED 2026-09-11: cloud is the default builder (`DEFAULT_BUILDER_CHANNEL = "cloud"`), Loki Desktop is the *optional* per-project choice ("Runs on"), and both run the same owned-PTY executor. "From anywhere" is literally true.
 
 ## Verification
 

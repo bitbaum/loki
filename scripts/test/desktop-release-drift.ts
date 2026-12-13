@@ -1,5 +1,5 @@
 /**
- * Inline self-test: Fleet Runner code that is merged must be code that can
+ * Inline self-test: Loki Desktop code that is merged must be code that can
  * reach a machine.
  *
  * WHY THIS EXISTS

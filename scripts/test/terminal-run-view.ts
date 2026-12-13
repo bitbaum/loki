@@ -101,17 +101,17 @@ check("next action prefers the queue reason over a badge", () => {
   assert.equal(
     nextActionForWork(
       work({
-        queueReason: "Cloud runner offline — open Fleet Runner",
+        queueReason: "Cloud runner offline — open Loki Desktop",
         detail: "Retry",
       }),
     ),
-    "Cloud runner offline — open Fleet Runner",
+    "Cloud runner offline — open Loki Desktop",
   );
 });
 
 check("quota death overrides the queue reason, without naming providers", () => {
   const line = nextActionForWork(work({ queueReason: "Retry" }), true);
-  assert.match(line, /switch to a provider/i);
+  assert.match(line, /switch to an AI tool/i);
   // The rail's own chooser says WHICH — a sentence that named them went stale
   // the moment the chooser started filtering to what is installed.
   assert.doesNotMatch(line, /Claude Code|Codex|Cursor|Grok|Antigravity/);
@@ -135,7 +135,7 @@ check("the view is phase + next action, not an event trail", () => {
   assert.equal(view.stalled, true);
   assert.equal(view.quotaDeath, true);
   assert.equal("alternatives" in view, false, "the ranking belongs to /api/providers now");
-  assert.match(view.nextAction, /switch to a provider/i);
+  assert.match(view.nextAction, /switch to an AI tool/i);
   assert.equal("events" in view, false);
 });
 

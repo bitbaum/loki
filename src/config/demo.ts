@@ -122,8 +122,11 @@ export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialRea
   // hundred megabytes of the box and the open web. The demo account never gets one.
   ["/api/browser", "dispatch"],
   ["/api/agents", "dispatch"],
-  // Queues a form for Fleet Runner's browser window on the owner's machine.
+  // Queues a form for Loki Desktop's browser window on the owner's machine.
   ["/api/browser-task", "dispatch"],
+  // The screen of the owner's own computer (lib/computer-screen): watched and
+  // pressed through Loki Desktop. A shared demo account never reaches a computer.
+  ["/api/screen", "dispatch"],
   // Review discussion spends credit and findings can dispatch; the public ticket worker also checks in-handler.
   ["/api/reviews", "spend"],
   ["/api/agent", "credentials"], // mints ck_* tokens
@@ -258,6 +261,8 @@ export const DEMO_WRITE_CARVEOUTS: readonly string[] = [
  * the read itself causes the effect (generates a digest, calls a model).
  */
 export const DEMO_DENIED_GET_PREFIXES: ReadonlyArray<readonly [string, DemoDenialReason]> = [
+  // Opening the stream queues screen_start for the computer.
+  ["/api/screen", "dispatch"],
   ["/api/frontier", "spend"],
   ["/api/hermes", "spend"],
 ] as const;
@@ -280,6 +285,8 @@ export const DEMO_SAFE_FAMILIES: readonly string[] = [
   "studio-session", // Read-only: the caller's own name and what they may open on the studio site.
   "studio-recover", // Public write under the fixed studio owner; query rejects a demo owner; mails only the address a request already holds.
   "activity",
+  "v1", // The versioned API (redesign PRD 2.6.1). Today one read: a project's PRD with its build evidence, for a project the caller is on; it reads the public source mirror and writes nothing. Classify each new /api/v1 route here or under a denied prefix when it is added.
+  "machines", // Read-only: the caller's own machines, engines and sessions.
   "alerts",
   "autopilot", // Tonight's plan, read back from the caller's own approval queue and settings.
   "away", // "Back in N minutes": two timestamps on the caller's own preferences, read back as a summary of their own runs and feedback.

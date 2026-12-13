@@ -1,5 +1,5 @@
 /**
- * Wire prod user_projects rows to local dir paths (Fleet Runner dispatch).
+ * Wire prod user_projects rows to local dir paths (Loki Desktop dispatch).
  *
  * Usage:
  *   npx tsx scripts/db/link-prod-runtime.ts            # dry run

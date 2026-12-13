@@ -12,7 +12,7 @@ import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration";
  * routes by adapter id, so offering a non-dispatchable agent (e.g. cursor) would
  * give the operator a choice the dispatch can't honor. Availability is NOT
  * filtered here — it's host-local, but the command runs on the user's own
- * Fleet Runner, which has the agents installed.
+ * Loki Desktop, which has the agents installed.
  */
 export async function GET() {
   const userId = await getSessionUserId();

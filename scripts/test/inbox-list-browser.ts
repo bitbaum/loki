@@ -1,0 +1,187 @@
+/**
+ * The Inbox's list in a real browser with the app's stylesheet (redesign PRD
+ * 6.3, item R8): the list, nothing waiting, loading, and "could not be read".
+ * Fixture data.
+ *
+ *   WALK_DIR=docs/walks/2026-12-redesign/R8 npx tsx scripts/test/inbox-list-browser.ts
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { openStage, smallTapTargets, stageErrors, type StageView } from "./lib/render-fixture";
+import { composeInboxList, type InboxItem } from "../../src/lib/inbox/list";
+
+const now = Date.now();
+const ago = (ms: number) => new Date(now - ms).toISOString();
+const H = 3_600_000;
+const D = 24 * H;
+const items: InboxItem[] = [
+  {
+    id: "report:1",
+    group: "visitor-reports",
+    who: "Corner shop",
+    text: "Replace the external link on the “Listen” button.",
+    at: ago(5 * D),
+    action: "Open",
+    href: "/feedback?project=loki&focus=1",
+  },
+  {
+    id: "report:2",
+    group: "visitor-reports",
+    who: "Loki",
+    text: "A call from the widget to Loki failed on the pricing page.",
+    at: ago(3 * D),
+    action: "Open",
+    href: "/feedback/2",
+  },
+  {
+    id: "runs:a",
+    group: "failed-runs",
+    who: "Corner shop",
+    text: "6 runs ran out of time.",
+    at: ago(2 * H),
+    action: "Retry",
+    href: "/terminal?tab=corner-shop",
+  },
+  {
+    id: "runs:b",
+    group: "failed-runs",
+    who: "Loki",
+    text: "2 runs stopped partway.",
+    at: ago(3 * H),
+    action: "Continue",
+    href: "/terminal?tab=loki",
+  },
+  {
+    id: "fix:1",
+    group: "suggested-fixes",
+    who: "Loki",
+    text: "Name sessions after their task, not the first words of the prompt.",
+    at: ago(H),
+    action: "Approve fix",
+    href: "/feedback/3",
+  },
+  {
+    id: "approval:1",
+    group: "approvals",
+    who: "Loki",
+    text: "Send the weekly summary to the team.",
+    at: ago(40 * 60_000),
+    action: "Review",
+    href: "/approvals",
+  },
+  {
+    id: "report:9",
+    group: "visitor-reports",
+    who: "Corner shop",
+    text: "The opening hours are wrong on the contact page.",
+    at: ago(19 * D),
+    action: "Open",
+    href: "/feedback/9",
+  },
+];
+const clock = (t: number) => new Date(t).toISOString().slice(11, 16);
+const inbox = { ...composeInboxList({ items, now, clock }), unread: [] };
+const empty = { ...composeInboxList({ items: [], now, clock }), unread: [] };
+const WALK_DIR = process.env.WALK_DIR;
+
+async function main() {
+  const stageFor = (answer: unknown) =>
+    openStage({
+      label: "inbox-list",
+      entry: `import{InboxList}from'./src/components/inbox/InboxList';
+              window.stage={list:()=><InboxList/>};`,
+      routes: answer ? { "/api/v1/inbox": answer } : {},
+    });
+  const stage = await stageFor({ ok: true, inbox });
+  if (!stage) return;
+  try {
+    const views: Array<StageView & { name: string }> = [
+      { name: "390-dark", width: 390, height: 844, theme: "dark" },
+      { name: "390-light", width: 390, height: 844, theme: "light" },
+      { name: "1280-dark", width: 1280, height: 800, theme: "dark" },
+    ];
+    for (const view of views) {
+      const page = await stage.page(view);
+      await stage.mount(page, "list");
+      await page.locator(".ui-dlist-row").first().waitFor();
+      const text = (await page.locator(".ui-dlist").innerText()).replace(/\s+/g, " ");
+      assert.match(
+        text,
+        /^7 decisions wait for you: 6 from the last 2 weeks, 1 older\. Each line is one\./,
+      );
+      const order = [
+        "Approvals 1",
+        "Visitor reports 2",
+        "Failed runs 2",
+        "Suggested fixes 1",
+        "Older than 2 weeks · 1",
+      ].map((l) => text.indexOf(l));
+      // What the person sent themselves has its own list, one tap from here.
+      assert.equal(
+        await page.getByRole("link", { name: "Sent by you" }).getAttribute("href"),
+        "/my-feedback",
+      );
+      assert.ok(
+        order.every((i) => i >= 0),
+        `${view.name}: every group is there (${order})`,
+      );
+      assert.deepEqual(
+        [...order].sort((a, b) => a - b),
+        order,
+        `${view.name}: groups in the fixed order`,
+      );
+      assert.match(text, /These may already be fixed\. Check them or close them\./);
+      // Each line: who, what, how long ago, the one thing to do; it opens that place.
+      const first = page.locator(".ui-dlist-row").first();
+      assert.equal(await first.getAttribute("href"), "/approvals");
+      assert.match(
+        (await first.innerText()).replace(/\s+/g, " "),
+        /Loki Send the weekly summary to the team\. 40 min Review/,
+      );
+      assert.deepEqual(await smallTapTargets(page, ".ui-dlist-row"), []);
+      assert.ok(
+        (await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        )) <= 0,
+        `${view.name}: no sideways scroll`,
+      );
+      assert.deepEqual(stageErrors(page), []);
+      if (WALK_DIR) {
+        fs.mkdirSync(WALK_DIR, { recursive: true });
+        await page.screenshot({
+          path: path.join(WALK_DIR, `inbox-list-${view.name}.png`),
+          fullPage: true,
+        });
+      }
+      await page.close();
+    }
+  } finally {
+    await stage.close();
+  }
+
+  // Nothing waiting.
+  const clear = await stageFor({ ok: true, inbox: empty });
+  if (clear) {
+    const page = await clear.page({ width: 390, height: 844, theme: "dark" });
+    await clear.mount(page, "list");
+    await page.getByText("Nothing needs you.").waitFor();
+    if (WALK_DIR) await page.screenshot({ path: path.join(WALK_DIR, "inbox-empty-390-dark.png") });
+    await clear.close();
+  }
+  // A group that could not be read is said, and nothing claims it is empty.
+  const partial = await stageFor({ ok: true, inbox: { ...empty, unread: ["visitor-reports"] } });
+  if (partial) {
+    const page = await partial.page({ width: 390, height: 844, theme: "dark" });
+    await partial.mount(page, "list");
+    await page.getByText("Nothing that could be read needs you.").waitFor();
+    await page.getByText(/Could not be read just now: Visitor reports/).waitFor();
+    await partial.close();
+  }
+  console.log("inbox-list-browser: ok");
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -1,3 +1,5 @@
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { startAction } from "@/lib/public-story";
 import fs from "fs";
 import path from "path";
 import Link from "next/link";
@@ -10,7 +12,6 @@ import "@bitbaum/bip-kit/styles.css";
 import "../thoughts/[slug]/thoughts-article.css";
 import { ThoughtArticleBody } from "@/components/thoughts/ThoughtArticleBody";
 import { parseThoughtBlocks } from "@/lib/thoughts-content";
-import { ROUTES } from "@/config/auth";
 import { APP_NAME } from "@/config/brand";
 
 export const metadata: Metadata = {
@@ -20,6 +21,8 @@ export const metadata: Metadata = {
 };
 
 export default function WhitepaperPage() {
+  const open = signupsOpen();
+  const start = startAction(open);
   const raw = fs.readFileSync(path.join(process.cwd(), "content", "whitepaper.md"), "utf-8");
   const { meta, body } = parseFrontmatter(raw);
   const blocks = parseThoughtBlocks(normalizeMarkdown(body));
@@ -74,13 +77,16 @@ export default function WhitepaperPage() {
 
         <div className="ui-public-doc-footer">
           <p className="ui-public-doc-footer-title">Ready to close the execution gap?</p>
+          {/* One story (lib/public-story): while sign-ups are paused this
+              offers the waitlist, not an account that cannot be made. */}
           <p className="ui-public-doc-footer-note">
-            Create an account and give {APP_NAME} your first project. It is free while prices are
-            not announced.
+            {open
+              ? `Create an account and give ${APP_NAME} your first project. It is free while prices are not announced.`
+              : "Sign-up is paused for now. Leave your email, and we'll invite you when it reopens."}
           </p>
           <div className="mx-auto max-w-sm sm:max-w-none">
-            <Link href={ROUTES.SIGN_UP} className="ui-public-cta w-full sm:w-auto">
-              Get started
+            <Link href={start.href} className="ui-public-cta w-full sm:w-auto">
+              {open ? "Get started" : start.label}
             </Link>
           </div>
         </div>

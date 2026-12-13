@@ -60,7 +60,7 @@ assert.equal(a.engine, RUN_ENGINE.LOKI_PLAN);
 assert.equal(a.planLeft, 40);
 a = buildAllowance({ ...base, account: pro, welcomeUsed: 3, planUsedThisMonth: 40 });
 assert.equal(a.engine, null);
-assert.match(a.reason!, /40 builds on Loki's engine are used up/);
+assert.match(a.reason!, /40 builds on Loki's AI are used up/);
 // A lapsed plan has none.
 a = buildAllowance({
   ...base,
@@ -77,8 +77,8 @@ assert.match(
   /code: "engine-exhausted"/,
   "a refusal, not a silent queue",
 );
-assert.match(read("src/config/plans.ts"), /builds a month on Loki's engine; no limit on your own/);
-assert.match(read("content/whitepaper.md"), /Three welcome builds run on Loki's engine/);
+assert.match(read("src/config/plans.ts"), /builds a month on Loki's AI; no limit on your own/);
+assert.match(read("content/whitepaper.md"), /Three welcome builds run on Loki's AI/);
 
 console.log("✓ build allowance: welcome, then the plan, then your own — in numbers");
 function read(p: string) {

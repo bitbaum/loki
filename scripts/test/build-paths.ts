@@ -79,7 +79,16 @@ assert.match(
   /href=\{BUILD_PAGE\.path\}/,
   "and the closing line names the other two ways",
 );
-assert.match(finalCta, /ROUTES\.SIGN_UP/, "Start a project goes to sign-up");
+// Where it goes is decided in one place (lib/public-story) since the
+// 2026-12 redesign: sign-up when sign-ups are open, the waitlist while they
+// are paused. Never sign-in: a newcomer has no account to sign in to.
+const story = readFileSync("src/lib/public-story.ts", "utf8");
+assert.match(finalCta, /finalCta\(signupsOpen\(\), FINAL_CTA\)/, "the block asks the one function");
+assert.match(
+  story,
+  /if \(signupsAreOpen\) return \{ \.\.\.whenOpen, href: ROUTES\.SIGN_UP \}/,
+  "Start a project goes to sign-up",
+);
 assert.ok(!/ROUTES\.SIGN_IN/.test(finalCta), "never to sign-in");
 for (const brief of [
   "src/components/public/TakeRepoBrief.tsx",

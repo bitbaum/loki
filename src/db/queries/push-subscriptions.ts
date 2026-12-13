@@ -21,6 +21,9 @@ export async function upsertSubscription(
       p256dh: sub.keys.p256dh,
       auth: sub.keys.auth,
       userAgent,
+      // A browser or the installed web app. The phone apps will write their
+      // own platform when they exist (redesign PRD R6).
+      platform: "web",
     })
     .onConflictDoUpdate({
       target: pushSubscriptions.endpoint,
@@ -45,14 +48,18 @@ export async function removeSubscriptionForUser(userId: string, endpoint: string
 export async function listSubscriptionsForUser(
   userId: string,
 ): Promise<{ endpoint: string; p256dh: string; auth: string }[]> {
-  return db
-    .select({
-      endpoint: pushSubscriptions.endpoint,
-      p256dh: pushSubscriptions.p256dh,
-      auth: pushSubscriptions.auth,
-    })
-    .from(pushSubscriptions)
-    .where(eq(pushSubscriptions.userId, userId));
+  return (
+    db
+      .select({
+        endpoint: pushSubscriptions.endpoint,
+        p256dh: pushSubscriptions.p256dh,
+        auth: pushSubscriptions.auth,
+      })
+      .from(pushSubscriptions)
+      // Only rows a web push can reach: an apns or fcm row has no p256dh that
+      // means anything to a browser's push service.
+      .where(and(eq(pushSubscriptions.userId, userId), eq(pushSubscriptions.platform, "web")))
+  );
 }
 
 /** Push services return 404/410 for endpoints that no longer accept pushes

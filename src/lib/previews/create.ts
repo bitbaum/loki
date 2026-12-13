@@ -130,7 +130,7 @@ export async function createPreview(
       ok: false,
       status: 403,
       error:
-        "Previews are built on Loki's own computers, which this account does not have. Create a project instead, and build it with the desktop app.",
+        "Previews are built on Loki Cloud, which this account does not have. Create a project instead, and build it with the desktop app.",
     };
   }
   const name = input.name.trim();

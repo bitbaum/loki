@@ -2,9 +2,9 @@
 
 ## Problem
 Feedback → Implement leaves users guessing. Status badges (Queued / Starting / Working / Failed) appear without cause or remedy. Examples from 2026-09-16 walks:
-- This computer + offline laptop runner → “Starting — waiting for first output” with no “Open Fleet Runner.”
+- This computer + offline laptop runner → “Starting — waiting for first output” with no “Open Loki Desktop.”
 - Claude/Grok: PTY launched + injected, agent not generating → Failed + Retry, not “quota empty” / “CLI not logged in on box.”
-- Terminal: “No session named loki” / “nothing running on this computer” while a Kitty/Zellij pane is busy — **Loki Terminal only lists Fleet Runner / cloud PTYs**, not OS terminals. Kitty is not the development home.
+- Terminal: “No session named loki” / “nothing running on this computer” while a Kitty/Zellij pane is busy — **Loki Terminal only lists Loki Desktop / cloud PTYs**, not OS terminals. Kitty is not the development home.
 - Implement succeeds (or fails) with only a badge — no auto Watch, no Terminal / Loki chat deep links.
 - Operators and assistants going quiet mid-task — same anxiety class as silent Queued.
 
@@ -16,11 +16,11 @@ Feedback → Implement leaves users guessing. Status badges (Queued / Starting /
 - Kill tab-name / mismatched session labels; run id owns the PTY.
 - **Never silent in-flight work** — always show phase and what to do next (product + agent UX).
 - **Loki-only development** — Implement opens Watch + Terminal + chat paths; operator should not need Kitty open.
-- **Cloud-first default**: always-on box-runner is the home path; local Fleet Runner is for laptop-locked projects only. Do not expand dual-channel status language — channel is detail on Queued/Needs you, not a second vocabulary.
+- **Cloud-first default**: always-on box-runner is the home path; local Loki Desktop is for laptop-locked projects only. Do not expand dual-channel status language — channel is detail on Queued/Needs you, not a second vocabulary.
 
 ## Ship
 1. **Builder offline / wrong place**  
-   - This computer + no runner presence → Needs you: “Open Loki desktop (Fleet Runner) on this machine” + download/open link + secondary “Use cloud builder.”  
+   - This computer + no runner presence → Needs you: “Open Loki desktop (Loki Desktop) on this machine” + download/open link + secondary “Use cloud builder.”  
    - Cloud offline → “Cloud builder offline — reconnect box-runner” + Telegram path already exists.
 
 2. **Provider dead**  

@@ -179,7 +179,7 @@ with lockfile) all landed. Then four defects, none of them in the PR above:
    when all its rows are on main; send each new row to main as a PR
    (`register/<slug>`) so the register has one home again.
 4. **Kickoff dispatch ran on the wrong builder.** The project's dirPath is
-   `/home/ubuntu/dev/velokiosk-sep10` (box clone root), but a Fleet Runner on
+   `/home/ubuntu/dev/velokiosk-sep10` (box clone root), but a Loki Desktop on
    the operator's laptop was connected, so "operator present" routed the job
    there; that runner does not clone on demand, launched claude in a directory
    that does not exist, and reported "inject did not stick" three times. Fix:
@@ -345,7 +345,7 @@ auto-merge); everything else ran from the product.
 ## Superseded on 2026-09-11
 
 The sections above are left as written. What follows is what changed on main
-the next day (Fleet Runner 0.8.19, "one substrate"), so the open items above
+the next day (Loki Desktop 0.8.19, "one substrate"), so the open items above
 are read against the current design rather than the one they were filed in.
 
 - **Routing is a stored decision.** `pickDispatchChannel(project)`
@@ -355,10 +355,10 @@ are read against the current design rather than the one they were filed in.
   cloud floor (`DEFAULT_BUILDER_CHANNEL = "cloud"`). Runner presence and
   laptop battery no longer route anything; an offline chosen builder queues
   visibly (`runnerConnected: false`) and never reroutes. Walk A defect 4
-  above — "a Fleet Runner on the operator's laptop was connected, so
+  above — "a Loki Desktop on the operator's laptop was connected, so
   'operator present' routed the job there" — is the class of bug that was
   deleted, not patched: there is no presence-based routing left to get wrong.
-- **The local runtime is PTY-only.** Fleet Runner owns every agent PTY
+- **The local runtime is PTY-only.** Loki Desktop owns every agent PTY
   (node-pty). Zellij is gone from the product: no cold-start restore on boot,
   no Settings "Restoration" section, no `/api/control/runtime-state/desired`,
   no bundled zellij binary, no `LOKI_RUNNER_PTY`, no `src/lib/zellij.ts`,

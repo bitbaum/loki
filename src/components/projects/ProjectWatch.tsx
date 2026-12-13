@@ -238,7 +238,7 @@ export function ProjectWatch({
             projectId={p.userProjectId ?? null}
             busy={retrying}
             primary
-            hint="Sends the same request to the provider you pick, and remembers it for this project."
+            hint="Sends the same request to the AI tool you pick, and remembers it for this project."
             onSwitch={(agent) => retry(agent)}
             fallback={tryAgain(true)}
           />
@@ -248,7 +248,7 @@ export function ProjectWatch({
             <ProviderSwitch
               projectId={p.userProjectId ?? null}
               busy={retrying}
-              hint="Sends the same request to the provider you pick, and remembers it for this project."
+              hint="Sends the same request to the AI tool you pick, and remembers it for this project."
               onSwitch={(agent) => retry(agent)}
             />
           </>

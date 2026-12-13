@@ -1,12 +1,12 @@
 /**
- * Runner timing contract — SSOT for the web ↔ Fleet Runner heartbeat cadence.
+ * Runner timing contract — SSOT for the web ↔ Loki Desktop heartbeat cadence.
  *
  * Pre-2026-06-06 these numbers lived three places that had to agree but
  * weren't enforced to: `pusher.ts` sent a heartbeat every 5 minutes,
  * `ControlPanel.tsx` flagged "offline" at >90s since last push, and the
  * `pusher.ts` source comment explicitly admitted "the 90s threshold is too
  * aggressive for this cadence." Real bug: between heartbeats, /control
- * briefly read "Runner offline" even when Fleet Runner was happily running
+ * briefly read "Runner offline" even when Loki Desktop was happily running
  * — there was a 4½-minute window each cycle where the UI lied.
  *
  * The fix is one file owning all three numbers, with the threshold expressed
@@ -16,11 +16,11 @@
  */
 
 /**
- * How often Fleet Runner's pusher posts a heartbeat to /api/control/runtime-
+ * How often Loki Desktop's pusher posts a heartbeat to /api/control/runtime-
  * state. Steady-state only — real state changes still push immediately via
  * `pushNow()` from the embedded watcher (worker.idle → instant push).
  *
- * 5 minutes balances "runner shows online quickly when Fleet Runner launches"
+ * 5 minutes balances "runner shows online quickly when Loki Desktop launches"
  * against "don't burn the user's bandwidth + the cloud's write quota on a
  * mostly-idle fleet". Faster than 5min adds noise; slower delays the
  * online-after-launch reveal past the user's patience window.

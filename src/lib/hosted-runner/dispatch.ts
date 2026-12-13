@@ -1,7 +1,7 @@
 // SSOT for INTENTIONALLY dispatching a coding task to the hosted Hermes runner.
 //
 // inject-core auto-routes to Hermes only as a fallback (a WORK dispatch queued
-// while the local Fleet Runner is offline). This is the deliberate path: the CLI
+// while the local Loki Desktop is offline). This is the deliberate path: the CLI
 // (scripts/hermes-dispatch.ts), the API route (/api/hermes/dispatch → the
 // Control "Run in cloud" button), and any future caller all funnel through here
 // so project resolution, enqueue, and Activity attribution stay identical.

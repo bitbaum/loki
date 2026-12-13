@@ -8,7 +8,7 @@ import { isFleetRunnerRequest } from "@/lib/fleet-runner";
 import { ROUTES } from "@/config/auth";
 
 export const metadata = {
-  title: "Download Fleet Runner",
+  title: "Download Loki Desktop",
   description: DESKTOP_DOWNLOAD.hero.lede,
 };
 
@@ -24,9 +24,9 @@ export default async function DownloadPage() {
         <div className="mx-auto max-w-2xl px-6 py-32 text-center">
           <div className="ui-public-eyebrow flex items-center justify-center gap-2">
             <Cpu className="h-3.5 w-3.5" />
-            Fleet Runner
+            Loki Desktop
           </div>
-          <h1 className="ui-public-display-lg mt-4">You&apos;re already running Fleet Runner.</h1>
+          <h1 className="ui-public-display-lg mt-4">You&apos;re already running Loki Desktop.</h1>
           <p className="ui-public-section-lede mx-auto mt-6 max-w-xl">
             This is the desktop app — there&apos;s nothing to download. Open Control to pair it and
             dispatch agents at your local repos.

@@ -12,7 +12,7 @@ import {
  * or on the other screen.
  *
  * Three ways, best first, each one the honest capability of where it runs:
- *  1. Fleet Runner (the desktop app) places windows on displays itself —
+ *  1. Loki Desktop (the desktop app) places windows on displays itself —
  *     the web shell cannot `window.open` there at all (every new window is
  *     sent to the default browser), so this is the only path inside it.
  *  2. A browser with the Window Management API (Chromium) tells us the other
@@ -27,11 +27,11 @@ import {
  * severs the relationship (COOP), the handle reads as closed and the window
  * opens again — a duplicate, never a leak.
  *
- * The placement arithmetic is shared with Fleet Runner
+ * The placement arithmetic is shared with Loki Desktop
  * (lib/workbench/placement.ts); the rest touches `window` and is kept thin.
  */
 export type WindowOpening =
-  /** Fleet Runner placed it. */
+  /** Loki Desktop placed it. */
   | { how: "desktop" }
   /** A browser placed it on the screen asked for. */
   | { how: "placed" }

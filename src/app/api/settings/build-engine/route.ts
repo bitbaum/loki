@@ -48,7 +48,7 @@ export async function PATCH(req: NextRequest) {
   const body = await readJsonBody(req, Body);
   if (body instanceof NextResponse) return body;
   if (body.choice === "loki" && !process.env[LOKI_BUILD_ENGINE_KEY_VAR]?.trim())
-    return jsonError("This server has no engine of Loki's to build on.", 409);
+    return jsonError("This server has no AI tool of Loki's to build on.", 409);
   await setBuildEngine(userId, body.choice);
   return jsonOk(await view(userId));
 }

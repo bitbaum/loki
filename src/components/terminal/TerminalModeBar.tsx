@@ -1,10 +1,11 @@
 "use client";
 
+import { useMachineNames } from "@/hooks/use-machine-names";
 import { useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  TERMINAL_SOURCES,
+  terminalSourcesNamed,
   type TerminalViewMode,
   type TerminalSource,
 } from "@/config/terminal-modes";
@@ -83,7 +84,9 @@ export function TerminalToolbar({
    *  session is open. */
   session?: React.ReactNode;
 }) {
-  const sourceOptions = TERMINAL_SOURCES.filter((s) => sources.includes(s.id));
+  const sourceOptions = terminalSourcesNamed(useMachineNames()).filter((s) =>
+    sources.includes(s.id),
+  );
   const hasScope = sourceOptions.length > 1 || honesty || extra;
   if (!hasScope && !session) return null;
 
@@ -146,7 +149,9 @@ export function TerminalSessionBar({
 
   return (
     <div className="ui-term-toolbar-session">
-      {model && (
+      {/* The model is part of the agent's name ("Claude · Opus"), not a tag of
+          its own beside it: one control, not three shapes in a row (G, 7 Dec). */}
+      {model && !agentSwitch && (
         <span className="ui-tag ui-tag-neutral" title="The model this session was started on">
           {model}
         </span>
@@ -174,7 +179,7 @@ export function TerminalSessionBar({
             )}
           >
             {switchingAgent ? <Loader2 className="ui-spinner-sm" /> : null}
-            {agentLabel}
+            {model ? `${agentLabel} · ${model}` : agentLabel}
             <ChevronDown className="h-3 w-3" aria-hidden="true" />
           </button>
           {agentOpen && (

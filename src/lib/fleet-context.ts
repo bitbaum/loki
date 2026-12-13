@@ -22,7 +22,7 @@ export function fleetSurfaceHref(
   if (!value) {
     if (surface === "profile") return "/projects";
     if (surface === "chat") return "/loki";
-    if (surface === "control") return "/control";
+    if (surface === "control") return "/inbox";
     if (surface === "activity") return "/activity";
     return "/terminal";
   }
@@ -30,7 +30,7 @@ export function fleetSurfaceHref(
   const encoded = encodeURIComponent(value);
   if (surface === "profile") return `/projects?project=${encoded}`;
   if (surface === "chat") return `/loki?project=${encoded}`;
-  if (surface === "control") return `/control?focus=${encoded}`;
+  if (surface === "control") return `/inbox?focus=${encoded}`;
   if (surface === "activity") return `/activity?project=${encoded}`;
   const run = runId?.trim() ? `&run=${encodeURIComponent(runId.trim())}` : "";
   return source
@@ -87,7 +87,7 @@ export function projectFromFleetRoute(pathname: string, search: URLSearchParams)
       ? search.get("project")
       : pathname.startsWith("/loki")
         ? search.get("project")
-        : pathname.startsWith("/control")
+        : pathname.startsWith("/inbox")
           ? search.get("focus")
           : pathname.startsWith("/terminal")
             ? (search.get("project") ?? search.get("tab"))
