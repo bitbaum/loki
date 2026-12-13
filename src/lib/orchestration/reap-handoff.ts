@@ -44,6 +44,7 @@ import { ORCHESTRATION_OUTCOME, orchestrationRuns } from "@/db/schema/orchestrat
 import { summaryFromHandoff } from "./summary";
 import { runEffectiveStartMs } from "./close-from-session";
 import type { OrchestrationTaskSummary } from "./contract";
+import { guardSinkRow } from "@/lib/secret-redact";
 
 /** The reaped-run fields this pass needs. */
 export type ReapedRunForHandoff = {
@@ -103,7 +104,8 @@ export async function attachHandoffToReapedPartials(reaped: ReapedRunForHandoff[
 
       await db
         .update(orchestrationRuns)
-        .set({ summary })
+        // DB-write guard: a handoff is the agent's own words (2026-12-13).
+        .set(guardSinkRow("orchestration_runs", { summary }))
         // Still empty: never clobber a summary another close path wrote while
         // this pass was in flight.
         .where(and(eq(orchestrationRuns.id, run.id), isNull(orchestrationRuns.summary)));

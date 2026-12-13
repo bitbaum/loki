@@ -22,6 +22,7 @@ import { attachHandoffToReapedPartials } from "@/lib/orchestration/reap-handoff"
 import { emitRunEvent } from "./run-events";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 import { runLaneOfTab } from "@/lib/run-tab";
+import { guardSinkRow, redactSecrets, redactSecretsDeep } from "@/lib/secret-redact";
 import {
   RUN_IDLE_RELEASE_MINUTES,
   RUN_PROGRESS_HORIZON_SECONDS,
@@ -179,7 +180,10 @@ export function olderOpenRunSql(ownTuple: SQL, userId: SQL, projectKey: SQL) {
 }
 
 export async function createOrchestrationRun(run: NewOrchestrationRun) {
-  const [created] = await db.insert(orchestrationRuns).values(run).returning();
+  const [created] = await db
+    .insert(orchestrationRuns)
+    .values(guardSinkRow("orchestration_runs", run))
+    .returning();
   return created;
 }
 
@@ -194,7 +198,12 @@ export async function updateOrchestrationRun(
     ? and(eq(orchestrationRuns.id, id), eq(orchestrationRuns.userId, userId))
     : eq(orchestrationRuns.id, id);
 
-  const [updated] = await db.update(orchestrationRuns).set(patch).where(condition).returning();
+  // DB-write guard: payload.error is often a runner's error text (2026-12-13).
+  const [updated] = await db
+    .update(orchestrationRuns)
+    .set(guardSinkRow("orchestration_runs", patch))
+    .where(condition)
+    .returning();
 
   // SUCCESS used to auto-resolve linked feedback here. That claimed the live
   // product shipped when only the agent run closed — inject delivered ≠ Done.
@@ -324,7 +333,7 @@ export async function stampRunInjectAck(
     .set({
       payload: sql`jsonb_set(
         jsonb_set(COALESCE(payload, '{}'), '{injectVerified}', ${JSON.stringify(verified)}::jsonb),
-        '{injectWarning}', ${JSON.stringify(warning)}::jsonb)`,
+        '{injectWarning}', ${JSON.stringify(redactSecrets(warning))}::jsonb)`,
     })
     .where(
       and(
@@ -348,6 +357,8 @@ export async function closeRunUndelivered(
     ladder?: boolean;
   } = {},
 ): Promise<void> {
+  // The runner's nack: where a failing clone's git error arrived (2026-12-13).
+  reason = redactSecrets(reason);
   const [closed] = await db
     .update(orchestrationRuns)
     .set({
@@ -415,7 +426,7 @@ export async function closeRunUndelivered(
  * shipped by the runner first (salvage-ship) and named in the reason.
  */
 export async function closeRunAgentExited(runId: string, userId: string, reason: string) {
-  const error = `The agent stopped before finishing: ${reason}`;
+  const error = `The agent stopped before finishing: ${redactSecrets(reason)}`;
   const [closed] = await db
     .update(orchestrationRuns)
     .set({
@@ -516,7 +527,7 @@ export async function closeRunShipped(runId: string, userId: string, prUrl: stri
  * to retry (lib/dispatch-superseded).
  */
 export async function closeRunSuperseded(runId: string, userId: string, reason: string) {
-  const note = `Not started: ${reason}, so there was nothing left for this run to do.`;
+  const note = `Not started: ${redactSecrets(reason)}, so there was nothing left for this run to do.`;
   const [closed] = await db
     .update(orchestrationRuns)
     .set({
@@ -966,7 +977,7 @@ export async function mergeRunPayload(
   const rows = await db
     .update(orchestrationRuns)
     .set({
-      payload: sql`COALESCE(${orchestrationRuns.payload}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`,
+      payload: sql`COALESCE(${orchestrationRuns.payload}, '{}'::jsonb) || ${JSON.stringify(redactSecretsDeep(patch))}::jsonb`,
     })
     .where(eq(orchestrationRuns.id, runId))
     .returning({ id: orchestrationRuns.id });
@@ -1178,7 +1189,7 @@ export async function stampRunProgress(
   const beat = sql`jsonb_set(jsonb_set(
         ${progressed},
         '{blocked}', ${JSON.stringify(blocked)}::jsonb),
-        '{blockedQuestion}', ${JSON.stringify(question)}::jsonb)`;
+        '{blockedQuestion}', ${JSON.stringify(redactSecrets(question))}::jsonb)`;
   // Read, then set: the list only changes when the agent changes branch, so
   // nearly every beat skips this.
   let branches: string[] | null = null;
@@ -1200,7 +1211,7 @@ export async function stampRunProgress(
     .update(orchestrationRuns)
     .set({
       payload: step
-        ? sql`jsonb_set(${base}, '{lastStep}', ${JSON.stringify({ text: step, at: now })}::jsonb)`
+        ? sql`jsonb_set(${base}, '{lastStep}', ${JSON.stringify({ text: redactSecrets(step), at: now })}::jsonb)`
         : base,
     })
     .where(
@@ -1255,7 +1266,7 @@ export async function replaceRunEvidence(
     .update(orchestrationRuns)
     .set({
       payload: evidence
-        ? sql`jsonb_set(COALESCE(payload, '{}'), '{evidence}', ${JSON.stringify(evidence)}::jsonb)`
+        ? sql`jsonb_set(COALESCE(payload, '{}'), '{evidence}', ${JSON.stringify(redactSecretsDeep(evidence))}::jsonb)`
         : sql`COALESCE(payload, '{}') - 'evidence'`,
     })
     .where(and(eq(orchestrationRuns.id, runId), eq(orchestrationRuns.userId, userId)));
@@ -1264,7 +1275,7 @@ export async function stampRunFix(runId: string, userId: string, fix: FixShippin
   await db
     .update(orchestrationRuns)
     .set({
-      payload: sql`jsonb_set(COALESCE(payload, '{}'), '{fix}', ${JSON.stringify(fix)}::jsonb)`,
+      payload: sql`jsonb_set(COALESCE(payload, '{}'), '{fix}', ${JSON.stringify(redactSecretsDeep(fix))}::jsonb)`,
     })
     .where(and(eq(orchestrationRuns.id, runId), eq(orchestrationRuns.userId, userId)));
 }

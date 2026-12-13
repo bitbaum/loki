@@ -23,6 +23,7 @@ import { repoTokenFor } from "@/lib/run-evidence-live";
 import { findRepoWorkEvidence } from "@/lib/github-evidence";
 import { ENTITY_TYPE } from "@/lib/constants/statuses";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
+import { redactSecretsDeep } from "@/lib/secret-redact";
 
 export type ReapedRunForEvidence = {
   id: string;
@@ -122,7 +123,7 @@ export async function correctTimeoutReapsWithRepoEvidence(
           payload: sql`jsonb_set(
             jsonb_set(COALESCE(payload, '{}'), '{note}', to_jsonb(
               ${EXECUTOR_COPY.honesty.reapedButWorkInRepo}::text)),
-            '{evidence}', ${JSON.stringify(evidence)}::jsonb)`,
+            '{evidence}', ${JSON.stringify(redactSecretsDeep(evidence))}::jsonb)`,
         })
         // Only correct a run that is STILL a timeout — never overwrite a
         // verdict some other close path landed in the meantime.

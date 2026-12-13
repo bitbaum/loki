@@ -2,6 +2,7 @@ import { db } from "@/db";
 import { alerts } from "@/db/schema";
 import type { Alert } from "@/db/schema/alerts";
 import { and, desc, eq, sql } from "drizzle-orm";
+import { guardSinkRow } from "@/lib/secret-redact";
 
 /**
  * Storage for the notify gateway (lib/notify/deliver.ts). A notice is an
@@ -128,7 +129,7 @@ export async function findPendingDecisionNotices(limit = 50): Promise<Alert[]> {
 }
 
 export async function insertNotice(row: typeof alerts.$inferInsert): Promise<Alert | null> {
-  const [created] = await db.insert(alerts).values(row).returning();
+  const [created] = await db.insert(alerts).values(guardSinkRow("alerts", row)).returning();
   return created ?? null;
 }
 
@@ -136,7 +137,7 @@ export async function updateNotice(
   id: string,
   patch: Partial<Pick<Alert, "title" | "description" | "severity" | "actionUrl" | "metadata">>,
 ): Promise<void> {
-  await db.update(alerts).set(patch).where(eq(alerts.id, id));
+  await db.update(alerts).set(guardSinkRow("alerts", patch)).where(eq(alerts.id, id));
 }
 
 /** Close the open notice for a key — the incident is over, the next one is news. */

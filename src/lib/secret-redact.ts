@@ -70,6 +70,8 @@ function decodeBase64(s: string): string | null {
 
 /** Does this base64 carry a credential pair ("x-access-token:…", "user:secret")? */
 function isCredentialBase64(s: string): boolean {
+  // "x-access-token:" plus any real token is well under this; an image is not.
+  if (s.length > 512) return false;
   const text = decodeBase64(s);
   if (!text) return false;
   // Printable ASCII only: a SHA, a random id or a camelCase word decodes to bytes.
@@ -142,6 +144,13 @@ export function redactedErrorText(e: unknown, fallback = "unknown error"): strin
  * other class instances pass through untouched. Depth-capped so a cycle
  * cannot hang a write.
  */
+/**
+ * Keys whose values are machine bytes or a sealed key handed to a runner on
+ * purpose, never text a person or a process wrote: an attachment's bytes, the
+ * open_shell key (pending_commands.payload.fk). Left exactly as they are.
+ */
+const OPAQUE_KEYS = new Set(["dataBase64", "fk"]);
+
 export function redactSecretsDeep<T>(value: T, depth = 0): T {
   try {
     if (typeof value === "string") return redactSecrets(value) as T;
@@ -160,7 +169,7 @@ export function redactSecretsDeep<T>(value: T, depth = 0): T {
     let changed = false;
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      const r = redactSecretsDeep(v, depth + 1);
+      const r = OPAQUE_KEYS.has(k) ? v : redactSecretsDeep(v, depth + 1);
       if (r !== v) changed = true;
       out[k] = r;
     }
@@ -175,8 +184,11 @@ export function redactSecretsDeep<T>(value: T, depth = 0): T {
  * JSON values alike). The DB-write guard for every table that stores free
  * text a runner or agent produced; fields absent from the row stay absent.
  */
-export function redactFields<T extends Record<string, unknown>>(row: T, fields: readonly (keyof T)[]): T {
-  let out: T | null = null;
+export function redactFields<T extends Record<string, unknown>>(
+  row: T,
+  fields: readonly string[],
+): T {
+  let out: Record<string, unknown> | null = null;
   for (const f of fields) {
     if (!(f in row)) continue;
     const v = row[f];
@@ -186,7 +198,36 @@ export function redactFields<T extends Record<string, unknown>>(row: T, fields: 
       out[f] = r;
     }
   }
-  return out ?? row;
+  return (out ?? row) as T;
+}
+
+/**
+ * The DB-write guard: for every table that stores text a runner, an agent or
+ * a model produced, the columns (by their Drizzle names) redacted before a
+ * write. The write helpers in src/db/queries call `guardSinkRow`; the
+ * per-sink tests (scripts/test/secret-redact-sinks.ts) pin each one.
+ */
+export const SECRET_SINK_FIELDS = {
+  orchestration_runs: ["payload", "summary"],
+  run_events: ["detail"],
+  pending_commands: ["payload", "result"],
+  alerts: ["title", "description", "metadata"],
+  conversation_messages: ["content", "meta"],
+  prompt_history: ["customPrompt", "resolvedPrompt"],
+  run_escalations: ["lastError"],
+  user_projects: ["devLog"],
+  orchestration_events: ["detail"],
+  knowledge_embeddings: ["chunk", "sourceId", "metadata"],
+} as const;
+
+export type SecretSink = keyof typeof SECRET_SINK_FIELDS;
+
+/** `row` with the sink's text columns redacted (see SECRET_SINK_FIELDS). */
+export function guardSinkRow<T extends object>(sink: SecretSink, row: T): T {
+  return redactFields(
+    row as Record<string, unknown>,
+    SECRET_SINK_FIELDS[sink] as readonly string[],
+  ) as T;
 }
 
 /** Does this text still carry something the redactor would take out? */
