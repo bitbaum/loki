@@ -57,6 +57,11 @@ async function main() {
         if (view.width < 768)
           assert.ok(((await link.boundingBox())?.height ?? 0) >= 44, "a finger high");
       }
+      for (const link of await page.locator(".ui-biz-source-link").all())
+        assert.ok(
+          ((await link.boundingBox())?.height ?? 0) >= 44,
+          "a source that is a link is a finger high",
+        );
       const text = (await page.locator("#app").innerText()).replace(/\s+/g, " ");
       assert.match(text, /Personal CHF \d+ a month The Pricing page/);
       assert.match(text, /Paying is switched off on this server/);

@@ -57,3 +57,32 @@ to hold the left arrow in a session on a slow connection.
   on a phone and garbled display after a resize. The code that keeps the
   session's width equal to the grid's (`src/lib/terminal-size-sync.ts`) was
   read and no fault was found by reading; it needs the live case.
+
+## Added in PRD 5.14: the terminal as good as a local one (13 Dec)
+
+G, 11 Dec 10:39 and 10:41 (PRD 6.5.1). What is built so far:
+
+- **R10.1, the connection.** `desktop/src/main/bridge-subscriber.ts` ended
+  the connection for good after one 401 or 403. On 11 Dec that left the
+  laptop reporting while every key and resize from the browser was dropped,
+  until a restart. Now a refusal is retried like any other failure, more
+  slowly (15 s doubling to 5 min; a dropped connection 1 s doubling to
+  30 s), and the status says why. The wait is a pure rule
+  (`nextBridgeRetryMs`); test `bridge-retry`, which also checks that only
+  `stop()` ends the connection.
+- **Shown.** A machine whose readings arrive while its connection is down
+  reads "Reporting, not connected" (it read "On, not taking new work"), with
+  an amber dot on its card, "not connected" in the menu line, and a finding:
+  "… reports but is not connected: what is typed or sent to it from Loki
+  does not arrive. It reconnects by itself; if this stays, restart Loki on
+  that machine." Tests: `status-model`, `machines-status-browser`.
+- **R10.2, live output unchanged.** The browser's terminal had
+  `convertEol: true` for a machine's stream. That stream carries the PTY's
+  own bytes when the AI tool runs in a PTY Loki owns, and there a bare line
+  feed means "down one row, same column". It is off now; a snapshot frame
+  (lines of text) gets its line ends in `frameForTerminal`. Test:
+  `terminal-frames`.
+
+Not seen working on a real machine: the retry against a bridge that answers
+401 and then 200, and a full-screen tool drawn through the new path. Both
+need a Loki Desktop build on a machine, which is a release.

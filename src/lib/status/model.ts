@@ -298,6 +298,7 @@ export function machineFactsOf(
   const seen = ms(m.lastSeen);
   return {
     name: m.name ?? "This machine",
+    reportsNotConnected: m.on && !m.takesWork,
     canClean: false,
     diskTotalBytes: m.disk?.totalBytes ?? null,
     diskFreeBytes: m.disk?.freeBytes ?? null,
@@ -368,7 +369,13 @@ export function machinesNeedingCare(status: Pick<Status, "machines"> | null): nu
 
 /** "online · disk 96%": the machine's state and its first finding, for a menu line. */
 export function machineMenuLine(m: MachineStatus): string {
-  const state = !m.on ? (m.lastSeen ? "off" : "never connected") : "online";
+  const state = !m.on
+    ? m.lastSeen
+      ? "off"
+      : "never connected"
+    : m.takesWork
+      ? "online"
+      : "not connected";
   const finding = m.care[0]?.text
     .split(" · ")[0]
     ?.replace(/ full,.*$/, "")
@@ -389,10 +396,14 @@ export function presenceOf(status: Pick<Status, "machines">): {
   return { cloud, local, any: cloud || local };
 }
 
+/** A machine whose readings arrive while its live connection is down. */
+export const MACHINE_NOT_CONNECTED = "Reporting, not connected";
+
 /** Words for a machine's state. One place, so every screen says the same. */
 export function machineLine(machine: MachineStatus): string {
   if (!machine.on) return machine.lastSeen ? "Off" : "Never connected";
-  if (!machine.takesWork) return "On, not taking new work";
+  // It reports, and nothing sent to it arrives: said as that, not as "on".
+  if (!machine.takesWork) return MACHINE_NOT_CONNECTED;
   const working = machine.sessions.filter((s) => s.state === "working").length;
   if (working > 0) return working === 1 ? "Working on 1 session" : `Working on ${working} sessions`;
   return "On";

@@ -9,6 +9,7 @@ import { NAV } from "@/config/navigation";
 import { ownerClock as clock } from "@/lib/status/model";
 import { postJson } from "@/lib/api/fetch";
 import { cn } from "@/lib/utils";
+import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
 
 function ago(iso: string | null): string {
   if (!iso) return "never";
@@ -47,10 +48,14 @@ export function MachineCardView({
           </div>
           <span className={cn("ui-machine-state", m.online && "ui-machine-state-on")}>
             <span
-              className={cn("ui-dot", m.online ? "ui-dot-positive" : "ui-dot-neutral")}
+              className={cn(
+                "ui-dot",
+                // Reporting with its connection down is a warning, not a green light.
+                m.online ? (m.takesWork ? "ui-dot-positive" : "ui-dot-warning") : "ui-dot-neutral",
+              )}
               aria-hidden="true"
             />
-            {m.online ? (m.takesWork ? "Online" : "Online, not taking new work") : "Off"}
+            {m.online ? (m.takesWork ? "Online" : MACHINE_NOT_CONNECTED) : "Off"}
           </span>
         </header>
       )}

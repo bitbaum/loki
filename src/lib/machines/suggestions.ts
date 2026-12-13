@@ -28,6 +28,12 @@ export type MachineFacts = {
   cores: number | null;
   /** How long load has been above the limit, ms; null when not tracked. */
   loadHighForMs: number | null;
+  /**
+   * It reports its readings, and its live connection to Loki is down: keys,
+   * resizes and new work sent to it do not arrive (11 Dec 2026: a laptop
+   * went on reporting for hours while everything typed to it was dropped).
+   */
+  reportsNotConnected?: boolean;
   /** Last heartbeat, epoch ms, and its interval; null when never seen. */
   lastHeartbeatAt: number | null;
   heartbeatIntervalMs: number | null;
@@ -105,6 +111,14 @@ export function suggestionsFor(
       kind: "fix",
       level: "bad",
       text: `No word from ${f.name} since ${at(f.lastHeartbeatAt)}. What follows is its last reading, not its state now.`,
+      action: null,
+    });
+  }
+  if (f.reportsNotConnected) {
+    add({
+      kind: "fix",
+      level: "bad",
+      text: `${f.name} reports but is not connected: what is typed or sent to it from Loki does not arrive. It reconnects by itself; if this stays, restart Loki on that machine.`,
       action: null,
     });
   }

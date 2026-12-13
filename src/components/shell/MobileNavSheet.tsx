@@ -98,7 +98,19 @@ const MENU_ICON: Record<string, LucideIcon> = {
   help: LifeBuoy,
 };
 
-export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClose: () => void }) {
+export function MobileNavSheet({
+  pathname,
+  onClose,
+  onHelp,
+}: {
+  pathname: string;
+  onClose: () => void;
+  /**
+   * Opens Help (the guides, and reporting a problem), as the account menu
+   * does on a computer. On a phone this row went to the Support page.
+   */
+  onHelp?: () => void;
+}) {
   const t = useT();
   const { configured, unlocked } = usePrivateZone();
   const privateLocked = configured && !unlocked;
@@ -181,6 +193,22 @@ export function MobileNavSheet({ pathname, onClose }: { pathname: string; onClos
                     <span className="ui-mobile-nav-row-name">{menuLabel(t, entry)}</span>
                     <ThemeToggle variant="cycle" showLabel />
                   </div>
+                );
+              }
+              if (entry.id === "help" && onHelp) {
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className="ui-mobile-nav-row w-full"
+                    onClick={() => {
+                      onClose();
+                      onHelp();
+                    }}
+                  >
+                    {icon}
+                    <span className="ui-mobile-nav-row-name">{menuLabel(t, entry)}</span>
+                  </button>
                 );
               }
               const href = entry.href ?? "#";

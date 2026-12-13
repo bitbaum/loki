@@ -3953,6 +3953,11 @@
   }
   /* Business: the owner's area. Sections under plain headings, "Now" cards,
      figures with their sources. */
+  /* A figure's source when it is a link: the whole line is the link, so it
+     is a finger high (found by the audit of the running app, 11 Dec). */
+  .ui-biz-source-link {
+    @apply inline-flex min-h-11 items-center underline underline-offset-2;
+  }
   .ui-writeup-toc {
     @apply flex flex-wrap gap-x-4 gap-y-1 text-sm;
   }

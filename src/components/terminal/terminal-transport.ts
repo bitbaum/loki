@@ -40,6 +40,16 @@ export interface TerminalTransport {
   sendResize: (cols: number, rows: number) => void;
 }
 
+/**
+ * A frame of the runner's stream as the terminal must be given it. Pure.
+ * A live frame (`append`) is the PTY's own bytes and is passed through
+ * untouched. A snapshot is the screen as lines of text joined by "\n": each
+ * line end becomes "\r\n", once (one already there is left alone).
+ */
+export function frameForTerminal(frame: string, append: boolean): string {
+  return append ? frame : frame.replace(/\r?\n/g, "\r\n");
+}
+
 /** A write the server refused; `status` 403 on a shell means it locked, and
  *  `code` is the server's reason when it gave one. */
 export class SessionInputError extends Error {
@@ -140,7 +150,14 @@ export function runnerTransport(
   };
   return {
     key: `runner:${channel ?? "any"}:${tab}`,
-    convertEol: true,
+    // Off: this stream carries real terminal bytes when the AI tool runs in a
+    // PTY Loki owns, and there a bare line feed means "down one row, same
+    // column". Turning every one into "start of the next line" moved the
+    // cursor to column 0 behind a full-screen tool's back and garbled its
+    // drawing (G, 11 Dec 2026). A snapshot frame is lines of text, and gets
+    // its line ends in `frameForTerminal`, the one place that knows which
+    // kind a frame is.
+    convertEol: false,
     connect: (h) => {
       const params = new URLSearchParams({ tab });
       if (ch) params.set("channel", ch);
@@ -155,7 +172,7 @@ export function runnerTransport(
           };
           h.onCached?.(cached === true);
           if (!append) h.onReset(); // Snapshot → clear, then repaint the full screen.
-          h.onOutput(frame);
+          h.onOutput(frameForTerminal(frame, append === true));
         } catch {
           /* ignore malformed frame */
         }

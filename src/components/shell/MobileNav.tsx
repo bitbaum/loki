@@ -3,7 +3,9 @@
 import { InboxTabCount } from "@/components/inbox/InboxNavCount";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { HelpPanel } from "@/components/shell/HelpPanel";
+import { openFeedback } from "@/lib/open-feedback";
 import { Ellipsis } from "lucide-react";
 import { MOBILE_NAV_ITEMS } from "@/config/navigation";
 import { isCurrentPath } from "@/lib/navigation";
@@ -19,6 +21,8 @@ export function MobileNav() {
   const pathname = usePathname();
   const t = useT();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const router = useRouter();
 
   const onPrimaryTab = MOBILE_NAV_ITEMS.some((item) => isCurrentPath(pathname, item.href));
   const isMoreActive = !sheetOpen && !onPrimaryTab;
@@ -86,7 +90,24 @@ export function MobileNav() {
         </button>
       </nav>
 
-      {sheetOpen && <MobileNavSheet pathname={pathname} onClose={() => setSheetOpen(false)} />}
+      {sheetOpen && (
+        <MobileNavSheet
+          pathname={pathname}
+          onClose={() => setSheetOpen(false)}
+          onHelp={() => setHelpOpen(true)}
+        />
+      )}
+      {/* The same Help a computer's account menu opens (PRD 6.2): the guides
+          with their search, and reporting a problem. */}
+      {helpOpen && (
+        <HelpPanel
+          onClose={() => setHelpOpen(false)}
+          onReport={() => {
+            setHelpOpen(false);
+            openFeedback(() => router.push("/support"));
+          }}
+        />
+      )}
     </>
   );
 }

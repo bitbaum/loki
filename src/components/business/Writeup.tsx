@@ -42,7 +42,7 @@ export function Writeup({
                   </dd>
                   <dd className="ui-biz-source">
                     {f.href ? (
-                      <a href={f.href} className="underline underline-offset-2">
+                      <a href={f.href} className="ui-biz-source-link">
                         {f.source}
                       </a>
                     ) : (

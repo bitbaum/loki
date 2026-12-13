@@ -128,6 +128,20 @@ async function main() {
         assert.ok(icon!.x - name.right < 24, "mirrored: a row's name is beside its icon");
       }
       if (WALK_DIR) await page.screenshot({ path: path.join(WALK_DIR, `more-${view.name}.png`) });
+      if (view.language === "en") {
+        // Help opens Help, as on a computer: the guides and "Report a problem".
+        // It went to the Support page on a phone (G, 11 Dec 2026).
+        const help = sheet.getByRole("button", { name: "Help and report a problem" });
+        assert.equal(
+          await sheet.getByRole("link", { name: "Help and report a problem" }).count(),
+          0,
+        );
+        await help.click();
+        const panel = page.getByRole("dialog");
+        await panel.getByPlaceholder("Search the docs").waitFor();
+        await panel.getByRole("button", { name: "Report a problem" }).waitFor();
+        assert.equal(new URL(page.url()).pathname, "/", "and the page was not left");
+      }
       assert.deepEqual(stageErrors(page), [], `${view.name}: no errors on the page`);
       await page.close();
     }
