@@ -39,7 +39,12 @@ Added in PRD 5.14 (6.5.1 point 5; G, 11 Dec 2026, 10:41). Built 13 Dec.
 - (Built since: the session index every screen reads merges the census,
   and the Terminal's session list shows the sessions started outside Loki;
   see `../R10/README.md`.)
-- Cleaning up hung processes of ended sessions.
+- Cleaning up hung processes of ended sessions. Not built on purpose, yet:
+  Claude's own list gave a process id for one of three sessions, and a
+  background session leaves processes with no parent by design, so "an AI
+  tool process that no listed session accounts for" cannot be told from a
+  healthy one from here. Stopping the wrong one ends someone's work. It
+  needs a look at a real machine with sessions in every state first.
 - Opening in Loki a session that was started outside it.
 
 ## Not seen on a real machine
