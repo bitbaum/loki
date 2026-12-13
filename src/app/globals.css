@@ -3449,6 +3449,15 @@
      so the page never takes a swipe meant for the output. */
   .ui-term-host {
     @apply h-full w-full touch-pan-x overflow-x-auto overflow-y-hidden;
+    /* No scrollbar of its own. When the grid is wider than the box (a pane
+       narrower than the terminal's least width), a classic scrollbar took
+       its height out of a box the rows were already fitted to, and the last
+       row of the terminal was cut off (G, 11 Dec 2026). It still scrolls
+       sideways by touch, by the trackpad and with Shift and the wheel. */
+    scrollbar-width: none;
+  }
+  .ui-term-host::-webkit-scrollbar {
+    display: none;
   }
   /* A swipe for older output than the screen keeps: says so, and where the
      whole conversation is (TerminalView → OldestKept). */

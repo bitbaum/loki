@@ -60,4 +60,9 @@ assert.match(
 // The remembered screen sent on opening does not make a window live: the
 // machine's own screen must still replace it.
 assert.ok(route.indexOf("cached: true") < route.indexOf("const viewer = { live: false }"));
+
+// ── 3. The last row is not hidden behind a scrollbar ────────────────────────
+const css = fs.readFileSync("src/app/globals.css", "utf8");
+assert.match(css, /\.ui-term-host \{[^}]*overflow-x-auto[^}]*scrollbar-width: none;[^}]*\}/);
+assert.match(css, /\.ui-term-host::-webkit-scrollbar \{\s*display: none;/);
 console.log("terminal-frames: ok");

@@ -95,6 +95,25 @@ G, 11 Dec 10:39 and 10:41 (PRD 6.5.1). What is built so far:
   own size per window needs each window to be its own client with its own
   drawing; it is not built.
 
+- **R10.2, keys.** Three things a local terminal gets right and Loki did
+  not:
+  - A paste of more than 4,000 characters typed straight into the terminal
+    went out as one write, was refused whole by the route, and nothing
+    arrived. Writes are now cut into pieces that fit, never inside a
+    character (`keystrokeWrites`).
+  - Ctrl-Shift-V wrote the clipboard to the session as if typed. It goes
+    through the terminal's own paste now, which tells the tool "this is a
+    paste" where the tool asked to be told, so three pasted lines are text
+    and not three commands.
+  - When the grid is wider than its box, a scrollbar took its height out of
+    a box the rows were already fitted to, and the last row was cut off.
+    The box has no scrollbar of its own now and still scrolls sideways.
+  Tests: `split-keystrokes`, `terminal-frames`.
+  Known and not fixed: Shift, Ctrl or Alt with F3 is dropped. Its code is
+  the same bytes as a terminal's answer to "where is the cursor", which
+  three places remove so that answers are not typed into the session.
+  Telling them apart needs the key to be taken before the terminal turns it
+  into bytes, and the two later filters to know it.
 - **R10.3, the session list.** The chip in the terminal's bar ("2 open ·
   1 to resume · 2 outside Loki") opens one list in three groups: open now,
   ended and can be resumed, and on your machines started outside Loki. Each
