@@ -5,7 +5,24 @@ import { signalIsLive } from "@/lib/project-signals";
 import { filterByQuery, type SearchSpec } from "@/lib/search";
 import { projectListLine, type ProjectRunNow } from "@/lib/project-list-line";
 
-export type ProjectsPageFilter = null | "working" | "attention" | "live" | "next-step" | "team";
+export type ProjectsPageFilter =
+  null | "working" | "attention" | "live" | "next-step" | "team" | "needs-plan" | "reported-done";
+
+/**
+ * Where a project is against its goals, as Missions read it (lib/missions/
+ * project-mission). Missions is folded into Projects (redesign PRD section 4),
+ * and these two views were all its list had that this one did not.
+ *  - `needs-plan`: no objective written, or no goals under it;
+ *  - `reported-done`: every goal reported done by whoever owns the project
+ *    (reported, never verified).
+ */
+export type ProjectPlanState = "needs-plan" | "reported-done" | "planned";
+
+export function projectPlanState(m: { phase: string; goalsTotal: number }): ProjectPlanState {
+  if (m.phase === "reported-complete") return "reported-done";
+  if (m.phase === "needs-objective" || m.goalsTotal === 0) return "needs-plan";
+  return "planned";
+}
 
 /** Being built now, or about to start (redesign PRD 6.4, sheet `projects-phone-r3`: "Working"). */
 export function projectIsWorking(p: Pick<ProjectGridRow, "id">, facts: ProjectRowFacts): boolean {
@@ -64,6 +81,10 @@ export interface ProjectsPageStats {
   working: number;
   /** With a live address the last look did not find down. */
   live: number;
+  /** No objective or no goals yet (Missions' "Needs a plan"). */
+  needsPlan: number;
+  /** Every goal reported done (Missions' "Reported done"). */
+  reportedDone: number;
   own: number;
 }
 
@@ -95,6 +116,8 @@ export function hasProjectAttention(
 export type ProjectRowFacts = {
   newNotesByProject?: Record<string, number>;
   runNowByProject?: Record<string, ProjectRunNow>;
+  /** entity id → where the project is against its goals. Absent = not read. */
+  planByProject?: Record<string, ProjectPlanState>;
 };
 
 /**
@@ -129,8 +152,13 @@ export function computeProjectsPageStats(
   let team = 0;
   let working = 0;
   let live = 0;
+  let needsPlan = 0;
+  let reportedDone = 0;
 
   for (const p of projects) {
+    const plan = facts.planByProject?.[p.id];
+    if (plan === "needs-plan") needsPlan += 1;
+    if (plan === "reported-done") reportedDone += 1;
     if (p.readonly) team += 1;
     if (projectIsWorking(p, facts)) working += 1;
     if (projectIsLive(p)) live += 1;
@@ -145,6 +173,8 @@ export function computeProjectsPageStats(
     team,
     working,
     live,
+    needsPlan,
+    reportedDone,
     own: projects.length - team,
   };
 }
@@ -174,6 +204,9 @@ export function filterProjects(
     if (pageFilter === "live" && !projectIsLive(p)) return false;
     if (pageFilter === "attention" && !projectRowWantsYou(p, facts)) return false;
     if (pageFilter === "next-step" && !hasAnswer(p.attrs[PROJECT_ATTR.NEXT_STEP])) return false;
+    if (pageFilter === "needs-plan" && facts.planByProject?.[p.id] !== "needs-plan") return false;
+    if (pageFilter === "reported-done" && facts.planByProject?.[p.id] !== "reported-done")
+      return false;
     return true;
   });
   // The query narrows; the chosen sort below still orders. One slip in a
