@@ -189,7 +189,15 @@ if [ -z "$NO_BUILD" ]; then
   (cd "$PROJECT_DIR" && pnpm -C bridge run build)
 fi
 
-if [ ! -d "$STANDALONE/.next/static" ]; then
+# LOKI_STAGED_ON_BOX=<dir on the box>: the build is already unpacked there (the
+# forge's deploy had the box download it from GitHub: 3 s, against ~2.5 min
+# through the laptop's 1 MB/s line, measured 2026-12-14). Nothing is local then,
+# and the rsync below is a copy on the box itself.
+STAGED="${LOKI_STAGED_ON_BOX:-}"
+if [ -n "$STAGED" ]; then
+  ssh "$HOST" "test -d '$STAGED/.next/static'" \
+    || { echo "✗ staged build $STAGED on the box has no static assets" >&2; exit 1; }
+elif [ ! -d "$STANDALONE/.next/static" ]; then
   echo "✗ $STANDALONE missing static assets — run pnpm run build first" >&2
   exit 1
 fi
@@ -258,12 +266,14 @@ rollback_box() {
 # fails fast and can be rerun, rather than hanging past every timeout below.
 RSYNC_SSH="ssh -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=6"
 step "rsync to box"
-echo "→ rsync standalone → $HOST:$APP_DIR"
-rsync -az --delete -e "$RSYNC_SSH" \
-  --exclude '.env' \
-  --exclude 'launch.sh' \
-  --exclude 'backups' \
-  "$STANDALONE/" "$HOST:$APP_DIR/"
+RSYNC_KEEP=(--exclude '.env' --exclude 'launch.sh' --exclude 'backups')
+if [ -n "$STAGED" ]; then
+  echo "→ copy staged build on the box → $APP_DIR"
+  ssh "$HOST" "rsync -a --delete ${RSYNC_KEEP[*]} '$STAGED/' '$APP_DIR/'"
+else
+  echo "→ rsync standalone → $HOST:$APP_DIR"
+  rsync -az --delete -e "$RSYNC_SSH" "${RSYNC_KEEP[@]}" "$STANDALONE/" "$HOST:$APP_DIR/"
+fi
 
 echo "→ restart loki-app on box"
 # timeout: this ssh once hung for 47 minutes AFTER the restart completed on
