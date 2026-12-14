@@ -72,31 +72,19 @@ const next = missionFromProject({
 });
 assert.equal(next.nextObjective, "Request a physical boot-test");
 
-const index = readFileSync("src/app/(app)/missions/page.tsx", "utf8");
-const detail = readFileSync("src/app/(app)/missions/[id]/page.tsx", "utf8");
+// Missions is folded into Projects (14 Dec): its pages are gone, the old
+// addresses redirect, and the sidebar no longer lists it.
 const nav = readFileSync("src/config/navigation.ts", "utf8");
-
-assert.match(index, /requirePageUserId\(\)/);
-assert.match(index, /getProjects\(userId\)/);
-assert.match(index, /getGoals\(userId\)/);
-assert.match(index, /getProjectsLastDispatch\(userId\)/);
-assert.match(index, /<MissionsBoard missions={missions}/);
-assert.match(index, /missionAlertFromProject\(project\)/);
-assert.match(detail, /requirePageUserId\(\)/);
-assert.match(detail, /getProjectDossier\(userId, id\)/);
-assert.match(detail, /if \(!dossier\) notFound\(\)/);
-assert.match(detail, /goalsLine\(/);
-assert.doesNotMatch(detail, /verified complete|independently verified/i);
-assert.match(nav, /href: "\/missions"/);
-// Missions is a view across projects, folded under that question since the
-// sidebar became three words + folds (2026-11-01, AGENTS.md "Why Loki exists").
-assert.match(nav, /items: \[NAV\.missions, NAV\.prompts\]/);
-assert.doesNotMatch(index + detail, /export async function (POST|PATCH|PUT|DELETE)\(/);
+const redirects = readFileSync("src/config/redirects.ts", "utf8");
+assert.doesNotMatch(nav, /href: "\/missions"/, "no navigation entry points at /missions");
+assert.doesNotMatch(nav, /NAV\.missions/, "the sidebar does not list Missions");
+assert.match(redirects, /from: "\/missions", to: "\/projects"/);
+assert.match(redirects, /from: "\/missions\/:id", to: "\/projects\/:id"/);
+assert.doesNotMatch(redirects, /missions[^\n]*waitsFor/, "the redirects are wired, not waiting");
 
 // One progress measure, said grammatically.
 assert.equal(goalsLine(0, 1), "0 of 1 goal reported done");
 assert.equal(goalsLine(4, 14), "4 of 14 goals reported done");
-assert.doesNotMatch(detail, /reportedProgress/, "the detail shows one measure, not two");
 
 // Recent runs: what it is, whether it started, when, and a way to watch it.
 const now = Date.now();
@@ -129,6 +117,5 @@ const failed = missionRunRow(
 );
 assert.equal(failed.status, "Stopped with a problem");
 assert.equal(failed.tone, "negative");
-assert.doesNotMatch(detail, /Running or queued/);
 
 console.log("✓ Missions — real project/goal sources, reported progress, tenant-scoped reads");

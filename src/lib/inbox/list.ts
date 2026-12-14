@@ -13,6 +13,8 @@ export type InboxGroupId =
   | "failed-runs"
   | "suggested-fixes"
   | "studio-requests"
+  | "projects"
+  | "alerts"
   | "machines";
 
 export type InboxItem = {
@@ -38,6 +40,8 @@ export type InboxItem = {
   reason?: string;
   /** An approval's id: the panel can say yes or no to it right there. */
   actionId?: string;
+  /** Something broken or exposed: the dot says so (a hole, a dead site). */
+  urgent?: boolean;
 };
 
 /**
@@ -58,6 +62,12 @@ export const INBOX_GROUPS: ReadonlyArray<{ id: InboxGroupId; label: string }> = 
   { id: "failed-runs", label: "Failed runs" },
   { id: "suggested-fixes", label: "Suggested fixes" },
   { id: "studio-requests", label: "Studio requests" },
+  // What used to count only on the old front door (Today): a project flagged
+  // for a hole, a broken feature or a dead site, or whose agent is blocked,
+  // and the alerts meant for the person. They are decisions like the others,
+  // so they are lines here and the Inbox's one count includes them.
+  { id: "projects", label: "Projects that need you" },
+  { id: "alerts", label: "Alerts" },
   // A machine that crossed a limit (redesign PRD 7.3.1 point 4): the one
   // place besides the brief and its card where the owner hears it.
   { id: "machines", label: "Machines" },

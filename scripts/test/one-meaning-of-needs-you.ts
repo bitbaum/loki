@@ -43,7 +43,21 @@ const OWNER = "src/lib/project-attention.ts";
 const presenter = strip(
   readFileSync(join(ROOT, "src/components/control/control-presenter.ts"), "utf8"),
 );
-const page = strip(readFileSync(join(ROOT, "src/app/(app)/today/page.tsx"), "utf8"));
+// The rule that decides which projects need you moved out of the page into one
+// module (lib/needs-you-projects) so the Inbox reads it too; it is checked here
+// where it lives, and the page and the Inbox must both CALL it, not copy it.
+const todayPage = strip(readFileSync(join(ROOT, "src/app/(app)/today/page.tsx"), "utf8"));
+const projectsRule = strip(readFileSync(join(ROOT, "src/lib/needs-you-projects.ts"), "utf8"));
+const inboxLoader = strip(readFileSync(join(ROOT, "src/lib/inbox/list-load.ts"), "utf8"));
+const page = projectsRule;
+assert(
+  /computeNeedsYouProjects\(/.test(todayPage),
+  "/today takes its projects from the one shared rule",
+);
+assert(
+  /loadNeedsYouProjects\(/.test(inboxLoader),
+  "the Inbox takes its projects from the same rule, so the two cannot disagree",
+);
 // The verdict renders what lib/needs-you composes, so its rules live in both.
 const verdict = strip(
   ["src/components/today/NeedsYouVerdict.tsx", "src/lib/needs-you.ts"]

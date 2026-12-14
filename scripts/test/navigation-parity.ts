@@ -102,7 +102,8 @@ assert.equal(tapsTo("owner").phone["/inbox"], 1);
 // ── Redirects ───────────────────────────────────────────────────────────────
 const appDir = path.resolve("src/app");
 function routeExists(address: string): boolean {
-  const pathname = address.split("?")[0];
+  // A redirect names a parameter as `:id`; the folder is `[id]`.
+  const pathname = address.split("?")[0].replace(/:([A-Za-z]+)/g, "[$1]");
   // A page may sit in a route group: (app), (private).
   const groups = ["", ...fs.readdirSync(appDir).filter((d) => /^\(.+\)$/.test(d))];
   return groups.some((group) =>

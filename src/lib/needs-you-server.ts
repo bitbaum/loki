@@ -52,6 +52,7 @@ export async function loadNeedsYouExtras(userId: string): Promise<{
       ? []
       : operator.map((a) => ({
           id: a.id,
+          at: a.createdAt.toISOString(),
           title: a.title,
           description: a.description,
           href: a.actionUrl,
