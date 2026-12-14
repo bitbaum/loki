@@ -196,6 +196,9 @@ jobs:
   mirror:
     name: Publish to loki-releases
     needs: build
+    permissions:
+      contents: read
+      actions: read # download this run's own build artifacts
     if: startsWith(github.ref, 'refs/tags/fleet-runner-v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -208,11 +211,12 @@ jobs:
           # Cross-repo write. The default GITHUB_TOKEN cannot do this; without
           # the secret we fail loudly rather than half-publishing.
           GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          SRC_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then
             echo "::error::RELEASES_REPO_TOKEN is not set — cannot publish to" \
-                 "bitbaum/loki-releases. Add a PAT with repo scope."
+                 "bitbaum/loki-releases. Add a fine-grained token with Contents: write on that repo."
             exit 1
           fi
           version="${GITHUB_REF_NAME#fleet-runner-v}"
