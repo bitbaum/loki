@@ -18,6 +18,10 @@ permissions:
 env:
   SITE: https://__HOST__
 
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   live:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'

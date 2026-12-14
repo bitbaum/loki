@@ -39,19 +39,16 @@ if [ ! -f "$CI" ]; then
 fi
 ok "the scaffold ships a ci.yml"
 
-# Every new site must merge its own green PRs, or an agent's fix waits for a
-# human forever (the last manual click on the loop, 2026-09-11).
-AM="$HERE/../site-template/.github/workflows/auto-merge.yml"
-[ -f "$AM" ] || { echo "  ✗ scaffold has no auto-merge.yml — agent PRs would wait for a human"; exit 1; }
-grep -q 'auto-merge-sweep.yml@main' "$AM" || { echo "  ✗ auto-merge.yml does not call the fleet sweep"; exit 1; }
-grep -q 'ci_workflow: ci.yml' "$AM" && grep -q 'deploy_workflow: deploy.yml' "$AM" \
-  || { echo "  ✗ auto-merge.yml must name ci.yml as CI and deploy.yml as the deploy"; exit 1; }
-ok "the scaffold ships an auto-merge.yml that names its CI and Deploy"
+# One check per change (fleet#570): a new repo gets no timer and no chain that
+# wakes up looking for work. That is what grew to about 2,100 runs a day and got
+# the organisation flagged on 2026-11-15.
+WF="$HERE/../site-template/.github/workflows"
+[ ! -f "$WF/auto-merge.yml" ] || { echo "  ✗ the scaffold ships the auto-merge sweep again"; exit 1; }
+ok "the scaffold ships no auto-merge sweep"
 
-# Without this the chain after an auto-merge is: token merge (no push event) →
-# re-armed CI (no workflow_run) → nothing. The site then waits for the sweep's
-# reconciler tick (kaffeeklappe-sep11 waited an hour, 2026-09-11).
-grep -q "^  ship:" "$CI" || { echo "  ✗ ci.yml has no ship job — an auto-merged PR would wait for a sweep tick to deploy"; exit 1; }
+# A merge made with the workflow token fires no push event, so CI dispatched on
+# main has to start Deploy itself.
+grep -q "^  ship:" "$CI" || { echo "  ✗ ci.yml has no ship job — an auto-merged PR would never deploy"; exit 1; }
 grep -q "gh workflow run deploy.yml" "$CI" || { echo "  ✗ ci.yml ship job does not dispatch deploy.yml"; exit 1; }
 grep -q "event_name == 'workflow_dispatch'" "$CI" || { echo "  ✗ ci.yml ship job must fire only for workflow_dispatch, or a push would ship twice"; exit 1; }
 ok "ci.yml ships on green main without waiting for a sweep tick"

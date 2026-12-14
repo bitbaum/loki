@@ -3,7 +3,7 @@ import { createTranslator } from "next-intl";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 import fr from "@/messages/fr.json";
-import { withFallback } from "@/i18n/request";
+import { withFallback } from "@bitbaum/langkit";
 import { defaultLocale, toLocale, type Locale } from "@/i18n/routing";
 import { SITE } from "@/lib/site";
 

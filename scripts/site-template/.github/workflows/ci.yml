@@ -9,8 +9,6 @@ name: CI
 # every push would deploy unverified.
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch: {}
@@ -95,6 +93,7 @@ jobs:
   ship:
     needs: [verify, integration]
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    timeout-minutes: 60
     runs-on: ubuntu-latest
     # contents: read is not optional: a job-level block turns everything it
     # does not list OFF, and a private repo then cannot check itself out.

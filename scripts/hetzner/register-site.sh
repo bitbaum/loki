@@ -323,10 +323,9 @@ SITE_TEMPLATE_WF="$HERE/../site-template/.github/workflows"
 # Which workflows the repo gets from the starter. A repo made from the fleet
 # starter (kickoff "nextjs-tailwind", or new-site.sh) gets all of them; their
 # ci.yml runs the starter's own `verify` and integration suite, which another
-# repo does not have — so anything else gets auto-merge.yml from the starter
-# and the golden CI floor (`pnpm run verify`) written below, and an existing
+# repo does not have — so anything else gets the golden CI floor (`pnpm run verify`) written below, and an existing
 # ci.yml there is never overwritten.
-STARTER_WORKFLOWS="ci.yml auto-merge.yml live-check.yml codeql.yml secret-scan.yml dependency-audit.yml"
+STARTER_WORKFLOWS="ci.yml live-check.yml codeql.yml secret-scan.yml dependency-audit.yml"
 is_starter_repo() {
   [ -f "$REPO_DIR/package.json" ] || return 1
   node -e 'const s=require(process.argv[1]).scripts||{}; process.exit(s.verify && s["test:integration"] ? 0 : 1)' \
@@ -381,7 +380,7 @@ write_sidecar_workflows() {
   if is_starter_repo; then
     SIDECARS="$STARTER_WORKFLOWS"
   else
-    SIDECARS="auto-merge.yml ci.yml"
+    SIDECARS="ci.yml"
     write_floor_ci
   fi
   for f in $SIDECARS; do
