@@ -65,14 +65,10 @@ export const authConfig = {
         const authHeader = request.headers.get("authorization") ?? "";
         if (authHeader.startsWith("Bearer ck_")) return true;
         // Edge runtime — inline the alias logic instead of importing to keep the bundle tiny.
-        const daemonToken =
-          process.env.APP_DAEMON_TOKEN ??
-          process.env.LOKI_DAEMON_TOKEN ??
-          process.env.COCKPIT_DAEMON_TOKEN;
+        const daemonToken = process.env.APP_DAEMON_TOKEN ?? process.env.LOKI_DAEMON_TOKEN;
         const legacyAllowed =
           (process.env.APP_ALLOW_LEGACY_DAEMON_TOKEN ??
-            process.env.LOKI_ALLOW_LEGACY_DAEMON_TOKEN ??
-            process.env.COCKPIT_ALLOW_LEGACY_DAEMON_TOKEN) === "1";
+            process.env.LOKI_ALLOW_LEGACY_DAEMON_TOKEN) === "1";
         if (legacyAllowed && daemonToken && authHeader === `Bearer ${daemonToken}`) return true;
 
         // The app runs behind Caddy on a single known host

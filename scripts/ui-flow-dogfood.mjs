@@ -33,7 +33,7 @@ readLocalEnv();
 
 const base = (process.env.BASE ?? "https://loki.orangecat.ch").replace(/\/$/, "");
 const headless = process.env.HEADLESS !== "0";
-const sessionToken = (process.env.LOKI_SESSION_TOKEN ?? process.env.COCKPIT_SESSION_TOKEN)?.trim();
+const sessionToken = process.env.LOKI_SESSION_TOKEN?.trim();
 const smokePin = process.env.SMOKE_PRIVATE_PIN?.trim();
 // `name=value` from scripts/test/print-private-zone-cookie.ts. Without it the
 // private pages (/people, /habits, /money, /events) render their lock screen,

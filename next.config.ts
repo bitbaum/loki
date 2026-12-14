@@ -94,8 +94,7 @@ const nextConfig: NextConfig = {
     // so a client component formatting a date fell back to the default while
     // the server used the configured one: the same date drawn two ways, and a
     // hydration error on every page that shows one (see lib/constants/locale.ts).
-    NEXT_PUBLIC_APP_LOCALE:
-      process.env.APP_LOCALE ?? process.env.LOKI_LOCALE ?? process.env.COCKPIT_LOCALE ?? "",
+    NEXT_PUBLIC_APP_LOCALE: process.env.APP_LOCALE ?? process.env.LOKI_LOCALE ?? "",
   },
   async redirects() {
     // Assembled so the repo carries no literal of the retired product name.
