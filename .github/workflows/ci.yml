@@ -173,6 +173,12 @@ jobs:
       # doubles merge→live for no new signal. Fast `verify:main` on those tips;
       # manual/weird main pushes (no (#N) in the subject) still get full verify.
       - name: Verify
+        env:
+          # The unit runner defaults to 2 tests at a time (it was written for a
+          # shared laptop where 2 already failed correct PRs on timeouts). This
+          # runner is a dedicated 4-vCPU machine: use all four. Measured
+          # 2026-12-14: the unit step was ~525 s wall at 2, of a ~11 min check.
+          TEST_UNIT_PARALLEL: "4"
         run: |
           set -euo pipefail
           subject=$(git log -1 --format=%s)
