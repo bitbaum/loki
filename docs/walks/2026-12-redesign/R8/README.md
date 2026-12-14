@@ -64,8 +64,18 @@ This is **not yet** the PRD's "one count everywhere from `lib/needs-you.ts`":
 - (Done 11 Dec: the bell is the Inbox's count and opens on its first lines,
   as the sheets `u-bell-*` draw it; see `../R7/README.md`.)
 
-To finish: give flagged projects and urgent alerts their lines in the Inbox,
-then redirect `/today` and make `lib/needs-you.ts` read the Inbox's list.
+**Done 14 Dec:** flagged projects and blocked agents ("Projects that need
+you") and the alerts meant for the person ("Alerts", the urgent ones with a red
+dot) are lines in the Inbox now, so its one count includes what only the old
+front door counted. The rule that decides which projects need you moved out of
+the Today page into `lib/needs-you-projects.ts` and both read it. Seen in the
+running app on a scratch database: a project with a reported broken feature and
+an urgent alert gave "2 decisions wait for you", "2 need you" in the top bar and
+the bell (`inbox-projects-alerts-1280-dark.png`).
+
+To finish: redirect `/today` once the Private area's landing shows the calendar,
+commitments, habits and check-ins (decided 14 Dec), and make `lib/needs-you.ts`
+read the Inbox's list.
 
 ## The PRD's acceptance
 

@@ -32,8 +32,7 @@ const LOOP = [
   { id: "day", items: ["today", "suggestions"], bare: false },
   // "bots" opens the one list on OrangeCat (the bot's face is OrangeCat's,
   // its work is Loki's; one list, not two — #1495).
-  { id: "talk", items: ["voice", "bots"], bare: false },
-  { id: "across", items: ["missions", "prompts"], bare: false },
+  { id: "talk", items: ["voice", "bots", "prompts"], bare: false },
   { id: "hood", items: ["packages", "system"], bare: false },
 ] as const;
 

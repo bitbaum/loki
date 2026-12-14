@@ -21,6 +21,7 @@
     "check:schema": "npx tsx scripts/check-schema-drift.ts",
     "lint": "eslint --cache --cache-location node_modules/.cache/eslint src/ home/ widget/ extension/src/",
     "check:design": "bash scripts/check-design-system.sh",
+    "check:js-budget": "tsx scripts/ci/check-js-budget.ts .next",
     "check:file-inputs": "chatkit-check-file-inputs src widget",
     "check:desktop": "bash scripts/check-desktop.sh",
     "verify": "pnpm run format:check && pnpm run check:deploy-ready && pnpm run check:accounts-db && pnpm run check:client-ledger && pnpm run check:no-experiment-litter && pnpm run check:telegram-registry && tsc --noEmit && pnpm run lint && pnpm run check:design && pnpm run check:file-inputs && pnpm run check:desktop && pnpm run test:unit && pnpm run test:home && pnpm run test:deploy-ref-gate && pnpm run test:not-behind-gate && pnpm run test:deploy-ready-gate && pnpm run test:client-ledger-gate && pnpm run test:experiment-litter-gate && pnpm run test:ops && pnpm run test:mailgate",
