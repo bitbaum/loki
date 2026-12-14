@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { missionFromProject } from "@/lib/missions/project-mission";
 import {
   filterMissionBoard,
@@ -144,18 +143,8 @@ assert.deepEqual(
   ["critical"],
 );
 
-const page = readFileSync("src/app/(app)/missions/page.tsx", "utf8");
-const view = readFileSync("src/components/missions/MissionsBoard.tsx", "utf8");
-assert.match(page, /requirePageUserId\(\)/);
-assert.match(page, /getProjects\(userId\)/);
-assert.match(page, /getGoals\(userId\)/);
-assert.match(page, /missionAlertFromProject\(project\)/);
-// The board is rows (design reset): a search row, a Show menu, one row per
-// project — and progress stays "reported", never verified.
-assert.match(view, /<ListSearch/);
-assert.match(view, /<ChoiceMenu/);
-assert.match(view, /goalsLine\(/);
-assert.doesNotMatch(view, /getProjects\(/);
-assert.doesNotMatch(page + view, /export async function (POST|PATCH|PUT|DELETE)\(/);
+// The Missions page and its board are gone (folded into Projects, 14 Dec): the
+// filtering rules above are what Projects' "Needs a plan" / "Reported done"
+// lenses are checked against (projects-plan-filters).
 
-console.log("✓ Missions board — truthful issues, filtering, recency and tenant-scoped data");
+console.log("✓ Missions board rules — truthful issues, filtering and recency");

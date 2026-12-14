@@ -192,4 +192,29 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
   assert.equal(row.reason, "Nothing arrived.");
   assert.equal(row.actionId, "a1");
 }
+
+// Flagged projects and the person's alerts are decisions too (PRD 6.3, R8:
+// what only the old front door counted). They are lines in the Inbox, in their
+// own groups between Studio requests and Machines, and they are in its count.
+{
+  const withBoth = composeInboxList({
+    now,
+    clock,
+    items: [
+      item({ id: "approval:a", group: "approvals" }),
+      item({ id: "project:p1", group: "projects", who: "Corner shop", urgent: true }),
+      item({ id: "alert:l1", group: "alerts", who: "Loki" }),
+      item({ id: "machine:cloud", group: "machines" }),
+    ],
+  });
+  assert.equal(withBoth.total, 4, "the count includes projects and alerts");
+  assert.deepEqual(
+    withBoth.recent.map((g) => g.id),
+    ["approvals", "projects", "alerts", "machines"],
+    "their place in the fixed order",
+  );
+  const project = withBoth.recent.find((g) => g.id === "projects")!.rows[0]!;
+  assert.equal(project.urgent, true, "an urgent project keeps its flag for the dot");
+  assert.equal(INBOX_GROUPS.find((g) => g.id === "projects")!.label, "Projects that need you");
+}
 console.log("inbox-list: ok");

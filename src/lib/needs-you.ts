@@ -75,6 +75,8 @@ export type NeedsYouApprovals = {
 
 export type NeedsYouAlert = {
   id: string;
+  /** When it was raised, ISO. */
+  at?: string;
   title: string;
   description: string | null;
   href: string | null;
