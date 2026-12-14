@@ -163,7 +163,7 @@ printf '%s' "$MSG" | $BOX_SSH '
     # The app deliberately does not read the bare TELEGRAM_CHAT_ID name (see
     # src/lib/env.ts) — it is namespaced per-app to avoid collisions on a box
     # that runs several apps in the same env-var space. Check every alias.
-    CHAT_ID="${APP_TELEGRAM_CHAT_ID:-${LOKI_TELEGRAM_CHAT_ID:-${COCKPIT_TELEGRAM_CHAT_ID:-${TELEGRAM_CHAT_ID:-}}}}"
+    CHAT_ID="${APP_TELEGRAM_CHAT_ID:-${LOKI_TELEGRAM_CHAT_ID:-${TELEGRAM_CHAT_ID:-}}}"
     [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "$CHAT_ID" ] || { echo "no telegram creds on box" >&2; exit 0; }
     python3 - "$text" "$CHAT_ID" <<PY
 import json, os, sys, urllib.request

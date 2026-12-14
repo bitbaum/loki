@@ -151,10 +151,6 @@ export async function GET() {
         LOKI_LAT: String(geo.latitude),
         LOKI_LON: String(geo.longitude),
         LOKI_TZ: geo.timezone,
-        // Legacy names — weather.sh on older installs may still read these.
-        COCKPIT_LAT: String(geo.latitude),
-        COCKPIT_LON: String(geo.longitude),
-        COCKPIT_TZ: geo.timezone,
       }
     : {};
 

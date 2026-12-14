@@ -117,8 +117,8 @@ let warnedDeprecatedDaemonToken = false;
 /**
  * For API routes that must also accept bearer tokens (daemon + CLI agent).
  * Prefers ck_* DB-backed agent tokens (per-user, revocable). The legacy
- * COCKPIT_DAEMON_TOKEN env-var path is only honored when explicitly opted in
- * via COCKPIT_ALLOW_LEGACY_DAEMON_TOKEN=1 — and even then it always maps to
+ * daemon-token env-var path (APP_/LOKI_DAEMON_TOKEN) is only honored when
+ * explicitly opted in via APP_/LOKI_ALLOW_LEGACY_DAEMON_TOKEN=1 — and even then it always maps to
  * the single "default" user, so it must never be used in a multi-tenant
  * deployment.
  */

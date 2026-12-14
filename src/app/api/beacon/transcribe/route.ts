@@ -30,9 +30,9 @@ const RATE_WINDOW_MS = 60_000; // per minute per IP
 // Resolve scripts/transcribe.py for both deployment modes:
 //   • `npm run dev`           → cwd = repo root            → scripts/transcribe.py
 //   • <app>-app.service       → cwd = .next/standalone     → ../../scripts/transcribe.py
-// APP_SCRIPTS_DIR (or legacy COCKPIT_SCRIPTS_DIR) can override.
+// APP_SCRIPTS_DIR can override.
 function resolveTranscribePy(): string {
-  const envDir = process.env.APP_SCRIPTS_DIR ?? process.env.COCKPIT_SCRIPTS_DIR;
+  const envDir = process.env.APP_SCRIPTS_DIR;
   const candidates = [
     envDir && join(envDir, "transcribe.py"),
     join(process.cwd(), "scripts/transcribe.py"),
