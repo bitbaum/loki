@@ -33,3 +33,8 @@ minimumReleaseAgeExclude:
 # patched esbuild. `pnpm run db:generate` is exercised by the template check.
 overrides:
   "@esbuild-kit/core-utils>esbuild": ^0.25.0
+  # 2026-12-14: advisories reached only through build and lint tooling; each is
+  # the advisory's own first patched version.
+  cross-spawn@7: ^7.1.1
+  css-what@8: ^8.1.0
+  minimatch@10: ^11.0.8

@@ -32,8 +32,14 @@ into this file.
   from the same screen: file, pay, apply, compare, ask, contact.
 - **One shape per kind.** Things of the same kind look the same and sit in the
   same place (fleet `AGENTS.md`, "One shape per kind").
+- **Designed, not generated.** Before building or restyling a screen, follow
+  the `bitbaum-design` skill in `@bitbaum/design-tokens` (from 1.8.0:
+  `.claude/skills/bitbaum-design` after `pnpm exec design-tokens-skill`, or
+  `node_modules/@bitbaum/design-tokens/skills/bitbaum-design/SKILL.md`): one
+  art direction, built on the tokens, then screenshotted with its `look.mjs`
+  and fixed until it holds up. A visual pull request carries its screenshots.
 - **Finished work ships by itself.** Open a non-draft pull request; the fleet
-  auto-merge sweep is the only merge path. Never merge by hand, through the
+  forge merge check (`forge/verify`) is the only merge path. Never merge by hand, through the
   merge API, with `--auto` or with an admin bypass, and never force-push a
   shared branch.
 - **Nothing made up.** A fact on a page or in a doc needs a source that was
@@ -66,7 +72,9 @@ role:grant` changes it. People may be pseudonymous: never require a real name.
 - Rate limits are limitkit, keyed on the proxy's hop (`lib/limits.ts`). Never
   key on the first `X-Forwarded-For` entry.
 - Every string a reader sees is in `messages/en.json`, `de.json`, `fr.json`;
-  the parity test fails on a missing key. German uses Swiss spelling (ss,
+  `pnpm run check:messages` (`langkit check`, part of `verify`) fails on a
+  missing, extra or empty key, a dropped `{argument}` or `<tag>`, a plural
+  without a form the language needs, or a ß in German. German uses Swiss spelling (ss,
   never ß). Link with `@/i18n/navigation`, never `next/link`.
 - Schema changes: edit `lib/db/schema.ts`, `pnpm run db:generate`, review the
   SQL in the PR. The box applies new migrations forward-only and refuses
