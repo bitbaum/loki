@@ -2,9 +2,9 @@
 
 State: **partly**. The brief and the list of decisions are built and tested.
 The Inbox's count is one number in the list, the navigation and the brief.
-The decision panel beside the list, the redirects of the pages it absorbs and
-the same count on the old Today page are not. The bell shows the Inbox's count
-since 11 Dec.
+The redirects of the pages it absorbs and the same count on the old Today page
+are not. The bell shows the Inbox's count since 11 Dec. The decision panel
+beside the list is built (14 Dec, below).
 
 ## Built
 
@@ -94,8 +94,13 @@ success, an old item; nothing for a stranger), `morning-brief-browser` and
 - A suggested fix is what a software agent filed with its own seat. What
   Loki's own review files is built without asking, so it is not a decision
   and is not listed.
-- The decision opens on the page that already decides it (the report's page,
-  Approvals, the Terminal). The panel beside the list is not built.
+- On a phone the decision opens on the page that already decides it (the
+  report's page, Approvals, the Terminal). From 1024 px wide a line opens a
+  panel beside the list instead: the whole text, why Loki asks, and for an
+  approval Approve and Decline right there (seen in the running app 14 Dec;
+  Decline was written to the database). A report, a fix or a failed run has
+  one button that opens where it is decided; deciding those in the panel is
+  not built.
 
 ## Not built
 
