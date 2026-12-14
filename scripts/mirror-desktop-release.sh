@@ -99,7 +99,9 @@ STAGE_DIR="$(mktemp -d)"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 
 echo "==> downloading workflow artifacts from run $RUN_ID"
-gh run download "$RUN_ID" --repo "$SRC_REPO" -D "$STAGE_DIR"
+# In CI the run's own token reads this repo's artifacts, so RELEASES_REPO_TOKEN
+# only ever needs write access to the download repo. By hand, your gh login does both.
+GH_TOKEN="${SRC_TOKEN:-${GH_TOKEN:-}}" gh run download "$RUN_ID" --repo "$SRC_REPO" -D "$STAGE_DIR"
 
 # Workflow puts each OS's output in a subdirectory; flatten for upload.
 # Layout we expect:
