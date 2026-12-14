@@ -3,11 +3,11 @@ import postgres from "postgres";
 import * as schema from "../src/db/schema";
 
 // Owner-only: deletes every row in goals and replaces them with the owner's
-// canonical hierarchy. Gate behind COCKPIT_OWNER_SEED=1 so it can't run
+// canonical hierarchy. Gate behind LOKI_OWNER_SEED=1 so it can't run
 // against a multi-tenant deployment.
-if (process.env.COCKPIT_OWNER_SEED !== "1") {
+if (process.env.LOKI_OWNER_SEED !== "1") {
   console.error(
-    "Refusing to run seed-goals.ts without COCKPIT_OWNER_SEED=1 (this wipes the goals table).",
+    "Refusing to run seed-goals.ts without LOKI_OWNER_SEED=1 (this wipes the goals table).",
   );
   process.exit(1);
 }

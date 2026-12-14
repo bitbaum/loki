@@ -295,9 +295,10 @@ assert.equal(flagState("LOKI_SHELL", {}).on, true);
 assert.equal(flagState("LOKI_AGENT_ENV", { LOKI_AGENT_ENV: "allowlist" }).on, true);
 assert.equal(flagState("LOKI_AGENT_ENV", { LOKI_AGENT_ENV: "1" }).on, false);
 
-// An aliased name resolves as src/lib/brand-env.ts does: APP_, LOKI_, COCKPIT_.
+// An aliased name resolves as src/lib/brand-env.ts does: APP_, then LOKI_; the retired COCKPIT_ name is read by nothing.
 const legacy = "LOKI_ALLOW_LEGACY_DAEMON_TOKEN";
-assert.equal(flagState(legacy, { COCKPIT_ALLOW_LEGACY_DAEMON_TOKEN: "1" }).on, true);
+assert.equal(flagState(legacy, { APP_ALLOW_LEGACY_DAEMON_TOKEN: "1" }).on, true);
+assert.equal(flagState(legacy, { COCKPIT_ALLOW_LEGACY_DAEMON_TOKEN: "1" }).on, false);
 assert.equal(flagState(legacy, { APP_ALLOW_LEGACY_DAEMON_TOKEN: "0", [legacy]: "1" }).on, false);
 
 // A secret, and a setting, expose whether they are set and nothing else.

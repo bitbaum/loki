@@ -430,10 +430,21 @@ echo "✓ deployed $(git -C "$PROJECT_DIR" rev-parse --short "${REF:-HEAD}") to 
 # drift between deploys.
 BRIDGE_DIR="/opt/loki/bridge"
 echo "→ sync event bridge → $HOST:$BRIDGE_DIR"
+# A staged build carries the bridge's BUILT files (bridge/dist); this checkout has
+# only the sources. So the sources are synced without touching dist, and dist is
+# then copied from the staged build, on the box.
+BRIDGE_DIST_KEEP=()
+[ -n "$STAGED" ] && BRIDGE_DIST_KEEP=(--exclude 'dist')
 rsync -az --delete --no-perms --omit-dir-times -e "$RSYNC_SSH" \
   --exclude '.env' \
   --exclude 'node_modules' \
+  "${BRIDGE_DIST_KEEP[@]}" \
   "$PROJECT_DIR/bridge/" "$HOST:$BRIDGE_DIR/"
+if [ -n "$STAGED" ]; then
+  ssh "$HOST" "test -d '${STAGED%/.next/standalone}/bridge/dist' \
+    && rsync -a --delete '${STAGED%/.next/standalone}/bridge/dist/' '$BRIDGE_DIR/dist/'" \
+    || { echo "✗ the staged build has no bridge/dist" >&2; exit 1; }
+fi
 ssh "$HOST" "chown -R ubuntu:ubuntu $BRIDGE_DIR \
   && systemctl restart loki-bridge \
   && sleep 2 \

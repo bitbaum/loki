@@ -35,4 +35,19 @@ assert.match(
   "without a staged build the local check still applies",
 );
 
+// The bridge's built files come from the staged build, never from this checkout
+// (which has none): its sources sync without --delete reaching dist, then dist is
+// copied on the box. Without this the bridge would lose dist on every staged deploy.
+assert.match(
+  sh,
+  /\[ -n "\$STAGED" \] && BRIDGE_DIST_KEEP=\(--exclude 'dist'\)/,
+  "bridge sources sync leaves dist alone",
+);
+assert.match(sh, /"\$\{BRIDGE_DIST_KEEP\[@\]\}"/, "the bridge rsync uses that exclusion");
+assert.match(
+  sh,
+  /rsync -a --delete '\$\{STAGED%\/\.next\/standalone\}\/bridge\/dist\/' '\$BRIDGE_DIR\/dist\/'/,
+  "bridge/dist is copied from the staged build on the box",
+);
+
 console.log("deploy-staged-on-box: ok");

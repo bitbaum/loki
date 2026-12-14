@@ -1,16 +1,11 @@
 // Brand-prefixed env-var resolver. Reads APP_<KEY> first, then LOKI_<KEY>
-// (current slug), then COCKPIT_<KEY> (legacy) for transition. Lets the app
-// rename its brand prefix without breaking machines that already export old
-// COCKPIT_*-prefixed variables.
+// (current slug). The old COCKPIT_<KEY> names were dropped on 2026-12-14 after
+// the box's env files, units and processes and the laptop's were checked: none
+// set one.
 //
 // Mirror of scripts/_brand.sh:_brand_env so shell + TS resolve identically.
 export function envAlias(key: string, fallback = ""): string {
-  return (
-    process.env[`APP_${key}`] ??
-    process.env[`LOKI_${key}`] ??
-    process.env[`COCKPIT_${key}`] ??
-    fallback
-  );
+  return process.env[`APP_${key}`] ?? process.env[`LOKI_${key}`] ?? fallback;
 }
 
 /** Auth.js session cookie value for smoke / dogfood scripts. */

@@ -15,10 +15,10 @@ import type { SubscriptionCurrency, SubscriptionFrequency } from "../src/config/
 
 // Owner-only: this script truncates every table and inserts the owner's
 // historical data from ~/.openclaw. It must never run in a multi-tenant SaaS
-// deployment. Gate behind COCKPIT_OWNER_SEED=1 so an accidental invocation in
+// deployment. Gate behind LOKI_OWNER_SEED=1 so an accidental invocation in
 // production can't wipe customer data.
-if (process.env.COCKPIT_OWNER_SEED !== "1") {
-  console.error("Refusing to run seed.ts without COCKPIT_OWNER_SEED=1 (this wipes the DB).");
+if (process.env.LOKI_OWNER_SEED !== "1") {
+  console.error("Refusing to run seed.ts without LOKI_OWNER_SEED=1 (this wipes the DB).");
   process.exit(1);
 }
 
