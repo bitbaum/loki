@@ -9,6 +9,7 @@ import {
   recordsFromFiles,
   loadRepoRecords,
   clearRepoRecordsCache,
+  repoRecordsSettled,
   plainText,
   readmeLead,
   README_LEAD_MAX,
@@ -261,6 +262,72 @@ async function fetchCases() {
     assert.deepEqual(down?.roadmap, []);
     assert.equal(await loadRepoRecords(null, fetcher), null, "no repo → nothing to read");
   }
+
+  // ---- a failed read keeps the last good one and retries soon, not in ten minutes ----
+  {
+    clearRepoRecordsCache();
+    const ok = (async (url: string | URL | Request) =>
+      String(url).endsWith("ROADMAP.md")
+        ? new Response(ROADMAP, { status: 200 })
+        : new Response("", { status: 404 })) as unknown as typeof fetch;
+    const good = await loadRepoRecords("https://github.com/bitbaum/loki", ok, 0);
+    assert.equal(good?.roadmap.length, 3);
+    let slowCalls = 0;
+    const slow = (async () => {
+      slowCalls += 1;
+      throw new DOMException("timed out", "TimeoutError");
+    }) as unknown as typeof fetch;
+    const afterTtl = 11 * 60 * 1000;
+    const stale = await loadRepoRecords("https://github.com/bitbaum/loki", slow, afterTtl);
+    assert.equal(stale, good, "past the TTL: the last read is served at once");
+    await repoRecordsSettled();
+    assert.equal(slowCalls, 3, "and refreshed behind it");
+    const kept = await loadRepoRecords("https://github.com/bitbaum/loki", slow, afterTtl + 30_000);
+    assert.equal(kept?.roadmap.length, 3, "a timeout is not a deleted ROADMAP.md");
+    await repoRecordsSettled();
+    assert.equal(slowCalls, 3, "inside the retry window: served the kept read, no new request");
+    await loadRepoRecords("https://github.com/bitbaum/loki", slow, afterTtl + 61_000);
+    await repoRecordsSettled();
+    assert.equal(slowCalls, 6, "retried a minute later, not ten");
+
+    clearRepoRecordsCache();
+    const fresh = await loadRepoRecords("https://github.com/bitbaum/never-read", slow, 0);
+    assert.deepEqual(fresh?.roadmap, [], "no earlier read: empty, never a throw");
+    const status500 = (async () => new Response("", { status: 502 })) as unknown as typeof fetch;
+    await loadRepoRecords("https://github.com/bitbaum/never-read", status500, 61_000);
+  }
+
+  // ---- a burst of projects reaches the mirror a few requests at a time ----
+  {
+    clearRepoRecordsCache();
+    let open = 0;
+    let peak = 0;
+    const counted = (async () => {
+      open += 1;
+      peak = Math.max(peak, open);
+      await new Promise((r) => setTimeout(r, 5));
+      open -= 1;
+      return new Response(ROADMAP, { status: 200 });
+    }) as unknown as typeof fetch;
+    const repos = Array.from({ length: 20 }, (_, i) => `https://github.com/bitbaum/r${i}`);
+    const all = await Promise.all(repos.map((r) => loadRepoRecords(r, counted, 0)));
+    assert.ok(all.every((r) => r?.roadmap.length === 3));
+    assert.ok(peak <= 6, `at most 6 requests in flight, saw ${peak}`);
+    assert.ok(peak >= 2, "still parallel");
+
+    clearRepoRecordsCache();
+    let calls = 0;
+    const once = (async () => {
+      calls += 1;
+      return new Response(ROADMAP, { status: 200 });
+    }) as unknown as typeof fetch;
+    const [a, b] = await Promise.all([
+      loadRepoRecords("https://github.com/bitbaum/same", once, 0),
+      loadRepoRecords("https://github.com/bitbaum/same", once, 0),
+    ]);
+    assert.equal(a, b);
+    assert.equal(calls, 3, "two callers at once share one read");
+  }
 }
 
 fetchCases().then(() => console.log("repo-records: ok"));
@@ -269,13 +336,21 @@ const registered = [
   {
     slug: "bitbaum",
     name: "bitbaum",
-    repo: "https://github.com/bitbaum/bitbaum",
+    // The shape the register really carries: a bare name. A full-URL fixture
+    // here kept this test green while production resolved every such
+    // project to no repository at all.
+    repo: "bitbaum",
     loki: { id: "studio-project", liveUrl: null },
   },
 ] as RegisterRow[];
 assert.equal(
   repoForProjectRecords({ id: "studio-project", gitUrl: null }, registered),
-  registered[0].repo,
+  "https://github.com/bitbaum/bitbaum",
+);
+assert.equal(
+  githubRepoPath(repoForProjectRecords({ id: "studio-project", gitUrl: null }, registered)),
+  "bitbaum/bitbaum",
+  "the fallback must be something loadRepoRecords can read",
 );
 assert.equal(repoForProjectRecords({ id: "other-tenant-project", gitUrl: null }, registered), null);
 assert.equal(
