@@ -84,7 +84,13 @@ if [ -z "$BUILD_PACKAGE_MANAGER" ]; then
   else BUILD_PACKAGE_MANAGER=npm; fi
 fi
 case "$BUILD_PACKAGE_MANAGER" in npm|pnpm|yarn) ;; *) echo "ERROR: unsupported package manager"; exit 1 ;; esac
-SELF_HOST=1 "$BUILD_PACKAGE_MANAGER" run build
+# PREBUILT=1: the forge put GitHub's build of this exact commit in place
+# (forge-ops appbuild.sh, .github/workflows/build-app.yml) — ship that.
+if [ "${PREBUILT:-}" = 1 ] && [ -d "$SRC/.next/standalone" ] && [ -d "$SRC/.next/static" ]; then
+  echo "=== using the build made on GitHub for $NAME (PREBUILT) ==="
+else
+  SELF_HOST=1 "$BUILD_PACKAGE_MANAGER" run build
+fi
 
 ST="$SRC/.next/standalone"
 [ -d "$ST" ] || { echo "ERROR: no standalone output — set output:'standalone' in next.config"; exit 1; }
