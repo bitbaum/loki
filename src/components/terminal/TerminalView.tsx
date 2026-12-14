@@ -1,7 +1,7 @@
 "use client";
 
 import { stripTerminalReports } from "@/lib/terminal-reports";
-import { splitKeystrokes } from "@/lib/session-keystrokes";
+import { keystrokeWrites } from "@/lib/session-keystrokes";
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import {
   AlertTriangle,
@@ -627,7 +627,11 @@ export function TerminalView({
           navigator.clipboard
             ?.readText()
             .then((t) => {
-              if (t) void transport.sendKey(t);
+              // The terminal's own paste: it tells the tool "this is a paste"
+              // where the tool asked to be told (bracketed paste), so three
+              // pasted lines are text and not three commands run one by one.
+              // It was written straight to the session as if typed.
+              if (t) term.paste(t);
             })
             .catch(() => {});
           return false;
@@ -687,7 +691,7 @@ export function TerminalView({
           while (inputBuffer) {
             const data = inputBuffer;
             inputBuffer = "";
-            for (const key of splitKeystrokes(data)) await transport.sendKey(key);
+            for (const write of keystrokeWrites(data)) await transport.sendKey(write);
           }
         } finally {
           flushing = false;

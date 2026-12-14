@@ -124,6 +124,8 @@ export const MACHINES_COPY = {
     /** The owner's rule for tools a job needs and the machine lacks. None can be set yet. */
     installs: "Loki installs nothing on this machine",
     softwareMissing: "Not reported yet: update Loki Desktop to see it",
+    /** Every AI tool session on the machine, Loki's or not. */
+    allSessions: "All AI tool sessions",
     sessions: "Sessions",
     care: "Needs care",
     readingMissing: "Not reported",

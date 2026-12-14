@@ -322,4 +322,102 @@ check("a session that starts asking is one blocked hop, not one per heartbeat", 
   assert.deepEqual(newlyAskingTabs(null, null), []);
 });
 
+check("what the machine itself reports is in the list (PRD 6.5.1 point 5)", () => {
+  const session = (over: Record<string, unknown>) => ({
+    tool: "claude",
+    id: "x",
+    name: null,
+    cwd: "/c",
+    worktree: null,
+    state: "unknown",
+    startedAt: now - 60_000,
+    pid: null,
+    from: "cli",
+    ...over,
+  });
+  const rows = buildSessionIndex({
+    now,
+    runs: [],
+    snapshots: [
+      {
+        channel: "local",
+        observedAt: new Date(now - 5_000),
+        openTabs: ["Heidi"],
+        panes: [{ tab: "Heidi", paneIndex: 0, cwd: "/w/Heidi" } as never],
+        census: {
+          readAt: now - 5_000,
+          sessions: [
+            // The hook already told of this one: the tool's own name and state win.
+            session({
+              id: "s-laptop",
+              name: "kivvi onboarding",
+              state: "waiting",
+              cwd: "/Users/g/dev/kivvi",
+            }),
+            // Started in a terminal, no hook: new to the list.
+            session({
+              id: "s-outside",
+              name: "receipts",
+              state: "working",
+              cwd: "/Users/g/dev/shop/api",
+              worktree: "/Users/g/dev/shop",
+            }),
+            // A Codex process: listed as open, its state not claimed.
+            session({ tool: "codex", id: "pid:5100", cwd: "/Users/g/dev/shop", from: "process" }),
+            // In the live Loki PTY's folder: it is that PTY, not a second row.
+            session({ id: "s-pty", cwd: "/w/Heidi" }),
+          ] as never,
+        },
+      },
+      // A machine that went quiet: its census is not now.
+      {
+        channel: "cloud",
+        observedAt: new Date(now - 3_600_000),
+        openTabs: [],
+        panes: [],
+        census: { readAt: now - 3_600_000, sessions: [session({ id: "s-old" })] as never },
+      },
+    ],
+    hookSessions: [
+      {
+        sessionId: "s-laptop",
+        projectKey: "kivvi",
+        cwd: "/Users/g/dev/kivvi",
+        agent: "claude",
+        startedAt: new Date(now - 600_000),
+        endedAt: null,
+        updatedAt: new Date(now - 10_000),
+      },
+    ],
+  });
+  const by = (id: string) => rows.find((r) => r.id === id);
+  assert.equal(by("hook:s-laptop")!.title, "kivvi onboarding");
+  assert.equal(by("hook:s-laptop")!.state, "waiting");
+  const outside = by("machine:local:claude:s-outside")!;
+  assert.deepEqual(
+    [
+      outside.origin,
+      outside.title,
+      outside.state,
+      outside.folder,
+      outside.projectKey,
+      outside.sessionId,
+      outside.tab,
+    ],
+    ["machine_reported", "receipts", "working", "/Users/g/dev/shop", "shop", "s-outside", null],
+  );
+  const codex = by("machine:local:codex:pid:5100")!;
+  assert.deepEqual([codex.provider, codex.state, codex.sessionId], ["codex", "idle", null]);
+  assert.equal(
+    rows.filter((r) => r.folder === "/w/Heidi").length,
+    1,
+    "the PTY's folder is one row",
+  );
+  assert.equal(
+    rows.some((r) => r.id.includes("s-old")),
+    false,
+  );
+  assert.equal(rows.length, 4);
+});
+
 console.log(`session-index: ${n} checks ok`);

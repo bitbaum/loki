@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { logDebug } from "@/db/queries/debug-logs";
 import { purgeRetention } from "@/db/queries/retention";
+import { purgeScheduledAccounts } from "@/db/queries/account-deletion";
 import { requireCronAuth } from "@/lib/cron-auth";
 
 /**
@@ -13,13 +14,15 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
   try {
     const result = await purgeRetention();
+    // Accounts whose 30 days after asking to delete are over (PRD 6.12).
+    const deletedAccounts = await purgeScheduledAccounts();
     logDebug({
       source: "crons/purge-retention",
       level: "info",
-      message: `Retention purge: ${result.auditIps} audit IPs cleared, ${result.expiredSessions} expired sessions deleted`,
-      meta: { ...result },
+      message: `Retention purge: ${result.auditIps} audit IPs cleared, ${result.expiredSessions} expired sessions deleted, ${deletedAccounts} accounts deleted after their 30 days`,
+      meta: { ...result, deletedAccounts },
     });
-    return NextResponse.json({ ok: true, ...result });
+    return NextResponse.json({ ok: true, ...result, deletedAccounts });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     logDebug({

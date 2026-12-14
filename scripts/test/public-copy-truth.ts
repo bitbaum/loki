@@ -31,6 +31,8 @@ const PUBLIC_COPY = [
   "src/config/no-screen.ts",
   "src/app/compare/page.tsx",
   "src/components/public/PublicFooter.tsx",
+  // The footer's and the menus' words live in the catalogue since R3.1.
+  "src/messages/en.json",
 ];
 
 // Strings only — comments may quote the old copy to say why it went.

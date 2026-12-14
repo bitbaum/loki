@@ -68,6 +68,13 @@ export const WAITLIST_COPY = {
   noAccountDescription:
     "That sign-in has no Loki account yet. Loki isn't taking new accounts for a little while: leave your email and we'll invite you as soon as it reopens.",
   emailLabel: "Email",
+  emailPlaceholder: "you@example.com",
+  /** The honeypot's label: a person never sees it. */
+  trapLabel: "Leave this empty",
+  failed: "That didn't go through. Please try again.",
+  failedOffline: "That didn't go through. Check your connection and try again.",
+  /** On the landing, beside "Already have an account? Sign in". */
+  exploreDemo: "Explore the demo",
   nameLabel: "Name (optional)",
   useCaseLabel: "What would you use Loki for? (optional)",
   submit: "Join the waitlist",

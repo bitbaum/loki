@@ -9,6 +9,7 @@ import { NAV } from "@/config/navigation";
 import { ownerClock as clock } from "@/lib/status/model";
 import { postJson } from "@/lib/api/fetch";
 import { cn } from "@/lib/utils";
+import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
 
 function ago(iso: string | null): string {
   if (!iso) return "never";
@@ -47,10 +48,14 @@ export function MachineCardView({
           </div>
           <span className={cn("ui-machine-state", m.online && "ui-machine-state-on")}>
             <span
-              className={cn("ui-dot", m.online ? "ui-dot-positive" : "ui-dot-neutral")}
+              className={cn(
+                "ui-dot",
+                // Reporting with its connection down is a warning, not a green light.
+                m.online ? (m.takesWork ? "ui-dot-positive" : "ui-dot-warning") : "ui-dot-neutral",
+              )}
               aria-hidden="true"
             />
-            {m.online ? (m.takesWork ? "Online" : "Online, not taking new work") : "Off"}
+            {m.online ? (m.takesWork ? "Online" : MACHINE_NOT_CONNECTED) : "Off"}
           </span>
         </header>
       )}
@@ -107,6 +112,30 @@ export function MachineCardView({
                 </>
               ) : (
                 C.facts.softwareMissing
+              )}
+            </dd>
+          </>
+        )}
+        {/* Every session of every AI tool there, as the tools report them:
+            the ones Loki did not start are in it too (PRD 6.5.1 point 5). */}
+        {m.reported && (
+          <>
+            <dt>{C.facts.allSessions}</dt>
+            <dd>
+              {m.reported.line}
+              <span className="block text-xs text-text-tertiary">read {m.reported.read}</span>
+              {m.reported.rows.length > 0 && (
+                <ul className="ui-machine-census">
+                  {m.reported.rows.map(([name, tool, state, folder], i) => (
+                    <li key={i}>
+                      <span className="font-medium text-text-primary">{name}</span>
+                      <span>
+                        {tool} · {state}
+                      </span>
+                      <span className="ui-machine-census-folder">{folder}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </dd>
           </>

@@ -26,6 +26,7 @@ import { recentStops, type StoppedLane } from "@/lib/agent-execution/box-watch";
 import { MACHINE_THRESHOLDS } from "@/config/machine-thresholds";
 import { suggestionsFor, type MachineFacts, type Suggestion } from "@/lib/machines/suggestions";
 import type { MachineSoftware } from "@/lib/machines/software";
+import { sharedWorktrees, type SessionCensus } from "@/lib/agents/session-census";
 
 /** How recently a session must have printed to count as Working (PRD 2.1). */
 export const WORKING_WINDOW_MS = 10 * 60_000;
@@ -49,6 +50,7 @@ export type StatusSnapshot = {
     stopped?: StoppedLane[] | null;
     gpus?: Array<{ memoryMb: number | null }> | null;
     software?: MachineSoftware | null;
+    sessions?: SessionCensus | null;
   } | null;
   powerSource: "ac" | "battery" | null;
   panes: Array<{
@@ -128,6 +130,8 @@ export type MachineStatus = {
   gpuMemoryBytes: number | null;
   /** The tools a job can need, as last read; null when the machine sent no list. */
   software: MachineSoftware | null;
+  /** Every AI tool session the machine reports, Loki's or not; null from a runner that does not report it. */
+  census: SessionCensus | null;
   /** Sessions the machine stopped itself in the last day, and why. */
   stopped: StoppedLane[];
   /** What the machine needs, most useful first (lib/machines/suggestions). */
@@ -266,6 +270,8 @@ export function machineStatusOf(
       ? Math.max(0, ...snapshot.machine.gpus.map((g) => (g.memoryMb ?? 0) * MB || 1))
       : null,
     software: snapshot.machine?.software ?? null,
+    // What a machine last said is not true of it once it is off.
+    census: on ? (snapshot.machine?.sessions ?? null) : null,
     stopped: recentStops(snapshot.machine?.stopped ?? [], input.now.getTime()),
     sessions,
     aiTools: snapshot.aiTools
@@ -298,6 +304,13 @@ export function machineFactsOf(
   const seen = ms(m.lastSeen);
   return {
     name: m.name ?? "This machine",
+    reportsNotConnected: m.on && !m.takesWork,
+    sharedFolders: m.census
+      ? sharedWorktrees(m.census.sessions).map((w) => ({
+          folder: w.worktree,
+          sessions: w.sessions.length,
+        }))
+      : [],
     canClean: false,
     diskTotalBytes: m.disk?.totalBytes ?? null,
     diskFreeBytes: m.disk?.freeBytes ?? null,
@@ -368,7 +381,13 @@ export function machinesNeedingCare(status: Pick<Status, "machines"> | null): nu
 
 /** "online · disk 96%": the machine's state and its first finding, for a menu line. */
 export function machineMenuLine(m: MachineStatus): string {
-  const state = !m.on ? (m.lastSeen ? "off" : "never connected") : "online";
+  const state = !m.on
+    ? m.lastSeen
+      ? "off"
+      : "never connected"
+    : m.takesWork
+      ? "online"
+      : "not connected";
   const finding = m.care[0]?.text
     .split(" · ")[0]
     ?.replace(/ full,.*$/, "")
@@ -389,10 +408,14 @@ export function presenceOf(status: Pick<Status, "machines">): {
   return { cloud, local, any: cloud || local };
 }
 
+/** A machine whose readings arrive while its live connection is down. */
+export const MACHINE_NOT_CONNECTED = "Reporting, not connected";
+
 /** Words for a machine's state. One place, so every screen says the same. */
 export function machineLine(machine: MachineStatus): string {
   if (!machine.on) return machine.lastSeen ? "Off" : "Never connected";
-  if (!machine.takesWork) return "On, not taking new work";
+  // It reports, and nothing sent to it arrives: said as that, not as "on".
+  if (!machine.takesWork) return MACHINE_NOT_CONNECTED;
   const working = machine.sessions.filter((s) => s.state === "working").length;
   if (working > 0) return working === 1 ? "Working on 1 session" : `Working on ${working} sessions`;
   return "On";

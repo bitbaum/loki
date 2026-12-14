@@ -7,6 +7,7 @@ import type { MachineCard } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { cn } from "@/lib/utils";
 import { MachineCardView } from "./MachineCardView";
+import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
 
 /** A reading and how full it is. A reading the machine did not send says so. */
 function Meter({
@@ -76,7 +77,7 @@ export function MachineRow({
   const state = m.online
     ? m.takesWork
       ? "Online"
-      : "Online, not taking new work"
+      : MACHINE_NOT_CONNECTED
     : m.lastSeen
       ? "Off"
       : "Never connected";

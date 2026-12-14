@@ -32,6 +32,9 @@ export async function resolveSessionCaller(): Promise<SessionCaller | null> {
   const id = session.user.id;
   if (id && isValidUuid(id)) {
     const user = await getUserById(id);
+    // An account scheduled for deletion has no sessions (PRD 6.12: "signed
+    // out everywhere"); signing in again is what undoes it (auth.ts jwt).
+    if (user?.deletionScheduledAt) return null;
     if (user) return { userId: id, viaToken };
     // valid UUID but no such user → orphaned token; fall through to email recovery
   }
@@ -39,6 +42,7 @@ export async function resolveSessionCaller(): Promise<SessionCaller | null> {
   const email = session.user.email;
   if (email) {
     const byEmail = await getUserByEmail(email);
+    if (byEmail?.deletionScheduledAt) return null;
     if (byEmail) return { userId: byEmail.id, viaToken };
   }
 

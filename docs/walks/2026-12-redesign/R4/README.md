@@ -18,7 +18,7 @@ pages now also have the test the PRD names, run against the running app on
 | `rss.xml`, `thoughts/rss.xml` | Well-formed, nothing unescaped, the newest essay first, every essay listed; the second address is the first | `must-keep-working-flows` (new) | nothing |
 | `widget.js` and the widget API | Installed on fixture pages in a browser; the launcher never sits on the page's own controls | `widget-embed-browser`, `widget-host-avoid-browser`, `widget-panel-fit-browser` and the other `widget-*` tests | nothing |
 | The crons | The list equals a checked snapshot (28 today; the PRD says 29, see below); every handler checks the cron secret first | `must-keep-working`, `cron-schedule-coverage` | nothing |
-| OrangeCat payment webhook | The signature both sides agree on; a renewal | `orangecat-webhooks`, `pass-renewal` | an idempotent replay against a database |
+| OrangeCat payment webhook | The signature both sides agree on; a renewal | `orangecat-webhooks`, `pass-renewal`, `orangecat-webhook-replay-db` (new) | nothing |
 | The API handlers | The route list equals a checked snapshot (521 routes); every API route declares how it checks who calls | `must-keep-working`, `api-route-auth` | nothing |
 
 ## Findings
@@ -40,7 +40,16 @@ pages now also have the test the PRD names, run against the running app on
   - `/share/task/[token]`: wrong is "not found".
   - None of them answers with an error page, and none sends a person to the
     sign-in form: the link is the whole credential.
+- **The payment webhook replayed against a database**
+  (`orangecat-webhook-replay-db`, on a scratch database; it runs in every
+  unit run that has one). The route's own handler, signed the way OrangeCat
+  signs: the payment grants the pass for its days; the same payment arriving
+  again, twice, is answered and changes nothing (one grant in the ledger, no
+  extra days); a later payment is a renewal and adds its days to the end; a
+  wrong signature is refused and changes nothing; a payment for nobody Loki
+  knows is answered and grants nothing. Nothing outside the database is
+  reached.
 - **Still owed:** a valid `/a` and `/f` link deciding its item (and "already
-  decided" on the second tap), a live `/w` walkthrough, a live shared task,
-  and the OrangeCat payment webhook's replay against a database. Each needs
-  one more fixture row; the script and the way to run the app are there.
+  decided" on the second tap), a live `/w` walkthrough and a live shared
+  task. Each needs one more fixture row; the script and the way to run the
+  app are there.

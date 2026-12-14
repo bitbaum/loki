@@ -22,7 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 /** The count on 11 Dec 2026. Lower it when you convert; never raise it. */
-const BASELINE = 441;
+const BASELINE = 440;
 
 const CLASS_RE =
   /(?<![\w-])-?(?:(?:ml|mr|pl|pr)-(?:\[|\d|px\b|auto\b)|(?:left|right)-(?:\[|\d|px\b|full\b|auto\b)|text-(?:left|right)\b|(?:border|rounded)-(?:l|r|tl|tr|bl|br)(?![\w])|(?:float|clear)-(?:left|right)\b)/g;
