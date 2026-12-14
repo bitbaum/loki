@@ -142,6 +142,15 @@ jobs:
           pnpm run build
           pnpm -C bridge run build
 
+      # A page may get smaller or stay as it is; it may not send more JavaScript
+      # than its baseline (docs/budgets/js-per-route.json, redesign PRD R22).
+      # Here, after the build, because this is the one place the build exists.
+      # A page that grew stops the release: nothing is published or shipped.
+      # Wanted growth: say why in the pull request and run
+      # `pnpm run check:js-budget -- --update` on a fresh build.
+      - name: JavaScript budget (no page may grow)
+        run: pnpm run check:js-budget
+
       - name: Resolve release receipt visibility
         id: receipt_scope
         env:

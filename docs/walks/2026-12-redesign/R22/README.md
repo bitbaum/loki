@@ -1,5 +1,32 @@
 # R22 — baseline and budgets
 
+## The page-size ratchet (built 14 Dec)
+
+Decided 14 Dec: **a page may get smaller or stay as it is; it may not grow past
+its measured size.** The proposed 200 kB stays written down and is not enforced
+(every page already misses it); the measured sizes are the bar.
+
+- **What it measures** (`scripts/ci/js-budget.ts`): for every page of a build,
+  the gzipped kB of the JavaScript it loads, read from the build output (each
+  page's client manifest lists its files; its layouts and the app shell are
+  added). It needs no browser and no running app, so it runs on every build.
+  It is a proxy for "JavaScript sent", not the number a browser reports: the
+  landing page reads 290 kB here against 224 to 303 kB measured live on 10 Dec.
+  What matters is that it is measured the same way every time.
+- **The bar:** `docs/budgets/js-per-route.json`, 107 pages. Room above a page's
+  baseline: 2 kB or 1%, whichever is larger. New pages are listed and never
+  fail; a page that got smaller is told so, and the baseline is lowered with
+  `pnpm run check:js-budget -- --update` in a reviewed change.
+- **Where it runs:** in GitHub's Deploy build (`deploy.yml`), right after the
+  build and before anything is published. A page that grew stops the release.
+  Not yet in the pull request check, which does not build.
+- **Tested** (`js-budget`, on a small fake build): which files a page counts
+  (its own, the layouts above it, the shell; not a sibling's, not the error
+  page's), the measuring, the three exit codes, and that loosening the rule
+  turns the test red.
+- **What it found:** `/inbox` is the heaviest page, about 560 kB, nearly three
+  times the proposed 200 kB; the app pages are 430 to 520 kB.
+
 ## What is measured (added 10 Dec, late evening)
 
 **The public pages, live**, read-only, with `scripts/prd-baseline.ts`:

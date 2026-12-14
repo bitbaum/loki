@@ -249,7 +249,7 @@ is kept as the record of what was asked.
 
 | # | Decision | Why |
 |---|---|---|
-| 1 | **A page growing past its measured size fails a check.** The 200 kB target stays written down; the measured sizes are the baseline and may only fall or hold | The same ratchet the fleet uses for shared code: it cannot get worse unnoticed, and nothing fails today |
+| 1 | **A page growing past its measured size fails a check.** The 200 kB target stays written down; the measured sizes are the baseline and may only fall or hold  **Built 14 Dec** (`R22/README.md`) | The same ratchet the fleet uses for shared code: it cannot get worse unnoticed, and nothing fails today |
 | 2 | **Keep what is built:** an account that set a PIN keeps its row; a member without one is not offered one | Nobody loses what they have |
 | 3 | **Remove the soft memory limit on the server's runner group. Done 14 Dec:** `MemoryHigh` is now `infinity` on `builds.slice` (it was 5G) and on `loki-box-runner.service` (it was 5 GiB, set by `set-property`); `MemoryMax=6G` stays, so live apps are still protected. Undo: restore `builds.slice.d/50-builds-limits.conf.bak-20261214` and `systemctl set-property loki-box-runner.service MemoryHigh=5G` | It is what turned one heavy step into an hour of silence; Loki's own script sets a ceiling |
 | 4 | **Prove the watchdogs on a real box**: one day in "log" mode on Loki Cloud, then a box frozen on purpose | Needs a real machine and a day; scheduled, not waited on |
