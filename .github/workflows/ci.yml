@@ -37,6 +37,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     # `statuses: write` is how this job tells the merge bridge what it proved
     # (the steps marked "forge/verify" below). `contents: read` stays because a
     # job-level block turns everything it does not list OFF.
@@ -210,6 +211,7 @@ jobs:
   unit:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions:
       contents: read
     strategy:
@@ -264,6 +266,7 @@ jobs:
     needs: [check, unit]
     if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       statuses: write
@@ -308,6 +311,7 @@ jobs:
     needs: check
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     # contents: read is not optional. A job-level permissions block turns
     # everything it does not list OFF, and on a PRIVATE repo a token without
     # contents cannot even check out its own code: "Repository not found",
@@ -381,6 +385,7 @@ jobs:
     needs: check
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       actions: write
