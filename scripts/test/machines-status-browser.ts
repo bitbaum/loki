@@ -126,6 +126,26 @@ const card = {
     missing: "Not installed: Podman, Ollama",
     read: "read 01:40",
   },
+  // Every AI tool session the machine reports, Loki's or not (PRD 6.5.1).
+  reported: {
+    line: "3 sessions: 2 Claude Code, 1 Codex",
+    read: "09:00",
+    rows: [
+      [
+        "checkout",
+        "Claude Code",
+        "Waiting for you",
+        "/home/g/.loki/worktrees/corner-shop/7ab92eba-08f9-494b-99ce-1256894b85c4",
+      ],
+      [
+        "receipts",
+        "Claude Code",
+        "Working",
+        "/home/g/.loki/worktrees/corner-shop/11111111-2222-4333-8444-555555555555",
+      ],
+      ["A running process", "Codex", "State not reported", "/home/g/dev/corner-shop"],
+    ],
+  },
 };
 const cloudCard = {
   id: "cloud",
@@ -284,6 +304,24 @@ async function main() {
         detail,
         /Software git 2\.43\.0 · Node 22\.11\.0 · pnpm 10\.2\.0 · Docker 27\.3\.1 · Headless browser Not installed: Podman, Ollama · read 01:40 · Loki installs nothing on this machine/,
       );
+      // Every AI tool session there, started by Loki or not: its name, its
+      // AI tool, its state as reported (never guessed) and its folder.
+      assert.match(
+        detail,
+        /All AI tool sessions 3 sessions: 2 Claude Code, 1 Codex read 09:00 checkout Claude Code · Waiting for you \/home\/g\/\.loki\/worktrees\/corner-shop\//,
+      );
+      assert.match(
+        detail,
+        /A running process Codex · State not reported \/home\/g\/dev\/corner-shop/,
+      );
+      // A long folder breaks inside the card and never pushes the page sideways.
+      assert.equal(
+        await page.evaluate(
+          "document.documentElement.scrollWidth > document.documentElement.clientWidth",
+        ),
+        false,
+        "the census does not make the page scroll sideways",
+      );
       // Each AI tool: what pays and its last real answer, as the machine
       // reported; one it never checked says so (redesign PRD 7.2).
       assert.match(detail, /Claude Code Subscription · Answered 10 Dec, 07:20 Ready/);
@@ -323,7 +361,7 @@ async function main() {
         const lines = await page.locator(".ui-sidebar-machine").allInnerTexts();
         assert.deepEqual(
           lines.map((l) => l.replace(/\s+/g, " ").trim()),
-          ["Loki Cloud On, not taking new work", "g-latitudee7470 Working on 1 session"],
+          ["Loki Cloud Reporting, not connected", "g-latitudee7470 Working on 1 session"],
         );
         if (WALK_DIR)
           await page.locator(".ui-sidebar-machines").screenshot({

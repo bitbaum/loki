@@ -25,6 +25,13 @@
  *
  * Reconnect strategy:
  *   - On disconnect: exponential backoff starting at 1s, capped at 30s
+ *   - On a rejected token (401/403): it keeps trying, slowly (15s doubling
+ *     to 5 min). It used to stop for good after ONE rejection, and a bridge
+ *     that answered 401 for a moment (a restart, its database away) left the
+ *     runner deaf until someone restarted it: on 11 Dec 2026 keys and
+ *     resizes typed in the browser were dropped for hours while the machine
+ *     went on reporting. A token that really is revoked costs one small
+ *     request every five minutes and says why in the status.
  *   - On successful connect: reset backoff to 1s
  *   - Last-Event-ID header sent on reconnect so the bridge replays events we
  *     missed during the gap (bridge buffers 1000 events; gap larger than that
@@ -63,8 +70,13 @@ export type BridgeSubscriberState =
   | { mode: 'idle' }
   | { mode: 'connecting' }
   | { mode: 'connected' }
-  | { mode: 'reconnecting'; backoffMs: number; lastError: string | null }
-  | { mode: 'disabled'; reason: string }
+  | {
+      mode: 'reconnecting'
+      backoffMs: number
+      lastError: string | null
+      /** The bridge refused the token. Still retrying; the person may need a new one. */
+      rejected?: boolean
+    }
 
 interface Handle {
   stop: () => void
@@ -104,6 +116,25 @@ export function resolveRunnerPresenceChannel(): 'cloud' | 'local' {
 // still recovers fast.
 const SSE_IDLE_TIMEOUT_MS = 60_000
 
+export const BRIDGE_RETRY = {
+  firstMs: 1_000,
+  capMs: 30_000,
+  rejectedFirstMs: 15_000,
+  rejectedCapMs: 5 * 60_000,
+} as const
+
+/**
+ * How long to wait before the next attempt. Pure. A dropped connection
+ * doubles from 1s to 30s; a refused token waits longer (15s to 5 min) and is
+ * never the end: there is no answer after which the runner stops trying.
+ */
+export function nextBridgeRetryMs(previousMs: number, why: 'dropped' | 'rejected'): number {
+  if (why === 'rejected') {
+    return Math.min(Math.max(previousMs * 2, BRIDGE_RETRY.rejectedFirstMs), BRIDGE_RETRY.rejectedCapMs)
+  }
+  return Math.min(Math.max(previousMs * 2, BRIDGE_RETRY.firstMs), BRIDGE_RETRY.capMs)
+}
+
 /**
  * Start an SSE subscription. Idempotent semantics live in the caller (the
  * poller). The returned `stop` aborts the current request and prevents any
@@ -116,7 +147,7 @@ export function startBridgeSubscriber(
   let aborted = false
   let currentReq: ReturnType<typeof httpsRequest> | null = null
   let reconnectTimer: NodeJS.Timeout | null = null
-  let backoffMs = 1_000
+  let backoffMs: number = BRIDGE_RETRY.firstMs
   let lastEventId = 0
 
   const url = resolveBridgeUrl()
@@ -128,14 +159,21 @@ export function startBridgeSubscriber(
     callbacks.onStateChange?.(state)
   }
 
-  function scheduleReconnect(error: string | null) {
+  function scheduleReconnect(error: string | null, why: 'dropped' | 'rejected' = 'dropped') {
     if (aborted) return
-    setState({ mode: 'reconnecting', backoffMs, lastError: error })
+    // A refusal waits at least its own first step, whatever came before.
+    const waitMs = why === 'rejected' ? Math.max(backoffMs, BRIDGE_RETRY.rejectedFirstMs) : backoffMs
+    setState({
+      mode: 'reconnecting',
+      backoffMs: waitMs,
+      lastError: error,
+      ...(why === 'rejected' ? { rejected: true } : {}),
+    })
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null
-      backoffMs = Math.min(backoffMs * 2, 30_000)
+      backoffMs = nextBridgeRetryMs(waitMs, why)
       connect()
-    }, backoffMs)
+    }, waitMs)
   }
 
   function connect() {
@@ -165,11 +203,11 @@ export function startBridgeSubscriber(
     // guard each would spawn its own reconnect and we'd leak overlapping sockets.
     let settled = false
     let req: ReturnType<typeof httpsRequest> | null = null
-    const fail = (reason: string | null) => {
+    const fail = (reason: string | null, why: 'dropped' | 'rejected' = 'dropped') => {
       if (settled) return
       settled = true
       if (req && !req.destroyed) req.destroy()
-      scheduleReconnect(reason)
+      scheduleReconnect(reason, why)
     }
 
     req = requestFn(
@@ -188,15 +226,14 @@ export function startBridgeSubscriber(
       },
       (res) => {
         if (res.statusCode === 401 || res.statusCode === 403) {
-          // Token rejected — no point reconnecting. The user must mint a new
-          // one. The long-poller will hit the same wall and surface the error
-          // via its own status path.
-          setState({
-            mode: 'disabled',
-            reason: `Bridge rejected token (HTTP ${res.statusCode}). Mint a new one in Settings → Agent tokens.`,
-          })
-          aborted = true
+          // Refused, not finished: say why and try again later (see the
+          // reconnect strategy above). Stopping here is what left a machine
+          // reporting but deaf.
           res.resume()
+          fail(
+            `Bridge rejected token (HTTP ${res.statusCode}). If this stays, mint a new one in Settings → Agent tokens.`,
+            'rejected',
+          )
           return
         }
         if (res.statusCode !== 200) {
@@ -206,7 +243,7 @@ export function startBridgeSubscriber(
         }
 
         setState({ mode: 'connected' })
-        backoffMs = 1_000 // successful connect — reset backoff
+        backoffMs = BRIDGE_RETRY.firstMs // successful connect — reset backoff
 
         let buffer = ''
         res.setEncoding('utf8')

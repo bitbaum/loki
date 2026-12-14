@@ -129,7 +129,8 @@ export default function PrivacyPage() {
               JSON.
             </li>
             <li>
-              <strong>Delete</strong> — Settings → Delete account purges your records.
+              <strong>Delete</strong> — Settings → Delete account signs you out at once and purges
+              your records after 30 days. Signing in again before then cancels it.
             </li>
             <li>
               <strong>Correct</strong> — edit any field inline in the dashboard.

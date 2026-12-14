@@ -13,6 +13,7 @@ import {
   addPeekViewer,
   lastScreen,
   removePeekViewer,
+  takesFrame,
   type PeekFrame,
 } from "@/lib/sse-bus";
 import { enqueuePeekCommand } from "@/db/queries/pending-commands";
@@ -104,7 +105,15 @@ export async function GET(req: NextRequest) {
       const remembered = lastScreen(userId, tab, runnerChannel);
       if (remembered) send(sseEvent("frame", { ...remembered, append: false, cached: true }));
 
-      const onFrame = (payload: PeekFrame) => send(sseEvent("frame", payload));
+      // This window is live once it has taken a frame from the machine. From
+      // then on a screen re-sent for another window that opened is not its
+      // business: taking it reset this window's screen and scrollback.
+      const viewer = { live: false };
+      const onFrame = (payload: PeekFrame) => {
+        if (!takesFrame(payload, viewer)) return;
+        viewer.live = true;
+        send(sseEvent("frame", payload));
+      };
       sseBus.on(channel, onFrame);
 
       let ended = false;

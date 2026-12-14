@@ -170,4 +170,26 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
   );
   assert.equal(INBOX_GROUPS.at(-1)!.id, "machines");
 }
+
+// The decision panel beside the list (PRD 6.3) reads the whole text, the
+// reason and the approval's id from the row: composing must not drop them.
+{
+  const withPanel = composeInboxList({
+    now,
+    clock,
+    items: [
+      item({
+        id: "approval:a1",
+        group: "approvals",
+        detail: "The whole message.",
+        reason: "Nothing arrived.",
+        actionId: "a1",
+      }),
+    ],
+  });
+  const row = withPanel.recent[0]!.rows[0]!;
+  assert.equal(row.detail, "The whole message.");
+  assert.equal(row.reason, "Nothing arrived.");
+  assert.equal(row.actionId, "a1");
+}
 console.log("inbox-list: ok");

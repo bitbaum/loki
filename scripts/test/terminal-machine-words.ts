@@ -15,7 +15,7 @@ assert.equal(
     trouble: "offline",
     machine: { name: "g-latitudee7470", on: true, lastSeen: seen },
   }),
-  "g-latitudee7470 is on, but its connection to Loki dropped.",
+  "g-latitudee7470 is on, but its connection to Loki dropped: what you type here does not reach it. It reconnects by itself; if this stays, restart Loki on that machine.",
 );
 // It stopped reporting: off, and since when.
 assert.equal(

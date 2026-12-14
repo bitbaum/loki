@@ -32,6 +32,23 @@ six for anyone else; which panel sits where; eleven old addresses; the phone
 list), `settings-you-1280-dark.png`, `settings-list-390-dark.png`. The panels
 are stood in for by their names in this test: it checks where each sits.
 
+## Built 14 Dec: the 30 days before an account is deleted (PRD 6.12)
+
+Deleting now schedules (`users.deletion_scheduled_at`, migration 0150): the
+person is signed out at once (every session reads as signed out while it is
+set), Loki Desktop's tokens are revoked, and signing in again undoes it. The
+daily `purge-retention` cron deletes accounts 30 days after the request. Seen
+in the running app against a scratch database: schedule from Settings, signed
+out, account row kept; sign in, cleared; schedule from the database while a
+browser was signed in, next page load went to sign-in. `account-deletion-db`
+tests the rules and the purge (30 days over: deleted; 29: kept; never asked:
+untouched). The privacy page says it.
+
+Still not done of 6.12: their sites going offline and their vendor sign-ins
+in Loki Cloud being removed at the request (only Desktop is), the payment
+records kept as the law requires (the purge deletes what the existing
+account deletion deletes), and the test that nothing but those remains.
+
 ## Not built
 
 - **Team and plan** to its sheets (`k-usage-*`, `k-pass-*`, `k-team-*`):

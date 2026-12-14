@@ -19,6 +19,7 @@ import {
   setUserOrangeCatActorId,
   type UpdateUserInput,
 } from "@/db/queries/users";
+import { cancelAccountDeletion } from "@/db/queries/account-deletion";
 import { logDebug } from "@/db/queries/debug-logs";
 import { healReturningUserOnboarding, onboardingCompleteFlag } from "@/lib/onboarding-heal";
 import { bootstrapAfterSignIn } from "@/lib/auth/bootstrap";
@@ -644,6 +645,11 @@ const nextAuth = NextAuth({
       let dbUser = userId && isValidUuid(userId) ? await getUserById(userId) : null;
       if (!dbUser && email) {
         dbUser = await getUserByEmail(email);
+      }
+      // Signing in is how a deletion is undone (PRD 6.12). Only a fresh
+      // sign-in (`user` is set): an older session does not bring it back.
+      if (dbUser?.deletionScheduledAt && user?.id) {
+        await cancelAccountDeletion(dbUser.id).catch(() => false);
       }
       if (dbUser) {
         dbUser = await healReturningUserOnboarding(dbUser);

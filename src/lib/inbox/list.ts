@@ -28,6 +28,16 @@ export type InboxItem = {
   /** The one thing to do, and where. */
   action: string;
   href: string;
+  /**
+   * The whole of it, when the line is a shortened form (a visitor's note, a
+   * suggested fix, an action's description). The decision panel beside the
+   * list (PRD 6.3) shows this; the line shows `text`.
+   */
+  detail?: string;
+  /** Why Loki asks, in its own words, when it recorded a reason. */
+  reason?: string;
+  /** An approval's id: the panel can say yes or no to it right there. */
+  actionId?: string;
 };
 
 /**

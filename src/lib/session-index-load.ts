@@ -15,12 +15,19 @@ import {
   type SessionRecord,
 } from "@/lib/session-index";
 import { providerAuth, providerAuthLabel } from "@/lib/agents/provider-auth";
+import { aiToolName } from "@/lib/prd-build/tool-name";
 
 const HOOK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export type SessionIndexRow = SessionRecord & {
   /** signed in | signed out | expires <date> | not installed | off | unknown. */
   providerAuth: string;
+  /**
+   * The AI tool by the name a person reads ("Claude Code"). Worked out here,
+   * on the server: the list of AI tools reads the machine's files and cannot
+   * be loaded in a browser.
+   */
+  providerName?: string | null;
   /** Where a person opens this session in Loki; null for a session Loki does not own. */
   openUrl: string | null;
 };
@@ -57,6 +64,7 @@ export async function loadSessionIndex(
       openTabs: s.openTabs,
       panes: s.panes,
       stopped: s.machine?.stopped ?? null,
+      census: s.machine?.sessions ?? null,
     })),
     runs: indexRuns.filter((r) => r.projectKey),
     hookSessions: hooks.map((h) => ({
@@ -79,6 +87,7 @@ export async function loadSessionIndex(
   return records.map((r) => ({
     ...r,
     providerAuth: authOf(r.machine, r.provider),
+    providerName: r.provider ? aiToolName(r.provider) : null,
     openUrl: r.tab
       ? sessionOpenUrl(
           r.tab,

@@ -7,6 +7,7 @@ import { APP_NAME } from "@/config/brand";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { PublicNavTrigger } from "@/components/public/PublicNav";
 import { AccountMenu } from "@/components/shell/AccountMenu";
+import { getT } from "@/lib/i18n/server";
 
 // Right-side nav content for marketing pages. Adapts to session — when signed
 // in, surface a clear "Open {APP_NAME}" entry into the app (uses brand SSOT);
@@ -27,6 +28,7 @@ export async function PublicHeaderActions({
   const session = await auth();
   const signedIn = Boolean(session?.user);
   const start = startAction(signupsOpen());
+  const t = await getT();
 
   return (
     <div className="flex min-w-0 items-center gap-2">
@@ -55,7 +57,7 @@ export async function PublicHeaderActions({
               on a phone: the drawer below already leads with it. */}
           <span className="hidden min-[1120px]:block">
             <Link href={ROUTES.APP_HOME} className="ui-public-primary-action-compact">
-              Open {APP_NAME} →
+              {t("publicChrome.openArrow", { app: APP_NAME })}
             </Link>
           </span>
           {/* The avatar menu the app already renders (AppTopBar), reused —
@@ -69,7 +71,7 @@ export async function PublicHeaderActions({
             href={ROUTES.SIGN_IN}
             className="ui-public-nav-link hidden min-[1120px]:inline-flex"
           >
-            Sign in
+            {t("publicChrome.signIn")}
           </Link>
           {/* One action for someone new, said one way everywhere: "Start a
               project", or "Join the waitlist" while sign-ups are paused

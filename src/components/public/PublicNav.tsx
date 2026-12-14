@@ -1,86 +1,58 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { openFeedback } from "@/lib/open-feedback";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Menu, X, ExternalLink } from "lucide-react";
-import { PUBLIC_NAV, ROUTES, type PublicNavEntry } from "@/config/auth";
+import { ChevronRight, Menu, X } from "lucide-react";
+import { ROUTES } from "@/config/auth";
 import { APP_NAME } from "@/config/brand";
+import {
+  PUBLIC_ELSEWHERE,
+  PUBLIC_GROUPS,
+  PUBLIC_HEADER,
+  type PublicLink,
+} from "@/config/public-chrome";
 import { BrandMark } from "@/components/shell/BrandMark";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
+import { useT } from "@/components/i18n/Messages";
 import { useDialogFocus } from "@/hooks/use-dialog-focus";
+import type { Translate } from "@/lib/i18n/messages";
+import { openFeedback } from "@/lib/open-feedback";
+import { startAction } from "@/lib/public-story";
+
+const name = (t: Translate, link: PublicLink) => t.maybe(`publicNav.${link.id}`) ?? link.label;
 
 /**
- * Public marketing nav, in two exported halves so the phone header can order
- * its own row.
+ * The public site's navigation, in two halves so the phone header can order
+ * its own row (redesign PRD 4.1, 4.3; sheets v5-public-footer-desktop,
+ * v5-public-menu-v2-phone).
  *
- *   PublicNav        Desktop only — each PUBLIC_NAV entry, where a "menu"
- *                    becomes a panel its button opens and a "link" becomes
- *                    a single nav link.
- *   PublicNavTrigger Below md — one menu button, rightmost in the header, and
- *                    the full-screen drawer it opens.
+ *   PublicNav         On a computer: the header's five places, as plain
+ *                     links. Everything else is in the footer.
+ *   PublicNavTrigger  Narrower: one menu button and the full-screen menu it
+ *                     opens, which reaches every place the header and the
+ *                     footer do, grouped as the footer groups them.
  *
- * PUBLIC_NAV is the SSOT — the architectural boundary that per-user content
- * (e.g. Thoughts) does not live here is enforced by editing that constant
- * alone.
+ * Both read config/public-chrome, and so does the footer.
  */
 export function PublicNav() {
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpenMenu(null);
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, []);
-
+  const t = useT();
   return (
     <div className="hidden items-center gap-1 min-[1120px]:flex">
-      {PUBLIC_NAV.map((entry) => {
-        if (entry.kind === "menu") {
-          return (
-            <PublicNavDropdown
-              key={entry.label}
-              entry={entry}
-              open={openMenu === entry.label}
-              onOpen={() => setOpenMenu(entry.label)}
-              onClose={() => setOpenMenu(null)}
-            />
-          );
-        }
-        if (entry.kind === "external") {
-          return (
-            <a
-              key={entry.label}
-              href={entry.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ui-public-nav-link inline-flex items-center gap-1"
-              title={entry.description}
-            >
-              {entry.label}
-              <ExternalLink className="h-3 w-3" aria-hidden />
-            </a>
-          );
-        }
-        return (
-          <Link key={entry.label} href={entry.href} className="ui-public-nav-link">
-            {entry.label}
-          </Link>
-        );
-      })}
+      {PUBLIC_HEADER.map((link) => (
+        <Link key={link.id} href={link.href} className="ui-public-nav-link">
+          {name(t, link)}
+        </Link>
+      ))}
     </div>
   );
 }
 
-/** Phone/tablet menu button + drawer. Hidden from `md` up, where PublicNav's
- *  mega-menu is the navigation. */
+/** The menu button and the menu it opens. Hidden where PublicNav shows. */
 export function PublicNavTrigger({
   signedIn = false,
-  start = { label: "Join the waitlist", href: "/waitlist" },
+  start = startAction(false),
 }: {
   signedIn?: boolean;
   /**
@@ -91,6 +63,7 @@ export function PublicNavTrigger({
   start?: { label: string; href: string };
 }) {
   const [open, setOpen] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -115,7 +88,7 @@ export function PublicNavTrigger({
         type="button"
         className="ui-public-nav-toggle min-[1120px]:hidden"
         onClick={() => setOpen(true)}
-        aria-label="Open navigation"
+        aria-label={t("publicChrome.openNavigation")}
         aria-expanded={open}
       >
         <Menu className="h-5 w-5" />
@@ -125,118 +98,28 @@ export function PublicNavTrigger({
   );
 }
 
-function PublicNavDropdown({
-  entry,
-  open,
-  onOpen,
-  onClose,
-}: {
-  entry: Extract<PublicNavEntry, { kind: "menu" }>;
-  open: boolean;
-  onOpen: () => void;
-  onClose: () => void;
-}) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const panelId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) onClose();
-    };
-    window.addEventListener("mousedown", handler);
-    return () => window.removeEventListener("mousedown", handler);
-  }, [open, onClose]);
-
-  return (
-    // Opens on a press or Enter, never on hover: passing the pointer over
-    // "Product" on the way to the headline dropped a 720px panel over the
-    // page's one button and left it there after the pointer had gone.
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        className="ui-public-nav-trigger"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => (open ? onClose() : onOpen())}
-      >
-        <span>{entry.label}</span>
-        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-
-      {open && (
-        <div className="ui-public-nav-panel-wrap">
-          <div className="ui-public-nav-panel" id={panelId}>
-            {entry.sections.map((section) => (
-              <section key={section.title} className="ui-public-nav-panel-section">
-                <div className="ui-public-nav-panel-section-label">{section.title}</div>
-                <div className="grid gap-1">
-                  {section.items.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className="ui-public-nav-panel-item"
-                      onClick={onClose}
-                    >
-                      <span className="ui-public-nav-panel-item-label">{item.label}</span>
-                      <span className="ui-public-nav-panel-item-desc">{item.description}</span>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** One drawer row. Chevron on internal links, external glyph on off-site ones —
- *  so a tap that leaves the site announces itself before it happens. */
-function DrawerRow({
-  label,
-  description,
-  href,
-  external,
-  onClose,
-}: {
-  label: string;
-  description?: string;
-  href: string;
-  external?: boolean;
-  onClose: () => void;
-}) {
-  const body = (
-    <>
-      <span className="min-w-0">
-        <span className="ui-public-drawer-item-label">{label}</span>
-        {description && <span className="ui-public-drawer-item-desc">{description}</span>}
-      </span>
-      {external ? (
-        <ExternalLink className="ui-public-drawer-item-icon" aria-hidden />
-      ) : (
-        <ChevronRight className="ui-public-drawer-item-icon" aria-hidden />
-      )}
-    </>
-  );
-
-  if (external) {
+/** One link of a group. "Report a problem" opens the report sheet where the page has it. */
+function GroupLink({ link, onClose }: { link: PublicLink; onClose: () => void }) {
+  const t = useT();
+  const router = useRouter();
+  if (link.report) {
     return (
       <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={onClose}
-        className="ui-public-drawer-item"
+        href={link.href}
+        className="ui-public-drawer-link"
+        onClick={(event) => {
+          event.preventDefault();
+          onClose();
+          openFeedback(() => router.push(link.href));
+        }}
       >
-        {body}
+        {name(t, link)}
       </a>
     );
   }
   return (
-    <Link href={href} onClick={onClose} className="ui-public-drawer-item">
-      {body}
+    <Link href={link.href} onClick={onClose} className="ui-public-drawer-link">
+      {name(t, link)}
     </Link>
   );
 }
@@ -255,7 +138,7 @@ function PublicNavDrawer({
   // page while Tab walked the links BEHIND it: forty presses reached none of
   // the menu's own (measured 2026-11-12).
   const focusRef = useDialogFocus();
-  const router = useRouter();
+  const t = useT();
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
@@ -264,7 +147,7 @@ function PublicNavDrawer({
       className="ui-public-drawer"
       role="dialog"
       aria-modal="true"
-      aria-label="Site navigation"
+      aria-label={t("publicChrome.siteNavigation")}
     >
       <div className="ui-public-drawer-bar">
         <Link href="/" onClick={onClose} className="min-w-0 rounded-xl">
@@ -274,19 +157,32 @@ function PublicNavDrawer({
           type="button"
           className="ui-public-nav-toggle"
           onClick={onClose}
-          aria-label="Close navigation"
+          aria-label={t("publicChrome.closeNavigation")}
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
       <div className="ui-public-drawer-body">
-        {/* Conversion first. Someone who opened this menu to sign up should not
-            have to scroll past four sections of documentation links to do it. */}
+        {/* The header's five places, large: what most people open a menu for. */}
+        <div>
+          {PUBLIC_HEADER.map((link) => (
+            <Link
+              key={link.id}
+              href={link.href}
+              onClick={onClose}
+              className="ui-public-drawer-item"
+            >
+              <span className="ui-public-drawer-item-label">{name(t, link)}</span>
+              <ChevronRight className="ui-public-drawer-item-icon" aria-hidden />
+            </Link>
+          ))}
+        </div>
+
         <div className="ui-public-drawer-actions">
           {signedIn ? (
             <Link href={ROUTES.APP_HOME} onClick={onClose} className="ui-public-cta w-full">
-              Open {APP_NAME}
+              {t("publicChrome.open", { app: APP_NAME })}
             </Link>
           ) : (
             <>
@@ -294,69 +190,50 @@ function PublicNavDrawer({
                 {start.label}
               </Link>
               <Link href={ROUTES.SIGN_IN} onClick={onClose} className="ui-public-cta-ghost w-full">
-                Sign in
+                {t("publicChrome.signIn")}
               </Link>
             </>
           )}
         </div>
 
-        {/* A sheet of rows: each group a plain heading over hairline rows.
-            The single top-level "Product" label above two groups said
-            nothing a heading below it did not. */}
-        {PUBLIC_NAV.flatMap((e) => (e.kind === "menu" ? e.sections : [])).map((section) => (
-          <section key={section.title} className="ui-public-drawer-section">
-            <h2 className="ui-public-drawer-section-label">{section.title}</h2>
-            {section.items.map((item) => (
-              <DrawerRow
-                key={item.href}
-                label={item.label}
-                description={item.description}
-                href={item.href}
-                onClose={onClose}
-              />
-            ))}
+        {/* The footer's groups, the same links in the same order. */}
+        {PUBLIC_GROUPS.map((group) => (
+          <section key={group.id} className="ui-public-drawer-section">
+            <h2 className="ui-public-drawer-section-label">
+              {t.maybe(`publicNavGroup.${group.id}`) ?? group.heading}
+            </h2>
+            <div className="ui-public-drawer-grid">
+              {group.links.map((link) => (
+                <GroupLink key={link.id} link={link} onClose={onClose} />
+              ))}
+            </div>
           </section>
         ))}
 
-        {/* Every top-level entry in ONE section. Rendered one-per-section they
-            each inherited the 32px inter-section gap, so four single links
-            spread over a screen and a half of mostly empty drawer. */}
+        {/* The sibling sites: other origins, said as such, in a new tab. */}
         <section className="ui-public-drawer-section">
-          <h2 className="ui-public-drawer-section-label">More</h2>
-          {PUBLIC_NAV.filter((e) => e.kind !== "menu").map((entry) => (
-            <DrawerRow
-              key={entry.label}
-              label={entry.label}
-              description={entry.kind === "external" ? entry.description : undefined}
-              href={entry.href}
-              external={entry.kind === "external"}
-              onClose={onClose}
-            />
-          ))}
-          {/* Opens the report sheet where the page has it, as the footer's
-              link does (redesign PRD 6.1.1); a plain link to Get help where
-              it does not. */}
-          <a
-            href="/support"
-            className="ui-public-drawer-item"
-            onClick={(event) => {
-              event.preventDefault();
-              onClose();
-              openFeedback(() => router.push("/support"));
-            }}
-          >
-            <span className="min-w-0">
-              <span className="ui-public-drawer-item-label">Report a problem</span>
-            </span>
-            <ChevronRight className="ui-public-drawer-item-icon" aria-hidden />
-          </a>
+          <h2 className="ui-public-drawer-section-label">{t("publicChrome.elsewhere")}</h2>
+          <div className="ui-public-drawer-grid">
+            {PUBLIC_ELSEWHERE.map((link) => (
+              <a
+                key={link.id}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={onClose}
+                className="ui-public-drawer-link"
+              >
+                {name(t, link)}
+              </a>
+            ))}
+          </div>
         </section>
       </div>
 
       {/* Appearance lives here rather than in the header: on a phone the theme
           cycle was competing for the same 40px the primary CTA needed. */}
       <div className="ui-public-drawer-footer">
-        <span className="ui-public-meta">Appearance</span>
+        <span className="ui-public-meta">{t("publicChrome.appearance")}</span>
         <ThemeToggle />
       </div>
     </div>,

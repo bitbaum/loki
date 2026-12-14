@@ -108,3 +108,29 @@ shows this list under "Suggestions from the build" (9A.3, R5.5).
     the items each item's own text names (R5.1). Suggest a "Needs" column in
     the index (Appendix D), so the view is exact and a session can be told
     what must be done first.
+22. **Included AI is over Finance's 30% rule on Pro and Team.** The app's
+    passes include USD 5, 15 and 40 of AI. With OpenRouter's 5.5% on credits
+    and Finance's exchange rate that is 29.9%, 33.6% and 39.9% of the price;
+    Finance's rule is at most 30% (`check.py`), and its own table assumes
+    exactly 30% for Loki. No sale loses money (serving one costs at most 44%
+    of its price). Suggest the PRD say which holds for Loki: the 30% rule
+    (then Pro and Team allowances or prices change, by the owner), or "under
+    half the price" as `lib/plan.ts` states (then Finance's rule gets a
+    value per product). Evidence: `R16.2/README.md`.
+23. **Finance's file keeps its own list of Loki's plans.** The app's Business
+    now reads prices and included AI from the files Pricing reads. Finance's
+    `inputs.yaml` still lists Loki's plans itself. Suggest Finance's model
+    take each product's plans from the product's export
+    (`bitbaum.admin-metrics/v1` would need a `plans` field), so 9.4's "one
+    connected source" holds across the two.
+24. **A paid "own key" plan that the product does not have.** Finance's file
+    has "Loki own key" at CHF 9 (an assumption). The app has no such plan and
+    8.2 says own keys are not charged. Suggest the PRD say which is meant,
+    and Finance's file drop or keep the line accordingly. Finance also calls
+    the first plan "Solo"; the app and the PRD call it "Personal".
+25. **8.2's figures are typed, and out of date.** 8.2 gives the monthly tools
+    cost from receipts of 21 Oct, break-even counts made from it, and "19
+    users"; Finance's file of 4 Dec has a higher total and "7 users".
+    Suggest 8.2 name where each figure comes from (the model, the metrics)
+    and carry no typed amount, as 9.2 already asks of the presentations.
+

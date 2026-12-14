@@ -5,7 +5,18 @@ import { signalIsLive } from "@/lib/project-signals";
 import { filterByQuery, type SearchSpec } from "@/lib/search";
 import { projectListLine, type ProjectRunNow } from "@/lib/project-list-line";
 
-export type ProjectsPageFilter = null | "attention" | "next-step" | "team";
+export type ProjectsPageFilter = null | "working" | "attention" | "live" | "next-step" | "team";
+
+/** Being built now, or about to start (redesign PRD 6.4, sheet `projects-phone-r3`: "Working"). */
+export function projectIsWorking(p: Pick<ProjectGridRow, "id">, facts: ProjectRowFacts): boolean {
+  const now = facts.runNowByProject?.[p.id];
+  return now === "building" || now === "queued";
+}
+
+/** It has a live address, and the last look did not find it down. */
+export function projectIsLive(p: Pick<ProjectGridRow, "liveUrl" | "siteOk">): boolean {
+  return Boolean(p.liveUrl) && p.siteOk !== false;
+}
 
 /**
  * How the roster is ordered. Same three names Control's project rail uses,
@@ -49,6 +60,10 @@ export interface ProjectsPageStats {
   attention: number;
   withNextStep: number;
   team: number;
+  /** Being built now or about to start. */
+  working: number;
+  /** With a live address the last look did not find down. */
+  live: number;
   own: number;
 }
 
@@ -112,9 +127,13 @@ export function computeProjectsPageStats(
   let attention = 0;
   let withNextStep = 0;
   let team = 0;
+  let working = 0;
+  let live = 0;
 
   for (const p of projects) {
     if (p.readonly) team += 1;
+    if (projectIsWorking(p, facts)) working += 1;
+    if (projectIsLive(p)) live += 1;
     if (projectRowWantsYou(p, facts)) attention += 1;
     if (hasAnswer(p.attrs[PROJECT_ATTR.NEXT_STEP])) withNextStep += 1;
   }
@@ -124,6 +143,8 @@ export function computeProjectsPageStats(
     attention,
     withNextStep,
     team,
+    working,
+    live,
     own: projects.length - team,
   };
 }
@@ -149,6 +170,8 @@ export function filterProjects(
 ): ProjectGridRow[] {
   const onPage = projects.filter((p) => {
     if (pageFilter === "team" && !p.readonly) return false;
+    if (pageFilter === "working" && !projectIsWorking(p, facts)) return false;
+    if (pageFilter === "live" && !projectIsLive(p)) return false;
     if (pageFilter === "attention" && !projectRowWantsYou(p, facts)) return false;
     if (pageFilter === "next-step" && !hasAnswer(p.attrs[PROJECT_ATTR.NEXT_STEP])) return false;
     return true;

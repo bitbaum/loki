@@ -22,7 +22,10 @@ export function machineTroubleLine(input: {
 }): string {
   const name = input.machine?.name ?? input.fallbackName;
   if (input.trouble === "not-answering") return `${name} isn't answering.`;
-  if (input.machine?.on) return `${name} is on, but its connection to Loki dropped.`;
+  // What that means here, and what to do: on 11 Dec 2026 a laptop in this
+  // state took nothing typed in the Terminal for hours and no screen said so.
+  if (input.machine?.on)
+    return `${name} is on, but its connection to Loki dropped: what you type here does not reach it. It reconnects by itself; if this stays, restart Loki on that machine.`;
   const seen = input.machine?.lastSeen ? Date.parse(input.machine.lastSeen) : NaN;
   return Number.isFinite(seen)
     ? `${name} is off. It last reported at ${input.clock(seen)}.`

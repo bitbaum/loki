@@ -46,6 +46,12 @@ export async function resumeSession(
 }
 
 /** "Heidi · drills and verb forms" — the project, then what the session is for. */
+/** "…/corner-shop/11111111": the end of a folder says which project and worktree. */
+export function folderTail(folder: string): string {
+  const parts = folder.split("/").filter(Boolean);
+  return parts.length > 3 ? `…/${parts.slice(-2).join("/")}` : folder;
+}
+
 export function sessionLine(s: Pick<SessionIndexRow, "projectKey" | "title">): string {
   const project = readableTabName(s.projectKey);
   return s.title ? `${project} · ${s.title}` : project;
@@ -91,7 +97,11 @@ export function TerminalSessionList({
   }, [open]);
 
   const owned = sessions.filter((s) => s.tab);
-  if (owned.length === 0) return null;
+  // Sessions on the person's machines that Loki did not start: the AI tools'
+  // own lists and the hooks tell of them (PRD 6.5.1 points 4 and 5). They are
+  // listed so this list matches the CLI's; they cannot be opened here yet.
+  const outside = sessions.filter((s) => !s.tab && s.state !== "done" && s.state !== "failed");
+  if (owned.length === 0 && outside.length === 0) return null;
   const live = owned.filter((s) => s.liveness === "live_pty");
   const resumable = owned.filter((s) => s.liveness === "ended_resumable");
   const asking = live.filter((s) => s.state === "waiting").length;
@@ -113,6 +123,7 @@ export function TerminalSessionList({
         <span className="block truncate text-xs text-text-tertiary">
           {[
             SESSION_STATE_LABEL[s.state],
+            s.providerName ?? s.provider,
             s.model,
             machineNameFor(names, s.machine),
             s.heavyLockSince
@@ -127,8 +138,14 @@ export function TerminalSessionList({
             .filter(Boolean)
             .join(" · ")}
         </span>
+        {/* Where it works, as `claude agents` shows: the folder, read from its end. */}
+        {s.folder && (
+          <span className="ui-term-session-folder" title={s.folder}>
+            {folderTail(s.folder)}
+          </span>
+        )}
       </span>
-      {s.liveness === "live_pty" ? (
+      {!s.tab ? null : s.liveness === "live_pty" ? (
         <button
           type="button"
           className="ui-btn-xs"
@@ -164,7 +181,9 @@ export function TerminalSessionList({
         <span className={asking ? "ui-dot-warning" : "ui-dot-neutral"} aria-hidden="true" />
         {asking
           ? `${asking} asking you`
-          : `${live.length} open${resumable.length ? ` · ${resumable.length} to resume` : ""}`}
+          : `${live.length} open${resumable.length ? ` · ${resumable.length} to resume` : ""}${
+              outside.length ? ` · ${outside.length} outside Loki` : ""
+            }`}
         <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
       </button>
       {open && (
@@ -183,6 +202,15 @@ export function TerminalSessionList({
             <>
               <h2 className="ui-term-sessions-head">Ended, can be resumed</h2>
               <ul>{resumable.map(row)}</ul>
+            </>
+          )}
+          {outside.length > 0 && (
+            <>
+              <h2 className="ui-term-sessions-head">On your machines, started outside Loki</h2>
+              <ul>{outside.map(row)}</ul>
+              <p className="px-3 pt-1 text-xs text-text-tertiary">
+                Listed as their AI tool reports them. They cannot be opened here yet.
+              </p>
             </>
           )}
           {note && <p className="px-3 pt-2 text-xs text-text-secondary">{note}</p>}
