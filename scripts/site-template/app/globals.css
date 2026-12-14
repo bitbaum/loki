@@ -1,6 +1,7 @@
 @import "@bitbaum/design-tokens/tokens.css";
 @import "tailwindcss";
 @import "@bitbaum/sitekit/styles.css";
+@import "@bitbaum/langkit/styles.css";
 @import "@bitbaum/accountkit/styles.css";
 @import "@bitbaum/chatkit/styles.css";
 @import "bip-kit/styles.css";

@@ -35,7 +35,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # On a push to main: is this exactly what the pull request's check passed?
+  # Then nothing below needs to run again (scripts/ci/tree-already-checked.sh).
+  tree:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      checked: ${{ steps.ask.outputs.checked }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "checked=$(bash scripts/ci/tree-already-checked.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+
   check:
+    needs: tree
+    # `!cancelled()`: tree is skipped everywhere but on a push.
+    if: ${{ !cancelled() && needs.tree.outputs.checked != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     # `statuses: write` is how this job tells the merge bridge what it proved
@@ -169,10 +191,8 @@ jobs:
       - name: The site template is fleet's starter, unedited
         run: bash scripts/templates/sync-starter.sh --check
 
-      # Merge→live latency (Cato 2026-09-16): full `verify` is ~60m. PRs keep it.
-      # Squash merges onto main already passed that gate on the PR — re-running
-      # doubles merge→live for no new signal. Fast `verify:main` on those tips;
-      # manual/weird main pushes (no (#N) in the subject) still get full verify.
+      # On a push this step runs only when main moved past what the pull request
+      # checked (the tree job), and then it is a full check of the combination.
       - name: Verify
         env:
           # The unit runner defaults to 2 tests at a time (it was written for a
@@ -182,16 +202,12 @@ jobs:
           TEST_UNIT_PARALLEL: "4"
         run: |
           set -euo pipefail
-          subject=$(git log -1 --format=%s)
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "PR: everything but the unit tests (they run in the unit job, in three shards)"
-            pnpm run verify:no-unit
-          elif [ "${{ github.ref }}" = "refs/heads/main" ] && echo "$subject" | grep -Eq '\(#[0-9]+\)'; then
-            echo "main tip looks like a PR merge ($subject) — fast verify:main"
-            pnpm run verify:main
-          else
-            echo "main without PR subject ($subject) — full verify"
+          # The unit tests run beside this in the unit job. A dispatch has no
+          # unit job of its own to lean on, so it runs the whole bundle.
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             pnpm run verify
+          else
+            pnpm run verify:no-unit
           fi
 
       # `next build` is intentionally NOT here — the App-Router pages do
@@ -209,7 +225,8 @@ jobs:
   # cover every file exactly once). Same setup as the check job, including the
   # database, because the suite has always run with one present.
   unit:
-    if: github.event_name != 'push'
+    needs: tree
+    if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' && needs.tree.outputs.checked != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -309,7 +326,7 @@ jobs:
   # through workflow_run on its own, and dispatching here too would ship twice.
   ship:
     needs: check
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && needs.check.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # contents: read is not optional. A job-level permissions block turns
@@ -383,7 +400,8 @@ jobs:
   # ---------------------------------------------------------------------------
   release-desktop:
     needs: check
-    if: github.ref == 'refs/heads/main'
+    # Also when check was skipped because the pull request already passed it.
+    if: ${{ !cancelled() && needs.check.result != 'failure' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

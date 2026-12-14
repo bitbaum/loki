@@ -1,27 +1,30 @@
+import { defineLanguages } from "@bitbaum/langkit";
 import { defineRouting } from "next-intl/routing";
 
 /**
  * The languages this product speaks — the one list every other file reads.
+ * The fleet's @bitbaum/langkit knows each language's own name, how it is
+ * read and what it falls back to; this file only chooses which ones.
  *
  * English is the source every translation is made from. German follows Swiss
- * spelling (ss, never ß); the parity test enforces it.
+ * spelling (ss, never ß); `langkit check` in `verify` enforces it.
  */
-export const locales = ["en", "de", "fr"] as const;
+export const languages = defineLanguages({ locales: ["en", "de", "fr"], defaultLocale: "en" });
+
+export const locales = languages.locales;
 export type Locale = (typeof locales)[number];
 
-export const defaultLocale: Locale = "en";
+export const defaultLocale: Locale = languages.defaultLocale;
 
 /** A route's `[locale]` segment as a Locale — English for anything unknown. */
 export function toLocale(value: string): Locale {
-  return (locales as readonly string[]).includes(value) ? (value as Locale) : defaultLocale;
+  return languages.isLocale(value) ? value : defaultLocale;
 }
 
 /** Each language named in itself, as the switcher shows it. */
-export const localeNames: Record<Locale, string> = {
-  en: "English",
-  de: "Deutsch",
-  fr: "Français",
-};
+export const localeNames = Object.fromEntries(
+  locales.map((locale) => [locale, languages.name(locale)]),
+) as Record<Locale, string>;
 
 export const routing = defineRouting({
   locales,
