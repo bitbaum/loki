@@ -41,6 +41,7 @@ jobs:
     # variable -> '' -> never runs.
     if: vars.DEPLOY_VIA_CI == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     # contents: write is how the build is published as a release (the last two
     # steps). Nothing here can reach the production server.
     permissions:
