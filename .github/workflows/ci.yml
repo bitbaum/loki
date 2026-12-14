@@ -37,6 +37,12 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # `statuses: write` is how this job tells the merge bridge what it proved
+    # (the steps marked "forge/verify" below). `contents: read` stays because a
+    # job-level block turns everything it does not list OFF.
+    permissions:
+      contents: read
+      statuses: write
 
     # A migrated Postgres, so tests that need one stop being excluded forever.
     # Six suites were on the permanent skip list for lack of a database, and
@@ -62,6 +68,22 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
 
     steps:
+      # forge/verify: the merge bridge (forge-ops) merges a PR once this status
+      # says the merge ref was proven. GitHub is the check; the bridge no longer
+      # re-runs the suite on the laptop. `pending` first, so the bridge does not
+      # start its own verify while this one runs (it treats a fresh pending as a
+      # claim for 90 minutes); the last two steps always end it with success or
+      # failure. GITHUB_SHA on a pull_request is the merge commit — the tree a
+      # squash puts on main, the same one the bridge names.
+      - name: forge/verify — pending
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}"
+          -f state=pending -f context=forge/verify
+          -f description="GitHub is checking merge ${GITHUB_SHA:0:12}"
+
       # fetch-depth: 0, because one check compares against a release TAG.
       # The default shallow checkout fetches no tags at all, and a shallow one
       # with `fetch-tags` still lacks the tagged commit's trees — so
@@ -164,6 +186,24 @@ jobs:
             echo "main without PR subject ($subject) — full verify"
             pnpm run verify
           fi
+
+      - name: forge/verify — passed
+        if: success() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}"
+          -f state=success -f context=forge/verify
+          -f description="GitHub check passed on merge ${GITHUB_SHA:0:12}"
+
+      - name: forge/verify — failed
+        if: (failure() || cancelled()) && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}"
+          -f state=failure -f context=forge/verify
+          -f description="GitHub check failed on merge ${GITHUB_SHA:0:12}"
 
       # `next build` is intentionally NOT here — the App-Router pages do
       # DB queries during static pre-render, so a real Postgres would
