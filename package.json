@@ -25,6 +25,7 @@
     "check:file-inputs": "chatkit-check-file-inputs src widget",
     "check:desktop": "bash scripts/check-desktop.sh",
     "verify": "pnpm run format:check && pnpm run check:deploy-ready && pnpm run check:accounts-db && pnpm run check:client-ledger && pnpm run check:no-experiment-litter && pnpm run check:telegram-registry && tsc --noEmit && pnpm run lint && pnpm run check:design && pnpm run check:file-inputs && pnpm run check:desktop && pnpm run test:unit && pnpm run test:home && pnpm run test:deploy-ref-gate && pnpm run test:not-behind-gate && pnpm run test:deploy-ready-gate && pnpm run test:client-ledger-gate && pnpm run test:experiment-litter-gate && pnpm run test:ops && pnpm run test:mailgate",
+    "verify:no-unit": "pnpm run format:check && pnpm run check:deploy-ready && pnpm run check:accounts-db && pnpm run check:client-ledger && pnpm run check:no-experiment-litter && pnpm run check:telegram-registry && tsc --noEmit && pnpm run lint && pnpm run check:design && pnpm run check:file-inputs && pnpm run check:desktop && pnpm run test:home && pnpm run test:deploy-ref-gate && pnpm run test:not-behind-gate && pnpm run test:deploy-ready-gate && pnpm run test:client-ledger-gate && pnpm run test:experiment-litter-gate && pnpm run test:ops && pnpm run test:mailgate",
     "check:telegram-registry": "bash scripts/ci/check-telegram-registry.sh",
     "smoke": "bash scripts/smoke.sh",
     "test:home": "bash scripts/test-home.sh",
