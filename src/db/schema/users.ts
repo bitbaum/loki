@@ -44,6 +44,10 @@ export const users = pgTable("users", {
   // downgrade-expired-plans cron reverts the plan to free once it passes. Null =
   // no expiry (free tier).
   planExpiresAt: timestamp("plan_expires_at", { withTimezone: true }),
+  /** The person asked to delete the account (redesign PRD 6.12). Signed out at
+   *  once; signing in again within 30 days clears it; the daily retention cron
+   *  deletes the account once 30 days have passed. Null = not scheduled. */
+  deletionScheduledAt: timestamp("deletion_scheduled_at", { withTimezone: true }),
   // Private-zone PIN — scrypt hash in `<hash>.<salt>` format. Null = no PIN
   // configured for this user; the gate stays open. Each user sets / changes
   // / disables their own PIN through Settings → Privacy.

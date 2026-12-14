@@ -1,0 +1,85 @@
+// The 30-day account deletion (PRD 6.12) against a scratch database:
+// scheduling keeps the account and ends Desktop's tokens, signing in undoes
+// it, and the purge removes only accounts whose 30 days are over.
+// Needs DATABASE_URL to a scratch database with the schema pushed.
+import assert from "node:assert/strict";
+import { eq } from "drizzle-orm";
+import { db } from "../../src/db";
+import { users } from "../../src/db/schema/users";
+import { agentTokens } from "../../src/db/schema/agent-tokens";
+import {
+  cancelAccountDeletion,
+  purgeScheduledAccounts,
+  scheduleAccountDeletion,
+} from "../../src/db/queries/account-deletion";
+import {
+  DELETION_GRACE_DAYS,
+  deletionSentence,
+  isDue,
+  purgeAt,
+} from "../../src/lib/account/deletion";
+
+const DAY = 24 * 3_600_000;
+
+async function main() {
+  // The rules, without a database.
+  const t0 = new Date("2026-12-14T10:00:00Z");
+  assert.equal(purgeAt(t0).toISOString(), "2027-01-13T10:00:00.000Z");
+  assert.equal(isDue(t0, new Date(t0.getTime() + 29 * DAY)), false);
+  assert.equal(isDue(t0, new Date(t0.getTime() + 30 * DAY)), true);
+  assert.equal(isDue(null, t0), false);
+  assert.match(deletionSentence(t0), /deleted on 13 January 2027/);
+
+  const tag = `del-${Date.now()}`;
+  const [fresh, old, kept] = await db
+    .insert(users)
+    .values([
+      { email: `${tag}-fresh@example.test`, name: "Fresh" },
+      { email: `${tag}-old@example.test`, name: "Old" },
+      { email: `${tag}-kept@example.test`, name: "Kept" },
+    ])
+    .returning({ id: users.id });
+  const ids = [fresh!.id, old!.id, kept!.id];
+  try {
+    await db.insert(agentTokens).values({
+      token: `ck_${tag}`,
+      label: "laptop",
+      userId: fresh!.id,
+    } as typeof agentTokens.$inferInsert);
+
+    // Scheduling keeps the account, and Loki Desktop's tokens go.
+    await scheduleAccountDeletion(fresh!.id);
+    const row = await db.select().from(users).where(eq(users.id, fresh!.id));
+    assert.ok(row[0]?.deletionScheduledAt, "the account stays, marked");
+    const tokens = await db.select().from(agentTokens).where(eq(agentTokens.userId, fresh!.id));
+    assert.equal(tokens.length, 0, "Desktop is disconnected");
+
+    // Signing in undoes it; undoing twice says there was nothing to undo.
+    assert.equal(await cancelAccountDeletion(fresh!.id), true);
+    assert.equal(await cancelAccountDeletion(fresh!.id), false);
+
+    // The purge: 31 days is over, 29 is not, never-scheduled is untouched.
+    const now = new Date();
+    await scheduleAccountDeletion(
+      old!.id,
+      new Date(now.getTime() - (DELETION_GRACE_DAYS + 1) * DAY),
+    );
+    await scheduleAccountDeletion(fresh!.id, new Date(now.getTime() - 29 * DAY));
+    const deleted = await purgeScheduledAccounts(now);
+    assert.ok(deleted >= 1);
+    const left = await db.select({ id: users.id }).from(users);
+    const leftIds = new Set(left.map((r) => r.id));
+    assert.equal(leftIds.has(old!.id), false, "past 30 days: deleted");
+    assert.equal(leftIds.has(fresh!.id), true, "29 days: still there");
+    assert.equal(leftIds.has(kept!.id), true, "never scheduled: untouched");
+  } finally {
+    for (const id of ids) await db.delete(users).where(eq(users.id, id));
+  }
+  console.log("account-deletion-db: ok");
+  process.exit(0);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
