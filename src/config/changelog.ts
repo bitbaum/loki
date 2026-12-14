@@ -29,6 +29,16 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.80",
+    tag: "fleet-runner-v0.8.80",
+    date: "2026-12-14T23:30:00Z",
+    highlights: [
+      "Third-party components with published security advisories are updated. Nothing you use behaves differently.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.79",
     tag: "fleet-runner-v0.8.79",
     date: "2026-12-13T08:40:00Z",

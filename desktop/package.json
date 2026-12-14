@@ -112,6 +112,7 @@
     "tar": "^8.0.2",
     "minimatch@9": "^11.0.8",
     "minimatch@10": "^11.0.8",
-    "@electron/asar": "^4.3.4"
+    "@electron/asar": "^4.3.4",
+    "node-gyp": "^13.2.0"
   }
 }
