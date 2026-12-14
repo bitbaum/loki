@@ -1,11 +1,12 @@
-# CI-gated production BUILD (DevOps remediation #2, changed 2026-12-14).
+# The production BUILD (DevOps remediation #2, changed 2026-12-14).
 #
-# CI is the gate: this runs ONLY after the CI workflow finishes successfully on
-# main, then BUILDS the app on GitHub's free machines and publishes the build as
-# a release named by the commit. It does not ship: the root key to the
+# The pull request's check is the gate (a change cannot merge without it). This
+# runs on every push to main, BUILDS the app on GitHub's free machines and
+# publishes the build as a release named by the commit. It does not ship: the root key to the
 # production server stays on the forge's deploy runner (forge-ops
 # deploy-loki.sh), which downloads this build, unpacks it over a clean checkout
-# and runs scripts/deploy-hetzner.sh --no-build. A failing CI → no build.
+# and runs scripts/deploy-hetzner.sh --no-build. A failing build (or a page that
+# grew past its size baseline) publishes nothing.
 #
 # Needs: repo variable DEPLOY_VIA_CI=true, the NEXT_PUBLIC_* repo variables the
 # build step lists. No secret, no key. If this workflow is off or fails, the
@@ -17,21 +18,16 @@
 name: Deploy
 
 on:
-  workflow_run:
-    workflows: ["CI"] # the job in ci.yml
-    types: [completed]
-    branches:
-      [main] # a PR's CI is not a ship signal — filter it out
-      # here rather than creating a run that only skips
-  # Ships whatever is on main right now. Required, not a convenience: a CI run
-  # that GITHUB_TOKEN started (the auto-merge re-arm) emits NO workflow_run
-  # event, so the chain above never fires for an auto-merged PR — observed
-  # 2026-08-05 with three merges live on main and none of them deployed. The
-  # sweep dispatches this directly instead — it compares main's tip against the
-  # last successful run here and closes the gap. The sweep now lives in
-  # bitbaum/fleet (scripts/ci/auto-merge-sweep.sh); this repo enables the
-  # reconciler by passing `deploy_workflow: deploy.yml` in auto-merge.yml.
-  # Removing that input makes merges land and never ship.
+  # The build starts at the merge, in parallel with CI's own run on main; it no
+  # longer waits for that run to finish. The change was already checked on its
+  # pull request, and the merge cannot happen without that check, so the run on
+  # main is a safety net, not the gate. Measured on #1808 (14 Dec 2026): CI on
+  # main took 4 min 42 s and the build waited for it, then took 3 min 13 s; the
+  # two now overlap. The push is made by the merge bridge with its own token
+  # (a merge made with GITHUB_TOKEN triggers no workflows at all).
+  push:
+    branches: [main]
+  # Builds whatever is on main right now, for a push that was missed.
   workflow_dispatch: {}
 
 # One deploy at a time; never cancel a ship mid-flight.
@@ -41,17 +37,9 @@ concurrency:
 
 jobs:
   deploy:
-    # Chained: only a GREEN CI run that was on main. Dispatched: the caller is
-    # responsible for the gate (the sweep checks main's CI before dispatching).
-    # Kill switch: dormant until you set repo variable DEPLOY_VIA_CI=true. This
-    # lets the workflow live on main (green PR, reviewed) WITHOUT deploying until
-    # you've added HETZNER_SSH_KEY and disabled the local push-deploy hook. Unset
-    # variable → '' → never runs.
-    if: >
-      vars.DEPLOY_VIA_CI == 'true' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_branch == 'main'))
+    # Kill switch: dormant until you set repo variable DEPLOY_VIA_CI=true. Unset
+    # variable -> '' -> never runs.
+    if: vars.DEPLOY_VIA_CI == 'true'
     runs-on: ubuntu-latest
     # contents: write is how the build is published as a release (the last two
     # steps). Nothing here can reach the production server.
@@ -78,10 +66,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # Chained: the exact CI-green commit. Dispatched: the tip of the ref
-          # it was dispatched on. Never an empty string — that silently checks
-          # out the default branch and would ship something nobody verified.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # The pushed commit, or the tip of the ref a dispatch ran on. Never an
+          # empty string: that silently checks out the default branch.
+          ref: ${{ github.sha }}
 
       - uses: pnpm/action-setup@v6
 

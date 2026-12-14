@@ -10,8 +10,12 @@
  *
  * Two paths ship a commit, and exactly one of them fires per commit by design:
  *
- *   push to main     → CI finishes → Deploy chains off `workflow_run`
+ *   push to main     → Deploy (the build) starts at once, beside CI's own run
  *   dispatch on main → CI finishes → the `ship` job dispatches Deploy
+ *
+ * (Until 14 Dec 2026 the push path chained Deploy off CI's `workflow_run`. That
+ * made every release wait for a second full CI run on main, 4 min 42 s on
+ * #1808, for a change already checked on its pull request.)
  *
  * Under a concurrency group keyed only by branch, auto-merge's re-armed dispatch
  * cancels the push run for the same commit. That is FINE and intended: `ship`
@@ -117,17 +121,32 @@ check(
 
 check(
   "the push path still ships",
-  /workflow_run:/.test(DEPLOY) && /workflows:\s*\[?["']CI["']/.test(DEPLOY),
-  "deploy.yml no longer chains off CI's `workflow_run`. If the chain changed,\n" +
-    "      re-derive what starves it and rewrite this gate — do not delete it.",
+  blockKeys(DEPLOY, "on").includes("push") && /branches:\s*\[main\]/.test(DEPLOY),
+  "deploy.yml no longer starts on a push to main. A merge would build nothing and\n" +
+    "      the forge would have nothing to ship. If the trigger changed, re-derive\n" +
+    "      what starts the build and rewrite this gate — do not delete it.",
 );
 
 check(
-  "Deploy still refuses a run that did not pass",
-  /workflow_run\.conclusion\s*==\s*'success'/.test(DEPLOY),
-  "deploy.yml no longer gates on `conclusion == 'success'`. That gate is why a\n" +
-    "      cancelled run stops a deploy — the whole reason cross-commit cancellation\n" +
-    "      on main is fatal.",
+  "the build does not wait for CI on main (it overlaps it)",
+  !blockKeys(DEPLOY, "on").includes("workflow_run"),
+  "deploy.yml chains off CI's `workflow_run` again, so every release waits for the\n" +
+    "      post-merge CI run (4 min 42 s on #1808) before its own 3 min build starts.\n" +
+    "      The change was checked on its pull request; the run on main is a safety net.",
+);
+
+check(
+  "the build still has a dispatch path",
+  blockKeys(DEPLOY, "on").includes("workflow_dispatch"),
+  "deploy.yml lost `workflow_dispatch`: a push that was missed (or a re-build)\n" +
+    "      could no longer be started by hand.",
+);
+
+check(
+  "the build still publishes nothing for a run that did not pass its own steps",
+  /Publish the build for the deploy runner/.test(DEPLOY) &&
+    DEPLOY.indexOf("JavaScript budget") < DEPLOY.indexOf("Publish the build for the deploy runner"),
+  "the size check must run BEFORE the build is published, or a bloated page ships.",
 );
 
 check(
