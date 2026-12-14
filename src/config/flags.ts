@@ -22,7 +22,7 @@
  * listed so the name and its rule exist before the code does.
  *
  * `aliased` marks a name read through the brand prefixes: APP_<KEY> first,
- * then LOKI_<KEY>, then COCKPIT_<KEY> (src/lib/brand-env.ts). `flagState`
+ * then LOKI_<KEY> (src/lib/brand-env.ts). `flagState`
  * resolves it in the same order.
  *
  * A test enforces this file: scripts/test/flags-registry.ts fails when code
@@ -60,7 +60,7 @@ export type Flag = {
   guarded?: true;
   /** Named by the PRD, not read by any code yet. */
   plannedOnly?: true;
-  /** Also read as APP_<KEY> (first) and COCKPIT_<KEY> (last). */
+  /** Also read as APP_<KEY> (first). */
   aliased?: true;
   /** Switches only: how the code reads "on". */
   onWhen?: FlagOnWhen;
@@ -765,7 +765,7 @@ type FlagEnv = Record<string, string | undefined>;
 function rawValue(flag: Flag, env: FlagEnv): string | undefined {
   if (!flag.aliased) return env[flag.name];
   const key = flag.name.slice("LOKI_".length);
-  return env[`APP_${key}`] ?? env[flag.name] ?? env[`COCKPIT_${key}`];
+  return env[`APP_${key}`] ?? env[flag.name];
 }
 
 function switchIsOn(when: FlagOnWhen, raw: string | undefined): boolean {

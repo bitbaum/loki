@@ -34,7 +34,7 @@ readLocalEnv();
 
 const base = (process.env.BASE ?? "https://loki.orangecat.ch").replace(/\/$/, "");
 const headless = process.env.HEADLESS !== "0";
-const sessionToken = (process.env.LOKI_SESSION_TOKEN ?? process.env.COCKPIT_SESSION_TOKEN)?.trim();
+const sessionToken = process.env.LOKI_SESSION_TOKEN?.trim();
 const smokePin = process.env.SMOKE_PRIVATE_PIN?.trim();
 const force = process.env.DOGFOOD_MACHINE_FORCE === "1";
 
