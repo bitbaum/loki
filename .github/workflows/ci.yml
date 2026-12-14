@@ -183,8 +183,8 @@ jobs:
           set -euo pipefail
           subject=$(git log -1 --format=%s)
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "PR — full verify"
-            pnpm run verify
+            echo "PR: everything but the unit tests (they run in the unit job, in three shards)"
+            pnpm run verify:no-unit
           elif [ "${{ github.ref }}" = "refs/heads/main" ] && echo "$subject" | grep -Eq '\(#[0-9]+\)'; then
             echo "main tip looks like a PR merge ($subject) — fast verify:main"
             pnpm run verify:main
@@ -193,30 +193,96 @@ jobs:
             pnpm run verify
           fi
 
-      - name: forge/verify — passed
-        if: success() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: >
-          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}"
-          -f state=success -f context=forge/verify
-          -f description="GitHub check passed on merge ${GITHUB_SHA:0:12}"
-
-      - name: forge/verify — failed
-        if: (failure() || cancelled()) && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: >
-          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}"
-          -f state=failure -f context=forge/verify
-          -f description="GitHub check failed on merge ${GITHUB_SHA:0:12}"
-
       # `next build` is intentionally NOT here — the App-Router pages do
       # DB queries during static pre-render, so a real Postgres would
       # need to be set up + migrated + seeded before the build can run.
       # The Hetzner deploy step (scripts/deploy-hetzner.sh) builds against
       # the live box DB, so this CI focuses on type/lint and leaves build
       # verification to that deploy.
+
+  # ── The unit suite, in three shards on three machines at once ─────────────────
+  #
+  # Measured 2026-12-14: the unit tests were 280 s of the ~9 min check, run on
+  # one machine. They are independent files, so three machines each take a third
+  # (scripts/test/lib/shard.ts; scripts/test/unit-shards.ts proves the thirds
+  # cover every file exactly once). Same setup as the check job, including the
+  # database, because the suite has always run with one present.
+  unit:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/3", "2/3", "3/3"]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      # fetch-depth: 0 for the same reason as the check job: a test compares
+      # against a release TAG, which a shallow checkout does not have.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - run: pnpm config set store-dir ~/.pnpm-store --global
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium (the browser tests)
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Migrate the CI database
+        run: |
+          psql "$DATABASE_URL" -c 'CREATE EXTENSION IF NOT EXISTS vector;'
+          npx drizzle-kit push --force
+      - name: Unit tests, shard ${{ matrix.shard }}
+        env:
+          UNIT_SHARD: ${{ matrix.shard }}
+          # A dedicated 4-vCPU machine (see the check job).
+          TEST_UNIT_PARALLEL: "4"
+        run: pnpm run test:unit
+
+  # ── The one verdict ───────────────────────────────────────────────────────────
+  # The merge bridge reads forge/verify. It must say "passed" only when the check
+  # job AND every unit shard passed, so it is written here, after both, and not
+  # in either of them. `always()`: a failed or cancelled job must still be
+  # reported, or the PR would sit "pending" until the bridge's 45-minute limit.
+  gate:
+    needs: [check, unit]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: forge/verify — the verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK: ${{ needs.check.result }}
+          UNIT: ${{ needs.unit.result }}
+        run: |
+          set -euo pipefail
+          if [ "$CHECK" = success ] && [ "$UNIT" = success ]; then
+            state=success; word=passed
+          else
+            state=failure; word="failed (checks: $CHECK, unit tests: $UNIT)"
+          fi
+          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}" \
+            -f state="$state" -f context=forge/verify \
+            -f description="GitHub check $word on merge ${GITHUB_SHA:0:12}"
 
   # ── Close the CD gap where it opens, instead of polling for it ──────────────
   #

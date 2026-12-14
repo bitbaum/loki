@@ -15,6 +15,7 @@ import { fileURLToPath } from "url";
 import { createRequire } from "module";
 import { spawn, spawnSync } from "child_process";
 import { testEnv } from "./test/lib/test-env";
+import { shardOf } from "./test/lib/shard";
 
 // A hook run from a linked worktree exports an absolute GIT_DIR (and its
 // index and work tree). Every test inherits this environment, and an absolute
@@ -189,9 +190,12 @@ if (!process.env.CI) {
 
 const MAX_PARALLEL = Number(process.env.TEST_UNIT_PARALLEL ?? 2);
 
-const files = readdirSync(TEST_DIR)
-  .filter((f) => f.endsWith(".ts") && !(f in SKIP))
-  .sort();
+const files = shardOf(
+  readdirSync(TEST_DIR)
+    .filter((f) => f.endsWith(".ts") && !(f in SKIP))
+    .sort(),
+  process.env.UNIT_SHARD,
+);
 
 const skipped = Object.entries(SKIP);
 if (skipped.length) {
