@@ -69,6 +69,9 @@ const items: InboxItem[] = [
     at: ago(40 * 60_000),
     action: "Review",
     href: "/approvals",
+    detail: "Hi team, here is the weekly summary: three sites shipped, one waits on a client.",
+    reason: "It is Monday and the summary is not sent yet.",
+    actionId: "a-1",
   },
   {
     id: "report:9",
@@ -92,6 +95,11 @@ async function main() {
       entry: `import{InboxList}from'./src/components/inbox/InboxList';
               window.stage={list:()=><InboxList/>};`,
       routes: answer ? { "/api/v1/inbox": answer } : {},
+      // The yes and no buttons call a server action; the stage has no server.
+      modules: {
+        "@/components/today/ActionButtons":
+          "export function ActionButtons(){return <button type='button'>Approve</button>}",
+      },
     });
   const stage = await stageFor({ ok: true, inbox });
   if (!stage) return;
@@ -146,6 +154,36 @@ async function main() {
         )) <= 0,
         `${view.name}: no sideways scroll`,
       );
+      // The decision panel (PRD 6.3): beside the list from 1024 px wide, never
+      // on a phone, where a line goes to the place it is decided.
+      if (view.width >= 1024) {
+        await first.click();
+        const panel = page.getByTestId("decision-panel");
+        await panel.waitFor();
+        const panelText = (await panel.innerText()).replace(/\s+/g, " ");
+        assert.match(panelText, /the weekly summary: three sites shipped/);
+        assert.match(panelText, /Why Loki asks: It is Monday/);
+        assert.match(panelText, /Approve/);
+        assert.equal(await first.getAttribute("aria-current"), "true");
+        assert.deepEqual(await smallTapTargets(page, ".ui-dlist-row"), []);
+        assert.ok(
+          (await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          )) <= 0,
+          `${view.name}: no sideways scroll with the panel open`,
+        );
+        if (WALK_DIR) {
+          await page.screenshot({
+            path: path.join(WALK_DIR, `inbox-panel-${view.name}.png`),
+          });
+        }
+        await panel.getByRole("button", { name: "Close" }).click();
+        assert.equal(await page.getByTestId("decision-panel").count(), 0);
+      } else {
+        await first.evaluate((el) => el.addEventListener("click", (e) => e.preventDefault()));
+        await first.click();
+        assert.equal(await page.getByTestId("decision-panel").count(), 0, "no panel on a phone");
+      }
       assert.deepEqual(stageErrors(page), []);
       if (WALK_DIR) {
         fs.mkdirSync(WALK_DIR, { recursive: true });

@@ -1,17 +1,9 @@
 // The 30-day account deletion (PRD 6.12) against a scratch database:
 // scheduling keeps the account and ends Desktop's tokens, signing in undoes
 // it, and the purge removes only accounts whose 30 days are over.
-// Needs DATABASE_URL to a scratch database with the schema pushed.
+// The database part runs only against a scratch database (TEST_DATABASE_URL).
 import assert from "node:assert/strict";
-import { eq } from "drizzle-orm";
-import { db } from "../../src/db";
-import { users } from "../../src/db/schema/users";
-import { agentTokens } from "../../src/db/schema/agent-tokens";
-import {
-  cancelAccountDeletion,
-  purgeScheduledAccounts,
-  scheduleAccountDeletion,
-} from "../../src/db/queries/account-deletion";
+import { isScratchDatabase } from "../../src/lib/prd-build/scratch";
 import {
   DELETION_GRACE_DAYS,
   deletionSentence,
@@ -29,6 +21,23 @@ async function main() {
   assert.equal(isDue(t0, new Date(t0.getTime() + 30 * DAY)), true);
   assert.equal(isDue(null, t0), false);
   assert.match(deletionSentence(t0), /deleted on 13 January 2027/);
+
+  // The rest needs a scratch database, like inbox-load-db:
+  //   TEST_DATABASE_URL=postgres://…@127.0.0.1:…/…scratch… npx tsx scripts/test/account-deletion-db.ts
+  const target = process.env.TEST_DATABASE_URL;
+  if (!target || !isScratchDatabase(target)) {
+    console.log(
+      "account-deletion-db: rules ok; SKIP the database part — needs TEST_DATABASE_URL pointing at a scratch database on this machine.",
+    );
+    process.exit(0);
+  }
+  process.env.DATABASE_URL = target;
+  const { eq } = await import("drizzle-orm");
+  const { db } = await import("../../src/db");
+  const { users } = await import("../../src/db/schema/users");
+  const { agentTokens } = await import("../../src/db/schema/agent-tokens");
+  const { cancelAccountDeletion, purgeScheduledAccounts, scheduleAccountDeletion } =
+    await import("../../src/db/queries/account-deletion");
 
   const tag = `del-${Date.now()}`;
   const [fresh, old, kept] = await db
