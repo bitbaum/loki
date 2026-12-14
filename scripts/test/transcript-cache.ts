@@ -10,7 +10,7 @@ import {
   rememberTranscript,
   TRANSCRIPT_CACHE_ITEMS,
 } from "../../src/lib/transcript-cache";
-import { sessionCanonicalState } from "../../src/lib/session-primary-action";
+import { transcriptActivity } from "../../src/lib/terminal-conversation";
 
 const store = new Map<string, string>();
 Object.assign(globalThis, {
@@ -51,10 +51,15 @@ assert.deepEqual(
   [250, 500, 1000, 2000, 4000, 4000, 4000],
 );
 
-// A cached conversation is not a live one: it never decides the state. The
-// hook gates on received && connected; with the cache shown and the stream
-// down, Control's per-tab status speaks for the session.
-assert.equal(sessionCanonicalState({ stream: "working", transcript: null }), "working");
+// A cached conversation is not a live one: shown while the stream is down, it
+// never reads as the agent working now.
+const stale = transcriptActivity(
+  [{ id: "u", kind: "user", at: new Date().toISOString(), text: "go" }],
+  Date.now(),
+  false,
+  "Claude",
+);
+assert.equal(stale.working, false);
 
 // The hook starts a tab from its cache and reopens the stream itself.
 const hook = fs.readFileSync("src/hooks/use-claude-transcript.ts", "utf8");
