@@ -13,6 +13,7 @@ import {
   turnElapsedLabel,
   describeToolRun,
   groupTranscript,
+  isCompactionSummary,
   mergeTranscriptItems,
   newTranscriptState,
   reduceTranscriptLine,
@@ -425,6 +426,48 @@ ok(
     },
   ];
   ok(sessionModel(limited) === "Fable", "a limit names the model in force");
+}
+
+{
+  // Claude Code compacts a long conversation and writes its summary as a USER
+  // line. Live on 2026-12-01 it filled the chat as the person's own bubble and,
+  // as the newest "user" line, made an idle session read "No recent update
+  // from the agent". It is a folded marker, and nobody's turn.
+  const cs = newTranscriptState();
+  const summary =
+    "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion.";
+  const flagged = reduceTranscriptLine(
+    cs,
+    L({
+      type: "user",
+      uuid: "c1",
+      isCompactSummary: true,
+      message: { role: "user", content: summary },
+    }),
+  );
+  ok(
+    flagged.length === 1 && flagged[0]!.kind === "user" && flagged[0]!.compacted === true,
+    "the log's compaction flag is kept on the item",
+  );
+  ok(isCompactionSummary(flagged[0]!), "a flagged summary is a compaction");
+  ok(
+    isCompactionSummary({ id: "x", at: null, kind: "user", text: summary }),
+    "an older runner's item (no flag) is recognised by its words",
+  );
+  ok(
+    !isCompactionSummary({ id: "y", at: null, kind: "user", text: "Continue the session please" }),
+    "a person's message is never a compaction",
+  );
+  const convo: TranscriptItem[] = [
+    { id: "a", at: null, kind: "assistant", text: "Done — pushed the fix." },
+    { id: "c", at: null, kind: "user", text: summary },
+  ];
+  ok(lastConversationItem(convo)?.id === "a", "the summary is nobody's turn");
+  const blocks = groupTranscript(convo);
+  ok(
+    blocks.length === 2 && blocks[1]!.type === "compaction",
+    "the summary draws as its own folded block, not a message",
+  );
 }
 
 console.log(`${pass}/${pass + fail} claude-transcript cases passed`);
