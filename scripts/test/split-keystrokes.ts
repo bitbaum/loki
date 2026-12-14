@@ -2,7 +2,13 @@
 // (lib/session-keystrokes, splitKeystrokes). The report behind it: "the left
 // arrow does not work" (10 Dec 2026). Pure.
 import assert from "node:assert/strict";
-import { PASTE_END, PASTE_START, splitKeystrokes } from "../../src/lib/session-keystrokes";
+import fs from "node:fs";
+import {
+  PASTE_END,
+  PASTE_START,
+  keystrokeWrites,
+  splitKeystrokes,
+} from "../../src/lib/session-keystrokes";
 
 const LEFT = "\x1b[D";
 // Three presses of the left arrow that left the browser together are three keys.
@@ -41,4 +47,32 @@ assert.deepEqual(splitKeystrokes("Zürich 東京\r"), ["Zürich 東京", "\r"]);
 for (const sample of [`x${LEFT}y\r\x1bOAz`, "\x1b[200~\x1b[201~", "\x1b]11;?\x07k", "\x1b\x1b[D"]) {
   assert.equal(splitKeystrokes(sample).join(""), sample);
 }
+
+// ── Every write fits the route (PRD 6.5.1 point 3) ──────────────────────────
+// A paste of 10,000 characters typed straight into the terminal: it went out
+// as one write over the route's 4,000 and was refused whole.
+const ROUTE_MAX = 4000;
+const long = PASTE_START + "é東".repeat(5000) + "\n" + "x".repeat(3000) + PASTE_END;
+const writes = keystrokeWrites(long);
+assert.ok(writes.length > 1);
+assert.ok(
+  writes.every((w) => w.length <= ROUTE_MAX),
+  "no write is over the route's limit",
+);
+assert.equal(writes.join(""), long, "and nothing is lost or reordered");
+// Never cut inside a character (a pair of code units).
+const pairs = "😀".repeat(4000);
+for (const w of keystrokeWrites(pairs))
+  assert.equal(w.length % 2, 0, "a write does not end inside a character");
+// Ordinary typing is unchanged: a key is still a write of its own.
+assert.deepEqual(keystrokeWrites(`ab${LEFT}\r`), ["ab", LEFT, "\r"]);
+// The route's limit is the one the pieces are cut for.
+assert.match(fs.readFileSync("src/app/api/control/tab-inject-raw/route.ts", "utf8"), /max\(4000\)/);
+// The terminal sends through it, and pastes through the terminal's own paste.
+const view = fs.readFileSync("src/components/terminal/TerminalView.tsx", "utf8");
+assert.match(
+  view,
+  /for \(const write of keystrokeWrites\(data\)\) await transport\.sendKey\(write\);/,
+);
+assert.match(view, /if \(t\) term\.paste\(t\);/);
 console.log("split-keystrokes: ok");

@@ -6,6 +6,7 @@
  * The conversation view and the terminal view both send this way — one box,
  * one path (components/terminal/SessionComposer).
  */
+import { terminalInputChunks } from "@/lib/terminal-input";
 export const PASTE_START = "\x1b[200~";
 export const PASTE_END = "\x1b[201~";
 export const ENTER = "\r";
@@ -84,6 +85,17 @@ export function typeCommand(
 const ESC_SEQUENCE_RE =
   /^\x1b(?:\[M[\s\S]{3}|\[[0-9:;<=>?]*[ -/]*[@-~]|O[\s\S]|[\]P][\s\S]*?(?:\x07|\x1b\\)|[\s\S])?/;
 const isControl = (ch: string) => ch < " " || ch === "\x7f";
+
+/**
+ * What is typed, as the writes that carry it (PRD 6.5.1 point 3). Each key is
+ * its own write (`splitKeystrokes`), and a write too long for the route is
+ * cut into pieces that fit, never inside a character. A paste of more than
+ * 4,000 characters typed straight into the terminal went out as one write,
+ * was refused whole, and nothing arrived.
+ */
+export function keystrokeWrites(data: string): string[] {
+  return splitKeystrokes(data).flatMap((key) => [...terminalInputChunks(key)]);
+}
 
 export function splitKeystrokes(data: string): string[] {
   const out: string[] = [];

@@ -76,10 +76,13 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
     // redesign ("Help and report a problem", PRD 4.2). It opens the Help
     // panel (sheets u-help-*), whose "Report a problem" opens the feedback
     // sheet whether or not the top bar shows its spiral.
-    read("src/config/navigation.ts").includes('label: "Help and report a problem"') &&
+    // The words live in the message catalogue since R3.1; the config reads them.
+    read("src/messages/en.json").includes('"help": "Help and report a problem"') &&
+      read("src/config/navigation.ts").includes("label: en.menu.help") &&
       menu.includes("setHelpOpen(true)") &&
       menu.includes("openFeedback(") &&
-      read("src/components/shell/HelpPanel.tsx").includes("Report a problem") &&
+      read("src/components/shell/HelpPanel.tsx").includes('t("help.report")') &&
+      read("src/messages/en.json").includes('"report": "Report a problem"') &&
       opener.includes(".report()"),
     "menu offers Report a problem, with or without the spiral in the top bar",
   );

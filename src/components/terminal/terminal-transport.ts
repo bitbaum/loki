@@ -140,7 +140,14 @@ export function runnerTransport(
   };
   return {
     key: `runner:${channel ?? "any"}:${tab}`,
-    convertEol: true,
+    // Off: every frame of this stream is the PTY's own bytes (the live
+    // deltas, the replay when a window opens, the server's remembered
+    // screen), and there a bare line feed means "down one row, same column".
+    // Turning each into "start of the next line" moved the cursor to column
+    // 0 behind a full-screen tool's back and garbled its drawing (G, 11 Dec
+    // 2026). The one line of text the machine writes itself carries its own
+    // carriage returns.
+    convertEol: false,
     connect: (h) => {
       const params = new URLSearchParams({ tab });
       if (ch) params.set("channel", ch);

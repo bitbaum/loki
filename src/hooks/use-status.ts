@@ -27,11 +27,14 @@ function statusStore() {
  * same answer on every screen that shows them, from one request shared by
  * all of them (lib/status/store).
  */
+// Module-level, so React is handed the SAME functions on every render. An
+// arrow written in the hook is a new function each time, and React then
+// unsubscribes and subscribes again after every render (see lib/status/store).
+const subscribe = (listener: () => void) => statusStore().subscribe(listener);
+const getView = () => statusStore().get();
+const getServerView = () => SERVER_VIEW;
+
 export function useStatus(): StatusView & { refresh: () => void } {
-  const view = useSyncExternalStore(
-    (listener) => statusStore().subscribe(listener),
-    () => statusStore().get(),
-    () => SERVER_VIEW,
-  );
+  const view = useSyncExternalStore(subscribe, getView, getServerView);
   return { ...view, refresh: () => statusStore().refresh() };
 }

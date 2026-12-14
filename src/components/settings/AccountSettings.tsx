@@ -333,7 +333,7 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
         const j = await res.json().catch(() => null);
         throw new Error(j?.error ?? `Delete failed (${res.status})`);
       }
-      // Account is gone — end the (now orphaned) session and land on the homepage.
+      // Deletion is scheduled — end this session and land on the homepage.
       await signOut({ callbackUrl: "/" });
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : "Delete failed");
@@ -517,8 +517,9 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
         <div className="border-t border-border-subtle pt-4">
           <h3 className="text-sm font-medium text-status-negative/80 mb-2">Danger zone</h3>
           <p className="text-xs text-text-muted mb-3">
-            Permanently delete your account and everything it owns — projects, runs, memory,
-            feedback, chat history. This cannot be undone.
+            Delete your account and everything it owns — projects, runs, memory, feedback, chat
+            history. You are signed out at once and it is deleted after 30 days; signing in before
+            then keeps it.
           </p>
           <button
             onClick={() => setDeleteOpen(true)}
@@ -533,8 +534,9 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
         <Modal onClose={() => !deleting && setDeleteOpen(false)} disableClose={deleting}>
           <h3 className="text-base font-semibold text-status-negative">Delete account</h3>
           <p className="text-sm text-text-secondary">
-            This permanently deletes your account and all data it owns. There is no undo and no
-            grace period. Type{" "}
+            You will be signed out everywhere at once and Loki Desktop disconnected. After 30 days
+            your account and everything it owns is deleted for good. Sign in again before then and
+            nothing is lost. Type{" "}
             <span className="font-mono text-text-primary">{user.email ?? "your email"}</span> to
             confirm.
           </p>
@@ -563,7 +565,7 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
               className="ui-btn-danger"
             >
               {deleting && <Loader2 className="ui-spinner" />}
-              Delete forever
+              Delete my account
             </button>
           </div>
         </Modal>

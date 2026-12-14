@@ -129,7 +129,29 @@ async function main() {
       diskFreeMb: 6.7 * 1024,
     } as never,
   });
+  const { runnerPresence } = await import("../../src/db/schema/runner-presence");
   try {
+    // It reports, and its live connection is down: that is what its line
+    // says first, because nothing sent to it arrives (R10.1; 11 Dec 2026).
+    const deaf = await loadInbox(owner, now);
+    assert.match(
+      deaf.recent.find((g) => g.id === "machines")!.rows[0]!.text,
+      /^g-latitudee7470 reports but is not connected: what is typed or sent to it from Loki does not arrive\./,
+    );
+    // Connected: its line is what it needs.
+    await db
+      .insert(runnerPresence)
+      .values({
+        userId: owner,
+        connected: true,
+        connectionCount: 1,
+        localConnected: true,
+        localConnectionCount: 1,
+      })
+      .onConflictDoUpdate({
+        target: runnerPresence.userId,
+        set: { connected: true, connectionCount: 1, localConnected: true, localConnectionCount: 1 },
+      });
     const withMachine = await loadInbox(owner, now);
     assert.equal(withMachine.total, 4);
     const machines = withMachine.recent.find((g) => g.id === "machines");
@@ -141,6 +163,7 @@ async function main() {
     assert.equal(machines!.rows[0]!.href, "/machines");
   } finally {
     await db.delete(runtimeSnapshots).where(eq(runtimeSnapshots.userId, owner));
+    await db.delete(runnerPresence).where(eq(runnerPresence.userId, owner));
   }
 
   // Nobody else's: the first-time person, on nothing, has an empty Inbox.

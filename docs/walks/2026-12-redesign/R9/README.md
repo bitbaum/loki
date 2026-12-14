@@ -61,7 +61,17 @@ story on the Overview, the old links), `project-site` (rules),
   nothing is filled in. Tests: `project-working-session`,
   `projects-list-browser` (pictures `projects-list-*.png`).
 
+- **The sheet's filters, with their counts** ("All 4 · Working 2 · Needs
+  you 1 · Live 1"): Working is what is being built now or about to start;
+  Needs you is what the row's own line asks for; Live is a project with a
+  live address that the last look did not find down. The address keeps the
+  choice (`/projects?filter=working`).
+
 ## Different from the sheet, with the reason
+
+- The filters are a menu ("Show: All (4)"), not a row of chips. The list's
+  own rule from the owner's phone is "fit or menu": with the two filters it
+  already had (a next step, shared with you) six chips do not fit a phone.
 
 - The Site sheet shows a picture of the live page and each page's check time.
   The tab shows no picture (the stored walk keeps one frame, of whatever page
@@ -87,7 +97,6 @@ story on the Overview, the old links), `project-site` (rules),
 
 - A session's name from its task: the tab shows the title a session was
   given. One started without a title has none, and says so.
-- Missions folded in, the filter chips with counts ("Working 1", "Needs you
-  3", "Live"), the session's task on the row.
+- Missions folded in, the session's task on the row.
 - The three doors as a page of cards (the sheet): they are rows in the sheet
   that "New project" opens, which is one tap fewer.

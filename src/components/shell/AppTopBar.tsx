@@ -13,6 +13,8 @@ import { FleetRunnerStatusPill } from "@/components/desktop/FleetRunnerStatusPil
 import { AccountMenu } from "@/components/shell/AccountMenu";
 import { NAV_ITEMS, UNLISTED_PAGE_TITLES } from "@/config/navigation";
 import { isCurrentPath, isProjectPagePath } from "@/lib/navigation";
+import { useT } from "@/components/i18n/Messages";
+import { navLabel } from "@/lib/i18n/nav";
 
 /**
  * Slim app-shell top bar. Universal across every authenticated route.
@@ -43,6 +45,7 @@ export function AppTopBar({
 }) {
   const { setOpen } = useCommandPalette();
   const pathname = usePathname();
+  const t = useT();
   const platformHint =
     typeof navigator !== "undefined" && /mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K";
 
@@ -52,7 +55,10 @@ export function AppTopBar({
   const currentNavItem = NAV_ITEMS.find((item) => isCurrentPath(pathname, item.href));
   const pageLabel = isProjectPagePath(pathname)
     ? ""
-    : (currentNavItem?.label ?? UNLISTED_PAGE_TITLES[pathname] ?? "");
+    : currentNavItem
+      ? navLabel(t, currentNavItem)
+      : // A page outside the navigation: its title by its address ("/unlock" is "pageTitle.unlock").
+        (t.maybe(`pageTitle.${pathname.slice(1)}`) ?? UNLISTED_PAGE_TITLES[pathname] ?? "");
 
   // Exactly one <h1> per page, at every width (rule 1). When the page draws
   // its own h1 (PageTitle — sr-only on a phone when it says the same as this
@@ -79,10 +85,10 @@ export function AppTopBar({
         type="button"
         onClick={() => setOpen(true)}
         className="ui-app-topbar-search hidden md:flex"
-        aria-label="Search"
+        aria-label={t("shell.search")}
       >
         <Search className="h-3.5 w-3.5 shrink-0 text-text-tertiary" aria-hidden="true" />
-        <span className="ui-app-topbar-search-label">Search projects, sessions, machines</span>
+        <span className="ui-app-topbar-search-label">{t("shell.searchWhat")}</span>
         <kbd className="ui-palette-kbd ml-auto">{platformHint}</kbd>
       </button>
       <div className="ui-app-topbar-right">
@@ -90,8 +96,8 @@ export function AppTopBar({
           type="button"
           onClick={() => setOpen(true)}
           className="ui-topbar-btn md:hidden"
-          aria-label="Search"
-          title="Search"
+          aria-label={t("shell.search")}
+          title={t("shell.search")}
         >
           <Search className="h-5 w-5" aria-hidden="true" />
         </button>

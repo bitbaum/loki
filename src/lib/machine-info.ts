@@ -5,6 +5,7 @@
  */
 import { sanitizeStoppedLanes, type StoppedLane } from "@/lib/agent-execution/box-watch";
 import { sanitizeSoftware, type MachineSoftware } from "@/lib/machines/software";
+import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census";
 
 export type MachineGpu = { name: string; memoryMb: number | null };
 
@@ -39,6 +40,12 @@ export type MachineInfo = {
    * look: "not reported".
    */
   software?: MachineSoftware;
+  /**
+   * Every AI tool session on the machine, as the tools themselves and the
+   * running processes say (lib/agents/session-census). Absent from a runner
+   * that does not report it yet.
+   */
+  sessions?: SessionCensus;
   /** Heavy work that takes turns on this machine (the laptop's check slot,
    *  ~/forge-verify.lock): what runs now and what waits, oldest first. Absent
    *  where the machine has no such queue. */
@@ -113,6 +120,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
   const memAvailableMb = num(r.memAvailableMb, 1e8);
   if (!hostname || cpus === null || memTotalMb === null || memAvailableMb === null) return null;
   const software = sanitizeSoftware(r.software);
+  const sessions = sanitizeCensus(r.sessions);
   const gpus = Array.isArray(r.gpus)
     ? r.gpus
         .slice(0, 16)
@@ -132,6 +140,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...pair(num(r.swapTotalMb, 1e8), num(r.swapFreeMb, 1e8), "swapTotalMb", "swapFreeMb"),
     ...(Array.isArray(r.stopped) ? { stopped: sanitizeStoppedLanes(r.stopped) } : {}),
     ...(software ? { software } : {}),
+    ...(sessions ? { sessions } : {}),
     ...(sanitizeWork(r.work) ? { work: sanitizeWork(r.work) } : {}),
   };
 }

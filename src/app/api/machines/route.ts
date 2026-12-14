@@ -26,6 +26,8 @@ import { softwareWords } from "@/lib/machines/software";
 import { hetznerServersFor, serverPrice, serverSize } from "@/lib/machines/hetzner";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
+import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
+import { aiToolName } from "@/lib/prd-build/tool-name";
 
 export const dynamic = "force-dynamic";
 
@@ -83,6 +85,12 @@ export type MachineCard = {
    * 7.11, the machine profile); null reads "not reported".
    */
   software: { installed: string; missing: string | null; read: string } | null;
+  /**
+   * Every AI tool session on the machine, started by Loki or not, as the
+   * tools themselves report (PRD 6.5.1 point 5); null from a machine that
+   * does not report it yet. `rows`: name, AI tool, state, folder.
+   */
+  reported?: { line: string; read: string; rows: string[][] } | null;
   /** The AI tools in one line: "Claude Code ready · 2 not signed in". */
   toolsLine: string | null;
   /** Each session there: what it is, which AI tool runs it, and its state. */
@@ -342,6 +350,21 @@ export async function GET() {
             }).level
           : "not-reported",
       software: seesReadings ? softwareWords(status?.software ?? null, ownerClock) : null,
+      reported:
+        seesReadings && status?.census
+          ? {
+              line: censusLine(status.census, aiToolName),
+              read: ownerClock(status.census.readAt),
+              rows: status.census.sessions
+                .slice(0, 12)
+                .map((s) => [
+                  s.name ?? (s.from === "process" ? "A running process" : "No name"),
+                  aiToolName(s.tool) ?? s.tool,
+                  CENSUS_STATE[s.state],
+                  s.worktree ?? s.cwd,
+                ]),
+            }
+          : null,
       toolsLine: reported ? toolsSummary(tools) : null,
       disk: seesReadings && status ? diskLine(status) : null,
       memory: seesReadings && status ? memoryLine(status) : null,

@@ -1,0 +1,159 @@
+"use client";
+
+import { useId, useState } from "react";
+import { DetailSheet } from "@/components/ui/detail-sheet";
+import { postJson } from "@/lib/api/fetch";
+import { PRD_COPY } from "@/config/prd-copy";
+import { PRD_WORDS_MAX, changePrdPrompt, createPrdPrompt } from "@/lib/prd/create";
+
+export type PrdComposeMode =
+  | { kind: "create"; project: string }
+  | { kind: "change"; slug: string; version: string | null; section: string | null };
+
+/**
+ * Create a PRD, or change one, from Loki (redesign PRD 9A.2; items R5.4,
+ * R5.7). The person says it in their own words; a session in the project's
+ * tab writes it, on whichever AI tool they use there, and it arrives as a
+ * draft pull request. Their words are sent verbatim with the time: the field
+ * takes no more than fits, and nothing is cut.
+ */
+export function PrdCompose({
+  mode,
+  tab,
+  batchBranch: named,
+  onClose,
+}: {
+  mode: PrdComposeMode;
+  /** The project's tab, where the session is started. */
+  tab: string;
+  /** The branch pull requests go into; null when the project names none. */
+  batchBranch: string | null;
+  onClose: () => void;
+}) {
+  const copy = PRD_COPY.compose;
+  const batchBranch = named ?? copy.defaultBranch;
+  const titleId = useId();
+  const wordsId = useId();
+  const [title, setTitle] = useState("");
+  const [words, setWords] = useState("");
+  const [state, setState] = useState<
+    | { kind: "idle" }
+    | { kind: "sending" }
+    | { kind: "sent"; openUrl: string | null }
+    | { kind: "failed"; why: string }
+  >({ kind: "idle" });
+  const creating = mode.kind === "create";
+  const ready = words.trim().length > 0 && (!creating || title.trim().length > 0);
+
+  const send = async () => {
+    setState({ kind: "sending" });
+    const saidAt = new Date();
+    const prompt =
+      mode.kind === "create"
+        ? createPrdPrompt({ project: mode.project, title, words, saidAt, batchBranch })
+        : changePrdPrompt({
+            slug: mode.slug,
+            version: mode.version,
+            section: mode.section,
+            words,
+            saidAt,
+            batchBranch,
+          });
+    try {
+      const res = await postJson("/api/control/tab-inject", {
+        tab,
+        prompt,
+        title: creating
+          ? `PRD: ${title.trim()}`.slice(0, 80)
+          : `PRD change: ${mode.slug}`.slice(0, 80),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        openUrl?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) return setState({ kind: "failed", why: body?.error ?? copy.failed });
+      setState({ kind: "sent", openUrl: body?.openUrl ?? null });
+    } catch {
+      setState({ kind: "failed", why: copy.failed });
+    }
+  };
+
+  return (
+    <DetailSheet
+      title={creating ? copy.createTitle : copy.changeTitle}
+      subtitle={
+        creating
+          ? copy.createFor(mode.project)
+          : mode.section
+            ? copy.changeIn(mode.section)
+            : undefined
+      }
+      onClose={onClose}
+      size="lg"
+    >
+      {state.kind === "sent" ? (
+        <div className="flex flex-col gap-3">
+          <p className="ui-prd-sheet-text" role="status">
+            {creating ? copy.createSent : copy.changeSent}
+          </p>
+          {state.openUrl && (
+            <a href={state.openUrl} className="ui-btn-secondary min-h-11 self-start">
+              {copy.watch}
+            </a>
+          )}
+        </div>
+      ) : (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (ready && state.kind !== "sending") void send();
+          }}
+        >
+          {creating && (
+            <label htmlFor={titleId} className="flex flex-col gap-1">
+              <span className="ui-prd-kicker">{copy.titleLabel}</span>
+              <input
+                id={titleId}
+                className="ui-input min-h-11"
+                value={title}
+                maxLength={80}
+                placeholder={copy.titlePlaceholder}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </label>
+          )}
+          <label htmlFor={wordsId} className="flex flex-col gap-1">
+            <span className="ui-prd-kicker">{creating ? copy.wordsLabel : copy.changeLabel}</span>
+            <textarea
+              id={wordsId}
+              className="ui-input min-h-40"
+              value={words}
+              maxLength={PRD_WORDS_MAX}
+              placeholder={creating ? copy.wordsPlaceholder : copy.changePlaceholder}
+              onChange={(e) => setWords(e.target.value)}
+            />
+          </label>
+          <p className="ui-prd-note">
+            {copy.verbatim} {copy.room(PRD_WORDS_MAX - words.length)}
+          </p>
+          <p className="ui-prd-note">
+            {creating ? copy.createMeans(batchBranch) : copy.changeMeans(batchBranch)}
+          </p>
+          <button
+            type="submit"
+            className="ui-btn-primary min-h-11 self-start"
+            disabled={!ready || state.kind === "sending"}
+          >
+            {state.kind === "sending" ? copy.sending : creating ? copy.create : copy.change}
+          </button>
+          {state.kind === "failed" && (
+            <p className="ui-prd-note text-status-negative" role="alert">
+              {state.why}
+            </p>
+          )}
+        </form>
+      )}
+    </DetailSheet>
+  );
+}

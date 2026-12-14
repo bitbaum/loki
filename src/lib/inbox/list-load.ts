@@ -86,6 +86,9 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
         at: action.createdAt.toISOString(),
         action: "Review",
         href: "/approvals",
+        ...(action.description ? { detail: action.description } : {}),
+        ...(action.reasoning ? { reason: action.reasoning } : {}),
+        actionId: action.id,
       });
     }
   }
@@ -114,6 +117,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       group: "suggested-fixes",
       who: title(row.projectName),
       text: row.suggestion.length > 160 ? `${row.suggestion.slice(0, 160)}…` : row.suggestion,
+      ...(row.suggestion.length > 160 ? { detail: row.suggestion } : {}),
       at: row.createdAt.toISOString(),
       action: "Approve fix",
       href: feedbackHref(row.projectName, row.id),

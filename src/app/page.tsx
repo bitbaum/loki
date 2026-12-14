@@ -1,5 +1,7 @@
 import { signupsOpen } from "@/lib/auth/signup-gate";
-import { positioningLine } from "@/lib/public-story";
+import { landingHero, positioningLine } from "@/lib/public-story";
+import { isDemoEnabled } from "@/config/demo";
+import { HeroWaitlist } from "@/components/public/HeroWaitlist";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
@@ -104,6 +106,7 @@ export default async function LandingPage({
   const proof = fleet.metrics.filter((m) => String(m.value) !== "0");
   // The small line above the headline: it does not say "free" while nothing
   // can be started (lib/public-story).
+  const hero = landingHero({ signedIn, signupsAreOpen: signupsOpen() });
   const positioning = positioningLine(signupsOpen(), {
     long: MARKETING_POSITIONING,
     short: MARKETING_POSITIONING_SHORT,
@@ -139,10 +142,16 @@ export default async function LandingPage({
 
             {/* One primary action: say it. The other way in is a plain link
                 under it — two full-width buttons read as two equal choices. */}
-            <HeroComposer signedIn={signedIn} />
-            <p className="mt-4">
+            {hero.action === "waitlist" ? (
+              <HeroWaitlist demo={isDemoEnabled()} />
+            ) : (
+              <HeroComposer signedIn={signedIn} />
+            )}
+            <p className={hero.action === "waitlist" ? "" : "mt-4"}>
               <Link href={COMMISSION.path} className="ui-public-text-link">
-                Or change a website you have →
+                {hero.action === "waitlist"
+                  ? "Change a website you have →"
+                  : "Or change a website you have →"}
               </Link>
             </p>
           </div>
@@ -151,7 +160,7 @@ export default async function LandingPage({
         {/* The evidence: counts that are not zero, read from the fleet at
             request time. Absent when there is nothing to count, so the foot
             of the screen never holds a row of noughts. */}
-        {proof.length > 0 && (
+        {hero.counters && proof.length > 0 && (
           <div className="ui-home-readout">
             {/* The heading sits beside the list, not in it: a definition list
                 may hold only terms and their values (found by the baseline's
