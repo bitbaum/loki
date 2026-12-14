@@ -37,7 +37,13 @@ const verdict = strip(
     .map((f) => readFileSync(join(ROOT, f), "utf8"))
     .join("\n"),
 );
-const page = strip(readFileSync(join(ROOT, "src/app/(app)/today/page.tsx"), "utf8"));
+// The flagged/blocked rule lives in lib/needs-you-projects since the Inbox reads
+// it too; the page calls it. Both are read here.
+const page = strip(
+  readFileSync(join(ROOT, "src/app/(app)/today/page.tsx"), "utf8") +
+    "\n" +
+    readFileSync(join(ROOT, "src/lib/needs-you-projects.ts"), "utf8"),
+);
 const css = readFileSync(join(ROOT, "src/app/globals.css"), "utf8");
 
 let failures = 0;

@@ -20,17 +20,11 @@ import { getUserProjects, getOrgProjects } from "@/db/queries/user-projects";
 import { getProjects } from "@/db/queries/projects";
 import { listSharedProjects } from "@/db/queries/project-access";
 import { SharedProjectsCard } from "@/components/projects/SharedProjectsCard";
-import { hasProjectAttention, isSiteDown } from "@/lib/projects-page-stats";
-import { PROJECT_ATTR } from "@/config/project-attrs";
-import { signalIsLive } from "@/lib/project-signals";
-import { projectAttentionVerdict } from "@/lib/project-attention";
-import { attentionWords } from "@/lib/attention-words";
-import { projectTitle } from "@/lib/project-display";
-import { normalizeTabName } from "@/lib/agent-config";
 import { getProjectStatesByUserId } from "@/db/queries/project-states";
 import { getLatestRunsByProjectPaths } from "@/db/queries/orchestration-runs";
 import { NeedsYouVerdict, type FlaggedProject } from "@/components/today/NeedsYouVerdict";
 import { loadNeedsYouExtras } from "@/lib/needs-you-server";
+import { computeNeedsYouProjects } from "@/lib/needs-you-projects";
 import { FIRST_RUN } from "@/lib/constants/today";
 import { PullToRefresh } from "@/components/shared/PullToRefresh";
 import { AutoRefresh } from "@/components/shared/AutoRefresh";
@@ -92,75 +86,15 @@ async function loadTodayInputs() {
   const latestRuns = await step("getLatestRuns", () =>
     getLatestRunsByProjectPaths(userId, dirPaths).catch(() => new Map()),
   );
-  const sessionHealthByTab = new Map(
-    projectStates.map((st) => [normalizeTabName(st.projectKey), st.sessionHealth]),
-  );
-
-  /* Read through the SAME rule Control's hero uses (lib/project-attention),
-     so the two surfaces cannot name different projects. A blocked agent is
-     present-tense need: someone has to go and unblock it. */
-  const blocked: FlaggedProject[] = projects
-    .map((p) => {
-      const verdict = projectAttentionVerdict({
-        sessionHealth: sessionHealthByTab.get(normalizeTabName(p.name)),
-        runHealth: p.dirPath ? latestRuns.get(p.dirPath)?.summary?.health : null,
-      });
-      return { project: p, verdict };
-    })
-    .filter(({ verdict }) => verdict.score > 0)
-    .map(({ project }) => {
-      const run = project.dirPath ? latestRuns.get(project.dirPath) : undefined;
-      const payload = run?.payload as { error?: string } | null | undefined;
-      return {
-        id: project.id,
-        name: projectTitle(project),
-        // What happened, in words — the verdict's "last run: needs attention"
-        // decides THAT it needs you, never says what (lib/attention-words).
-        reason: attentionWords({
-          sessionHealth: sessionHealthByTab.get(normalizeTabName(project.name)),
-          runHealth: run?.summary?.health,
-          outcome: run?.outcome,
-          error: payload?.error,
-          blockReason: run?.summary?.["block-reason"],
-          next: run?.summary?.next,
-        }),
-        // Only an ENTITY id resolves at /projects/[id]; a catalog row without
-        // one is named without a link rather than linked to a 404.
-        href: project.entityProjectId ? `/projects/${project.entityProjectId}` : null,
-      };
-    });
-
-  const FLAG_KEYS = [
-    PROJECT_ATTR.SECURITY_VULNERABILITY,
-    PROJECT_ATTR.BROKEN_FEATURES,
-    PROJECT_ATTR.DEPLOYMENT_ISSUE,
-  ] as const;
-
-  const flagged: FlaggedProject[] = entityProjects
-    .filter((p) => hasProjectAttention(p))
-    .map((p) => {
-      // The first live flag's OWN WORDS. The sentence someone wrote is what
-      // the operator acts on; a count is a number to go and decode.
-      const key = FLAG_KEYS.find((k) => signalIsLive(p.attrMeta, k, p.attrs[k]));
-      const siteDown = isSiteDown(p);
-      const raw = key ? p.attrs[key] : siteDown ? "Live site is down" : "";
-      return {
-        id: p.id,
-        name: projectTitle(p),
-        reason: raw.length > 90 ? `${raw.slice(0, 89)}…` : raw,
-        fullReason: raw,
-        // An exposed hole or a dead site is the morning's first job, ahead of
-        // every approval and report (lib/needs-you tiers).
-        urgent: key === PROJECT_ATTR.SECURITY_VULNERABILITY || (!key && siteDown),
-        href: `/projects/${p.id}`,
-      };
-    });
-
-  /* One list, so the verdict cannot double-count a project that is BOTH
-     flagged and blocked. The flag wins: it says what is wrong in the
-     operator's own words, where the blocked reason is a health word. */
-  const flaggedHrefs = new Set(flagged.map((f) => f.href));
-  const needsYou = [...flagged, ...blocked.filter((b) => !b.href || !flaggedHrefs.has(b.href))];
+  // One rule for "which projects need you", shared with the Inbox
+  // (lib/needs-you-projects), so a project cannot be flagged on one page and
+  // calm on the other.
+  const needsYou: FlaggedProject[] = computeNeedsYouProjects({
+    projects,
+    entityProjects,
+    projectStates,
+    latestRuns,
+  });
 
   // Approvals and alerts join the same list — they used to be two more cards
   // below it, each with its own count and its own wall of detail.

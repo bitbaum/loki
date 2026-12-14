@@ -5,7 +5,6 @@ import {
   Wallet,
   Target,
   FolderKanban,
-  Flag,
   Server,
   Zap,
   Calendar,
@@ -151,15 +150,6 @@ export const NAV = {
     icon: FolderKanban,
     active: true,
     mobile: true,
-  },
-  missions: {
-    id: "missions",
-    label: en.nav.missions,
-    description: en.navDescription.missions,
-    href: "/missions",
-    icon: Flag,
-    active: true,
-    mobile: false,
   },
   packages: {
     id: "packages",
@@ -464,14 +454,9 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     // its work is Loki's; one list, not two — #1495).
     question: en.navSectionQuestion.talk,
     foldedByDefault: true,
-    items: [NAV.voice, NAV.bots],
-  },
-  {
-    id: "across",
-    label: en.navSection.across,
-    question: en.navSectionQuestion.across,
-    foldedByDefault: true,
-    items: [NAV.missions, NAV.prompts],
+    // Prompts joined this group when Missions was folded into Projects: the
+    // group it sat in ("Across your projects") was left with that one page.
+    items: [NAV.voice, NAV.bots, NAV.prompts],
   },
   {
     id: "hood",

@@ -21,8 +21,15 @@ import { AutoRefresh } from "@/components/shared/AutoRefresh";
 import { REFRESH_CADENCE } from "@/config/refresh";
 import { isValidUuid } from "@/lib/utils";
 import { getProjectDossierByProjectKey } from "@/db/queries/project-dossier";
+import { getGoals, type GoalWithChildren } from "@/db/queries/goals";
+import { missionFromProject, type MissionGoalInput } from "@/lib/missions/project-mission";
+import { projectPlanState, type ProjectPlanState } from "@/lib/projects-page-stats";
 
 export const metadata = { title: "Projects" };
+
+function flattenGoals(tree: readonly GoalWithChildren[]): GoalWithChildren[] {
+  return tree.flatMap((goal) => [goal, ...flattenGoals(goal.children)]);
+}
 
 export default async function ProjectsPage({
   searchParams,
@@ -47,16 +54,35 @@ export default async function ProjectsPage({
   const prefillName = typeof params.name === "string" ? params.name : undefined;
   const prefillDescription =
     typeof params.description === "string" ? params.description.slice(0, 500) : undefined;
-  const [ownProjects, orgProjects, lastDispatchByProject, feedbackSummary, now] = await Promise.all(
-    [
+  const [ownProjects, orgProjects, lastDispatchByProject, feedbackSummary, now, goalTree] =
+    await Promise.all([
       getProjects(userId),
       getOrgEntityProjects(userId),
       getProjectsLastDispatch(userId).catch(() => ({}) as Record<string, string>),
       listFeedbackSummary(userId).catch(() => []),
       getProjectsRunNow(userId).catch(() => ({ runNow: {}, working: {} })),
-    ],
-  );
+      getGoals(userId).catch(() => [] as GoalWithChildren[]),
+    ]);
   const projects: ProjectGridRow[] = [...ownProjects, ...orgProjects];
+  // Where each project is against its goals: Missions' two lenses ("Needs a
+  // plan", "Reported done"), read by Missions' own rule, now filters here.
+  const goalsByProject = new Map<string, MissionGoalInput[]>();
+  for (const goal of flattenGoals(goalTree)) {
+    if (!goal.entityId) continue;
+    goalsByProject.set(goal.entityId, [...(goalsByProject.get(goal.entityId) ?? []), goal]);
+  }
+  const planByProject: Record<string, ProjectPlanState> = {};
+  for (const project of ownProjects) {
+    planByProject[project.id] = projectPlanState(
+      missionFromProject({
+        projectId: project.id,
+        name: project.name,
+        mission: project.attrs.mission,
+        nextStep: project.attrs.next_step,
+        goals: goalsByProject.get(project.id) ?? [],
+      }),
+    );
+  }
   // Notes nobody has looked at yet — "Needs you: 3 notes" on the row. The
   // ones already sent to an agent are the agent's, not the person's.
   const newNotesByProject = Object.fromEntries(
@@ -107,6 +133,7 @@ export default async function ProjectsPage({
             newNotesByProject={newNotesByProject}
             runNowByProject={now.runNow}
             workingByProject={now.working}
+            planByProject={planByProject}
             emptyAction={chooser("button")}
           />
         </Suspense>

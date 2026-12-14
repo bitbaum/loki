@@ -17,6 +17,8 @@ const ONE: Record<InboxGroupId, string> = {
   "failed-runs": "Failed run",
   "suggested-fixes": "Suggested fix",
   "studio-requests": "Studio request",
+  projects: "Project",
+  alerts: "Alert",
   machines: "Machine",
 };
 
@@ -44,7 +46,7 @@ export function bellLines(
     title: `${row.who} · ${row.text.replace(/[.\s]+$/, "")}`,
     secondary: [ONE[row.group], row.age].filter(Boolean).join(" · "),
     href: row.href,
-    tone: BROKEN.has(row.group) ? ("negative" as const) : ("warning" as const),
+    tone: BROKEN.has(row.group) || row.urgent ? ("negative" as const) : ("warning" as const),
   }));
   return { lines, more: Math.max(0, rows.length - lines.length) };
 }

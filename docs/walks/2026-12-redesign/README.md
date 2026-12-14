@@ -241,6 +241,31 @@ small files (`src/hooks/use-status.ts`, `src/lib/status/store.ts`) and its
 test (`scripts/test/status-store.ts`). I have not looked at the live
 server's request log, so I cannot say how many requests it really gets.
 
+## Decided, 14 Dec (G: "decide the common-sense ones for me; ask me only what you really need")
+
+Every item below was decided by the build on 14 Dec, except 11, which G
+answered himself. The numbers are those of the list after this section, which
+is kept as the record of what was asked.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **A page growing past its measured size fails a check.** The 200 kB target stays written down; the measured sizes are the baseline and may only fall or hold  **Built 14 Dec** (`R22/README.md`) | The same ratchet the fleet uses for shared code: it cannot get worse unnoticed, and nothing fails today |
+| 2 | **Keep what is built:** an account that set a PIN keeps its row; a member without one is not offered one | Nobody loses what they have |
+| 3 | **Remove the soft memory limit on the server's runner group. Done 14 Dec:** `MemoryHigh` is now `infinity` on `builds.slice` (it was 5G) and on `loki-box-runner.service` (it was 5 GiB, set by `set-property`); `MemoryMax=6G` stays, so live apps are still protected. Undo: restore `builds.slice.d/50-builds-limits.conf.bak-20261214` and `systemctl set-property loki-box-runner.service MemoryHigh=5G` | It is what turned one heavy step into an hour of silence; Loki's own script sets a ceiling |
+| 4 | **Prove the watchdogs on a real box**: one day in "log" mode on Loki Cloud, then a box frozen on purpose | Needs a real machine and a day; scheduled, not waited on |
+| 5 | **Today stays until the Private area's landing shows the calendar, commitments, habits and check-ins**; then `/today` redirects to the Inbox. The Inbox gets the flagged projects and urgent alerts first, so there is one count. **The Inbox part is done 14 Dec** (`R8/README.md`) | Redirecting now would take those out of daily reach |
+| 6 | **The two Missions filters ("Needs a plan", "Reported done") come to the Projects list first**, then the redirect is turned on. **Done 14 Dec** (`R9/README.md`) | The redirect is written; the filters are all Missions still has that Projects lacks |
+| 7 | **The company's cost and fee numbers stay out of the repository** (it is public) and are read from the file on the server | Public repository |
+| 8 | **The waitlist fix is already released** (it shipped in #1805) | Nothing to do |
+| 9 | **The 347 leftover files in `/tmp` were cleared (1.3 GB of memory).** They are a terminal-UI library (Zig) that an AI coding CLI unpacks on every start and never removes; the newest was from 03:49 that day and none was in use | Not this build's; found and cleared |
+| 11 | **G, 14 Dec: Loki's code stays public (MIT) for now; decide again when customers arrive.** The six "open source" lines on the site stay true as they are. `/take` and "build from source" stay; the repository is readable without a sign-in | Matches what is true today, and the repository's free GitHub checks and builds depend on it being public |
+
+Also, 14 Dec: **every recommendation in section 12 of the PRD is adopted**
+(prices, limits and anything that charges stay behind flags; nothing is
+switched on). D59, the temporary rule sending `/invite*` to the waitlist, no
+longer exists on the server (removed 11 Dec): an invite link shows "Join Loki"
+and the accept call answers.
+
 ## For G to decide (written down, not waited for)
 
 1. **The JavaScript budget: provisional, owner to confirm.** The proposed

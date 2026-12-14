@@ -9,6 +9,8 @@ import { listBuildRequests } from "@/db/queries/build-requests";
 import { listRecentRuns } from "@/db/queries/orchestration-runs";
 import { listUserFeedback, listWaitingReports } from "@/db/queries/site-feedback";
 import { isOperatorId } from "@/lib/auth/operator";
+import { loadNeedsYouProjects } from "@/lib/needs-you-projects";
+import { loadNeedsYouExtras } from "@/lib/needs-you-server";
 import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
 import { isPrivateZoneLocked } from "@/lib/private-zone";
 import { projectTitle } from "@/lib/project-display";
@@ -134,6 +136,39 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       at: request.createdAt.toISOString(),
       action: "Decide",
       href: "/feedback/studio",
+    });
+  }
+
+  // Projects flagged or blocked, and the alerts meant for the person: the
+  // other half of what the old front door counted. Read through the same rules
+  // as Today (lib/needs-you-projects, lib/needs-you-server). A project is a
+  // standing condition, so its line is dated by this reading.
+  const projectsNeedingYou = await read("projects", () => loadNeedsYouProjects(userId), []);
+  for (const p of projectsNeedingYou) {
+    items.push({
+      id: `project:${p.id}`,
+      group: "projects",
+      who: p.name,
+      text: p.reason || "Needs a look.",
+      ...(p.fullReason && p.fullReason !== p.reason ? { detail: p.fullReason } : {}),
+      at: new Date(now).toISOString(),
+      action: "Open",
+      href: p.href ?? "/projects",
+      ...(p.urgent ? { urgent: true } : {}),
+    });
+  }
+  const extras = await read("alerts", () => loadNeedsYouExtras(userId), null);
+  for (const a of extras?.alerts ?? []) {
+    items.push({
+      id: `alert:${a.id}`,
+      group: "alerts",
+      who: "Loki",
+      text: a.title,
+      ...(a.description ? { detail: a.description.split(/\n\s*\n/)[0]!.trim() } : {}),
+      at: a.at ?? new Date(now).toISOString(),
+      action: "Open",
+      href: a.href ?? "/system",
+      ...(a.urgent ? { urgent: true } : {}),
     });
   }
 

@@ -42,7 +42,7 @@ function Row({
         <span
           className={cn(
             "ui-dot",
-            row.group === "failed-runs" ? "ui-dot-negative" : "ui-dot-warning",
+            row.group === "failed-runs" || row.urgent ? "ui-dot-negative" : "ui-dot-warning",
           )}
           aria-hidden="true"
         />
