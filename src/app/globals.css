@@ -4512,6 +4512,49 @@
     grid-area: action;
     @apply text-right text-sm text-text-primary;
   }
+  .ui-dlist-row[data-selected] {
+    @apply bg-surface-raised;
+  }
+  /* The decision panel beside the list, on a wide screen only. */
+  .ui-dsplit {
+    @apply flex flex-col gap-4;
+  }
+  @media (min-width: 1024px) {
+    .ui-dsplit[data-open] {
+      @apply grid items-start gap-6;
+      grid-template-columns: minmax(0, 1fr) 24rem;
+    }
+  }
+  /* Beside the panel the list is narrow: keep the phone's two-line row. */
+  @media (min-width: 768px) {
+    .ui-dsplit[data-open] .ui-dlist-row {
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "dot who age action"
+        ". text text text";
+    }
+  }
+  .ui-dpanel {
+    @apply sticky top-4 flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-base p-4;
+  }
+  .ui-dpanel-head {
+    @apply flex items-start justify-between gap-3;
+  }
+  .ui-dpanel-who {
+    @apply text-base font-semibold text-text-primary;
+  }
+  .ui-dpanel-age {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-dpanel-text {
+    @apply whitespace-pre-wrap break-words text-sm text-text-primary;
+  }
+  .ui-dpanel-reason {
+    @apply rounded-lg bg-surface-raised px-3 py-2 text-sm text-text-secondary;
+  }
+  .ui-dpanel-actions {
+    @apply flex flex-wrap items-center gap-2 pt-1;
+  }
   .ui-dlist-older {
     @apply rounded-xl border border-border-subtle px-3 py-2 text-sm text-text-secondary;
   }
