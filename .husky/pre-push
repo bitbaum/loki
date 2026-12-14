@@ -235,15 +235,33 @@ fi
 if [ -n "$_app" ] && is_green app; then
   echo "→ app bundle: this tree already passed — not run again"
 elif [ -n "$_app" ]; then
-  echo "→ app bundle (src/home/widget changed): tsc + lint + check:design + check:desktop + test:unit + test:home"
-  heavy "app bundle" sh -ec '
-    tsc --noEmit
-    pnpm run lint
-    pnpm run check:design
-    pnpm run check:desktop
-    pnpm run test:unit
-    pnpm run test:home
-  '
+  # The unit suite (~830 files, 17+ minutes of work, 20 on this shared laptop)
+  # and test:home run on GitHub's own machines in CI, which is the gate, and the
+  # merge waits for it (the bridge reads CI's result). Running them here too
+  # meant every change paid for the same tests twice, on the slower machine, and
+  # a failure that CI would have shown in minutes cost a 20-minute round trip
+  # here first (2026-12-14: it happened twice in one session). So this hook now
+  # runs the quick checks that find most mistakes in a couple of minutes and
+  # leaves the tests to CI. LOKI_PREPUSH_FULL=1 runs everything, as before.
+  if [ -n "${LOKI_PREPUSH_FULL:-}" ]; then
+    echo "→ app bundle, FULL (LOKI_PREPUSH_FULL): tsc + lint + check:design + check:desktop + test:unit + test:home"
+    heavy "app bundle" sh -ec '
+      tsc --noEmit
+      pnpm run lint
+      pnpm run check:design
+      pnpm run check:desktop
+      pnpm run test:unit
+      pnpm run test:home
+    '
+  else
+    echo "→ app bundle, quick (src/home/widget changed): tsc + lint + check:design + check:desktop; the unit tests run in CI"
+    heavy "app bundle" sh -ec '
+      tsc --noEmit
+      pnpm run lint
+      pnpm run check:design
+      pnpm run check:desktop
+    '
+  fi
   mark_green app
 fi
 
