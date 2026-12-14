@@ -390,25 +390,61 @@ export function recordsFromFiles(
   };
 }
 
-const FETCH_TIMEOUT_MS = 5_000;
+/*
+ * Why a queue, a per-request clock and a stale-on-error cache (2026-12-14).
+ * The map asked the mirror for 3 files × ~48 projects AT ONCE, each with a
+ * 5 s budget covering headers and body. The mirror answers that burst
+ * serially: from the laptop the big repos' headers came back after 2.4–4.3 s,
+ * from the box (another datacentre) nearly every request ran out of clock.
+ * Each failure looked exactly like "no ROADMAP.md", was cached for ten
+ * minutes, and the public map published the stale `goals` rows instead of
+ * the files — 0 of 35 projects read their repo in production. So: a few
+ * requests at a time, a clock that starts when a request is actually sent,
+ * a failure that is told apart from a 404, and the last good read kept
+ * through a failure instead of being replaced by nothing.
+ */
+const FETCH_TIMEOUT_MS = 15_000;
+const MAX_CONCURRENT_FETCHES = 6;
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const cache = new Map<string, { at: number; records: RepoRecords }>();
+/** After a failed read, ask again this soon rather than in ten minutes. */
+const RETRY_AFTER_FAILURE_MS = 60 * 1000;
+const cache = new Map<string, { at: number; ttl: number; records: RepoRecords }>();
+const inFlight = new Map<string, Promise<RepoRecords>>();
 
-async function fetchText(url: string, fetcher: typeof fetch): Promise<string | null> {
+let active = 0;
+const waiting: Array<() => void> = [];
+async function withSlot<T>(task: () => Promise<T>): Promise<T> {
+  if (active >= MAX_CONCURRENT_FETCHES) await new Promise<void>((go) => waiting.push(go));
+  active += 1;
   try {
-    const res = await fetcher(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-    if (!res.ok) return null;
-    const text = await res.text();
-    return text.trim() ? text : null;
-  } catch {
-    return null;
+    return await task();
+  } finally {
+    active -= 1;
+    waiting.shift()?.();
   }
+}
+
+/** A file's text; `null` when the repository does not have it; "failed" when we could not tell. */
+type FileRead = string | null | "failed";
+
+function fetchText(url: string, fetcher: typeof fetch): Promise<FileRead> {
+  return withSlot(async () => {
+    try {
+      const res = await fetcher(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      if (res.status === 404) return null;
+      if (!res.ok) return "failed";
+      const text = await res.text();
+      return text.trim() ? text : null;
+    } catch {
+      return "failed";
+    }
+  });
 }
 
 /**
  * The record files of one GitHub repository, parsed: roadmap, changelog and
- * the README's opening paragraph. Cached in-process for
- * ten minutes: the map is rebuilt on every request and every nightly reindex,
+ * the README's opening paragraph. Cached in-process for ten minutes, served
+ * stale while it refreshes, and kept through a failed read: the map is rebuilt on every request and every nightly reindex,
  * and 35 projects would otherwise be 70 mirror calls each
  * time. A private repository (404) yields empty records, not an error — the
  * map already says "nothing recorded" and that is the honest answer for it.
@@ -421,19 +457,54 @@ export async function loadRepoRecords(
   const repoPath = githubRepoPath(gitUrl);
   if (!repoPath) return null;
   const hit = cache.get(repoPath);
-  if (hit && now - hit.at < CACHE_TTL_MS) return hit.records;
-  const urls = recordUrls(repoPath);
-  const [roadmap, changelog, readme] = await Promise.all([
-    fetchText(urls.raw.roadmap, fetcher),
-    fetchText(urls.raw.changelog, fetcher),
-    fetchText(urls.raw.readme, fetcher),
-  ]);
-  const records = recordsFromFiles(repoPath, { roadmap, changelog, readme });
-  cache.set(repoPath, { at: now, records });
-  return records;
+  if (hit && now - hit.at < hit.ttl) return hit.records;
+  // The map route and the nightly reindex may ask at the same moment.
+  const pending = inFlight.get(repoPath);
+  if (pending) return hit ? hit.records : pending;
+  const load = (async () => {
+    const urls = recordUrls(repoPath);
+    const [roadmap, changelog, readme] = await Promise.all([
+      fetchText(urls.raw.roadmap, fetcher),
+      fetchText(urls.raw.changelog, fetcher),
+      fetchText(urls.raw.readme, fetcher),
+    ]);
+    const failed = [roadmap, changelog, readme].some((f) => f === "failed");
+    if (failed && hit) {
+      // Keep what we last read; a slow mirror is not a deleted file.
+      cache.set(repoPath, { at: now, ttl: RETRY_AFTER_FAILURE_MS, records: hit.records });
+      return hit.records;
+    }
+    const known = (f: FileRead) => (f === "failed" ? null : f);
+    const records = recordsFromFiles(repoPath, {
+      roadmap: known(roadmap),
+      changelog: known(changelog),
+      readme: known(readme),
+    });
+    cache.set(repoPath, {
+      at: now,
+      ttl: failed ? RETRY_AFTER_FAILURE_MS : CACHE_TTL_MS,
+      records,
+    });
+    return records;
+  })().finally(() => inFlight.delete(repoPath));
+  inFlight.set(repoPath, load);
+  // Once read, a page never waits on the mirror again: the last read is served
+  // and the refresh happens behind it. A cold map takes seconds, and its
+  // readers give up after 4–8 s (bip-kit, the site template).
+  if (hit) {
+    load.catch(() => {});
+    return hit.records;
+  }
+  return load;
+}
+
+/** Test seam: resolves when every background refresh has finished. */
+export async function repoRecordsSettled(): Promise<void> {
+  await Promise.allSettled([...inFlight.values()]);
 }
 
 /** Test seam. */
 export function clearRepoRecordsCache(): void {
   cache.clear();
+  inFlight.clear();
 }
