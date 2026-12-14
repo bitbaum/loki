@@ -1,0 +1,142 @@
+name: Build app
+
+# ONE central build for every self-hosted app (forge-ops appbuild.sh).
+#
+# The forge dispatches this with an app's repo, the exact commit and that app's
+# PUBLIC build values (NEXT_PUBLIC_* and the site address, read from the box
+# env, the SSOT — nothing secret is ever sent). GitHub builds on its free
+# 4-core machine; the forge downloads the artifact and ships it. Measured
+# before: heidi's build took ~13 min on the forge's small Nuremberg runner.
+#
+# Builds only; holds no key. The artifact lives one day. Apps start in
+# `shadow` (forge-ops prebuilt.conf): the forge keeps building too and
+# compares pre-rendered pages, because an app that reads its database while
+# building would come out different here, where there is no database.
+
+run-name: build ${{ inputs.app }} ${{ inputs.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: "bitbaum/<repo>"
+        required: true
+        type: string
+      sha:
+        description: "Exact commit (40 hex)"
+        required: true
+        type: string
+      app:
+        description: "App name in apps.conf"
+        required: true
+        type: string
+      app_dir:
+        description: "The app's directory in the repo"
+        required: false
+        type: string
+        default: "."
+      public_env:
+        description: "JSON object of public build values"
+        required: false
+        type: string
+        default: "{}"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-app-${{ inputs.app }}-${{ inputs.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the request
+        env:
+          REPO: ${{ inputs.repo }}
+          SHA: ${{ inputs.sha }}
+          APP: ${{ inputs.app }}
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          set -euo pipefail
+          [[ "$REPO" =~ ^bitbaum/[A-Za-z0-9._-]+$ ]] || { echo "::error::repo must be bitbaum/<name>"; exit 1; }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be 40 hex"; exit 1; }
+          [[ "$APP" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "::error::bad app name"; exit 1; }
+          [[ "$APP_DIR" =~ ^[A-Za-z0-9._/-]+$ && "$APP_DIR" != *..* ]] || { echo "::error::bad app_dir"; exit 1; }
+
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repo }}
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      - name: Toolchain
+        id: tc
+        run: |
+          set -euo pipefail
+          v=22
+          for f in .nvmrc .node-version; do [ -f "$f" ] && v=$(tr -d ' v\n\r' < "$f") && break; done
+          echo "node=$v" >> "$GITHUB_OUTPUT"
+          if   [ -f pnpm-lock.yaml ];    then echo "mgr=pnpm" >> "$GITHUB_OUTPUT"
+          elif [ -f yarn.lock ];         then echo "mgr=yarn" >> "$GITHUB_OUTPUT"
+          elif [ -f package-lock.json ]; then echo "mgr=npm"  >> "$GITHUB_OUTPUT"
+          else echo "::error::no lockfile at repo root"; exit 1; fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.tc.outputs.node }}
+
+      - name: Install
+        env:
+          MGR: ${{ steps.tc.outputs.mgr }}
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          set -euo pipefail
+          [ "$MGR" = npm ] || corepack enable
+          case "$MGR" in
+            pnpm) pnpm install --frozen-lockfile ;;
+            yarn) yarn install --immutable ;;
+            npm)  npm ci ;;
+          esac
+          if [ "$APP_DIR" != "." ] && ls "$APP_DIR"/{package-lock.json,pnpm-lock.yaml,yarn.lock} >/dev/null 2>&1; then
+            (cd "$APP_DIR" && case "$MGR" in pnpm) pnpm install --frozen-lockfile ;; yarn) yarn install --immutable ;; npm) npm ci ;; esac)
+          fi
+
+      # Only the public keys, whatever was sent: the same filter as the forge's.
+      - name: Public build values
+        env:
+          PUBLIC_ENV: ${{ inputs.public_env }}
+        run: |
+          set -euo pipefail
+          d="EOF_$(openssl rand -hex 8)"
+          printf '%s' "$PUBLIC_ENV" | jq -r --arg d "$d" '
+            to_entries[]
+            | select(.key | test("^(NEXT_PUBLIC_[A-Z0-9_]+|SITE_URL|AUTH_URL|NEXTAUTH_URL|APP_URL)$"))
+            | "\(.key)<<\($d)\n\(.value)\n\($d)"' >> "$GITHUB_ENV"
+          printf '%s' "$PUBLIC_ENV" | jq -r 'keys | join(", ") | "public build values: " + .'
+
+      - name: Build
+        env:
+          MGR: ${{ steps.tc.outputs.mgr }}
+          APP_DIR: ${{ inputs.app_dir }}
+          SELF_HOST: "1"
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: cd "$APP_DIR" && "$MGR" run build
+
+      - name: Package
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          set -euo pipefail
+          [ -d "$APP_DIR/.next/standalone" ] || { echo "::error::no standalone output (output: 'standalone' in next.config)"; exit 1; }
+          tar --zstd -cf app-build.tar.zst -C "$APP_DIR" .next/standalone .next/static $( [ -d "$APP_DIR/.next/server" ] && echo .next/server ) .next/BUILD_ID
+          ls -lh app-build.tar.zst
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-build
+          path: app-build.tar.zst
+          retention-days: 1
+          compression-level: 0
