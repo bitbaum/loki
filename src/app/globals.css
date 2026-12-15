@@ -6522,6 +6522,27 @@
   .ui-chip-filter-active {
     @apply shrink-0 rounded-xl border border-accent-primary/30 bg-accent-muted px-4 py-3 text-sm font-medium text-text-primary transition-colors;
   }
+  /* The Plan page (R952). A drawing scrolls inside its own frame so the box
+     to change it is always on screen under it: the frame is the screen's
+     height less the page's heading above and the box below, never shorter
+     than a readable drawing. */
+  .ui-plan-frame {
+    @apply overflow-y-auto overscroll-contain p-1;
+    max-height: max(16rem, calc(100dvh - 28rem));
+  }
+  @media (min-width: 1024px) {
+    .ui-plan-frame {
+      max-height: max(20rem, calc(100dvh - 21rem));
+    }
+  }
+  /* A piece on the wall shows its drawing small: drawn at full size and
+     scaled, so the small picture is the real one and not a second design. */
+  .ui-plan-thumb {
+    @apply block origin-top-left;
+    width: 250%;
+    transform: scale(0.4);
+  }
+
   /* The row those chips sit in: ONE scrollable line on a phone, wrapping from
      `sm` up.
 

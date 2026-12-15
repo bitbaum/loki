@@ -79,8 +79,9 @@ works.
 - `scripts/test/walkthrough-model.ts`: every committed walkthrough fits the
   shape and names real PRD items; a revision is pinned and a broken answer is
   refused; the build prompt fits the dispatch limit.
-- `scripts/test/walkthrough-browser.ts`: the page at 390 and 1280: fits, a
-  comment redraws the screen, Undo restores it, read-only shows no controls.
+- `scripts/test/walkthrough-browser.ts`: the page at 390 and 1280: the wall's
+  counts, the drawing and its box on screen together, a part named in words,
+  the changed part outlined, See before, Undo, read-only shows no controls.
 
 ## The same for a PRD item
 
@@ -97,7 +98,29 @@ Pointing at one part of a screen (`target` in the walkthrough POST) sends that
 part with the comment, and the server keeps the change to that one screen
 (`keepToScreen`): a comment on a button cannot rewrite the steps.
 
+## The page: Plan (R952)
+
+The rule this page exists for: no screen is coded before its drawing has the
+owner's go. Drawing and changing a drawing cost seconds; code costs a session.
+
+- The page opens as a wall: one card per piece with its phone drawing small,
+  its name and its state. Filters are counted from the pieces
+  (`src/lib/walkthrough/parts.ts`); one that would show everything is left out.
+- A piece opens by its id in the address (`#<id>`), so it can be linked and
+  Back works. The drawing scrolls inside its own frame so the box under it is
+  always on screen; on a wide screen the pair stays in view while the steps
+  scroll.
+- The box is the shared composer (`@/components/composer/Composer`, voice on):
+  a change can be spoken. Never a second text box.
+- A part is named by `partName` ("the “Publish it” button"); `changedPlaces`
+  finds what a change touched, which is outlined and said in one line; "See
+  before" shows the drawing as it was.
+- A comment that answers the piece's question removes the question
+  (`REVISE_SYSTEM`).
+
 ## Not built
 
+- Sources for every number (R953), drawn beside built (R954), and the PRD list
+  and the wall as one set of items (R955).
+
 - Comments from other members of the project (R940).
-- The comment step has not yet run against a real model on the live site.
