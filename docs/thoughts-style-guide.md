@@ -36,6 +36,14 @@ Stated by the operator, 2026-12-15. These come before the voice rules.
 - **Not a founder's diary.** Avoid "I did, we did, we went". Write about the studio, the
   product and the problem.
 
+## Unlike a template
+
+Tastes, not a stamp (operator, 2026-11-15). Vary the shape from piece to piece. Make it
+interesting, with a reason to keep reading in every section. Scannable and mobile first:
+no long walls of text. A reader smells a machine in: every section the same length, lists
+of three everywhere, "not X but Y" on repeat, a summary restating the headings, a closing
+slogan.
+
 ## Voice
 - **Declarative and systems-first.** State the mechanism, then the consequence. "X is true, therefore Y." Not "maybe", "perhaps", "it could be argued."
 - **One sharp metaphor, earned.** A single concrete image that carries the idea ("the captain needs a ship"; "a prompt is one throw of the dice, a harness is the table"). Never a parade of them.
@@ -48,7 +56,7 @@ Stated by the operator, 2026-12-15. These come before the voice rules.
 - **Anyone first, depth on request.** The prose is written so a reader with no technical background follows it start to end and finds it interesting. The parts that name files, functions, regexes and numbers go into `deep` sections (below) the reader opens on purpose; plain explanations for newcomers go into `deep In simple terms:` sections. Stated by the operator 2026-10-09: "easy and interesting to read to anyone, regardless of whether they're technical or not, but with sections that are extremely technical that people can reveal."
 - Lead with the tension or the finding, not background.
 - Build: mechanism → why it matters → what we do about it.
-- End on a single crisp line that compresses the essay.
+- End when the last useful thing is said; no forced slogan.
 - **Show structure.** At least one non-prose block when the essay compares systems, lists seams, or describes a pipeline: GFM table, Mermaid diagram, or committed SVG under `public/thoughts/`. Text-only essays are a failure mode, not the house look.
 
 ## Media (supported markdown)
