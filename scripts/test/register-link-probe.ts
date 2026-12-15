@@ -128,6 +128,27 @@ async function main() {
   ok(rows[2].orangecat === null, "the map does not publish a link it could not check");
   ok(rows[3].orangecat === undefined, "a project with no link is left alone");
 
+  // ── a slow minute on their side does not unpublish a link seen to answer.
+  // 2026-12-15: six true links left the map and came back a minute later, and
+  // every site following the map saw two changes that were not.
+  __resetOrangecatCache();
+  stubFetch({ seen: { status: 200 } });
+  await orangecatProjectsThatResolve(["seen"], 100_000);
+  stubFetch({ seen: { throw: true } });
+  r = await orangecatProjectsThatResolve(["seen"], 100_000 + 11 * 60_000);
+  ok(r.verified.has("seen") && !r.checked, "a link seen to answer stays verified through a timeout");
+  stubFetch({ seen: { status: 502 } });
+  r = await orangecatProjectsThatResolve(["seen"], 100_000 + 25 * 60 * 60_000);
+  ok(!r.verified.has("seen"), "…but not once a day has passed without an answer");
+  stubFetch({ seen: { status: 200 } });
+  await orangecatProjectsThatResolve(["seen"], 200_000_000);
+  stubFetch({ seen: { status: 404 } });
+  r = await orangecatProjectsThatResolve(["seen"], 200_000_000 + 11 * 60_000);
+  ok(!r.verified.has("seen") && !r.live.has("seen"), "a 404 still drops it at once");
+  stubFetch({ seen: { throw: true } });
+  r = await orangecatProjectsThatResolve(["seen"], 200_000_000 + 22 * 60_000);
+  ok(!r.verified.has("seen"), "…and a timeout after the 404 does not bring it back");
+
   __resetOrangecatCache();
   calls = 0;
   globalThis.fetch = (async () => {
