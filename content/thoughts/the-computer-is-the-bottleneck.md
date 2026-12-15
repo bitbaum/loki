@@ -97,9 +97,9 @@ Testing and shipping moved to what the studio owned: a four-core laptop that was
 
 Two weeks before the flag, 201 changes landed. In the four weeks after it, 44. An agent can write a change in minutes; it was now waiting most of a working day for a machine to say whether the change was any good.
 
-![Changes opened per week and the median wait for each. The wait was about ten minutes until the flag, then more than nine days for that week's changes.](/thoughts/computer-weekly-wait.svg)
+![Merged changes by the week they were opened, and the median wait for each. The wait was about ten minutes until the flag, then more than nine days for that week's changes.](/thoughts/computer-weekly-wait.svg)
 
-Read the chart from the top. Before 15 November the studio opened between 56 and 152 changes a week and the median one waited ten or twenty minutes. The week after the flag only 11 were opened, and the median one waited 224 hours, more than nine days, because it could not be checked until Actions was back. People stopped opening changes, not only waiting for them. The wait recovered slowly as the studio tuned its own machines and fell back to ten minutes only when GitHub's checking returned.
+Read the chart from the top. It counts changes that were eventually merged, by the week they were opened. Before 15 November between 56 and 152 such changes were opened a week, and the median one waited ten or twenty minutes. In the week after the flag 24 changes were opened; 11 of them merged, 12 were abandoned, and the median merged one waited 224 hours, more than nine days. All eleven merged in November, on the studio's own machines, weeks before GitHub's checking returned: the wait was the time it took to build a replacement, not a wait for GitHub. The wait then fell as that replacement was tuned, and returned to ten minutes when GitHub's checking came back.
 
 ![For each period, the share of changes merged within an hour, six hours, a day, or longer.](/thoughts/computer-wait-buckets.svg)
 

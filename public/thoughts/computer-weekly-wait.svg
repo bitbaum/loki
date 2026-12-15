@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 416" width="520" height="416" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
-<title id="t">Weekly volume and wait</title><desc id="d">Before 15 November changes waited about ten minutes; the week after, 224 hours at the median; volume fell from 119 a week to about 11.</desc>
-<text x="12" y="26" fill="var(--text-primary)" font-size="16" font-weight="600" text-anchor="start">Changes opened per week, and how long each waited</text>
-<text x="12" y="52" fill="var(--text-tertiary)" font-size="13" font-weight="400" text-anchor="start">Changes opened</text>
+<title id="t">Weekly volume and wait</title><desc id="d">Before 15 November changes waited about ten minutes; the week after, 223 hours at the median; volume fell from 119 a week to about 11.</desc>
+<text x="12" y="26" fill="var(--text-primary)" font-size="16" font-weight="600" text-anchor="start">Merged changes by week opened, and how long each waited</text>
+<text x="12" y="52" fill="var(--text-tertiary)" font-size="13" font-weight="400" text-anchor="start">Opened and later merged</text>
 <rect x="48.0" y="102.2" width="34.2" height="67.8" rx="3" fill="var(--text-muted)"/>
 <text x="65.0909090909091" y="97.21052631578948" fill="var(--text-secondary)" font-size="12" font-weight="400" text-anchor="middle">112</text>
 <rect x="90.2" y="78.0" width="34.2" height="92.0" rx="3" fill="var(--text-muted)"/>
