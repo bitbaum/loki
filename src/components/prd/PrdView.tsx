@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 import { PrdRotorelief } from "./PrdRotorelief";
 import { PrdDocument } from "./PrdDocument";
 import { postJson } from "@/lib/api/fetch";
+import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration/contract";
+import { WorkNotes } from "@/components/machines/WorkNotes";
 import { prdItemCanStart, prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/start";
 
 /** What "Start a session for this item" needs to know about the PRD and the project. */
@@ -136,6 +138,9 @@ function VersionLine({ change }: { change: PrdPageData["changes"][number] }) {
  */
 function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
   const copy = PRD_COPY.start;
+  const [brief, setBrief] = useState("");
+  const [agent, setAgent] = useState("");
+  const [model, setModel] = useState("");
   const [state, setState] = useState<
     | { kind: "idle" }
     | { kind: "starting" }
@@ -147,12 +152,14 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
     try {
       const res = await postJson("/api/control/tab-inject", {
         tab: start.projectName,
+        ...(agent ? { prdAgent: agent, model: model.trim() || undefined } : {}),
         prompt: prdItemPrompt({
           slug: start.slug,
           version: start.version,
           versionWhen: start.versionWhen,
           item,
           walkSet: start.walkSet,
+          brief,
         }),
         title: prdItemSessionTitle(item),
         prd: { slug: start.slug, item: item.id },
@@ -181,6 +188,51 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
   }
   return (
     <div className="flex flex-col gap-2">
+      <WorkNotes project={start.slug} item={item.id} title={item.title} select={setBrief} />
+      {brief && (
+        <section>
+          <h3>Included in this request</h3>
+          <p className="whitespace-pre-wrap break-words">{brief}</p>
+          <button className="ui-btn-secondary" onClick={() => setBrief("")}>
+            Remove note
+          </button>
+        </section>
+      )}
+      <label className="text-sm">
+        Build with
+        <select
+          className="ui-input w-full"
+          disabled={state.kind === "starting"}
+          value={agent}
+          onChange={(e) => {
+            setAgent(e.target.value);
+            setModel("");
+          }}
+        >
+          <option value="">Project session</option>
+          {ORCHESTRATION_ADAPTER_IDS.map((id) => (
+            <option key={id} value={id}>
+              {id === "gemini" ? "Antigravity (gemini CLI)" : id} · new session
+            </option>
+          ))}
+        </select>
+      </label>
+      {agent && (
+        <label className="text-sm">
+          Model ID (optional)
+          <input
+            disabled={state.kind === "starting"}
+            className="ui-input w-full"
+            value={model}
+            maxLength={80}
+            onChange={(e) => setModel(e.target.value)}
+          />
+          <span className="ui-prd-note">
+            Requires a configured tool on the builder. A queued request does not confirm model
+            access.
+          </span>
+        </label>
+      )}
       <button
         type="button"
         className="ui-btn-primary min-h-11 self-start"
@@ -240,9 +292,12 @@ function ItemSheet({
             <p className="ui-prd-sheet-text">{copy.noEvidence}</p>
           )}
         </section>
+        {start && !prdItemCanStart(item.status) && (
+          <WorkNotes key={item.id} project={start.slug} item={item.id} title={item.title} />
+        )}
         {start && prdItemCanStart(item.status) && (
           <section>
-            <StartItem item={item} start={start} />
+            <StartItem key={item.id} item={item} start={start} />
           </section>
         )}
         {session && (
