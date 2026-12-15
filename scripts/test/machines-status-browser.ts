@@ -369,9 +369,9 @@ async function main() {
           fullPage: true,
         });
 
-      await page.getByRole("button", { name: "Inference", exact: true }).click();
+      await page.getByRole("radio", { name: "Inference", exact: true }).click();
       await page.getByText("Example plan", { exact: false }).waitFor();
-      await page.getByRole("button", { name: "Work notes", exact: true }).click();
+      await page.getByRole("radio", { name: "Work notes", exact: true }).click();
       await page.getByText("Verify checkout on a phone.").waitFor();
       assert.ok(
         await page.evaluate(

@@ -91,7 +91,7 @@ export function WorkNotes({
             </label>
           )}
           <label>
-            For which agent or provider?
+            For which agent or AI tool?
             <input
               name="target"
               required

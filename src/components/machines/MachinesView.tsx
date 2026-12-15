@@ -6,6 +6,7 @@ import { Cloud, Laptop, Server, Wrench } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
 import { PageActionButton } from "@/components/ui/page-action";
 import { Modal } from "@/components/ui/modal";
+import { Segmented } from "@/components/ui/segmented";
 import { usePoll } from "@/hooks/use-poll";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
@@ -43,18 +44,17 @@ export function MachinesView({
       // the phone's title three letters ("Machi…", seen 11 Dec in the app).
       action={<PageActionButton label={C.add.button} onClick={() => setAdding(true)} />}
     >
-      <nav aria-label="Compute views" className="mb-4 flex flex-wrap gap-2">
-        {["Machines", "Inference", "Work notes"].map((name) => (
-          <button
-            key={name}
-            aria-pressed={panel === name}
-            className={panel === name ? "ui-btn-primary min-h-11" : "ui-btn-secondary min-h-11"}
-            onClick={() => setPanel(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </nav>
+      <div className="mb-4">
+        <Segmented
+          label="Compute views"
+          options={["Machines", "Inference", "Work notes"].map((name) => ({
+            id: name,
+            label: name,
+          }))}
+          value={panel}
+          onChange={setPanel}
+        />
+      </div>
       {panel === "Work notes" ? (
         <WorkNotes />
       ) : panel === "Inference" ? (
