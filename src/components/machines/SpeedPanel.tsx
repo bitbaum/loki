@@ -5,6 +5,9 @@ import { usePoll } from "@/hooks/use-poll";
 import { span } from "@/lib/analyzer/findings";
 import type { AnalysisResponse } from "@/app/api/compute/analysis/route";
 import { SPEED_COPY as C } from "@/config/speed";
+import { LinkGithubButton } from "@/components/onboarding/LinkGithubButton";
+
+const REMEMBER = "loki.speed.project";
 
 /**
  * Compute → Speed: where one project's shipping time went, worst first
@@ -15,7 +18,14 @@ import { SPEED_COPY as C } from "@/config/speed";
  * reasoning and the changes behind it open in place.
  */
 export function SpeedPanel() {
-  const [project, setProject] = useState<string | null>(null);
+  // The project looked at last is the one opened next.
+  const [project, setProjectState] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : window.localStorage.getItem(REMEMBER),
+  );
+  const setProject = (id: string) => {
+    window.localStorage.setItem(REMEMBER, id);
+    setProjectState(id);
+  };
   const { data, loading } = usePoll<AnalysisResponse>(
     `/api/compute/analysis${project ? `?project=${project}` : ""}`,
     5 * 60_000,
@@ -28,6 +38,12 @@ export function SpeedPanel() {
     n && n.runSeconds > 0 ? Math.round((100 * n.thrownAwaySeconds) / n.runSeconds) : null;
   return (
     <div className="flex flex-col gap-5" data-speed>
+      <p className="text-sm text-text-secondary">
+        {C.intro}{" "}
+        <a href="/docs/compute#shipping" className="underline underline-offset-2">
+          {C.learn}
+        </a>
+      </p>
       {data.projects.length > 1 && (
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-text-secondary">{C.project}</span>
@@ -46,7 +62,13 @@ export function SpeedPanel() {
       )}
 
       {!r || !n ? (
-        <p className="text-sm text-text-secondary">{data.reason ?? C.failed}</p>
+        <div
+          className="ui-card-shell flex flex-col items-start gap-3 p-4 text-sm"
+          data-speed-blocked
+        >
+          <p>{data.reason ?? C.failed}</p>
+          {data.action === "connect-github" && <LinkGithubButton callbackUrl="/compute" />}
+        </div>
       ) : n.runs === 0 ? (
         <p className="text-sm text-text-secondary">{C.quiet(r.repo)}</p>
       ) : (

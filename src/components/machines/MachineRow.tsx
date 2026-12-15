@@ -124,6 +124,20 @@ export function MachineRow({
         </p>
       )}
 
+      {/* "Not reported" alone gave nothing to do (G, 15 Dec 2026). A computer
+          that sends no disk reading runs a Loki Desktop from before it was
+          added; the fix is one download. */}
+      {m.id === "local" && m.online && m.disk === null && (
+        <p className="ui-mrow-line" data-update-desktop>
+          <span className="min-w-0">
+            {C.facts.diskMissingWhy}{" "}
+            <Link href="/download" className="underline underline-offset-2">
+              {C.facts.updateDesktop}
+            </Link>
+          </span>
+        </p>
+      )}
+
       {m.sessionRows.map((s) => (
         <Link
           key={s.tab}
