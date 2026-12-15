@@ -4,7 +4,10 @@
  * problem the page already had — and that no baseline is never a regression.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { comparePageChecks } from "../hetzner/page-check-compare.mjs";
 
 const good = {
@@ -84,5 +87,35 @@ assert.ok(
   "before → deploy → after, in that order",
 );
 assert.match(wf, /if \[ "\$rc" -eq 2 \]; then[\s\S]*rollback\.sh/, "worse → roll back");
+
+// Text in the workflow is not behaviour: the line above held while `bash -e`
+// ended the step at the compare's exit 2 and nothing was rolled back. Run the
+// step itself, the way the runner does, with stand-ins around it.
+const script = wf
+  .slice(after)
+  .split("        run: |\n")[1]!
+  .split("      - name:")[0]!
+  .replace(/^ {10}/gm, "")
+  .replace("${{ inputs.app }}", "demo");
+const tmp = mkdtempSync(path.join(tmpdir(), "page-check-"));
+try {
+  const dir = path.join(tmp, "page-check");
+  mkdirSync(path.join(dir, "node_modules/playwright"), { recursive: true });
+  writeFileSync(path.join(dir, "page-check.mjs"), "");
+  writeFileSync(
+    path.join(dir, "page-check-compare.mjs"),
+    'console.log("WORSE: stand-in"); process.exit(2);',
+  );
+  writeFileSync(path.join(tmp, "rollback.sh"), `touch "${tmp}/rolled-back"`);
+  assert.throws(() =>
+    execFileSync("bash", ["-e", "-c", script], {
+      env: { ...process.env, RUNNER_TEMP: tmp, TOOLING: tmp, DOMAIN: "demo.example" },
+      stdio: "pipe",
+    }),
+  );
+  assert.ok(existsSync(path.join(tmp, "rolled-back")), "a worse page is actually rolled back");
+} finally {
+  rmSync(tmp, { recursive: true, force: true });
+}
 
 console.log("page-check-compare: ok");
