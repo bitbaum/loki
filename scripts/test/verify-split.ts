@@ -29,7 +29,11 @@ assert.deepEqual(
   Array.from({ length: n }, (_, k) => k + 1),
   "the shards are 1..n, each once, so no file is left unrun",
 );
-assert.match(ci, /needs: \[check, unit\]/, "the verdict waits for the check job and the unit job");
+assert.match(
+  ci,
+  /needs: \[check, unit, budget\]/,
+  "the verdict waits for the check job, the unit job and the page-size job",
+);
 assert.match(
   ci,
   /if: always\(\) && github\.event_name == 'pull_request'/,
