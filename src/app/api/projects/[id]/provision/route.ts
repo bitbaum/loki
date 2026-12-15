@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/session";
 import { readIdParam, readJsonBody } from "@/lib/api/route-helpers";
 import { ProvisionBody, provisionStep } from "@/lib/kickoff/steps";
+import { getUserProjectByEntityId } from "@/db/queries/user-projects";
+import { isPreviewDir } from "@/lib/previews/root";
 
 // One-click provisioning for an EXISTING project: create its GitHub repo (seeded
 // with a starter), link it (gitUrl), and set dirPath to the path the box-runner
@@ -18,6 +20,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const dataOrResp = await readJsonBody(req, ProvisionBody);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
+
+  // A site kept as a folder has work in it that provisioning would not carry
+  // over: this step starts a new repository from a starter. Refused until
+  // "they said yes" is built (PRD compute-continuity R943).
+  const registered = await getUserProjectByEntityId(userId, idOrResp).catch(() => null);
+  if (isPreviewDir(registered?.dirPath))
+    return NextResponse.json(
+      {
+        error:
+          "This site is kept as a folder. A new repository would start empty and leave its pages behind, so this is switched off for it.",
+        code: "folder-site",
+      },
+      { status: 409 },
+    );
 
   const { status, body } = await provisionStep(userId, idOrResp, dataOrResp);
   return NextResponse.json(body, { status });

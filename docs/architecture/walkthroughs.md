@@ -1,0 +1,91 @@
+# Walkthroughs
+
+A walkthrough shows what a PRD describes, as screens, before any of it is
+built. The owner reads it, changes it by commenting, and only then has it
+built. Said by G on 15 Dec 2026: changing a mock-up costs one small AI call;
+having code written, disliking it and having it written again costs a coding
+session each time.
+
+PRD items: compute-continuity R937 to R940.
+
+## What it is
+
+A file beside the PRD: `docs/prd/<slug>/WALKTHROUGH.json`. It holds a title, an
+intro and 1 to 20 **paths**. A path is one thing a person comes to do:
+
+| Field | What it says |
+|---|---|
+| `id` | Stable name. Comments and builds point at it, so it never changes |
+| `status` | `live` (a person can do it today), `built-off` (built, switched off), `proposal` (not built) |
+| `want` | What the person wants, in their words |
+| `steps` | What they do, and why each step is needed. A step that cannot say why is removed |
+| `removed` | What was taken away so nobody reads or presses in vain |
+| `ask` | The one open decision for the owner |
+| `item` | The PRD item it delivers (`R937`). A test fails if the PRD has no such item |
+| `phone`, `desktop` | The screen, as data |
+
+A screen is data, not a picture: up to 12 blocks (`title`, `big`, `text`,
+`code`, `tabs`, `row`, `button`, `choice`, `switch`, and `card` holding up to 8
+of the others). That is what lets a comment change it and lets Loki draw it in
+the product's own type and colours. The one definition of the shape is
+`src/lib/walkthrough/model.ts`.
+
+## Where each part lives
+
+| Part | Where |
+|---|---|
+| Shape, limits, tally, "what changed" | `src/lib/walkthrough/model.ts` |
+| Reading the file, laying kept changes over it | `src/lib/walkthrough/load.ts` |
+| What the model is told; the check on its answer | `src/lib/walkthrough/revise.ts` |
+| What an agent is told on "Build this" and "Draw the walkthrough" | `src/lib/walkthrough/prompts.ts` |
+| Route | `GET / POST / DELETE /api/v1/projects/:id/walkthrough` |
+| Kept changes | table `walkthrough_revisions` (per account, per repository, per PRD, per path) |
+| Page | `/projects/:id/walkthrough`, opened from the PRD ("See it as screens") |
+| Drawing a screen | `src/components/walkthrough/MockScreen.tsx` |
+| Every word on the page | `src/config/walkthrough.ts` |
+
+## How a comment becomes a change
+
+1. The person writes what should be different under a path and presses Change it.
+2. The route sends the path and the comment to a model, which returns the whole
+   path again with the change made.
+3. Nothing a model returns is trusted. The answer is parsed, checked against the
+   shape, and its `id`, `status` and `item` are put back, so a revision cannot
+   rename what other things point at, mark something as built, or add anything
+   the page cannot draw. At most one card may carry emphasis.
+4. If nothing changed, nothing is kept and the page says so.
+5. Otherwise the revised path is kept as a row in `walkthrough_revisions` and the
+   page shows it at once. The newest row for a path is what is shown. Undo
+   removes it.
+
+Loki does not write to the repository for a comment. The kept changes are the
+account's own layer over the file. They reach the file when the path is built:
+"Build this" sends the path as last left, and tells the agent to write that
+version into the file in the same change and to set `status` to `live` when it
+works.
+
+## Rules
+
+- A read-only member reads; only someone who can change the project comments
+  or builds. The demo account cannot change anything.
+- 40 comments an hour per account: each is a model call.
+- A kept change that no longer fits the shape, or whose path left the file, is
+  skipped and never shown broken.
+- The file is found the way a PRD is: the private folder first
+  (`LOKI_PRD_PRIVATE_ROOT`), then the source mirror on the batch branch.
+
+## Tests
+
+- `scripts/test/walkthrough-model.ts`: every committed walkthrough fits the
+  shape and names real PRD items; a revision is pinned and a broken answer is
+  refused; the build prompt fits the dispatch limit.
+- `scripts/test/walkthrough-browser.ts`: the page at 390 and 1280: fits, a
+  comment redraws the screen, Undo restores it, read-only shows no controls.
+
+## Not built
+
+- Point at one block and change only that screen (R940).
+- Comments from other members of the project (R940).
+- The same instant change for PRD items, and a PRD item showing the path that
+  delivers it.
+- The comment step has not yet run against a real model on the live site.
