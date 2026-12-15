@@ -71,6 +71,7 @@
     "/api/commission handler",
     "/api/commitments handler",
     "/api/commitments/[id] handler",
+    "/api/compute/analysis handler",
     "/api/control handler",
     "/api/control/activity handler",
     "/api/control/agent handler",

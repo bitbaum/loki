@@ -192,6 +192,9 @@ export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialRea
   ["/api/invitations", "tenancy"],
   ["/api/integrations", "tenancy"],
   ["/api/github", "tenancy"],
+  // Reads a project's runs from GitHub with the account's own sign-in (the
+  // analyzer, Compute → Speed). A shared demo has no sign-in to read with.
+  ["/api/compute", "tenancy"],
   ["/api/decisions", "content"],
 ] as const;
 
