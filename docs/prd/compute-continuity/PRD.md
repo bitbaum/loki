@@ -40,6 +40,23 @@ A context window, a five-hour allowance, a weekly allowance and a cash balance a
 - **R911** Let a PRD item that was built before the PRD existed link a past change and a live acceptance check, shown as "linked evidence" and never rewriting history. Without a link the item stays not started, and the page says the PRD's own baseline claims otherwise.
 - **R912** Reconcile the batch branch with the default branch before the next release: list what is only on each, and make "live" readable after a squash release.
 
+### Phase 5: Many machines and sources
+
+Design and reasons: [compute-many-machines.md](../../architecture/compute-many-machines.md). The items are in the order they can be built.
+
+- **R913** Show where each kind of job would go now, by the placement rule over the account's real machines, with the reason for each machine passed over. Advice only. Figures of a machine the viewer may not see stay out of the words.
+- **R914** Give every machine its own identity: the runner mints an id and sends it; reports, presence and command claims are per machine; a runner that sends none keeps working as before.
+- **R915** Let a command and a project name a machine. A command addressed to one machine is never claimed by another on the same account.
+- **R916** Let the rule place jobs that have no session to stay near on the account's own machines, behind a flag, with each decision and its sentence in Activity and a pin per kind.
+- **R917** Measure what each kind of job really uses, and replace the proposed needs with measurements.
+- **R918** Treat a hosted runner as a source: read its usage against the vendor's allowance, and send it only its own repository's checks.
+- **R919** Create and destroy rented servers under a monthly cap the person sets, with a yes per server by default. A cap of zero creates nothing.
+- **R920** Grants: an owner lets a named account use one machine for named job kinds, never with secrets; revoking takes effect on the next claim.
+- **R921** The sealed environment for a guest's job, and its escape tests on real hardware.
+- **R922** Leases: one job, one machine, a heartbeat and an expiry; a step with an outside effect is never repeated on an expired lease.
+- **R923** A usage record per job written from the lease, and prices quoted from it.
+- **R924** Payment and payout between two accounts, and a dispute path.
+
 ## Stop points
 
 1. Stop when the recipient lacks permission, a new disclosure or purchase needs consent, or no eligible execution target exists.
@@ -61,6 +78,18 @@ A context window, a five-hour allowance, a weekly allowance and a cash balance a
 | R910 | 4 | Two-reviewer thread | 1, 2 | — | One reviewer fails with 429: first answer kept, only that request retried, no duplicate reply | 1 |
 | R911 | 4 | Linked past evidence | 2 | — | An item with a linked change and check shows it; one without stays not started | — |
 | R912 | 4 | Batch branch reconciled | 2 | — | The page names what is only on each branch | 2 |
+| R913 | 5 | Placement advice | 2, 3 | — | compute-advice; phone walk; hidden machine's figures absent | — |
+| R914 | 5 | Machine identity | 2 | — | Two runners on one account keep separate readings; one old runner sees no change | — |
+| R915 | 5 | Addressed commands | 2 | — | A command for machine A is never claimed by machine B | — |
+| R916 | 5 | The rule decides on own machines | 2, 3 | — | A week of decisions with no refused placement | 1 |
+| R917 | 5 | Measured needs | 3 | — | Each kind's needs cite their measurement | — |
+| R918 | 5 | Hosted runner as a source | 2, 3 | — | Unrelated work is refused; usage is read, not inferred | 1 |
+| R919 | 5 | Rented servers under a cap | 3 | — | Cap of zero creates nothing; over cap is refused | 1 |
+| R920 | 5 | Grants | 2 | — | Revoked grant refuses the next claim; secrets never sent | 1 |
+| R921 | 5 | Sealed guest environment | 2 | — | Five escape attempts refused on real hardware | 2 |
+| R922 | 5 | Leases | 2 | — | Expired lease: safe job re-offered, outside effect stops and asks | 2 |
+| R923 | 5 | Usage records | 3 | — | Record equals the lease, not the machine's claim | — |
+| R924 | 5 | Payment and payout | 3 | — | A month between two test accounts reconciles | 1 |
 
 ## Appendix E: suggestions waiting for R909
 

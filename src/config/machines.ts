@@ -15,6 +15,21 @@ export const MACHINES_COPY = {
   intro:
     "The computers your work runs on. You don't need any of your own: Loki Cloud is always there.",
   groups: { computers: "Computers", servers: "Servers" },
+  /** Where each kind of job would go now (lib/compute/advice). */
+  placement: {
+    title: "Where work would go now",
+    why: "Loki's rule for choosing a machine, read against the machines above. It only advises today: your sessions still run where each project is set to run.",
+    waits: "Would wait",
+    kinds: {
+      "coding-session": "A coding session",
+      "small-check": "A small check",
+      build: "A build",
+      "visual-walk": "Looking at a page in a browser",
+      deploy: "A deploy",
+      "ai-model": "Running an AI model",
+      "data-work": "Data work",
+    },
+  },
   /** The one group that is named while it is empty (redesign PRD section 4). */
   gpusNone: "GPUs · none yet",
   add: {
