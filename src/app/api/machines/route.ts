@@ -203,7 +203,7 @@ function toolRow(
           ? "Signed out"
           : s.state === "not_installed"
             ? "Not installed"
-            : "Off";
+            : "Not set up";
   // Grok and Cursor sign in on the machine itself: say where.
   const signInHere =
     s.state === "signed_out" && !row.canSignIn ? "sign in from its terminal" : null;
@@ -317,8 +317,18 @@ export async function GET() {
         toolsOn,
       );
       const entry = snap?.providerInventory?.find((e) => e.id === row.id) ?? null;
+      // A state a person can act on says what to do, not "not checked yet"
+      // (G, 15 Dec 2026: "is it off? how do I turn it on? why not here?").
+      const plain =
+        tool.status === "Off"
+          ? MACHINES_COPY.tools.offWhy
+          : tool.status === "Not set up" || tool.status === "Not installed"
+            ? MACHINES_COPY.tools.notSetUpWhy
+            : tool.status === "Signed out"
+              ? MACHINES_COPY.tools.signedOutWhy
+              : null;
       return reported || tool.status === "Off"
-        ? { ...tool, facts: reported ? toolFactsLine(entry, shortWhen) : null }
+        ? { ...tool, facts: plain ?? (reported ? toolFactsLine(entry, shortWhen) : null) }
         : { ...tool, status: "Not reported", tone: "neutral" as const, note: null, facts: null };
     });
     return {

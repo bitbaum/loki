@@ -20,6 +20,10 @@ export const MACHINES_COPY = {
     title: "Where work would go now",
     why: "Loki's rule for choosing a machine, read against the machines above. It only advises today: your sessions still run where each project is set to run.",
     waits: "Would wait",
+    fits: "It is on, has room and has what these jobs need.",
+    none: "No machine you have can take this now.",
+    update:
+      "A computer that does not report its disk runs an older Loki Desktop. Update it and it can take work:",
     kinds: {
       "coding-session": "A coding session",
       "small-check": "A small check",
@@ -111,6 +115,18 @@ export const MACHINES_COPY = {
     // Where it comes from, and what "Off" means (G, 8 Dec 2026: "where does
     // that information even come from, and what off/turn on means").
     why: "What this machine found when it last checked its AI tools. Off means Loki won't start that tool here.",
+    offWhy: "You turned it off. Loki will not start it until you turn it on.",
+    notSetUpWhy: "It is not installed on this machine yet. Install it from the machine's terminal.",
+    signedOutWhy: "It is installed and nobody is signed in. Sign in from the machine's terminal.",
+    openTerminal: "Open terminal",
+    /** Compute → Inference, above the machines. */
+    intro:
+      "An AI tool is a program that writes code when Loki asks it to: Claude, Codex and the others. Each one is signed in on a machine, with your own subscription or key. This is what each machine has, and what you can do about it.",
+    learn: "What these are, in plain words",
+    cloudOwner:
+      "Loki Cloud is the server in Falkenstein, Germany, that Loki itself runs on. On your account it is signed in with your subscriptions. No other account sees its sessions, files or sign-ins.",
+    cloudGuest:
+      "Loki Cloud is a server Loki runs for you. Its sessions, files and sign-ins are yours alone.",
     turnOn: "Turn on",
     turnOff: "Turn off",
     /** Under the list: what "paid by" means here. */
@@ -144,6 +160,8 @@ export const MACHINES_COPY = {
     sessions: "Sessions",
     care: "Needs care",
     readingMissing: "Not reported",
+    diskMissingWhy: "This computer does not report its disk: its Loki Desktop is an older version.",
+    updateDesktop: "Get the current one",
     openSession: "Open",
     aiToolMissing: "AI tool not reported",
     busy: "Busy",
