@@ -16,7 +16,7 @@ import { readableTabName } from "@/components/terminal/terminal-tab-order";
 import { getHetznerKey } from "@/db/queries/hetzner-keys";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
-import { buildPanel, type PanelRowView } from "@/lib/agents/provider-auth";
+import { buildPanel, loginPlan, type PanelRowView } from "@/lib/agents/provider-auth";
 import { isPersonTab } from "@/lib/home-terminal";
 import { busyLine, capacityLine, workLabel, type WorkItem } from "@/lib/machine-info";
 import { openSecret } from "@/lib/secret-box";
@@ -42,6 +42,8 @@ export type MachineTool = {
   note: string | null;
   /** This account may switch it on or off (Grok, Cursor). */
   switchable: boolean;
+  /** Loki can run this tool's own sign-in on the machine: "Sign in", "Sign in again", or null. */
+  signIn: "Sign in" | "Sign in again" | null;
   on: boolean;
   /**
    * What pays for it and when it last really answered, as the machine
@@ -174,6 +176,8 @@ function toolRow(
   // "Signed in" is what the file says; the probe is a real call. A copied
   // sign-in reads as signed in and fails every call.
   const failing = works && entry?.probe && !entry.probe.ok;
+  // Signed in on paper and failing every call: the repair is the same sign-in.
+  const canSignIn = !row.locked && loginPlan(row.id) !== null;
   if (switchable && !on)
     return {
       id: row.id,
@@ -182,6 +186,7 @@ function toolRow(
       tone: "neutral",
       note: null,
       switchable,
+      signIn: null,
       on,
     };
   if (failing)
@@ -190,8 +195,9 @@ function toolRow(
       label: row.label,
       status: "Not working",
       tone: "warning",
-      note: "sign in again in this machine's terminal",
+      note: canSignIn ? null : "sign in again in this machine's terminal",
       switchable,
+      signIn: canSignIn ? "Sign in again" : null,
       on,
     };
   const status =
@@ -216,6 +222,7 @@ function toolRow(
     // said it twice (G, 8 Dec 2026). A Gemini API key is still worth a word.
     note: row.warn && s.state !== "expires" ? (row.note ?? null) : signInHere,
     switchable,
+    signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,
   };
 }
@@ -329,7 +336,14 @@ export async function GET() {
               : null;
       return reported || tool.status === "Off"
         ? { ...tool, facts: plain ?? (reported ? toolFactsLine(entry, shortWhen) : null) }
-        : { ...tool, status: "Not reported", tone: "neutral" as const, note: null, facts: null };
+        : {
+            ...tool,
+            status: "Not reported",
+            tone: "neutral" as const,
+            note: null,
+            facts: null,
+            signIn: null,
+          };
     });
     return {
       id,

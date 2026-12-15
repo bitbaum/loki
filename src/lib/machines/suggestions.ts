@@ -64,7 +64,14 @@ export type Suggestion = {
   text: string;
   /** What pressing it does, or null when it only informs. */
   action:
-    "clean" | "see-space" | "see-unit" | "close-idle" | "choose-backups" | "more-power" | null;
+    | "clean"
+    | "see-space"
+    | "see-unit"
+    | "close-idle"
+    | "choose-backups"
+    | "more-power"
+    | "see-sessions"
+    | null;
 };
 
 const GB = 1024 ** 3;
@@ -129,7 +136,7 @@ export function suggestionsFor(
       kind: "fix",
       level: "warn",
       text: `${shared.sessions} sessions are working in ${shared.folder} at once. They overwrite each other's files and commits: give each a worktree of its own.`,
-      action: null,
+      action: "see-sessions",
     });
   }
   if (diskShort && disk.used !== null && f.diskFreeBytes !== null) {

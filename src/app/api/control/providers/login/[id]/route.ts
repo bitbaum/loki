@@ -11,11 +11,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!(await isFleetInfrastructureAllowed(userId).catch(() => false)))
-    return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const cmd = await getCommandById(id);
   if (!cmd || cmd.userId !== userId || cmd.type !== "provider_login")
     return NextResponse.json({ error: "not found" }, { status: 404 });
+  // The asker's own command. A sign-in on Loki Cloud is also checked again.
+  const onOwnComputer = (cmd.payload as { channel?: unknown } | null)?.channel === "local";
+  if (!onOwnComputer && !(await isFleetInfrastructureAllowed(userId).catch(() => false)))
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const noStore = { headers: { "Cache-Control": "no-store" } };
   if (!cmd.executedAt) return NextResponse.json({ status: "pending" }, noStore);
   const result = cmd.result as { ok?: boolean; text?: string; error?: string } | null;
