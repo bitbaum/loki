@@ -15,9 +15,16 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!(await isFleetInfrastructureAllowed(userId).catch(() => false)))
+  const body = (await req.json().catch(() => ({}))) as {
+    provider?: unknown;
+    dryRun?: unknown;
+    channel?: unknown;
+  };
+  // A person's own computer is theirs to sign in on. Loki Cloud is shared
+  // infrastructure: its sign-in stays with the accounts allowed to run it.
+  const channel = body.channel === "local" ? "local" : "cloud";
+  if (channel === "cloud" && !(await isFleetInfrastructureAllowed(userId).catch(() => false)))
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  const body = (await req.json().catch(() => ({}))) as { provider?: unknown; dryRun?: unknown };
   const id = typeof body.provider === "string" ? body.provider : "";
   const plan = loginPlan(id);
   if (!plan)
@@ -37,10 +44,13 @@ export async function POST(req: Request) {
   // that release is on the cloud runner, an older runner would never claim the
   // command, so say so instead of leaving a button that spins. Switched on with
   // LOKI_PROVIDER_LOGIN=on once the runner carries `provider_login`.
+  // (Both runners have carried the handler since 5 Dec 2026: checked on the
+  // box and on Loki Desktop 0.8.77, 15 Dec.)
   if (process.env.LOKI_PROVIDER_LOGIN !== "on")
     return NextResponse.json(
       {
-        error: "Sign-in from here needs the next runner update.",
+        error:
+          "Sign-in from this page is switched off on this server. Use the machine's terminal for now.",
         code: "runner-login-not-wired",
       },
       { status: 501 },
@@ -48,7 +58,7 @@ export async function POST(req: Request) {
   const commandId = await enqueuePendingCommand({
     userId,
     type: "provider_login",
-    payload: { provider: id, channel: "cloud" },
+    payload: { provider: id, channel },
   });
   return NextResponse.json({
     ok: true,

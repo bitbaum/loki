@@ -66,6 +66,8 @@ Design and reasons: [compute-many-machines.md](../../architecture/compute-many-m
 - **R932** "Add a machine", tested end to end on a clean computer for each system Loki Desktop supports, and the page saying which machines are worth adding for which jobs.
 - **R933** A warning that names a problem offers its repair: "7 sessions share one folder" gets a button that gives each its own.
 - **R934** A page of the AI tools and models an account can use: what each is good at, what it costs, and what the account's plan allows, linked from Compute.
+- **R935** The adviser reads the account's activity, not only its machines: it names the bottleneck in one sentence and the best fix for this person. The fix depends on their situation: open code is pointed at a code host's free machines; closed code is shown renting, buying and borrowing idle machines, each with its price and its downside. (Owner, 15 December 2026: "in my case the advice would be: get GitHub back to work.")
+- **R936** Autopilot: the adviser's fix applied without asking, inside the cap the person set and never past it, reported afterwards in one sentence with what it cost. Off until the person turns it on. Its measure: a person who knows none of this keeps building and never has to decide where work runs.
 
 ## Stop points
 
@@ -110,6 +112,8 @@ Design and reasons: [compute-many-machines.md](../../architecture/compute-many-m
 | R932 | 5 | Add a machine, end to end | 2 | — | A clean computer appears on Compute within a minute, on each system | — |
 | R933 | 5 | Warnings carry their repair | 2 | — | No warning on Compute ends without an action | — |
 | R934 | 5 | AI tools and models page | 3 | — | Every tool on Compute links to its entry | 1 |
+| R935 | 5 | Adviser from activity | 2, 3 | — | A known bottleneck in recorded activity is named, with a fix that differs for open and closed code | 1 |
+| R936 | 5 | Autopilot | 2, 3 | — | Cap of zero: nothing paid starts; every action taken is in Activity with its cost | 1 |
 
 ## Appendix E: suggestions waiting for R909
 
@@ -127,3 +131,5 @@ Raised on 15 December 2026 while writing "The Computer Is the Bottleneck". None 
 | Loki | Correct the 8 h 58 min median in `docs/infrastructure/shipping-speed-2026-12-14.md` to 7 h 50 min | Astra's recalculation, reproduced |
 | Loki | Record the Google AI plan in the subscriptions list | Owner, 15 December |
 | New project | Robots, starting with robot vacuum cleaners | Owner, 15 December |
+- **OrangeCat (recorded as its R13, 15 December 2026):** an article kept as a draft, "a big dream does not need a big IQ": Loki measures the work, finds the bottleneck, advises and can act, so anyone can build. The Cat drafts it; nothing is published without the owner's yes.
+
