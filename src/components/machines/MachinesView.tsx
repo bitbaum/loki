@@ -2,6 +2,7 @@
 
 import { useId, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { Cloud, Laptop, Server, Wrench } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
 import { PageActionButton } from "@/components/ui/page-action";
@@ -10,8 +11,6 @@ import { Segmented } from "@/components/ui/segmented";
 import { usePoll } from "@/hooks/use-poll";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
-import { WorkNotes } from "./WorkNotes";
-import { AiQuotaSettings } from "@/components/settings/AiQuotaSettings";
 import { MachineRow } from "./MachineRow";
 import { ServersSection } from "./ServersSection";
 
@@ -26,6 +25,14 @@ import { ServersSection } from "./ServersSection";
  * place. A group with nothing in it is not drawn, except a computer of one's
  * own, which says how to add one.
  */
+// The page opens on Machines. The other two views load when they are opened,
+// so they do not weigh on every visit (the page-size ratchet, R22).
+const WorkNotes = dynamic(() => import("./WorkNotes").then((m) => m.WorkNotes), { ssr: false });
+const AiQuotaSettings = dynamic(
+  () => import("@/components/settings/AiQuotaSettings").then((m) => m.AiQuotaSettings),
+  { ssr: false },
+);
+
 export function MachinesView({
   subscriptions = null,
 }: { subscriptions?: Array<{ id: string; name: string; status: string | null }> | null } = {}) {

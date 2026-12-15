@@ -300,7 +300,17 @@ function run(file: string): Promise<Result> {
 async function main(): Promise<number> {
   const results: Result[] = [];
   const before = lastTimes();
-  const queue = [...files].sort((a, b) => (before[b] ?? 0) - (before[a] ?? 0));
+  // A test that EMPTIES a shared table runs alone, after the others. Read from
+  // the test itself, not from a list: accountkit-journeys truncates `users`
+  // with CASCADE, which deleted the rows of whichever database test ran beside
+  // it (build-requests-e2e failed twice on 15 Dec 2026, a different line each
+  // time, 14 s into the other's 28 s).
+  const alone = files.filter((f) =>
+    /TRUNCATE[^;`]*\busers\b/i.test(readFileSync(join(TEST_DIR, f), "utf8")),
+  );
+  const queue = files
+    .filter((f) => !alone.includes(f))
+    .sort((a, b) => (before[b] ?? 0) - (before[a] ?? 0));
   const wallStart = Date.now();
   async function worker() {
     let f: string | undefined;
@@ -316,6 +326,8 @@ async function main(): Promise<number> {
     }
   }
   await Promise.all(Array.from({ length: MAX_PARALLEL }, worker));
+  queue.push(...alone);
+  await worker();
   const times = Object.fromEntries(results.map((r) => [r.file, r.ms ?? 0]));
   try {
     mkdirSync(dirname(TIMES_FILE), { recursive: true });
