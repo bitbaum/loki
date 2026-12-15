@@ -12,6 +12,7 @@ import { usePoll } from "@/hooks/use-poll";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { MachineRow } from "./MachineRow";
+import { ToolRow } from "./MachineCardView";
 import { ServersSection } from "./ServersSection";
 
 /**
@@ -27,12 +28,51 @@ import { ServersSection } from "./ServersSection";
  */
 // The page opens on Machines. The other two views load when they are opened,
 // so they do not weigh on every visit (the page-size ratchet, R22).
-const WorkNotes = dynamic(() => import("./WorkNotes").then((m) => m.WorkNotes), { ssr: false });
 const SpeedPanel = dynamic(() => import("./SpeedPanel").then((m) => m.SpeedPanel), { ssr: false });
 const AiQuotaSettings = dynamic(
   () => import("@/components/settings/AiQuotaSettings").then((m) => m.AiQuotaSettings),
   { ssr: false },
 );
+
+/** "A build" → "a build"; "AI" inside a name stays as it is. */
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+type Placed = MachinesResponse["placement"][number];
+/**
+ * Kinds of job that got the same answer are one line. Five kinds each
+ * repeating one sentence about one machine read as five findings and were one
+ * (G, 15 Dec 2026).
+ */
+function groupPlacement(advice: Placed[]) {
+  // The rule's own sentence lists the programs each kind needs ("has git,
+  // node"), which differs by kind and is not what a person decides on: group
+  // by the machine chosen and by why the others were passed over.
+  const keyOf = (p: Placed) =>
+    [p.machineId, ...p.passedOver.map((d) => d.machineId + d.reason), ...p.notes].join("|");
+  const groups = new Map<
+    string,
+    { machineName: string | null; sentence: string; kinds: Placed["kind"][] }
+  >();
+  for (const p of advice) {
+    const g = groups.get(keyOf(p));
+    if (g) g.kinds.push(p.kind);
+    else
+      groups.set(keyOf(p), {
+        machineName: p.machineName,
+        sentence: plainReason(p),
+        kinds: [p.kind],
+      });
+  }
+  return [...groups.values()];
+}
+/** Why here and not there, without the list of programs each kind needs. */
+function plainReason(p: Placed): string {
+  const not = p.passedOver.map((d) => `Not ${d.machineName}: ${d.reason}.`).join(" ");
+  const noted = p.notes.length ? ` Worth knowing: ${p.notes.join("; ")}.` : "";
+  return p.machineId
+    ? `${C.placement.fits}${noted}${not ? ` ${not}` : ""}`
+    : `${C.placement.none}${not ? ` ${not}` : ""}`;
+}
 
 export function MachinesView({
   subscriptions = null,
@@ -55,7 +95,7 @@ export function MachinesView({
       <div className="mb-4">
         <Segmented
           label="Compute views"
-          options={["Machines", "Inference", "Notes", "Speed"].map((name) => ({
+          options={["Machines", "Inference", "Speed"].map((name) => ({
             id: name,
             label: name,
           }))}
@@ -65,34 +105,59 @@ export function MachinesView({
       </div>
       {panel === "Speed" ? (
         <SpeedPanel />
-      ) : panel === "Notes" ? (
-        <WorkNotes />
       ) : panel === "Inference" ? (
         <div className="flex flex-col gap-5">
-          <section>
-            <h2 className="ui-mgroup-title">AI tools by machine</h2>
-            {!data && <p>{loading ? "Reading machines…" : "Machine reports unavailable."}</p>}
-            {data && !data.loki && !data.computer && <p>No machine reports yet.</p>}
-            {[data?.loki, data?.computer].map(
-              (machine) =>
-                machine && (
-                  <div key={machine.id} className="ui-card-shell mt-3 p-4">
-                    <h3 className="font-medium">
-                      {machine.name} · {machine.online ? "Online" : "Offline · last report"}
-                    </h3>
-                    {!machine.tools.length && <p>No tools reported.</p>}
-                    {machine.tools.map((tool) => (
-                      <div key={tool.id} className="mt-3 text-sm">
-                        <strong>{tool.label}</strong> · {tool.status}
-                        <p className="text-text-secondary">
-                          {tool.facts ?? tool.note ?? "Payment method unknown"}
-                        </p>
-                      </div>
-                    ))}
+          <p className="text-sm text-text-secondary">
+            {C.tools.intro}{" "}
+            <Link href="/docs/compute" className="underline underline-offset-2">
+              {C.tools.learn}
+            </Link>
+          </p>
+          {!data && (
+            <p className="text-sm text-text-secondary">
+              {loading ? "Reading machines…" : "This did not load. Reload the page."}
+            </p>
+          )}
+          {[data?.loki, data?.computer].map(
+            (machine) =>
+              machine && (
+                <section key={machine.id} className="ui-card-shell p-4" data-inference={machine.id}>
+                  <h2 className="font-medium">
+                    {machine.name} · {machine.online ? "Online" : "Offline"}
+                  </h2>
+                  {machine.id === "cloud" && (
+                    <p className="mt-1 text-sm text-text-secondary">
+                      {data?.role === "operator" ? C.tools.cloudOwner : C.tools.cloudGuest}
+                    </p>
+                  )}
+                  {machine.tools.length === 0 ? (
+                    <p className="mt-3 text-sm text-text-secondary">{C.facts.notReported}</p>
+                  ) : (
+                    <ul className="ui-machine-engines mt-3" aria-label={C.tools.title}>
+                      {machine.tools.map((tool) => (
+                        <ToolRow
+                          key={tool.id}
+                          t={tool}
+                          onChange={refetch}
+                          terminalHref={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}`}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button type="button" className="ui-btn-secondary min-h-11" onClick={refetch}>
+                      {C.tools.checkNow}
+                    </button>
+                    <Link
+                      href={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}`}
+                      className="ui-btn-secondary min-h-11"
+                    >
+                      {C.tools.openTerminal}
+                    </Link>
                   </div>
-                ),
-            )}
-          </section>
+                </section>
+              ),
+          )}
           <section>
             <h2 className="ui-mgroup-title">Subscriptions</h2>
             <p className="text-sm text-text-secondary">
@@ -190,20 +255,32 @@ export function MachinesView({
               </h2>
               <p className="text-sm text-text-secondary">{C.placement.why}</p>
               <ul className="mt-3 flex flex-col gap-2">
-                {data.placement.map((p) => (
-                  <li key={p.kind} className="ui-card-shell p-4 text-sm" data-placement={p.kind}>
+                {groupPlacement(data.placement).map((g) => (
+                  <li
+                    key={g.kinds.join()}
+                    className="ui-card-shell p-4 text-sm"
+                    data-placement={g.kinds.join(" ")}
+                  >
                     <p className="font-medium">
-                      {C.placement.kinds[p.kind]} · {p.machineName ?? C.placement.waits}
+                      {g.machineName ?? C.placement.waits} ·{" "}
+                      <span className="font-normal text-text-secondary">
+                        {g.kinds.map((k) => lowerFirst(C.placement.kinds[k])).join(", ")}
+                      </span>
                     </p>
-                    <p className="mt-1 text-text-secondary">{p.sentence}</p>
-                    {p.notes.map((note) => (
-                      <p key={note} className="mt-1 text-text-secondary">
-                        {note}
-                      </p>
-                    ))}
+                    <p className="mt-1 text-text-secondary">{g.sentence}</p>
                   </li>
                 ))}
               </ul>
+              {data.placement.some((p) =>
+                p.passedOver.some((d) => /did not report/.test(d.reason)),
+              ) && (
+                <p className="mt-3 text-sm">
+                  {C.placement.update}{" "}
+                  <Link href="/download" className="underline underline-offset-2">
+                    {C.computer.action}
+                  </Link>
+                </p>
+              )}
             </section>
           )}
         </div>

@@ -22,6 +22,8 @@ export type AnalysisResponse = {
   report: Report | null;
   /** Why there is no report, in words a person can act on. */
   reason: string | null;
+  /** The one thing that would fix it, when Loki can offer it as a button. */
+  action: "connect-github" | null;
 };
 
 const DAYS = 7;
@@ -54,8 +56,11 @@ export async function GET(req: Request) {
     const parsed = parseGithubRepo(r.gitUrl ?? "");
     return parsed ? [{ id: r.id, name: r.name, repo: `${parsed.owner}/${parsed.repo}` }] : [];
   });
-  const none = (reason: string, selected: string | null = null) =>
-    reply({ projects, selected, report: null, reason });
+  const none = (
+    reason: string,
+    selected: string | null = null,
+    action: AnalysisResponse["action"] = null,
+  ) => reply({ projects, selected, report: null, reason, action });
   if (projects.length === 0) return none("None of your projects has its code on GitHub yet.");
 
   const asked = new URL(req.url).searchParams.get("project");
@@ -65,10 +70,21 @@ export async function GET(req: Request) {
   const key = `${actor.userId}:${project.repo}`;
   const hit = kept.get(key);
   if (hit && Date.now() - hit.at < KEEP_MS)
-    return reply({ projects, selected: project.id, report: hit.report, reason: null });
+    return reply({
+      projects,
+      selected: project.id,
+      report: hit.report,
+      reason: null,
+      action: null,
+    });
 
   const token = await getGithubToken(actor.userId);
-  if (!token) return none("Connect GitHub in Settings and Loki can read this.", project.id);
+  if (!token)
+    return none(
+      "Loki reads this from GitHub, and your account is not connected to GitHub yet.",
+      project.id,
+      "connect-github",
+    );
 
   const to = new Date();
   const window = {
@@ -79,16 +95,17 @@ export async function GET(req: Request) {
     const { changes, isPrivate } = await readChanges(githubFetcher(token), project.repo, window);
     const report = analyze(changes, { repo: project.repo, isPrivate, ...window });
     kept.set(key, { at: Date.now(), report });
-    return reply({ projects, selected: project.id, report, reason: null });
+    return reply({ projects, selected: project.id, report, reason: null, action: null });
   } catch (e) {
     if (!(e instanceof GithubReadError)) throw e;
     return none(
       e.status === 401
-        ? "GitHub no longer accepts Loki's sign-in. Connect GitHub again in Settings."
+        ? "GitHub stopped accepting the connection Loki has for your account. That happens when it is revoked or replaced. Connect again and this page fills in."
         : e.status === 403 || e.status === 404
-          ? "GitHub did not let Loki read this repository's runs."
+          ? "GitHub did not let Loki read this project's runs. Connecting again with access to its organisation usually fixes it."
           : `GitHub answered ${e.status}. Try again in a minute.`,
       project.id,
+      e.status === 401 || e.status === 403 || e.status === 404 ? "connect-github" : null,
     );
   }
 }
