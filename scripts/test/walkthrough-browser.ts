@@ -31,7 +31,11 @@ async function main() {
   const stage = await openStage({
     label: "walkthrough",
     entry: `import{WalkthroughView}from'./src/components/walkthrough/WalkthroughView';
+            import{ItemScreen}from'./src/components/walkthrough/ItemScreen';
+            import{ItemChange}from'./src/components/prd/ItemChange';
             window.stage={
+              change:(p)=><ItemChange projectId="p1" slug="compute-continuity" item="R935" yourChanges={p.yours} onChanged={()=>{document.body.dataset.reloaded="1"}}/>,
+              item:(p)=><ItemScreen projectId="p1" slug="compute-continuity" item={p.item}/>,
               page:(p)=><WalkthroughView projectId="p1" projectName="shop" startIn={p.startIn}/>};`,
     routes: {},
   });
@@ -85,7 +89,7 @@ async function main() {
       assert.equal(await page.locator("[data-walk-path]").count(), base.paths.length);
       assert.match(
         (await page.locator("[data-walk-tally]").textContent()) ?? "",
-        /4 of 9 work today · 1 built and switched off · 4 not built/,
+        /4 of 14 work today · 1 built and switched off · 9 not built/,
       );
       // Nothing is wider than the screen.
       const overflow = await page.evaluate(
@@ -125,6 +129,23 @@ async function main() {
           .screenshot({ path: path.join(WALK_DIR, `walkthrough-path-${view.name}.png`) });
       }
 
+      // Pointing at one part sends that part with the comment; pressing it again lets go.
+      await one.locator('[data-mock-part="1"]').click();
+      assert.match(
+        (await one.locator("label").first().textContent()) ?? "",
+        /Change part 2 of the phone screen/,
+      );
+      await one.locator("textarea").fill("Make this shorter");
+      await one.getByRole("button", { name: "Change it" }).click();
+      await one.locator("[data-walk-undo]").waitFor();
+      assert.deepEqual((posted as { target?: unknown }).target, { screen: "phone", block: 1 });
+      await one.locator("[data-walk-undo]").click();
+      await page.waitForFunction(
+        (id) => !document.querySelector(`[data-walk-path="${id}"] [data-walk-undo]`),
+        first.id,
+      );
+      assert.equal(await one.locator('[aria-pressed="true"][data-mock-part]').count(), 0);
+
       // A comment redraws the screen in place, and can be undone.
       assert.equal(await one.locator("[data-walk-undo]").count(), 0);
       await one.locator("textarea").fill("Call it Your machines");
@@ -151,6 +172,39 @@ async function main() {
       await stage.mount(page, "page", { startIn: null });
       await page.waitForFunction(() => !document.querySelector("textarea"));
       assert.equal(await page.locator("[data-walk-build]").count(), 0);
+
+      // Inside a PRD item: the screen of the path that delivers it, and nothing for an item no path names.
+      await stage.mount(page, "item", { item: "R935" });
+      await page.waitForSelector('[data-item-screen="R935"] [data-mock]');
+      assert.match(
+        (await page.locator('[data-item-screen="R935"]').textContent()) ?? "",
+        /Your changes wait for a machine/,
+      );
+      await stage.mount(page, "item", { item: "R1" });
+      await page.waitForFunction(() => !document.querySelector("[data-item-screen]"));
+
+      // A PRD item is reworded by a comment: the words are sent, the PRD is reloaded, Undo is offered after.
+      let itemPosted: unknown = null;
+      await page.route("**/api/v1/projects/p1/prd/item", (route) => {
+        itemPosted = route.request().postDataJSON();
+        return route.fulfill({
+          contentType: "application/json",
+          body: JSON.stringify({ ok: true, title: "t", body: "b", kept: true }),
+        });
+      });
+      await stage.mount(page, "change", { yours: [] });
+      await page.waitForSelector('[data-item-change="R935"]');
+      assert.equal(await page.locator("[data-item-undo]").count(), 0);
+      await page.locator('[data-item-change="R935"] textarea').fill("Say it in one sentence");
+      await page.getByRole("button", { name: "Change it" }).click();
+      await page.waitForFunction(() => document.body.dataset.reloaded === "1");
+      assert.deepEqual(itemPosted, {
+        slug: "compute-continuity",
+        item: "R935",
+        comment: "Say it in one sentence",
+      });
+      await stage.mount(page, "change", { yours: ["Say it in one sentence"] });
+      await page.locator("[data-item-undo]").waitFor();
 
       // No walkthrough yet: one button to have it drawn.
       empty = true;

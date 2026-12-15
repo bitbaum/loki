@@ -105,5 +105,5 @@ export function PrdTab({
       </>
     );
   }
-  return <PrdView data={prd.data} projectId={projectId} startIn={startIn} />;
+  return <PrdView data={prd.data} projectId={projectId} startIn={startIn} onChanged={refetch} />;
 }
