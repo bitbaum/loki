@@ -1,7 +1,8 @@
 /**
- * The walkthrough page in a real browser with the app's stylesheet: the
- * committed Compute walkthrough is drawn, fits a phone, and a comment redraws
- * the screen in place with an Undo that puts it back.
+ * The plan page in a real browser with the app's stylesheet: the committed
+ * Compute pieces are a wall of drawings, one opens with its drawing and the
+ * box to change it on screen together, a part is named when pointed at, and a
+ * comment redraws it in place with the change outlined and an Undo.
  *
  *   WALK_DIR=/some/dir npx tsx scripts/test/walkthrough-browser.ts
  */
@@ -86,70 +87,89 @@ async function main() {
 
       await stage.mount(page, "page", { startIn: "shop" });
       await page.waitForSelector("[data-walkthrough]");
-      assert.equal(await page.locator("[data-walk-path]").count(), base.paths.length);
-      assert.match(
-        (await page.locator("[data-walk-tally]").textContent()) ?? "",
-        /4 of 14 work today · 1 built and switched off · 9 not built/,
-      );
-      // Nothing is wider than the screen.
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      assert.ok(overflow <= 1, `${view.name}: the page is ${overflow}px wider than the screen`);
-      // Every mock-up's text stays inside its frame.
+      // Every count on the wall is counted from the pieces, never typed. A filter
+      // that would show everything says nothing and is left out.
+      const asks = base.paths.filter((p) => p.ask).length;
+      const works = base.paths.filter((p) => p.status === "live").length;
+      const tally = (await page.locator("[data-walk-tally]").textContent()) ?? "";
+      assert.equal(tally.includes("Needs you"), asks > 0 && asks < base.paths.length, tally);
+      assert.ok(tally.includes(`Works · ${works}`), tally);
+      assert.ok(tally.includes(`Not built · ${base.paths.length - works}`), tally);
+      assert.ok(tally.includes(`All · ${base.paths.length}`), tally);
+      await page.getByRole("button", { name: /^Works ·/ }).click();
+      assert.equal(await page.locator("[data-piece]").count(), works);
+      await page.getByRole("button", { name: /^All ·/ }).click();
+      assert.equal(await page.locator("[data-piece]").count(), base.paths.length);
+      const noOverflow = async (what: string) => {
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        assert.ok(overflow <= 1, `${view.name}: ${what} is ${overflow}px wider than the screen`);
+      };
+      await noOverflow("the wall");
+      if (WALK_DIR) {
+        fs.mkdirSync(WALK_DIR, { recursive: true });
+        await page.screenshot({ path: path.join(WALK_DIR, `plan-wall-${view.name}.png`) });
+      }
+
+      // A proposal is offered for building; a piece that works is not.
+      await page.locator('[data-piece="be-told-what-i-need"]').click();
+      await page.waitForSelector('[data-walk-path="be-told-what-i-need"] [data-walk-build]');
+      await noOverflow("a piece");
+      if (WALK_DIR)
+        await page.screenshot({ path: path.join(WALK_DIR, `plan-piece-${view.name}.png`) });
+      await page.getByRole("button", { name: "All pieces" }).click();
+      await page.locator(`[data-piece="${first.id}"]`).click();
+      const one = page.locator(`[data-walk-path="${first.id}"]`);
+      await one.waitFor();
+      assert.equal(await one.locator("[data-walk-build]").count(), 0);
+      assert.match((await one.locator("[data-mock]").textContent()) ?? "", /^Compute/);
       const spill = await page.evaluate(
         () =>
           [...document.querySelectorAll("[data-mock]")].filter(
             (m) => m.scrollWidth > m.clientWidth + 1,
           ).length,
       );
-      assert.equal(spill, 0, `${view.name}: ${spill} mock-up(s) spill sideways`);
-
-      const one = page.locator(`[data-walk-path="${first.id}"]`);
-      assert.match((await one.locator("[data-mock]").textContent()) ?? "", /^Compute/);
-      // A live path is not offered for building; a proposal is.
-      assert.equal(await one.locator("[data-walk-build]").count(), 0);
-      assert.equal(
-        await page.locator('[data-walk-path="be-told-what-i-need"] [data-walk-build]').count(),
-        1,
+      assert.equal(spill, 0, `${view.name}: the drawing spills sideways`);
+      // The box to change the drawing is on screen together with the drawing, without scrolling.
+      const together = await page.evaluate(() => {
+        const say = document.querySelector("[data-walk-say]")!.getBoundingClientRect();
+        const frame = document.querySelector("[data-walk-frame]")!.getBoundingClientRect();
+        return { say: say.bottom, frame: [frame.top, frame.bottom], h: innerHeight };
+      });
+      assert.ok(
+        together.say <= together.h && together.frame[0] >= 0 && together.frame[1] <= together.say,
+        `${view.name}: the drawing and its box are not on screen together ${JSON.stringify(together)}`,
       );
       // The computer view draws the other screen.
       await one.getByRole("button", { name: "Computer" }).click();
       assert.equal(await one.locator('[data-mock="wide"]').count(), 1);
       await one.getByRole("button", { name: "Phone" }).click();
+      // Next and Previous walk the pieces.
+      await one.getByRole("button", { name: "Next" }).click();
+      await page.waitForSelector(`[data-walk-path="${base.paths[1]!.id}"]`);
+      await page.getByRole("button", { name: "Previous" }).click();
+      await one.waitFor();
 
-      if (WALK_DIR) {
-        fs.mkdirSync(WALK_DIR, { recursive: true });
-        await page.screenshot({
-          path: path.join(WALK_DIR, `walkthrough-${view.name}.png`),
-          fullPage: false,
-        });
-        await page
-          .locator('[data-walk-path="be-told-what-i-need"]')
-          .screenshot({ path: path.join(WALK_DIR, `walkthrough-path-${view.name}.png`) });
-      }
-
-      // Pointing at one part sends that part with the comment; pressing it again lets go.
-      await one.locator('[data-mock-part="1"]').click();
+      const say = one.locator("[data-walk-say] textarea");
+      const send = one.locator("[data-walk-say]").getByRole("button", { name: /^Send/ });
+      // Pointing at a part names it in words, and sends that part with the comment.
+      await one.locator('[data-mock-part="2"]').click();
       assert.match(
-        (await one.locator("label").first().textContent()) ?? "",
-        /Change part 2 of the phone screen/,
+        (await one.locator("[data-walk-picked]").textContent()) ?? "",
+        /Changing the Machines \/ Inference \/ Speed tabs/,
       );
-      await one.locator("textarea").fill("Make this shorter");
-      await one.getByRole("button", { name: "Change it" }).click();
+      await say.fill("Make this shorter");
+      await send.click();
       await one.locator("[data-walk-undo]").waitFor();
-      assert.deepEqual((posted as { target?: unknown }).target, { screen: "phone", block: 1 });
+      assert.deepEqual((posted as { target?: unknown }).target, { screen: "phone", block: 2 });
       await one.locator("[data-walk-undo]").click();
-      await page.waitForFunction(
-        (id) => !document.querySelector(`[data-walk-path="${id}"] [data-walk-undo]`),
-        first.id,
-      );
-      assert.equal(await one.locator('[aria-pressed="true"][data-mock-part]').count(), 0);
+      await page.waitForFunction(() => !document.querySelector("[data-walk-undo]"));
+      assert.equal(await one.locator("[data-walk-picked]").count(), 0);
 
-      // A comment redraws the screen in place, and can be undone.
-      assert.equal(await one.locator("[data-walk-undo]").count(), 0);
-      await one.locator("textarea").fill("Call it Your machines");
-      await one.getByRole("button", { name: "Change it" }).click();
+      // A comment redraws the drawing in place: the changed part is outlined and named, and Undo puts it back.
+      await say.fill("Call it Your machines");
+      await send.click();
       await one.locator("[data-walk-undo]").waitFor();
       assert.deepEqual(posted, {
         slug: "compute-continuity",
@@ -157,21 +177,34 @@ async function main() {
         comment: "Call it Your machines",
       });
       assert.match((await one.locator("[data-mock]").textContent()) ?? "", /^Your machines/);
-      assert.equal(await one.locator("textarea").inputValue(), "");
-      assert.match((await one.textContent()) ?? "", /1 change of yours/);
-      if (WALK_DIR)
-        await one.screenshot({ path: path.join(WALK_DIR, `walkthrough-changed-${view.name}.png`) });
-      await one.locator("[data-walk-undo]").click();
-      await page.waitForFunction(
-        (id) => !document.querySelector(`[data-walk-path="${id}"] [data-walk-undo]`),
-        first.id,
+      assert.equal(await say.inputValue(), "");
+      assert.match(
+        (await one.locator("[data-walk-note]").textContent()) ?? "",
+        /Changed the title “Your machines”\./,
       );
+      assert.equal(await one.locator("[data-mock] [data-changed]").count(), 1);
+      await page.waitForFunction(() => /1 change of yours/.test(document.body.textContent ?? ""));
+      if (WALK_DIR)
+        await page.screenshot({ path: path.join(WALK_DIR, `plan-changed-${view.name}.png`) });
+      // "See before" shows the drawing as it was, and back.
+      await one.getByRole("button", { name: "See before" }).click();
       assert.match((await one.locator("[data-mock]").textContent()) ?? "", /^Compute/);
+      await one.getByRole("button", { name: "See now" }).click();
+      assert.match((await one.locator("[data-mock]").textContent()) ?? "", /^Your machines/);
+      await one.locator("[data-walk-undo]").click();
+      await page.waitForFunction(() => !document.querySelector("[data-walk-undo]"));
+      assert.match((await one.locator("[data-mock]").textContent()) ?? "", /^Compute/);
+      // A question for the person starts their answer in the box.
+      if (first.ask) {
+        await one.getByRole("button", { name: "Answer it" }).click();
+        assert.match(await say.inputValue(), /^About your question/);
+      }
 
       // Someone who may only read sees the screens and no way to change them.
       await stage.mount(page, "page", { startIn: null });
       await page.waitForFunction(() => !document.querySelector("textarea"));
       assert.equal(await page.locator("[data-walk-build]").count(), 0);
+      assert.equal(await page.locator("[data-mock-part]").count(), 0);
 
       // Inside a PRD item: the screen of the path that delivers it, and nothing for an item no path names.
       await stage.mount(page, "item", { item: "R935" });

@@ -131,7 +131,13 @@ export function MockScreen({
   picked = null,
   onPick,
   pickLabel,
+  changed,
+  fill = false,
 }: {
+  /** Places that a change just touched: outlined in the status colour for a moment. */
+  changed?: readonly number[];
+  /** Take the width given instead of a phone's or a browser's. */
+  fill?: boolean;
   screen: Screen;
   wide?: boolean;
   label: string;
@@ -146,7 +152,7 @@ export function MockScreen({
       aria-label={label}
       data-mock={wide ? "wide" : "phone"}
       className={`border-border bg-background flex w-full flex-col gap-2.5 border p-3 ${
-        wide ? "max-w-xl rounded-xl" : "max-w-80 rounded-3xl"
+        fill ? "rounded-2xl" : wide ? "max-w-xl rounded-xl" : "max-w-80 rounded-3xl"
       }`}
     >
       {wide && (
@@ -165,16 +171,27 @@ export function MockScreen({
             aria-pressed={picked === i}
             aria-label={pickLabel?.(i)}
             onClick={() => onPick(picked === i ? null : i)}
-            className={`flex flex-col rounded-xl text-start outline-offset-2 ${
+            data-changed={changed?.includes(i) ? "" : undefined}
+            className={`flex flex-col rounded-xl text-start outline-2 outline-offset-2 transition-[outline-color] duration-500 ${
               picked === i
-                ? "outline-foreground outline-2"
-                : "hover:outline-border outline-2 outline-transparent"
+                ? "outline-foreground"
+                : changed?.includes(i)
+                  ? "outline-status-positive"
+                  : "hover:outline-border outline-transparent"
             }`}
           >
             <BlockView b={b} />
           </button>
         ) : (
-          <BlockView key={i} b={b} />
+          <div
+            key={i}
+            data-changed={changed?.includes(i) ? "" : undefined}
+            className={`flex flex-col rounded-xl outline-2 outline-offset-2 transition-[outline-color] duration-500 ${
+              changed?.includes(i) ? "outline-status-positive" : "outline-transparent"
+            }`}
+          >
+            <BlockView b={b} />
+          </div>
         ),
       )}
     </figure>

@@ -24,6 +24,7 @@ export const REVISE_SYSTEM = [
   "- At most 12 blocks on a screen, 8 in a card. At most one card with emphasis: it is the one thing that needs the eye.",
   "- Write as the product speaks: plain words, short sentences, no jargon, no exclamation marks, no emoji. A button says exactly what happens.",
   "- Do not invent measurements. Keep the figures that are there unless the comment gives new ones.",
+  "- `ask` is one open question to the owner. If the comment answers it, apply the answer to the screens and steps and leave `ask` out of what you return: an answered question must not be asked again.",
   "- If the comment asks a question or cannot be applied to this path, return the path unchanged.",
 ].join("\n");
 
