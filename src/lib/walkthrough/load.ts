@@ -7,8 +7,8 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PRD_PRIVATE_ROOT_ENV } from "@/lib/prd/load";
-import { listPrds, readBatchBranch, readPrdFile } from "@/lib/prd/mirror";
+import { PRD_PRIVATE_ROOT_ENV, readPrivatePrds } from "@/lib/prd/load";
+import { listPrds, readBatchBranch, readDefaultBranch, readPrdFile } from "@/lib/prd/mirror";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { PathSchema, WalkthroughSchema, type WalkPath, type Walkthrough } from "./model";
 
@@ -88,18 +88,50 @@ export async function loadWalkthrough(input: {
   const repoName = repoPath.split("/")[1]!;
   const root = input.privateRoot ?? process.env[PRD_PRIVATE_ROOT_ENV];
 
-  const ref = await readBatchBranch(repoPath, fetcher);
-  if (!ref) return { state: "unreachable" };
-  const slugs = (await listPrds(repoPath, ref, fetcher)).map((p) => p.slug).sort();
-  const slug = input.slug ?? slugs[0] ?? null;
-  if (!slug || !/^[\w.-]+$/.test(slug)) return { state: "none", repoPath, slug: null, slugs };
+  // Where the file may be, in order: the private folder, the batch branch
+  // (`next` when the repository has one), then the default branch. The default
+  // branch is asked too because a `next` that lags behind main has no file yet:
+  // on 15 Dec 2026 Loki's own `next` was two days old and held no PRD at all.
+  const batch = await readBatchBranch(repoPath, fetcher);
+  if (!batch) return { state: "unreachable" };
+  const main = await readDefaultBranch(repoPath, fetcher);
+  const refs = [...new Set([batch, main].filter((r): r is string => !!r))];
+  const privateSlugs = readPrivatePrds(root, repoName).map((p) => p.slug);
+  const listed = (await Promise.all(refs.map((r) => listPrds(repoPath, r, fetcher)))).flat();
+  const slugs = [...new Set([...privateSlugs, ...listed.map((p) => p.slug).sort()])];
 
-  const privateFile =
-    root && /^[\w.-]+$/.test(repoName) ? join(root, repoName, slug, WALKTHROUGH_FILE) : null;
-  const text =
-    privateFile && existsSync(privateFile)
-      ? readFileSync(privateFile, "utf8")
-      : await readPrdFile(repoPath, ref, `docs/prd/${slug}/${WALKTHROUGH_FILE}`, fetcher);
+  const readFor = async (slug: string): Promise<string | null> => {
+    if (!/^[\w.-]+$/.test(slug)) return null;
+    const privateFile =
+      root && /^[\w.-]+$/.test(repoName) ? join(root, repoName, slug, WALKTHROUGH_FILE) : null;
+    if (privateFile && existsSync(privateFile)) return readFileSync(privateFile, "utf8");
+    for (const ref of refs) {
+      const text = await readPrdFile(
+        repoPath,
+        ref,
+        `docs/prd/${slug}/${WALKTHROUGH_FILE}`,
+        fetcher,
+      );
+      if (text !== null) return text;
+    }
+    return null;
+  };
+
+  // No PRD named: the first one that has a walkthrough, so the page opens on
+  // something drawn rather than on "none yet" beside a PRD that has one.
+  let slug = input.slug ?? null;
+  let text: string | null = null;
+  if (slug) text = await readFor(slug);
+  else
+    for (const candidate of slugs.slice(0, 8)) {
+      text = await readFor(candidate);
+      if (text !== null) {
+        slug = candidate;
+        break;
+      }
+    }
+  slug ??= slugs[0] ?? null;
+  if (!slug) return { state: "none", repoPath, slug: null, slugs };
   if (text === null) return { state: "none", repoPath, slug, slugs };
 
   const file = parseFile(text);

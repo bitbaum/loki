@@ -82,10 +82,22 @@ works.
 - `scripts/test/walkthrough-browser.ts`: the page at 390 and 1280: fits, a
   comment redraws the screen, Undo restores it, read-only shows no controls.
 
+## The same for a PRD item
+
+A PRD item changes the same way (R942). Under an item is "Change this item":
+a comment returns the item's title and text reworded (`src/lib/prd/revise-item.ts`),
+checked, kept in `prd_item_revisions` as the account's own layer, shown at once
+with Undo (`POST / DELETE /api/v1/projects/:id/prd/item`). Only the wording can
+change this way: the item's ID, phase, tests and stop point stay the file's.
+When the item is built, the brief tells the agent to write the agreed wording
+into the PRD file. An item also shows the screen of the walkthrough path that
+names it (`src/components/walkthrough/ItemScreen.tsx`).
+
+Pointing at one part of a screen (`target` in the walkthrough POST) sends that
+part with the comment, and the server keeps the change to that one screen
+(`keepToScreen`): a comment on a button cannot rewrite the steps.
+
 ## Not built
 
-- Point at one block and change only that screen (R940).
 - Comments from other members of the project (R940).
-- The same instant change for PRD items, and a PRD item showing the path that
-  delivers it.
 - The comment step has not yet run against a real model on the live site.

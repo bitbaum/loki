@@ -114,3 +114,27 @@ assert.ok(
   !buildPathPrompt({ slug: "s", path: w.paths[0]!, changed: false }).includes("owner changed"),
 );
 assert.ok(drawWalkthroughPrompt("shop").length <= WALK_PROMPT_MAX);
+
+// A comment on one part may change only the screen it is on.
+import { keepToScreen, targetBlock } from "@/lib/walkthrough/revise";
+{
+  const target = { screen: "phone" as const, block: 0 };
+  assert.deepEqual(targetBlock(was, target), was.phone.blocks[0]);
+  assert.equal(targetBlock(was, { screen: "phone", block: 99 }), null);
+  assert.ok(reviseUser(was, "bigger", target).includes("block 1"));
+  // The model also rewrote the title and the steps: only the phone screen is taken.
+  const greedy = {
+    ...was,
+    title: "Something else",
+    steps: [{ does: "A new step.", why: "Nobody asked for it." }],
+    phone: { blocks: [{ kind: "title" as const, text: "Your machines" }] },
+  };
+  const held = keepToScreen(was, greedy, "phone");
+  assert.equal(held.title, was.title);
+  assert.deepEqual(held.steps, was.steps);
+  assert.deepEqual(held.phone, greedy.phone);
+  assert.deepEqual(changedParts(was, held), ["the phone screen"]);
+  // A path with no wide screen is left alone when a model invents none.
+  const noWide = { ...was, desktop: undefined };
+  assert.deepEqual(keepToScreen(noWide, noWide, "desktop"), noWide);
+}
