@@ -27,8 +27,30 @@ export const REVISE_SYSTEM = [
   "- If the comment asks a question or cannot be applied to this path, return the path unchanged.",
 ].join("\n");
 
-export function reviseUser(path: WalkPath, comment: string): string {
-  return `The path:\n${JSON.stringify(path)}\n\nThe owner's comment:\n${comment.trim().slice(0, COMMENT_MAX)}`;
+/** One part of one screen the person pointed at. */
+export type Target = { screen: "phone" | "desktop"; block: number };
+
+/** The block a target points at, or null when the screen has no such block. */
+export function targetBlock(path: WalkPath, target: Target) {
+  return path[target.screen]?.blocks[target.block] ?? null;
+}
+
+export function reviseUser(path: WalkPath, comment: string, target?: Target): string {
+  const about = target ? targetBlock(path, target) : null;
+  const pointed = about
+    ? `\n\nThe owner pointed at one part of the ${target!.screen} screen, block ${target!.block + 1}: ${JSON.stringify(about)}\nThe comment is about that part. Change that part, and nothing outside the ${target!.screen} screen.`
+    : "";
+  return `The path:\n${JSON.stringify(path)}${pointed}\n\nThe owner's comment:\n${comment.trim().slice(0, COMMENT_MAX)}`;
+}
+
+/**
+ * A comment on one part may change only the screen it is on. Whatever else a
+ * model touched (the steps, the wording, the other screen) is put back, so
+ * pointing at a button can never quietly rewrite what the person does.
+ */
+export function keepToScreen(was: WalkPath, revised: WalkPath, screen: Target["screen"]): WalkPath {
+  const next = revised[screen];
+  return next ? { ...was, [screen]: next } : was;
 }
 
 export type Revision = { ok: true; path: WalkPath } | { ok: false; reason: string };

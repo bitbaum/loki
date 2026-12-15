@@ -20,6 +20,11 @@ export const WALK_COPY = {
   wide: "Computer",
   comment: {
     label: "Change this path",
+    labelPart: (n: number, screen: string) =>
+      `Change part ${n} of the ${screen.toLowerCase()} screen`,
+    pickHint: "Press a part of the screen to change only that.",
+    pickPart: (n: number) => `Part ${n}: press to change only this`,
+    letGo: "Whole path instead",
     placeholder: "Say what should be different: a word, the order, what is on the screen.",
     send: "Change it",
     sending: "Redrawing",

@@ -128,10 +128,18 @@ export function MockScreen({
   screen,
   wide = false,
   label,
+  picked = null,
+  onPick,
+  pickLabel,
 }: {
   screen: Screen;
   wide?: boolean;
   label: string;
+  /** The part the person pointed at, by its place on the screen. */
+  picked?: number | null;
+  /** Given, every part can be pointed at: pressing it again lets go. */
+  onPick?: (index: number | null) => void;
+  pickLabel?: (index: number) => string;
 }) {
   return (
     <figure
@@ -148,9 +156,27 @@ export function MockScreen({
           <span className="bg-border h-2 w-2 rounded-full" />
         </div>
       )}
-      {screen.blocks.map((b, i) => (
-        <BlockView key={i} b={b} />
-      ))}
+      {screen.blocks.map((b, i) =>
+        onPick ? (
+          <button
+            key={i}
+            type="button"
+            data-mock-part={i}
+            aria-pressed={picked === i}
+            aria-label={pickLabel?.(i)}
+            onClick={() => onPick(picked === i ? null : i)}
+            className={`flex flex-col rounded-xl text-start outline-offset-2 ${
+              picked === i
+                ? "outline-foreground outline-2"
+                : "hover:outline-border outline-2 outline-transparent"
+            }`}
+          >
+            <BlockView b={b} />
+          </button>
+        ) : (
+          <BlockView key={i} b={b} />
+        ),
+      )}
     </figure>
   );
 }

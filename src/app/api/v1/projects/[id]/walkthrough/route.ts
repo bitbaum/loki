@@ -13,7 +13,14 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { getSessionUserId } from "@/lib/session";
 import { loadWalkthrough, type WalkthroughLoad } from "@/lib/walkthrough/load";
 import { changedParts } from "@/lib/walkthrough/model";
-import { COMMENT_MAX, REVISE_SYSTEM, parseRevision, reviseUser } from "@/lib/walkthrough/revise";
+import {
+  COMMENT_MAX,
+  REVISE_SYSTEM,
+  keepToScreen,
+  parseRevision,
+  reviseUser,
+  targetBlock,
+} from "@/lib/walkthrough/revise";
 
 /**
  * /api/v1/projects/:id/walkthrough — a project's walkthrough: what a person
@@ -33,6 +40,10 @@ const CommentBody = z.object({
   slug: SLUG,
   pathId: PATH_ID,
   comment: z.string().trim().min(2).max(COMMENT_MAX),
+  /** The one part of a screen the comment is about, when the person pointed at one. */
+  target: z
+    .object({ screen: z.enum(["phone", "desktop"]), block: z.number().int().min(0).max(11) })
+    .optional(),
 });
 const UndoBody = z.object({ slug: SLUG, pathId: PATH_ID });
 
@@ -84,6 +95,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const was = loaded.walkthrough.paths.find((p) => p.id === body.pathId);
   if (!was) return jsonError("Not found", 404, { code: "not-found" });
 
+  // A part that is not there (the screen changed since the page loaded) is
+  // treated as a comment on the whole path, not refused.
+  const target = body.target && targetBlock(was, body.target) ? body.target : undefined;
+
   if (!checkRateLimit(`walkthrough:${ctx.userId}`, COMMENTS_PER_HOUR, RATE_LIMIT_WINDOW_LONG_MS))
     return jsonError("That is many comments in an hour. Try again in a little while.", 429, {
       code: "rate-limited",
@@ -91,7 +106,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   let answer: string;
   try {
-    answer = await callGroqText(reviseUser(was, body.comment), {
+    answer = await callGroqText(reviseUser(was, body.comment, target), {
       feature: "walkthrough-revise",
       systemPrompt: REVISE_SYSTEM,
       maxTokens: 3000,
@@ -112,7 +127,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         code: "unusable-answer",
       },
     );
-  const changed = changedParts(was, revision.path);
+  const next = target ? keepToScreen(was, revision.path, target.screen) : revision.path;
+  const changed = changedParts(was, next);
   // Nothing changed: say so, and keep nothing.
   if (changed.length === 0) return jsonOk({ path: was, changed, kept: false });
 
@@ -122,9 +138,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     slug: loaded.slug,
     pathId: was.id,
     comment: body.comment,
-    path: revision.path,
+    path: next,
   });
-  return jsonOk({ path: revision.path, changed, kept: true });
+  return jsonOk({ path: next, changed, kept: true });
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

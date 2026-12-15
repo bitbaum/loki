@@ -125,6 +125,23 @@ async function main() {
           .screenshot({ path: path.join(WALK_DIR, `walkthrough-path-${view.name}.png`) });
       }
 
+      // Pointing at one part sends that part with the comment; pressing it again lets go.
+      await one.locator('[data-mock-part="1"]').click();
+      assert.match(
+        (await one.locator("label").first().textContent()) ?? "",
+        /Change part 2 of the phone screen/,
+      );
+      await one.locator("textarea").fill("Make this shorter");
+      await one.getByRole("button", { name: "Change it" }).click();
+      await one.locator("[data-walk-undo]").waitFor();
+      assert.deepEqual((posted as { target?: unknown }).target, { screen: "phone", block: 1 });
+      await one.locator("[data-walk-undo]").click();
+      await page.waitForFunction(
+        (id) => !document.querySelector(`[data-walk-path="${id}"] [data-walk-undo]`),
+        first.id,
+      );
+      assert.equal(await one.locator('[aria-pressed="true"][data-mock-part]').count(), 0);
+
       // A comment redraws the screen in place, and can be undone.
       assert.equal(await one.locator("[data-walk-undo]").count(), 0);
       await one.locator("textarea").fill("Call it Your machines");
