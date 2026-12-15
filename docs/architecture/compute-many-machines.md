@@ -16,6 +16,7 @@ shaped the way they are.
 | Sharing modes, prices, subscription sharing | `src/lib/compute/{sharing,pricing,subscription-sharing}.ts` | Pure rules, tested, off |
 | Rented servers listed from the account's Hetzner key | `src/lib/machines/hetzner.ts` | Live, read-only |
 | Placement advice over the real machines | `src/lib/compute/advice.ts`, `GET /api/machines` | Phase 0, advice only |
+| Analyzer: where shipping time went, worst first | `src/lib/analyzer/`, `GET /api/compute/analysis`, Compute → Speed, `scripts/ci/analyze-shipping.ts` | Live for GitHub; reads only |
 
 ## 2. The constraint everything else waits on
 
