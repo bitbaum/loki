@@ -8,7 +8,7 @@ import {
 import { jsonError, jsonOk, readIdParam, readJsonBody, z } from "@/lib/api/route-helpers";
 import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
 import { isDemoUserId } from "@/lib/demo-guard";
-import { callGroqText } from "@/lib/groq";
+import { GROQ_STRONG_MODEL, callGroqText } from "@/lib/groq";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getSessionUserId } from "@/lib/session";
 import { loadWalkthrough, type WalkthroughLoad } from "@/lib/walkthrough/load";
@@ -104,28 +104,34 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       code: "rate-limited",
     });
 
-  let answer: string;
-  try {
-    answer = await callGroqText(reviseUser(was, body.comment, target), {
-      feature: "walkthrough-revise",
-      systemPrompt: REVISE_SYSTEM,
-      maxTokens: 3000,
-      temperature: 0.2,
-      timeoutMs: 40_000,
-    });
-  } catch {
-    return jsonError("No AI answered just now. Your comment is not lost: send it again.", 503, {
-      code: "no-model",
-    });
+  // The strong model, and a second try: measured against the live key on
+  // 15 Dec 2026, the fast model returned a path that was not valid data for the
+  // same comment twice running, and the strong one was right three times of
+  // three, in about a second and a half.
+  let revision: ReturnType<typeof parseRevision> = { ok: false, reason: "No answer." };
+  for (let attempt = 0; attempt < 2 && !revision.ok; attempt++) {
+    let answer: string;
+    try {
+      answer = await callGroqText(reviseUser(was, body.comment, target), {
+        feature: "walkthrough-revise",
+        systemPrompt: REVISE_SYSTEM,
+        model: GROQ_STRONG_MODEL,
+        maxTokens: 3000,
+        temperature: attempt === 0 ? 0.2 : 0.4,
+        timeoutMs: 30_000,
+      });
+    } catch {
+      return jsonError("No AI answered just now. Your comment is not lost: send it again.", 503, {
+        code: "no-model",
+      });
+    }
+    revision = parseRevision(answer, was);
   }
-  const revision = parseRevision(answer, was);
   if (!revision.ok)
     return jsonError(
       `The change could not be drawn. ${revision.reason} Try saying it another way.`,
       422,
-      {
-        code: "unusable-answer",
-      },
+      { code: "unusable-answer" },
     );
   const next = target ? keepToScreen(was, revision.path, target.screen) : revision.path;
   const changed = changedParts(was, next);
