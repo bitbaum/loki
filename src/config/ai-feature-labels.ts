@@ -23,6 +23,7 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
   "loki-chat-fallback": "Chat with Loki (backup model)",
   "merge-prompts": "Combining instructions",
   "own-model-test": "Testing your own models",
+  "prd-item-revise": "Rewording a PRD item from a comment",
   "project-brief": "Project briefs",
   "project-interview": "Project interviews",
   "proposal-extract": "Reading proposals",

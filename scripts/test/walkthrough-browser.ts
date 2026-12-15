@@ -32,7 +32,9 @@ async function main() {
     label: "walkthrough",
     entry: `import{WalkthroughView}from'./src/components/walkthrough/WalkthroughView';
             import{ItemScreen}from'./src/components/walkthrough/ItemScreen';
+            import{ItemChange}from'./src/components/prd/ItemChange';
             window.stage={
+              change:(p)=><ItemChange projectId="p1" slug="compute-continuity" item="R935" yourChanges={p.yours} onChanged={()=>{document.body.dataset.reloaded="1"}}/>,
               item:(p)=><ItemScreen projectId="p1" slug="compute-continuity" item={p.item}/>,
               page:(p)=><WalkthroughView projectId="p1" projectName="shop" startIn={p.startIn}/>};`,
     routes: {},
@@ -180,6 +182,29 @@ async function main() {
       );
       await stage.mount(page, "item", { item: "R1" });
       await page.waitForFunction(() => !document.querySelector("[data-item-screen]"));
+
+      // A PRD item is reworded by a comment: the words are sent, the PRD is reloaded, Undo is offered after.
+      let itemPosted: unknown = null;
+      await page.route("**/api/v1/projects/p1/prd/item", (route) => {
+        itemPosted = route.request().postDataJSON();
+        return route.fulfill({
+          contentType: "application/json",
+          body: JSON.stringify({ ok: true, title: "t", body: "b", kept: true }),
+        });
+      });
+      await stage.mount(page, "change", { yours: [] });
+      await page.waitForSelector('[data-item-change="R935"]');
+      assert.equal(await page.locator("[data-item-undo]").count(), 0);
+      await page.locator('[data-item-change="R935"] textarea').fill("Say it in one sentence");
+      await page.getByRole("button", { name: "Change it" }).click();
+      await page.waitForFunction(() => document.body.dataset.reloaded === "1");
+      assert.deepEqual(itemPosted, {
+        slug: "compute-continuity",
+        item: "R935",
+        comment: "Say it in one sentence",
+      });
+      await stage.mount(page, "change", { yours: ["Say it in one sentence"] });
+      await page.locator("[data-item-undo]").waitFor();
 
       // No walkthrough yet: one button to have it drawn.
       empty = true;

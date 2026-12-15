@@ -24,6 +24,9 @@ import { WALK_COPY } from "@/config/walkthrough";
 import dynamic from "next/dynamic";
 
 // An item's screen is read and drawn when its sheet opens, not with the page.
+const ItemChange = dynamic(() => import("./ItemChange").then((m) => m.ItemChange), {
+  ssr: false,
+});
 const ItemScreen = dynamic(
   () => import("@/components/walkthrough/ItemScreen").then((m) => m.ItemScreen),
   { ssr: false },
@@ -31,6 +34,7 @@ const ItemScreen = dynamic(
 import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration/contract";
 import { WorkNotes } from "@/components/machines/WorkNotes";
 import { prdItemCanStart, prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/start";
+import { CHANGED_ITEM_BRIEF } from "@/lib/prd/item-brief";
 
 /** What "Start a session for this item" needs to know about the PRD and the project. */
 type PrdStart = {
@@ -168,7 +172,7 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
           versionWhen: start.versionWhen,
           item,
           walkSet: start.walkSet,
-          brief,
+          brief: item.yourChanges?.length ? `${brief}\n\n${CHANGED_ITEM_BRIEF}`.trim() : brief,
         }),
         title: prdItemSessionTitle(item),
         prd: { slug: start.slug, item: item.id },
@@ -265,10 +269,13 @@ function ItemSheet({
   onClose,
   start,
   screenOf,
+  onChanged,
 }: {
   item: PrdPageItem;
   onClose: () => void;
   start: PrdStart | null;
+  /** Reload the PRD after the item was changed by a comment. */
+  onChanged?: () => void;
   /** Where the item's screen is read from: the project and the PRD's slug. */
   screenOf: { projectId: string; slug: string } | null;
 }) {
@@ -306,6 +313,18 @@ function ItemSheet({
         </section>
         {screenOf && (
           <ItemScreen projectId={screenOf.projectId} slug={screenOf.slug} item={item.id} />
+        )}
+        {screenOf && start && onChanged && (
+          <section>
+            <ItemChange
+              key={item.id}
+              projectId={screenOf.projectId}
+              slug={screenOf.slug}
+              item={item.id}
+              yourChanges={item.yourChanges ?? []}
+              onChanged={onChanged}
+            />
+          </section>
         )}
         {start && !prdItemCanStart(item.status) && (
           <WorkNotes key={item.id} project={start.slug} item={item.id} title={item.title} />
@@ -359,8 +378,11 @@ export function PrdView({
   data,
   projectId,
   startIn = null,
+  onChanged,
 }: {
   data: PrdPageData;
+  /** Reload the data after an item was changed by a comment. */
+  onChanged?: () => void;
   /** The project, for reading the PRD's sections. Absent in a fixture. */
   projectId?: string;
   /** The project's tab name, when the viewer may start work on it. */
@@ -778,6 +800,7 @@ export function PrdView({
       {open && (
         <ItemSheet
           screenOf={projectId ? { projectId, slug: data.slug } : null}
+          onChanged={onChanged}
           item={open}
           onClose={() => setOpenId(null)}
           start={
