@@ -61,6 +61,11 @@ Design and reasons: [compute-many-machines.md](../../architecture/compute-many-m
 - **R927** One press to act on a recommendation: Loki creates, pairs or files it; where a vendor requires its own website, a link to the exact page. Nobody is told to search.
 - **R928** The one setting: Automatic, Only my machines, Ask before spending, Independent; and a monthly cap that starts at zero.
 - **R929** A check that fails after the merge must stop the release on every path: on 15 December the page-size check failed on the code host and the server shipped the change anyway.
+- **R930** Every state on Compute ends in something to press, and every word in something to read: an AI tool that is off, signed out or not installed says what to do and offers it; Loki Cloud says what it is and who can see it; a reading that is not reported says why and how to fix it; kinds of job with the same answer are one line; a plain-words page explains each term. Work notes leave Compute and stay on the plan item they belong to. (Owner's walk, 15 December 2026.)
+- **R931** Install or sign in an AI tool on a machine with one press from Compute, without typing in a terminal.
+- **R932** "Add a machine", tested end to end on a clean computer for each system Loki Desktop supports, and the page saying which machines are worth adding for which jobs.
+- **R933** A warning that names a problem offers its repair: "7 sessions share one folder" gets a button that gives each its own.
+- **R934** A page of the AI tools and models an account can use: what each is good at, what it costs, and what the account's plan allows, linked from Compute.
 
 ## Stop points
 
@@ -100,6 +105,11 @@ Design and reasons: [compute-many-machines.md](../../architecture/compute-many-m
 | R927 | 5 | One press to act | 2 | — | No recommendation ends in "search for" | 1 |
 | R928 | 5 | The one setting and the cap | 3 | — | Cap of zero: no paid option can start | 1 |
 | R929 | 5 | A failed gate stops every path | 2 | — | A grown page reaches no server | — |
+| R930 | 5 | Actionable Compute | 2, 3 | — | machines-status-browser: each state has an action; phone walk | — |
+| R931 | 5 | One press to set up an AI tool | 2 | — | A signed-out tool is ready after one press and the vendor's own sign-in | 1 |
+| R932 | 5 | Add a machine, end to end | 2 | — | A clean computer appears on Compute within a minute, on each system | — |
+| R933 | 5 | Warnings carry their repair | 2 | — | No warning on Compute ends without an action | — |
+| R934 | 5 | AI tools and models page | 3 | — | Every tool on Compute links to its entry | 1 |
 
 ## Appendix E: suggestions waiting for R909
 

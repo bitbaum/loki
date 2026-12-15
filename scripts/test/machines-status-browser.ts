@@ -416,8 +416,8 @@ async function main() {
       );
       // Each AI tool: what pays and its last real answer, as the machine
       // reported; one it never checked says so (redesign PRD 7.2).
-      assert.match(detail, /Claude Code Subscription · Answered 10 Dec, 07:20 Ready/);
-      assert.match(detail, /Codex Paid by and last answer: not checked yet Signed out/);
+      assert.match(detail, /Claude Code Ready Subscription · Answered 10 Dec, 07:20/);
+      assert.match(detail, /Codex Signed out Paid by and last answer: not checked yet/);
       assert.match(detail, /Paid by is how the tool is signed in on this machine/);
       assert.equal(
         await page
@@ -444,11 +444,11 @@ async function main() {
       // says so in words (docs/architecture/compute-many-machines.md, phase 0).
       const placed = page.locator('[data-placement="coding-session"]');
       await placed.waitFor();
-      assert.match(await placed.innerText(), /A coding session · g-latitudee7470/);
+      assert.match(await placed.innerText(), /g-latitudee7470 · a coding session/);
       assert.match(await placed.innerText(), /Not Loki Cloud: its swap is 81% used\./);
       assert.match(
         await page.locator('[data-placement="ai-model"]').innerText(),
-        /Running an AI model · Would wait/,
+        /Would wait · running an AI model/,
       );
       assert.ok(
         await page.evaluate(
@@ -464,8 +464,17 @@ async function main() {
 
       await page.getByRole("radio", { name: "Inference", exact: true }).click();
       await page.getByText("Example plan", { exact: false }).waitFor();
-      await page.getByRole("radio", { name: "Notes", exact: true }).click();
-      await page.getByText("Verify checkout on a phone.").waitFor();
+      // Inference: every state ends in something to press, and Loki Cloud
+      // says what it is and who can see it (G, 15 Dec 2026).
+      const cloudTools = page.locator('[data-inference="cloud"]');
+      assert.match(await cloudTools.innerText(), /No other account sees its sessions/);
+      await cloudTools.getByRole("button", { name: "Check AI tools now" }).waitFor();
+      await cloudTools.getByRole("link", { name: "Open terminal", exact: true }).waitFor();
+      assert.equal(
+        await page.getByRole("radio", { name: "Notes", exact: true }).count(),
+        0,
+        "work notes are not a Compute view",
+      );
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -473,7 +482,7 @@ async function main() {
       );
       if (WALK_DIR)
         await page.screenshot({
-          path: path.join(WALK_DIR, "notes-" + view.name + ".png"),
+          path: path.join(WALK_DIR, "inference-" + view.name + ".png"),
           fullPage: true,
         });
 

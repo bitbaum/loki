@@ -40,6 +40,8 @@ type RawServer = {
     prices?: { location: string; price_monthly?: { gross?: string } }[];
   };
   datacenter?: { location?: { name?: string; city?: string; country?: string } };
+  /** Newer answers carry the place on the server itself. */
+  location?: { name?: string; city?: string; country?: string };
 };
 
 function stateOf(status: string): HetznerServer["state"] {
@@ -50,7 +52,7 @@ function stateOf(status: string): HetznerServer["state"] {
 
 /** One server, in a person's words. Exported for its test. */
 export function toServer(raw: RawServer): HetznerServer {
-  const loc = raw.datacenter?.location;
+  const loc = raw.location ?? raw.datacenter?.location;
   const place =
     (loc?.name && HETZNER_PLACES[loc.name]) ||
     [loc?.city, loc?.country].filter(Boolean).join(", ") ||
