@@ -200,12 +200,33 @@ async function main() {
             import{MachinesView}from'./src/components/machines/MachinesView';
             import{Laptop}from'lucide-react';
             window.stage={
-              list:()=><MachinesView/>,
+              list:()=><MachinesView subscriptions={[{id:"1",name:"Example plan",status:"active"}]}/>,
               card:(p)=><MachineCardView m={p.card} icon={Laptop} onChange={()=>{}}/>,
               foot:(p)=><div style={{width:288}}><SidebarMachines collapsed={false}/></div>};`,
     routes: {
       "/api/v1/status": { status: { machines: [cloud, laptop], readAt: now.toISOString() } },
       "/api/machines": machines,
+      "/api/ai/quota": {
+        summary: "No observations",
+        providers: [],
+        configured: [],
+        spend: [],
+        spendTotal: 0,
+      },
+      "/api/agents/handoffs": {
+        entries: [
+          {
+            id: "1",
+            kind: "review",
+            speaker: "Reviewer",
+            project: "shop",
+            target: "Builder",
+            text: "Verify checkout on a phone.",
+            at: now.toISOString(),
+          },
+        ],
+        next: null,
+      },
     },
   });
   if (!stage) return;
@@ -345,6 +366,21 @@ async function main() {
       if (walk12)
         await page.screenshot({
           path: path.join(walk12, `machine-open-${view.name}.png`),
+          fullPage: true,
+        });
+
+      await page.getByRole("button", { name: "Inference", exact: true }).click();
+      await page.getByText("Example plan", { exact: false }).waitFor();
+      await page.getByRole("button", { name: "Work notes", exact: true }).click();
+      await page.getByText("Verify checkout on a phone.").waitFor();
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+      );
+      if (WALK_DIR)
+        await page.screenshot({
+          path: path.join(WALK_DIR, "notes-" + view.name + ".png"),
           fullPage: true,
         });
 
