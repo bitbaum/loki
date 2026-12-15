@@ -56,6 +56,11 @@ Design and reasons: [compute-many-machines.md](../../architecture/compute-many-m
 - **R922** Leases: one job, one machine, a heartbeat and an expiry; a step with an outside effect is never repeated on an expired lease.
 - **R923** A usage record per job written from the lease, and prices quoted from it.
 - **R924** Payment and payout between two accounts, and a dispute path.
+- **R925** The analyzer: record every step of every change (what ran, where, waited, worked, cost, repeated) and report the waste in sentences, worst first, each with its fix. Built before R916: the owner asked for it ahead of the rest.
+- **R926** The adviser: per project, one recommended place to run the work, the alternatives beneath it, each with price, place, who can see the work and its downside; filters for free only, country, Independent and GPU; open code is told about free hosted machines, closed code its real costs.
+- **R927** One press to act on a recommendation: Loki creates, pairs or files it; where a vendor requires its own website, a link to the exact page. Nobody is told to search.
+- **R928** The one setting: Automatic, Only my machines, Ask before spending, Independent; and a monthly cap that starts at zero.
+- **R929** A check that fails after the merge must stop the release on every path: on 15 December the page-size check failed on the code host and the server shipped the change anyway.
 
 ## Stop points
 
@@ -90,6 +95,11 @@ Design and reasons: [compute-many-machines.md](../../architecture/compute-many-m
 | R922 | 5 | Leases | 2 | — | Expired lease: safe job re-offered, outside effect stops and asks | 2 |
 | R923 | 5 | Usage records | 3 | — | Record equals the lease, not the machine's claim | — |
 | R924 | 5 | Payment and payout | 3 | — | A month between two test accounts reconciles | 1 |
+| R925 | 5 | Analyzer | 2, 3 | — | A known repeated build is reported with its cost; a clean week reports nothing | — |
+| R926 | 5 | Adviser | 2, 3 | — | Open and closed projects get different, sourced advice; every option names a downside | 1 |
+| R927 | 5 | One press to act | 2 | — | No recommendation ends in "search for" | 1 |
+| R928 | 5 | The one setting and the cap | 3 | — | Cap of zero: no paid option can start | 1 |
+| R929 | 5 | A failed gate stops every path | 2 | — | A grown page reaches no server | — |
 
 ## Appendix E: suggestions waiting for R909
 
