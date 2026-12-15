@@ -102,11 +102,20 @@ export default async function ThoughtArticlePage({
             bip-kit's measured line length regardless. Toc hides itself under
             3 headings, so short essays render a clean single column. The
             essay sits on the page, not in a card. */}
-        <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_240px] xl:items-start xl:gap-8">
+        {/* The rail must be as tall as the article or the sticky list inside it
+            has nowhere to stick (items-start made it exactly its own height). On
+            a phone the same list is one closed line above the essay. */}
+        <details className="bp-deep mb-6 lg:hidden">
+          <summary className="bp-deep-summary">On this page</summary>
+          <div className="bp-deep-body">
+            <Toc items={toc} />
+          </div>
+        </details>
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-8">
           <article>
             <ThoughtArticleBody blocks={blocks} />
           </article>
-          <aside className="hidden xl:block">
+          <aside className="hidden lg:block">
             <Toc items={toc} />
           </aside>
         </div>
