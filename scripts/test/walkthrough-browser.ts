@@ -89,7 +89,7 @@ async function main() {
       assert.equal(await page.locator("[data-walk-path]").count(), base.paths.length);
       assert.match(
         (await page.locator("[data-walk-tally]").textContent()) ?? "",
-        /4 of 9 work today · 1 built and switched off · 4 not built/,
+        /4 of 14 work today · 1 built and switched off · 9 not built/,
       );
       // Nothing is wider than the screen.
       const overflow = await page.evaluate(

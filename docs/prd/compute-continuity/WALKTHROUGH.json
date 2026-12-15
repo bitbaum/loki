@@ -1,6 +1,6 @@
 {
-  "title": "Compute: nine things a person comes to do",
-  "intro": "Each path has the screen, every step, why the step exists, and what was removed so nobody reads or presses anything in vain. Paths marked Not built are here so they can be changed before they are.",
+  "title": "What a person comes to do",
+  "intro": "Each path has the screen, every step, why the step exists, and what was removed so nobody reads or presses anything in vain. Paths marked Not built are here so they can be changed before they are. Figures on screens that are not built are examples.",
   "paths": [
     {
       "id": "see-what-i-have",
@@ -777,6 +777,409 @@
               {
                 "kind": "text",
                 "text": "A build for Anna · 4 min · uses 2 of 8 cores"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "they-said-yes",
+      "title": "They said yes",
+      "status": "proposal",
+      "item": "R943",
+      "want": "I built a site for the bakery and showed it to them privately. They want it. I want it public today, without setting anything up.",
+      "steps": [
+        {
+          "does": "Open the site's project and press They said yes.",
+          "why": "One press, on the page where the site already is. The site was built as a folder so that saying no costs nothing; saying yes should cost one press."
+        },
+        {
+          "does": "Read what will happen, and confirm.",
+          "why": "Publishing is seen by other people, so it is the one place Loki asks first. It says what changes and what does not."
+        }
+      ],
+      "removed": [
+        "No repository is created. A simple site does not need one.",
+        "No Provision button on a folder site: it would start an empty repository and leave the pages behind.",
+        "Nothing is rebuilt. Every change made so far stays."
+      ],
+      "ask": "On yes, a simple site stays without a repository of its own until it becomes an app (the November decision). Is that right?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Bakery Meier"
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Private preview",
+                "value": "Only with your code",
+                "tone": "muted"
+              },
+              {
+                "kind": "text",
+                "text": "bakery-meier.orangecat.ch · 14 changes so far · 3 notes from them"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "emphasis": true,
+            "blocks": [
+              {
+                "kind": "big",
+                "text": "They said yes?"
+              },
+              {
+                "kind": "text",
+                "text": "The site becomes public at its address. Nothing is rebuilt and every change stays."
+              },
+              {
+                "kind": "text",
+                "text": "No repository and no database: a site like this needs neither."
+              },
+              {
+                "kind": "button",
+                "label": "They said yes"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Not interested",
+                "action": "Close it"
+              },
+              {
+                "kind": "text",
+                "text": "Kept, not shown. You can reopen it.",
+                "tone": "muted"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "it-needs-to-be-an-app",
+      "title": "It needs to be an app",
+      "status": "proposal",
+      "item": "R945",
+      "want": "The bakery now wants online orders. The site has to remember things and take sign-ins. I want Loki to add only what that needs.",
+      "steps": [
+        {
+          "does": "Ask for the change in plain words.",
+          "why": "The person says what they want the site to do. They are never asked whether they want a database."
+        },
+        {
+          "does": "Read what Loki will add, and what it costs.",
+          "why": "Loki names each new part and why this change needs it, so nothing heavy arrives unasked."
+        },
+        {
+          "does": "Press Make it an app.",
+          "why": "One press. The site's history moves with it; nothing starts again from empty."
+        }
+      ],
+      "removed": [
+        "A repository and a database appear only when a change needs them, never at the start."
+      ],
+      "ask": "Should Loki ever add a database on its own when a change clearly needs one, or always show this screen first?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Bakery Meier"
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "text",
+                "text": "You asked for"
+              },
+              {
+                "kind": "big",
+                "text": "Customers can order bread online"
+              },
+              {
+                "kind": "text",
+                "text": "A site made of pages cannot remember orders. This needs two more parts:"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Its own code repository",
+                "value": "free"
+              },
+              {
+                "kind": "text",
+                "text": "So the ordering code has a history and can be checked."
+              },
+              {
+                "kind": "row",
+                "label": "A database",
+                "value": "free on your server"
+              },
+              {
+                "kind": "text",
+                "text": "So orders are remembered."
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "emphasis": true,
+            "blocks": [
+              {
+                "kind": "text",
+                "text": "Your pages and all 14 changes move with it."
+              },
+              {
+                "kind": "button",
+                "label": "Make it an app"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "where-a-site-stands",
+      "title": "See where every site stands",
+      "status": "proposal",
+      "item": "R946",
+      "want": "I have made sites for many people. I want to see in one look who has opened theirs, who answered, and who went quiet.",
+      "steps": [
+        {
+          "does": "Open Sites.",
+          "why": "One row per site, the ones waiting on me first."
+        },
+        {
+          "does": "Press the one thing the row offers.",
+          "why": "Each row has exactly one next step: send it, read their notes, publish it, or close it."
+        }
+      ],
+      "removed": [
+        "No status to set by hand. Loki knows whether the link was opened and whether notes came back."
+      ],
+      "ask": "After how many days of silence should a site move to \"Went quiet\"? I would start with 14.",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Sites"
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Bakery Meier",
+                "value": "They said yes",
+                "tone": "good",
+                "action": "Publish"
+              },
+              {
+                "kind": "text",
+                "text": "3 notes · opened 6 times"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "DJ Franz",
+                "value": "Notes waiting",
+                "tone": "warn",
+                "action": "Read 2 notes"
+              },
+              {
+                "kind": "text",
+                "text": "Opened yesterday"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Velo Witikon",
+                "value": "Not opened",
+                "tone": "muted",
+                "action": "Send again"
+              },
+              {
+                "kind": "text",
+                "text": "Sent 9 days ago"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Coiffeur Lea",
+                "value": "Went quiet",
+                "tone": "muted",
+                "action": "Close it"
+              },
+              {
+                "kind": "text",
+                "text": "Opened once, 21 days ago"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "choose-where-checks-run",
+      "title": "Choose where my checks run",
+      "status": "proposal",
+      "item": "R949",
+      "want": "I want to decide where my project's tests run, and change it in a second when something is down or slow.",
+      "steps": [
+        {
+          "does": "Open the project's Compute setting.",
+          "why": "It shows where checks run now and what that costs, in one line."
+        },
+        {
+          "does": "Pick another place.",
+          "why": "Three choices a person understands. Each says its price and its downside before it is picked."
+        }
+      ],
+      "removed": [
+        "No file to edit. Today this is a file in the repository; the screen writes it for you."
+      ],
+      "ask": "When GitHub is unreachable, should Loki switch to your computer by itself and tell you, or ask first?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Where checks run"
+          },
+          {
+            "kind": "text",
+            "text": "For Loki. Each change is checked once, in one place."
+          },
+          {
+            "kind": "choice",
+            "label": "GitHub",
+            "detail": "Free for open code. About 10 minutes a change. Your computer stays free.",
+            "selected": true
+          },
+          {
+            "kind": "choice",
+            "label": "This computer",
+            "detail": "Free. Slower when you are working on it."
+          },
+          {
+            "kind": "choice",
+            "label": "Loki Cloud",
+            "detail": "Your server. Free. Shares the machine with your live sites."
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Last 7 days",
+                "value": "136 runs"
+              },
+              {
+                "kind": "text",
+                "text": "11 h 17 min on GitHub's machines. 0 min on yours."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "waste-caught-live",
+      "title": "Be told while it is being wasted",
+      "status": "proposal",
+      "item": "R950",
+      "want": "If something is burning time right now, I want to know now, in one sentence, with one press that stops it. Not in a report next week.",
+      "steps": [
+        {
+          "does": "Read the alert.",
+          "why": "One sentence: what is being wasted, where, and how much so far."
+        },
+        {
+          "does": "Press the one button.",
+          "why": "It stops or moves the work. An alert that cannot offer a press is not sent."
+        }
+      ],
+      "removed": [
+        "No alert for something already over.",
+        "No alert without a number and a button."
+      ],
+      "ask": "Where should these reach you first: in Loki only, or also on your phone?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Compute"
+          },
+          {
+            "kind": "card",
+            "emphasis": true,
+            "blocks": [
+              {
+                "kind": "text",
+                "text": "Happening now",
+                "tone": "warn"
+              },
+              {
+                "kind": "big",
+                "text": "The whole test suite is running on your laptop"
+              },
+              {
+                "kind": "text",
+                "text": "GitHub checks this project for free. 6 minutes used so far; about 12 more to go."
+              },
+              {
+                "kind": "button",
+                "label": "Stop it and let GitHub check"
+              },
+              {
+                "kind": "text",
+                "text": "Why this is waste",
+                "tone": "muted"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Also now"
+              },
+              {
+                "kind": "text",
+                "text": "The same check is running in two places for one change.",
+                "tone": "warn"
+              },
+              {
+                "kind": "button",
+                "label": "Stop the second one",
+                "style": "plain"
               }
             ]
           }
