@@ -29,6 +29,7 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
   "site-review-discuss": "Site reviews",
   "terminal-next-steps": "Next-step suggestions in Terminal",
   "today-watch": "Today's overview",
+  "walkthrough-revise": "Redrawing a walkthrough from a comment",
   "watch-narrate": "Describing what agents do",
   "widget-advise": "Feedback widget: advice",
   "widget-chat": "Feedback widget: chat",

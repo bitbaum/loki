@@ -14,6 +14,7 @@ export function ProjectSettingsPanel({
   hasLocalPath,
   liveUrl,
   codeKeptByLoki = false,
+  isFolderSite = false,
   hasGithub = false,
 }: {
   projectId: string;
@@ -25,6 +26,12 @@ export function ProjectSettingsPanel({
   liveUrl?: string | null;
   /** user_projects.code_custody === "loki": Loki made and keeps the code. */
   codeKeptByLoki?: boolean;
+  /**
+   * A site kept as a folder, with no repository yet (lib/previews). Provision
+   * would start an empty repository and leave the folder's work behind, so it
+   * is not offered here (PRD compute-continuity R943).
+   */
+  isFolderSite?: boolean;
   /** The viewer has a GitHub account connected — where a handover goes. */
   hasGithub?: boolean;
 }) {
@@ -36,7 +43,9 @@ export function ProjectSettingsPanel({
         Advanced
       </h2>
       <div className="mt-4 space-y-5">
-        {!hasRepo && <ProjectProvision projectId={projectId} onReload={() => router.refresh()} />}
+        {!hasRepo && !isFolderSite && (
+          <ProjectProvision projectId={projectId} onReload={() => router.refresh()} />
+        )}
         {codeKeptByLoki && <ProjectCodeCustody projectId={projectId} hasGithub={hasGithub} />}
         {liveUrl && <SiteRetirePanel projectId={projectId} liveUrl={liveUrl} />}
         <ProjectTeardown

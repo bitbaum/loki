@@ -85,3 +85,4 @@ export * from "./sites";
 export * from "./waitlist";
 export * from "./action-rate-limits";
 export * from "./loki-key-reservations";
+export * from "./walkthrough-revisions";

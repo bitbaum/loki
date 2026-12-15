@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import dynamic from "next/dynamic";
 
 import { useEffect, useState } from "react";
 import { Sidebar } from "./Sidebar";
@@ -8,7 +9,6 @@ import { MobileNav } from "./MobileNav";
 import { AskLokiButton } from "./AskLokiButton";
 import { AppTopBar } from "./AppTopBar";
 import { AppFooter } from "./AppFooter";
-import { CommandPalette } from "./CommandPalette";
 import { RefreshOnFocus } from "@/components/shared/RefreshOnFocus";
 import { FleetRunnerAutoMint } from "@/components/desktop/FleetRunnerAutoMint";
 import { UpdateBanner } from "@/components/desktop/UpdateBanner";
@@ -29,6 +29,12 @@ import {
 import { OwnSitePass } from "./OwnSitePass";
 import { SessionExpiredPrompt } from "./SessionExpiredPrompt";
 import { FeedbackWidgetProvider } from "./FeedbackWidgetContext";
+
+// The command palette brings search, dictation and its entries. Nobody needs
+// them before pressing its key, so they are not in any page's first download.
+const CommandPalette = dynamic(() => import("./CommandPalette").then((m) => m.CommandPalette), {
+  ssr: false,
+});
 
 export function AppShell({
   children,
@@ -61,6 +67,8 @@ export function AppShell({
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const paletteApi = useCommandPaletteState();
   useCommandPaletteHotkey(paletteApi);
+  const [paletteSeen, setPaletteSeen] = useState(false);
+  if (paletteApi.open && !paletteSeen) setPaletteSeen(true);
 
   // A choice made before the cookie existed lives in localStorage only. Read
   // it once: the page moves this one time for that person, the cookie is
@@ -121,7 +129,8 @@ export function AppShell({
           <AskLokiButton viewerId={viewerId} />
           {ownerPass && <OwnSitePass token={ownerPass.token} pass={ownerPass.pass} />}
           <RefreshOnFocus />
-          <CommandPalette />
+          {/* Opened by a key or a press: its code loads then, and stays. */}
+          {paletteSeen && <CommandPalette />}
           <FleetRunnerAutoMint />
           {/* One prompt when a request finds the session ended. */}
           <SessionExpiredPrompt />
