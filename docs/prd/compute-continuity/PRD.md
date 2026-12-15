@@ -79,6 +79,10 @@ Said by G on 15 Dec: reading the screens first and changing them by commenting c
 - **R940** Point at one part of a screen and comment on that: only that screen may change, whatever else the model touched is put back. Not built: comments from other members of the project; the revision a build was made from shown beside what was built.
 - **R941** Nothing is abandoned silently (G, 15 Dec): every PRD item, walkthrough path, open pull request and draft that nobody has touched for 14 days appears in one list, oldest first, each with three presses: continue it, park it with a reason, or drop it. A thing leaves the list only by one of the three.
 - **R942** The same instant comment-and-change for PRD items, and each PRD item shows the walkthrough path that delivers it, so the requirement and its screen are one thing.
+- **R952** Drawn first (G, 15 Dec, after a page was coded and then found poor while being shown to him): no screen is coded before its drawing has the owner's go. The page is called Plan and is a wall of drawings: each piece is its small picture, its name and its state, with counts that are counted and never typed. One piece opens with the drawing as the largest thing, the box to change it directly under it and both on screen together on a phone and a computer, the steps in a few words with the reasons folded, and Previous and Next. The box is the shared composer, so a change can be spoken. A part pointed at is named in words ("the Publish it button"), what a change touched is outlined and said in one line, and "See before" shows the drawing as it was. A question to the owner that a comment answers is removed.
+- **R953** Every number on a drawing says where it comes from: a measured number opens its source, period and time read; an invented one carries the word "example" on the number itself; a drawing holding a number with neither fails its check. Not built: today the figures on working pieces were copied by hand from one measurement on 15 Dec, and the figures on pieces not built are examples marked only by a sentence.
+- **R954** Drawn beside built: once a piece is built, the page shows the drawing the owner approved next to a picture of the real page, on a phone and a computer. First the two side by side; then differences found and each offered with one press, fix it or accept it. "Works" then means this comparison passed. Not built.
+- **R955** One plan, two views: the PRD's list and the wall of drawings are the same items. A piece's state comes from its item's evidence and is never typed in the file; an item that changes what a person sees and has no drawing says so and offers to draw it. Not built: today a piece's state is written in `WALKTHROUGH.json`, and a PRD without that file has no drawings.
 
 ### Phase 7: Start cheap, add only what is needed
 
@@ -150,6 +154,10 @@ On 15 Dec a session ran the whole test suite and a build on the owner's laptop f
 | R940 | 6 | Comment on one block; shared comments | 1 | — | A block comment changes only that block | 1 |
 | R941 | 6 | Nothing abandoned silently | 1, 2 | — | An untouched item appears after 14 days and leaves only by continue, park or drop | 1 |
 | R942 | 6 | PRD items change by comment and show their screen | 1 | — | A comment on an item changes only that item; an item with a path shows its screen | 1 |
+| R952 | 6 | Drawn first: the Plan wall and one piece, spoken changes | 1 | — | `walkthrough-browser`: counts from the pieces, drawing and box on screen together at 390 and 1280, a part named in words, the changed part outlined, See before, Undo | — |
+| R953 | 6 | Every number says where it comes from | 1, 2 | — | A drawing with an unmarked number fails; a measured number opens its source | 1 |
+| R954 | 6 | Drawn beside built | 1 | — | The approved drawing and the real page side by side at both widths | 1 |
+| R955 | 6 | One plan, two views | 1, 2 | — | A piece's state follows its item's evidence; an item with no drawing offers one | 1 |
 | R943 | 7 | Yes on a folder site publishes it without a repository | 1 | — | Every earlier change is still there after; Provision is absent on a folder site | 1 |
 | R944 | 7 | Own domain without a repository | 1 | — | A folder site's domain serves that site | 1 |
 | R945 | 7 | A site becomes an app | 1 | — | The repository holds the folder's history; no database unless asked | 1 |
