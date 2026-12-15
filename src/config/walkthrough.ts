@@ -56,4 +56,8 @@ export const WALK_COPY = {
   unreachable: "The project's files could not be read just now. Try again in a minute.",
   noRepo: "This project has no repository yet, so there is no PRD to draw from.",
   which: "Which PRD",
+  inItem: {
+    heading: "What the person sees",
+    open: "See the steps, or change this screen",
+  },
 } as const;

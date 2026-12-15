@@ -31,7 +31,9 @@ async function main() {
   const stage = await openStage({
     label: "walkthrough",
     entry: `import{WalkthroughView}from'./src/components/walkthrough/WalkthroughView';
+            import{ItemScreen}from'./src/components/walkthrough/ItemScreen';
             window.stage={
+              item:(p)=><ItemScreen projectId="p1" slug="compute-continuity" item={p.item}/>,
               page:(p)=><WalkthroughView projectId="p1" projectName="shop" startIn={p.startIn}/>};`,
     routes: {},
   });
@@ -168,6 +170,16 @@ async function main() {
       await stage.mount(page, "page", { startIn: null });
       await page.waitForFunction(() => !document.querySelector("textarea"));
       assert.equal(await page.locator("[data-walk-build]").count(), 0);
+
+      // Inside a PRD item: the screen of the path that delivers it, and nothing for an item no path names.
+      await stage.mount(page, "item", { item: "R935" });
+      await page.waitForSelector('[data-item-screen="R935"] [data-mock]');
+      assert.match(
+        (await page.locator('[data-item-screen="R935"]').textContent()) ?? "",
+        /Your changes wait for a machine/,
+      );
+      await stage.mount(page, "item", { item: "R1" });
+      await page.waitForFunction(() => !document.querySelector("[data-item-screen]"));
 
       // No walkthrough yet: one button to have it drawn.
       empty = true;

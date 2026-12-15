@@ -21,6 +21,13 @@ import { PrdRotorelief } from "./PrdRotorelief";
 import { PrdDocument } from "./PrdDocument";
 import { postJson } from "@/lib/api/fetch";
 import { WALK_COPY } from "@/config/walkthrough";
+import dynamic from "next/dynamic";
+
+// An item's screen is read and drawn when its sheet opens, not with the page.
+const ItemScreen = dynamic(
+  () => import("@/components/walkthrough/ItemScreen").then((m) => m.ItemScreen),
+  { ssr: false },
+);
 import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration/contract";
 import { WorkNotes } from "@/components/machines/WorkNotes";
 import { prdItemCanStart, prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/start";
@@ -257,10 +264,13 @@ function ItemSheet({
   item,
   onClose,
   start,
+  screenOf,
 }: {
   item: PrdPageItem;
   onClose: () => void;
   start: PrdStart | null;
+  /** Where the item's screen is read from: the project and the PRD's slug. */
+  screenOf: { projectId: string; slug: string } | null;
 }) {
   const copy = PRD_COPY.item;
   const facts: Array<[string, string | null]> = [
@@ -294,6 +304,9 @@ function ItemSheet({
             <p className="ui-prd-sheet-text">{copy.noEvidence}</p>
           )}
         </section>
+        {screenOf && (
+          <ItemScreen projectId={screenOf.projectId} slug={screenOf.slug} item={item.id} />
+        )}
         {start && !prdItemCanStart(item.status) && (
           <WorkNotes key={item.id} project={start.slug} item={item.id} title={item.title} />
         )}
@@ -764,6 +777,7 @@ export function PrdView({
 
       {open && (
         <ItemSheet
+          screenOf={projectId ? { projectId, slug: data.slug } : null}
           item={open}
           onClose={() => setOpenId(null)}
           start={
