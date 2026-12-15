@@ -6,7 +6,7 @@
 import type { PrdFilter, PrdStatus } from "@/lib/prd/status";
 
 export const PRD_STATUS_LABEL: Record<PrdStatus, string> = {
-  "not-started": "Not started",
+  "not-started": "No linked evidence",
   "in-progress": "In progress",
   held: "Held",
   built: "Built · proof missing",
@@ -232,5 +232,5 @@ export const PRD_COPY = {
   ringSummary: (counts: Record<PrdStatus, number> & { total: number }) =>
     `${counts.verified + counts.live} of ${counts.total} items verified. ` +
     `${counts.live} live, ${counts.built} built with proof missing, ${counts["in-progress"]} in progress, ` +
-    `${counts.held} held, ${counts["not-started"]} not started.`,
+    `${counts.held} held, ${counts["not-started"]} without linked evidence.`,
 } as const;

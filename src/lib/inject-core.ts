@@ -95,6 +95,7 @@ export type InjectParams = {
   projectId?: string;
   /** Disable an alternate hosted executor for actions tied to a tracked run. */
   allowHostedFallback?: boolean;
+  freshPrd?: import("@/db/schema/orchestration-runs").PrdBuildMark;
   promptKey?: string;
   customPrompt?: string;
   /** Safe history wording for internal tasks that carry a short-lived capability. */
@@ -811,6 +812,7 @@ async function executeAndReport(
       projectBusy,
       whenBusy: params.whenBusy,
       session: params.session,
+      freshPrd: params.freshPrd,
       ...(pinnedChannel ? { channel: pinnedChannel } : {}),
       // Lifecycle commands act on a PTY that exists on one machine; they never
       // fall through.
@@ -1047,6 +1049,13 @@ async function injectPromptOnce(
   if (isInjectResult(target)) return target;
   const { dbMatch, canonical, projectPath, projectId } = target;
 
+  if (params.freshPrd && isHostedBuilderPref(dbMatch.builderPref)) {
+    return {
+      status: 409,
+      body: { ok: false, error: "Choose a builder with CLI sessions before assigning an agent." },
+    };
+  }
+
   // Is this project backed by a live Loki-owned PTY (server-side launch)?
   // The executor registry is the SSOT — a live handle means we drive the agent's
   // stdin directly. No live workspace → there is no agent to type at, so the
@@ -1082,7 +1091,7 @@ async function injectPromptOnce(
     await sessionModelFor(userId, {
       adapter: eventAdapter,
       asked: params.model,
-      projectPref: dbMatch.modelPref,
+      projectPref: params.freshPrd && eventAdapter !== dbMatch.agentPref ? null : dbMatch.modelPref,
       channel: params.builderChannel ?? null,
     })
   ).model;

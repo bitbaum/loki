@@ -29,6 +29,7 @@
     "/api/agent/repair-helper handler",
     "/api/agents handler",
     "/api/agents/comms handler",
+    "/api/agents/handoffs handler",
     "/api/ai/budget handler",
     "/api/ai/fleet handler",
     "/api/ai/form-assist handler",

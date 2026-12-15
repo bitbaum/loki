@@ -57,7 +57,7 @@ export async function planParallelRun(
   /** A fresh one-off session: asked for by name, so the server flag (which
    *  decides what a BUSY project does unasked) does not apply. The lane limit
    *  does. Its run is marked so the tab is closed when the run closes. */
-  oneOff?: { channel?: string | null },
+  oneOff?: { channel?: string | null; prd?: import("@/db/schema/orchestration-runs").PrdBuildMark },
 ): Promise<ParallelRunPlan | null> {
   if (!runId) return null;
   if (!oneOff && !PARALLEL_DISPATCH_ENABLED) return null;
@@ -71,6 +71,7 @@ export async function planParallelRun(
   // waiting its turn — so any failure here keeps the queue.
   const stamped = await mergeRunPayload(runId, {
     sessionTab: tab,
+    ...(oneOff?.prd ? { prdBuild: { ...oneOff.prd, tab } } : {}),
     ...(oneOff
       ? { oneOff: true, ...(oneOff.channel ? { oneOffChannel: oneOff.channel } : {}) }
       : {}),
