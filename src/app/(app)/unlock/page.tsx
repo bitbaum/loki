@@ -60,7 +60,6 @@ export default async function UnlockPage({ searchParams }: { searchParams: Searc
   const stats = await getPrivateZoneStats(userId).catch(() => ({
     memoryEntities: 0,
     people: 0,
-    robots: 0,
     goals: 0,
     habits: 0,
     events: 0,
@@ -82,11 +81,6 @@ export default async function UnlockPage({ searchParams }: { searchParams: Searc
       unit: "contacts",
     },
     crew: { description: "People you ask to do what an agent cannot." },
-    robots: {
-      description: "Machines you own.",
-      count: stats.robots,
-      unit: "robots",
-    },
     goals: { description: "Your personal goals.", count: stats.goals, unit: "goals" },
     habits: { description: "Daily streaks.", count: stats.habits, unit: "habits" },
     events: { description: "Deadlines and opportunities.", count: stats.events, unit: "events" },

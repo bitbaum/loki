@@ -54,7 +54,7 @@ async function main() {
     const page = await ctx.newPage();
     try {
       await signUp(page, vp.tag);
-      await page.goto(`${BASE}/machines`);
+      await page.goto(`${BASE}/compute`);
       await page.getByRole("heading", { name: "Your servers" }).waitFor({ timeout: 60_000 });
       await shot(page, "agata-machines");
       await page.getByRole("button", { name: "Connect Hetzner" }).click();
@@ -74,7 +74,7 @@ async function main() {
       const op = await octx.newPage();
       try {
         await signIn(op, OWNER);
-        await op.goto(`${BASE}/machines`);
+        await op.goto(`${BASE}/compute`);
         await op.getByRole("heading", { name: "Loki's computers" }).waitFor({ timeout: 60_000 });
         await op.waitForTimeout(3000);
         await shot(op, "owner-machines");

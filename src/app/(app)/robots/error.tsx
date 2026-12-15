@@ -10,7 +10,7 @@ export default function RobotsError(props: {
     <RouteError
       route="robots"
       title="Robots"
-      subtitle="Machines you own"
+      subtitle="Physical robots you run, rent or offer"
       cardTitle="Robots data unavailable"
       {...props}
     />

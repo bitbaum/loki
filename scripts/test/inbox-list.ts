@@ -156,7 +156,7 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
       text: "Disk 97% full, 6.7 GB free · read 08:55 · see what is taking space.",
       at: "2026-12-10T08:55:00Z",
       action: "Open",
-      href: "/machines",
+      href: "/compute",
     },
   ]);
   // It is listed last, under its own heading.
@@ -166,7 +166,7 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
     [...withMachine.recent.map((g) => g.label), ...(withMachine.older.length ? ["Older"] : [])].at(
       -1,
     ),
-    withMachine.older.length ? "Older" : "Machines",
+    withMachine.older.length ? "Older" : "Compute",
   );
   assert.equal(INBOX_GROUPS.at(-1)!.id, "machines");
 }
@@ -195,7 +195,7 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
 
 // Flagged projects and the person's alerts are decisions too (PRD 6.3, R8:
 // what only the old front door counted). They are lines in the Inbox, in their
-// own groups between Studio requests and Machines, and they are in its count.
+// own groups between Studio requests and Compute, and they are in its count.
 {
   const withBoth = composeInboxList({
     now,

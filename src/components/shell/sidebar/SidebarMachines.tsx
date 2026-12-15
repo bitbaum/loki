@@ -15,7 +15,7 @@ export function SidebarMachines({ collapsed }: { collapsed: boolean }) {
   const machines = status?.machines ?? [];
   if (machines.length === 0) return null;
   return (
-    <ul className="ui-sidebar-machines" aria-label="Machines">
+    <ul className="ui-sidebar-machines" aria-label="Compute">
       {machines.map((m) => {
         const name = m.name ?? "A computer with no name";
         // An answer older than three polls is not the machine's state now.
@@ -23,7 +23,7 @@ export function SidebarMachines({ collapsed }: { collapsed: boolean }) {
         return (
           <li key={m.channel}>
             <Link
-              href="/machines"
+              href="/compute"
               className="ui-sidebar-machine"
               title={`${name}: ${line}`}
               aria-label={`${name}: ${line}`}
