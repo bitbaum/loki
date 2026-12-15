@@ -28,6 +28,7 @@ import { ServersSection } from "./ServersSection";
 // The page opens on Machines. The other two views load when they are opened,
 // so they do not weigh on every visit (the page-size ratchet, R22).
 const WorkNotes = dynamic(() => import("./WorkNotes").then((m) => m.WorkNotes), { ssr: false });
+const SpeedPanel = dynamic(() => import("./SpeedPanel").then((m) => m.SpeedPanel), { ssr: false });
 const AiQuotaSettings = dynamic(
   () => import("@/components/settings/AiQuotaSettings").then((m) => m.AiQuotaSettings),
   { ssr: false },
@@ -54,7 +55,7 @@ export function MachinesView({
       <div className="mb-4">
         <Segmented
           label="Compute views"
-          options={["Machines", "Inference", "Work notes"].map((name) => ({
+          options={["Machines", "Inference", "Notes", "Speed"].map((name) => ({
             id: name,
             label: name,
           }))}
@@ -62,7 +63,9 @@ export function MachinesView({
           onChange={setPanel}
         />
       </div>
-      {panel === "Work notes" ? (
+      {panel === "Speed" ? (
+        <SpeedPanel />
+      ) : panel === "Notes" ? (
         <WorkNotes />
       ) : panel === "Inference" ? (
         <div className="flex flex-col gap-5">
