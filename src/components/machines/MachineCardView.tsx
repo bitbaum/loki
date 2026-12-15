@@ -195,7 +195,12 @@ export function MachineCardView({
           </div>
           <ul className="ui-machine-engines" aria-label={C.tools.title}>
             {m.tools.map((t) => (
-              <ToolRow key={t.id} t={t} onChange={onChange} />
+              <ToolRow
+                key={t.id}
+                t={t}
+                onChange={onChange}
+                terminalHref={`/terminal?source=${m.id === "cloud" ? "cloud" : "machine"}`}
+              />
             ))}
           </ul>
         </div>
@@ -266,7 +271,19 @@ function QueueView({ queue }: { queue: NonNullable<MachineCard["queue"]> }) {
   );
 }
 
-function ToolRow({ t, onChange }: { t: MachineTool; onChange: () => void }) {
+export function ToolRow({
+  t,
+  onChange,
+  terminalHref,
+}: {
+  t: MachineTool;
+  onChange: () => void;
+  /** Where this machine's terminal opens: the place a tool is installed or signed in. */
+  terminalHref?: string;
+}) {
+  // Every state that is not "working" ends in something to press.
+  const needsTerminal =
+    terminalHref && !t.switchable && t.tone !== "positive" && t.status !== "Not reported";
   const [busy, setBusy] = useState(false);
   const flip = async () => {
     setBusy(true);
@@ -279,23 +296,33 @@ function ToolRow({ t, onChange }: { t: MachineTool; onChange: () => void }) {
   };
   return (
     <li className="ui-machine-engine">
-      <span className="min-w-0">
-        <span className="ui-machine-engine-name block">{t.label}</span>
-        {/* What pays for it and when it last really answered, as this
-            machine reported (redesign PRD 7.2). */}
-        {t.facts && <span className="block text-xs text-text-tertiary">{t.facts}</span>}
-      </span>
-      <span className="flex items-center gap-3">
-        <span
-          className={cn(
-            "ui-machine-engine-status",
-            t.tone === "positive" && "text-status-positive",
-            t.tone === "warning" && "text-status-warning",
-          )}
-        >
-          {t.status}
-          {t.note ? ` · ${t.note}` : ""}
+      {/* Name and state on one line, what it means under it, the one thing
+          to press at the right. At 390 px the state used to be cut to
+          "Signed…" between the name and the button. */}
+      <span className="min-w-0 flex-1 py-1">
+        <span className="flex flex-wrap items-baseline gap-x-2">
+          <span className="ui-machine-engine-name">{t.label}</span>
+          <span
+            className={cn(
+              "text-xs text-text-tertiary",
+              t.tone === "positive" && "text-status-positive",
+              t.tone === "warning" && "text-status-warning",
+            )}
+          >
+            {t.status}
+          </span>
         </span>
+        {/* What pays for it and when it last really answered, or what to do
+            about it, as this machine reported (redesign PRD 7.2). */}
+        {(t.facts || t.note) && (
+          <span className="block text-xs text-text-tertiary">
+            {[t.facts, t.note && t.note.charAt(0).toUpperCase() + t.note.slice(1)]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        )}
+      </span>
+      <span className="flex shrink-0 items-center gap-1">
         {t.switchable && (
           <button
             type="button"
@@ -306,6 +333,15 @@ function ToolRow({ t, onChange }: { t: MachineTool; onChange: () => void }) {
           >
             {t.on ? C.tools.turnOff : C.tools.turnOn}
           </button>
+        )}
+        {needsTerminal && (
+          <Link
+            href={terminalHref}
+            className="ui-btn-ghost min-h-9 px-2 text-xs"
+            aria-label={`${C.tools.openTerminal}: ${t.label}`}
+          >
+            {C.tools.openTerminal}
+          </Link>
         )}
       </span>
     </li>

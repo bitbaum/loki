@@ -1,5 +1,8 @@
 /** Words of Compute → Speed (components/machines/SpeedPanel). */
 export const SPEED_COPY = {
+  intro:
+    "Before a change goes live, machines check it and build it. This shows how long that took for one project over the last seven days, how much of that time produced nothing, and what to fix first.",
+  learn: "How a change goes live, step by step",
   reading: "Reading the last seven days from GitHub…",
   failed: "This did not load. Reload the page.",
   project: "Project",
