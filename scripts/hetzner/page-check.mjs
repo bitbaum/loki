@@ -70,9 +70,11 @@ try {
   page.on("console", (m) => {
     if (m.type() === "error") errors++;
   });
-  const response = await page
-    .goto(url, { waitUntil: "networkidle", timeout: 45_000 })
-    .catch(() => null);
+  // Loaded and quiet are two questions. A page that keeps a connection open
+  // never goes quiet; asking goto for both recorded it as "did not load" with
+  // its text on screen (heidi, 2026-12-14), and would have rolled it back.
+  const response = await page.goto(url, { waitUntil: "load", timeout: 45_000 }).catch(() => null);
+  await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
   result.status = response?.status() ?? null;
   result.gated = Boolean(response?.headers()["x-access-gate"]);
   // Let late scripts and images settle; errors they raise belong to the page.
