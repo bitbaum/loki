@@ -1,18 +1,16 @@
 "use client";
 
-import { useId, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Cloud, Laptop, Server, Wrench } from "lucide-react";
+import { Cloud, Laptop, Wrench } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
 import { PageActionButton } from "@/components/ui/page-action";
-import { Modal } from "@/components/ui/modal";
 import { Segmented } from "@/components/ui/segmented";
 import { usePoll } from "@/hooks/use-poll";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { MachineRow } from "./MachineRow";
-import { ToolRow } from "./MachineCardView";
 import { ServersSection } from "./ServersSection";
 
 /**
@@ -29,8 +27,11 @@ import { ServersSection } from "./ServersSection";
 // The page opens on Machines. The other two views load when they are opened,
 // so they do not weigh on every visit (the page-size ratchet, R22).
 const SpeedPanel = dynamic(() => import("./SpeedPanel").then((m) => m.SpeedPanel), { ssr: false });
-const AiQuotaSettings = dynamic(
-  () => import("@/components/settings/AiQuotaSettings").then((m) => m.AiQuotaSettings),
+const InferencePanel = dynamic(() => import("./InferencePanel").then((m) => m.InferencePanel), {
+  ssr: false,
+});
+const AddMachineDialog = dynamic(
+  () => import("./AddMachineDialog").then((m) => m.AddMachineDialog),
   { ssr: false },
 );
 
@@ -80,7 +81,6 @@ export function MachinesView({
   const [panel, setPanel] = useState("Machines");
   const { data, loading, refetch } = usePoll<MachinesResponse>("/api/machines", 15_000);
   const [adding, setAdding] = useState(false);
-  const addTitle = useId();
 
   return (
     <PageLayout
@@ -106,93 +106,12 @@ export function MachinesView({
       {panel === "Speed" ? (
         <SpeedPanel />
       ) : panel === "Inference" ? (
-        <div className="flex flex-col gap-5">
-          <p className="text-sm text-text-secondary">
-            {C.tools.intro}{" "}
-            <Link href="/docs/compute#ai" className="underline underline-offset-2">
-              {C.tools.learn}
-            </Link>
-            {" · "}
-            <Link href="/models" className="underline underline-offset-2">
-              {C.tools.modelsLink}
-            </Link>
-          </p>
-          {!data && (
-            <p className="text-sm text-text-secondary">
-              {loading ? "Reading machines…" : "This did not load. Reload the page."}
-            </p>
-          )}
-          {[data?.loki, data?.computer].map(
-            (machine) =>
-              machine && (
-                <section key={machine.id} className="ui-card-shell p-4" data-inference={machine.id}>
-                  <h2 className="font-medium">
-                    {machine.name} · {machine.online ? "Online" : "Offline"}
-                  </h2>
-                  {machine.id === "cloud" && (
-                    <p className="mt-1 text-sm text-text-secondary">
-                      {data?.role === "operator" ? C.tools.cloudOwner : C.tools.cloudGuest}
-                    </p>
-                  )}
-                  {machine.tools.length === 0 ? (
-                    <p className="mt-3 text-sm text-text-secondary">{C.facts.notReported}</p>
-                  ) : (
-                    <ul className="ui-machine-engines mt-3" aria-label={C.tools.title}>
-                      {machine.tools.map((tool) => (
-                        <ToolRow
-                          key={tool.id}
-                          t={tool}
-                          onChange={refetch}
-                          terminalHref={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}`}
-                          machineId={machine.id}
-                        />
-                      ))}
-                    </ul>
-                  )}
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <button type="button" className="ui-btn-secondary min-h-11" onClick={refetch}>
-                      {C.tools.checkNow}
-                    </button>
-                    <Link
-                      href={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}`}
-                      className="ui-btn-secondary min-h-11"
-                    >
-                      {C.tools.openTerminal}
-                    </Link>
-                  </div>
-                </section>
-              ),
-          )}
-          <section>
-            <h2 className="ui-mgroup-title">Subscriptions</h2>
-            <p className="text-sm text-text-secondary">
-              All current billing records. A payment alone cannot confirm model access or remaining
-              quota.
-            </p>
-            {subscriptions === null ? (
-              <p>Open Money to unlock or check billing records.</p>
-            ) : subscriptions.length ? (
-              subscriptions.map((s) => (
-                <p key={s.id} className="my-2">
-                  {s.name} · {s.status ?? "Unknown"}
-                </p>
-              ))
-            ) : (
-              <p>No subscriptions recorded.</p>
-            )}
-            <Link className="ui-btn-secondary" href="/money">
-              Manage subscriptions
-            </Link>
-          </section>
-          {data?.role === "operator" && (
-            <section>
-              <h2 className="ui-mgroup-title">
-                Server inference · separate from CLI subscriptions
-              </h2>
-              <AiQuotaSettings />
-            </section>
-          )}
-        </div>
+        <InferencePanel
+          data={data}
+          loading={loading}
+          refetch={refetch}
+          subscriptions={subscriptions}
+        />
       ) : loading && !data ? (
         <p className="text-sm text-text-secondary">Looking at your machines…</p>
       ) : data ? (
@@ -302,53 +221,7 @@ export function MachinesView({
         <p className="text-sm text-text-secondary">Machines did not load. Reload the page.</p>
       )}
 
-      {adding && (
-        <Modal onClose={() => setAdding(false)} position="bottom-mobile" labelledBy={addTitle}>
-          <h2 id={addTitle} className="text-base font-semibold text-text-primary">
-            {C.add.title}
-          </h2>
-          <div className="ui-madd">
-            <Laptop className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <p className="font-medium text-text-primary">{C.add.computer.title}</p>
-              <p className="text-sm text-text-secondary">{C.add.computer.why}</p>
-              <p className="mt-1 text-sm text-text-secondary">{C.add.computer.goodFor}</p>
-              <ol className="ui-install-steps mt-2">
-                {C.computer.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              <Link href="/download" className="ui-btn-primary mt-3 min-h-11">
-                {C.computer.action}
-              </Link>
-            </div>
-          </div>
-          <div className="ui-madd">
-            <Server className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <p className="font-medium text-text-primary">{C.add.server.title}</p>
-              <p className="text-sm text-text-secondary">{C.add.server.why}</p>
-              <p className="mt-1 text-sm text-text-secondary">{C.add.server.goodFor}</p>
-              <a
-                href="#servers"
-                className="ui-btn-secondary mt-3 min-h-11"
-                onClick={() => setAdding(false)}
-              >
-                {C.add.server.action}
-              </a>
-            </div>
-          </div>
-          <details className="mt-3 text-sm text-text-secondary">
-            <summary className="cursor-pointer">{C.add.notYet.title}</summary>
-            <p className="mt-2">{C.add.notYet.body}</p>
-          </details>
-          <p className="mt-3 text-sm">
-            <Link href="/docs/compute#machine" className="underline underline-offset-2">
-              {C.add.learn}
-            </Link>
-          </p>
-        </Modal>
-      )}
+      {adding && <AddMachineDialog onClose={() => setAdding(false)} />}
     </PageLayout>
   );
 }
