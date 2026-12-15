@@ -5,7 +5,8 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { sealSecret } from "@/lib/secret-box";
 import { deleteHetznerKey, saveHetznerKey } from "@/db/queries/hetzner-keys";
 import { forgetHetznerServers, listHetznerServers } from "@/lib/machines/hetzner";
-import { HETZNER_KEY_TRIES_PER_HOUR, MACHINES_COPY, SaveHetznerKeyBody } from "@/config/machines";
+import { HETZNER_KEY_TRIES_PER_HOUR, MACHINES_COPY } from "@/config/machines";
+import { SaveHetznerKeyBody } from "@/lib/machines/ai-tool-body";
 
 /**
  * The person's own Hetzner key, for the Machines page.
