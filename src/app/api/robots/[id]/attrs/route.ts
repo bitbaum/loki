@@ -7,6 +7,7 @@ import { getRobotDetail } from "@/db/queries/robots";
 
 const handlers = entityAttrHandlers(
   async (userId, id) => (await getRobotDetail(userId, id)) !== null,
+  "signed-in",
 );
 
 export function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {

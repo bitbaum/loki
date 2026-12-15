@@ -6,6 +6,10 @@ last_modified_summary: Tenancy by role; every account's own Machines page, its o
 
 # Asks, projects, engines, machines
 
+> **15 Dec 2026:** the page is called **Compute** now (`/compute`;
+> `/machines` redirects). A single computer is still a machine. Physical
+> robots are not part of it: they have their own place, `docs/architecture/robots.md`.
+
 **Status:** decided with G on 7 Dec 2026. Machines page v1 and the
 sessions-only Terminal sidebar ship in the same deploy as the Terminal
 redesign. Everything marked *later* is the same model with more rows.

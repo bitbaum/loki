@@ -1,5 +1,5 @@
 /**
- * Every word the Machines page says, in one place (G, 7 Dec 2026: "avoid
+ * Every word the Compute page says, in one place (G, 7 Dec 2026: "avoid
  * jargon… make it super easy for them to understand what's going on and what
  * we want from them").
  *
@@ -11,7 +11,7 @@
 import { z } from "zod";
 
 export const MACHINES_COPY = {
-  title: "Machines",
+  title: "Compute",
   intro:
     "The computers your work runs on. You don't need any of your own: Loki Cloud is always there.",
   groups: { computers: "Computers", servers: "Servers" },

@@ -121,11 +121,11 @@ export const NAV = {
     active: true,
     mobile: false,
   },
-  machines: {
-    id: "machines",
-    label: en.nav.machines,
-    description: en.navDescription.machines,
-    href: "/machines",
+  compute: {
+    id: "compute",
+    label: en.nav.compute,
+    description: en.navDescription.compute,
+    href: "/compute",
     icon: Server,
     active: true,
     mobile: false,
@@ -426,8 +426,20 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     question: en.navSectionQuestion.now,
     bare: true,
     // The redesign's sidebar (PRD section 4): Ask Loki, then Inbox, Projects,
-    // Terminal, Machines, Activity.
-    items: [NAV.loki, NAV.control, NAV.projects, NAV.terminal, NAV.machines, NAV.activity],
+    // Terminal, Compute, Robots, Activity. Robots stand beside Compute and are
+    // not a kind of it (G, 15 Dec 2026): Compute is where software runs; a
+    // robot moves in a room, so it carries physical safety and liability a
+    // test machine never does (docs/architecture/robots.md). It left the
+    // private zone the same day: a fleet to run, rent and offer is not a diary.
+    items: [
+      NAV.loki,
+      NAV.control,
+      NAV.projects,
+      NAV.terminal,
+      NAV.compute,
+      NAV.robots,
+      NAV.activity,
+    ],
   },
   // Everything else, folded until opened, in groups that each say the
   // question they answer — never a drawer called More, which is where
@@ -470,16 +482,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     label: en.navSection.private,
     question: en.navSectionQuestion.private,
     private: true,
-    items: [
-      NAV.memory,
-      NAV.people,
-      NAV.crew,
-      NAV.robots,
-      NAV.goals,
-      NAV.habits,
-      NAV.events,
-      NAV.money,
-    ],
+    items: [NAV.memory, NAV.people, NAV.crew, NAV.goals, NAV.habits, NAV.events, NAV.money],
   },
 ];
 
@@ -568,7 +571,8 @@ export type MenuEntry = {
 };
 
 const MENU = {
-  machines: { id: "machines", label: NAV.machines.label, href: NAV.machines.href },
+  compute: { id: "compute", label: NAV.compute.label, href: NAV.compute.href },
+  robots: { id: "robots", label: NAV.robots.label, href: NAV.robots.href },
   activity: { id: "activity", label: NAV.activity.label, href: NAV.activity.href },
   business: {
     id: "business",
@@ -585,7 +589,7 @@ const MENU = {
 
 /**
  * The two menus are one menu with one order (PRD 4.2). The phone's More sheet
- * also holds the two sidebar places the bottom bar cannot fit, first.
+ * also holds the three sidebar places the bottom bar cannot fit, first.
  */
 const SHARED_MENU: MenuEntry[] = [
   MENU.business,
@@ -606,7 +610,7 @@ export function avatarMenu(viewer: NavViewer, options: { builtOnly?: boolean } =
 /** The phone's More sheet, top to bottom, after the account header. */
 export function moreSheet(viewer: NavViewer, options: { builtOnly?: boolean } = {}): MenuEntry[] {
   return forViewer(
-    [MENU.machines, MENU.activity, ...SHARED_MENU],
+    [MENU.compute, MENU.robots, MENU.activity, ...SHARED_MENU],
     viewer,
     options.builtOnly ?? false,
   );
@@ -618,7 +622,8 @@ export const SIDEBAR_PLACES: NavItem[] = [
   NAV.control,
   NAV.projects,
   NAV.terminal,
-  NAV.machines,
+  NAV.compute,
+  NAV.robots,
   NAV.activity,
 ];
 
