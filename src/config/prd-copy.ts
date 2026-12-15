@@ -234,3 +234,16 @@ export const PRD_COPY = {
     `${counts.live} live, ${counts.built} built with proof missing, ${counts["in-progress"]} in progress, ` +
     `${counts.held} held, ${counts["not-started"]} without linked evidence.`,
 } as const;
+
+/** Changing one item by commenting on it (src/lib/prd/revise-item.ts). */
+export const PRD_CHANGE_COPY = {
+  label: "Change this item",
+  placeholder: "Say what should be different: a word, what it must do, what it must not.",
+  send: "Change it",
+  sending: "Rewording",
+  changed: "Changed. It reaches the PRD file when this item is built.",
+  unchanged: "Nothing was changed. Say what should read differently.",
+  undo: "Undo",
+  yours: (n: number) => (n === 1 ? "1 change of yours" : `${n} changes of yours`),
+  failed: "That did not go through. Your words are still here.",
+} as const;

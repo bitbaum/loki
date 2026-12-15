@@ -44,6 +44,11 @@ export type PrdItem = {
   stop: string | null;
   /** The item's own text from the build plan, Markdown, or null if the plan has none. */
   body: string | null;
+  /**
+   * The comments this account's kept changes to the item came from, oldest
+   * first (src/lib/prd/revise-item.ts). Absent when the item is as the file has it.
+   */
+  yourChanges?: string[];
   /** Position in the index, from 0. The index order is the build order within a phase. */
   order: number;
   /** Part II items (`S…`) are their own track and are never in the redesign's release. */

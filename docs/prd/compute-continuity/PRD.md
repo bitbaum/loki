@@ -76,7 +76,7 @@ Said by G on 15 Dec: reading the screens first and changing them by commenting c
 - **R937** The walkthrough: a file beside a PRD (`WALKTHROUGH.json`) with one path per thing a person comes to do, each with its steps, why every step exists, what was taken away, and the screen as data for phone and computer. Loki draws it at `/projects/<id>/walkthrough`, opened from the PRD.
 - **R938** Comment and watch it change: a comment on a path returns the path redrawn, checked before it is shown, kept as that account's own layer with Undo. Loki never writes to the repository for it.
 - **R939** One press: "Draw the walkthrough" has an agent write the file from the PRD; "Build this" hands one path, as the owner last left it, to an agent, which also writes the agreed version into the file.
-- **R940** Not built: point at one block on a screen and comment on that block only; comments from other members of the project; the revision a build was made from shown beside what was built.
+- **R940** Point at one part of a screen and comment on that: only that screen may change, whatever else the model touched is put back. Not built: comments from other members of the project; the revision a build was made from shown beside what was built.
 - **R941** Nothing is abandoned silently (G, 15 Dec): every PRD item, walkthrough path, open pull request and draft that nobody has touched for 14 days appears in one list, oldest first, each with three presses: continue it, park it with a reason, or drop it. A thing leaves the list only by one of the three.
 - **R942** The same instant comment-and-change for PRD items, and each PRD item shows the walkthrough path that delivers it, so the requirement and its screen are one thing.
 
