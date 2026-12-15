@@ -84,7 +84,7 @@ function PieceCard({ path, onOpen }: { path: WalkPath; onOpen: () => void }) {
         aria-hidden="true"
         className="bg-background border-border pointer-events-none block h-36 overflow-hidden rounded-lg border"
       >
-        <span className="block w-[250%] origin-top-left scale-[0.4]">
+        <span className="ui-plan-thumb">
           <MockScreen screen={path.phone} label="" fill />
         </span>
       </span>
@@ -289,7 +289,7 @@ function Piece({
             aria-busy={busy}
             data-walk-frame
             // The drawing scrolls inside its own frame, so the box under it is always on screen.
-            className={`max-h-[max(16rem,calc(100dvh-28rem))] overflow-y-auto overscroll-contain p-1 transition-opacity lg:max-h-[max(20rem,calc(100dvh-21rem))] ${busy ? "opacity-50" : ""}`}
+            className={`ui-plan-frame transition-opacity ${busy ? "opacity-50" : ""}`}
           >
             <div className="flex justify-center">
               <MockScreen
@@ -662,7 +662,12 @@ export function WalkthroughView({
         <p className="text-text-secondary max-w-prose text-sm">{P.sub}</p>
         {picker}
       </header>
-      <div className="flex flex-wrap gap-2" role="group" aria-label={P.name} data-walk-tally>
+      <div
+        className="ui-filter-chip-row ui-scroll-fade-right"
+        role="group"
+        aria-label={P.name}
+        data-walk-tally
+      >
         {FILTERS.filter(
           // A filter that would show everything, or nothing, says nothing: it is left out.
           (f) => f === "all" || (countFor(w.paths, f) > 0 && countFor(w.paths, f) < w.paths.length),
@@ -672,11 +677,7 @@ export function WalkthroughView({
             type="button"
             aria-pressed={active === f}
             onClick={() => setFilter(f)}
-            className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
-              active === f
-                ? "bg-foreground text-background border-foreground"
-                : "border-border text-text-secondary"
-            }`}
+            className={active === f ? "ui-chip-toggle-active" : "ui-chip-toggle"}
           >
             {P.filters[f]} · {countFor(w.paths, f)}
           </button>
