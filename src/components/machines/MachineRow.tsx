@@ -6,7 +6,13 @@ import { ChevronDown, ChevronRight, SquareTerminal, type LucideIcon } from "luci
 import type { MachineCard } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { cn } from "@/lib/utils";
-import { MachineCardView } from "./MachineCardView";
+import dynamic from "next/dynamic";
+
+// The detail of a machine opens on a press: its code (the AI tool rows, the
+// sign-in, the queue) loads then, not with the page (the page-size ratchet).
+const MachineCardView = dynamic(() => import("./MachineCardView").then((m) => m.MachineCardView), {
+  ssr: false,
+});
 import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
 
 /** A reading and how full it is. A reading the machine did not send says so. */

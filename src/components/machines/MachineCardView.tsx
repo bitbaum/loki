@@ -200,6 +200,7 @@ export function MachineCardView({
                 t={t}
                 onChange={onChange}
                 terminalHref={`/terminal?source=${m.id === "cloud" ? "cloud" : "machine"}`}
+                machineId={m.id}
               />
             ))}
           </ul>
@@ -271,19 +272,79 @@ function QueueView({ queue }: { queue: NonNullable<MachineCard["queue"]> }) {
   );
 }
 
+/**
+ * One press starts a tool's own sign-in on the machine (PRD compute-continuity
+ * R931). The machine answers with a code and the company's page; the tool
+ * keeps waiting there, and the row turns Ready on the machine's next report.
+ */
+function useToolSignIn(tool: string, machineId: "cloud" | "local" | undefined, done: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [link, setLink] = useState<{ code: string | null; url: string | null } | null>(null);
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const start = async () => {
+    if (!machineId) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await fetch("/api/control/providers/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ provider: tool, channel: machineId }),
+      });
+      const j = (await r.json().catch(() => null)) as { error?: string; resultUrl?: string } | null;
+      if (!r.ok || !j?.resultUrl) return setNote(j?.error ?? C.tools.signInFailed);
+      for (let i = 0; i < 40; i++) {
+        await pause(1500);
+        const a = (await fetch(j.resultUrl)
+          .then((x) => (x.ok ? x.json() : null))
+          .catch(() => null)) as {
+          status?: string;
+          code?: string;
+          url?: string;
+          error?: string;
+        } | null;
+        if (a?.status === "ready") {
+          setLink({ code: a.code ?? null, url: a.url ?? null });
+          // The machine reports on its own beat; look again for a few minutes.
+          for (let k = 0; k < 36; k++) {
+            await pause(5000);
+            done();
+          }
+          return;
+        }
+        if (a?.status === "error") return setNote(a.error ?? C.tools.signInFailed);
+      }
+      setNote(C.tools.signInNoAnswer);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, note, link, start };
+}
+
 export function ToolRow({
   t,
   onChange,
   terminalHref,
+  machineId,
 }: {
   t: MachineTool;
   onChange: () => void;
+  /** Which machine the sign-in runs on. Without it the row offers none. */
+  machineId?: "cloud" | "local";
   /** Where this machine's terminal opens: the place a tool is installed or signed in. */
   terminalHref?: string;
 }) {
   // Every state that is not "working" ends in something to press.
+  const signIn = useToolSignIn(t.id, machineId, onChange);
+  const offersSignIn = Boolean(machineId && t.signIn);
   const needsTerminal =
-    terminalHref && !t.switchable && t.tone !== "positive" && t.status !== "Not reported";
+    terminalHref &&
+    !offersSignIn &&
+    !t.switchable &&
+    t.tone !== "positive" &&
+    t.status !== "Not reported";
   const [busy, setBusy] = useState(false);
   const flip = async () => {
     setBusy(true);
@@ -321,8 +382,49 @@ export function ToolRow({
               .join(" · ")}
           </span>
         )}
+        {/* The tool's own sign-in, started on the machine: only its code and
+            its page come back. The person finishes it at the company's site. */}
+        {signIn.link && (
+          <span className="mt-2 flex flex-col items-start gap-2 text-xs" role="status">
+            {signIn.link.code && (
+              <span>
+                {C.tools.signInCode}{" "}
+                <strong className="select-all text-sm tracking-wider text-text-primary">
+                  {signIn.link.code}
+                </strong>
+              </span>
+            )}
+            {signIn.link.url && (
+              <a
+                className="ui-btn-primary min-h-9 px-3"
+                href={signIn.link.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {C.tools.signInOpen(t.label)}
+              </a>
+            )}
+            <span className="text-text-tertiary">{C.tools.signInWait}</span>
+          </span>
+        )}
+        {signIn.note && (
+          <span className="mt-1 block text-xs text-status-warning" role="status">
+            {signIn.note}
+          </span>
+        )}
       </span>
       <span className="flex shrink-0 items-center gap-1">
+        {offersSignIn && !signIn.link && (
+          <button
+            type="button"
+            className="ui-btn-secondary min-h-9 px-3 text-xs"
+            onClick={signIn.start}
+            disabled={signIn.busy}
+            aria-label={`${t.signIn} ${t.label}`}
+          >
+            {signIn.busy ? C.tools.signingIn : t.signIn}
+          </button>
+        )}
         {t.switchable && (
           <button
             type="button"

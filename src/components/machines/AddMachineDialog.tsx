@@ -1,0 +1,55 @@
+"use client";
+
+import { useId } from "react";
+import Link from "next/link";
+import { Laptop, Server } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { MACHINES_COPY as C } from "@/config/machines";
+
+/** "Add a machine": what each kind is good for, and how to connect it. */
+export function AddMachineDialog({ onClose }: { onClose: () => void }) {
+  const addTitle = useId();
+  return (
+    <Modal onClose={onClose} position="bottom-mobile" labelledBy={addTitle}>
+      <h2 id={addTitle} className="text-base font-semibold text-text-primary">
+        {C.add.title}
+      </h2>
+      <div className="ui-madd">
+        <Laptop className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-text-primary">{C.add.computer.title}</p>
+          <p className="text-sm text-text-secondary">{C.add.computer.why}</p>
+          <p className="mt-1 text-sm text-text-secondary">{C.add.computer.goodFor}</p>
+          <ol className="ui-install-steps mt-2">
+            {C.computer.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <Link href="/download" className="ui-btn-primary mt-3 min-h-11">
+            {C.computer.action}
+          </Link>
+        </div>
+      </div>
+      <div className="ui-madd">
+        <Server className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-text-primary">{C.add.server.title}</p>
+          <p className="text-sm text-text-secondary">{C.add.server.why}</p>
+          <p className="mt-1 text-sm text-text-secondary">{C.add.server.goodFor}</p>
+          <a href="#servers" className="ui-btn-secondary mt-3 min-h-11" onClick={onClose}>
+            {C.add.server.action}
+          </a>
+        </div>
+      </div>
+      <details className="mt-3 text-sm text-text-secondary">
+        <summary className="cursor-pointer">{C.add.notYet.title}</summary>
+        <p className="mt-2">{C.add.notYet.body}</p>
+      </details>
+      <p className="mt-3 text-sm">
+        <Link href="/docs/compute#machine" className="underline underline-offset-2">
+          {C.add.learn}
+        </Link>
+      </p>
+    </Modal>
+  );
+}
