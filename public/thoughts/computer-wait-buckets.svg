@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 330" width="520" height="330" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<title id="t">Wait buckets</title><desc id="d">Before the flag 5 of 201 changes took a day or more; during it 17 of 44 did.</desc>
+<text x="12" y="26" fill="var(--text-primary)" font-size="16" font-weight="600" text-anchor="start">How long a change waited to be merged</text>
+<text x="12" y="62" fill="var(--text-primary)" font-size="14" font-weight="600" text-anchor="start">1–14 Nov, before</text>
+<text x="508" y="62" fill="var(--text-tertiary)" font-size="13" font-weight="400" text-anchor="end">201 changes</text>
+<rect x="12.0" y="72" width="355.3" height="30" fill="var(--status-positive)"/>
+<text x="189.67164179104478" y="92" fill="var(--surface-page)" font-size="13" font-weight="600" text-anchor="middle">72%</text>
+<rect x="367.3" y="72" width="116.0" height="30" fill="var(--text-muted)"/>
+<text x="425.3333333333333" y="92" fill="var(--surface-page)" font-size="13" font-weight="600" text-anchor="middle">23%</text>
+<rect x="483.3" y="72" width="12.3" height="30" fill="var(--status-warning)"/>
+<rect x="495.7" y="72" width="12.3" height="30" fill="var(--status-negative)"/>
+<text x="12" y="136" fill="var(--text-primary)" font-size="14" font-weight="600" text-anchor="start">17 Nov–13 Dec, no Actions</text>
+<text x="508" y="136" fill="var(--text-tertiary)" font-size="13" font-weight="400" text-anchor="end">44 changes</text>
+<rect x="12.0" y="146" width="101.5" height="30" fill="var(--status-positive)"/>
+<text x="62.727272727272734" y="166" fill="var(--surface-page)" font-size="13" font-weight="600" text-anchor="middle">20%</text>
+<rect x="113.5" y="146" width="135.3" height="30" fill="var(--text-muted)"/>
+<text x="181.0909090909091" y="166" fill="var(--surface-page)" font-size="13" font-weight="600" text-anchor="middle">27%</text>
+<rect x="248.7" y="146" width="67.6" height="30" fill="var(--status-warning)"/>
+<text x="282.5454545454545" y="166" fill="var(--surface-page)" font-size="13" font-weight="600" text-anchor="middle">14%</text>
+<rect x="316.4" y="146" width="191.6" height="30" fill="var(--status-negative)"/>
+<text x="412.1818181818182" y="166" fill="var(--surface-page)" font-size="13" font-weight="600" text-anchor="middle">39%</text>
+<text x="12" y="210" fill="var(--text-primary)" font-size="14" font-weight="600" text-anchor="start">1–13 Dec, after tuning</text>
+<text x="508" y="210" fill="var(--text-tertiary)" font-size="13" font-weight="400" text-anchor="end">19 changes</text>
+<rect x="12.0" y="220" width="130.5" height="30" fill="var(--status-positive)"/>
+<text x="77.26315789473684" y="240" fill="var(--surface-page)" font-size="13" font-weight="600" text-anchor="middle">26%</text>
+<rect x="142.5" y="220" width="208.8" height="30" fill="var(--text-muted)"/>
+<text x="246.9473684210526" y="240" fill="var(--surface-page)" font-size="13" font-weight="600" text-anchor="middle">42%</text>
+<rect x="351.4" y="220" width="78.3" height="30" fill="var(--status-warning)"/>
+<text x="390.52631578947364" y="240" fill="var(--surface-page)" font-size="13" font-weight="600" text-anchor="middle">16%</text>
+<rect x="429.7" y="220" width="78.3" height="30" fill="var(--status-negative)"/>
+<text x="468.84210526315786" y="240" fill="var(--surface-page)" font-size="13" font-weight="600" text-anchor="middle">16%</text>
+<rect x="12" y="278" width="12" height="12" fill="var(--status-positive)"/>
+<text x="30" y="289" fill="var(--text-secondary)" font-size="12" font-weight="400" text-anchor="start">under 1 hour</text>
+<rect x="122" y="278" width="12" height="12" fill="var(--text-muted)"/>
+<text x="140" y="289" fill="var(--text-secondary)" font-size="12" font-weight="400" text-anchor="start">1 to 6 hours</text>
+<rect x="232" y="278" width="12" height="12" fill="var(--status-warning)"/>
+<text x="250" y="289" fill="var(--text-secondary)" font-size="12" font-weight="400" text-anchor="start">6 to 24 hours</text>
+<rect x="352" y="278" width="12" height="12" fill="var(--status-negative)"/>
+<text x="370" y="289" fill="var(--text-secondary)" font-size="12" font-weight="400" text-anchor="start">a day or more</text>
+<text x="12" y="316" fill="var(--text-tertiary)" font-size="11" font-weight="400" text-anchor="start">Changes grouped by the day they were opened. Source: GitHub.</text>
+</svg>

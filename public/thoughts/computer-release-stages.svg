@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 452" width="520" height="452" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<title id="t">Five releases</title><desc id="d">Total time ranged from 17 to 30 minutes; the causes were a duplicate check, a deploy lock and a slow browser install.</desc>
+<text x="12" y="26" fill="var(--text-primary)" font-size="16" font-weight="600" text-anchor="start">Five releases on 14 December: where the minutes went</text>
+<text x="12" y="76" fill="var(--text-primary)" font-size="14" font-weight="600" text-anchor="start">#1808</text>
+<rect x="60" y="60" width="249.1" height="26" fill="var(--text-muted)"/>
+<rect x="309.1" y="60" width="140.9" height="26" fill="var(--status-warning)"/>
+<text x="456.0" y="78" fill="var(--text-secondary)" font-size="13" font-weight="400" text-anchor="start">30 min</text>
+<text x="60" y="106" fill="var(--text-tertiary)" font-size="12" font-weight="400" text-anchor="start">A duplicate check on the laptop ran 23 min beside GitHub's</text>
+<text x="12" y="146" fill="var(--text-primary)" font-size="14" font-weight="600" text-anchor="start">#1810</text>
+<rect x="60" y="130" width="120.8" height="26" fill="var(--text-muted)"/>
+<rect x="180.8" y="130" width="75.7" height="26" fill="var(--status-warning)"/>
+<text x="262.5344262295082" y="148" fill="var(--text-secondary)" font-size="13" font-weight="400" text-anchor="start">15 min</text>
+<text x="60" y="176" fill="var(--text-tertiary)" font-size="12" font-weight="400" text-anchor="start">Duplicate removed; merge starts the deploy at once</text>
+<text x="12" y="216" fill="var(--text-primary)" font-size="14" font-weight="600" text-anchor="start">#1811</text>
+<rect x="60" y="200" width="72.0" height="26" fill="var(--text-muted)"/>
+<rect x="132.0" y="200" width="82.9" height="26" fill="var(--status-warning)"/>
+<text x="220.84918032786885" y="218" fill="var(--text-secondary)" font-size="13" font-weight="400" text-anchor="start">12 min</text>
+<text x="60" y="246" fill="var(--text-tertiary)" font-size="12" font-weight="400" text-anchor="start">Tests split over three machines</text>
+<text x="12" y="286" fill="var(--text-primary)" font-size="14" font-weight="600" text-anchor="start">#1812</text>
+<rect x="60" y="270" width="92.7" height="26" fill="var(--text-muted)"/>
+<rect x="152.7" y="270" width="289.6" height="26" fill="var(--status-warning)"/>
+<text x="448.32786885245906" y="288" fill="var(--text-secondary)" font-size="13" font-weight="400" text-anchor="start">30 min</text>
+<text x="60" y="316" fill="var(--text-tertiary)" font-size="12" font-weight="400" text-anchor="start">The deploy waited 18 min for a lock</text>
+<text x="12" y="356" fill="var(--text-primary)" font-size="14" font-weight="600" text-anchor="start">#1813</text>
+<rect x="60" y="340" width="218.4" height="26" fill="var(--text-muted)"/>
+<rect x="278.4" y="340" width="40.3" height="26" fill="var(--status-warning)"/>
+<text x="324.67868852459014" y="358" fill="var(--text-secondary)" font-size="13" font-weight="400" text-anchor="start">20 min</text>
+<text x="60" y="386" fill="var(--text-tertiary)" font-size="12" font-weight="400" text-anchor="start">Installing a browser took 12.5 min</text>
+<rect x="12" y="402" width="12" height="12" fill="var(--text-muted)"/><text x="30" y="413" fill="var(--text-secondary)" font-size="12" font-weight="400" text-anchor="start">Opened to merged (checking)</text>
+<rect x="215" y="402" width="12" height="12" fill="var(--status-warning)"/><text x="233" y="413" fill="var(--text-secondary)" font-size="12" font-weight="400" text-anchor="start">Merged to live (build and deploy)</text>
+<text x="12" y="438" fill="var(--text-tertiary)" font-size="11" font-weight="400" text-anchor="start">Each bar is two stages end to end. Source: the shipping-speed measurements of 14 Dec.</text>
+</svg>

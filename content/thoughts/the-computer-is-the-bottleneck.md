@@ -91,11 +91,19 @@ Testing and shipping moved to what the studio owned: a four-core laptop that was
 
 | Period | Changes merged | Typical wait, proposed to merged |
 | --- | --- | --- |
-| 1 to 14 November, before | 201 | 19 minutes |
-| 17 November to 13 December, own machines | 44 | just under 9 hours |
-| 1 to 13 December, after tuning (part of the row above) | 19 | about 2.5 hours |
+| 1 to 14 November, before | 201 | about 19 minutes |
+| 17 November to 13 December, own machines | 44 | about 7.8 hours |
+| 1 to 13 December, after tuning (part of the row above) | 19 | about 2.6 hours |
 
 Two weeks before the flag, 201 changes landed. In the four weeks after it, 44. An agent can write a change in minutes; it was now waiting most of a working day for a machine to say whether the change was any good.
+
+![Changes opened per week and the median wait for each. The wait was about ten minutes until the flag, then more than nine days for that week's changes.](/thoughts/computer-weekly-wait.svg)
+
+Read the chart from the top. Before 15 November the studio opened between 56 and 152 changes a week and the median one waited ten or twenty minutes. The week after the flag only 11 were opened, and the median one waited 224 hours, more than nine days, because it could not be checked until Actions was back. People stopped opening changes, not only waiting for them. The wait recovered slowly as the studio tuned its own machines and fell back to ten minutes only when GitHub's checking returned.
+
+![For each period, the share of changes merged within an hour, six hours, a day, or longer.](/thoughts/computer-wait-buckets.svg)
+
+The second chart shows why a median hides the damage. Before the flag, 5 changes in 201 waited a day or more. During it, 17 in 44 did.
 
 ### Coming back without doing it again
 
@@ -289,7 +297,7 @@ flowchart LR
 - Two agents on one project each get their own git worktree. If that cannot be made, the second agent is refused rather than let loose on the first one's files.
 - After a restart it reopens sessions and resumes their conversations.
 
-A request becomes a typed row in a queue. Where it runs is a stored decision, and if that machine is offline the request waits in plain sight. It is never quietly sent somewhere else. When a result comes back it says whether the runner could verify that the agent actually received the prompt.
+A request becomes a typed row in a queue. Where it runs is a stored decision, and if that machine is offline the request waits in plain sight. A project pinned to a computer is never rerouted. A project that only prefers its computer may fall back to the cloud when the computer is offline, but only if its code can be cloned there and it has not been locked to the computer. When a result comes back it says whether the runner could verify that the agent actually received the prompt.
 
 ```deep In simple terms: the runner
 A runner is like a courier who keeps phoning the office to ask "anything for me?" Nobody needs the courier's home address or a key to their door. When there is a job, it is handed over on that call, and the courier reports back when it is done. You can watch from your phone and add a word.
@@ -307,7 +315,7 @@ Today a session starts on the machine its project is set to. The rule that would
 flowchart TD
   A[All machines] --> B[Remove what cannot do it]
   B --> C[Yours, then shared, then rented]
-  C --> D[Soonest to finish wins]
+  C --> D[Fastest and freest wins]
   D --> E[Say why in one sentence]
 ```
 
@@ -315,7 +323,7 @@ flowchart TD
 
 1. Remove every machine that has not reported recently, is not allowed this kind of job or its secrets, is being used by its owner (for other people's machines), is full, has the wrong chip, is too small, is low on memory or disk, fails a health limit, or lacks a tool that may not be added.
 2. Order what is left: your own machines, then shared ones, then rented ones.
-3. Within a tier, take the one that would finish soonest, and the cheaper one on a tie.
+3. Within a tier, take the fastest by measured power and the share of its cores that is free now (a stand-in for finishing soonest, not a forecast of it), and the cheaper one on a tie.
 4. If nothing fits, wait, and say why for each machine.
 5. Give one plain sentence with every answer.
 6. Allow a missing tool to travel with the job and be removed afterwards. The rule exists; no runner can do it yet.
@@ -386,10 +394,10 @@ flowchart TD
 
 ```deep Under the hood: could special hardware hide the job?
 Server chips offer "confidential computing": memory encrypted from the machine's owner, with a signed statement of what is running. AMD offers it on EPYC, Intel on [Xeon](https://www.intel.com/content/www/us/en/support/articles/000099708/processors/intel-xeon-processors.html), NVIDIA on [data-centre cards](https://docs.nvidia.com/datacenter/cloud-native/confidential-containers/latest/supported-platforms.html). Ordinary desktop processors and gaming cards are not on those lists. Even on servers it has been broken by attackers with physical access: [TEE.fail](https://tee.fail/) in 2025 used equipment under $1,000 to forge Intel's proof and extract keys from AMD guests, and [DDRop](https://ddropattack.eu/) in 2026 did it with about $159 in parts. A proof of this kind is weakest exactly when the attacker owns the box, which is the lending case. It may one day make rented data-centre machines safer to use. It does not make a friend's PC secret.
+```
 
-- In simple terms: lending your computer
-
-  You can lend your workshop to a stranger safely: give them one locked room, no keys to the house, and clear it out afterwards. What you cannot do is work in a stranger's workshop and stop them looking over your shoulder. So you never take your secrets there. You take them only the work that anyone may see.
+```deep In simple terms: lending your computer
+You can lend your workshop to a stranger safely: give them one locked room, no keys to the house, and clear it out afterwards. What you cannot do is work in a stranger's workshop and stop them looking over your shoulder. So you never take your secrets there. You take them only the work that anyone may see.
 ```
 
 ### Models on your own hardware (not built)
@@ -470,6 +478,10 @@ On the first day back, the path from a proposed change to a live one took a day 
 | Testing a change | 14m 52s | 8m 50s | 5m 2s | 4m 45s | 16m 30s |
 | Passed, waiting to merge | 4m 9s | 11s | 10s | 2m 0s | 10s |
 | Merged to live | 11m 1s | 5m 55s | 6m 29s | 22m 39s | 3m 9s |
+
+![Five releases on 14 December as two stacked stages: opened to merged, and merged to live, with the cause of each long stretch.](/thoughts/computer-release-stages.svg)
+
+Each long bar has one cause, and a different fix each time. The first release carried 23 minutes of a duplicate check whose result nothing read; removing it was the cheapest speed-up of the day. The fourth waited 18 minutes for a lock held open by a finished job. The fifth lost 12 and a half minutes installing a browser from a slow package mirror. More machines would have fixed none of those.
 
 The bad numbers stay in on purpose. The fourth release waited 18 minutes for a lock that a finished job had never released. The fifth spent twelve and a half minutes downloading fonts from a slow mirror. A later release that evening went from proposed to merged in 6 minutes 30 seconds.
 
