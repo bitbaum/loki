@@ -274,13 +274,49 @@ jobs:
           TEST_UNIT_PARALLEL: "4"
         run: pnpm run test:unit
 
+  # ── The page-size ratchet, before the merge ────────────────────────────────
+  # Deploy runs this same check after its build, which is one merge too late: a
+  # page that grew was found only once the change was already on main, and the
+  # release stopped there (#1826, 15 Dec 2026: /compute +4.3 kB against +4.2).
+  # Building here costs a free machine a few minutes beside the other jobs, and
+  # the answer arrives while the pull request can still be changed.
+  budget:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      # The build only loads the modules; nothing connects.
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - run: pnpm config set store-dir ~/.pnpm-store --global
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**/*.ts', 'src/**/*.tsx') }}
+          restore-keys: |
+            ${{ runner.os }}-next-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-next-
+      - run: pnpm run build
+      - name: JavaScript budget (no page may grow)
+        run: pnpm run check:js-budget
+
   # ── The one verdict ───────────────────────────────────────────────────────────
   # The merge bridge reads forge/verify. It must say "passed" only when the check
   # job AND every unit shard passed, so it is written here, after both, and not
   # in either of them. `always()`: a failed or cancelled job must still be
   # reported, or the PR would sit "pending" until the bridge's 45-minute limit.
   gate:
-    needs: [check, unit]
+    needs: [check, unit, budget]
     if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -293,12 +329,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CHECK: ${{ needs.check.result }}
           UNIT: ${{ needs.unit.result }}
+          BUDGET: ${{ needs.budget.result }}
         run: |
           set -euo pipefail
-          if [ "$CHECK" = success ] && [ "$UNIT" = success ]; then
+          if [ "$CHECK" = success ] && [ "$UNIT" = success ] && [ "$BUDGET" = success ]; then
             state=success; word=passed
           else
-            state=failure; word="failed (checks: $CHECK, unit tests: $UNIT)"
+            state=failure; word="failed (checks: $CHECK, unit tests: $UNIT, page sizes: $BUDGET)"
           fi
           gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}" \
             -f state="$state" -f context=forge/verify \

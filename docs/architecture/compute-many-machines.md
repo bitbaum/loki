@@ -106,6 +106,48 @@ above is for Loki, not for the person. The person gets:
 cheapest. Loki never picks a paid place while a free allowed one would do, and
 says so when it had to.
 
+## 3b. The adviser and the analyzer
+
+The owner's brief (15 December 2026), kept as the measure for every screen:
+Loki is a marketplace for compute and for AI; it does the choosing, says why,
+and names the alternatives; it optimises for the person's mental effort, clicks,
+page loads and visits to other websites, without lowering quality; it keeps
+people aware of each option's downsides; and it measures everything.
+
+**The adviser** answers one question per project: where should this work run?
+
+- It reads facts first: is the code open or closed, what machines the account
+  already has, what each vendor allows free, what the person has capped.
+- It recommends one option and shows the others beneath it, closed by default.
+  Each option carries its price, where the machine is (country and operator),
+  who can see the work, and its downside in one sentence.
+- An open project is told that a code host's free machines are the best deal.
+  A closed project is told what its real choices cost, and that opening the
+  code is one of them, with what that would change. Loki never opens code for
+  anyone.
+- If nothing the account has will do, it says what could be added: a machine
+  to rent, one to buy, one a person could share, each with a figure.
+- Filters, not settings pages: free only, in this country, no large companies
+  (the **Independent** answer: own code host, own or trusted machines, payment
+  without a card, builds that two unrelated machines must reproduce), has a GPU.
+- Acting on a recommendation is one press. Loki opens the account, makes the
+  key, pairs the machine or files the request itself. Where a vendor insists on
+  a step in its own website, Loki links to that exact page and says what to
+  press. A person is never told to search for something.
+
+**The analyzer** is the same measurements turned on the work already done.
+
+- Every step of every change is a record: what ran, on which machine, how long
+  it waited and how long it worked, what it cost, and whether it was repeated
+  work (the same tree checked twice, the same app built twice).
+- It reports in sentences, worst first: "Changes wait 5 minutes for checks; 3 of
+  those repeat work already done." "This check runs after the merge; moved
+  before it, the failure on 15 December would have cost nothing."
+- Each finding carries its fix as one press where Loki can make it, and as a
+  filed item where it cannot.
+- It is built before the market: a market that cannot show what it saved has
+  nothing to sell.
+
 ## 4. Phases
 
 Each phase works with the released runner that precedes it, and each is behind
