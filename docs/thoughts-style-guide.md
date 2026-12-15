@@ -1,16 +1,40 @@
-# Thoughts — style skill (SSOT for the voice)
+# Articles — style guide (SSOT for every product's long-form writing)
 
 **created_date:** 2026-05-18  
-**last_modified_date:** 2026-10-09  
-**last_modified_summary:** Anyone-first prose with `deep` (closed `<details>`) sections for the technical depth; the fence is rendered by components/thoughts/DeepBlock.tsx and by OrangeCat's lib/longform/DeepBlock.tsx.
+**last_modified_date:** 2026-12-15  
+**last_modified_summary:** Owns the style for every product's articles: two closed layers ("In simple terms" and "Under the hood"), every term explained, many visuals, actionable, claims checked before print.
 
 This is the **skill** any agent (or human) reads before writing a Loki
-Thoughts essay. It makes the house voice explicit and reusable instead of
+article (Loki Thoughts, the OrangeCat blog, any product's blog). It makes the house voice explicit and reusable instead of
 re-derived each time. A per-user **writing voice** preference (Settings) layers
 on top to shift tone; this file is the default everything starts from.
 
 Studio-wide publishing contract (other apps' blogs, OSS kit):
 `docs/architecture/building-in-public-ssot.md` · npm package **`bip-kit`**.
+
+## What every article must do
+
+Stated by the operator, 2026-12-15. These come before the voice rules.
+
+- **Two layers on request, both closed by default.** Under a section that needs them:
+  `deep In simple terms: <topic>` explains it to someone who does not know what "deploy",
+  "run", "test" or "check" mean, with an everyday comparison; `deep Under the hood: <topic>`
+  is highly technical. The article reads whole with every one closed. Articles are long
+  already; disclosure is how they stay readable.
+- **Explain every term** at first use, and give a glossary when there are more than a few.
+  Never assume the reader knows what a runner, a forge, a check or a build is.
+- **Actionable.** The reader can learn something and do it: checklists, a table of what to
+  use for what, the steps, the price.
+- **Visual.** Many diagrams, charts, tables, pictures and illustrations; show a system
+  before describing it.
+- **Detailed and useful.** Say what is being built, why, how it works, what else exists,
+  who benefits and how it earns money.
+- **Solve, do not only warn.** Where something is unsafe or unsolved, reason from first
+  principles to how it is made safe, and say which guarantees cannot be had.
+- **Checked before print.** A claim that has not been checked is checked, not printed and
+  not waved away. Prices, competitors and "nobody else does this" all need a source.
+- **Not a founder's diary.** Avoid "I did, we did, we went". Write about the studio, the
+  product and the problem.
 
 ## Voice
 - **Declarative and systems-first.** State the mechanism, then the consequence. "X is true, therefore Y." Not "maybe", "perhaps", "it could be argued."
@@ -21,7 +45,7 @@ Studio-wide publishing contract (other apps' blogs, OSS kit):
 - **Short paragraphs. Strong first sentences.** Each section's opener can stand alone as the claim.
 
 ## Shape
-- **Anyone first, depth on request.** The prose is written so a reader with no technical background follows it start to end and finds it interesting. The parts that name files, functions, regexes and numbers go into `deep` sections (below) the reader opens on purpose. Stated by the operator 2026-10-09: "easy and interesting to read to anyone, regardless of whether they're technical or not, but with sections that are extremely technical that people can reveal."
+- **Anyone first, depth on request.** The prose is written so a reader with no technical background follows it start to end and finds it interesting. The parts that name files, functions, regexes and numbers go into `deep` sections (below) the reader opens on purpose; plain explanations for newcomers go into `deep In simple terms:` sections. Stated by the operator 2026-10-09: "easy and interesting to read to anyone, regardless of whether they're technical or not, but with sections that are extremely technical that people can reveal."
 - Lead with the tension or the finding, not background.
 - Build: mechanism → why it matters → what we do about it.
 - End on a single crisp line that compresses the essay.
@@ -35,7 +59,7 @@ Studio-wide publishing contract (other apps' blogs, OSS kit):
 | **Diagram** | Fenced ` ```mermaid ` … ` ``` ` (flowcharts, sequence, state). Follows Light/Dark/Auto. |
 | **SVG / photo** | `![Caption](/thoughts/{name}.svg)` (the file lives in `public/thoughts/`) — local SVG inlined so strokes use CSS tokens. Raster/remote via the same syntax. |
 | **Video** | Put a lone YouTube or Vimeo URL on its own line (no markdown link wrapping). Other hosts stay links, not iframes. |
-| **Deep section** | Fenced ` ```deep Under the hood: <topic> ` … ` ``` ` — any markdown inside, rendered as a closed `<details>`. The essay reads whole without opening one; the files, regexes and numbers live inside. |
+| **Closed section** | Fenced ` ```deep <title> ` … ` ``` ` — any markdown inside, rendered as a closed `<details>`. Titles: `In simple terms: <topic>` or `Under the hood: <topic>`. |
 
 Do not paste random third-party iframes or unallowlisted players. Prefer repo-owned diagrams over stock collage.
 
