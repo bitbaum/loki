@@ -46,6 +46,7 @@ import { planLaneSteer, type LaneSteerPlan } from "@/lib/session-steer";
 import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
 
 const Body = z.object({
+  prdAgent: z.enum(ORCHESTRATION_ADAPTER_IDS).optional(),
   tab: z.string().trim().min(1).max(120),
   prompt: z.string().trim().min(1).max(4000),
   /** Screenshots and text files staged in the composer — see
@@ -233,6 +234,36 @@ export async function POST(req: NextRequest) {
   const attachments = staged.images.length > 0 ? { attachments: staged.images } : {};
   const projects = await getUserProjects(userId);
   const project = projects.find((p) => p.name.toLowerCase() === tab.toLowerCase());
+  // An explicit assignment must never type into an unrelated live project tab.
+  if (dataOrResp.prdAgent) {
+    if (
+      !project ||
+      !prdBuild ||
+      rawAttachments?.length ||
+      dataOrResp.session ||
+      (askedModel && !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(askedModel))
+    ) {
+      return NextResponse.json(
+        { error: "Choose a project, PRD item and valid model ID." },
+        { status: 400 },
+      );
+    }
+    const { status, body } = await injectPrompt(
+      {
+        tab: project.name,
+        ...(project.entityProjectId ? { projectId: project.entityProjectId } : {}),
+        customPrompt: prompt + "\n\n" + prdBuildClosing(),
+        title,
+        adapter: dataOrResp.prdAgent,
+        model: askedModel,
+        session: "fresh",
+        freshPrd: prdBuild,
+        allowHostedFallback: false,
+      },
+      userId,
+    );
+    return NextResponse.json(body, { status });
+  }
   const adapter: AdapterId =
     project?.agentPref &&
     (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(project.agentPref)

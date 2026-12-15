@@ -6,9 +6,12 @@ import { Cloud, Laptop, Server, Wrench } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
 import { PageActionButton } from "@/components/ui/page-action";
 import { Modal } from "@/components/ui/modal";
+import { Segmented } from "@/components/ui/segmented";
 import { usePoll } from "@/hooks/use-poll";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
+import { WorkNotes } from "./WorkNotes";
+import { AiQuotaSettings } from "@/components/settings/AiQuotaSettings";
 import { MachineRow } from "./MachineRow";
 import { ServersSection } from "./ServersSection";
 
@@ -23,7 +26,10 @@ import { ServersSection } from "./ServersSection";
  * place. A group with nothing in it is not drawn, except a computer of one's
  * own, which says how to add one.
  */
-export function MachinesView() {
+export function MachinesView({
+  subscriptions = null,
+}: { subscriptions?: Array<{ id: string; name: string; status: string | null }> | null } = {}) {
+  const [panel, setPanel] = useState("Machines");
   const { data, loading, refetch } = usePoll<MachinesResponse>("/api/machines", 15_000);
   const [adding, setAdding] = useState(false);
   const addTitle = useId();
@@ -38,7 +44,76 @@ export function MachinesView() {
       // the phone's title three letters ("Machi…", seen 11 Dec in the app).
       action={<PageActionButton label={C.add.button} onClick={() => setAdding(true)} />}
     >
-      {loading && !data ? (
+      <div className="mb-4">
+        <Segmented
+          label="Compute views"
+          options={["Machines", "Inference", "Work notes"].map((name) => ({
+            id: name,
+            label: name,
+          }))}
+          value={panel}
+          onChange={setPanel}
+        />
+      </div>
+      {panel === "Work notes" ? (
+        <WorkNotes />
+      ) : panel === "Inference" ? (
+        <div className="flex flex-col gap-5">
+          <section>
+            <h2 className="ui-mgroup-title">AI tools by machine</h2>
+            {!data && <p>{loading ? "Reading machines…" : "Machine reports unavailable."}</p>}
+            {data && !data.loki && !data.computer && <p>No machine reports yet.</p>}
+            {[data?.loki, data?.computer].map(
+              (machine) =>
+                machine && (
+                  <div key={machine.id} className="ui-card-shell mt-3 p-4">
+                    <h3 className="font-medium">
+                      {machine.name} · {machine.online ? "Online" : "Offline · last report"}
+                    </h3>
+                    {!machine.tools.length && <p>No tools reported.</p>}
+                    {machine.tools.map((tool) => (
+                      <div key={tool.id} className="mt-3 text-sm">
+                        <strong>{tool.label}</strong> · {tool.status}
+                        <p className="text-text-secondary">
+                          {tool.facts ?? tool.note ?? "Payment method unknown"}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ),
+            )}
+          </section>
+          <section>
+            <h2 className="ui-mgroup-title">Subscriptions</h2>
+            <p className="text-sm text-text-secondary">
+              All current billing records. A payment alone cannot confirm model access or remaining
+              quota.
+            </p>
+            {subscriptions === null ? (
+              <p>Open Money to unlock or check billing records.</p>
+            ) : subscriptions.length ? (
+              subscriptions.map((s) => (
+                <p key={s.id} className="my-2">
+                  {s.name} · {s.status ?? "Unknown"}
+                </p>
+              ))
+            ) : (
+              <p>No subscriptions recorded.</p>
+            )}
+            <Link className="ui-btn-secondary" href="/money">
+              Manage subscriptions
+            </Link>
+          </section>
+          {data?.role === "operator" && (
+            <section>
+              <h2 className="ui-mgroup-title">
+                Server inference · separate from CLI subscriptions
+              </h2>
+              <AiQuotaSettings />
+            </section>
+          )}
+        </div>
+      ) : loading && !data ? (
         <p className="text-sm text-text-secondary">Looking at your machines…</p>
       ) : data ? (
         <div className="flex flex-col gap-5">

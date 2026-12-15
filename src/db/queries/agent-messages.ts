@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { agentMessages, type NewAgentMessageRow } from "@/db/schema/agent-messages";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
 import type { AgentMessage } from "@/lib/agent-comms";
 
 /**
@@ -38,7 +38,12 @@ export async function listAgentMessages(userId: string, limit = 100): Promise<Ag
   const rows = await db
     .select()
     .from(agentMessages)
-    .where(eq(agentMessages.userId, userId))
+    .where(
+      and(
+        eq(agentMessages.userId, userId),
+        or(isNull(agentMessages.type), ne(agentMessages.type, "work")),
+      ),
+    )
     .orderBy(desc(agentMessages.createdAt))
     .limit(limit);
   return rows.map((r) => ({
