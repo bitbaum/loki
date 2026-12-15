@@ -136,7 +136,10 @@ async function main() {
   await orangecatProjectsThatResolve(["seen"], 100_000);
   stubFetch({ seen: { throw: true } });
   r = await orangecatProjectsThatResolve(["seen"], 100_000 + 11 * 60_000);
-  ok(r.verified.has("seen") && !r.checked, "a link seen to answer stays verified through a timeout");
+  ok(
+    r.verified.has("seen") && !r.checked,
+    "a link seen to answer stays verified through a timeout",
+  );
   stubFetch({ seen: { status: 502 } });
   r = await orangecatProjectsThatResolve(["seen"], 100_000 + 25 * 60 * 60_000);
   ok(!r.verified.has("seen"), "…but not once a day has passed without an answer");
