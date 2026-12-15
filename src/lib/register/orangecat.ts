@@ -20,10 +20,19 @@ const TIMEOUT_MS = 2500;
 
 type Cache = { at: number; live: Set<string>; verified: Set<string>; checked: boolean };
 let cache: Cache | null = null;
+/** When each id last ANSWERED 200. A probe that gets no answer (timeout,
+ *  502) keeps a link seen within SEEN_MS verified: on 2026-12-15 a slow
+ *  minute on orangecat.ch dropped six true links from the published map and
+ *  brought them back the next, and every site that follows the map
+ *  (bitbaum rebuilds on a change) saw two changes that were not. A 404 still
+ *  drops a link at once, and a link never seen to answer is never published. */
+const SEEN_MS = 24 * 60 * 60 * 1000;
+const lastSeen = new Map<string, number>();
 
 /** Reset between tests; the module-level cache would otherwise leak across them. */
 export function __resetOrangecatCache() {
   cache = null;
+  lastSeen.clear();
 }
 
 /**
@@ -52,6 +61,12 @@ export async function orangecatProjectsThatResolve(
   const live = new Set<string>();
   const verified = new Set<string>();
   let checked = true;
+  const unanswered = (id: string) => {
+    checked = false;
+    live.add(id);
+    const seen = lastSeen.get(id);
+    if (seen !== undefined && now - seen < SEEN_MS) verified.add(id);
+  };
   await Promise.all(
     wanted.map(async (id) => {
       try {
@@ -62,16 +77,14 @@ export async function orangecatProjectsThatResolve(
         if (res.ok) {
           live.add(id);
           verified.add(id);
+          lastSeen.set(id, now);
         }
         // A 404 is an answer: the project is gone. Anything else (502, 429,
         // a timeout) is not, and must not be read as deletion.
-        else if (res.status !== 404) {
-          checked = false;
-          live.add(id);
-        }
+        else if (res.status === 404) lastSeen.delete(id);
+        else unanswered(id);
       } catch {
-        checked = false;
-        live.add(id);
+        unanswered(id);
       }
     }),
   );
