@@ -110,7 +110,7 @@ const status = (machines: ReturnType<typeof machine>[]) => ({
   // Each line opens the place where you act.
   assert.deepEqual(
     lines.map((l) => l.href),
-    ["/activity", "/inbox#failed", "/terminal", "/machines"],
+    ["/activity", "/inbox#failed", "/terminal", "/compute"],
   );
 }
 
@@ -124,7 +124,7 @@ const status = (machines: ReturnType<typeof machine>[]) => ({
     clock,
   });
   assert.deepEqual(quiet, [], "a night with no runs and nothing waiting says nothing");
-  // A healthy machine has no Machines line.
+  // A healthy machine has no Compute line.
   const healthy = morningBrief({
     overnight: null,
     needsYou: null,
@@ -135,7 +135,7 @@ const status = (machines: ReturnType<typeof machine>[]) => ({
     healthy.map((l) => l.id),
     ["being-built"],
   );
-  // An AI tool that is out, on a machine that needs no care: the Machines
+  // An AI tool that is out, on a machine that needs no care: the Compute
   // line says so, with the run's own words (redesign PRD 7.9).
   const outMachine = {
     ...machine([]),
@@ -161,7 +161,7 @@ const status = (machines: ReturnType<typeof machine>[]) => ({
   const line = toolOut.find((l) => l.id === "machines")!;
   assert.equal(line.text, "Claude Code on g-latitudee7470 is out for now.");
   assert.equal(line.aside, "Claude hit a limit 12 min ago — it may still be spent.");
-  assert.equal(line.href, "/machines");
+  assert.equal(line.href, "/compute");
 }
 
 // The night: 20:00 the evening before to 08:00, in the reader's zone.

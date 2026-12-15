@@ -233,7 +233,7 @@ export function TerminalLaunch({
         {/* The rest in one quiet line, not a row of greyed-out choices. */}
         {agents.some((a) => a.available === false) && (
           <p className="text-xs text-text-tertiary">
-            {/* Not installed here, or off for this account: Machines says
+            {/* Not installed here, or off for this account: Compute says
                 which, and turns them on. */}
             Not ready here:{" "}
             {agents
@@ -241,8 +241,8 @@ export function TerminalLaunch({
               .map((a) => a.label)
               .join(", ")}
             .{" "}
-            <a className="ui-link-subtle" href="/machines">
-              See Machines
+            <a className="ui-link-subtle" href="/compute">
+              See Compute
             </a>
           </p>
         )}

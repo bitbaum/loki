@@ -19,6 +19,7 @@ import {
   DeleteAttrBody,
 } from "@/db/queries/utils";
 import { requirePrivateApiAccess } from "@/lib/private-zone-api";
+import { getApiUserId } from "@/lib/session";
 import { isActorCapabilityError } from "@/config/actors";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -32,10 +33,18 @@ type AttrGuard = (userId: string, id: string) => Promise<boolean>;
  * @param guard Optional ownership/kind check run BEFORE the body is read —
  *              the order the robots route already used, kept so a bad id still
  *              answers 404 rather than 400 on a malformed body.
+ * @param zone  "private" (the default) asks for the PIN as the private pages
+ *              do; "signed-in" is for a kind that left the private zone —
+ *              robots, since 15 Dec 2026 their own place, not a diary entry.
  */
-export function entityAttrHandlers(guard?: AttrGuard) {
+export function entityAttrHandlers(guard?: AttrGuard, zone: "private" | "signed-in" = "private") {
+  async function signedIn(): Promise<{ userId: string } | NextResponse> {
+    const userId = await getApiUserId();
+    return userId ? { userId } : NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   async function open(params: RouteContext["params"]) {
-    const access = await requirePrivateApiAccess();
+    const access = zone === "private" ? await requirePrivateApiAccess() : await signedIn();
     if (access instanceof NextResponse) return access;
     const { userId } = access;
     const idOrResp = await readIdParam(params);

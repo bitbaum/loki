@@ -1,7 +1,7 @@
 /**
  * The phone's More sheet in a real browser with the app's stylesheet
- * (redesign PRD 4.1, 4.2; item R7): the account first, then Machines with
- * each machine's line, Activity, the Private area as one row, Settings, Look,
+ * (redesign PRD 4.1, 4.2; item R7): the account first, then Compute with
+ * each machine's line, Robots, Activity, the Private area as one row, Settings, Look,
  * Help, and Sign out last and apart. Fixture data.
  *
  *   WALK_DIR=docs/walks/2026-12-redesign/R7 npx tsx scripts/test/shell-menus-browser.ts
@@ -94,7 +94,8 @@ async function main() {
       assert.match(text, /^Fixture Owner Owner · signed in on this phone/);
       // The decided order (PRD 4.2), with the old pages between the menu and Sign out.
       const order = [
-        "Machines",
+        "Compute",
+        "Robots",
         "Activity",
         "Private area",
         "Settings",
@@ -113,8 +114,8 @@ async function main() {
         `${view.name}: in the decided order`,
       );
       assert.equal(text.trim().endsWith("Sign out"), true, "Sign out is last");
-      // Machines says how many need care, and each machine by its own name.
-      assert.match(text, /Machines 1 needs care/);
+      // Compute says how many need care, and each machine by its own name.
+      assert.match(text, /Compute 1 needs care/);
       assert.match(text, /Loki Cloud · online/);
       assert.match(text, /g-latitudee7470 · online · disk 96%/);
       assert.match(text, /Private area locked · PIN/);

@@ -94,7 +94,7 @@ export type PanelRow = {
 export const NEEDS_OWNER_APPROVAL = "needs owner approval";
 
 /** A tool a person may switch on themselves: where. */
-export const TURN_ON_IN_MACHINES = "turn it on in Machines";
+export const TURN_ON_IN_MACHINES = "turn it on in Compute";
 
 export const PANEL_ROWS: readonly PanelRow[] = [
   { id: "claude", label: "Claude", locked: false },
