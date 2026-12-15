@@ -156,7 +156,7 @@ const PAGES = [
   "/my-feedback",
   "/unlock",
   "/terminal",
-  "/machines",
+  "/compute",
   "/prompts",
   "/activity",
   "/system",

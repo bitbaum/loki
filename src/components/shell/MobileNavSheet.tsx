@@ -10,6 +10,7 @@ import {
   LogOut,
   Moon,
   Server,
+  Bot,
   Settings,
   X,
   type LucideIcon,
@@ -89,7 +90,8 @@ function MobileNavRow({
 }
 
 const MENU_ICON: Record<string, LucideIcon> = {
-  machines: Server,
+  compute: Server,
+  robots: Bot,
   activity: Activity,
   business: BarChart3,
   private: Lock,
@@ -126,7 +128,7 @@ export function MobileNavSheet({
   const { status } = useStatus();
   const viewer = status?.viewer ?? "member";
   // One menu, one order (config/navigation moreSheet, redesign PRD 4.2):
-  // Machines, Activity, Business (owner, once it exists), Private area,
+  // Compute, Activity, Business (owner, once it exists), Private area,
   // Settings, Look, Help and report a problem, then Sign out last and apart.
   // A member who set a PIN before the rule keeps the row that opens it.
   const rows = moreSheet(viewer === "owner" || configured ? "owner" : "member", {
@@ -222,7 +224,7 @@ export function MobileNavSheet({
                 >
                   {icon}
                   <span className="ui-mobile-nav-row-name">{menuLabel(t, entry)}</span>
-                  {entry.id === "machines" && needCare > 0 && (
+                  {entry.id === "compute" && needCare > 0 && (
                     <span className="ui-mobile-nav-note">
                       {t("shell.needCare", { count: needCare })}
                     </span>
@@ -241,7 +243,7 @@ export function MobileNavSheet({
                   )}
                 </Link>
               );
-              if (entry.id === "machines") {
+              if (entry.id === "compute") {
                 return (
                   <div key={entry.id}>
                     {row}

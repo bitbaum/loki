@@ -100,7 +100,7 @@ export async function GET(req: Request) {
       ) as AgentAvailabilityOverride);
 
   const catalog = buildSwitchableAgentCatalog(preferences.models, agentConfig.agent, availability);
-  // Grok and Cursor start only for an account that turned them on (Machines).
+  // Grok and Cursor start only for an account that turned them on (Compute).
   const agents: AgentCatalog = {
     ...catalog,
     agents: catalog.agents.map((a) =>
@@ -109,7 +109,7 @@ export async function GET(req: Request) {
         ? {
             ...a,
             available: false,
-            availabilityReason: `${a.label} is off. Turn it on in Machines.`,
+            availabilityReason: `${a.label} is off. Turn it on in Compute.`,
           }
         : a,
     ),

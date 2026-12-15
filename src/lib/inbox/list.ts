@@ -70,7 +70,7 @@ export const INBOX_GROUPS: ReadonlyArray<{ id: InboxGroupId; label: string }> = 
   { id: "alerts", label: "Alerts" },
   // A machine that crossed a limit (redesign PRD 7.3.1 point 4): the one
   // place besides the brief and its card where the owner hears it.
-  { id: "machines", label: "Machines" },
+  { id: "machines", label: "Compute" },
 ];
 
 /**
@@ -100,7 +100,7 @@ export function machineCareItems(
       // The reading's own time: when the machine last reported it.
       at: machine.lastSeen ?? readAt,
       action: "Open",
-      href: "/machines",
+      href: "/compute",
     });
   }
   return items;
