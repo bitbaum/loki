@@ -59,6 +59,7 @@ function PathCard({
   onChanged: (next: WalkthroughLoad | null, path?: WalkPath) => void;
 }) {
   const [wide, setWide] = useState(false);
+  const [part, setPart] = useState<number | null>(null);
   const [words, setWords] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -71,7 +72,15 @@ function PathCard({
     setBusy(true);
     setNote(null);
     try {
-      const res = await postJson(url, { slug, pathId: path.id, comment: words });
+      const showingWide = wide && !!path.desktop;
+      const res = await postJson(url, {
+        slug,
+        pathId: path.id,
+        comment: words,
+        ...(part !== null
+          ? { target: { screen: showingWide ? "desktop" : "phone", block: part } }
+          : {}),
+      });
       const body = (await res.json().catch(() => null)) as {
         path?: WalkPath;
         changed?: string[];
@@ -82,6 +91,7 @@ function PathCard({
         return setNote({ text: body?.error ?? C.comment.failed, bad: true });
       if (!body.kept) return setNote({ text: C.comment.unchanged });
       setWords("");
+      setPart(null);
       setNote({ text: C.comment.changed(body.changed ?? []) });
       onChanged(null, body.path);
     } catch {
@@ -161,7 +171,10 @@ function PathCard({
                 key={label}
                 type="button"
                 aria-pressed={wide === (i === 1)}
-                onClick={() => setWide(i === 1)}
+                onClick={() => {
+                  setWide(i === 1);
+                  setPart(null);
+                }}
                 className={`ui-segment ${wide === (i === 1) ? "ui-segment-active" : ""}`}
               >
                 {label}
@@ -174,6 +187,9 @@ function PathCard({
             screen={screen}
             wide={wide && !!path.desktop}
             label={`${path.title}: ${wide ? C.wide : C.phone}`}
+            picked={part}
+            onPick={startIn ? setPart : undefined}
+            pickLabel={(i) => C.comment.pickPart(i + 1)}
           />
         </div>
 
@@ -186,8 +202,21 @@ function PathCard({
             }}
           >
             <label htmlFor={`walk-${path.id}`} className="text-text-tertiary text-xs font-medium">
-              {C.comment.label}
+              {part === null
+                ? C.comment.label
+                : C.comment.labelPart(part + 1, wide && path.desktop ? C.wide : C.phone)}
             </label>
+            {part === null ? (
+              <p className="text-text-tertiary text-xs">{C.comment.pickHint}</p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPart(null)}
+                className="text-text-tertiary self-start text-xs underline"
+              >
+                {C.comment.letGo}
+              </button>
+            )}
             <textarea
               id={`walk-${path.id}`}
               value={words}
