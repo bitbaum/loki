@@ -234,6 +234,56 @@ async function main() {
         spend: [],
         spendTotal: 0,
       },
+      "/api/compute/analysis": {
+        projects: [
+          { id: "p1", name: "shop", repo: "corner/shop" },
+          { id: "p2", name: "blog", repo: "corner/blog" },
+        ],
+        selected: "p1",
+        reason: null,
+        report: {
+          repo: "corner/shop",
+          isPrivate: false,
+          from: now.toISOString(),
+          to: now.toISOString(),
+          numbers: {
+            opened: 24,
+            merged: 21,
+            closedUnmerged: 0,
+            stillOpen: 3,
+            medianOpenToMergeSeconds: 567,
+            runs: 112,
+            runSeconds: 31560,
+            thrownAwaySeconds: 15120,
+          },
+          findings: [
+            {
+              id: "failed-after-merge",
+              lostSeconds: 15900,
+              headline: "3 of 21 merged changes failed a step after the merge.",
+              detail: 'The failing steps: "JavaScript budget (no page may grow)" (1 time).',
+              fix: "Run that step on the pull request, where a failure costs one more push.",
+              changes: [
+                {
+                  number: 1826,
+                  title: "feat(compute): placement advice over the real machines",
+                  url: "https://example.test/pull/1826",
+                },
+              ],
+            },
+            {
+              id: "many-merges",
+              lostSeconds: null,
+              headline:
+                "15 changes were merged on 2026-12-14. Each merge is its own build and release.",
+              detail: "A merge is followed by a median 6 min 18 s of run time.",
+              fix: "Put related work on one branch and open one pull request for it.",
+              changes: [],
+            },
+          ],
+          notMeasured: ["When the new version went live is not in these records."],
+        },
+      },
       "/api/agents/handoffs": {
         entries: [
           {
@@ -414,7 +464,7 @@ async function main() {
 
       await page.getByRole("radio", { name: "Inference", exact: true }).click();
       await page.getByText("Example plan", { exact: false }).waitFor();
-      await page.getByRole("radio", { name: "Work notes", exact: true }).click();
+      await page.getByRole("radio", { name: "Notes", exact: true }).click();
       await page.getByText("Verify checkout on a phone.").waitFor();
       assert.ok(
         await page.evaluate(
@@ -424,6 +474,35 @@ async function main() {
       if (WALK_DIR)
         await page.screenshot({
           path: path.join(WALK_DIR, "notes-" + view.name + ".png"),
+          fullPage: true,
+        });
+
+      // Speed: one figure, then each finding as a sentence with its cost and
+      // its fix; the reasoning opens in place (PRD compute-continuity R925).
+      await page.getByRole("radio", { name: "Speed", exact: true }).click();
+      assert.equal(
+        await page.locator("[data-speed-share]").innerText(),
+        "48% of run time ended with no result",
+      );
+      const worst = page.locator("[data-finding]").first();
+      assert.match(
+        await worst.innerText(),
+        /3 of 21 merged changes failed a step after the merge\./,
+      );
+      assert.match(await worst.innerText(), /4 h 25 min/, "what it cost, beside the sentence");
+      assert.match(await worst.innerText(), /Fix: Run that step on the pull request/);
+      assert.equal(await worst.getByText("JavaScript budget").isVisible(), false, "closed first");
+      await worst.getByText("Why, and which changes").click();
+      await worst.getByRole("link", { name: "#1826" }).waitFor();
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+        "Speed does not scroll sideways",
+      );
+      if (WALK_DIR)
+        await page.screenshot({
+          path: path.join(WALK_DIR, "speed-" + view.name + ".png"),
           fullPage: true,
         });
 
