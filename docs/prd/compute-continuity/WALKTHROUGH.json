@@ -47,11 +47,7 @@
           },
           {
             "kind": "tabs",
-            "items": [
-              "Machines",
-              "Inference",
-              "Speed"
-            ],
+            "items": ["Machines", "Inference", "Speed"],
             "active": 0
           },
           {
@@ -125,11 +121,7 @@
           },
           {
             "kind": "tabs",
-            "items": [
-              "Machines",
-              "Inference",
-              "Speed"
-            ],
+            "items": ["Machines", "Inference", "Speed"],
             "active": 0
           },
           {
@@ -360,19 +352,13 @@
           "why": "The evidence and the exact changes are one press away and never in the way."
         }
       ],
-      "removed": [
-        "No chart, no table, no filter to set before an answer appears."
-      ],
+      "removed": ["No chart, no table, no filter to set before an answer appears."],
       "ask": "The fix is still words. Where Loki can make the fix itself, should the line end in a button?",
       "phone": {
         "blocks": [
           {
             "kind": "tabs",
-            "items": [
-              "Machines",
-              "Inference",
-              "Speed"
-            ],
+            "items": ["Machines", "Inference", "Speed"],
             "active": 2
           },
           {
@@ -447,9 +433,7 @@
           "why": "The longer answer is there for the second question, closed until asked."
         }
       ],
-      "removed": [
-        "All of this reading is kept off the screens where work gets done."
-      ],
+      "removed": ["All of this reading is kept off the screens where work gets done."],
       "ask": "Sixteen terms today. Add the missing ones as they come up, or write them all at once?",
       "phone": {
         "blocks": [
