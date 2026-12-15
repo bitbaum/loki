@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchRobots, createRobot, CreateRobotBody } from "@/db/queries/robots";
 import { readJsonBody, handleDuplicateEntityNameError } from "@/lib/api/route-helpers";
-import { requirePrivateApiAccess } from "@/lib/private-zone-api";
+import { getApiUserId } from "@/lib/session";
 import { isActorCapabilityError } from "@/config/actors";
 
 export async function POST(req: NextRequest) {
-  const access = await requirePrivateApiAccess();
-  if (access instanceof NextResponse) return access;
-  const { userId } = access;
+  const userId = await getApiUserId();
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const dataOrResp = await readJsonBody(req, CreateRobotBody);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
 
@@ -25,9 +24,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(request: Request) {
-  const access = await requirePrivateApiAccess();
-  if (access instanceof NextResponse) return access;
-  const { userId } = access;
+  const userId = await getApiUserId();
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") ?? "").slice(0, 200);

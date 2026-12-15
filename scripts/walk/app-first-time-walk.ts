@@ -222,7 +222,7 @@ async function main() {
         await page.goto(`${BASE}/terminal`, { timeout: 120_000 });
         await page.waitForTimeout(8_000);
         await shot("owner-terminal");
-        await page.goto(`${BASE}/machines`);
+        await page.goto(`${BASE}/compute`);
         await page.getByText("Loki Cloud").first().waitFor({ timeout: 60_000 });
         await shot("owner-machines");
       });

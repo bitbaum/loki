@@ -226,7 +226,7 @@ function liveEntries(
       m.takesWork ? "online" : m.on ? "on, not taking work" : "offline"
     }`,
     icon: null,
-    href: "/machines",
+    href: "/compute",
   }));
   const inboxRows = inbox.map<PaletteEntry>((row) => ({
     kind: "inbox",

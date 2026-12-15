@@ -34,7 +34,11 @@ export const REDIRECTS: RedirectRow[] = [
   { from: "/digests", to: "/activity", permanent: false },
   { from: "/screen", to: "/terminal?view=browser", permanent: false },
   { from: "/control/workspace", to: "/terminal", permanent: false, waitsFor: "R10" },
-  { from: "/system", to: "/machines", permanent: false, waitsFor: "R12" },
+  { from: "/system", to: "/compute", permanent: false, waitsFor: "R12" },
+  // Machines was renamed Compute on 15 Dec 2026 (computers, servers, graphics
+  // cards); robots got their own place. The old address is in mail and
+  // bookmarks.
+  { from: "/machines", to: "/compute", permanent: true },
   // Old spellings a person still types or has bookmarked (PRD 6.1.1, "Found
   // live" item 3). None of them is a page of its own.
   { from: "/chat", to: "/loki", permanent: true },

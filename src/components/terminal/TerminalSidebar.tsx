@@ -254,7 +254,7 @@ export function TerminalSidebar({
         </section>
       )}
       {/* The machines, once, at the bottom: each line opens that machine's
-          own terminal (Claude Code in no project); "Machines" shows them all. */}
+          own terminal (Claude Code in no project); "Compute" shows them all. */}
       <footer className="ui-term-sidebar-foot">
         {machines.map((g) => {
           const st = status[g] ?? "unknown";
@@ -275,8 +275,8 @@ export function TerminalSidebar({
             </button>
           );
         })}
-        <Link href="/machines" className="ui-term-sidebar-machines-link">
-          Machines
+        <Link href="/compute" className="ui-term-sidebar-machines-link">
+          Compute
         </Link>
       </footer>
     </nav>

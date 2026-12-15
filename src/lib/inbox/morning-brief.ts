@@ -132,11 +132,11 @@ export function morningBrief(input: MorningBriefInput): BriefLine[] {
     if (trouble) {
       lines.push({
         id: "machines",
-        label: "Machines",
+        label: "Compute",
         text: `${trouble.name ?? "A machine"}: ${trouble.care[0]!.text.replace(/[.\s]+$/, "")}.`,
         aside: null,
-        href: "/machines",
-        where: "Machines",
+        href: "/compute",
+        where: "Compute",
         tone: trouble.care[0]!.level === "bad" ? "bad" : "quiet",
       });
     } else {
@@ -149,11 +149,11 @@ export function morningBrief(input: MorningBriefInput): BriefLine[] {
       if (out && out.tool.usage.state === "out") {
         lines.push({
           id: "machines",
-          label: "Machines",
+          label: "Compute",
           text: `${out.tool.name}${out.machine ? ` on ${out.machine}` : ""} is out for now.`,
           aside: out.tool.usage.note,
-          href: "/machines",
-          where: "Machines",
+          href: "/compute",
+          where: "Compute",
           tone: "quiet",
         });
       }
