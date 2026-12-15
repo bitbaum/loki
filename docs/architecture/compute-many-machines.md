@@ -1,0 +1,186 @@
+# Compute: from two channels to many machines and sources
+
+**Status:** phase 0 built (15 December 2026); phases 1 to 6 are a design. An item
+here is not a release announcement. The build items are in
+`docs/prd/compute-continuity/PRD.md` (R913 to R924); this file is why they are
+shaped the way they are.
+
+## 1. What exists, checked in the code
+
+| Piece | Where | State |
+|---|---|---|
+| Runner: long poll, wake stream, heartbeat with machine facts | `desktop/`, `bridge/`, `src/app/api/control/commands` | Live |
+| Machine status from the heartbeat | `src/lib/status/model.ts`, `read.ts` | Live |
+| Placement rule: drop, tier, rank, say why | `src/lib/compute/placement.ts` | Pure rule, tested |
+| What a job needs | `src/config/job-needs.ts` | Proposals, not measured |
+| Sharing modes, prices, subscription sharing | `src/lib/compute/{sharing,pricing,subscription-sharing}.ts` | Pure rules, tested, off |
+| Rented servers listed from the account's Hetzner key | `src/lib/machines/hetzner.ts` | Live, read-only |
+| Placement advice over the real machines | `src/lib/compute/advice.ts`, `GET /api/machines` | Phase 0, advice only |
+
+## 2. The constraint everything else waits on
+
+**A machine is its channel, and there are two channels.** `BuilderChannel` is
+`"local" | "cloud"`. That one fact is in five places:
+
+1. `runtime_snapshots` is keyed by `(user_id, channel)`: a second computer on the
+   same account overwrites the first one's report.
+2. `runner_presence` holds two booleans per account, `localConnected` and
+   `cloudConnected`.
+3. A command is claimed by channel (`pending_commands`, the `runnerChannel`
+   filter): two computers on one account race for the same command.
+4. `MachineCard.id` is typed `"cloud" | "local"`, and `profileOf` uses the channel
+   as the machine's id.
+5. A project's locus is a channel (`execution-access.ts`).
+
+So the placement rule can only ever choose between two machines, a second laptop
+cannot be told from the first, and another person's machine has nowhere to
+exist. Sharing, renting and hosted runners are all blocked by this, not by the
+absence of rules. **Machine identity is phase 1, and nothing after it can be
+built first.**
+
+## 3. The model
+
+- **Machine.** A stable id the runner mints once and keeps in its own config
+  (a UUID, never the hostname: hostnames repeat and change). It has an owner
+  account, a class (`desktop`, `server`, `cloud`), and a name for people.
+  `channel` survives as the machine's class of transport, no longer its identity.
+- **Source.** Where a machine comes from: `own`, `loki-cloud`, `rented` (created
+  and destroyed through a vendor API under a spending cap), `shared` (another
+  account's machine, under a grant), `hosted` (a vendor's job runner, such as
+  GitHub Actions, that takes jobs but never joins as a machine).
+- **Grant.** An owner lets one named account use one machine: which job kinds,
+  when, never with secrets, at what price (zero is a price). A grant is revoked
+  by deleting it and takes effect on the next claim. Rules exist in `sharing.ts`.
+- **Job.** A kind (`job-needs.ts`), its measured needs, and a data class:
+  `secret` (carries keys), `private` (code that must not be read by others),
+  `open` (anyone may read it). The data class, not the job kind, decides which
+  tiers may run it.
+- **Lease.** The binding of one job to one machine: an idempotency key, a
+  heartbeat, an expiry. A machine that stops reporting loses the lease; the job
+  is offered again only if it declared itself safe to repeat. A step with an
+  outside effect (deploy, payment, message) is never repeated on an expired
+  lease: it stops and asks.
+- **Placement.** The existing pure function. It receives machines of every
+  source as `MachineProfile` and needs no change to its shape.
+
+### Three permissions, kept apart
+
+| Permission | Own machine | Loki Cloud | Rented | Shared by someone you named | Hosted runner | A stranger |
+|---|---|---|---|---|---|---|
+| See the work | yes | yes | yes | only `open` | only that repository's | only `open` |
+| Run the work | yes | yes | yes | yes, sandboxed | yes | yes, sandboxed |
+| Certify the result | yes | yes | yes | no | for that repository's checks | no |
+
+A machine that may not certify can still be useful: it can search for a failure
+and return a reproducible example, which a certifying machine confirms cheaply.
+A "passed" from a machine that may not certify is a hint, never evidence.
+
+## 3a. What the person sees
+
+The owner's rule (15 December 2026): "I don't want to know about it. I just
+know that I will get the best deal for wherever it's being done." So the model
+above is for Loki, not for the person. The person gets:
+
+- **One setting, three answers.** *Automatic* (the default: Loki picks the
+  cheapest place that is allowed and fast enough), *Only my own machines*, and
+  *Ask me first when it would cost money*. Everything else is an exception the
+  person opens on purpose.
+- **One sentence per job.** "Built on your laptop, free." "Checked on GitHub's
+  machines, free." "Ran on Anna's PC, CHF 0.04." The reason is one tap away and
+  never in the way.
+- **One number for money:** spent this month against the cap they set. Zero is
+  the default cap, and at zero nothing that costs money can start.
+- **Four kinds of thing, named in plain words,** in this order on the page:
+  *AI* (the tools and models you are signed in to, and how much of each
+  allowance is left), *Your machines*, *Rented and free machines* (servers you
+  rent, and the free machines a code host gives your project), *Other people's
+  machines* (shared with you, or offered for a price).
+- **Lending is one switch** on a machine you own: off, people I name, anyone.
+  The safe defaults are already chosen: never your files, never while you are
+  using it, stop at once when you say.
+- **Nothing to learn first.** A person who has connected nothing sees Loki
+  Cloud doing the work and one line saying they can add a machine if they want.
+
+"Best deal" has an order, and it is fixed so that it can be explained: allowed
+(by the data it carries) first, then free before paid, then fast enough, then
+cheapest. Loki never picks a paid place while a free allowed one would do, and
+says so when it had to.
+
+## 4. Phases
+
+Each phase works with the released runner that precedes it, and each is behind
+its own flag until its acceptance tests pass on real machines.
+
+**Phase 0: advice (built).** The rule runs over the account's real machines and
+the Compute page shows where each kind of job would go and why. Nothing is
+routed. Purpose: watch the rule be wrong on real data before it may decide.
+
+**Phase 1: machine identity.**
+- The runner mints `machineId` and sends it with every heartbeat, command poll
+  and stream connect. A runner that sends none is `legacy:<channel>`.
+- `runtime_snapshots` gains `machine_id`; the key becomes `(user_id, machine_id)`.
+  Backfill existing rows as `legacy:<channel>`. Readers that ask by channel get
+  the most recently seen machine of that channel, so nothing breaks.
+- A command may carry `machineId`. Claim rule: the channel must match as today,
+  and if the command names a machine only that machine may claim it.
+- Presence becomes a row per machine; the two booleans are derived.
+- A project's locus may name a machine; a locus that names a channel keeps
+  meaning "any machine of that channel", which is today's behaviour.
+- Done when: two desktop runners on one account both appear, each keeps its own
+  readings, a command addressed to one is never claimed by the other, and an
+  account with one old runner sees no change.
+
+**Phase 2: the rule decides, on your own machines.** Only for kinds with no
+session to stay near (`small-check`, `visual-walk`, `build`). A coding session
+stays where its project is set. Every decision is written to Activity with its
+sentence. A person can pin a kind to a machine. Done when: a week of decisions
+on real machines shows no job sent to a machine that then refused it.
+
+**Phase 3: sources that are not your computer.**
+- *Hosted runners.* A source that takes jobs for one repository's checks. Loki
+  reads its usage, counts it against the vendor's allowance, and treats it as a
+  constraint, not as general compute: a vendor's terms forbid using a CI runner
+  for work unrelated to the repository, and the November restriction is what
+  that costs.
+- *Rented servers.* Create and destroy through the account's own vendor key,
+  under a monthly cap the person sets, with an explicit yes for each new server
+  until they say otherwise. Off by default. Loki never rents on its own account
+  for a person.
+- Done when: a build can run on a hosted runner or a rented server by rule, and
+  a cap of zero means nothing is ever created.
+
+**Phase 4: machines of people you name.** No money. The guest runner mode runs
+each job in a sealed environment: a small virtual machine on Linux
+(Firecracker, with gVisor where KVM is absent), a virtual machine on macOS and
+Windows; no network by default with a short allow-list enforced outside the
+guest; hard limits on processor, memory, disk and time; a fresh disk per job.
+Only `open` data is sent. The owner sees every job, can stop any at once, and
+the machine yields when its owner uses it.
+- Done when the escape list fails on real hardware: read a host file, reach the
+  local network, survive the job, exceed a limit, read another job's data. Each
+  is an automated test that must be refused.
+
+**Phase 5: metering and money.** A usage record per job (machine, seconds,
+processor, memory, GPU, bytes), written by the server from the lease, never
+taken from the machine's own claim alone. Prices from `pricing.ts`. Payment and
+payout through `paykit`. A dispute path. Done when a month of records between
+two test accounts reconciles to the cent.
+
+**Phase 6: an open market,** only if phases 4 and 5 show demand and no escape.
+Reputation, redundancy for results (two machines that cannot collude, or a
+certifying re-run), and legal terms come first.
+
+Robots are a separate plan. They share the grant and the lease, and add physical
+safety and liability, which this document does not cover.
+
+## 5. Rules that must hold in every phase
+
+1. A reading that was not reported is unknown, never zero and never "enough".
+2. A machine's own word about itself is a claim. What the server measured from
+   the lease is the record.
+3. A job is never sent to another machine behind the person's back; a fallback
+   that exists is named on the page before it is ever used.
+4. Secrets go only to machines that may certify.
+5. Nothing is rented or bought without a cap the person set.
+6. A step with an outside effect is never repeated on doubt.
+7. The older runner keeps working through every migration.

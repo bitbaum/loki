@@ -187,6 +187,27 @@ const machines = {
   servers: { connected: false },
   toolsOn: [],
   building: "Being built now: Loki · Redesign. 1 idle on g-latitudee7470.",
+  placement: [
+    {
+      kind: "coding-session",
+      machineId: "local",
+      machineName: "g-latitudee7470",
+      sentence:
+        "g-latitudee7470: 4 cores at load 1; 9.0 GB of memory free; has claude. Not Loki Cloud: its swap is 81% used.",
+      notes: [],
+      passedOver: [
+        { machineId: "cloud", machineName: "Loki Cloud", reason: "its swap is 81% used" },
+      ],
+    },
+    {
+      kind: "ai-model",
+      machineId: null,
+      machineName: null,
+      sentence: "Waiting for a machine with room. Not g-latitudee7470: it has no GPU.",
+      notes: [],
+      passedOver: [{ machineId: "local", machineName: "g-latitudee7470", reason: "it has no GPU" }],
+    },
+  ],
   nextStep: { ...laptop.care[0], machineId: "local" },
 };
 
@@ -366,6 +387,28 @@ async function main() {
       if (walk12)
         await page.screenshot({
           path: path.join(walk12, `machine-open-${view.name}.png`),
+          fullPage: true,
+        });
+
+      // Where work would go now: the rule's own sentence, and a job that waits
+      // says so in words (docs/architecture/compute-many-machines.md, phase 0).
+      const placed = page.locator('[data-placement="coding-session"]');
+      await placed.waitFor();
+      assert.match(await placed.innerText(), /A coding session · g-latitudee7470/);
+      assert.match(await placed.innerText(), /Not Loki Cloud: its swap is 81% used\./);
+      assert.match(
+        await page.locator('[data-placement="ai-model"]').innerText(),
+        /Running an AI model · Would wait/,
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+        "the placement list does not scroll sideways",
+      );
+      if (WALK_DIR)
+        await page.screenshot({
+          path: path.join(WALK_DIR, "placement-" + view.name + ".png"),
           fullPage: true,
         });
 
