@@ -100,7 +100,7 @@ function LeafView({ b }: { b: Leaf }) {
           >
             <span
               className={`bg-background absolute top-0.5 h-4 w-4 rounded-full ${
-                b.on ? "left-[18px]" : "left-0.5"
+                b.on ? "start-[18px]" : "start-0.5"
               }`}
             />
           </span>

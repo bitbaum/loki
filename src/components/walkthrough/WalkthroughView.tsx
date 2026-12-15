@@ -136,7 +136,7 @@ function PathCard({
           ))}
         </ol>
         {path.removed && path.removed.length > 0 && (
-          <div className="border-foreground border-l-2 pl-3 text-sm">
+          <div className="border-foreground border-s-2 ps-3 text-sm">
             <p className="text-text-tertiary text-xs font-medium">{C.removed}</p>
             {path.removed.map((r) => (
               <p key={r} className="text-text-secondary">
@@ -240,7 +240,7 @@ function PathCard({
                         C.build.failed,
                       )
                     }
-                    className="ui-btn-secondary ui-btn-sm ml-auto"
+                    className="ui-btn-secondary ui-btn-sm ms-auto"
                     data-walk-build
                   >
                     {build.state.kind === "busy" ? C.build.starting : C.build.start}
@@ -295,7 +295,8 @@ export function WalkthroughView({
   const load = useCallback(
     async (which: string | null) => {
       const q = which ? `?slug=${encodeURIComponent(which)}` : "";
-      const res = await fetch(`/api/v1/projects/${projectId}/walkthrough${q}`).catch(() => null);
+      const url = `/api/v1/projects/${projectId}/walkthrough`;
+      const res = await fetch(url + q).catch(() => null);
       const body = res?.ok
         ? ((await res.json().catch(() => null)) as WalkthroughResponse | null)
         : null;

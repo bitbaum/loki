@@ -607,6 +607,7 @@ export function ProjectWorkspaceView({
                           hasLocalPath={Boolean(userProject?.dirPath)}
                           liveUrl={userProject?.liveUrl ?? links.prodUrl}
                           codeKeptByLoki={codeKeptByLoki}
+                          isFolderSite={Boolean(siteShare)}
                           hasGithub={viewerHasGithub}
                         />
                       </>
