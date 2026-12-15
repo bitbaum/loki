@@ -172,6 +172,30 @@ export function MachinesView({
               line (redesign PRD section 4): no GPU is connected, and no price
               is shown, because none is read from a source yet. */}
           <p className="ui-mgroup-title">{C.gpusNone}</p>
+
+          {(data.placement?.length ?? 0) > 0 && (
+            <section aria-labelledby="placement-title">
+              <h2 id="placement-title" className="ui-mgroup-title">
+                {C.placement.title}
+              </h2>
+              <p className="text-sm text-text-secondary">{C.placement.why}</p>
+              <ul className="mt-3 flex flex-col gap-2">
+                {data.placement.map((p) => (
+                  <li key={p.kind} className="ui-card-shell p-4 text-sm" data-placement={p.kind}>
+                    <p className="font-medium">
+                      {C.placement.kinds[p.kind]} · {p.machineName ?? C.placement.waits}
+                    </p>
+                    <p className="mt-1 text-text-secondary">{p.sentence}</p>
+                    {p.notes.map((note) => (
+                      <p key={note} className="mt-1 text-text-secondary">
+                        {note}
+                      </p>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       ) : (
         <p className="text-sm text-text-secondary">Machines did not load. Reload the page.</p>

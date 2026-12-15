@@ -28,6 +28,7 @@ import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
 import { aiToolName } from "@/lib/prd-build/tool-name";
+import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
 
 export const dynamic = "force-dynamic";
 
@@ -138,6 +139,12 @@ export type MachinesResponse = {
   building: string;
   /** The most useful next step across the machines, or null. */
   nextStep: (Suggestion & { machineId: "cloud" | "local" }) | null;
+  /**
+   * Where each kind of job would go now, by the placement rule over the
+   * machines shown. Advice only: nothing is routed by it yet
+   * (docs/architecture/compute-many-machines.md, phase 0).
+   */
+  placement: PlacementAdvice[];
 };
 
 const queueItem = (w: WorkItem): QueueItem => ({ what: workLabel(w.label), since: w.since });
@@ -425,6 +432,29 @@ export async function GET() {
     shown.flatMap((c) => c.care),
     1,
   )[0];
+  // The rule sees the machines this account sees. A client never sees Loki
+  // Cloud, so it takes no part; an invited account sees it without figures.
+  const now = new Date();
+  const statuses = snapshots
+    .filter((s) => (s.channel === "cloud" ? loki !== null : computer !== null))
+    .map((s) =>
+      machineStatusOf(
+        {
+          channel: s.channel,
+          observedAt: s.observedAt,
+          runnerVersion: s.runnerVersion,
+          machine: s.machine,
+          powerSource: s.powerSource,
+          panes: s.panes,
+          aiTools: s.providerInventory,
+        },
+        { connected: s.channel === "cloud" ? presence.cloud : presence.local, now },
+      ),
+    );
+  const placement = advisePlacement(statuses, now.getTime(), {
+    hidden: operator ? new Set() : new Set(["cloud"]),
+    at: ownerClock,
+  });
   const body: MachinesResponse = {
     role,
     loki,
@@ -435,6 +465,7 @@ export async function GET() {
     nextStep: top
       ? { ...top, machineId: shown.find((c) => c.name === top.machine)?.id ?? "local" }
       : null,
+    placement,
   };
   return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
 }
