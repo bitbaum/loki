@@ -69,6 +69,15 @@ Design and reasons: [compute-many-machines.md](../../architecture/compute-many-m
 - **R935** The adviser reads the account's activity, not only its machines: it names the bottleneck in one sentence and the best fix for this person. The fix depends on their situation: open code is pointed at a code host's free machines; closed code is shown renting, buying and borrowing idle machines, each with its price and its downside. (Owner, 15 December 2026: "in my case the advice would be: get GitHub back to work.")
 - **R936** Autopilot: the adviser's fix applied without asking, inside the cap the person set and never past it, reported afterwards in one sentence with what it cost. Off until the person turns it on. Its measure: a person who knows none of this keeps building and never has to decide where work runs.
 
+### Phase 6: See it before it is built
+
+Said by G on 15 Dec: reading the screens first and changing them by commenting costs far less than having code written, not liking it, and having it written again.
+
+- **R937** The walkthrough: a file beside a PRD (`WALKTHROUGH.json`) with one path per thing a person comes to do, each with its steps, why every step exists, what was taken away, and the screen as data for phone and computer. Loki draws it at `/projects/<id>/walkthrough`, opened from the PRD.
+- **R938** Comment and watch it change: a comment on a path returns the path redrawn, checked before it is shown, kept as that account's own layer with Undo. Loki never writes to the repository for it.
+- **R939** One press: "Draw the walkthrough" has an agent write the file from the PRD; "Build this" hands one path, as the owner last left it, to an agent, which also writes the agreed version into the file.
+- **R940** Not built: point at one block on a screen and comment on that block only; comments from other members of the project; the revision a build was made from shown beside what was built.
+
 ## Stop points
 
 1. Stop when the recipient lacks permission, a new disclosure or purchase needs consent, or no eligible execution target exists.
@@ -114,6 +123,10 @@ Design and reasons: [compute-many-machines.md](../../architecture/compute-many-m
 | R934 | 5 | AI tools and models page | 3 | — | Every tool on Compute links to its entry | 1 |
 | R935 | 5 | Adviser from activity | 2, 3 | — | A known bottleneck in recorded activity is named, with a fix that differs for open and closed code | 1 |
 | R936 | 5 | Autopilot | 2, 3 | — | Cap of zero: nothing paid starts; every action taken is in Activity with its cost | 1 |
+| R937 | 6 | Walkthrough file and page | 1 | WALKTHROUGH.json | The committed file fits the shape; no sideways scroll at 390 | 1 |
+| R938 | 6 | Comment redraws a path | 1 | WALKTHROUGH.json | A revision cannot rename a path or add what the page cannot draw; Undo restores | 1 |
+| R939 | 6 | Draw and build with one press | 1 | WALKTHROUGH.json | The prompt carries the path as last left and fits the dispatch limit | 1 |
+| R940 | 6 | Comment on one block; shared comments | 1 | — | A block comment changes only that block | 1 |
 
 ## Appendix E: suggestions waiting for R909
 

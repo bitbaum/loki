@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Check, ChevronRight, Maximize2 } from "lucide-react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { PrdRotorelief } from "./PrdRotorelief";
 import { PrdDocument } from "./PrdDocument";
 import { postJson } from "@/lib/api/fetch";
+import { WALK_COPY } from "@/config/walkthrough";
 import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration/contract";
 import { WorkNotes } from "@/components/machines/WorkNotes";
 import { prdItemCanStart, prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/start";
@@ -412,6 +414,16 @@ export function PrdView({
             >
               {PRD_COPY.document.open}
             </button>
+          )}
+          {projectId && (
+            <Link
+              href={`/projects/${projectId}/walkthrough`}
+              className="ui-btn-secondary min-h-11"
+              title={WALK_COPY.openWhy}
+              data-open-walkthrough
+            >
+              {WALK_COPY.open}
+            </Link>
           )}
           {startIn && (
             <button

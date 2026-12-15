@@ -1,0 +1,145 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { getProjectDossier } from "@/db/queries/project-dossier";
+import {
+  addWalkthroughRevision,
+  listWalkthroughRevisions,
+  undoWalkthroughRevision,
+} from "@/db/queries/walkthrough-revisions";
+import { jsonError, jsonOk, readIdParam, readJsonBody, z } from "@/lib/api/route-helpers";
+import { RATE_LIMIT_WINDOW_LONG_MS } from "@/lib/constants/time";
+import { isDemoUserId } from "@/lib/demo-guard";
+import { callGroqText } from "@/lib/groq";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getSessionUserId } from "@/lib/session";
+import { loadWalkthrough, type WalkthroughLoad } from "@/lib/walkthrough/load";
+import { changedParts } from "@/lib/walkthrough/model";
+import { COMMENT_MAX, REVISE_SYSTEM, parseRevision, reviseUser } from "@/lib/walkthrough/revise";
+
+/**
+ * /api/v1/projects/:id/walkthrough — a project's walkthrough: what a person
+ * comes to do, shown as screens before it is built (src/lib/walkthrough).
+ *
+ * GET    ?slug=            the walkthrough with this account's kept changes.
+ * POST   {slug,pathId,comment}  a comment becomes a revised path, kept at once.
+ * DELETE {slug,pathId}     undo the newest change to that path.
+ *
+ * Auth: the browser's cookie session; the project is read as this account, so
+ * one the account is not on answers 404. Changes are this account's own layer
+ * and never write to the repository. A read-only member may read, not change.
+ */
+const SLUG = z.string().regex(/^[\w.-]{1,80}$/);
+const PATH_ID = z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/);
+const CommentBody = z.object({
+  slug: SLUG,
+  pathId: PATH_ID,
+  comment: z.string().trim().min(2).max(COMMENT_MAX),
+});
+const UndoBody = z.object({ slug: SLUG, pathId: PATH_ID });
+
+/** Comments an account may send in an hour: each one is a model call. */
+const COMMENTS_PER_HOUR = 40;
+
+export type WalkthroughResponse = { ok: true; walkthrough: WalkthroughLoad };
+
+async function open(params: Promise<{ id: string }>) {
+  const userId = await getSessionUserId();
+  if (!userId) return jsonError("Unauthorized", 401, { code: "unauthorized" });
+  const id = await readIdParam(params);
+  if (id instanceof NextResponse) return id;
+  const dossier = await getProjectDossier(userId, id).catch(() => null);
+  if (!dossier) return jsonError("Not found", 404, { code: "not-found" });
+  const gitUrl = dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl;
+  const load = (slug?: string) =>
+    loadWalkthrough({
+      gitUrl,
+      slug,
+      kept: (repoPath, s) => listWalkthroughRevisions({ userId, repoPath, slug: s }),
+    });
+  return { userId, readonly: dossier.readonly, load };
+}
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await open(params);
+  if (ctx instanceof NextResponse) return ctx;
+  const slug = SLUG.safeParse(new URL(req.url).searchParams.get("slug") ?? undefined);
+  return jsonOk({ walkthrough: await ctx.load(slug.success ? slug.data : undefined) });
+}
+
+async function openForChange(params: Promise<{ id: string }>) {
+  const ctx = await open(params);
+  if (ctx instanceof NextResponse) return ctx;
+  if (ctx.readonly || (await isDemoUserId(ctx.userId)))
+    return jsonError("You can read this walkthrough, not change it.", 403, { code: "readonly" });
+  return ctx;
+}
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await openForChange(params);
+  if (ctx instanceof NextResponse) return ctx;
+  const body = await readJsonBody(req, CommentBody);
+  if (body instanceof NextResponse) return body;
+
+  const loaded = await ctx.load(body.slug);
+  if (loaded.state !== "ok") return jsonError("Not found", 404, { code: "not-found" });
+  const was = loaded.walkthrough.paths.find((p) => p.id === body.pathId);
+  if (!was) return jsonError("Not found", 404, { code: "not-found" });
+
+  if (!checkRateLimit(`walkthrough:${ctx.userId}`, COMMENTS_PER_HOUR, RATE_LIMIT_WINDOW_LONG_MS))
+    return jsonError("That is many comments in an hour. Try again in a little while.", 429, {
+      code: "rate-limited",
+    });
+
+  let answer: string;
+  try {
+    answer = await callGroqText(reviseUser(was, body.comment), {
+      feature: "walkthrough-revise",
+      systemPrompt: REVISE_SYSTEM,
+      maxTokens: 3000,
+      temperature: 0.2,
+      timeoutMs: 40_000,
+    });
+  } catch {
+    return jsonError("No AI answered just now. Your comment is not lost: send it again.", 503, {
+      code: "no-model",
+    });
+  }
+  const revision = parseRevision(answer, was);
+  if (!revision.ok)
+    return jsonError(
+      `The change could not be drawn. ${revision.reason} Try saying it another way.`,
+      422,
+      {
+        code: "unusable-answer",
+      },
+    );
+  const changed = changedParts(was, revision.path);
+  // Nothing changed: say so, and keep nothing.
+  if (changed.length === 0) return jsonOk({ path: was, changed, kept: false });
+
+  await addWalkthroughRevision({
+    userId: ctx.userId,
+    repoPath: loaded.repoPath,
+    slug: loaded.slug,
+    pathId: was.id,
+    comment: body.comment,
+    path: revision.path,
+  });
+  return jsonOk({ path: revision.path, changed, kept: true });
+}
+
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await openForChange(params);
+  if (ctx instanceof NextResponse) return ctx;
+  const body = await readJsonBody(req, UndoBody);
+  if (body instanceof NextResponse) return body;
+  const loaded = await ctx.load(body.slug);
+  if (loaded.state !== "ok") return jsonError("Not found", 404, { code: "not-found" });
+  await undoWalkthroughRevision({
+    userId: ctx.userId,
+    repoPath: loaded.repoPath,
+    slug: loaded.slug,
+    pathId: body.pathId,
+  });
+  const after = await ctx.load(body.slug);
+  return jsonOk({ walkthrough: after });
+}
