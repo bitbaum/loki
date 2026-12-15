@@ -15,6 +15,7 @@ export const MACHINES_COPY = {
   intro:
     "The computers your work runs on. You don't need any of your own: Loki Cloud is always there.",
   groups: { computers: "Computers", servers: "Servers" },
+  seeSessions: "See these sessions",
   /** Where each kind of job would go now (lib/compute/advice). */
   placement: {
     title: "Where work would go now",
@@ -42,12 +43,21 @@ export const MACHINES_COPY = {
     computer: {
       title: "Connect a computer you own",
       why: "Loki works with the files and apps on it, while it is on.",
+      goodFor:
+        "Good for everyday work: writing code, checking it, building it. Costs nothing. Stops when the computer sleeps.",
     },
     server: {
       title: "Connect a server you rent",
       why: "Show your Hetzner servers here, with a read-only key.",
+      goodFor:
+        "Good for work that should go on while your computer is off. Costs a monthly rent. Today Loki shows them here and works only on the one it runs on itself.",
       action: "Go to your servers",
     },
+    notYet: {
+      title: "Not possible yet",
+      body: "A second computer of your own, a computer with a GPU for running AI models yourself, and a machine someone else shares with you. Loki knows one computer per account today.",
+    },
+    learn: "What a machine is, in plain words",
   },
   nextStep: "See it",
 
@@ -116,9 +126,16 @@ export const MACHINES_COPY = {
     // that information even come from, and what off/turn on means").
     why: "What this machine found when it last checked its AI tools. Off means Loki won't start that tool here.",
     offWhy: "You turned it off. Loki will not start it until you turn it on.",
-    notSetUpWhy: "It is not installed on this machine yet. Install it from the machine's terminal.",
-    signedOutWhy: "It is installed and nobody is signed in. Sign in from the machine's terminal.",
+    notSetUpWhy: "It is not installed on this machine yet.",
+    signedOutWhy: "It is installed and nobody is signed in on this machine.",
     openTerminal: "Open terminal",
+    signingIn: "Starting…",
+    signInCode: "Your code:",
+    signInOpen: (tool: string) => `Open ${tool}'s sign-in page`,
+    signInWait: "Approve it there. This row turns Ready by itself within a minute or two.",
+    signInFailed: "The sign-in did not start. Try again, or use the machine's terminal.",
+    signInNoAnswer:
+      "The machine did not answer. It may be off, or its Loki Desktop may need updating.",
     /** Compute → Inference, above the machines. */
     intro:
       "An AI tool is a program that writes code when Loki asks it to: Claude, Codex and the others. Each one is signed in on a machine, with your own subscription or key. This is what each machine has, and what you can do about it.",

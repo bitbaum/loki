@@ -109,8 +109,12 @@ export function MachinesView({
         <div className="flex flex-col gap-5">
           <p className="text-sm text-text-secondary">
             {C.tools.intro}{" "}
-            <Link href="/docs/compute" className="underline underline-offset-2">
+            <Link href="/docs/compute#ai" className="underline underline-offset-2">
               {C.tools.learn}
+            </Link>
+            {" · "}
+            <Link href="/models" className="underline underline-offset-2">
+              {C.tools.modelsLink}
             </Link>
           </p>
           {!data && (
@@ -140,6 +144,7 @@ export function MachinesView({
                           t={tool}
                           onChange={refetch}
                           terminalHref={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}`}
+                          machineId={machine.id}
                         />
                       ))}
                     </ul>
@@ -198,6 +203,15 @@ export function MachinesView({
               <span className="min-w-0 flex-1">
                 <strong>{data.nextStep.machine}:</strong> {data.nextStep.text}
               </span>
+              {/* A warning that names sessions offers the way to them. */}
+              {data.nextStep.action === "see-sessions" && (
+                <Link
+                  href={`/terminal?source=${data.nextStep.machineId === "cloud" ? "cloud" : "machine"}`}
+                  className="ui-btn-secondary min-h-9 shrink-0 px-3 text-xs"
+                >
+                  {C.seeSessions}
+                </Link>
+              )}
             </p>
           )}
 
@@ -298,6 +312,7 @@ export function MachinesView({
             <div className="min-w-0 flex-1">
               <p className="font-medium text-text-primary">{C.add.computer.title}</p>
               <p className="text-sm text-text-secondary">{C.add.computer.why}</p>
+              <p className="mt-1 text-sm text-text-secondary">{C.add.computer.goodFor}</p>
               <ol className="ui-install-steps mt-2">
                 {C.computer.steps.map((step) => (
                   <li key={step}>{step}</li>
@@ -313,6 +328,7 @@ export function MachinesView({
             <div className="min-w-0 flex-1">
               <p className="font-medium text-text-primary">{C.add.server.title}</p>
               <p className="text-sm text-text-secondary">{C.add.server.why}</p>
+              <p className="mt-1 text-sm text-text-secondary">{C.add.server.goodFor}</p>
               <a
                 href="#servers"
                 className="ui-btn-secondary mt-3 min-h-11"
@@ -322,6 +338,15 @@ export function MachinesView({
               </a>
             </div>
           </div>
+          <details className="mt-3 text-sm text-text-secondary">
+            <summary className="cursor-pointer">{C.add.notYet.title}</summary>
+            <p className="mt-2">{C.add.notYet.body}</p>
+          </details>
+          <p className="mt-3 text-sm">
+            <Link href="/docs/compute#machine" className="underline underline-offset-2">
+              {C.add.learn}
+            </Link>
+          </p>
         </Modal>
       )}
     </PageLayout>

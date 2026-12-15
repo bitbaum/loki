@@ -493,7 +493,7 @@ export const FLAGS = [
     owner: "AI tools",
     default: "off",
     changes:
-      "Lets the app queue an AI tool sign-in on the cloud runner; off answers that it needs the next runner update. Only the owner opens it for anyone but the owner.",
+      "Lets Compute start an AI tool's own sign-in on a machine (Loki Cloud or the person's computer); off answers that it is switched off and points at the terminal. Only the owner opens it for anyone but the owner.",
     turnedOnBy: "owner",
     guarded: true,
     onWhen: { is: "on" },
