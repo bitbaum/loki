@@ -69,6 +69,36 @@ Design and reasons: [compute-many-machines.md](../../architecture/compute-many-m
 - **R935** The adviser reads the account's activity, not only its machines: it names the bottleneck in one sentence and the best fix for this person. The fix depends on their situation: open code is pointed at a code host's free machines; closed code is shown renting, buying and borrowing idle machines, each with its price and its downside. (Owner, 15 December 2026: "in my case the advice would be: get GitHub back to work.")
 - **R936** Autopilot: the adviser's fix applied without asking, inside the cap the person set and never past it, reported afterwards in one sentence with what it cost. Off until the person turns it on. Its measure: a person who knows none of this keeps building and never has to decide where work runs.
 
+### Phase 6: See it before it is built
+
+Said by G on 15 Dec: reading the screens first and changing them by commenting costs far less than having code written, not liking it, and having it written again.
+
+- **R937** The walkthrough: a file beside a PRD (`WALKTHROUGH.json`) with one path per thing a person comes to do, each with its steps, why every step exists, what was taken away, and the screen as data for phone and computer. Loki draws it at `/projects/<id>/walkthrough`, opened from the PRD.
+- **R938** Comment and watch it change: a comment on a path returns the path redrawn, checked before it is shown, kept as that account's own layer with Undo. Loki never writes to the repository for it.
+- **R939** One press: "Draw the walkthrough" has an agent write the file from the PRD; "Build this" hands one path, as the owner last left it, to an agent, which also writes the agreed version into the file.
+- **R940** Not built: point at one block on a screen and comment on that block only; comments from other members of the project; the revision a build was made from shown beside what was built.
+- **R941** Nothing is abandoned silently (G, 15 Dec): every PRD item, walkthrough path, open pull request and draft that nobody has touched for 14 days appears in one list, oldest first, each with three presses: continue it, park it with a reason, or drop it. A thing leaves the list only by one of the three.
+- **R942** The same instant comment-and-change for PRD items, and each PRD item shows the walkthrough path that delivers it, so the requirement and its screen are one thing.
+
+### Phase 7: Start cheap, add only what is needed
+
+Said by G more than once, again on 15 Dec: a website for a bakery does not get its own GitHub repository; a repository, a database and a domain come only when the thing needs them. Checked against the code on 15 Dec: the first step is built (a site is a folder on the server, private behind the owner's code, with the widget; three exist), and every step after it is missing or reachable only by an operator. The documents disagreed with each other and two sentences were wrong; `docs/architecture/prospect-previews.md` now says what is true.
+
+- **R943** "They said yes" on a folder site: one press publishes it as a site with no repository of its own (ADR-0001), keeping every change made so far. The generic Provision button is not offered on a folder site, because it would start an empty repository and leave the work behind.
+- **R944** Own domain for a site without a repository: the same button a repository-backed site has.
+- **R945** "It needs to be an app": one press gives a site its own repository with its history, and a database only if it asks for one. Nothing is rebuilt.
+- **R946** "Not interested", and the list: a folder site can be closed (kept, not served), and every folder site shows where it stands: built, sent, opened, notes received, yes, no.
+- **R947** One page that shows the whole ladder for a project: where it is now, what the next step adds, what it costs, and the one press that takes it there.
+
+### Phase 8: Where work runs is a setting, and waste is caught while it happens
+
+On 15 Dec a session ran the whole test suite and a build on the owner's laptop for 18 minutes although GitHub checks this repository for free. The rule was written down in three places and nothing enforced it. Audit that day: the push hook already left the work to GitHub (since 14 Dec) and the end-of-session hook already skipped it; the gap was a person or agent starting the suite by hand.
+
+- **R948** One setting says where a repository's whole check runs (`scripts/ci/where-checks-run.json`: `github` or `here`), and everything that can start it asks that setting. Started in the wrong place, it refuses and prints what to do instead. Built for Loki on 15 Dec.
+- **R949** The setting is changed from Loki, per project, with the choices a person understands: GitHub, this computer, or one of their machines by name. Loki writes the file through a pull request. Not built.
+- **R950** The analyzer watches while work runs, not only afterwards (G, 15 Dec): a check running in two places at once, a whole suite on a computer that the setting sends elsewhere, a run repeating one that already passed on the same tree, a machine at full load with work queued behind it. Each is raised when it starts. Not built.
+- **R951** Every such alert is clear and actionable (G, 15 Dec): one sentence saying what is being wasted and how much so far, and one press that stops it or moves it. An alert that cannot say what to press is not sent. Not built.
+
 ## Stop points
 
 1. Stop when the recipient lacks permission, a new disclosure or purchase needs consent, or no eligible execution target exists.
@@ -114,6 +144,21 @@ Design and reasons: [compute-many-machines.md](../../architecture/compute-many-m
 | R934 | 5 | AI tools and models page | 3 | — | Every tool on Compute links to its entry | 1 |
 | R935 | 5 | Adviser from activity | 2, 3 | — | A known bottleneck in recorded activity is named, with a fix that differs for open and closed code | 1 |
 | R936 | 5 | Autopilot | 2, 3 | — | Cap of zero: nothing paid starts; every action taken is in Activity with its cost | 1 |
+| R937 | 6 | Walkthrough file and page | 1 | WALKTHROUGH.json | The committed file fits the shape; no sideways scroll at 390 | 1 |
+| R938 | 6 | Comment redraws a path | 1 | WALKTHROUGH.json | A revision cannot rename a path or add what the page cannot draw; Undo restores | 1 |
+| R939 | 6 | Draw and build with one press | 1 | WALKTHROUGH.json | The prompt carries the path as last left and fits the dispatch limit | 1 |
+| R940 | 6 | Comment on one block; shared comments | 1 | — | A block comment changes only that block | 1 |
+| R941 | 6 | Nothing abandoned silently | 1, 2 | — | An untouched item appears after 14 days and leaves only by continue, park or drop | 1 |
+| R942 | 6 | PRD items change by comment and show their screen | 1 | — | A comment on an item changes only that item; an item with a path shows its screen | 1 |
+| R943 | 7 | Yes on a folder site publishes it without a repository | 1 | — | Every earlier change is still there after; Provision is absent on a folder site | 1 |
+| R944 | 7 | Own domain without a repository | 1 | — | A folder site's domain serves that site | 1 |
+| R945 | 7 | A site becomes an app | 1 | — | The repository holds the folder's history; no database unless asked | 1 |
+| R946 | 7 | Not interested; the list of folder sites | 1 | — | A closed site is kept and not served | 1 |
+| R947 | 7 | The ladder on one page | 1 | — | The next step named is the one the code can take | 1 |
+| R948 | 8 | One setting for where the whole check runs | 2 | — | Started on a computer under `github` it refuses and names the next command; GitHub's runner is not refused | 1 |
+| R949 | 8 | Change that setting from Loki | 1 | — | The three choices; the change arrives as a pull request | 1 |
+| R950 | 8 | The analyzer watches live | 2, 3 | — | A duplicate run is raised within a minute of starting | 1 |
+| R951 | 8 | Alerts are clear and actionable | 1 | — | Every alert has the waste so far and one press | 1 |
 
 ## Appendix E: suggestions waiting for R909
 

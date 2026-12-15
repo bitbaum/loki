@@ -57,11 +57,21 @@ previews are served at `/p/<slug>/` and, when the box can attach a vhost, at
 
 ### Loki (this repo)
 
-1. **Graduation: "They said yes."** A button on a preview project that:
-   creates the GitHub repository (the existing `provision` step), adds it as
-   the folder's `origin` and pushes the history, sets `gitUrl`, then runs the
-   existing client-site path (`register-site`, own domain, widget install). The
-   folder stops being a preview; nothing is rebuilt.
+1. **Graduation: "They said yes." Not built (checked against the code on
+   15 Dec 2026).** No code turns a preview into anything else. Two things this
+   document used to say here were wrong:
+   - It said graduation would use "the existing `provision` step" and that
+     "nothing is rebuilt". That step (`src/lib/kickoff/steps.ts`) creates a
+     **new** repository from a starter template and points the project at a
+     fresh clone. It never adds an origin to the preview folder or pushes its
+     history, so the folder's work would be left behind. Until graduation is
+     built, the generic Provision button must not be offered on a preview.
+   - Which thing a preview graduates **into** is decided by
+     `adr/ADR-0001-the-sites-platform.md` (20 Nov 2026), which is later than
+     this section: a simple site becomes a published site with no repository
+     of its own, and only an app gets a repository. The ADR also says no code
+     path yet turns a folder preview into a published site. The steps are
+     PRD items R943 to R946 (`docs/prd/compute-continuity/PRD.md`).
 2. **"Not interested."** Archive: the project is closed, the widget key
    revoked, the folder moved to `previews/.archive/` (kept, not served).
 3. **The preview list.** Projects that are previews get a badge and a filter,
@@ -171,6 +181,10 @@ Every preview is served at `/p/<address>/`, and when this server can set it up
 it is also the whole of `<address>.orangecat.ch` (`francesco.orangecat.ch`).
 That is what the prospect is sent: it reads like their own site, and the day
 they buy a domain the move is `attach-domain.sh`, nothing else.
+
+(Checked 15 Dec 2026: this is not yet true for a preview. `attach-domain.sh`
+and the project's own-domain button act on a site that has a row in
+`apps.conf`; a preview has none, so its own domain waits for graduation.)
 
 - **Wildcard DNS** (`*.orangecat.ch`) already points every label at the box, so
   there is no record to set. The Caddy vhost is the switch.

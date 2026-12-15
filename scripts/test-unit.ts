@@ -9,6 +9,7 @@
 // Environment-independent by construction: every test listed here passes with
 // NO DATABASE_URL and no running server (verified), so it behaves identically
 // on a laptop and in CI. Run: npx tsx scripts/test-unit.ts
+import { readSetting, wholeSuiteRefusal } from "./ci/where-checks-run";
 import { readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -186,6 +187,16 @@ if (!process.env.CI) {
     }
   }
   console.log("");
+}
+
+// One setting says where the whole suite runs (scripts/ci/where-checks-run.ts).
+// A shard is GitHub's own slice of it, so only the unsharded run is asked.
+if (!process.env.UNIT_SHARD) {
+  const refusal = wholeSuiteRefusal(readSetting(), process.env);
+  if (refusal) {
+    console.error(refusal);
+    process.exit(2);
+  }
 }
 
 const MAX_PARALLEL = Number(process.env.TEST_UNIT_PARALLEL ?? 2);

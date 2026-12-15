@@ -8,7 +8,6 @@
  * computers show differs by role (docs/architecture/machines-and-engines.md).
  * Everything after the first card is optional and says so.
  */
-import { z } from "zod";
 
 export const MACHINES_COPY = {
   title: "Compute",
@@ -206,16 +205,10 @@ export const HETZNER_KEY_TRIES_PER_HOUR = 10;
 /** How long a server list stands before Loki asks Hetzner again. */
 export const HETZNER_LIST_TTL_MS = 60_000;
 
-export const SaveHetznerKeyBody = z.object({
-  // Hetzner Cloud API tokens are 64 characters; allow some room, never a page.
-  key: z.string().trim().min(20).max(200),
-});
-
 /** The AI tools a person may switch on or off for their own account. */
 export const SWITCHABLE_AI_TOOLS = ["grok", "cursor"] as const;
 export type SwitchableAiTool = (typeof SWITCHABLE_AI_TOOLS)[number];
 
-export const SetAiToolBody = z.object({
-  tool: z.enum(SWITCHABLE_AI_TOOLS),
-  on: z.boolean(),
-});
+// The request body's shape lives beside its route (lib/machines/ai-tool-body):
+// this file is read by the browser, and a validation library imported here
+// rode along into every page that shows a machine.
