@@ -25,6 +25,7 @@ export const TEXT_LOSS_LIMIT = 0.5;
  *   status: number | null,
  *   overflowX: boolean,
  *   errors: number,
+ *   errorTexts?: string[],
  *   brokenImages: number,
  *   textLength: number,
  *   headings: number,
@@ -72,6 +73,9 @@ export function comparePageChecks(before, after) {
   }
   if (after.errors > before.errors) {
     regressions.push(`new script errors in the browser (${before.errors} → ${after.errors})`);
+    // What they said, minus what was already there before the deploy.
+    const old = new Set(before.errorTexts ?? []);
+    for (const text of (after.errorTexts ?? []).filter((t) => !old.has(t))) notes.push(`browser error: ${text}`);
   }
   if (after.brokenImages > before.brokenImages) {
     regressions.push(`images broke (${before.brokenImages} → ${after.brokenImages} broken)`);
