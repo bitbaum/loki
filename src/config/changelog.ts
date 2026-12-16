@@ -29,6 +29,16 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.81",
+    tag: "fleet-runner-v0.8.81",
+    date: "2026-12-16T16:59:45Z",
+    highlights: [
+      "Errors reported by the desktop runner no longer carry git credentials.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.80",
     tag: "fleet-runner-v0.8.80",
     date: "2026-12-14T23:30:00Z",
