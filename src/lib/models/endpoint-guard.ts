@@ -154,6 +154,13 @@ export async function assertPublicHost(
 }
 
 type Dispatcher = import("undici").Dispatcher;
+type DnsLookupOptions = import("node:dns").LookupOptions;
+/** node:net's lookup callback, spelled out so the dialer's lookup is typed on its own. */
+type DnsLookupCallback = (
+  err: NodeJS.ErrnoException | null,
+  address: string | import("node:dns").LookupAddress[],
+  family?: number,
+) => void;
 const agents = new Map<AnswerJudge, Dispatcher>();
 
 /** What undici hands a connector: the parts the judge needs. */
@@ -192,7 +199,7 @@ export async function guardedDispatcher(judge: AnswerJudge = judgeAnswers): Prom
   const dns = await import("node:dns");
   const connectorFor = (target: ConnectTarget) =>
     buildConnector({
-      lookup(hostname, options, callback) {
+      lookup(hostname: string, options: DnsLookupOptions, callback: DnsLookupCallback) {
         dns.lookup(hostname, { ...options, all: true, verbatim: true }, (err, answers) => {
           if (err) return callback(err, [] as never);
           const list = Array.isArray(answers) ? answers : [answers];
@@ -201,7 +208,7 @@ export async function guardedDispatcher(judge: AnswerJudge = judgeAnswers): Prom
           callback(null, list as never);
         });
       },
-    } as buildConnector.BuildOptions);
+    });
   const agent = new Agent({
     connect(opts, callback) {
       const target = connectTargetOf(opts);
