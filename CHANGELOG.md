@@ -6,6 +6,16 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-16 — Raise it first
+
+- **A way in for an idea with no budget.** {#raise-it-first}
+  The page of ways to build named three, and each assumed you could already
+  pay for it or do it yourself. [Raise it first](/fund) is the road when you
+  cannot yet: put the idea on OrangeCat, let people chip in, then build it
+  with Loki. It says what is true today: the money goes straight to you,
+  support is paid in Bitcoin, and money arriving never starts work by itself.
+  Linked from Build something and the footer.
+
 ## 2026-12-08 — Machines show the line, a browser you can type into, "Fix this"
 
 - **Claude Code starts in your computer's own terminal.** {#home-terminal-claude-found}

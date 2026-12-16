@@ -2651,6 +2651,24 @@
   .ui-public-start-card:hover .ui-public-start-card-title {
     @apply decoration-border-interactive;
   }
+  /* /fund: the road from an idea to something built, as three numbered
+     steps. One column at every width: it is a sequence, and a sequence read
+     across three columns loses its order on the way down a phone. */
+  .ui-fund-actions {
+    @apply mt-7 flex flex-col items-center justify-center gap-3 sm:mt-9 sm:flex-row;
+  }
+  .ui-fund-steps {
+    @apply flex flex-col;
+  }
+  .ui-fund-step {
+    @apply flex gap-4 border-t border-border-subtle py-6 sm:gap-6 sm:py-7;
+  }
+  .ui-fund-step-num {
+    @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-default font-mono text-sm text-text-secondary sm:h-11 sm:w-11 sm:text-base;
+  }
+  .ui-fund-step-where {
+    @apply text-micro font-semibold text-text-tertiary;
+  }
   /* A secondary action written as a link: one line, underlined, 44px tall so
      a thumb can hit it. */
   .ui-public-text-link {

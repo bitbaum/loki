@@ -4,6 +4,7 @@ import { PublicSurface } from "@/components/public/PublicSurface";
 import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
 import { BuildPaths } from "@/components/public/BuildPaths";
 import { BUILD_PAGE, fromHost } from "@/config/build-paths";
+import { FUND_LINE } from "@/config/fund-path";
 import { APP_NAME } from "@/config/brand";
 
 export const metadata: Metadata = {
@@ -44,6 +45,12 @@ export default async function BuildPage({
           </div>
           <BuildPaths className="ui-public-section-gap" />
           <p className="ui-public-meta mt-8 text-center">
+            {FUND_LINE.question}{" "}
+            <Link href={FUND_LINE.href} className="ui-public-link-standalone">
+              {FUND_LINE.cta} →
+            </Link>
+          </p>
+          <p className="ui-public-meta mt-2 text-center">
             Not sure which?{" "}
             <Link href="/change" className="ui-public-link-standalone">
               Say what should change on a site you have →

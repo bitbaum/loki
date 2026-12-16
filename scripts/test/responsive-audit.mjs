@@ -186,6 +186,7 @@ const PUBLIC_PAGES = [
   "/change",
   "/take",
   "/build",
+  "/fund",
   "/fleet",
   "/pricing",
   "/pricing/personal",
