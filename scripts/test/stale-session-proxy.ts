@@ -129,7 +129,10 @@ async function main() {
     assert.equal(verdict.status, 302, "still a 302, as Response.redirect made it");
     const copied = new Response(verdict.body, verdict);
     copied.headers.append("set-cookie", CLEARED);
-    assert.equal(new URL(copied.headers.get("location")!).searchParams.get("callbackUrl"), "/projects/abc");
+    assert.equal(
+      new URL(copied.headers.get("location")!).searchParams.get("callbackUrl"),
+      "/projects/abc",
+    );
   }
 
   // ── no immutable redirect left where the proxy answers ───────────────────
