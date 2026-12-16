@@ -101,6 +101,41 @@ export const WALK_COPY = {
     go: "Go: build this",
     requirement: (item: string) => `Requirement ${item}`,
   },
+  /** Nothing is abandoned silently (R941): work nobody touched for 14 days. */
+  left: {
+    heading: (n: number, days: number) =>
+      n === 1
+        ? `1 thing nobody has touched for ${days} days`
+        : `${n} things nobody has touched for ${days} days`,
+    why: "Each one leaves this list only when you continue it, park it with a reason, or drop it. Oldest first.",
+    branch: "Branch",
+    piece: "Drawing you changed",
+    age: (days: number) => `${days} days`,
+    carries: (items: string[]) => `Carries ${items.join(", ")}`,
+    maybeMerged:
+      "A change with the same first line is already on the main branch. It may be merged.",
+    pieceWhy: (n: number) =>
+      n === 1
+        ? "You changed it once and it was never built."
+        : `You changed it ${n} times and it was never built.`,
+    go: "Continue",
+    going: "Starting",
+    gone: "An agent has it.",
+    openPiece: "Open it",
+    park: "Park",
+    parkWhy: "Why is it parked?",
+    parkSave: "Park it",
+    drop: "Drop",
+    dropSure: "Drop it",
+    dropNote: "Loki records that it is dropped. The branch itself is not deleted.",
+    cancel: "Cancel",
+    back: "Bring back",
+    failed: "That did not go through.",
+    parked: (n: number) => `Parked · ${n}`,
+    dropped: (n: number) => `Dropped · ${n}`,
+    none: (days: number) => `Nothing has been left untouched for ${days} days.`,
+    unreachable: "The project's branches could not be read just now.",
+  },
   inItem: {
     heading: "What the person sees",
     open: "See the steps, or change this screen",

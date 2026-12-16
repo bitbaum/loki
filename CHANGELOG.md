@@ -6,6 +6,20 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-16 — One plan, and nothing left behind
+
+- **The Plan page and the PRD now agree.** {#one-plan-two-views}
+  A drawing on the Plan page used to carry a typed word for whether it works.
+  It now takes its state from the same evidence the PRD checklist reads: a
+  merged change, work in flight, the live build. When the file says something
+  else, the piece says so. PRD items nobody has drawn are counted under the
+  wall, each with "Draw it".
+- **Work nobody touched for 14 days is listed.** {#nothing-left-behind}
+  At the foot of a project's Plan page: branches that were pushed and never
+  merged, and drawings you changed and never had built, oldest first. Each has
+  three presses: Continue hands it to an agent, Park asks for a reason, Drop
+  records that it is dropped. Loki deletes nothing.
+
 ## 2026-12-16 — Raise it first
 
 - **A way in for an idea with no budget.** {#raise-it-first}

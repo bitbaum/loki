@@ -40,3 +40,18 @@ export async function undoWalkthroughRevision(w: Where & { pathId: string }): Pr
   await db.delete(walkthroughRevisions).where(eq(walkthroughRevisions.id, newest.id));
   return true;
 }
+
+/** Every kept change by this account in a repository, across its PRDs, newest first. */
+export async function listRepoWalkthroughRevisions(w: {
+  userId: string;
+  repoPath: string;
+}): Promise<WalkthroughRevisionRow[]> {
+  return db
+    .select()
+    .from(walkthroughRevisions)
+    .where(
+      and(eq(walkthroughRevisions.userId, w.userId), eq(walkthroughRevisions.repoPath, w.repoPath)),
+    )
+    .orderBy(desc(walkthroughRevisions.createdAt))
+    .limit(500);
+}

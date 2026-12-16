@@ -99,8 +99,83 @@ async function main() {
         );
       });
 
+      // Nothing abandoned silently (R941): two things nobody touched, one parked.
+      const leftThing = (ref: string, days: number, over: object = {}) => ({
+        kind: "branch",
+        ref,
+        mark: `sha-${ref}`,
+        title: `feat: ${ref}`,
+        at: "2026-11-01T10:00:00Z",
+        days,
+        items: [],
+        maybeMerged: false,
+        state: "open",
+        reason: null,
+        ...over,
+      });
+      let parkedNow = false;
+      let decided: unknown = null;
+      await page.route("**/api/v1/projects/p1/left-behind", async (route) => {
+        if (route.request().method() === "POST") {
+          decided = route.request().postDataJSON();
+          parkedNow = true;
+          return route.fulfill({ contentType: "application/json", body: '{"ok":true}' });
+        }
+        const seat = leftThing("feat/a-seat-drives-a-granted-session", 34, { items: ["R7"] });
+        const open = [
+          leftThing("fix/legal-pages-truth", 76, { maybeMerged: true }),
+          ...(parkedNow ? [] : [seat]),
+        ];
+        const parked = [
+          leftThing("ci/bound-verification-runtime", 29, {
+            state: "parked",
+            reason: "After the release.",
+          }),
+          ...(parkedNow ? [{ ...seat, state: "parked", reason: "Waits for seats." }] : []),
+        ];
+        return route.fulfill({
+          contentType: "application/json",
+          body: JSON.stringify({
+            ok: true,
+            state: "ok",
+            list: { open, parked, dropped: [], days: 14 },
+          }),
+        });
+      });
+
       await stage.mount(page, "page", { startIn: "shop" });
       await page.waitForSelector("[data-walkthrough]");
+      await page.waitForSelector('[data-left="ok"]');
+      const left = page.locator('[data-left="ok"]');
+      assert.match((await left.textContent()) ?? "", /2 things nobody has touched for 14 days/);
+      // Oldest first, each with the three presses.
+      const firstLeft = left.locator('[data-left-state="open"]').first();
+      assert.match((await firstLeft.textContent()) ?? "", /76 days/);
+      assert.match((await firstLeft.textContent()) ?? "", /It may be merged/);
+      for (const name of ["Continue", "Park", "Drop"])
+        assert.equal(await firstLeft.getByRole("button", { name, exact: true }).count(), 1, name);
+      if (WALK_DIR) {
+        await left.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(WALK_DIR, `plan-left-${view.name}.png`) });
+      }
+      // Parking asks why, and will not park without a reason.
+      const seatRow = left.locator('[data-left-thing="feat/a-seat-drives-a-granted-session"]');
+      await seatRow.getByRole("button", { name: "Park", exact: true }).click();
+      assert.equal(await seatRow.getByRole("button", { name: "Park it" }).isDisabled(), true);
+      await seatRow.getByRole("textbox").fill("Waits for seats.");
+      await seatRow.getByRole("button", { name: "Park it" }).click();
+      await page.waitForFunction(() =>
+        /1 thing nobody has touched/.test(document.body.textContent ?? ""),
+      );
+      assert.deepEqual(decided, {
+        kind: "branch",
+        ref: "feat/a-seat-drives-a-granted-session",
+        mark: "sha-feat/a-seat-drives-a-granted-session",
+        decision: "parked",
+        reason: "Waits for seats.",
+      });
+      assert.match((await page.locator("[data-left-parked]").textContent()) ?? "", /Parked · 2/);
+      await page.evaluate(() => window.scrollTo(0, 0));
       // Every count on the wall is counted from the pieces, never typed. A filter
       // that would show everything says nothing and is left out.
       const asks = base.paths.filter((p) => p.ask).length;

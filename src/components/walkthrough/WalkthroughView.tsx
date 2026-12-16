@@ -19,6 +19,7 @@ import {
 } from "@/lib/walkthrough/parts";
 import { buildPathPrompt, drawItemPrompt, drawWalkthroughPrompt } from "@/lib/walkthrough/prompts";
 import type { PieceFrom } from "@/lib/walkthrough/state";
+import { LeftBehind } from "./LeftBehind";
 import { MockScreen } from "./MockScreen";
 
 const P = C.plan;
@@ -760,6 +761,7 @@ export function WalkthroughView({
           ))}
         </div>
       )}
+      <LeftBehind projectId={projectId} startIn={startIn} />
       {data.undrawn.length > 0 && (
         <details className="border-border rounded-xl border p-3" data-walk-undrawn>
           <summary className="text-text-primary cursor-pointer text-sm font-medium">
