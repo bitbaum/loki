@@ -32,9 +32,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     version: "0.8.81",
     tag: "fleet-runner-v0.8.81",
     date: "2026-12-16T16:59:45Z",
-    highlights: [
-      "Errors reported by the desktop runner no longer carry git credentials.",
-    ],
+    highlights: ["Errors reported by the desktop runner no longer carry git credentials."],
     breaking: [],
     notes: "",
   },
