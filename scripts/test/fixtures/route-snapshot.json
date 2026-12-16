@@ -456,6 +456,7 @@
     "/fleet/[slug] page",
     "/forgot-password page",
     "/frontier page",
+    "/fund page",
     "/goals page",
     "/goals/[id] page",
     "/habits page",
