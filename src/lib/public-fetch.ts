@@ -38,7 +38,7 @@
  *   connection's scheme, port and SNI), and every redirect hop is judged anew.
  * A literal box address, or any name pointing at the box that Caddy does not
  * serve, is refused. When the config cannot be read, nothing is allowed.
-  */
+ */
 import {
   LOCAL_NAME,
   assertPublicHost,
