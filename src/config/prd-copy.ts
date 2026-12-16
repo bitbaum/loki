@@ -73,8 +73,9 @@ export const PRD_COPY = {
   states: {
     loading: "Reading the PRD and the build's evidence",
     noRepository: {
-      title: "This project has no repository Loki can read",
-      body: "A PRD is a file in the project's repository. Connect a repository in Settings, and the PRD appears here.",
+      title: "No code yet, so no checklist yet",
+      body: "This page lists what is built and what is not, once the project has code. Before that, draw the idea: say what you want to make and see it as screens. If the code already exists, connect it in Settings.",
+      draw: "Draw the idea",
     },
     noPrd: {
       title: "No PRD yet",

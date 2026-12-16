@@ -6,6 +6,7 @@ import type { WalkthroughResponse } from "@/app/api/v1/projects/[id]/walkthrough
 import { Composer } from "@/components/composer/Composer";
 import { WALK_COPY as C } from "@/config/walkthrough";
 import { postJson } from "@/lib/api/fetch";
+import { IDEA_SLUG } from "@/lib/walkthrough/draft";
 import type { WalkthroughLoad } from "@/lib/walkthrough/load";
 import type { PathStatus, Screen, WalkPath } from "@/lib/walkthrough/model";
 import {
@@ -19,6 +20,7 @@ import {
 } from "@/lib/walkthrough/parts";
 import { buildPathPrompt, drawItemPrompt, drawWalkthroughPrompt } from "@/lib/walkthrough/prompts";
 import type { PieceFrom } from "@/lib/walkthrough/state";
+import { DrawIdea } from "./DrawIdea";
 import { LeftBehind } from "./LeftBehind";
 import { MockScreen } from "./MockScreen";
 
@@ -443,7 +445,17 @@ function Piece({
                     {C.comment.undo}
                   </button>
                 )}
-                {path.status !== "live" &&
+                {slug === IDEA_SLUG ? (
+                  <Link
+                    href={`/projects/${projectId}`}
+                    className="text-text-secondary ms-auto text-xs underline"
+                    data-walk-idea-build
+                  >
+                    {C.idea.build}
+                  </Link>
+                ) : null}
+                {slug !== IDEA_SLUG &&
+                  path.status !== "live" &&
                   (build.state.kind === "done" ? (
                     <span className="text-text-secondary ms-auto" role="status">
                       {C.build.started}{" "}
@@ -626,6 +638,17 @@ export function WalkthroughView({
       </div>
     );
 
+  if (data.state === "no-repo" && data.draw && startIn)
+    return (
+      <div className="flex max-w-prose flex-col gap-3" data-walk-empty="idea">
+        {back}
+        <p className="text-text-tertiary text-xs">{projectName}</p>
+        <h1 className="text-text-primary text-2xl font-semibold tracking-tight">{C.idea.title}</h1>
+        <p className="text-text-secondary text-sm">{C.idea.body}</p>
+        <DrawIdea projectId={projectId} brief={data.draw.brief} onDrawn={setData} />
+      </div>
+    );
+
   if (data.state !== "ok") {
     const words =
       data.state === "no-repo"
@@ -761,7 +784,16 @@ export function WalkthroughView({
           ))}
         </div>
       )}
-      <LeftBehind projectId={projectId} startIn={startIn} />
+      {data.slug === IDEA_SLUG ? (
+        <p className="text-text-tertiary text-xs" data-walk-idea-kept>
+          {C.idea.kept} {C.idea.build}{" "}
+          <Link href={`/projects/${projectId}`} className="underline">
+            {C.idea.toProject}
+          </Link>
+        </p>
+      ) : (
+        <LeftBehind projectId={projectId} startIn={startIn} />
+      )}
       {data.undrawn.length > 0 && (
         <details className="border-border rounded-xl border p-3" data-walk-undrawn>
           <summary className="text-text-primary cursor-pointer text-sm font-medium">

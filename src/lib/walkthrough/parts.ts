@@ -51,13 +51,24 @@ export function partName(block: Block): string {
   }
 }
 
-/** The places on a screen whose content is not what it was, by position. */
+/**
+ * The places on a screen whose content is new. A part that only moved because
+ * a line was added above it is the same part and is not marked: walked on
+ * 16 Dec 2026, adding one line outlined the button under it as changed too.
+ */
 export function changedPlaces(was: Screen, now: Screen): number[] {
+  const before = new Map<string, number>();
+  for (const b of was.blocks) {
+    const key = JSON.stringify(b);
+    before.set(key, (before.get(key) ?? 0) + 1);
+  }
   const out: number[] = [];
-  const n = Math.max(was.blocks.length, now.blocks.length);
-  for (let i = 0; i < n; i++)
-    if (JSON.stringify(was.blocks[i]) !== JSON.stringify(now.blocks[i]) && i < now.blocks.length)
-      out.push(i);
+  now.blocks.forEach((b, i) => {
+    const key = JSON.stringify(b);
+    const left = before.get(key) ?? 0;
+    if (left > 0) before.set(key, left - 1);
+    else out.push(i);
+  });
   return out;
 }
 

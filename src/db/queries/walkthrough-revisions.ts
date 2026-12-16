@@ -55,3 +55,8 @@ export async function listRepoWalkthroughRevisions(w: {
     .orderBy(desc(walkthroughRevisions.createdAt))
     .limit(500);
 }
+
+/** A plan drawn again is a new plan: the changes kept over the old one go with it. */
+export async function clearWalkthroughRevisions(w: Where): Promise<void> {
+  await db.delete(walkthroughRevisions).where(scope(w));
+}

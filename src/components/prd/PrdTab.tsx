@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { FileText } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -68,7 +69,15 @@ export function PrdTab({
   }
   if (prd.state === "no-repository") {
     return (
-      <EmptyState icon={FileText} title={copy.noRepository.title}>
+      <EmptyState
+        icon={FileText}
+        title={copy.noRepository.title}
+        action={
+          <Link href={`/projects/${projectId}/walkthrough`} className="ui-btn-primary">
+            {copy.noRepository.draw}
+          </Link>
+        }
+      >
         {copy.noRepository.body}
       </EmptyState>
     );

@@ -18,7 +18,11 @@ export const WALKTHROUGH_FILE = "WALKTHROUGH.json";
 export type KeptChange = { pathId: string; comment: string; path: unknown; createdAt: Date };
 
 export type WalkthroughLoad =
-  | { state: "no-repo" }
+  /**
+   * No repository. `draw` is there when a plan can be drawn from what the
+   * person writes (draft.ts), with what they have written so far.
+   */
+  | { state: "no-repo"; draw?: { name: string; brief: string } }
   | { state: "unreachable" }
   /** The project has PRDs (or none) and no walkthrough for this one yet. */
   | { state: "none"; repoPath: string; slug: string | null; slugs: string[] }

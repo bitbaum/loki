@@ -107,6 +107,23 @@ export const WALK_COPY = {
     go: "Go: build this",
     requirement: (item: string) => `Requirement ${item}`,
   },
+  /** A project with no code yet: the plan is drawn from what the person writes. */
+  idea: {
+    title: "Draw it before it is built",
+    body: "Say what you want to make, in your own words. Loki draws it as screens: each thing a person comes to do, step by step. You change the screens by saying what should be different. Nothing is built until you say go.",
+    label: "What do you want to make?",
+    placeholder:
+      "For example: a page for my bar where people see what is on this week and book a table for the evening.",
+    tooShort: "A sentence or two is enough. Say who it is for and what they come to do.",
+    draw: "Draw it",
+    drawing: "Drawing your idea. This takes about half a minute.",
+    failed: "The plan could not be drawn just now. Your words are still here.",
+    again: "Draw it again from different words",
+    againWarn: "Drawing again replaces these screens and the changes you made to them.",
+    kept: "This plan is kept in Loki. Your project has no code yet.",
+    build: "To have it built, go to the project and press Make it happen.",
+    toProject: "Go to the project",
+  },
   /** Nothing is abandoned silently (R941): work nobody touched for 14 days. */
   left: {
     heading: (n: number, days: number) =>

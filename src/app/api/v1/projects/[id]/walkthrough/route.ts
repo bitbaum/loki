@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getProjectDossier } from "@/db/queries/project-dossier";
+import { getProjectPlan, saveProjectPlan } from "@/db/queries/project-plans";
 import {
   addWalkthroughRevision,
+  clearWalkthroughRevisions,
   listWalkthroughRevisions,
   undoWalkthroughRevision,
 } from "@/db/queries/walkthrough-revisions";
@@ -12,7 +14,18 @@ import { GROQ_STRONG_MODEL, callGroqText } from "@/lib/groq";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getSessionUserId } from "@/lib/session";
 import { loadPrdPage } from "@/lib/prd/load";
-import { loadWalkthrough, type WalkthroughLoad } from "@/lib/walkthrough/load";
+import { githubRepoPath } from "@/lib/register/repo-records";
+import {
+  BRIEF_MAX,
+  BRIEF_MIN,
+  DRAFT_SYSTEM,
+  IDEA_SLUG,
+  draftUser,
+  ideaRepoPath,
+  parseDraft,
+} from "@/lib/walkthrough/draft";
+import { loadWalkthrough, withKeptChanges, type WalkthroughLoad } from "@/lib/walkthrough/load";
+import { WalkthroughSchema } from "@/lib/walkthrough/model";
 import { changedParts } from "@/lib/walkthrough/model";
 import {
   COMMENT_MAX,
@@ -30,6 +43,8 @@ import {
  * GET    ?slug=            the walkthrough with this account's kept changes.
  * POST   {slug,pathId,comment}  a comment becomes a revised path, kept at once.
  * DELETE {slug,pathId}     undo the newest change to that path.
+ * PUT    {brief}           a project with no repository: draw its plan from
+ *                          what the person wrote, and keep it in Loki.
  *
  * Auth: the browser's cookie session; the project is read as this account, so
  * one the account is not on answers 404. Changes are this account's own layer
@@ -61,6 +76,32 @@ async function open(params: Promise<{ id: string }>) {
   const dossier = await getProjectDossier(userId, id).catch(() => null);
   if (!dossier) return jsonError("Not found", 404, { code: "not-found" });
   const gitUrl = dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl;
+  const name = dossier.userProject?.name ?? dossier.detail.project.name;
+  // No repository: the plan is the one drawn from the person's own words and
+  // kept in Loki, or the offer to draw it. Comments and Undo work the same.
+  if (!githubRepoPath(gitUrl)) {
+    const repoPath = ideaRepoPath(id);
+    const load = async (): Promise<WalkthroughLoad> => {
+      const plan = await getProjectPlan({ userId, projectId: id }).catch(() => null);
+      const drawn = plan ? WalkthroughSchema.safeParse(plan.walkthrough) : null;
+      if (!drawn?.success)
+        return {
+          state: "no-repo",
+          draw: { name, brief: plan?.brief ?? dossier.detail.project.description ?? "" },
+        };
+      const kept = await listWalkthroughRevisions({ userId, repoPath, slug: IDEA_SLUG });
+      return {
+        state: "ok",
+        repoPath,
+        slug: IDEA_SLUG,
+        slugs: [IDEA_SLUG],
+        ...withKeptChanges(drawn.data, kept),
+        from: {},
+        undrawn: [],
+      };
+    };
+    return { userId, readonly: dossier.readonly, load, idea: { projectId: id, name } };
+  }
   const load = (slug?: string) =>
     loadWalkthrough({
       gitUrl,
@@ -76,7 +117,7 @@ async function open(params: Promise<{ id: string }>) {
         );
       },
     });
-  return { userId, readonly: dossier.readonly, load };
+  return { userId, readonly: dossier.readonly, load, idea: null };
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -174,4 +215,61 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   });
   const after = await ctx.load(body.slug);
   return jsonOk({ walkthrough: after });
+}
+
+const DrawBody = z.object({ brief: z.string().trim().min(BRIEF_MIN).max(BRIEF_MAX) });
+/** Plans an account may have drawn in an hour: each is a long model call. */
+const DRAWS_PER_HOUR = 8;
+
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await openForChange(params);
+  if (ctx instanceof NextResponse) return ctx;
+  // A project with a repository keeps its plan beside its PRD, written by an agent.
+  if (!ctx.idea) return jsonError("This project's plan is a file in its repository.", 409);
+  const body = await readJsonBody(req, DrawBody);
+  if (body instanceof NextResponse) return body;
+  if (!checkRateLimit(`walkthrough-draw:${ctx.userId}`, DRAWS_PER_HOUR, RATE_LIMIT_WINDOW_LONG_MS))
+    return jsonError("That is many plans in an hour. Try again in a little while.", 429, {
+      code: "rate-limited",
+    });
+
+  let draft: ReturnType<typeof parseDraft> = { ok: false, reason: "No answer." };
+  for (let attempt = 0; attempt < 2 && !draft.ok; attempt++) {
+    let answer: string;
+    try {
+      answer = await callGroqText(draftUser(ctx.idea.name, body.brief), {
+        feature: "walkthrough-draw",
+        systemPrompt: DRAFT_SYSTEM,
+        model: GROQ_STRONG_MODEL,
+        maxTokens: 6000,
+        temperature: attempt === 0 ? 0.3 : 0.5,
+        timeoutMs: 60_000,
+      });
+    } catch {
+      return jsonError("No AI answered just now. Your words are not lost: send them again.", 503, {
+        code: "no-model",
+      });
+    }
+    draft = parseDraft(answer);
+  }
+  if (!draft.ok)
+    return jsonError(
+      `The plan could not be drawn. ${draft.reason} Try saying it another way.`,
+      422,
+      {
+        code: "unusable-answer",
+      },
+    );
+  await saveProjectPlan({
+    userId: ctx.userId,
+    projectId: ctx.idea.projectId,
+    brief: body.brief,
+    walkthrough: draft.walkthrough,
+  });
+  await clearWalkthroughRevisions({
+    userId: ctx.userId,
+    repoPath: ideaRepoPath(ctx.idea.projectId),
+    slug: IDEA_SLUG,
+  });
+  return jsonOk({ walkthrough: await ctx.load() });
 }
