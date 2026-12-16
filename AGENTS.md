@@ -622,6 +622,10 @@ builds with (2026-11-12): what was found, what shipped, what is still open and
 how production was checked, read
 [the checkpoint](docs/handoffs/2026-11-12-build-with-loki-and-cat.md).
 
+What is live, what is waiting (open pull requests, branches with no pull
+request, commits never pushed) and the agreed order of work, as read on
+2026-12-16: [state and next](docs/handoffs/2026-12-16-state-and-next.md).
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
