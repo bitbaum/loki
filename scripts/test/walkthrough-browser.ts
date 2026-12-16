@@ -183,7 +183,9 @@ async function main() {
       const tally = (await page.locator("[data-walk-tally]").textContent()) ?? "";
       assert.equal(tally.includes("Needs you"), asks > 0 && asks < base.paths.length, tally);
       assert.ok(tally.includes(`Works · ${works}`), tally);
-      assert.ok(tally.includes(`Not built · ${base.paths.length - works}`), tally);
+      const notBuilt = base.paths.filter((p) => p.status === "proposal").length;
+      assert.ok(tally.includes(`Not built · ${notBuilt}`), tally);
+      assert.ok(tally.includes(`Built · ${base.paths.length - works - notBuilt}`), tally);
       assert.ok(tally.includes(`All · ${base.paths.length}`), tally);
       await page.getByRole("button", { name: /^Works ·/ }).click();
       assert.equal(await page.locator("[data-piece]").count(), works);

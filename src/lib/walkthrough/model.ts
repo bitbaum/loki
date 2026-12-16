@@ -112,7 +112,7 @@ export type Walkthrough = z.infer<typeof WalkthroughSchema>;
 
 export const STATUS_LABEL: Record<PathStatus, string> = {
   live: "Works today",
-  built: "Built, not live yet",
+  built: "Built, proof missing",
   building: "Being built",
   "built-off": "Built, switched off",
   proposal: "Not built",

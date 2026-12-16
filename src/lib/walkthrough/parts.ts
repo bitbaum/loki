@@ -8,7 +8,7 @@ import type { Block, PathStatus, Screen, WalkPath } from "./model";
 
 export const STATUS_WORDS: Record<PathStatus, string> = {
   live: "Works",
-  built: "Built, not live yet",
+  built: "Built, proof missing",
   building: "Being built",
   "built-off": "Built, switched off",
   proposal: "Not built",
@@ -72,14 +72,16 @@ export function changeLine(was: Screen, now: Screen): string {
   return `Changed ${names.join(" and ")}${more > 0 ? ` and ${more} more` : ""}.`;
 }
 
-export type PlanFilter = "needs-you" | "not-built" | "works" | "all";
+export type PlanFilter = "needs-you" | "not-built" | "built" | "works" | "all";
 
 /** Which pieces a filter shows. "Needs you" is a piece with a question still open. */
 export function inFilter(path: WalkPath, filter: PlanFilter): boolean {
   if (filter === "all") return true;
   if (filter === "needs-you") return !!path.ask;
   if (filter === "works") return path.status === "live";
-  return path.status !== "live";
+  // Built and not yet proven or switched on: neither "works" nor "not built".
+  if (filter === "built") return path.status === "built" || path.status === "built-off";
+  return path.status === "proposal" || path.status === "building";
 }
 
 export function countFor(paths: readonly WalkPath[], filter: PlanFilter): number {

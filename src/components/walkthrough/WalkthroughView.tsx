@@ -30,7 +30,7 @@ const DOT: Record<PathStatus, string> = {
   "built-off": "bg-status-warning",
   proposal: "bg-text-tertiary",
 };
-const FILTERS: PlanFilter[] = ["needs-you", "not-built", "works", "all"];
+const FILTERS: PlanFilter[] = ["needs-you", "not-built", "built", "works", "all"];
 
 type Sent =
   | { kind: "idle" }
