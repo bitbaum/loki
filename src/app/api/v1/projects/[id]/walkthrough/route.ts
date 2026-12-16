@@ -11,6 +11,7 @@ import { isDemoUserId } from "@/lib/demo-guard";
 import { GROQ_STRONG_MODEL, callGroqText } from "@/lib/groq";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getSessionUserId } from "@/lib/session";
+import { loadPrdPage } from "@/lib/prd/load";
 import { loadWalkthrough, type WalkthroughLoad } from "@/lib/walkthrough/load";
 import { changedParts } from "@/lib/walkthrough/model";
 import {
@@ -65,6 +66,15 @@ async function open(params: Promise<{ id: string }>) {
       gitUrl,
       slug,
       kept: (repoPath, s) => listWalkthroughRevisions({ userId, repoPath, slug: s }),
+      // The same items, read the same way, as the PRD page shows (R955). Sessions
+      // are not passed: a piece is "being built" once a pull request names its item.
+      items: async (s) => {
+        const prd = await loadPrdPage({ gitUrl, slug: s });
+        if (prd.state !== "ready") return null;
+        return prd.data.phases.flatMap((ph) =>
+          ph.items.map((i) => ({ id: i.id, title: i.title, status: i.status, reason: i.reason })),
+        );
+      },
     });
   return { userId, readonly: dossier.readonly, load };
 }

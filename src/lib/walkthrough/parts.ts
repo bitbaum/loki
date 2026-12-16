@@ -8,6 +8,8 @@ import type { Block, PathStatus, Screen, WalkPath } from "./model";
 
 export const STATUS_WORDS: Record<PathStatus, string> = {
   live: "Works",
+  built: "Built, not live yet",
+  building: "Being built",
   "built-off": "Built, switched off",
   proposal: "Not built",
 };

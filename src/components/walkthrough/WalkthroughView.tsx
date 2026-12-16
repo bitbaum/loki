@@ -17,12 +17,15 @@ import {
   partName,
   type PlanFilter,
 } from "@/lib/walkthrough/parts";
-import { buildPathPrompt, drawWalkthroughPrompt } from "@/lib/walkthrough/prompts";
+import { buildPathPrompt, drawItemPrompt, drawWalkthroughPrompt } from "@/lib/walkthrough/prompts";
+import type { PieceFrom } from "@/lib/walkthrough/state";
 import { MockScreen } from "./MockScreen";
 
 const P = C.plan;
 const DOT: Record<PathStatus, string> = {
   live: "bg-status-positive",
+  built: "bg-status-positive/50",
+  building: "bg-status-neutral",
   "built-off": "bg-status-warning",
   proposal: "bg-text-tertiary",
 };
@@ -98,18 +101,73 @@ function PieceCard({ path, onOpen }: { path: WalkPath; onOpen: () => void }) {
   );
 }
 
+/** A PRD item nobody has drawn: its name and one press to have it drawn. */
+function Undrawn({
+  item,
+  slug,
+  startIn,
+}: {
+  item: { id: string; title: string };
+  slug: string;
+  startIn: string | null;
+}) {
+  const draw = useDispatch(startIn);
+  return (
+    <li
+      className="border-border flex min-h-11 items-center gap-3 border-t py-1.5 text-sm first:border-t-0"
+      data-undrawn={item.id}
+    >
+      <span className="text-text-tertiary w-12 shrink-0 text-xs">{item.id}</span>
+      <span className="text-text-primary min-w-0 flex-1">{item.title}</span>
+      {draw.state.kind === "done" ? (
+        <span className="text-text-secondary text-xs" role="status">
+          {P.undrawn.drawn}{" "}
+          {draw.state.url && (
+            <Link href={draw.state.url} className="underline">
+              {C.build.open}
+            </Link>
+          )}
+        </span>
+      ) : draw.state.kind === "failed" ? (
+        <span role="alert" className="text-status-negative text-xs">
+          {draw.state.why}
+        </span>
+      ) : (
+        startIn && (
+          <button
+            type="button"
+            disabled={draw.state.kind === "busy"}
+            onClick={() =>
+              draw.send(
+                drawItemPrompt(slug, item),
+                `${P.name}: ${item.id}`.slice(0, 80),
+                C.build.failed,
+              )
+            }
+            className="ui-btn-ghost ui-btn-sm shrink-0"
+          >
+            {draw.state.kind === "busy" ? P.undrawn.drawing : P.undrawn.draw}
+          </button>
+        )
+      )}
+    </li>
+  );
+}
+
 function Piece({
   path,
   place,
   slug,
   projectId,
   comments,
+  from,
   startIn,
   onBack,
   onStep,
   onChanged,
 }: {
   path: WalkPath;
+  from: PieceFrom | undefined;
   place: { index: number; total: number };
   slug: string;
   projectId: string;
@@ -257,6 +315,15 @@ function Piece({
           <h1 className="text-text-primary text-2xl font-semibold tracking-tight text-balance">
             {path.title}
           </h1>
+          {from && (from.from === "evidence" || from.why !== "no-item") && (
+            <p className="text-text-tertiary max-w-prose text-xs" data-walk-from={from.from}>
+              {from.from === "evidence"
+                ? `${P.from.evidence(from.item, from.reason)}${
+                    from.fileSays ? ` ${P.from.fileSays(STATUS_WORDS[from.fileSays])}` : ""
+                  }`
+                : P.from.file[from.why]}
+            </p>
+          )}
         </div>
         {path.desktop && (
           <div className="ui-segmented ui-segmented-cols-2 w-48" role="group" aria-label={C.phone}>
@@ -627,6 +694,7 @@ export function WalkthroughView({
         projectId={projectId}
         startIn={startIn}
         comments={data.changed[path.id] ?? []}
+        from={data.from[path.id]}
         onBack={() => open(null)}
         onStep={(by) => {
           const next = w.paths[index + by];
@@ -691,6 +759,19 @@ export function WalkthroughView({
             <PieceCard key={p.id} path={p} onOpen={() => open(p.id)} />
           ))}
         </div>
+      )}
+      {data.undrawn.length > 0 && (
+        <details className="border-border rounded-xl border p-3" data-walk-undrawn>
+          <summary className="text-text-primary cursor-pointer text-sm font-medium">
+            {P.undrawn.heading(data.undrawn.length)}
+          </summary>
+          <p className="text-text-secondary mt-2 max-w-prose text-xs">{P.undrawn.why}</p>
+          <ul className="mt-2 flex flex-col">
+            {data.undrawn.map((item) => (
+              <Undrawn key={item.id} item={item} slug={data.slug} startIn={startIn} />
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

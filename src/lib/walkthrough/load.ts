@@ -11,6 +11,7 @@ import { PRD_PRIVATE_ROOT_ENV, readPrivatePrds } from "@/lib/prd/load";
 import { listPrds, readBatchBranch, readDefaultBranch, readPrdFile } from "@/lib/prd/mirror";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { PathSchema, WalkthroughSchema, type WalkPath, type Walkthrough } from "./model";
+import { withEvidence, type PieceFrom, type PlanItem } from "./state";
 
 export const WALKTHROUGH_FILE = "WALKTHROUGH.json";
 
@@ -30,6 +31,10 @@ export type WalkthroughLoad =
       walkthrough: Walkthrough;
       /** Per path: the comments this account's kept changes came from, oldest first. */
       changed: Record<string, string[]>;
+      /** Per path: whether its state came from the PRD item's evidence or the file (R955). */
+      from: Record<string, PieceFrom>;
+      /** PRD items no path delivers yet. */
+      undrawn: Array<{ id: string; title: string }>;
     };
 
 /**
@@ -79,6 +84,8 @@ export async function loadWalkthrough(input: {
   gitUrl: string | null | undefined;
   slug?: string;
   kept?: (repoPath: string, slug: string) => Promise<KeptChange[]>;
+  /** The PRD's items with their status from evidence; null when it cannot be read. */
+  items?: (slug: string) => Promise<PlanItem[] | null>;
   fetcher?: typeof fetch;
   privateRoot?: string;
 }): Promise<WalkthroughLoad> {
@@ -136,6 +143,18 @@ export async function loadWalkthrough(input: {
 
   const file = parseFile(text);
   if (!file.ok) return { state: "broken", repoPath, slug, reason: file.reason };
+  // The state is laid on first, so a kept change (which keeps the path's
+  // status) carries the state the evidence gave.
+  const items = input.items ? await input.items(slug).catch(() => null) : null;
+  const planned = withEvidence(file.w, items);
   const kept = input.kept ? await input.kept(repoPath, slug) : [];
-  return { state: "ok", repoPath, slug, slugs, ...withKeptChanges(file.w, kept) };
+  return {
+    state: "ok",
+    repoPath,
+    slug,
+    slugs,
+    ...withKeptChanges(planned.walkthrough, kept),
+    from: planned.from,
+    undrawn: planned.undrawn,
+  };
 }

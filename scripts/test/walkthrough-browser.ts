@@ -25,6 +25,20 @@ const ok = (paths: WalkPath[], changed: Record<string, string[]>) => ({
     slugs: ["compute-continuity"],
     walkthrough: { ...base, paths },
     changed,
+    // One plan, two views (R955): the first piece's state came from its item's
+    // evidence and the file said otherwise; two PRD items have no drawing.
+    from: {
+      [paths[0]!.id]: {
+        from: "evidence",
+        item: "R926",
+        reason: "PR #1700 is merged and its commit is in the live build.",
+        fileSays: "proposal",
+      },
+    },
+    undrawn: [
+      { id: "R950", title: "The analyzer watches live" },
+      { id: "R951", title: "Alerts are clear and actionable" },
+    ],
   },
 });
 
@@ -106,6 +120,12 @@ async function main() {
         );
         assert.ok(overflow <= 1, `${view.name}: ${what} is ${overflow}px wider than the screen`);
       };
+      // Items of the PRD that nobody has drawn are counted and can be drawn.
+      const undrawn = page.locator("[data-walk-undrawn]");
+      assert.ok((await undrawn.textContent())?.includes("2 items in the PRD have no drawing"));
+      await undrawn.locator("summary").click();
+      assert.equal(await page.locator("[data-undrawn]").count(), 2);
+      assert.equal(await page.locator("[data-undrawn] button").count(), 2);
       await noOverflow("the wall");
       if (WALK_DIR) {
         fs.mkdirSync(WALK_DIR, { recursive: true });
@@ -121,6 +141,10 @@ async function main() {
       await page.getByRole("button", { name: "All pieces" }).click();
       await page.locator(`[data-piece="${first.id}"]`).click();
       const one = page.locator(`[data-walk-path="${first.id}"]`);
+      // Where the piece's state came from is said under its name, with what the file typed.
+      const fromLine = (await one.locator('[data-walk-from="evidence"]').textContent()) ?? "";
+      assert.match(fromLine, /From R926: PR #1700 is merged/);
+      assert.match(fromLine, /The file says “Not built”/);
       await one.waitFor();
       assert.equal(await one.locator("[data-walk-build]").count(), 0);
       assert.match((await one.locator("[data-mock]").textContent()) ?? "", /^Compute/);
@@ -206,15 +230,21 @@ async function main() {
       assert.equal(await page.locator("[data-walk-build]").count(), 0);
       assert.equal(await page.locator("[data-mock-part]").count(), 0);
 
-      // Inside a PRD item: the screen of the path that delivers it, and nothing for an item no path names.
+      // Inside a PRD item: the screen of the path that delivers it.
       await stage.mount(page, "item", { item: "R935" });
       await page.waitForSelector('[data-item-screen="R935"] [data-mock]');
       assert.match(
         (await page.locator('[data-item-screen="R935"]').textContent()) ?? "",
         /Your changes wait for a machine/,
       );
+      // An item no path names says it has no drawing and where to have it drawn (R955).
       await stage.mount(page, "item", { item: "R1" });
-      await page.waitForFunction(() => !document.querySelector("[data-item-screen]"));
+      await page.waitForSelector('[data-item-screen="R1"][data-item-undrawn]');
+      assert.equal(await page.locator('[data-item-screen="R1"] [data-mock]').count(), 0);
+      assert.match(
+        (await page.locator('[data-item-screen="R1"] a').getAttribute("href")) ?? "",
+        /\/projects\/p1\/walkthrough$/,
+      );
 
       // A PRD item is reworded by a comment: the words are sent, the PRD is reloaded, Undo is offered after.
       let itemPosted: unknown = null;

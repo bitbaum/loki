@@ -59,6 +59,25 @@ export const WALK_COPY = {
   plan: {
     name: "Plan",
     sub: "Every piece is a drawing. Point at it and say what should change. Nothing is built until you say go.",
+    /** Where a piece's state comes from (R955): the PRD item's evidence, or the file. */
+    from: {
+      evidence: (item: string, reason: string) => `From ${item}: ${reason}`,
+      fileSays: (words: string) => `The file says “${words}”. That word is not counted.`,
+      file: {
+        "no-item": "This piece names no PRD item, so its state is the word in the file.",
+        "item-not-in-prd":
+          "The PRD has no item with this piece's number, so its state is the word in the file.",
+        "prd-unread": "The PRD could not be read just now, so the state is the word in the file.",
+      },
+    },
+    undrawn: {
+      heading: (n: number) =>
+        n === 1 ? "1 item in the PRD has no drawing" : `${n} items in the PRD have no drawing`,
+      why: "An item that changes what a person sees is drawn before it is built. An item that changes nothing on screen needs no drawing.",
+      draw: "Draw it",
+      drawing: "Starting",
+      drawn: "An agent is drawing it.",
+    },
     filters: { "needs-you": "Needs you", "not-built": "Not built", works: "Works", all: "All" },
     emptyFilter: "Nothing here.",
     all: "All pieces",
@@ -85,5 +104,7 @@ export const WALK_COPY = {
   inItem: {
     heading: "What the person sees",
     open: "See the steps, or change this screen",
+    none: "No drawing yet. If this item changes what a person sees, it is drawn before it is built.",
+    draw: "Have it drawn on the Plan page",
   },
 } as const;

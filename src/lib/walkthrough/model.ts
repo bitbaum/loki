@@ -64,14 +64,20 @@ export const ScreenSchema = z.object({
 });
 export type Screen = z.infer<typeof ScreenSchema>;
 
-export const PATH_STATUSES = ["live", "built-off", "proposal"] as const;
+/**
+ * "built" and "building" are never typed in a file: the plan page sets them
+ * from the PRD item's evidence (state.ts). A file says "live", "built-off" or
+ * "proposal", and only for a path that names no item; a path that names one
+ * may leave the word out.
+ */
+export const PATH_STATUSES = ["live", "built", "building", "built-off", "proposal"] as const;
 export type PathStatus = (typeof PATH_STATUSES)[number];
 
 export const PathSchema = z.object({
   /** Stable, so a comment and a build request keep pointing at the same path. */
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/),
   title: short(80),
-  status: z.enum(PATH_STATUSES),
+  status: z.enum(PATH_STATUSES).default("proposal"),
   /** What the person wants, in their words. */
   want: short(400),
   steps: z
@@ -106,13 +112,21 @@ export type Walkthrough = z.infer<typeof WalkthroughSchema>;
 
 export const STATUS_LABEL: Record<PathStatus, string> = {
   live: "Works today",
+  built: "Built, not live yet",
+  building: "Being built",
   "built-off": "Built, switched off",
   proposal: "Not built",
 };
 
 /** How many paths a person can use today, for the one line at the top. */
 export function tally(w: Walkthrough): Record<PathStatus, number> {
-  const t: Record<PathStatus, number> = { live: 0, "built-off": 0, proposal: 0 };
+  const t: Record<PathStatus, number> = {
+    live: 0,
+    built: 0,
+    building: 0,
+    "built-off": 0,
+    proposal: 0,
+  };
   for (const p of w.paths) t[p.status] += 1;
   return t;
 }
