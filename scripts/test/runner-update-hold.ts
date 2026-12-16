@@ -70,7 +70,8 @@ assert.match(
   "the route hands over what has waited out the hold",
 );
 assert.equal(
-  (route.match(/claimNextPendingCommand\(userIds, types, runnerChannel, overdue\)/g) ?? []).length,
+  (route.match(/claimNextPendingCommand\(\s*userIds,\s*types,\s*runnerChannel,\s*overdue,/g) ?? [])
+    .length,
   2,
   "both the long poll and the single claim apply the bound",
 );
