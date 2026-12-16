@@ -34,6 +34,25 @@ The image pull worked at 18:11 UTC and failed near 20:17 UTC on the same
 workflow, so a re-run may be enough. If it recurs, the fix is in
 `.github/workflows/ci.yml` (a retry or a mirror for `pgvector/pgvector:pg16`).
 
+## Why a green pull request does not merge
+
+Read from `bitbaum/forge-ops` on the forge (`merge-bridge.sh`, `tiers.conf`)
+on 2026-12-16. GitHub's own Auto-merge workflow in this repository has been
+switched off since 2026-11-15. A pull request is merged by the forge's merge
+bridge once its `forge/verify` status is `success`.
+
+Loki is in the `ghcheck` tier: GitHub checks, the forge merges and deploys.
+The bridge runs a `ghcheck` repository in its `heavy` job, and the only
+machine carrying the `heavy` label is the owner's laptop. So while the laptop
+is off or asleep, nothing merges into Loki, however green. That day the last
+`heavy` run was about 09:56 UTC; #1838, #1840 and #1841 all had
+`forge/verify: success` and waited.
+
+The merge of an already checked pull request needs almost no memory. Two ways
+out, both the owner's decision because they change the forge: let the `light`
+job merge a `ghcheck` pull request whose GitHub check has passed, or give an
+always-on machine the `heavy` label.
+
 ## Waiting: branches with no pull request
 
 Each needs one of three answers (PRD item R941): continue, park with a reason,
