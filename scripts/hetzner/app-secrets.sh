@@ -95,6 +95,10 @@ REGISTRY="$(cat <<'REG'
 heidi|CRON_SECRET|hex32
 heidi|VAPID|vapid
 heidi|VAPID_SUBJECT|literal:mailto:cato@orangecat.ch
+# HEALTH_TOKEN: the bearer for /api/health's detail (mail sender, AI and
+# owner words, memory); without it a caller gets only ok, commit and the
+# schema's state (heidi lib/http/bearer.ts, app/api/health/route.ts).
+heidi|HEALTH_TOKEN|hex32
 # morulia: the shared sign-in (bitbaum/morulia .env.example; first named signin). SIGNIN_URL is the
 # OIDC issuer, byte for byte, so no trailing slash. SIGNIN_PAIRWISE_SECRET
 # derives every person's subject in every app: it is NEVER rotated, and this

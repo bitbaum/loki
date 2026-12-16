@@ -120,6 +120,8 @@ OUT3="$(run show morulia)" || fail "show failed"
 OUT4="$(run ensure heidi)" || fail "ensure heidi failed: $OUT4"
 grep -qE "^CRON_SECRET=[0-9a-f]{64}$" "$OPT/heidi/shared/.env" && grep -qE "^VAPID_PUBLIC_KEY=.+" "$OPT/heidi/shared/.env" \
   && ok "heidi's rows still work (hex32, vapid)" || fail "heidi: $OUT4"
+grep -qE "^HEALTH_TOKEN=[0-9a-f]{64}$" "$OPT/heidi/shared/.env" \
+  && ok "heidi gets a HEALTH_TOKEN" || fail "heidi HEALTH_TOKEN: $OUT4"
 
 # ── oc-client: "Sign in with OrangeCat" for an app that had no client ───────
 sha() { printf %s "$1" | sha256sum | cut -d' ' -f1; }
