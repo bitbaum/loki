@@ -28,6 +28,27 @@ assert.match(worse({ ok: false, status: 500 }).regressions[0]!, /no longer loads
 assert.match(worse({ overflowX: true }).regressions[0]!, /scrolls sideways/);
 assert.match(worse({ errors: 2 }).regressions[0]!, /new script errors in the browser \(0 → 2\)/);
 assert.match(worse({ brokenImages: 1 }).regressions[0]!, /images broke/);
+
+// The new errors are named, not just counted; ones the page already had are not repeated.
+{
+  const before = { ...good, errors: 1, errorTexts: ["old: widget"] };
+  const after = {
+    ...good,
+    errors: 3,
+    errorTexts: ["old: widget", "Failed to load resource: 404 (https://x/a.js)", "uncaught: boom"],
+  };
+  const { regressions, notes } = comparePageChecks(before, after);
+  assert.match(regressions[0]!, /\(1 → 3\)/);
+  assert.deepEqual(notes, [
+    "browser error: Failed to load resource: 404 (https://x/a.js)",
+    "browser error: uncaught: boom",
+  ]);
+  assert.deepEqual(
+    worse({ errors: 1 }).notes,
+    [],
+    "a reading without texts (an older page-check) still compares",
+  );
+}
 assert.match(worse({ textLength: 400 }).regressions[0]!, /text disappeared/);
 assert.match(worse({ headings: 0 }).regressions.join(" "), /every heading disappeared/);
 assert.deepEqual(worse({ textLength: 600 }).regressions, [], "a 40% edit is an edit, not a wipe");
