@@ -75,7 +75,8 @@ export function comparePageChecks(before, after) {
     regressions.push(`new script errors in the browser (${before.errors} → ${after.errors})`);
     // What they said, minus what was already there before the deploy.
     const old = new Set(before.errorTexts ?? []);
-    for (const text of (after.errorTexts ?? []).filter((t) => !old.has(t))) notes.push(`browser error: ${text}`);
+    for (const text of (after.errorTexts ?? []).filter((t) => !old.has(t)))
+      notes.push(`browser error: ${text}`);
   }
   if (after.brokenImages > before.brokenImages) {
     regressions.push(`images broke (${before.brokenImages} → ${after.brokenImages} broken)`);
