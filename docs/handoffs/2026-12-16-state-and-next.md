@@ -12,6 +12,16 @@ gets paid for, gets built).
 
 Essays still owed are listed in [thoughts-series.md](../thoughts-series.md). The weekly cadence had missed four weeks by this date.
 
+## One combined pull request (late on 2026-12-16)
+
+The owner asked for one large pull request instead of several small ones, so
+the checks run once. Branch `feat/one-plan` carries `/fund` and its essay
+(first #1840), this handoff and the essay list (first #1841), R955 (a piece's
+state from its item's evidence) and R941 (the list of work nobody touched).
+#1840 and #1841 were closed in its favour. Its cost: one failing part holds
+all of it, it carries a database migration (one additive table), and it is
+more to read. Each part is its own commit so it can be split again.
+
 ## Live
 
 - Production served `a123bfed` (the tip of `main`, deployed 05:12 UTC).
