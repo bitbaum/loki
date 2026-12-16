@@ -117,9 +117,22 @@ const defaultLookup: LookupLike = async (host) => {
   return dns.lookup(host, { all: true, verbatim: true });
 };
 
+/**
+ * How a name is about to be reached: the scheme, the port, and the name sent
+ * as TLS SNI (empty over plain http). A judge may relax a rule only for a
+ * target it can see; one called without a target is judging blind and
+ * relaxes nothing.
+ */
+export interface ConnectTarget {
+  protocol: "http:" | "https:";
+  port: number;
+  servername: string;
+}
+
 export type AnswerJudge = (
   host: string,
   answers: ReadonlyArray<{ address: string }>,
+  target?: ConnectTarget,
 ) => string | null;
 
 /** Resolve a name and refuse it unless every address is public (or as `judge` says). */
@@ -127,6 +140,7 @@ export async function assertPublicHost(
   host: string,
   lookup: LookupLike = defaultLookup,
   judge: AnswerJudge = judgeAnswers,
+  target?: ConnectTarget,
 ) {
   let answers: Array<{ address: string }>;
   try {
@@ -134,7 +148,7 @@ export async function assertPublicHost(
   } catch {
     throw new Error(`${host} does not resolve — check the spelling.`);
   }
-  const why = judge(host, answers);
+  const why = judge(host, answers, target);
   if (why) throw new Error(why);
   return answers;
 }
@@ -142,27 +156,58 @@ export async function assertPublicHost(
 type Dispatcher = import("undici").Dispatcher;
 const agents = new Map<AnswerJudge, Dispatcher>();
 
+/** What undici hands a connector: the parts the judge needs. */
+export interface ConnectParams {
+  hostname: string;
+  host?: string;
+  protocol: string;
+  port?: string | number | null;
+  servername?: string | null;
+}
+
+/**
+ * The target a connection is about to reach, as the TLS layer will see it:
+ * the port undici dials (default by scheme) and the SNI it sends (the
+ * request's servername, else the hostname; never an IP).
+ */
+export function connectTargetOf(opts: ConnectParams): ConnectTarget {
+  const protocol = opts.protocol === "https:" ? "https:" : "http:";
+  const port = Number(opts.port) || (protocol === "https:" ? 443 : 80);
+  const host = opts.hostname.replace(/^\[|\]$/g, "");
+  const servername =
+    protocol === "https:" ? opts.servername || (looksLikeIp(host) ? "" : host) : "";
+  return { protocol, port, servername };
+}
+
 /**
  * A fetch whose every connection is gated: the dialer resolves the name
- * itself and refuses a private answer at the moment it would connect. Built
- * once; undici keeps the sockets.
+ * itself and refuses a private answer at the moment it would connect. The
+ * judge sees the connection's scheme, port and SNI (connectTargetOf), the
+ * same facts it saw at lookup. Built once per judge; undici keeps the sockets.
  */
 export async function guardedDispatcher(judge: AnswerJudge = judgeAnswers): Promise<Dispatcher> {
   const built = agents.get(judge);
   if (built) return built;
-  const { Agent } = await import("undici");
+  const { Agent, buildConnector } = await import("undici");
   const dns = await import("node:dns");
-  const agent = new Agent({
-    connect: {
+  const connectorFor = (target: ConnectTarget) =>
+    buildConnector({
       lookup(hostname, options, callback) {
         dns.lookup(hostname, { ...options, all: true, verbatim: true }, (err, answers) => {
           if (err) return callback(err, [] as never);
           const list = Array.isArray(answers) ? answers : [answers];
-          const why = judge(hostname, list);
+          const why = judge(hostname, list, target);
           if (why) return callback(new Error(why), [] as never);
           callback(null, list as never);
         });
       },
+    } as buildConnector.BuildOptions);
+  const agent = new Agent({
+    connect(opts, callback) {
+      const target = connectTargetOf(opts);
+      // The SNI the judge approved is the SNI that is sent.
+      const params = target.servername ? { ...opts, servername: target.servername } : opts;
+      return connectorFor(target)(params, callback);
     },
   });
   agents.set(judge, agent);
