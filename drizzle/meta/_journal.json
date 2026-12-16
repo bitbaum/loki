@@ -1086,6 +1086,20 @@
       "when": 1797461094909,
       "tag": "0154_project_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1797461954483,
+      "tag": "0155_machines",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1797462524263,
+      "tag": "0156_project_machine_pref",
+      "breakpoints": true
     }
   ]
 }

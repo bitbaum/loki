@@ -80,3 +80,12 @@ export function knownMachines(rows: readonly Row[], now: number): KnownMachine[]
         Number(b.online) - Number(a.online) || Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt),
     );
 }
+
+/**
+ * May this computer take this command (R915)? A command that names no
+ * computer is for any of them; one that names a computer is for that one
+ * alone. The claim query says the same in SQL (db/queries/pending-commands).
+ */
+export function mayClaim(addressedTo: string | null | undefined, poller: string): boolean {
+  return !addressedTo || addressedTo === poller;
+}

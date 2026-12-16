@@ -67,6 +67,19 @@ export const MACHINES_COPY = {
     shared: "Shared. Every session runs in its own sealed space.",
   },
 
+  /** Every computer by its own id (R914), under the one card. */
+  known: {
+    heading: (n: number) => `${n} computers of yours have reported`,
+    why: "The line above shows the one heard from most recently. Work is not yet sent to one of them by name.",
+    on: "On now",
+    off: (when: string) => `Last heard from ${when}`,
+    unnamed: "A computer that sent no name",
+    legacy: "An older Loki Desktop that cannot be told apart. Update it and it gets its own line.",
+    size: (cpus: number | null, memMb: number | null) =>
+      [cpus ? `${cpus} cores` : null, memMb ? `${Math.round(memMb / 1024)} GB memory` : null]
+        .filter(Boolean)
+        .join(" · "),
+  },
   computer: {
     title: "Your own computer",
     optional: "Optional",

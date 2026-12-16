@@ -28,6 +28,11 @@ export const EXECUTOR_COPY = {
     /** The two tiers a project can be pinned to (Control → project profile → "Runs on"). */
     cloudChoice: "Cloud runner",
     localChoice: "Computer (Loki Desktop)",
+    whichComputer: "Which computer",
+    anyComputer: "Any of mine",
+    whichComputerWhy:
+      "This project's work goes to this computer only. If it is off, the work waits for it.",
+    computerOff: "off",
     /** The third tier: no PTY, no Claude credential — Hermes in its own clone on the box. */
     hostedChoice: "Hosted runner (Hermes)",
     hostedDetail:

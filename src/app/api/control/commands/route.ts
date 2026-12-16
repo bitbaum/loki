@@ -7,6 +7,7 @@ import { z } from "@/lib/api/route-helpers";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { builderHoldsNewWork } from "@/lib/builder-presence";
+import { isLegacyMachineId, machineIdOf } from "@/lib/machines/identity";
 import { claimableTypes, heldTypes, UPDATE_HOLD_MAX_MS } from "@/lib/runner-update-hold";
 
 /**
@@ -60,6 +61,11 @@ export async function GET(request: NextRequest) {
   // (lib/runner-update-hold): the work-starters stay queued for the new code.
   const holding = runnerChannel === "cloud" && (await cloudBuilderBehind(userId));
   const types = claimableTypes(requested, holding);
+  // Which computer is asking (R915). One that sends no id is an older Loki
+  // Desktop: it takes only commands that name no computer.
+  const sentMachine = request.nextUrl.searchParams.get("machine");
+  const machine = sentMachine ? machineIdOf(sentMachine, runnerChannel) : undefined;
+  const runnerMachine = machine && !isLegacyMachineId(machine) ? machine : undefined;
   // …but only for so long: a task that has waited out the hold is handed
   // over on the code the builder has, so an update that cannot land (a
   // session that never goes idle) delays work by minutes, not for ever.
@@ -75,13 +81,25 @@ export async function GET(request: NextRequest) {
   if (waitMs > 0) {
     const deadline = Date.now() + waitMs;
     while (Date.now() < deadline && !request.signal.aborted) {
-      const command = await claimNextPendingCommand(userIds, types, runnerChannel, overdue);
+      const command = await claimNextPendingCommand(
+        userIds,
+        types,
+        runnerChannel,
+        overdue,
+        runnerMachine,
+      );
       if (command) return NextResponse.json({ command });
       await new Promise<void>((res) => setTimeout(res, 100));
     }
     return NextResponse.json({ command: null });
   }
 
-  const command = await claimNextPendingCommand(userIds, types, runnerChannel, overdue);
+  const command = await claimNextPendingCommand(
+    userIds,
+    types,
+    runnerChannel,
+    overdue,
+    runnerMachine,
+  );
   return NextResponse.json({ command: command ?? null });
 }

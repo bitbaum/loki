@@ -3,6 +3,8 @@ import { BUILDER_PREFS, isHostedBuilderPref } from "@/lib/constants/statuses";
 import { hostedRunnerServes } from "@/lib/hosted-runner/serves";
 import { getApiUserId, getSessionUserId } from "@/lib/session";
 import { readJsonBody, readIdParam, z } from "@/lib/api/route-helpers";
+import { MACHINE_ID_RE } from "@/lib/machines/identity";
+import { listMachines } from "@/db/queries/machines";
 import { emptyToUndefined } from "@/lib/validation";
 import { getUserProject, updateUserProject, deleteUserProject } from "@/db/queries/user-projects";
 import { scheduleProjectProfileReindexByEntityId } from "@/lib/rag/reindex-project-profile";
@@ -16,6 +18,8 @@ const UpdateBody = z.object({
   agentPref: z.preprocess(emptyToUndefined, z.string().trim().max(60).optional()),
   modelPref: z.preprocess(emptyToUndefined, z.string().trim().max(160).optional()),
   builderPref: z.preprocess(emptyToUndefined, z.enum(BUILDER_PREFS).optional()),
+  // One of the person's own computers, or null for any of them (R915).
+  machinePref: z.string().trim().regex(MACHINE_ID_RE).nullable().optional(),
   notes: z.preprocess(emptyToUndefined, z.string().trim().max(4000).optional()),
   position: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
@@ -44,6 +48,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       { error: "The hosted runner does not serve this account." },
       { status: 403 },
     );
+  // A computer that has never reported to this account cannot be chosen.
+  if (
+    dataOrResp.machinePref &&
+    !(await listMachines(userId)).some((m) => m.machineId === dataOrResp.machinePref)
+  )
+    return NextResponse.json({ error: "That computer is not on this account." }, { status: 400 });
   const updated = await updateUserProject(idOrResp, userId, dataOrResp);
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (updated.entityProjectId)

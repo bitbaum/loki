@@ -9,6 +9,8 @@ import {
 } from "@/db/queries/project-states";
 import { recordSessionHandoffChangelog } from "@/db/queries/user-projects";
 import { getRuntimeSnapshot, upsertRuntimeSnapshotIfNewer } from "@/db/queries/runtime-snapshots";
+import { seeMachine } from "@/db/queries/machines";
+import { machineIdOf } from "@/lib/machines/identity";
 import { getLatestRunForProjectKey } from "@/db/queries/orchestration-runs";
 import { emitRunEvent } from "@/db/queries/run-events";
 import { askingReason, newlyAskingTabs } from "@/lib/session-waiting-events";
@@ -99,6 +101,7 @@ export async function POST(req: NextRequest) {
     installedAgents?: unknown;
     providerInventory?: unknown;
     machine?: unknown;
+    machineId?: unknown;
     observedAt?: unknown;
     panes?: unknown;
     runnerVersion?: unknown;
@@ -162,6 +165,16 @@ export async function POST(req: NextRequest) {
       providerInventory: sanitizeInventory(body.providerInventory),
       machine: sanitizeMachineInfo(body.machine) ?? undefined,
     }).catch((err) => console.error("[runtime-state] runtime snapshot write failed:", err));
+    // The machine by its own identity (R914), beside the per-channel snapshot
+    // above. Its own write, so a failure here can never cost the heartbeat.
+    await seeMachine({
+      userId,
+      machineId: machineIdOf(body.machineId, channel),
+      channel,
+      seenAt: observedAt,
+      runnerVersion,
+      info: sanitizeMachineInfo(body.machine) ?? undefined,
+    }).catch((err) => console.error("[runtime-state] machine write failed:", err));
     // A session that began asking the person something: one `blocked` hop on
     // its run, so every reader of the ledger says so.
     for (const { tab, reason } of newlyAskingTabs(before?.panes, panes)) {

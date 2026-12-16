@@ -30,6 +30,9 @@ import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
 
+import { listMachines } from "@/db/queries/machines";
+import { knownMachines, type KnownMachine } from "@/lib/machines/identity";
+
 export const dynamic = "force-dynamic";
 
 export type MachineTool = {
@@ -147,6 +150,12 @@ export type MachinesResponse = {
    * (docs/architecture/compute-many-machines.md, phase 0).
    */
   placement: PlacementAdvice[];
+  /**
+   * Every computer of this account's own that has reported, each by its own
+   * id (R914). The cards above are still one per kind of machine; this is the
+   * list that tells two laptops apart. Loki's own computers are not in it.
+   */
+  known: KnownMachine[];
 };
 
 const queueItem = (w: WorkItem): QueueItem => ({ what: workLabel(w.label), since: w.since });
@@ -490,6 +499,10 @@ export async function GET() {
       ? { ...top, machineId: shown.find((c) => c.name === top.machine)?.id ?? "local" }
       : null,
     placement,
+    known: knownMachines(
+      (await listMachines(userId).catch(() => [])).filter((m) => m.channel === "local"),
+      now.getTime(),
+    ),
   };
   return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
 }

@@ -62,6 +62,9 @@ export const userProjects = pgTable(
     // decision, never inferred from which runner happens to be online — that
     // inference is how a closed lid used to kill work (see execution-access.ts).
     builderPref: text("builder_pref"),
+    // Which of the person's own computers does this project's work (R915).
+    // Null = any of them. Only read when the work goes to "local".
+    machinePref: text("machine_pref"),
     /**
      * "Ship fixes automatically": may Loki merge the pull request an
      * agent opened for a visitor's feedback, once it is genuinely green?

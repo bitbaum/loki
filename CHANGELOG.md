@@ -14,6 +14,21 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   merged change, work in flight, the live build. When the file says something
   else, the piece says so. PRD items nobody has drawn are counted under the
   wall, each with "Draw it".
+- **Draw an idea before there is any code.** {#draw-an-idea}
+  A project that is only a name used to stop at "no repository" on its PRD
+  tab and its Plan page. Now you write what you want to make and Loki draws
+  it as screens in a few seconds. You change a screen by saying what should
+  be different, with Undo. The plan is kept in Loki until the project has
+  code.
+- **Two computers are two computers.** {#machine-identity}
+  Each Loki Desktop now gives its computer its own id, and the Machines page
+  lists every computer of yours that has reported, each with its own name and
+  size. Needs the next Loki Desktop.
+- **A project can name the computer that does its work.** {#which-computer}
+  In a project's run setup, under "Runs on", when more than one computer of
+  yours has reported: "Which computer". Work for that project then goes to
+  that computer only, and waits for it if it is off. A computer on an older
+  Loki Desktop is not handed work that names a computer.
 - **Work nobody touched for 14 days is listed.** {#nothing-left-behind}
   At the foot of a project's Plan page: branches that were pushed and never
   merged, and drawings you changed and never had built, oldest first. Each has
