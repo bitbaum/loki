@@ -10,6 +10,8 @@ products develop together; machine identity comes before sharing; and the link
 that matters most between products is OrangeCat and Loki (an idea gets out,
 gets paid for, gets built).
 
+Essays still owed are listed in [thoughts-series.md](../thoughts-series.md). The weekly cadence had missed four weeks by this date.
+
 ## Live
 
 - Production served `a123bfed` (the tip of `main`, deployed 05:12 UTC).
