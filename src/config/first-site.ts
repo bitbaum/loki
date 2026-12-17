@@ -68,7 +68,12 @@ export const FIRST_SITE_COPY = {
   onlineLead: "It is on the internet. Send the link to someone.",
   yourWords: "Your words",
   changingLead: "Loki is making your change. The preview shows it the moment it is done.",
-  suggestions: ["Make it darker", "Shorter, punchier text", "Add a page about us", "Warmer colours"],
+  suggestions: [
+    "Make it darker",
+    "Shorter, punchier text",
+    "Add a page about us",
+    "Warmer colours",
+  ],
   version: (n: number) => `v${n}`,
   retry: "Try again",
   previewLabel: "Preview",
@@ -79,8 +84,10 @@ export const FIRST_SITE_COPY = {
   changeHint: "For example: “Make it darker”, “Add our opening hours: Tue–Sat 18:00–02:00”.",
   changeSend: "Change it",
   changing: "Changing…",
-  changesLeft: (n: number) => (n === 1 ? "1 change left on this site." : `${n} changes left on this site.`),
-  noChangesLeft: "No changes left on this site from Loki. You can still edit it yourself once it is its own project.",
+  changesLeft: (n: number) =>
+    n === 1 ? "1 change left on this site." : `${n} changes left on this site.`,
+  noChangesLeft:
+    "No changes left on this site from Loki. You can still edit it yourself once it is its own project.",
 
   publish: "Put it online",
   publishing: "Putting it online…",
@@ -89,7 +96,8 @@ export const FIRST_SITE_COPY = {
   publicAt: "Anyone can open it at",
   copyLink: "Copy the link",
   copied: "Copied",
-  privateNote: "Until you put it online, the preview is a private link: only people you send it to can open it, and search engines never see it.",
+  privateNote:
+    "Until you put it online, the preview is a private link: only people you send it to can open it, and search engines never see it.",
 
   versionsTitle: "Versions",
   undo: "Go back to this one",
@@ -98,7 +106,8 @@ export const FIRST_SITE_COPY = {
   graduateLead:
     "When it needs more than pages — accounts, bookings, a shop — it becomes code of its own: a repository on your GitHub with every version as history, ready for a database.",
   graduateDb: "It will need a database",
-  graduateDbHint: "Adds the database pieces (schema, migrations, a health check). Where it runs is your choice.",
+  graduateDbHint:
+    "Adds the database pieces (schema, migrations, a health check). Where it runs is your choice.",
   graduateGo: "Make the repository",
   graduating: "Making the repository…",
   graduated: "It has its own repository",
@@ -110,7 +119,8 @@ export const FIRST_SITE_COPY = {
 
   limitSites:
     "This account already has its free site. Open it to keep changing it, or make it its own project.",
-  limitDay: "Loki has built a lot of sites today. Try again tomorrow — your words are kept on this page.",
+  limitDay:
+    "Loki has built a lot of sites today. Try again tomorrow — your words are kept on this page.",
   noModel: "No AI answered just now. Nothing is lost: press again in a minute.",
   stale: "The server restarted during this build. Press again to finish it.",
   demo: "The demo cannot build sites.",

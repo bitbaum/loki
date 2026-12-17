@@ -7,7 +7,13 @@ import Link from "next/link";
 import { Loader2, Sparkles } from "lucide-react";
 import { FIRST_SITE, FIRST_SITE_COPY as C } from "@/config/first-site";
 
-export function StartSite({ initialWords, initialName }: { initialWords: string; initialName: string }) {
+export function StartSite({
+  initialWords,
+  initialName,
+}: {
+  initialWords: string;
+  initialName: string;
+}) {
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const [words, setWords] = useState(initialWords);
@@ -23,7 +29,10 @@ export function StartSite({ initialWords, initialName }: { initialWords: string;
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: name.trim(), words: words.trim() }),
     }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { watchPath?: string; error?: string } | null;
+    const body = (await res?.json().catch(() => null)) as {
+      watchPath?: string;
+      error?: string;
+    } | null;
     if (res?.ok && body?.watchPath) return router.push(body.watchPath);
     setBusy(false);
     setProblem({ error: body?.error ?? C.noModel, watchPath: body?.watchPath });
@@ -97,8 +106,17 @@ export function StartSite({ initialWords, initialName }: { initialWords: string;
         </div>
       </div>
 
-      <button type="submit" disabled={short || busy} className="ui-btn-primary min-h-12 gap-2 text-base sm:self-start sm:px-8" data-start-site-go>
-        {busy ? <Loader2 className="ui-spinner-sm" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
+      <button
+        type="submit"
+        disabled={short || busy}
+        className="ui-btn-primary min-h-12 gap-2 text-base sm:self-start sm:px-8"
+        data-start-site-go
+      >
+        {busy ? (
+          <Loader2 className="ui-spinner-sm" aria-hidden />
+        ) : (
+          <Sparkles className="h-4 w-4" aria-hidden />
+        )}
         {busy ? C.starting : C.start}
       </button>
 

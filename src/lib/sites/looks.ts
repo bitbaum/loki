@@ -12,7 +12,11 @@ import type { SiteThemeInput } from "@bitbaum/sitekit";
 type Look = { label: string; mood: string; theme: SiteThemeInput };
 
 const status = { statusPositive: "#2e7d32", statusWarning: "#8a6d00", statusNegative: "#b3261e" };
-const statusDark = { statusPositive: "#7ccf83", statusWarning: "#e3c15a", statusNegative: "#ff8a80" };
+const statusDark = {
+  statusPositive: "#7ccf83",
+  statusWarning: "#e3c15a",
+  statusNegative: "#ff8a80",
+};
 
 export const SITE_LOOKS = {
   paper: {
@@ -51,7 +55,12 @@ export const SITE_LOOKS = {
         accent: "#f0b44c",
         ...statusDark,
       },
-      type: { heading: "helvetica", body: "system-sans", headingWeight: 700, trackingDisplay: "-0.02em" },
+      type: {
+        heading: "helvetica",
+        body: "system-sans",
+        headingWeight: 700,
+        trackingDisplay: "-0.02em",
+      },
       radius: "none",
     },
   },
@@ -71,7 +80,12 @@ export const SITE_LOOKS = {
         accent: "#1d4ed8",
         ...status,
       },
-      type: { heading: "helvetica", body: "helvetica", headingWeight: 700, trackingDisplay: "-0.03em" },
+      type: {
+        heading: "helvetica",
+        body: "helvetica",
+        headingWeight: 700,
+        trackingDisplay: "-0.03em",
+      },
       radius: "none",
     },
   },
@@ -171,7 +185,12 @@ export const SITE_LOOKS = {
         accent: "#5fd3b3",
         ...statusDark,
       },
-      type: { heading: "system-sans", body: "system-sans", headingWeight: 700, trackingDisplay: "-0.02em" },
+      type: {
+        heading: "system-sans",
+        body: "system-sans",
+        headingWeight: 700,
+        trackingDisplay: "-0.02em",
+      },
       radius: "soft",
     },
   },
@@ -193,7 +212,9 @@ export function lookTheme(name: unknown): { name: SiteLookName; theme: SiteTheme
 
 /** Which look a stored theme is, if it is one of these (for a change request). */
 export function lookOfTheme(theme: unknown): SiteLookName | null {
-  const accent = (theme as { palette?: { accent?: string } } | null)?.palette?.accent?.toLowerCase();
+  const accent = (
+    theme as { palette?: { accent?: string } } | null
+  )?.palette?.accent?.toLowerCase();
   if (!accent) return null;
   return (
     SITE_LOOK_NAMES.find((n) => SITE_LOOKS[n].theme.palette.accent.toLowerCase() === accent) ?? null

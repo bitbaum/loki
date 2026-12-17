@@ -21,7 +21,9 @@ const input = path.join(root, "src/lib/sites/render/site.css");
 const output = path.join(root, "src/lib/sites/render/site-css.generated.ts");
 
 const css = fs.readFileSync(input, "utf8");
-const result = await postcss([tailwind({ optimize: { minify: true } })]).process(css, { from: input });
+const result = await postcss([tailwind({ optimize: { minify: true } })]).process(css, {
+  from: input,
+});
 const sitekit = JSON.parse(
   fs.readFileSync(path.join(root, "node_modules/@bitbaum/sitekit/package.json"), "utf8"),
 ).version;
@@ -36,5 +38,7 @@ if (process.argv.includes("--check")) {
   console.log(`✓ site CSS matches sitekit ${sitekit}`);
 } else {
   fs.writeFileSync(output, body);
-  console.log(`wrote ${path.relative(root, output)} (${result.css.length} bytes, sitekit ${sitekit})`);
+  console.log(
+    `wrote ${path.relative(root, output)} (${result.css.length} bytes, sitekit ${sitekit})`,
+  );
 }

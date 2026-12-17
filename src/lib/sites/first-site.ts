@@ -28,7 +28,12 @@ import { GROQ_STRONG_MODEL, callGroqText } from "@/lib/groq";
 import { slugifyPreviewName } from "@/lib/previews/root";
 import { sitesBaseDomain } from "@/lib/site-cd";
 import { createDataSite } from "@/lib/sites/data-site";
-import { runFirstSiteBuild, runSiteChange, type AskModel, type BuildSink } from "@/lib/sites/build-run";
+import {
+  runFirstSiteBuild,
+  runSiteChange,
+  type AskModel,
+  type BuildSink,
+} from "@/lib/sites/build-run";
 
 export type Refusal = { ok: false; status: number; code: string; error: string; siteId?: string };
 
@@ -186,13 +191,23 @@ export async function startSiteChange(
     };
   const left = await changesLeft(userId, site.id);
   if (left !== null && left <= 0)
-    return { ok: false, status: 409, code: "no-changes-left", error: FIRST_SITE_COPY.noChangesLeft };
+    return {
+      ok: false,
+      status: 409,
+      code: "no-changes-left",
+      error: FIRST_SITE_COPY.noChangesLeft,
+    };
   const day = await dayRefusal();
   if (day) return day;
   const current = await getSiteVersionBody(site.id);
   if (!current) return { ok: false, status: 404, code: "gone", error: "Not found" };
   const earlier = await siteBuildRequests(site.id);
-  const build = await startSiteBuild({ siteId: site.id, userId, kind: "change", request: request.trim() });
+  const build = await startSiteBuild({
+    siteId: site.id,
+    userId,
+    kind: "change",
+    request: request.trim(),
+  });
   const facts = [...earlier, request.trim()].join("\n\n");
   const ask = deps.ask ?? askSiteModel;
   const sink = dbSink(build.id, site.id, userId);

@@ -14,7 +14,11 @@ for (const name of SITE_LOOK_NAMES) {
     checked.ok,
     `look "${name}" is refused by sitekit: ${checked.ok ? "" : JSON.stringify(checked.issues)}`,
   );
-  assert.equal(lookOfTheme(SITE_LOOKS[name].theme), name, `look "${name}" is found again from its theme`);
+  assert.equal(
+    lookOfTheme(SITE_LOOKS[name].theme),
+    name,
+    `look "${name}" is found again from its theme`,
+  );
   passed++;
 }
 assert.equal(lookTheme("no-such-look").name, "paper", "an unknown look falls back to paper");

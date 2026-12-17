@@ -6,7 +6,12 @@
 import { getSiteBySlug, getSiteVersionBody, getSiteWithOwner } from "@/db/queries/sites";
 import { isValidUuid } from "@/lib/utils";
 import { renderSitePage, sitePageHeaders } from "@/lib/sites/render/html";
-import { engineSiteUrl, previewSitePath, publishedSitePath, sitesEngineLive } from "@/lib/sites/served";
+import {
+  engineSiteUrl,
+  previewSitePath,
+  publishedSitePath,
+  sitesEngineLive,
+} from "@/lib/sites/served";
 
 const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Not found</title><meta name="robots" content="noindex"></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#111"><h1 style="font-size:1.5rem">This page is not here</h1><p>The site may not be published, or the address is wrong.</p></body></html>`;
 
@@ -25,7 +30,10 @@ function pagePath(path: string[] | undefined): string | null {
 }
 
 /** GET /s/<slug>/<page>: the published version, or 404. */
-export async function servePublishedSite(slug: string, path: string[] | undefined): Promise<Response> {
+export async function servePublishedSite(
+  slug: string,
+  path: string[] | undefined,
+): Promise<Response> {
   const p = pagePath(path);
   if (p === null || !/^[a-z0-9-]{1,63}$/.test(slug)) return notFound();
   const site = await getSiteBySlug(slug);
@@ -68,14 +76,20 @@ export async function serveSitePreview(
   const n = Number(search.get("v"));
   const version = await getSiteVersionBody(siteId, Number.isInteger(n) && n > 0 ? { n } : {});
   if (!version) return notFound();
-  const published = found.site.state === "published" && found.site.publishedVersionId === version.id;
+  const published =
+    found.site.state === "published" && found.site.publishedVersionId === version.id;
   const page = await renderSitePage({
     spec: version.spec,
     theme: version.theme,
     settings: version.settings,
     path: p,
     basePath: previewSitePath(siteId),
-    banner: search.get("bare") === "1" ? undefined : published ? undefined : `Preview of version ${version.n} — not public yet`,
+    banner:
+      search.get("bare") === "1"
+        ? undefined
+        : published
+          ? undefined
+          : `Preview of version ${version.n} — not public yet`,
     noindex: true,
   });
   if (!page.ok) return notFound();

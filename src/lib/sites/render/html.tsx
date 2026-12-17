@@ -42,7 +42,10 @@ const esc = (s: string) =>
  */
 export function mountLinks(html: string, basePath: string): string {
   if (!basePath) return html;
-  return html.replace(/\shref="\/(?!\/)([^"]*)"/g, (_m, rest: string) => ` href="${basePath}/${rest}"`);
+  return html.replace(
+    /\shref="\/(?!\/)([^"]*)"/g,
+    (_m, rest: string) => ` href="${basePath}/${rest}"`,
+  );
 }
 
 /**
@@ -74,8 +77,14 @@ async function loadRenderers(): Promise<Renderers> {
     load(at("@bitbaum/sitekit/dist/react/index.js")),
   ]);
   const R = (react.default ?? react) as { createElement: Renderers["createElement"] };
-  const S = (server.default ?? server) as { renderToStaticMarkup: Renderers["renderToStaticMarkup"] };
-  return { createElement: R.createElement, renderToStaticMarkup: S.renderToStaticMarkup, SiteDocument: kit.SiteDocument };
+  const S = (server.default ?? server) as {
+    renderToStaticMarkup: Renderers["renderToStaticMarkup"];
+  };
+  return {
+    createElement: R.createElement,
+    renderToStaticMarkup: S.renderToStaticMarkup,
+    SiteDocument: kit.SiteDocument,
+  };
 }
 
 export async function renderSitePage(
@@ -101,7 +110,8 @@ export async function renderSitePage(
         "div",
         {
           role: "status",
-          className: "bg-fg-primary px-4 py-2 text-center text-xs leading-snug text-surface-page sm:text-sm",
+          className:
+            "bg-fg-primary px-4 py-2 text-center text-xs leading-snug text-surface-page sm:text-sm",
         },
         input.banner,
       )
@@ -122,14 +132,18 @@ export async function renderSitePage(
  * host's cookies, call its APIs as the visitor, or run code. A site Loki
  * writes needs none of that.
  */
-export function sitePageHeaders(opts: { noindex: boolean; cache: "no-store" | "short" }): HeadersInit {
+export function sitePageHeaders(opts: {
+  noindex: boolean;
+  cache: "no-store" | "short";
+}): HeadersInit {
   return {
     "Content-Type": "text/html; charset=utf-8",
     "Content-Security-Policy":
       "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Cache-Control": opts.cache === "no-store" ? "no-store" : "public, max-age=30, stale-while-revalidate=300",
+    "Cache-Control":
+      opts.cache === "no-store" ? "no-store" : "public, max-age=30, stale-while-revalidate=300",
     ...(opts.noindex ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
   };
 }

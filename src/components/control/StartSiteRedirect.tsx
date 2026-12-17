@@ -14,7 +14,9 @@ export function StartSiteRedirect() {
   const brief = useSearchParams().get("brief") ?? "";
   useEffect(() => {
     const words = brief.trim().slice(0, 3000);
-    window.location.replace(words ? `/sites/new?${new URLSearchParams({ words }).toString()}` : "/sites/new");
+    window.location.replace(
+      words ? `/sites/new?${new URLSearchParams({ words }).toString()}` : "/sites/new",
+    );
   }, [brief]);
   return <p className="text-sm text-text-secondary">Opening your new site…</p>;
 }

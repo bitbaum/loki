@@ -16,7 +16,11 @@ import { previewSitePath, publicSiteUrl } from "@/lib/sites/served";
 export async function loadBirthData(site: Site, userId: string): Promise<SiteBirthData> {
   let build = await latestSiteBuild(site.id);
   if (build && buildIsStale(build)) {
-    await finishSiteBuild(build.id, { status: "failed", error: FIRST_SITE_COPY.stale }, build.steps);
+    await finishSiteBuild(
+      build.id,
+      { status: "failed", error: FIRST_SITE_COPY.stale },
+      build.steps,
+    );
     build = { ...build, status: "failed", error: FIRST_SITE_COPY.stale };
   }
   const [versions, left, project] = await Promise.all([

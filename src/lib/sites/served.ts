@@ -30,7 +30,10 @@ export function engineSiteUrl(slug: string): string {
 }
 
 /** The address anyone can open once a site is published. */
-export function publicSiteUrl(slug: string, env: Record<string, string | undefined> = process.env): string {
+export function publicSiteUrl(
+  slug: string,
+  env: Record<string, string | undefined> = process.env,
+): string {
   return sitesEngineLive(env) ? engineSiteUrl(slug) : `${lokiOrigin(env)}/s/${slug}`;
 }
 

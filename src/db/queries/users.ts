@@ -251,7 +251,10 @@ export async function deleteUserAccount(userId: string): Promise<void> {
       .where(
         inArray(
           sites.projectId,
-          tx.select({ id: userProjects.id }).from(userProjects).where(eq(userProjects.userId, userId)),
+          tx
+            .select({ id: userProjects.id })
+            .from(userProjects)
+            .where(eq(userProjects.userId, userId)),
         ),
       );
     await tx.delete(users).where(eq(users.id, userId));

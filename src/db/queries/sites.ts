@@ -251,7 +251,10 @@ export async function addSiteVersion(input: {
         n: max + 1,
         spec: newSpec ?? prev.spec,
         theme: input.theme === undefined ? (prev?.theme ?? null) : newTheme,
-        settings: { ...((prev?.settings as Record<string, unknown> | undefined) ?? {}), ...(input.settings ?? {}) },
+        settings: {
+          ...((prev?.settings as Record<string, unknown> | undefined) ?? {}),
+          ...(input.settings ?? {}),
+        },
         sitekitVersion: SITEKIT_VERSION,
         note: input.note ?? null,
         createdBy: input.createdBy,

@@ -120,7 +120,8 @@ export function dropUnsupported(page: SitePage, unsupported: readonly string[]):
   const flags = unsupported.map((u) => u.toLowerCase());
   const bad = (v: unknown) =>
     typeof v === "string" && flags.some((f) => v.toLowerCase().includes(f));
-  const badAny = (o: object) => Object.values(o).some((v) => (Array.isArray(v) ? v.some(bad) : bad(v)));
+  const badAny = (o: object) =>
+    Object.values(o).some((v) => (Array.isArray(v) ? v.some(bad) : bad(v)));
   const keepStrings = (list: string[]) => list.filter((x) => !bad(x));
   const sections: SiteSection[] = [];
   for (const sec of page.sections) {
@@ -131,7 +132,12 @@ export function dropUnsupported(page: SitePage, unsupported: readonly string[]):
         const actions = sec.actions?.filter((a) => !bad(a.label));
         next = bad(sec.statement)
           ? null
-          : { ...sec, lead, ...(sec.eyebrow && bad(sec.eyebrow) ? { eyebrow: undefined } : {}), ...(actions ? { actions } : {}) };
+          : {
+              ...sec,
+              lead,
+              ...(sec.eyebrow && bad(sec.eyebrow) ? { eyebrow: undefined } : {}),
+              ...(actions ? { actions } : {}),
+            };
         break;
       }
       case "prose": {
@@ -171,7 +177,9 @@ export function dropUnsupported(page: SitePage, unsupported: readonly string[]):
           .filter((l) => !bad(l.address))
           .map((l) => ({
             ...l,
-            ...(l.phone && (bad(l.phone) || /coming soon/i.test(l.phone)) ? { phone: undefined } : {}),
+            ...(l.phone && (bad(l.phone) || /coming soon/i.test(l.phone))
+              ? { phone: undefined }
+              : {}),
             ...(l.hours ? { hours: keepStrings(l.hours) } : {}),
           }));
         next = locations.length ? { ...sec, locations } : null;
@@ -227,7 +235,9 @@ export function pagePrompt(
   return [
     `Site: ${plan.name} — ${plan.tagline}. Write every word in this language: ${plan.lang}.`,
     `Write the page "${page.title}" (path "/${page.path}"). Its purpose: ${page.purpose}`,
-    page.path === "" ? "This is the home page: open with a hero." : "This is not the home page: no hero.",
+    page.path === ""
+      ? "This is the home page: open with a hero."
+      : "This is not the home page: no hero.",
     others ? `The other pages, which you may link to: ${others}.` : "There are no other pages.",
     profile ? `Their public profile says:\n${profile.trim()}` : "",
     wordsBlock(words),
@@ -259,7 +269,9 @@ function str(v: unknown, max = 400): string {
 }
 
 function pathOf(v: unknown): string {
-  const raw = str(v, 40).toLowerCase().replace(/^\/+|\/+$/g, "");
+  const raw = str(v, 40)
+    .toLowerCase()
+    .replace(/^\/+|\/+$/g, "");
   const slug = raw
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
@@ -271,11 +283,96 @@ function pathOf(v: unknown): string {
 export type Read<T> = { ok: true; value: T } | { ok: false; reason: string };
 
 const LANGUAGE_WORDS: Record<string, string[]> = {
-  en: ["the", "and", "is", "are", "of", "to", "for", "with", "our", "we", "you", "on", "in", "or", "by", "a"],
-  de: ["der", "die", "das", "und", "ist", "sind", "mit", "für", "wir", "unser", "unsere", "ein", "eine", "nicht", "auf", "von"],
-  fr: ["le", "la", "les", "et", "est", "sont", "avec", "pour", "nous", "notre", "un", "une", "des", "du", "pas", "sur"],
-  it: ["il", "lo", "gli", "e", "è", "sono", "con", "per", "noi", "nostro", "nostra", "un", "una", "del", "della", "non"],
-  es: ["el", "los", "las", "y", "es", "son", "con", "para", "nosotros", "nuestro", "nuestra", "un", "una", "del", "no", "por"],
+  en: [
+    "the",
+    "and",
+    "is",
+    "are",
+    "of",
+    "to",
+    "for",
+    "with",
+    "our",
+    "we",
+    "you",
+    "on",
+    "in",
+    "or",
+    "by",
+    "a",
+  ],
+  de: [
+    "der",
+    "die",
+    "das",
+    "und",
+    "ist",
+    "sind",
+    "mit",
+    "für",
+    "wir",
+    "unser",
+    "unsere",
+    "ein",
+    "eine",
+    "nicht",
+    "auf",
+    "von",
+  ],
+  fr: [
+    "le",
+    "la",
+    "les",
+    "et",
+    "est",
+    "sont",
+    "avec",
+    "pour",
+    "nous",
+    "notre",
+    "un",
+    "une",
+    "des",
+    "du",
+    "pas",
+    "sur",
+  ],
+  it: [
+    "il",
+    "lo",
+    "gli",
+    "e",
+    "è",
+    "sono",
+    "con",
+    "per",
+    "noi",
+    "nostro",
+    "nostra",
+    "un",
+    "una",
+    "del",
+    "della",
+    "non",
+  ],
+  es: [
+    "el",
+    "los",
+    "las",
+    "y",
+    "es",
+    "son",
+    "con",
+    "para",
+    "nosotros",
+    "nuestro",
+    "nuestra",
+    "un",
+    "una",
+    "del",
+    "no",
+    "por",
+  ],
 };
 
 /**
@@ -315,7 +412,9 @@ export function readPlan(answer: string, fallbackName: string, words?: string): 
     pages.push({ path, title, purpose: str(o.purpose, 300) || title });
   });
   if (!pages.length) pages.push({ path: "", title: name, purpose: "The home page." });
-  const said = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(str(raw.lang, 12)) ? str(raw.lang, 12) : "en";
+  const said = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(str(raw.lang, 12))
+    ? str(raw.lang, 12)
+    : "en";
   const written = words ? wordsLanguage(words) : null;
   // When the model planned in another language than they wrote in, its
   // tagline is in that language too: keep the name rather than a stray line.
@@ -406,7 +505,9 @@ export function readSection(
           const x = (c ?? {}) as Record<string, unknown>;
           const title = str(x.title, 80);
           const body = str(x.body, 400);
-          return title && body ? { title, body, ...(str(x.meta, 60) ? { meta: str(x.meta, 60) } : {}) } : null;
+          return title && body
+            ? { title, body, ...(str(x.meta, 60) ? { meta: str(x.meta, 60) } : {}) }
+            : null;
         })
         .filter((c): c is { title: string; body: string; meta?: string } => !!c)
         .slice(0, 8);
@@ -492,7 +593,8 @@ export function readPage(
     if (read) sections.push(read);
     if (sections.length >= 7) break;
   }
-  if (!sections.length) return { ok: false, reason: "The page had no section that could be shown." };
+  if (!sections.length)
+    return { ok: false, reason: "The page had no section that could be shown." };
   return {
     ok: true,
     value: compact({
@@ -544,7 +646,9 @@ export function readChange(
     footerNote: str(chromeIn.footerNote, 140) || current.chrome.footerNote,
   };
   const listed = (Array.isArray(s.pages) ? s.pages : []).slice(0, FIRST_SITE.maxPages);
-  const plannedPaths = listed.map((p, i) => (i === 0 ? "" : pathOf((p as Record<string, unknown>)?.path)));
+  const plannedPaths = listed.map((p, i) =>
+    i === 0 ? "" : pathOf((p as Record<string, unknown>)?.path),
+  );
   const pagePaths = new Set(plannedPaths);
   const pages: SitePage[] = [];
   const seen = new Set<string>();
@@ -553,7 +657,11 @@ export function readChange(
     const path = plannedPaths[i];
     if ((i > 0 && !path) || seen.has(path)) return;
     const title = str(o.title, 60) || (path === "" ? chrome.name : path);
-    const read = readPage(JSON.stringify({ intro: o.intro, sections: o.sections }), { path, title, purpose: title }, pagePaths);
+    const read = readPage(
+      JSON.stringify({ intro: o.intro, sections: o.sections }),
+      { path, title, purpose: title },
+      pagePaths,
+    );
     if (!read.ok) return;
     seen.add(path);
     pages.push(read.value);
@@ -565,7 +673,10 @@ export function readChange(
   if (!checked.ok)
     return {
       ok: false,
-      reason: checked.issues.map((x) => `${x.path}: ${x.message}`).join("; ").slice(0, 300),
+      reason: checked.issues
+        .map((x) => `${x.path}: ${x.message}`)
+        .join("; ")
+        .slice(0, 300),
     };
   return {
     ok: true,
@@ -599,7 +710,9 @@ export function plainSiteFromWords(name: string, words: string): SiteSpec {
         title,
         sections: [
           { kind: "hero", statement: title, lead: paragraphs.slice(0, 1) },
-          ...(paragraphs.length > 1 ? [{ kind: "prose" as const, paragraphs: paragraphs.slice(1) }] : []),
+          ...(paragraphs.length > 1
+            ? [{ kind: "prose" as const, paragraphs: paragraphs.slice(1) }]
+            : []),
         ],
       },
     ],

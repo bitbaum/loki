@@ -28,7 +28,14 @@ const devDeps = pkg.devDependencies as Record<string, string>;
 
 function versionFile(v: ExportVersion): string {
   return `${JSON.stringify(
-    { n: v.n, note: v.note, createdAt: v.createdAt.toISOString(), spec: v.spec, theme: v.theme, settings: v.settings ?? {} },
+    {
+      n: v.n,
+      note: v.note,
+      createdAt: v.createdAt.toISOString(),
+      spec: v.spec,
+      theme: v.theme,
+      settings: v.settings ?? {},
+    },
     null,
     2,
   )}\n`;
@@ -43,7 +50,11 @@ function currentFile(v: ExportVersion, noindex: boolean): string {
 }
 
 /** The app around the site: written once, in the first commit. */
-export function appFiles(input: { slug: string; name: string; database: boolean }): Record<string, string> {
+export function appFiles(input: {
+  slug: string;
+  name: string;
+  database: boolean;
+}): Record<string, string> {
   const { slug, name, database } = input;
   const packageJson = {
     name: slug,
@@ -57,7 +68,9 @@ export function appFiles(input: { slug: string; name: string; database: boolean 
       typecheck: "tsc --noEmit",
       test: "tsx --test test/*.test.ts",
       verify: "npm run typecheck && npm run test",
-      ...(database ? { "db:generate": "drizzle-kit generate", "db:migrate": "drizzle-kit migrate" } : {}),
+      ...(database
+        ? { "db:generate": "drizzle-kit generate", "db:migrate": "drizzle-kit migrate" }
+        : {}),
     },
     dependencies: {
       "@bitbaum/sitekit": SITEKIT_VERSION,
@@ -233,7 +246,10 @@ works. \`/api/health\` answers whether the database is reachable.
   };
   if (database) {
     Object.assign(files, {
-      ".env.example": "# A Postgres connection string. Any Postgres works.\nDATABASE_URL=postgres://user:password@localhost:5432/" + slug.replace(/-/g, "_") + "\n",
+      ".env.example":
+        "# A Postgres connection string. Any Postgres works.\nDATABASE_URL=postgres://user:password@localhost:5432/" +
+        slug.replace(/-/g, "_") +
+        "\n",
       "drizzle.config.ts": `import { defineConfig } from "drizzle-kit";
 
 export default defineConfig({

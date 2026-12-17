@@ -6896,7 +6896,12 @@
     text-wrap: balance;
   }
   .ui-birth-name {
-    background: linear-gradient(100deg, oklch(0.78 0.16 60), oklch(0.72 0.19 15), oklch(0.7 0.17 300));
+    background: linear-gradient(
+      100deg,
+      oklch(0.78 0.16 60),
+      oklch(0.72 0.19 15),
+      oklch(0.7 0.17 300)
+    );
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -6964,7 +6969,9 @@
   }
   .ui-birth-device {
     @apply relative w-full overflow-hidden border border-border-strong bg-background shadow-2xl;
-    transition: max-width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), border-radius 0.5s ease;
+    transition:
+      max-width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-radius 0.5s ease;
   }
   .ui-birth-device[data-size="phone"] {
     max-width: 24rem;
@@ -6984,7 +6991,9 @@
     height: 100%;
     border: 0;
     background: white;
-    transition: opacity 0.6s ease, filter 0.6s ease;
+    transition:
+      opacity 0.6s ease,
+      filter 0.6s ease;
   }
   .ui-birth-frame[data-entering="true"] {
     opacity: 0;

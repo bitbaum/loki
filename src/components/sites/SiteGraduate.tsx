@@ -7,13 +7,7 @@ import { GitBranch, Loader2 } from "lucide-react";
 import { FIRST_SITE_COPY as C } from "@/config/first-site";
 import { LinkGithubButton } from "@/components/onboarding/LinkGithubButton";
 
-export function SiteGraduate({
-  siteId,
-  repo,
-}: {
-  siteId: string;
-  repo: { url: string } | null;
-}) {
+export function SiteGraduate({ siteId, repo }: { siteId: string; repo: { url: string } | null }) {
   const [database, setDatabase] = useState(false);
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<string | null>(repo?.url ?? null);
@@ -28,7 +22,11 @@ export function SiteGraduate({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ database }),
     }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { repoUrl?: string; error?: string; code?: string } | null;
+    const body = (await res?.json().catch(() => null)) as {
+      repoUrl?: string;
+      error?: string;
+      code?: string;
+    } | null;
     setBusy(false);
     if (res?.ok && body?.repoUrl) return setMade(body.repoUrl);
     if (body?.code === "needs-github") setNeedsGithub(true);
@@ -36,12 +34,17 @@ export function SiteGraduate({
   };
 
   return (
-    <section className="ui-card-shell flex flex-col gap-3 p-4 sm:p-5" data-site-graduate={made ? "done" : "ready"}>
+    <section
+      className="ui-card-shell flex flex-col gap-3 p-4 sm:p-5"
+      data-site-graduate={made ? "done" : "ready"}
+    >
       <h2 className="text-text-primary flex items-center gap-2 text-base font-semibold">
         <GitBranch className="h-4 w-4" aria-hidden />
         {made ? C.graduated : C.graduateTitle}
       </h2>
-      <p className="text-text-secondary max-w-prose text-sm">{made ? C.graduatedLead : C.graduateLead}</p>
+      <p className="text-text-secondary max-w-prose text-sm">
+        {made ? C.graduatedLead : C.graduateLead}
+      </p>
       {made ? (
         <div className="flex flex-wrap gap-2">
           <a href={made} target="_blank" rel="noopener noreferrer" className="ui-btn-primary">
@@ -54,14 +57,25 @@ export function SiteGraduate({
       ) : (
         <>
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" checked={database} onChange={(e) => setDatabase(e.target.checked)} className="mt-1" />
+            <input
+              type="checkbox"
+              checked={database}
+              onChange={(e) => setDatabase(e.target.checked)}
+              className="mt-1"
+            />
             <span>
               <span className="text-text-primary">{C.graduateDb}</span>
               <span className="text-text-tertiary block text-xs">{C.graduateDbHint}</span>
             </span>
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => void go()} disabled={busy} className="ui-btn-secondary gap-2" data-site-graduate-go>
+            <button
+              type="button"
+              onClick={() => void go()}
+              disabled={busy}
+              className="ui-btn-secondary gap-2"
+              data-site-graduate-go
+            >
               {busy && <Loader2 className="ui-spinner-sm" aria-hidden />}
               {busy ? C.graduating : C.graduateGo}
             </button>

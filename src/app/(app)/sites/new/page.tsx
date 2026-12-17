@@ -22,7 +22,10 @@ export default async function NewSitePage({
   }
   return (
     <div className="app-page mx-auto max-w-3xl">
-      <StartSite initialWords={(words ?? "").slice(0, FIRST_SITE.wordsMax)} initialName={(name ?? "").slice(0, 80)} />
+      <StartSite
+        initialWords={(words ?? "").slice(0, FIRST_SITE.wordsMax)}
+        initialName={(name ?? "").slice(0, 80)}
+      />
     </div>
   );
 }

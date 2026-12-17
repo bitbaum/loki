@@ -23,7 +23,12 @@ export type GraduateResult =
 /** At most this many versions become commits (the newest ones); older ones stay in Loki. */
 const MAX_COMMITS = 60;
 
-type Gh = <T>(method: string, path: string, token: string, body?: unknown) => Promise<{ status: number; body: T | null }>;
+type Gh = <T>(
+  method: string,
+  path: string,
+  token: string,
+  body?: unknown,
+) => Promise<{ status: number; body: T | null }>;
 
 const gh: Gh = async (method, path, token, body) => {
   const res = await fetch(`${GITHUB_API_BASE}${path}`, {
@@ -53,11 +58,24 @@ export async function graduateSite(
     .where(and(eq(userProjects.id, site.projectId), eq(userProjects.userId, input.userId)))
     .limit(1);
   if (!project) return { ok: false, status: 404, code: "github", error: "Not found" };
-  if (project.gitUrl) return { ok: false, status: 409, code: "has-repo", error: "This site already has its own repository." };
+  if (project.gitUrl)
+    return {
+      ok: false,
+      status: 409,
+      code: "has-repo",
+      error: "This site already has its own repository.",
+    };
   const token = deps.token;
-  if (!token) return { ok: false, status: 409, code: "needs-github", error: "Connect GitHub first." };
+  if (!token)
+    return { ok: false, status: 409, code: "needs-github", error: "Connect GitHub first." };
   const login = deps.gh ? "you" : await githubLoginFor(token);
-  if (!login) return { ok: false, status: 409, code: "needs-github", error: "Connect GitHub again: Loki could not read who you are on GitHub." };
+  if (!login)
+    return {
+      ok: false,
+      status: 409,
+      code: "needs-github",
+      error: "Connect GitHub again: Loki could not read who you are on GitHub.",
+    };
 
   const versions = await db
     .select()
@@ -79,7 +97,8 @@ export async function graduateSite(
       settings: v.settings,
     })),
   });
-  if (!commits.length) return { ok: false, status: 409, code: "github", error: "This site has no version yet." };
+  if (!commits.length)
+    return { ok: false, status: 409, code: "github", error: "This site has no version yet." };
 
   // The repository: the site's name, or a free variant of it.
   type Repo = { name: string; owner: { login: string }; html_url: string; default_branch: string };
@@ -106,24 +125,46 @@ export async function graduateSite(
             : `GitHub refused the new repository (${made.status}).`,
       };
   }
-  if (!repo) return { ok: false, status: 409, code: "github", error: "Every name Loki tried is taken on your GitHub." };
+  if (!repo)
+    return {
+      ok: false,
+      status: 409,
+      code: "github",
+      error: "Every name Loki tried is taken on your GitHub.",
+    };
   const full = `/repos/${repo.owner.login}/${repo.name}`;
   const branch = repo.default_branch || "main";
 
   // The README GitHub made is the first parent; each version builds on the last.
   let parent: string | null = null;
   for (let tries = 0; tries < 5 && !parent; tries++) {
-    const ref = await call<{ object: { sha: string } }>("GET", `${full}/git/ref/heads/${branch}`, token);
+    const ref = await call<{ object: { sha: string } }>(
+      "GET",
+      `${full}/git/ref/heads/${branch}`,
+      token,
+    );
     parent = ref.body?.object?.sha ?? null;
     if (!parent) await new Promise((r) => setTimeout(r, 800));
   }
-  if (!parent) return { ok: false, status: 502, code: "github", error: "GitHub made the repository but did not answer for it." };
+  if (!parent)
+    return {
+      ok: false,
+      status: 502,
+      code: "github",
+      error: "GitHub made the repository but did not answer for it.",
+    };
 
   for (const c of commits) {
     const tree = await call<{ sha: string }>("POST", `${full}/git/trees`, token, {
-      tree: Object.entries(c.files).map(([path, content]) => ({ path, mode: "100644", type: "blob", content })),
+      tree: Object.entries(c.files).map(([path, content]) => ({
+        path,
+        mode: "100644",
+        type: "blob",
+        content,
+      })),
     });
-    if (!tree.body?.sha) return { ok: false, status: 502, code: "github", error: "GitHub refused the site's files." };
+    if (!tree.body?.sha)
+      return { ok: false, status: 502, code: "github", error: "GitHub refused the site's files." };
     const date = c.date.toISOString();
     const commit: { body: { sha: string } | null; status: number } = await call<{ sha: string }>(
       "POST",
@@ -136,11 +177,26 @@ export async function graduateSite(
         author: { name: "Loki", email: "loki@orangecat.ch", date },
       },
     );
-    if (!commit.body?.sha) return { ok: false, status: 502, code: "github", error: "GitHub refused a version of the site." };
+    if (!commit.body?.sha)
+      return {
+        ok: false,
+        status: 502,
+        code: "github",
+        error: "GitHub refused a version of the site.",
+      };
     parent = commit.body.sha;
   }
-  const moved = await call("PATCH", `${full}/git/refs/heads/${branch}`, token, { sha: parent, force: true });
-  if (moved.status >= 300) return { ok: false, status: 502, code: "github", error: "GitHub did not take the site's history." };
+  const moved = await call("PATCH", `${full}/git/refs/heads/${branch}`, token, {
+    sha: parent,
+    force: true,
+  });
+  if (moved.status >= 300)
+    return {
+      ok: false,
+      status: 502,
+      code: "github",
+      error: "GitHub did not take the site's history.",
+    };
 
   const repoUrl = repo.html_url;
   await db.update(userProjects).set({ gitUrl: repoUrl }).where(eq(userProjects.id, project.id));

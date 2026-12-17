@@ -40,7 +40,12 @@ export type SiteBirthData = {
   repo: { url: string } | null;
 };
 
-const SPARK_COLOURS = ["oklch(0.8 0.16 60)", "oklch(0.72 0.19 15)", "oklch(0.7 0.17 300)", "oklch(0.78 0.15 150)"];
+const SPARK_COLOURS = [
+  "oklch(0.8 0.16 60)",
+  "oklch(0.72 0.19 15)",
+  "oklch(0.7 0.17 300)",
+  "oklch(0.78 0.15 150)",
+];
 
 /** A fraction in [0, 1) that is the same for the same i on every render (no Math.random in render). */
 const frac = (i: number, salt: number) => {
@@ -100,7 +105,11 @@ function Stage({
       <div className="ui-birth-device" data-size={size} data-birth-device>
         {badge && (
           <span className="ui-birth-badge" role="status">
-            {building ? <Loader2 className="ui-spinner-sm" aria-hidden /> : <Sparkles className="h-3.5 w-3.5" aria-hidden />}
+            {building ? (
+              <Loader2 className="ui-spinner-sm" aria-hidden />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" aria-hidden />
+            )}
             {badge}
           </span>
         )}
@@ -211,9 +220,16 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
   const doingStep = build?.steps.find((s) => s.state === "doing");
 
   return (
-    <div className="flex flex-col gap-6" data-site-birth={site.id} data-build-status={build?.status ?? "none"}>
+    <div
+      className="flex flex-col gap-6"
+      data-site-birth={site.id}
+      data-build-status={build?.status ?? "none"}
+    >
       <header className="flex flex-col gap-2">
-        <Link href={`/projects`} className="text-text-tertiary text-xs underline-offset-4 hover:underline">
+        <Link
+          href={`/projects`}
+          className="text-text-tertiary text-xs underline-offset-4 hover:underline"
+        >
           ← Projects
         </Link>
         <h1 className="ui-birth-title" data-birth-title>
@@ -223,12 +239,19 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
             </>
           ) : (
             <>
-              <span className="ui-birth-name">{site.name}</span> {failed && !site.previewN ? C.watchFailed : C.watchDone}
+              <span className="ui-birth-name">{site.name}</span>{" "}
+              {failed && !site.previewN ? C.watchFailed : C.watchDone}
             </>
           )}
         </h1>
         <p className="text-text-secondary max-w-prose text-sm">
-          {running ? (build?.kind === "change" ? C.changingLead : C.watchLead) : online ? C.onlineLead : C.doneLead}
+          {running
+            ? build?.kind === "change"
+              ? C.changingLead
+              : C.watchLead
+            : online
+              ? C.onlineLead
+              : C.doneLead}
         </p>
       </header>
 
@@ -236,7 +259,9 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
         <aside className="flex min-w-0 flex-col gap-5">
           {firstWords && (
             <figure className="flex flex-col gap-1.5">
-              <figcaption className="text-text-tertiary text-xs font-medium">{C.yourWords}</figcaption>
+              <figcaption className="text-text-tertiary text-xs font-medium">
+                {C.yourWords}
+              </figcaption>
               <blockquote className="ui-birth-words">“{firstWords}”</blockquote>
             </figure>
           )}
@@ -246,7 +271,15 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
               {build.steps.map((s) => (
                 <li key={s.key} className="ui-birth-step" data-state={s.state}>
                   <span className="ui-birth-mark" aria-hidden="true">
-                    {s.state === "done" ? <Check className="h-3 w-3" strokeWidth={3} /> : s.state === "skipped" ? "–" : s.state === "failed" ? "!" : ""}
+                    {s.state === "done" ? (
+                      <Check className="h-3 w-3" strokeWidth={3} />
+                    ) : s.state === "skipped" ? (
+                      "–"
+                    ) : s.state === "failed" ? (
+                      "!"
+                    ) : (
+                      ""
+                    )}
                   </span>
                   <span className="min-w-0">{s.label}</span>
                   {s.n ? <span className="ui-birth-version">{C.version(s.n)}</span> : null}
@@ -265,11 +298,18 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
             <div className="flex flex-col gap-3" data-birth-actions>
               {online && (
                 <div className="ui-birth-address" data-birth-address>
-                  <span className="bg-status-positive h-2 w-2 shrink-0 rounded-full" aria-hidden="true" />
+                  <span
+                    className="bg-status-positive h-2 w-2 shrink-0 rounded-full"
+                    aria-hidden="true"
+                  />
                   <a href={site.publicUrl} target="_blank" rel="noopener noreferrer">
                     {site.publicUrl.replace(/^https?:\/\//, "")}
                   </a>
-                  <button type="button" onClick={() => void copy()} className="ui-btn-secondary ui-btn-xs ms-auto shrink-0 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void copy()}
+                    className="ui-btn-secondary ui-btn-xs ms-auto shrink-0 gap-1"
+                  >
                     {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                     {copied ? C.copied : C.copyLink}
                   </button>
@@ -283,7 +323,11 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
                   className="ui-btn-primary min-h-11 w-full gap-2"
                   data-birth-publish
                 >
-                  {busy === "publish" ? <Loader2 className="ui-spinner-sm" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
+                  {busy === "publish" ? (
+                    <Loader2 className="ui-spinner-sm" aria-hidden />
+                  ) : (
+                    <Sparkles className="h-4 w-4" aria-hidden />
+                  )}
                   {busy === "publish" ? C.publishing : online ? C.republish : C.publish}
                 </button>
               )}
@@ -312,13 +356,23 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
                 />
                 <div className="flex flex-wrap gap-1.5">
                   {C.suggestions.map((s) => (
-                    <button key={s} type="button" className="ui-birth-suggest" onClick={() => void change(s)} disabled={busy !== null || data.changesLeft === 0}>
+                    <button
+                      key={s}
+                      type="button"
+                      className="ui-birth-suggest"
+                      onClick={() => void change(s)}
+                      disabled={busy !== null || data.changesLeft === 0}
+                    >
                       {s}
                     </button>
                   ))}
                 </div>
                 <div className="flex items-center gap-3">
-                  <button type="submit" className="ui-btn-secondary gap-2" disabled={busy !== null || words.trim().length < 3 || data.changesLeft === 0}>
+                  <button
+                    type="submit"
+                    className="ui-btn-secondary gap-2"
+                    disabled={busy !== null || words.trim().length < 3 || data.changesLeft === 0}
+                  >
                     {busy === "change" && <Loader2 className="ui-spinner-sm" aria-hidden />}
                     {busy === "change" ? C.changing : C.changeSend}
                   </button>
@@ -341,15 +395,34 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
         <section className="flex min-w-0 flex-col gap-3" aria-label={C.previewLabel}>
           <div className="flex items-center gap-2">
             <div className="ui-filter-chip-row" role="group" aria-label={C.previewLabel}>
-              <button type="button" aria-pressed={size === "phone"} onClick={() => setSize("phone")} className={size === "phone" ? "ui-chip-toggle-active gap-1" : "ui-chip-toggle gap-1"}>
+              <button
+                type="button"
+                aria-pressed={size === "phone"}
+                onClick={() => setSize("phone")}
+                className={
+                  size === "phone" ? "ui-chip-toggle-active gap-1" : "ui-chip-toggle gap-1"
+                }
+              >
                 <Smartphone className="h-3.5 w-3.5" aria-hidden /> {C.phone}
               </button>
-              <button type="button" aria-pressed={size === "computer"} onClick={() => setSize("computer")} className={size === "computer" ? "ui-chip-toggle-active gap-1" : "ui-chip-toggle gap-1"}>
+              <button
+                type="button"
+                aria-pressed={size === "computer"}
+                onClick={() => setSize("computer")}
+                className={
+                  size === "computer" ? "ui-chip-toggle-active gap-1" : "ui-chip-toggle gap-1"
+                }
+              >
                 <Laptop className="h-3.5 w-3.5" aria-hidden /> {C.computer}
               </button>
             </div>
             {site.previewN && (
-              <a href={`${site.previewPath}?v=${site.previewN}`} target="_blank" rel="noopener noreferrer" className="text-text-secondary ms-auto flex items-center gap-1 text-xs underline-offset-4 hover:underline">
+              <a
+                href={`${site.previewPath}?v=${site.previewN}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-text-secondary ms-auto flex items-center gap-1 text-xs underline-offset-4 hover:underline"
+              >
                 {C.openPreview} <ExternalLink className="h-3 w-3" aria-hidden />
               </a>
             )}
@@ -360,7 +433,13 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
             building={running}
             size={size}
             celebrate={celebrate}
-            badge={running ? (doingStep?.label ?? C.watchTitle) : site.previewN ? C.version(site.previewN) : null}
+            badge={
+              running
+                ? (doingStep?.label ?? C.watchTitle)
+                : site.previewN
+                  ? C.version(site.previewN)
+                  : null
+            }
           />
         </section>
       </div>
@@ -378,7 +457,12 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
                 {v.n === site.publishedN ? (
                   <span className="text-status-positive text-xs">{C.published}</span>
                 ) : (
-                  <button type="button" className="ui-btn-secondary ui-btn-xs" onClick={() => void publish(v.n)} disabled={busy !== null}>
+                  <button
+                    type="button"
+                    className="ui-btn-secondary ui-btn-xs"
+                    onClick={() => void publish(v.n)}
+                    disabled={busy !== null}
+                  >
                     {online ? C.undo : C.republish}
                   </button>
                 )}
@@ -388,9 +472,7 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
         </details>
       )}
 
-      {!running && site.previewN && (
-        <SiteGraduate siteId={site.id} repo={data.repo} />
-      )}
+      {!running && site.previewN && <SiteGraduate siteId={site.id} repo={data.repo} />}
     </div>
   );
 }

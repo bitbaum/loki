@@ -34,7 +34,11 @@ import {
 import { lookOfTheme, lookTheme } from "@/lib/sites/looks";
 
 /** One model call: a system prompt and a user prompt in, the answer out. */
-export type AskModel = (system: string, prompt: string, opts: { attempt: number }) => Promise<string>;
+export type AskModel = (
+  system: string,
+  prompt: string,
+  opts: { attempt: number },
+) => Promise<string>;
 
 /** What the runner writes through; the database in production, a list in tests. */
 export type BuildSink = {
@@ -64,7 +68,9 @@ async function grounded(
 ): Promise<SiteSpec["pages"][number] | null> {
   let flagged: string[] | null = null;
   try {
-    flagged = readUnsupported(await ask(CHECK_SYSTEM, checkPrompt(page, facts, profile), { attempt: 0 }));
+    flagged = readUnsupported(
+      await ask(CHECK_SYSTEM, checkPrompt(page, facts, profile), { attempt: 0 }),
+    );
   } catch {
     flagged = null;
   }
@@ -90,10 +96,20 @@ class Steps {
     ];
     await this.sink.saveSteps(this.list);
   }
-  async end(key: string, state: "done" | "skipped" | "failed", extra?: { n?: number; label?: string }) {
+  async end(
+    key: string,
+    state: "done" | "skipped" | "failed",
+    extra?: { n?: number; label?: string },
+  ) {
     this.list = this.list.map((s) =>
       s.key === key
-        ? { ...s, state, ...(extra?.n ? { n: extra.n } : {}), ...(extra?.label ? { label: extra.label } : {}), at: new Date().toISOString() }
+        ? {
+            ...s,
+            state,
+            ...(extra?.n ? { n: extra.n } : {}),
+            ...(extra?.label ? { label: extra.label } : {}),
+            at: new Date().toISOString(),
+          }
         : s,
     );
     await this.sink.saveSteps(this.list);
@@ -182,7 +198,9 @@ export async function runFirstSiteBuild(
         pagePrompt(plan, page, input.words, input.profile),
         (a) => readPage(a, page, pagePaths),
       );
-      const checked = got.ok ? await grounded(deps.ask, got.value, input.words, input.profile) : null;
+      const checked = got.ok
+        ? await grounded(deps.ask, got.value, input.words, input.profile)
+        : null;
       const kept = page.path === "" && checked ? withHero(checked, plan) : checked;
       if (!kept) {
         await steps.end(key, "skipped");
@@ -257,7 +275,12 @@ export async function runSiteChange(
     if (!got.ok) {
       await steps.end("change", "failed");
       await deps.sink.finish(
-        { status: "failed", error: got.noModel ? FIRST_SITE_COPY.noModel : `That change could not be made: ${got.reason}` },
+        {
+          status: "failed",
+          error: got.noModel
+            ? FIRST_SITE_COPY.noModel
+            : `That change could not be made: ${got.reason}`,
+        },
         steps.list,
       );
       return;
@@ -281,13 +304,17 @@ export async function runSiteChange(
     if (!pages.length || pages[0].path !== "") {
       await steps.end("change", "failed");
       await deps.sink.finish(
-        { status: "failed", error: "That change would have left the site with nothing true on its home page." },
+        {
+          status: "failed",
+          error: "That change would have left the site with nothing true on its home page.",
+        },
         steps.list,
       );
       return;
     }
     const checkedSpec: SiteSpec = { ...got.value.spec, pages };
-    const newLook = got.value.look && got.value.look !== currentLook ? lookTheme(got.value.look) : null;
+    const newLook =
+      got.value.look && got.value.look !== currentLook ? lookTheme(got.value.look) : null;
     const saved = await deps.sink.addVersion({
       spec: checkedSpec,
       ...(newLook ? { theme: newLook.theme } : {}),
@@ -309,7 +336,10 @@ export async function runSiteChange(
 }
 
 /** Is a running build actually over (the server restarted mid-way)? */
-export function buildIsStale(build: { status: string; steps: SiteBuildStep[]; createdAt: Date }, now = new Date()): boolean {
+export function buildIsStale(
+  build: { status: string; steps: SiteBuildStep[]; createdAt: Date },
+  now = new Date(),
+): boolean {
   if (build.status !== "running") return false;
   const last = build.steps.reduce(
     (t, s) => Math.max(t, Date.parse(s.at) || 0),
