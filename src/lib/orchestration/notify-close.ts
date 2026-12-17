@@ -6,6 +6,7 @@ import { postRunOutcomeToConversation } from "@/lib/orchestration/run-outcome-po
 import { pushToUser } from "@/lib/push-fanout";
 import { PUSH_TAG_PREFIX } from "@/config/brand-storage";
 import type { OrchestrationRun } from "@/db/schema/orchestration-runs";
+import { redactedErrorText } from "@/lib/secret-redact";
 
 /**
  * Tell the operator their dispatch finished.
@@ -78,7 +79,7 @@ export async function notifyRunClosed(run: OrchestrationRun): Promise<void> {
     void logDebug({
       source: "orchestration/notify-close",
       level: "warn",
-      message: `run-close notify failed for ${run.id}: ${(e as Error).message}`,
+      message: `run-close notify failed for ${run.id}: ${redactedErrorText(e)}`,
     });
   }
 }

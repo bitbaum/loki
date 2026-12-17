@@ -8,6 +8,7 @@ import {
 } from "@/config/model-vendors";
 import { guardedFetch, parseEndpoint } from "@/lib/models/endpoint-guard";
 import { HTTP_TIMEOUT_MS } from "@/lib/constants/time";
+import { redactSecrets } from "@/lib/secret-redact";
 
 /**
  * "Does this key work, and what can it use?" — for EVERY vendor Loki knows.
@@ -93,7 +94,9 @@ function fail(status: number | null, message: string): ByokProbe {
 
 /** Vendors echo the key back in their errors; what the reader sees must not carry it. */
 function redact(text: string, key: string): string {
-  return key ? text.split(key).join(`…${key.slice(-4)}`) : text;
+  // The key this probe sent, by value; then anything else secret-shaped
+  // (lib/secret-redact), so one redactor decides what a token looks like.
+  return redactSecrets(key ? text.split(key).join(`…${key.slice(-4)}`) : text);
 }
 
 type ModelsRead = {

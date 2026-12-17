@@ -25,6 +25,8 @@ import { autoReimplementAfterRunnerNack } from "@/lib/feedback/auto-reimplement"
 import { autoRetryProjectRunAfterNack } from "@/lib/project-retry";
 import { runHandoff } from "@/lib/run-handoff";
 import { loadRunTrack } from "@/lib/run-track-load";
+import { redactSecrets } from "@/lib/secret-redact";
+import { notePushTokenRefused } from "@/lib/alerts/push-token-refused";
 
 // GET /api/control/commands/:id — live dispatch status the transcript footer
 // polls so a dispatch shows queued → picked up → ran/failed instead of a frozen
@@ -116,11 +118,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const body = await req.json().catch(() => ({}));
   const ok = typeof body.ok === "boolean" ? body.ok : true;
-  const error = typeof body.error === "string" ? body.error : undefined;
-  const text = typeof body.text === "string" ? body.text : undefined;
+  // Redacted on arrival: a runner's error is a child process's words, and a
+  // failing clone's carried the git credential into the run, its events, the
+  // UI and an alert (2026-12-13). The write helpers redact again.
+  const error = typeof body.error === "string" ? redactSecrets(body.error) : undefined;
+  const text = typeof body.text === "string" ? redactSecrets(body.text) : undefined;
   // warning/verified previously fell on the floor here — the runner's honest
   // "injected, but the agent isn't generating" never reached the DB or UI.
-  const warning = typeof body.warning === "string" ? body.warning : undefined;
+  const warning = typeof body.warning === "string" ? redactSecrets(body.warning) : undefined;
   const verified = typeof body.verified === "boolean" ? body.verified : undefined;
   // Stage 2 (workspace addressing): which workspace served this command.
   const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId : undefined;
@@ -168,6 +173,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     const command = await getCommandById(id);
     const runId = (command?.payload as { runId?: string } | null)?.runId;
+    // GitHub refused the push token: one loud alert, at most hourly.
+    if (!ok)
+      void notePushTokenRefused(userId, error, {
+        projectKey: (command?.payload as { projectKey?: string } | null)?.projectKey ?? null,
+      });
     if (runId) {
       if (!ok) {
         void emitRunEvent(runId, userId, "blocked", {

@@ -1,3 +1,6 @@
+import { redactSecrets } from "@/lib/secret-redact";
+import { isTokenRefusal, tokenRefusedText } from "@/lib/git-token-refused";
+
 /**
  * Pure: what Loki does with an agent's work when the agent's process ends
  * before it shipped. Substrata on Antigravity, 2026-10-21: the fix was staged
@@ -103,13 +106,14 @@ export const SALVAGE_ERROR_MAX_CHARS = 600;
  * "Command failed: git -C … push" line Node puts in the message, which names
  * the command and never the cause. Tokens in an address are removed. Pure.
  */
-export function commandFailure(e: unknown): string {
+export function commandFailure(e: unknown, doing = "pushing the work"): string {
   const err = e as { stderr?: unknown; message?: unknown } | null;
   const stderr = typeof err?.stderr === "string" ? err.stderr.trim() : "";
   const message = typeof err?.message === "string" ? err.message.trim() : String(e);
-  const text = (stderr || message)
+  // A refused token is named as such, not left as git's raw words.
+  if (isTokenRefusal(stderr) || isTokenRefusal(message)) return tokenRefusedText(doing);
+  const text = redactSecrets(stderr || message)
     .replace(/(https?:\/\/)[^/@\s]+@/gi, "$1")
-    .replace(/\b(gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,})\b/g, "[token]")
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean)

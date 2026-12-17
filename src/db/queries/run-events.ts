@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { runEvents, type NewRunEvent, type RunEventKind } from "@/db/schema/run-events";
+import { guardSinkRow } from "@/lib/secret-redact";
 
 // Dedup/plumbing acks that aren't a real cause — a re-claim of an already-done
 // command emits a "blocked: already-done" event that would otherwise masquerade
@@ -42,7 +43,13 @@ export async function emitRunEvent(
   kind: RunEventKind,
   detail?: Record<string, unknown>,
 ): Promise<void> {
-  const row: NewRunEvent = { runId, userId, kind, detail: detail ?? null };
+  // DB-write guard: a reason is often a runner's error text (2026-12-13).
+  const row: NewRunEvent = guardSinkRow("run_events", {
+    runId,
+    userId,
+    kind,
+    detail: detail ?? null,
+  });
   await db
     .insert(runEvents)
     .values(row)
