@@ -127,6 +127,7 @@ const PAGES = [
   "/voice",
   "/inbox",
   "/projects",
+  "/sites/new",
   // Package rows carry a name, a version and up to four tags that wrap; a
   // long package name must break, not push the row sideways. The detail
   // sample is a package every fleet register lists (it is the AI layer).
@@ -262,6 +263,8 @@ const PUBLIC_PAGES = [
  * rather than a silent omission.
  */
 export const NOT_MEASURED = {
+  "/sites/[siteId]":
+    "a site's build page: needs a site the audited account owns, made by a model call; walked by hand (docs/personas.md, Mara) until the audit seeds one",
   "/f/[token]":
     "a signed one-tap Approve/Decline link: acts on a real report when opened, so it is never sampled",
   "/projects/[id]/send-code":

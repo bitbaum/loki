@@ -650,6 +650,16 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_SITES_ENGINE_LIVE",
+    kind: "switch",
+    owner: "Sites",
+    default: "off",
+    changes:
+      "Hands published data sites and previews to the deployed sites service (308 from /s/<slug> and /site-preview/<id>, and the published address becomes that service's); off, Loki renders them itself.",
+    turnedOnBy: "operator",
+    onWhen: { is: "1", trim: true },
+  },
+  {
     name: "LOKI_SITES_IP",
     kind: "setting",
     owner: "Sites",

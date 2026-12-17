@@ -397,7 +397,11 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
           aria-label={C.previewLabel}
         >
           <div className="flex items-center gap-2">
-            <div className="ui-filter-chip-row" role="group" aria-label={C.previewLabel}>
+            <div
+              className="ui-filter-chip-row ui-scroll-fade-right"
+              role="group"
+              aria-label={C.previewLabel}
+            >
               <button
                 type="button"
                 aria-pressed={size === "phone"}
