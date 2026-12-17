@@ -22,6 +22,8 @@ import {
   PAGE_SYSTEM,
   PLAN_SYSTEM,
   cleanHref,
+  CHECK_SYSTEM,
+  cutSpans,
   dropUnsupported,
   readChange,
   readPlan,
@@ -214,6 +216,34 @@ async function main() {
       null,
       "nothing true left: no page",
     );
+  });
+
+  await test("praise nobody wrote is cut from the big line, and the line survives", async () => {
+    assert.equal(
+      cutSpans("Seasonal cocktails, vinyl nights, and a cozy vibe", ["a cozy vibe"]),
+      "Seasonal cocktails, vinyl nights",
+    );
+    assert.equal(cutSpans("The best cocktails in Zurich", ["the best"]), "Cocktails in Zurich");
+    assert.equal(cutSpans("Cocktails und gemütliche Stimmung", ["gemütliche stimmung"]), null);
+    assert.equal(cutSpans("Award-winning", ["award-winning"]), null, "nothing left: no line");
+    const page = {
+      path: "",
+      title: "Home",
+      sections: [
+        {
+          kind: "hero" as const,
+          statement: "Seasonal cocktails, vinyl nights, and a cozy vibe",
+          lead: ["We play vinyl every Thursday."],
+        },
+      ],
+    } as unknown as SiteSpec["pages"][number];
+    const kept = dropUnsupported(page, ["cozy vibe"]);
+    assert.ok(kept, "one adjective does not empty a one-section page");
+    const hero = kept.sections[0] as { statement: string; lead: string[] };
+    assert.ok(!/cozy/i.test(hero.statement), hero.statement);
+    assert.equal(hero.statement, "Seasonal cocktails, vinyl nights");
+    assert.equal(hero.lead.length, 1);
+    assert.match(CHECK_SYSTEM, /praise and mood/);
   });
 
   await test("a first build saves a version per step and ends done", async () => {
