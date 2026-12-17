@@ -183,6 +183,10 @@ async function main() {
       realGit,
       ["config", "--get-all", "http.https://github.com/.extraheader"],
       {
+        // Outside any repository: in CI, actions/checkout writes its own
+        // AUTHORIZATION extraheader into the checkout's .git/config, which
+        // would show up here as a second line.
+        cwd: tmpdir(),
         env: gitAuthEnv(FAKE),
         encoding: "utf8",
       },
