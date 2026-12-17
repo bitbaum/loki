@@ -33,7 +33,8 @@ assert.match(queries, /channelFilter,\s+machineFilter,/, "the filter is part of 
 // Every command passes through the one place that addresses it.
 assert.match(
   queries,
-  /\.values\(\{ \.\.\.command, payload: await addressToMachine\(command\) \}\)/,
+  /\.values\(\s*guardSinkRow\("pending_commands", \{ \.\.\.command, payload: await addressToMachine\(command\) \}\),?\s*\)/,
+  "the addressed row still passes the secret guard",
 );
 
 // The poll route passes the asking computer on, and a legacy id counts as none.
