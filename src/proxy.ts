@@ -1,11 +1,10 @@
 import NextAuth from "next-auth";
-import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import type { NextFetchEvent, NextRequest } from "next/server";
 import { authConfig } from "@/auth.config";
-import { ROUTES } from "@/config/auth";
 import { sharedRuntimeEnabled } from "@bitbaum/accountkit/auth/switch";
 import { siteUrl } from "@/lib/auth/shared/runtime";
 import { compat } from "@/lib/auth/shared/compat";
-import { TOKEN_SESSION_WRITE_HEADER, isReadMethod } from "@/lib/auth/token-session";
+import { proxyAnswer } from "@/lib/auth/proxy-answer";
 
 // Edge-safe auth middleware — uses only the JWT session and the authorized()
 // callback from auth.config.ts. No DB adapter, no Node.js crypto.
@@ -31,32 +30,11 @@ const authJsProxy = NextAuth(authConfig).auth as unknown as (
  */
 export default async function proxy(req: NextRequest, ev: NextFetchEvent) {
   if (!sharedRuntimeEnabled()) return authJsProxy(req, ev);
+  // Reading the session may clear a stale cookie or re-set a refreshed one;
+  // proxyAnswer() keeps every answer writable so those Set-Cookie lines land
+  // instead of throwing "TypeError: immutable" (a 500 on /projects, 13 Dec).
   const session = await compat.sessionFor(req.headers);
-  const verdict = await authConfig.callbacks.authorized({
-    auth: session,
-    request: req,
-  } as Parameters<typeof authConfig.callbacks.authorized>[0]);
-  if (verdict instanceof Response) return verdict;
-  // authorized() answers true or a redirect today; a plain false is Auth.js's "sign in".
-  if ((verdict as unknown) === false) {
-    const signIn = new URL(ROUTES.SIGN_IN, siteUrl());
-    signIn.searchParams.set(
-      "callbackUrl",
-      `${siteUrl()}${req.nextUrl.pathname}${req.nextUrl.search}`,
-    );
-    return NextResponse.redirect(signIn);
-  }
-  // A write made with a token-opened session is marked for lib/session.ts,
-  // which then reads it as signed out on person-only routes. The mark is the
-  // proxy's alone: one sent by a client is dropped.
-  const tokenWrite = Boolean(session?.user?.viaToken) && !isReadMethod(req.method);
-  if (tokenWrite || req.headers.has(TOKEN_SESSION_WRITE_HEADER)) {
-    const headers = new Headers(req.headers);
-    headers.delete(TOKEN_SESSION_WRITE_HEADER);
-    if (tokenWrite) headers.set(TOKEN_SESSION_WRITE_HEADER, "1");
-    return NextResponse.next({ request: { headers } });
-  }
-  return NextResponse.next();
+  return proxyAnswer(session, req, siteUrl());
 }
 
 export const config = {
