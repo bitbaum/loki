@@ -28,6 +28,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { RESERVED_SITE_SLUGS, SLUG_RE } from "@/lib/site-slug";
+import { redactSecrets } from "@/lib/secret-redact";
 
 const run = promisify(execFile);
 
@@ -178,6 +179,9 @@ export async function runNewSite(
     const e = err as { stdout?: string; stderr?: string; message?: string };
     // The script's own refusals are the useful part of a failure — surface them
     // rather than a bare non-zero exit.
-    return { ok: false, error: (e.stderr || e.stdout || e.message || "scaffold failed").trim() };
+    return {
+      ok: false,
+      error: redactSecrets((e.stderr || e.stdout || e.message || "scaffold failed").trim()),
+    };
   }
 }

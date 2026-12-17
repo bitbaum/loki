@@ -21,6 +21,7 @@ import { ORCHESTRATION_OUTCOME } from "@/db/schema/orchestration-runs";
 import { insertActiveAlertOnce } from "@/db/queries/alerts";
 import { notifyPerson } from "@/lib/notify/person";
 import { logDebug } from "@/db/queries/debug-logs";
+import { redactedErrorText } from "@/lib/secret-redact";
 
 /**
  * Tell a human that a goal loop stopped at its cap without meeting its bar.
@@ -55,7 +56,7 @@ async function reportCappedGoal(input: {
     void logDebug({
       source: "orchestration/gate-and-close",
       level: "warn",
-      message: `Failed to report capped goal for ${input.projectKey}: ${(e as Error).message}`,
+      message: `Failed to report capped goal for ${input.projectKey}: ${redactedErrorText(e)}`,
     });
   }
 }

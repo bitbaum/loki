@@ -15,6 +15,7 @@ import { getUserProjects } from "@/db/queries/user-projects";
 import { enqueueHostedDispatchCommand } from "@/db/queries/pending-commands";
 import { createOrchestrationEventOnce } from "@/db/queries/orchestration-events";
 import type { AdapterId } from "@/lib/orchestration";
+import { redactedErrorText } from "@/lib/secret-redact";
 
 const HERMES_ADAPTER = "hermes" as AdapterId;
 
@@ -77,7 +78,7 @@ export async function dispatchToHostedRunner(input: {
       ...(model ? { model } : {}),
     });
   } catch (err) {
-    return { ok: false, status: 500, error: err instanceof Error ? err.message : "enqueue failed" };
+    return { ok: false, status: 500, error: redactedErrorText(err, "enqueue failed") };
   }
 
   // Make the dispatch visible in Activity immediately — before the timer drains
