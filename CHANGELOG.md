@@ -18,6 +18,11 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
 ## 2026-12-17 — Your first website, written while you watch
 
+- **A published website opens.** {#site-pages-open}
+  The first release built your site and then showed an error where the page
+  should be, on its public address and in the preview. The page renderer was
+  missing from the release. It is in now, and a release without it no longer
+  builds.
 - **A first website never praises you in words you did not write.** {#first-site-no-praise}
   If the headline came out with "cozy" or "the best" and you never said so,
   that phrase is cut and the rest of the line stays.

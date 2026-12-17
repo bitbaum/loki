@@ -275,8 +275,12 @@ const nextConfig: NextConfig = {
     // A data site's pages are rendered with the real React, react-dom/server
     // and sitekit, loaded at runtime past the bundler (src/lib/sites/render/
     // html.tsx says why), so the tracer cannot see them: name them.
-    "/s/[slug]/[[...path]]": SITE_RENDER_FILES,
-    "/site-preview/[siteId]/[[...path]]": SITE_RENDER_FILES,
+    // The keys are globs, and "[slug]" in a glob is a character class: the
+    // routes' own names matched nothing, so the first release served every
+    // site page as a 500 (2026-12-17). scripts/sites/check-standalone.mjs
+    // fails the build if these files are not in the standalone.
+    "/s/*": SITE_RENDER_FILES,
+    "/site-preview/*": SITE_RENDER_FILES,
     // /api/agent/daemon's bash + python bundle entries are gone — Session 4 of
     // killing-the-bash-daemon (2026-06-11) deleted the source files and the
     // route now returns 410 Gone pointing at /download for Fleet Runner.
