@@ -392,7 +392,10 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
           )}
         </aside>
 
-        <section className="flex min-w-0 flex-col gap-3" aria-label={C.previewLabel}>
+        <section
+          className="order-first flex min-w-0 flex-col gap-3 lg:order-none"
+          aria-label={C.previewLabel}
+        >
           <div className="flex items-center gap-2">
             <div className="ui-filter-chip-row" role="group" aria-label={C.previewLabel}>
               <button
