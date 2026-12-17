@@ -205,6 +205,15 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_CADDYFILE",
+    kind: "setting",
+    owner: "Sites",
+    default: "the server's Caddyfile",
+    changes:
+      "The path of the web server's config that the live-address guard reads to know which public domains this server hosts.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_COMPUTE_SALES_OPEN",
     kind: "switch",
     owner: "Billing",

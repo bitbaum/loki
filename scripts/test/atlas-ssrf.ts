@@ -27,6 +27,9 @@ import { readFileSync } from "node:fs";
 
 // verify-live imports the db module; nothing here touches it.
 process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:1/test";
+// The co-hosted sites come from a fixture Caddy config, never the box's own
+// (lib/own-site-hosts.ts; scripts/test/own-host-guard.ts covers the rest).
+process.env.LOKI_CADDYFILE = "scripts/test/fixtures/caddy-own-hosts/Caddyfile";
 
 let passed = 0;
 async function check(name: string, fn: () => Promise<void> | void) {
@@ -305,26 +308,56 @@ async function main() {
     },
   );
 
-  await check("a fleet site under orangecat.ch may resolve to the box (80/443 only)", async () => {
-    const t = transport({ "https://kivvi.orangecat.ch/": () => html("<title>Kivvi</title>") });
-    const { response } = await fetchPublicUrl(
-      "https://kivvi.orangecat.ch/",
-      {},
-      { lookup, fetchImpl: t.fetchImpl },
-    );
-    assert.equal(response.status, 200);
-    assert.equal(judgePublicAnswers("kivvi.orangecat.ch", [{ address: "167.233.22.31" }]), null);
-    assert.equal(
-      judgePublicAnswers("orangecat.ch.evil.example", [{ address: "167.233.22.31" }]) === null,
-      false,
-    );
-    assert.equal(checkPublicUrl("http://kivvi.orangecat.ch:33081/").ok, false, "never a side port");
-    assert.notEqual(
-      judgePublicAnswers("kivvi.orangecat.ch", [{ address: "127.0.0.1" }]),
-      null,
-      "never private",
-    );
-  });
+  await check(
+    "a site Caddy serves may resolve to the box: https on 443 only, never by suffix",
+    async () => {
+      const t = transport({ "https://kivvi.orangecat.ch/": () => html("<title>Kivvi</title>") });
+      const { response } = await fetchPublicUrl(
+        "https://kivvi.orangecat.ch/",
+        {},
+        { lookup, fetchImpl: t.fetchImpl },
+      );
+      assert.equal(response.status, 200);
+      const https443 = { protocol: "https:" as const, port: 443, servername: "kivvi.orangecat.ch" };
+      assert.equal(
+        judgePublicAnswers("kivvi.orangecat.ch", [{ address: "167.233.22.31" }], https443),
+        null,
+      );
+      assert.notEqual(
+        judgePublicAnswers("kivvi.orangecat.ch", [{ address: "167.233.22.31" }]),
+        null,
+        "no target, no exception",
+      );
+      assert.notEqual(
+        judgePublicAnswers("orangecat.ch.evil.example", [{ address: "167.233.22.31" }], {
+          ...https443,
+          servername: "orangecat.ch.evil.example",
+        }),
+        null,
+      );
+      // The old suffix rule is gone: a name under orangecat.ch that Caddy does
+      // not serve, or one reached over plain http, is the box like any other.
+      for (const url of ["https://unlisted.orangecat.ch/", "http://kivvi.orangecat.ch/"]) {
+        const r = transport({});
+        await assert.rejects(
+          () => fetchPublicUrl(url, {}, { lookup, fetchImpl: r.fetchImpl }),
+          /own server/,
+          url,
+        );
+        assert.equal(r.hits.length, 0, url);
+      }
+      assert.equal(
+        checkPublicUrl("http://kivvi.orangecat.ch:33081/").ok,
+        false,
+        "never a side port",
+      );
+      assert.notEqual(
+        judgePublicAnswers("kivvi.orangecat.ch", [{ address: "127.0.0.1" }], https443),
+        null,
+        "never private",
+      );
+    },
+  );
 
   await check(
     "NAT64, 6to4, IPv4-compatible (and SIIT) count as private when they carry a private IPv4",
@@ -449,7 +482,7 @@ async function main() {
         /deps\.fetchFn \?\? \(publicTransport as FetchLike\)/,
         "rebinding: connect-time dialer",
       );
-      assert.match(src, /judgePublicAnswers\(host, answers\)/);
+      assert.match(src, /judgePublicAnswers\(host, answers, targetOf\(target\)\)/);
     },
   );
 

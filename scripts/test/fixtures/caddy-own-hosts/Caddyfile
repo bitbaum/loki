@@ -1,0 +1,61 @@
+# Fixture for scripts/test/own-host-guard.ts and atlas-ssrf.ts: the shape of
+# the box's /etc/caddy/Caddyfile (global options, snippets, hand-written
+# blocks, a wildcard, catch-alls, imports). Not the live config.
+{
+	email ops@example.invalid
+	on_demand_tls {
+		ask http://127.0.0.1:4042/_sites/ask
+	}
+}
+
+(access_log) {
+	log {
+		output file /var/log/caddy/access.log
+	}
+}
+
+bridge.orangecat.ch {
+	reverse_proxy 127.0.0.1:4001 {
+		flush_interval -1
+	}
+}
+
+loki.orangecat.ch,
+causius.orangecat.ch {
+	import access_log
+	reverse_proxy 127.0.0.1:4002
+}
+
+*.hirnli.orangecat.ch {
+	tls {
+		on_demand
+	}
+	reverse_proxy 127.0.0.1:4010
+}
+
+# Plain http only: never a co-hosted https site.
+http://plain.orangecat.ch {
+	respond "plain"
+}
+
+# A side port: never a co-hosted https site.
+side.orangecat.ch:8443 {
+	respond "side"
+}
+
+:2019 {
+	respond "admin"
+}
+
+167.233.22.31 {
+	respond "by address"
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	respond "catch-all"
+}
+
+import apps.d/*.caddy

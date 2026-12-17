@@ -1,5 +1,5 @@
 import { CONSULT } from "@/config/site-consult";
-import { checkPublicUrl, judgePublicAnswers, publicTransport } from "@/lib/public-fetch";
+import { checkPublicUrl, judgePublicAnswers, publicTransport, targetOf } from "@/lib/public-fetch";
 import { normalizeWebsite } from "@/lib/website-brief";
 
 /**
@@ -46,7 +46,9 @@ const defaultLookup: LookupLike = async (host) => {
   return dns.lookup(host, { all: true, verbatim: true });
 };
 
-async function publicHost(host: string, lookup: LookupLike): Promise<string | null> {
+/** Every hop is judged with how it will be reached (scheme, port, SNI). */
+async function publicHost(target: URL, lookup: LookupLike): Promise<string | null> {
+  const host = target.hostname;
   let answers: Array<{ address: string }>;
   try {
     answers = await lookup(host);
@@ -54,7 +56,7 @@ async function publicHost(host: string, lookup: LookupLike): Promise<string | nu
     return `${host} does not exist — check the spelling.`;
   }
   if (!answers.length) return `${host} does not exist — check the spelling.`;
-  if (judgePublicAnswers(host, answers))
+  if (judgePublicAnswers(host, answers, targetOf(target)))
     return "That address points into a private network, so Loki will not open it.";
   return null;
 }
@@ -117,7 +119,7 @@ async function fetchFrom(start: URL, fetchFn: FetchLike, lookup: LookupLike): Pr
   const deadline = began + CONSULT.timeoutMs;
   let target = start;
   for (let hop = 0; hop <= CONSULT.maxRedirects; hop++) {
-    const hostProblem = await publicHost(target.hostname, lookup);
+    const hostProblem = await publicHost(target, lookup);
     if (hostProblem) return { ok: false, requestedUrl, reason: hostProblem };
 
     const controller = new AbortController();
