@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { WalkthroughResponse } from "@/app/api/v1/projects/[id]/walkthrough/route";
 import { Composer } from "@/components/composer/Composer";
@@ -631,10 +632,16 @@ export function WalkthroughView({
 
   if (!data)
     return (
-      <div className="flex flex-col gap-3" aria-busy="true">
+      <div className="flex flex-col gap-3" aria-busy="true" data-walk-loading>
         {back}
-        <div className="bg-card h-8 w-64 animate-pulse rounded-lg" />
-        <div className="bg-card h-64 animate-pulse rounded-xl" />
+        {/* Reading the code can take seconds: say so, on placeholders that
+            show on a dark page (bg-card did not, and the page looked empty). */}
+        <p className="text-text-secondary flex items-center gap-2 text-sm" role="status">
+          <Loader2 className="ui-spinner-sm" aria-hidden />
+          {C.loading}
+        </p>
+        <div className="ui-card-shell h-8 w-64 animate-pulse" />
+        <div className="ui-card-shell h-64 animate-pulse" />
       </div>
     );
 

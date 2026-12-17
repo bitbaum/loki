@@ -90,4 +90,13 @@ assert.ok(
   assert.equal((form.match(/newHere\.href/g) ?? []).length, 2);
   assert.ok(!/href=\{keepCallback\(ROUTES\.SIGN_UP/.test(form), "no link bypasses it");
 }
+{
+  // Someone already signed in is not shown an empty form: they go where they
+  // were going, through the same check, and a stale cookie still gets the form.
+  const page = readFileSync(join(__dirname, "../../src/app/sign-in/page.tsx"), "utf8");
+  assert.match(
+    page,
+    /if \(await getSessionUserId\(\)\.catch\(\(\) => null\)\)\s*redirect\(safeCallbackUrl\(\[callbackUrl\]\.flat\(\)\[0\], ROUTES\.APP_HOME\)\)/,
+  );
+}
 console.log("callback-url: ok");

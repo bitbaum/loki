@@ -5,6 +5,8 @@ export const WALK_COPY = {
   openWhy:
     "Each thing a person comes to do, drawn before it is built. Comment on a screen and watch it change.",
   back: "Back to the project",
+  /** Shown while the plan is read; reading the code can take a few seconds. */
+  loading: "Reading the plan from the code…",
   tally: (live: number, off: number, notBuilt: number) =>
     [
       `${live} of ${live + off + notBuilt} work today`,
