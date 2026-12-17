@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { PROJECT_ATTR } from "@/config/project-attrs";
+import { urlOnDomains } from "@/lib/project-domains";
 
 export interface OrangeCatBuildIntent {
   iss: "orangecat";
@@ -54,7 +55,14 @@ function decode(segment: string): unknown {
   return JSON.parse(Buffer.from(segment, "base64url").toString("utf8"));
 }
 
-export function verifyOrangeCatBuildIntent(token: string): OrangeCatBuildIntent {
+/**
+ * Verify a signed handoff. `registeredDomains` are the projects' own domains
+ * (registeredProjectDomains()) a public URL may be on besides orangecat.ch.
+ */
+export function verifyOrangeCatBuildIntent(
+  token: string,
+  registeredDomains: Iterable<string> = [],
+): OrangeCatBuildIntent {
   const secret = process.env.LOKI_BUILD_INTENT_SECRET;
   if (!secret || secret.length < 32) {
     throw new Error("OrangeCat build handoff is not configured");
@@ -86,13 +94,29 @@ export function verifyOrangeCatBuildIntent(token: string): OrangeCatBuildIntent 
   ) {
     throw new Error("Expired or invalid build handoff");
   }
-  const publicUrl = new URL(payload.entity.publicUrl);
-  const isOrangeCatHost =
-    publicUrl.hostname === "orangecat.ch" || publicUrl.hostname.endsWith(".orangecat.ch");
-  if (publicUrl.protocol !== "https:" || !isOrangeCatHost) {
+  if (!isAcceptedPublicUrl(payload.entity.publicUrl, registeredDomains)) {
     throw new Error("Invalid OrangeCat public URL");
   }
   return payload;
+}
+
+/**
+ * Where a handoff's public page may live: OrangeCat itself (orangecat.ch or
+ * any subdomain), or a registered project domain such as fragheidi.ch
+ * (src/lib/project-domains.ts). https only; localhost and IP literals are
+ * refused whatever the register says.
+ */
+export function isAcceptedPublicUrl(raw: string, registeredDomains: Iterable<string>): boolean {
+  let publicUrl: URL;
+  try {
+    publicUrl = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (publicUrl.protocol !== "https:") return false;
+  const isOrangeCatHost =
+    publicUrl.hostname === "orangecat.ch" || publicUrl.hostname.endsWith(".orangecat.ch");
+  return isOrangeCatHost || urlOnDomains(raw, registeredDomains) !== null;
 }
 
 const SITE_BRIEF_NEXT_STEP =

@@ -133,7 +133,14 @@ export async function POST(req: NextRequest) {
 
   // Server-side origin allowlist (empty/null = any origin).
   const origin = req.headers.get("origin");
-  if (!isWidgetOriginAllowed({ tokenOrigins: token.origins, origin, allowMissingOrigin: false })) {
+  if (
+    !(await isWidgetOriginAllowed({
+      tokenOrigins: token.origins,
+      origin,
+      allowMissingOrigin: false,
+      project: token,
+    }))
+  ) {
     return corsError("Origin not allowed for this widget", 403);
   }
 
