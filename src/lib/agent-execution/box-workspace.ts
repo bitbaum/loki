@@ -37,6 +37,7 @@ import { ensureClaudeReady } from "@/lib/agent-execution/claude-prep";
 import { gitAuthEnv } from "@/lib/git-auth-env";
 import { redactedErrorText, redactSecrets } from "@/lib/secret-redact";
 import { isTokenRefusal, tokenRefusedText } from "@/lib/git-token-refused";
+import { isRepoMissing, repoMissingText } from "@/lib/git-repo-missing";
 
 /** What the control plane says a project is made of, for this account. */
 export type WorkspaceSource = {
@@ -69,7 +70,7 @@ function authEnv(token: string | null): NodeJS.ProcessEnv {
 export function runAuthedGit(
   args: string[],
   token: string | null,
-  opts: { timeout: number; doing: string },
+  opts: { timeout: number; doing: string; repo?: string | null; project?: string | null },
 ): void {
   try {
     execFileSync("git", args, {
@@ -82,6 +83,12 @@ export function runAuthedGit(
     const said = stderr ? String(stderr).trim() : "";
     if (said) process.stderr.write(`${redactSecrets(said)}\n`);
     if (isTokenRefusal(said)) throw new Error(tokenRefusedText(opts.doing));
+    // A repository that is not there (or not visible to this token) says so,
+    // with the fix, instead of git's raw words (Dev Nerd, bitbaum/nerd).
+    if (isRepoMissing(said))
+      throw new Error(
+        repoMissingText({ repoUrl: opts.repo, doing: opts.doing, project: opts.project }),
+      );
     throw new Error(`git failed while ${opts.doing}: ${redactedErrorText(e)}`);
   }
 }
@@ -160,7 +167,9 @@ export async function ensureBoxWorkspace(
     // words it, redacted.
     runAuthedGit(["clone", "--depth", "50", gitUrl, boxDir], source?.token ?? null, {
       timeout: 180_000,
-      doing: `cloning ${gitUrl}`,
+      doing: `cloning ${redactSecrets(gitUrl)}`,
+      repo: gitUrl,
+      project: tab,
     });
   } else if (requestedDir) {
     // The dispatch named a REAL directory that only exists on another machine

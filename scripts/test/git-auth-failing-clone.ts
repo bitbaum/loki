@@ -121,7 +121,12 @@ async function main() {
       leaks("the console", said.join("\n"));
       leaks("the thrown error", `${thrown.message}\n${thrown.stack ?? ""}`);
       leaks("the run's failure rows", runFailureRows(thrown.message));
-      assert.match(thrown.message, /git failed while cloning https:\/\/github\.com\/x\/y\.git/);
+      // The repository is not there: the failure says so and how to fix it,
+      // not git's raw words (Dev Nerd, bitbaum/nerd).
+      assert.match(
+        thrown.message,
+        /^Repository not found while cloning https:\/\/github\.com\/x\/y\.git: The repository github\.com\/x\/y does not exist/,
+      );
     },
   );
 
