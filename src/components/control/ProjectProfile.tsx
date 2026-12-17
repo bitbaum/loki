@@ -15,7 +15,7 @@ import { patchJson } from "@/lib/api/fetch";
 import type { AgentPrompt } from "@/app/api/prompts/agent/route";
 import type { ProjectState } from "@/lib/control-types";
 import type { UserProject } from "@/db/schema/user-projects";
-import type { KnownMachine } from "@/lib/machines/identity";
+import { WhichComputer } from "@/components/projects/ProjectRunsOn";
 import { DIMENSION_META, DimensionSection } from "./project-profile-sections";
 import { NotesSection } from "./project-profile-helpers";
 import { buildSessionHandoffFromProjectSession, SessionHandoff } from "./SessionHandoff";
@@ -172,21 +172,6 @@ export function ProjectProfile({
     }
   };
 
-  // Which of the person's own computers (R915). Asked only when there is a
-  // choice: work goes to a computer, and more than one has reported.
-  const { data: machinesData } = useFetch<{ known?: KnownMachine[] }>(
-    localBuilder === "local" ? "/api/machines" : null,
-  );
-  const ownComputers = (machinesData?.known ?? []).filter((m) => !m.legacy);
-  const [localMachine, setLocalMachine] = useState<string | null>(null);
-  const [machineTouched, setMachineTouched] = useState(false);
-  const persistMachinePref = (id: string | null) => {
-    setLocalMachine(id);
-    setMachineTouched(true);
-    if (project.id)
-      patchJson(`/api/user-projects/${project.id}`, { machinePref: id }).catch(() => {});
-  };
-
   const persistModelPref = (model: string | null) => {
     setLocalModel(model);
     if (project.id) {
@@ -275,32 +260,12 @@ export function ProjectProfile({
         </div>
       </div>
 
-      {localBuilder === "local" && ownComputers.length > 1 && (
-        <div
+      {localBuilder === "local" && project.id && (
+        <WhichComputer
+          userProjectId={project.id}
+          initial={userProject?.machinePref}
           className="flex flex-col gap-3 border-t border-border-subtle px-4 py-3 sm:flex-row sm:items-center sm:px-5"
-          data-which-computer
-        >
-          <span className="ui-kicker shrink-0">{EXECUTOR_COPY.builder.whichComputer}</span>
-          <div className="min-w-0 flex-1">
-            <Segmented
-              label={EXECUTOR_COPY.builder.whichComputer}
-              options={[
-                { id: "", label: EXECUTOR_COPY.builder.anyComputer },
-                ...ownComputers.map((m) => ({
-                  id: m.id,
-                  label: `${m.name ?? m.id.slice(0, 8)}${m.online ? "" : ` (${EXECUTOR_COPY.builder.computerOff})`}`,
-                })),
-              ]}
-              value={(machineTouched ? localMachine : (userProject?.machinePref ?? null)) ?? ""}
-              onChange={(id) => persistMachinePref(id || null)}
-            />
-            {(machineTouched ? localMachine : userProject?.machinePref) && (
-              <p className="text-text-muted mt-2 max-w-prose text-xs">
-                {EXECUTOR_COPY.builder.whichComputerWhy}
-              </p>
-            )}
-          </div>
-        </div>
+        />
       )}
 
       {/* Model selector — shows suggestions for the active agent */}

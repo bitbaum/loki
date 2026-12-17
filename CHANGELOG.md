@@ -25,7 +25,8 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   lists every computer of yours that has reported, each with its own name and
   size. Needs the next Loki Desktop.
 - **A project can name the computer that does its work.** {#which-computer}
-  In a project's run setup, under "Runs on", when more than one computer of
+  In the project's Settings tab, under "Where the work runs" (on a phone as
+  well), and in the Inbox card's run setup, when more than one computer of
   yours has reported: "Which computer". Work for that project then goes to
   that computer only, and waits for it if it is off. A computer on an older
   Loki Desktop is not handed work that names a computer.

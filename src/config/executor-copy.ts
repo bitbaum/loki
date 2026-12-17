@@ -28,6 +28,8 @@ export const EXECUTOR_COPY = {
     /** The two tiers a project can be pinned to (Control → project profile → "Runs on"). */
     cloudChoice: "Cloud runner",
     localChoice: "Computer (Loki Desktop)",
+    whereTitle: "Where the work runs",
+    runsOn: "Runs on",
     whichComputer: "Which computer",
     anyComputer: "Any of mine",
     whichComputerWhy:

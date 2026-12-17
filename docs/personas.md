@@ -37,9 +37,10 @@ A row never disappears: a trouble that is solved keeps its line and says how.
   (R914): each reports under its own id and the Machines page lists both.
 - Trouble: work could land on either. Solved 16 Dec (R915): a project names
   the computer that does its work; the other is handed nothing.
-- Open: the "Which computer" choice is in the run setup, which a phone
-  cannot open. If the named computer stays off, nothing offers to move the
-  work. Both need the next Loki Desktop on the computers themselves.
+- Trouble: the choice was only in the Inbox card's run setup, which a phone
+  cannot open. Solved 17 Dec: it is also in the project's Settings tab.
+- Open: if the named computer stays off, nothing offers to move the work.
+  All of this needs the next Loki Desktop on the computers themselves.
 
 ## Priya: clients
 

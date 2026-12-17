@@ -51,4 +51,11 @@ assert.match(
   /That computer is not on this account\./,
 );
 
+// The choice can be made on a phone: the project's Settings tab carries it,
+// with the same component as the Inbox card, so the two never disagree.
+const workspace = read("src/components/projects/ProjectWorkspaceView.tsx");
+assert.match(workspace, /<ProjectRunsOn\s+userProjectId=\{userProject\.id\}/);
+assert.match(read("src/components/control/ProjectProfile.tsx"), /<WhichComputer\s/);
+assert.doesNotMatch(read("src/components/control/ProjectProfile.tsx"), /ownComputers/);
+
 console.log("addressed-commands: ok");

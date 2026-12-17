@@ -1,3 +1,4 @@
+import { ProjectRunsOn } from "./ProjectRunsOn";
 import { ProjectWhatHappened } from "./ProjectWhatHappened";
 import { ProjectChangelog } from "./ProjectChangelog";
 import { ProjectSite } from "./ProjectSite";
@@ -599,6 +600,13 @@ export function ProjectWorkspaceView({
                           ownerPass={ownerPass}
                           siteAddress={siteAddress}
                         />
+                        {userProject && (
+                          <ProjectRunsOn
+                            userProjectId={userProject.id}
+                            builderPref={userProject.builderPref}
+                            machinePref={userProject.machinePref}
+                          />
+                        )}
                         <ProjectSettingsPanel
                           projectId={project.id}
                           projectName={project.name}
