@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { NEEDS_GITHUB_FOR_SITE } from "@/config/site-deploy";
 import { getSessionUserId } from "@/lib/session";
 import { readIdParam, readJsonBody } from "@/lib/api/route-helpers";
-import { getRepoWriteToken } from "@/lib/github-org-token";
+import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
 import { getProjectCore } from "@/db/queries/projects";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
 import { parseGithubRepoUrl } from "@/lib/github-provision";
@@ -41,13 +42,26 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const project = await getProjectCore(userId, id);
   const up = await getUserProjectByEntityId(userId, id);
   if (!project || !up) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const parsed = project.gitUrl ? parseGithubRepoUrl(project.gitUrl) : null;
-  const token = (await getRepoWriteToken(userId))?.token ?? null;
-  if (!parsed || !token)
+  // Either record may hold the address, as in the register step.
+  const gitUrl = project.gitUrl ?? up.gitUrl ?? null;
+  const parsed = gitUrl ? parseGithubRepoUrl(gitUrl) : null;
+  if (!parsed)
     return NextResponse.json(
-      { error: "A linked GitHub repository and account are required." },
+      { error: "Link a GitHub repository to this project first." },
       { status: 400 },
     );
+  const token = (await getRepoWriteToken(userId, { lokiKept: lokiKeepsCode(up) }))?.token ?? null;
+  // The repository is linked; only the person's own GitHub account is
+  // missing. That is a state, not a failure: this check runs whenever the
+  // project opens, and it used to answer 400 with "A linked GitHub
+  // repository and account are required" beside the linked repository.
+  if (!token)
+    return NextResponse.json({
+      ok: true,
+      registered: false,
+      needsGithub: true,
+      reason: NEEDS_GITHUB_FOR_SITE,
+    });
   const result = await checkProjectSiteDeployment({
     userId,
     entityProjectId: id,

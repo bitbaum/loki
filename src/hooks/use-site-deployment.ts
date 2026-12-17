@@ -10,6 +10,8 @@ export type SiteDeployment = {
   deploymentUrl?: string | null;
   reason?: string | null;
   command?: string | null;
+  /** The repository is linked but the person has no GitHub account connected. */
+  needsGithub?: boolean;
 };
 
 /** Reconcile deployment evidence on reopen and after registration, without creating work. */

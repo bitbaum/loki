@@ -24,6 +24,11 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   Each Loki Desktop now gives its computer its own id, and the Machines page
   lists every computer of yours that has reported, each with its own name and
   size. Needs the next Loki Desktop.
+- **Putting a project online says what is missing.** {#site-setup-honest}
+  A project whose repository is linked, for someone with no GitHub account
+  connected, was told a repository and an account were required. It now says
+  only the GitHub account is missing and offers to connect it. "Register
+  site" no longer misses a repository linked on the project's registry row.
 - **"Make it happen" says what will happen.** {#make-it-happen-honest}
   For an account Loki cannot start code for yet, the card says so before
   the press instead of promising to keep the code and then failing. A
