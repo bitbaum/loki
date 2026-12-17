@@ -62,6 +62,11 @@ export const FLEET_SITES: readonly FleetSite[] = [
     blurb: "Open-Source-ERP für Kreislaufbetriebe.",
   },
   {
+    name: "nerd",
+    url: "https://nerd.orangecat.ch",
+    blurb: "",
+  },
+  {
     name: "Petvity",
     url: "https://petvity.orangecat.ch",
     blurb: "Track your pet's health, vets, sitters and essentials.",
@@ -70,6 +75,11 @@ export const FLEET_SITES: readonly FleetSite[] = [
     name: "Solon",
     url: "https://solon.orangecat.ch",
     blurb: "Bitcoin-native governance for the digital age.",
+  },
+  {
+    name: "studio",
+    url: "https://studio.orangecat.ch",
+    blurb: "",
   },
   {
     name: "Substrata",
