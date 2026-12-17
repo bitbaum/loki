@@ -288,7 +288,8 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
             </ol>
           )}
 
-          {failed && build?.error && (
+          {/* The failed step already says why; say it again only when no step does. */}
+          {failed && build?.error && !build.steps.some((s) => s.label === build.error) && (
             <p role="alert" className="text-status-negative text-sm">
               {build.error}
             </p>

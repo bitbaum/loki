@@ -18,6 +18,10 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
 ## 2026-12-17 — Your first website, written while you watch
 
+- **A first website never praises you in words you did not write.** {#first-site-no-praise}
+  If the headline came out with "cozy" or "the best" and you never said so,
+  that phrase is cut and the rest of the line stays.
+
 - **Say what it is for; Loki writes the site in front of you.** {#first-site}
   At Sites → New, you give it a name and a few sentences. Loki chooses the
   pages and a look, then writes them one by one while the preview fills in,

@@ -74,7 +74,7 @@ Each section is one of these, exactly (fields marked ? are optional):
 
 Links ("href"): another page of this site as "/" + its path (home is "/"), a mail link "mailto:…" or a phone link "tel:…" only with an address or number they gave. Nothing else.
 
-Two to six sections. Short, concrete sentences in their voice; no filler like "Welcome to our website".`;
+Two to six sections. Short, concrete sentences in their voice; no filler like "Welcome to our website", and no praise or mood they did not write themselves (cozy, friendly, the best).`;
 
 export const CHANGE_SYSTEM = `You change a small website that is stored as JSON, as the person asks. Answer with ONE JSON object and nothing else: { "look": one of ${SITE_LOOK_NAMES.map((n) => `"${n}"`).join(", ")}, "spec": { ...the whole site, changed... }, "summary": "what you changed, one short sentence, in their language" }.
 
@@ -86,7 +86,7 @@ ${NOTHING_INVENTED} When they give you a new fact (hours, an address, prices), u
 
 export const CHECK_SYSTEM = `You check a web page against the only facts its owner gave. Answer with ONE JSON object and nothing else: { "unsupported": ["exact text from the page", ...] }.
 
-List every name, product, drink, dish, service, event, person, number, price, date, phone number, email, address, opening hour, quote or claim on the page that the owner's words do not state or directly imply. Copy each one exactly as it appears on the page, shortest exact span. General wording that only rephrases what they said is fine and must NOT be listed. The words "coming soon" are fine. An empty list when everything is supported.`;
+List every name, product, drink, dish, service, event, person, number, price, date, phone number, email, address, opening hour, quote or claim on the page that the owner's words do not state or directly imply. That includes praise and mood they did not write themselves: a place called cozy, friendly, famous, the best or award-winning when their words never say so. Copy each one exactly as it appears on the page, shortest exact span. General wording that only rephrases what they said is fine and must NOT be listed. The words "coming soon" are fine. An empty list when everything is supported.`;
 
 export function checkPrompt(page: SitePage, words: string, profile?: string): string {
   return [
@@ -115,6 +115,38 @@ export function readUnsupported(answer: string): string[] | null {
  * paragraph that carries one is dropped, a section left empty is dropped.
  * Removing beats rewording: what is left is only what they said.
  */
+/**
+ * A line with the unsupported spans cut out, or null when too little is left
+ * to stand as a line. "Cocktails, vinyl nights, and a cozy vibe" without "a
+ * cozy vibe" is "Cocktails, vinyl nights": the joining word goes with it.
+ */
+export function cutSpans(text: string, flags: readonly string[]): string | null {
+  let out = text;
+  for (const f of flags) {
+    for (let at = out.toLowerCase().indexOf(f); f && at !== -1; at = out.toLowerCase().indexOf(f)) {
+      out = out.slice(0, at) + out.slice(at + f.length);
+    }
+  }
+  // Words that cannot end a line once what they led to is gone: joiners and articles.
+  const dangling = String.raw`(?:and|und|et|ed|e|y|oder|or|ou|o|with|mit|avec|con|a|an|the|ein|eine|einem|einer|der|die|das|le|la|les|un|une|il|el)`;
+  const tail = new RegExp(String.raw`(?:\s|^)${dangling}$|[\s,;:&–—-]+$`, "i");
+  const head = new RegExp(String.raw`^(?:and|und|et|oder|or|ou)\s+|^[\s,;:&–—-]+`, "i");
+  out = out
+    .replace(/\s+/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/,\s*,/g, ",")
+    .trim();
+  for (let before = ""; before !== out;) {
+    before = out;
+    out = out.replace(tail, "").replace(head, "").trim();
+  }
+  if (out === text.trim()) return null;
+  if (out.split(" ").filter(Boolean).length < 2 || out.length < 8) return null;
+  // What is left starts the line now, so it starts as the line did.
+  const first = text.trim().charAt(0);
+  return first !== first.toLowerCase() ? out.charAt(0).toUpperCase() + out.slice(1) : out;
+}
+
 export function dropUnsupported(page: SitePage, unsupported: readonly string[]): SitePage | null {
   if (!unsupported.length) return page;
   const flags = unsupported.map((u) => u.toLowerCase());
@@ -130,10 +162,14 @@ export function dropUnsupported(page: SitePage, unsupported: readonly string[]):
       case "hero": {
         const lead = keepStrings(sec.lead);
         const actions = sec.actions?.filter((a) => !bad(a.label));
-        next = bad(sec.statement)
+        // A big line with one unsupported phrase in it keeps the rest: dropping
+        // the whole hero for one adjective would empty a one-section page.
+        const statement = bad(sec.statement) ? cutSpans(sec.statement, flags) : sec.statement;
+        next = !statement
           ? null
           : {
               ...sec,
+              statement,
               lead,
               ...(sec.eyebrow && bad(sec.eyebrow) ? { eyebrow: undefined } : {}),
               ...(actions ? { actions } : {}),
