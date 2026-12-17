@@ -34,6 +34,7 @@ import { EXIT_SETTLE_MS, forgetTab, rememberTab } from "./tab-memory";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
 import { containerStartFailure, promptAcceptedEvidence, WORKING_MARKERS } from "@/lib/prompt-evidence";
 import { redactedErrorText } from "@/lib/secret-redact";
+import { saysRepoMissing } from "@/lib/git-repo-missing";
 
 const agentByTab = new Map<string, AgentOption>();
 /** The directory each tab's agent was actually launched in (after box
@@ -143,6 +144,9 @@ export async function launchAgentPty(
       // Handing it on used to end as "Sandbox cwd does not exist:
       // /home/g/dev/<project>", which names the laptop and hides the cause.
       if (!effectiveDir || !fs.existsSync(effectiveDir)) {
+        // A repository that is not there already says what to do; "no
+        // checkout" in front of it only hid that (Dev Nerd, bitbaum/nerd).
+        if (saysRepoMissing(reason)) throw new Error(reason);
         throw new Error(`no checkout of "${baseProjectKey(tab)}" on this builder: ${reason}`);
       }
     }
@@ -158,14 +162,14 @@ export async function launchAgentPty(
       const { ensureClaudeReady } = await import("@/lib/agent-execution/claude-prep");
       ensureClaudeReady(effectiveDir);
     } catch (e) {
-      console.warn(`[claude-prep] ${tab}: ${e instanceof Error ? e.message : String(e)}`);
+      console.warn(`[claude-prep] ${tab}: ${redactedErrorText(e)}`);
     }
   }
   if (agent === "grok") {
     try {
       ensureGrokWorkspaceTrusted(effectiveDir);
     } catch (e) {
-      console.warn(`[grok-prep] ${tab}: ${e instanceof Error ? e.message : String(e)}`);
+      console.warn(`[grok-prep] ${tab}: ${redactedErrorText(e)}`);
     }
   }
   // Resume: the folder's newest Claude conversation, found where it is
@@ -569,7 +573,7 @@ export async function closeDeferredSessions(now = Date.now()): Promise<string[]>
   for (const tab of due) {
     console.log(`[auto-close] ${tab}: free and quiet now; closing as planned`);
     await terminatePty(tab).catch((e) =>
-      console.warn(`[auto-close] ${tab}: ${e instanceof Error ? e.message : String(e)}`),
+      console.warn(`[auto-close] ${tab}: ${redactedErrorText(e)}`),
     );
   }
   return due;
@@ -597,7 +601,7 @@ export async function closeIdleSessions(now = Date.now()): Promise<string[]> {
     // Quiet is not idle: a session waiting for the heavy-step lock prints
     // nothing, and one with work nobody else has must not lose its agent.
     const kept = await autoClosePty(tab).catch((e) => {
-      console.warn(`[idle-close] ${tab}: ${e instanceof Error ? e.message : String(e)}`);
+      console.warn(`[idle-close] ${tab}: ${redactedErrorText(e)}`);
       return "error" as const;
     });
     if (kept) continue;
@@ -639,7 +643,7 @@ export async function ensureAgentSlot(tab: string): Promise<string | null> {
     if (!park) return refusal;
     console.log(`[agent-slot] builder full: parking idle session ${park} to start ${tab}`);
     await terminatePty(park).catch((e) =>
-      console.warn(`[agent-slot] ${park}: ${e instanceof Error ? e.message : String(e)}`),
+      console.warn(`[agent-slot] ${park}: ${redactedErrorText(e)}`),
     );
   }
   return agentLimitRefusal({ channel, tab, openTabs: listPtyTabs() });
