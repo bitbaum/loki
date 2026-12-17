@@ -387,6 +387,7 @@ export function ProjectWorkspaceView({
                       attrs={attrs}
                       goalCount={detail.linkedGoals.length}
                       hasRepo={Boolean(links.repo)}
+                      mayMakeRepo={viewerIsSiteOperator}
                       needed={showKickoff}
                       autoStart={autoKickoff}
                       interviewHref={

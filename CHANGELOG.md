@@ -24,6 +24,11 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   Each Loki Desktop now gives its computer its own id, and the Machines page
   lists every computer of yours that has reported, each with its own name and
   size. Needs the next Loki Desktop.
+- **"Make it happen" says what will happen.** {#make-it-happen-honest}
+  For an account Loki cannot start code for yet, the card says so before
+  the press instead of promising to keep the code and then failing. A
+  request saved for Loki now ends "Queued for Loki", not "No agent was
+  started yet" with Try again.
 - **A project can name the computer that does its work.** {#which-computer}
   In the project's Settings tab, under "Where the work runs" (on a phone as
   well), and in the Inbox card's run setup, when more than one computer of

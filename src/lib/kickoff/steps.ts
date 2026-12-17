@@ -1,4 +1,5 @@
 import os from "os";
+import { isQueuedForLokiCode } from "@/lib/execution-status";
 import path from "path";
 import { z } from "zod";
 import { upsertWidgetToken } from "@/db/queries/widget-tokens";
@@ -615,10 +616,7 @@ export async function dispatchStep(
     owner,
   );
   const refusal = result.body.code;
-  if (
-    input.kind === "kickoff" &&
-    (refusal === "builder-required" || refusal === "cloud-builder-private")
-  ) {
+  if (input.kind === "kickoff" && isQueuedForLokiCode(refusal)) {
     // A new account with no builder of its own: not a failure, not "install
     // something". Saved, and put at the top of the owner's alerts.
     await tellOwnerQueuedForLoki(access.ownerUserId, id, dossier.detail.project.name);

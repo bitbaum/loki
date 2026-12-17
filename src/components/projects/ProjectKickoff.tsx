@@ -16,6 +16,7 @@
  * page claims it will.
  */
 
+import { NO_NEW_REPO_YET } from "@/lib/repo-create-gate";
 import { useEffect, useRef, useState } from "react";
 import { GetHelpLine } from "./GetHelpLine";
 import Link from "next/link";
@@ -60,6 +61,7 @@ export function ProjectKickoff({
   autoStart = false,
   interviewHref = null,
   firstTarget = null,
+  mayMakeRepo = true,
 }: {
   projectId: string;
   projectName: string;
@@ -81,6 +83,13 @@ export function ProjectKickoff({
   interviewHref?: string | null;
   /** The next open milestone — what the agent aims at first. */
   firstTarget?: string | null;
+  /**
+   * May Loki make a new repository for this viewer (lib/repo-create-gate.ts:
+   * the operator only, for now)? When not, the card does not promise to keep
+   * the code and does not plan a step that can only be refused: it used to
+   * say "Loki keeps the code for you", then fail red on that very step.
+   */
+  mayMakeRepo?: boolean;
 }) {
   const router = useRouter();
   // Seeded with the project's own description, and editable from here. It used
@@ -97,7 +106,7 @@ export function ProjectKickoff({
   const [editingBrief, setEditingBrief] = useState(
     !hasKickoffSource(description) || isThinBrief(description),
   );
-  const [wantRepo, setWantRepo] = useState(true);
+  const [wantRepo, setWantRepo] = useState(mayMakeRepo);
   const [visibility, setVisibility] = useState<"private" | "public">("private");
   const [repoOptionsOpen, setRepoOptionsOpen] = useState(false);
   const { deployment, setDeployment } = useSiteDeployment(projectId);
@@ -232,7 +241,18 @@ export function ProjectKickoff({
           wish to open one, and nothing here requires it. The code is theirs
           to take to GitHub later, from Project settings, once there is
           something worth taking. */}
-      {!steps && !hasRepo && !repoOptionsOpen && (
+      {!steps && !hasRepo && !mayMakeRepo && (
+        <p className="text-xs text-text-secondary" data-kickoff-no-repo>
+          {NO_NEW_REPO_YET}{" "}
+          <Link
+            href="#settings"
+            className="font-medium text-text-primary underline-offset-2 hover:underline"
+          >
+            Link a repository
+          </Link>
+        </p>
+      )}
+      {!steps && !hasRepo && mayMakeRepo && !repoOptionsOpen && (
         <p className="text-xs text-text-secondary">
           {wantRepo
             ? `Loki keeps the code for you${visibility === "public" ? ", in the open" : ", privately"} — yours to take to your own GitHub whenever you want.`
@@ -246,7 +266,7 @@ export function ProjectKickoff({
           </button>
         </p>
       )}
-      {!steps && !hasRepo && repoOptionsOpen && (
+      {!steps && !hasRepo && mayMakeRepo && repoOptionsOpen && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border-subtle bg-surface-raised p-3">
           <label className="flex min-h-11 items-center gap-2 text-sm text-text-secondary">
             <input

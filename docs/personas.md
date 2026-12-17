@@ -18,8 +18,14 @@ A row never disappears: a trouble that is solved keeps its line and says how.
 - Trouble: the PRD tab and the Plan page were dead ends for a project with
   no repository. Solved 16 Dec: "Draw the idea" turns two sentences into
   screens, and a comment changes a screen at once, with Undo.
-- Not walked yet: pressing "Make it happen", and carrying the drawn plan
-  into the repository once one exists.
+- Walked 17 Dec: pressing "Make it happen". Two troubles, both solved:
+  the card promised "Loki keeps the code for you" and then failed red,
+  because only the operator may have Loki start a repository; it now says
+  so before she presses. And her saved request ended "No agent was started
+  yet" with Try again; it now ends "Queued for Loki", which is what happened.
+- Open: Loki cannot start code for her account yet (a decision, not a bug),
+  so the drawn plan cannot become a site without a builder or a repository.
+  Carrying the plan into a repository once one exists is not walked.
 
 ## Jonas: one repository, little time
 
