@@ -2687,9 +2687,6 @@
   .ui-public-price-check {
     @apply mt-0.5 h-4 w-4 shrink-0 text-text-tertiary;
   }
-  .ui-share-row {
-    @apply flex flex-wrap items-center gap-x-4 gap-y-1 text-sm;
-  }
   /* A closed <details> still laid its children out: author `display` on
      them outranks the UA's hiding, so the footer's list of studio sites sat
      630px tall and invisible under the copyright line, clipped only by the
