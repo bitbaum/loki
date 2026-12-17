@@ -4,6 +4,7 @@ import type { Alert, NewAlert } from "@/db/schema/alerts";
 import { eq, and, desc, inArray, notInArray } from "drizzle-orm";
 import { ALERT_TYPE_IDS } from "@/config/alert-types";
 import { isAlertCurrent } from "@/lib/alerts/relevance";
+import { guardSinkRow } from "@/lib/secret-redact";
 
 /** Insert an alert only if the user has no CURRENT active alert of the same
  *  type — so a periodic checker (e.g. runner-stall) raises the flag once and
@@ -43,7 +44,7 @@ export async function insertActiveAlertOnce(alert: NewAlert): Promise<Alert | nu
         ),
       );
   }
-  const [row] = await db.insert(alerts).values(alert).returning();
+  const [row] = await db.insert(alerts).values(guardSinkRow("alerts", alert)).returning();
   return row;
 }
 
@@ -84,9 +85,11 @@ export async function refreshOrInsertActiveAlert(
       .update(alerts)
       .set({
         severity: alert.severity,
-        title: alert.title,
-        description: alert.description,
-        metadata: alert.metadata,
+        ...guardSinkRow("alerts", {
+          title: alert.title,
+          description: alert.description,
+          metadata: alert.metadata,
+        }),
         actionUrl: alert.actionUrl,
         ...(opts.renew?.(existing.metadata ?? null) ? { createdAt: new Date() } : {}),
       })
@@ -95,7 +98,7 @@ export async function refreshOrInsertActiveAlert(
     return { alert: updated ?? null, created: false };
   }
 
-  const [row] = await db.insert(alerts).values(alert).returning();
+  const [row] = await db.insert(alerts).values(guardSinkRow("alerts", alert)).returning();
   return { alert: row ?? null, created: true };
 }
 

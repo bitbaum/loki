@@ -15,6 +15,7 @@ import { projectUpdatesThreadId } from "@/lib/loki/updates-thread";
 import { feedbackScreenshotPath } from "@/lib/loki/update-images";
 import { screenshotCount } from "@/lib/feedback/screenshots";
 import type { OrchestrationRun } from "@/db/schema/orchestration-runs";
+import { redactedErrorText } from "@/lib/secret-redact";
 
 /**
  * Write a closed run's outcome into the conversation that dispatched it.
@@ -101,7 +102,7 @@ export async function postRunOutcomeToConversation(run: OrchestrationRun): Promi
     void logDebug({
       source: "orchestration/run-outcome-post",
       level: "warn",
-      message: `could not post outcome of run ${run.id} to conversation ${conversationId}: ${(e as Error).message}`,
+      message: `could not post outcome of run ${run.id} to conversation ${conversationId}: ${redactedErrorText(e)}`,
     });
   }
 }

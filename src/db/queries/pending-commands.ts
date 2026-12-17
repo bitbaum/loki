@@ -35,6 +35,7 @@ import type { BrowserTaskPayload } from "@/config/browser-tasks";
 import { shellCommandRefusal } from "@/lib/shell-session";
 import { homeCommandRefusal } from "@/lib/home-terminal";
 import { withAttachmentBytes } from "@/lib/media/command-images";
+import { guardSinkRow, redactSecrets, redactSecretsDeep } from "@/lib/secret-redact";
 
 export async function getCommandById(id: string) {
   const [row] = await db.select().from(pendingCommands).where(eq(pendingCommands.id, id)).limit(1);
@@ -178,7 +179,7 @@ export async function retargetUnclaimedCommand(
 ): Promise<boolean> {
   const rows = await db
     .update(pendingCommands)
-    .set({ type: next.type, payload: next.payload })
+    .set({ type: next.type, payload: redactSecretsDeep(next.payload) })
     .where(
       and(
         eq(pendingCommands.id, id),
@@ -351,9 +352,12 @@ export async function enqueuePendingCommand(
   const homeRefusal = homeCommandRefusal(command.type, command.payload);
   if (homeRefusal) throw new Error(homeRefusal);
 
+  // DB-write guard: a payload carries prompt and reason text (2026-12-13).
   const [row] = await db
     .insert(pendingCommands)
-    .values({ ...command, payload: await addressToMachine(command) })
+    .values(
+      guardSinkRow("pending_commands", { ...command, payload: await addressToMachine(command) }),
+    )
     .returning({ id: pendingCommands.id });
   return row.id;
 }
@@ -773,7 +777,11 @@ export async function retireSupersededDispatches(userIds: string[]): Promise<num
       .set({
         claimedAt: new Date(),
         executedAt: new Date(),
-        result: { ok: false, error: `Not delivered: ${reason}`, warning: "superseded" },
+        result: {
+          ok: false,
+          error: `Not delivered: ${redactSecrets(reason)}`,
+          warning: "superseded",
+        },
       })
       .where(and(eq(pendingCommands.id, row.id), isNull(pendingCommands.claimedAt)))
       .returning({ id: pendingCommands.id });
@@ -894,7 +902,9 @@ export async function markCommandExecuted(
     // earliest (richest) result; executedAt still updates so the claim clears.
     .set({
       executedAt: new Date(),
-      result: sql`COALESCE(${pendingCommands.result}, ${JSON.stringify(result)}::jsonb)`,
+      // DB-write guard: the runner's {ok, error} is where a failing clone's
+      // git error arrived (2026-12-13).
+      result: sql`COALESCE(${pendingCommands.result}, ${JSON.stringify(redactSecretsDeep(result))}::jsonb)`,
       // An open_shell command carries the tab's key for the sealed key lane.
       // The runner has it now, so it does not stay in the table.
       payload: sql`CASE WHEN ${pendingCommands.type} = 'open_shell' THEN jsonb_set(${pendingCommands.payload}, '{fk}', 'null'::jsonb) ELSE ${pendingCommands.payload} END`,
@@ -1113,7 +1123,7 @@ export async function holdCommandForSlot(
         || jsonb_build_object(
           'notBefore', to_char(now() + interval '1 second' * ${SLOT_HOLD_SECONDS}, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
           'heldFor', ${heldFor}::text,
-          'heldReason', ${reason}::text,
+          'heldReason', ${redactSecrets(reason)}::text,
           'heldSince', coalesce(${pendingCommands.payload}->>'heldSince', to_char(now(), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
         )`,
     })
