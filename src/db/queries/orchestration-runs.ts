@@ -587,7 +587,13 @@ export async function getOrchestrationRunById(userId: string, id: string) {
     .from(orchestrationRuns)
     .where(and(eq(orchestrationRuns.id, id), eq(orchestrationRuns.userId, userId)))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  // payload.error is shown as the run's failure; one stored before the write
+  // guard (2026-12) can still carry a raw git error with its credential header.
+  const error = (row.payload as { error?: unknown } | null)?.error;
+  return typeof error === "string" && row.payload
+    ? { ...row, payload: { ...row.payload, error: redactSecrets(error) } }
+    : row;
 }
 
 /** Newest run for a project key — Terminal rail when no `?run=` was passed. */
