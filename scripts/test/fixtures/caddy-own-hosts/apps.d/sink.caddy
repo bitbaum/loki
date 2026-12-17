@@ -1,0 +1,8 @@
+sinktattoo.com, www.sinktattoo.com {
+	import access_log
+	reverse_proxy 127.0.0.1:3077
+}
+
+kivvi.orangecat.ch {
+	reverse_proxy 127.0.0.1:3010
+}
