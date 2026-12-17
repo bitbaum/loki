@@ -11,6 +11,7 @@ import { WorkingNowButton } from "./WorkingNowButton";
 import { FeedbackLauncher } from "./FeedbackLauncher";
 import { FleetRunnerStatusPill } from "@/components/desktop/FleetRunnerStatusPill";
 import { AccountMenu } from "@/components/shell/AccountMenu";
+import { TopbarPlanBadge } from "@/components/plan/PlanFacts";
 import { NAV_ITEMS, UNLISTED_PAGE_TITLES } from "@/config/navigation";
 import { isCurrentPath, isProjectPagePath } from "@/lib/navigation";
 import { useT } from "@/components/i18n/Messages";
@@ -108,6 +109,8 @@ export function AppTopBar({
         <InboxTopCount />
         <NotificationsPill />
         <TopbarActionSlot />
+        {/* Which plan, and one way up: from md up; on a phone it is in the account menu. */}
+        <TopbarPlanBadge />
         <AccountMenu />
       </div>
     </header>

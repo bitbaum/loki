@@ -7,6 +7,13 @@ import { PRICING_PLANS } from "@/config/plans";
 import { postJson, throwApiError } from "@/lib/api/fetch";
 import type { Plan } from "@/db/schema/users";
 
+/** Why a hand-grant got no frontier key, in the operator's words. */
+const ENGINE_REFUSAL: Record<string, string> = {
+  "not-configured": "OPENROUTER_MANAGEMENT_KEY is not set on this server",
+  "no-allowance": "this plan includes none",
+  vendor: "OpenRouter refused; see the log",
+};
+
 /**
  * Grant, extend or revoke a pass by hand — the operator's half of the
  * Bitcoin rail, for a payment made outside it, a trial, or a month given for
@@ -18,6 +25,7 @@ export function PlanGrantForm({ users }: { users: { id: string; label: string; p
   const [plan, setPlan] = useState<Plan>("pro");
   const [days, setDays] = useState(30);
   const [reason, setReason] = useState("");
+  const [engine, setEngine] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -31,16 +39,26 @@ export function PlanGrantForm({ users }: { users: { id: string; label: string; p
         userId,
         plan,
         days,
+        engine: engine && plan !== "free",
         ...(reason.trim() ? { reason: reason.trim() } : {}),
       });
       if (!res.ok) await throwApiError(res, "Couldn't change the plan.");
-      const data = (await res.json()) as { plan: Plan; expiresAt: string | null };
+      const data = (await res.json()) as {
+        plan: Plan;
+        expiresAt: string | null;
+        engine?: { ok: true; limitUsd: number } | { ok: false; reason: string } | null;
+      };
+      const frontier = !data.engine
+        ? ""
+        : data.engine.ok
+          ? ` Frontier AI time: $${data.engine.limitUsd}.`
+          : ` No frontier AI time (${ENGINE_REFUSAL[data.engine.reason] ?? data.engine.reason}).`;
       setNote({
         ok: true,
         text:
           data.plan === "free"
             ? "Reverted to Free."
-            : `${data.plan} until ${new Date(data.expiresAt!).toLocaleDateString()}.`,
+            : `${data.plan} until ${new Date(data.expiresAt!).toLocaleDateString()}.${frontier}`,
       });
       setReason("");
       router.refresh();
@@ -108,6 +126,21 @@ export function PlanGrantForm({ users }: { users: { id: string; label: string; p
         onChange={(e) => setReason(e.target.value)}
         maxLength={200}
       />
+      {plan !== "free" && (
+        <label className="flex items-start gap-2 text-xs text-text-secondary sm:col-span-3">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={engine}
+            onChange={(e) => setEngine(e.target.checked)}
+          />
+          <span>
+            Include the plan&rsquo;s frontier AI time. It is paid from Loki&rsquo;s OpenRouter
+            balance, capped at what the plan includes; without it this plan gives the answer
+            allowance and the project limit only.
+          </span>
+        </label>
+      )}
       <button type="submit" className="ui-btn-primary text-sm" disabled={busy || !userId}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
         {plan === "free" ? "Revoke" : "Grant"}

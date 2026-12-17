@@ -19,7 +19,9 @@ import { planEngineUsd } from "@/lib/plan";
  * keys) and that its keys are named for "loki".
  *
  * Inert without OPENROUTER_MANAGEMENT_KEY: no key is created and no paid
- * engine can run. Operator hand-grants never come through here.
+ * engine can run. An operator hand-grant comes through here only when the
+ * operator ticks "include frontier AI time" (api/system/plan-grant): it
+ * brings no money in, so it is never the default.
  */
 export const MANAGEMENT_KEY_VAR = "OPENROUTER_MANAGEMENT_KEY";
 
