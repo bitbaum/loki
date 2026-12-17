@@ -31,55 +31,49 @@ export function ShareBar({ url, title }: { url: string; title: string }) {
     }
   }
 
-  // Words in one line under the essay, not four bordered chips beside its
-  // title: sharing is what a reader does after reading.
+  // One labelled row of buttons under the essay: sharing is what a reader
+  // does after reading, so it is findable but quieter than the text.
   return (
-    <p className="ui-share-row">
-      <span className="text-text-tertiary">Share on</span>
-      <a
-        href={orangeCatHref}
-        className="ui-public-link-standalone"
-        aria-label={`Share "${title}" on OrangeCat`}
-      >
-        OrangeCat
-      </a>
-      <a
-        href={xHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="ui-public-link-standalone"
-        aria-label={`Share "${title}" on X`}
-      >
-        X
-      </a>
-      <a
-        href={linkedInHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="ui-public-link-standalone"
-        aria-label={`Share "${title}" on LinkedIn`}
-      >
-        LinkedIn
-      </a>
-      <span className="text-text-muted" aria-hidden>
-        ·
-      </span>
-      <button
-        type="button"
-        onClick={copyLink}
-        className="ui-public-link-standalone"
-        aria-label="Copy link"
-      >
-        {copied ? (
-          <span className="inline-flex items-center gap-1">
-            <Check className="h-3.5 w-3.5" /> Copied
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1">
-            <Link2 className="h-3.5 w-3.5" /> Copy link
-          </span>
-        )}
-      </button>
-    </p>
+    <div className="th-share">
+      <p className="th-share-title">Share this essay</p>
+      <div className="th-share-row">
+        <a
+          href={orangeCatHref}
+          className="th-share-btn"
+          aria-label={`Share "${title}" on OrangeCat`}
+        >
+          OrangeCat
+        </a>
+        <a
+          href={xHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="th-share-btn"
+          aria-label={`Share "${title}" on X`}
+        >
+          X
+        </a>
+        <a
+          href={linkedInHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="th-share-btn"
+          aria-label={`Share "${title}" on LinkedIn`}
+        >
+          LinkedIn
+        </a>
+        <button type="button" onClick={copyLink} className="th-share-btn" aria-label="Copy link">
+          {copied ? (
+            <>
+              <Check className="h-3.5 w-3.5" /> Copied
+            </>
+          ) : (
+            <>
+              <Link2 className="h-3.5 w-3.5" /> Copy link
+            </>
+          )}
+        </button>
+      </div>
+    </div>
   );
 }

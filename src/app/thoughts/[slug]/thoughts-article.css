@@ -90,3 +90,85 @@
   margin-inline: 0;
   padding-inline: 0;
 }
+
+/* Share: a titled row of pill buttons. */
+.th-share-title {
+  margin: 0 0 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.th-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.th-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.th-share-btn:hover {
+  border-color: var(--text-secondary);
+}
+
+/* Diagrams: rounded boxes, a visible edge, labels that sit on the page and
+   not on a grey patch. bip-kit draws them; this only restyles the SVG. */
+.bp-mermaid {
+  padding: 1rem;
+  border-radius: var(--bp-radius);
+}
+.bp-mermaid .node rect,
+.bp-mermaid .node polygon,
+.bp-mermaid .node path {
+  rx: 8px;
+  ry: 8px;
+  fill: var(--surface-raised);
+  stroke: var(--text-tertiary);
+  stroke-width: 1.5px;
+}
+.bp-mermaid .edgePath path,
+.bp-mermaid .flowchart-link {
+  stroke: var(--text-secondary);
+  stroke-width: 1.75px;
+}
+.bp-mermaid .edgeLabel,
+.bp-mermaid .edgeLabel rect,
+.bp-mermaid .edgeLabel p {
+  background-color: var(--surface-page);
+  fill: var(--surface-page);
+  color: var(--text-secondary);
+}
+
+/* The contents rail starts below the site header, not under it. */
+@media (min-width: 1100px) {
+  .bp-toc {
+    top: 6.5rem;
+    max-height: calc(100vh - 8rem);
+  }
+}
+.bp-mermaid .labelBkg,
+.bp-mermaid .edgeLabel span,
+.bp-mermaid .edgeLabel div {
+  background: transparent !important;
+}
+.bp-mermaid .edgeLabel {
+  font-weight: 600;
+}
+.bp-mermaid .edgeLabel *,
+.bp-mermaid .edgeLabel rect {
+  background: transparent !important;
+  background-color: transparent !important;
+  fill: transparent !important;
+}
