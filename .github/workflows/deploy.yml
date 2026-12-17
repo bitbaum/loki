@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # contents: write is how the build is published as a release (the last two
-    # steps). Nothing here can reach the production server.
+    # steps). The last three steps ship it to the server over SSH.
     permissions:
       contents: write
 
@@ -202,7 +202,44 @@ jobs:
           gh release create "$tag" "$RUNNER_TEMP/loki-build.tar.zst" \
             --target "$SHA" --prerelease --latest=false \
             --title "Build ${SHA:0:12}" \
-            --notes "Built from $SHA by the Deploy workflow. Shipped by the forge's deploy runner, not by GitHub."
+            --notes "Built from $SHA by the Deploy workflow. Shipped by this workflow (and by the forge when it runs)."
           gh release list --limit 100 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[8:] | .[].tagName' \
             | while read -r old; do gh release delete "$old" --yes --cleanup-tag || true; done
+
+      # Ship from GitHub (2026-12-17). Everything goes through GitHub: a merge
+      # must reach the server with no laptop awake. From 14 Dec to 17 Dec the
+      # ship step lived only on the forge's laptop runner, and three merged
+      # fixes sat unshipped for hours while live served a broken site page.
+      # Same script as before #1807 and as the forge: flock, rollback, verify.
+      # The forge's deploy job may still ship the same commit later; the
+      # script's lock and its "already live" check make that a no-op.
+      - name: SSH setup
+        if: vars.SHIP_FROM_GITHUB != 'false'
+        run: |
+          set -euo pipefail
+          test -n "$HETZNER_IP" || { echo "::error::variable HETZNER_IP is not set"; exit 1; }
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.HETZNER_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
+          ssh -o BatchMode=yes -o ConnectTimeout=10 "root@$HETZNER_IP" true \
+            || { echo "::error::HETZNER_SSH_KEY cannot log in as root on the server; add its public half to root's authorized_keys, or set SHIP_FROM_GITHUB=false to leave shipping to the forge"; exit 1; }
+
+      - name: Ship to the server
+        if: vars.SHIP_FROM_GITHUB != 'false'
+        run: bash scripts/deploy-hetzner.sh --no-build
+
+      - name: Live serves this commit
+        if: vars.SHIP_FROM_GITHUB != 'false'
+        env:
+          SHA: ${{ steps.package.outputs.sha }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            build=$(curl -fsS https://loki.orangecat.ch/api/health | sed -n 's/.*"build":"\([0-9a-f]*\)".*/\1/p' || true)
+            [ "$build" = "${SHA:0:12}" ] && { echo "live is ${build}"; exit 0; }
+            sleep 6
+          done
+          echo "::error::live reports build '${build:-none}', expected ${SHA:0:12}"; exit 1
