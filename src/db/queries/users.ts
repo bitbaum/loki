@@ -107,6 +107,34 @@ export async function listUsersWithPlans(limit = 200) {
     .limit(limit);
 }
 
+/**
+ * Every account for the operator's People list: plan, when it joined, and
+ * what it drew from Loki's AI in the last 30 days (ai_spend, the same rows
+ * the admission gate counts). Newest first.
+ */
+export async function listPeopleForOperator(limit = 200, now: Date = new Date()) {
+  const since = new Date(now.getTime() - 30 * 86_400_000).toISOString().slice(0, 10);
+  return db
+    .select({
+      id: users.id,
+      name: users.name,
+      username: users.username,
+      email: users.email,
+      plan: users.plan,
+      planStatus: users.planStatus,
+      planExpiresAt: users.planExpiresAt,
+      createdAt: users.createdAt,
+      tokens30d: sql<number>`coalesce((select sum(s.tokens) from ai_spend s where s.user_id = ${users.id} and s.day >= ${since}), 0)::int`,
+      turns30d: sql<number>`coalesce((select sum(s.turns) from ai_spend s where s.user_id = ${users.id} and s.day >= ${since}), 0)::int`,
+      lastActiveDay: sql<
+        string | null
+      >`(select max(s.day)::text from ai_spend s where s.user_id = ${users.id})`,
+    })
+    .from(users)
+    .orderBy(desc(users.createdAt))
+    .limit(limit);
+}
+
 /** The operator gives an account a private builder on the cloud, or takes it
  *  away; the box reconciles the flag (scripts/hetzner/reconcile-tenants.sh). */
 export async function setPrivateBuilder(id: string, enabled: boolean): Promise<void> {
