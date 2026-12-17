@@ -11049,6 +11049,18 @@
     flex: 0 1 auto;
   }
 }
+/* With a row of chips above the box, chatkit's dock fade (solid only for its
+   lower 40%) ended behind the chips, so "Build next" and the rows under it
+   read through between them on a phone (live walk as a new account,
+   2026-12-17). Solid up to the chips; only the dock's top padding fades. */
+.ui-loki-stage .ck-screen-dock:has(.ui-loki-suggest-row) {
+  background: linear-gradient(
+    to top,
+    var(--ck-page) 0%,
+    var(--ck-page) calc(100% - 1.5rem),
+    transparent 100%
+  );
+}
 /* An open thread on a phone owns the screen (useImmersiveChat): ChatScreen
    keeps its own gutter and safe areas, so the page adds none. */
 @media (max-width: 47.99rem) {
