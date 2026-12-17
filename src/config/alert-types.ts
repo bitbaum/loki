@@ -132,6 +132,13 @@ export const ALERT_TYPES = {
     action: "Review",
     producer: "src/app/api/crons/check-pending-approvals/route.ts",
   },
+  push_token_refused: {
+    label: "GitHub refused the token coding sessions push with",
+    audience: "system",
+    action: "Open Settings",
+    freshForDays: 1,
+    producer: "src/lib/alerts/push-token-refused.ts",
+  },
   run_escalation: {
     label: "A project's escalation ladder reached the human rung",
     audience: "operator",

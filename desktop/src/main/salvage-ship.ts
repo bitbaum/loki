@@ -157,6 +157,6 @@ export async function salvageShip(tab: string, dir: string, runId: string): Prom
     }
     return null
   } catch (e) {
-    return await kept(commandFailure(e))
+    return await kept(commandFailure(e, doing))
   }
 }

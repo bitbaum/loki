@@ -11,6 +11,7 @@ import { chatImageKey, chatPrefix, placeNew } from "@/lib/media/objects";
 import { forgetMedia, mediaBucket } from "@/lib/media/r2";
 import { withoutProbeConversations } from "@/lib/loki/probe-conversations";
 import { conversationImages } from "@/db/schema/conversation-images";
+import { guardSinkRow } from "@/lib/secret-redact";
 import {
   conversations,
   conversationMessages,
@@ -187,7 +188,16 @@ export async function addMessage(
 ): Promise<ConversationMessage> {
   const [row] = await db
     .insert(conversationMessages)
-    .values({ conversationId, role, kind: kind ?? null, content, meta: meta ?? {} })
+    // DB-write guard: a chat line can quote a run's failure (2026-12-13).
+    .values(
+      guardSinkRow("conversation_messages", {
+        conversationId,
+        role,
+        kind: kind ?? null,
+        content,
+        meta: meta ?? {},
+      }),
+    )
     .returning();
   await db
     .update(conversations)
