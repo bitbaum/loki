@@ -8,6 +8,8 @@ import {
 } from "@/db/queries/orchestration-runs";
 import { emitRunEvent } from "@/db/queries/run-events";
 import { cleanBranchName } from "@/lib/run-branches";
+import { notePushTokenRefused } from "@/lib/alerts/push-token-refused";
+import { redactSecrets } from "@/lib/secret-redact";
 import {
   RUN_BLOCKED,
   RUN_QUESTION_MAX_CHARS,
@@ -60,7 +62,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const question =
     (blocked === RUN_BLOCKED.PERMISSION || blocked === RUN_BLOCKED.EXITED) &&
     typeof body.question === "string"
-      ? body.question
+      ? redactSecrets(body.question)
           .replace(/[\u0000-\u001f\u007f]+/g, " ")
           .trim()
           .slice(0, RUN_QUESTION_MAX_CHARS) || null
@@ -125,6 +127,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ ok: true, live: false, closed: closed !== null });
   }
   if (live && blocked === RUN_BLOCKED.EXITED) {
+    // A salvage push GitHub refused says so in the reason (salvage-plan).
+    void notePushTokenRefused(userId, question);
     await closeRunAgentExited(id, userId, question ?? "its process ended");
     return NextResponse.json({ ok: true, live: false });
   }

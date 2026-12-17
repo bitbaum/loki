@@ -15,6 +15,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { callGroqText, GROQ_FAST_MODEL } from "@/lib/groq";
 import { HTTP_TIMEOUT_LONG_MS } from "@/lib/constants/time";
+import { gitAuthEnv } from "@/lib/git-auth-env";
+import { redactedErrorText } from "@/lib/secret-redact";
 
 const run = promisify(execFile);
 
@@ -97,14 +99,13 @@ export async function analyzeRepo(input: {
   let dir: string | null = null;
   try {
     dir = await mkdtemp(join(tmpdir(), "fc-hosted-"));
-    // Inject the token for private repos without ever logging it.
-    const cloneUrl =
-      token && gitUrl.startsWith("https://")
-        ? gitUrl.replace("https://", `https://x-access-token:${token}@`)
-        : gitUrl;
-    await run("git", ["clone", "--depth", "1", "--no-tags", cloneUrl, dir], {
+    // The token for private repos travels in git's environment, never in the
+    // URL, so no failure message, process list or .git/config holds it
+    // (lib/git-auth-env, 2026-12-13).
+    await run("git", ["clone", "--depth", "1", "--no-tags", gitUrl, dir], {
       timeout: 60_000,
       maxBuffer: 8 * 1024 * 1024,
+      env: gitAuthEnv(token && gitUrl.startsWith("https://") ? token : null, { remoteUrl: gitUrl }),
     });
 
     const [tree, manifests] = await Promise.all([snapshotTree(dir), readManifests(dir)]);
@@ -124,7 +125,7 @@ export async function analyzeRepo(input: {
     });
     return { ok: true, report, model: GROQ_FAST_MODEL };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "analysis failed" };
+    return { ok: false, error: redactedErrorText(e, "analysis failed") };
   } finally {
     if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {});
   }

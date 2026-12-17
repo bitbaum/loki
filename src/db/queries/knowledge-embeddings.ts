@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 import { userPreferences } from "@/db/schema";
 import { embedText, embedTexts, toVectorLiteral, embeddingsEnabled } from "@/lib/rag/embeddings";
+import { guardSinkRow } from "@/lib/secret-redact";
 
 /**
  * Consent gate for the knowledge index. Only an explicit memory_enabled=false
@@ -89,6 +90,9 @@ export async function upsertKnowledgeBatch(
 ): Promise<number> {
   if (!embeddingsEnabled() || items.length === 0) return 0;
   if (!(await memoryIndexingAllowed(userId))) return 0;
+  // DB-write guard: nothing secret is embedded, sent to the embedding
+  // provider or stored as a chunk or its source (2026-12-13).
+  items = items.map((it) => guardSinkRow("knowledge_embeddings", it));
   const types = [...new Set(items.map((i) => i.sourceType))];
   const storedRows = (await db.execute(sql`
     SELECT source_type, source_id, md5(chunk) AS chunk_md5
