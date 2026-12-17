@@ -301,9 +301,14 @@ export function parsePrd(markdown: string): ParsedPrd {
     ? /^\*\*Version\s+([\d.]+)\*\*[,\s]*(.*)$/.exec(versionLine)
     : null;
   // The date runs to the first colon that ends a clause ("15:00" is a time,
-  // ": version 5 plus …" is the start of the description).
+  // ": version 5 plus …" is the start of the description), or to the end of
+  // its sentence: "15 December 2026. This is a public specification." once
+  // put the whole paragraph beside the title.
   const versionDate = versionMatch
-    ? versionMatch[2].split(/:\s/)[0].replace(/[.:]$/, "").trim()
+    ? versionMatch[2]
+        .split(/:\s|\.\s+(?=[A-Z])/)[0]
+        .replace(/[.:]$/, "")
+        .trim()
     : "";
 
   const items = parseIndex(lines, problems);

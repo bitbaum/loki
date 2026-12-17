@@ -138,5 +138,7 @@ export async function setProjectLiveUrl(
  *  can never disagree about what a row contains. */
 export async function getAtlasRow(userId: string, projectId: string): Promise<AtlasRow | null> {
   const rows = await getAtlasRows(userId);
-  return rows.find((r) => r.projectId === projectId) ?? null;
+  // Every other project page is addressed by the entity id; Atlas was by the
+  // registry row's own. Either finds the project, so one address works for all.
+  return rows.find((r) => r.projectId === projectId || r.entityId === projectId) ?? null;
 }

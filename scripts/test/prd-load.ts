@@ -225,6 +225,27 @@ async function main() {
     }
   }
 
+  // A `next` that lags behind main has no PRD; main does. The page reads the
+  // one on main and does not say there is none.
+  {
+    clearPrdCache();
+    const MAIN_RAW = "https://git.orangecat.ch/acme/shop/raw/branch/main";
+    const lagging = await loadPrdPage({
+      gitUrl: "https://github.com/acme/shop",
+      privateRoot: "",
+      fetcher: mirror({
+        [`${API}/branches/next`]: { name: "next" },
+        [API]: { default_branch: "main" },
+        [`${API}/contents/docs/prd?ref=main`]: [{ name: "corner-shop", type: "dir", sha: "p1" }],
+        [`${API}/contents/docs/prd/corner-shop?ref=main`]: [
+          { name: "SHOP-PRD.md", type: "file", sha: "f1" },
+        ],
+        [`${MAIN_RAW}/docs/prd/corner-shop/SHOP-PRD.md`]: SAMPLE,
+      }),
+    });
+    assert.equal(lagging.state, "ready", JSON.stringify(lagging).slice(0, 200));
+  }
+
   console.log("prd-load: ok");
 }
 

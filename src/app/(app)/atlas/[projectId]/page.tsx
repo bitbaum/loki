@@ -24,7 +24,7 @@ export default async function AtlasProjectPage({
   const row = await getAtlasRow(userId, projectId);
   if (!row) notFound();
 
-  const guides = await getGuides(userId, projectId);
+  const guides = await getGuides(userId, row.projectId);
 
   return (
     <PageLayout
@@ -53,7 +53,7 @@ export default async function AtlasProjectPage({
             row.snapshot?.checkedAt ? new Date(row.snapshot.checkedAt).toISOString() : null
           }
         />
-        <SiteGuides projectId={projectId} liveUrl={row.liveUrl} initialGuides={guides} />
+        <SiteGuides projectId={row.projectId} liveUrl={row.liveUrl} initialGuides={guides} />
       </div>
     </PageLayout>
   );

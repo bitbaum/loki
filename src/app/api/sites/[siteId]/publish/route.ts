@@ -10,7 +10,7 @@ import { z } from "zod";
 import { readJsonBody } from "@/lib/api/route-helpers";
 import { publishSiteVersion } from "@/db/queries/sites";
 import { requireSiteOwner } from "@/lib/sites/owner";
-import { sitesBaseDomain } from "@/lib/site-cd";
+import { publicSiteUrl } from "@/lib/sites/served";
 
 const Body = z.object({ n: z.number().int().min(1).optional() });
 
@@ -30,6 +30,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ sit
   return NextResponse.json({
     ok: true,
     published: published.version,
-    url: `https://${published.site.slug}.${sitesBaseDomain()}`,
+    url: publicSiteUrl(published.site.slug),
   });
 }

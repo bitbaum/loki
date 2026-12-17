@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRight, Loader2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { WalkthroughResponse } from "@/app/api/v1/projects/[id]/walkthrough/route";
 import { Composer } from "@/components/composer/Composer";
 import { WALK_COPY as C } from "@/config/walkthrough";
 import { postJson } from "@/lib/api/fetch";
+import { IDEA_SLUG } from "@/lib/walkthrough/draft";
 import type { WalkthroughLoad } from "@/lib/walkthrough/load";
 import type { PathStatus, Screen, WalkPath } from "@/lib/walkthrough/model";
 import {
@@ -17,16 +19,21 @@ import {
   partName,
   type PlanFilter,
 } from "@/lib/walkthrough/parts";
-import { buildPathPrompt, drawWalkthroughPrompt } from "@/lib/walkthrough/prompts";
+import { buildPathPrompt, drawItemPrompt, drawWalkthroughPrompt } from "@/lib/walkthrough/prompts";
+import type { PieceFrom } from "@/lib/walkthrough/state";
+import { DrawIdea } from "./DrawIdea";
+import { LeftBehind } from "./LeftBehind";
 import { MockScreen } from "./MockScreen";
 
 const P = C.plan;
 const DOT: Record<PathStatus, string> = {
   live: "bg-status-positive",
+  built: "bg-status-positive/50",
+  building: "bg-status-neutral",
   "built-off": "bg-status-warning",
   proposal: "bg-text-tertiary",
 };
-const FILTERS: PlanFilter[] = ["needs-you", "not-built", "works", "all"];
+const FILTERS: PlanFilter[] = ["needs-you", "not-built", "built", "works", "all"];
 
 type Sent =
   | { kind: "idle" }
@@ -98,18 +105,73 @@ function PieceCard({ path, onOpen }: { path: WalkPath; onOpen: () => void }) {
   );
 }
 
+/** A PRD item nobody has drawn: its name and one press to have it drawn. */
+function Undrawn({
+  item,
+  slug,
+  startIn,
+}: {
+  item: { id: string; title: string };
+  slug: string;
+  startIn: string | null;
+}) {
+  const draw = useDispatch(startIn);
+  return (
+    <li
+      className="border-border flex min-h-11 items-center gap-3 border-t py-1.5 text-sm first:border-t-0"
+      data-undrawn={item.id}
+    >
+      <span className="text-text-tertiary w-12 shrink-0 text-xs">{item.id}</span>
+      <span className="text-text-primary min-w-0 flex-1">{item.title}</span>
+      {draw.state.kind === "done" ? (
+        <span className="text-text-secondary text-xs" role="status">
+          {P.undrawn.drawn}{" "}
+          {draw.state.url && (
+            <Link href={draw.state.url} className="underline">
+              {C.build.open}
+            </Link>
+          )}
+        </span>
+      ) : draw.state.kind === "failed" ? (
+        <span role="alert" className="text-status-negative text-xs">
+          {draw.state.why}
+        </span>
+      ) : (
+        startIn && (
+          <button
+            type="button"
+            disabled={draw.state.kind === "busy"}
+            onClick={() =>
+              draw.send(
+                drawItemPrompt(slug, item),
+                `${P.name}: ${item.id}`.slice(0, 80),
+                C.build.failed,
+              )
+            }
+            className="ui-btn-ghost ui-btn-sm shrink-0"
+          >
+            {draw.state.kind === "busy" ? P.undrawn.drawing : P.undrawn.draw}
+          </button>
+        )
+      )}
+    </li>
+  );
+}
+
 function Piece({
   path,
   place,
   slug,
   projectId,
   comments,
+  from,
   startIn,
   onBack,
   onStep,
   onChanged,
 }: {
   path: WalkPath;
+  from: PieceFrom | undefined;
   place: { index: number; total: number };
   slug: string;
   projectId: string;
@@ -257,6 +319,15 @@ function Piece({
           <h1 className="text-text-primary text-2xl font-semibold tracking-tight text-balance">
             {path.title}
           </h1>
+          {from && (from.from === "evidence" || from.why !== "no-item") && (
+            <p className="text-text-tertiary max-w-prose text-xs" data-walk-from={from.from}>
+              {from.from === "evidence"
+                ? `${P.from.evidence(from.item, from.reason)}${
+                    from.fileSays ? ` ${P.from.fileSays(STATUS_WORDS[from.fileSays])}` : ""
+                  }`
+                : P.from.file[from.why]}
+            </p>
+          )}
         </div>
         {path.desktop && (
           <div className="ui-segmented ui-segmented-cols-2 w-48" role="group" aria-label={C.phone}>
@@ -375,7 +446,17 @@ function Piece({
                     {C.comment.undo}
                   </button>
                 )}
-                {path.status !== "live" &&
+                {slug === IDEA_SLUG ? (
+                  <Link
+                    href={`/projects/${projectId}`}
+                    className="text-text-secondary ms-auto text-xs underline"
+                    data-walk-idea-build
+                  >
+                    {C.idea.build}
+                  </Link>
+                ) : null}
+                {slug !== IDEA_SLUG &&
+                  path.status !== "live" &&
                   (build.state.kind === "done" ? (
                     <span className="text-text-secondary ms-auto" role="status">
                       {C.build.started}{" "}
@@ -551,10 +632,27 @@ export function WalkthroughView({
 
   if (!data)
     return (
-      <div className="flex flex-col gap-3" aria-busy="true">
+      <div className="flex flex-col gap-3" aria-busy="true" data-walk-loading>
         {back}
-        <div className="bg-card h-8 w-64 animate-pulse rounded-lg" />
-        <div className="bg-card h-64 animate-pulse rounded-xl" />
+        {/* Reading the code can take seconds: say so, on placeholders that
+            show on a dark page (bg-card did not, and the page looked empty). */}
+        <p className="text-text-secondary flex items-center gap-2 text-sm" role="status">
+          <Loader2 className="ui-spinner-sm" aria-hidden />
+          {C.loading}
+        </p>
+        <div className="ui-card-shell h-8 w-64 animate-pulse" />
+        <div className="ui-card-shell h-64 animate-pulse" />
+      </div>
+    );
+
+  if (data.state === "no-repo" && data.draw && startIn)
+    return (
+      <div className="flex max-w-prose flex-col gap-3" data-walk-empty="idea">
+        {back}
+        <p className="text-text-tertiary text-xs">{projectName}</p>
+        <h1 className="text-text-primary text-2xl font-semibold tracking-tight">{C.idea.title}</h1>
+        <p className="text-text-secondary text-sm">{C.idea.body}</p>
+        <DrawIdea projectId={projectId} brief={data.draw.brief} onDrawn={setData} />
       </div>
     );
 
@@ -627,6 +725,7 @@ export function WalkthroughView({
         projectId={projectId}
         startIn={startIn}
         comments={data.changed[path.id] ?? []}
+        from={data.from[path.id]}
         onBack={() => open(null)}
         onStep={(by) => {
           const next = w.paths[index + by];
@@ -651,7 +750,11 @@ export function WalkthroughView({
 
   // The wall opens on what waits for the person, when anything does.
   const waiting = countFor(w.paths, "needs-you");
-  const active = filter ?? (waiting > 0 && waiting < w.paths.length ? "needs-you" : "all");
+  // An idea's plan has nothing built yet: every screen is the point, so it
+  // opens on all of them (walk, 17 Dec 2026: two of three were hidden).
+  const active =
+    filter ??
+    (data.slug !== IDEA_SLUG && waiting > 0 && waiting < w.paths.length ? "needs-you" : "all");
   const shown = w.paths.filter((p) => inFilter(p, active));
   return (
     <div className="flex flex-col gap-5" data-walkthrough={data.slug}>
@@ -691,6 +794,50 @@ export function WalkthroughView({
             <PieceCard key={p.id} path={p} onOpen={() => open(p.id)} />
           ))}
         </div>
+      )}
+      {data.slug === IDEA_SLUG ? (
+        <section className="ui-walk-ready" data-walk-idea-kept>
+          <h2 className="text-text-primary flex items-center gap-2 text-lg font-semibold">
+            <Sparkles className="text-accent-text h-4 w-4" aria-hidden />
+            {C.idea.readyTitle}
+          </h2>
+          <p className="text-text-secondary max-w-prose text-sm">{C.idea.websiteWhy}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href={`/sites/new?${new URLSearchParams({
+                name: projectName.slice(0, 80),
+                words: [w.intro, C.idea.comesTo(w.paths.map((p) => p.title))]
+                  .join("\n\n")
+                  .slice(0, 3000),
+              }).toString()}`}
+              className="ui-btn-primary min-h-11 gap-2"
+            >
+              {C.idea.website}
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link href={`/projects/${projectId}`} className="ui-btn-secondary min-h-11">
+              {C.idea.toProject}
+            </Link>
+          </div>
+          <p className="text-text-tertiary text-xs">
+            {C.idea.kept} {C.idea.build}
+          </p>
+        </section>
+      ) : (
+        <LeftBehind projectId={projectId} startIn={startIn} />
+      )}
+      {data.undrawn.length > 0 && (
+        <details className="border-border rounded-xl border p-3" data-walk-undrawn>
+          <summary className="text-text-primary cursor-pointer text-sm font-medium">
+            {P.undrawn.heading(data.undrawn.length)}
+          </summary>
+          <p className="text-text-secondary mt-2 max-w-prose text-xs">{P.undrawn.why}</p>
+          <ul className="mt-2 flex flex-col">
+            {data.undrawn.map((item) => (
+              <Undrawn key={item.id} item={item} slug={data.slug} startIn={startIn} />
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

@@ -1,0 +1,61 @@
+/*
+ * The stylesheet every site Loki serves shares: sitekit's chrome and the
+ * semantic utility classes its renderers emit, compiled once by Tailwind
+ * (scripts/sites/build-site-css.mjs → site-css.generated.ts). The same names
+ * as the sites engine's globals.css (bitbaum/sites), so a site looks the same
+ * served here, by the engine, or from its exported repository.
+ *
+ * Names only: every value is a neutral placeholder each page replaces with its
+ * site's theme (sitekit `siteThemeCss`, a later unlayered rule).
+ */
+@import "tailwindcss" source(none);
+@import "@bitbaum/sitekit/styles.css";
+@source "../../../../node_modules/@bitbaum/sitekit/dist";
+
+@theme {
+  --font-heading: system-ui, sans-serif;
+  --font-sans: system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --tracking-display: -0.01em;
+  --tracking-caps: 0.12em;
+  --spacing-shell: 72rem;
+
+  --color-surface-page: #ffffff;
+  --color-surface-raised: #f5f5f5;
+  --color-fg-primary: #111111;
+  --color-fg-secondary: #333333;
+  --color-fg-tertiary: #555555;
+  --color-fg-muted: #595959;
+  --color-border-subtle: #e5e5e5;
+  --color-border-strong: #bdbdbd;
+  --color-accent: #111111;
+  --color-status-positive: #2e7d32;
+  --color-status-warning: #8a6d00;
+  --color-status-negative: #b3261e;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-surface-page);
+  color: var(--color-fg-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.scrollbar-hide {
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.sites-banner {
+  padding: 0.5rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  background: var(--color-fg-primary);
+  color: var(--color-surface-page);
+}

@@ -25,6 +25,20 @@ const ok = (paths: WalkPath[], changed: Record<string, string[]>) => ({
     slugs: ["compute-continuity"],
     walkthrough: { ...base, paths },
     changed,
+    // One plan, two views (R955): the first piece's state came from its item's
+    // evidence and the file said otherwise; two PRD items have no drawing.
+    from: {
+      [paths[0]!.id]: {
+        from: "evidence",
+        item: "R926",
+        reason: "PR #1700 is merged and its commit is in the live build.",
+        fileSays: "proposal",
+      },
+    },
+    undrawn: [
+      { id: "R950", title: "The analyzer watches live" },
+      { id: "R951", title: "Alerts are clear and actionable" },
+    ],
   },
 });
 
@@ -85,8 +99,83 @@ async function main() {
         );
       });
 
+      // Nothing abandoned silently (R941): two things nobody touched, one parked.
+      const leftThing = (ref: string, days: number, over: object = {}) => ({
+        kind: "branch",
+        ref,
+        mark: `sha-${ref}`,
+        title: `feat: ${ref}`,
+        at: "2026-11-01T10:00:00Z",
+        days,
+        items: [],
+        maybeMerged: false,
+        state: "open",
+        reason: null,
+        ...over,
+      });
+      let parkedNow = false;
+      let decided: unknown = null;
+      await page.route("**/api/v1/projects/p1/left-behind", async (route) => {
+        if (route.request().method() === "POST") {
+          decided = route.request().postDataJSON();
+          parkedNow = true;
+          return route.fulfill({ contentType: "application/json", body: '{"ok":true}' });
+        }
+        const seat = leftThing("feat/a-seat-drives-a-granted-session", 34, { items: ["R7"] });
+        const open = [
+          leftThing("fix/legal-pages-truth", 76, { maybeMerged: true }),
+          ...(parkedNow ? [] : [seat]),
+        ];
+        const parked = [
+          leftThing("ci/bound-verification-runtime", 29, {
+            state: "parked",
+            reason: "After the release.",
+          }),
+          ...(parkedNow ? [{ ...seat, state: "parked", reason: "Waits for seats." }] : []),
+        ];
+        return route.fulfill({
+          contentType: "application/json",
+          body: JSON.stringify({
+            ok: true,
+            state: "ok",
+            list: { open, parked, dropped: [], days: 14 },
+          }),
+        });
+      });
+
       await stage.mount(page, "page", { startIn: "shop" });
       await page.waitForSelector("[data-walkthrough]");
+      await page.waitForSelector('[data-left="ok"]');
+      const left = page.locator('[data-left="ok"]');
+      assert.match((await left.textContent()) ?? "", /2 things nobody has touched for 14 days/);
+      // Oldest first, each with the three presses.
+      const firstLeft = left.locator('[data-left-state="open"]').first();
+      assert.match((await firstLeft.textContent()) ?? "", /76 days/);
+      assert.match((await firstLeft.textContent()) ?? "", /It may be merged/);
+      for (const name of ["Continue", "Park", "Drop"])
+        assert.equal(await firstLeft.getByRole("button", { name, exact: true }).count(), 1, name);
+      if (WALK_DIR) {
+        await left.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(WALK_DIR, `plan-left-${view.name}.png`) });
+      }
+      // Parking asks why, and will not park without a reason.
+      const seatRow = left.locator('[data-left-thing="feat/a-seat-drives-a-granted-session"]');
+      await seatRow.getByRole("button", { name: "Park", exact: true }).click();
+      assert.equal(await seatRow.getByRole("button", { name: "Park it" }).isDisabled(), true);
+      await seatRow.getByRole("textbox").fill("Waits for seats.");
+      await seatRow.getByRole("button", { name: "Park it" }).click();
+      await page.waitForFunction(() =>
+        /1 thing nobody has touched/.test(document.body.textContent ?? ""),
+      );
+      assert.deepEqual(decided, {
+        kind: "branch",
+        ref: "feat/a-seat-drives-a-granted-session",
+        mark: "sha-feat/a-seat-drives-a-granted-session",
+        decision: "parked",
+        reason: "Waits for seats.",
+      });
+      assert.match((await page.locator("[data-left-parked]").textContent()) ?? "", /Parked · 2/);
+      await page.evaluate(() => window.scrollTo(0, 0));
       // Every count on the wall is counted from the pieces, never typed. A filter
       // that would show everything says nothing and is left out.
       const asks = base.paths.filter((p) => p.ask).length;
@@ -94,7 +183,9 @@ async function main() {
       const tally = (await page.locator("[data-walk-tally]").textContent()) ?? "";
       assert.equal(tally.includes("Needs you"), asks > 0 && asks < base.paths.length, tally);
       assert.ok(tally.includes(`Works · ${works}`), tally);
-      assert.ok(tally.includes(`Not built · ${base.paths.length - works}`), tally);
+      const notBuilt = base.paths.filter((p) => p.status === "proposal").length;
+      assert.ok(tally.includes(`Not built · ${notBuilt}`), tally);
+      assert.ok(tally.includes(`Built · ${base.paths.length - works - notBuilt}`), tally);
       assert.ok(tally.includes(`All · ${base.paths.length}`), tally);
       await page.getByRole("button", { name: /^Works ·/ }).click();
       assert.equal(await page.locator("[data-piece]").count(), works);
@@ -106,6 +197,12 @@ async function main() {
         );
         assert.ok(overflow <= 1, `${view.name}: ${what} is ${overflow}px wider than the screen`);
       };
+      // Items of the PRD that nobody has drawn are counted and can be drawn.
+      const undrawn = page.locator("[data-walk-undrawn]");
+      assert.ok((await undrawn.textContent())?.includes("2 items in the PRD have no drawing"));
+      await undrawn.locator("summary").click();
+      assert.equal(await page.locator("[data-undrawn]").count(), 2);
+      assert.equal(await page.locator("[data-undrawn] button").count(), 2);
       await noOverflow("the wall");
       if (WALK_DIR) {
         fs.mkdirSync(WALK_DIR, { recursive: true });
@@ -121,6 +218,10 @@ async function main() {
       await page.getByRole("button", { name: "All pieces" }).click();
       await page.locator(`[data-piece="${first.id}"]`).click();
       const one = page.locator(`[data-walk-path="${first.id}"]`);
+      // Where the piece's state came from is said under its name, with what the file typed.
+      const fromLine = (await one.locator('[data-walk-from="evidence"]').textContent()) ?? "";
+      assert.match(fromLine, /From R926: PR #1700 is merged/);
+      assert.match(fromLine, /The file says “Not built”/);
       await one.waitFor();
       assert.equal(await one.locator("[data-walk-build]").count(), 0);
       assert.match((await one.locator("[data-mock]").textContent()) ?? "", /^Compute/);
@@ -206,15 +307,21 @@ async function main() {
       assert.equal(await page.locator("[data-walk-build]").count(), 0);
       assert.equal(await page.locator("[data-mock-part]").count(), 0);
 
-      // Inside a PRD item: the screen of the path that delivers it, and nothing for an item no path names.
+      // Inside a PRD item: the screen of the path that delivers it.
       await stage.mount(page, "item", { item: "R935" });
       await page.waitForSelector('[data-item-screen="R935"] [data-mock]');
       assert.match(
         (await page.locator('[data-item-screen="R935"]').textContent()) ?? "",
         /Your changes wait for a machine/,
       );
+      // An item no path names says it has no drawing and where to have it drawn (R955).
       await stage.mount(page, "item", { item: "R1" });
-      await page.waitForFunction(() => !document.querySelector("[data-item-screen]"));
+      await page.waitForSelector('[data-item-screen="R1"][data-item-undrawn]');
+      assert.equal(await page.locator('[data-item-screen="R1"] [data-mock]').count(), 0);
+      assert.match(
+        (await page.locator('[data-item-screen="R1"] a').getAttribute("href")) ?? "",
+        /\/projects\/p1\/walkthrough$/,
+      );
 
       // A PRD item is reworded by a comment: the words are sent, the PRD is reloaded, Undo is offered after.
       let itemPosted: unknown = null;

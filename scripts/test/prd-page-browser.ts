@@ -307,7 +307,7 @@ async function main() {
     // The tab's states: each says what is true.
     for (const [id, expected] of [
       ["none", /No PRD yet/],
-      ["norepo", /no repository Loki can read/],
+      ["norepo", /No code yet, so no checklist yet/],
       ["down", /did not answer/],
       ["ready", /Corner shop/],
     ] as const) {

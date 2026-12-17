@@ -187,6 +187,7 @@ const machines = {
   servers: { connected: false },
   toolsOn: [],
   building: "Being built now: Loki · Redesign. 1 idle on g-latitudee7470.",
+  known: [],
   placement: [
     {
       kind: "coding-session",

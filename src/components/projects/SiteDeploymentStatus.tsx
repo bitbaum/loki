@@ -1,7 +1,12 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { LinkGithubButton } from "@/components/onboarding/LinkGithubButton";
 import type { SiteDeployment } from "@/hooks/use-site-deployment";
 
 /** Shared evidence and next action for kickoff and registration retry. */
 export function SiteDeploymentStatus({ deployment }: { deployment: SiteDeployment | null }) {
+  const here = usePathname();
   if (!deployment) return null;
   return (
     <div className="max-w-xl space-y-2" role="status">
@@ -14,6 +19,8 @@ export function SiteDeploymentStatus({ deployment }: { deployment: SiteDeploymen
         <a href={deployment.liveUrl} target="_blank" rel="noreferrer" className="ui-btn-secondary">
           Open live site
         </a>
+      ) : deployment.needsGithub ? (
+        <LinkGithubButton size="sm" callbackUrl={`${here ?? "/projects"}#settings`} />
       ) : deployment.deploymentUrl ? (
         <a
           href={deployment.deploymentUrl}

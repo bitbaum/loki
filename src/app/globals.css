@@ -2651,6 +2651,24 @@
   .ui-public-start-card:hover .ui-public-start-card-title {
     @apply decoration-border-interactive;
   }
+  /* /fund: the road from an idea to something built, as three numbered
+     steps. One column at every width: it is a sequence, and a sequence read
+     across three columns loses its order on the way down a phone. */
+  .ui-fund-actions {
+    @apply mt-7 flex flex-col items-center justify-center gap-3 sm:mt-9 sm:flex-row;
+  }
+  .ui-fund-steps {
+    @apply flex flex-col;
+  }
+  .ui-fund-step {
+    @apply flex gap-4 border-t border-border-subtle py-6 sm:gap-6 sm:py-7;
+  }
+  .ui-fund-step-num {
+    @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-default font-mono text-sm text-text-secondary sm:h-11 sm:w-11 sm:text-base;
+  }
+  .ui-fund-step-where {
+    @apply text-micro font-semibold text-text-tertiary;
+  }
   /* A secondary action written as a link: one line, underlined, 44px tall so
      a thumb can hit it. */
   .ui-public-text-link {
@@ -6859,6 +6877,199 @@
     .ui-watch-headline,
     .ui-watch-live-dot::after {
       animation: none;
+    }
+  }
+
+  /* ── A site being born (/sites/[id], SiteBirth.tsx) ─────────────────────
+     The one page in Loki where colour moves: the person is watching
+     something of theirs come into the world, and it should feel like it.
+     The aurora behind the device runs only while Loki writes; the sparks
+     fly once, when it is ready. Everything stops for reduced motion. */
+  /* The end of an idea's Plan wall: the one road forward, not a footnote. */
+  .ui-walk-ready {
+    @apply relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-border-subtle bg-surface-base p-5 sm:p-6;
+    background-image: radial-gradient(
+      120% 140% at 0% 0%,
+      color-mix(in oklab, var(--color-accent-text) 14%, transparent),
+      transparent 60%
+    );
+  }
+  .ui-birth {
+    @apply grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-10;
+  }
+  .ui-birth-title {
+    @apply text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl;
+    text-wrap: balance;
+  }
+  .ui-birth-name {
+    background: linear-gradient(
+      100deg,
+      oklch(0.78 0.16 60),
+      oklch(0.72 0.19 15),
+      oklch(0.7 0.17 300)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .ui-birth-words {
+    @apply rounded-2xl border border-border-subtle bg-card p-4 text-sm leading-relaxed text-text-secondary;
+    font-style: italic;
+  }
+  .ui-birth-steps {
+    @apply flex flex-col gap-0.5;
+  }
+  .ui-birth-step {
+    @apply flex items-start gap-3 rounded-xl px-2 py-2 text-sm text-text-secondary;
+    animation: ui-watch-rise 0.35s ease-out both;
+  }
+  .ui-birth-step[data-state="doing"] {
+    @apply bg-card text-text-primary;
+  }
+  .ui-birth-step[data-state="done"] {
+    @apply text-text-primary;
+  }
+  .ui-birth-mark {
+    @apply mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border-strong text-xs;
+  }
+  .ui-birth-step[data-state="done"] .ui-birth-mark {
+    @apply border-transparent bg-status-positive text-background;
+    animation: ui-birth-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+  .ui-birth-step[data-state="doing"] .ui-birth-mark {
+    @apply border-text-primary;
+    position: relative;
+  }
+  .ui-birth-step[data-state="doing"] .ui-birth-mark::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: 9999px;
+    border: 1px solid currentColor;
+    animation: ui-watch-ping 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+  .ui-birth-version {
+    @apply ms-auto shrink-0 rounded-full border border-border-subtle px-1.5 text-xs text-text-tertiary tabular-nums;
+  }
+  .ui-birth-stage {
+    @apply relative flex min-h-96 items-start justify-center rounded-3xl p-3 sm:p-6;
+    isolation: isolate;
+  }
+  .ui-birth-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background:
+      radial-gradient(60% 50% at 20% 20%, oklch(0.78 0.16 60 / 0.35), transparent 70%),
+      radial-gradient(50% 60% at 80% 30%, oklch(0.7 0.19 15 / 0.3), transparent 70%),
+      radial-gradient(60% 60% at 50% 90%, oklch(0.65 0.17 300 / 0.3), transparent 70%);
+    filter: blur(24px);
+    opacity: 0.35;
+    transition: opacity 0.8s ease;
+  }
+  .ui-birth-stage[data-building="true"]::before {
+    opacity: 1;
+    animation: ui-birth-aurora 6s ease-in-out infinite alternate;
+  }
+  .ui-birth-device {
+    @apply relative w-full overflow-hidden border border-border-strong bg-background shadow-2xl;
+    transition:
+      max-width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-radius 0.5s ease;
+  }
+  .ui-birth-device[data-size="phone"] {
+    max-width: 24rem;
+    aspect-ratio: 9 / 18;
+    border-radius: 2.25rem;
+    border-width: 6px;
+  }
+  .ui-birth-device[data-size="computer"] {
+    max-width: 64rem;
+    aspect-ratio: 16 / 10;
+    border-radius: 1rem;
+  }
+  .ui-birth-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: white;
+    transition:
+      opacity 0.6s ease,
+      filter 0.6s ease;
+  }
+  .ui-birth-frame[data-entering="true"] {
+    opacity: 0;
+    filter: blur(6px);
+  }
+  .ui-birth-badge {
+    @apply absolute start-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border-subtle bg-background/90 px-3 py-1 text-xs text-text-primary shadow-lg backdrop-blur;
+  }
+  .ui-birth-sparks {
+    @apply pointer-events-none absolute inset-0 overflow-visible;
+  }
+  .ui-birth-spark {
+    position: absolute;
+    top: 30%;
+    inset-inline-start: 50%;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 2px;
+    opacity: 0;
+    animation: ui-birth-spark 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+  }
+  .ui-birth-address {
+    @apply flex min-w-0 items-center gap-2 rounded-2xl border border-border-strong bg-card p-3 text-sm;
+  }
+  .ui-birth-address a {
+    @apply min-w-0 truncate font-medium text-text-primary underline-offset-4 hover:underline;
+  }
+  .ui-birth-suggest {
+    @apply rounded-full border border-border-subtle px-3 py-1 text-xs text-text-secondary transition-colors hover:border-text-primary hover:text-text-primary;
+  }
+  @keyframes ui-birth-aurora {
+    from {
+      transform: rotate(0deg) scale(1);
+    }
+    to {
+      transform: rotate(8deg) scale(1.06);
+    }
+  }
+  @keyframes ui-birth-pop {
+    from {
+      transform: scale(0.3);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+  @keyframes ui-birth-spark {
+    0% {
+      opacity: 1;
+      transform: translate(0, 0) rotate(0deg);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-birth-step,
+    .ui-birth-step .ui-birth-mark,
+    .ui-birth-step .ui-birth-mark::after,
+    .ui-birth-stage::before,
+    .ui-birth-spark {
+      animation: none !important;
+    }
+    .ui-birth-spark {
+      display: none;
+    }
+    .ui-birth-frame,
+    .ui-birth-device {
+      transition: none;
     }
   }
 

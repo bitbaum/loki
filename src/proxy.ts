@@ -120,6 +120,8 @@ export const config = {
      *   take                       – public "Make it yours" intake: pick an open-source project
      *                                and describe your copy. Building requires a session at
      *                                api/projects/from-repo.
+     *   fund                       – public "Raise it first": the road from an idea to something
+     *                                built, across OrangeCat and Loki. Static words, no intake.
      *   api/newsletter             – public email-capture (zod + rate-limited in-handler)
      *   waitlist, api/waitlist     – the waitlist while sign-ups are closed (lib/auth/signup-gate.ts):
      *                                the page, its confirm and delete pages, and their handlers
@@ -192,11 +194,18 @@ export const config = {
      *                                (src/app/p/[slug]/[[...path]]/route.ts). The trailing slash
      *                                is load-bearing, as for a/ and w/: /pricing, /privacy and
      *                                every other p-word stay behind the session.
+     *   s/, site-preview/          – data sites Loki serves itself until the sites engine is
+     *                                deployed (src/lib/sites/served.ts): s/<slug>/ is a
+     *                                published site, anyone may open it; site-preview/<id>/ is
+     *                                the latest version at an unguessable id, as the engine's
+     *                                preview host is. Both answer script-free under a CSP
+     *                                sandbox (lib/sites/render/html.tsx). Trailing slashes as
+     *                                for p/: /settings and /site-anything-else stay behind.
      *   \.well-known/oauth-protected-resource
      *                              – RFC 9728 metadata naming OrangeCat as the authorization
      *                                server for api/mcp. It describes how to GET a credential,
      *                                so it cannot require one.
      */
-    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|manifest\\.json|app-icons/|sw\\.js$|opengraph-image|twitter-image|robots\\.txt|sitemap\\.xml|rss\\.xml|sign-in|sign-up|signed-out(?:/|$)|claim-feedback|studio/connect|studio/partner|studio/left(?:/|$)|forgot-password|reset-password|verify-email|setup|invite|download|whitepaper|thoughts|frontier|mission|philosophy|why|how-it-works|no-screen|compare|investors|roadmap|pricing|releases|privacy|terms|license|docs|blog|changelog|support|commission(?:/|$)|change(?:/|$)|take(?:/|$)|build(?:/|$)|u/|share/project/|share/task/|a/|f/|w/|p/|beacon|fleet|import-from-local\\.sh|api/reviews/[^/]+/worker$|inspection-worker\\.mjs$|api/auth|api/agent/install|api/agent/daemon|api/health|api/ops/auth$|api/setup|api/crons|api/system|api/beacon|api/fleet/register|api/fleet/map|api/fleet/private|api/invitations/|api/share/task/|api/orangecat/|api/telegram/webhook$|api/solon/|api/studio-session(?:/|$)|api/studio-intake(?:/|$)|api/studio-partners(?:/|$)|api/studio-recover(?:/|$)|api/studio-portal/|api/commission(?:/|$)|api/site-consult(?:/|$)|api/newsletter|waitlist(?:/|$)|api/waitlist(?:/|$)|api/feedback|api/widget-boot|api/widget/transcribe|api/widget/chat|api/widget/advise|api/widget/understand|api/widget/tour|api/widget/owner|api/widget/continue|api/widget/preview|api/widget/self-report|api/chat/review-export|api/mcp|\\.well-known/fleet-release\\.json$|\\.well-known/oauth-protected-resource|widget\\.js|widget-chat\\.js).+)",
+    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|manifest\\.json|app-icons/|sw\\.js$|opengraph-image|twitter-image|robots\\.txt|sitemap\\.xml|rss\\.xml|sign-in|sign-up|signed-out(?:/|$)|claim-feedback|studio/connect|studio/partner|studio/left(?:/|$)|forgot-password|reset-password|verify-email|setup|invite|download|whitepaper|thoughts|frontier|mission|philosophy|why|how-it-works|no-screen|compare|investors|roadmap|pricing|releases|privacy|terms|license|docs|blog|changelog|support|commission(?:/|$)|change(?:/|$)|take(?:/|$)|build(?:/|$)|fund(?:/|$)|u/|share/project/|share/task/|a/|f/|w/|p/|s/|site-preview/|beacon|fleet|import-from-local\\.sh|api/reviews/[^/]+/worker$|inspection-worker\\.mjs$|api/auth|api/agent/install|api/agent/daemon|api/health|api/ops/auth$|api/setup|api/crons|api/system|api/beacon|api/fleet/register|api/fleet/map|api/fleet/private|api/invitations/|api/share/task/|api/orangecat/|api/telegram/webhook$|api/solon/|api/studio-session(?:/|$)|api/studio-intake(?:/|$)|api/studio-partners(?:/|$)|api/studio-recover(?:/|$)|api/studio-portal/|api/commission(?:/|$)|api/site-consult(?:/|$)|api/newsletter|waitlist(?:/|$)|api/waitlist(?:/|$)|api/feedback|api/widget-boot|api/widget/transcribe|api/widget/chat|api/widget/advise|api/widget/understand|api/widget/tour|api/widget/owner|api/widget/continue|api/widget/preview|api/widget/self-report|api/chat/review-export|api/mcp|\\.well-known/fleet-release\\.json$|\\.well-known/oauth-protected-resource|widget\\.js|widget-chat\\.js).+)",
   ],
 };

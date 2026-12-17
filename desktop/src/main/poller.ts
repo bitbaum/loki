@@ -62,6 +62,7 @@ import {
 } from './pty-runtime'
 import { laneAdmission } from './lane-census'
 import { pushNow } from './pusher'
+import { machineId } from './machine-id'
 import { openHomePty } from './home-terminal'
 import { trackRunUsage } from './usage-reporter'
 import { resolveRunnerPresenceChannel, startBridgeSubscriber } from './bridge-subscriber'
@@ -314,6 +315,7 @@ async function runLoop(token: string, lifetimeSignal: AbortSignal): Promise<void
       const params = new URLSearchParams({ wait: '0', types: FLEET_RUNNER_COMMAND_TYPES_PARAM })
       const channel = runnerPresenceChannel()
       if (channel) params.set('channel', channel)
+      params.set('machine', machineId())
       const resp = await fetch(`${base}/api/control/commands?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.any([currentFetchCtrl.signal, AbortSignal.timeout(POLL_FETCH_TIMEOUT_MS)]),

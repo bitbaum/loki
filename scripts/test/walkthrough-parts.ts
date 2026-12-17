@@ -44,7 +44,10 @@ const w = WalkthroughSchema.parse(
 );
 const live = w.paths.filter((p) => p.status === "live").length;
 assert.equal(countFor(w.paths, "works"), live);
-assert.equal(countFor(w.paths, "not-built"), w.paths.length - live);
+// Built and not proven or switched on is its own pile: every piece is in exactly one of the three.
+const built = countFor(w.paths, "built");
+assert.equal(built, w.paths.filter((p) => p.status === "built-off" || p.status === "built").length);
+assert.equal(countFor(w.paths, "not-built"), w.paths.length - live - built);
 assert.equal(countFor(w.paths, "all"), w.paths.length);
 assert.equal(countFor(w.paths, "needs-you"), w.paths.filter((p) => p.ask).length);
 

@@ -11,6 +11,7 @@ import {
   type OpenShellPayload,
   type RunnerChannel,
 } from "@/db/schema/pending-commands";
+import { userProjects } from "@/db/schema/user-projects";
 import {
   eq,
   gte,
@@ -303,6 +304,30 @@ function fifoEligibilitySql() {
   )`;
 }
 
+/**
+ * A project may name one of the person's own computers (R915). Work for that
+ * project that goes to "local" is then addressed to that computer, here, at
+ * the one place every row is made. A command that already names a computer,
+ * goes elsewhere, or belongs to a project with no choice is left as it is.
+ */
+async function addressToMachine(
+  command: Omit<NewPendingCommand, "id" | "createdAt">,
+): Promise<NewPendingCommand["payload"]> {
+  const payload = command.payload as { channel?: string; machineId?: string; projectKey?: string };
+  if (payload.channel !== "local" || payload.machineId || !payload.projectKey)
+    return command.payload;
+  const [project] = await db
+    .select({ machinePref: userProjects.machinePref })
+    .from(userProjects)
+    .where(and(eq(userProjects.userId, command.userId), eq(userProjects.name, payload.projectKey)))
+    .limit(1);
+  if (!project?.machinePref) return command.payload;
+  return {
+    ...(command.payload as object),
+    machineId: project.machinePref,
+  } as NewPendingCommand["payload"];
+}
+
 export async function enqueuePendingCommand(
   command: Omit<NewPendingCommand, "id" | "createdAt">,
 ): Promise<string> {
@@ -330,7 +355,9 @@ export async function enqueuePendingCommand(
   // DB-write guard: a payload carries prompt and reason text (2026-12-13).
   const [row] = await db
     .insert(pendingCommands)
-    .values(guardSinkRow("pending_commands", command))
+    .values(
+      guardSinkRow("pending_commands", { ...command, payload: await addressToMachine(command) }),
+    )
     .returning({ id: pendingCommands.id });
   return row.id;
 }
@@ -776,6 +803,9 @@ export async function claimNextPendingCommand(
    * empty list means none of them rather than all.
    */
   overdue?: { types: string[]; waitedMs: number },
+  /** The polling computer's own id (lib/machines/identity). A command that
+   *  names a computer is handed to that computer alone (R915). */
+  runnerMachine?: string,
 ) {
   if (userIds.length === 0) return null;
   await purgeStalePendingCommands(userIds);
@@ -812,6 +842,12 @@ export async function claimNextPendingCommand(
         OR ${pendingCommands.payload}->>'channel' = ${runnerChannel}
       )`
     : sql`${pendingCommands.payload}->>'channel' IS NULL`;
+  const machineFilter = runnerMachine
+    ? sql`(
+        ${pendingCommands.payload}->>'machineId' IS NULL
+        OR ${pendingCommands.payload}->>'machineId' = ${runnerMachine}
+      )`
+    : sql`${pendingCommands.payload}->>'machineId' IS NULL`;
   return db.transaction(async (tx) => {
     const [row] = await tx
       .select()
@@ -821,6 +857,7 @@ export async function claimNextPendingCommand(
           userFilter,
           typeFilter,
           channelFilter,
+          machineFilter,
           isNull(pendingCommands.claimedAt),
           // Held for a place on a full builder: not before its next try.
           sql`(${pendingCommands.payload}->>'notBefore' IS NULL OR (${pendingCommands.payload}->>'notBefore')::timestamptz <= now())`,

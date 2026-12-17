@@ -29,6 +29,7 @@
  */
 
 import { readMachineInfo } from './machine-info'
+import { machineId } from './machine-id'
 import { watchWorkQueue } from './work-queue'
 import { readdirSync } from 'fs'
 import { homedir } from 'os'
@@ -160,6 +161,8 @@ async function pushOnce(): Promise<void> {
         // routing only ever acts on positive knowledge.
         ...(powerSource ? { powerSource } : {}),
         ...(machine ? { machine } : {}),
+        // Which machine this is (R914). A server that predates it ignores the field.
+        machineId: machineId(),
         observedAt: Date.now(),
       }),
       // Bound the push. Without this, a single hung runtime-state request never

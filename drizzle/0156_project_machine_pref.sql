@@ -1,0 +1,1 @@
+ALTER TABLE "user_projects" ADD COLUMN "machine_pref" text;

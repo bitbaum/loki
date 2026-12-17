@@ -5,6 +5,8 @@ export const WALK_COPY = {
   openWhy:
     "Each thing a person comes to do, drawn before it is built. Comment on a screen and watch it change.",
   back: "Back to the project",
+  /** Shown while the plan is read; reading the code can take a few seconds. */
+  loading: "Reading the plan from the code…",
   tally: (live: number, off: number, notBuilt: number) =>
     [
       `${live} of ${live + off + notBuilt} work today`,
@@ -59,7 +61,32 @@ export const WALK_COPY = {
   plan: {
     name: "Plan",
     sub: "Every piece is a drawing. Point at it and say what should change. Nothing is built until you say go.",
-    filters: { "needs-you": "Needs you", "not-built": "Not built", works: "Works", all: "All" },
+    /** Where a piece's state comes from (R955): the PRD item's evidence, or the file. */
+    from: {
+      evidence: (item: string, reason: string) => `From ${item}: ${reason}`,
+      fileSays: (words: string) => `The file says “${words}”. That word is not counted.`,
+      file: {
+        "no-item": "This piece names no PRD item, so its state is the word in the file.",
+        "item-not-in-prd":
+          "The PRD has no item with this piece's number, so its state is the word in the file.",
+        "prd-unread": "The PRD could not be read just now, so the state is the word in the file.",
+      },
+    },
+    undrawn: {
+      heading: (n: number) =>
+        n === 1 ? "1 item in the PRD has no drawing" : `${n} items in the PRD have no drawing`,
+      why: "An item that changes what a person sees is drawn before it is built. An item that changes nothing on screen needs no drawing.",
+      draw: "Draw it",
+      drawing: "Starting",
+      drawn: "An agent is drawing it.",
+    },
+    filters: {
+      "needs-you": "Needs you",
+      "not-built": "Not built",
+      built: "Built",
+      works: "Works",
+      all: "All",
+    },
     emptyFilter: "Nothing here.",
     all: "All pieces",
     of: (i: number, n: number) => `${i} of ${n}`,
@@ -82,8 +109,68 @@ export const WALK_COPY = {
     go: "Go: build this",
     requirement: (item: string) => `Requirement ${item}`,
   },
+  /** A project with no code yet: the plan is drawn from what the person writes. */
+  idea: {
+    title: "Draw it before it is built",
+    body: "Say what you want to make, in your own words. Loki draws it as screens: each thing a person comes to do, step by step. You change the screens by saying what should be different. Nothing is built until you say go.",
+    label: "What do you want to make?",
+    placeholder:
+      "For example: a page for my bar where people see what is on this week and book a table for the evening.",
+    tooShort: "A sentence or two is enough. Say who it is for and what they come to do.",
+    draw: "Draw it",
+    drawing: "Drawing your idea. This takes about half a minute.",
+    failed: "The plan could not be drawn just now. Your words are still here.",
+    again: "Draw it again from different words",
+    againWarn: "Drawing again replaces these screens and the changes you made to them.",
+    kept: "This plan is kept in Loki. Your project has no code yet.",
+    build: "To have it built, go to the project and press Make it happen.",
+    toProject: "Go to the project",
+    /** The end of an idea's wall: the shortest road to something people can open. */
+    readyTitle: "Like what you see?",
+    website: "Make its website now",
+    websiteWhy:
+      "Loki writes a website from this plan while you watch. Your first site is free, and you change it by saying so.",
+    comesTo: (titles: string[]) => `People come to: ${titles.join("; ")}.`,
+  },
+  /** Nothing is abandoned silently (R941): work nobody touched for 14 days. */
+  left: {
+    heading: (n: number, days: number) =>
+      n === 1
+        ? `1 thing nobody has touched for ${days} days`
+        : `${n} things nobody has touched for ${days} days`,
+    why: "Each one leaves this list only when you continue it, park it with a reason, or drop it. Oldest first.",
+    branch: "Branch",
+    piece: "Drawing you changed",
+    age: (days: number) => `${days} days`,
+    carries: (items: string[]) => `Carries ${items.join(", ")}`,
+    maybeMerged:
+      "A change with the same first line is already on the main branch. It may be merged.",
+    pieceWhy: (n: number) =>
+      n === 1
+        ? "You changed it once and it was never built."
+        : `You changed it ${n} times and it was never built.`,
+    go: "Continue",
+    going: "Starting",
+    gone: "An agent has it.",
+    openPiece: "Open it",
+    park: "Park",
+    parkWhy: "Why is it parked?",
+    parkSave: "Park it",
+    drop: "Drop",
+    dropSure: "Drop it",
+    dropNote: "Loki records that it is dropped. The branch itself is not deleted.",
+    cancel: "Cancel",
+    back: "Bring back",
+    failed: "That did not go through.",
+    parked: (n: number) => `Parked · ${n}`,
+    dropped: (n: number) => `Dropped · ${n}`,
+    none: (days: number) => `Nothing has been left untouched for ${days} days.`,
+    unreachable: "The project's branches could not be read just now.",
+  },
   inItem: {
     heading: "What the person sees",
     open: "See the steps, or change this screen",
+    none: "No drawing yet. If this item changes what a person sees, it is drawn before it is built.",
+    draw: "Have it drawn on the Plan page",
   },
 } as const;

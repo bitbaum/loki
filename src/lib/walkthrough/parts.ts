@@ -8,6 +8,8 @@ import type { Block, PathStatus, Screen, WalkPath } from "./model";
 
 export const STATUS_WORDS: Record<PathStatus, string> = {
   live: "Works",
+  built: "Built, proof missing",
+  building: "Being built",
   "built-off": "Built, switched off",
   proposal: "Not built",
 };
@@ -49,13 +51,24 @@ export function partName(block: Block): string {
   }
 }
 
-/** The places on a screen whose content is not what it was, by position. */
+/**
+ * The places on a screen whose content is new. A part that only moved because
+ * a line was added above it is the same part and is not marked: walked on
+ * 16 Dec 2026, adding one line outlined the button under it as changed too.
+ */
 export function changedPlaces(was: Screen, now: Screen): number[] {
+  const before = new Map<string, number>();
+  for (const b of was.blocks) {
+    const key = JSON.stringify(b);
+    before.set(key, (before.get(key) ?? 0) + 1);
+  }
   const out: number[] = [];
-  const n = Math.max(was.blocks.length, now.blocks.length);
-  for (let i = 0; i < n; i++)
-    if (JSON.stringify(was.blocks[i]) !== JSON.stringify(now.blocks[i]) && i < now.blocks.length)
-      out.push(i);
+  now.blocks.forEach((b, i) => {
+    const key = JSON.stringify(b);
+    const left = before.get(key) ?? 0;
+    if (left > 0) before.set(key, left - 1);
+    else out.push(i);
+  });
   return out;
 }
 
@@ -70,14 +83,16 @@ export function changeLine(was: Screen, now: Screen): string {
   return `Changed ${names.join(" and ")}${more > 0 ? ` and ${more} more` : ""}.`;
 }
 
-export type PlanFilter = "needs-you" | "not-built" | "works" | "all";
+export type PlanFilter = "needs-you" | "not-built" | "built" | "works" | "all";
 
 /** Which pieces a filter shows. "Needs you" is a piece with a question still open. */
 export function inFilter(path: WalkPath, filter: PlanFilter): boolean {
   if (filter === "all") return true;
   if (filter === "needs-you") return !!path.ask;
   if (filter === "works") return path.status === "live";
-  return path.status !== "live";
+  // Built and not yet proven or switched on: neither "works" nor "not built".
+  if (filter === "built") return path.status === "built" || path.status === "built-off";
+  return path.status === "proposal" || path.status === "building";
 }
 
 export function countFor(paths: readonly WalkPath[], filter: PlanFilter): number {

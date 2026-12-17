@@ -15,6 +15,7 @@ import { patchJson } from "@/lib/api/fetch";
 import type { AgentPrompt } from "@/app/api/prompts/agent/route";
 import type { ProjectState } from "@/lib/control-types";
 import type { UserProject } from "@/db/schema/user-projects";
+import { WhichComputer } from "@/components/projects/ProjectRunsOn";
 import { DIMENSION_META, DimensionSection } from "./project-profile-sections";
 import { NotesSection } from "./project-profile-helpers";
 import { buildSessionHandoffFromProjectSession, SessionHandoff } from "./SessionHandoff";
@@ -258,6 +259,14 @@ export function ProjectProfile({
           />
         </div>
       </div>
+
+      {localBuilder === "local" && project.id && (
+        <WhichComputer
+          userProjectId={project.id}
+          initial={userProject?.machinePref}
+          className="flex flex-col gap-3 border-t border-border-subtle px-4 py-3 sm:flex-row sm:items-center sm:px-5"
+        />
+      )}
 
       {/* Model selector — shows suggestions for the active agent */}
       {(() => {

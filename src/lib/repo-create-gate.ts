@@ -30,5 +30,9 @@ export const OPERATOR_ONLY_MESSAGE =
 export const REPO_CREATE_OPERATOR_ONLY_MESSAGE =
   "Loki can only make new repositories for this Loki's operator for now. Link a repository you already have to this project instead.";
 
+/** Said before the kickoff, to someone it would refuse: what pressing does instead. */
+export const NO_NEW_REPO_YET =
+  "Loki cannot start new code for this account yet. Pressing fills in the profile and plans the milestones; to have it built, link a repository you already have.";
+
 export const REPO_CREATE_LIMITED_MESSAGE =
   "That's a lot of new repositories in one hour. Please wait a little and try again.";

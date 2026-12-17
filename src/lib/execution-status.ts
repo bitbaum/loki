@@ -52,6 +52,20 @@ export const EXECUTION_STATUS: Record<ExecutionStatusCode, ExecutionStatus> = {
   },
 };
 
+/**
+ * A refusal that means "saved, Loki starts it": an account with no builder of
+ * its own. The access check names it `builder-required` or
+ * `cloud-builder-private`; the dispatch path answers with this model's code,
+ * `queued-for-loki` (lib/inject-core). The kickoff checked only the first two,
+ * so every new account's "Make it happen" ended "No agent was started yet"
+ * with Try again, when the request was saved and the owner already told.
+ */
+export function isQueuedForLokiCode(code: unknown): boolean {
+  return (
+    code === "queued-for-loki" || code === "builder-required" || code === "cloud-builder-private"
+  );
+}
+
 /** The status for a code, in the words this viewer may see. */
 export function describeExecutionStatus(
   code: ExecutionStatusCode,

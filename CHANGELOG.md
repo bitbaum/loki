@@ -6,6 +6,74 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-17 — Your first website, written while you watch
+
+- **Say what it is for; Loki writes the site in front of you.** {#first-site}
+  At Sites → New, you give it a name and a few sentences. Loki chooses the
+  pages and a look, then writes them one by one while the preview fills in,
+  each step a version you can go back to. It uses only what you wrote:
+  prices, hours and an address appear only if you gave them. Your first site
+  is free.
+- **Online with one click, changed by saying so.** {#first-site-publish}
+  "Put it online" gives the site an address people can open. "Make it
+  darker" or "Add our opening hours" makes a new version; Undo goes back.
+- **From OrangeCat to a website.** {#first-site-orangecat}
+  Bringing an OrangeCat page into Loki now offers "Build its website", which
+  starts from what that page already says.
+- **When it outgrows pages, it becomes its own project.** {#first-site-graduate}
+  "Make the repository" puts the site on your GitHub as a Next.js app, every
+  version a commit, with database pieces if you ask for them.
+
+## 2026-12-16 — One plan, and nothing left behind
+
+- **The Plan page and the PRD now agree.** {#one-plan-two-views}
+  A drawing on the Plan page used to carry a typed word for whether it works.
+  It now takes its state from the same evidence the PRD checklist reads: a
+  merged change, work in flight, the live build. When the file says something
+  else, the piece says so. PRD items nobody has drawn are counted under the
+  wall, each with "Draw it".
+- **Draw an idea before there is any code.** {#draw-an-idea}
+  A project that is only a name used to stop at "no repository" on its PRD
+  tab and its Plan page. Now you write what you want to make and Loki draws
+  it as screens in a few seconds. You change a screen by saying what should
+  be different, with Undo. The plan is kept in Loki until the project has
+  code.
+- **Two computers are two computers.** {#machine-identity}
+  Each Loki Desktop now gives its computer its own id, and the Machines page
+  lists every computer of yours that has reported, each with its own name and
+  size. Needs the next Loki Desktop.
+- **Putting a project online says what is missing.** {#site-setup-honest}
+  A project whose repository is linked, for someone with no GitHub account
+  connected, was told a repository and an account were required. It now says
+  only the GitHub account is missing and offers to connect it. "Register
+  site" no longer misses a repository linked on the project's registry row.
+- **"Make it happen" says what will happen.** {#make-it-happen-honest}
+  For an account Loki cannot start code for yet, the card says so before
+  the press instead of promising to keep the code and then failing. A
+  request saved for Loki now ends "Queued for Loki", not "No agent was
+  started yet" with Try again.
+- **A project can name the computer that does its work.** {#which-computer}
+  In the project's Settings tab, under "Where the work runs" (on a phone as
+  well), and in the Inbox card's run setup, when more than one computer of
+  yours has reported: "Which computer". Work for that project then goes to
+  that computer only, and waits for it if it is off. A computer on an older
+  Loki Desktop is not handed work that names a computer.
+- **Work nobody touched for 14 days is listed.** {#nothing-left-behind}
+  At the foot of a project's Plan page: branches that were pushed and never
+  merged, and drawings you changed and never had built, oldest first. Each has
+  three presses: Continue hands it to an agent, Park asks for a reason, Drop
+  records that it is dropped. Loki deletes nothing.
+
+## 2026-12-16 — Raise it first
+
+- **A way in for an idea with no budget.** {#raise-it-first}
+  The page of ways to build named three, and each assumed you could already
+  pay for it or do it yourself. [Raise it first](/fund) is the road when you
+  cannot yet: put the idea on OrangeCat, let people chip in, then build it
+  with Loki. It says what is true today: the money goes straight to you,
+  support is paid in Bitcoin, and money arriving never starts work by itself.
+  Linked from Build something and the footer.
+
 ## 2026-12-08 — Machines show the line, a browser you can type into, "Fix this"
 
 - **Claude Code starts in your computer's own terminal.** {#home-terminal-claude-found}

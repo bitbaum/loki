@@ -75,6 +75,14 @@ function plainReason(p: Placed): string {
     : `${C.placement.none}${not ? ` ${not}` : ""}`;
 }
 
+const KNOWN_WHEN = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const shortWhen = (iso: string) => KNOWN_WHEN.format(new Date(iso));
+
 export function MachinesView({
   subscriptions = null,
 }: { subscriptions?: Array<{ id: string; name: string; status: string | null }> | null } = {}) {
@@ -136,7 +144,8 @@ export function MachinesView({
 
           <section className="ui-mgroup" aria-labelledby="machines-computers">
             <h2 id="machines-computers" className="ui-mgroup-title">
-              {C.groups.computers} <span>{data.computer ? 1 : 0}</span>
+              {C.groups.computers}{" "}
+              <span>{data.known.length > 1 ? data.known.length : data.computer ? 1 : 0}</span>
             </h2>
             {data.computer ? (
               <MachineRow m={data.computer} icon={Laptop} onChange={refetch} />
@@ -151,6 +160,37 @@ export function MachinesView({
                 <Link href="/download" className="ui-btn-secondary min-h-11 self-start">
                   {C.computer.action}
                 </Link>
+              </div>
+            )}
+            {data.known.length > 1 && (
+              <div className="border-border mt-3 rounded-xl border p-3" data-known-machines>
+                <h3 className="text-text-primary text-sm font-semibold">
+                  {C.known.heading(data.known.length)}
+                </h3>
+                <p className="text-text-secondary mt-1 max-w-prose text-xs">{C.known.why}</p>
+                <ul className="mt-2 flex flex-col">
+                  {data.known.map((m) => (
+                    <li
+                      key={m.id}
+                      data-known-machine={m.id}
+                      className="border-border flex min-h-11 flex-wrap items-center gap-x-3 gap-y-0.5 border-t py-2 text-sm first:border-t-0"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${m.online ? "bg-status-positive" : "bg-text-tertiary"}`}
+                      />
+                      <span className="text-text-primary min-w-0 font-medium break-words">
+                        {m.name ?? C.known.unnamed}
+                      </span>
+                      <span className="text-text-secondary text-xs">
+                        {m.online ? C.known.on : C.known.off(shortWhen(m.lastSeenAt))}
+                      </span>
+                      <span className="text-text-tertiary text-xs">
+                        {m.legacy ? C.known.legacy : C.known.size(m.cpus, m.memTotalMb)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </section>

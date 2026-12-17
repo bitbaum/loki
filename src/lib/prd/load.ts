@@ -19,6 +19,7 @@ import { buildCommit } from "@/lib/build-ref";
 import { SOURCE_MIRROR } from "@/lib/register/repo-records";
 import {
   listPrds,
+  type PrdFileRef,
   liveCheck,
   mergedFrom,
   pickPrdFile,
@@ -241,17 +242,32 @@ async function readMirrored(
     (slug ? privatePrds.find((p) => p.slug === slug) : privatePrds[0]) ?? null;
   if (!chosen) {
     if (!batchBranch) return null;
-    const listed = (await listPrds(repoPath, batchBranch, fetcher)).sort((a, b) =>
-      a.slug.localeCompare(b.slug),
-    );
-    const ref = slug ? listed.find((p) => p.slug === slug) : listed[0];
-    if (!ref) return { state: "no-prd", batchBranch };
-    const text = await readPrdFile(repoPath, batchBranch, ref.path, fetcher);
+    // The batch branch first, then the branch production is built from: a
+    // `next` that lags behind main has no PRD yet, and "no PRD" would then be
+    // said about a repository that has one. Walked as a new account on
+    // 16 Dec 2026: Loki's own PRD was on main only, the Plan page drew it and
+    // this page said there was none. Same order as src/lib/walkthrough/load.ts.
+    const fallback = await readDefaultBranch(repoPath, fetcher);
+    const refs = [...new Set([batchBranch, fallback].filter((r): r is string => !!r))];
+    let found: { ref: PrdFileRef; branch: string } | null = null;
+    for (const branch of refs) {
+      const listed = (await listPrds(repoPath, branch, fetcher)).sort((x, y) =>
+        x.slug.localeCompare(y.slug),
+      );
+      const hit = slug ? listed.find((p) => p.slug === slug) : listed[0];
+      if (hit) {
+        found = { ref: hit, branch };
+        break;
+      }
+    }
+    if (!found) return { state: "no-prd", batchBranch };
+    const { ref, branch } = found;
+    const text = await readPrdFile(repoPath, branch, ref.path, fetcher);
     if (text === null) return null;
     // The change list beside it, when the repository keeps one.
     const changes = await readPrdFile(
       repoPath,
-      batchBranch,
+      branch,
       ref.path.replace(/[^/]+$/, PRD_CHANGES_FILE),
       fetcher,
     );

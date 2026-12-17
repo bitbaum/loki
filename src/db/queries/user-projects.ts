@@ -465,6 +465,7 @@ export async function updateUserProject(
       | "agentPref"
       | "modelPref"
       | "builderPref"
+      | "machinePref"
       | "position"
       | "isActive"
       | "notes"

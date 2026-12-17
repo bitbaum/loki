@@ -22,6 +22,7 @@
  */
 import en from "@/messages/en.json";
 import { BUILD_PAGE } from "@/config/build-paths";
+import { FUND_PAGE } from "@/config/fund-path";
 import { COMMISSION } from "@/config/commission";
 import { ECOSYSTEM } from "@/config/ecosystem";
 import { NO_SCREEN_PUBLIC_PATH } from "@/config/no-screen";
@@ -75,7 +76,12 @@ export const PUBLIC_GROUPS: readonly PublicGroup[] = [
   {
     id: "start",
     heading: en.publicNavGroup.start,
-    links: [link("build", BUILD_PAGE.path), link("change", COMMISSION.path), link("take", "/take")],
+    links: [
+      link("build", BUILD_PAGE.path),
+      link("fund", FUND_PAGE.path),
+      link("change", COMMISSION.path),
+      link("take", "/take"),
+    ],
   },
   {
     id: "company",

@@ -43,7 +43,7 @@ assert.deepEqual(
         "Releases",
       ],
     ],
-    ["Start", ["Build something", "Change a website", "Make it yours"]],
+    ["Start", ["Build something", "Raise it first", "Change a website", "Make it yours"]],
     ["Company", ["Investors", "Support", "Report a problem", "License", "Privacy", "Terms"]],
   ],
 );

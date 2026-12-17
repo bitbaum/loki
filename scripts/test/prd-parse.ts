@@ -108,4 +108,12 @@ if (existsSync(REDESIGN)) {
   console.log(`prd-parse: the redesign PRD reads as ${real.items.length} items`);
 }
 
+// A version line that carries on into a sentence gives the date alone.
+{
+  const loose = parsePrd(
+    "# T\n\n**Version 1.0**, 15 December 2026. This is a public specification. See the [guide](x.md).\n",
+  );
+  assert.equal(loose.version, "1.0");
+  assert.equal(loose.versionDate, "15 December 2026");
+}
 console.log("prd-parse: ok");
