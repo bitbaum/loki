@@ -32,6 +32,22 @@ The rule:
   token" (`src/lib/git-token-refused.ts`), and the server raises one
   `push_token_refused` alert, at most once an hour.
 
+- **Reads redact too.** Rows stored before the write guard can still carry a
+  raw git error. The getters that hand a failure to an API or the UI
+  (`getCommandById`, `getRecentFailedCommands`, `getOrchestrationRunById`'s
+  `payload.error`, `getBlockedReasonsForRuns`, `listRunEventsForRun`) pass it
+  through the redactor on the way out.
+- **Every header shape.** Besides `Authorization: basic|bearer|token X`, the
+  redactor takes the header as JSON (`"Authorization":"Bearer X"`), with no
+  scheme word, with other schemes (Digest, Negotiate, NTLM), URL-encoded
+  (`Authorization%3A%20Basic%20X`), with an escaped newline before the value
+  or wrapped onto the next line, and the other credential headers git hosts
+  take (`PRIVATE-TOKEN`, `X-Api-Key`).
+- A repository git cannot find is named: the failure says "Repository not
+  found while cloning …" with the fix (change the GitHub address in
+  Settings → Your projects, or create the repository), not "no checkout"
+  (`src/lib/git-repo-missing.ts`).
+
 `scripts/test/no-raw-child-errors.ts` fails when an `e.message`, `.stderr` or
 `.stdout` in the runner's code reaches a log or a result without the
 redactor; a line that only parses a child's output as data is allow-listed
