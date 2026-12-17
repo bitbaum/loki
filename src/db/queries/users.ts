@@ -3,8 +3,8 @@ import type { BuildEngineChoice } from "@/db/schema/users";
 import { db } from "@/db";
 import { accountPrefixes } from "@/lib/media/objects";
 import { forgetMedia } from "@/lib/media/r2";
-import { users, invitations } from "@/db/schema";
-import { eq, count, desc, sql } from "drizzle-orm";
+import { users, invitations, sites, userProjects } from "@/db/schema";
+import { eq, count, desc, sql, inArray } from "drizzle-orm";
 import type { Plan, PlanStatus } from "@/db/schema/users";
 import { USER_PURGE_ORDER } from "@/db/queries/user-purge-tables";
 import { SignupsPausedError, signupsOpen } from "@/lib/auth/signup-gate";
@@ -243,6 +243,17 @@ export async function deleteUserAccount(userId: string): Promise<void> {
       await tx.delete(table).where(eq(table.userId, userId));
     }
     await tx.update(invitations).set({ usedBy: null }).where(eq(invitations.usedBy, userId));
+    // A data site holds its project with ON DELETE RESTRICT (so a project
+    // cannot vanish from under a live site by accident). Deleting the account
+    // is not an accident: its sites, their versions and builds go first.
+    await tx
+      .delete(sites)
+      .where(
+        inArray(
+          sites.projectId,
+          tx.select({ id: userProjects.id }).from(userProjects).where(eq(userProjects.userId, userId)),
+        ),
+      );
     await tx.delete(users).where(eq(users.id, userId));
   });
   // Their pictures in the bucket (chat, reports' screenshots, commands') go

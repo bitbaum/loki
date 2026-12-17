@@ -1,0 +1,208 @@
+/**
+ * The door to a site Loki writes: who may start one, making it, and handing
+ * its build to the runner. Routes call these; build-run.ts does the writing.
+ *
+ * Limits (config/first-site.ts), all counted from what is recorded:
+ * - an account that is not the operator: FIRST_SITE.sitesPerAccount sites,
+ *   FIRST_SITE.changesPerSite changes on each;
+ * - everyone together: FIRST_SITE.buildsPerDay builds a day;
+ * - the demo account: none (it is read-only).
+ */
+import type { SiteSpec } from "@bitbaum/sitekit";
+import { FIRST_SITE, FIRST_SITE_COPY } from "@/config/first-site";
+import { addSiteVersion, getSiteVersionBody } from "@/db/queries/sites";
+import {
+  siteBuildRequests,
+  countSiteBuilds,
+  countSiteBuildsSince,
+  finishSiteBuild,
+  latestSiteBuild,
+  saveSiteBuildSteps,
+  sitesLokiWroteFor,
+  startSiteBuild,
+} from "@/db/queries/site-builds";
+import type { Site } from "@/db/schema";
+import { isOperatorId } from "@/lib/auth/operator";
+import { isDemoUserId } from "@/lib/demo-guard";
+import { GROQ_STRONG_MODEL, callGroqText } from "@/lib/groq";
+import { slugifyPreviewName } from "@/lib/previews/root";
+import { sitesBaseDomain } from "@/lib/site-cd";
+import { createDataSite } from "@/lib/sites/data-site";
+import { runFirstSiteBuild, runSiteChange, type AskModel, type BuildSink } from "@/lib/sites/build-run";
+
+export type Refusal = { ok: false; status: number; code: string; error: string; siteId?: string };
+
+function startOfUtcDay(now = new Date()): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+async function dayRefusal(): Promise<Refusal | null> {
+  const today = await countSiteBuildsSince(startOfUtcDay());
+  return today >= FIRST_SITE.buildsPerDay
+    ? { ok: false, status: 429, code: "day-limit", error: FIRST_SITE_COPY.limitDay }
+    : null;
+}
+
+/** May this account have Loki write a new site now? The answer names the way forward. */
+export async function mayStartFirstSite(userId: string): Promise<{ ok: true } | Refusal> {
+  if (await isDemoUserId(userId))
+    return { ok: false, status: 403, code: "demo", error: FIRST_SITE_COPY.demo };
+  if (!isOperatorId(userId)) {
+    const mine = await sitesLokiWroteFor(userId);
+    if (mine.length >= FIRST_SITE.sitesPerAccount)
+      return {
+        ok: false,
+        status: 409,
+        code: "has-site",
+        error: FIRST_SITE_COPY.limitSites,
+        siteId: mine[0]?.siteId,
+      };
+  }
+  return (await dayRefusal()) ?? { ok: true };
+}
+
+/** Changes left on a site for this account (null: no limit, the operator). */
+export async function changesLeft(userId: string, siteId: string): Promise<number | null> {
+  if (isOperatorId(userId)) return null;
+  const used = await countSiteBuilds(siteId, "change");
+  return Math.max(0, FIRST_SITE.changesPerSite - used);
+}
+
+/** The production model call: Groq's strong model, named in the AI ledger. */
+export const askSiteModel: AskModel = (system, prompt, { attempt }) =>
+  callGroqText(prompt, {
+    feature: "site-write",
+    systemPrompt: system,
+    model: GROQ_STRONG_MODEL,
+    maxTokens: 5000,
+    temperature: attempt === 0 ? 0.4 : 0.6,
+    timeoutMs: 60_000,
+  });
+
+function dbSink(buildId: string, siteId: string, userId: string): BuildSink {
+  return {
+    saveSteps: (steps) => saveSiteBuildSteps(buildId, steps),
+    addVersion: async (v) => {
+      const added = await addSiteVersion({
+        siteId,
+        spec: v.spec,
+        ...(v.theme !== undefined ? { theme: v.theme } : {}),
+        ...(v.settings ? { settings: v.settings } : {}),
+        createdBy: userId,
+        note: v.note,
+      });
+      if (added.ok) return { ok: true, n: added.version.n };
+      return {
+        ok: false,
+        reason:
+          added.reason === "gone"
+            ? "The site is gone."
+            : added.issues.map((i) => `${i.path}: ${i.message}`).join("; "),
+      };
+    },
+    finish: (outcome, steps) => finishSiteBuild(buildId, outcome, steps),
+  };
+}
+
+/** A name as an address label: "Flux Bar & Bookings" → "flux-bar-bookings". */
+export function siteSlugFrom(name: string): string {
+  return slugifyPreviewName(name).slice(0, 40).replace(/-+$/g, "") || "site";
+}
+
+const SLUG_TRIES = 20;
+
+export type Started = {
+  ok: true;
+  siteId: string;
+  projectId: string;
+  buildId: string;
+  /** Run this after answering (route: `after(run)`). */
+  run: () => Promise<void>;
+};
+
+/**
+ * Make the site (a project, a `sites` row and its skeleton version 1, owned by
+ * this account) and the build that will write it. The build runs when the
+ * caller calls `run`, after the person has been answered.
+ */
+export async function startFirstSite(
+  userId: string,
+  input: { name: string; words: string; profile?: string },
+  deps: { ask?: AskModel } = {},
+): Promise<Started | Refusal> {
+  const allowed = await mayStartFirstSite(userId);
+  if (!allowed.ok) return allowed;
+  const base = siteSlugFrom(input.name);
+  let made: Awaited<ReturnType<typeof createDataSite>> | null = null;
+  for (let n = 1; n <= SLUG_TRIES; n++) {
+    const slug = n === 1 ? base : `${base}-${n}`;
+    made = await createDataSite(
+      userId,
+      { slug, title: input.name.trim() || "New site", note: "Started" },
+      { baseDomain: sitesBaseDomain() },
+    );
+    if (made.ok || made.status !== 409) break;
+  }
+  if (!made || !made.ok)
+    return {
+      ok: false,
+      status: made?.status ?? 500,
+      code: "address",
+      error: made && !made.ok ? made.error : "The site could not be made.",
+    };
+  const build = await startSiteBuild({
+    siteId: made.siteId,
+    userId,
+    kind: "first",
+    request: input.words.trim(),
+  });
+  const ask = deps.ask ?? askSiteModel;
+  const sink = dbSink(build.id, made.siteId, userId);
+  return {
+    ok: true,
+    siteId: made.siteId,
+    projectId: made.projectId,
+    buildId: build.id,
+    run: () => runFirstSiteBuild(input, { ask, sink }),
+  };
+}
+
+/** A change to a site this account owns. Refused while another build runs. */
+export async function startSiteChange(
+  userId: string,
+  site: Site,
+  request: string,
+  deps: { ask?: AskModel } = {},
+): Promise<{ ok: true; buildId: string; run: () => Promise<void> } | Refusal> {
+  if (await isDemoUserId(userId))
+    return { ok: false, status: 403, code: "demo", error: FIRST_SITE_COPY.demo };
+  const running = await latestSiteBuild(site.id);
+  if (running?.status === "running")
+    return {
+      ok: false,
+      status: 409,
+      code: "busy",
+      error: "Loki is still working on this site. Your change can go in when it is done.",
+    };
+  const left = await changesLeft(userId, site.id);
+  if (left !== null && left <= 0)
+    return { ok: false, status: 409, code: "no-changes-left", error: FIRST_SITE_COPY.noChangesLeft };
+  const day = await dayRefusal();
+  if (day) return day;
+  const current = await getSiteVersionBody(site.id);
+  if (!current) return { ok: false, status: 404, code: "gone", error: "Not found" };
+  const earlier = await siteBuildRequests(site.id);
+  const build = await startSiteBuild({ siteId: site.id, userId, kind: "change", request: request.trim() });
+  const facts = [...earlier, request.trim()].join("\n\n");
+  const ask = deps.ask ?? askSiteModel;
+  const sink = dbSink(build.id, site.id, userId);
+  return {
+    ok: true,
+    buildId: build.id,
+    run: () =>
+      runSiteChange(
+        { request, current: { spec: current.spec as SiteSpec, theme: current.theme }, facts },
+        { ask, sink },
+      ),
+  };
+}

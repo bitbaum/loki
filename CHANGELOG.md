@@ -6,6 +6,24 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-17 — Your first website, written while you watch
+
+- **Say what it is for; Loki writes the site in front of you.** {#first-site}
+  At Sites → New, you give it a name and a few sentences. Loki chooses the
+  pages and a look, then writes them one by one while the preview fills in,
+  each step a version you can go back to. It uses only what you wrote:
+  prices, hours and an address appear only if you gave them. Your first site
+  is free.
+- **Online with one click, changed by saying so.** {#first-site-publish}
+  "Put it online" gives the site an address people can open. "Make it
+  darker" or "Add our opening hours" makes a new version; Undo goes back.
+- **From OrangeCat to a website.** {#first-site-orangecat}
+  Bringing an OrangeCat page into Loki now offers "Build its website", which
+  starts from what that page already says.
+- **When it outgrows pages, it becomes its own project.** {#first-site-graduate}
+  "Make the repository" puts the site on your GitHub as a Next.js app, every
+  version a commit, with database pieces if you ask for them.
+
 ## 2026-12-16 — One plan, and nothing left behind
 
 - **The Plan page and the PRD now agree.** {#one-plan-two-views}

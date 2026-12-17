@@ -5,6 +5,13 @@ has been pushed**: this session ran under a GitHub freeze. Design:
 [ADR-0001](docs/architecture/adr/ADR-0001-the-sites-platform.md), merged into
 this branch from the unmerged `docs/sites-platform-adr`.
 
+## 2026-12-17: first sites run without the engine
+
+Loki now writes a person's first site and serves it itself at `/s/<slug>`
+(preview `/site-preview/<id>`), until the engine is deployed: ADR-0001,
+"Decisions taken since" 5 and 6, and Progress step 12 (bitbaum/loki#1842).
+Everything below is the engine's own history.
+
 ## ⚠ Session 2 (2026-12-01): nothing re-verified, the box's disk is full
 
 The continuation session started at `25426c0b` (push URL still

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, Bot, ExternalLink } from "lucide-react";
+import { AlertTriangle, ArrowRight, Bot, ExternalLink, Sparkles } from "lucide-react";
 import type { OrangeCatBuildIntent } from "@/lib/integrations/orangecat-build-intent";
 import { decideHandoffMode, interviewAutoHref } from "@/lib/integrations/orangecat-handoff-mode";
 
@@ -57,6 +57,10 @@ export function OrangeCatBuildHandoff({
   });
   const autoBuilding = handoffMode === "auto" && !autoFailed;
   const reviewHref = `/integrations/orangecat/build?intent=${encodeURIComponent(token)}&review=1`;
+  const websiteHref = `/sites/new?${new URLSearchParams({
+    name: intent.entity.title.slice(0, 80),
+    words: (intent.entity.description?.trim() || intent.entity.title).slice(0, 3000),
+  }).toString()}`;
 
   const selected = projects.find((project) => project.id === projectId) ?? null;
   // Only blocks when the chosen project is the origin of a *different* entity;
@@ -203,6 +207,24 @@ export function OrangeCatBuildHandoff({
               This creates context and a proposed plan. It does not dispatch agents or make
               real-world commitments.
             </p>
+          </div>
+
+          {/* The shortest road from a declared thing to a page people can
+              open: its website, written from what this OrangeCat page already
+              says, while they watch (lib/sites/first-site.ts). */}
+          <div className="mt-8 rounded-xl border border-border-subtle bg-surface-raised p-5">
+            <h2 className="flex items-center gap-2 font-medium text-text-primary">
+              <Sparkles className="h-4 w-4 text-accent-text" aria-hidden />
+              Or just its website, now
+            </h2>
+            <p className="mt-2 text-sm text-text-secondary">
+              Loki writes a website for “{intent.entity.title}” from what this page says, while you
+              watch. Your first site is free, and you can change anything by saying so.
+            </p>
+            <a href={websiteHref} className="ui-btn-secondary mt-4 min-h-11 gap-2">
+              Build its website
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </a>
           </div>
         </section>
 

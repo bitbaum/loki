@@ -60,6 +60,17 @@ function projectRoot(): string {
 }
 const ROOT = projectRoot();
 
+const SITE_RENDER_FILES = [
+  "./node_modules/react/**",
+  "./node_modules/react-dom/**",
+  "./node_modules/@bitbaum/sitekit/**",
+  "./node_modules/.pnpm/react@*/**",
+  "./node_modules/.pnpm/react-dom@*/**",
+  "./node_modules/.pnpm/scheduler@*/**",
+  "./node_modules/.pnpm/@bitbaum+sitekit@*/**",
+  "./node_modules/.pnpm/zod@4*/**",
+];
+
 const nextConfig: NextConfig = {
   output: "standalone",
   // Pin file tracing to the project dir. Without this, a build run inside a
@@ -261,6 +272,11 @@ const nextConfig: NextConfig = {
     // standalone recreate and intermittently left /whitepaper 500-ing
     // (ENOENT content/whitepaper.md), repeatedly failing the pre-push smoke.
     "/whitepaper": ["./content/**"],
+    // A data site's pages are rendered with the real React, react-dom/server
+    // and sitekit, loaded at runtime past the bundler (src/lib/sites/render/
+    // html.tsx says why), so the tracer cannot see them: name them.
+    "/s/[slug]/[[...path]]": SITE_RENDER_FILES,
+    "/site-preview/[siteId]/[[...path]]": SITE_RENDER_FILES,
     // /api/agent/daemon's bash + python bundle entries are gone — Session 4 of
     // killing-the-bash-daemon (2026-06-11) deleted the source files and the
     // route now returns 410 Gone pointing at /download for Fleet Runner.
