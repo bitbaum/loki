@@ -224,8 +224,14 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
           printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
-          ssh -o BatchMode=yes -o ConnectTimeout=10 "root@$HETZNER_IP" true \
-            || { echo "::error::HETZNER_SSH_KEY cannot log in as root on the server; add its public half to root's authorized_keys, or set SHIP_FROM_GITHUB=false to leave shipping to the forge"; exit 1; }
+          # GitHub holds no root key (#1807). Its key logs in as ubuntu, and
+          # this wrapper, first on PATH as `ssh`, turns the deploy script's
+          # root@ connections into ubuntu + sudo. Nothing else changes.
+          mkdir -p "$HOME/ship-bin"
+          install -m 0755 scripts/hetzner/ssh-as-sudo.sh "$HOME/ship-bin/ssh"
+          echo "$HOME/ship-bin" >> "$GITHUB_PATH"
+          "$HOME/ship-bin/ssh" -o BatchMode=yes -o ConnectTimeout=10 "root@$HETZNER_IP" true \
+            || { echo "::error::HETZNER_SSH_KEY cannot log in as ubuntu and use sudo without a password on the server; or set SHIP_FROM_GITHUB=false to leave shipping to the forge"; exit 1; }
 
       - name: Ship to the server
         if: vars.SHIP_FROM_GITHUB != 'false'
