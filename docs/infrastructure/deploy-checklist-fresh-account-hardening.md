@@ -4,6 +4,13 @@ What must be true on the box **before** the DLE-24 branch goes live. This
 release does not reopen sign-ups: `LOKI_SIGNUPS_OPEN` stays unset, and
 reopening is a separate, later step (live walk + Skif's GO).
 
+**How the door is opened.** The `Loki switches` workflow
+(`.github/workflows/loki-switches.yml`, `scripts/hetzner/loki-switches.sh`):
+`show` reads the switch and the names an open door relies on (names only,
+never values); `open signups` writes `LOKI_SIGNUPS_OPEN=true` to the box's app
+env and restarts the app; `close signups` removes the line. The run is the
+record of who opened it and when.
+
 ## Environment (box app env)
 
 | Variable | Value | Why |

@@ -1,0 +1,62 @@
+name: Loki switches
+
+# Loki's public on/off switches on the box (scripts/hetzner/loki-switches.sh):
+# today, whether new people can create an account. `show` changes nothing and
+# prints names, never values. Started by hand only: opening the door is the
+# owner's decision, and this run is the record of it.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "show (read only), open or close"
+        required: true
+        default: show
+        type: choice
+        options: [show, open, close]
+      switch:
+        description: "Which switch (ignored by show)"
+        required: true
+        default: signups
+        type: choice
+        options: [signups]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loki-switches
+  cancel-in-progress: false
+
+jobs:
+  loki-switches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HETZNER_IP: ${{ vars.HETZNER_IP }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: SSH setup (same key and host as deploy.yml)
+        run: |
+          test -n "$HETZNER_IP" || { echo "::error::org variable HETZNER_IP is not set"; exit 1; }
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.HETZNER_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
+
+      - name: ${{ inputs.action }} ${{ inputs.switch }}
+        env:
+          ACTION: ${{ inputs.action }}
+          SWITCH: ${{ inputs.switch }}
+        run: |
+          if [ "$ACTION" = show ]; then bash scripts/hetzner/loki-switches.sh show
+          else bash scripts/hetzner/loki-switches.sh "$ACTION" "$SWITCH"; fi
+
+      - name: The live app still answers
+        run: |
+          for i in $(seq 1 20); do
+            curl -fsS -m 10 https://loki.orangecat.ch/api/health && exit 0
+            sleep 6
+          done
+          echo "::error::loki.orangecat.ch/api/health did not answer after the switch"; exit 1
