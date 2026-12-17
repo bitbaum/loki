@@ -125,6 +125,12 @@ export const WALK_COPY = {
     kept: "This plan is kept in Loki. Your project has no code yet.",
     build: "To have it built, go to the project and press Make it happen.",
     toProject: "Go to the project",
+    /** The end of an idea's wall: the shortest road to something people can open. */
+    readyTitle: "Like what you see?",
+    website: "Make its website now",
+    websiteWhy:
+      "Loki writes a website from this plan while you watch. Your first site is free, and you change it by saying so.",
+    comesTo: (titles: string[]) => `People come to: ${titles.join("; ")}.`,
   },
   /** Nothing is abandoned silently (R941): work nobody touched for 14 days. */
   left: {

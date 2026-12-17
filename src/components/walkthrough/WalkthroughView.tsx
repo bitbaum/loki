@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { ArrowRight, Loader2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { WalkthroughResponse } from "@/app/api/v1/projects/[id]/walkthrough/route";
 import { Composer } from "@/components/composer/Composer";
@@ -750,7 +750,11 @@ export function WalkthroughView({
 
   // The wall opens on what waits for the person, when anything does.
   const waiting = countFor(w.paths, "needs-you");
-  const active = filter ?? (waiting > 0 && waiting < w.paths.length ? "needs-you" : "all");
+  // An idea's plan has nothing built yet: every screen is the point, so it
+  // opens on all of them (walk, 17 Dec 2026: two of three were hidden).
+  const active =
+    filter ??
+    (data.slug !== IDEA_SLUG && waiting > 0 && waiting < w.paths.length ? "needs-you" : "all");
   const shown = w.paths.filter((p) => inFilter(p, active));
   return (
     <div className="flex flex-col gap-5" data-walkthrough={data.slug}>
@@ -792,12 +796,33 @@ export function WalkthroughView({
         </div>
       )}
       {data.slug === IDEA_SLUG ? (
-        <p className="text-text-tertiary text-xs" data-walk-idea-kept>
-          {C.idea.kept} {C.idea.build}{" "}
-          <Link href={`/projects/${projectId}`} className="underline">
-            {C.idea.toProject}
-          </Link>
-        </p>
+        <section className="ui-walk-ready" data-walk-idea-kept>
+          <h2 className="text-text-primary flex items-center gap-2 text-lg font-semibold">
+            <Sparkles className="text-accent-text h-4 w-4" aria-hidden />
+            {C.idea.readyTitle}
+          </h2>
+          <p className="text-text-secondary max-w-prose text-sm">{C.idea.websiteWhy}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href={`/sites/new?${new URLSearchParams({
+                name: projectName.slice(0, 80),
+                words: [w.intro, C.idea.comesTo(w.paths.map((p) => p.title))]
+                  .join("\n\n")
+                  .slice(0, 3000),
+              }).toString()}`}
+              className="ui-btn-primary min-h-11 gap-2"
+            >
+              {C.idea.website}
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link href={`/projects/${projectId}`} className="ui-btn-secondary min-h-11">
+              {C.idea.toProject}
+            </Link>
+          </div>
+          <p className="text-text-tertiary text-xs">
+            {C.idea.kept} {C.idea.build}
+          </p>
+        </section>
       ) : (
         <LeftBehind projectId={projectId} startIn={startIn} />
       )}

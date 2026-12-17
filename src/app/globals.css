@@ -6888,6 +6888,15 @@
      something of theirs come into the world, and it should feel like it.
      The aurora behind the device runs only while Loki writes; the sparks
      fly once, when it is ready. Everything stops for reduced motion. */
+  /* The end of an idea's Plan wall: the one road forward, not a footnote. */
+  .ui-walk-ready {
+    @apply relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-border-subtle bg-surface-base p-5 sm:p-6;
+    background-image: radial-gradient(
+      120% 140% at 0% 0%,
+      color-mix(in oklab, var(--color-accent-text) 14%, transparent),
+      transparent 60%
+    );
+  }
   .ui-birth {
     @apply grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-10;
   }
