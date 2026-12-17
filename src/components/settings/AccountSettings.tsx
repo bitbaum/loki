@@ -11,6 +11,7 @@ import { patchJson, postJson, deleteJson } from "@/lib/api/fetch";
 import { Modal } from "@/components/ui/modal";
 import { useFetch } from "@/hooks/use-fetch";
 import { TOAST_MEDIUM_MS } from "@/lib/constants/timings";
+import { orgTokenHealthWords, type OrgTokenHealth } from "@/lib/github-org-token-words";
 
 type ConnectedAccount = {
   provider: string;
@@ -46,9 +47,10 @@ function ConnectedAccountsSection({
    *  put the same fact on the screen twice, and the two copies disagreed. */
   signInElsewhere?: boolean;
 }) {
-  const { data, refetch } = useFetch<{ accounts: ConnectedAccount[] }>(
-    "/api/me/connected-accounts",
-  );
+  const { data, refetch } = useFetch<{
+    accounts: ConnectedAccount[];
+    serverGithubToken?: OrgTokenHealth | null;
+  }>("/api/me/connected-accounts");
   const [disconnecting, setDisconnecting] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -180,7 +182,29 @@ function ConnectedAccountsSection({
           </button>
         </div>
       )}
+      {data.serverGithubToken && <ServerGithubTokenRow health={data.serverGithubToken} />}
       {error && <p className="ui-error-xs">{error}</p>}
+    </div>
+  );
+}
+
+/** The server's GitHub token: what coding sessions push with. State only, never the value. */
+function ServerGithubTokenRow({ health }: { health: OrgTokenHealth }) {
+  const words = orgTokenHealthWords(health, (iso) => new Date(iso).toLocaleString());
+  const tone =
+    health.state === "works"
+      ? "text-status-positive"
+      : health.state === "refused"
+        ? "text-status-warning"
+        : "text-text-muted";
+  return (
+    <div className="rounded-lg border border-border-subtle bg-surface-base px-3 py-2.5">
+      <div className="flex items-center gap-3">
+        <GitBranch className="h-4 w-4 shrink-0 text-text-secondary" />
+        <span className="flex-1 text-sm text-text-primary">Server GitHub token</span>
+        <span className={`text-xs ${tone}`}>{words.label}</span>
+      </div>
+      {words.sentence && <p className="mt-1.5 text-xs text-status-warning">{words.sentence}</p>}
     </div>
   );
 }

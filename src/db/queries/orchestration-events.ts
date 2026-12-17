@@ -2,11 +2,15 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { orchestrationEvents, type NewOrchestrationEvent } from "@/db/schema/orchestration-events";
 import type { OrchestrationEventType } from "@/lib/orchestration";
+import { guardSinkRow } from "@/lib/secret-redact";
 
 type LatestLifecycleEvents = Partial<Record<OrchestrationEventType, Date>>;
 
 export async function createOrchestrationEvent(event: NewOrchestrationEvent) {
-  const [created] = await db.insert(orchestrationEvents).values(event).returning();
+  const [created] = await db
+    .insert(orchestrationEvents)
+    .values(guardSinkRow("orchestration_events", event))
+    .returning();
   return created;
 }
 
@@ -17,7 +21,7 @@ export async function createOrchestrationEventOnce(
 ) {
   const [created] = await db
     .insert(orchestrationEvents)
-    .values({ ...event, dedupeKey })
+    .values(guardSinkRow("orchestration_events", { ...event, dedupeKey }))
     .onConflictDoNothing()
     .returning();
   return created ?? null;

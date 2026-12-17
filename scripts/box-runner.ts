@@ -36,6 +36,11 @@ import { startBoxWatch } from "../desktop/src/main/box-watch";
 import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
 import { newestGeminiSessionId } from "../desktop/src/main/session-transcript-read";
+import { installConsoleRedaction } from "@/lib/console-redact";
+
+// Every line this process writes goes to journald: none may carry a secret,
+// whatever formatted it (lib/console-redact, 2026-12-13).
+installConsoleRedaction();
 
 /**
  * Version comes from the deployed code itself (desktop/package.json — the

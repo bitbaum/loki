@@ -5,6 +5,8 @@ import { accounts } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getOrangeCatLink } from "@/lib/integrations/orangecat-identity";
 import { githubTokenWorks } from "@/lib/github-token";
+import { githubOrgTokenWorks } from "@/lib/github-org-token";
+import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 
 export async function GET() {
   const userId = await getSessionUserId();
@@ -71,7 +73,20 @@ export async function GET() {
    */
   const SIGN_IN_ONLY = new Set(["google"]);
 
+  /**
+   * The server's own GitHub token (GITHUB_ORG_TOKEN): coding sessions clone
+   * and push with it, so when GitHub refuses it every push fails while the
+   * person's own GitHub row above stays green (2026-12-13). Its state only,
+   * never its value, and only to the accounts entitled to the fleet's
+   * infrastructure: it is the server's credential, not theirs. Cached ten
+   * minutes (githubOrgTokenWorks), so this page costs no call per view.
+   */
+  const serverGithubToken = (await isFleetInfrastructureAllowed(userId).catch(() => false))
+    ? await githubOrgTokenWorks()
+    : null;
+
   return NextResponse.json({
+    serverGithubToken,
     accounts: rows.map(({ provider, providerAccountId, scope }) => ({
       provider,
       providerAccountId,
