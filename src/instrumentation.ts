@@ -12,6 +12,15 @@ export async function register() {
 
   await import("../sentry.server.config");
 
+  // A warn line once a minute while the heap is above 75% of its limit, so an
+  // out-of-memory abort shows its ramp in the journal (lib/heap-watch.ts).
+  try {
+    const { startHeapWatch } = await import("@/lib/heap-watch");
+    startHeapWatch();
+  } catch (e) {
+    console.warn("[instrumentation] heap watch not started:", e);
+  }
+
   // Boot-time env sanity check — converts silent config rot (missing /
   // whitespace-corrupted secrets, half-set provider pairs) into a loud signal
   // in the logs + /api/health. Never throws (a crash-loop is its own outage).
