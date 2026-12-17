@@ -37,8 +37,9 @@ A row never disappears: a trouble that is solved keeps its line and says how.
   account are required" beside his linked repository, and failed the same
   way on every open. Solved 17 Dec: it reads the repository from either
   record, and says only his GitHub account is missing, with Connect GitHub.
-- Open: onboarding's "Continue" seemed to need a second press, not
-  confirmed.
+- Checked 17 Dec: onboarding's "Continue" seemed to need a second press
+  on 16 Dec. A fresh sign-up pressed through it with each press moving on
+  the first time; not reproduced.
 
 ## Tomás: spare computers
 
