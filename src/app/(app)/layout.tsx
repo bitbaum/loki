@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { ownSitePass } from "@/lib/feedback/own-site-pass";
 import { cookies } from "next/headers";
 import { SIDEBAR_COLLAPSE_COOKIE, SIDEBAR_COLLAPSED_BY_DEFAULT } from "@/config/shell";
+import { readPlanFacts } from "@/lib/plan-facts";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // Server fact handed to the client shell: whether "Connect OrangeCat" can
@@ -22,6 +23,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const widgetToken = process.env.FEEDBACK_WIDGET_TOKEN?.trim() ?? "";
   const ownerPass =
     widgetToken && viewerId ? await ownSitePass(widgetToken, viewerId).catch(() => null) : null;
+  // Which plan, for the badge in the top bar and the account menu. A read
+  // that fails shows no badge; it never fails the page.
+  const planFacts = viewerId ? await readPlanFacts(viewerId).catch(() => null) : null;
   // The sidebar's width, known before the first paint (config/shell).
   const stored = (await cookies()).get(SIDEBAR_COLLAPSE_COOKIE)?.value;
   const sidebarCollapsed =
@@ -31,6 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       orangecatEnabled={orangecat}
       feedbackWidget={feedbackWidget}
       viewerId={viewerId}
+      planFacts={planFacts}
       ownerPass={ownerPass ? { token: widgetToken, pass: ownerPass } : null}
       initialSidebarCollapsed={sidebarCollapsed}
     >

@@ -17,7 +17,11 @@ import { RevenueCard } from "@/components/system/RevenueCard";
 import { PlansCard } from "@/components/system/PlansCard";
 import { PrivateBuildersCard } from "@/components/system/PrivateBuildersCard";
 import { GUARDED_FLAGS, flagState } from "@/config/flags";
-import { getUserById } from "@/db/queries/users";
+import { getUserById, listPeopleForOperator } from "@/db/queries/users";
+import { isMailConfigured } from "@bitbaum/mail-kit";
+import { readiness } from "@/lib/admin/readiness";
+import { ReadinessList } from "@/components/admin/ReadinessList";
+import { PeopleList } from "@/components/admin/PeopleList";
 import { waitlistCounts } from "@/db/queries/waitlist";
 import { businessFigures, nowCards } from "@/lib/admin/overview";
 import { loadAdminMetrics } from "@/lib/admin-metrics/load";
@@ -47,10 +51,12 @@ export default async function BusinessPage() {
 
   const now = new Date();
   const open = signupsOpen();
-  const [metrics, waitlist] = await Promise.all([
+  const [metrics, waitlist, people] = await Promise.all([
     loadAdminMetrics({ from: new Date(now.getTime() - 30 * DAY), to: now, now }),
     waitlistCounts().catch(() => null),
+    listPeopleForOperator(200, now).catch(() => null),
   ]);
+  const rails = readiness(process.env, { mailConfigured: isMailConfigured() });
   const figures = businessFigures(metrics);
   const finance = loadBusinessModel();
   const cards = nowCards({ metrics, signupsOpen: open, waitlist });
@@ -196,7 +202,8 @@ export default async function BusinessPage() {
           {open
             ? "Anyone can make an account."
             : "Nobody new can make an account; a new person is offered the waitlist."}{" "}
-          This is set on the server (LOKI_SIGNUPS_OPEN) and is not changed from this page.
+          This is set on the server (LOKI_SIGNUPS_OPEN) and changed with the &ldquo;Loki
+          switches&rdquo; workflow on GitHub, not from this page.
         </p>
         <p className="text-sm text-text-secondary">
           {waitlist === null
@@ -208,6 +215,36 @@ export default async function BusinessPage() {
         <Link href="/feedback/studio" className="ui-btn-secondary min-h-11 self-start">
           Studio requests
         </Link>
+      </section>
+
+      <section id="people" aria-labelledby="people-title" className="ui-biz-section scroll-mt-24">
+        <h2 id="people-title" className="ui-biz-heading">
+          People
+        </h2>
+        {people === null ? (
+          <p className="text-sm text-text-secondary">The accounts could not be read just now.</p>
+        ) : (
+          <>
+            <p className="text-sm text-text-secondary">
+              {people.length} account{people.length === 1 ? "" : "s"}, newest first.{" "}
+              {people.filter((p) => p.plan !== "free").length} on a plan. AI is what each drew from
+              Loki&rsquo;s own pool and plans; answers on a person&rsquo;s own key are billed by
+              their AI company and are not counted here.
+            </p>
+            <PeopleList people={people} />
+          </>
+        )}
+      </section>
+
+      <section id="ready" aria-labelledby="ready-title" className="ui-biz-section scroll-mt-24">
+        <h2 id="ready-title" className="ui-biz-heading">
+          Ready to open
+        </h2>
+        <p className="text-sm text-text-secondary">
+          What each door needs on this server, and whether it is there. Names only: a value is never
+          shown.
+        </p>
+        <ReadinessList rails={rails} />
       </section>
 
       <section aria-labelledby="switches-title" className="ui-biz-section">

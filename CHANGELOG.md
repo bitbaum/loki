@@ -6,6 +6,16 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-17 — Your plan, in plain sight
+
+- **You always see which plan you are on.** {#plan-badge}
+  The top bar and the account menu name your plan, say when it ends, and
+  offer one way up. On Free it says what paying changes: frontier models and
+  no daily wait.
+- **Frontier models are shown where you choose a model.** {#frontier-locked}
+  On Free without a key of your own, the model menu shows them as locked,
+  with the price that unlocks them.
+
 ## 2026-12-17 — Your first website, written while you watch
 
 - **A published website opens.** {#site-pages-open}

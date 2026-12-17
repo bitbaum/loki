@@ -14,6 +14,7 @@ import { HelpPanel } from "@/components/shell/HelpPanel";
 import { useFeedbackButton } from "@/hooks/use-feedback-button";
 import { openFeedback } from "@/lib/open-feedback";
 import { useRouter } from "next/navigation";
+import { MenuPlanBadge } from "@/components/plan/PlanFacts";
 
 /**
  * The account menu — identity and the actions that belong to it.
@@ -187,6 +188,7 @@ export function AccountMenu() {
         groups={groups}
         extra={
           <div className="flex flex-col gap-2 py-1">
+            <MenuPlanBadge />
             <span>Look</span>
             <ThemeToggle variant="segmented" />
           </div>
