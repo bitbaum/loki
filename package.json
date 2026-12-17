@@ -12,7 +12,7 @@
     "build:extension": "npx tsx scripts/build-extension.ts",
     "build:widget": "esbuild widget/main.ts --bundle --minify --format=iife --outfile=public/widget.js --log-level=warning && esbuild widget/instant-page.ts --bundle --minify --format=iife --outfile=public/instant-page.js --log-level=warning && npx tsx scripts/build-widget-chat.ts",
     "build": "next build",
-    "postbuild": "bash scripts/record-build-ref.sh && bash scripts/deploy-local.sh",
+    "postbuild": "node scripts/sites/check-standalone.mjs && bash scripts/record-build-ref.sh && bash scripts/deploy-local.sh",
     "start": "next start",
     "install-app": "bash scripts/install-loki-app.sh",
     "db:push": "drizzle-kit push",
