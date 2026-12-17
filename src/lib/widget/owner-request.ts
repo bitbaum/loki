@@ -25,7 +25,14 @@ export async function ownerRequest(
   if (!token || token.status !== WIDGET_TOKEN_STATUS.ACTIVE)
     return { kind: "error", status: 403, error: "Unknown or revoked widget token" };
   const origin = req.headers.get("origin");
-  if (!isWidgetOriginAllowed({ tokenOrigins: token.origins, origin, allowMissingOrigin: false }))
+  if (
+    !(await isWidgetOriginAllowed({
+      tokenOrigins: token.origins,
+      origin,
+      allowMissingOrigin: false,
+      project: token,
+    }))
+  )
     return { kind: "error", status: 403, error: "Origin not allowed for this widget" };
   const holder = passHolder(data.ownerPass, token);
   return holder ? { kind: "owner", token, holder } : { kind: "stranger" };

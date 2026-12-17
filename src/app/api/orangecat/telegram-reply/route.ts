@@ -18,6 +18,7 @@ import { getUserByOrangeCatActorId } from "@/db/queries/users";
 import { isFreshIssuedAt } from "@/lib/integrations/orangecat-actor-status";
 import { readSignedOrangeCatBody } from "@/lib/integrations/orangecat-webhook";
 import { shapeCatReply } from "@/lib/telegram/cat-bridge";
+import { registeredProjectDomains } from "@/lib/project-domains";
 import { sendToLinkedChat } from "@/lib/telegram/send-to-person";
 
 const Body = z.object({
@@ -27,7 +28,7 @@ const Body = z.object({
   issuedAt: z.string().datetime(),
 });
 
-/** OrangeCat's own hosts: a button from this route only ever opens one of them. */
+/** OrangeCat's own hosts: a button from this route opens one of them, or a registered project domain. */
 const ORANGECAT_HOSTS = [
   ...new Set(
     [ORANGECAT_PUBLIC_ORIGIN, ORANGECAT_API_ORIGIN].map((o) =>
@@ -42,10 +43,10 @@ export async function POST(req: NextRequest) {
   if (!isFreshIssuedAt(body.issuedAt)) {
     return NextResponse.json({ error: "request expired" }, { status: 401 });
   }
-  const reply = shapeCatReply(body, ORANGECAT_HOSTS);
+  const reply = shapeCatReply(body, ORANGECAT_HOSTS, await registeredProjectDomains());
   if (!reply) {
     return NextResponse.json(
-      { error: "conversationUrl is not an OrangeCat page" },
+      { error: "conversationUrl is not an OrangeCat or project page" },
       { status: 400 },
     );
   }

@@ -20,6 +20,7 @@
  */
 import { APP_URL } from "@/config/brand";
 import type { NotifyUpdate } from "@/lib/telegram/notify-update";
+import { urlOnDomains } from "@/lib/project-domains";
 
 export type BridgeMessage = NonNullable<NotifyUpdate["message"]>;
 
@@ -239,12 +240,15 @@ export const TELEGRAM_TEXT_MAX = 4000;
  * takes, with an ellipsis), and ONE button back to the conversation — which is
  * also what lets it through sendToLinkedChat's "no button, no message" rule
  * without loosening it. Null when the link is not an https page on one of
- * OrangeCat's own hosts: a signed body is trusted for what it says, but a
- * button only ever opens OrangeCat.
+ * OrangeCat's own hosts or on a registered project domain (fragheidi.ch,
+ * src/lib/project-domains.ts): a signed body is trusted for what it says, but
+ * a button only ever opens OrangeCat or one of our projects. http:, localhost
+ * and IP literals are refused either way.
  */
 export function shapeCatReply(
   input: { text: string; conversationUrl: string },
   orangecatHosts: readonly string[],
+  registeredDomains: Iterable<string> = [],
 ): { text: string; buttons: Array<Array<{ text: string; url: string }>> } | null {
   let url: URL;
   try {
@@ -252,13 +256,16 @@ export function shapeCatReply(
   } catch {
     return null;
   }
+  if (url.protocol !== "https:") return null;
   const host = url.hostname.toLowerCase();
-  const ours = orangecatHosts.some((h) => host === h || host.endsWith(`.${h}`));
-  if (url.protocol !== "https:" || !ours) return null;
+  const orangecat = orangecatHosts.some((h) => host === h || host.endsWith(`.${h}`));
+  const project = !orangecat && urlOnDomains(input.conversationUrl, registeredDomains) !== null;
+  if (!orangecat && !project) return null;
   const text = input.text.trim();
   const capped =
     text.length > TELEGRAM_TEXT_MAX ? `${text.slice(0, TELEGRAM_TEXT_MAX - 1)}…` : text;
-  return { text: capped, buttons: [[{ text: "Open in OrangeCat", url: url.toString() }]] };
+  const label = orangecat ? "Open in OrangeCat" : `Open on ${host}`;
+  return { text: capped, buttons: [[{ text: label, url: url.toString() }]] };
 }
 
 /**

@@ -83,7 +83,14 @@ export async function GET(req: NextRequest) {
   // don't render a dead FAB there. No Origin header (same-origin dogfood,
   // curl) passes, matching ingest semantics.
   const origin = req.headers.get("origin");
-  if (!isWidgetOriginAllowed({ tokenOrigins: row.origins, origin, allowMissingOrigin: true })) {
+  if (
+    !(await isWidgetOriginAllowed({
+      tokenOrigins: row.origins,
+      origin,
+      allowMissingOrigin: true,
+      project: row,
+    }))
+  ) {
     return bootResponse(false);
   }
 

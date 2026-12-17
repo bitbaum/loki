@@ -5,6 +5,7 @@ import { getUserProjects } from "@/db/queries/user-projects";
 import { getOrangeCatLinksForUser } from "@/db/queries/orangecat-links";
 import { getOrangeCatLink } from "@/lib/integrations/orangecat-identity";
 import { verifyOrangeCatBuildIntent } from "@/lib/integrations/orangecat-build-intent";
+import { registeredProjectDomains } from "@/lib/project-domains";
 import { OrangeCatBuildHandoff } from "@/components/integrations/OrangeCatBuildHandoff";
 import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
 import { PublicSurface } from "@/components/public/PublicSurface";
@@ -32,7 +33,7 @@ export default async function OrangeCatBuildPage({
 
   let intent;
   try {
-    intent = verifyOrangeCatBuildIntent(token);
+    intent = verifyOrangeCatBuildIntent(token, await registeredProjectDomains());
   } catch (error) {
     return (
       <InvalidHandoff

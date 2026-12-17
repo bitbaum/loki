@@ -76,7 +76,14 @@ export async function POST(req: NextRequest) {
     return json({ error: "Loki is paused for this site" }, 403);
   }
   const origin = req.headers.get("origin");
-  if (!isWidgetOriginAllowed({ tokenOrigins: token.origins, origin, allowMissingOrigin: false })) {
+  if (
+    !(await isWidgetOriginAllowed({
+      tokenOrigins: token.origins,
+      origin,
+      allowMissingOrigin: false,
+      project: token,
+    }))
+  ) {
     return json({ error: "Origin not allowed for this widget" }, 403);
   }
   if (

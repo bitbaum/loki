@@ -97,7 +97,14 @@ export async function POST(req: NextRequest) {
     return corsError("Unknown or paused widget", 403);
   }
   const origin = req.headers.get("origin");
-  if (!isWidgetOriginAllowed({ tokenOrigins: host.origins, origin, allowMissingOrigin: false })) {
+  if (
+    !(await isWidgetOriginAllowed({
+      tokenOrigins: host.origins,
+      origin,
+      allowMissingOrigin: false,
+      project: host,
+    }))
+  ) {
     return corsError("Origin not allowed for this widget", 403);
   }
   const holder = passHolder(data.ownerPass, host);

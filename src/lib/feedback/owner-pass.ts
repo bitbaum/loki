@@ -1,5 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { OWNER_DENIED_HASH, OWNER_PASS_HASH_KEY, ownerSiteUrl } from "../../../widget/owner-pass";
+import type { HostedApp } from "@/lib/register/apps-conf";
+import { hostedApps } from "@/lib/project-domains";
+import { expandWidgetOrigins } from "@/lib/widget/origin";
 
 /**
  * The owner's pass for their own site's widget.
@@ -51,9 +54,21 @@ export function verifyOwnerPass(
  * Where "This is my site — let Loki watch" may send the owner back to, with a
  * pass in the fragment. Only a page on the project's OWN site: anything else
  * is an open redirect that hands a working pass to whoever wrote the link.
+ *
+ * "Own site" is the same answer the widget's origin check gives
+ * (expandWidgetOrigins): the origins listed for the project, every other
+ * address of its hosted site, and its registered domains
+ * (src/lib/project-domains.ts), so a site that moved to its own domain
+ * (heidi.orangecat.ch to fragheidi.ch) gets its owner back there. Only an
+ * exactly listed origin may be http:; what the expansion adds is https only,
+ * never localhost or an IP.
  * Returns the URL to redirect to, or null to refuse.
  */
-export function ownerReturnUrl(raw: string | null, allowedOrigins: string[]): string | null {
+export function ownerReturnUrl(
+  raw: string | null,
+  allowedOrigins: string[],
+  sources: { apps?: readonly HostedApp[]; registeredDomains?: Iterable<string> } = {},
+): string | null {
   if (!raw) return null;
   let url: URL;
   try {
@@ -63,7 +78,13 @@ export function ownerReturnUrl(raw: string | null, allowedOrigins: string[]): st
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
   if (url.username || url.password) return null;
-  return allowedOrigins.includes(url.origin) ? url.href : null;
+  if (allowedOrigins.includes(url.origin)) return url.href;
+  const allowed = expandWidgetOrigins(
+    allowedOrigins,
+    sources.apps ?? hostedApps(),
+    sources.registeredDomains ?? [],
+  );
+  return allowed.has(url.origin) ? url.href : null;
 }
 
 // The fragment key and the link shape are defined once, on the widget's side.
