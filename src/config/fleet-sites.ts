@@ -91,4 +91,9 @@ export const FLEET_SITES: readonly FleetSite[] = [
     url: "https://surf-your-life.orangecat.ch",
     blurb: "Psychiatry-led burnout recovery in Zürich.",
   },
+  {
+    name: "Tlonix",
+    url: "https://tlonix.orangecat.ch",
+    blurb: "A Linux distribution built on NixOS: every change can be rolled back.",
+  },
 ];
