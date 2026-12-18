@@ -106,8 +106,10 @@ One small Next.js app (same stack as every site today, `STACK.md`) that:
 yes.** Reasons, from the measurements above:
 
 - **Blast radius.** Loki is one of the most-changed processes on the box
-  (651 MB resident when measured); its deploy is not yet automated through
-  forge-ops; its `verify` is too heavy for the Nuremberg runner. Putting every customer's site in that process means
+  (651 MB resident when measured); its deploy was not yet automated when this
+  was decided (it is since 17 Dec 2026: GitHub builds and ships it, the forge
+  is the standby, bitbaum/loki#1847); its `verify` is too heavy for the
+  Nuremberg runner. Putting every customer's site in that process means
   every Loki deploy and every Loki crash is a customer outage.
 - **It fits the light tier.** A Next app with a renderer and three queries
   verifies like camille does (fits comfortably on Nuremberg, measured
@@ -518,8 +520,9 @@ Each step is one PR unless marked. Step 1 needs nothing from anyone.
 ## Alternatives considered
 
 - **Engine inside Loki's process**, the way folder previews are served
-  today. Rejected: every Loki deploy and crash becomes a customer outage, and
-  Loki's deploy is not yet automated through forge-ops.
+  today. Rejected: every Loki deploy and crash becomes a customer outage. (Loki's
+  deploy was not yet automated then; it ships from GitHub since #1847, which
+  makes deploys more frequent, not the outage smaller.)
 - **Keep one repository per site, fix `new-site.sh` for Gitea.** Rejected: it
   keeps a process, a port, a build and a deploy per brochure, on a box at 89%
   disk, and it keeps the factory dependent on a CI run per site — the thing

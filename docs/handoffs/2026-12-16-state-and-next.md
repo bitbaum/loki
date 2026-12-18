@@ -29,41 +29,35 @@ more to read. Each part is its own commit so it can be split again.
 
 ## Waiting: open pull requests
 
+Corrected 2026-12-18. Of the ten that waited on 16 Dec, seven are settled:
+#1838, #1804, #1799, #1839, #1822 and #1837 merged on 17 Dec, and #1840 was
+closed. Still open:
+
 | PR | What | Why it waits |
 | --- | --- | --- |
-| #1840 | `/fund`, "Raise it first": the public road idea, funded, built | Opened this day; checks running |
-| #1838 | Heap crashes from fleet-map bursts | Checks green |
-| #1839 | Stale session causes a 500 on `/projects` | Unit jobs failed pulling the Postgres image from Docker Hub ("authentication required"), not on code |
-| #1837 | Co-hosted public domains in the live URL guard | Same image-pull failure |
-| #1804 | Git auth headers redacted in runner logs (open since 13 Dec) | Same image-pull failure |
-| #1799 | Register studio and nerd in `apps.conf` | Same image-pull failure |
-| #1822 | Thoughts article polish | `check` failed; reason not read |
+| #1846 | Own domains in the four refuse guards; every auth header redacted (draft) | Merge conflicts with `main` |
 | #1764 | "In flight": every change between written and live (21 Nov) | Merge conflicts |
 | #1695 | A seat drives a granted session (12 Nov) | Merge conflicts |
 | #998 | Terms and privacy as the product runs today (draft, 1 Oct) | The owner's decision |
 
-The image pull worked at 18:11 UTC and failed near 20:17 UTC on the same
-workflow, so a re-run may be enough. If it recurs, the fix is in
-`.github/workflows/ci.yml` (a retry or a mirror for `pgvector/pgvector:pg16`).
+## How a pull request merges and ships (since 17 Dec)
 
-## Why a green pull request does not merge
+The 16 Dec version of this section ("Why a green pull request does not
+merge") described the forge as the only merge and deploy path, with its
+`heavy` job on the owner's laptop. That stopped being true on 17 Dec, the
+owner's decision: **GitHub is primary, the Gitea forge is the standby.**
 
-Read from `bitbaum/forge-ops` on the forge (`merge-bridge.sh`, `tiers.conf`)
-on 2026-12-16. GitHub's own Auto-merge workflow in this repository has been
-switched off since 2026-11-15. A pull request is merged by the forge's merge
-bridge once its `forge/verify` status is `success`.
-
-Loki is in the `ghcheck` tier: GitHub checks, the forge merges and deploys.
-The bridge runs a `ghcheck` repository in its `heavy` job, and the only
-machine carrying the `heavy` label is the owner's laptop. So while the laptop
-is off or asleep, nothing merges into Loki, however green. That day the last
-`heavy` run was about 09:56 UTC; #1838, #1840 and #1841 all had
-`forge/verify: success` and waited.
-
-The merge of an already checked pull request needs almost no memory. Two ways
-out, both the owner's decision because they change the forge: let the `light`
-job merge a `ghcheck` pull request whose GitHub check has passed, or give an
-always-on machine the `heavy` label.
+- GitHub Actions checks the pull request (`ci.yml`), and the auto-merge
+  sweep (`auto-merge.yml`) merges it once it is green.
+- `deploy.yml` builds the release and ships it to the box itself, over SSH
+  as `ubuntu` through sudo (#1847, #1848). The repository variable
+  `SHIP_FROM_GITHUB=false` turns that off and hands shipping back to the
+  forge.
+- The Gitea mirror and its runners stay: the forge can still verify and
+  deploy, and Loki reads a repository's ROADMAP, CHANGELOG and README from
+  the mirror when GitHub fails. The laptop's runner still carries the
+  `heavy` label, so the forge's heavy jobs still need the laptop on; nothing
+  in the normal path does any more.
 
 ## Waiting: branches with no pull request
 
@@ -90,13 +84,23 @@ or drop.
 `next` and `fc/3e3e35b2-…` are what is left of the December redesign batch;
 #1800 was closed because its work shipped in #1805.
 
-## Waiting: commits never pushed
+## Commits that were never pushed (recovered 2026-12-18)
 
-Loki's run records name two jobs whose commits were "kept on the builder, not
-pushed". The records do not say which machine.
+Loki's run records named two jobs whose commits were "kept on the builder, not
+pushed". Both were on the box, in `/home/ubuntu/.loki/worktrees/`, and both
+are on GitHub now:
 
-- `fc/15d6f47f-45fc-4dbe-85ea-409d1dd76a81`, commit `3d3bded4` (stopped 18:01 UTC)
-- `fc/39885430-9889-4fb5-9b28-7f523133bfec`, commit `95693dd0` (stopped 16:58 UTC)
+- `fc/15d6f47f-…`, commit `3d3bded4` (fleet-map single flight): its files are
+  identical to `main`, so it shipped as #1838. Kept as
+  `salvage/2026-12-18/3d3bded4`.
+- `fc/39885430-…`, commit `95693dd0` (co-hosted public domains): landed with
+  #1837 except `src/lib/models/endpoint-guard.ts`, which `main` has changed
+  since. Kept as `salvage/2026-12-18/95693dd0`.
+
+Uncommitted work in the old laptop's Loki worktrees was saved the same day as
+`salvage/2026-12-18/connected-ai` and
+`salvage/2026-12-18/codex-loki-{causius-resolution,checkout-intent,public-site-check,sidebar}`.
+Each needs the same answer as the branches above: continue, park or drop.
 
 Eight dispatches that day never reached an agent: the cloud builder was full
 (2 of 2 sessions) or the project already had two extra sessions open.
@@ -111,7 +115,7 @@ and payment (R916 to R924), and phases 7 and 8 apart from R948 are not built.
 
 ## The order agreed with the owner
 
-1. Land the fixes above and recover the two unpushed commits.
+1. ~~Land the fixes above and recover the two unpushed commits.~~ Done by 18 Dec.
 2. Give every waiting branch its answer, then build R941 so Loki shows this
    list itself.
 3. R914, then R915: a machine has its own identity, and a command can name a
