@@ -47,6 +47,10 @@ export const REDIRECTS: RedirectRow[] = [
   { from: "/signup", to: "/sign-up", permanent: true },
   { from: "/register", to: "/sign-up", permanent: true },
   { from: "/welcome", to: "/onboarding", permanent: true },
+  // The fleet map's old name. It had no page, so it answered 404 signed in and
+  // /sign-in signed out (the proxy guards unknown paths); the map is /fleet.
+  // next.config redirects run before the proxy, so both audiences land there.
+  { from: "/ecosystem", to: "/fleet", permanent: true },
 ];
 
 /** The rows next.config.ts serves today. */
