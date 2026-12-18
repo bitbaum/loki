@@ -29,7 +29,7 @@ export const FLEET_SITE_COPY: Readonly<
   botsmann: { name: "Botsmann", blurb: "Private AI that works with your own documents." },
   causius: {
     name: "Causius",
-    blurb: "Bring the letter: it finds the rules, keeps your deadlines and drafts the reply.",
+    blurb: "Get practical help with a disputed bill, a difficult conversation or a legal matter.",
   },
   datacat: { name: "datacat", blurb: "KI-gestützter Formular-Editor für jede Branche." },
   diplodoctor: {

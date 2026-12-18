@@ -29,7 +29,7 @@ export const FLEET_SITES: readonly FleetSite[] = [
   {
     name: "Causius",
     url: "https://causius.orangecat.ch",
-    blurb: "Bring the letter: it finds the rules, keeps your deadlines and drafts the reply.",
+    blurb: "Get practical help with a disputed bill, a difficult conversation or a legal matter.",
   },
   {
     name: "datacat",
