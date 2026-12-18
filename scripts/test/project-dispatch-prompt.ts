@@ -77,6 +77,11 @@ function dossier(
 // the agent is told its work must end up pushed.
 
 const FOR_EVERY_KIND: Record<string, ProjectDossier> = {
+  // In flight's unblockers name a PR or a branch; the dossier adds nothing.
+  fix_main: dossier({}),
+  fix_pr: dossier({}),
+  rebase_pr: dossier({}),
+  push_branch: dossier({}),
   kickoff: dossier({ goals: [{ title: "Core data model" }] }),
   next_step: dossier({ attrs: { next_step: "Add the recovery contact field" } }),
   fix_signal: dossier({ attrs: { security_vulnerability: "Uploads are unauthenticated" } }),
@@ -100,13 +105,39 @@ eq(
 
 for (const kind of PROJECT_DISPATCH_KINDS) {
   const signalKey = kind === "fix_signal" ? "security_vulnerability" : undefined;
-  const composed = composeDispatchPrompt(kind, signalKey, FOR_EVERY_KIND[kind]);
+  const composed = composeDispatchPrompt(kind, signalKey, FOR_EVERY_KIND[kind], {
+    pr: 1754,
+    branch: "fix/pg-backup-restic-reason",
+  });
   ok(!composed.error, `${kind}: composes a prompt (${composed.error ?? "ok"})`);
   const p = composed.prompt ?? "";
   ok(/commit/i.test(p), `${kind}: tells the agent to commit`);
   ok(/push/i.test(p), `${kind}: tells the agent to push`);
   ok(/open a PR/i.test(p), `${kind}: tells the agent to open a PR`);
 }
+
+// ── In flight: the change is named, never guessed ───────────────────────────
+
+for (const kind of ["fix_pr", "rebase_pr"] as const) {
+  ok(
+    Boolean(composeDispatchPrompt(kind, undefined, dossier({})).error),
+    `${kind}: refuses without a pull request number`,
+  );
+  ok(
+    /#1754/.test(composeDispatchPrompt(kind, undefined, dossier({}), { pr: 1754 }).prompt ?? ""),
+    `${kind}: names the pull request`,
+  );
+}
+ok(
+  Boolean(composeDispatchPrompt("push_branch", undefined, dossier({})).error),
+  "push_branch: refuses without a branch",
+);
+ok(
+  /`feat\/x`/.test(
+    composeDispatchPrompt("push_branch", undefined, dossier({}), { branch: "feat/x" }).prompt ?? "",
+  ),
+  "push_branch: names the branch",
+);
 
 // ── Placeholders never reach an agent ───────────────────────────────────────
 
