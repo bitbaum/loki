@@ -71,17 +71,19 @@ Navigation:
 
 `PublicSurface` + `ui-public-*` follow the same `THEME_OPTIONS` (Light / Dark / Auto) as the app shell — do not pin `.dark` on the public subtree, and **do not use `text-white/*` or `bg-white/*` outside a surface that is always dark** (`ui-public-download`, `ui-changelog-*`). The footer carried that pattern after the surface became theme-aware and was invisible white-on-white in Light.
 
-**Header (`ui-public-nav`).** Sticky at every width; 56px on a phone. Public pages run 3,000–13,000 CSS px tall there, so navigation must not require a flick to the top.
+**Header and footer (`@bitbaum/sitekit`).** `PublicMasthead` is sitekit's `SiteMasthead` (`appearance="application"`, `menuStyle="links"`), `PublicFooter` its `SiteFooter`; Loki hands them `config/public-chrome` and its words, and maps `--sk-*` to its tokens on `.ui-public-surface` (globals.css). The header is sticky at every width: public pages run 3,000–13,000 CSS px tall on a phone, so navigation must not require a flick to the top.
 
-| Piece | Phone (`<md`) | `md+` |
+| Piece | 1100px and below | Wider |
 | --- | --- | --- |
 | Brand | `<BrandMark responsive />` — 36px glyph, one-line 18px wordmark, no kicker | Full stacked lockup |
-| Nav | `PublicNavTrigger` → full-screen drawer | `PublicNav` mega-menu |
-| Theme cycle | inside the drawer footer | in the header |
-| Sign in | inside the drawer | in the header |
-| Primary CTA | always visible, `whitespace-nowrap`, short label ("Open app") | full label |
+| Nav | ☰ Menu (✕ Close while open): a full-screen modal sheet, the five places large with chevrons, then Product, Start, Company, Elsewhere | the five places as links |
+| Primary CTA | in the bar; filled and full width in the sheet | in the bar |
+| Sign in | outlined, full width in the sheet | in the bar |
+| Theme cycle | "Appearance" in the sheet | in the bar |
 
-`PublicHeaderActions` — not `PublicSurface` — mounts the drawer, because it is the only public header piece that can call `auth()`: `PublicSurface` is imported by `AuthShell`, which client pages import, so the shell itself is bundled for the browser.
+Share pages (`showNav={false}`) keep the sheet without the computer's links; the auth pages pass `showMenu={false}`. "Report a problem" is a link to /support marked `data-loki-report`, which `PublicReportLinks` turns into the report sheet. On-demand real-page screenshots: `.github/workflows/chrome-ledger.yml` (the `ledger` label, or `gh workflow run`).
+
+`PublicHeaderActions` reads the session (`auth()`) and hands it to `PublicActions`, which sitekit draws in the header and again at the menu's foot; `PublicSurface` cannot read it, because `AuthShell` imports it into client bundles.
 
 **Type scale.** Display classes are viewport-relative with a phone-sized floor; the rem ceiling keeps desktop unchanged. Never raise a floor above what 320–390px can render.
 
