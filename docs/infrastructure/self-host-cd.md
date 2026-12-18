@@ -186,6 +186,14 @@ when missing, sync-infra), starts the repository's `deploy.yml` once when the
 site has no release yet, and is green only when
 `https://<host>/api/health` answers. A second run changes nothing.
 
+The box's GitHub login must be allowed to write the repository's Actions
+secrets and variables. When it is not (`register-site.sh` prints gh's own
+answer), someone who administers the repository makes the key pair, stores the
+private half as `HETZNER_SSH_PRIVATE_KEY` and the box address as `HETZNER_IP`,
+and passes the public half as `-f deploy_key_pub="$(cat k.pub)"`: the workflow
+authorises it on the box and runs `register-site.sh --ci-preset`, which leaves
+both alone. The commands are in the workflow's header.
+
 It does not make the repository deploy on every merge: that is the
 repository's own `deploy.yml` trigger, or the forge's deploy (`forge-ops`).
 

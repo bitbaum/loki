@@ -91,6 +91,10 @@ ok "a recorded checkout that exists on this host is still the one used"
 echo
 echo "the Register site workflow runs this script on the box, from main's copy"
 W="$HERE/../../.github/workflows/register-site.yml"
+OUT=$(run_dry kept --repo owner/kept --ci-preset)
+[ "$(grep -c "not written from here" <<<"$OUT")" = 2 ] && ! grep -qE "gh (secret|variable) set" <<<"$OUT" \
+  || fail "--ci-preset must leave the repository's secret and variable alone: $OUT"
+ok "a secret and a variable the caller stored are not written again"
 grep -q 'register-site.sh" "$slug" --repo "$repo" --no-deploy' "$W" || fail "the workflow must run register-site.sh --no-deploy (CI owns the build)"
 # Inputs reach the shell as environment variables, never as text GitHub pastes
 # into a script: every use of one is the whole value of an env entry.
