@@ -12,7 +12,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { openStage, stageErrors, type StageView } from "./lib/render-fixture";
-import { PUBLIC_GROUPS, PUBLIC_HEADER, publicChromeLinks } from "../../src/config/public-chrome";
+import {
+  PUBLIC_ELSEWHERE,
+  PUBLIC_GROUPS,
+  PUBLIC_HEADER,
+  publicChromeLinks,
+} from "../../src/config/public-chrome";
 
 const WALK_DIR = process.env.WALK_DIR;
 const shot = async (
@@ -79,6 +84,12 @@ async function main() {
         (await footer.locator(".sk-footer-top > div").first().innerText()).replace(/\s+/g, " "),
         /Loki Make everything you can imagine, with someone on your side\./,
       );
+      // The mark, not only the name, and the one copyright line.
+      assert.equal(await footer.locator(".sk-footer-brand svg").count(), 1);
+      assert.match(
+        await footer.locator(".sk-footer-bottom > span").first().innerText(),
+        /^© \d{4} Loki, run by Cato$/,
+      );
       const headings = await footer.locator(".sk-footer-group h2").allInnerTexts();
       assert.deepEqual(headings, ["Product", "Start", "Company"]);
       for (const [i, group] of PUBLIC_GROUPS.entries()) {
@@ -134,9 +145,16 @@ async function main() {
         false,
         "no header links on a phone",
       );
+      await shot(page, `menu-closed-${view.name}.png`);
       await page.locator(".sk-grouped-menu summary").click();
       const menu = page.locator(".sk-grouped-panel");
       await menu.waitFor();
+      // A full-screen sheet under the bar: the page does not show through.
+      const sheet = (await menu.boundingBox())!;
+      assert.ok(
+        sheet.y + sheet.height >= view.height - 1 && sheet.width >= view.width - 1,
+        `${view.name}: the menu covers the screen under the bar`,
+      );
       const places = (await menu.locator(".sk-nav-group a").evaluateAll(HREFS)) as string[];
       assert.deepEqual(
         [...places].sort(),
@@ -154,14 +172,19 @@ async function main() {
           ["Join the waitlist", "Sign in"],
           `${view.name}: the menu's actions`,
         );
-        // The sheet's order: the five places, then Product, Start, Company, Elsewhere.
+        // The sheet's order: the five places, large and first, the actions,
+        // then Product, Start, Company and Elsewhere under their headings.
         assert.deepEqual(
-          await menu.locator(".sk-nav-group").first().locator("a").allInnerTexts(),
+          await menu.locator(".sk-nav-group--primary a").allInnerTexts(),
           PUBLIC_HEADER.map((l) => l.label),
         );
+        const order = await menu.evaluate((el) =>
+          [...el.children].map((c) => c.className.split(" ")[0]),
+        );
+        assert.deepEqual(order, ["sk-nav-group", "sk-grouped-actions", "sk-nav-groups"]);
         assert.deepEqual(
-          (await menu.locator(".sk-nav-group h2").allInnerTexts()).map((s) => s.toLowerCase()),
-          ["main", "product", "start", "company", "elsewhere"],
+          (await menu.locator(".sk-nav-groups h2").allInnerTexts()).map((s) => s.toLowerCase()),
+          ["product", "start", "company", "elsewhere"],
         );
       } else {
         assert.equal(shown.length, 2, `${view.name}: the menu's actions`);
@@ -173,6 +196,13 @@ async function main() {
           );
         assert.deepEqual(cut, [], "nothing in the menu is cut off in the long-text language");
       }
+      // The sibling sites leave in a new tab from the menu too.
+      for (const href of PUBLIC_ELSEWHERE.map((l) => l.href))
+        assert.equal(
+          await menu.locator(`a[href="${href}"]`).getAttribute("target"),
+          "_blank",
+          `${view.name}: ${href} opens in a new tab`,
+        );
       // Appearance is in the menu too: on a phone it has no other place.
       assert.equal(await menu.locator(".sk-grouped-actions button").first().isVisible(), true);
       for (const control of await menu.locator("a, button").all()) {

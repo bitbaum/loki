@@ -12159,23 +12159,16 @@
   --sk-header-height: var(--public-nav-height);
   --sk-mobile-header-height: 4rem;
   --sk-footer-gap: clamp(3rem, 6vw, 4rem);
-}
-/* The brand is BrandMark, which sizes its own disc: sitekit's 38px for a
-   logo image would stretch the spiral inside it. */
-.ui-public-surface .sk-brand svg {
-  width: 1.5rem;
-  height: 1.5rem;
+  /* The brand is BrandMark: its spiral is 24px inside its own disc. */
+  --sk-brand-size: 1.5rem;
 }
 /* The mission under the name, in the tertiary text colour it had. */
 .ui-public-surface .sk-footer-top p {
   color: var(--text-tertiary);
   text-wrap: pretty;
 }
-/* The bottom line: the copyright and "Run by Cato" together on the left,
-   the sibling sites on the right. */
-.ui-public-surface .sk-footer-bottom {
-  justify-content: flex-start;
-}
+/* The bottom line: the copyright on the left, the sibling sites on the
+   right. */
 .ui-public-surface .sk-footer-bottom > .ui-public-footer-elsewhere {
   margin-inline-start: auto;
 }
@@ -12190,18 +12183,8 @@
 }
 
 /* Public chrome actions. sitekit draws the header's actions twice: in the
-   header row, and at the foot of the menu (components/public/PublicActions).
-   sitekit gap: it shows the menu's copy only at 380px and below, but Loki's
-   "Sign in" and Appearance have no other place on a phone, so the menu's
-   copy shows at every width the menu does. */
-.ui-public-surface .sk-grouped-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  border-top: 1px solid var(--sk-line);
-  padding-top: 0.75rem;
-  margin-top: 0.75rem;
-}
+   header row, and in the phone sheet (components/public/PublicActions), which
+   decides here which parts show in each. */
 .ui-public-actions {
   display: flex;
   min-width: 0;
@@ -12221,6 +12204,12 @@
 }
 .sk-grouped-actions .ui-public-actions > a {
   justify-content: center;
+}
+/* "Sign in" is a quiet link in the bar; in the sheet it is a button beside
+   the main action, as it was in the old phone menu. */
+.sk-grouped-actions .ui-public-nav-link {
+  border: 1px solid var(--sk-line);
+  border-radius: 9999px;
 }
 .sk-grouped-actions .ui-public-actions-header,
 .sk-account-actions .ui-public-actions-menu {

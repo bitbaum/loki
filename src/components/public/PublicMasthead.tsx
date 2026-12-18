@@ -44,9 +44,10 @@ const navLink = (t: Translate, link: PublicLink): SiteNavLinkGroup["items"][numb
  * only configuration, all from config/public-chrome:
  *
  *   on a computer   the header's five places as links (menuStyle "links")
- *   narrower        one menu: those five places first, then Product, Start
- *                   and Company as the footer groups them, then the sibling
- *                   sites; the header's actions are repeated at its foot
+ *   narrower        a full-screen sheet: those five places first and large,
+ *                   the header's actions as full-width buttons, then
+ *                   Product, Start, Company and the sibling sites in two
+ *                   columns
  *
  * "Report a problem" is a plain link here, so it leads to Support: sitekit
  * draws links, not buttons. The report sheet is still on every page that has
@@ -58,7 +59,8 @@ export function PublicMasthead({ actions, showNav }: { actions?: ReactNode; show
   const navItems = showNav ? PUBLIC_HEADER.map((link) => navLink(t, link)) : [];
   const navGroups: SiteNavLinkGroup[] = showNav
     ? [
-        { label: t("publicChrome.places"), items: navItems },
+        // The phone sheet shows this group first, large and without a heading.
+        { label: t("publicChrome.places"), items: navItems, primary: true },
         ...PUBLIC_GROUPS.map((group) => ({
           label: t.maybe(`publicNavGroup.${group.id}`) ?? group.heading,
           items: group.links.map((link) => navLink(t, link)),
@@ -79,6 +81,7 @@ export function PublicMasthead({ actions, showNav }: { actions?: ReactNode; show
       navGroups={navGroups}
       currentPath={currentPath}
       Link={NextLink}
+      externalInNewTab
       actions={actions}
       mainId="content"
       skipLabel={t("publicChrome.skip")}

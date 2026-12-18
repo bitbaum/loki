@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { SiteFooter } from "@bitbaum/sitekit/react";
+import { APP_NAME } from "@/config/brand";
 import { FLEET_SITES } from "@/config/fleet-sites";
 import { PUBLIC_ELSEWHERE, PUBLIC_GROUPS } from "@/config/public-chrome";
 import { NextLink, PUBLIC_SITE_CHROME, publicLinkName } from "@/components/public/PublicMasthead";
+import { BrandMark } from "@/components/shell/BrandMark";
 import { useT } from "@/components/i18n/Messages";
 
 /**
  * The public footer, on every signed-out page (redesign PRD 4.1, 6.1.1;
  * sheets v5-public-footer-desktop, v5-public-footer-v2-phone), drawn by
- * @bitbaum/sitekit: the name and the mission, then Product, Start and
+ * @bitbaum/sitekit: the mark and the mission, then Product, Start and
  * Company. The header's five places are not repeated here. The groups are
  * config/public-chrome's, the same the phone menu draws, so the two cannot
  * differ.
@@ -27,6 +29,13 @@ export function PublicFooter() {
       chrome={PUBLIC_SITE_CHROME}
       appearance="application"
       Link={NextLink}
+      externalInNewTab
+      brand={<BrandMark />}
+      // One line, no version. The terms say who Cato is: Loki is run by Cato.
+      copyright={t("publicChrome.runBy", {
+        year: String(new Date().getFullYear()),
+        app: APP_NAME,
+      })}
       label={t("publicChrome.footer")}
       groups={PUBLIC_GROUPS.map((group) => ({
         label: t.maybe(`publicNavGroup.${group.id}`) ?? group.heading,
@@ -34,8 +43,6 @@ export function PublicFooter() {
       }))}
       extra={
         <>
-          {/* The terms say who Cato is: Loki is run by Cato. */}
-          <span>{t("publicChrome.runByCato")}</span>
           {/* The sibling sites: other origins, in a new tab. */}
           <span className="ui-public-footer-elsewhere">
             {PUBLIC_ELSEWHERE.map((link) => (
