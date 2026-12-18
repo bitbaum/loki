@@ -1,5 +1,7 @@
 import fs from 'fs'
 import { baseProjectKey, isDerivedRunTab, runLaneOfTab } from '@/lib/run-tab'
+import { saysRepoMissing } from '@/lib/git-repo-missing'
+import { redactedErrorText } from '@/lib/secret-redact'
 
 /**
  * Where a second session of a project runs when a person starts it by hand —
@@ -82,11 +84,17 @@ export async function dispatchLaunchDir(
   try {
     primaryDir = await deps.baseDir(project, dir)
   } catch (e) {
+    // The reason is git's words when a clone failed: redacted, like every
+    // runner error (docs/security/secret-redaction.md).
+    const reason = redactedErrorText(e)
+    // A repository that is not there says so, with the fix, and already ends
+    // in "nothing was launched here" (Dev Nerd, bitbaum/nerd).
+    if (saysRepoMissing(reason)) return { kind: 'refused', error: reason }
     return {
       kind: 'refused',
       // "nothing was launched here" is what auto-reimplement-policy reads as
       // a workspace problem: a retry on this builder cannot help.
-      error: `no checkout of "${project}" on this builder: ${e instanceof Error ? e.message : String(e)}; nothing was launched here`,
+      error: `no checkout of "${project}" on this builder: ${reason}; nothing was launched here`,
     }
   }
   // A laptop runner works in the folder it was given; when that folder is not

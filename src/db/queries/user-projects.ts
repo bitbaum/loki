@@ -582,6 +582,19 @@ export async function getAllDistinctUserIds(): Promise<string[]> {
   return rows.map((r) => r.userId);
 }
 
+/**
+ * Every live URL a project has registered (user_projects.live_url), distinct.
+ * The fleet-wide half of src/lib/project-domains.ts: "is this address one of
+ * our projects' own?" for routes that are not about one project.
+ */
+export async function listRegisteredLiveUrls(): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ liveUrl: userProjects.liveUrl })
+    .from(userProjects)
+    .where(isNotNull(userProjects.liveUrl));
+  return rows.map((r) => r.liveUrl).filter((u): u is string => !!u);
+}
+
 /** Registered projects for a set of project entities — one round trip for a
  *  list that needs each row's live URL / repo (the feedback inbox). */
 export async function getUserProjectsByEntityIds(

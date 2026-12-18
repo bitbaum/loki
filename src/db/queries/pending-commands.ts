@@ -39,7 +39,9 @@ import { guardSinkRow, redactSecrets, redactSecretsDeep } from "@/lib/secret-red
 
 export async function getCommandById(id: string) {
   const [row] = await db.select().from(pendingCommands).where(eq(pendingCommands.id, id)).limit(1);
-  return row ?? null;
+  // The result is a runner's words; one stored before the write guard (2026-12)
+  // can still carry a raw git error with its credential header.
+  return row ? { ...row, result: redactSecretsDeep(row.result) } : null;
 }
 
 /**
@@ -951,9 +953,13 @@ export async function getRecentFailedCommands(userIds: string[]): Promise<Failed
       const result = (r.result ?? {}) as Record<string, unknown>;
       const isFailure = result.ok === false;
       const isUnverified = result.ok === true && result.verified === false;
-      const error = isFailure
-        ? ((result.error as string) ?? "command failed")
-        : ((result.warning as string) ?? "delivered but agent did not pick up");
+      // Redacted on read too: a failure stored before the write guard (2026-12)
+      // can carry a runner's raw git error, credential header and all.
+      const error = redactSecrets(
+        isFailure
+          ? ((result.error as string) ?? "command failed")
+          : ((result.warning as string) ?? "delivered but agent did not pick up"),
+      );
       return {
         id: r.id,
         tab: ((r.payload as Record<string, unknown>)?.tab as string) ?? "unknown",

@@ -313,4 +313,79 @@ check("salvage failure text is redacted", () => {
   assert.ok(!out.includes(FAKE) && !out.includes(b64(`x-access-token:${FAKE}`)), out);
 });
 
+// Dev Nerd's report (2026-12): a Loki error shown to a user carried a base64
+// GitHub token header. The shapes below are the ones the first version of the
+// redactor let through.
+const OPAQUE = "opaqueSecretValue0123456789abcdef";
+const PAIR = b64(`x-access-token:${OPAQUE}`);
+
+check("the header as JSON, quoted name and value", () => {
+  for (const [raw, want] of [
+    [`{"Authorization":"Bearer ${OPAQUE}"}`, `{"Authorization":"Bearer [REDACTED]"}`],
+    [`{"authorization": "Basic ${PAIR}"}`, `{"authorization": "Basic [REDACTED]"}`],
+    [`'Authorization': 'token ${OPAQUE}'`, `'Authorization': 'token [REDACTED]'`],
+  ]) {
+    assert.equal(redactSecrets(raw), want);
+  }
+});
+
+check("Authorization with no scheme word, and other schemes", () => {
+  assert.equal(redactSecrets(`authorization: ${OPAQUE}`), "authorization: [REDACTED]");
+  assert.equal(
+    redactSecrets(`Authorization: Negotiate ${OPAQUE}`),
+    "Authorization: Negotiate [REDACTED]",
+  );
+  assert.equal(
+    redactSecrets(`Authorization: Digest ${OPAQUE}`),
+    "Authorization: Digest [REDACTED]",
+  );
+});
+
+check("URL-encoded and escaped-newline headers", () => {
+  assert.equal(
+    redactSecrets(`Authorization%3A%20Basic%20${PAIR}`),
+    "Authorization%3A%20Basic%20[REDACTED]",
+  );
+  assert.equal(redactSecrets(`authorization=basic%20${PAIR}`), "authorization=basic%20[REDACTED]");
+  assert.equal(
+    redactSecrets(`"AUTHORIZATION: basic\\n${PAIR}"`),
+    `"AUTHORIZATION: basic\\n[REDACTED]"`,
+  );
+});
+
+check("a header value wrapped onto the next line loses both halves", () => {
+  const out = redactSecrets(`Authorization: Basic ${PAIR.slice(0, 20)}\n${PAIR.slice(20)}\nnext`);
+  assert.equal(out, "Authorization: Basic [REDACTED]\n[REDACTED]\nnext");
+});
+
+check("GitLab and API-key headers", () => {
+  assert.equal(redactSecrets(`PRIVATE-TOKEN: ${OPAQUE}`), "PRIVATE-TOKEN: [REDACTED]");
+  assert.equal(redactSecrets(`-H 'X-Api-Key: ${OPAQUE}'`), "-H 'X-Api-Key: [REDACTED]'");
+  assert.equal(
+    redactSecrets(`.extraheader=PRIVATE-TOKEN: ${OPAQUE}`),
+    ".extraheader=PRIVATE-TOKEN: [REDACTED]",
+  );
+});
+
+check("every new shape is idempotent and leaves prose alone", () => {
+  for (const raw of [
+    `{"Authorization":"Bearer ${OPAQUE}"}`,
+    `authorization: ${OPAQUE}`,
+    `Authorization%3A%20Basic%20${PAIR}`,
+    `PRIVATE-TOKEN: ${OPAQUE}`,
+  ]) {
+    const once = redactSecrets(raw);
+    assert.equal(redactSecrets(once), once);
+    assert.ok(!once.includes(OPAQUE) && !once.includes(PAIR), once);
+  }
+  for (const prose of [
+    "fatal: Authorization failed",
+    "authorization: denied",
+    "missing x-api-key",
+    "remote: Repository not found.",
+  ]) {
+    assert.equal(redactSecrets(prose), prose);
+  }
+});
+
 console.log(`\n${n} checks passed`);

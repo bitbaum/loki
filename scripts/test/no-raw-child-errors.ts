@@ -20,6 +20,11 @@ const ROOTS = [
   "src/lib/orchestration",
   "scripts/box-runner.ts",
   "desktop/src/main/salvage-ship.ts",
+  // The runner's dispatch path: a failed clone's error becomes the command's
+  // failure text here (Dev Nerd, 2026-12: a base64 token header shown in Loki).
+  "desktop/src/main/lane-workspace.ts",
+  "desktop/src/main/pty-runtime.ts",
+  "desktop/src/main/poller.ts",
 ];
 
 /**

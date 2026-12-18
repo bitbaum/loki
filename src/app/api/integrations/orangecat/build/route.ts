@@ -14,6 +14,7 @@ import {
   describeClient,
   verifyOrangeCatBuildIntent,
 } from "@/lib/integrations/orangecat-build-intent";
+import { registeredProjectDomains } from "@/lib/project-domains";
 import { fillProfileFromHandoff } from "@/lib/integrations/orangecat-handoff-profile";
 
 export async function POST(request: Request) {
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
 
   let intent;
   try {
-    intent = verifyOrangeCatBuildIntent(body.token);
+    intent = verifyOrangeCatBuildIntent(body.token, await registeredProjectDomains());
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Invalid build handoff" },

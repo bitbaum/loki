@@ -33,9 +33,33 @@ export const SECRET_TOKEN_SOURCE =
 
 const TOKEN = new RegExp(`(?<![A-Za-z0-9])${SECRET_TOKEN_SOURCE}(?![A-Za-z0-9])`, "g");
 
-/** `Authorization: basic X`, `proxy-authorization=Bearer X`, `AUTHORIZATION: token X`. */
-const AUTH_HEADER =
-  /\b((?:proxy-)?authorization\s*[:=]\s*)(basic|bearer|token)(\s+)([^\s"'`\\,;)]+)/gi;
+/**
+ * `Authorization: basic X`, `proxy-authorization=Bearer X`, `AUTHORIZATION: token X`,
+ * and the same header as JSON (`"Authorization":"Bearer X"`), URL-encoded
+ * (`Authorization%3A%20Basic%20X`) or with an escaped newline before the value.
+ */
+const AUTH_SCHEMES = "basic|bearer|token|digest|negotiate|ntlm|oauth|apikey|aws4-hmac-sha256";
+const AUTH_NAME = `\\b((?:proxy-)?authorization["']?(?:\\s*[:=]|%3A)(?:\\s|%20)*["']?)`;
+const AUTH_HEADER = new RegExp(
+  `${AUTH_NAME}(${AUTH_SCHEMES})((?:\\s|\\\\[nrt]|%20|\\+)+)([^\\s"'\`\\\\,;)&]+)`,
+  "gi",
+);
+
+/** The rest of a header value that was wrapped onto the next line (a log column, a pager). */
+const AUTH_WRAPPED = new RegExp(
+  `${AUTH_NAME}((?:${AUTH_SCHEMES})(?:\\s|%20|\\+)+\\[REDACTED\\]["']?)(\\r?\\n|\\\\n)([A-Za-z0-9+/]{4,}={0,2})(?=\\r?\\n|\\\\n|$|["'])`,
+  "gi",
+);
+
+/** `Authorization: <credential>` with no scheme word: a token-shaped value goes. */
+const AUTH_BARE = new RegExp(
+  `${AUTH_NAME}(?!(?:${AUTH_SCHEMES})\\b|\\[REDACTED\\])([A-Za-z0-9._~+/=-]{16,})`,
+  "gi",
+);
+
+/** Other credential headers git hosts and APIs take (GitLab's PRIVATE-TOKEN, API keys). */
+const CRED_HEADER =
+  /\b((?:private-token|job-token|deploy-token|x-api-key|x-auth-token|x-goog-api-key)["']?\s*[:=]\s*["']?)(?!\[REDACTED\])([^\s"'`\\,;)&]{8,})/gi;
 
 /** An extraheader whose header is not an Authorization one: keep the name, drop the value. */
 const EXTRAHEADER =
@@ -89,6 +113,11 @@ function redactOnce(text: string): string {
   out = out.replace(AUTH_HEADER, (_m, label: string, scheme: string, space: string) => {
     return `${label}${scheme}${space}${REDACTED}`;
   });
+  out = out.replace(AUTH_WRAPPED, (_m, label: string, value: string, nl: string) => {
+    return `${label}${value}${nl}${REDACTED}`;
+  });
+  out = out.replace(AUTH_BARE, (_m, label: string) => `${label}${REDACTED}`);
+  out = out.replace(CRED_HEADER, (_m, label: string) => `${label}${REDACTED}`);
   out = out.replace(EXTRAHEADER, (_m, key: string, name: string) => `${key}${name}${REDACTED}`);
   out = out.replace(URL_USER_PASS, (_m, scheme: string, user: string) => {
     return `${scheme}${user}:${REDACTED}@`;

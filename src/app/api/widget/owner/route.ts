@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getApiUserId } from "@/lib/session";
 import { getWidgetTokenByToken } from "@/db/queries/widget-tokens";
 import { resolveProjectPublicOrigin } from "@/lib/feedback/project-site";
+import { projectDomains } from "@/lib/project-domains";
 import {
   createOwnerPass,
   ownerReturnUrl,
@@ -48,7 +49,9 @@ export async function GET(req: NextRequest) {
   }
   const siteOrigin = await resolveProjectPublicOrigin(token.userId, token.projectId);
   const allowed = [...(token.origins ?? []), ...(siteOrigin ? [siteOrigin] : [])];
-  const back = ownerReturnUrl(returnParam, allowed);
+  const back = ownerReturnUrl(returnParam, allowed, {
+    registeredDomains: await projectDomains(token.userId, token.projectId),
+  });
   if (!back) {
     return NextResponse.json({ error: "That page is not on this project's site" }, { status: 400 });
   }

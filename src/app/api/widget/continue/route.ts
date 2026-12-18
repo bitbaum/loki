@@ -3,6 +3,7 @@ import { getApiUserId } from "@/lib/session";
 import { getWidgetProjectKey, getWidgetTokenByToken } from "@/db/queries/widget-tokens";
 import { getProjectAccess } from "@/db/queries/project-access";
 import { resolveProjectPublicOrigin } from "@/lib/feedback/project-site";
+import { projectDomains } from "@/lib/project-domains";
 import { ownerReturnUrl, OWNER_DENIED_HASH } from "@/lib/feedback/owner-pass";
 import { WIDGET_TOKEN_STATUS } from "@/lib/constants/statuses";
 import { appUrl } from "@/lib/email";
@@ -52,7 +53,9 @@ export async function GET(req: NextRequest) {
   if (!access) {
     const siteOrigin = await resolveProjectPublicOrigin(token.userId, token.projectId);
     const allowed = [...(token.origins ?? []), ...(siteOrigin ? [siteOrigin] : [])];
-    const back = ownerReturnUrl(params.get("return"), allowed);
+    const back = ownerReturnUrl(params.get("return"), allowed, {
+      registeredDomains: await projectDomains(token.userId, token.projectId),
+    });
     if (back) return NextResponse.redirect(`${back.split("#")[0]}#${OWNER_DENIED_HASH}`);
     return NextResponse.json({ error: "This site is not one of your projects" }, { status: 403 });
   }

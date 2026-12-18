@@ -99,7 +99,7 @@ import { loadToken, clearToken, isDevBaseOverride } from './token-store'
 import { fetchWorkspaceSource } from './workspace-source'
 import { fleetSessionsDir } from '@/lib/session-paths'
 import { FLEET_RUNNER_COMMAND_TYPES_PARAM } from '@/lib/pending-command-contract'
-import { redactSecrets } from '@/lib/secret-redact'
+import { redactSecrets, redactedErrorText } from '@/lib/secret-redact'
 
 /** Where Claude (and our handoff parser) writes the per-tab session file.
  *  Used by post-flight verification: if the file's mtime advances within a
@@ -525,7 +525,7 @@ async function ackCommand(
   } catch (e) {
     // If we can't reach the server to mark done, the next poll will retry the
     // command — the dedup sentinel above keeps the agent from running it twice.
-    console.warn('[poller] failed to PATCH command done:', (e as Error).message)
+    console.warn('[poller] failed to PATCH command done:', redactedErrorText(e))
   }
 }
 
@@ -696,7 +696,7 @@ async function handleCommand(
         // Inject the initial prompt once the agent is actually up, not on a blind timer.
         if (prompt) {
           void waitForPtyReady(tab).then((ready) => setTimeout(() => {
-            try { injectPty(tab, prompt) } catch (e) { console.warn('[poller] initial prompt after PTY launch failed:', (e as Error).message) }
+            try { injectPty(tab, prompt) } catch (e) { console.warn('[poller] initial prompt after PTY launch failed:', redactedErrorText(e)) }
           }, ready ? 1500 : 0))
         }
         ok = true
@@ -1132,7 +1132,7 @@ async function handleCommand(
             console.log(`[poller] browser_task "${task.title}": ${outcome.state}`),
           )
           .catch((e: unknown) =>
-            console.error(`[poller] browser_task "${task.title}" failed:`, (e as Error).message),
+            console.error(`[poller] browser_task "${task.title}" failed:`, redactedErrorText(e)),
           )
         ok = true
         text = `Opened "${task.title}" in Loki's browser on this computer. Loki fills it and stops at "${task.handoff.button}".`
@@ -1141,7 +1141,9 @@ async function handleCommand(
     }
   } catch (e) {
     ok = false
-    error = (e as Error).message ?? 'unknown error'
+    // The command's failure text goes to the server, the run and the UI:
+    // a clone's error carries git's words (docs/security/secret-redaction.md).
+    error = redactedErrorText(e)
   }
 
   // Drop the dedup sentinel on success so a re-served command (PATCH ack

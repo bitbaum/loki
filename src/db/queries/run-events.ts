@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { runEvents, type NewRunEvent, type RunEventKind } from "@/db/schema/run-events";
 import { orchestrationRuns } from "@/db/schema/orchestration-runs";
-import { guardSinkRow } from "@/lib/secret-redact";
+import { guardSinkRow, redactSecrets, redactSecretsDeep } from "@/lib/secret-redact";
 
 // Dedup/plumbing acks that aren't a real cause — a re-claim of an already-done
 // command emits a "blocked: already-done" event that would otherwise masquerade
@@ -26,7 +26,9 @@ export async function getBlockedReasonsForRuns(runIds: string[]): Promise<Map<st
   const out = new Map<string, string>();
   for (const r of rows) {
     const raw = (r.detail as { reason?: unknown } | null)?.reason;
-    const reason = typeof raw === "string" ? raw.trim() : "";
+    // Read-side net: rows written before the write guard (2026-12) can still
+    // carry a runner's raw git error, credential header and all.
+    const reason = typeof raw === "string" ? redactSecrets(raw.trim()) : "";
     if (!reason || NOISE_BLOCKED_REASON.test(reason)) continue;
     out.set(r.runId, reason); // ascending order → the last meaningful reason wins
   }
@@ -94,7 +96,7 @@ export async function listRunEventsForRun(
     .limit(Math.min(Math.max(limit, 1), 100));
   return rows.map((r) => ({
     kind: r.kind,
-    detail: (r.detail as Record<string, unknown> | null) ?? null,
+    detail: redactSecretsDeep((r.detail as Record<string, unknown> | null) ?? null),
     createdAt: r.createdAt,
   }));
 }
