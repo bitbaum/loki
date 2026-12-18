@@ -77,7 +77,8 @@ const strip = (code: string) =>
   code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 for (const file of [
   "components/public/PublicHeaderActions.tsx",
-  "components/public/PublicNav.tsx",
+  "components/public/PublicActions.tsx",
+  "components/public/PublicMasthead.tsx",
   "components/public/FinalCta.tsx",
   "components/public/BuildPaths.tsx",
   "components/public/ProblemsSection.tsx",

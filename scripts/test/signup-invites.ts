@@ -238,10 +238,17 @@ async function main() {
     assert.ok(hash > 0 && lookup > hash, "hash before lookup");
     assert.equal(src.match(/hashPassword\(/g)?.length, 1, "one hash, shared by both branches");
     // And in time: the taken-address answer costs at least most of one hash.
+    // The baseline is a WARM hash, the fastest of three: the first hash of a
+    // process pays one-off costs, and timing it alone made a correct route
+    // fail on a busy CI machine (68.5ms answer vs a 150.9ms cold hash).
     const { hashPassword } = await import("@/lib/password");
-    const t0 = performance.now();
-    await hashPassword("Sup3r-secret-pass!");
-    const oneHash = performance.now() - t0;
+    await hashPassword("warm-up-pass-123!");
+    let oneHash = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const t0 = performance.now();
+      await hashPassword("Sup3r-secret-pass!");
+      oneHash = Math.min(oneHash, performance.now() - t0);
+    }
     fresh({
       selectRows: [row({ expiresAt: new Date(Date.now() + hour) })],
       findFirst: { users: { id: NEW_ID } },
