@@ -167,6 +167,28 @@ and does not, so for a starter site it is an unused line in the env.
 `new-site.sh` (the operator's own scaffold) names nobody. Tests:
 `scripts/hetzner/test-first-admin.sh` and `scripts/test/site-cd.ts`.
 
+## Registering an existing repository from GitHub
+
+`.github/workflows/register-site.yml` is `register-site.sh` without a laptop
+and without Loki's project record, for a repository whose row is already on
+main (the row is the port and the host, so it is reviewed in a pull request
+first):
+
+```bash
+gh workflow run register-site.yml -R bitbaum/loki -f slug=<apps.conf key> -f repo=bitbaum/<name>
+```
+
+It makes the repository a deploy key of its own on the box
+(`~/.ssh/<slug>_ci_deploy`, authorised for `ubuntu`), runs this commit's
+`register-site.sh <slug> --repo <repo> --no-deploy` there as `ubuntu` (runtime
+env, `HETZNER_SSH_PRIVATE_KEY` and `HETZNER_IP` on the repository, `deploy.yml`
+when missing, sync-infra), starts the repository's `deploy.yml` once when the
+site has no release yet, and is green only when
+`https://<host>/api/health` answers. A second run changes nothing.
+
+It does not make the repository deploy on every merge: that is the
+repository's own `deploy.yml` trigger, or the forge's deploy (`forge-ops`).
+
 ## Auto-register on the studio box
 
 `POST /api/projects/[id]/register-cd` (also called from **Make it happen** after
