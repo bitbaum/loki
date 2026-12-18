@@ -66,6 +66,39 @@ grep -q "port 4031 is already in use on the box" <<<"$OUT" || fail "must say why
 ok "ports in use on the box are skipped, and the skip is said out loud"
 
 echo
+echo "a row written on another machine is re-registered with this host's checkout"
+# tlonix's row reached main from a laptop as /home/g/dev/tlonix (2026-12-18).
+# On the box that path cannot be created, so a re-registration there has to
+# clone under its own DEV_ROOT, and deploy from it.
+printf 'laptop-row|4011|laptop-row.example.com|/nowhere/dev/laptop-row|.|-|bitbaum|product|validating|-|-|-\n' >> "$TMP/fc/scripts/hetzner/apps.conf"
+OUT=$(run_dry laptop-row --repo owner/laptop-row); RC=$?
+[ "$RC" = 0 ] || fail "re-registering an existing row must succeed (rc=$RC): $OUT"
+grep -q "port 4011 (existing)" <<<"$OUT" || fail "must keep the row's port: $OUT"
+grep -qF "gh repo clone 'owner/laptop-row' '$TMP/dev/laptop-row'" <<<"$OUT" || fail "must clone under this host's DEV_ROOT: $OUT"
+grep -qF "REPO_OVERRIDE='$TMP/dev/laptop-row' bash" <<<"$OUT" || fail "the first deploy must build from that checkout: $OUT"
+grep -q "apps.conf row already present — not appending" <<<"$OUT" || fail "must not append a second row: $OUT"
+ok "an existing row with a foreign checkout path uses DEV_ROOT, keeps its port and adds no row"
+mkdir -p "$TMP/elsewhere/kept" && git -C "$TMP/elsewhere/kept" init -q && git -C "$TMP/elsewhere/kept" remote add origin https://github.com/owner/kept.git
+printf 'kept|4012|kept.example.com|%s|.|-|bitbaum|product|validating|-|-|-\n' "$TMP/elsewhere/kept" >> "$TMP/fc/scripts/hetzner/apps.conf"
+OUT=$(run_dry kept --repo owner/kept); RC=$?
+[ "$RC" = 0 ] || fail "a row whose checkout exists must succeed (rc=$RC): $OUT"
+grep -qF "exists $TMP/elsewhere/kept" <<<"$OUT" || fail "a recorded checkout that exists here must be used as it is: $OUT"
+ok "a recorded checkout that exists on this host is still the one used"
+
+echo
+echo "the Register site workflow runs this script on the box, from main's copy"
+W="$HERE/../../.github/workflows/register-site.yml"
+grep -q 'register-site.sh" "$slug" --repo "$repo" --no-deploy' "$W" || fail "the workflow must run register-site.sh --no-deploy (CI owns the build)"
+# Inputs reach the shell as environment variables, never as text GitHub pastes
+# into a script: every use of one is the whole value of an env entry.
+bad=$(grep -n 'inputs\.' "$W" | grep -vE '^[0-9]+: +[A-Z_]+: \$\{\{ inputs\.[a-z_]+ \}\}$' || true)
+[ -z "$bad" ] || fail "an input is used outside an env entry: $bad"
+grep -q '^      group: deploy-prod$' "$W" && grep -q '^      cancel-in-progress: false$' "$W" \
+  || fail "the registering job must hold deploy-prod without cancelling"
+! grep -qE '^\s+(push|schedule|pull_request):' "$W" || fail "the workflow must be dispatch only"
+ok "dispatch only, inputs through env, in deploy-prod, --no-deploy"
+
+echo
 echo "sync-infra's unit heredoc is unquoted, so a backtick anywhere in it would run here"
 grep -q '`' "$HERE/sync-infra.sh" && fail "sync-infra.sh contains a backtick (command substitution inside the unit heredoc)"
 ok "sync-infra.sh has no backticks"

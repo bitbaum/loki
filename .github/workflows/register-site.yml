@@ -1,0 +1,180 @@
+name: Register site
+
+# Put an existing repository whose row is already on main onto the box, and
+# ship its first release, from GitHub, without a laptop. Until this existed a
+# row could be merged and synced (sync-sites.yml) and still serve nothing:
+# /opt/<slug>/shared/.env and the repository's deploy key are written only by
+# scripts/hetzner/register-site.sh, which needs the box, so a new app waited
+# for a laptop holding a box key or for Loki's cloud builder (tlonix,
+# 2026-12-18: neither was to be had).
+#
+# It runs register-site.sh as Loki's own registration does (--no-deploy: CI
+# owns the build), then starts the repository's own Deploy workflow once, and
+# ends when the site answers on its public address. Run again it changes
+# nothing: the env, the key and a release that is already there are kept.
+#
+#   gh workflow run register-site.yml -f slug=<name> -f repo=bitbaum/<name>
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: "Register name: a row already on main in scripts/hetzner/apps.conf"
+        required: true
+      repo:
+        description: "Its repository, as bitbaum/<name>"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Registration writes the box's units and Caddy, as sync-sites.yml does:
+    # one writer at a time, never alongside a Loki deploy. Only this job holds
+    # the group, so waiting for the site's first build blocks nobody.
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
+    env:
+      HETZNER_IP: ${{ vars.HETZNER_IP }}
+      SLUG: ${{ inputs.slug }}
+      SITE_REPO: ${{ inputs.repo }}
+    outputs:
+      host: ${{ steps.row.outputs.host }}
+      run_id: ${{ steps.deploy.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Checked before anything is sent to the box, and the reason both values
+      # are safe as words of a remote command below. (SITE_REPO, not REPO:
+      # app_lookup sets REPO to the row's checkout path.) The row comes first on
+      # purpose: it is the port and the host, and it is reviewed in a pull
+      # request; register-site.sh given an unknown name would allocate one.
+      - name: The inputs name a row on main
+        id: row
+        run: |
+          . scripts/hetzner/_box-env.sh
+          [[ "$SLUG" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "::error::slug must be lowercase letters, digits and hyphens"; exit 1; }
+          [[ "$SITE_REPO" =~ ^$GH_OWNER/[A-Za-z0-9_-][A-Za-z0-9._-]*$ ]] || { echo "::error::repo must be $GH_OWNER/<name>"; exit 1; }
+          source scripts/hetzner/lib.sh
+          app_lookup "$SLUG" || { echo "::error::$SLUG has no row in scripts/hetzner/apps.conf on main; add it in a pull request first"; exit 1; }
+          [ "$DOMAINS" != "-" ] || { echo "::error::$SLUG has no public address, and this ends at a public health check"; exit 1; }
+          echo "host=${DOMAINS%%,*}" >> "$GITHUB_OUTPUT"
+          echo "$SLUG: port $PORT, https://${DOMAINS%%,*}, $SITE_REPO"
+
+      - name: SSH setup (same key and host as deploy.yml)
+        env:
+          SSH_KEY: ${{ secrets.HETZNER_SSH_KEY }}
+        run: |
+          test -n "$HETZNER_IP" || { echo "::error::org variable HETZNER_IP is not set"; exit 1; }
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
+
+      # The key the repository's Deploy reaches the box with is its own, made
+      # on the box and never leaving it except into that repository's secret
+      # (register-site.sh pipes it to gh). Not the key this workflow holds: a
+      # site's repository must not carry the studio's.
+      - name: A deploy key of its own, on the box
+        run: |
+          . scripts/hetzner/_box-env.sh
+          ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$SLUG" <<'BOX'
+          set -euo pipefail
+          key="$HOME/.ssh/${1}_ci_deploy"
+          auth="$HOME/.ssh/authorized_keys"
+          [ -e "$key" ] || ssh-keygen -q -t ed25519 -N '' -f "$key" -C "$1-ci-deploy"
+          [ -s "$key" ] && [ -s "$key.pub" ] || { echo "the deploy key for $1 is incomplete; refusing to overwrite it" >&2; exit 1; }
+          grep -Fqx "$(cat "$key.pub")" "$auth" || cat "$key.pub" >> "$auth"
+          chmod 600 "$key" "$auth"
+          echo "deploy key for $1 present and authorised for ubuntu (nothing of it printed)"
+          BOX
+
+      # The scripts and the register are THIS commit's, unpacked beside each
+      # other in a temporary directory on the box, not the box's own checkout:
+      # that one is an agent workspace, often on a run branch and behind main,
+      # and register-site.sh reading a register without the row would hand the
+      # site a second port. With the row present it appends nothing, so there
+      # is nothing to write back.
+      - name: Register (register-site.sh on the box, as ubuntu)
+        run: |
+          . scripts/hetzner/_box-env.sh
+          dir=$(ssh -o BatchMode=yes "$BOX_UBUNTU" 'mktemp -d /tmp/register-site.XXXXXX')
+          tar -cf - scripts/hetzner scripts/site-template/.github | ssh -o BatchMode=yes "$BOX_UBUNTU" "tar -xf - -C '$dir'"
+          ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$dir" "$SLUG" "$SITE_REPO" "$(dirname "$BOX_LOKI")" "$HETZNER_IP" <<'BOX'
+          set -euo pipefail
+          dir=$1 slug=$2 repo=$3
+          trap 'rm -rf "$dir"' EXIT
+          DEV_ROOT="$4" HETZNER_IP="$5" LOKI_REPO_ROOT="$dir" DEPLOY_KEY_PATH="$HOME/.ssh/${slug}_ci_deploy" \
+            bash "$dir/scripts/hetzner/register-site.sh" "$slug" --repo "$repo" --no-deploy
+          BOX
+
+      # A site that already has a release ships its changes through its own
+      # Deploy; starting another here would deploy it twice. For a new one the
+      # dispatch is sent with the box's gh login, the identity register-site.sh
+      # has just written the secret with (this job's token is Loki's alone).
+      - name: First deploy (the repository's own Deploy workflow)
+        id: deploy
+        run: |
+          . scripts/hetzner/_box-env.sh
+          out=$(ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$SLUG" "$SITE_REPO" <<'BOX'
+          set -euo pipefail
+          slug=$1 repo=$2
+          if [ -L "/opt/$slug/app" ]; then exit 0; fi
+          gh() { env -u GH_TOKEN -u GITHUB_TOKEN gh "$@"; }
+          latest() { gh run list -R "$repo" --workflow deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0'; }
+          before=$(latest)
+          gh workflow run deploy.yml -R "$repo" >/dev/null
+          id=$before
+          for _ in $(seq 1 30); do id=$(latest); [ "$id" != "$before" ] && break; sleep 2; done
+          [ "$id" != "$before" ] || { echo "the dispatch produced no Deploy run on $repo" >&2; exit 1; }
+          echo "$id"
+          BOX
+          )
+          if [ -z "$out" ]; then
+            echo "$SLUG already has a release; no deploy started"
+          else
+            echo "run_id=$out" >> "$GITHUB_OUTPUT"
+            echo "first deploy: https://github.com/$SITE_REPO/actions/runs/$out" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # Registered is not served. The run is green only when a visitor's request
+  # is answered through DNS, TLS and Caddy.
+  live:
+    needs: register
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HOST: ${{ needs.register.outputs.host }}
+      SITE_REPO: ${{ inputs.repo }}
+      RUN_ID: ${{ needs.register.outputs.run_id }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: The site answers on its public address
+        run: |
+          url="https://$HOST/api/health"
+          # By the clock, so the last line below is printed before the job's
+          # own timeout cuts it off.
+          while [ "$SECONDS" -lt 1500 ]; do
+            # --max-time covers a sleeping site's cold start.
+            if curl -fsS --max-time 45 "$url" -o health.json 2>/dev/null; then
+              echo "$url answers:"; cat health.json; echo
+              echo "$url answers" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            # A red Deploy will never answer: stop then, not at the timeout.
+            # Readable here only for a public repository; otherwise keep asking.
+            if [ -n "$RUN_ID" ]; then
+              verdict=$(gh api "repos/$SITE_REPO/actions/runs/$RUN_ID" --jq '"\(.status) \(.conclusion)"' 2>/dev/null || true)
+              if [[ "$verdict" == completed\ * && "$verdict" != "completed success" ]]; then
+                echo "::error::the first deploy ended $verdict: https://github.com/$SITE_REPO/actions/runs/$RUN_ID"
+                exit 1
+              fi
+            fi
+            sleep 15
+          done
+          echo "::error::$url did not answer. Registered, not served: read the Deploy run on https://github.com/$SITE_REPO/actions"
+          exit 1

@@ -159,6 +159,15 @@ if EXISTING_LINE=$(grep "^$SLUG|" "$MANIFEST" 2>/dev/null); then
   fi
   ALREADY=1
   REPO_DIR="$existing_dir"
+  # The row records the checkout path of the machine that wrote it. A row that
+  # reached main in a pull request from a laptop says /home/g/dev/<slug>, a
+  # path the box does not have and ubuntu cannot create, so the clone below
+  # could only fail there. Same field, same answer as deploy.sh's
+  # REPO_OVERRIDE: the checkout is this host's; the row is left as it is.
+  if [ ! -e "$REPO_DIR" ] && [ "$(dirname "$REPO_DIR")" != "$DEV_ROOT" ]; then
+    REPO_DIR="$DEV_ROOT/$existing_base"
+    say "the row's checkout path ($existing_dir) is another machine's — using $REPO_DIR here"
+  fi
   PORT=$(printf '%s' "$EXISTING_LINE" | cut -d'|' -f2)
   say "'$SLUG' already in scripts/hetzner/apps.conf — re-ensuring deploy.yml, secret, sync-infra"
 else
@@ -510,7 +519,9 @@ run "bash '$SYNC_INFRA' '$SLUG'"
 # --------------------------------------------------------------------- deploy
 if [ "$DEPLOY" = 1 ]; then
   echo "→ deploy"
-  run "bash '$DEPLOY_SH' '$SLUG'"
+  # REPO_OVERRIDE: deploy.sh reads the checkout path from the row, which may be
+  # another machine's (above).
+  run "REPO_OVERRIDE='$REPO_DIR' bash '$DEPLOY_SH' '$SLUG'"
 fi
 
 # ----------------------------------------------------------------------- next
