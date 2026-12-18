@@ -234,7 +234,8 @@ export function startPoller(): void {
     updateStatus({ state: 'idle', tokenPrefix: null, lastError: null, lastErrorAt: null })
     return
   }
-  console.log(`[poller] starting against ${currentStatus.baseUrl} with token ${token.slice(0, 12)}…`)
+  // No part of the token in the journal: logs get pasted into issues and chats.
+  console.log(`[poller] starting against ${currentStatus.baseUrl}`)
   running = true
   lifetimeCtrl = new AbortController()
   updateStatus({

@@ -276,6 +276,10 @@ export const DESKTOP_DOWNLOAD = {
   hero: {
     title: "Get Loki Desktop",
     lede: "You don't need this to start: Loki works in your browser and on your phone. Loki Desktop is a free desktop app that lets agents work on your own computer, with your own files.",
+    // Said before the button, not after it: the page used to name this
+    // requirement only at the bottom, below the download (walk 2026-12-18).
+    before:
+      "Before you download: Loki Desktop runs an agent you already have. Install one on this computer and sign in to it: Claude Code, Codex, Cursor, Antigravity or Grok.",
   },
 
   // Web vs. desktop — answers "do I need this?" in plain language.
@@ -323,12 +327,12 @@ export const DESKTOP_DOWNLOAD = {
       // not a bad download (the owner read it as a corrupt file, 2026-10-12).
       // Right-click → Open does not clear that dialog; removing the quarantine
       // flag does, which is what the one-line command under Download does.
-      body: "On Linux and macOS, the one-line command shown under Download installs Loki Desktop and launches it. The macOS build is not yet signed by Apple, so opened by double-click macOS says the app \u201cis damaged and can\u2019t be opened\u201d \u2014 the file is fine; that is the missing signature, and the command clears it. On Windows, SmartScreen shows \u201cWindows protected your PC\u201d \u2014 choose More info \u2192 Run anyway. After the first launch, all three open normally.",
+      body: "Linux: the line under Download installs it and opens it. macOS: the line under Download does the same, and clears the \u201cis damaged and can\u2019t be opened\u201d message macOS shows for an app Apple has not signed yet \u2014 the file is fine. Windows: at \u201cWindows protected your PC\u201d, choose More info \u2192 Run anyway. After the first launch it opens normally.",
     },
     {
       number: "02",
       title: "Sign in — once",
-      body: 'Use the same Loki account you signed up with on the web. The desktop app opens straight to your dashboard. From the web, you can also click "Open in Loki Desktop" to log the desktop app in without copy-pasting a token. Loki Desktop checks for updates on launch and downloads them in the background. On Linux .deb installs, the update banner shows the one command that applies it.',
+      body: 'No account yet? Create one on the web first. Then use that same Loki account here. The desktop app opens straight to your dashboard. From the web, you can also click "Open in Loki Desktop" to log the desktop app in without copy-pasting a token. Loki Desktop checks for updates on launch and downloads them in the background. On Linux .deb installs, the update banner shows the one command that applies it.',
     },
     {
       number: "03",
@@ -366,7 +370,10 @@ export const DESKTOP_DOWNLOAD = {
         },
       ],
       afterDownload:
-        "Open a terminal and paste this one line. It installs Loki Desktop and opens it, with no other steps:",
+        // Two steps, said as two: the line only works once the file is in
+        // ~/Downloads. The file keeps Loki Desktop's earlier name, which a
+        // newcomer otherwise reads as the wrong download (walk 2026-12-18).
+        "When the download has finished, open a terminal and paste this line. It installs Loki Desktop and opens it. The file still carries the app’s earlier name, Fleet Runner. If your browser saved it somewhere other than Downloads, change the path:",
       command: "sudo dpkg -i ~/Downloads/Fleet-Runner-linux-amd64.deb && fleet-runner",
     },
     {
