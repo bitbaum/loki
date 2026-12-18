@@ -274,32 +274,56 @@ export function githubRepoPath(gitUrl: string | null | undefined): string | null
 }
 
 /**
- * Where a repository's files are read and linked. GitHub hides the bitbaum
- * org from anyone signed out since 2026-11-15: raw.githubusercontent.com and
- * github.com both answer 404 to an unauthenticated request, so every
- * project's ROADMAP.md / CHANGELOG.md read as missing and the map fell back to
- * the agents' dev log — orangecat.ch/changelog showed "e2e ok — no changes"
- * lines instead of its 364 entries. The Gitea mirror serves the same files to
- * anyone; `HEAD` follows each repository's default branch (main or master).
+ * Where a repository's files are read and linked: GitHub first, the Gitea
+ * mirror when GitHub fails.
+ *
+ * GitHub hid the bitbaum org from anyone signed out from 2026-11-15 (every
+ * raw and blob URL answered 404), so for a month every read went to the
+ * mirror. Since 2026-12-17 GitHub is primary again (bitbaum/loki#1847, the
+ * owner: "GitHub primary, Gitea standby") and it serves the org's public
+ * repositories to anyone. The mirror stays as the standby: a read that fails
+ * on GitHub, or a file GitHub does not show (a private repository), is asked
+ * of the mirror, and the link then points where the file was actually read.
+ * `HEAD` follows each repository's default branch (main or master) on both.
  */
+export const SOURCE_GITHUB = "https://github.com";
+export const SOURCE_GITHUB_RAW = "https://raw.githubusercontent.com";
 export const SOURCE_MIRROR = "https://git.orangecat.ch";
 
+type RecordFile = "roadmap" | "changelog" | "readme";
+const RECORD_FILE_NAMES: Record<RecordFile, string> = {
+  roadmap: "ROADMAP.md",
+  changelog: "CHANGELOG.md",
+  readme: "README.md",
+};
+type FileUrls = Record<RecordFile, string>;
+
+function urlsOn(
+  rawBase: (name: string) => string,
+  blobBase: (name: string) => string,
+): { raw: FileUrls; blob: FileUrls } {
+  const pick = (f: (name: string) => string) =>
+    Object.fromEntries(
+      (Object.keys(RECORD_FILE_NAMES) as RecordFile[]).map((k) => [k, f(RECORD_FILE_NAMES[k])]),
+    ) as FileUrls;
+  return { raw: pick(rawBase), blob: pick(blobBase) };
+}
+
+/** The record files on GitHub (`raw`, `blob`) and on the mirror (`mirror`). */
 export function recordUrls(repoPath: string): {
-  raw: { roadmap: string; changelog: string; readme: string };
-  blob: { roadmap: string; changelog: string; readme: string };
+  raw: FileUrls;
+  blob: FileUrls;
+  mirror: { raw: FileUrls; blob: FileUrls };
 } {
-  return {
-    raw: {
-      roadmap: `${SOURCE_MIRROR}/${repoPath}/raw/branch/HEAD/ROADMAP.md`,
-      changelog: `${SOURCE_MIRROR}/${repoPath}/raw/branch/HEAD/CHANGELOG.md`,
-      readme: `${SOURCE_MIRROR}/${repoPath}/raw/branch/HEAD/README.md`,
-    },
-    blob: {
-      roadmap: `${SOURCE_MIRROR}/${repoPath}/src/branch/HEAD/ROADMAP.md`,
-      changelog: `${SOURCE_MIRROR}/${repoPath}/src/branch/HEAD/CHANGELOG.md`,
-      readme: `${SOURCE_MIRROR}/${repoPath}/src/branch/HEAD/README.md`,
-    },
-  };
+  const github = urlsOn(
+    (name) => `${SOURCE_GITHUB_RAW}/${repoPath}/HEAD/${name}`,
+    (name) => `${SOURCE_GITHUB}/${repoPath}/blob/HEAD/${name}`,
+  );
+  const mirror = urlsOn(
+    (name) => `${SOURCE_MIRROR}/${repoPath}/raw/branch/HEAD/${name}`,
+    (name) => `${SOURCE_MIRROR}/${repoPath}/src/branch/HEAD/${name}`,
+  );
+  return { ...github, mirror };
 }
 
 /** The longest lead the map carries: a paragraph, never the whole README. */
@@ -375,18 +399,21 @@ export function readmeLead(md: string): string | null {
 export function recordsFromFiles(
   repoPath: string,
   files: { roadmap: string | null; changelog: string | null; readme?: string | null },
+  /** Files read from the mirror because GitHub failed or did not show them. */
+  fromMirror: Partial<Record<RecordFile, boolean>> = {},
 ): RepoRecords {
   const urls = recordUrls(repoPath);
+  const link = (file: RecordFile) => (fromMirror[file] ? urls.mirror.blob : urls.blob)[file];
   const lead = files.readme ? readmeLead(files.readme) : null;
   return {
     roadmap: files.roadmap ? parseRoadmapMarkdown(files.roadmap) : [],
     changelog: files.changelog ? parseChangelogMarkdown(files.changelog) : [],
     source: {
-      roadmap: files.roadmap ? urls.blob.roadmap : null,
-      changelog: files.changelog ? urls.blob.changelog : null,
+      roadmap: files.roadmap ? link("roadmap") : null,
+      changelog: files.changelog ? link("changelog") : null,
     },
     lead,
-    leadSource: lead ? urls.blob.readme : null,
+    leadSource: lead ? link("readme") : null,
   };
 }
 
@@ -463,23 +490,32 @@ export async function loadRepoRecords(
   if (pending) return hit ? hit.records : pending;
   const load = (async () => {
     const urls = recordUrls(repoPath);
-    const [roadmap, changelog, readme] = await Promise.all([
-      fetchText(urls.raw.roadmap, fetcher),
-      fetchText(urls.raw.changelog, fetcher),
-      fetchText(urls.raw.readme, fetcher),
-    ]);
+    // GitHub first; the mirror only for a file GitHub failed on or did not show.
+    const read = async (file: RecordFile) => {
+      const primary = await fetchText(urls.raw[file], fetcher);
+      if (typeof primary === "string") return { text: primary as FileRead, mirror: false };
+      const standby = await fetchText(urls.mirror.raw[file], fetcher);
+      if (typeof standby === "string") return { text: standby as FileRead, mirror: true };
+      // Neither has it: "not written" only when both said so, else a failure.
+      return {
+        text: (primary === null && standby === null ? null : "failed") as FileRead,
+        mirror: false,
+      };
+    };
+    const [r, c, m] = await Promise.all([read("roadmap"), read("changelog"), read("readme")]);
+    const [roadmap, changelog, readme] = [r.text, c.text, m.text];
     const failed = [roadmap, changelog, readme].some((f) => f === "failed");
     if (failed && hit) {
-      // Keep what we last read; a slow mirror is not a deleted file.
+      // Keep what we last read; a slow source is not a deleted file.
       cache.set(repoPath, { at: now, ttl: RETRY_AFTER_FAILURE_MS, records: hit.records });
       return hit.records;
     }
     const known = (f: FileRead) => (f === "failed" ? null : f);
-    const records = recordsFromFiles(repoPath, {
-      roadmap: known(roadmap),
-      changelog: known(changelog),
-      readme: known(readme),
-    });
+    const records = recordsFromFiles(
+      repoPath,
+      { roadmap: known(roadmap), changelog: known(changelog), readme: known(readme) },
+      { roadmap: r.mirror, changelog: c.mirror, readme: m.mirror },
+    );
     cache.set(repoPath, {
       at: now,
       ttl: failed ? RETRY_AFTER_FAILURE_MS : CACHE_TTL_MS,

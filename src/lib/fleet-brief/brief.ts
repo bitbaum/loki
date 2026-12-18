@@ -38,17 +38,23 @@ import {
   type CataloguePackage,
 } from "@/lib/packages/catalogue-parse";
 import snapshotJson from "./snapshot.generated.json";
-import { SOURCE_MIRROR } from "@/lib/register/repo-records";
+import { SOURCE_GITHUB_RAW, SOURCE_MIRROR } from "@/lib/register/repo-records";
 
 /** The repo that produces the facts. Its owner is the org the brief applies to. */
 export const FLEET_REPO = { owner: "bitbaum", repo: "fleet", branch: "main" } as const;
 
-// The Gitea mirror: GitHub answers 404 to unauthenticated reads of this org
-// (see SOURCE_MIRROR in register/repo-records.ts).
-const RAW_BASE = `${SOURCE_MIRROR}/${FLEET_REPO.owner}/${FLEET_REPO.repo}/raw/branch/${FLEET_REPO.branch}`;
+// GitHub first, the Gitea mirror when GitHub fails ("GitHub primary, Gitea
+// standby", 2026-12-17; see SOURCE_MIRROR in register/repo-records.ts).
+const RAW_BASE = `${SOURCE_GITHUB_RAW}/${FLEET_REPO.owner}/${FLEET_REPO.repo}/${FLEET_REPO.branch}`;
+const MIRROR_BASE = `${SOURCE_MIRROR}/${FLEET_REPO.owner}/${FLEET_REPO.repo}/raw/branch/${FLEET_REPO.branch}`;
 export const FLEET_SOURCES = {
   packages: `${RAW_BASE}/registers/packages.json`,
   stack: `${RAW_BASE}/STACK.md`,
+} as const;
+/** The same two files on the mirror, asked only when GitHub fails. */
+export const FLEET_MIRROR_SOURCES = {
+  packages: `${MIRROR_BASE}/registers/packages.json`,
+  stack: `${MIRROR_BASE}/STACK.md`,
 } as const;
 
 /**
@@ -61,7 +67,7 @@ export const FLEET_BRIEF_END = "End of bitbaum house rules.";
 
 const FETCH_TIMEOUT_MS = 2_000;
 const CACHE_TTL_MS = 15 * 60_000;
-/** After a failed fetch, serve the snapshot this long before asking GitHub again. */
+/** After a failed fetch (GitHub and the mirror), serve the snapshot this long before asking again. */
 const FAILURE_TTL_MS = 2 * 60_000;
 /** The rendered brief can never exceed this, whatever the register grows to. */
 const MAX_BRIEF_CHARS = 5_000;
@@ -149,10 +155,11 @@ export async function loadFleetFacts(
   const fallback = snapshotFacts();
   const fetchImpl = opts.fetchImpl ?? ((url, init) => fetch(url, init));
   const timeoutMs = opts.timeoutMs ?? FETCH_TIMEOUT_MS;
-  const [packagesText, stackText] = await Promise.all([
-    fetchText(FLEET_SOURCES.packages, fetchImpl, timeoutMs).catch(() => null),
-    fetchText(FLEET_SOURCES.stack, fetchImpl, timeoutMs).catch(() => null),
-  ]);
+  const read = (kind: keyof typeof FLEET_SOURCES) =>
+    fetchText(FLEET_SOURCES[kind], fetchImpl, timeoutMs)
+      .catch(() => fetchText(FLEET_MIRROR_SOURCES[kind], fetchImpl, timeoutMs))
+      .catch(() => null);
+  const [packagesText, stackText] = await Promise.all([read("packages"), read("stack")]);
   let register: ReturnType<typeof parsePackagesRegister> = null;
   let catalogue: CataloguePackage[] | null = null;
   if (packagesText !== null) {
