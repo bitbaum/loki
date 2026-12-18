@@ -307,7 +307,8 @@ and the matching decides which items.
 | Two sessions start the same item | The unique index lets one take it; the other is told who has it and gets the next item |
 | Laptop sleeps mid-item | 15 min later the lease expires; the newest wip snapshot is at most a minute old; the next holder starts from it |
 | Laptop dies for good | Same: at most one beat interval of work is lost |
-| Session alive but looping | It keeps its lease (liveness); "stuck?" after 45 min without a tool call; the owner decides |
+| Session alive but idle | It keeps its lease (liveness); "stuck?" after 45 min without a tool call; the owner decides |
+| Session alive but looping (the same failing command again and again) | The 45-minute signal misses this, because a loop does call tools. Follow-up under R927: the runner counts identical consecutive tool calls (same command, same exit) and flags "looping?" at about 10; the owner decides |
 | Agent forgets the lease trailer | It can't: the worktree's commit hook writes it |
 | Stale holder of a job tries to deploy | The deploy lock checks `(lease_id, epoch)` and refuses |
 | One token on two machines | Leases are refused for that token, commands keep working; the Compute page offers rebind or a new token |
@@ -329,7 +330,11 @@ this draft has been challenged. Each is shippable alone:
   liveness beat and the local progress file (PostToolUse → `last-tool`,
   forwarded in the beat, "stuck?" at 45 min); the token↔machine binding
   with its migration (refuse leases, not commands, on a second machine;
-  `legacy:` ids never lease); the holder line on the PRD page. Sessions take
+  `legacy:` ids never lease); the holder line on the PRD page. The lease
+  beat rides on the runner's existing few-second heartbeat at most once a
+  minute. "stuck?" is one config value (45 min) for every tool, per tool
+  only once R917 measures a real difference. Follow-up: "looping?" from
+  identical consecutive tool calls. Sessions take
   a lease when started for an item (`start.ts`).
 - **R928** Continuous salvage: per-beat snapshots to `refs/loki/wip/<lease>`,
   "start from the newest wip ref" in the next holder's brief, and their
@@ -372,5 +377,7 @@ push-every-30-minutes rule (B), the token↔machine binding's migration and
 way back (C), and set leases so the one-PR rule does not become one PR per
 item (D).
 
-Still open, for whoever builds R927: the beat interval (one minute is
-assumed), and whether "stuck?" at 45 minutes should differ per tool.
+The two questions left open in draft 2, answered by the same review: the
+lease beat is once a minute, riding on the runner's existing heartbeat;
+"stuck?" is one 45-minute config value for every tool until R917's
+measurements show a real difference.
