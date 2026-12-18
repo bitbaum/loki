@@ -29,6 +29,16 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.83",
+    tag: "fleet-runner-v0.8.83",
+    date: "2026-12-18T16:00:00Z",
+    highlights: [
+      "The desktop runner's log no longer shows the start of the computer's sign-in token.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.82",
     tag: "fleet-runner-v0.8.82",
     date: "2026-12-17T10:30:00Z",
