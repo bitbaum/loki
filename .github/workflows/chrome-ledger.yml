@@ -1,0 +1,108 @@
+# Screenshots of the public chrome on the real app, for a parity ledger: a
+# move of the header, menu or footer onto a shared package may make nothing
+# worse (owner's rule, 2026-12-18), and these are the evidence.
+#
+# ON DEMAND ONLY, to keep GitHub's compute low: never on a push or on every
+# pull request. Either
+#   gh workflow run chrome-ledger.yml -R bitbaum/loki -f ref=<branch>
+# or add the `ledger` label to a pull request. Then
+#   gh run download <run-id> -R bitbaum/loki -n public-chrome-ledger
+name: Chrome ledger
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to photograph
+        required: true
+        default: main
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: chrome-ledger-${{ github.event.inputs.ref || github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'ledger'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      AUTH_TRUST_HOST: "true"
+      AUTH_URL: http://127.0.0.1:3000
+      NEXTAUTH_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.ref || github.event.pull_request.head.sha }}
+      - uses: pnpm/action-setup@v6
+      - run: pnpm config set store-dir ~/.pnpm-store --global
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # An empty database with the schema (see ci.yml on why push, not the
+      # migrations), and one shared task so a share page has something to show.
+      - name: Database and one share page
+        run: |
+          psql "$DATABASE_URL" -c 'CREATE EXTENSION IF NOT EXISTS vector;'
+          npx drizzle-kit push --force
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          WITH u AS (
+            INSERT INTO users (name, username, email)
+            VALUES ('Ledger', 'ledger', 'ledger@example.invalid') RETURNING id
+          )
+          INSERT INTO human_tasks (user_id, title, brief, status, share_token, shared_at)
+          SELECT id, 'Check the new header', 'A share page, photographed for the ledger.',
+                 'assigned', 'ledger-share', now()
+          FROM u;
+          SQL
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Start the app
+        run: |
+          export AUTH_SECRET="$(openssl rand -hex 32)"
+          nohup pnpm start -p 3000 > app.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:3000/ && exit 0
+            sleep 2
+          done
+          cat app.log; exit 1
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Screenshots
+        env:
+          OUT: ledger
+        run: node scripts/ledger/public-chrome-shots.mjs /share/task/ledger-share
+
+      - name: App log on failure
+        if: failure()
+        run: tail -n 200 app.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-chrome-ledger
+          path: ledger/
+          retention-days: 14
