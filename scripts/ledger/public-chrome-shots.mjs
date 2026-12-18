@@ -82,7 +82,7 @@ for (const scheme of ["light", "dark"]) {
             .evaluate((el) => getComputedStyle(el).backgroundColor)
             .catch(() => null),
           appearance: await page
-            .locator(".ui-public-actions-appearance")
+            .locator(".sk-grouped-actions .ui-public-actions-appearance")
             .innerText()
             .catch(() => null),
           report: await page
