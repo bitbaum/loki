@@ -112,7 +112,7 @@ Extend `prd_item_revisions` from "reword" to four kinds, not a second table:
 | `move` | new phase and `after` | in its new place |
 
 - **New ids** are allocated by the server, past the highest id in file and
-  layer together (`R927`, …), so two people adding at once cannot collide. An
+  layer together in a single transaction, including aliases and retired IDs. An
   id, once given, is never reused, including after a drop.
 - **By chat**: the Loki chat gets one tool, `prd_propose(repo, slug, changes[])`.
   It returns the diff as a card with Accept / Change / Discard. Nothing is
@@ -360,7 +360,7 @@ with the rules.")
 | Laptop sleeps mid-item | 15 min later the lease expires; the newest wip snapshot is at most a minute old; the next holder starts from it |
 | Laptop dies for good | Same: at most one beat interval of work is lost |
 | Session alive but idle | It keeps its lease (liveness); "stuck?" after 45 min without a tool call; the owner decides |
-| Session alive but looping (the same failing command again and again) | The 45-minute signal misses this, because a loop does call tools. Follow-up under R927: the runner counts identical consecutive tool calls (same command, same exit) and flags "looping?" at about 10; the owner decides |
+| Session alive but looping (the same failing command again and again) | The 45-minute signal misses this, because a loop does call tools. Follow-up under leases: the runner counts identical consecutive tool calls (same command, same exit) and flags "looping?" at about 10; the owner decides |
 | Agent forgets the lease trailer | It can't: the worktree's commit hook writes it |
 | Stale holder of a job tries to deploy | The deploy lock checks `(lease_id, epoch)` and refuses |
 | One token on two machines | Leases are refused for that token, commands keep working; the Compute page offers rebind or a new token |
@@ -373,10 +373,13 @@ with the rules.")
 
 ### 8. Build order
 
-Proposed as new items in `docs/prd/compute-continuity/PRD.md`, Phase 5, after
-this draft has been challenged. Each is shippable alone:
+The five proposals below have no item numbers yet. Allocate fresh IDs on
+acceptance. The existing R927 through R931 already belong to different work
+in [Compute Continuity](../prd/compute-continuity/PRD.md). Renumbering those
+items could attach their evidence to these proposals. Keep their IDs intact.
+A proposal has no delivery status before acceptance. Each can ship separately.
 
-- **R927** Leases: the `work_leases` table with atomic set takes;
+- Leases: the `work_leases` table with atomic set takes;
   take/beat/release/expire with the uptime-guarded sweeper; epoch fencing,
   and the `prepare-commit-msg` hook that writes the trailer; the runner's
   liveness beat and the local progress file (PostToolUse → `last-tool`,
@@ -388,17 +391,17 @@ this draft has been challenged. Each is shippable alone:
   only once R917 measures a real difference. Follow-up: "looping?" from
   identical consecutive tool calls. Sessions take
   a lease when started for an item (`start.ts`).
-- **R928** Continuous salvage: per-beat snapshots to `refs/loki/wip/<lease>`,
+- Continuous salvage: per-beat snapshots to `refs/loki/wip/<lease>`,
   "start from the newest wip ref" in the next holder's brief, and their
   clean-up after merge.
-- **R929** `next()` per account across plans with a plan priority; related
+- `next()` per account across plans with a plan priority; related
   items returned as one set; free, not parked, unblocked, able, allowed, has
   budget, each with its reason sentence; the item's `needs:` line in
   `parse.ts`; the Workers strip.
-- **R930** Plan edits: `add`, `drop`, `move` rows; server-allocated ids; the
+- Plan edits: `add`, `drop`, `move` rows; server-allocated ids; the
   edit card; item briefs from the server (file + layer); the daily docs-only
   PR that lands accepted edits.
-- **R931** `prd_propose` in the Loki chat (and by voice through chatkit's
+- `prd_propose` in the Loki chat (and by voice through chatkit's
   Composer), with Accept/Change/Discard.
 
 R922 (job leases) then becomes "use `work_leases` with `subject_kind = 'job'`"
