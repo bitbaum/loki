@@ -441,13 +441,16 @@ const inFlight = new Map<string, Promise<RepoRecords>>();
 let active = 0;
 const waiting: Array<() => void> = [];
 async function withSlot<T>(task: () => Promise<T>): Promise<T> {
+  // A finished request hands its slot straight to the next waiter: freeing it
+  // first let a newcomer take it before the waiter woke, so 7 ran at once.
   if (active >= MAX_CONCURRENT_FETCHES) await new Promise<void>((go) => waiting.push(go));
-  active += 1;
+  else active += 1;
   try {
     return await task();
   } finally {
-    active -= 1;
-    waiting.shift()?.();
+    const next = waiting.shift();
+    if (next) next();
+    else active -= 1;
   }
 }
 
@@ -491,11 +494,13 @@ export async function loadRepoRecords(
   const load = (async () => {
     const urls = recordUrls(repoPath);
     // GitHub first; the mirror only for a file GitHub failed on or did not show.
+    // "failed" is a string too, so a read counts only when it is neither.
+    const isText = (f: FileRead): f is string => f !== null && f !== "failed";
     const read = async (file: RecordFile) => {
       const primary = await fetchText(urls.raw[file], fetcher);
-      if (typeof primary === "string") return { text: primary as FileRead, mirror: false };
+      if (isText(primary)) return { text: primary as FileRead, mirror: false };
       const standby = await fetchText(urls.mirror.raw[file], fetcher);
-      if (typeof standby === "string") return { text: standby as FileRead, mirror: true };
+      if (isText(standby)) return { text: standby as FileRead, mirror: true };
       // Neither has it: "not written" only when both said so, else a failure.
       return {
         text: (primary === null && standby === null ? null : "failed") as FileRead,
