@@ -13,7 +13,7 @@ import { siteSpecSchema, siteThemeSchema, type SiteSpec, type SiteTheme } from "
  * package.json — scripts/test/sites-version.ts fails the build when the two
  * drift, so a sitekit upgrade cannot land without this line moving with it.
  */
-export const SITEKIT_VERSION = "0.8.0";
+export const SITEKIT_VERSION = "0.10.0";
 
 export type SpecIssue = { path: string; message: string };
 
