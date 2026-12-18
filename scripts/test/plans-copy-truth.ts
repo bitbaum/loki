@@ -15,7 +15,12 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { PRICING_PLANS, PRICING_INCLUDED, PRICING_BILLING_NOTE } from "@/config/plans";
+import {
+  PRICING_PLANS,
+  PRICING_INCLUDED,
+  PRICING_BILLING_NOTE,
+  CHECKOUT_WAITLIST_COPY,
+} from "@/config/plans";
 import { AGENT_IDS } from "@/lib/agent-registry";
 import { AGENT_LABELS } from "@/lib/agent-labels";
 
@@ -87,10 +92,10 @@ check("while unpriced, the note says Loki is free", () => {
   }
 });
 
-check("once priced, the note says payments are not open and nothing is charged", () => {
+check("closed checkout explains reservation and charges", () => {
   if (PRICING_PLANS.some((p) => p.priceMonthly !== null && p.priceMonthly > 0)) {
-    assert.match(PRICING_BILLING_NOTE, /nothing is charged/i);
-    assert.match(PRICING_BILLING_NOTE, /reserve/i);
+    assert.match(CHECKOUT_WAITLIST_COPY, /nothing is charged/i);
+    assert.match(CHECKOUT_WAITLIST_COPY, /reserve/i);
   }
 });
 

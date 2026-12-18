@@ -22,10 +22,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Public pricing. Honest about billing state: "Pay in Bitcoin" appears only
- * when the OrangeCat pass for that plan exists (lib/oc-pay.ts); until then a
- * paid plan's button opens its own page (/pricing/<plan>), where it is
- * reserved and nothing is charged. Never a dead "Buy" button.
+ * Each paid plan opens its order summary before the payment step.
  */
 export default async function PricingPage() {
   const session = await auth();
@@ -38,9 +35,8 @@ export default async function PricingPage() {
         : { href: ROUTES.SIGN_UP, label: plan.cta };
     }
     const checkout = planCheckout(plan);
-    if (checkout.kind === "pay") return { href: checkout.url, label: "Pay in Bitcoin" };
-    if (checkout.kind === "reserve") {
-      return { href: planCheckoutPath(plan.key), label: `Reserve ${plan.name}` };
+    if (checkout.kind !== "none") {
+      return { href: planCheckoutPath(plan.key), label: plan.cta };
     }
     // Price to be announced — nothing may sell or reserve this tier yet.
     return signedIn

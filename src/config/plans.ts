@@ -121,7 +121,7 @@ const PRICING_ANNOUNCED = PRICING_PLANS.some((p) => p.priceMonthly !== null && p
 // renews by itself (BillingSettings). Until the passes exist, a paid plan can
 // only be reserved — and the note says so, under every price.
 export const PRICING_BILLING_NOTE = PRICING_ANNOUNCED
-  ? "Prices are per month, paid in Bitcoin on OrangeCat a month at a time; nothing renews by itself. Reserve a plan today and nothing is charged until checkout opens for your account — you hear from us the day it does. Your agents run with your own sign-ins and keys, which Loki never bills, or on Loki's engine within your plan's builds a month."
+  ? "Prices are per month, paid in Bitcoin on OrangeCat a month at a time; nothing renews by itself. Your agents run with your own sign-ins and keys, which Loki never bills, or on Loki's engine within your plan's builds a month."
   : "Loki is free while prices are not announced. Nothing is charged until they are, and every feature below is on every plan.";
 
 // Available on EVERY plan (all shipped today). Listed once, honestly, instead of
@@ -144,3 +144,6 @@ export const PRICING_INCLUDED: string[] = [
   "Memory across projects, autopilot, and the prompt library",
   "Loki's own chat on a key from any model provider you choose — your provider bills you, Loki never does",
 ];
+
+export const CHECKOUT_WAITLIST_COPY =
+  "We aren’t accepting payments yet. Reserve your plan and we’ll contact you when checkout opens. Nothing is charged today.";

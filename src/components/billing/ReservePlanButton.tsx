@@ -57,7 +57,7 @@ export function ReservePlanButton({
         <>
           <p className="text-sm font-medium text-text-primary">
             {planName} is reserved for you, since {new Date(reserved.at).toLocaleDateString()}.
-            Nothing is charged; you hear from us the day checkout opens for your account.
+            We’ll contact you when checkout opens.
           </p>
           <button
             type="button"
@@ -78,7 +78,11 @@ export function ReservePlanButton({
           {reserved ? `Switch my reservation to ${planName}` : `Reserve ${planName}`}
         </button>
       )}
-      {error && <p className="ui-error text-sm">{error}</p>}
+      {error && (
+        <p role="alert" className="ui-error text-sm">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
