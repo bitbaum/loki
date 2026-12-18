@@ -34,7 +34,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     date: "2026-12-18T17:00:00Z",
     highlights: [
       "Errors from a failed download of a project's code no longer carry any sign-in details, in any form.",
-      "A project whose repository does not exist says so and how to fix it, instead of \"no checkout\".",
+      'A project whose repository does not exist says so and how to fix it, instead of "no checkout".',
     ],
     breaking: [],
     notes: "",
