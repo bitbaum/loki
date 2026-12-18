@@ -99,32 +99,43 @@ jobs:
       # and register-site.sh reading a register without the row would hand the
       # site a second port. With the row present it appends nothing, so there
       # is nothing to write back.
+      #
+      # GH_TOKEN is the server's org token, read from the env Loki runs with,
+      # exactly what Loki's own registration hands this script for a
+      # repository in the org (src/lib/github-org-token.ts). The box's gh
+      # login is a personal token that may not write a repository's secrets:
+      # without this the first run stopped at "HTTP 403: Resource not
+      # accessible by personal access token" (tlonix, 2026-12-18). It stays on
+      # the box, in the environment of that one command, and is never printed.
       - name: Register (register-site.sh on the box, as ubuntu)
         run: |
           . scripts/hetzner/_box-env.sh
           dir=$(ssh -o BatchMode=yes "$BOX_UBUNTU" 'mktemp -d /tmp/register-site.XXXXXX')
           tar -cf - scripts/hetzner scripts/site-template/.github | ssh -o BatchMode=yes "$BOX_UBUNTU" "tar -xf - -C '$dir'"
-          ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$dir" "$SLUG" "$SITE_REPO" "$(dirname "$BOX_LOKI")" "$HETZNER_IP" <<'BOX'
+          ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$dir" "$SLUG" "$SITE_REPO" "$(dirname "$BOX_LOKI")" "$HETZNER_IP" "$BOX_LOKI_ENV" <<'BOX'
           set -euo pipefail
           dir=$1 slug=$2 repo=$3
           trap 'rm -rf "$dir"' EXIT
+          token=$(sed -n 's/^GITHUB_ORG_TOKEN=//p' "$6" 2>/dev/null | tail -1 | tr -d "\"'\r" || true)
+          if [ -n "$token" ]; then export GH_TOKEN="$token"; else echo "no GITHUB_ORG_TOKEN in Loki's env: registering with the box's gh login alone"; fi
           DEV_ROOT="$4" HETZNER_IP="$5" LOKI_REPO_ROOT="$dir" DEPLOY_KEY_PATH="$HOME/.ssh/${slug}_ci_deploy" \
             bash "$dir/scripts/hetzner/register-site.sh" "$slug" --repo "$repo" --no-deploy
           BOX
 
       # A site that already has a release ships its changes through its own
       # Deploy; starting another here would deploy it twice. For a new one the
-      # dispatch is sent with the box's gh login, the identity register-site.sh
-      # has just written the secret with (this job's token is Loki's alone).
+      # dispatch is sent from the box, as the identity that has just written
+      # the secret there (this job's own token is good for Loki alone).
       - name: First deploy (the repository's own Deploy workflow)
         id: deploy
         run: |
           . scripts/hetzner/_box-env.sh
-          out=$(ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$SLUG" "$SITE_REPO" <<'BOX'
+          out=$(ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$SLUG" "$SITE_REPO" "$BOX_LOKI_ENV" <<'BOX'
           set -euo pipefail
           slug=$1 repo=$2
           if [ -L "/opt/$slug/app" ]; then exit 0; fi
-          gh() { env -u GH_TOKEN -u GITHUB_TOKEN gh "$@"; }
+          token=$(sed -n 's/^GITHUB_ORG_TOKEN=//p' "$3" 2>/dev/null | tail -1 | tr -d "\"'\r" || true)
+          [ -z "$token" ] || export GH_TOKEN="$token"
           latest() { gh run list -R "$repo" --workflow deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0'; }
           before=$(latest)
           gh workflow run deploy.yml -R "$repo" >/dev/null
