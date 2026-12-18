@@ -33,7 +33,7 @@ export function SidebarNavItem({
       <Link
         ref={linkRef}
         href={item.href}
-        title={item.description}
+        title={collapsed ? item.description : undefined}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         // The folded rail is icons only, and the name showed under a mouse
@@ -53,7 +53,14 @@ export function SidebarNavItem({
         aria-current={current ? "page" : undefined}
       >
         <Icon className="h-5 w-5 shrink-0" />
-        {!collapsed && <span className="min-w-0 truncate">{item.label}</span>}
+        {!collapsed && (
+          <span className="min-w-0 flex-1">
+            <span className="block">{item.label}</span>
+            <span className="block text-xs font-normal text-text-secondary">
+              {item.description}
+            </span>
+          </span>
+        )}
         {!collapsed && !item.active && <span className="ml-auto ui-micro-label">soon</span>}
         {/* Live counts stay per-item components (a query, not nav config) —
             the nav item itself remains a static definition. */}

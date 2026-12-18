@@ -20,14 +20,11 @@ import {
 
 const LOOP = [
   // Four words first, a person's questions (2026-11-01, AGENTS.md "Why Loki
-  // exists"): Loki (the default screen), Home, Projects — bare, no header.
-  { id: "now", items: ["loki", "control", "projects"], bare: true },
+  // exists"): Loki (the default screen), Home, Projects, Bots — bare, no header.
+  { id: "now", items: ["loki", "control", "projects", "bots"], bare: true },
   // Everything else folded, each group one question — never a drawer.
   { id: "waiting", items: ["approvals", "feedback"], bare: false },
-  { id: "day", items: ["today", "suggestions"], bare: false },
-  // "bots" opens the one list on OrangeCat (the bot's face is OrangeCat's,
-  // its work is Loki's; one list, not two — #1495).
-  { id: "talk", items: ["voice", "bots"], bare: false },
+  { id: "day", items: ["today", "suggestions", "voice"], bare: false },
   { id: "across", items: ["terminal", "missions", "activity", "prompts"], bare: false },
   { id: "hood", items: ["packages", "system"], bare: false },
 ] as const;
@@ -128,12 +125,12 @@ assert.equal(
 );
 
 // ─── Mobile bottom bar mirrors the loop ──────────────────────────────────────
-// Home, Projects, Loki, plus More. A tab that is not in a section would mean
+// Loki, Home, Projects, Bots, plus More. A tab that is not in a section would mean
 // the bar and the sheet describe different products.
 assert.deepEqual(
   MOBILE_NAV_ITEMS.map((i) => i.id),
-  ["loki", "control", "projects"],
-  "the bottom bar carries what is opened daily — Loki first, Home, Projects — and More holds the rest",
+  ["loki", "control", "projects", "bots"],
+  "the bottom bar carries what is opened daily — Loki first, Home, Projects, Bots — and More holds the rest",
 );
 assert.equal(NAV.control.label, "Home", "Control is called Home");
 for (const tab of MOBILE_NAV_ITEMS) {
@@ -143,7 +140,7 @@ for (const tab of MOBILE_NAV_ITEMS) {
 // day" over Today alone, "Build" over Terminal alone — owner, 2026-10-19).
 // On the phone the tabs are filtered out of More, so count what is left.
 const tabIds = new Set(MOBILE_NAV_ITEMS.map((i) => i.id));
-// The bare three ARE the tabs, so the sheet shows nothing of theirs: skipped.
+// The bare four ARE the tabs, so the sheet shows nothing of theirs: skipped.
 for (const section of SIDEBAR_SECTIONS.filter((s) => !s.private && !s.bare)) {
   const inMore = section.items.filter((i) => !tabIds.has(i.id));
   assert.ok(

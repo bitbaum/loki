@@ -81,8 +81,7 @@ export const NAV = {
   bots: {
     id: "bots",
     label: "Bots",
-    description:
-      "Your bots on OrangeCat — the Cat, the fleet's specialists and the ones you made, one list; group chats too",
+    description: "Chat with your bots and specialists on OrangeCat",
     // The list is OrangeCat's (the bot's face: profile, price, purse); Loki
     // is where a bot's work runs. One list, not two: this opens that one.
     href: `${ORANGECAT_PUBLIC_ORIGIN}/companions/talk`,
@@ -424,12 +423,12 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     label: "Loki",
     question: "Say it, see it, build it.",
     bare: true,
-    items: [NAV.loki, NAV.control, NAV.projects],
+    items: [NAV.loki, NAV.control, NAV.projects, NAV.bots],
   },
   // Everything else, folded until opened, in groups that each say the
   // question they answer — never a drawer called More, which is where
   // undecided pages went to rot once (scripts/test/navigation.ts). Each
-  // page still exists at its address, and says what it is for on hover.
+  // page still exists at its address, with a description beside its name.
   {
     id: "waiting",
     label: "Waiting for you",
@@ -442,16 +441,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     label: "Your day",
     question: "What now, beyond the box — the day, and what is worth doing next.",
     foldedByDefault: true,
-    items: [NAV.today, NAV.suggestions],
-  },
-  {
-    id: "talk",
-    label: "Other ways to talk",
-    // Bots open the one list on OrangeCat (the bot's face is OrangeCat's,
-    // its work is Loki's; one list, not two — #1495).
-    question: "Loki out loud, and the bots you talk to.",
-    foldedByDefault: true,
-    items: [NAV.voice, NAV.bots],
+    items: [NAV.today, NAV.suggestions, NAV.voice],
   },
   {
     id: "across",
@@ -554,4 +544,4 @@ export const FLEET_SURFACES = [
 export const CHAT_PLACES: NavItem[] = [NAV.control, NAV.projects, NAV.terminal];
 
 // Explicit order: what you open first is first.
-export const MOBILE_NAV_ITEMS: NavItem[] = [NAV.loki, NAV.control, NAV.projects];
+export const MOBILE_NAV_ITEMS: NavItem[] = [NAV.loki, NAV.control, NAV.projects, NAV.bots];

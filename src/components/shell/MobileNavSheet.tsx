@@ -61,11 +61,10 @@ function MobileNavRow({
       aria-current={isActive ? "page" : undefined}
     >
       <Icon className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
-      {/* The name only. Each row used to carry its one-line description,
-          cut off with "…" on every phone (owner, 2026-10-21: "Talk to Loki
-          with the screen off — it reads the fleet out …"). A menu of places
-          is read by name; what a page is for, the page says. */}
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block">{item.label}</span>
+        <span className="block text-xs font-normal text-text-secondary">{item.description}</span>
+      </span>
       {/* The same count the desktop sidebar shows: whether anything waits. */}
       {item.id === "feedback" && <FeedbackNavCount collapsed={false} />}
       {away && (
