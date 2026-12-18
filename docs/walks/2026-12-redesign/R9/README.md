@@ -2,7 +2,7 @@
 
 State: **mostly**. The project page has the PRD's seven tabs, with the
 Sessions and Site tabs built, and "New project" has its three doors. Missions
-are not folded in.
+is folded in (14 Dec, below).
 
 ## Built
 
@@ -61,7 +61,17 @@ story on the Overview, the old links), `project-site` (rules),
   nothing is filled in. Tests: `project-working-session`,
   `projects-list-browser` (pictures `projects-list-*.png`).
 
+- **The sheet's filters, with their counts** ("All 4 · Working 2 · Needs
+  you 1 · Live 1"): Working is what is being built now or about to start;
+  Needs you is what the row's own line asks for; Live is a project with a
+  live address that the last look did not find down. The address keeps the
+  choice (`/projects?filter=working`).
+
 ## Different from the sheet, with the reason
+
+- The filters are a menu ("Show: All (4)"), not a row of chips. The list's
+  own rule from the owner's phone is "fit or menu": with the two filters it
+  already had (a next step, shared with you) six chips do not fit a phone.
 
 - The Site sheet shows a picture of the live page and each page's check time.
   The tab shows no picture (the stored walk keeps one frame, of whatever page
@@ -83,11 +93,25 @@ story on the Overview, the old links), `project-site` (rules),
   is cut with "…" at the end of the line; the whole name is on the project's
   Sessions tab.
 
+## Missions folded in (14 Dec)
+
+Missions' two views that Projects lacked are filters on the Projects list now:
+**Needs a plan** (no objective, or no goals) and **Reported done** (every goal
+reported done), each with its count, chosen by the same rule Missions used
+(`projectPlanState`, checked against Missions' own filter in
+`projects-plan-filters`). `/missions` and `/missions/:id` redirect to
+`/projects` and `/projects/:id`; the pages, their list component and the
+sidebar entry are gone, and Prompts moved into the "Talk" group so no group
+holds one page. Seen in the running app: the Show menu read "Needs a plan (3)"
+and "Reported done (1)" on the seeded data, and choosing one set
+`?filter=needs-plan` and narrowed the list (`projects-lenses-1280-dark.png`).
+A project's page has "Make it happen" and, with a problem reported, "Needs
+fixing"; "Recent work" shows once it has runs.
+
 ## Not built
 
 - A session's name from its task: the tab shows the title a session was
   given. One started without a title has none, and says so.
-- Missions folded in, the filter chips with counts ("Working 1", "Needs you
-  3", "Live"), the session's task on the row.
+- The session's task on the row.
 - The three doors as a page of cards (the sheet): they are rows in the sheet
   that "New project" opens, which is one tap fewer.

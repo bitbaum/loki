@@ -1,0 +1,1190 @@
+{
+  "title": "What a person comes to do",
+  "intro": "Each path has the screen, every step, why the step exists, and what was removed so nobody reads or presses anything in vain. Paths marked Not built are here so they can be changed before they are. Figures on screens that are not built are examples.",
+  "paths": [
+    {
+      "id": "see-what-i-have",
+      "title": "See what I have",
+      "status": "live",
+      "item": "R930",
+      "want": "I open Compute to answer one question: is everything I rely on working? I should know in two seconds, without reading a table.",
+      "steps": [
+        {
+          "does": "Open Compute.",
+          "why": "If something needs care it is the first thing on the page, with its button."
+        },
+        {
+          "does": "Glance at each machine.",
+          "why": "One row per machine: on or off, room left, which AI tools are ready. Detail opens only on a press."
+        }
+      ],
+      "removed": [
+        "Five identical lines of placement advice are now one.",
+        "The form for agent notes left this page.",
+        "\"Not reported\" with no explanation now says why and links the fix."
+      ],
+      "ask": "The three views are Machines, Inference and Speed. Rename Inference to \"AI tools\", which is what a person calls them?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Compute"
+          },
+          {
+            "kind": "card",
+            "emphasis": true,
+            "blocks": [
+              {
+                "kind": "text",
+                "text": "Loki Cloud: disk 91% full. 13 GB left of 150."
+              },
+              {
+                "kind": "button",
+                "label": "See what takes space",
+                "style": "plain"
+              }
+            ]
+          },
+          {
+            "kind": "tabs",
+            "items": ["Machines", "Inference", "Speed"],
+            "active": 0
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "g-latitudee7470",
+                "value": "Online",
+                "tone": "good"
+              },
+              {
+                "kind": "text",
+                "text": "Your computer · 16 GB memory free of 31"
+              },
+              {
+                "kind": "text",
+                "text": "Claude, Codex ready · 1 not working"
+              },
+              {
+                "kind": "text",
+                "text": "Its Loki Desktop is an older version. Get the current one",
+                "tone": "warn"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Loki Cloud",
+                "value": "Online",
+                "tone": "good"
+              },
+              {
+                "kind": "text",
+                "text": "Server · Falkenstein, Germany"
+              },
+              {
+                "kind": "text",
+                "text": "Claude, Codex ready"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Where work would go now"
+              },
+              {
+                "kind": "text",
+                "text": "Loki Cloud · a coding session, a check, a build, a deploy"
+              },
+              {
+                "kind": "text",
+                "text": "Would wait · running an AI model (no GPU)",
+                "tone": "muted"
+              }
+            ]
+          }
+        ]
+      },
+      "desktop": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Compute"
+          },
+          {
+            "kind": "tabs",
+            "items": ["Machines", "Inference", "Speed"],
+            "active": 0
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "g-latitudee7470",
+                "value": "Online",
+                "tone": "good"
+              },
+              {
+                "kind": "text",
+                "text": "Your computer · 16 GB memory free of 31 · Claude, Codex ready"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Loki Cloud",
+                "value": "Online · disk 91% full",
+                "tone": "warn",
+                "action": "See what takes space"
+              },
+              {
+                "kind": "text",
+                "text": "Server · Falkenstein, Germany · Claude, Codex ready"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "add-my-computer",
+      "title": "Add my own computer",
+      "status": "live",
+      "item": "R932",
+      "want": "I have a laptop and want Loki to work on it, so work is free and my files stay with me.",
+      "steps": [
+        {
+          "does": "Press Add a machine.",
+          "why": "The dialog says what each kind of machine is good for and what it costs, so I pick the right one before installing anything."
+        },
+        {
+          "does": "Download Loki Desktop and open it.",
+          "why": "One download. Loki needs a small program on the computer to work there; a web page cannot touch files."
+        },
+        {
+          "does": "Sign in with the same Loki account.",
+          "why": "This is the only pairing step: no key to copy, no code to type. The computer appears within a minute."
+        }
+      ],
+      "removed": [
+        "Not asked: an address, a port, a key, a terminal command.",
+        "Honest gap: this has not been walked on a clean Windows, Mac and Linux computer."
+      ],
+      "ask": "Pairing by signing in is simplest when the computer has a keyboard. Add a pairing code only for servers with no screen?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Add a machine"
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "A computer you own"
+              },
+              {
+                "kind": "text",
+                "text": "Good for everyday work: writing code, checking it, building it. Costs nothing. Stops when the computer sleeps."
+              },
+              {
+                "kind": "text",
+                "text": "1. Download Loki Desktop and open it. 2. Sign in with this Loki account. 3. It appears here within a minute."
+              },
+              {
+                "kind": "button",
+                "label": "Get Loki Desktop"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "A server you rent"
+              },
+              {
+                "kind": "text",
+                "text": "Good for work that should go on while your computer is off. Costs a monthly rent."
+              },
+              {
+                "kind": "button",
+                "label": "Go to your servers",
+                "style": "plain"
+              }
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Not possible yet",
+            "tone": "muted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sign-in-an-ai-tool",
+      "title": "Sign in an AI tool",
+      "status": "built-off",
+      "item": "R931",
+      "want": "A tool says Signed out or Not working. I want it working, and I do not know what a terminal is.",
+      "steps": [
+        {
+          "does": "Press Sign in on the tool's row.",
+          "why": "The button is on the row that has the problem. Nothing to find."
+        },
+        {
+          "does": "Read the code, press the button to the company's page.",
+          "why": "The company that makes the tool must see me approve it. That cannot be removed, so it is one press with the code beside it."
+        },
+        {
+          "does": "Approve there.",
+          "why": "Loki never sees the password. Only the code and the link pass through Loki."
+        },
+        {
+          "does": "Come back. The row says Ready.",
+          "why": "No refresh, no \"check again\". It turns by itself."
+        }
+      ],
+      "removed": [
+        "Before, the page said \"Signed out\" and nothing else; the fix was a terminal command."
+      ],
+      "ask": "Works for Claude, Codex and Gemini. It needs one server switch reserved for the owner. Turn it on?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "g-latitudee7470"
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Claude",
+                "value": "Ready",
+                "tone": "good"
+              },
+              {
+                "kind": "text",
+                "text": "Subscription · answered 09:32"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "emphasis": true,
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Gemini",
+                "value": "Signing in",
+                "tone": "warn"
+              },
+              {
+                "kind": "text",
+                "text": "Your code"
+              },
+              {
+                "kind": "code",
+                "text": "TKRM-4XQP"
+              },
+              {
+                "kind": "button",
+                "label": "Open Gemini's sign-in page"
+              },
+              {
+                "kind": "text",
+                "text": "Approve it there. This row turns Ready by itself."
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Grok",
+                "value": "Off",
+                "tone": "muted",
+                "action": "Turn on"
+              },
+              {
+                "kind": "text",
+                "text": "You turned it off. Loki will not start it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "see-what-slowed-me",
+      "title": "See what slowed me down",
+      "status": "live",
+      "item": "R925",
+      "want": "Work feels slow and I do not know why. I want the reason and the fix, not a chart to interpret.",
+      "steps": [
+        {
+          "does": "Open Speed.",
+          "why": "One figure at the top: how much machine time ended with no result. That is the waste, in one number."
+        },
+        {
+          "does": "Read the first finding.",
+          "why": "Worst first. One sentence, what it cost, the fix underneath. Most people stop here, and that is enough."
+        },
+        {
+          "does": "Open \"Why\" only if in doubt.",
+          "why": "The evidence and the exact changes are one press away and never in the way."
+        }
+      ],
+      "removed": ["No chart, no table, no filter to set before an answer appears."],
+      "ask": "The fix is still words. Where Loki can make the fix itself, should the line end in a button?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "tabs",
+            "items": ["Machines", "Inference", "Speed"],
+            "active": 2
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "text",
+                "text": "bitbaum/loki, the last seven days"
+              },
+              {
+                "kind": "big",
+                "text": "59% of run time ended with no result"
+              },
+              {
+                "kind": "text",
+                "text": "136 runs lasted 11 h 17 min. 6 h 36 min was cancelled, failed, or dropped."
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "One job failed in 9 different changes.",
+                "value": "3 h 55 min"
+              },
+              {
+                "kind": "text",
+                "text": "Fix: read what the failures share."
+              },
+              {
+                "kind": "text",
+                "text": "Why, and which changes",
+                "tone": "muted"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "3 of 25 changes failed a step after merging."
+              },
+              {
+                "kind": "text",
+                "text": "Fix: run that step before the merge."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "understand-a-word",
+      "title": "Understand a word",
+      "status": "live",
+      "item": "R934",
+      "want": "I meet a word I do not know: machine, model, Loki Cloud, GPU. I should never have to search the web for it.",
+      "steps": [
+        {
+          "does": "Press the underlined words on the screen.",
+          "why": "The explanation is linked from where the confusion happens."
+        },
+        {
+          "does": "Read one sentence.",
+          "why": "Every term is answered in a single sentence first. Most questions end there."
+        },
+        {
+          "does": "Open it for more, or go back.",
+          "why": "The longer answer is there for the second question, closed until asked."
+        }
+      ],
+      "removed": ["All of this reading is kept off the screens where work gets done."],
+      "ask": "Sixteen terms today. Add the missing ones as they come up, or write them all at once?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Compute, in plain words"
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Loki Cloud"
+              },
+              {
+                "kind": "text",
+                "text": "A server Loki runs, so you can build without owning a computer that stays on."
+              },
+              {
+                "kind": "text",
+                "text": "Work you start there runs in a space of your own. Another account does not see it.",
+                "tone": "muted"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "AI tool"
+              },
+              {
+                "kind": "text",
+                "text": "A program that writes code when asked."
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Model"
+              },
+              {
+                "kind": "text",
+                "text": "The AI itself. A tool is the program; the model is the mind inside it."
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "GPU"
+              },
+              {
+                "kind": "text",
+                "text": "A part that makes a computer good at running AI models itself."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "be-told-what-i-need",
+      "title": "Be told what I need",
+      "status": "proposal",
+      "item": "R935",
+      "want": "I do not want to study machines. I want Loki to look at how I work and say: this is holding you back, and this is the best way out for you.",
+      "steps": [
+        {
+          "does": "Read one card at the top of Compute.",
+          "why": "It names the bottleneck in one sentence, from what Loki measured, and the single best fix for this person."
+        },
+        {
+          "does": "Press the one button, or open the alternatives.",
+          "why": "One recommendation, not a menu. The other options are closed underneath, each with its price, place, who can see the work, and its downside."
+        }
+      ],
+      "removed": [
+        "The card is silent when there is no real bottleneck.",
+        "Figures in this screen are examples. Real ones come from measured activity and the vendors' own prices."
+      ],
+      "ask": "Should the card appear only when there is a real bottleneck and stay silent otherwise?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Compute"
+          },
+          {
+            "kind": "card",
+            "emphasis": true,
+            "blocks": [
+              {
+                "kind": "text",
+                "text": "What is holding you back",
+                "tone": "warn"
+              },
+              {
+                "kind": "big",
+                "text": "Your changes wait for a machine"
+              },
+              {
+                "kind": "text",
+                "text": "Last week 44 changes each waited about 8 hours, because checks ran one at a time on your laptop."
+              },
+              {
+                "kind": "text",
+                "text": "Best fix for you: your code is open, so GitHub checks it free."
+              },
+              {
+                "kind": "button",
+                "label": "Turn it on",
+                "style": "accent"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Other ways"
+              },
+              {
+                "kind": "choice",
+                "label": "Rent a server · about €8 / month",
+                "detail": "Germany · only you see the work · you pay while it idles"
+              },
+              {
+                "kind": "choice",
+                "label": "Borrow idle machines · from €0",
+                "detail": "Other people's computers · open code only · not built yet"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "choose-how-much-loki-decides",
+      "title": "Choose how much Loki decides",
+      "status": "proposal",
+      "item": "R928",
+      "want": "Some people hand it all over. Some want nothing to leave their own machines. Some want no big company involved. One question should cover all of them.",
+      "steps": [
+        {
+          "does": "Pick one of four answers.",
+          "why": "A single choice with the safe one already selected. Nobody has to understand placement rules to make it."
+        },
+        {
+          "does": "Set a monthly limit, or leave it at zero.",
+          "why": "At zero nothing that costs money can ever start. Money is the one thing a person must always control."
+        }
+      ],
+      "removed": [
+        "How Loki picks is fixed, so it fits one line: allowed first, then free before paid, then fast enough, then cheapest."
+      ],
+      "ask": "Is \"Independent\" the right word for the route with no large companies?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Where your work runs"
+          },
+          {
+            "kind": "choice",
+            "label": "Automatic",
+            "detail": "Loki picks the best place and tells you where. Free first.",
+            "selected": true
+          },
+          {
+            "kind": "choice",
+            "label": "Only my machines",
+            "detail": "Nothing leaves computers you own."
+          },
+          {
+            "kind": "choice",
+            "label": "Ask before spending",
+            "detail": "Loki picks, and asks whenever it would cost money."
+          },
+          {
+            "kind": "choice",
+            "label": "Independent",
+            "detail": "No large companies: your own code host, your machines and people you trust."
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Spend at most",
+                "value": "CHF 0 a month"
+              },
+              {
+                "kind": "text",
+                "text": "At zero, nothing that costs money can start."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "let-loki-handle-it",
+      "title": "Let Loki just handle it",
+      "status": "proposal",
+      "item": "R936",
+      "want": "I never want to think about this again. I have an idea and want to keep building.",
+      "steps": [
+        {
+          "does": "Turn on one switch.",
+          "why": "It is off until chosen. Autopilot may only act inside the monthly limit."
+        },
+        {
+          "does": "Do nothing.",
+          "why": "When a bottleneck appears, Loki applies the fix it would have advised."
+        },
+        {
+          "does": "Read one line afterwards, if I care.",
+          "why": "Every action is written down in a sentence with what it cost, and can be undone."
+        }
+      ],
+      "removed": [
+        "Never on autopilot: spending past the limit, opening closed code, sending private code to someone else's machine."
+      ],
+      "ask": "Should autopilot be offered only after the adviser has been right a few times for that person?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Autopilot"
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "switch",
+                "label": "Let Loki fix bottlenecks itself",
+                "on": true
+              },
+              {
+                "kind": "text",
+                "text": "Inside your limit of CHF 10 a month. You can undo anything it does."
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "What it did"
+              },
+              {
+                "kind": "text",
+                "text": "Today 10:21 · Moved a check before the merge. Cost nothing."
+              },
+              {
+                "kind": "text",
+                "text": "Yesterday · Sent checks to GitHub's free machines. Changes now wait 20 min, not 8 h."
+              },
+              {
+                "kind": "text",
+                "text": "Monday · Wanted to rent a server for CHF 8. Over your limit then, so it asked instead.",
+                "tone": "warn"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "lend-my-computer",
+      "title": "Lend my computer",
+      "status": "proposal",
+      "item": "R920",
+      "want": "My computer sits idle most of the day. I would let others use it, free or for money, if it is safe and takes no effort.",
+      "steps": [
+        {
+          "does": "On the machine, choose who may use it.",
+          "why": "Three answers: nobody, people I name, anyone. The safe limits are already set and stated in one line."
+        },
+        {
+          "does": "Nothing else.",
+          "why": "It yields the moment I use the computer. I see every job and can stop any of them."
+        }
+      ],
+      "removed": [
+        "Each guest job runs in a sealed space with no access to my files or home network, and is wiped afterwards.",
+        "The owner of a machine can see what runs on it, so only open code goes to a lent machine."
+      ],
+      "ask": "Start with \"people I name\" and no money, and add payment only once that has run clean?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "g-latitudee7470"
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Who may use this computer when you don't?"
+              },
+              {
+                "kind": "choice",
+                "label": "Nobody"
+              },
+              {
+                "kind": "choice",
+                "label": "People I name",
+                "detail": "Anna, Marco",
+                "selected": true
+              },
+              {
+                "kind": "choice",
+                "label": "Anyone",
+                "detail": "For a price you set. Not available yet."
+              },
+              {
+                "kind": "text",
+                "text": "Never your files. Never while you are using it. You can stop any job."
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Running now",
+                "action": "Stop"
+              },
+              {
+                "kind": "text",
+                "text": "A build for Anna · 4 min · uses 2 of 8 cores"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "they-said-yes",
+      "title": "They said yes",
+      "status": "proposal",
+      "item": "R943",
+      "want": "I built a site for the bakery and showed it to them privately. They want it. I want it public today, without setting anything up.",
+      "steps": [
+        {
+          "does": "Open the site's project and press They said yes.",
+          "why": "One press, on the page where the site already is. The site was built as a folder so that saying no costs nothing; saying yes should cost one press."
+        },
+        {
+          "does": "Read what will happen, and confirm.",
+          "why": "Publishing is seen by other people, so it is the one place Loki asks first. It says what changes and what does not."
+        }
+      ],
+      "removed": [
+        "No repository is created. A simple site does not need one.",
+        "No Provision button on a folder site: it would start an empty repository and leave the pages behind.",
+        "Nothing is rebuilt. Every change made so far stays."
+      ],
+      "ask": "On yes, a simple site stays without a repository of its own until it becomes an app (the November decision). Is that right?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Bakery Meier"
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Private preview",
+                "value": "Only with your code",
+                "tone": "muted"
+              },
+              {
+                "kind": "text",
+                "text": "bakery-meier.orangecat.ch · 14 changes so far · 3 notes from them"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "emphasis": true,
+            "blocks": [
+              {
+                "kind": "big",
+                "text": "They said yes?"
+              },
+              {
+                "kind": "text",
+                "text": "The site becomes public at its address. Nothing is rebuilt and every change stays."
+              },
+              {
+                "kind": "text",
+                "text": "No repository and no database: a site like this needs neither."
+              },
+              {
+                "kind": "button",
+                "label": "They said yes"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Not interested",
+                "action": "Close it"
+              },
+              {
+                "kind": "text",
+                "text": "Kept, not shown. You can reopen it.",
+                "tone": "muted"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "it-needs-to-be-an-app",
+      "title": "It needs to be an app",
+      "status": "proposal",
+      "item": "R945",
+      "want": "The bakery now wants online orders. The site has to remember things and take sign-ins. I want Loki to add only what that needs.",
+      "steps": [
+        {
+          "does": "Ask for the change in plain words.",
+          "why": "The person says what they want the site to do. They are never asked whether they want a database."
+        },
+        {
+          "does": "Read what Loki will add, and what it costs.",
+          "why": "Loki names each new part and why this change needs it, so nothing heavy arrives unasked."
+        },
+        {
+          "does": "Press Make it an app.",
+          "why": "One press. The site's history moves with it; nothing starts again from empty."
+        }
+      ],
+      "removed": [
+        "A repository and a database appear only when a change needs them, never at the start."
+      ],
+      "ask": "Should Loki ever add a database on its own when a change clearly needs one, or always show this screen first?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Bakery Meier"
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "text",
+                "text": "You asked for"
+              },
+              {
+                "kind": "big",
+                "text": "Customers can order bread online"
+              },
+              {
+                "kind": "text",
+                "text": "A site made of pages cannot remember orders. This needs two more parts:"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Its own code repository",
+                "value": "free"
+              },
+              {
+                "kind": "text",
+                "text": "So the ordering code has a history and can be checked."
+              },
+              {
+                "kind": "row",
+                "label": "A database",
+                "value": "free on your server"
+              },
+              {
+                "kind": "text",
+                "text": "So orders are remembered."
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "emphasis": true,
+            "blocks": [
+              {
+                "kind": "text",
+                "text": "Your pages and all 14 changes move with it."
+              },
+              {
+                "kind": "button",
+                "label": "Make it an app"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "where-a-site-stands",
+      "title": "See where every site stands",
+      "status": "proposal",
+      "item": "R946",
+      "want": "I have made sites for many people. I want to see in one look who has opened theirs, who answered, and who went quiet.",
+      "steps": [
+        {
+          "does": "Open Sites.",
+          "why": "One row per site, the ones waiting on me first."
+        },
+        {
+          "does": "Press the one thing the row offers.",
+          "why": "Each row has exactly one next step: send it, read their notes, publish it, or close it."
+        }
+      ],
+      "removed": [
+        "No status to set by hand. Loki knows whether the link was opened and whether notes came back."
+      ],
+      "ask": "After how many days of silence should a site move to \"Went quiet\"? I would start with 14.",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Sites"
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Bakery Meier",
+                "value": "They said yes",
+                "tone": "good",
+                "action": "Publish"
+              },
+              {
+                "kind": "text",
+                "text": "3 notes · opened 6 times"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "DJ Franz",
+                "value": "Notes waiting",
+                "tone": "warn",
+                "action": "Read 2 notes"
+              },
+              {
+                "kind": "text",
+                "text": "Opened yesterday"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Velo Witikon",
+                "value": "Not opened",
+                "tone": "muted",
+                "action": "Send again"
+              },
+              {
+                "kind": "text",
+                "text": "Sent 9 days ago"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Coiffeur Lea",
+                "value": "Went quiet",
+                "tone": "muted",
+                "action": "Close it"
+              },
+              {
+                "kind": "text",
+                "text": "Opened once, 21 days ago"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "choose-where-checks-run",
+      "title": "Choose where my checks run",
+      "status": "proposal",
+      "item": "R949",
+      "want": "I want to decide where my project's tests run, and change it in a second when something is down or slow.",
+      "steps": [
+        {
+          "does": "Open the project's Compute setting.",
+          "why": "It shows where checks run now and what that costs, in one line."
+        },
+        {
+          "does": "Pick another place.",
+          "why": "Three choices a person understands. Each says its price and its downside before it is picked."
+        }
+      ],
+      "removed": [
+        "No file to edit. Today this is a file in the repository; the screen writes it for you."
+      ],
+      "ask": "When GitHub is unreachable, should Loki switch to your computer by itself and tell you, or ask first?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Where checks run"
+          },
+          {
+            "kind": "text",
+            "text": "For Loki. Each change is checked once, in one place."
+          },
+          {
+            "kind": "choice",
+            "label": "GitHub",
+            "detail": "Free for open code. About 10 minutes a change. Your computer stays free.",
+            "selected": true
+          },
+          {
+            "kind": "choice",
+            "label": "This computer",
+            "detail": "Free. Slower when you are working on it."
+          },
+          {
+            "kind": "choice",
+            "label": "Loki Cloud",
+            "detail": "Your server. Free. Shares the machine with your live sites."
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Last 7 days",
+                "value": "136 runs"
+              },
+              {
+                "kind": "text",
+                "text": "11 h 17 min on GitHub's machines. 0 min on yours."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "waste-caught-live",
+      "title": "Be told while it is being wasted",
+      "status": "proposal",
+      "item": "R950",
+      "want": "If something is burning time right now, I want to know now, in one sentence, with one press that stops it. Not in a report next week.",
+      "steps": [
+        {
+          "does": "Read the alert.",
+          "why": "One sentence: what is being wasted, where, and how much so far."
+        },
+        {
+          "does": "Press the one button.",
+          "why": "It stops or moves the work. An alert that cannot offer a press is not sent."
+        }
+      ],
+      "removed": [
+        "No alert for something already over.",
+        "No alert without a number and a button."
+      ],
+      "ask": "Where should these reach you first: in Loki only, or also on your phone?",
+      "phone": {
+        "blocks": [
+          {
+            "kind": "title",
+            "text": "Compute"
+          },
+          {
+            "kind": "card",
+            "emphasis": true,
+            "blocks": [
+              {
+                "kind": "text",
+                "text": "Happening now",
+                "tone": "warn"
+              },
+              {
+                "kind": "big",
+                "text": "The whole test suite is running on your laptop"
+              },
+              {
+                "kind": "text",
+                "text": "GitHub checks this project for free. 6 minutes used so far; about 12 more to go."
+              },
+              {
+                "kind": "button",
+                "label": "Stop it and let GitHub check"
+              },
+              {
+                "kind": "text",
+                "text": "Why this is waste",
+                "tone": "muted"
+              }
+            ]
+          },
+          {
+            "kind": "card",
+            "blocks": [
+              {
+                "kind": "row",
+                "label": "Also now"
+              },
+              {
+                "kind": "text",
+                "text": "The same check is running in two places for one change.",
+                "tone": "warn"
+              },
+              {
+                "kind": "button",
+                "label": "Stop the second one",
+                "style": "plain"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

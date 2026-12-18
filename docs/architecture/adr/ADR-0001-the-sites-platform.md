@@ -106,8 +106,10 @@ One small Next.js app (same stack as every site today, `STACK.md`) that:
 yes.** Reasons, from the measurements above:
 
 - **Blast radius.** Loki is one of the most-changed processes on the box
-  (651 MB resident when measured); its deploy is not yet automated through
-  forge-ops; its `verify` is too heavy for the Nuremberg runner. Putting every customer's site in that process means
+  (651 MB resident when measured); its deploy was not yet automated when this
+  was decided (it is since 17 Dec 2026: GitHub builds and ships it, the forge
+  is the standby, bitbaum/loki#1847); its `verify` is too heavy for the
+  Nuremberg runner. Putting every customer's site in that process means
   every Loki deploy and every Loki crash is a customer outage.
 - **It fits the light tier.** A Next app with a renderer and three queries
   verifies like camille does (fits comfortably on Nuremberg, measured
@@ -518,8 +520,9 @@ Each step is one PR unless marked. Step 1 needs nothing from anyone.
 ## Alternatives considered
 
 - **Engine inside Loki's process**, the way folder previews are served
-  today. Rejected: every Loki deploy and crash becomes a customer outage, and
-  Loki's deploy is not yet automated through forge-ops.
+  today. Rejected: every Loki deploy and crash becomes a customer outage. (Loki's
+  deploy was not yet automated then; it ships from GitHub since #1847, which
+  makes deploys more frequent, not the outage smaller.)
 - **Keep one repository per site, fix `new-site.sh` for Gitea.** Rejected: it
   keeps a process, a port, a build and a deploy per brochure, on a box at 89%
   disk, and it keeps the factory dependent on a CI run per site — the thing
@@ -560,6 +563,31 @@ Each step is one PR unless marked. Step 1 needs nothing from anyone.
    camille: `fg-muted` 3.15→4.53:1, the button label 3.94→4.54:1 — the only
    two colours that changed.
 
+5. **Interim: Loki serves data sites itself until the engine is deployed**
+   (2026-12-17, agent decision, **needs George's confirmation**). D1 keeps the
+   engine out of Loki's process; it is not deployed (`sites.orangecat.ch`
+   fails TLS and `LOKI_DATA_SITES` is off), so a site Loki writes would have
+   had nowhere to be seen. Until it is, Loki renders a published site at
+   `/s/<slug>` and the current preview at `/site-preview/<id>` with the same
+   sitekit `SiteDocument`, script-free, under `Content-Security-Policy:
+   sandbox` with `default-src 'none'` (`src/lib/sites/render/`). The engine's
+   stylesheet is compiled into Loki from sitekit's sources
+   (`scripts/sites/build-site-css.mjs --check` guards drift). Setting
+   `LOKI_SITES_ENGINE_LIVE=1` turns both into 308s to the engine, and the
+   published address becomes the engine's, so nothing has to be migrated.
+   Cost of the interim: a site's traffic is Loki's traffic, and a sitekit
+   release reaches sites only when Loki redeploys.
+6. **A first site is written by Loki directly, not through a builder or the
+   studio queue** (2026-12-17). The person's words go to a model as data;
+   the model answers JSON; the readers in `src/lib/sites/generate.ts` keep
+   only sitekit's section kinds and links to the site's own pages, mail or
+   phone; a second model pass lists what nothing in their words supports, and
+   that text is removed, not reworded. No shell, no agent, no repository.
+   One free site per account, 12 changes, 150 builds a day across Loki
+   (`src/config/first-site.ts`). Graduation (D7) pushes the export to the
+   person's own GitHub, one commit per version, optionally with database
+   pieces (`src/lib/sites/graduate.ts`).
+
 Still open for George: per generated prospect (farmhouse, keller,
 farmaciadelparco, zurich-sublet-…, xhiva) — convert or retire? (Step 10.)
 
@@ -578,3 +606,4 @@ farmaciadelparco, zurich-sublet-…, xhiva) — convert or retire? (Step 10.)
 | 9 release safety | bitbaum/sites#1 (`compare-renders.mjs`) | the check exists; wiring it into the deploy swap is next |
 | 10 migrate the content-only prospects | — | substrata, skif, keller are apps and stay repos (read 2026-11-20); prospects wait for George's convert-or-retire |
 | 11 blocks | bitbaum/kits#2 (sections), bitbaum/sites#2 (engine + export) | **contact form**, **booking request** (form with date/time/people), **gallery**, **map** (OpenStreetMap, loads only when opened), **shop v1** (card actions to where it is sold) built and checked locally at 390 px, no third-party request on load. **Newsletter v1** is a link to the provider the business uses (a card or hero action); an own list waits for a real request, as D9 says. |
+| 12 first site, written while you watch | bitbaum/loki#1842 | `/sites/new` → build page with steps and versions → publish at `/s/<slug>` → changes by saying so → graduate to the person's GitHub. Walked as Mara on desktop 2026-12-17; tests `scripts/test/first-site.ts`. Live once #1842 merges and deploys. |

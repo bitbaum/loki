@@ -11,6 +11,7 @@ import {
   type OpenShellPayload,
   type RunnerChannel,
 } from "@/db/schema/pending-commands";
+import { userProjects } from "@/db/schema/user-projects";
 import {
   eq,
   gte,
@@ -34,6 +35,7 @@ import type { BrowserTaskPayload } from "@/config/browser-tasks";
 import { shellCommandRefusal } from "@/lib/shell-session";
 import { homeCommandRefusal } from "@/lib/home-terminal";
 import { withAttachmentBytes } from "@/lib/media/command-images";
+import { guardSinkRow, redactSecrets, redactSecretsDeep } from "@/lib/secret-redact";
 
 export async function getCommandById(id: string) {
   const [row] = await db.select().from(pendingCommands).where(eq(pendingCommands.id, id)).limit(1);
@@ -177,7 +179,7 @@ export async function retargetUnclaimedCommand(
 ): Promise<boolean> {
   const rows = await db
     .update(pendingCommands)
-    .set({ type: next.type, payload: next.payload })
+    .set({ type: next.type, payload: redactSecretsDeep(next.payload) })
     .where(
       and(
         eq(pendingCommands.id, id),
@@ -302,6 +304,30 @@ function fifoEligibilitySql() {
   )`;
 }
 
+/**
+ * A project may name one of the person's own computers (R915). Work for that
+ * project that goes to "local" is then addressed to that computer, here, at
+ * the one place every row is made. A command that already names a computer,
+ * goes elsewhere, or belongs to a project with no choice is left as it is.
+ */
+async function addressToMachine(
+  command: Omit<NewPendingCommand, "id" | "createdAt">,
+): Promise<NewPendingCommand["payload"]> {
+  const payload = command.payload as { channel?: string; machineId?: string; projectKey?: string };
+  if (payload.channel !== "local" || payload.machineId || !payload.projectKey)
+    return command.payload;
+  const [project] = await db
+    .select({ machinePref: userProjects.machinePref })
+    .from(userProjects)
+    .where(and(eq(userProjects.userId, command.userId), eq(userProjects.name, payload.projectKey)))
+    .limit(1);
+  if (!project?.machinePref) return command.payload;
+  return {
+    ...(command.payload as object),
+    machineId: project.machinePref,
+  } as NewPendingCommand["payload"];
+}
+
 export async function enqueuePendingCommand(
   command: Omit<NewPendingCommand, "id" | "createdAt">,
 ): Promise<string> {
@@ -326,9 +352,12 @@ export async function enqueuePendingCommand(
   const homeRefusal = homeCommandRefusal(command.type, command.payload);
   if (homeRefusal) throw new Error(homeRefusal);
 
+  // DB-write guard: a payload carries prompt and reason text (2026-12-13).
   const [row] = await db
     .insert(pendingCommands)
-    .values(command)
+    .values(
+      guardSinkRow("pending_commands", { ...command, payload: await addressToMachine(command) }),
+    )
     .returning({ id: pendingCommands.id });
   return row.id;
 }
@@ -748,7 +777,11 @@ export async function retireSupersededDispatches(userIds: string[]): Promise<num
       .set({
         claimedAt: new Date(),
         executedAt: new Date(),
-        result: { ok: false, error: `Not delivered: ${reason}`, warning: "superseded" },
+        result: {
+          ok: false,
+          error: `Not delivered: ${redactSecrets(reason)}`,
+          warning: "superseded",
+        },
       })
       .where(and(eq(pendingCommands.id, row.id), isNull(pendingCommands.claimedAt)))
       .returning({ id: pendingCommands.id });
@@ -770,6 +803,9 @@ export async function claimNextPendingCommand(
    * empty list means none of them rather than all.
    */
   overdue?: { types: string[]; waitedMs: number },
+  /** The polling computer's own id (lib/machines/identity). A command that
+   *  names a computer is handed to that computer alone (R915). */
+  runnerMachine?: string,
 ) {
   if (userIds.length === 0) return null;
   await purgeStalePendingCommands(userIds);
@@ -806,6 +842,12 @@ export async function claimNextPendingCommand(
         OR ${pendingCommands.payload}->>'channel' = ${runnerChannel}
       )`
     : sql`${pendingCommands.payload}->>'channel' IS NULL`;
+  const machineFilter = runnerMachine
+    ? sql`(
+        ${pendingCommands.payload}->>'machineId' IS NULL
+        OR ${pendingCommands.payload}->>'machineId' = ${runnerMachine}
+      )`
+    : sql`${pendingCommands.payload}->>'machineId' IS NULL`;
   return db.transaction(async (tx) => {
     const [row] = await tx
       .select()
@@ -815,6 +857,7 @@ export async function claimNextPendingCommand(
           userFilter,
           typeFilter,
           channelFilter,
+          machineFilter,
           isNull(pendingCommands.claimedAt),
           // Held for a place on a full builder: not before its next try.
           sql`(${pendingCommands.payload}->>'notBefore' IS NULL OR (${pendingCommands.payload}->>'notBefore')::timestamptz <= now())`,
@@ -859,7 +902,9 @@ export async function markCommandExecuted(
     // earliest (richest) result; executedAt still updates so the claim clears.
     .set({
       executedAt: new Date(),
-      result: sql`COALESCE(${pendingCommands.result}, ${JSON.stringify(result)}::jsonb)`,
+      // DB-write guard: the runner's {ok, error} is where a failing clone's
+      // git error arrived (2026-12-13).
+      result: sql`COALESCE(${pendingCommands.result}, ${JSON.stringify(redactSecretsDeep(result))}::jsonb)`,
       // An open_shell command carries the tab's key for the sealed key lane.
       // The runner has it now, so it does not stay in the table.
       payload: sql`CASE WHEN ${pendingCommands.type} = 'open_shell' THEN jsonb_set(${pendingCommands.payload}, '{fk}', 'null'::jsonb) ELSE ${pendingCommands.payload} END`,
@@ -1078,7 +1123,7 @@ export async function holdCommandForSlot(
         || jsonb_build_object(
           'notBefore', to_char(now() + interval '1 second' * ${SLOT_HOLD_SECONDS}, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
           'heldFor', ${heldFor}::text,
-          'heldReason', ${reason}::text,
+          'heldReason', ${redactSecrets(reason)}::text,
           'heldSince', coalesce(${pendingCommands.payload}->>'heldSince', to_char(now(), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
         )`,
     })

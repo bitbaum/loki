@@ -84,6 +84,21 @@ async function main() {
     routes: {
       "/api/v1/projects/ready/prd?section=0": { ok: true, section: sections[0] },
       "/api/v1/projects/ready/prd?section=1": { ok: true, section: sections[1] },
+      "/api/agents/handoffs?project=corner-shop": {
+        entries: [
+          {
+            id: "1",
+            at: "2026-12-15T10:00:00Z",
+            project: "corner-shop",
+            item: "R1",
+            kind: "review",
+            speaker: "Reviewer",
+            target: "Builder",
+            text: "Check historical evidence.",
+          },
+        ],
+        next: null,
+      },
       "/api/control/tab-inject": {
         ok: true,
         mode: "queued",
@@ -191,8 +206,11 @@ async function main() {
           order.push(`record:${(JSON.parse(r.postData() ?? "{}") as { action?: string }).action}`);
         else if (r.url().endsWith("/api/control/tab-inject")) order.push("tell");
       });
-      const notStarted = page.locator(".ui-prd-row", { hasText: "Not started" }).first();
+      const notStarted = page.locator(".ui-prd-row", { hasText: "No linked evidence" }).first();
       await notStarted.click();
+      await page.getByRole("button", { name: "Use in build" }).click();
+      await page.getByLabel("Build with").selectOption("codex");
+      await page.getByLabel("Model ID").fill("example-model");
       await page.getByRole("button", { name: "Start a session for this item" }).click();
       await page.getByText("A session was started for this item.").waitFor();
       const sentBody = JSON.parse(requests[0]!) as {
@@ -202,6 +220,9 @@ async function main() {
         prd: { slug: string; item: string };
       };
       assert.equal(sentBody.tab, "corner-shop");
+      assert.match(sentBody.prompt, /Check historical evidence/);
+      assert.equal(JSON.parse(requests[0]!).prdAgent, "codex");
+      assert.equal(JSON.parse(requests[0]!).model, "example-model");
       assert.equal(sentBody.prd.slug, "corner-shop");
       assert.match(
         sentBody.prompt,

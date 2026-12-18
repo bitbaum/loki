@@ -2,9 +2,9 @@
 
 State: **partly**. The brief and the list of decisions are built and tested.
 The Inbox's count is one number in the list, the navigation and the brief.
-The decision panel beside the list, the redirects of the pages it absorbs and
-the same count on the old Today page are not. The bell shows the Inbox's count
-since 11 Dec.
+The redirects of the pages it absorbs and the same count on the old Today page
+are not. The bell shows the Inbox's count since 11 Dec. The decision panel
+beside the list is built (14 Dec, below).
 
 ## Built
 
@@ -64,8 +64,18 @@ This is **not yet** the PRD's "one count everywhere from `lib/needs-you.ts`":
 - (Done 11 Dec: the bell is the Inbox's count and opens on its first lines,
   as the sheets `u-bell-*` draw it; see `../R7/README.md`.)
 
-To finish: give flagged projects and urgent alerts their lines in the Inbox,
-then redirect `/today` and make `lib/needs-you.ts` read the Inbox's list.
+**Done 14 Dec:** flagged projects and blocked agents ("Projects that need
+you") and the alerts meant for the person ("Alerts", the urgent ones with a red
+dot) are lines in the Inbox now, so its one count includes what only the old
+front door counted. The rule that decides which projects need you moved out of
+the Today page into `lib/needs-you-projects.ts` and both read it. Seen in the
+running app on a scratch database: a project with a reported broken feature and
+an urgent alert gave "2 decisions wait for you", "2 need you" in the top bar and
+the bell (`inbox-projects-alerts-1280-dark.png`).
+
+To finish: redirect `/today` once the Private area's landing shows the calendar,
+commitments, habits and check-ins (decided 14 Dec), and make `lib/needs-you.ts`
+read the Inbox's list.
 
 ## The PRD's acceptance
 
@@ -94,8 +104,13 @@ success, an old item; nothing for a stranger), `morning-brief-browser` and
 - A suggested fix is what a software agent filed with its own seat. What
   Loki's own review files is built without asking, so it is not a decision
   and is not listed.
-- The decision opens on the page that already decides it (the report's page,
-  Approvals, the Terminal). The panel beside the list is not built.
+- On a phone the decision opens on the page that already decides it (the
+  report's page, Approvals, the Terminal). From 1024 px wide a line opens a
+  panel beside the list instead: the whole text, why Loki asks, and for an
+  approval Approve and Decline right there (seen in the running app 14 Dec;
+  Decline was written to the database). A report, a fix or a failed run has
+  one button that opens where it is decided; deciding those in the panel is
+  not built.
 
 ## Not built
 

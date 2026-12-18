@@ -130,8 +130,10 @@ async function main() {
   );
 
   // ── the wiring ────────────────────────────────────────────────────────────
-  // The proxy marks a token session's writes and drops a mark a client sent.
-  const proxy = read("src/proxy.ts");
+  // The proxy marks a token session's writes and drops a mark a client sent
+  // (its answer is built in lib/auth/proxy-answer.ts).
+  assert.match(read("src/proxy.ts"), /proxyAnswer\(session, req, siteUrl\(\)\)/);
+  const proxy = read("src/lib/auth/proxy-answer.ts");
   assert.match(proxy, /session\?\.user\?\.viaToken\) && !isReadMethod\(req\.method\)/);
   assert.match(proxy, /headers\.delete\(TOKEN_SESSION_WRITE_HEADER\)/);
   assert.equal(TOKEN_SESSION_WRITE_HEADER.startsWith("x-loki-"), true);

@@ -6,7 +6,14 @@ import { ChevronDown, ChevronRight, SquareTerminal, type LucideIcon } from "luci
 import type { MachineCard } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { cn } from "@/lib/utils";
-import { MachineCardView } from "./MachineCardView";
+import dynamic from "next/dynamic";
+
+// The detail of a machine opens on a press: its code (the AI tool rows, the
+// sign-in, the queue) loads then, not with the page (the page-size ratchet).
+const MachineCardView = dynamic(() => import("./MachineCardView").then((m) => m.MachineCardView), {
+  ssr: false,
+});
+import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
 
 /** A reading and how full it is. A reading the machine did not send says so. */
 function Meter({
@@ -76,7 +83,7 @@ export function MachineRow({
   const state = m.online
     ? m.takesWork
       ? "Online"
-      : "Online, not taking new work"
+      : MACHINE_NOT_CONNECTED
     : m.lastSeen
       ? "Off"
       : "Never connected";
@@ -120,6 +127,20 @@ export function MachineRow({
         <p className="ui-mrow-line">
           <span className="ui-mrow-line-label">{C.tools.short}</span>
           <span className="min-w-0 truncate">{m.toolsLine ?? C.facts.readingMissing}</span>
+        </p>
+      )}
+
+      {/* "Not reported" alone gave nothing to do (G, 15 Dec 2026). A computer
+          that sends no disk reading runs a Loki Desktop from before it was
+          added; the fix is one download. */}
+      {m.id === "local" && m.online && m.disk === null && (
+        <p className="ui-mrow-line" data-update-desktop>
+          <span className="min-w-0">
+            {C.facts.diskMissingWhy}{" "}
+            <Link href="/download" className="underline underline-offset-2">
+              {C.facts.updateDesktop}
+            </Link>
+          </span>
         </p>
       )}
 

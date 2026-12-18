@@ -104,7 +104,7 @@ export function AuthShell({
   navRight?: React.ReactNode;
 }) {
   return (
-    <PublicSurface right={navRight} showNav={false}>
+    <PublicSurface right={navRight} showNav={false} showMenu={false}>
       {/* No feedback launcher on an auth wall: every slot near its corner is
           a button, and the one free spot at 390px was the divider rule beside
           "or sign in" (seen live, 2026-09-29). The person here has nothing to

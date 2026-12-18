@@ -1051,6 +1051,62 @@
       "when": 1796942700842,
       "tag": "0149_redesign_attribute_reviewed",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1797250366931,
+      "tag": "0150_redesign_account_deletion_grace",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1797339069528,
+      "tag": "0151_walkthrough_revisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1797341807924,
+      "tag": "0152_prd_item_revisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1797460062893,
+      "tag": "0153_left_behind_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1797461094909,
+      "tag": "0154_project_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1797461954483,
+      "tag": "0155_machines",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1797462524263,
+      "tag": "0156_project_machine_pref",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1797484722672,
+      "tag": "0157_site_builds",
+      "breakpoints": true
     }
   ]
 }

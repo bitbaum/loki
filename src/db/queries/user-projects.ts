@@ -17,6 +17,7 @@ import { isPublicTestArtifact } from "@/lib/project-display";
 import { getProjectByOrangeCatEntity } from "./orangecat-links";
 import { PUBLIC_CATALOGUE_WHERE, PUBLIC_SHOWCASE_WHERE, SHOWCASE_LIMIT } from "./public-visibility";
 import { withoutPrivateClientWork } from "@/lib/register/portfolio";
+import { guardSinkRow } from "@/lib/secret-redact";
 
 export async function getUserProjects(userId: string): Promise<UserProject[]> {
   return db
@@ -464,6 +465,7 @@ export async function updateUserProject(
       | "agentPref"
       | "modelPref"
       | "builderPref"
+      | "machinePref"
       | "position"
       | "isActive"
       | "notes"
@@ -530,7 +532,8 @@ async function writeDevLog(id: string, existing: DevLogEntry[], entry: DevLogEnt
   const updated = [...existing, entry].slice(-DEV_LOG_MAX);
   await db
     .update(userProjects)
-    .set({ devLog: updated, updatedAt: new Date() })
+    // DB-write guard: dev-log entries carry agent output (2026-12-13).
+    .set({ ...guardSinkRow("user_projects", { devLog: updated }), updatedAt: new Date() })
     .where(eq(userProjects.id, id));
 }
 

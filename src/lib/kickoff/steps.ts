@@ -1,4 +1,5 @@
 import os from "os";
+import { isQueuedForLokiCode } from "@/lib/execution-status";
 import path from "path";
 import { z } from "zod";
 import { upsertWidgetToken } from "@/db/queries/widget-tokens";
@@ -468,16 +469,19 @@ export async function registerCdStep(
 ): Promise<StepResult> {
   const project = await getProjectCore(userId, id);
   if (!project) return json({ error: "Not found" }, 404);
-  if (!project.gitUrl) {
+  const up = await getUserProjectByEntityId(userId, id);
+  // The address may be on either record; the page shows the registry row's
+  // (the provision step reads both the same way).
+  const gitUrl = project.gitUrl ?? up?.gitUrl ?? null;
+  if (!gitUrl) {
     return json({ error: "No repository linked — provision a repo first." }, 400);
   }
 
-  const parsed = parseGithubRepoUrl(project.gitUrl);
+  const parsed = parseGithubRepoUrl(gitUrl);
   if (!parsed) {
     return json({ error: "Linked repo is not a GitHub URL — cannot register bitbaum CD." }, 400);
   }
 
-  const up = await getUserProjectByEntityId(userId, id);
   if (!up) {
     return json({ error: "No user_projects row for this entity — cannot record liveUrl." }, 400);
   }
@@ -615,10 +619,7 @@ export async function dispatchStep(
     owner,
   );
   const refusal = result.body.code;
-  if (
-    input.kind === "kickoff" &&
-    (refusal === "builder-required" || refusal === "cloud-builder-private")
-  ) {
+  if (input.kind === "kickoff" && isQueuedForLokiCode(refusal)) {
     // A new account with no builder of its own: not a failure, not "install
     // something". Saved, and put at the top of the owner's alerts.
     await tellOwnerQueuedForLoki(access.ownerUserId, id, dossier.detail.project.name);

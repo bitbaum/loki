@@ -17,6 +17,7 @@ import {
   versionIn,
   type MachineSoftware,
 } from '@/lib/machines/software'
+import { readSessionCensus } from './session-census'
 import { readWorkQueue } from './work-queue'
 
 let gpus: MachineGpu[] | null = null
@@ -137,6 +138,8 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       // Sessions this runner stopped itself in the last day, and why.
       stopped: stoppedLanes(),
       software: await readSoftware(Date.now()),
+      // Every AI tool session here, Loki's or not (lib/agents/session-census).
+      sessions: await readSessionCensus(Date.now()),
       ...(work ? { work } : {}),
     }
   } catch {

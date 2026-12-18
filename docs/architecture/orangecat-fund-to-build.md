@@ -28,6 +28,15 @@ boundaries.
 - `user_projects.orangecat_project_id` remains during compatibility migration.
 - Funding is read-only context in Loki. It never dispatches an agent.
 
+## The public page
+
+`/fund` ("Raise it first") is the one public description of this road for a
+newcomer: put the idea on OrangeCat, people chip in, build it with Loki. Its
+words are `src/config/fund-path.ts` and are pinned to this contract by
+`scripts/test/fund-path.ts`: funding never starts an agent, support is
+Bitcoin, and neither product requires the other. `/build` and the footer link
+to it. Change the contract here and that file in the same pull request.
+
 ## Bitcoin settlement boundary
 
 OrangeCat sends a funding event only after the payment intent is `paid`.

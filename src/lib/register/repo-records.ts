@@ -274,32 +274,56 @@ export function githubRepoPath(gitUrl: string | null | undefined): string | null
 }
 
 /**
- * Where a repository's files are read and linked. GitHub hides the bitbaum
- * org from anyone signed out since 2026-11-15: raw.githubusercontent.com and
- * github.com both answer 404 to an unauthenticated request, so every
- * project's ROADMAP.md / CHANGELOG.md read as missing and the map fell back to
- * the agents' dev log — orangecat.ch/changelog showed "e2e ok — no changes"
- * lines instead of its 364 entries. The Gitea mirror serves the same files to
- * anyone; `HEAD` follows each repository's default branch (main or master).
+ * Where a repository's files are read and linked: GitHub first, the Gitea
+ * mirror when GitHub fails.
+ *
+ * GitHub hid the bitbaum org from anyone signed out from 2026-11-15 (every
+ * raw and blob URL answered 404), so for a month every read went to the
+ * mirror. Since 2026-12-17 GitHub is primary again (bitbaum/loki#1847, the
+ * owner: "GitHub primary, Gitea standby") and it serves the org's public
+ * repositories to anyone. The mirror stays as the standby: a read that fails
+ * on GitHub, or a file GitHub does not show (a private repository), is asked
+ * of the mirror, and the link then points where the file was actually read.
+ * `HEAD` follows each repository's default branch (main or master) on both.
  */
+export const SOURCE_GITHUB = "https://github.com";
+export const SOURCE_GITHUB_RAW = "https://raw.githubusercontent.com";
 export const SOURCE_MIRROR = "https://git.orangecat.ch";
 
+type RecordFile = "roadmap" | "changelog" | "readme";
+const RECORD_FILE_NAMES: Record<RecordFile, string> = {
+  roadmap: "ROADMAP.md",
+  changelog: "CHANGELOG.md",
+  readme: "README.md",
+};
+type FileUrls = Record<RecordFile, string>;
+
+function urlsOn(
+  rawBase: (name: string) => string,
+  blobBase: (name: string) => string,
+): { raw: FileUrls; blob: FileUrls } {
+  const pick = (f: (name: string) => string) =>
+    Object.fromEntries(
+      (Object.keys(RECORD_FILE_NAMES) as RecordFile[]).map((k) => [k, f(RECORD_FILE_NAMES[k])]),
+    ) as FileUrls;
+  return { raw: pick(rawBase), blob: pick(blobBase) };
+}
+
+/** The record files on GitHub (`raw`, `blob`) and on the mirror (`mirror`). */
 export function recordUrls(repoPath: string): {
-  raw: { roadmap: string; changelog: string; readme: string };
-  blob: { roadmap: string; changelog: string; readme: string };
+  raw: FileUrls;
+  blob: FileUrls;
+  mirror: { raw: FileUrls; blob: FileUrls };
 } {
-  return {
-    raw: {
-      roadmap: `${SOURCE_MIRROR}/${repoPath}/raw/branch/HEAD/ROADMAP.md`,
-      changelog: `${SOURCE_MIRROR}/${repoPath}/raw/branch/HEAD/CHANGELOG.md`,
-      readme: `${SOURCE_MIRROR}/${repoPath}/raw/branch/HEAD/README.md`,
-    },
-    blob: {
-      roadmap: `${SOURCE_MIRROR}/${repoPath}/src/branch/HEAD/ROADMAP.md`,
-      changelog: `${SOURCE_MIRROR}/${repoPath}/src/branch/HEAD/CHANGELOG.md`,
-      readme: `${SOURCE_MIRROR}/${repoPath}/src/branch/HEAD/README.md`,
-    },
-  };
+  const github = urlsOn(
+    (name) => `${SOURCE_GITHUB_RAW}/${repoPath}/HEAD/${name}`,
+    (name) => `${SOURCE_GITHUB}/${repoPath}/blob/HEAD/${name}`,
+  );
+  const mirror = urlsOn(
+    (name) => `${SOURCE_MIRROR}/${repoPath}/raw/branch/HEAD/${name}`,
+    (name) => `${SOURCE_MIRROR}/${repoPath}/src/branch/HEAD/${name}`,
+  );
+  return { ...github, mirror };
 }
 
 /** The longest lead the map carries: a paragraph, never the whole README. */
@@ -375,40 +399,82 @@ export function readmeLead(md: string): string | null {
 export function recordsFromFiles(
   repoPath: string,
   files: { roadmap: string | null; changelog: string | null; readme?: string | null },
+  /** Files read from the mirror because GitHub failed or did not show them. */
+  fromMirror: Partial<Record<RecordFile, boolean>> = {},
 ): RepoRecords {
   const urls = recordUrls(repoPath);
+  const link = (file: RecordFile) => (fromMirror[file] ? urls.mirror.blob : urls.blob)[file];
   const lead = files.readme ? readmeLead(files.readme) : null;
   return {
     roadmap: files.roadmap ? parseRoadmapMarkdown(files.roadmap) : [],
     changelog: files.changelog ? parseChangelogMarkdown(files.changelog) : [],
     source: {
-      roadmap: files.roadmap ? urls.blob.roadmap : null,
-      changelog: files.changelog ? urls.blob.changelog : null,
+      roadmap: files.roadmap ? link("roadmap") : null,
+      changelog: files.changelog ? link("changelog") : null,
     },
     lead,
-    leadSource: lead ? urls.blob.readme : null,
+    leadSource: lead ? link("readme") : null,
   };
 }
 
-const FETCH_TIMEOUT_MS = 5_000;
+/*
+ * Why a queue, a per-request clock and a stale-on-error cache (2026-12-14).
+ * The map asked the mirror for 3 files × ~48 projects AT ONCE, each with a
+ * 5 s budget covering headers and body. The mirror answers that burst
+ * serially: from the laptop the big repos' headers came back after 2.4–4.3 s,
+ * from the box (another datacentre) nearly every request ran out of clock.
+ * Each failure looked exactly like "no ROADMAP.md", was cached for ten
+ * minutes, and the public map published the stale `goals` rows instead of
+ * the files — 0 of 35 projects read their repo in production. So: a few
+ * requests at a time, a clock that starts when a request is actually sent,
+ * a failure that is told apart from a 404, and the last good read kept
+ * through a failure instead of being replaced by nothing.
+ */
+const FETCH_TIMEOUT_MS = 15_000;
+const MAX_CONCURRENT_FETCHES = 6;
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const cache = new Map<string, { at: number; records: RepoRecords }>();
+/** After a failed read, ask again this soon rather than in ten minutes. */
+const RETRY_AFTER_FAILURE_MS = 60 * 1000;
+const cache = new Map<string, { at: number; ttl: number; records: RepoRecords }>();
+const inFlight = new Map<string, Promise<RepoRecords>>();
 
-async function fetchText(url: string, fetcher: typeof fetch): Promise<string | null> {
+let active = 0;
+const waiting: Array<() => void> = [];
+async function withSlot<T>(task: () => Promise<T>): Promise<T> {
+  // A finished request hands its slot straight to the next waiter: freeing it
+  // first let a newcomer take it before the waiter woke, so 7 ran at once.
+  if (active >= MAX_CONCURRENT_FETCHES) await new Promise<void>((go) => waiting.push(go));
+  else active += 1;
   try {
-    const res = await fetcher(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-    if (!res.ok) return null;
-    const text = await res.text();
-    return text.trim() ? text : null;
-  } catch {
-    return null;
+    return await task();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else active -= 1;
   }
+}
+
+/** A file's text; `null` when the repository does not have it; "failed" when we could not tell. */
+type FileRead = string | null | "failed";
+
+function fetchText(url: string, fetcher: typeof fetch): Promise<FileRead> {
+  return withSlot(async () => {
+    try {
+      const res = await fetcher(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      if (res.status === 404) return null;
+      if (!res.ok) return "failed";
+      const text = await res.text();
+      return text.trim() ? text : null;
+    } catch {
+      return "failed";
+    }
+  });
 }
 
 /**
  * The record files of one GitHub repository, parsed: roadmap, changelog and
- * the README's opening paragraph. Cached in-process for
- * ten minutes: the map is rebuilt on every request and every nightly reindex,
+ * the README's opening paragraph. Cached in-process for ten minutes, served
+ * stale while it refreshes, and kept through a failed read: the map is rebuilt on every request and every nightly reindex,
  * and 35 projects would otherwise be 70 mirror calls each
  * time. A private repository (404) yields empty records, not an error — the
  * map already says "nothing recorded" and that is the honest answer for it.
@@ -421,19 +487,65 @@ export async function loadRepoRecords(
   const repoPath = githubRepoPath(gitUrl);
   if (!repoPath) return null;
   const hit = cache.get(repoPath);
-  if (hit && now - hit.at < CACHE_TTL_MS) return hit.records;
-  const urls = recordUrls(repoPath);
-  const [roadmap, changelog, readme] = await Promise.all([
-    fetchText(urls.raw.roadmap, fetcher),
-    fetchText(urls.raw.changelog, fetcher),
-    fetchText(urls.raw.readme, fetcher),
-  ]);
-  const records = recordsFromFiles(repoPath, { roadmap, changelog, readme });
-  cache.set(repoPath, { at: now, records });
-  return records;
+  if (hit && now - hit.at < hit.ttl) return hit.records;
+  // The map route and the nightly reindex may ask at the same moment.
+  const pending = inFlight.get(repoPath);
+  if (pending) return hit ? hit.records : pending;
+  const load = (async () => {
+    const urls = recordUrls(repoPath);
+    // GitHub first; the mirror only for a file GitHub failed on or did not show.
+    // "failed" is a string too, so a read counts only when it is neither.
+    const isText = (f: FileRead): f is string => f !== null && f !== "failed";
+    const read = async (file: RecordFile) => {
+      const primary = await fetchText(urls.raw[file], fetcher);
+      if (isText(primary)) return { text: primary as FileRead, mirror: false };
+      const standby = await fetchText(urls.mirror.raw[file], fetcher);
+      if (isText(standby)) return { text: standby as FileRead, mirror: true };
+      // Neither has it: "not written" only when both said so, else a failure.
+      return {
+        text: (primary === null && standby === null ? null : "failed") as FileRead,
+        mirror: false,
+      };
+    };
+    const [r, c, m] = await Promise.all([read("roadmap"), read("changelog"), read("readme")]);
+    const [roadmap, changelog, readme] = [r.text, c.text, m.text];
+    const failed = [roadmap, changelog, readme].some((f) => f === "failed");
+    if (failed && hit) {
+      // Keep what we last read; a slow source is not a deleted file.
+      cache.set(repoPath, { at: now, ttl: RETRY_AFTER_FAILURE_MS, records: hit.records });
+      return hit.records;
+    }
+    const known = (f: FileRead) => (f === "failed" ? null : f);
+    const records = recordsFromFiles(
+      repoPath,
+      { roadmap: known(roadmap), changelog: known(changelog), readme: known(readme) },
+      { roadmap: r.mirror, changelog: c.mirror, readme: m.mirror },
+    );
+    cache.set(repoPath, {
+      at: now,
+      ttl: failed ? RETRY_AFTER_FAILURE_MS : CACHE_TTL_MS,
+      records,
+    });
+    return records;
+  })().finally(() => inFlight.delete(repoPath));
+  inFlight.set(repoPath, load);
+  // Once read, a page never waits on the mirror again: the last read is served
+  // and the refresh happens behind it. A cold map takes seconds, and its
+  // readers give up after 4–8 s (bip-kit, the site template).
+  if (hit) {
+    load.catch(() => {});
+    return hit.records;
+  }
+  return load;
+}
+
+/** Test seam: resolves when every background refresh has finished. */
+export async function repoRecordsSettled(): Promise<void> {
+  await Promise.allSettled([...inFlight.values()]);
 }
 
 /** Test seam. */
 export function clearRepoRecordsCache(): void {
   cache.clear();
+  inFlight.clear();
 }

@@ -11,6 +11,7 @@ import { patchJson, postJson, deleteJson } from "@/lib/api/fetch";
 import { Modal } from "@/components/ui/modal";
 import { useFetch } from "@/hooks/use-fetch";
 import { TOAST_MEDIUM_MS } from "@/lib/constants/timings";
+import { orgTokenHealthWords, type OrgTokenHealth } from "@/lib/github-org-token-words";
 
 type ConnectedAccount = {
   provider: string;
@@ -46,9 +47,10 @@ function ConnectedAccountsSection({
    *  put the same fact on the screen twice, and the two copies disagreed. */
   signInElsewhere?: boolean;
 }) {
-  const { data, refetch } = useFetch<{ accounts: ConnectedAccount[] }>(
-    "/api/me/connected-accounts",
-  );
+  const { data, refetch } = useFetch<{
+    accounts: ConnectedAccount[];
+    serverGithubToken?: OrgTokenHealth | null;
+  }>("/api/me/connected-accounts");
   const [disconnecting, setDisconnecting] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -180,7 +182,29 @@ function ConnectedAccountsSection({
           </button>
         </div>
       )}
+      {data.serverGithubToken && <ServerGithubTokenRow health={data.serverGithubToken} />}
       {error && <p className="ui-error-xs">{error}</p>}
+    </div>
+  );
+}
+
+/** The server's GitHub token: what coding sessions push with. State only, never the value. */
+function ServerGithubTokenRow({ health }: { health: OrgTokenHealth }) {
+  const words = orgTokenHealthWords(health, (iso) => new Date(iso).toLocaleString());
+  const tone =
+    health.state === "works"
+      ? "text-status-positive"
+      : health.state === "refused"
+        ? "text-status-warning"
+        : "text-text-muted";
+  return (
+    <div className="rounded-lg border border-border-subtle bg-surface-base px-3 py-2.5">
+      <div className="flex items-center gap-3">
+        <GitBranch className="h-4 w-4 shrink-0 text-text-secondary" />
+        <span className="flex-1 text-sm text-text-primary">Server GitHub token</span>
+        <span className={`text-xs ${tone}`}>{words.label}</span>
+      </div>
+      {words.sentence && <p className="mt-1.5 text-xs text-status-warning">{words.sentence}</p>}
     </div>
   );
 }
@@ -309,7 +333,7 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
         const j = await res.json().catch(() => null);
         throw new Error(j?.error ?? `Delete failed (${res.status})`);
       }
-      // Account is gone — end the (now orphaned) session and land on the homepage.
+      // Deletion is scheduled — end this session and land on the homepage.
       await signOut({ callbackUrl: "/" });
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : "Delete failed");
@@ -493,8 +517,9 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
         <div className="border-t border-border-subtle pt-4">
           <h3 className="text-sm font-medium text-status-negative/80 mb-2">Danger zone</h3>
           <p className="text-xs text-text-muted mb-3">
-            Permanently delete your account and everything it owns — projects, runs, memory,
-            feedback, chat history. This cannot be undone.
+            Delete your account and everything it owns — projects, runs, memory, feedback, chat
+            history. You are signed out at once and it is deleted after 30 days; signing in before
+            then keeps it.
           </p>
           <button
             onClick={() => setDeleteOpen(true)}
@@ -509,8 +534,9 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
         <Modal onClose={() => !deleting && setDeleteOpen(false)} disableClose={deleting}>
           <h3 className="text-base font-semibold text-status-negative">Delete account</h3>
           <p className="text-sm text-text-secondary">
-            This permanently deletes your account and all data it owns. There is no undo and no
-            grace period. Type{" "}
+            You will be signed out everywhere at once and Loki Desktop disconnected. After 30 days
+            your account and everything it owns is deleted for good. Sign in again before then and
+            nothing is lost. Type{" "}
             <span className="font-mono text-text-primary">{user.email ?? "your email"}</span> to
             confirm.
           </p>
@@ -539,7 +565,7 @@ export function AccountSettings({ user, orangecatEnabled, security = null }: Pro
               className="ui-btn-danger"
             >
               {deleting && <Loader2 className="ui-spinner" />}
-              Delete forever
+              Delete my account
             </button>
           </div>
         </Modal>

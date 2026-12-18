@@ -236,6 +236,26 @@ async function main() {
     assert.equal(res.status, 409);
   });
 
+  await check("the card does not promise code it will be refused", async () => {
+    // Found walking a new account on 17 Dec: the card said "Loki keeps the
+    // code for you", then the repository step failed red on this very gate.
+    const card = readFileSync("src/components/projects/ProjectKickoff.tsx", "utf8");
+    assert.match(
+      card,
+      /useState\(mayMakeRepo\)/,
+      "keep-code starts off for whoever the gate refuses",
+    );
+    assert.match(card, /!hasRepo && !mayMakeRepo && \(\s*<p[^>]*data-kickoff-no-repo/);
+    assert.match(card, /\{NO_NEW_REPO_YET\}/);
+    assert.match(
+      card,
+      /!hasRepo && mayMakeRepo && !repoOptionsOpen/,
+      "the promise is for the operator only",
+    );
+    const view = readFileSync("src/components/projects/ProjectWorkspaceView.tsx", "utf8");
+    assert.match(view, /mayMakeRepo=\{viewerIsSiteOperator\}/, "same rule as the gate");
+  });
+
   console.log(`\n${passed} passed`);
   process.exit(0);
 }

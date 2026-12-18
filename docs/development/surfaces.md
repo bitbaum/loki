@@ -13,12 +13,10 @@ src/
 ├── components/
 │   ├── ui/        → Shared primitives (Card, Modal, Drawer, Field, PageLayout)
 │   ├── public/    → The signed-out site. PublicSurface = the shell every
-│   │                 public and auth page renders in: a skip link, the sticky
-│   │                 header (brand, PublicNav, PublicHeaderActions), the page,
-│   │                 PublicFooter (four groups). PublicNav = the Product menu
-│   │                 (opens on a press, never on hover) and, below 1120px, the
-│   │                 menu button and its full-screen drawer (focus enters,
-│   │                 Tab stays inside, closing hands focus back).
+│   │                 public and auth page renders in: the sticky header
+│   │                 (PublicMasthead, with PublicHeaderActions), the page,
+│   │                 PublicFooter. Header, phone menu and footer are
+│   │                 @bitbaum/sitekit's; Loki hands them config/public-chrome.
 │   │                 HeroComposer = the homepage's ONE action: the shared
 │   │                 composer (never a second message box); what a signed-out
 │   │                 visitor says is kept in the tab (lib/first-words), shown

@@ -22,6 +22,7 @@ import { isUniqueViolation } from "@/lib/api/route-helpers";
 import { readAppsConf, type HostedApp } from "@/lib/register/apps-conf";
 import { sitesBaseDomain } from "@/lib/site-cd";
 import { checkSiteSlug } from "@/lib/sites/address";
+import { publicSiteUrl } from "@/lib/sites/served";
 import {
   SITEKIT_VERSION,
   checkSiteSpec,
@@ -125,6 +126,42 @@ export async function getSiteForProject(projectId: string): Promise<Site | null>
   return row ?? null;
 }
 
+/**
+ * One version WITH its body (spec, theme, settings): by number, by id, or the
+ * site's current preview when neither is given. What a renderer and a change
+ * build read.
+ */
+export async function getSiteVersionBody(
+  siteId: string,
+  which: { n?: number; id?: string | null } = {},
+): Promise<SiteVersion | null> {
+  if (which.n === undefined && !which.id) {
+    const [row] = await db
+      .select({ v: siteVersions })
+      .from(siteVersions)
+      .innerJoin(sites, eq(sites.previewVersionId, siteVersions.id))
+      .where(eq(sites.id, siteId))
+      .limit(1);
+    return row?.v ?? null;
+  }
+  const [row] = await db
+    .select()
+    .from(siteVersions)
+    .where(
+      which.n !== undefined
+        ? and(eq(siteVersions.siteId, siteId), eq(siteVersions.n, which.n))
+        : and(eq(siteVersions.siteId, siteId), eq(siteVersions.id, which.id!)),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+/** A site by its address label, or null. */
+export async function getSiteBySlug(slug: string): Promise<Site | null> {
+  const [row] = await db.select().from(sites).where(eq(sites.slug, slug)).limit(1);
+  return row ?? null;
+}
+
 /** Every version, newest first, without the (large) spec bodies. */
 export async function listSiteVersions(siteId: string) {
   return db
@@ -157,6 +194,8 @@ export async function addSiteVersion(input: {
   spec?: unknown;
   /** The look. Left out: carried over. `null`: back to sitekit's default look. */
   theme?: unknown;
+  /** Settings to merge over the carried ones (e.g. the site's language). */
+  settings?: Record<string, unknown>;
   createdBy: string | null;
   runId?: string | null;
   note?: string;
@@ -212,7 +251,10 @@ export async function addSiteVersion(input: {
         n: max + 1,
         spec: newSpec ?? prev.spec,
         theme: input.theme === undefined ? (prev?.theme ?? null) : newTheme,
-        settings: prev?.settings ?? {},
+        settings: {
+          ...((prev?.settings as Record<string, unknown> | undefined) ?? {}),
+          ...(input.settings ?? {}),
+        },
         sitekitVersion: SITEKIT_VERSION,
         note: input.note ?? null,
         createdBy: input.createdBy,
@@ -259,7 +301,7 @@ export async function publishSiteVersion(siteId: string, n?: number): Promise<Pu
     // an address that is already set (an own domain, say).
     await tx
       .update(userProjects)
-      .set({ liveUrl: `https://${updated.slug}.${sitesBaseDomain()}` })
+      .set({ liveUrl: publicSiteUrl(updated.slug) })
       .where(and(eq(userProjects.id, updated.projectId), isNull(userProjects.liveUrl)));
     return { ok: true as const, site: updated, version };
   });

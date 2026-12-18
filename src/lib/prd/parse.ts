@@ -44,6 +44,11 @@ export type PrdItem = {
   stop: string | null;
   /** The item's own text from the build plan, Markdown, or null if the plan has none. */
   body: string | null;
+  /**
+   * The comments this account's kept changes to the item came from, oldest
+   * first (src/lib/prd/revise-item.ts). Absent when the item is as the file has it.
+   */
+  yourChanges?: string[];
   /** Position in the index, from 0. The index order is the build order within a phase. */
   order: number;
   /** Part II items (`S…`) are their own track and are never in the redesign's release. */
@@ -296,9 +301,14 @@ export function parsePrd(markdown: string): ParsedPrd {
     ? /^\*\*Version\s+([\d.]+)\*\*[,\s]*(.*)$/.exec(versionLine)
     : null;
   // The date runs to the first colon that ends a clause ("15:00" is a time,
-  // ": version 5 plus …" is the start of the description).
+  // ": version 5 plus …" is the start of the description), or to the end of
+  // its sentence: "15 December 2026. This is a public specification." once
+  // put the whole paragraph beside the title.
   const versionDate = versionMatch
-    ? versionMatch[2].split(/:\s/)[0].replace(/[.:]$/, "").trim()
+    ? versionMatch[2]
+        .split(/:\s|\.\s+(?=[A-Z])/)[0]
+        .replace(/[.:]$/, "")
+        .trim()
     : "";
 
   const items = parseIndex(lines, problems);

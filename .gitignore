@@ -14,6 +14,8 @@ node_modules
 .tmp/
 *.png
 *.jpeg
+# dated evidence of what other products ship (docs/landscape/README.md)
+!docs/landscape/**/*.png
 .local-toolchain/
 .python-vendor/
 next-env.d.ts

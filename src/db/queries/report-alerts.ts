@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { alerts } from "@/db/schema";
+import { guardSinkRow } from "@/lib/secret-redact";
 
 /**
  * One alert per report (2026-12-04). The old `new_feedback` alert was ONE row
@@ -30,13 +31,15 @@ export async function raiseReportAlert(input: {
     )
     .limit(1);
   if (open) return;
-  await db.insert(alerts).values({
-    userId: input.userId,
-    type: "new_feedback",
-    severity: "info",
-    title: `${input.projectName}: ${input.excerpt}`.slice(0, 200),
-    description: null,
-    actionUrl: input.inboxPath,
-    metadata: { feedbackId: input.feedbackId },
-  });
+  await db.insert(alerts).values(
+    guardSinkRow("alerts", {
+      userId: input.userId,
+      type: "new_feedback",
+      severity: "info",
+      title: `${input.projectName}: ${input.excerpt}`.slice(0, 200),
+      description: null,
+      actionUrl: input.inboxPath,
+      metadata: { feedbackId: input.feedbackId },
+    }),
+  );
 }

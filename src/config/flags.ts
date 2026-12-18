@@ -22,7 +22,7 @@
  * listed so the name and its rule exist before the code does.
  *
  * `aliased` marks a name read through the brand prefixes: APP_<KEY> first,
- * then LOKI_<KEY>, then COCKPIT_<KEY> (src/lib/brand-env.ts). `flagState`
+ * then LOKI_<KEY> (src/lib/brand-env.ts). `flagState`
  * resolves it in the same order.
  *
  * A test enforces this file: scripts/test/flags-registry.ts fails when code
@@ -60,7 +60,7 @@ export type Flag = {
   guarded?: true;
   /** Named by the PRD, not read by any code yet. */
   plannedOnly?: true;
-  /** Also read as APP_<KEY> (first) and COCKPIT_<KEY> (last). */
+  /** Also read as APP_<KEY> (first). */
   aliased?: true;
   /** Switches only: how the code reads "on". */
   onWhen?: FlagOnWhen;
@@ -193,6 +193,24 @@ export const FLAGS = [
     default: "unset: the OrangeCat build handoff is refused",
     changes:
       "The shared secret that verifies a build handoff from OrangeCat; shorter than 32 characters counts as unset.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_BUSINESS_INPUTS_FILE",
+    kind: "setting",
+    owner: "Business",
+    default: "unset: Business says the model's inputs are not on this server and shows no figure",
+    changes:
+      "The path on the server of Finance's inputs as JSON (costs, fees, rules). Business reads it to show the financial model. The numbers are the company's and are kept out of the repository.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_CADDYFILE",
+    kind: "setting",
+    owner: "Sites",
+    default: "the server's Caddyfile",
+    changes:
+      "The path of the web server's config that the live-address guard reads to know which public domains this server hosts.",
     turnedOnBy: "operator",
   },
   {
@@ -484,7 +502,7 @@ export const FLAGS = [
     owner: "AI tools",
     default: "off",
     changes:
-      "Lets the app queue an AI tool sign-in on the cloud runner; off answers that it needs the next runner update. Only the owner opens it for anyone but the owner.",
+      "Lets Compute start an AI tool's own sign-in on a machine (Loki Cloud or the person's computer); off answers that it is switched off and points at the terminal. Only the owner opens it for anyone but the owner.",
     turnedOnBy: "owner",
     guarded: true,
     onWhen: { is: "on" },
@@ -641,6 +659,16 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_SITES_ENGINE_LIVE",
+    kind: "switch",
+    owner: "Sites",
+    default: "off",
+    changes:
+      "Hands published data sites and previews to the deployed sites service (308 from /s/<slug> and /site-preview/<id>, and the published address becomes that service's); off, Loki renders them itself.",
+    turnedOnBy: "operator",
+    onWhen: { is: "1", trim: true },
+  },
+  {
     name: "LOKI_SITES_IP",
     kind: "setting",
     owner: "Sites",
@@ -756,7 +784,7 @@ type FlagEnv = Record<string, string | undefined>;
 function rawValue(flag: Flag, env: FlagEnv): string | undefined {
   if (!flag.aliased) return env[flag.name];
   const key = flag.name.slice("LOKI_".length);
-  return env[`APP_${key}`] ?? env[flag.name] ?? env[`COCKPIT_${key}`];
+  return env[`APP_${key}`] ?? env[flag.name];
 }
 
 function switchIsOn(when: FlagOnWhen, raw: string | undefined): boolean {

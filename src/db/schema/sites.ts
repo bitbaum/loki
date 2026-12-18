@@ -141,3 +141,57 @@ export type NewSite = typeof sites.$inferInsert;
 export type SiteVersion = typeof siteVersions.$inferSelect;
 export type NewSiteVersion = typeof siteVersions.$inferInsert;
 export type SiteDomain = typeof siteDomains.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// A build of a data site that Loki itself writes (lib/sites/build-run.ts): the
+// first site a newcomer asks for, and each change asked for after. One row per
+// request, with the steps it went through, so the person can watch it happen
+// and the limits (config/first-site.ts) count from what is recorded.
+// ---------------------------------------------------------------------------
+
+export const SITE_BUILD_KINDS = ["first", "change"] as const;
+export type SiteBuildKind = (typeof SITE_BUILD_KINDS)[number];
+
+export const SITE_BUILD_STATUSES = ["running", "done", "failed"] as const;
+export type SiteBuildStatus = (typeof SITE_BUILD_STATUSES)[number];
+
+/** One line of a build's progress, as the watch page shows it. */
+export type SiteBuildStep = {
+  /** A stable key (lib/sites/build-steps.ts) so the page can mark it done. */
+  key: string;
+  label: string;
+  state: "doing" | "done" | "skipped" | "failed";
+  /** The version this step wrote, when it wrote one. */
+  n?: number;
+  at: string;
+};
+
+export const siteBuilds = pgTable(
+  "site_builds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<SiteBuildKind>().notNull(),
+    status: text("status").$type<SiteBuildStatus>().notNull().default("running"),
+    /** What the person asked for, in their words. */
+    request: text("request").notNull(),
+    steps: jsonb("steps").$type<SiteBuildStep[]>().notNull().default([]),
+    /** Said to the person when it failed; never a stack trace. */
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("idx_site_builds_site").on(t.siteId, t.createdAt),
+    index("idx_site_builds_user").on(t.userId, t.createdAt),
+    check("site_builds_kind_known", sql`${t.kind} in ('first', 'change')`),
+    check("site_builds_status_known", sql`${t.status} in ('running', 'done', 'failed')`),
+  ],
+);
+
+export type SiteBuild = typeof siteBuilds.$inferSelect;

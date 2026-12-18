@@ -22,7 +22,11 @@ export const REDIRECTS: RedirectRow[] = [
   { from: "/suggestions", to: "/inbox", permanent: false, waitsFor: "R8" },
   { from: "/my-feedback", to: "/inbox", permanent: false, waitsFor: "R8" },
   { from: "/atlas", to: "/projects", permanent: true },
-  { from: "/missions", to: "/projects", permanent: false, waitsFor: "R9" },
+  // Missions is folded into Projects (PRD section 4). Its two lenses, "Needs a
+  // plan" and "Reported done", are filters on the Projects list; a mission's
+  // page is the project's page. Wired 14 Dec.
+  { from: "/missions", to: "/projects", permanent: false },
+  { from: "/missions/:id", to: "/projects/:id", permanent: false },
   // These four were page files holding one redirect each; the table serves
   // them now. A query on the old address is carried over (/digests?window=…).
   { from: "/decisions", to: "/activity", permanent: false },
@@ -30,7 +34,11 @@ export const REDIRECTS: RedirectRow[] = [
   { from: "/digests", to: "/activity", permanent: false },
   { from: "/screen", to: "/terminal?view=browser", permanent: false },
   { from: "/control/workspace", to: "/terminal", permanent: false, waitsFor: "R10" },
-  { from: "/system", to: "/machines", permanent: false, waitsFor: "R12" },
+  { from: "/system", to: "/compute", permanent: false, waitsFor: "R12" },
+  // Machines was renamed Compute on 15 Dec 2026 (computers, servers, graphics
+  // cards); robots got their own place. The old address is in mail and
+  // bookmarks.
+  { from: "/machines", to: "/compute", permanent: true },
   // Old spellings a person still types or has bookmarked (PRD 6.1.1, "Found
   // live" item 3). None of them is a page of its own.
   { from: "/chat", to: "/loki", permanent: true },

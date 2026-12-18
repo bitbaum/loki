@@ -8,7 +8,8 @@ import fs from "node:fs";
 import { listHetznerServers, serverPrice, serverSize, toServer } from "@/lib/machines/hetzner";
 import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
 import { buildPanel, TURN_ON_IN_MACHINES } from "@/lib/agents/provider-auth";
-import { MACHINES_COPY, SaveHetznerKeyBody, SetAiToolBody } from "@/config/machines";
+import { MACHINES_COPY } from "@/config/machines";
+import { SaveHetznerKeyBody, SetAiToolBody } from "@/lib/machines/ai-tool-body";
 
 const raw = {
   id: 7,

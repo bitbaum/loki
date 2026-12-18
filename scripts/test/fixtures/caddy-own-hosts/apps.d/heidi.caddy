@@ -1,0 +1,20 @@
+fragheidi.ch {
+	import access_log
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3040 {
+		lb_try_duration 20s
+	}
+}
+
+www.fragheidi.ch {
+	redir https://fragheidi.ch{uri} 308
+}
+
+heidi.orangecat.ch {
+	redir https://fragheidi.ch{uri} 301
+}
+
+# Served, but its DNS answers privately in the test: still refused.
+internal.fragheidi.ch {
+	respond "internal"
+}

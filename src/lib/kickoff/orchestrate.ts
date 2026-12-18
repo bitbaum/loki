@@ -9,7 +9,7 @@
  */
 import type { KickoffStepId } from "@/lib/project-kickoff";
 import type { ProvisionTemplateId } from "@/config/project-templates";
-import { EXECUTION_STATUS } from "@/lib/execution-status";
+import { isQueuedForLokiCode } from "@/lib/execution-status";
 import type { SiteDeployment } from "@/hooks/use-site-deployment";
 
 export type KickoffStepState = "pending" | "running" | "done" | "failed";
@@ -118,7 +118,7 @@ export async function runKickoffPlan(
       if (res.status >= 400 || !res.body.ok) {
         const error = res.body.error;
         if (res.body.hasGithub === false) set({ ...run, needsGithub: true });
-        if (res.body.code === "cloud-builder-private" || res.body.code === "builder-required") {
+        if (isQueuedForLokiCode(res.body.code)) {
           set({ ...run, needsBuilder: true });
         }
         if (res.body.code === "engine-exhausted" && typeof error === "string") {
@@ -225,7 +225,8 @@ export async function runKickoffPlan(
   if (dispatched.queuedForLoki) {
     // Saved and waiting for Loki itself — one calm line, nothing for the
     // person to install or do (lib/execution-status).
-    mark("dispatch", "done", EXECUTION_STATUS["queued-for-loki"].line);
+    // The card's ending says the whole sentence; the step says only that.
+    mark("dispatch", "done", "Saved.");
     return finish("queued-for-loki");
   }
   if (dispatched.warning === "runner-offline") {

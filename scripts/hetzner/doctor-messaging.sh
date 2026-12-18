@@ -80,7 +80,7 @@ psqlq "select count(*) as alerts, count(*) filter (where dismissed) as dismissed
 
 hr "5. Channel configuration (yes/NO only — values never printed)"
 echo "TELEGRAM_BOT_TOKEN set:                      $(envhas 'TELEGRAM_BOT_TOKEN')"
-echo "chat id set (APP_/LOKI_/COCKPIT_TELEGRAM_CHAT_ID): $(envhas '(APP|LOKI|COCKPIT)_TELEGRAM_CHAT_ID')"
+echo "chat id set (APP_/LOKI_TELEGRAM_CHAT_ID): $(envhas '(APP|LOKI)_TELEGRAM_CHAT_ID')"
 echo "bare TELEGRAM_CHAT_ID set (configures NOTHING):    $(envhas 'TELEGRAM_CHAT_ID')"
 echo "VAPID_PUBLIC_KEY / PRIVATE / SUBJECT:        $(envhas 'VAPID_PUBLIC_KEY') / $(envhas 'VAPID_PRIVATE_KEY') / $(envhas 'VAPID_SUBJECT')"
 echo "-- push subscriptions (devices that would get a Web Push):"
@@ -88,7 +88,7 @@ psqlq "select count(*) as devices, max(to_char(created_at at time zone 'Europe/Z
 
 hr "6. Telegram Bot API, live (secrets stay inside this script)"
 TOKEN="$(envval 'TELEGRAM_BOT_TOKEN')"
-CHAT="$(envval '(APP|LOKI|COCKPIT)_TELEGRAM_CHAT_ID')"
+CHAT="$(envval '(APP|LOKI)_TELEGRAM_CHAT_ID')"
 if [ -z "$TOKEN" ]; then
   echo "no bot token in $ENVF — Loki cannot send Telegram at all"
 else

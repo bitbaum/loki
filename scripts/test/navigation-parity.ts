@@ -20,7 +20,7 @@ import {
 // ── The bars ────────────────────────────────────────────────────────────────
 assert.deepEqual(
   SIDEBAR_PLACES.map((i) => i.label),
-  ["Loki", "Inbox", "Projects", "Terminal", "Machines", "Activity"],
+  ["Loki", "Inbox", "Projects", "Terminal", "Compute", "Robots", "Activity"],
 );
 assert.deepEqual(
   MOBILE_NAV_ITEMS.map((i) => i.label),
@@ -32,7 +32,8 @@ assert.deepEqual(
 assert.deepEqual(
   moreSheet("owner").map((e) => e.label),
   [
-    "Machines",
+    "Compute",
+    "Robots",
     "Activity",
     "Business",
     "Private area",
@@ -52,18 +53,18 @@ for (const viewer of ["owner", "member"] as NavViewer[]) {
   assert.deepEqual(
     more.filter((id) => avatar.includes(id)),
     avatar,
-    `${viewer}: the avatar menu is the More sheet without the two sidebar places, same order`,
+    `${viewer}: the avatar menu is the More sheet without the three sidebar places, same order`,
   );
   assert.deepEqual(
     more.filter((id) => !avatar.includes(id)),
-    ["machines", "activity"],
+    ["compute", "robots", "activity"],
   );
   assert.equal(more.at(-1), "sign-out", "Sign out is last");
 }
 // A member sees the same menus without Business and without the Private area.
 assert.deepEqual(
   moreSheet("member").map((e) => e.id),
-  ["machines", "activity", "settings", "look", "help", "sign-out"],
+  ["compute", "robots", "activity", "settings", "look", "help", "sign-out"],
 );
 // Business exists since R16's first page (/admin): it is drawn for the owner,
 // in both menus, and for nobody else. A row that opens nothing is still never
@@ -96,13 +97,14 @@ for (const viewer of ["owner", "member"] as NavViewer[]) {
     assert.ok(href in desktop, `${viewer}: ${href} is on the phone and not on desktop`);
   }
 }
-assert.equal(tapsTo("owner").phone["/machines"], 2);
+assert.equal(tapsTo("owner").phone["/compute"], 2);
 assert.equal(tapsTo("owner").phone["/inbox"], 1);
 
 // ── Redirects ───────────────────────────────────────────────────────────────
 const appDir = path.resolve("src/app");
 function routeExists(address: string): boolean {
-  const pathname = address.split("?")[0];
+  // A redirect names a parameter as `:id`; the folder is `[id]`.
+  const pathname = address.split("?")[0].replace(/:([A-Za-z]+)/g, "[$1]");
   // A page may sit in a route group: (app), (private).
   const groups = ["", ...fs.readdirSync(appDir).filter((d) => /^\(.+\)$/.test(d))];
   return groups.some((group) =>

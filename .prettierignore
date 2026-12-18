@@ -48,3 +48,4 @@ desktop
 scripts/site-template/
 # Generated from it (scripts/templates/generate-starter-files.ts).
 src/lib/starter-app.generated.ts
+src/lib/sites/render/site-css.generated.ts

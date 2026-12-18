@@ -121,12 +121,13 @@ const VIEWPORTS = [
 const PAGES = [
   // Business: the owner's area (the audit runs as the operator).
   "/admin",
+  "/admin/presentations/investors",
   "/today",
   "/loki",
   "/voice",
   "/inbox",
   "/projects",
-  "/missions",
+  "/sites/new",
   // Package rows carry a name, a version and up to four tags that wrap; a
   // long package name must break, not push the row sideways. The detail
   // sample is a package every fleet register lists (it is the AI layer).
@@ -156,7 +157,7 @@ const PAGES = [
   "/my-feedback",
   "/unlock",
   "/terminal",
-  "/machines",
+  "/compute",
   "/prompts",
   "/activity",
   "/system",
@@ -186,6 +187,7 @@ const PUBLIC_PAGES = [
   "/change",
   "/take",
   "/build",
+  "/fund",
   "/fleet",
   "/pricing",
   "/pricing/personal",
@@ -224,6 +226,7 @@ const PUBLIC_PAGES = [
   "/releases",
   "/setup",
   "/docs/quickstart",
+  "/docs/compute",
   "/docs/feedback-widget",
   // A studio partner's OrangeCat pages: signed out they are a one-button card
   // (and /studio/connect without its token, the expired-link message) — the
@@ -260,6 +263,8 @@ const PUBLIC_PAGES = [
  * rather than a silent omission.
  */
 export const NOT_MEASURED = {
+  "/sites/[siteId]":
+    "a site's build page: needs a site the audited account owns, made by a model call; walked by hand (docs/personas.md, Mara) until the audit seeds one",
   "/f/[token]":
     "a signed one-tap Approve/Decline link: acts on a real report when opened, so it is never sampled",
   "/projects/[id]/send-code":
@@ -283,11 +288,11 @@ export const NOT_MEASURED = {
   "/change/requests/[id]":
     "needs a build request filed by the audited account (one per brief, signed in); checked at 390px by hand on 2026-10-19 with no horizontal scroll",
   "/projects/[id]": "needs a project id from the audited environment's database",
-  "/missions/[id]":
-    "needs an accessible project id from the audited environment; rendered from the same owner-scoped project dossier",
   "/projects/[id]/review":
     "needs an owned project id; actual review component and styles are measured at four widths in inspection-workspace-browser.ts",
   "/projects/[id]/watch": "needs a project id (with a run) from the audited environment's database",
+  "/projects/[id]/walkthrough":
+    "needs an owned project id; the page's component is measured at 390 and 1280 in walkthrough-browser.ts (no sideways scroll, no mock-up spilling its frame)",
   "/projects/[id]/workbench":
     "needs an owned project id from the audited environment's database; checked by hand at 390, 720, 1000, 1440 and 1920px on 2026-10-30 with no horizontal scroll, and at 900px as a one-pane window",
   "/atlas/[projectId]": "needs a project id from the audited environment's database",

@@ -13,6 +13,8 @@ import {
   type LokiModelsResponse,
 } from "@/lib/loki/models";
 import { OWN_MODEL_SETTINGS_PATH } from "@/lib/own-model-path";
+import { useFrontierLocked } from "@/components/plan/PlanFacts";
+import { PLAN_BADGE_WORDS } from "@/lib/plan-badge";
 
 /**
  * Which model starts the turn.
@@ -146,6 +148,7 @@ export function ModelPicker({
     setOpen(false);
   };
 
+  const frontierLocked = useFrontierLocked();
   const current = value ? describeChatModel(value).name : "Auto";
   // The count on the button: own keys have no daily limit from Loki; a free
   // pick (or Auto with no keys) shows the day's free count.
@@ -274,6 +277,17 @@ export function ModelPicker({
             </summary>
             {choices.unavailable.map((option) => row(option, true))}
           </details>
+        )}
+        {/* What a plan unlocks, shown where the choice is made: one locked row
+            that leads to the plans. Only for Free with no key of their own. */}
+        {data !== null && frontierLocked && (
+          <a href={PLAN_BADGE_WORDS.upgradeHref} className="ui-loki-model-row" data-frontier-locked>
+            <span className="ui-loki-model-row-text">
+              <span className="ui-loki-model-row-title">{PLAN_BADGE_WORDS.lockedTitle}</span>
+              <span className="ui-loki-model-row-sub">{PLAN_BADGE_WORDS.lockedSub}</span>
+            </span>
+            <Lock className="ui-loki-model-check" aria-hidden />
+          </a>
         )}
         {data !== null && (
           <a href={data.addKeyHref} className="ui-loki-model-row">

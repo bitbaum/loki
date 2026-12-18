@@ -111,6 +111,8 @@ export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialRea
   // A data site's Publish puts a page on <slug>.orangecat.ch, the studio's
   // own domain: a shared account must not put words there.
   ["/api/sites", "content"],
+  // A first site spends model calls and can put words online: never a shared demo's.
+  ["/api/first-site", "spend"],
   // — reaches the box ————————————————————————————————————————————————
   ["/api/control", "dispatch"],
   // The owner's ops gate (Caddy forward_auth for loki.orangecat.ch/ops,
@@ -192,6 +194,9 @@ export const DEMO_DENIED_PREFIXES: ReadonlyArray<readonly [string, DemoDenialRea
   ["/api/invitations", "tenancy"],
   ["/api/integrations", "tenancy"],
   ["/api/github", "tenancy"],
+  // Reads a project's runs from GitHub with the account's own sign-in (the
+  // analyzer, Compute → Speed). A shared demo has no sign-in to read with.
+  ["/api/compute", "tenancy"],
   ["/api/decisions", "content"],
 ] as const;
 

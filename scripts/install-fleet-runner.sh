@@ -44,6 +44,19 @@
 
 set -euo pipefail
 
+# A copy of this file that was cut short runs every setup line, never reaches
+# the `case` at the bottom, and exits 0 having done nothing. That happened:
+# the old laptop's ~/.local/bin/fleet-runner-update lost its last 6 lines, so
+# its daily timer "succeeded" for weeks without updating (found 2026-12-18).
+# The last line is a marker; when this runs from a file, refuse without it.
+# (Piped through `curl | bash`, bash reads to the end before the case runs.)
+if [ -f "${BASH_SOURCE[0]:-}" ] &&
+  [ "$(tail -n 1 "${BASH_SOURCE[0]}")" != "# end of install-fleet-runner.sh" ]; then
+  echo "[fleet-runner] ERROR: ${BASH_SOURCE[0]} is incomplete (a truncated copy?)." \
+    "Reinstall: bash scripts/install-fleet-runner.sh --install" >&2
+  exit 1
+fi
+
 # Loki serves its own releases (src/lib/desktop-releases.ts): GitHub hid the
 # bitbaum organisation from anyone not signed in, so the old address,
 # github.com/bitbaum/loki-releases, answered 404 to every timer (8 Dec 2026).
@@ -193,6 +206,9 @@ write_units() {
 
   if [ "$SELF" != "$INSTALLED_SELF" ]; then
     install -m 0755 "$SELF" "$INSTALLED_SELF"
+    # The timer runs this copy unattended, so a short copy must fail here,
+    # where a person is watching, not silently every day after.
+    cmp -s "$SELF" "$INSTALLED_SELF" || die "the updater copy at $INSTALLED_SELF differs from $SELF"
     log "updater copied to $INSTALLED_SELF"
   fi
 
@@ -369,3 +385,4 @@ case "${1:-}" in
   ""|--install) do_install ;;
   *) die "unknown option: $1 (use --install, --update or --status)" ;;
 esac
+# end of install-fleet-runner.sh

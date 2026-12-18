@@ -1,0 +1,157 @@
+"use client";
+
+import { useState } from "react";
+import { usePoll } from "@/hooks/use-poll";
+import { span } from "@/lib/analyzer/findings";
+import type { AnalysisResponse } from "@/app/api/compute/analysis/route";
+import { SPEED_COPY as C } from "@/config/speed";
+import { LinkGithubButton } from "@/components/onboarding/LinkGithubButton";
+
+const REMEMBER = "loki.speed.project";
+
+/**
+ * Compute → Speed: where one project's shipping time went, worst first
+ * (lib/analyzer; PRD compute-continuity R925).
+ *
+ * One figure at the top, the share of run time that ended with no result.
+ * Under it each finding as a sentence with what it cost and the fix; the
+ * reasoning and the changes behind it open in place.
+ */
+export function SpeedPanel() {
+  // The project looked at last is the one opened next.
+  const [project, setProjectState] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : window.localStorage.getItem(REMEMBER),
+  );
+  const setProject = (id: string) => {
+    window.localStorage.setItem(REMEMBER, id);
+    setProjectState(id);
+  };
+  const { data, loading } = usePoll<AnalysisResponse>(
+    `/api/compute/analysis${project ? `?project=${project}` : ""}`,
+    5 * 60_000,
+  );
+  if (!data) return <p className="text-sm text-text-secondary">{loading ? C.reading : C.failed}</p>;
+
+  const r = data.report;
+  const n = r?.numbers;
+  const share =
+    n && n.runSeconds > 0 ? Math.round((100 * n.thrownAwaySeconds) / n.runSeconds) : null;
+  return (
+    <div className="flex flex-col gap-5" data-speed>
+      <p className="text-sm text-text-secondary">
+        {C.intro}{" "}
+        <a href="/docs/compute#shipping" className="underline underline-offset-2">
+          {C.learn}
+        </a>
+      </p>
+      {data.projects.length > 1 && (
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-text-secondary">{C.project}</span>
+          <select
+            className="ui-input w-full sm:max-w-xs"
+            value={data.selected ?? ""}
+            onChange={(e) => setProject(e.target.value)}
+          >
+            {data.projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {!r || !n ? (
+        <div
+          className="ui-card-shell flex flex-col items-start gap-3 p-4 text-sm"
+          data-speed-blocked
+        >
+          <p>{data.reason ?? C.failed}</p>
+          {data.action === "connect-github" && <LinkGithubButton callbackUrl="/compute" />}
+        </div>
+      ) : n.runs === 0 ? (
+        <p className="text-sm text-text-secondary">{C.quiet(r.repo)}</p>
+      ) : (
+        <>
+          <section aria-labelledby="speed-title" className="ui-card-shell p-5">
+            <h2 id="speed-title" className="text-sm text-text-secondary">
+              {C.window(r.repo)}
+            </h2>
+            <p className="mt-2 text-3xl font-semibold tracking-tight" data-speed-share>
+              {share === null ? C.noShare : C.share(share)}
+            </p>
+            <p className="mt-1 text-sm text-text-secondary">
+              {C.totals(n.runs, span(n.runSeconds), span(n.thrownAwaySeconds))}
+            </p>
+            <p className="mt-3 text-sm">
+              {C.changes(n.opened, n.merged)}
+              {n.medianOpenToMergeSeconds !== null &&
+                ` ${C.medianMerge(span(n.medianOpenToMergeSeconds))}`}
+            </p>
+            {r.isPrivate !== null && (
+              <p className="mt-1 text-sm text-text-secondary">{r.isPrivate ? C.metered : C.free}</p>
+            )}
+          </section>
+
+          <section aria-labelledby="speed-findings">
+            <h2 id="speed-findings" className="ui-mgroup-title">
+              {C.findings}
+            </h2>
+            <ol className="mt-3 flex flex-col gap-2">
+              {r.findings.map((f) => (
+                <li
+                  key={f.id + f.headline}
+                  className="ui-card-shell p-4 text-sm"
+                  data-finding={f.id}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="font-medium">{f.headline}</p>
+                    {f.lostSeconds !== null && (
+                      <p className="shrink-0 tabular-nums text-text-secondary">
+                        {span(f.lostSeconds)}
+                      </p>
+                    )}
+                  </div>
+                  <p className="mt-2">
+                    <span className="text-text-secondary">{C.fix} </span>
+                    {f.fix}
+                  </p>
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-text-secondary">{C.why}</summary>
+                    <p className="mt-2 text-text-secondary">{f.detail}</p>
+                    {f.changes.length > 0 && (
+                      <ul className="mt-2 flex flex-col gap-1">
+                        {f.changes.map((c) => (
+                          <li key={c.number}>
+                            <a
+                              className="underline underline-offset-2"
+                              href={c.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              #{c.number}
+                            </a>{" "}
+                            <span className="text-text-secondary">{c.title}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </details>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <details className="text-sm text-text-secondary">
+            <summary className="cursor-pointer">{C.notCovered}</summary>
+            <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
+              {r.notMeasured.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </details>
+        </>
+      )}
+    </div>
+  );
+}

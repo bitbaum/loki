@@ -1,4 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
+import { NextResponse } from "next/server";
 import { ROUTES } from "@/config/auth";
 import { DEMO_DENIAL_COPY, demoDenialFor, isDemoEmail, isDemoEnabled } from "@/config/demo";
 import { tokenSessionDenial } from "@/lib/auth/token-session";
@@ -10,6 +11,16 @@ function sessionOnboardingDone(user: {
 }): boolean {
   if (user.onboardingComplete === true) return true;
   return Boolean(user.onboardedAt && user.username);
+}
+
+/**
+ * A 302 whose headers can still be written to. Never Response.redirect(): its
+ * headers are immutable, and the proxy's answer must take the Set-Cookie that
+ * clears a stale session cookie or carries a refreshed one, or Next throws
+ * "TypeError: immutable" and the visitor gets a 500 (lib/auth/proxy-answer.ts).
+ */
+function redirectTo(url: URL): Response {
+  return NextResponse.redirect(url, 302);
 }
 
 // Edge-safe auth config — no DB adapter, no Node.js crypto.
@@ -65,14 +76,10 @@ export const authConfig = {
         const authHeader = request.headers.get("authorization") ?? "";
         if (authHeader.startsWith("Bearer ck_")) return true;
         // Edge runtime — inline the alias logic instead of importing to keep the bundle tiny.
-        const daemonToken =
-          process.env.APP_DAEMON_TOKEN ??
-          process.env.LOKI_DAEMON_TOKEN ??
-          process.env.COCKPIT_DAEMON_TOKEN;
+        const daemonToken = process.env.APP_DAEMON_TOKEN ?? process.env.LOKI_DAEMON_TOKEN;
         const legacyAllowed =
           (process.env.APP_ALLOW_LEGACY_DAEMON_TOKEN ??
-            process.env.LOKI_ALLOW_LEGACY_DAEMON_TOKEN ??
-            process.env.COCKPIT_ALLOW_LEGACY_DAEMON_TOKEN) === "1";
+            process.env.LOKI_ALLOW_LEGACY_DAEMON_TOKEN) === "1";
         if (legacyAllowed && daemonToken && authHeader === `Bearer ${daemonToken}`) return true;
 
         // The app runs behind Caddy on a single known host
@@ -92,7 +99,7 @@ export const authConfig = {
             headers: { "Content-Type": "application/json" },
           });
         }
-        return Response.redirect(signInUrl);
+        return redirectTo(signInUrl);
       }
 
       // Redirect authenticated-but-not-onboarded users to the onboarding flow.
@@ -112,7 +119,7 @@ export const authConfig = {
         const host = request.headers.get("x-forwarded-host") ?? request.nextUrl.host;
         const proto =
           request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "");
-        return Response.redirect(new URL(ROUTES.ONBOARDING, `${proto}://${host}`));
+        return redirectTo(new URL(ROUTES.ONBOARDING, `${proto}://${host}`));
       }
 
       // Demo sandbox (layer 1 — see src/config/demo.ts). Every authenticated

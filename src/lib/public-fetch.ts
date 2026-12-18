@@ -24,20 +24,30 @@
  *   through all of the above again, so a public page cannot bounce the
  *   request to 127.0.0.1.
  *
- * One exception, on purpose: a name under the fleet's own site domain
- * (FLEET_SITE_SUFFIX) may resolve to the box. Every fleet site
- * (kivvi.orangecat.ch, …) is served from the box by Caddy on 80/443, which is
- * exactly what any visitor reaches; refusing them would blind the Atlas, the
- * fix check and the concierge to the fleet's own sites. A literal box address,
- * or any other name pointing at the box, is refused.
+ * One exception, on purpose: a co-hosted public site. Our own products are
+ * served from the box by Caddy, on orangecat.ch and on their own domains
+ * (fragheidi.ch since 2026-12-13), so their names resolve to the box. A name
+ * that does may be fetched only when ALL of these hold (isCoHostedSite):
+ * - the name is one our reverse proxy serves as a public https site, read
+ *   from the Caddy config itself (lib/own-site-hosts.ts), never a typed list
+ *   or a suffix rule;
+ * - the scheme is https and the port 443, which is exactly what any visitor
+ *   reaches; port 80 and plain http to the box stay refused;
+ * - it is reached by that name: the TLS SNI is the name, never an IP;
+ * - the judge sees all this at lookup AND at connect (the dialer passes the
+ *   connection's scheme, port and SNI), and every redirect hop is judged anew.
+ * A literal box address, or any name pointing at the box that Caddy does not
+ * serve, is refused. When the config cannot be read, nothing is allowed.
  */
 import {
   LOCAL_NAME,
   assertPublicHost,
   guardedDispatcher,
   looksLikeIp,
+  type ConnectTarget,
   type LookupLike,
 } from "@/lib/models/endpoint-guard";
+import { isServedHttpsHost } from "@/lib/own-site-hosts";
 import { embeddedIpv4, isPrivateAddress, parseIpv6 } from "@/lib/private-address";
 
 /** The only ports a public web page is fetched on. */
@@ -49,14 +59,6 @@ export const OWN_PUBLIC_ADDRESSES: ReadonlySet<string> = new Set([
   "167.233.22.31",
   "188.245.155.231",
 ]);
-
-/** The fleet's site domain: names under it may resolve to the box (see above). */
-export const FLEET_SITE_SUFFIX = "orangecat.ch";
-
-export function isFleetSiteHost(host: string): boolean {
-  const h = host.toLowerCase().replace(/\.$/, "");
-  return h === FLEET_SITE_SUFFIX || h.endsWith(`.${FLEET_SITE_SUFFIX}`);
-}
 
 /** Is this IP one of the box's own public addresses, in any spelling? */
 export function isOwnPublicAddress(ip: string): boolean {
@@ -78,19 +80,47 @@ export function isRefusedAddress(ip: string): boolean {
   return isPrivateAddress(ip) || isOwnPublicAddress(ip);
 }
 
-/** The DNS judge for a public fetch, at lookup and at connect. Pure. */
+const normal = (name: string) => name.toLowerCase().replace(/\.$/, "");
+
+/**
+ * May `host`, which resolves to the box, be fetched over `target`? Only a
+ * name Caddy serves as a public https site, over https on 443, by that name
+ * (SNI). Without a target the answer is no.
+ */
+export function isCoHostedSite(host: string, target?: ConnectTarget): boolean {
+  if (!target || target.protocol !== "https:" || target.port !== 443) return false;
+  const h = normal(host);
+  if (!h || looksLikeIp(h) || normal(target.servername) !== h) return false;
+  return isServedHttpsHost(h);
+}
+
+/**
+ * The DNS judge for a public fetch, at lookup and at connect. `target` is how
+ * the name is about to be reached; without it a box answer is always refused.
+ */
 export function judgePublicAnswers(
   host: string,
   answers: ReadonlyArray<{ address: string }>,
+  target?: ConnectTarget,
 ): string | null {
   if (answers.length === 0) return `${host} does not resolve to any address.`;
   if (answers.some((a) => isPrivateAddress(a.address))) {
     return `${host} points into a private network, so Loki will not connect to it.`;
   }
-  if (!isFleetSiteHost(host) && answers.some((a) => isOwnPublicAddress(a.address))) {
+  if (answers.some((a) => isOwnPublicAddress(a.address)) && !isCoHostedSite(host, target)) {
     return `${host} points at Loki's own server, so Loki will not connect to it.`;
   }
   return null;
+}
+
+/** How a vetted URL will be reached: its scheme, port and the name sent as SNI. */
+export function targetOf(url: URL): ConnectTarget {
+  const protocol = url.protocol === "https:" ? "https:" : "http:";
+  return {
+    protocol,
+    port: effectivePort(url),
+    servername: protocol === "https:" ? bare(url) : "",
+  };
 }
 
 export type PublicUrlVerdict = { ok: true; url: URL } | { ok: false; reason: string };
@@ -151,7 +181,7 @@ export async function vetPublicUrl(
   const host = bare(verdict.url);
   if (!looksLikeIp(host)) {
     try {
-      await assertPublicHost(host, deps.lookup, judgePublicAnswers);
+      await assertPublicHost(host, deps.lookup, judgePublicAnswers, targetOf(verdict.url));
     } catch (error) {
       return { ok: false, reason: (error as Error).message };
     }

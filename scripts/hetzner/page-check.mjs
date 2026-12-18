@@ -21,6 +21,9 @@ const result = {
   status: null,
   overflowX: false,
   errors: 0,
+  // What the first few errors said, and where: a count alone left a heidi
+  // rollback (2026-12-16, "0 → 1") with nothing to read and nothing to fix.
+  errorTexts: [],
   brokenImages: 0,
   textLength: 0,
   headings: 0,
@@ -35,6 +38,9 @@ const result = {
 // forever — holding the deploy until the job's 45-minute limit cancelled it,
 // twice. Past the deadline the page is recorded as not loaded, like any other.
 const DEADLINE_MS = 90_000;
+
+/** How many error texts the reading keeps; the count stays exact. */
+const MAX_ERROR_TEXTS = 5;
 const deadline = setTimeout(() => {
   console.error(`page-check: gave up on ${url} after ${DEADLINE_MS / 1000}s`);
   finish();
@@ -66,13 +72,26 @@ try {
     hasTouch: true,
   });
   let errors = 0;
-  page.on("pageerror", () => errors++);
-  page.on("console", (m) => {
-    if (m.type() === "error") errors++;
+  const texts = result.errorTexts;
+  const note = (text) => {
+    if (texts.length < MAX_ERROR_TEXTS) texts.push(text.replace(/\s+/g, " ").slice(0, 240));
+  };
+  page.on("pageerror", (e) => {
+    errors++;
+    note(`uncaught: ${e instanceof Error ? e.message : e}`);
   });
-  const response = await page
-    .goto(url, { waitUntil: "networkidle", timeout: 45_000 })
-    .catch(() => null);
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    errors++;
+    // "Failed to load resource" names no URL in its text; the location does.
+    const where = m.location()?.url;
+    note(where && !m.text().includes(where) ? `${m.text()} (${where})` : m.text());
+  });
+  // Loaded and quiet are two questions. A page that keeps a connection open
+  // never goes quiet; asking goto for both recorded it as "did not load" with
+  // its text on screen (heidi, 2026-12-14), and would have rolled it back.
+  const response = await page.goto(url, { waitUntil: "load", timeout: 45_000 }).catch(() => null);
+  await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
   result.status = response?.status() ?? null;
   result.gated = Boolean(response?.headers()["x-access-gate"]);
   // Let late scripts and images settle; errors they raise belong to the page.

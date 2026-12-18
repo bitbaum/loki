@@ -138,6 +138,28 @@ async function main() {
     assert(run.dispatch === "failed", `a refusal laundered as ${run.dispatch}`);
   });
 
+  await check(
+    "the dispatch path's own code for 'saved, Loki starts it' is understood",
+    async () => {
+      // What a new account's dispatch really answers (lib/inject-core renames
+      // builder-required to the status model's code). Found walking a new
+      // account on 17 Dec: the card said "No agent was started yet".
+      const { call } = script({
+        dispatch: {
+          status: 409,
+          body: {
+            error:
+              "Loki will start this for you. Your request is saved — you do not need to do anything.",
+            code: "queued-for-loki",
+            label: "Queued for Loki",
+          },
+        },
+      });
+      const run = await runKickoffPlan({ ...base, plan: ["dispatch"] }, call, () => {});
+      assert(run.needsBuilder === true, "the card shows Try again instead of Queued for Loki");
+    },
+  );
+
   await check("a step that throws is reported, the run still settles", async () => {
     const run = await runKickoffPlan(
       { ...base, plan: ["dispatch"] },

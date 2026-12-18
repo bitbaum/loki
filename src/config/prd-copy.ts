@@ -6,7 +6,7 @@
 import type { PrdFilter, PrdStatus } from "@/lib/prd/status";
 
 export const PRD_STATUS_LABEL: Record<PrdStatus, string> = {
-  "not-started": "Not started",
+  "not-started": "No linked evidence",
   "in-progress": "In progress",
   held: "Held",
   built: "Built · proof missing",
@@ -73,8 +73,9 @@ export const PRD_COPY = {
   states: {
     loading: "Reading the PRD and the build's evidence",
     noRepository: {
-      title: "This project has no repository Loki can read",
-      body: "A PRD is a file in the project's repository. Connect a repository in Settings, and the PRD appears here.",
+      title: "No code yet, so no checklist yet",
+      body: "This page lists what is built and what is not, once the project has code. Before that, draw the idea: say what you want to make and see it as screens. If the code already exists, connect it in Settings.",
+      draw: "Draw the idea",
     },
     noPrd: {
       title: "No PRD yet",
@@ -185,6 +186,39 @@ export const PRD_COPY = {
     open: "Open it in the Terminal",
     failed: "The session could not be started. Nothing was changed.",
   },
+  /** Creating a PRD, and changing one (9A.2; R5.4, R5.7). */
+  compose: {
+    createButton: "Create a PRD",
+    changeButton: "Change the PRD",
+    changeSection: "Change this section",
+    createTitle: "Create a PRD",
+    changeTitle: "Change the PRD",
+    createFor: (project: string) => `For ${project}`,
+    /** Where a pull request goes when the project names no branch of its own. */
+    defaultBranch: "the repository's main branch",
+    changeIn: (section: string) => `In or around: ${section}`,
+    titleLabel: "What the PRD is for",
+    titlePlaceholder: "A checkout that takes one tap",
+    wordsLabel: "In your own words",
+    wordsPlaceholder: "What you want, for whom, and what must be true when it is done",
+    changeLabel: "What should change, in your own words",
+    changePlaceholder: "What to add, take out or decide differently",
+    verbatim: "Your words go into the PRD as you wrote them, with the time.",
+    room: (left: number) =>
+      left <= 200 ? `${left} characters left here; say the rest to the session.` : "",
+    createMeans: (branch: string) =>
+      `A session in this project writes the PRD on the AI tool you use here: it reads what exists, asks only what that does not answer, and marks what it assumed as proposed. It arrives as a draft pull request into ${branch}; nothing is merged, and nothing is built.`,
+    changeMeans: (branch: string) =>
+      `A session in this project makes it a new version, keeps the earlier one, and adds a line to the change list. It arrives as a draft pull request into ${branch}; nothing is merged.`,
+    create: "Start writing it",
+    change: "Start the change",
+    sending: "Starting…",
+    createSent: "A session is writing the PRD. It appears here when its pull request is merged.",
+    changeSent:
+      "A session is making the change. The new version appears here when its pull request is merged.",
+    watch: "Watch it in the Terminal",
+    failed: "The session could not be started. Nothing was changed.",
+  },
   /** Reading the PRD itself. */
   document: {
     open: "Read the full PRD",
@@ -199,5 +233,18 @@ export const PRD_COPY = {
   ringSummary: (counts: Record<PrdStatus, number> & { total: number }) =>
     `${counts.verified + counts.live} of ${counts.total} items verified. ` +
     `${counts.live} live, ${counts.built} built with proof missing, ${counts["in-progress"]} in progress, ` +
-    `${counts.held} held, ${counts["not-started"]} not started.`,
+    `${counts.held} held, ${counts["not-started"]} without linked evidence.`,
+} as const;
+
+/** Changing one item by commenting on it (src/lib/prd/revise-item.ts). */
+export const PRD_CHANGE_COPY = {
+  label: "Change this item",
+  placeholder: "Say what should be different: a word, what it must do, what it must not.",
+  send: "Change it",
+  sending: "Rewording",
+  changed: "Changed. It reaches the PRD file when this item is built.",
+  unchanged: "Nothing was changed. Say what should read differently.",
+  undo: "Undo",
+  yours: (n: number) => (n === 1 ? "1 change of yours" : `${n} changes of yours`),
+  failed: "That did not go through. Your words are still here.",
 } as const;

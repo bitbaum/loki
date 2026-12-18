@@ -2,13 +2,26 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BusinessOverview } from "@/components/admin/BusinessOverview";
+import { FinancialModel } from "@/components/business/FinancialModel";
+import { Writeup } from "@/components/business/Writeup";
+import { lokiWriteup } from "@/lib/admin/business-writeup";
+import { deckFigures } from "@/lib/admin/deck-figures";
+import { paymentsOpen } from "@/lib/oc-pay";
+import { PRESENTATIONS } from "@/config/presentations";
+import { deckLine } from "@/lib/business/deck";
+import { ECOSYSTEM_LINKS } from "@/config/ecosystem";
+import { loadBusinessModel } from "@/lib/admin/business-model";
 import { PageLayout } from "@/components/ui/page-layout";
 import { CardSkeleton } from "@/components/ui/card";
 import { RevenueCard } from "@/components/system/RevenueCard";
 import { PlansCard } from "@/components/system/PlansCard";
 import { PrivateBuildersCard } from "@/components/system/PrivateBuildersCard";
 import { GUARDED_FLAGS, flagState } from "@/config/flags";
-import { getUserById } from "@/db/queries/users";
+import { getUserById, listPeopleForOperator } from "@/db/queries/users";
+import { isMailConfigured } from "@bitbaum/mail-kit";
+import { readiness } from "@/lib/admin/readiness";
+import { ReadinessList } from "@/components/admin/ReadinessList";
+import { PeopleList } from "@/components/admin/PeopleList";
 import { waitlistCounts } from "@/db/queries/waitlist";
 import { businessFigures, nowCards } from "@/lib/admin/overview";
 import { loadAdminMetrics } from "@/lib/admin-metrics/load";
@@ -38,11 +51,14 @@ export default async function BusinessPage() {
 
   const now = new Date();
   const open = signupsOpen();
-  const [metrics, waitlist] = await Promise.all([
+  const [metrics, waitlist, people] = await Promise.all([
     loadAdminMetrics({ from: new Date(now.getTime() - 30 * DAY), to: now, now }),
     waitlistCounts().catch(() => null),
+    listPeopleForOperator(200, now).catch(() => null),
   ]);
+  const rails = readiness(process.env, { mailConfigured: isMailConfigured() });
   const figures = businessFigures(metrics);
+  const finance = loadBusinessModel();
   const cards = nowCards({ metrics, signupsOpen: open, waitlist });
 
   return (
@@ -72,6 +88,106 @@ export default async function BusinessPage() {
       </section>
 
       <section
+        id="business-model"
+        aria-labelledby="business-model-title"
+        className="ui-biz-section scroll-mt-24"
+      >
+        <h2 id="business-model-title" className="ui-biz-heading">
+          Business model
+        </h2>
+        <p className="ui-biz-source">
+          Nothing here is typed twice. The words are the ones Pricing shows, the plans are
+          Pricing&apos;s, and the figures are read now from their sources; to change a sentence or a
+          price, change it where it lives.
+        </p>
+        <Writeup
+          sections={lokiWriteup({
+            figures: deckFigures({ metrics, finance }),
+            finance,
+            paymentsOpen: paymentsOpen(),
+          })}
+        />
+      </section>
+
+      <section id="model" aria-labelledby="model-title" className="ui-biz-section scroll-mt-24">
+        <h2 id="model-title" className="ui-biz-heading">
+          Financial model
+        </h2>
+        {finance.state === "ready" ? (
+          <FinancialModel
+            model={finance.model}
+            checks={finance.checks}
+            downloads={{
+              ledger: "/api/admin/business-model?table=ledger",
+              plans: "/api/admin/business-model?table=plans",
+            }}
+          />
+        ) : finance.state === "not-set" ? (
+          <>
+            <p className="text-base text-text-primary">
+              The model&apos;s inputs are not on this server.
+            </p>
+            <p className="text-sm text-text-secondary">
+              The costs, fees and rules are the company&apos;s and are kept out of the repository.
+              Put Finance&apos;s inputs on the server as JSON and name the file in
+              LOKI_BUSINESS_INPUTS_FILE. Until then no figure is shown here: the cost ledger, what a
+              sale costs at most, break-even and the checks all come from that file.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="text-base text-text-primary">
+              The model&apos;s inputs could not be used.
+            </p>
+            <p className="text-sm text-text-secondary">{finance.why} No figure is shown.</p>
+          </>
+        )}
+      </section>
+
+      <section
+        id="presentations"
+        aria-labelledby="presentations-title"
+        className="ui-biz-section scroll-mt-24"
+      >
+        <h2 id="presentations-title" className="ui-biz-heading">
+          Presentations
+        </h2>
+        <ul className="ui-biz-decks">
+          {PRESENTATIONS.map((deck) => (
+            <li key={deck.slug}>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium text-text-primary">{deck.title}</span>
+                <span className="block text-xs text-text-tertiary">{deckLine(deck)}</span>
+              </span>
+              <Link
+                href={`/admin/presentations/${deck.slug}`}
+                className="ui-btn-secondary min-h-11"
+              >
+                Preview
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm text-text-secondary">
+          Their words are the site&apos;s own and their numbers are read from their sources when a
+          deck is opened; nothing is typed into a slide. Both are drafts for you to finish.
+        </p>
+        <p className="text-sm text-text-secondary">
+          Sharing a deck by a personal link, seeing who opened what and turning a link off happen in
+          the project&apos;s room on OrangeCat. Loki keeps no second count. A deck cannot be opened
+          from such a link here yet: that needs the room to hand the link to Loki.
+        </p>
+        <a
+          href={ECOSYSTEM_LINKS.loki}
+          target="_blank"
+          rel="noreferrer"
+          className="ui-btn-secondary min-h-11 self-start"
+        >
+          Open Loki on OrangeCat
+        </a>
+      </section>
+
+      <section
         id="sign-ups"
         aria-labelledby="signups-title"
         className="ui-biz-section scroll-mt-24"
@@ -86,7 +202,8 @@ export default async function BusinessPage() {
           {open
             ? "Anyone can make an account."
             : "Nobody new can make an account; a new person is offered the waitlist."}{" "}
-          This is set on the server (LOKI_SIGNUPS_OPEN) and is not changed from this page.
+          This is set on the server (LOKI_SIGNUPS_OPEN) and changed with the &ldquo;Loki
+          switches&rdquo; workflow on GitHub, not from this page.
         </p>
         <p className="text-sm text-text-secondary">
           {waitlist === null
@@ -98,6 +215,36 @@ export default async function BusinessPage() {
         <Link href="/feedback/studio" className="ui-btn-secondary min-h-11 self-start">
           Studio requests
         </Link>
+      </section>
+
+      <section id="people" aria-labelledby="people-title" className="ui-biz-section scroll-mt-24">
+        <h2 id="people-title" className="ui-biz-heading">
+          People
+        </h2>
+        {people === null ? (
+          <p className="text-sm text-text-secondary">The accounts could not be read just now.</p>
+        ) : (
+          <>
+            <p className="text-sm text-text-secondary">
+              {people.length} account{people.length === 1 ? "" : "s"}, newest first.{" "}
+              {people.filter((p) => p.plan !== "free").length} on a plan. AI is what each drew from
+              Loki&rsquo;s own pool and plans; answers on a person&rsquo;s own key are billed by
+              their AI company and are not counted here.
+            </p>
+            <PeopleList people={people} />
+          </>
+        )}
+      </section>
+
+      <section id="ready" aria-labelledby="ready-title" className="ui-biz-section scroll-mt-24">
+        <h2 id="ready-title" className="ui-biz-heading">
+          Ready to open
+        </h2>
+        <p className="text-sm text-text-secondary">
+          What each door needs on this server, and whether it is there. Names only: a value is never
+          shown.
+        </p>
+        <ReadinessList rails={rails} />
       </section>
 
       <section aria-labelledby="switches-title" className="ui-biz-section">
@@ -130,17 +277,8 @@ export default async function BusinessPage() {
         </h2>
         <ul className="ui-biz-notbuilt">
           <li>
-            <strong>Business model.</strong> The write-up with its sources, written once and quoted
-            by Pricing and the presentations.
-          </li>
-          <li>
-            <strong>Financial model.</strong> What-if inputs, the cost ledger and the checks
-            (&quot;no sale loses money&quot;). Its inputs are the company&apos;s costs, salaries and
-            raise figures, and this repository is public today, so they are not copied in without
-            your word.
-          </li>
-          <li>
-            <strong>Presentations.</strong> Decks shared by a personal link, with who opened what.
+            <strong>Sharing a presentation.</strong> A personal link that opens a deck for one named
+            person, with who opened what.
           </li>
         </ul>
       </section>

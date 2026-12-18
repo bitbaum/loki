@@ -9,12 +9,14 @@
 // Environment-independent by construction: every test listed here passes with
 // NO DATABASE_URL and no running server (verified), so it behaves identically
 // on a laptop and in CI. Run: npx tsx scripts/test-unit.ts
+import { readSetting, wholeSuiteRefusal } from "./ci/where-checks-run";
 import { readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { createRequire } from "module";
 import { spawn, spawnSync } from "child_process";
 import { testEnv } from "./test/lib/test-env";
+import { shardOf } from "./test/lib/shard";
 
 // A hook run from a linked worktree exports an absolute GIT_DIR (and its
 // index and work tree). Every test inherits this environment, and an absolute
@@ -187,11 +189,24 @@ if (!process.env.CI) {
   console.log("");
 }
 
+// One setting says where the whole suite runs (scripts/ci/where-checks-run.ts).
+// A shard is GitHub's own slice of it, so only the unsharded run is asked.
+if (!process.env.UNIT_SHARD) {
+  const refusal = wholeSuiteRefusal(readSetting(), process.env);
+  if (refusal) {
+    console.error(refusal);
+    process.exit(2);
+  }
+}
+
 const MAX_PARALLEL = Number(process.env.TEST_UNIT_PARALLEL ?? 2);
 
-const files = readdirSync(TEST_DIR)
-  .filter((f) => f.endsWith(".ts") && !(f in SKIP))
-  .sort();
+const files = shardOf(
+  readdirSync(TEST_DIR)
+    .filter((f) => f.endsWith(".ts") && !(f in SKIP))
+    .sort(),
+  process.env.UNIT_SHARD,
+);
 
 const skipped = Object.entries(SKIP);
 if (skipped.length) {
@@ -296,7 +311,17 @@ function run(file: string): Promise<Result> {
 async function main(): Promise<number> {
   const results: Result[] = [];
   const before = lastTimes();
-  const queue = [...files].sort((a, b) => (before[b] ?? 0) - (before[a] ?? 0));
+  // A test that EMPTIES a shared table runs alone, after the others. Read from
+  // the test itself, not from a list: accountkit-journeys truncates `users`
+  // with CASCADE, which deleted the rows of whichever database test ran beside
+  // it (build-requests-e2e failed twice on 15 Dec 2026, a different line each
+  // time, 14 s into the other's 28 s).
+  const alone = files.filter((f) =>
+    /TRUNCATE[^;`]*\busers\b/i.test(readFileSync(join(TEST_DIR, f), "utf8")),
+  );
+  const queue = files
+    .filter((f) => !alone.includes(f))
+    .sort((a, b) => (before[b] ?? 0) - (before[a] ?? 0));
   const wallStart = Date.now();
   async function worker() {
     let f: string | undefined;
@@ -312,6 +337,8 @@ async function main(): Promise<number> {
     }
   }
   await Promise.all(Array.from({ length: MAX_PARALLEL }, worker));
+  queue.push(...alone);
+  await worker();
   const times = Object.fromEntries(results.map((r) => [r.file, r.ms ?? 0]));
   try {
     mkdirSync(dirname(TIMES_FILE), { recursive: true });

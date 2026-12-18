@@ -126,6 +126,26 @@ const card = {
     missing: "Not installed: Podman, Ollama",
     read: "read 01:40",
   },
+  // Every AI tool session the machine reports, Loki's or not (PRD 6.5.1).
+  reported: {
+    line: "3 sessions: 2 Claude Code, 1 Codex",
+    read: "09:00",
+    rows: [
+      [
+        "checkout",
+        "Claude Code",
+        "Waiting for you",
+        "/home/g/.loki/worktrees/corner-shop/7ab92eba-08f9-494b-99ce-1256894b85c4",
+      ],
+      [
+        "receipts",
+        "Claude Code",
+        "Working",
+        "/home/g/.loki/worktrees/corner-shop/11111111-2222-4333-8444-555555555555",
+      ],
+      ["A running process", "Codex", "State not reported", "/home/g/dev/corner-shop"],
+    ],
+  },
 };
 const cloudCard = {
   id: "cloud",
@@ -167,6 +187,28 @@ const machines = {
   servers: { connected: false },
   toolsOn: [],
   building: "Being built now: Loki · Redesign. 1 idle on g-latitudee7470.",
+  known: [],
+  placement: [
+    {
+      kind: "coding-session",
+      machineId: "local",
+      machineName: "g-latitudee7470",
+      sentence:
+        "g-latitudee7470: 4 cores at load 1; 9.0 GB of memory free; has claude. Not Loki Cloud: its swap is 81% used.",
+      notes: [],
+      passedOver: [
+        { machineId: "cloud", machineName: "Loki Cloud", reason: "its swap is 81% used" },
+      ],
+    },
+    {
+      kind: "ai-model",
+      machineId: null,
+      machineName: null,
+      sentence: "Waiting for a machine with room. Not g-latitudee7470: it has no GPU.",
+      notes: [],
+      passedOver: [{ machineId: "local", machineName: "g-latitudee7470", reason: "it has no GPU" }],
+    },
+  ],
   nextStep: { ...laptop.care[0], machineId: "local" },
 };
 
@@ -180,12 +222,83 @@ async function main() {
             import{MachinesView}from'./src/components/machines/MachinesView';
             import{Laptop}from'lucide-react';
             window.stage={
-              list:()=><MachinesView/>,
+              list:()=><MachinesView subscriptions={[{id:"1",name:"Example plan",status:"active"}]}/>,
               card:(p)=><MachineCardView m={p.card} icon={Laptop} onChange={()=>{}}/>,
               foot:(p)=><div style={{width:288}}><SidebarMachines collapsed={false}/></div>};`,
     routes: {
       "/api/v1/status": { status: { machines: [cloud, laptop], readAt: now.toISOString() } },
       "/api/machines": machines,
+      "/api/ai/quota": {
+        summary: "No observations",
+        providers: [],
+        configured: [],
+        spend: [],
+        spendTotal: 0,
+      },
+      "/api/compute/analysis": {
+        projects: [
+          { id: "p1", name: "shop", repo: "corner/shop" },
+          { id: "p2", name: "blog", repo: "corner/blog" },
+        ],
+        selected: "p1",
+        reason: null,
+        report: {
+          repo: "corner/shop",
+          isPrivate: false,
+          from: now.toISOString(),
+          to: now.toISOString(),
+          numbers: {
+            opened: 24,
+            merged: 21,
+            closedUnmerged: 0,
+            stillOpen: 3,
+            medianOpenToMergeSeconds: 567,
+            runs: 112,
+            runSeconds: 31560,
+            thrownAwaySeconds: 15120,
+          },
+          findings: [
+            {
+              id: "failed-after-merge",
+              lostSeconds: 15900,
+              headline: "3 of 21 merged changes failed a step after the merge.",
+              detail: 'The failing steps: "JavaScript budget (no page may grow)" (1 time).',
+              fix: "Run that step on the pull request, where a failure costs one more push.",
+              changes: [
+                {
+                  number: 1826,
+                  title: "feat(compute): placement advice over the real machines",
+                  url: "https://example.test/pull/1826",
+                },
+              ],
+            },
+            {
+              id: "many-merges",
+              lostSeconds: null,
+              headline:
+                "15 changes were merged on 2026-12-14. Each merge is its own build and release.",
+              detail: "A merge is followed by a median 6 min 18 s of run time.",
+              fix: "Put related work on one branch and open one pull request for it.",
+              changes: [],
+            },
+          ],
+          notMeasured: ["When the new version went live is not in these records."],
+        },
+      },
+      "/api/agents/handoffs": {
+        entries: [
+          {
+            id: "1",
+            kind: "review",
+            speaker: "Reviewer",
+            project: "shop",
+            target: "Builder",
+            text: "Verify checkout on a phone.",
+            at: now.toISOString(),
+          },
+        ],
+        next: null,
+      },
     },
   });
   if (!stage) return;
@@ -284,10 +397,28 @@ async function main() {
         detail,
         /Software git 2\.43\.0 · Node 22\.11\.0 · pnpm 10\.2\.0 · Docker 27\.3\.1 · Headless browser Not installed: Podman, Ollama · read 01:40 · Loki installs nothing on this machine/,
       );
+      // Every AI tool session there, started by Loki or not: its name, its
+      // AI tool, its state as reported (never guessed) and its folder.
+      assert.match(
+        detail,
+        /All AI tool sessions 3 sessions: 2 Claude Code, 1 Codex read 09:00 checkout Claude Code · Waiting for you \/home\/g\/\.loki\/worktrees\/corner-shop\//,
+      );
+      assert.match(
+        detail,
+        /A running process Codex · State not reported \/home\/g\/dev\/corner-shop/,
+      );
+      // A long folder breaks inside the card and never pushes the page sideways.
+      assert.equal(
+        await page.evaluate(
+          "document.documentElement.scrollWidth > document.documentElement.clientWidth",
+        ),
+        false,
+        "the census does not make the page scroll sideways",
+      );
       // Each AI tool: what pays and its last real answer, as the machine
       // reported; one it never checked says so (redesign PRD 7.2).
-      assert.match(detail, /Claude Code Subscription · Answered 10 Dec, 07:20 Ready/);
-      assert.match(detail, /Codex Paid by and last answer: not checked yet Signed out/);
+      assert.match(detail, /Claude Code Ready Subscription · Answered 10 Dec, 07:20/);
+      assert.match(detail, /Codex Signed out Paid by and last answer: not checked yet/);
       assert.match(detail, /Paid by is how the tool is signed in on this machine/);
       assert.equal(
         await page
@@ -310,6 +441,81 @@ async function main() {
           fullPage: true,
         });
 
+      // Where work would go now: the rule's own sentence, and a job that waits
+      // says so in words (docs/architecture/compute-many-machines.md, phase 0).
+      const placed = page.locator('[data-placement="coding-session"]');
+      await placed.waitFor();
+      assert.match(await placed.innerText(), /g-latitudee7470 · a coding session/);
+      assert.match(await placed.innerText(), /Not Loki Cloud: its swap is 81% used\./);
+      assert.match(
+        await page.locator('[data-placement="ai-model"]').innerText(),
+        /Would wait · running an AI model/,
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+        "the placement list does not scroll sideways",
+      );
+      if (WALK_DIR)
+        await page.screenshot({
+          path: path.join(WALK_DIR, "placement-" + view.name + ".png"),
+          fullPage: true,
+        });
+
+      await page.getByRole("radio", { name: "Inference", exact: true }).click();
+      await page.getByText("Example plan", { exact: false }).waitFor();
+      // Inference: every state ends in something to press, and Loki Cloud
+      // says what it is and who can see it (G, 15 Dec 2026).
+      const cloudTools = page.locator('[data-inference="cloud"]');
+      assert.match(await cloudTools.innerText(), /No other account sees its sessions/);
+      await cloudTools.getByRole("button", { name: "Check AI tools now" }).waitFor();
+      await cloudTools.getByRole("link", { name: "Open terminal", exact: true }).waitFor();
+      assert.equal(
+        await page.getByRole("radio", { name: "Notes", exact: true }).count(),
+        0,
+        "work notes are not a Compute view",
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+      );
+      if (WALK_DIR)
+        await page.screenshot({
+          path: path.join(WALK_DIR, "inference-" + view.name + ".png"),
+          fullPage: true,
+        });
+
+      // Speed: one figure, then each finding as a sentence with its cost and
+      // its fix; the reasoning opens in place (PRD compute-continuity R925).
+      await page.getByRole("radio", { name: "Speed", exact: true }).click();
+      assert.equal(
+        await page.locator("[data-speed-share]").innerText(),
+        "48% of run time ended with no result",
+      );
+      const worst = page.locator("[data-finding]").first();
+      assert.match(
+        await worst.innerText(),
+        /3 of 21 merged changes failed a step after the merge\./,
+      );
+      assert.match(await worst.innerText(), /4 h 25 min/, "what it cost, beside the sentence");
+      assert.match(await worst.innerText(), /Fix: Run that step on the pull request/);
+      assert.equal(await worst.getByText("JavaScript budget").isVisible(), false, "closed first");
+      await worst.getByText("Why, and which changes").click();
+      await worst.getByRole("link", { name: "#1826" }).waitFor();
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+        "Speed does not scroll sideways",
+      );
+      if (WALK_DIR)
+        await page.screenshot({
+          path: path.join(WALK_DIR, "speed-" + view.name + ".png"),
+          fullPage: true,
+        });
+
       // A reading the machine did not send says so; nothing is shown as zero.
       await stage.mount(page, "card", {
         card: { ...card, disk: null, memory: null, swap: null, care: [] },
@@ -323,7 +529,7 @@ async function main() {
         const lines = await page.locator(".ui-sidebar-machine").allInnerTexts();
         assert.deepEqual(
           lines.map((l) => l.replace(/\s+/g, " ").trim()),
-          ["Loki Cloud On, not taking new work", "g-latitudee7470 Working on 1 session"],
+          ["Loki Cloud Reporting, not connected", "g-latitudee7470 Working on 1 session"],
         );
         if (WALK_DIR)
           await page.locator(".ui-sidebar-machines").screenshot({

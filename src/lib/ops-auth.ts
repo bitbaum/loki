@@ -4,7 +4,7 @@
  * conditions of 6 Dec 2026).
  *
  * One person: the operator, named by user id in `LOKI_OPERATOR_USER_ID` (or
- * `LOKI_OPS_USER_ID`, and the APP_/COCKPIT_ aliases; lib/auth/operator.ts). Not `users.is_default`: that flag is a property a
+ * `LOKI_OPS_USER_ID`, and the APP_ alias; lib/auth/operator.ts). Not `users.is_default`: that flag is a property a
  * reseed or a restore can hand to another row, and an id is not. Unset means
  * nobody — the page stays shut until the id is configured.
  *

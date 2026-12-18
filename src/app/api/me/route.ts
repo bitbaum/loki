@@ -4,7 +4,9 @@ import { getApiUserId, getSessionUserId } from "@/lib/session";
 import { normalizeUsername } from "@/lib/username";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { toClientUser } from "@/lib/user-client-view";
-import { getUserById, getUserByUsername, updateUser, deleteUserAccount } from "@/db/queries/users";
+import { getUserById, getUserByUsername, updateUser } from "@/db/queries/users";
+import { scheduleAccountDeletion } from "@/db/queries/account-deletion";
+import { deletionSentence, purgeAt } from "@/lib/account/deletion";
 
 const PatchBody = z.object({
   username: z
@@ -85,6 +87,12 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "The default account cannot be deleted" }, { status: 403 });
   }
 
-  await deleteUserAccount(userId);
-  return NextResponse.json({ ok: true });
+  // Not at once (redesign PRD 6.12): signed out now, deleted after 30 days,
+  // undone by signing in before then.
+  const scheduledAt = await scheduleAccountDeletion(userId);
+  return NextResponse.json({
+    ok: true,
+    scheduledFor: purgeAt(scheduledAt).toISOString(),
+    message: deletionSentence(scheduledAt),
+  });
 }

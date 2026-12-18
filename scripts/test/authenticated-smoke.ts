@@ -2,7 +2,7 @@
  * Authenticated smoke — exercises page + API routes with a real session.
  *
  * Session resolution (first match wins):
- *   1. LOKI_SESSION_TOKEN env (COCKPIT_SESSION_TOKEN legacy)
+ *   1. LOKI_SESSION_TOKEN env
  *   2. SMOKE_EMAIL + SMOKE_PASSWORD → NextAuth credentials sign-in
  *   3. Latest non-expired row in `sessions` (JWT deployments usually empty)
  *   4. Brave browser profile (AUTH_MODE=browser, or auto on prod when 1–3 fail)

@@ -29,6 +29,56 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.83",
+    tag: "fleet-runner-v0.8.83",
+    date: "2026-12-18T16:00:00Z",
+    highlights: [
+      "The desktop runner's log no longer shows the start of the computer's sign-in token.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
+    version: "0.8.82",
+    tag: "fleet-runner-v0.8.82",
+    date: "2026-12-17T10:30:00Z",
+    highlights: [
+      "Each computer now tells Loki which computer it is. Two computers signed in to one account no longer appear as one.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
+    version: "0.8.81",
+    tag: "fleet-runner-v0.8.81",
+    date: "2026-12-16T16:59:45Z",
+    highlights: ["Errors reported by the desktop runner no longer carry git credentials."],
+    breaking: [],
+    notes: "",
+  },
+  {
+    version: "0.8.80",
+    tag: "fleet-runner-v0.8.80",
+    date: "2026-12-14T23:30:00Z",
+    highlights: [
+      "Third-party components with published security advisories are updated. Nothing you use behaves differently.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
+    version: "0.8.79",
+    tag: "fleet-runner-v0.8.79",
+    date: "2026-12-13T08:40:00Z",
+    highlights: [
+      "Its live connection to Loki comes back by itself after any failure. Before, one refused sign-in ended it until Loki Desktop was restarted, and what was typed in the browser did not arrive.",
+      "Opening a session in a second window no longer clears the screen and the scrollback of the first.",
+      "It reports every AI tool session on this machine, started in Loki or not, with the folder each works in.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.78",
     tag: "fleet-runner-v0.8.78",
     date: "2026-12-11T04:30:00Z",

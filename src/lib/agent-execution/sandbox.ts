@@ -21,6 +21,7 @@ import path from "node:path";
 import type { WorkspaceId, WorkspaceSpec } from "./types";
 import { PtyExecutor, type PtyWorkspaceState } from "./pty-executor";
 import { closeLaneContainer, type LaneExec } from "./lane-close";
+import { redactedErrorText } from "@/lib/secret-redact";
 
 export type SandboxNetwork = "none" | "bridge";
 export type SandboxUser = "current" | "root";
@@ -390,7 +391,7 @@ export class SandboxExecutor extends PtyExecutor<SandboxMeta> {
       });
       await Promise.race([closing, new Promise((r) => setTimeout(r, 10_000))]);
     } catch (e) {
-      console.error(`[lane-close] ${name}: ${e instanceof Error ? e.message : e}`);
+      console.error(`[lane-close] ${name}: ${redactedErrorText(e)}`);
     }
   }
 }

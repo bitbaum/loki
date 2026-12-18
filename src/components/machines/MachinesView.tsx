@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Cloud, Laptop, Server, Wrench } from "lucide-react";
+import dynamic from "next/dynamic";
+import { Cloud, Laptop, Wrench } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
 import { PageActionButton } from "@/components/ui/page-action";
-import { Modal } from "@/components/ui/modal";
+import { Segmented } from "@/components/ui/segmented";
 import { usePoll } from "@/hooks/use-poll";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
@@ -23,10 +24,71 @@ import { ServersSection } from "./ServersSection";
  * place. A group with nothing in it is not drawn, except a computer of one's
  * own, which says how to add one.
  */
-export function MachinesView() {
+// The page opens on Machines. The other two views load when they are opened,
+// so they do not weigh on every visit (the page-size ratchet, R22).
+const SpeedPanel = dynamic(() => import("./SpeedPanel").then((m) => m.SpeedPanel), { ssr: false });
+const InferencePanel = dynamic(() => import("./InferencePanel").then((m) => m.InferencePanel), {
+  ssr: false,
+});
+const AddMachineDialog = dynamic(
+  () => import("./AddMachineDialog").then((m) => m.AddMachineDialog),
+  { ssr: false },
+);
+
+/** "A build" → "a build"; "AI" inside a name stays as it is. */
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+type Placed = MachinesResponse["placement"][number];
+/**
+ * Kinds of job that got the same answer are one line. Five kinds each
+ * repeating one sentence about one machine read as five findings and were one
+ * (G, 15 Dec 2026).
+ */
+function groupPlacement(advice: Placed[]) {
+  // The rule's own sentence lists the programs each kind needs ("has git,
+  // node"), which differs by kind and is not what a person decides on: group
+  // by the machine chosen and by why the others were passed over.
+  const keyOf = (p: Placed) =>
+    [p.machineId, ...p.passedOver.map((d) => d.machineId + d.reason), ...p.notes].join("|");
+  const groups = new Map<
+    string,
+    { machineName: string | null; sentence: string; kinds: Placed["kind"][] }
+  >();
+  for (const p of advice) {
+    const g = groups.get(keyOf(p));
+    if (g) g.kinds.push(p.kind);
+    else
+      groups.set(keyOf(p), {
+        machineName: p.machineName,
+        sentence: plainReason(p),
+        kinds: [p.kind],
+      });
+  }
+  return [...groups.values()];
+}
+/** Why here and not there, without the list of programs each kind needs. */
+function plainReason(p: Placed): string {
+  const not = p.passedOver.map((d) => `Not ${d.machineName}: ${d.reason}.`).join(" ");
+  const noted = p.notes.length ? ` Worth knowing: ${p.notes.join("; ")}.` : "";
+  return p.machineId
+    ? `${C.placement.fits}${noted}${not ? ` ${not}` : ""}`
+    : `${C.placement.none}${not ? ` ${not}` : ""}`;
+}
+
+const KNOWN_WHEN = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const shortWhen = (iso: string) => KNOWN_WHEN.format(new Date(iso));
+
+export function MachinesView({
+  subscriptions = null,
+}: { subscriptions?: Array<{ id: string; name: string; status: string | null }> | null } = {}) {
+  const [panel, setPanel] = useState("Machines");
   const { data, loading, refetch } = usePoll<MachinesResponse>("/api/machines", 15_000);
   const [adding, setAdding] = useState(false);
-  const addTitle = useId();
 
   return (
     <PageLayout
@@ -38,7 +100,27 @@ export function MachinesView() {
       // the phone's title three letters ("Machi…", seen 11 Dec in the app).
       action={<PageActionButton label={C.add.button} onClick={() => setAdding(true)} />}
     >
-      {loading && !data ? (
+      <div className="mb-4">
+        <Segmented
+          label="Compute views"
+          options={["Machines", "Inference", "Speed"].map((name) => ({
+            id: name,
+            label: name,
+          }))}
+          value={panel}
+          onChange={setPanel}
+        />
+      </div>
+      {panel === "Speed" ? (
+        <SpeedPanel />
+      ) : panel === "Inference" ? (
+        <InferencePanel
+          data={data}
+          loading={loading}
+          refetch={refetch}
+          subscriptions={subscriptions}
+        />
+      ) : loading && !data ? (
         <p className="text-sm text-text-secondary">Looking at your machines…</p>
       ) : data ? (
         <div className="flex flex-col gap-5">
@@ -48,12 +130,22 @@ export function MachinesView() {
               <span className="min-w-0 flex-1">
                 <strong>{data.nextStep.machine}:</strong> {data.nextStep.text}
               </span>
+              {/* A warning that names sessions offers the way to them. */}
+              {data.nextStep.action === "see-sessions" && (
+                <Link
+                  href={`/terminal?source=${data.nextStep.machineId === "cloud" ? "cloud" : "machine"}`}
+                  className="ui-btn-secondary min-h-9 shrink-0 px-3 text-xs"
+                >
+                  {C.seeSessions}
+                </Link>
+              )}
             </p>
           )}
 
           <section className="ui-mgroup" aria-labelledby="machines-computers">
             <h2 id="machines-computers" className="ui-mgroup-title">
-              {C.groups.computers} <span>{data.computer ? 1 : 0}</span>
+              {C.groups.computers}{" "}
+              <span>{data.known.length > 1 ? data.known.length : data.computer ? 1 : 0}</span>
             </h2>
             {data.computer ? (
               <MachineRow m={data.computer} icon={Laptop} onChange={refetch} />
@@ -68,6 +160,37 @@ export function MachinesView() {
                 <Link href="/download" className="ui-btn-secondary min-h-11 self-start">
                   {C.computer.action}
                 </Link>
+              </div>
+            )}
+            {data.known.length > 1 && (
+              <div className="border-border mt-3 rounded-xl border p-3" data-known-machines>
+                <h3 className="text-text-primary text-sm font-semibold">
+                  {C.known.heading(data.known.length)}
+                </h3>
+                <p className="text-text-secondary mt-1 max-w-prose text-xs">{C.known.why}</p>
+                <ul className="mt-2 flex flex-col">
+                  {data.known.map((m) => (
+                    <li
+                      key={m.id}
+                      data-known-machine={m.id}
+                      className="border-border flex min-h-11 flex-wrap items-center gap-x-3 gap-y-0.5 border-t py-2 text-sm first:border-t-0"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${m.online ? "bg-status-positive" : "bg-text-tertiary"}`}
+                      />
+                      <span className="text-text-primary min-w-0 font-medium break-words">
+                        {m.name ?? C.known.unnamed}
+                      </span>
+                      <span className="text-text-secondary text-xs">
+                        {m.online ? C.known.on : C.known.off(shortWhen(m.lastSeenAt))}
+                      </span>
+                      <span className="text-text-tertiary text-xs">
+                        {m.legacy ? C.known.legacy : C.known.size(m.cpus, m.memTotalMb)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </section>
@@ -97,47 +220,48 @@ export function MachinesView() {
               line (redesign PRD section 4): no GPU is connected, and no price
               is shown, because none is read from a source yet. */}
           <p className="ui-mgroup-title">{C.gpusNone}</p>
+
+          {(data.placement?.length ?? 0) > 0 && (
+            <section aria-labelledby="placement-title">
+              <h2 id="placement-title" className="ui-mgroup-title">
+                {C.placement.title}
+              </h2>
+              <p className="text-sm text-text-secondary">{C.placement.why}</p>
+              <ul className="mt-3 flex flex-col gap-2">
+                {groupPlacement(data.placement).map((g) => (
+                  <li
+                    key={g.kinds.join()}
+                    className="ui-card-shell p-4 text-sm"
+                    data-placement={g.kinds.join(" ")}
+                  >
+                    <p className="font-medium">
+                      {g.machineName ?? C.placement.waits} ·{" "}
+                      <span className="font-normal text-text-secondary">
+                        {g.kinds.map((k) => lowerFirst(C.placement.kinds[k])).join(", ")}
+                      </span>
+                    </p>
+                    <p className="mt-1 text-text-secondary">{g.sentence}</p>
+                  </li>
+                ))}
+              </ul>
+              {data.placement.some((p) =>
+                p.passedOver.some((d) => /did not report/.test(d.reason)),
+              ) && (
+                <p className="mt-3 text-sm">
+                  {C.placement.update}{" "}
+                  <Link href="/download" className="underline underline-offset-2">
+                    {C.computer.action}
+                  </Link>
+                </p>
+              )}
+            </section>
+          )}
         </div>
       ) : (
         <p className="text-sm text-text-secondary">Machines did not load. Reload the page.</p>
       )}
 
-      {adding && (
-        <Modal onClose={() => setAdding(false)} position="bottom-mobile" labelledBy={addTitle}>
-          <h2 id={addTitle} className="text-base font-semibold text-text-primary">
-            {C.add.title}
-          </h2>
-          <div className="ui-madd">
-            <Laptop className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <p className="font-medium text-text-primary">{C.add.computer.title}</p>
-              <p className="text-sm text-text-secondary">{C.add.computer.why}</p>
-              <ol className="ui-install-steps mt-2">
-                {C.computer.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              <Link href="/download" className="ui-btn-primary mt-3 min-h-11">
-                {C.computer.action}
-              </Link>
-            </div>
-          </div>
-          <div className="ui-madd">
-            <Server className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <p className="font-medium text-text-primary">{C.add.server.title}</p>
-              <p className="text-sm text-text-secondary">{C.add.server.why}</p>
-              <a
-                href="#servers"
-                className="ui-btn-secondary mt-3 min-h-11"
-                onClick={() => setAdding(false)}
-              >
-                {C.add.server.action}
-              </a>
-            </div>
-          </div>
-        </Modal>
-      )}
+      {adding && <AddMachineDialog onClose={() => setAdding(false)} />}
     </PageLayout>
   );
 }

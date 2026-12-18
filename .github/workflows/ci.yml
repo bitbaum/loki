@@ -35,8 +35,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  # On a push to main: is this exactly what the pull request's check passed?
+  # Then nothing below needs to run again (scripts/ci/tree-already-checked.sh).
+  tree:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      checked: ${{ steps.ask.outputs.checked }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "checked=$(bash scripts/ci/tree-already-checked.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: tree
+    # `!cancelled()`: tree is skipped everywhere but on a push.
+    if: ${{ !cancelled() && needs.tree.outputs.checked != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    # `statuses: write` is how this job tells the merge bridge what it proved
+    # (the steps marked "forge/verify" below). `contents: read` stays because a
+    # job-level block turns everything it does not list OFF.
+    permissions:
+      contents: read
+      statuses: write
 
     # A migrated Postgres, so tests that need one stop being excluded forever.
     # Six suites were on the permanent skip list for lack of a database, and
@@ -62,6 +91,22 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
 
     steps:
+      # forge/verify: the merge bridge (forge-ops) merges a PR once this status
+      # says the merge ref was proven. GitHub is the check; the bridge no longer
+      # re-runs the suite on the laptop. `pending` first, so the bridge does not
+      # start its own verify while this one runs (it treats a fresh pending as a
+      # claim for 90 minutes); the last two steps always end it with success or
+      # failure. GITHUB_SHA on a pull_request is the merge commit — the tree a
+      # squash puts on main, the same one the bridge names.
+      - name: forge/verify — pending
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}"
+          -f state=pending -f context=forge/verify
+          -f description="GitHub is checking merge ${GITHUB_SHA:0:12}"
+
       # fetch-depth: 0, because one check compares against a release TAG.
       # The default shallow checkout fetches no tags at all, and a shallow one
       # with `fetch-tags` still lacks the tagged commit's trees — so
@@ -146,23 +191,23 @@ jobs:
       - name: The site template is fleet's starter, unedited
         run: bash scripts/templates/sync-starter.sh --check
 
-      # Merge→live latency (Cato 2026-09-16): full `verify` is ~60m. PRs keep it.
-      # Squash merges onto main already passed that gate on the PR — re-running
-      # doubles merge→live for no new signal. Fast `verify:main` on those tips;
-      # manual/weird main pushes (no (#N) in the subject) still get full verify.
+      # On a push this step runs only when main moved past what the pull request
+      # checked (the tree job), and then it is a full check of the combination.
       - name: Verify
+        env:
+          # The unit runner defaults to 2 tests at a time (it was written for a
+          # shared laptop where 2 already failed correct PRs on timeouts). This
+          # runner is a dedicated 4-vCPU machine: use all four. Measured
+          # 2026-12-14: the unit step was ~525 s wall at 2, of a ~11 min check.
+          TEST_UNIT_PARALLEL: "4"
         run: |
           set -euo pipefail
-          subject=$(git log -1 --format=%s)
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "PR — full verify"
+          # The unit tests run beside this in the unit job. A dispatch has no
+          # unit job of its own to lean on, so it runs the whole bundle.
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             pnpm run verify
-          elif [ "${{ github.ref }}" = "refs/heads/main" ] && echo "$subject" | grep -Eq '\(#[0-9]+\)'; then
-            echo "main tip looks like a PR merge ($subject) — fast verify:main"
-            pnpm run verify:main
           else
-            echo "main without PR subject ($subject) — full verify"
-            pnpm run verify
+            pnpm run verify:no-unit
           fi
 
       # `next build` is intentionally NOT here — the App-Router pages do
@@ -171,6 +216,130 @@ jobs:
       # The Hetzner deploy step (scripts/deploy-hetzner.sh) builds against
       # the live box DB, so this CI focuses on type/lint and leaves build
       # verification to that deploy.
+
+  # ── The unit suite, in three shards on three machines at once ─────────────────
+  #
+  # Measured 2026-12-14: the unit tests were 280 s of the ~9 min check, run on
+  # one machine. They are independent files, so three machines each take a third
+  # (scripts/test/lib/shard.ts; scripts/test/unit-shards.ts proves the thirds
+  # cover every file exactly once). Same setup as the check job, including the
+  # database, because the suite has always run with one present.
+  unit:
+    needs: tree
+    if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' && needs.tree.outputs.checked != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/3", "2/3", "3/3"]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      # fetch-depth: 0 for the same reason as the check job: a test compares
+      # against a release TAG, which a shallow checkout does not have.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - run: pnpm config set store-dir ~/.pnpm-store --global
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium (the browser tests)
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Migrate the CI database
+        run: |
+          psql "$DATABASE_URL" -c 'CREATE EXTENSION IF NOT EXISTS vector;'
+          npx drizzle-kit push --force
+      - name: Unit tests, shard ${{ matrix.shard }}
+        env:
+          UNIT_SHARD: ${{ matrix.shard }}
+          # A dedicated 4-vCPU machine (see the check job).
+          TEST_UNIT_PARALLEL: "4"
+        run: pnpm run test:unit
+
+  # ── The page-size ratchet, before the merge ────────────────────────────────
+  # Deploy runs this same check after its build, which is one merge too late: a
+  # page that grew was found only once the change was already on main, and the
+  # release stopped there (#1826, 15 Dec 2026: /compute +4.3 kB against +4.2).
+  # Building here costs a free machine a few minutes beside the other jobs, and
+  # the answer arrives while the pull request can still be changed.
+  budget:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      # The build only loads the modules; nothing connects.
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - run: pnpm config set store-dir ~/.pnpm-store --global
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**/*.ts', 'src/**/*.tsx') }}
+          restore-keys: |
+            ${{ runner.os }}-next-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-next-
+      - run: pnpm run build
+      - name: JavaScript budget (no page may grow)
+        run: pnpm run check:js-budget
+
+  # ── The one verdict ───────────────────────────────────────────────────────────
+  # The merge bridge reads forge/verify. It must say "passed" only when the check
+  # job AND every unit shard passed, so it is written here, after both, and not
+  # in either of them. `always()`: a failed or cancelled job must still be
+  # reported, or the PR would sit "pending" until the bridge's 45-minute limit.
+  gate:
+    needs: [check, unit, budget]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: forge/verify — the verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK: ${{ needs.check.result }}
+          UNIT: ${{ needs.unit.result }}
+          BUDGET: ${{ needs.budget.result }}
+        run: |
+          set -euo pipefail
+          if [ "$CHECK" = success ] && [ "$UNIT" = success ] && [ "$BUDGET" = success ]; then
+            state=success; word=passed
+          else
+            state=failure; word="failed (checks: $CHECK, unit tests: $UNIT, page sizes: $BUDGET)"
+          fi
+          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}" \
+            -f state="$state" -f context=forge/verify \
+            -f description="GitHub check $word on merge ${GITHUB_SHA:0:12}"
 
   # ── Close the CD gap where it opens, instead of polling for it ──────────────
   #
@@ -194,8 +363,9 @@ jobs:
   # through workflow_run on its own, and dispatching here too would ship twice.
   ship:
     needs: check
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && needs.check.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     # contents: read is not optional. A job-level permissions block turns
     # everything it does not list OFF, and on a PRIVATE repo a token without
     # contents cannot even check out its own code: "Repository not found",
@@ -267,8 +437,10 @@ jobs:
   # ---------------------------------------------------------------------------
   release-desktop:
     needs: check
-    if: github.ref == 'refs/heads/main'
+    # Also when check was skipped because the pull request already passed it.
+    if: ${{ !cancelled() && needs.check.result != 'failure' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       actions: write

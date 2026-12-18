@@ -7,6 +7,10 @@
 /* The fleet account menu (avatar, identity, sign-out) — behaviour and look;
    colours mapped to ours in :root below, exactly as chatkit's are. */
 @import "@bitbaum/accountkit/styles.css";
+/* The fleet site chrome (header, phone menu, footer) — the public pages'
+   header and footer are sitekit's; colours mapped to ours on
+   .ui-public-surface below ("Public chrome: @bitbaum/sitekit"). */
+@import "@bitbaum/sitekit/styles.css";
 
 /* Exclude documentation/config files — they contain example class names that
    confuse the Tailwind scanner and generate invalid CSS (e.g. var(--*)). */
@@ -615,6 +619,40 @@
     font-size: var(--text-bar-title);
     @apply min-w-0 flex-1 truncate pl-2 font-semibold leading-snug text-text-primary;
   }
+  /* Which plan, and one way up (components/plan/PlanBadge.tsx). The name is
+     an outline and Upgrade is the one filled control, so the eye has one thing
+     to press. Compact is the top bar's one-line form. */
+  .ui-plan-badge {
+    @apply flex min-w-0 flex-col gap-1.5;
+  }
+  .ui-plan-badge-compact {
+    @apply flex-row items-center gap-1.5;
+  }
+  .ui-plan-badge-caption {
+    @apply text-xs font-medium text-text-tertiary;
+  }
+  .ui-plan-badge-row {
+    @apply flex min-w-0 flex-wrap items-center gap-2;
+  }
+  .ui-plan-badge[data-layout="stack"] .ui-plan-badge-row {
+    @apply justify-between;
+  }
+  .ui-plan-badge-name {
+    @apply inline-flex max-w-full items-center truncate rounded-full border border-border-subtle px-2.5 py-0.5 text-xs font-medium text-text-secondary;
+  }
+  .ui-plan-badge:is([data-plan-badge="active"], [data-plan-badge="expires-soon"])
+    .ui-plan-badge-name {
+    @apply border-border-strong text-text-primary;
+  }
+  .ui-plan-badge-up {
+    @apply inline-flex min-h-8 shrink-0 items-center justify-center rounded-full bg-accent-primary px-3 text-xs font-semibold text-text-inverted transition-colors hover:bg-accent-hover;
+  }
+  .ui-plan-badge-detail {
+    @apply text-xs leading-snug text-text-tertiary;
+  }
+  .ui-plan-badge[data-plan-badge="expires-soon"] .ui-plan-badge-detail {
+    @apply font-medium text-text-primary;
+  }
   /* The slot a page's ONE primary action renders into on a phone (PageAction). */
   .ui-app-topbar-action {
     @apply flex shrink-0 items-center empty:hidden md:hidden;
@@ -710,7 +748,13 @@
      on screen, where the same line would be permanent noise. */
   /* One place per row: an icon and its name — no description to cut off. */
   .ui-mobile-nav-row {
-    @apply flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-left text-base font-medium text-text-primary transition-colors hover:bg-surface-raised;
+    @apply flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-start text-base font-medium text-text-primary transition-colors hover:bg-surface-raised;
+  }
+  /* A row's name wraps and is never cut: a name about 40% longer in another
+     language ("Help and report a problem" in German) must still be read whole
+     (PRD 2.10). The row grows with it. */
+  .ui-mobile-nav-row-name {
+    @apply min-w-0 flex-1 break-words;
   }
   /* What a row adds in a few words, at its end: "2 need care", "locked · PIN". */
   .ui-mobile-nav-note {
@@ -858,113 +902,8 @@
   #content:focus {
     outline: none;
   }
-  .ui-public-nav-brand-row {
-    @apply flex min-w-0 items-center gap-3 sm:gap-8;
-  }
-  /* Sticky on every width. Public pages run 3,000–13,000px tall on a phone;
-     without this the only way back to navigation is a two-second flick to the
-     top. `py-2.5` keeps the phone bar at 56px so it costs 6% of an 844px
-     screen instead of the 220px the stacked wordmark used to eat. */
-  .ui-public-nav {
-    @apply sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-border-subtle bg-background/85 px-4 py-2.5 backdrop-blur-md sm:px-10 sm:py-4;
-  }
-  /* The public header's controls are 44px at EVERY pointer, not only under
-     the pointer:coarse floor below: the fleet nav contract (rule 3) holds the
-     marketing nav to 44px whatever is pointing at it, and this bar has the
-     room — the row pays for it out of its own padding (sm:py-5 → sm:py-4), so
-     the header is the same height it was. The dense app UI keeps its compact
-     mouse sizing; this is the public front door only. */
-  .ui-public-nav-home {
-    @apply inline-flex min-h-11 min-w-0 items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-border-interactive;
-  }
-  .ui-public-nav .ui-theme-cycle-btn {
-    @apply min-h-11 min-w-11;
-  }
-  .ui-public-nav-action {
-    @apply rounded-full border border-border-default px-5 py-2 text-sm font-medium text-text-tertiary transition-all hover:border-border-strong hover:text-text-secondary;
-  }
   .ui-public-nav-link {
     @apply inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-4 text-sm text-text-secondary transition-colors hover:text-text-primary;
-  }
-  /* Mega-menu trigger button — looks like a nav link, but with a chevron and
-     hover/expanded affordances. */
-  .ui-public-nav-trigger {
-    @apply inline-flex min-h-11 items-center gap-1.5 rounded-lg px-4 text-sm text-text-secondary transition-colors hover:text-text-primary;
-  }
-  /* Dropdown panel anchored to the trigger — grid of label + description per
-     destination. */
-  .ui-public-nav-panel {
-    width: min(560px, calc(100vw - 48px));
-    @apply grid grid-cols-2 gap-2 rounded-2xl border border-border-subtle bg-surface-base p-3;
-    box-shadow: var(--shadow-panel-strong);
-  }
-  .ui-public-nav-panel-wrap {
-    @apply absolute left-0 top-full z-30 pt-2;
-  }
-  .ui-public-nav-panel-section {
-    @apply min-w-0;
-  }
-  .ui-public-nav-panel-section-label {
-    @apply px-4 pb-2 pt-1 text-xs font-medium text-text-tertiary;
-  }
-  .ui-public-nav-panel-item {
-    @apply block rounded-xl px-4 py-3 transition-colors hover:bg-surface-raised;
-  }
-  .ui-public-nav-panel-item-label {
-    @apply block text-sm font-medium text-text-primary;
-  }
-  .ui-public-nav-panel-item-desc {
-    @apply mt-0.5 block text-xs text-text-tertiary;
-  }
-  /* Mobile drawer toggle (hamburger / close) — square button on the public nav.
-     44px is the WCAG 2.5.5 floor; the old 36px square failed it on every
-     public page. */
-  .ui-public-nav-toggle {
-    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary active:scale-[0.97];
-  }
-  /* Full-screen drawer for the mobile public nav. Background colour is set
-     directly (not via bg-background) so it stays fully opaque on top of the
-     marketing surface — bg-background's CSS-var resolution composites with
-     ancestor backgrounds in some Tailwind 4 builds. */
-  .ui-public-drawer {
-    @apply fixed inset-0 z-50 flex flex-col;
-    background-color: var(--background);
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  /* Brand on the left, close on the right — the drawer keeps the same anchor
-     the header had, so the sheet reads as the header expanding rather than as
-     an unrelated screen. */
-  .ui-public-drawer-bar {
-    @apply flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle px-4 py-2.5;
-  }
-  .ui-public-drawer-body {
-    @apply flex-1 space-y-6 overflow-y-auto px-4 pb-10 pt-4;
-  }
-  /* The two conversion actions, full width and thumb-sized, above the link
-     lists — a visitor who opened the menu to sign up should not have to read
-     past four sections of docs links to find the button. */
-  .ui-public-drawer-actions {
-    @apply flex flex-col gap-2.5;
-  }
-  .ui-public-drawer-section-label {
-    @apply mb-1 px-1 text-section font-semibold text-text-primary;
-  }
-  .ui-public-drawer-section {
-    @apply space-y-1;
-  }
-  .ui-public-drawer-subsection-label {
-    @apply px-1 pb-1 pt-4 text-sm text-text-tertiary first:pt-0;
-  }
-  /* min-h-14 (56px) rows: a comfortable phone target, and tall enough to carry
-     the label + its one-line description without the two colliding. */
-  .ui-public-drawer-item {
-    @apply flex min-h-14 items-center justify-between gap-3 border-b border-border-subtle px-1 py-2.5 transition-colors last:border-b-0 hover:bg-surface-raised active:bg-surface-raised;
-  }
-  .ui-public-drawer-item-icon {
-    @apply h-4 w-4 shrink-0 text-text-muted;
-  }
-  .ui-public-drawer-footer {
-    @apply flex shrink-0 items-center justify-start gap-3 border-t border-border-subtle px-4 py-3;
   }
   .ui-public-badge {
     @apply inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-raised px-4 py-1.5 text-xs font-medium tracking-[0.02em] text-text-tertiary;
@@ -1169,9 +1108,6 @@
   .ui-public-feature-body {
     @apply text-sm leading-relaxed text-text-muted;
   }
-  .ui-public-footer {
-    @apply mt-12 text-xs text-text-muted sm:mt-16;
-  }
   /* break-words, because these carry bare URLs in the legal pages. An unbroken
      "github.com/maonakamoto/loki/issues" is 331px wide — wider than a
      320px phone — and .ui-public-surface clips overflow, so the tail of the
@@ -1196,24 +1132,9 @@
   .ui-public-link-standalone {
     @apply inline-flex items-center text-text-secondary transition-colors hover:text-text-primary;
   }
-  /* Theme tokens, not white/opacity. This footer predates PublicSurface
-     honouring Light/Auto: every heading, the fleet disclosure, and the
-     copyright line were white-on-white — invisible on the light theme, which
-     is what a phone in Auto mode shows in daylight. The white/* pattern is
-     only sanctioned inside the surfaces that are always dark. */
-  .ui-public-footer-grid {
-    @apply mb-8 grid grid-cols-2 gap-x-6 gap-y-8 border-t border-border-subtle pt-8 sm:gap-12 lg:grid-cols-4;
-  }
-  .ui-public-footer-heading {
-    @apply mb-1 text-sm font-medium text-text-primary;
-  }
-  .ui-public-footer-bottom {
-    @apply flex flex-wrap items-center justify-between gap-3 text-xs text-text-tertiary;
-  }
-  /* Both ends on one centre line: the release link is a 44px target on a
-     phone, the copyright beside it was a bare line of text. */
-  .ui-public-footer-bottom > * {
-    @apply inline-flex min-h-11 items-center;
+  /* The sibling sites in the footer's bottom line (sitekit's `extra`). */
+  .ui-public-footer-elsewhere {
+    @apply flex flex-wrap gap-x-4;
   }
   .ui-public-footer-fleet {
     @apply mb-8 border-t border-border-subtle pt-8;
@@ -1773,6 +1694,39 @@
      paragraph above it, left-aligned text inside a centred hero. */
   .ui-public-hero-composer {
     @apply mx-auto mt-8 w-full max-w-xl text-left sm:mt-10;
+  }
+  /* The landing's one action while sign-ups are paused: an email and the
+     button, where the composer is otherwise (sheets v5-landing-paused-*). */
+  .ui-hero-waitlist {
+    @apply mx-auto mt-8 flex w-full max-w-xl flex-col items-center gap-3 sm:mt-10;
+  }
+  /* In the block that ends a page the block sets the space above it. */
+  .ui-public-section .ui-hero-waitlist {
+    @apply mt-0 max-w-md;
+  }
+  .ui-hero-waitlist-form {
+    @apply relative flex w-full flex-col gap-3;
+  }
+  .ui-hero-waitlist-input {
+    @apply min-h-13 w-full rounded-full border border-border-default bg-surface-base px-5 text-base text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-border-strong;
+  }
+  .ui-hero-waitlist-note {
+    @apply max-w-md text-sm text-text-secondary;
+    text-wrap: pretty;
+  }
+  .ui-hero-waitlist-privacy {
+    @apply max-w-md text-xs text-text-tertiary;
+    text-wrap: pretty;
+  }
+  .ui-hero-waitlist-sent {
+    @apply text-xl font-semibold text-text-primary;
+  }
+  .ui-hero-waitlist-links {
+    @apply flex flex-wrap items-center justify-center gap-x-4;
+  }
+  /* Quiet beside the one action: for someone who is not new. */
+  .ui-hero-waitlist-links a {
+    @apply text-sm font-normal text-text-secondary hover:text-text-primary;
   }
   /* The evidence, when there is no showcased project to frame: one quiet
      line of real counts. */
@@ -2623,6 +2577,24 @@
   .ui-public-start-card:hover .ui-public-start-card-title {
     @apply decoration-border-interactive;
   }
+  /* /fund: the road from an idea to something built, as three numbered
+     steps. One column at every width: it is a sequence, and a sequence read
+     across three columns loses its order on the way down a phone. */
+  .ui-fund-actions {
+    @apply mt-7 flex flex-col items-center justify-center gap-3 sm:mt-9 sm:flex-row;
+  }
+  .ui-fund-steps {
+    @apply flex flex-col;
+  }
+  .ui-fund-step {
+    @apply flex gap-4 border-t border-border-subtle py-6 sm:gap-6 sm:py-7;
+  }
+  .ui-fund-step-num {
+    @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-default font-mono text-sm text-text-secondary sm:h-11 sm:w-11 sm:text-base;
+  }
+  .ui-fund-step-where {
+    @apply text-micro font-semibold text-text-tertiary;
+  }
   /* A secondary action written as a link: one line, underlined, 44px tall so
      a thumb can hit it. */
   .ui-public-text-link {
@@ -2659,24 +2631,12 @@
   .ui-public-price-check {
     @apply mt-0.5 h-4 w-4 shrink-0 text-text-tertiary;
   }
-  .ui-share-row {
-    @apply flex flex-wrap items-center gap-x-4 gap-y-1 text-sm;
-  }
   /* A closed <details> still laid its children out: author `display` on
      them outranks the UA's hiding, so the footer's list of studio sites sat
      630px tall and invisible under the copyright line, clipped only by the
      surface's overflow. Hidden means not laid out. */
   .ui-public-footer-fleet:not([open]) > *:not(summary) {
     display: none;
-  }
-  .ui-public-drawer-item-label {
-    @apply block text-base font-medium text-text-primary;
-  }
-  /* Wraps, at most two lines. One truncated line cut every description off
-     mid-sentence ("From a sentence to a working site — and under t…"), so the
-     text meant to say where a link goes was never readable (2026-11-12). */
-  .ui-public-drawer-item-desc {
-    @apply mt-0.5 line-clamp-2 text-sm text-text-tertiary;
   }
 
   /* Loki Desktop download/install band. It follows the page theme:
@@ -3427,6 +3387,15 @@
      so the page never takes a swipe meant for the output. */
   .ui-term-host {
     @apply h-full w-full touch-pan-x overflow-x-auto overflow-y-hidden;
+    /* No scrollbar of its own. When the grid is wider than the box (a pane
+       narrower than the terminal's least width), a classic scrollbar took
+       its height out of a box the rows were already fitted to, and the last
+       row of the terminal was cut off (G, 11 Dec 2026). It still scrolls
+       sideways by touch, by the trackpad and with Shift and the wheel. */
+    scrollbar-width: none;
+  }
+  .ui-term-host::-webkit-scrollbar {
+    display: none;
   }
   /* A swipe for older output than the screen keeps: says so, and where the
      whole conversation is (TerminalView → OldestKept). */
@@ -3931,6 +3900,246 @@
   }
   /* Business: the owner's area. Sections under plain headings, "Now" cards,
      figures with their sources. */
+  /* A figure's source when it is a link: the whole line is the link, so it
+     is a finger high (found by the audit of the running app, 11 Dec). */
+  .ui-biz-source-link {
+    @apply inline-flex min-h-11 items-center underline underline-offset-2;
+  }
+  /* A session's folder in the terminal's list: its last two parts, which
+     say which project and which worktree. */
+  .ui-term-session-folder {
+    @apply block truncate font-mono text-xs text-text-muted;
+  }
+  /* A machine's card: every AI tool session it reports, one per line. */
+  .ui-machine-census {
+    @apply mt-2 flex flex-col gap-2 text-xs text-text-secondary;
+  }
+  .ui-machine-census > li {
+    @apply flex min-w-0 flex-col;
+  }
+  /* A folder is a path: it breaks anywhere rather than run off the card. */
+  .ui-machine-census-folder {
+    @apply break-all font-mono text-text-tertiary;
+  }
+  .ui-writeup-toc {
+    @apply flex flex-wrap gap-x-4 gap-y-1 text-sm;
+  }
+  .ui-writeup-toc a {
+    @apply inline-flex min-h-11 items-center text-text-secondary underline underline-offset-2 hover:text-text-primary;
+  }
+  .ui-biz-decks {
+    @apply flex flex-col rounded-xl border border-border-subtle;
+  }
+  .ui-biz-decks > li {
+    @apply flex items-center gap-3 border-t border-border-subtle px-4 py-3;
+  }
+  .ui-biz-decks > li:first-child {
+    @apply border-t-0;
+  }
+  /* A presentation: one slide at a time, no app chrome (sheets
+     n-share-deck-*). The opening slide carries the mark's rings and the
+     floor, drawn from the theme's own inks. Nothing moves. */
+  .ui-deck {
+    @apply mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-3 px-4 py-4;
+  }
+  .ui-deck-head {
+    @apply flex items-center justify-between gap-3;
+  }
+  .ui-deck-product {
+    @apply text-base font-semibold text-text-primary;
+  }
+  .ui-deck-count {
+    @apply text-sm text-text-tertiary tabular-nums;
+  }
+  .ui-deck-notice {
+    @apply flex items-start gap-2 text-sm text-text-secondary;
+  }
+  .ui-deck-slide {
+    @apply relative flex flex-1 flex-col justify-center gap-4 overflow-hidden rounded-2xl border border-border-subtle bg-surface-base p-6 md:p-12;
+    min-height: 60dvh;
+  }
+  .ui-deck-slide-cover {
+    background-image:
+      linear-gradient(to top, var(--surface-base) 0%, transparent 38%),
+      repeating-radial-gradient(
+        circle at 70% 42%,
+        transparent 0 2.25rem,
+        color-mix(in oklab, var(--text-primary) 5%, transparent) 2.25rem 4.5rem
+      ),
+      repeating-linear-gradient(
+        135deg,
+        transparent 0 1.25rem,
+        color-mix(in oklab, var(--text-primary) 4%, transparent) 1.25rem 2.5rem
+      );
+    background-position: center, center, bottom;
+    background-size:
+      100% 100%,
+      100% 100%,
+      100% 34%;
+    background-repeat: no-repeat;
+  }
+  .ui-deck-kicker {
+    @apply text-xs font-semibold uppercase text-text-tertiary;
+    letter-spacing: 0.14em;
+  }
+  .ui-deck-title {
+    @apply text-2xl font-semibold text-text-primary md:text-4xl;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+  .ui-deck-slide-cover .ui-deck-title {
+    @apply text-3xl md:text-5xl;
+  }
+  .ui-deck-body {
+    @apply max-w-prose text-base text-text-secondary md:text-lg;
+  }
+  .ui-deck-bullets {
+    @apply flex max-w-prose list-disc flex-col gap-2 ps-5 text-base text-text-secondary;
+  }
+  .ui-deck-figures {
+    @apply grid gap-3;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  }
+  .ui-deck-figure {
+    @apply flex flex-col gap-0.5 rounded-xl border border-border-subtle p-3;
+  }
+  .ui-deck-figure dt {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-deck-figure dd {
+    @apply text-xl font-semibold text-text-primary tabular-nums;
+  }
+  .ui-deck-figure dd.ui-deck-figure-none {
+    @apply text-base font-normal text-text-tertiary;
+  }
+  .ui-deck-figure dd.ui-deck-source {
+    @apply text-xs font-normal text-text-tertiary;
+  }
+  .ui-deck-actions {
+    @apply mt-2 flex flex-wrap gap-2;
+  }
+  .ui-deck-dots {
+    @apply flex justify-center;
+  }
+  /* A dot is small to look at and a finger wide to press. */
+  .ui-deck-dot {
+    @apply relative h-11 w-6;
+  }
+  .ui-deck-dot::after {
+    content: "";
+    @apply absolute inset-0 m-auto h-1.5 w-1.5 rounded-full bg-border-strong;
+  }
+  .ui-deck-dot-on::after {
+    @apply w-4 bg-text-primary;
+  }
+
+  /* The financial model: blocks under plain titles, tables that scroll
+     inside themselves on a phone, a what-if with its answer beside it. */
+  .ui-fin {
+    @apply flex flex-col gap-6;
+  }
+  .ui-fin-block {
+    @apply flex min-w-0 flex-col gap-2;
+  }
+  .ui-fin-title {
+    @apply text-sm font-semibold text-text-primary;
+  }
+  .ui-fin-ok {
+    @apply text-sm text-text-secondary;
+  }
+  .ui-fin-bad {
+    @apply text-sm font-medium text-status-negative;
+  }
+  .ui-fin-note {
+    @apply text-sm text-status-warning;
+  }
+  .ui-fin-list {
+    @apply flex list-disc flex-col gap-1 ps-5 text-sm text-text-secondary;
+  }
+  .ui-fin-scroll {
+    @apply max-w-full overflow-x-auto rounded-xl border border-border-subtle;
+  }
+  .ui-fin-table {
+    @apply w-full text-sm tabular-nums;
+    border-collapse: collapse;
+  }
+  .ui-fin-table th,
+  .ui-fin-table td {
+    @apply border-t border-border-subtle px-3 py-2 align-top whitespace-nowrap text-text-secondary;
+    text-align: start;
+  }
+  .ui-fin-table thead th {
+    @apply border-t-0 text-xs font-medium text-text-tertiary;
+  }
+  .ui-fin-table tbody th {
+    @apply font-medium text-text-primary;
+  }
+  .ui-fin-table td.ui-fin-source {
+    @apply min-w-48 whitespace-normal text-xs text-text-tertiary;
+  }
+  .ui-fin-status {
+    @apply ms-1 text-xs font-normal text-text-tertiary;
+  }
+  /* On a phone a wide table hid its last columns (all-in, break-even, the
+     source) behind a sideways scroll nothing pointed to. There each row is a
+     block: its name, then every figure on a line of its own with its label. */
+  @media (max-width: 47.99rem) {
+    .ui-fin-scroll {
+      @apply overflow-x-visible;
+    }
+    .ui-fin-table,
+    .ui-fin-table tbody,
+    .ui-fin-table tr,
+    .ui-fin-table th,
+    .ui-fin-table td {
+      display: block;
+    }
+    .ui-fin-table thead {
+      @apply sr-only;
+    }
+    .ui-fin-table tbody tr {
+      @apply border-t border-border-subtle px-3 py-2;
+    }
+    .ui-fin-table tbody tr:first-child {
+      @apply border-t-0;
+    }
+    .ui-fin-table tbody th,
+    .ui-fin-table tbody td {
+      @apply border-t-0 px-0 py-0.5 whitespace-normal;
+    }
+    .ui-fin-table tbody td {
+      @apply flex justify-between gap-4;
+    }
+    .ui-fin-table tbody td::before {
+      content: attr(data-label);
+      @apply shrink-0 text-text-tertiary;
+    }
+    .ui-fin-table td.ui-fin-source {
+      @apply min-w-0;
+      text-align: end;
+    }
+  }
+  .ui-fin-whatif {
+    @apply flex flex-col gap-4;
+  }
+  .ui-fin-fields {
+    @apply grid gap-3;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  }
+  .ui-fin-field {
+    @apply flex flex-col gap-1 text-xs text-text-secondary;
+  }
+  .ui-fin-result {
+    @apply grid gap-x-4 gap-y-1 text-sm;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ui-fin-result dt {
+    @apply text-text-secondary;
+  }
+  .ui-fin-result dd {
+    @apply text-text-primary tabular-nums;
+    text-align: end;
+  }
   .ui-biz-section {
     @apply mt-10 flex flex-col gap-3;
   }
@@ -3976,6 +4185,47 @@
   }
   .ui-biz-switches > li > .ui-biz-source {
     grid-column: 1 / -1;
+  }
+  /* The operator's checklist (components/admin/ReadinessList.tsx). */
+  .ui-biz-ready {
+    @apply flex flex-col;
+  }
+  .ui-biz-ready > li {
+    @apply flex flex-col gap-1 border-t border-border-subtle py-3;
+  }
+  .ui-biz-ready-head {
+    @apply flex items-baseline justify-between gap-3 text-sm;
+  }
+  .ui-biz-ready-more > summary {
+    @apply min-h-11 cursor-pointer py-2.5 text-sm text-text-secondary;
+  }
+  .ui-biz-ready-more > ul {
+    @apply flex flex-col gap-2 pb-1 text-sm;
+  }
+  .ui-biz-ready-more .ui-biz-source {
+    @apply block;
+  }
+  /* Every account (components/admin/PeopleList.tsx): cards on a phone, four
+     columns from md up. */
+  .ui-biz-people-head {
+    @apply hidden border-b border-border-subtle pb-2 text-xs font-medium text-text-tertiary md:grid;
+  }
+  .ui-biz-people-row {
+    @apply grid gap-1 border-t border-border-subtle py-3 text-sm;
+  }
+  .ui-biz-people-row > [data-label]::before {
+    content: attr(data-label) ": ";
+    @apply text-text-tertiary md:hidden;
+  }
+  @media (min-width: 768px) {
+    .ui-biz-people-head,
+    .ui-biz-people-row {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+      @apply items-baseline gap-x-4;
+    }
+    .ui-biz-people-row > [data-label]::before {
+      content: none;
+    }
   }
   .ui-biz-notbuilt {
     @apply flex flex-col gap-2 text-sm leading-relaxed text-text-secondary;
@@ -4241,6 +4491,49 @@
     grid-area: action;
     @apply text-right text-sm text-text-primary;
   }
+  .ui-dlist-row[data-selected] {
+    @apply bg-surface-raised;
+  }
+  /* The decision panel beside the list, on a wide screen only. */
+  .ui-dsplit {
+    @apply flex flex-col gap-4;
+  }
+  @media (min-width: 1024px) {
+    .ui-dsplit[data-open] {
+      @apply grid items-start gap-6;
+      grid-template-columns: minmax(0, 1fr) 24rem;
+    }
+  }
+  /* Beside the panel the list is narrow: keep the phone's two-line row. */
+  @media (min-width: 768px) {
+    .ui-dsplit[data-open] .ui-dlist-row {
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "dot who age action"
+        ". text text text";
+    }
+  }
+  .ui-dpanel {
+    @apply sticky top-4 flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-base p-4;
+  }
+  .ui-dpanel-head {
+    @apply flex items-start justify-between gap-3;
+  }
+  .ui-dpanel-who {
+    @apply text-base font-semibold text-text-primary;
+  }
+  .ui-dpanel-age {
+    @apply text-xs text-text-tertiary;
+  }
+  .ui-dpanel-text {
+    @apply whitespace-pre-wrap break-words text-sm text-text-primary;
+  }
+  .ui-dpanel-reason {
+    @apply rounded-lg bg-surface-raised px-3 py-2 text-sm text-text-secondary;
+  }
+  .ui-dpanel-actions {
+    @apply flex flex-wrap items-center gap-2 pt-1;
+  }
   .ui-dlist-older {
     @apply rounded-xl border border-border-subtle px-3 py-2 text-sm text-text-secondary;
   }
@@ -4272,6 +4565,13 @@
   }
   .ui-mrow-empty {
     @apply gap-2 p-4;
+  }
+  /* In the empty row the fact's name is a whole phrase ("This computer, as
+     your browser describes it"): beside it, the value was squeezed to one
+     word a line and ran out of the card on a phone (audit of the running
+     app, 13 Dec 2026). The value goes under its name here. */
+  .ui-mrow-empty .ui-machine-facts {
+    grid-template-columns: minmax(0, 1fr);
   }
   /* An empty row's line is a sentence that says why; it wraps, it is not cut. */
   .ui-mrow-empty .ui-mrow-kind {
@@ -6201,6 +6501,27 @@
   .ui-chip-filter-active {
     @apply shrink-0 rounded-xl border border-accent-primary/30 bg-accent-muted px-4 py-3 text-sm font-medium text-text-primary transition-colors;
   }
+  /* The Plan page (R952). A drawing scrolls inside its own frame so the box
+     to change it is always on screen under it: the frame is the screen's
+     height less the page's heading above and the box below, never shorter
+     than a readable drawing. */
+  .ui-plan-frame {
+    @apply overflow-y-auto overscroll-contain p-1;
+    max-height: max(16rem, calc(100dvh - 28rem));
+  }
+  @media (min-width: 1024px) {
+    .ui-plan-frame {
+      max-height: max(20rem, calc(100dvh - 21rem));
+    }
+  }
+  /* A piece on the wall shows its drawing small: drawn at full size and
+     scaled, so the small picture is the real one and not a second design. */
+  .ui-plan-thumb {
+    @apply block origin-top-left;
+    width: 250%;
+    transform: scale(0.4);
+  }
+
   /* The row those chips sit in: ONE scrollable line on a phone, wrapping from
      `sm` up.
 
@@ -6520,6 +6841,199 @@
     .ui-watch-headline,
     .ui-watch-live-dot::after {
       animation: none;
+    }
+  }
+
+  /* ── A site being born (/sites/[id], SiteBirth.tsx) ─────────────────────
+     The one page in Loki where colour moves: the person is watching
+     something of theirs come into the world, and it should feel like it.
+     The aurora behind the device runs only while Loki writes; the sparks
+     fly once, when it is ready. Everything stops for reduced motion. */
+  /* The end of an idea's Plan wall: the one road forward, not a footnote. */
+  .ui-walk-ready {
+    @apply relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-border-subtle bg-surface-base p-5 sm:p-6;
+    background-image: radial-gradient(
+      120% 140% at 0% 0%,
+      color-mix(in oklab, var(--color-accent-text) 14%, transparent),
+      transparent 60%
+    );
+  }
+  .ui-birth {
+    @apply grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-10;
+  }
+  .ui-birth-title {
+    @apply text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl;
+    text-wrap: balance;
+  }
+  .ui-birth-name {
+    background: linear-gradient(
+      100deg,
+      oklch(0.78 0.16 60),
+      oklch(0.72 0.19 15),
+      oklch(0.7 0.17 300)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .ui-birth-words {
+    @apply rounded-2xl border border-border-subtle bg-card p-4 text-sm leading-relaxed text-text-secondary;
+    font-style: italic;
+  }
+  .ui-birth-steps {
+    @apply flex flex-col gap-0.5;
+  }
+  .ui-birth-step {
+    @apply flex items-start gap-3 rounded-xl px-2 py-2 text-sm text-text-secondary;
+    animation: ui-watch-rise 0.35s ease-out both;
+  }
+  .ui-birth-step[data-state="doing"] {
+    @apply bg-card text-text-primary;
+  }
+  .ui-birth-step[data-state="done"] {
+    @apply text-text-primary;
+  }
+  .ui-birth-mark {
+    @apply mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border-strong text-xs;
+  }
+  .ui-birth-step[data-state="done"] .ui-birth-mark {
+    @apply border-transparent bg-status-positive text-background;
+    animation: ui-birth-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+  .ui-birth-step[data-state="doing"] .ui-birth-mark {
+    @apply border-text-primary;
+    position: relative;
+  }
+  .ui-birth-step[data-state="doing"] .ui-birth-mark::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: 9999px;
+    border: 1px solid currentColor;
+    animation: ui-watch-ping 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+  .ui-birth-version {
+    @apply ms-auto shrink-0 rounded-full border border-border-subtle px-1.5 text-xs text-text-tertiary tabular-nums;
+  }
+  .ui-birth-stage {
+    @apply relative flex min-h-96 items-start justify-center rounded-3xl p-3 sm:p-6;
+    isolation: isolate;
+  }
+  .ui-birth-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background:
+      radial-gradient(60% 50% at 20% 20%, oklch(0.78 0.16 60 / 0.35), transparent 70%),
+      radial-gradient(50% 60% at 80% 30%, oklch(0.7 0.19 15 / 0.3), transparent 70%),
+      radial-gradient(60% 60% at 50% 90%, oklch(0.65 0.17 300 / 0.3), transparent 70%);
+    filter: blur(24px);
+    opacity: 0.35;
+    transition: opacity 0.8s ease;
+  }
+  .ui-birth-stage[data-building="true"]::before {
+    opacity: 1;
+    animation: ui-birth-aurora 6s ease-in-out infinite alternate;
+  }
+  .ui-birth-device {
+    @apply relative w-full overflow-hidden border border-border-strong bg-background shadow-2xl;
+    transition:
+      max-width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-radius 0.5s ease;
+  }
+  .ui-birth-device[data-size="phone"] {
+    max-width: 24rem;
+    aspect-ratio: 9 / 18;
+    border-radius: 2.25rem;
+    border-width: 6px;
+  }
+  .ui-birth-device[data-size="computer"] {
+    max-width: 64rem;
+    aspect-ratio: 16 / 10;
+    border-radius: 1rem;
+  }
+  .ui-birth-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: white;
+    transition:
+      opacity 0.6s ease,
+      filter 0.6s ease;
+  }
+  .ui-birth-frame[data-entering="true"] {
+    opacity: 0;
+    filter: blur(6px);
+  }
+  .ui-birth-badge {
+    @apply absolute start-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border-subtle bg-background/90 px-3 py-1 text-xs text-text-primary shadow-lg backdrop-blur;
+  }
+  .ui-birth-sparks {
+    @apply pointer-events-none absolute inset-0 overflow-visible;
+  }
+  .ui-birth-spark {
+    position: absolute;
+    top: 30%;
+    inset-inline-start: 50%;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 2px;
+    opacity: 0;
+    animation: ui-birth-spark 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+  }
+  .ui-birth-address {
+    @apply flex min-w-0 items-center gap-2 rounded-2xl border border-border-strong bg-card p-3 text-sm;
+  }
+  .ui-birth-address a {
+    @apply min-w-0 truncate font-medium text-text-primary underline-offset-4 hover:underline;
+  }
+  .ui-birth-suggest {
+    @apply rounded-full border border-border-subtle px-3 py-1 text-xs text-text-secondary transition-colors hover:border-text-primary hover:text-text-primary;
+  }
+  @keyframes ui-birth-aurora {
+    from {
+      transform: rotate(0deg) scale(1);
+    }
+    to {
+      transform: rotate(8deg) scale(1.06);
+    }
+  }
+  @keyframes ui-birth-pop {
+    from {
+      transform: scale(0.3);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+  @keyframes ui-birth-spark {
+    0% {
+      opacity: 1;
+      transform: translate(0, 0) rotate(0deg);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-birth-step,
+    .ui-birth-step .ui-birth-mark,
+    .ui-birth-step .ui-birth-mark::after,
+    .ui-birth-stage::before,
+    .ui-birth-spark {
+      animation: none !important;
+    }
+    .ui-birth-spark {
+      display: none;
+    }
+    .ui-birth-frame,
+    .ui-birth-device {
+      transition: none;
     }
   }
 
@@ -8680,6 +9194,14 @@
   .ui-term-updating {
     @apply pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-pulse bg-text-muted;
   }
+  /* Claude Code compacted the conversation: its summary is a quiet centred
+     line that opens on demand, never a wall in the person's own bubble. */
+  .ui-claude-compaction {
+    @apply flex flex-col;
+  }
+  .ui-claude-compaction-summary {
+    @apply flex min-h-11 cursor-pointer list-none items-center justify-center gap-1.5 text-xs text-text-muted [&::-webkit-details-marker]:hidden;
+  }
   /* Claude Code's own answer to a model or effort change, in the
      conversation where it happened: a quiet centred line, not a message. */
   .ui-claude-setting {
@@ -10079,9 +10601,6 @@
   /* The marketing surfaces have their own namespace but not their own
      fingers. These are the nav on every public page. */
   .ui-public-nav-link,
-  .ui-public-nav-trigger,
-  .ui-public-nav-action,
-  .ui-public-nav-toggle,
   .ui-public-link,
   .ui-public-link-standalone,
   .ui-public-hero-console-by,
@@ -10416,6 +10935,18 @@
   .ui-loki-stage-empty .ck-screen-body {
     flex: 0 1 auto;
   }
+}
+/* With a row of chips above the box, chatkit's dock fade (solid only for its
+   lower 40%) ended behind the chips, so "Build next" and the rows under it
+   read through between them on a phone (live walk as a new account,
+   2026-12-17). Solid up to the chips; only the dock's top padding fades. */
+.ui-loki-stage .ck-screen-dock:has(.ui-loki-suggest-row) {
+  background: linear-gradient(
+    to top,
+    var(--ck-page) 0%,
+    var(--ck-page) calc(100% - 1.5rem),
+    transparent 100%
+  );
 }
 /* An open thread on a phone owns the screen (useImmersiveChat): ChatScreen
    keeps its own gutter and safe areas, so the page adds none. */
@@ -11604,4 +12135,123 @@
       animation: none;
     }
   }
+}
+
+/* ── Public chrome: @bitbaum/sitekit ──────────────────────────────────────────
+   The public header, phone menu and footer are sitekit's SiteMasthead and
+   SiteFooter (components/public/PublicMasthead, PublicFooter). sitekit reads
+   --sk-*; they are mapped to our tokens here, on the public surface only, so
+   they flip with .dark like every other token. UNLAYERED on purpose, for the
+   same reason as the chatkit overrides above: sitekit's stylesheet is
+   imported unlayered. */
+.ui-public-surface {
+  --sk-bg: var(--background);
+  --sk-fg: var(--text-primary);
+  --sk-muted: var(--text-secondary);
+  --sk-line: var(--border-subtle);
+  --sk-raised: var(--surface-raised);
+  --sk-radius: var(--radius-lg);
+  --sk-focus: var(--text-primary);
+  --sk-font: var(--font-sans);
+  /* The footer's measure (it was max-w-6xl). */
+  --sk-width: 72rem;
+  --sk-gutter: clamp(1rem, 4vw, 2.5rem);
+  /* The bar's height as it was: 65px on a phone, where the brand is one
+     line, and 90px from 640px up, where it is the stacked lockup (Beta over
+     Loki). At 76px the kicker touched the bar's top edge. */
+  --sk-header-height: 5.5625rem;
+  --sk-mobile-header-height: 4rem;
+  --sk-footer-gap: clamp(3rem, 6vw, 4rem);
+  /* The brand is BrandMark: its spiral is 24px inside its own disc. */
+  --sk-brand-size: 1.5rem;
+  /* The bar as it was: the page at 85% behind a 12px blur (backdrop-blur-md). */
+  --sk-masthead-bg: color-mix(in oklch, var(--background) 85%, transparent);
+  --sk-masthead-blur: blur(12px);
+  /* Footer headings as they were: text-sm, medium. */
+  --sk-footer-heading-size: 0.875rem;
+  --sk-footer-heading-weight: 500;
+}
+@media (min-width: 640px) {
+  .ui-public-surface {
+    --sk-mobile-header-height: 5.5625rem;
+  }
+}
+/* The header spans the window, as it did (px-10 on a computer); only the
+   footer keeps the 72rem measure. */
+.ui-public-surface .sk-masthead {
+  --sk-width: 100%;
+}
+/* Footer links at the size they had (text-sm) and, on a mouse, the 28px
+   pitch they had: still a 24px target (WCAG 2.2 AA). A finger keeps 44px. */
+.ui-public-surface .sk-footer-group a {
+  font-size: 0.875rem;
+}
+@media (pointer: fine) {
+  .ui-public-surface .sk-footer nav a {
+    min-height: 1.75rem;
+    padding-block: 0.125rem;
+  }
+}
+/* The mission under the name, in the tertiary text colour it had. */
+.ui-public-surface .sk-footer-top p {
+  color: var(--text-tertiary);
+  text-wrap: pretty;
+}
+/* The bottom line: the copyright on the left, the sibling sites on the
+   right. */
+.ui-public-surface .sk-footer-bottom > .ui-public-footer-elsewhere {
+  margin-inline-start: auto;
+}
+/* The studio's sites: a line of their own above the copyright, under
+   sitekit's rule rather than with a second one of its own. */
+.ui-public-surface .sk-footer-bottom > .ui-public-footer-fleet {
+  flex-basis: 100%;
+  order: -1;
+  margin-bottom: 0;
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* The bar's menu button already reads "✕ Close" while the sheet is open, and
+   stays in the sheet's focus cycle; the sheet's own second Close button only
+   pushed the five places 56px down. sitekit gap: no switch for it. */
+.ui-public-surface .sk-grouped-menu--narrow[data-sk-menu-js] .sk-sheet-close {
+  display: none;
+}
+/* Public chrome actions. sitekit draws the header's actions twice: in the
+   bar and in the phone sheet (components/public/PublicActions says which
+   part belongs where; these rules show it only there). */
+.ui-public-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* The theme cycle is a 44px target in the public chrome at every pointer
+   (fleet nav contract, rule 3), as it was in the old header. */
+.ui-public-actions .ui-theme-cycle-btn {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+.sk-account-actions .ui-public-actions-sheet,
+.sk-grouped-actions :is(.ui-public-actions-bar, .ui-public-actions-wide) {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .sk-account-actions .ui-public-actions-wide {
+    display: none;
+  }
+}
+/* In the sheet: the main action filled, Sign in outlined, both full width,
+   then Appearance with its label, as the old phone menu had them. */
+.sk-grouped-actions .ui-public-actions {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.625rem;
+}
+.sk-grouped-actions .ui-public-actions-appearance {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
 }

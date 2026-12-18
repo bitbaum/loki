@@ -356,5 +356,12 @@ export function repoForProjectRecords(
   project: { id: string; gitUrl: string | null },
   rows: RegisterRow[],
 ): string | null {
-  return project.gitUrl || rows.find((row) => row.loki?.id === project.id)?.repo || null;
+  if (project.gitUrl) return project.gitUrl;
+  const repo = rows.find((row) => row.loki?.id === project.id)?.repo;
+  if (!repo) return null;
+  // A register row's `repo` is the bare name apps.conf and repoFromGitUrl()
+  // give it ("hirnli"), the same name the map links as bitbaum/<repo>. Handed
+  // on bare, githubRepoPath() read it as no repository at all, so every
+  // project without a stored gitUrl published no records.
+  return /^[\w.-]+$/.test(repo) ? `https://github.com/bitbaum/${repo}` : repo;
 }

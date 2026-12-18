@@ -156,7 +156,7 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
       text: "Disk 97% full, 6.7 GB free · read 08:55 · see what is taking space.",
       at: "2026-12-10T08:55:00Z",
       action: "Open",
-      href: "/machines",
+      href: "/compute",
     },
   ]);
   // It is listed last, under its own heading.
@@ -166,8 +166,55 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
     [...withMachine.recent.map((g) => g.label), ...(withMachine.older.length ? ["Older"] : [])].at(
       -1,
     ),
-    withMachine.older.length ? "Older" : "Machines",
+    withMachine.older.length ? "Older" : "Compute",
   );
   assert.equal(INBOX_GROUPS.at(-1)!.id, "machines");
+}
+
+// The decision panel beside the list (PRD 6.3) reads the whole text, the
+// reason and the approval's id from the row: composing must not drop them.
+{
+  const withPanel = composeInboxList({
+    now,
+    clock,
+    items: [
+      item({
+        id: "approval:a1",
+        group: "approvals",
+        detail: "The whole message.",
+        reason: "Nothing arrived.",
+        actionId: "a1",
+      }),
+    ],
+  });
+  const row = withPanel.recent[0]!.rows[0]!;
+  assert.equal(row.detail, "The whole message.");
+  assert.equal(row.reason, "Nothing arrived.");
+  assert.equal(row.actionId, "a1");
+}
+
+// Flagged projects and the person's alerts are decisions too (PRD 6.3, R8:
+// what only the old front door counted). They are lines in the Inbox, in their
+// own groups between Studio requests and Compute, and they are in its count.
+{
+  const withBoth = composeInboxList({
+    now,
+    clock,
+    items: [
+      item({ id: "approval:a", group: "approvals" }),
+      item({ id: "project:p1", group: "projects", who: "Corner shop", urgent: true }),
+      item({ id: "alert:l1", group: "alerts", who: "Loki" }),
+      item({ id: "machine:cloud", group: "machines" }),
+    ],
+  });
+  assert.equal(withBoth.total, 4, "the count includes projects and alerts");
+  assert.deepEqual(
+    withBoth.recent.map((g) => g.id),
+    ["approvals", "projects", "alerts", "machines"],
+    "their place in the fixed order",
+  );
+  const project = withBoth.recent.find((g) => g.id === "projects")!.rows[0]!;
+  assert.equal(project.urgent, true, "an urgent project keeps its flag for the dot");
+  assert.equal(INBOX_GROUPS.find((g) => g.id === "projects")!.label, "Projects that need you");
 }
 console.log("inbox-list: ok");

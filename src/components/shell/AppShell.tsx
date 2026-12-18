@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import dynamic from "next/dynamic";
 
 import { useEffect, useState } from "react";
 import { Sidebar } from "./Sidebar";
@@ -8,7 +9,6 @@ import { MobileNav } from "./MobileNav";
 import { AskLokiButton } from "./AskLokiButton";
 import { AppTopBar } from "./AppTopBar";
 import { AppFooter } from "./AppFooter";
-import { CommandPalette } from "./CommandPalette";
 import { RefreshOnFocus } from "@/components/shared/RefreshOnFocus";
 import { FleetRunnerAutoMint } from "@/components/desktop/FleetRunnerAutoMint";
 import { UpdateBanner } from "@/components/desktop/UpdateBanner";
@@ -29,11 +29,20 @@ import {
 import { OwnSitePass } from "./OwnSitePass";
 import { SessionExpiredPrompt } from "./SessionExpiredPrompt";
 import { FeedbackWidgetProvider } from "./FeedbackWidgetContext";
+import { PlanFactsProvider } from "@/components/plan/PlanFacts";
+import type { PlanFacts } from "@/lib/plan-badge";
+
+// The command palette brings search, dictation and its entries. Nobody needs
+// them before pressing its key, so they are not in any page's first download.
+const CommandPalette = dynamic(() => import("./CommandPalette").then((m) => m.CommandPalette), {
+  ssr: false,
+});
 
 export function AppShell({
   children,
   orangecatEnabled = false,
   feedbackWidget = false,
+  planFacts = null,
   viewerId = null,
   ownerPass = null,
   initialSidebarCollapsed = SIDEBAR_COLLAPSED_BY_DEFAULT,
@@ -48,6 +57,8 @@ export function AppShell({
   /** Whether Loki's own feedback widget is loaded here (server fact): the top
    *  bar then draws its launcher (FeedbackLauncher). */
   feedbackWidget?: boolean;
+  /** The signed-in person's plan, read by the app layout (lib/plan-badge). */
+  planFacts?: PlanFacts | null;
   /** The sidebar's width as the server read it from the cookie, so the first
    *  paint is already right and nothing slides after hydration. */
   initialSidebarCollapsed?: boolean;
@@ -61,6 +72,8 @@ export function AppShell({
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const paletteApi = useCommandPaletteState();
   useCommandPaletteHotkey(paletteApi);
+  const [paletteSeen, setPaletteSeen] = useState(false);
+  if (paletteApi.open && !paletteSeen) setPaletteSeen(true);
 
   // A choice made before the cookie existed lives in localStorage only. Read
   // it once: the page moves this one time for that person, the cookie is
@@ -89,45 +102,48 @@ export function AppShell({
 
   return (
     <CommandPaletteProvider value={paletteApi}>
-      <FeedbackWidgetProvider value={feedbackWidget}>
-        <ThemeSync />
-        {/* First Tab stop on every signed-in page. Without it the page's first
+      <PlanFactsProvider value={planFacts}>
+        <FeedbackWidgetProvider value={feedbackWidget}>
+          <ThemeSync />
+          {/* First Tab stop on every signed-in page. Without it the page's first
           control was the 22nd stop, after the whole sidebar and the top bar. */}
-        <a href="#content" className="ui-skip-link">
-          Skip to content
-        </a>
-        <div className="app-shell-frame flex min-h-screen bg-surface-page text-text-primary">
-          <Sidebar
-            collapsed={onWorkspace ? !workspaceMenuOpen : sidebarCollapsed}
-            onToggleCollapsed={() =>
-              onWorkspace
-                ? setWorkspaceMenuOpen((open) => !open)
-                : setSidebarCollapsed((current) => !current)
-            }
-          />
-          <div className="app-main-column">
-            <AppTopBar feedbackWidget={feedbackWidget} />
-            <DemoBanner />
-            <OrangeCatConnectBanner
-              enabled={orangecatEnabled}
-              fallback={<EmailVerificationBanner />}
+          <a href="#content" className="ui-skip-link">
+            Skip to content
+          </a>
+          <div className="app-shell-frame flex min-h-screen bg-surface-page text-text-primary">
+            <Sidebar
+              collapsed={onWorkspace ? !workspaceMenuOpen : sidebarCollapsed}
+              onToggleCollapsed={() =>
+                onWorkspace
+                  ? setWorkspaceMenuOpen((open) => !open)
+                  : setSidebarCollapsed((current) => !current)
+              }
             />
-            <main id="content" tabIndex={-1} className="app-main">
-              {children}
-            </main>
-            <AppFooter />
+            <div className="app-main-column">
+              <AppTopBar feedbackWidget={feedbackWidget} />
+              <DemoBanner />
+              <OrangeCatConnectBanner
+                enabled={orangecatEnabled}
+                fallback={<EmailVerificationBanner />}
+              />
+              <main id="content" tabIndex={-1} className="app-main">
+                {children}
+              </main>
+              <AppFooter />
+            </div>
+            <MobileNav />
+            <AskLokiButton viewerId={viewerId} />
+            {ownerPass && <OwnSitePass token={ownerPass.token} pass={ownerPass.pass} />}
+            <RefreshOnFocus />
+            {/* Opened by a key or a press: its code loads then, and stays. */}
+            {paletteSeen && <CommandPalette />}
+            <FleetRunnerAutoMint />
+            {/* One prompt when a request finds the session ended. */}
+            <SessionExpiredPrompt />
+            <UpdateBanner />
           </div>
-          <MobileNav />
-          <AskLokiButton viewerId={viewerId} />
-          {ownerPass && <OwnSitePass token={ownerPass.token} pass={ownerPass.pass} />}
-          <RefreshOnFocus />
-          <CommandPalette />
-          <FleetRunnerAutoMint />
-          {/* One prompt when a request finds the session ended. */}
-          <SessionExpiredPrompt />
-          <UpdateBanner />
-        </div>
-      </FeedbackWidgetProvider>
+        </FeedbackWidgetProvider>
+      </PlanFactsProvider>
     </CommandPaletteProvider>
   );
 }

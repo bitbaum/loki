@@ -9,6 +9,7 @@ import {
 import { insertActiveAlertOnce } from "./alerts";
 import { notifyPerson } from "@/lib/notify/person";
 import { logDebug } from "./debug-logs";
+import { guardSinkRow } from "@/lib/secret-redact";
 
 /** The open (unresolved) ladder row for one project, if any. */
 export async function getOpenEscalation(
@@ -42,6 +43,8 @@ export async function advanceEscalation(input: {
   outcome: string;
   error?: string | null;
 }): Promise<void> {
+  // DB-write guard: the error is a run's failure text (2026-12-13).
+  const lastError = guardSinkRow("run_escalations", { lastError: input.error ?? null }).lastError;
   try {
     const open = await getOpenEscalation(input.userId, input.projectKey);
     const failStreak = (open?.failStreak ?? 0) + 1;
@@ -56,7 +59,7 @@ export async function advanceEscalation(input: {
           level,
           lastRunId: input.runId,
           lastOutcome: input.outcome,
-          lastError: input.error ?? null,
+          lastError,
           updatedAt: new Date(),
         })
         .where(eq(runEscalations.id, open.id));
@@ -76,7 +79,7 @@ export async function advanceEscalation(input: {
           failStreak,
           lastRunId: input.runId,
           lastOutcome: input.outcome,
-          lastError: input.error ?? null,
+          lastError,
         })
         .onConflictDoNothing({
           target: [runEscalations.userId, runEscalations.projectKey],
@@ -98,7 +101,7 @@ export async function advanceEscalation(input: {
               level: mergedLevel,
               lastRunId: input.runId,
               lastOutcome: input.outcome,
-              lastError: input.error ?? null,
+              lastError,
               updatedAt: new Date(),
             })
             .where(eq(runEscalations.id, winner.id));

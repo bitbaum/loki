@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
+import { useState } from "react";
 import { FileText } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PRD_COPY } from "@/config/prd-copy";
 import { useFetch } from "@/hooks/use-fetch";
 import type { PrdLoadResult } from "@/lib/prd/load";
+import { PrdCompose } from "./PrdCompose";
 import { PrdView } from "./PrdView";
 
 type PrdResponse = { ok: true; prd: PrdLoadResult };
@@ -23,6 +26,7 @@ export function PrdTab({
     { timeoutMs: 35_000 },
   );
   const copy = PRD_COPY.states;
+  const [composing, setComposing] = useState(false);
 
   if (loading && !data) {
     return (
@@ -65,17 +69,50 @@ export function PrdTab({
   }
   if (prd.state === "no-repository") {
     return (
-      <EmptyState icon={FileText} title={copy.noRepository.title}>
+      <EmptyState
+        icon={FileText}
+        title={copy.noRepository.title}
+        action={
+          <Link href={`/projects/${projectId}/walkthrough`} className="ui-btn-primary">
+            {copy.noRepository.draw}
+          </Link>
+        }
+      >
         {copy.noRepository.body}
       </EmptyState>
     );
   }
   if (prd.state === "no-prd") {
     return (
-      <EmptyState icon={FileText} title={copy.noPrd.title}>
-        {copy.noPrd.body(prd.batchBranch)}
-      </EmptyState>
+      <>
+        <EmptyState
+          icon={FileText}
+          title={copy.noPrd.title}
+          // Only for someone who may start work on the project.
+          action={
+            startIn ? (
+              <button
+                type="button"
+                className="ui-btn-primary min-h-11"
+                onClick={() => setComposing(true)}
+              >
+                {PRD_COPY.compose.createButton}
+              </button>
+            ) : undefined
+          }
+        >
+          {copy.noPrd.body(prd.batchBranch)}
+        </EmptyState>
+        {composing && startIn && (
+          <PrdCompose
+            mode={{ kind: "create", project: startIn }}
+            tab={startIn}
+            batchBranch={prd.batchBranch}
+            onClose={() => setComposing(false)}
+          />
+        )}
+      </>
     );
   }
-  return <PrdView data={prd.data} projectId={projectId} startIn={startIn} />;
+  return <PrdView data={prd.data} projectId={projectId} startIn={startIn} onChanged={refetch} />;
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BookOpen, Download, MessageSquare, Network, Search, ShieldCheck } from "lucide-react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
 import { DOCS_GUIDES, matchGuides, type DocsGuide } from "@/config/docs-guides";
+import { useT } from "@/components/i18n/Messages";
 
 const ICON: Record<DocsGuide["id"], typeof BookOpen> = {
   quickstart: BookOpen,
@@ -27,29 +28,30 @@ export function HelpPanel({ onClose, onReport }: { onClose: () => void; onReport
   const searchId = useId();
   const [query, setQuery] = useState("");
   const guides = matchGuides(query);
+  const t = useT();
   return (
-    <DetailSheet title="Help" subtitle="Help and report a problem" onClose={onClose}>
+    <DetailSheet title={t("help.title")} subtitle={t("help.subtitle")} onClose={onClose}>
       <div className="ui-help">
         <label htmlFor={searchId} className="ui-help-search">
           <Search className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
-          <span className="sr-only">Search the docs</span>
+          <span className="sr-only">{t("help.search")}</span>
           <input
             id={searchId}
             type="search"
             className="ui-help-search-input"
-            placeholder="Search the docs"
+            placeholder={t("help.search")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
 
-        <section aria-label="Guides" className="ui-help-group">
-          <h3 className="ui-help-kicker">Guides</h3>
+        <section aria-label={t("help.guides")} className="ui-help-group">
+          <h3 className="ui-help-kicker">{t("help.guides")}</h3>
           {guides.length === 0 ? (
             <p className="ui-help-none">
-              No guide says that. All {DOCS_GUIDES.length} are on the{" "}
+              {t("help.noneBefore", { count: DOCS_GUIDES.length })}{" "}
               <Link href="/docs" className="underline underline-offset-2" onClick={onClose}>
-                Documentation page
+                {t("help.documentation")}
               </Link>
               .
             </p>
@@ -75,12 +77,12 @@ export function HelpPanel({ onClose, onReport }: { onClose: () => void; onReport
           )}
         </section>
 
-        <section aria-label="Report a problem" className="ui-help-group ui-help-report">
-          <h3 className="ui-help-kicker">Report a problem</h3>
-          <p className="ui-help-none">Say what went wrong. Loki attaches this page and the time.</p>
+        <section aria-label={t("help.report")} className="ui-help-group ui-help-report">
+          <h3 className="ui-help-kicker">{t("help.report")}</h3>
+          <p className="ui-help-none">{t("help.reportWhat")}</p>
           <div className="px-4">
             <button type="button" className="ui-btn-primary min-h-11 w-full" onClick={onReport}>
-              Report a problem
+              {t("help.report")}
             </button>
           </div>
         </section>

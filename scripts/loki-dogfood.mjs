@@ -9,7 +9,7 @@
  *   BASE=https://loki.orangecat.ch PROJECT=loki node scripts/loki-dogfood.mjs
  *   HEADLESS=1 node scripts/loki-dogfood.mjs
  *
- * Optional: `LOKI_SESSION_TOKEN=<authjs token>` skips profile copy (`COCKPIT_SESSION_TOKEN` legacy).
+ * Optional: `LOKI_SESSION_TOKEN=<authjs token>` skips profile copy.
  */
 import fs, { cpSync, mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -23,7 +23,7 @@ fs.mkdirSync(outDir, { recursive: true });
 const base = (process.env.BASE ?? "https://loki.orangecat.ch").replace(/\/$/, "");
 const projectNeedle = (process.env.PROJECT ?? "loki").toLowerCase();
 const headless = process.env.HEADLESS === "1";
-const sessionToken = (process.env.LOKI_SESSION_TOKEN ?? process.env.COCKPIT_SESSION_TOKEN)?.trim();
+const sessionToken = process.env.LOKI_SESSION_TOKEN?.trim();
 const sessionCookieName = base.startsWith("https://")
   ? "__Secure-authjs.session-token"
   : "authjs.session-token";

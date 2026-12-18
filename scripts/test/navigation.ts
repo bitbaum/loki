@@ -20,11 +20,11 @@ import {
 
 const LOOP = [
   // The redesign's sidebar (2026-12, PRD section 4): Ask Loki (the default
-  // screen), then Inbox, Projects, Terminal, Machines, Activity. Bare, no
+  // screen), then Inbox, Projects, Terminal, Compute, Robots, Activity. Bare, no
   // header. `control` is the Inbox's key: links across the app name it.
   {
     id: "now",
-    items: ["loki", "control", "projects", "terminal", "machines", "activity"],
+    items: ["loki", "control", "projects", "terminal", "compute", "robots", "activity"],
     bare: true,
   },
   // Everything else folded, each group one question — never a drawer.
@@ -32,8 +32,7 @@ const LOOP = [
   { id: "day", items: ["today", "suggestions"], bare: false },
   // "bots" opens the one list on OrangeCat (the bot's face is OrangeCat's,
   // its work is Loki's; one list, not two — #1495).
-  { id: "talk", items: ["voice", "bots"], bare: false },
-  { id: "across", items: ["missions", "prompts"], bare: false },
+  { id: "talk", items: ["voice", "bots", "prompts"], bare: false },
   { id: "hood", items: ["packages", "system"], bare: false },
 ] as const;
 
@@ -62,7 +61,7 @@ for (const expected of LOOP) {
     );
 }
 // The bare section is the sidebar's own places; the phone's bottom bar holds
-// four of them and the More sheet leads with the two that do not fit.
+// four of them and the More sheet leads with the three that do not fit.
 assert.deepEqual(
   SIDEBAR_SECTIONS.find((s) => s.bare)?.items.map((i) => i.id),
   SIDEBAR_PLACES.map((i) => i.id),
@@ -70,8 +69,8 @@ assert.deepEqual(
 );
 assert.deepEqual(
   SIDEBAR_PLACES.filter((i) => !MOBILE_NAV_ITEMS.includes(i)).map((i) => i.id),
-  ["machines", "activity"],
-  "Machines and Activity are the two the bottom bar cannot fit",
+  ["compute", "robots", "activity"],
+  "Compute, Robots and Activity are the three the bottom bar cannot fit",
 );
 // Every folded page says what it is for on hover (SidebarNavItem title).
 for (const section of SIDEBAR_SECTIONS.filter((s) => !s.bare))
@@ -173,12 +172,19 @@ assert.equal(
 const priv = SIDEBAR_SECTIONS.find((s) => s.id === "private");
 assert.ok(priv, "private section exists");
 assert.ok(priv.private, "private section is PIN-gated");
-for (const id of ["people", "robots", "crew"] as const) {
+for (const id of ["people", "crew"] as const) {
   assert.ok(
     priv.items.some((i) => i.id === id),
     `${id} stays in the private book`,
   );
   assert.equal(NAV[id].href, `/${id}`, `${id} has its own route`);
 }
+// Robots left the private book on 15 Dec 2026 (G): a fleet to run, rent and
+// offer is a place of its own beside Compute, never a kind of it.
+assert.ok(!priv.items.some((i) => i.id === "robots"), "robots are not behind the PIN");
+assert.ok(
+  SIDEBAR_PLACES.some((i) => i.id === "robots") && SIDEBAR_PLACES.some((i) => i.id === "compute"),
+  "Robots and Compute are each a place of the sidebar",
+);
 
 console.log("✓ navigation IA tests passed");

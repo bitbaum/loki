@@ -47,6 +47,8 @@ export const USER_WITHHELD_FIELDS: Readonly<Partial<Record<keyof User, string>>>
     "credential digest — nothing in the browser can use it, anything in the browser could take it",
   privateZonePinHash:
     "scrypt digest of a short numeric PIN — low entropy makes an offline attempt cheap",
+  deletionScheduledAt:
+    "when a deletion was asked for: the account has no session while it is set, so a browser never reads it",
 };
 
 export type ClientUser = Pick<User, (typeof USER_CLIENT_FIELDS)[number]>;

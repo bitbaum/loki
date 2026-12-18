@@ -1,11 +1,10 @@
 import NextAuth from "next-auth";
-import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import type { NextFetchEvent, NextRequest } from "next/server";
 import { authConfig } from "@/auth.config";
-import { ROUTES } from "@/config/auth";
 import { sharedRuntimeEnabled } from "@bitbaum/accountkit/auth/switch";
 import { siteUrl } from "@/lib/auth/shared/runtime";
 import { compat } from "@/lib/auth/shared/compat";
-import { TOKEN_SESSION_WRITE_HEADER, isReadMethod } from "@/lib/auth/token-session";
+import { proxyAnswer } from "@/lib/auth/proxy-answer";
 
 // Edge-safe auth middleware — uses only the JWT session and the authorized()
 // callback from auth.config.ts. No DB adapter, no Node.js crypto.
@@ -31,32 +30,11 @@ const authJsProxy = NextAuth(authConfig).auth as unknown as (
  */
 export default async function proxy(req: NextRequest, ev: NextFetchEvent) {
   if (!sharedRuntimeEnabled()) return authJsProxy(req, ev);
+  // Reading the session may clear a stale cookie or re-set a refreshed one;
+  // proxyAnswer() keeps every answer writable so those Set-Cookie lines land
+  // instead of throwing "TypeError: immutable" (a 500 on /projects, 13 Dec).
   const session = await compat.sessionFor(req.headers);
-  const verdict = await authConfig.callbacks.authorized({
-    auth: session,
-    request: req,
-  } as Parameters<typeof authConfig.callbacks.authorized>[0]);
-  if (verdict instanceof Response) return verdict;
-  // authorized() answers true or a redirect today; a plain false is Auth.js's "sign in".
-  if ((verdict as unknown) === false) {
-    const signIn = new URL(ROUTES.SIGN_IN, siteUrl());
-    signIn.searchParams.set(
-      "callbackUrl",
-      `${siteUrl()}${req.nextUrl.pathname}${req.nextUrl.search}`,
-    );
-    return NextResponse.redirect(signIn);
-  }
-  // A write made with a token-opened session is marked for lib/session.ts,
-  // which then reads it as signed out on person-only routes. The mark is the
-  // proxy's alone: one sent by a client is dropped.
-  const tokenWrite = Boolean(session?.user?.viaToken) && !isReadMethod(req.method);
-  if (tokenWrite || req.headers.has(TOKEN_SESSION_WRITE_HEADER)) {
-    const headers = new Headers(req.headers);
-    headers.delete(TOKEN_SESSION_WRITE_HEADER);
-    if (tokenWrite) headers.set(TOKEN_SESSION_WRITE_HEADER, "1");
-    return NextResponse.next({ request: { headers } });
-  }
-  return NextResponse.next();
+  return proxyAnswer(session, req, siteUrl());
 }
 
 export const config = {
@@ -142,6 +120,8 @@ export const config = {
      *   take                       – public "Make it yours" intake: pick an open-source project
      *                                and describe your copy. Building requires a session at
      *                                api/projects/from-repo.
+     *   fund                       – public "Raise it first": the road from an idea to something
+     *                                built, across OrangeCat and Loki. Static words, no intake.
      *   api/newsletter             – public email-capture (zod + rate-limited in-handler)
      *   waitlist, api/waitlist     – the waitlist while sign-ups are closed (lib/auth/signup-gate.ts):
      *                                the page, its confirm and delete pages, and their handlers
@@ -214,11 +194,18 @@ export const config = {
      *                                (src/app/p/[slug]/[[...path]]/route.ts). The trailing slash
      *                                is load-bearing, as for a/ and w/: /pricing, /privacy and
      *                                every other p-word stay behind the session.
+     *   s/, site-preview/          – data sites Loki serves itself until the sites engine is
+     *                                deployed (src/lib/sites/served.ts): s/<slug>/ is a
+     *                                published site, anyone may open it; site-preview/<id>/ is
+     *                                the latest version at an unguessable id, as the engine's
+     *                                preview host is. Both answer script-free under a CSP
+     *                                sandbox (lib/sites/render/html.tsx). Trailing slashes as
+     *                                for p/: /settings and /site-anything-else stay behind.
      *   \.well-known/oauth-protected-resource
      *                              – RFC 9728 metadata naming OrangeCat as the authorization
      *                                server for api/mcp. It describes how to GET a credential,
      *                                so it cannot require one.
      */
-    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|manifest\\.json|app-icons/|sw\\.js$|opengraph-image|twitter-image|robots\\.txt|sitemap\\.xml|rss\\.xml|sign-in|sign-up|signed-out(?:/|$)|claim-feedback|studio/connect|studio/partner|studio/left(?:/|$)|forgot-password|reset-password|verify-email|setup|invite|download|whitepaper|thoughts|frontier|mission|philosophy|why|how-it-works|no-screen|compare|investors|roadmap|pricing|releases|privacy|terms|license|docs|blog|changelog|support|commission(?:/|$)|change(?:/|$)|take(?:/|$)|build(?:/|$)|u/|share/project/|share/task/|a/|f/|w/|p/|beacon|fleet|import-from-local\\.sh|api/reviews/[^/]+/worker$|inspection-worker\\.mjs$|api/auth|api/agent/install|api/agent/daemon|api/health|api/ops/auth$|api/setup|api/crons|api/system|api/beacon|api/fleet/register|api/fleet/map|api/fleet/private|api/invitations/|api/share/task/|api/orangecat/|api/telegram/webhook$|api/solon/|api/studio-session(?:/|$)|api/studio-intake(?:/|$)|api/studio-partners(?:/|$)|api/studio-recover(?:/|$)|api/studio-portal/|api/commission(?:/|$)|api/site-consult(?:/|$)|api/newsletter|waitlist(?:/|$)|api/waitlist(?:/|$)|api/feedback|api/widget-boot|api/widget/transcribe|api/widget/chat|api/widget/advise|api/widget/understand|api/widget/tour|api/widget/owner|api/widget/continue|api/widget/preview|api/widget/self-report|api/chat/review-export|api/mcp|\\.well-known/fleet-release\\.json$|\\.well-known/oauth-protected-resource|widget\\.js|widget-chat\\.js).+)",
+    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|manifest\\.json|app-icons/|sw\\.js$|opengraph-image|twitter-image|robots\\.txt|sitemap\\.xml|rss\\.xml|sign-in|sign-up|signed-out(?:/|$)|claim-feedback|studio/connect|studio/partner|studio/left(?:/|$)|forgot-password|reset-password|verify-email|setup|invite|download|whitepaper|thoughts|frontier|mission|philosophy|why|how-it-works|no-screen|compare|investors|roadmap|pricing|releases|privacy|terms|license|docs|blog|changelog|support|commission(?:/|$)|change(?:/|$)|take(?:/|$)|build(?:/|$)|fund(?:/|$)|u/|share/project/|share/task/|a/|f/|w/|p/|s/|site-preview/|beacon|fleet|import-from-local\\.sh|api/reviews/[^/]+/worker$|inspection-worker\\.mjs$|api/auth|api/agent/install|api/agent/daemon|api/health|api/ops/auth$|api/setup|api/crons|api/system|api/beacon|api/fleet/register|api/fleet/map|api/fleet/private|api/invitations/|api/share/task/|api/orangecat/|api/telegram/webhook$|api/solon/|api/studio-session(?:/|$)|api/studio-intake(?:/|$)|api/studio-partners(?:/|$)|api/studio-recover(?:/|$)|api/studio-portal/|api/commission(?:/|$)|api/site-consult(?:/|$)|api/newsletter|waitlist(?:/|$)|api/waitlist(?:/|$)|api/feedback|api/widget-boot|api/widget/transcribe|api/widget/chat|api/widget/advise|api/widget/understand|api/widget/tour|api/widget/owner|api/widget/continue|api/widget/preview|api/widget/self-report|api/chat/review-export|api/mcp|\\.well-known/fleet-release\\.json$|\\.well-known/oauth-protected-resource|widget\\.js|widget-chat\\.js).+)",
   ],
 };

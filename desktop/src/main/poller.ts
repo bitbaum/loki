@@ -62,6 +62,7 @@ import {
 } from './pty-runtime'
 import { laneAdmission } from './lane-census'
 import { pushNow } from './pusher'
+import { machineId } from './machine-id'
 import { openHomePty } from './home-terminal'
 import { trackRunUsage } from './usage-reporter'
 import { resolveRunnerPresenceChannel, startBridgeSubscriber } from './bridge-subscriber'
@@ -98,6 +99,7 @@ import { loadToken, clearToken, isDevBaseOverride } from './token-store'
 import { fetchWorkspaceSource } from './workspace-source'
 import { fleetSessionsDir } from '@/lib/session-paths'
 import { FLEET_RUNNER_COMMAND_TYPES_PARAM } from '@/lib/pending-command-contract'
+import { redactSecrets } from '@/lib/secret-redact'
 
 /** Where Claude (and our handoff parser) writes the per-tab session file.
  *  Used by post-flight verification: if the file's mtime advances within a
@@ -232,7 +234,8 @@ export function startPoller(): void {
     updateStatus({ state: 'idle', tokenPrefix: null, lastError: null, lastErrorAt: null })
     return
   }
-  console.log(`[poller] starting against ${currentStatus.baseUrl} with token ${token.slice(0, 12)}…`)
+  // No part of the token in the journal: logs get pasted into issues and chats.
+  console.log(`[poller] starting against ${currentStatus.baseUrl}`)
   running = true
   lifetimeCtrl = new AbortController()
   updateStatus({
@@ -313,6 +316,7 @@ async function runLoop(token: string, lifetimeSignal: AbortSignal): Promise<void
       const params = new URLSearchParams({ wait: '0', types: FLEET_RUNNER_COMMAND_TYPES_PARAM })
       const channel = runnerPresenceChannel()
       if (channel) params.set('channel', channel)
+      params.set('machine', machineId())
       const resp = await fetch(`${base}/api/control/commands?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.any([currentFetchCtrl.signal, AbortSignal.timeout(POLL_FETCH_TIMEOUT_MS)]),
@@ -498,12 +502,15 @@ async function ackCommand(
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
+      // Redacted before it leaves the machine: an error is often a child
+      // process's words, and a failing clone's carried the git credential
+      // into the run and the UI (2026-12-13). The server redacts again.
       body: JSON.stringify({
         ok: body.ok,
-        ...(body.error ? { error: body.error } : {}),
-        ...(body.text !== undefined ? { text: body.text } : {}),
+        ...(body.error ? { error: redactSecrets(body.error) } : {}),
+        ...(body.text !== undefined ? { text: redactSecrets(body.text) } : {}),
         ...(body.verified !== undefined ? { verified: body.verified } : {}),
-        ...(body.warning ? { warning: body.warning } : {}),
+        ...(body.warning ? { warning: redactSecrets(body.warning) } : {}),
         // When the prompt reached the agent, and in which workspace. Built by
         // the dispatch case and read by the server (delivery stamp, run
         // ledger), but dropped here until 2026-11-12, so delivery was stamped
@@ -1077,9 +1084,9 @@ async function handleCommand(
       case 'peek_start': {
         // Live terminal: start streaming this tab's screen to the cloud until a
         // peek_stop (last viewer left). See docs/architecture/embedded-terminal.md.
-        // Stop first so a stream started before the PTY launch upgrades to the
-        // owned-PTY byte stream once the agent is up.
-        stopPeek(validation.command.payload.tab)
+        // startPeek joins a stream that is already running (no restart, so
+        // no reset for the windows already open) and replaces a placeholder
+        // started before the AI tool was up with the real byte stream.
         startPeek(base, token, validation.command.payload.tab)
         ok = true
         break

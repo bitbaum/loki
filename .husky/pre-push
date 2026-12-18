@@ -204,6 +204,21 @@ if [ -n "$_fmt" ]; then
   pnpm exec prettier --check $_fmt
 fi
 
+# ── everything else runs on GitHub ───────────────────────────────────────────
+# The pull request's check runs the whole bundle on GitHub's machines, and the
+# merge waits for it. Running any of it here as well made this laptop, shared by
+# many sessions, the slowest step: on 2026-12-14 one push sat here for 18 minutes,
+# waiting its turn to repeat checks GitHub was about to run.
+# LOKI_PREPUSH_FULL=1 runs the local arms below, for when GitHub is unavailable.
+# The one setting (scripts/ci/where-checks-run.json): "here" moves the whole
+# check to this computer, the same as LOKI_PREPUSH_FULL=1 for one push.
+grep -q '"whole": *"here"' scripts/ci/where-checks-run.json 2>/dev/null && LOKI_PREPUSH_FULL=1
+[ -n "${LOKI_PREPUSH_FULL:-}" ] && export LOKI_WHOLE_SUITE_HERE="${LOKI_WHOLE_SUITE_HERE:-the pre-push hook was asked to run the whole check here}"
+if [ -z "${LOKI_PREPUSH_FULL:-}" ]; then
+  echo "→ pre-push: formatting checked; GitHub runs the rest on the pull request"
+  exit 0
+fi
+
 # ── ops: shell scripts and the site template ─────────────────────────────────
 if [ -n "$_ops" ] && is_green ops; then
   echo "→ test:ops: this tree already passed — not run again"
@@ -235,7 +250,7 @@ fi
 if [ -n "$_app" ] && is_green app; then
   echo "→ app bundle: this tree already passed — not run again"
 elif [ -n "$_app" ]; then
-  echo "→ app bundle (src/home/widget changed): tsc + lint + check:design + check:desktop + test:unit + test:home"
+  echo "→ app bundle: tsc + lint + check:design + check:desktop + test:unit + test:home"
   heavy "app bundle" sh -ec '
     tsc --noEmit
     pnpm run lint

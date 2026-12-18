@@ -1,0 +1,5 @@
+{
+  "whole": "github",
+  "decided": "2026-12-14",
+  "why": "GitHub checks every pull request for this repository, free, and the merge waits for it. Running the whole suite on a computer as well repeats that work on the slowest machine."
+}

@@ -1,5 +1,5 @@
 /**
- * Every word the Machines page says, in one place (G, 7 Dec 2026: "avoid
+ * Every word the Compute page says, in one place (G, 7 Dec 2026: "avoid
  * jargon… make it super easy for them to understand what's going on and what
  * we want from them").
  *
@@ -8,13 +8,32 @@
  * computers show differs by role (docs/architecture/machines-and-engines.md).
  * Everything after the first card is optional and says so.
  */
-import { z } from "zod";
 
 export const MACHINES_COPY = {
-  title: "Machines",
+  title: "Compute",
   intro:
     "The computers your work runs on. You don't need any of your own: Loki Cloud is always there.",
   groups: { computers: "Computers", servers: "Servers" },
+  seeSessions: "See these sessions",
+  /** Where each kind of job would go now (lib/compute/advice). */
+  placement: {
+    title: "Where work would go now",
+    why: "Loki's rule for choosing a machine, read against the machines above. It only advises today: your sessions still run where each project is set to run.",
+    waits: "Would wait",
+    fits: "It is on, has room and has what these jobs need.",
+    none: "No machine you have can take this now.",
+    update:
+      "A computer that does not report its disk runs an older Loki Desktop. Update it and it can take work:",
+    kinds: {
+      "coding-session": "A coding session",
+      "small-check": "A small check",
+      build: "A build",
+      "visual-walk": "Looking at a page in a browser",
+      deploy: "A deploy",
+      "ai-model": "Running an AI model",
+      "data-work": "Data work",
+    },
+  },
   /** The one group that is named while it is empty (redesign PRD section 4). */
   gpusNone: "GPUs · none yet",
   add: {
@@ -23,12 +42,21 @@ export const MACHINES_COPY = {
     computer: {
       title: "Connect a computer you own",
       why: "Loki works with the files and apps on it, while it is on.",
+      goodFor:
+        "Good for everyday work: writing code, checking it, building it. Costs nothing. Stops when the computer sleeps.",
     },
     server: {
       title: "Connect a server you rent",
       why: "Show your Hetzner servers here, with a read-only key.",
+      goodFor:
+        "Good for work that should go on while your computer is off. Costs a monthly rent. Today Loki shows them here and works only on the one it runs on itself.",
       action: "Go to your servers",
     },
+    notYet: {
+      title: "Not possible yet",
+      body: "A second computer of your own, a computer with a GPU for running AI models yourself, and a machine someone else shares with you. Loki knows one computer per account today.",
+    },
+    learn: "What a machine is, in plain words",
   },
   nextStep: "See it",
 
@@ -39,6 +67,19 @@ export const MACHINES_COPY = {
     shared: "Shared. Every session runs in its own sealed space.",
   },
 
+  /** Every computer by its own id (R914), under the one card. */
+  known: {
+    heading: (n: number) => `${n} computers of yours have reported`,
+    why: "The line above shows the one heard from most recently. Work is not yet sent to one of them by name.",
+    on: "On now",
+    off: (when: string) => `Last heard from ${when}`,
+    unnamed: "A computer that sent no name",
+    legacy: "An older Loki Desktop that cannot be told apart. Update it and it gets its own line.",
+    size: (cpus: number | null, memMb: number | null) =>
+      [cpus ? `${cpus} cores` : null, memMb ? `${Math.round(memMb / 1024)} GB memory` : null]
+        .filter(Boolean)
+        .join(" · "),
+  },
   computer: {
     title: "Your own computer",
     optional: "Optional",
@@ -96,6 +137,25 @@ export const MACHINES_COPY = {
     // Where it comes from, and what "Off" means (G, 8 Dec 2026: "where does
     // that information even come from, and what off/turn on means").
     why: "What this machine found when it last checked its AI tools. Off means Loki won't start that tool here.",
+    offWhy: "You turned it off. Loki will not start it until you turn it on.",
+    notSetUpWhy: "It is not installed on this machine yet.",
+    signedOutWhy: "It is installed and nobody is signed in on this machine.",
+    openTerminal: "Open terminal",
+    signingIn: "Starting…",
+    signInCode: "Your code:",
+    signInOpen: (tool: string) => `Open ${tool}'s sign-in page`,
+    signInWait: "Approve it there. This row turns Ready by itself within a minute or two.",
+    signInFailed: "The sign-in did not start. Try again, or use the machine's terminal.",
+    signInNoAnswer:
+      "The machine did not answer. It may be off, or its Loki Desktop may need updating.",
+    /** Compute → Inference, above the machines. */
+    intro:
+      "An AI tool is a program that writes code when Loki asks it to: Claude, Codex and the others. Each one is signed in on a machine, with your own subscription or key. This is what each machine has, and what you can do about it.",
+    learn: "What these are, in plain words",
+    cloudOwner:
+      "Loki Cloud is the server in Falkenstein, Germany, that Loki itself runs on. On your account it is signed in with your subscriptions. No other account sees its sessions, files or sign-ins.",
+    cloudGuest:
+      "Loki Cloud is a server Loki runs for you. Its sessions, files and sign-ins are yours alone.",
     turnOn: "Turn on",
     turnOff: "Turn off",
     /** Under the list: what "paid by" means here. */
@@ -124,9 +184,13 @@ export const MACHINES_COPY = {
     /** The owner's rule for tools a job needs and the machine lacks. None can be set yet. */
     installs: "Loki installs nothing on this machine",
     softwareMissing: "Not reported yet: update Loki Desktop to see it",
+    /** Every AI tool session on the machine, Loki's or not. */
+    allSessions: "All AI tool sessions",
     sessions: "Sessions",
     care: "Needs care",
     readingMissing: "Not reported",
+    diskMissingWhy: "This computer does not report its disk: its Loki Desktop is an older version.",
+    updateDesktop: "Get the current one",
     openSession: "Open",
     aiToolMissing: "AI tool not reported",
     busy: "Busy",
@@ -154,16 +218,10 @@ export const HETZNER_KEY_TRIES_PER_HOUR = 10;
 /** How long a server list stands before Loki asks Hetzner again. */
 export const HETZNER_LIST_TTL_MS = 60_000;
 
-export const SaveHetznerKeyBody = z.object({
-  // Hetzner Cloud API tokens are 64 characters; allow some room, never a page.
-  key: z.string().trim().min(20).max(200),
-});
-
 /** The AI tools a person may switch on or off for their own account. */
 export const SWITCHABLE_AI_TOOLS = ["grok", "cursor"] as const;
 export type SwitchableAiTool = (typeof SWITCHABLE_AI_TOOLS)[number];
 
-export const SetAiToolBody = z.object({
-  tool: z.enum(SWITCHABLE_AI_TOOLS),
-  on: z.boolean(),
-});
+// The request body's shape lives beside its route (lib/machines/ai-tool-body):
+// this file is read by the browser, and a validation library imported here
+// rode along into every page that shows a machine.

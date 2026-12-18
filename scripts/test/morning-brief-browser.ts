@@ -43,11 +43,11 @@ const brief = {
     },
     {
       id: "machines",
-      label: "Machines",
+      label: "Compute",
       text: "g-latitudee7470: Disk 97% full, 6.7 GB free · read 08:55.",
       aside: null,
-      href: "/machines",
-      where: "Machines",
+      href: "/compute",
+      where: "Compute",
       tone: "bad",
     },
   ],
@@ -74,7 +74,7 @@ async function main() {
       await page.locator(".ui-brief").waitFor();
       const text = (await page.locator(".ui-brief").innerText()).replace(/\s+/g, " ");
       assert.match(text, /^Good morning Thursday, 10 December/);
-      const order = ["Overnight", "Needs you", "Being built", "Machines"].map((l) =>
+      const order = ["Overnight", "Needs you", "Being built", "Compute"].map((l) =>
         text.indexOf(l),
       );
       assert.deepEqual(
@@ -87,7 +87,7 @@ async function main() {
         await page
           .locator(".ui-brief-line")
           .evaluateAll((els) => els.map((e) => e.getAttribute("href"))),
-        ["/activity", "/inbox#failed", "/terminal", "/machines"],
+        ["/activity", "/inbox#failed", "/terminal", "/compute"],
       );
       assert.deepEqual(await smallTapTargets(page, ".ui-brief a, .ui-brief button"), []);
       assert.ok(

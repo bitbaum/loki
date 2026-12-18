@@ -3,8 +3,8 @@ import type { BuildEngineChoice } from "@/db/schema/users";
 import { db } from "@/db";
 import { accountPrefixes } from "@/lib/media/objects";
 import { forgetMedia } from "@/lib/media/r2";
-import { users, invitations } from "@/db/schema";
-import { eq, count, desc, sql } from "drizzle-orm";
+import { users, invitations, sites, userProjects } from "@/db/schema";
+import { eq, count, desc, sql, inArray } from "drizzle-orm";
 import type { Plan, PlanStatus } from "@/db/schema/users";
 import { USER_PURGE_ORDER } from "@/db/queries/user-purge-tables";
 import { SignupsPausedError, signupsOpen } from "@/lib/auth/signup-gate";
@@ -104,6 +104,34 @@ export async function listUsersWithPlans(limit = 200) {
     })
     .from(users)
     .orderBy(sql`case when ${users.plan} = 'free' then 1 else 0 end`, desc(users.createdAt))
+    .limit(limit);
+}
+
+/**
+ * Every account for the operator's People list: plan, when it joined, and
+ * what it drew from Loki's AI in the last 30 days (ai_spend, the same rows
+ * the admission gate counts). Newest first.
+ */
+export async function listPeopleForOperator(limit = 200, now: Date = new Date()) {
+  const fromDay = new Date(now.getTime() - 30 * 86_400_000).toISOString().slice(0, 10);
+  return db
+    .select({
+      id: users.id,
+      name: users.name,
+      username: users.username,
+      email: users.email,
+      plan: users.plan,
+      planStatus: users.planStatus,
+      planExpiresAt: users.planExpiresAt,
+      createdAt: users.createdAt,
+      tokens30d: sql<number>`coalesce((select sum(s.tokens) from ai_spend s where s.user_id = ${users.id} and s.day >= ${fromDay}::date), 0)::int`,
+      turns30d: sql<number>`coalesce((select sum(s.turns) from ai_spend s where s.user_id = ${users.id} and s.day >= ${fromDay}::date), 0)::int`,
+      lastActiveDay: sql<
+        string | null
+      >`(select max(s.day)::text from ai_spend s where s.user_id = ${users.id})`,
+    })
+    .from(users)
+    .orderBy(desc(users.createdAt))
     .limit(limit);
 }
 
@@ -243,6 +271,20 @@ export async function deleteUserAccount(userId: string): Promise<void> {
       await tx.delete(table).where(eq(table.userId, userId));
     }
     await tx.update(invitations).set({ usedBy: null }).where(eq(invitations.usedBy, userId));
+    // A data site holds its project with ON DELETE RESTRICT (so a project
+    // cannot vanish from under a live site by accident). Deleting the account
+    // is not an accident: its sites, their versions and builds go first.
+    await tx
+      .delete(sites)
+      .where(
+        inArray(
+          sites.projectId,
+          tx
+            .select({ id: userProjects.id })
+            .from(userProjects)
+            .where(eq(userProjects.userId, userId)),
+        ),
+      );
     await tx.delete(users).where(eq(users.id, userId));
   });
   // Their pictures in the bucket (chat, reports' screenshots, commands') go

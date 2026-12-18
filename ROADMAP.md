@@ -15,7 +15,8 @@ Loki's 110 pages grew one look each. A small set of parts (page header, section,
 - [x] Machines: every machine a session can run on, its engines and capacity {#machines-page}
 - [ ] The shared parts, and a check that keeps pages on them
 - [ ] Every page rebuilt on them, walked on a phone and a computer before it ships
-- [ ] Machines for every kind: servers, rented GPUs and physical robots, each with its own way to add one
+- [x] Machines renamed Compute (computers, servers, graphics cards); Robots a place of their own beside it {#compute-and-robots}
+- [ ] Compute for every kind: servers and rented GPUs, each with its own way to add one
 - [ ] A one-line install that turns any server into one of your machines
 
 ### A connected workspace
@@ -151,8 +152,14 @@ Verified OrangeCat settlements connected to owner-approved project work, with ex
 - [x] Confirmed Bitcoin funding can be linked to a Loki project and shown read-only
 - [ ] Automatic work orders, escrow and other rails
 
-### Physical robotic fleets
-The same control patterns — an on/off autopilot, approvals, handoff, queues, visibility, override — on a different execution substrate.
+### Robots
+Loki runs, books, rents, buys and sells physical robots under the same approvals, queues, handoff and override it gives its agents, starting with two robot vacuums. A robot never talks to Loki's cloud: a bridge on the owner's own network reaches it (Matter first), stop always wins, and a vacuum's map never leaves the home. `docs/architecture/robots.md`.
+- [x] Robots are their own place beside Compute, out of the private zone {#robots-place}
+- [ ] See it: a bridge in Loki Desktop and the headless runner shows each vacuum's real state
+- [ ] Move it: Start, Pause, Dock and Stop from the robot's page, with its log and its envelope
+- [ ] Ask for it: "clean the kitchen" through the approval queue, and schedules
+- [ ] Lend it: another account books a slot the owner approves, and sees rooms, never the map
+- [ ] Rent it: a rentable robot is an OrangeCat listing, paid through OrangeCat, under written rental terms
 - [ ] Per-fleet autopilot behind the same approval gate
 
 ## Shipped

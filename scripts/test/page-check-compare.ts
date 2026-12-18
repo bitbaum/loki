@@ -4,7 +4,10 @@
  * problem the page already had — and that no baseline is never a regression.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { comparePageChecks } from "../hetzner/page-check-compare.mjs";
 
 const good = {
@@ -25,6 +28,27 @@ assert.match(worse({ ok: false, status: 500 }).regressions[0]!, /no longer loads
 assert.match(worse({ overflowX: true }).regressions[0]!, /scrolls sideways/);
 assert.match(worse({ errors: 2 }).regressions[0]!, /new script errors in the browser \(0 → 2\)/);
 assert.match(worse({ brokenImages: 1 }).regressions[0]!, /images broke/);
+
+// The new errors are named, not just counted; ones the page already had are not repeated.
+{
+  const before = { ...good, errors: 1, errorTexts: ["old: widget"] };
+  const after = {
+    ...good,
+    errors: 3,
+    errorTexts: ["old: widget", "Failed to load resource: 404 (https://x/a.js)", "uncaught: boom"],
+  };
+  const { regressions, notes } = comparePageChecks(before, after);
+  assert.match(regressions[0]!, /\(1 → 3\)/);
+  assert.deepEqual(notes, [
+    "browser error: Failed to load resource: 404 (https://x/a.js)",
+    "browser error: uncaught: boom",
+  ]);
+  assert.deepEqual(
+    worse({ errors: 1 }).notes,
+    [],
+    "a reading without texts (an older page-check) still compares",
+  );
+}
 assert.match(worse({ textLength: 400 }).regressions[0]!, /text disappeared/);
 assert.match(worse({ headings: 0 }).regressions.join(" "), /every heading disappeared/);
 assert.deepEqual(worse({ textLength: 600 }).regressions, [], "a 40% edit is an edit, not a wipe");
@@ -84,5 +108,35 @@ assert.ok(
   "before → deploy → after, in that order",
 );
 assert.match(wf, /if \[ "\$rc" -eq 2 \]; then[\s\S]*rollback\.sh/, "worse → roll back");
+
+// Text in the workflow is not behaviour: the line above held while `bash -e`
+// ended the step at the compare's exit 2 and nothing was rolled back. Run the
+// step itself, the way the runner does, with stand-ins around it.
+const script = wf
+  .slice(after)
+  .split("        run: |\n")[1]!
+  .split("      - name:")[0]!
+  .replace(/^ {10}/gm, "")
+  .replace("${{ inputs.app }}", "demo");
+const tmp = mkdtempSync(path.join(tmpdir(), "page-check-"));
+try {
+  const dir = path.join(tmp, "page-check");
+  mkdirSync(path.join(dir, "node_modules/playwright"), { recursive: true });
+  writeFileSync(path.join(dir, "page-check.mjs"), "");
+  writeFileSync(
+    path.join(dir, "page-check-compare.mjs"),
+    'console.log("WORSE: stand-in"); process.exit(2);',
+  );
+  writeFileSync(path.join(tmp, "rollback.sh"), `touch "${tmp}/rolled-back"`);
+  assert.throws(() =>
+    execFileSync("bash", ["-e", "-c", script], {
+      env: { ...process.env, RUNNER_TEMP: tmp, TOOLING: tmp, DOMAIN: "demo.example" },
+      stdio: "pipe",
+    }),
+  );
+  assert.ok(existsSync(path.join(tmp, "rolled-back")), "a worse page is actually rolled back");
+} finally {
+  rmSync(tmp, { recursive: true, force: true });
+}
 
 console.log("page-check-compare: ok");

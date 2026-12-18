@@ -476,8 +476,10 @@ jobs:
           cd "$dir"
           CHROME_PATH="$(command -v google-chrome || command -v chromium || true)" \
             node page-check.mjs "https://$DOMAIN/" after.json after.png || true
-          node page-check-compare.mjs before.json after.json > verdict.txt
-          rc=$?
+          # `||`, not `; rc=$?`: the runner's shell is `bash -e`, which ends the
+          # step at the compare's exit 2 and never reaches the rollback.
+          rc=0
+          node page-check-compare.mjs before.json after.json > verdict.txt || rc=$?
           cat verdict.txt
           if [ "$rc" -eq 2 ]; then
             echo "::error::This change made https://$DOMAIN/ worse on a phone. Rolling back to the previous version."

@@ -9,6 +9,7 @@ import { NAV } from "@/config/navigation";
 import { ownerClock as clock } from "@/lib/status/model";
 import { postJson } from "@/lib/api/fetch";
 import { cn } from "@/lib/utils";
+import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
 
 function ago(iso: string | null): string {
   if (!iso) return "never";
@@ -47,10 +48,14 @@ export function MachineCardView({
           </div>
           <span className={cn("ui-machine-state", m.online && "ui-machine-state-on")}>
             <span
-              className={cn("ui-dot", m.online ? "ui-dot-positive" : "ui-dot-neutral")}
+              className={cn(
+                "ui-dot",
+                // Reporting with its connection down is a warning, not a green light.
+                m.online ? (m.takesWork ? "ui-dot-positive" : "ui-dot-warning") : "ui-dot-neutral",
+              )}
               aria-hidden="true"
             />
-            {m.online ? (m.takesWork ? "Online" : "Online, not taking new work") : "Off"}
+            {m.online ? (m.takesWork ? "Online" : MACHINE_NOT_CONNECTED) : "Off"}
           </span>
         </header>
       )}
@@ -111,6 +116,30 @@ export function MachineCardView({
             </dd>
           </>
         )}
+        {/* Every session of every AI tool there, as the tools report them:
+            the ones Loki did not start are in it too (PRD 6.5.1 point 5). */}
+        {m.reported && (
+          <>
+            <dt>{C.facts.allSessions}</dt>
+            <dd>
+              {m.reported.line}
+              <span className="block text-xs text-text-tertiary">read {m.reported.read}</span>
+              {m.reported.rows.length > 0 && (
+                <ul className="ui-machine-census">
+                  {m.reported.rows.map(([name, tool, state, folder], i) => (
+                    <li key={i}>
+                      <span className="font-medium text-text-primary">{name}</span>
+                      <span>
+                        {tool} · {state}
+                      </span>
+                      <span className="ui-machine-census-folder">{folder}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </dd>
+          </>
+        )}
         <dt>{C.facts.working}</dt>
         <dd>
           {m.sessions.length === 0
@@ -166,7 +195,13 @@ export function MachineCardView({
           </div>
           <ul className="ui-machine-engines" aria-label={C.tools.title}>
             {m.tools.map((t) => (
-              <ToolRow key={t.id} t={t} onChange={onChange} />
+              <ToolRow
+                key={t.id}
+                t={t}
+                onChange={onChange}
+                terminalHref={`/terminal?source=${m.id === "cloud" ? "cloud" : "machine"}`}
+                machineId={m.id}
+              />
             ))}
           </ul>
         </div>
@@ -237,7 +272,79 @@ function QueueView({ queue }: { queue: NonNullable<MachineCard["queue"]> }) {
   );
 }
 
-function ToolRow({ t, onChange }: { t: MachineTool; onChange: () => void }) {
+/**
+ * One press starts a tool's own sign-in on the machine (PRD compute-continuity
+ * R931). The machine answers with a code and the company's page; the tool
+ * keeps waiting there, and the row turns Ready on the machine's next report.
+ */
+function useToolSignIn(tool: string, machineId: "cloud" | "local" | undefined, done: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [link, setLink] = useState<{ code: string | null; url: string | null } | null>(null);
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const start = async () => {
+    if (!machineId) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await fetch("/api/control/providers/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ provider: tool, channel: machineId }),
+      });
+      const j = (await r.json().catch(() => null)) as { error?: string; resultUrl?: string } | null;
+      if (!r.ok || !j?.resultUrl) return setNote(j?.error ?? C.tools.signInFailed);
+      for (let i = 0; i < 40; i++) {
+        await pause(1500);
+        const a = (await fetch(j.resultUrl)
+          .then((x) => (x.ok ? x.json() : null))
+          .catch(() => null)) as {
+          status?: string;
+          code?: string;
+          url?: string;
+          error?: string;
+        } | null;
+        if (a?.status === "ready") {
+          setLink({ code: a.code ?? null, url: a.url ?? null });
+          // The machine reports on its own beat; look again for a few minutes.
+          for (let k = 0; k < 36; k++) {
+            await pause(5000);
+            done();
+          }
+          return;
+        }
+        if (a?.status === "error") return setNote(a.error ?? C.tools.signInFailed);
+      }
+      setNote(C.tools.signInNoAnswer);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, note, link, start };
+}
+
+export function ToolRow({
+  t,
+  onChange,
+  terminalHref,
+  machineId,
+}: {
+  t: MachineTool;
+  onChange: () => void;
+  /** Which machine the sign-in runs on. Without it the row offers none. */
+  machineId?: "cloud" | "local";
+  /** Where this machine's terminal opens: the place a tool is installed or signed in. */
+  terminalHref?: string;
+}) {
+  // Every state that is not "working" ends in something to press.
+  const signIn = useToolSignIn(t.id, machineId, onChange);
+  const offersSignIn = Boolean(machineId && t.signIn);
+  const needsTerminal =
+    terminalHref &&
+    !offersSignIn &&
+    !t.switchable &&
+    t.tone !== "positive" &&
+    t.status !== "Not reported";
   const [busy, setBusy] = useState(false);
   const flip = async () => {
     setBusy(true);
@@ -250,23 +357,74 @@ function ToolRow({ t, onChange }: { t: MachineTool; onChange: () => void }) {
   };
   return (
     <li className="ui-machine-engine">
-      <span className="min-w-0">
-        <span className="ui-machine-engine-name block">{t.label}</span>
-        {/* What pays for it and when it last really answered, as this
-            machine reported (redesign PRD 7.2). */}
-        {t.facts && <span className="block text-xs text-text-tertiary">{t.facts}</span>}
-      </span>
-      <span className="flex items-center gap-3">
-        <span
-          className={cn(
-            "ui-machine-engine-status",
-            t.tone === "positive" && "text-status-positive",
-            t.tone === "warning" && "text-status-warning",
-          )}
-        >
-          {t.status}
-          {t.note ? ` · ${t.note}` : ""}
+      {/* Name and state on one line, what it means under it, the one thing
+          to press at the right. At 390 px the state used to be cut to
+          "Signed…" between the name and the button. */}
+      <span className="min-w-0 flex-1 py-1">
+        <span className="flex flex-wrap items-baseline gap-x-2">
+          <span className="ui-machine-engine-name">{t.label}</span>
+          <span
+            className={cn(
+              "text-xs text-text-tertiary",
+              t.tone === "positive" && "text-status-positive",
+              t.tone === "warning" && "text-status-warning",
+            )}
+          >
+            {t.status}
+          </span>
         </span>
+        {/* What pays for it and when it last really answered, or what to do
+            about it, as this machine reported (redesign PRD 7.2). */}
+        {(t.facts || t.note) && (
+          <span className="block text-xs text-text-tertiary">
+            {[t.facts, t.note && t.note.charAt(0).toUpperCase() + t.note.slice(1)]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        )}
+        {/* The tool's own sign-in, started on the machine: only its code and
+            its page come back. The person finishes it at the company's site. */}
+        {signIn.link && (
+          <span className="mt-2 flex flex-col items-start gap-2 text-xs" role="status">
+            {signIn.link.code && (
+              <span>
+                {C.tools.signInCode}{" "}
+                <strong className="select-all text-sm tracking-wider text-text-primary">
+                  {signIn.link.code}
+                </strong>
+              </span>
+            )}
+            {signIn.link.url && (
+              <a
+                className="ui-btn-primary min-h-9 px-3"
+                href={signIn.link.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {C.tools.signInOpen(t.label)}
+              </a>
+            )}
+            <span className="text-text-tertiary">{C.tools.signInWait}</span>
+          </span>
+        )}
+        {signIn.note && (
+          <span className="mt-1 block text-xs text-status-warning" role="status">
+            {signIn.note}
+          </span>
+        )}
+      </span>
+      <span className="flex shrink-0 items-center gap-1">
+        {offersSignIn && !signIn.link && (
+          <button
+            type="button"
+            className="ui-btn-secondary min-h-9 px-3 text-xs"
+            onClick={signIn.start}
+            disabled={signIn.busy}
+            aria-label={`${t.signIn} ${t.label}`}
+          >
+            {signIn.busy ? C.tools.signingIn : t.signIn}
+          </button>
+        )}
         {t.switchable && (
           <button
             type="button"
@@ -277,6 +435,15 @@ function ToolRow({ t, onChange }: { t: MachineTool; onChange: () => void }) {
           >
             {t.on ? C.tools.turnOff : C.tools.turnOn}
           </button>
+        )}
+        {needsTerminal && (
+          <Link
+            href={terminalHref}
+            className="ui-btn-ghost min-h-9 px-2 text-xs"
+            aria-label={`${C.tools.openTerminal}: ${t.label}`}
+          >
+            {C.tools.openTerminal}
+          </Link>
         )}
       </span>
     </li>

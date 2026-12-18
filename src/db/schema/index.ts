@@ -85,3 +85,8 @@ export * from "./sites";
 export * from "./waitlist";
 export * from "./action-rate-limits";
 export * from "./loki-key-reservations";
+export * from "./walkthrough-revisions";
+export * from "./prd-item-revisions";
+export * from "./left-behind-decisions";
+export * from "./project-plans";
+export * from "./machines";

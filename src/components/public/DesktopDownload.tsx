@@ -90,6 +90,7 @@ export function DesktopDownload() {
               all to a screen reader or a search engine (audit 2026-10-01). */}
           <h1 className="ui-public-download-title">{DESKTOP_DOWNLOAD.hero.title}</h1>
           <p className="ui-public-download-lede">{DESKTOP_DOWNLOAD.hero.lede}</p>
+          <p className="ui-public-download-lede">{DESKTOP_DOWNLOAD.hero.before}</p>
         </div>
 
         {detected.handheld && <HandheldHandoff />}

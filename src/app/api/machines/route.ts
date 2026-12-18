@@ -16,7 +16,7 @@ import { readableTabName } from "@/components/terminal/terminal-tab-order";
 import { getHetznerKey } from "@/db/queries/hetzner-keys";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
-import { buildPanel, type PanelRowView } from "@/lib/agents/provider-auth";
+import { buildPanel, loginPlan, type PanelRowView } from "@/lib/agents/provider-auth";
 import { isPersonTab } from "@/lib/home-terminal";
 import { busyLine, capacityLine, workLabel, type WorkItem } from "@/lib/machine-info";
 import { openSecret } from "@/lib/secret-box";
@@ -26,6 +26,12 @@ import { softwareWords } from "@/lib/machines/software";
 import { hetznerServersFor, serverPrice, serverSize } from "@/lib/machines/hetzner";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
+import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
+import { aiToolName } from "@/lib/prd-build/tool-name";
+import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
+
+import { listMachines } from "@/db/queries/machines";
+import { knownMachines, type KnownMachine } from "@/lib/machines/identity";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +45,8 @@ export type MachineTool = {
   note: string | null;
   /** This account may switch it on or off (Grok, Cursor). */
   switchable: boolean;
+  /** Loki can run this tool's own sign-in on the machine: "Sign in", "Sign in again", or null. */
+  signIn: "Sign in" | "Sign in again" | null;
   on: boolean;
   /**
    * What pays for it and when it last really answered, as the machine
@@ -83,6 +91,12 @@ export type MachineCard = {
    * 7.11, the machine profile); null reads "not reported".
    */
   software: { installed: string; missing: string | null; read: string } | null;
+  /**
+   * Every AI tool session on the machine, started by Loki or not, as the
+   * tools themselves report (PRD 6.5.1 point 5); null from a machine that
+   * does not report it yet. `rows`: name, AI tool, state, folder.
+   */
+  reported?: { line: string; read: string; rows: string[][] } | null;
   /** The AI tools in one line: "Claude Code ready · 2 not signed in". */
   toolsLine: string | null;
   /** Each session there: what it is, which AI tool runs it, and its state. */
@@ -130,6 +144,18 @@ export type MachinesResponse = {
   building: string;
   /** The most useful next step across the machines, or null. */
   nextStep: (Suggestion & { machineId: "cloud" | "local" }) | null;
+  /**
+   * Where each kind of job would go now, by the placement rule over the
+   * machines shown. Advice only: nothing is routed by it yet
+   * (docs/architecture/compute-many-machines.md, phase 0).
+   */
+  placement: PlacementAdvice[];
+  /**
+   * Every computer of this account's own that has reported, each by its own
+   * id (R914). The cards above are still one per kind of machine; this is the
+   * list that tells two laptops apart. Loki's own computers are not in it.
+   */
+  known: KnownMachine[];
 };
 
 const queueItem = (w: WorkItem): QueueItem => ({ what: workLabel(w.label), since: w.since });
@@ -159,6 +185,8 @@ function toolRow(
   // "Signed in" is what the file says; the probe is a real call. A copied
   // sign-in reads as signed in and fails every call.
   const failing = works && entry?.probe && !entry.probe.ok;
+  // Signed in on paper and failing every call: the repair is the same sign-in.
+  const canSignIn = !row.locked && loginPlan(row.id) !== null;
   if (switchable && !on)
     return {
       id: row.id,
@@ -167,6 +195,7 @@ function toolRow(
       tone: "neutral",
       note: null,
       switchable,
+      signIn: null,
       on,
     };
   if (failing)
@@ -175,8 +204,9 @@ function toolRow(
       label: row.label,
       status: "Not working",
       tone: "warning",
-      note: "sign in again in this machine's terminal",
+      note: canSignIn ? null : "sign in again in this machine's terminal",
       switchable,
+      signIn: canSignIn ? "Sign in again" : null,
       on,
     };
   const status =
@@ -188,7 +218,7 @@ function toolRow(
           ? "Signed out"
           : s.state === "not_installed"
             ? "Not installed"
-            : "Off";
+            : "Not set up";
   // Grok and Cursor sign in on the machine itself: say where.
   const signInHere =
     s.state === "signed_out" && !row.canSignIn ? "sign in from its terminal" : null;
@@ -201,6 +231,7 @@ function toolRow(
     // said it twice (G, 8 Dec 2026). A Gemini API key is still worth a word.
     note: row.warn && s.state !== "expires" ? (row.note ?? null) : signInHere,
     switchable,
+    signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,
   };
 }
@@ -302,9 +333,26 @@ export async function GET() {
         toolsOn,
       );
       const entry = snap?.providerInventory?.find((e) => e.id === row.id) ?? null;
+      // A state a person can act on says what to do, not "not checked yet"
+      // (G, 15 Dec 2026: "is it off? how do I turn it on? why not here?").
+      const plain =
+        tool.status === "Off"
+          ? MACHINES_COPY.tools.offWhy
+          : tool.status === "Not set up" || tool.status === "Not installed"
+            ? MACHINES_COPY.tools.notSetUpWhy
+            : tool.status === "Signed out"
+              ? MACHINES_COPY.tools.signedOutWhy
+              : null;
       return reported || tool.status === "Off"
-        ? { ...tool, facts: reported ? toolFactsLine(entry, shortWhen) : null }
-        : { ...tool, status: "Not reported", tone: "neutral" as const, note: null, facts: null };
+        ? { ...tool, facts: plain ?? (reported ? toolFactsLine(entry, shortWhen) : null) }
+        : {
+            ...tool,
+            status: "Not reported",
+            tone: "neutral" as const,
+            note: null,
+            facts: null,
+            signIn: null,
+          };
     });
     return {
       id,
@@ -342,6 +390,21 @@ export async function GET() {
             }).level
           : "not-reported",
       software: seesReadings ? softwareWords(status?.software ?? null, ownerClock) : null,
+      reported:
+        seesReadings && status?.census
+          ? {
+              line: censusLine(status.census, aiToolName),
+              read: ownerClock(status.census.readAt),
+              rows: status.census.sessions
+                .slice(0, 12)
+                .map((s) => [
+                  s.name ?? (s.from === "process" ? "A running process" : "No name"),
+                  aiToolName(s.tool) ?? s.tool,
+                  CENSUS_STATE[s.state],
+                  s.worktree ?? s.cwd,
+                ]),
+            }
+          : null,
       toolsLine: reported ? toolsSummary(tools) : null,
       disk: seesReadings && status ? diskLine(status) : null,
       memory: seesReadings && status ? memoryLine(status) : null,
@@ -402,6 +465,29 @@ export async function GET() {
     shown.flatMap((c) => c.care),
     1,
   )[0];
+  // The rule sees the machines this account sees. A client never sees Loki
+  // Cloud, so it takes no part; an invited account sees it without figures.
+  const now = new Date();
+  const statuses = snapshots
+    .filter((s) => (s.channel === "cloud" ? loki !== null : computer !== null))
+    .map((s) =>
+      machineStatusOf(
+        {
+          channel: s.channel,
+          observedAt: s.observedAt,
+          runnerVersion: s.runnerVersion,
+          machine: s.machine,
+          powerSource: s.powerSource,
+          panes: s.panes,
+          aiTools: s.providerInventory,
+        },
+        { connected: s.channel === "cloud" ? presence.cloud : presence.local, now },
+      ),
+    );
+  const placement = advisePlacement(statuses, now.getTime(), {
+    hidden: operator ? new Set() : new Set(["cloud"]),
+    at: ownerClock,
+  });
   const body: MachinesResponse = {
     role,
     loki,
@@ -412,6 +498,11 @@ export async function GET() {
     nextStep: top
       ? { ...top, machineId: shown.find((c) => c.name === top.machine)?.id ?? "local" }
       : null,
+    placement,
+    known: knownMachines(
+      (await listMachines(userId).catch(() => [])).filter((m) => m.channel === "local"),
+      now.getTime(),
+    ),
   };
   return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
 }

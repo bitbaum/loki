@@ -28,6 +28,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { commandExistsInPath } from "@/lib/agents/helpers";
 import { GITHUB_API_BASE } from "@/lib/github-api";
+import { gitAuthEnv } from "@/lib/git-auth-env";
+import { redactedErrorText } from "@/lib/secret-redact";
 
 const run = promisify(execFile);
 
@@ -110,13 +112,17 @@ export async function runHermesTask(input: {
   let dir: string | null = null;
   try {
     dir = await mkdtemp(join(tmpdir(), "fc-hermes-"));
-    const cloneUrl =
-      token && gitUrl.startsWith("https://")
-        ? gitUrl.replace("https://", `https://x-access-token:${token}@`)
-        : gitUrl;
-    await run("git", ["clone", "--depth", "1", "--no-tags", cloneUrl, dir], {
+    // The token travels in git's environment for the clone and the push,
+    // never in the URL: a URL credential is in `ps`, in any failure message
+    // and, after the clone, in .git/config where the agent can read it
+    // (lib/git-auth-env, 2026-12-13).
+    const gitEnv = gitAuthEnv(token && gitUrl.startsWith("https://") ? token : null, {
+      remoteUrl: gitUrl,
+    });
+    await run("git", ["clone", "--depth", "1", "--no-tags", gitUrl, dir], {
       timeout: EXEC_TIMEOUT_LONG_MS,
       maxBuffer: 16 * 1024 * 1024,
+      env: gitEnv,
     });
 
     // Identify base branch + a unique work branch up front.
@@ -182,6 +188,7 @@ export async function runHermesTask(input: {
     });
     await run("git", ["-C", dir, "push", "origin", `HEAD:refs/heads/${branch}`], {
       timeout: EXEC_TIMEOUT_LONG_MS,
+      env: gitEnv,
     });
 
     let prUrl: string | undefined;
@@ -208,7 +215,7 @@ export async function runHermesTask(input: {
       prUrl,
     };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "hermes run failed" };
+    return { ok: false, error: redactedErrorText(e, "hermes run failed") };
   } finally {
     if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {});
   }

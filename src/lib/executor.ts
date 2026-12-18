@@ -75,6 +75,7 @@ export async function executeInject(
     /** "fresh": a one-off session in a lane of its own, never the project's
      *  shared tab (orchestration/busy-placement.ts DispatchSession). */
     session?: DispatchSession;
+    freshPrd?: import("@/db/schema/orchestration-runs").PrdBuildMark;
     /** Local runtime with NO live owned PTY for this tab: there is nothing to
      *  type at, so queue (a dispatch cold-starts the agent) instead of calling
      *  injectFn. The queued row is visible in Control; a guessed terminal tab
@@ -135,7 +136,7 @@ export async function executeInject(
             userId,
             payload.runId,
             { projectKey: payload.projectKey, prompt: payload.prompt },
-            placement === "fresh" ? { channel: channel ?? null } : undefined,
+            placement === "fresh" ? { channel: channel ?? null, prd: payload.freshPrd } : undefined,
           )
         : null;
     // A fresh session that cannot have a lane of its own is refused. Falling

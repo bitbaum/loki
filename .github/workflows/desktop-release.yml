@@ -196,6 +196,9 @@ jobs:
   mirror:
     name: Publish to loki-releases
     needs: build
+    permissions:
+      contents: read
+      actions: read # download this run's own build artifacts
     if: startsWith(github.ref, 'refs/tags/fleet-runner-v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -208,13 +211,69 @@ jobs:
           # Cross-repo write. The default GITHUB_TOKEN cannot do this; without
           # the secret we fail loudly rather than half-publishing.
           GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          SRC_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then
             echo "::error::RELEASES_REPO_TOKEN is not set — cannot publish to" \
-                 "bitbaum/loki-releases. Add a PAT with repo scope."
+                 "bitbaum/loki-releases. Add a fine-grained token with Contents: write on that repo."
             exit 1
           fi
           version="${GITHUB_REF_NAME#fleet-runner-v}"
           echo "publishing Fleet Runner v${version} from run ${GITHUB_RUN_ID}"
           scripts/mirror-desktop-release.sh "$version" "$GITHUB_RUN_ID"
+
+  # ---------------------------------------------------------------------------
+  # Loki serves the runner's updates itself (src/lib/desktop-releases.ts), and
+  # every machine's daily timer reads ONLY that address
+  # (scripts/install-fleet-runner.sh). Until 2026-12-18 nothing but a manual
+  # `scripts/publish-desktop.sh` filled that folder, so the GitHub release
+  # moved on (0.8.80, 0.8.82) while Loki kept announcing 0.8.77 and no runner
+  # anywhere upgraded: R914's machine id reached no real computer. This job
+  # puts the same Linux files there on every release, from the release just
+  # published, so the two cannot drift again.
+  # ---------------------------------------------------------------------------
+  serve:
+    name: Serve the update from Loki
+    needs: mirror
+    if: startsWith(github.ref, 'refs/tags/fleet-runner-v') && vars.SHIP_FROM_GITHUB != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      HETZNER_IP: ${{ vars.HETZNER_IP }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Fetch the Linux files of this release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p desktop/dist
+          gh release download "$GITHUB_REF_NAME" -R bitbaum/loki-releases -D desktop/dist \
+            -p Fleet-Runner-linux-x86_64.AppImage -p Fleet-Runner-linux-amd64.deb -p latest-linux.yml
+          # The updater checks each installer against the manifest's sha512;
+          # refuse to publish a pair that would fail that check on every machine.
+          for f in Fleet-Runner-linux-x86_64.AppImage Fleet-Runner-linux-amd64.deb; do
+            want="$(awk -v a="$f" 'index($0, "url: " a) {x=1; next} x && index($0, "sha512:") {sub(/^ *sha512: */, ""); print; exit}' desktop/dist/latest-linux.yml)"
+            got="$(openssl dgst -sha512 -binary "desktop/dist/$f" | base64 -w0)"
+            [ -n "$want" ] && [ "$want" = "$got" ] || { echo "::error::$f does not match latest-linux.yml"; exit 1; }
+          done
+
+      - name: SSH setup
+        run: |
+          set -euo pipefail
+          test -n "$HETZNER_IP" || { echo "::error::variable HETZNER_IP is not set"; exit 1; }
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.HETZNER_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
+
+      # Same script as a manual publish: installers first under a temporary
+      # name, the manifest last, then it reads the live manifest back.
+      - name: Publish to Loki's download folder
+        run: LOKI_HOST="ubuntu@$HETZNER_IP" bash scripts/publish-desktop.sh --no-build

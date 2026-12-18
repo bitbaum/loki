@@ -25,6 +25,8 @@ const Body = z.object({
   frame: z.string().max(256_000),
   // true → raw-PTY byte delta (viewer appends); absent → snapshot (viewer resets).
   append: z.boolean().optional(),
+  // true → the screen again for a window that just opened (lib/sse-bus, takesFrame).
+  join: z.boolean().optional(),
   channel: Channel.optional(),
 });
 
@@ -35,7 +37,12 @@ export async function POST(req: NextRequest) {
   const dataOrResp = await readJsonBody(req, Body);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
 
-  const { tab, seq, frame, append, channel } = dataOrResp;
-  emitPeekFrame(userId, tab, { seq, frame, at: Date.now(), append }, channel);
+  const { tab, seq, frame, append, join, channel } = dataOrResp;
+  emitPeekFrame(
+    userId,
+    tab,
+    { seq, frame, at: Date.now(), append, ...(join ? { join: true } : {}) },
+    channel,
+  );
   return NextResponse.json({ ok: true });
 }

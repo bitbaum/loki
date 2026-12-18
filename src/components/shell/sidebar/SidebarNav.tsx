@@ -15,6 +15,8 @@ import {
   SIDEBAR_SECTIONS_STORAGE_KEY,
   LEGACY_SIDEBAR_SECTIONS_STORAGE_KEY,
 } from "@/config/brand-storage";
+import { useT } from "@/components/i18n/Messages";
+import { navSectionLabel, navSectionQuestion } from "@/lib/i18n/nav";
 // Every loop section starts open. The old default kept three of four sections
 // collapsed, which is why the sidebar read as a short list with a lot of
 // chevrons: the taxonomy was hidden behind the very control meant to reveal
@@ -43,6 +45,7 @@ function loadExpanded(): Record<string, boolean> {
 export function SidebarNav({ pathname, collapsed }: { pathname: string; collapsed: boolean }) {
   const { configured, unlocked } = usePrivateZone();
   const privateLocked = configured && !unlocked;
+  const t = useT();
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>(DEFAULT_EXPANDED);
 
@@ -81,7 +84,10 @@ export function SidebarNav({ pathname, collapsed }: { pathname: string; collapse
   }, []);
 
   return (
-    <nav aria-label="Primary" className={collapsed ? "px-2 py-4 space-y-4" : "px-3 py-4 space-y-3"}>
+    <nav
+      aria-label={t("shell.primary")}
+      className={collapsed ? "px-2 py-4 space-y-4" : "px-3 py-4 space-y-3"}
+    >
       {SIDEBAR_SECTIONS.map((section) => {
         // The collapsed rail carries the whole loop — Now, Fleet, Command —
         // because eleven icons fit a rail and the loop is the product. Only
@@ -124,6 +130,7 @@ function SidebarNavSection({
   onToggle: () => void;
 }) {
   const isLocked = Boolean(section.private && privateLocked);
+  const t = useT();
 
   // The first four stand on their own: no header to read, nothing to fold.
   if (section.bare) {
@@ -151,10 +158,10 @@ function SidebarNavSection({
         <Link
           href="/unlock"
           className="ui-sidebar-utility group relative w-full justify-center px-2"
-          aria-label="Unlock private section"
+          aria-label={t("shell.unlockPrivate")}
         >
           <Lock className="h-4 w-4 shrink-0" />
-          <span className="ui-sidebar-tooltip">Unlock private</span>
+          <span className="ui-sidebar-tooltip">{t("shell.unlockPrivateShort")}</span>
         </Link>
       );
     }
@@ -162,13 +169,13 @@ function SidebarNavSection({
       <Link
         href="/unlock"
         className="ui-sidebar-section-locked"
-        aria-label="Unlock private section"
+        aria-label={t("shell.unlockPrivate")}
       >
         <span className="flex items-center gap-2">
-          <span>{section.label}</span>
+          <span>{navSectionLabel(t, section)}</span>
           <Lock className="ui-sidebar-section-lock-active" />
         </span>
-        <span className="text-xs text-text-muted">Unlock</span>
+        <span className="text-xs text-text-muted">{t("shell.unlock")}</span>
       </Link>
     );
   }
@@ -182,9 +189,9 @@ function SidebarNavSection({
           className="ui-sidebar-section-toggle"
           aria-expanded={isExpanded}
           aria-controls={`sidebar-section-${section.id}`}
-          title={section.question}
+          title={navSectionQuestion(t, section)}
         >
-          <span>{section.label}</span>
+          <span>{navSectionLabel(t, section)}</span>
           <ChevronDown
             className={`h-3 w-3 shrink-0 text-text-muted transition-transform ${isExpanded ? "" : "-rotate-90"}`}
             aria-hidden

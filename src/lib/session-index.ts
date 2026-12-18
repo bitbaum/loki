@@ -26,8 +26,13 @@ import { isPersonTab } from "@/lib/home-terminal";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isSessionKeepReason, type SessionKeepReason } from "@/lib/session-keep";
 import type { BoxStopWhy, StoppedLane } from "@/lib/agent-execution/box-watch";
+import type { SessionCensus } from "@/lib/agents/session-census";
 
-export type SessionOrigin = "loki_pty" | "hook_reported";
+/**
+ * `machine_reported`: a session the machine's own census found (the AI
+ * tool's list or its process), that Loki did not start and no hook told of.
+ */
+export type SessionOrigin = "loki_pty" | "hook_reported" | "machine_reported";
 
 export type SessionRecord = {
   /** Stable: "<machine>:<tab>" for a Loki PTY or lane, "hook:<sessionId>". */
@@ -72,6 +77,8 @@ export type IndexSnapshot = {
   panes: readonly PaneRecord[] | null;
   /** Sessions the runner stopped itself in the last day (machine.stopped). */
   stopped?: readonly StoppedLane[] | null;
+  /** Every AI tool session the machine reports (machine.sessions). */
+  census?: SessionCensus | null;
 };
 
 export type IndexRun = {
@@ -283,6 +290,48 @@ export function buildSessionIndex(input: {
       heavyLockWaitSince: null,
       keptOpen: null,
     });
+  }
+
+  // What each machine itself reports (PRD 6.5.1 point 5): the AI tools' own
+  // lists and their processes. It names and corrects what is already here,
+  // and adds the sessions nothing else knew of, so this list matches the
+  // CLI's. A session in a live Loki PTY's folder is that PTY.
+  for (const snap of input.snapshots) {
+    if (!freshMachines.has(snap.channel)) continue;
+    for (const s of snap.census?.sessions ?? []) {
+      const known = out.find((r) => r.sessionId !== null && r.sessionId === s.id);
+      if (known) {
+        // The tool's own name and state are better than a hook's guess.
+        known.title ??= s.name;
+        if (known.origin === "hook_reported" && s.state !== "unknown") known.state = s.state;
+        known.folder ??= s.worktree ?? s.cwd;
+        continue;
+      }
+      if (liveFolders.has(s.cwd) || (s.worktree && liveFolders.has(s.worktree))) continue;
+      out.push({
+        id: `machine:${snap.channel}:${s.tool}:${s.id}`,
+        tab: null,
+        projectKey: (s.worktree ?? s.cwd).split("/").filter(Boolean).pop() ?? "",
+        machine: snap.channel,
+        folder: s.worktree ?? s.cwd,
+        provider: s.tool,
+        origin: "machine_reported",
+        liveness: "ended_resumable",
+        // Not reported is not "working": it is listed as open, no more.
+        state: s.state === "unknown" ? "idle" : s.state,
+        waitingReason: null,
+        title: s.name,
+        model: null,
+        runId: null,
+        sessionId: s.from === "cli" ? s.id : null,
+        lastActivityAt: s.startedAt === null ? null : new Date(s.startedAt).toISOString(),
+        lastOutputAt: null,
+        children: null,
+        heavyLockSince: null,
+        heavyLockWaitSince: null,
+        keptOpen: null,
+      });
+    }
   }
 
   return orderSessionIndex(out);
