@@ -1,11 +1,18 @@
-# Merge → live latency
+# From merge to a live release
 
-**Rule (fleet):** one expensive Verify per change (on the PR). After a green squash merge to `main`, CI runs `pnpm run verify:main` (minutes), then Deploy (~3–6m). Do not re-run the full ~60m `pnpm run verify` on main for `(#N)` merges.
+A pull request earns its verification in [CI](../../.github/workflows/ci.yml).
+On a push to main, the tree check can reuse a verdict from the same tested
+tree. [Deploy](../../.github/workflows/deploy.yml) can start alongside CI.
+Read those workflows for the current gates and fallback paths.
 
-- PR / manual main push without `(#N)`: full `verify`
-- Main squash/merge subject containing `(#123)`: `verify:main`
-- Deploy still chains off green CI on main
+Confirm the shipped revision in the public
+[release receipt](https://loki.orangecat.ch/.well-known/fleet-release.json)
+and exercise the changed journey. Use the workflow runs for the same commit
+to investigate any mismatch.
 
-If Deploy is **skipped**, the triggering CI was not success (often cancelled) — wait for tip CI green or `gh workflow run deploy.yml --ref main` after a green gate. Skipped ≠ Hetzner down.
-
-See also the shared skill **Fast merge-to-live CI**.
+Loki Desktop publishes separately. The [asset list](../../src/config/desktop-artifacts.json)
+defines what the download page links to and what the publisher must serve.
+The [desktop release workflow](../../.github/workflows/desktop-release.yml)
+can reconcile the release matching main without another build. The
+[scheduled check](../../.github/workflows/desktop-download-drift.yml) compares
+the GitHub release with Loki's public download endpoints.

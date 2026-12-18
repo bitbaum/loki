@@ -1,5 +1,7 @@
 # Loki
 
+[Try Loki](https://loki.orangecat.ch) · [Read the docs](https://loki.orangecat.ch/docs) · [Download Desktop](https://loki.orangecat.ch/download)
+
 Loki is an independent product for building and changing projects with AI
 agents. Start with a brief, create a real repository, build and deploy, then use
 project feedback to direct the next change. OrangeCat linking is optional;
@@ -12,8 +14,7 @@ The product thesis is simple: AI agents are becoming cheap execution capacity,
 but serious users still need a trustworthy command center. Loki provides the
 state, queues, handoffs, guardrails, and business context around that capacity.
 
-Production: https://loki.orangecat.ch
-**Status:** beta, pre-1.0. Free while prices are not announced. Hosted on **Hetzner**.
+**Status:** Public beta, hosted on Hetzner. See [Loki pricing](https://loki.orangecat.ch/pricing) for the current plans and availability.
 
 ## What It Does
 
@@ -37,18 +38,9 @@ Loki serves individual builders and teams. Optional OrangeCat links connect
 build dossiers to public profiles and funding. Linking does not publish private
 work: publishing requires a separate owner choice.
 
-**Designed economic model** (planned monetization).
-
-| Layer | Value | Planned monetization (not billed) |
-| --- | --- | --- |
-| Individual builder | One Loki for projects, agents, commitments, and execution memory | Pro subscription (planned) |
-| Team / studio | Shared project state, team visibility, agent dispatch, audit trail | Per-seat team plan (planned) |
-| Agent runtime | Eligible accounts use the shared cloud builder; others can connect Loki Desktop on their computer | Paid runtime seats / usage tiers (planned) |
-| Execution intelligence | Queue drain, health gates, outcomes, continuation policies | Premium automation tier (planned) |
-| Enterprise / investor diligence | Operating telemetry, governance, security, and project health | Managed deployment / annual contract (planned) |
-
-See [docs/business-model.md](docs/business-model.md) for positioning,
-pricing logic, expansion loops, and defensibility.
+See the [business model](docs/business-model.md) for the monetization design
+and [live pricing](https://loki.orangecat.ch/pricing) for what people can
+choose today.
 
 ## Architecture At A Glance
 
@@ -83,7 +75,7 @@ Key design rules:
   OAuth, plus email/password and local owner-key support for private installs
 - **Tailwind CSS 4** with a tokenized dark-first design system
 - **Builder-owned agent sessions** for terminal runtime control
-- **Self-hosted on Hetzner** (`bitbaum` box, Caddy + systemd) — production deploys run in the Deploy workflow (`.github/workflows/deploy.yml`) after CI is green on `main`, which calls `scripts/deploy-hetzner.sh`; cron jobs run on the box
+- **Self-hosted on Hetzner** (`bitbaum` box, Caddy + systemd) — see [release verification](docs/infrastructure/merge-to-live.md) for the shipping path; cron jobs run on the box
 - **Husky + GitHub Actions** for type, lint, and audit checks
 
 ## Repository Map
@@ -112,9 +104,7 @@ from run completion and accounts for retries, unknown pricing and human time.
 
 Every change should preserve:
 
-- `pnpm run verify` — the one canonical gate. CI runs it verbatim, so green
-  local verify means green CI. Its step list lives in `package.json`
-  (`scripts.verify`); this file deliberately does not restate it.
+- `pnpm run verify` — the one canonical gate. See `scripts.verify` in `package.json` and [CI](.github/workflows/ci.yml) for how checks run locally and on GitHub.
 - `pnpm run build`
 - `pnpm run smoke`
 
@@ -124,9 +114,7 @@ all-weaker bars — so the rule is now: name the gate, never its contents.
 
 CI runs type/lint/design/self-test checks on pushes and pull requests. A
 scheduled audit workflow fails on high or critical dependency vulnerabilities.
-Production deploys to the Hetzner box run in the Deploy workflow after CI is
-green on `main` (or when the auto-merge sweep reconciles it), which calls
-`scripts/deploy-hetzner.sh` (rsync → restart `loki-app`).
+The [release verification guide](docs/infrastructure/merge-to-live.md) explains how to confirm which commit reached production.
 
 ## Local Development
 

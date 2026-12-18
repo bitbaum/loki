@@ -1,3 +1,5 @@
+import desktopArtifacts from "./desktop-artifacts.json";
+
 import { APP_DOMAIN } from "./brand";
 import { PUBLIC_WHERE } from "./executor-copy";
 
@@ -359,14 +361,12 @@ export const DESKTOP_DOWNLOAD = {
         // immutable distros where .deb isn't the right format.
         label: "Download .deb (Ubuntu / Debian / Mint)",
         note: "Recommended · installs via package manager",
-        // /releases/latest/download/... — GitHub redirects to the current
-        // release, so this URL survives future version bumps.
-        url: "/download/desktop/Fleet-Runner-linux-amd64.deb",
+        url: `${desktopArtifacts.path}/${desktopArtifacts.linux.primary}`,
       },
       secondary: [
         {
           label: "AppImage (other distros)",
-          url: "/download/desktop/Fleet-Runner-linux-x86_64.AppImage",
+          url: `${desktopArtifacts.path}/${desktopArtifacts.linux.secondary[0]}`,
         },
       ],
       afterDownload:
@@ -388,12 +388,12 @@ export const DESKTOP_DOWNLOAD = {
       primary: {
         label: "Download .zip",
         note: "Apple Silicon (M1 or newer) · no Intel build yet · one line installs it",
-        url: "/download/desktop/Fleet-Runner-mac-arm64.zip",
+        url: `${desktopArtifacts.path}/${desktopArtifacts.mac.primary}`,
       },
       secondary: [
         {
           label: ".dmg (drag to Applications)",
-          url: "/download/desktop/Fleet-Runner-mac-arm64.dmg",
+          url: `${desktopArtifacts.path}/${desktopArtifacts.mac.secondary[0]}`,
         },
       ],
       // The .zip plus one Terminal line is the whole install, and it is the
@@ -414,7 +414,7 @@ export const DESKTOP_DOWNLOAD = {
       primary: {
         label: "Download installer",
         note: "x64",
-        url: "/download/desktop/Fleet-Runner-win-x64.exe",
+        url: `${desktopArtifacts.path}/${desktopArtifacts.win.primary}`,
       },
       secondary: [],
       afterDownload:

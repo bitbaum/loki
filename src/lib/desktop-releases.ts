@@ -14,8 +14,9 @@
  * latest*.yml manifests.
  */
 import path from "node:path";
+import artifacts from "@/config/desktop-artifacts.json";
 
-export const DESKTOP_RELEASES_PATH = "/download/desktop";
+export const DESKTOP_RELEASES_PATH = artifacts.path;
 
 /** The folder on the server; settable for tests and other hosts. */
 export function desktopReleasesDir(env: NodeJS.ProcessEnv = process.env): string {
@@ -49,6 +50,6 @@ export function releaseFile(
 
 /** The download page's links: latest installer per kind. */
 export const DESKTOP_DOWNLOADS = {
-  appImage: `${DESKTOP_RELEASES_PATH}/Fleet-Runner-linux-x86_64.AppImage`,
-  deb: `${DESKTOP_RELEASES_PATH}/Fleet-Runner-linux-amd64.deb`,
+  appImage: `${DESKTOP_RELEASES_PATH}/${artifacts.linux.secondary[0]}`,
+  deb: `${DESKTOP_RELEASES_PATH}/${artifacts.linux.primary}`,
 } as const;
