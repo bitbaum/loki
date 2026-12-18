@@ -18,6 +18,7 @@ import assert from "node:assert/strict";
 import {
   FLEET_BRIEF_END,
   FLEET_BRIEF_HEADING,
+  FLEET_MIRROR_SOURCES,
   FLEET_SOURCES,
   fleetBriefForRepo,
   getFleetFacts,
@@ -249,6 +250,29 @@ async function main() {
     },
   );
 
+  await check("GitHub first; the mirror only when GitHub fails", async () => {
+    const asked: string[] = [];
+    const facts = await loadFleetFacts({
+      fetchImpl: async (url: string) => {
+        asked.push(url);
+        if (url === FLEET_SOURCES.packages) return new Response("", { status: 502 });
+        if (url === FLEET_MIRROR_SOURCES.packages) return new Response(LIVE_REGISTER);
+        if (url === FLEET_SOURCES.stack) return new Response(STACK_MD);
+        throw new Error(`unexpected fetch ${url}`);
+      },
+    });
+    assert.deepEqual(facts.source, { packages: "live", stack: "live" });
+    assert.ok(FLEET_SOURCES.stack.startsWith("https://raw.githubusercontent.com/bitbaum/fleet/"));
+    assert.ok(
+      !asked.includes(FLEET_MIRROR_SOURCES.stack),
+      "a file GitHub served is not asked of the mirror",
+    );
+    assert.equal(
+      asked.indexOf(FLEET_SOURCES.packages) < asked.indexOf(FLEET_MIRROR_SOURCES.packages),
+      true,
+    );
+  });
+
   await check("an oversized body is refused before parsing", async () => {
     const huge = register(
       Array.from({ length: 20_000 }, (_, i) => ({
@@ -287,10 +311,14 @@ async function main() {
       };
       await getFleetFacts({ fetchImpl: bad, now });
       await getFleetFacts({ fetchImpl: bad, now });
-      assert.equal(failures, 2, "one attempt (two sources) inside the failure window");
+      assert.equal(
+        failures,
+        4,
+        "one attempt (two sources, GitHub then the mirror) inside the failure window",
+      );
       t += 3 * 60_000;
       await getFleetFacts({ fetchImpl: bad, now });
-      assert.equal(failures, 4, "retried once the failure window passed");
+      assert.equal(failures, 8, "retried once the failure window passed");
     },
   );
 
