@@ -1,8 +1,9 @@
 # One PRD, many workers: editing the plan and sharing it out
 
-**Draft 1**, 18 December 2026. A design for discussion. Nothing here is
-built yet, and nothing here is a release announcement. It is meant to be
-challenged: the open questions are in section 9.
+**Draft 2**, 18 December 2026. A design for discussion. Nothing here is
+built yet, and nothing here is a release announcement. Draft 1 was
+challenged by a second session; its review is folded in, and section 9
+records what changed and why.
 
 ## In simple terms
 
@@ -27,8 +28,8 @@ library book:
 - While it works, it **checks in** every few minutes, without you doing
   anything.
 - If it goes quiet (the laptop sleeps, the session runs out of tokens), the
-  item **returns to the shelf** by itself after 15 minutes. Whatever half-done
-  work it had is saved first, so the next worker picks up where it stopped
+  item **returns to the shelf** by itself after 15 minutes. Its half-done
+  work has been saved every minute along the way, so the next worker picks up where it stopped
   instead of starting over.
 - An item counts as **done** only when the proof is there: the change merged
   and its checks passed. A worker saying "done" is not proof.
@@ -81,9 +82,11 @@ What is missing comes down to three pieces:
 Everything else is a layer over it, or a fact about it:
 
 - **Edits** are a layer until they land: rows that say "this account changed
-  the plan like so". The page shows file + layer. A build lands the layer in
-  the file, in the same pull request as the work (the one-PR rule). Until
-  then, Undo is deleting a row.
+  the plan like so". The page shows file + layer, and so does every worker:
+  a session's item brief always comes from the server (file + layer), never
+  from the `PRD.md` in its own checkout. Otherwise an accepted "drop R918"
+  is invisible to workers until it lands, and one of them builds a dropped
+  item. Until it lands, Undo is deleting a row.
 - **Claims** are facts about the work, not about the plan. They live only in
   the database and are never written into `PRD.md`.
 - **Status** stays computed from evidence (`status.ts`), as today. A claim
@@ -110,12 +113,13 @@ Extend `prd_item_revisions` from "reword" to four kinds, not a second table:
   means a misheard voice command costs one tap, not a wrong plan.
 - **Suggestions from builds** (`suggestions.ts`) get the same Accept button,
   and become `add`/`reword` rows.
-- **Landing in the file**: the session that builds an item writes every
-  layer row of that plan into `PRD.md` in its pull request, and the rows are
-  marked `landed_in` (the merge commit) once merged. A PRD with no build
-  running gets a small "write the changes into the file" action, which
-  starts one session for exactly that. It is never automatic, so the file
-  never changes behind someone's back.
+- **Landing in the file**: accepted edits land by themselves, in one
+  docs-only pull request per plan, at most once a day, written by the server
+  from the rows (no session, no model). The rows are marked `landed_in` (the
+  merge commit) once merged. This is a named exception to the one-PR rule:
+  the file is the contract, so it may not lag the plan for days waiting for
+  an unrelated build. It changes nothing a person did not accept, and the PR
+  lists each accepted row with who accepted it and when.
 - **Who may edit**: the project's owner and anyone the project lets edit
   (the same rule as today's reword). A worker session may only *suggest*.
 
@@ -136,6 +140,7 @@ create table work_leases (
   session_id    text not null,          -- the Claude/Codex session on it
   tool          text not null,          -- 'claude' | 'codex' | …, for the page
   branch        text,                   -- where its work goes
+  set_id        uuid,                   -- items taken together, one PR
   taken_at      timestamptz not null default now(),
   beat_at       timestamptz not null default now(),
   expires_at    timestamptz not null,
@@ -150,36 +155,61 @@ create unique index work_leases_one_holder
 **Take.** `insert … on conflict do nothing returning *`. Nothing returned
 means someone holds it, and the caller is told who.
 
+**Take a set.** A session usually builds a few related items in one pull
+request (the one-PR rule), so `take(subject_keys[])` is atomic: one
+transaction inserts a row per item, and if any insert finds a holder the
+whole take rolls back and the caller is told which item is held and by whom.
+All or none: a session never holds half of what it set out to build. The
+rows share the session, the branch and one `set_id`, and beat together.
+
 **Take over an expired lease.** One statement in one transaction: close the
 expired row (`released_at = now(), release_reason = 'expired'` where
 `expires_at < now()`), then insert with `epoch = old.epoch + 1`. Two machines
 racing for the same expired item: the unique index lets exactly one insert
 succeed.
 
-**Heartbeat.** The runner already beats every few seconds, and the capture
-hooks already report each prompt (`loki-capture.sh`, UserPromptSubmit) and
-each end of a turn (`loki-session-end.sh`, Stop). The runner sends `beat(lease_id, epoch)` at most once a minute while its session
-is active, which moves `expires_at` to now + 15 min. A beat with an old epoch
-is refused, and that refusal tells the session it lost the item: it stops,
-saves, and says so. A laptop that sleeps sends nothing; 15 minutes later the
-item is free.
+**Liveness and progress are two questions, answered separately.**
+
+- *Liveness: is the session's process still there?* The runner knows: it
+  owns the terminal the session runs in. Once a minute, while that process
+  lives, the runner sends `beat(lease_id, epoch)`, which moves `expires_at`
+  to now + 15 min. Only liveness renews a lease, and only its loss frees an
+  item. A 5-minute compaction keeps the process alive, so it keeps the
+  lease. A laptop that sleeps sends nothing; 15 minutes later the item is
+  free. A beat with an old epoch is refused; that refusal tells the session
+  it lost the item: it stops and says so.
+- *Progress: is it doing anything?* A PostToolUse hook touches a local file,
+  `~/.loki/sessions/<id>/last-tool`, with no network call per tool call. The
+  runner forwards that time inside its existing beat. No tool call for 45
+  minutes shows "stuck?" in amber on the page and pings the owner. It
+  **never** takes the item away: taking it from a live session makes two
+  writers on one branch, which is worse than one stuck session. The owner
+  decides (take back, or send the session a note).
 
 **Fencing (why the epoch).** A machine that was asleep can wake up still
 believing it holds R915. Its pushes carry a trailer `Prd-Lease: R915#3` in
-the commit message. When the server sees work for R915 with epoch 3 after
+the commit message. The trailer does not depend on the agent remembering
+it: when a lease is taken, the runner installs a `prepare-commit-msg` hook in
+that lease's worktree which writes `Prd-Lease: <item>#<epoch>` (one line per
+item of the set), so it is added by tooling, not by the prompt. When the server sees work for R915 with epoch 3 after
 epoch 4 exists, it does not mark it as the item's work: the page shows "late
 work from the new laptop, not counted", with a link. Nothing is thrown away,
 and nothing stale counts.
 
-**Salvage on expiry.** When a lease expires, the server queues a command for
-that same machine (R915 addressing): "push your working tree for R915 to
-`salvage/<date>/<repo>-R915-e3`". This is the temporary-index snapshot used
-in the 18 Dec cleanup: it never touches the worktree. If the machine comes
-back, it runs it. The next holder of R915 is told the salvage branch exists
-and starts from it when it does. If the machine never comes back, the work
-since its last push is lost. Hence the second rule: a session holding a
-lease pushes its branch at least every 30 minutes of work (a draft PR, which
-on a `github` repo costs nothing until it is marked ready).
+For a **job** (`subject_kind = 'job'`) not counting is not enough, because
+the harm is the side effect itself: every side-effecting endpoint (the
+deploy lock, a payment call, a server created or destroyed) takes
+`(lease_id, epoch)` and refuses a stale one where the effect happens.
+
+**Continuous salvage.** On each beat, if the lease's worktree changed since
+the last snapshot, the runner snapshots it (the temporary-index technique of
+the 18 Dec cleanup: the worktree and its index are never touched) and
+pushes the commit to `refs/loki/wip/<lease_id>`. That is a ref, not a
+branch: it lists as no branch, starts no CI run, and makes no branch mess.
+A machine that dies for good loses at most one beat interval of work. The
+next holder's brief names the newest wip ref, and it starts from there. The
+server deletes a lease's wip refs 7 days after the lease's work has merged
+(release reason `evidence`), and keeps them otherwise until someone looks.
 
 **Release.** A lease ends in one of four ways, each with a reason the page
 shows:
@@ -194,20 +224,34 @@ shows:
 
 **Identity.** Today the runner *sends* its machine id with each request
 (`machineIdOf` in `src/app/api/control/commands/route.ts`), and the server
-believes it. For leases that is not enough. Proposed: the `ck_` token is
-bound to the first machine id it is used with, and a request from that token
-naming another machine is refused. Then one session cannot take or beat a
-lease as another machine.
+believes it. For leases that is not enough, but one token on two machines is
+legitimate today (a copied token, or a reinstall that minted a new id), so
+the binding comes with a migration and a way back:
+
+- After the release that ships this, a token is bound to the first machine
+  id that uses it.
+- If a second machine id uses the same token, leases are refused (commands
+  still work, so nothing that runs today breaks), and the Compute page says
+  "this token is used on two computers: rebind it to this one, or issue a
+  new token for the other".
+- A `legacy:<channel>` id (a runner that sends no id) can never hold a
+  lease.
 
 ### 5. C. Matching an item to a machine
 
-Pull, not push: an idle worker asks `next(repo, slug)`; Loki answers with
-one item or "nothing for you, because …". This reuses the claim path of
+Pull, not push: an idle worker asks `next()`; Loki answers with an item, a
+set of related items, or "nothing for you, because …". It works per
+**account**, across all of its plans, each with a priority the owner sets
+(default: the order the plans were made). Per plan, a GPU machine could
+idle on plan A while plan B's only GPU item waits. Across the account it
+takes plan B's item, and no push is needed. This reuses the claim path of
 `pending_commands` (`for update skip locked`), so two idle workers asking at
 once get two different items.
 
-The answer is the first item, in `handover.ts` order, that passes every
-filter, each of which produces a reason sentence when it rejects:
+The answer is the first item, by plan priority and then `handover.ts`
+order, that passes every filter, together with the free items related to it
+(same phase, chained by `needs:`) that pass too, taken as one set. Each
+filter produces a reason sentence when it rejects:
 
 1. **Free**: no open lease.
 2. **Not parked**: not "needs G", not dropped, not held by a stop point.
@@ -236,8 +280,8 @@ silently ignored.
 
 Who decides what runs where stays the R913 placement rule. This section
 only adds "and only one at a time per item". It does not need R916's
-automatic placement: a person, or a session, still says "work on this PRD",
-and the matching decides which item.
+automatic placement: a person, or a session, still says "work on my plans",
+and the matching decides which items.
 
 ### 6. What the page shows
 
@@ -245,7 +289,9 @@ and the matching decides which item.
   machine and tool, since when, last check-in ("R915 · new laptop · Claude ·
   since 10:40 · seen 1 min ago"), or **free**.
 - An expiring lease shows amber from 10 minutes without a beat. Expired shows
-  "returned to the shelf, work saved to …".
+  "returned to the shelf, work saved at …" (the wip ref, with a link).
+- A live session with no tool call for 45 minutes shows "stuck?", with Take
+  back and Send a note.
 - A **Workers** strip above the plan: each machine working on this PRD, its
   item, and idle ones with the reason they got nothing ("no free item fits:
   R917 needs a GPU").
@@ -259,12 +305,17 @@ and the matching decides which item.
 | What happens | What the design does |
 |---|---|
 | Two sessions start the same item | The unique index lets one take it; the other is told who has it and gets the next item |
-| Laptop sleeps mid-item | 15 min later the lease expires; salvage on wake; the next holder starts from it |
+| Laptop sleeps mid-item | 15 min later the lease expires; the newest wip snapshot is at most a minute old; the next holder starts from it |
+| Laptop dies for good | Same: at most one beat interval of work is lost |
+| Session alive but looping | It keeps its lease (liveness); "stuck?" after 45 min without a tool call; the owner decides |
+| Agent forgets the lease trailer | It can't: the worktree's commit hook writes it |
+| Stale holder of a job tries to deploy | The deploy lock checks `(lease_id, epoch)` and refuses |
+| One token on two machines | Leases are refused for that token, commands keep working; the Compute page offers rebind or a new token |
 | Laptop wakes after someone else took over | Its beat is refused (old epoch); it stops; its later pushes are shown as "late work, not counted" |
 | Session says "done" but the PR is red | Lease stays; status stays in progress; the claim is shown beside it as not counted (as today) |
 | Two people add items at once | The server allocates ids; no collision |
 | Voice command misheard ("drop R915" for "drop R951") | Nothing is kept before Accept; the card names the item's title |
-| Server down | No new claims; running sessions keep working; beats resume, and leases that expired in the outage get a grace period equal to the outage (the server records its own downtime) |
+| Server down | No new claims; running sessions keep working. The sweeper expires a lease only if `beat_at < now − 15 min` **and** the server process has been up for at least 15 minutes (its own start time), so a crash or restart can never expire a lease whose beats it simply did not receive. Nothing has to record downtime, so nothing can record it wrongly |
 | A machine lies about its facts | It can only be offered items its owner already allowed it. A lie about a GPU wastes its own time, and R917's measurements correct the needs over time |
 
 ### 8. Build order
@@ -272,40 +323,54 @@ and the matching decides which item.
 Proposed as new items in `docs/prd/compute-continuity/PRD.md`, Phase 5, after
 this draft has been challenged. Each is shippable alone:
 
-- **R927** `work_leases` table, take/beat/release/expire, epoch fencing, and
-  the holder line on the PRD page. Sessions take a lease when started for an
-  item (`start.ts`).
-- **R928** Salvage on expiry (an addressed command), and "start from the
-  salvage branch" in the next holder's brief.
-- **R929** `next()`: free, not parked, unblocked, able, allowed, has budget,
-  each with its reason sentence; the item's `needs:` line in `parse.ts`; the
-  Workers strip.
+- **R927** Leases: the `work_leases` table with atomic set takes;
+  take/beat/release/expire with the uptime-guarded sweeper; epoch fencing,
+  and the `prepare-commit-msg` hook that writes the trailer; the runner's
+  liveness beat and the local progress file (PostToolUse → `last-tool`,
+  forwarded in the beat, "stuck?" at 45 min); the token↔machine binding
+  with its migration (refuse leases, not commands, on a second machine;
+  `legacy:` ids never lease); the holder line on the PRD page. Sessions take
+  a lease when started for an item (`start.ts`).
+- **R928** Continuous salvage: per-beat snapshots to `refs/loki/wip/<lease>`,
+  "start from the newest wip ref" in the next holder's brief, and their
+  clean-up after merge.
+- **R929** `next()` per account across plans with a plan priority; related
+  items returned as one set; free, not parked, unblocked, able, allowed, has
+  budget, each with its reason sentence; the item's `needs:` line in
+  `parse.ts`; the Workers strip.
 - **R930** Plan edits: `add`, `drop`, `move` rows; server-allocated ids; the
-  edit card; landing the layer in the file with the build's PR.
+  edit card; item briefs from the server (file + layer); the daily docs-only
+  PR that lands accepted edits.
 - **R931** `prd_propose` in the Loki chat (and by voice through chatkit's
   Composer), with Accept/Change/Discard.
 
 R922 (job leases) then becomes "use `work_leases` with `subject_kind = 'job'`"
 rather than a second design.
 
-### 9. For the reviewing session: attack these
+### 9. What the review changed (draft 1 → draft 2)
 
-1. **One table for items and jobs.** Is a job lease different enough (side
-   effects, usage records R923, money R924) that sharing the table hurts
-   more than one sweeper helps?
-2. **15 minutes.** Long enough for a laptop lid closed over a coffee, short
-   enough that a dead session doesn't block a day. Should it depend on the
-   tool's known behaviour, e.g. a Codex session that compacts for 5 minutes?
-3. **Heartbeat through the runner** rather than the session. A session that
-   is alive but stuck in a loop keeps beating. The hooks only see prompts
-   and turn ends, not tool calls. Is a PostToolUse hook worth adding as the
-   liveness signal ("no tool call for 15 minutes"), or both?
-4. **Landing edits only with a build's PR.** Is a plan that has a long-lived
-   layer and no build confusing? Should the layer land on its own after a
-   day?
-5. **Pull model.** Does any case need Loki to push an item to a machine
-   (e.g. a GPU item that waits while the only GPU machine idles on another
-   PRD)?
-6. **Grace after server downtime.** Is recording the server's own downtime
-   reliable enough, or should expiry run only while the server has been up
-   for the whole window?
+The reviewing session's answers, all adopted:
+
+1. **One table for items and jobs: kept**, with one addition: for jobs,
+   fencing stops the side effect where it happens, not only its counting.
+2. **15 minutes, and 3. heartbeat:** the draft merged two questions.
+   Liveness (the runner, which owns the process) renews the lease; progress
+   (a local file touched by PostToolUse, forwarded in the beat) only warns.
+   Only loss of liveness frees an item; a live but stuck session is the
+   owner's call, because two writers on one branch is worse.
+4. **Landing edits only with a build's PR was a bug,** not a UX question:
+   workers read their local `PRD.md`, so a dropped item stayed buildable.
+   Now briefs come from the server, and edits land daily in a docs-only PR.
+5. **Pull stays, but `next()` is per account** across plans, so no machine
+   idles on one plan while another plan's item fits it.
+6. **No downtime record:** expiry requires 15 minutes of server uptime, read
+   from the process's own start time.
+
+And four things draft 1 missed: the commit hook that writes the trailer (A),
+continuous salvage to `refs/loki/wip` instead of salvage on expiry and a
+push-every-30-minutes rule (B), the token↔machine binding's migration and
+way back (C), and set leases so the one-PR rule does not become one PR per
+item (D).
+
+Still open, for whoever builds R927: the beat interval (one minute is
+assumed), and whether "stuck?" at 45 minutes should differ per tool.
