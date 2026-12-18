@@ -8,6 +8,7 @@
 // opened is recorded as { ok: false }, never as a crash.
 import fs from "node:fs";
 import { chromium } from "playwright";
+import { isOutsideImage } from "./page-check-compare.mjs";
 
 const [url, out, shot] = process.argv.slice(2);
 if (!url || !out) {
@@ -24,7 +25,10 @@ const result = {
   // What the first few errors said, and where: a count alone left a heidi
   // rollback (2026-12-16, "0 → 1") with nothing to read and nothing to fix.
   errorTexts: [],
+  // The page's OWN broken images; other sites' (and proxies of them) apart.
   brokenImages: 0,
+  brokenImageSrcs: [],
+  outsideBrokenImages: 0,
   textLength: 0,
   headings: 0,
   // The response came from an access-code page (X-Access-Gate), not the site.
@@ -98,13 +102,21 @@ try {
   await page.waitForTimeout(1500);
   const seen = await page.evaluate(() => ({
     overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
-    brokenImages: [...document.images].filter(
-      (img) => img.getAttribute("src") && img.complete && img.naturalWidth === 0,
-    ).length,
+    broken: [...document.images]
+      .filter((img) => img.getAttribute("src") && img.complete && img.naturalWidth === 0)
+      .map((img) => img.currentSrc || img.src),
     textLength: (document.body?.innerText ?? "").trim().length,
     headings: document.querySelectorAll("h1, h2, h3").length,
   }));
-  Object.assign(result, seen, { errors, ok: result.status !== null && result.status < 400 });
+  const { broken, ...rest } = seen;
+  const own = broken.filter((src) => !isOutsideImage(src, page.url()));
+  Object.assign(result, rest, {
+    brokenImages: own.length,
+    brokenImageSrcs: own.slice(0, 5),
+    outsideBrokenImages: broken.length - own.length,
+    errors,
+    ok: result.status !== null && result.status < 400,
+  });
   if (shot) await page.screenshot({ path: shot, fullPage: true }).catch(() => undefined);
 } catch (err) {
   console.error(
