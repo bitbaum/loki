@@ -20,6 +20,29 @@ import fs from "node:fs";
 export const TEXT_LOSS_LIMIT = 0.5;
 
 /**
+ * Is this image another site's content rather than the page's own? Either it
+ * comes from another origin, or it is the site's proxy of another site's
+ * address (`/api/preview-image?u=https://…`). Whether those load depends on the
+ * other site, not on the deploy: biaslens#293 was rolled back (2026-12-18) for
+ * two news thumbnails that the news site refused to the box, on the OLD release
+ * as much as the new. They are reported, never a reason to roll back.
+ * @param {string} src
+ * @param {string} pageUrl
+ */
+export function isOutsideImage(src, pageUrl) {
+  let url;
+  try {
+    url = new URL(src, pageUrl);
+  } catch {
+    return false;
+  }
+  if (url.protocol === "data:" || url.protocol === "blob:") return false;
+  if (url.origin !== new URL(pageUrl).origin) return true;
+  for (const value of url.searchParams.values()) if (/^https?:\/\//i.test(value)) return true;
+  return false;
+}
+
+/**
  * @typedef {{
  *   ok: boolean,
  *   status: number | null,
@@ -27,6 +50,8 @@ export const TEXT_LOSS_LIMIT = 0.5;
  *   errors: number,
  *   errorTexts?: string[],
  *   brokenImages: number,
+ *   brokenImageSrcs?: string[],
+ *   outsideBrokenImages?: number,
  *   textLength: number,
  *   headings: number,
  *   gated?: boolean,
@@ -80,6 +105,14 @@ export function comparePageChecks(before, after) {
   }
   if (after.brokenImages > before.brokenImages) {
     regressions.push(`images broke (${before.brokenImages} → ${after.brokenImages} broken)`);
+    const old = new Set(before.brokenImageSrcs ?? []);
+    for (const src of (after.brokenImageSrcs ?? []).filter((s) => !old.has(s)))
+      notes.push(`broken image: ${src}`);
+  }
+  if ((after.outsideBrokenImages ?? 0) > 0) {
+    notes.push(
+      `${after.outsideBrokenImages} image(s) from other sites did not load (not counted: their site, not this deploy)`,
+    );
   }
   if (before.textLength > 0 && after.textLength < before.textLength * (1 - TEXT_LOSS_LIMIT)) {
     regressions.push(
