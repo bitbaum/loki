@@ -52,6 +52,10 @@ export const FLEET_SITE_COPY: Readonly<
   "sbb-fundbuero": { name: "SBB Fundbüro", blurb: "Verlorene Gegenstände melden — Konzeptdemo." },
   solon: { name: "Solon", blurb: "Bitcoin-native governance for the digital age." },
   "surf-your-life": { name: "Surf Your Life", blurb: "Psychiatry-led burnout recovery in Zürich." },
+  tlonix: {
+    name: "Tlonix",
+    blurb: "A Linux distribution built on NixOS: every change can be rolled back.",
+  },
   vitareba: {
     name: "Vita",
     blurb: "Metabolische Psychiatrie und systemische Longevity, Zürich.",
