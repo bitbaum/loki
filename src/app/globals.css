@@ -12153,10 +12153,13 @@
   --sk-radius: var(--radius-lg);
   --sk-focus: var(--text-primary);
   --sk-font: var(--font-sans);
-  /* The footer's measure (it was max-w-6xl); the header now shares it. */
+  /* The footer's measure (it was max-w-6xl). */
   --sk-width: 72rem;
   --sk-gutter: clamp(1rem, 4vw, 2.5rem);
-  --sk-header-height: var(--public-nav-height);
+  /* The bar's height as it was: 65px on a phone, where the brand is one
+     line, and 90px from 640px up, where it is the stacked lockup (Beta over
+     Loki). At 76px the kicker touched the bar's top edge. */
+  --sk-header-height: 5.5625rem;
   --sk-mobile-header-height: 4rem;
   --sk-footer-gap: clamp(3rem, 6vw, 4rem);
   /* The brand is BrandMark: its spiral is 24px inside its own disc. */
@@ -12167,6 +12170,16 @@
   /* Footer headings as they were: text-sm, medium. */
   --sk-footer-heading-size: 0.875rem;
   --sk-footer-heading-weight: 500;
+}
+@media (min-width: 640px) {
+  .ui-public-surface {
+    --sk-mobile-header-height: 5.5625rem;
+  }
+}
+/* The header spans the window, as it did (px-10 on a computer); only the
+   footer keeps the 72rem measure. */
+.ui-public-surface .sk-masthead {
+  --sk-width: 100%;
 }
 /* Footer links at the size they had (text-sm) and, on a mouse, the 28px
    pitch they had: still a 24px target (WCAG 2.2 AA). A finger keeps 44px. */
