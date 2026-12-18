@@ -6,7 +6,7 @@
 #                     [--owner X] [--kind K] [--status S]
 #                     [--plan P] [--price N]
 #                     [--first-admin SUBJECT]
-#                     [--no-deploy] [--dry-run]
+#                     [--no-deploy] [--secret-preset] [--dry-run]
 #
 # This is the CD half of new-site.sh without scaffolding a new repo.
 # Loki kickoff / provision creates the GitHub repo (agent starters);
@@ -23,6 +23,11 @@
 # env only in the run that CREATES that env, and never over a line already
 # there (first-admin-on-box.sh); on any later run the flag changes nothing.
 #
+# --secret-preset says the caller has already stored the repository's
+# HETZNER_SSH_PRIVATE_KEY and authorised its public half on the box: the
+# secret is not written from here. For a host whose GitHub token may not write
+# a repository's secrets; .github/workflows/register-site.yml is the caller.
+#
 # Prints the live URL on success (and always ends with a summary block).
 set -euo pipefail
 
@@ -31,7 +36,7 @@ source "$HERE/lib.sh"
 
 SECRET_OK=0
 SLUG=""; REPO_REF=""; TITLE=""; OWNER="bitbaum"; KIND="client-site"; STATUS="prospect"
-DEPLOY=1; DRY=0
+DEPLOY=1; DRY=0; SECRET_PRESET=0
 PLAN="-"; PRICE="-"
 FIRST_ADMIN=""
 BASE_DOMAIN="$SITES_BASE_DOMAIN"
@@ -70,8 +75,9 @@ while [ $# -gt 0 ]; do
     --price)  PRICE="$2"; shift 2 ;;
     --first-admin) FIRST_ADMIN="${2:-}"; shift 2 ;;
     --no-deploy) DEPLOY=0; shift ;;
+    --secret-preset) SECRET_PRESET=1; shift ;;
     --dry-run) DRY=1; shift ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
     -*) echo "unknown flag: $1" >&2; exit 2 ;;
     *)  [ -z "$SLUG" ] && SLUG="$1" || { echo "unexpected arg: $1" >&2; exit 2; }; shift ;;
   esac
@@ -466,7 +472,10 @@ fi
 
 # ----------------------------------------------------------------- ci secret
 echo "→ ci secret"
-if [ "$DRY" = 1 ]; then
+if [ "$SECRET_PRESET" = 1 ]; then
+  SECRET_OK=1
+  say "HETZNER_SSH_PRIVATE_KEY on $GH_REPO is the caller's (--secret-preset) — not written from here"
+elif [ "$DRY" = 1 ]; then
   say "DRY  gh secret set HETZNER_SSH_PRIVATE_KEY --repo $GH_REPO < $DEPLOY_KEY_PATH"
 elif [ ! -r "$DEPLOY_KEY_PATH" ]; then
   SECRET_OK=0

@@ -14,6 +14,16 @@ name: Register site
 # nothing: the env, the key and a release that is already there are kept.
 #
 #   gh workflow run register-site.yml -f slug=<name> -f repo=bitbaum/<name>
+#
+# deploy_key_pub is for a box whose GitHub token may not write a repository's
+# secrets (tlonix, 2026-12-18: "HTTP 403: Resource not accessible by personal
+# access token", and registration stops there). Someone who administers the
+# repository then makes the pair and stores the private half themselves; the
+# public half given here is authorised on the box and the secret is left alone:
+#
+#   ssh-keygen -q -t ed25519 -N '' -f k -C <name>-ci-deploy
+#   gh secret set HETZNER_SSH_PRIVATE_KEY -R bitbaum/<name> < k && shred -u k
+#   gh workflow run register-site.yml -f slug=<name> -f repo=bitbaum/<name> -f deploy_key_pub="$(cat k.pub)"
 on:
   workflow_dispatch:
     inputs:
@@ -23,6 +33,10 @@ on:
       repo:
         description: "Its repository, as bitbaum/<name>"
         required: true
+      deploy_key_pub:
+        description: "Only when the box cannot write the repository's secrets: the ssh-ed25519 public key whose private half is already its HETZNER_SSH_PRIVATE_KEY"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -41,6 +55,7 @@ jobs:
       HETZNER_IP: ${{ vars.HETZNER_IP }}
       SLUG: ${{ inputs.slug }}
       SITE_REPO: ${{ inputs.repo }}
+      DEPLOY_KEY_PUB: ${{ inputs.deploy_key_pub }}
     outputs:
       host: ${{ steps.row.outputs.host }}
       run_id: ${{ steps.deploy.outputs.run_id }}
@@ -60,6 +75,10 @@ jobs:
           [[ "$SITE_REPO" =~ ^$GH_OWNER/[A-Za-z0-9_-][A-Za-z0-9._-]*$ ]] || { echo "::error::repo must be $GH_OWNER/<name>"; exit 1; }
           source scripts/hetzner/lib.sh
           app_lookup "$SLUG" || { echo "::error::$SLUG has no row in scripts/hetzner/apps.conf on main; add it in a pull request first"; exit 1; }
+          # Exactly an ed25519 public key and an optional plain comment: it becomes a
+          # line of authorized_keys, so no options and nothing after it.
+          [ -z "$DEPLOY_KEY_PUB" ] || [[ "$DEPLOY_KEY_PUB" =~ ^ssh-ed25519\ AAAAC3NzaC1lZDI1NTE5[A-Za-z0-9+/]{48}(\ [A-Za-z0-9._@-]{1,64})?$ ]] \
+            || { echo "::error::deploy_key_pub must be one ssh-ed25519 public key"; exit 1; }
           [ "$DOMAINS" != "-" ] || { echo "::error::$SLUG has no public address, and this ends at a public health check"; exit 1; }
           echo "host=${DOMAINS%%,*}" >> "$GITHUB_OUTPUT"
           echo "$SLUG: port $PORT, https://${DOMAINS%%,*}, $SITE_REPO"
@@ -78,11 +97,14 @@ jobs:
       # The key the repository's Deploy reaches the box with is its own, made
       # on the box and never leaving it except into that repository's secret
       # (register-site.sh pipes it to gh). Not the key this workflow holds: a
-      # site's repository must not carry the studio's.
+      # site's repository must not carry the studio's. A key the caller made
+      # (deploy_key_pub) is authorised beside it; the box's own stays, because
+      # the scripts reach the box from the box with it (lib.sh, box()).
       - name: A deploy key of its own, on the box
         run: |
           . scripts/hetzner/_box-env.sh
-          ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$SLUG" <<'BOX'
+          read -r _ blob _ <<<"$DEPLOY_KEY_PUB" || true
+          ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$SLUG" "${blob:-}" <<'BOX'
           set -euo pipefail
           key="$HOME/.ssh/${1}_ci_deploy"
           auth="$HOME/.ssh/authorized_keys"
@@ -91,6 +113,10 @@ jobs:
           grep -Fqx "$(cat "$key.pub")" "$auth" || cat "$key.pub" >> "$auth"
           chmod 600 "$key" "$auth"
           echo "deploy key for $1 present and authorised for ubuntu (nothing of it printed)"
+          if [ -n "${2:-}" ]; then
+            grep -Fq " $2" "$auth" || printf 'ssh-ed25519 %s %s-ci-deploy-by-caller\n' "$2" "$1" >> "$auth"
+            echo "the caller's public key for $1 is authorised for ubuntu"
+          fi
           BOX
 
       # The scripts and the register are THIS commit's, unpacked beside each
@@ -99,54 +125,48 @@ jobs:
       # and register-site.sh reading a register without the row would hand the
       # site a second port. With the row present it appends nothing, so there
       # is nothing to write back.
-      #
-      # GH_TOKEN is the server's org token, read from the env Loki runs with,
-      # exactly what Loki's own registration hands this script for a
-      # repository in the org (src/lib/github-org-token.ts). The box's gh
-      # login is a personal token that may not write a repository's secrets:
-      # without this the first run stopped at "HTTP 403: Resource not
-      # accessible by personal access token" (tlonix, 2026-12-18). It stays on
-      # the box, in the environment of that one command, and is never printed.
       - name: Register (register-site.sh on the box, as ubuntu)
         run: |
           . scripts/hetzner/_box-env.sh
           dir=$(ssh -o BatchMode=yes "$BOX_UBUNTU" 'mktemp -d /tmp/register-site.XXXXXX')
           tar -cf - scripts/hetzner scripts/site-template/.github | ssh -o BatchMode=yes "$BOX_UBUNTU" "tar -xf - -C '$dir'"
-          ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$dir" "$SLUG" "$SITE_REPO" "$(dirname "$BOX_LOKI")" "$HETZNER_IP" "$BOX_LOKI_ENV" <<'BOX'
+          [ -z "$DEPLOY_KEY_PUB" ] && preset="" || preset=--secret-preset
+          ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$dir" "$SLUG" "$SITE_REPO" "$(dirname "$BOX_LOKI")" "$HETZNER_IP" "$preset" <<'BOX'
           set -euo pipefail
           dir=$1 slug=$2 repo=$3
           trap 'rm -rf "$dir"' EXIT
-          token=$(sed -n 's/^GITHUB_ORG_TOKEN=//p' "$6" 2>/dev/null | tail -1 | tr -d "\"'\r" || true)
-          if [ -n "$token" ]; then export GH_TOKEN="$token"; else echo "no GITHUB_ORG_TOKEN in Loki's env: registering with the box's gh login alone"; fi
           DEV_ROOT="$4" HETZNER_IP="$5" LOKI_REPO_ROOT="$dir" DEPLOY_KEY_PATH="$HOME/.ssh/${slug}_ci_deploy" \
-            bash "$dir/scripts/hetzner/register-site.sh" "$slug" --repo "$repo" --no-deploy
+            bash "$dir/scripts/hetzner/register-site.sh" "$slug" --repo "$repo" --no-deploy ${6:+"$6"}
           BOX
 
       # A site that already has a release ships its changes through its own
       # Deploy; starting another here would deploy it twice. For a new one the
-      # dispatch is sent from the box, as the identity that has just written
-      # the secret there (this job's own token is good for Loki alone).
+      # dispatch is sent with the box's gh login, the identity register-site.sh
+      # has just written the secret with (this job's token is Loki's alone).
+      # A login that may not start it is said, not fatal: the job after this
+      # one still waits for the site, and whoever can start the Deploy has
+      # that long to do it.
       - name: First deploy (the repository's own Deploy workflow)
         id: deploy
         run: |
           . scripts/hetzner/_box-env.sh
-          out=$(ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$SLUG" "$SITE_REPO" "$BOX_LOKI_ENV" <<'BOX'
+          out=$(ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$SLUG" "$SITE_REPO" <<'BOX'
           set -euo pipefail
           slug=$1 repo=$2
-          if [ -L "/opt/$slug/app" ]; then exit 0; fi
-          token=$(sed -n 's/^GITHUB_ORG_TOKEN=//p' "$3" 2>/dev/null | tail -1 | tr -d "\"'\r" || true)
-          [ -z "$token" ] || export GH_TOKEN="$token"
+          if [ -L "/opt/$slug/app" ]; then echo released; exit 0; fi
+          gh() { env -u GH_TOKEN -u GITHUB_TOKEN gh "$@"; }
           latest() { gh run list -R "$repo" --workflow deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0'; }
-          before=$(latest)
-          gh workflow run deploy.yml -R "$repo" >/dev/null
+          before=$(latest) || exit 0
+          gh workflow run deploy.yml -R "$repo" >/dev/null || exit 0
           id=$before
           for _ in $(seq 1 30); do id=$(latest); [ "$id" != "$before" ] && break; sleep 2; done
-          [ "$id" != "$before" ] || { echo "the dispatch produced no Deploy run on $repo" >&2; exit 1; }
-          echo "$id"
+          [ "$id" = "$before" ] || echo "$id"
           BOX
           )
-          if [ -z "$out" ]; then
+          if [ "$out" = released ]; then
             echo "$SLUG already has a release; no deploy started"
+          elif [ -z "$out" ]; then
+            echo "::warning::the box's GitHub login could not start the first deploy (its error is above). Start it: gh workflow run deploy.yml -R $SITE_REPO"
           else
             echo "run_id=$out" >> "$GITHUB_OUTPUT"
             echo "first deploy: https://github.com/$SITE_REPO/actions/runs/$out" | tee -a "$GITHUB_STEP_SUMMARY"
