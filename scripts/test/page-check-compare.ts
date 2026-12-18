@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { comparePageChecks } from "../hetzner/page-check-compare.mjs";
+import { comparePageChecks, isOutsideImage } from "../hetzner/page-check-compare.mjs";
 
 const good = {
   ok: true,
@@ -28,6 +28,44 @@ assert.match(worse({ ok: false, status: 500 }).regressions[0]!, /no longer loads
 assert.match(worse({ overflowX: true }).regressions[0]!, /scrolls sideways/);
 assert.match(worse({ errors: 2 }).regressions[0]!, /new script errors in the browser \(0 → 2\)/);
 assert.match(worse({ brokenImages: 1 }).regressions[0]!, /images broke/);
+
+// Another site's images are not the deploy's: biaslens#293 was rolled back for two
+// news thumbnails the news site refused to the box (2026-12-18).
+{
+  const page = "https://biaslens.orangecat.ch/en/story/1";
+  assert.equal(isOutsideImage("/logo.svg", page), false, "own file");
+  assert.equal(isOutsideImage("https://biaslens.orangecat.ch/a.png", page), false, "own origin");
+  assert.equal(
+    isOutsideImage("/_next/image?url=%2Fhero.jpg&w=640", page),
+    false,
+    "own optimised file",
+  );
+  assert.equal(isOutsideImage("data:image/png;base64,AAAA", page), false, "inline");
+  assert.equal(isOutsideImage("https://thehill.com/x.jpg", page), true, "another origin");
+  assert.equal(
+    isOutsideImage("/api/preview-image?u=https%3A%2F%2Fthehill.com%2Fx.jpg", page),
+    true,
+    "the site's proxy of another site",
+  );
+  assert.equal(isOutsideImage("/_next/image?url=https%3A%2F%2Fcdn.x.com%2Fa.jpg", page), true);
+
+  const { regressions, notes } = comparePageChecks(
+    { ...good, outsideBrokenImages: 2 },
+    { ...good, outsideBrokenImages: 2 },
+  );
+  assert.deepEqual(regressions, [], "outside images never roll back");
+  assert.ok(
+    notes.some((n) => /2 image\(s\) from other sites/.test(n)),
+    "but they are reported",
+  );
+
+  const named = comparePageChecks(
+    { ...good, brokenImages: 1, brokenImageSrcs: ["https://x/old.png"] },
+    { ...good, brokenImages: 2, brokenImageSrcs: ["https://x/old.png", "https://x/new.png"] },
+  );
+  assert.match(named.regressions[0]!, /images broke \(1 → 2/);
+  assert.deepEqual(named.notes, ["broken image: https://x/new.png"], "only the new one is named");
+}
 
 // The new errors are named, not just counted; ones the page already had are not repeated.
 {
