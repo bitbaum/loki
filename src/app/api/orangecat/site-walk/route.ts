@@ -19,11 +19,16 @@ import { saveShot, shotUrl } from "@/lib/bot-shots";
 import { getUserByOrangeCatActorId } from "@/db/queries/users";
 import { isFreshIssuedAt } from "@/lib/integrations/orangecat-actor-status";
 import { readSignedOrangeCatBody } from "@/lib/integrations/orangecat-webhook";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { parseWalk, runWalk } from "@/lib/site-walk";
 
 export const dynamic = "force-dynamic";
 /** Three pages, forty seconds each at the outside. */
 export const maxDuration = 150;
+
+const FIRST_CHECK_WINDOW_MS = 3_600_000;
+const FIRST_CHECKS_PER_ACTOR = 2;
+const FIRST_CHECKS_ACROSS_ACTORS = 10;
 
 const Body = z
   .object({
@@ -47,7 +52,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const user = await getUserByOrangeCatActorId(data.actorId);
-    if (!user) {
+    const firstCheck = !user;
+    if (firstCheck && process.env.LOKI_FIRST_SITE_CHECK !== "1") {
       return NextResponse.json(
         {
           error: "no linked Loki account",
@@ -60,6 +66,30 @@ export async function POST(req: NextRequest) {
     const walk = parseWalk(data.steps);
     if (!walk.ok) {
       return NextResponse.json({ error: "bad walk", detail: walk.error }, { status: 400 });
+    }
+    if (firstCheck) {
+      if (walk.steps.length !== 1) {
+        return NextResponse.json(
+          { error: "first check is one page", detail: "Send one public page to check first." },
+          { status: 400 },
+        );
+      }
+      if (
+        !checkRateLimit(
+          `first-site-check:${data.actorId}`,
+          FIRST_CHECKS_PER_ACTOR,
+          FIRST_CHECK_WINDOW_MS,
+        ) ||
+        !checkRateLimit("first-site-check:all", FIRST_CHECKS_ACROSS_ACTORS, FIRST_CHECK_WINDOW_MS)
+      ) {
+        return NextResponse.json(
+          {
+            error: "site check limit reached",
+            detail: "This check is busy. Try again in an hour.",
+          },
+          { status: 429 },
+        );
+      }
     }
     const result = await runWalk(walk.steps);
     // A picture crosses the rail as an address a thread can show, never as bytes.

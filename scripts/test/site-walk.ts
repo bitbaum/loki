@@ -4,7 +4,7 @@
  * Pinned here: what counts as a failed page is a fact a person can check
  * (did not load, words missing, sideways scroll on a phone, a broken
  * picture); a walk is a few pages, never a crawl; a slow page is reported and
- * the walk moves on; and the door is the signed rail with a linked account.
+ * the walk moves on; and the door is the signed rail with limits for first checks.
  *
  * Run: npx tsx scripts/test/site-walk.ts
  */
@@ -105,11 +105,14 @@ async function main() {
   });
 
   const route = readFileSync("src/app/api/orangecat/site-walk/route.ts", "utf8");
-  await t("the door is the signed rail, fresh, for a linked account", () => {
+  await t("the signed rail stays fresh and the pilot is bounded before browser work", () => {
     assert.match(route, /readSignedOrangeCatBody\(/);
     assert.match(route, /isFreshIssuedAt\(/);
     assert.match(route, /getUserByOrangeCatActorId\(/);
     assert.ok(route.indexOf("getUserByOrangeCatActorId(") < route.indexOf("runWalk("));
+    assert.match(route, /firstCheck && process\.env\.LOKI_FIRST_SITE_CHECK !== "1"/);
+    assert.match(route, /walk\.steps\.length !== 1/);
+    assert.ok(route.indexOf('checkRateLimit("first-site-check:all"') < route.indexOf("runWalk("));
   });
   const lib = readFileSync("src/lib/site-walk.ts", "utf8");
   await t("the browser is Loki's guarded one, never a second launcher", () => {
