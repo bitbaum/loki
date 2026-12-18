@@ -48,8 +48,8 @@ leaves GitHub again (private code, robots, rented machines), the same rule
 is what lets Loki spread it out.
 
 **What you decide:** nothing yet. The choices below are made with the reason
-and the way back written next to each. Section 9 lists what the reviewing
-session should attack.
+and the way back written next to each. Section 9 says what a second session's
+review changed.
 
 ---
 
