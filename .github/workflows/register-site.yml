@@ -16,13 +16,15 @@ name: Register site
 #   gh workflow run register-site.yml -f slug=<name> -f repo=bitbaum/<name>
 #
 # deploy_key_pub is for a box whose GitHub token may not write a repository's
-# secrets (tlonix, 2026-12-18: "HTTP 403: Resource not accessible by personal
-# access token", and registration stops there). Someone who administers the
-# repository then makes the pair and stores the private half themselves; the
-# public half given here is authorised on the box and the secret is left alone:
+# secrets and variables (tlonix, 2026-12-18: "HTTP 403: Resource not accessible
+# by personal access token", and registration stops there). Someone who
+# administers the repository then makes the pair and stores the private half
+# and the box address themselves; the public half given here is authorised on
+# the box, and the repository's secret and variable are left alone:
 #
 #   ssh-keygen -q -t ed25519 -N '' -f k -C <name>-ci-deploy
 #   gh secret set HETZNER_SSH_PRIVATE_KEY -R bitbaum/<name> < k && shred -u k
+#   gh variable set HETZNER_IP -R bitbaum/<name> --body "$(. scripts/hetzner/_box-env.sh; echo "$HETZNER_IP")"
 #   gh workflow run register-site.yml -f slug=<name> -f repo=bitbaum/<name> -f deploy_key_pub="$(cat k.pub)"
 on:
   workflow_dispatch:
@@ -130,7 +132,7 @@ jobs:
           . scripts/hetzner/_box-env.sh
           dir=$(ssh -o BatchMode=yes "$BOX_UBUNTU" 'mktemp -d /tmp/register-site.XXXXXX')
           tar -cf - scripts/hetzner scripts/site-template/.github | ssh -o BatchMode=yes "$BOX_UBUNTU" "tar -xf - -C '$dir'"
-          [ -z "$DEPLOY_KEY_PUB" ] && preset="" || preset=--secret-preset
+          [ -z "$DEPLOY_KEY_PUB" ] && preset="" || preset=--ci-preset
           ssh -o BatchMode=yes "$BOX_UBUNTU" bash -s -- "$dir" "$SLUG" "$SITE_REPO" "$(dirname "$BOX_LOKI")" "$HETZNER_IP" "$preset" <<'BOX'
           set -euo pipefail
           dir=$1 slug=$2 repo=$3

@@ -6,7 +6,7 @@
 #                     [--owner X] [--kind K] [--status S]
 #                     [--plan P] [--price N]
 #                     [--first-admin SUBJECT]
-#                     [--no-deploy] [--secret-preset] [--dry-run]
+#                     [--no-deploy] [--ci-preset] [--dry-run]
 #
 # This is the CD half of new-site.sh without scaffolding a new repo.
 # Loki kickoff / provision creates the GitHub repo (agent starters);
@@ -23,10 +23,11 @@
 # env only in the run that CREATES that env, and never over a line already
 # there (first-admin-on-box.sh); on any later run the flag changes nothing.
 #
-# --secret-preset says the caller has already stored the repository's
-# HETZNER_SSH_PRIVATE_KEY and authorised its public half on the box: the
-# secret is not written from here. For a host whose GitHub token may not write
-# a repository's secrets; .github/workflows/register-site.yml is the caller.
+# --ci-preset says the caller has already given the repository what its Deploy
+# needs (the HETZNER_SSH_PRIVATE_KEY secret, its public half authorised on the
+# box, and the HETZNER_IP variable): neither is written from here. For a host
+# whose GitHub token may not write a repository's secrets and variables;
+# .github/workflows/register-site.yml is the caller.
 #
 # Prints the live URL on success (and always ends with a summary block).
 set -euo pipefail
@@ -36,7 +37,7 @@ source "$HERE/lib.sh"
 
 SECRET_OK=0
 SLUG=""; REPO_REF=""; TITLE=""; OWNER="bitbaum"; KIND="client-site"; STATUS="prospect"
-DEPLOY=1; DRY=0; SECRET_PRESET=0
+DEPLOY=1; DRY=0; CI_PRESET=0
 PLAN="-"; PRICE="-"
 FIRST_ADMIN=""
 BASE_DOMAIN="$SITES_BASE_DOMAIN"
@@ -75,9 +76,9 @@ while [ $# -gt 0 ]; do
     --price)  PRICE="$2"; shift 2 ;;
     --first-admin) FIRST_ADMIN="${2:-}"; shift 2 ;;
     --no-deploy) DEPLOY=0; shift ;;
-    --secret-preset) SECRET_PRESET=1; shift ;;
+    --ci-preset) CI_PRESET=1; shift ;;
     --dry-run) DRY=1; shift ;;
-    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
     -*) echo "unknown flag: $1" >&2; exit 2 ;;
     *)  [ -z "$SLUG" ] && SLUG="$1" || { echo "unexpected arg: $1" >&2; exit 2; }; shift ;;
   esac
@@ -472,9 +473,9 @@ fi
 
 # ----------------------------------------------------------------- ci secret
 echo "→ ci secret"
-if [ "$SECRET_PRESET" = 1 ]; then
+if [ "$CI_PRESET" = 1 ]; then
   SECRET_OK=1
-  say "HETZNER_SSH_PRIVATE_KEY on $GH_REPO is the caller's (--secret-preset) — not written from here"
+  say "HETZNER_SSH_PRIVATE_KEY on $GH_REPO is the caller's (--ci-preset) — not written from here"
 elif [ "$DRY" = 1 ]; then
   say "DRY  gh secret set HETZNER_SSH_PRIVATE_KEY --repo $GH_REPO < $DEPLOY_KEY_PATH"
 elif [ ! -r "$DEPLOY_KEY_PATH" ]; then
@@ -504,7 +505,9 @@ fi
 # variable HETZNER_IP is unset". Setting it on the repo works for both
 # visibilities. The value is the box address from _box-env.sh, not a secret.
 echo "→ ci variable"
-if [ "$DRY" = 1 ]; then
+if [ "$CI_PRESET" = 1 ]; then
+  say "HETZNER_IP on $GH_REPO is the caller's (--ci-preset) — not written from here"
+elif [ "$DRY" = 1 ]; then
   say "DRY  gh variable set HETZNER_IP --repo $GH_REPO --body $HETZNER_IP"
 elif gh variable set HETZNER_IP --repo "$GH_REPO" --body "$HETZNER_IP" 2>/dev/null; then
   say "HETZNER_IP set on $GH_REPO"
