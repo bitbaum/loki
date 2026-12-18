@@ -364,6 +364,24 @@ function isRunBookkeeping(done: string): boolean {
   return /^hosted (dispatch|analysis)\b/i.test(done.trim());
 }
 
+/**
+ * What a project is, in one sentence-or-paragraph: the text every surface
+ * prints under its name. The README's opening paragraph wins, like the roadmap
+ * and changelog files do: it lives next to the code and is reviewed with it.
+ * The stored description is the fallback for a project without one.
+ *
+ * One function, because two surfaces once disagreed: /fleet/[slug] and the map
+ * API read the README while the /fleet list card printed the stored
+ * description, so Diplodoctor's card kept a pitch its README had dropped
+ * (scripts/test/fleet-list-description.ts).
+ */
+export function projectWhat(
+  row: Pick<RegisterRow, "description">,
+  repo: Pick<RepoRecords, "lead"> | null | undefined,
+): string | null {
+  return repo?.lead ?? row.description;
+}
+
 export function buildFleetMap(
   rows: RegisterRow[],
   profiles: ReadonlyMap<string, MapProfile>,
@@ -379,10 +397,7 @@ export function buildFleetMap(
     return {
       slug: row.slug,
       name: row.name,
-      // The README's opening paragraph wins, like the roadmap and changelog
-      // files do: it lives next to the code and is reviewed with it. The
-      // stored description is the fallback for a project without one.
-      what: profile?.repo?.lead ?? row.description,
+      what: projectWhat(row, profile?.repo),
       stack: profile?.stack?.trim() || null,
       layer: layerFor(row),
       // A project with no hosting row but a live URL IS live (loki and orangecat
