@@ -38,7 +38,8 @@ async function main() {
               <div id="content" className="min-h-40"/><PublicFooter/></div></MessagesProvider>};`,
     routes: {},
     modules: {
-      "next-auth/react": `export const useSession = () => ({ status: "unauthenticated", data: null });`,
+      "next-auth/react": `export const useSession = () => ({ status: "unauthenticated", data: null });
+        export const signOut = () => Promise.resolve();`,
       "@/hooks/use-inside-fleet-runner": "export const useInsideFleetRunner = () => false;",
     },
   });

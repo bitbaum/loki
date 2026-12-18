@@ -12171,10 +12171,22 @@
   color: var(--text-tertiary);
   text-wrap: pretty;
 }
-/* The studio's sites: a line of their own above the copyright. */
+/* The bottom line: the copyright and "Run by Cato" together on the left,
+   the sibling sites on the right. */
+.ui-public-surface .sk-footer-bottom {
+  justify-content: flex-start;
+}
+.ui-public-surface .sk-footer-bottom > .ui-public-footer-elsewhere {
+  margin-inline-start: auto;
+}
+/* The studio's sites: a line of their own above the copyright, under
+   sitekit's rule rather than with a second one of its own. */
 .ui-public-surface .sk-footer-bottom > .ui-public-footer-fleet {
   flex-basis: 100%;
   order: -1;
+  margin-bottom: 0;
+  border-top: 0;
+  padding-top: 0;
 }
 
 /* Public chrome actions. sitekit draws the header's actions twice: in the
