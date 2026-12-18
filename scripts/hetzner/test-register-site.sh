@@ -8,6 +8,9 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+# One case below builds a checkout to register. Run from the husky pre-push
+# hook, the inherited GIT_DIR would point its `git init` at the real repo.
+source "$HERE/../test/lib/git-fixture-env.sh"
 PASSED=0
 fail() { echo "  ✗ $1" >&2; exit 1; }
 ok()   { PASSED=$((PASSED + 1)); echo "  ✓ $1"; }
@@ -93,8 +96,8 @@ grep -q 'register-site.sh" "$slug" --repo "$repo" --no-deploy' "$W" || fail "the
 # into a script: every use of one is the whole value of an env entry.
 bad=$(grep -n 'inputs\.' "$W" | grep -vE '^[0-9]+: +[A-Z_]+: \$\{\{ inputs\.[a-z_]+ \}\}$' || true)
 [ -z "$bad" ] || fail "an input is used outside an env entry: $bad"
-grep -q '^      group: deploy-prod$' "$W" && grep -q '^      cancel-in-progress: false$' "$W" \
-  || fail "the registering job must hold deploy-prod without cancelling"
+grep -q '^      group: deploy-prod$' "$W" && ! grep -q 'cancel-in-progress: true' "$W" \
+  || fail "the registering job must hold deploy-prod, and nothing here cancels a run in flight"
 ! grep -qE '^\s+(push|schedule|pull_request):' "$W" || fail "the workflow must be dispatch only"
 ok "dispatch only, inputs through env, in deploy-prod, --no-deploy"
 

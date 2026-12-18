@@ -147,6 +147,11 @@ jobs:
     needs: register
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Its own group, not deploy-prod: this job only reads, and may wait a
+    # whole first build. Never cancelled: a wait cut short reads as a failure.
+    concurrency:
+      group: register-site-live
+      cancel-in-progress: false
     env:
       HOST: ${{ needs.register.outputs.host }}
       SITE_REPO: ${{ inputs.repo }}
