@@ -47,6 +47,14 @@ week. The library-book rule fixes both, whoever's computer it is. When work
 leaves GitHub again (private code, robots, rented machines), the same rule
 is what lets Loki spread it out.
 
+**Nothing wasted.** Every worker costs tokens, and tokens cost money or
+allowance. So the rule is: the AI is used only where judgement is needed.
+Taking an item, checking in, saving work, choosing the next item and
+writing accepted changes into the file are plain code on the server and
+the runner, and cost no tokens at all. Work done twice, work redone after a
+crash, and a session that re-reads the whole plan to find its one item are
+the waste this design removes.
+
 **What you decide:** nothing yet. The choices below are made with the reason
 and the way back written next to each. Section 9 says what a second session's
 review changed.
@@ -282,6 +290,39 @@ Who decides what runs where stays the R913 placement rule. This section
 only adds "and only one at a time per item". It does not need R916's
 automatic placement: a person, or a session, still says "work on my plans",
 and the matching decides which items.
+
+### 5a. Waste: the budget every piece must meet
+
+The owner's rule (18 Dec): nothing wasted, no tokens, no runs, no work done
+twice. Each mechanism above is held to a number, so the analyzer (R925) can
+check it rather than trust it:
+
+| Mechanism | Model tokens | Network and CI |
+|---|---|---|
+| take, beat, release, expire, sweeper | 0: SQL, run by server and runner | one row per item; the beat rides on the existing heartbeat, so no extra request |
+| progress signal ("stuck?", "looping?") | 0: a local file and a counter | 0 extra: forwarded inside the beat |
+| continuous salvage | 0 | one push per beat **only if** the worktree changed; a `refs/loki/wip` ref starts no CI run |
+| `next()` and its reasons | 0: filters in code, sentences from templates | one request when a worker is idle |
+| brief for an item | only the item's own words, its `needs:`, the newest wip ref and the plan's open edits, not the whole PRD | none |
+| plan edit by chat | one small model call that returns the diff, as `revise-item.ts` does today | none until Accept |
+| landing edits in the file | 0: the server writes the rows into Markdown | at most one docs-only PR per plan per day, and none on a day with no accepted edit |
+| set leases | fewer sessions: related items share one session, one brief, one PR, one check, one deploy | one PR per body of work |
+
+What it saves, by the cases this week showed: two sessions building the
+same thing (the unique index makes it impossible), a session's work lost
+when it died (at most a minute now), and a successor re-deriving what its
+predecessor knew (it starts from the wip ref and the brief, not from the
+conversation).
+
+Rules that follow, for every build item:
+
+- A model is never used to decide something code can decide (who holds
+  what, what is next, whether work is late).
+- A brief never sends what the worker does not need; the plan's full text
+  is a link, not a paste.
+- Nothing polls: a worker asks when idle, the server answers once.
+- R925 records, per item, the tokens and runs it cost, and the page shows
+  it beside the item, so waste is seen where it happens.
 
 ### 6. What the page shows
 
