@@ -314,15 +314,26 @@ when it died (at most a minute now), and a successor re-deriving what its
 predecessor knew (it starts from the wip ref and the brief, not from the
 conversation).
 
-Rules that follow, for every build item:
+Defaults that follow, for every build item. They are defaults, not
+commandments:
 
-- A model is never used to decide something code can decide (who holds
-  what, what is next, whether work is late).
-- A brief never sends what the worker does not need; the plan's full text
-  is a link, not a paste.
-- Nothing polls: a worker asks when idle, the server answers once.
+- Use code, not a model, for what code decides well (who holds what, what
+  is next, whether work is late).
+- Send a worker what it needs: the item, not the whole plan. If a worker
+  does better work with more context, it gets more context.
+- Don't poll: a worker asks when idle, the server answers once.
 - R925 records, per item, the tokens and runs it cost, and the page shows
   it beside the item, so waste is seen where it happens.
+
+**This goal serves the work, not the other way round.** Spending tokens on
+an idea, a second opinion or a better design is not waste; doing the same
+thing twice is. When a default here makes the result worse, the result
+wins: do the better thing, say why, and change the default in this file in
+the same PR. Rules go stale. Several "keep it off GitHub" rules were right
+in November and wrong by 14 December. So every number in the table above
+is checked against what R925 measures, and a rule the measurements no longer
+support is removed rather than obeyed. (Owner, 18 Dec: "just be careful
+with the rules.")
 
 ### 6. What the page shows
 
