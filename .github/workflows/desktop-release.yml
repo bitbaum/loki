@@ -30,11 +30,8 @@
 # needs to run on the target OS for signed installers, so this workflow uses a
 # build matrix to produce all three from one tag push.
 #
-# Manual run via `workflow_dispatch` is also supported for testing changes to
-# the build pipeline without minting a real version tag: the `mirror` job is
-# gated on the tag ref, so a dispatched run builds all three platforms and
-# publishes nothing. (There is no `dry_run` input any more — it used to gate
-# publishing inside the build job, and publishing no longer happens there.)
+# A manual run builds without publishing by default. On main, choosing
+# reconcile_existing copies the already-published release matching the checkout.
 
 name: Desktop release
 
@@ -43,6 +40,11 @@ on:
     tags:
       - "fleet-runner-v*"
   workflow_dispatch:
+    inputs:
+      reconcile_existing:
+        type: boolean
+        default: false
+        description: Serve the published release matching main without rebuilding
 
 concurrency:
   group: desktop-release-${{ github.ref }}
@@ -58,6 +60,7 @@ permissions:
 jobs:
   build:
     name: Build (${{ matrix.os }})
+    if: inputs.reconcile_existing != true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -70,28 +73,17 @@ jobs:
           # release before v0.8.7 shipped them, so keep parity.
           - os: macos-latest
             dist_script: dist:mac
-            artifact_glob: |
-              desktop/dist/Fleet-Runner-mac-*.dmg
-              desktop/dist/Fleet-Runner-mac-*.dmg.blockmap
-              desktop/dist/Fleet-Runner-mac-*.zip
-              desktop/dist/Fleet-Runner-mac-*.zip.blockmap
-              desktop/dist/latest-mac.yml
+            platform: mac
           # windows-2022 (not -latest): node-pty is rebuilt from source by
           # @electron/rebuild's node-gyp 9, which can't detect the VS the
           # newer images ship. The image rotated under us after v0.8.0 and
           # every release build since died at "Install desktop deps".
           - os: windows-2022
             dist_script: dist:win
-            artifact_glob: |
-              desktop/dist/Fleet-Runner-win-*.exe
-              desktop/dist/Fleet-Runner-win-*.exe.blockmap
-              desktop/dist/latest.yml
+            platform: win
           - os: ubuntu-latest
             dist_script: dist:linux
-            artifact_glob: |
-              desktop/dist/Fleet-Runner-linux-*.AppImage
-              desktop/dist/Fleet-Runner-linux-*.deb
-              desktop/dist/latest-linux.yml
+            platform: linux
 
     steps:
       - name: Checkout
@@ -178,11 +170,28 @@ jobs:
       # lands here. `error` (not `warn`) on missing files is the point: a
       # silently empty macOS or Windows artifact is how a release ends up
       # Linux-only, which is the failure this workflow now exists to prevent.
+      - name: List expected artifacts
+        id: artifacts
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          files="$(node scripts/desktop-release-assets.mjs files "$PLATFORM")"
+          {
+            echo 'paths<<DESKTOP_FILES'
+            while IFS= read -r file; do
+              test -s "desktop/dist/$file"
+              printf 'desktop/dist/%s\n' "$file"
+            done <<< "$files"
+            echo 'DESKTOP_FILES'
+          } >> "$GITHUB_OUTPUT"
+
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v7
         with:
           name: fleet-runner-${{ matrix.os }}
-          path: ${{ matrix.artifact_glob }}
+          path: ${{ steps.artifacts.outputs.paths }}
           if-no-files-found: error
           retention-days: 14
 
@@ -223,20 +232,17 @@ jobs:
           echo "publishing Fleet Runner v${version} from run ${GITHUB_RUN_ID}"
           scripts/mirror-desktop-release.sh "$version" "$GITHUB_RUN_ID"
 
-  # ---------------------------------------------------------------------------
-  # Loki serves the runner's updates itself (src/lib/desktop-releases.ts), and
-  # every machine's daily timer reads ONLY that address
-  # (scripts/install-fleet-runner.sh). Until 2026-12-18 nothing but a manual
-  # `scripts/publish-desktop.sh` filled that folder, so the GitHub release
-  # moved on (0.8.80, 0.8.82) while Loki kept announcing 0.8.77 and no runner
-  # anywhere upgraded: R914's machine id reached no real computer. This job
-  # puts the same Linux files there on every release, from the release just
-  # published, so the two cannot drift again.
-  # ---------------------------------------------------------------------------
   serve:
-    name: Serve the update from Loki
+    name: Publish and verify downloads on Loki
     needs: mirror
-    if: startsWith(github.ref, 'refs/tags/fleet-runner-v') && vars.SHIP_FROM_GITHUB != 'false'
+    if: >-
+      !cancelled() && vars.SHIP_FROM_GITHUB != 'false' &&
+      (needs.mirror.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      inputs.reconcile_existing == true))
+    concurrency:
+      group: loki-desktop-public-downloads
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -247,21 +253,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Fetch the Linux files of this release
+      - name: Fetch the expected assets from the published release
         env:
           GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
         run: |
           set -euo pipefail
+          tag="fleet-runner-v$(node -p "require('./desktop/package.json').version")"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "$tag" = "$GITHUB_REF_NAME"
+          fi
           mkdir -p desktop/dist
-          gh release download "$GITHUB_REF_NAME" -R bitbaum/loki-releases -D desktop/dist \
-            -p Fleet-Runner-linux-x86_64.AppImage -p Fleet-Runner-linux-amd64.deb -p latest-linux.yml
-          # The updater checks each installer against the manifest's sha512;
-          # refuse to publish a pair that would fail that check on every machine.
-          for f in Fleet-Runner-linux-x86_64.AppImage Fleet-Runner-linux-amd64.deb; do
-            want="$(awk -v a="$f" 'index($0, "url: " a) {x=1; next} x && index($0, "sha512:") {sub(/^ *sha512: */, ""); print; exit}' desktop/dist/latest-linux.yml)"
-            got="$(openssl dgst -sha512 -binary "desktop/dist/$f" | base64 -w0)"
-            [ -n "$want" ] && [ "$want" = "$got" ] || { echo "::error::$f does not match latest-linux.yml"; exit 1; }
-          done
+          gh api "repos/bitbaum/loki-releases/releases/tags/$tag" > "$RUNNER_TEMP/desktop-release.json"
+          files="$(node scripts/desktop-release-assets.mjs files all)"
+          args=()
+          while IFS= read -r file; do args+=(-p "$file"); done <<< "$files"
+          gh release download "$tag" -R bitbaum/loki-releases -D desktop/dist "${args[@]}"
 
       - name: SSH setup
         run: |
@@ -276,4 +282,4 @@ jobs:
       # Same script as a manual publish: installers first under a temporary
       # name, the manifest last, then it reads the live manifest back.
       - name: Publish to Loki's download folder
-        run: LOKI_HOST="ubuntu@$HETZNER_IP" bash scripts/publish-desktop.sh --no-build
+        run: LOKI_HOST="ubuntu@$HETZNER_IP" bash scripts/publish-desktop.sh --release-json "$RUNNER_TEMP/desktop-release.json"

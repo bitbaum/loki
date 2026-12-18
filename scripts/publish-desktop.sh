@@ -1,53 +1,59 @@
 #!/usr/bin/env bash
-# publish-desktop.sh — publish a Loki Desktop release from this checkout.
-#
-# Builds the Linux installers (AppImage + .deb) and copies them, with
-# electron-updater's latest-linux.yml, to the folder Loki serves at
-# https://loki.orangecat.ch/download/desktop/ (src/lib/desktop-releases.ts).
-# From there the download page links them, every installed Loki Desktop's
-# updater finds them, and every machine's daily timer installs them
-# (scripts/install-fleet-runner.sh) — newer versions only.
-#
-# The manifest goes last, so no machine sees a version whose installer is
-# not there yet. macOS and Windows builds need their own machines (signing);
-# their files go in the same folder when they exist.
-#
-#   bash scripts/publish-desktop.sh            # build + publish
-#   bash scripts/publish-desktop.sh --no-build # publish desktop/dist as built
+# Mirror a verified complete GitHub release to the public download origin.
+# bash scripts/publish-desktop.sh --release-json /path/to/release.json
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOST="${LOKI_HOST:-ubuntu@167.233.22.31}"
 DEST="${LOKI_DESKTOP_RELEASES_DIR:-/opt/loki/desktop-releases}"
 DIST="$HERE/desktop/dist"
-FILES=(Fleet-Runner-linux-x86_64.AppImage Fleet-Runner-linux-amd64.deb)
+ORIGIN="https://loki.orangecat.ch"
+SCHEMA="$HERE/scripts/desktop-release-assets.mjs"
 
-version="$(node -p "require('$HERE/desktop/package.json').version")"
-if [ "${1:-}" != "--no-build" ]; then
-  echo "→ building Loki Desktop $version (Linux)"
-  (cd "$HERE/desktop" && pnpm run dist:linux)
-fi
-for f in "${FILES[@]}" latest-linux.yml; do
-  [ -f "$DIST/$f" ] || { echo "✗ missing $DIST/$f — build first"; exit 1; }
+version="$(node -p "require(process.argv[1]).version" "$HERE/desktop/package.json")"
+[ "${1:-}" = "--release-json" ] || { echo "Usage: $0 --release-json FILE"; exit 2; }
+release_json="${2:?Provide the GitHub release JSON}"
+node "$SCHEMA" verify all "$release_json" "$DIST"
+release_version="$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1])).tag_name.slice('fleet-runner-v'.length)" "$release_json")"
+[ "$release_version" = "$version" ] || { echo "Release version differs from the checkout"; exit 1; }
+
+file_list="$(node "$SCHEMA" files all)"
+manifest_list="$(node "$SCHEMA" manifests all)"
+mapfile -t files <<< "$file_list"
+mapfile -t manifests <<< "$manifest_list"
+for f in "${files[@]}"; do
+  [ -s "$DIST/$f" ] || { echo "Missing or empty: $DIST/$f"; exit 1; }
 done
-grep -q "^version: $version\$" "$DIST/latest-linux.yml" ||
-  { echo "✗ latest-linux.yml is not for $version — rebuild"; exit 1; }
 
-live="$(curl -fsS --max-time 10 https://loki.orangecat.ch/download/desktop/latest-linux.yml 2>/dev/null |
-  sed -n 's/^version: *//p' || true)"
-echo "→ publishing $version (live: ${live:-none})"
-
-ssh -o BatchMode=yes "$HOST" "mkdir -p '$DEST'"
-# Installers first, under a temporary name, then renamed: a download never
-# sees half a file.
-for f in "${FILES[@]}"; do
-  rsync -a --partial "$DIST/$f" "$HOST:$DEST/.$f.new"
-  ssh -o BatchMode=yes "$HOST" "mv -f '$DEST/.$f.new' '$DEST/$f'"
+for f in "${manifests[@]}"; do
+  grep -qx "version: $version" "$DIST/$f" || { echo "$f is not for $version"; exit 1; }
+  status="$(curl -sS --max-time 15 -w '%{http_code}' -o /dev/null "$ORIGIN/download/desktop/$f")"
+  case "$status" in
+    200)
+      live="$(curl -fsS --max-time 15 "$ORIGIN/download/desktop/$f" | sed -n 's/^version: *//p')"
+      [[ "$live" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid live version in $f"; exit 1; }
+      [ "$(printf '%s\n%s\n' "$live" "$version" | sort -V | tail -1)" = "$version" ] ||
+        { echo "Refusing to replace $f ($live) with $version"; exit 1; }
+      ;;
+    404) ;;
+    *) echo "Could not verify the current $f (HTTP $status)"; exit 1 ;;
+  esac
 done
-rsync -a "$DIST/latest-linux.yml" "$HOST:$DEST/.latest-linux.yml.new"
-ssh -o BatchMode=yes "$HOST" "mv -f '$DEST/.latest-linux.yml.new' '$DEST/latest-linux.yml'"
 
-got="$(curl -fsS --max-time 10 https://loki.orangecat.ch/download/desktop/latest-linux.yml |
-  sed -n 's/^version: *//p')"
-[ "$got" = "$version" ] || { echo "✗ Loki serves $got, not $version"; exit 1; }
-echo "✓ Loki Desktop $version is published: https://loki.orangecat.ch/download"
+# Transfer every file before switching any public name. The release workflow
+# serializes the serving job across tags. Update manifests go last.
+stage=".$version-$$"
+ssh -o BatchMode=yes "$HOST" "mkdir -p '$DEST/$stage'"
+paths=()
+for f in "${files[@]}"; do paths+=("$DIST/$f"); done
+rsync -a -- "${paths[@]}" "$HOST:$DEST/$stage/"
+ssh -o BatchMode=yes "$HOST" bash -s -- "$DEST" "$stage" "${files[@]}" <<'REMOTE'
+set -euo pipefail
+cd "$1"
+stage="$2"
+shift 2
+for file do mv -f -- "$stage/$file" "$file"; done
+rmdir -- "$stage"
+REMOTE
+
+node "$SCHEMA" live all "$release_json" "$ORIGIN"

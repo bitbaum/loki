@@ -75,12 +75,9 @@ first two are fixed on this branch in one small commit of their own
    05:13). `main` serves the installers from Loki's own address since GitHub
    hid the organisation, and the code is live, but the folder on the server
    it serves from is empty: all four installers and the update manifests
-   answer 404 ("No such file."). What fills it is `scripts/publish-desktop.sh`
-   on `main`, run from a checkout that can reach the server
-   (`bash scripts/publish-desktop.sh`, or `--no-build` when `desktop/dist` is
-   built). It builds and copies to the server, so it is G's or Platform's to
-   run, not this build's. Until then every "Download" button is a dead end
-   and no installed Loki Desktop can update.
+   answered 404 ("No such file.") at the time of this walk. See the
+   [current release verification guide](../../infrastructure/merge-to-live.md)
+   for how the download folder is populated and checked today.
 
    The same hiding made **every public link to GitHub a dead end** for
    visitors (G, 05:12: "maybe cause we made repo private": yes). On this
