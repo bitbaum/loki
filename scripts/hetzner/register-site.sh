@@ -471,12 +471,18 @@ if [ "$DRY" = 1 ]; then
 elif [ ! -r "$DEPLOY_KEY_PATH" ]; then
   SECRET_OK=0
   say "no key at $DEPLOY_KEY_PATH — CD will not reach the box."
-elif gh secret set HETZNER_SSH_PRIVATE_KEY --repo "$GH_REPO" < "$DEPLOY_KEY_PATH" 2>/dev/null; then
+elif SECRET_ERR=$(gh secret set HETZNER_SSH_PRIVATE_KEY --repo "$GH_REPO" < "$DEPLOY_KEY_PATH" 2>&1 >/dev/null); then
   SECRET_OK=1
   say "HETZNER_SSH_PRIVATE_KEY set on $GH_REPO"
 else
   SECRET_OK=0
-  say "could not set the secret (gh auth?) — CD will not reach the box until it is set."
+  # gh's own first line and the login it acted as, where this used to say
+  # "(gh auth?)": the guess cost a run to learn whether it was the login, its
+  # scopes or its access to the repository (tlonix, 2026-12-18). Neither line
+  # can carry the key: gh reads it from stdin and reports the API's answer.
+  say "could not set the secret — CD will not reach the box until it is set."
+  say "  gh said: $(printf '%s' "$SECRET_ERR" | head -1 | cut -c1-200)"
+  say "  acting as: $(gh api user --jq .login 2>/dev/null || echo 'a token gh cannot name a user for')"
 fi
 
 [ "$DRY" = 1 ] || [ "$SECRET_OK" = 1 ] || { echo "ERROR: deploy secret was not installed" >&2; exit 1; }
