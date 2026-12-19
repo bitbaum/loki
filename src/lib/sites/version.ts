@@ -7,13 +7,17 @@
  * render. Pure, so the unit suite runs it with no database.
  */
 import { siteSpecSchema, siteThemeSchema, type SiteSpec, type SiteTheme } from "@bitbaum/sitekit";
+import packageJson from "../../../package.json";
 
 /**
- * The sitekit version every version row records. Must equal the EXACT pin in
- * package.json — scripts/test/sites-version.ts fails the build when the two
- * drift, so a sitekit upgrade cannot land without this line moving with it.
+ * The sitekit version every version row records: the EXACT pin in
+ * package.json, read from it rather than typed again. It used to be a literal
+ * that had to move by hand with every sitekit bump; the fleet's currency bot
+ * raises the pin, and twice in a day (0.12.0 → 0.13.5 → 0.13.6) the bump went
+ * red until a person edited this line. scripts/test/sites-version.ts still
+ * holds the pin exact and equal to what is installed.
  */
-export const SITEKIT_VERSION = "0.13.5";
+export const SITEKIT_VERSION: string = packageJson.dependencies["@bitbaum/sitekit"];
 
 export type SpecIssue = { path: string; message: string };
 
