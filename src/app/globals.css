@@ -12289,7 +12289,7 @@
     @apply flex flex-col gap-1 rounded-xl border border-border-subtle bg-surface-base px-4 py-3;
   }
   .ui-inflight-count {
-    @apply ml-1 tabular-nums text-text-muted;
+    @apply ms-1 tabular-nums text-text-muted;
   }
   .ui-inflight-lanes {
     @apply grid gap-2 md:grid-cols-3 xl:grid-cols-6;
@@ -12331,7 +12331,7 @@
     @apply flex flex-col gap-1.5 overflow-y-auto p-2;
   }
   .ui-inflight-card {
-    @apply flex min-h-11 w-full flex-col gap-0.5 rounded-lg border border-transparent bg-surface-raised px-2.5 py-2 text-left transition-colors hover:border-border-default focus-visible:border-border-interactive;
+    @apply flex min-h-11 w-full flex-col gap-0.5 rounded-lg border border-transparent bg-surface-raised px-2.5 py-2 text-start transition-colors hover:border-border-default focus-visible:border-border-interactive;
   }
   .ui-inflight-card-title {
     @apply line-clamp-2 text-sm text-text-primary;

@@ -743,7 +743,7 @@ function Machines({ machines }: { machines: MachineInput[] }) {
                 <Icon className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
                 <span className="truncate text-sm font-medium text-text-primary">{m.label}</span>
                 <span
-                  className={`ui-dot ${m.online ? "ui-dot-positive" : "ui-dot-neutral"} ml-auto`}
+                  className={`ui-dot ${m.online ? "ui-dot-positive" : "ui-dot-neutral"} ms-auto`}
                   aria-hidden="true"
                 />
               </span>
@@ -767,7 +767,7 @@ function BoardSkeleton() {
     <div className="flex flex-col gap-6" aria-busy="true" aria-label="Reading your repositories">
       <div className="ui-inflight-summary">
         <p className="ui-inflight-sentence text-text-tertiary">
-          <GitBranch className="mr-2 inline h-4 w-4 animate-pulse" aria-hidden="true" />
+          <GitBranch className="me-2 inline h-4 w-4 animate-pulse" aria-hidden="true" />
           Reading your repositories, computers and sites…
         </p>
       </div>

@@ -167,7 +167,7 @@ async function collect(userId: string): Promise<InFlight> {
     const online = seenAt ? now - seenAt.getTime() < DAEMON_OFFLINE_THRESHOLD_MS : false;
     return {
       id: `runner:${s.channel}`,
-      label: s.channel === "cloud" ? "Cloud builder" : "Your computer",
+      label: s.channel === "cloud" ? "Cloud builder" : "Desktop runner",
       kind: s.channel === "cloud" ? "cloud" : "computer",
       seenAt: seenAt?.toISOString() ?? null,
       online,
@@ -228,7 +228,7 @@ async function collect(userId: string): Promise<InFlight> {
   }
   if (!reports.length && machines.some((m) => m.kind === "computer")) {
     gaps.push(
-      "Your computer has not reported unpushed work yet. It appears after the next heartbeat of an up-to-date Fleet Runner.",
+      "No desktop runner has reported unpushed work yet. Local branches appear after an up-to-date runner reports them.",
     );
   }
   // A machine that reported git state names itself — show that name.
