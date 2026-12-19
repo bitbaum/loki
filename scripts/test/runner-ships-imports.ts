@@ -26,6 +26,12 @@ function shippedPaths(): string[] {
     if (!/^\s*sync_runner\s/.test(line)) continue;
     for (const m of line.matchAll(/"\$PROJECT_DIR\/([^"]+)"/g)) out.push(m[1]);
   }
+  // package.json reaches the runner root through the manifest rsync, not a
+  // sync_runner line (its change triggers a reinstall). Counted only while
+  // that rsync is there, so dropping it still fails this check.
+  if (/rsync[^\n]*"\$PROJECT_DIR\/package\.json"\s+"\$HOST:\$RUNNER_DIR\/"/.test(joined)) {
+    out.push("package.json");
+  }
   return out;
 }
 
