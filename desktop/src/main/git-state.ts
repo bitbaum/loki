@@ -21,6 +21,7 @@ const SCAN_EVERY_MS = 5 * 60_000
 const GIT_TIMEOUT_MS = 4_000
 
 let cached: { at: number; state: LocalGitState } | null = null
+let scan: Promise<void> | null = null
 
 async function git(dir: string, args: string[]): Promise<string> {
   const { stdout } = await run('git', ['-C', dir, ...args], {
@@ -56,8 +57,7 @@ async function scanRepo(repo: string, dir: string): Promise<LocalGitRepo | null>
       if (n > 0) branches.push({ branch, unpushed: n, lastCommitAt: at || null, subject: subject || null })
     }
     return { repo, dirty, branches }
-  } catch (err) {
-    console.warn(`[git-state] ${repo}: ${(err as Error).message}`)
+  } catch {
     return null
   }
 }
@@ -67,8 +67,7 @@ function machineLabel(): string {
   return (process.env.LOKI_RUNNER_LABEL || hostname().split('.')[0] || 'this computer').slice(0, 64)
 }
 
-export async function readLocalGitState(projects: { tab: string; dir: string }[]): Promise<LocalGitState | null> {
-  if (cached && Date.now() - cached.at < SCAN_EVERY_MS) return cached.state
+async function scanProjects(projects: { tab: string; dir: string }[]): Promise<void> {
   const seen = new Set<string>()
   const repos: LocalGitRepo[] = []
   for (const p of projects.slice(0, LOCAL_GIT_LIMITS.repos)) {
@@ -79,5 +78,15 @@ export async function readLocalGitState(projects: { tab: string; dir: string }[]
   }
   const state: LocalGitState = { machine: machineLabel(), observedAt: new Date().toISOString(), repos }
   cached = { at: Date.now(), state }
-  return state
+}
+
+/** Start a scan in the background so a slow checkout never delays a heartbeat. */
+export function readLocalGitState(projects: { tab: string; dir: string }[]): LocalGitState | null {
+  const age = cached ? Date.now() - cached.at : Infinity
+  if (!scan && age >= SCAN_EVERY_MS) {
+    scan = scanProjects(projects)
+      .catch(() => { cached = null })
+      .finally(() => { scan = null })
+  }
+  return age < 2 * SCAN_EVERY_MS ? cached?.state ?? null : null
 }

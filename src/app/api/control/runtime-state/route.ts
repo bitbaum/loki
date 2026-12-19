@@ -140,7 +140,9 @@ export async function POST(req: NextRequest) {
   // Work only this machine has (In flight). Held in memory as a heartbeat
   // report — see lib/in-flight/local-git-store.ts for why it is not stored.
   const gitState = sanitizeLocalGitState(body.gitState);
-  if (gitState) rememberLocalGitState(userId, gitState);
+  if (gitState) {
+    rememberLocalGitState(userId, gitState, Date.now(), machineIdOf(body.machineId, channel));
+  }
 
   if (Array.isArray(body.openTabs)) {
     const openTabs = body.openTabs.filter(

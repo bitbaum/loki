@@ -26,11 +26,12 @@ export function rememberLocalGitState(
   userId: string,
   state: LocalGitState,
   now = Date.now(),
+  machineId = state.machine,
 ): void {
   const machines = byUser.get(userId) ?? new Map<string, Entry>();
   byUser.delete(userId); // re-insert = most recent last, so eviction drops the oldest
-  machines.delete(state.machine);
-  machines.set(state.machine, { at: now, state });
+  machines.delete(machineId);
+  machines.set(machineId, { at: now, state });
   while (machines.size > MAX_MACHINES) machines.delete(machines.keys().next().value as string);
   byUser.set(userId, machines);
   while (byUser.size > MAX_USERS) byUser.delete(byUser.keys().next().value as string);

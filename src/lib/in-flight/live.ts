@@ -24,7 +24,7 @@ export function commitFromHealth(body: unknown): string | null {
   const b = body as Record<string, unknown>;
   const nested =
     b.version && typeof b.version === "object" ? (b.version as Record<string, unknown>) : {};
-  for (const v of [b.commit, b.sha, b.gitSha, b.revision, nested.commit, nested.sha]) {
+  for (const v of [b.commit, b.sha, b.gitSha, b.revision, b.build, nested.commit, nested.sha]) {
     if (typeof v === "string" && SHA.test(v.trim())) return v.trim().toLowerCase();
   }
   return null;

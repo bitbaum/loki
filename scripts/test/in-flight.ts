@@ -435,6 +435,8 @@ test("github: repo urls, safe query, parsed body", () => {
 
 test("live: a health body names its commit in the shapes apps use", () => {
   assert.equal(commitFromHealth({ ok: true, commit: "6a3be90" }), "6a3be90");
+  assert.equal(commitFromHealth({ ok: true, build: "a2d864efc232" }), "a2d864efc232");
+  assert.equal(commitFromHealth({ build: "0.8.85" }), null);
   assert.equal(
     commitFromHealth({ version: { sha: "E2CB3A27183954AF0F5E44CF231975EFE12270A1" } }),
     "e2cb3a27183954af0f5e44cf231975efe12270a1",
@@ -467,8 +469,8 @@ test("runner payload: bounded, typed, empty branches dropped", () => {
 
 test("runner payload store: per user, per machine, expires with the heartbeat", () => {
   const state = { machine: "m1", observedAt: "2026-11-21T00:00:00Z", repos: [] };
-  rememberLocalGitState("u1", state, NOW);
-  rememberLocalGitState("u1", { ...state, machine: "m2" }, NOW);
+  rememberLocalGitState("u1", state, NOW, "laptop-1");
+  rememberLocalGitState("u1", state, NOW, "laptop-2");
   rememberLocalGitState("u2", state, NOW);
   assert.equal(localGitStatesFor("u1", NOW + 60_000).length, 2);
   assert.equal(localGitStatesFor("u3", NOW).length, 0);

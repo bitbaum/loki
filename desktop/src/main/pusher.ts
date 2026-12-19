@@ -141,16 +141,14 @@ async function pushOnce(): Promise<void> {
   const powerSource = readPowerSource()
   const machine = await readMachineInfo()
 
-  // Work that exists only on this machine (In flight's "only on this computer"
-  // lane). Best-effort and throttled inside readLocalGitState; a failure here
-  // must never cost the heartbeat.
-  let gitState: Awaited<ReturnType<typeof readLocalGitState>> = null
+  // A scan runs off the heartbeat and only completed reports are sent.
+  let gitState: ReturnType<typeof readLocalGitState> = null
   try {
-    gitState = await readLocalGitState(
+    gitState = readLocalGitState(
       projectEntries(withSealedAgents(getAgentProcesses(listAgentRegistry()))),
     )
-  } catch (err) {
-    console.warn('[pusher] git state failed:', (err as Error).message)
+  } catch {
+    // If project discovery fails, the rest of the heartbeat still goes out.
   }
 
   try {
