@@ -29,6 +29,14 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.85",
+    tag: "fleet-runner-v0.8.85",
+    date: "2026-12-19T17:45:00Z",
+    highlights: ["See local commits that still need to be pushed in Loki’s In flight view."],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.84",
     tag: "fleet-runner-v0.8.84",
     date: "2026-12-18T17:00:00Z",

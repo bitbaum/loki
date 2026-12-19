@@ -36,6 +36,7 @@ import { homedir } from 'os'
 import { join } from 'path'
 import { APP_URL } from '@/config/brand'
 import { readPowerSource } from './power-source'
+import { readLocalGitState } from './git-state'
 import { DAEMON_HEARTBEAT_MS } from '@/lib/constants/daemon'
 import { parseProjectsConf, resolveEffectiveTab } from '@/lib/agent-config'
 import { getAgentProcesses, readFastState } from '@/lib/control-fast-state'
@@ -140,6 +141,16 @@ async function pushOnce(): Promise<void> {
   const powerSource = readPowerSource()
   const machine = await readMachineInfo()
 
+  // A scan runs off the heartbeat and only completed reports are sent.
+  let gitState: ReturnType<typeof readLocalGitState> = null
+  try {
+    gitState = readLocalGitState(
+      projectEntries(withSealedAgents(getAgentProcesses(listAgentRegistry()))),
+    )
+  } catch {
+    // If project discovery fails, the rest of the heartbeat still goes out.
+  }
+
   try {
     const resp = await fetch(`${BASE_URL}/api/control/runtime-state`, {
       method: 'POST',
@@ -163,6 +174,7 @@ async function pushOnce(): Promise<void> {
         ...(machine ? { machine } : {}),
         // Which machine this is (R914). A server that predates it ignores the field.
         machineId: machineId(),
+        ...(gitState ? { gitState } : {}),
         observedAt: Date.now(),
       }),
       // Bound the push. Without this, a single hung runtime-state request never

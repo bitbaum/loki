@@ -6,6 +6,13 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-19 — See what is waiting to reach production
+
+- **In flight shows where a change is waiting.** {#in-flight-review}
+  Open it from the sidebar to see local commits, GitHub checks and merged
+  changes that have not reached a site. It says when an account or site
+  cannot provide evidence. Loki Desktop 0.8.85 adds local branch reports.
+
 ## 2026-12-17 — Your plan, in plain sight
 
 - **You always see which plan you are on.** {#plan-badge}

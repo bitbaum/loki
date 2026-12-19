@@ -116,4 +116,31 @@ if (existsSync(REDESIGN)) {
   assert.equal(loose.version, "1.0");
   assert.equal(loose.versionDate, "15 December 2026");
 }
+
+// The second row cannot claim the first row's merge via an alias. Rejection
+// must leave the unused primary ID available for a later, corrected row.
+{
+  const parsed = parsePrd(
+    [
+      "## Appendix D",
+      "| ID | Phase | Item |",
+      "| R930, R100 | 5 | Compute |",
+      "| R956, R930 | 5 | Incorrect reference |",
+      "| R957, R100 | 5 | Shared alias |",
+      "| R958, R958 | 5 | Self reference |",
+      "| R956, R957 | 5 | Independent |",
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    parsed.items.map((i) => [i.id, ...i.alsoKnownAs]),
+    [
+      ["R930", "R100"],
+      ["R956", "R957"],
+    ],
+  );
+  assert.equal(parsed.problems.length, 3);
+  for (const [i, id] of ["R930", "R100", "R958"].entries()) {
+    assert.ok(parsed.problems[i].includes(id + " is listed twice"));
+  }
+}
 console.log("prd-parse: ok");

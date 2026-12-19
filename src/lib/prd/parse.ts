@@ -191,8 +191,11 @@ function parseIndex(lines: string[], problems: string[]): PrdItem[] {
       problems.push(`Item index, line ${i + 1}: ${ids[0]} has no phase or title.`);
       continue;
     }
-    if (seen.has(ids[0])) {
-      problems.push(`Item index, line ${i + 1}: ${ids[0]} is listed twice.`);
+    // Aliases match the same build evidence as a primary ID. Reject the
+    // entire ambiguous row before any of its new IDs can enter the index.
+    const duplicate = ids.find((id, index) => seen.has(id) || ids.indexOf(id) !== index);
+    if (duplicate) {
+      problems.push(`Item index, line ${i + 1}: ${duplicate} is listed twice.`);
       continue;
     }
     for (const id of ids) seen.add(id);
