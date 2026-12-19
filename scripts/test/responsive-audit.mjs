@@ -126,6 +126,7 @@ const PAGES = [
   "/loki",
   "/voice",
   "/inbox",
+  "/in-flight",
   "/projects",
   "/sites/new",
   // Package rows carry a name, a version and up to four tags that wrap; a

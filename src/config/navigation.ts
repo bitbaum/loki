@@ -1,4 +1,5 @@
 import {
+  Route,
   House,
   Sun,
   Users,
@@ -66,6 +67,15 @@ export const NAV = {
     description: en.navDescription.suggestions,
     href: "/suggestions",
     icon: Lightbulb,
+    active: true,
+    mobile: false,
+  },
+  inFlight: {
+    id: "in-flight",
+    label: en.nav["in-flight"],
+    description: en.navDescription["in-flight"],
+    href: "/in-flight",
+    icon: Route,
     active: true,
     mobile: false,
   },
@@ -450,7 +460,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     label: en.navSection.waiting,
     question: en.navSectionQuestion.waiting,
     foldedByDefault: true,
-    items: [NAV.approvals, NAV.feedback],
+    items: [NAV.approvals, NAV.feedback, NAV.inFlight],
   },
   {
     id: "day",
