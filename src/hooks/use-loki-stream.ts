@@ -4,7 +4,7 @@ import { NEXT_ROUND_STEP, toolStepWords } from "@/lib/loki/step-words";
 import { useCallback, useRef, useState } from "react";
 import { extractReplies } from "@bitbaum/chatkit";
 import type { Thinking, ThinkingStep } from "@bitbaum/chatkit/react";
-import { readEventStream } from "@/lib/api/read-event-stream";
+import { readEventStream } from "@bitbaum/ai-kit/sse";
 import {
   LOKI_STATUS_COPY,
   type LokiStatusLabel,
