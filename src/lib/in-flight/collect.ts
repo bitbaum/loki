@@ -216,6 +216,7 @@ async function collect(userId: string): Promise<InFlight> {
       for (const b of repo.branches) {
         local.push({
           machine: report.machine,
+          machineId: report.machineId,
           repo: repo.repo,
           projectId: projectIdByName.get(repo.repo.toLowerCase()) ?? null,
           branch: b.branch,

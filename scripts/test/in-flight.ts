@@ -472,7 +472,28 @@ test("runner payload store: per user, per machine, expires with the heartbeat", 
   rememberLocalGitState("u1", state, NOW, "laptop-1");
   rememberLocalGitState("u1", state, NOW, "laptop-2");
   rememberLocalGitState("u2", state, NOW);
-  assert.equal(localGitStatesFor("u1", NOW + 60_000).length, 2);
+  const reports = localGitStatesFor("u1", NOW + 60_000);
+  assert.deepEqual(
+    reports.map((report) => report.machineId),
+    ["laptop-1", "laptop-2"],
+  );
+  const board = buildInFlight({
+    repos: [],
+    machines: [],
+    gaps: [],
+    now: NOW,
+    local: reports.map(({ machine, machineId }) => ({
+      machine,
+      machineId,
+      repo: "loki",
+      projectId: null,
+      branch: "same-branch",
+      unpushed: 1,
+      lastCommitAt: null,
+      subject: null,
+    })),
+  });
+  assert.equal(new Set(board.items.map((item) => item.id)).size, 2);
   assert.equal(localGitStatesFor("u3", NOW).length, 0);
   assert.equal(
     localGitStatesFor("u1", NOW + 21 * 60_000).length,

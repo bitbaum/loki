@@ -86,6 +86,7 @@ export type LiveVersion = {
 export type LocalBranchInput = {
   /** Machine label as the runner reported it (hostname-ish). */
   machine: string;
+  machineId?: string;
   repo: string; // project / folder name as the runner knows it
   projectId: string | null;
   branch: string;
@@ -420,7 +421,7 @@ export function buildInFlight(input: {
     const repoSlug = repo?.repo ?? b.repo;
     const hasPr = openBranches.has(`${repoSlug}#${b.branch}`);
     items.push({
-      id: `branch:${b.machine}:${b.repo}:${b.branch}`,
+      id: `branch:${b.machineId ?? b.machine}:${b.repo}:${b.branch}`,
       kind: "branch",
       lane: "local",
       reason: "unpushed",

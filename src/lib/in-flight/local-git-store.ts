@@ -38,13 +38,16 @@ export function rememberLocalGitState(
 }
 
 /** Every fresh report for this user, one per machine. */
-export function localGitStatesFor(userId: string, now = Date.now()): LocalGitState[] {
+export function localGitStatesFor(
+  userId: string,
+  now = Date.now(),
+): (LocalGitState & { machineId: string })[] {
   const machines = byUser.get(userId);
   if (!machines) return [];
-  const out: LocalGitState[] = [];
-  for (const [machine, e] of machines) {
-    if (now - e.at > TTL_MS) machines.delete(machine);
-    else out.push(e.state);
+  const out: (LocalGitState & { machineId: string })[] = [];
+  for (const [machineId, e] of machines) {
+    if (now - e.at > TTL_MS) machines.delete(machineId);
+    else out.push({ ...e.state, machineId });
   }
   return out;
 }
