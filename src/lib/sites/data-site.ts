@@ -11,7 +11,7 @@
  * Apps (`client-app`, `product`, `infra`) keep the repository path: an app
  * has code of its own.
  */
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { sites, userProjects } from "@/db/schema";
 import { createSite } from "@/db/queries/sites";
@@ -30,7 +30,7 @@ export type CreateDataSiteResult =
 export async function createDataSite(
   userId: string,
   req: { slug: string; title: string; spec?: unknown; note?: string },
-  opts: { baseDomain: string },
+  opts: { baseDomain: string; existingProjectId?: string },
 ): Promise<CreateDataSiteResult> {
   // Refuse a bad or taken address BEFORE a project exists, so a refusal
   // leaves nothing behind.
@@ -40,24 +40,33 @@ export async function createDataSite(
   if (taken)
     return { ok: false, status: 409, error: `"${slug.slug}" already belongs to another site` };
 
-  const project = await createUserProject({
-    userId,
-    name: req.title,
-    description: `Website — ${req.slug}.${opts.baseDomain}`,
-  });
-  const created = await createSite({
-    slug: slug.slug,
-    projectId: project.id,
-    spec: req.spec ?? skeletonSpec(req.title),
-    createdBy: userId,
-    note: req.note ?? "Started",
-  });
+  const project = opts.existingProjectId
+    ? await db.query.userProjects.findFirst({
+        where: and(eq(userProjects.id, opts.existingProjectId), eq(userProjects.userId, userId)),
+      })
+    : await createUserProject({
+        userId,
+        name: req.title,
+        description: `Website — ${req.slug}.${opts.baseDomain}`,
+      });
+  if (!project) return { ok: false, status: 404, error: "Project not found." };
+  const created = await createSite(
+    {
+      slug: slug.slug,
+      projectId: project.id,
+      spec: req.spec ?? skeletonSpec(req.title),
+      createdBy: userId,
+      note: req.note ?? "Started",
+    },
+    { singleSiteForProject: Boolean(opts.existingProjectId) },
+  );
   if (!created.ok) {
     // Lost a race for the address between the check and the insert.
-    await db
-      .delete(userProjects)
-      .where(eq(userProjects.id, project.id))
-      .catch(() => {});
+    if (!opts.existingProjectId)
+      await db
+        .delete(userProjects)
+        .where(eq(userProjects.id, project.id))
+        .catch(() => {});
     const error =
       created.reason === "spec"
         ? created.issues.map((i) => `${i.path}: ${i.message}`).join("; ")

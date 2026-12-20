@@ -18,6 +18,7 @@ import { startFirstSite } from "@/lib/sites/first-site";
 const Body = z.object({
   name: z.string().trim().max(80).default(""),
   words: z.string().trim().min(FIRST_SITE.wordsMin).max(FIRST_SITE.wordsMax),
+  fromProject: z.uuid().optional(),
   profile: z.string().trim().max(4000).optional(),
 });
 
@@ -34,6 +35,7 @@ export async function POST(req: NextRequest) {
     name: body.name || body.words.split(/[.!?\n]/)[0].slice(0, 60),
     words: body.words,
     profile: body.profile,
+    fromProject: body.fromProject,
   });
   if (!started.ok)
     return jsonError(started.error, started.status, {

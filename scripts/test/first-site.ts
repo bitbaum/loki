@@ -22,7 +22,6 @@ import {
   PAGE_SYSTEM,
   PLAN_SYSTEM,
   cleanHref,
-  CHECK_SYSTEM,
   cutSpans,
   dropUnsupported,
   readChange,
