@@ -120,7 +120,7 @@ export function isAcceptedPublicUrl(raw: string, registeredDomains: Iterable<str
 }
 
 const SITE_BRIEF_NEXT_STEP =
-  "Turn the OrangeCat description into a website brief the client can read, then scaffold the site (loki: scripts/hetzner/new-site.sh <slug>) so the feedback widget reaches her from day one.";
+  "Confirm whether the owner wants a website preview or an app. Start a website with a private preview. For an app, confirm the repository setup with the owner.";
 
 /** The fields the token states outright — no model, no guessing. */
 export function handoffAttributes(intent: OrangeCatBuildIntent): Record<string, string> {

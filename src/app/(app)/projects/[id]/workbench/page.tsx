@@ -13,7 +13,7 @@ import { isRuntimeAvailable } from "@/lib/runtime";
 import { paneFromParam } from "@/lib/workbench/layout";
 import { projectTitle } from "@/lib/project-display";
 import { FleetProjectRoute } from "@/components/projects/FleetProjectRoute";
-import { getProjectLinks } from "@/components/projects/project-detail-types";
+import { getDossierProjectLinks } from "@/components/projects/project-detail-types";
 import { WorkbenchView } from "@/components/workbench/WorkbenchView";
 import type { WorkbenchReview, WorkbenchSite } from "@/components/workbench/workbench-types";
 import { ownerSiteUrl } from "../../../../../../widget/owner-pass";
@@ -55,11 +55,7 @@ export default async function ProjectWorkbenchPage({
 
   const { detail, userProject } = dossier;
   const workspaceKey = userProject?.name ?? detail.project.name;
-  const links = getProjectLinks(
-    detail.attrs,
-    userProject?.gitUrl ?? detail.project.gitUrl,
-    userProject?.liveUrl,
-  );
+  const links = getDossierProjectLinks(dossier);
   const pass = mayHoldPass(dossier.viewerRole) ? createOwnerPass(id, session.user.id) : null;
   const site: WorkbenchSite | null = links.prodUrl
     ? {

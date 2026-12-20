@@ -46,7 +46,9 @@ export async function rerouteQueuedToCloud(
   let rerouted = 0;
   const skipped: { projectKey: string; reason: string }[] = [];
   for (const row of wanted) {
-    const payload = row.payload as Partial<InjectPayload & DispatchPayload>;
+    const payload = row.payload as Partial<InjectPayload & DispatchPayload> & {
+      machineId?: string;
+    };
     const key = payload.projectKey ?? payload.tab ?? "";
     if (payload.machineId) {
       skipped.push({ projectKey: key, reason: "assigned to a specific computer" });
