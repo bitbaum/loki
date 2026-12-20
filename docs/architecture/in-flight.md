@@ -21,7 +21,7 @@ insight that unblocks the most, with a button that dispatches an agent.
 | Fact | Source | Code |
 | --- | --- | --- |
 | PRs, checks, mergeability, main's history | The user's own GitHub token, GraphQL, ~6 repositories per request | `lib/in-flight/github.ts` |
-| Unpushed branches | The user's Fleet Runner heartbeat (`gitState`), held in memory, expires with the heartbeat | `desktop/src/main/git-state.ts`, `lib/in-flight/local-git*.ts` |
+| Unpushed branches | The user's Loki Desktop heartbeat (`gitState`), held in memory, expires with the heartbeat | `desktop/src/main/git-state.ts`, `lib/in-flight/local-git*.ts` |
 | What a site serves | `/.well-known/fleet-release.json`, else `commit` in `/api/health`, under the shared SSRF guard | `lib/in-flight/live.ts`, `feedback/served-release.ts` |
 | Lanes and insights | Pure, tested on real-shaped data | `lib/in-flight/model.ts`, `scripts/test/in-flight.ts` |
 | Actions | `/api/projects/[id]/dispatch` kinds `fix_main`, `fix_pr`, `rebase_pr`, `push_branch`; prompts composed on the server from a PR number or branch, never page text | `lib/project-dispatch-prompt.ts` |

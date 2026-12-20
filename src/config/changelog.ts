@@ -1,15 +1,15 @@
 /**
- * Fleet Runner release history — SSOT for /releases page + footer version pill.
+ * Loki Desktop release history — SSOT for /releases page + footer version pill.
  *
  * Append a new entry to FLEET_RUNNER_RELEASES per release. The first entry
  * (newest) is treated as "current"; the rest render as a vertical timeline.
  *
  * Editing rules:
- *  - One entry per `fleet-runner-vX.Y.Z` tag pushed to loki-releases.
+ *  - One entry per desktop release tag pushed to loki-releases.
  *  - `date` is the GitHub release publishedAt (UTC, ISO 8601).
  *  - `highlights` is 1–6 short user-facing bullets, written as plain English
  *    sentences ending with a period. No commit-message slang ("refactor:",
- *    "fix:"); the audience here is "person who installed Fleet Runner and
+ *    "fix:"); the audience here is "person who installed Loki Desktop and
  *    wants to know what changed."
  *  - `breaking` is for genuine compat breaks (config rename, removed flag).
  *    Empty array when none.

@@ -5,7 +5,7 @@ publishedAt: 2026-10-01
 version: 0.3.3
 summary:
   - Loki is where you direct AI coding agents across many projects — it shows what each one is doing and what is waiting for you.
-  - Agents run in terminals a runner owns, on Loki's computers or on your own computer with Fleet Runner; which one is a stored choice per project, never a guess.
+  - Agents run in terminals a runner owns, on Loki's computers or on your own computer with Loki Desktop; which one is a stored choice per project, never a guess.
   - You send work from any device through a queue; a runner only ever makes outbound connections.
   - Autopilot is an on/off switch behind health gates — it continues routine work and stops for anything that needs judgment.
 ---
@@ -61,7 +61,7 @@ This is not automation for its own sake. It is a division of labor: the agent ha
 
 ## Architecture
 
-Loki is a hosted control plane (a Next.js application) plus a runner that owns the agents. The runner is a private builder per account on Loki's cloud — its own Linux user, home, token and agent sign-ins on the box, sealed from every other account's — or the Fleet Runner desktop app on your own machine; which one serves a project is a stored choice. One rule holds across both: whoever asks for a change pays for it, with their own engine, in their own builder. The control plane never touches a terminal of yours; it talks to runners.
+Loki is a hosted control plane (a Next.js application) plus a runner that owns the agents. The runner is a private builder per account on Loki's cloud — its own Linux user, home, token and agent sign-ins on the box, sealed from every other account's — or Loki Desktop on your own machine; which one serves a project is a stored choice. One rule holds across both: whoever asks for a change pays for it, with their own engine, in their own builder. The control plane never touches a terminal of yours; it talks to runners.
 
 ### State Propagation
 
@@ -85,7 +85,7 @@ Because the runner owns the buffer, large prompts are written with backpressure;
 
 ### Where a Project Runs Is a Decision, Not a Guess
 
-Every project has a stored answer to "Runs on": the always-on cloud builder (the default for accounts that have access to it) or the Fleet Runner on your own machine. A checkout that only exists on your laptop stays local; a checkout that lives on the cloud builder stays there. Nothing about who is currently online changes that answer. If the builder you chose is offline, the work queues and the UI says so — it is never quietly rerouted to a different machine.
+Every project has a stored answer to "Runs on": the always-on cloud builder (the default for accounts that have access to it) or Loki Desktop on your own machine. A checkout that only exists on your laptop stays local; a checkout that lives on the cloud builder stays there. Nothing about who is currently online changes that answer. If the builder you chose is offline, the work queues and the UI says so — it is never quietly rerouted to a different machine.
 
 ### Remote Access: The Command Queue
 
