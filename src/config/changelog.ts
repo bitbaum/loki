@@ -29,6 +29,18 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.87",
+    tag: "fleet-runner-v0.8.87",
+    date: "2026-12-20T11:15:00Z",
+    highlights: [
+      "Review local git diffs and browse repository files in right-pane tabs right inside Loki Desktop, with one-click Send diff and Ask about file actions.",
+      "Live structured chat transcripts now stream for Codex and Gemini sessions in addition to Claude Code.",
+      "Approve or change per-domain browser permissions directly inside Loki chat turns without leaving your conversation.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.86",
     tag: "fleet-runner-v0.8.86",
     date: "2026-12-20T09:50:00Z",

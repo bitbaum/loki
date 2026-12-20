@@ -8,7 +8,9 @@ import {
   Code2,
   Crosshair,
   ExternalLink,
+  FileCode2,
   FolderKanban,
+  GitCompareArrows,
   Globe,
   MessageSquarePlus,
   Plus,
@@ -28,6 +30,7 @@ import type {
   DomainPermission,
 } from "@/components/desktop/types";
 import { ScreenPane } from "@/components/screen/ScreenPane";
+import { DiffTabPane, FilesTabPane } from "./WorkspaceLocalPanes";
 import type { FixTarget } from "@/lib/browser-fix";
 import { LOKI_SCREENS } from "@/config/screen-registry";
 import { LOKI_PREFILL_EVENT } from "@/lib/client-events";
@@ -38,6 +41,8 @@ type WorkspaceTab =
   | { id: string; kind: "browser-native"; desktopTabId: string; title: string; url: string }
   | { id: string; kind: "browser-cloud"; title: string }
   | { id: string; kind: "terminal"; title: string }
+  | { id: string; kind: "diff"; title: string }
+  | { id: string; kind: "files"; title: string }
   | { id: string; kind: "side-chat"; title: string };
 
 const PERMISSION_LABELS: Record<DomainPermission, string> = {
@@ -237,7 +242,7 @@ export function WorkspaceRightCanvas({
   }, []);
 
   const openKindTab = useCallback(
-    (kind: "terminal" | "side-chat" | "browser-cloud") => {
+    (kind: "terminal" | "side-chat" | "browser-cloud" | "diff" | "files") => {
       const existing = tabs.find((t) => t.kind === kind);
       if (existing) {
         setActiveId(existing.id);
@@ -245,7 +250,15 @@ export function WorkspaceRightCanvas({
       }
       const id = `${kind}-${Date.now()}`;
       const title =
-        kind === "terminal" ? "Terminal" : kind === "side-chat" ? "Side chat" : "Browser";
+        kind === "terminal"
+          ? "Terminal"
+          : kind === "side-chat"
+            ? "Side chat"
+            : kind === "diff"
+              ? "Diff"
+              : kind === "files"
+                ? "Files"
+                : "Browser";
       setTabs((prev) => [...prev, { id, kind, title }]);
       setActiveId(id);
     },
@@ -345,6 +358,10 @@ export function WorkspaceRightCanvas({
                   <SquareTerminal className="h-3.5 w-3.5 shrink-0 opacity-75" />
                 ) : tab.kind === "side-chat" ? (
                   <MessageSquarePlus className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                ) : tab.kind === "diff" ? (
+                  <GitCompareArrows className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                ) : tab.kind === "files" ? (
+                  <FileCode2 className="h-3.5 w-3.5 shrink-0 opacity-75" />
                 ) : (
                   <Globe className="h-3.5 w-3.5 shrink-0 opacity-75" />
                 )}
@@ -449,6 +466,10 @@ export function WorkspaceRightCanvas({
         <div className="min-h-0 flex-1">{terminalSlot}</div>
       )}
 
+      {activeTab?.kind === "diff" && <DiffTabPane fix={fix} />}
+
+      {activeTab?.kind === "files" && <FilesTabPane />}
+
       {activeTab?.kind === "side-chat" && <SideChatPane />}
     </div>
   );
@@ -472,7 +493,7 @@ function WorkspaceNewTabView({
   hasNativeTabs: boolean;
   terminalEnabled: boolean;
   onOpenUrl: (url: string) => void;
-  onOpenKind: (kind: "terminal" | "side-chat" | "browser-cloud") => void;
+  onOpenKind: (kind: "terminal" | "side-chat" | "browser-cloud" | "diff" | "files") => void;
   onNavigate: (href: string) => void;
 }) {
   const filteredScreens = omnibox.trim()
@@ -538,7 +559,7 @@ function WorkspaceNewTabView({
 
         <div className="space-y-2">
           <p className="text-xs font-medium text-text-tertiary">Open</p>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <button
               type="button"
               onClick={() => onOpenKind("side-chat")}
@@ -564,6 +585,22 @@ function WorkspaceNewTabView({
             >
               <Globe className="h-4 w-4 text-text-secondary" />
               <span className="text-xs font-medium">Browser</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenKind("diff")}
+              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-elevated/70 p-3 text-start transition hover:border-border-default hover:bg-surface-hover"
+            >
+              <GitCompareArrows className="h-4 w-4 text-text-secondary" />
+              <span className="text-xs font-medium">Diff</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenKind("files")}
+              className="flex flex-col items-start gap-2 rounded-xl border border-border-subtle bg-surface-elevated/70 p-3 text-start transition hover:border-border-default hover:bg-surface-hover"
+            >
+              <FileCode2 className="h-4 w-4 text-text-secondary" />
+              <span className="text-xs font-medium">Files</span>
             </button>
             <button
               type="button"

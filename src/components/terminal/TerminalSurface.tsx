@@ -773,6 +773,8 @@ export function TerminalSurface({
           key={`chat:${channel}:${activeTab}`}
           tab={activeTab}
           channel={channel}
+          agentId={activeAgentId}
+          agentLabel={headerAgent ?? undefined}
           onLive={setLiveState}
           onKey={sendReported}
           onShowTerminal={termView.showTerminal}

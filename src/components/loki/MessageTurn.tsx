@@ -12,6 +12,7 @@ import { AnswerActions } from "./AnswerActions";
 import { ProvenanceFooter } from "./ProvenanceFooter";
 import { WorkTrail } from "./WorkTrail";
 import { QueuedActionCard } from "./QueuedActionCard";
+import { ChatTurnEnhancements } from "./ChatTurnEnhancements";
 import {
   DispatchFooter,
   NeedsProjectPicker,
@@ -143,6 +144,9 @@ export function MessageTurn({
       )}
       {message.kind === "chat" && <ProvenanceFooter meta={message.meta} />}
       {message.kind === "chat" && <QueuedActionCard meta={message.meta} />}
+      {message.kind === "chat" && (
+        <ChatTurnEnhancements content={message.content} meta={message.meta} onRetry={onRetry} />
+      )}
       {message.kind === "chat" && onPickProject && (
         <RunOnProjectOffer meta={message.meta} onPick={onPickProject} />
       )}

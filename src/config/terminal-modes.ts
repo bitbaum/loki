@@ -74,9 +74,9 @@ export const TERMINAL_VIEW_STORAGE_KEY = "loki:terminal-view";
  *  beside the conversation on a wide screen, in its place on a phone. */
 export const TERMINAL_BROWSER_STORAGE_KEY = "loki:terminal-browser";
 
-/** Only Claude Code writes the session log the chat view reads. */
+/** Claude Code, Codex, and Gemini all write structured session logs the chat view reads. */
 export function chatViewSupported(agentId: string | null | undefined): boolean {
-  return !agentId || agentId === "claude";
+  return !agentId || agentId === "claude" || agentId === "codex" || agentId === "gemini";
 }
 
 /** Persisted so reopening the terminal restores how you were working. */
