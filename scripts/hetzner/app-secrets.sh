@@ -150,6 +150,10 @@ printcraft|ORANGECAT_OAUTH_CLIENT|oc-client:printcraft
 reparaturbonus-zh|ORANGECAT_OAUTH_CLIENT|oc-client:reparaturbonus-zh
 revamp-info|ORANGECAT_OAUTH_CLIENT|oc-client:hirnli
 vitareba|ORANGECAT_OAUTH_CLIENT|oc-client:vitareba
+# tlonix: the portal (/me, passkeys, email sign-in links; tlonix lib/portal.ts).
+# BETTER_AUTH_SECRET signs sessions; TLONIX_PORTAL=on opens the portal routes.
+tlonix|BETTER_AUTH_SECRET|hex32
+tlonix|TLONIX_PORTAL|literal:on
 REG
 )"
 
