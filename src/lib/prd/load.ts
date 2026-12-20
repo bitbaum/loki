@@ -90,6 +90,24 @@ export function readPrivatePrds(root: string | undefined, repoName: string): Prd
   return found;
 }
 
+/** The plans available in the same sources used by the project PRD reader. */
+export async function listProjectPrds(
+  gitUrl: string | null | undefined,
+  fetcher: typeof fetch = fetch,
+  privateRoot = process.env[PRD_PRIVATE_ROOT_ENV],
+): Promise<string[]> {
+  const repoPath = githubRepoPath(gitUrl);
+  if (!repoPath) return [];
+  const privateSlugs = readPrivatePrds(privateRoot, repoPath.split("/")[1]).map((prd) => prd.slug);
+  const [batch, published] = await Promise.all([
+    readBatchBranch(repoPath, fetcher),
+    readDefaultBranch(repoPath, fetcher),
+  ]);
+  const branches = [...new Set([batch, published].filter((ref): ref is string => !!ref))];
+  const publicLists = await Promise.all(branches.map((ref) => listPrds(repoPath, ref, fetcher)));
+  return [...new Set([...privateSlugs, ...publicLists.flat().map((prd) => prd.slug)])].sort();
+}
+
 const CACHE_TTL_MS = 60_000;
 /** The mirror's part of a page: the file and the merged-work evidence. */
 type Mirrored =

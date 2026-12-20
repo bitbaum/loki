@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clearPrdCache, loadPrdPage } from "@/lib/prd/load";
+import { clearPrdCache, listProjectPrds, loadPrdPage } from "@/lib/prd/load";
 import { pickPrdFile } from "@/lib/prd/mirror";
 import { phaseLabel } from "@/lib/prd/page-data";
 
@@ -80,6 +80,24 @@ async function main() {
   assert.equal(phaseLabel("II", undefined), "Part II");
 
   assert.deepEqual(await loadPrdPage({ gitUrl: null }), { state: "no-repository" });
+
+  const plans = await listProjectPrds(
+    "https://github.com/acme/shop.git",
+    mirror({
+      ...base,
+      [API]: { default_branch: "main" },
+      [`${API}/contents/docs/prd?ref=main`]: [
+        { name: "shipping", type: "dir", sha: "p2" },
+        { name: "corner-shop", type: "dir", sha: "p1" },
+      ],
+      [`${API}/contents/docs/prd/shipping?ref=main`]: [{ name: "PRD.md", type: "file", sha: "f3" }],
+      [`${API}/contents/docs/prd/corner-shop?ref=main`]: [
+        { name: "PRD.md", type: "file", sha: "f1" },
+      ],
+    }),
+    "",
+  );
+  assert.deepEqual(plans, ["corner-shop", "shipping"]);
 
   clearPrdCache();
   const now = new Date("2027-01-04T12:00:00Z");
