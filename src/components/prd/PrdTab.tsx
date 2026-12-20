@@ -12,17 +12,58 @@ import { PrdView } from "./PrdView";
 
 type PrdResponse = { ok: true; prd: PrdLoadResult };
 
-/** The PRD tab of a project: reads the page's data and shows one of its states. */
-export function PrdTab({
-  projectId,
-  startIn = null,
-}: {
+type PrdTabProps = {
   projectId: string;
   /** The project's tab name, when the viewer may start work on it. */
   startIn?: string | null;
+};
+
+/** The PRD tab of a project: reads the page's data and shows one of its states. */
+export function PrdTab(props: PrdTabProps) {
+  return <ProjectPrdTab key={props.projectId} {...props} />;
+}
+
+function ProjectPrdTab({ projectId, startIn = null }: PrdTabProps) {
+  const [slug, setSlug] = useState("");
+  const { data: catalog } = useFetch<{ slugs: string[] }>(
+    `/api/v1/projects/${projectId}/prd?catalog=1`,
+    { timeoutMs: 35_000 },
+  );
+  return (
+    <>
+      {(catalog?.slugs?.length ?? 0) > 1 && (
+        <label className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+          Project plan
+          <select
+            className="ui-input min-h-11"
+            value={slug}
+            onChange={(e) => setSlug(e.target.value)}
+          >
+            <option value="">Default plan</option>
+            {catalog?.slugs.map((name) => (
+              <option key={name} value={name}>
+                {name.replaceAll("-", " ").replace(/^./, (letter) => letter.toUpperCase())}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <PrdPanel key={`${projectId}:${slug}`} projectId={projectId} startIn={startIn} slug={slug} />
+    </>
+  );
+}
+
+function PrdPanel({
+  projectId,
+  startIn,
+  slug,
+}: {
+  projectId: string;
+  startIn: string | null;
+  slug: string;
 }) {
   const { data, loading, error, refetch } = useFetch<PrdResponse>(
-    `/api/v1/projects/${projectId}/prd`,
+    `/api/v1/projects/${projectId}/prd${slug ? `?slug=${encodeURIComponent(slug)}` : ""}`,
     { timeoutMs: 35_000 },
   );
   const copy = PRD_COPY.states;

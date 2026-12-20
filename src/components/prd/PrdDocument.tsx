@@ -15,11 +15,13 @@ import type { PrdPageData } from "@/lib/prd/page-data";
  */
 export function PrdDocument({
   projectId,
+  slug,
   sections,
   onClose,
   onChange,
 }: {
   projectId: string;
+  slug: string;
   sections: PrdPageData["sections"];
   onClose: () => void;
   /** Offered to someone who may start work: change the section being read. */
@@ -29,7 +31,9 @@ export function PrdDocument({
   const [at, setAt] = useState(0);
   const current = sections[at] ?? sections[0];
   const { data, loading, error } = useFetch<{ section: { title: string; text: string } }>(
-    current ? `/api/v1/projects/${projectId}/prd?section=${current.index}` : null,
+    current
+      ? `/api/v1/projects/${projectId}/prd?section=${current.index}&slug=${encodeURIComponent(slug)}`
+      : null,
   );
   return (
     <DetailSheet

@@ -581,13 +581,15 @@ export function WalkthroughView({
   projectId,
   projectName,
   startIn,
+  initialSlug = null,
 }: {
   projectId: string;
   projectName: string;
   startIn: string | null;
+  initialSlug?: string | null;
 }) {
   const [data, setData] = useState<WalkthroughLoad | null>(null);
-  const [slug, setSlug] = useState<string | null>(null);
+  const [slug, setSlug] = useState<string | null>(initialSlug);
   const [filter, setFilter] = useState<PlanFilter | null>(null);
   const [openId, open] = useHashPiece();
   const draw = useDispatch(startIn);

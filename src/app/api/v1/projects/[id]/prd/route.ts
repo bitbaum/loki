@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { getProjectDossier } from "@/db/queries/project-dossier";
 import { listProjectSessionStates } from "@/db/queries/project-states";
 import { jsonError, jsonOk, readIdParam } from "@/lib/api/route-helpers";
-import { loadPrdPage, loadPrdSection } from "@/lib/prd/load";
+import { listProjectPrds, loadPrdPage, loadPrdSection } from "@/lib/prd/load";
 import { withItemChanges } from "@/lib/prd/revise-item";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { listPrdItemRevisions } from "@/db/queries/prd-item-revisions";
@@ -41,12 +41,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   // `?section=<n>`: one section of the PRD as written, for "Read the full
   // PRD". The same authorization as the page: it is this project's file.
-  const wanted = new URL(req.url).searchParams.get("section");
+  const query = new URL(req.url).searchParams;
+  const slug = query.get("slug") ?? undefined;
+  if (slug !== undefined && !/^[\w.-]{1,150}$/.test(slug))
+    return jsonError("Invalid plan", 400, { code: "invalid-plan" });
+  if (query.get("catalog") === "1") return jsonOk({ slugs: await listProjectPrds(gitUrl) });
+  const wanted = query.get("section");
   if (wanted !== null) {
     const index = Number(wanted);
     if (!Number.isInteger(index) || index < 0 || index > 10_000)
       return jsonError("Invalid section", 400, { code: "invalid-section" });
-    const section = await loadPrdSection({ gitUrl, index });
+    const section = await loadPrdSection({ gitUrl, slug, index });
     if (!section) return jsonError("Not found", 404, { code: "not-found" });
     return jsonOk({ section: { title: section.title, text: section.text } });
   }
@@ -81,6 +86,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const slugs = [...new Set(marked.map((run) => run.payload!.prdBuild!.slug))];
   const prd = await loadPrdPage({
     gitUrl,
+    slug,
     sessionRows,
     sessions: slugs.flatMap((slug) => sessionsFor(slug)),
   });

@@ -452,7 +452,7 @@ export function PrdView({
           )}
           {projectId && (
             <Link
-              href={`/projects/${projectId}/walkthrough`}
+              href={`/projects/${projectId}/walkthrough?slug=${encodeURIComponent(data.slug)}`}
               className="ui-btn-secondary min-h-11"
               title={WALK_COPY.openWhy}
               data-open-walkthrough
@@ -474,6 +474,7 @@ export function PrdView({
       {reading && projectId && (
         <PrdDocument
           projectId={projectId}
+          slug={data.slug}
           sections={data.sections}
           onClose={() => setReading(false)}
           onChange={

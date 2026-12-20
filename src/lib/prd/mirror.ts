@@ -27,7 +27,9 @@ const API = `${SOURCE_MIRROR}/api/v1/repos`;
 /** One slow mirror must not hold a page: each read gives up after this long. */
 const READ_TIMEOUT_MS = 8_000;
 /** How far back on the batch branch to look for merges, in commits. */
-const COMMIT_PAGES = 4;
+const COMMIT_PAGES = 8;
+// The production mirror caps commit pages at 50 even when asked for 100.
+const COMMIT_PAGE_SIZE = 50;
 const PAGE_SIZE = 100;
 
 async function getJson<T>(url: string, fetcher: Fetcher): Promise<T | null> {
@@ -145,7 +147,7 @@ export async function readBranchCommits(
   const out: BranchCommit[] = [];
   for (let page = 1; page <= pages; page++) {
     const commits = await getJson<MirrorCommit[]>(
-      `${API}/${repoPath}/commits?sha=${encodeURIComponent(branch)}&limit=${PAGE_SIZE}&page=${page}&stat=false&verification=false&files=false`,
+      `${API}/${repoPath}/commits?sha=${encodeURIComponent(branch)}&limit=${COMMIT_PAGE_SIZE}&page=${page}&stat=false&verification=false&files=false`,
       fetcher,
     );
     if (!Array.isArray(commits)) return page === 1 ? null : out;
@@ -158,7 +160,7 @@ export async function readBranchCommits(
         url: c.html_url ?? null,
       });
     }
-    if (commits.length < PAGE_SIZE) break;
+    if (commits.length < COMMIT_PAGE_SIZE) break;
   }
   return out;
 }
@@ -212,7 +214,7 @@ export function liveCheck(
     const i = at(commit);
     // Not among the commits read: older than what was read, or not on this
     // branch at all. Only the second is certain when the list reached its end.
-    if (i < 0) return defaultCommits.length % PAGE_SIZE === 0 ? null : false;
+    if (i < 0) return defaultCommits.length % COMMIT_PAGE_SIZE === 0 ? null : false;
     return i >= built;
   };
 }
