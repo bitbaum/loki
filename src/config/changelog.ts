@@ -29,6 +29,18 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.86",
+    tag: "fleet-runner-v0.8.86",
+    date: "2026-12-20T09:50:00Z",
+    highlights: [
+      "Open real multi-tab browser views right inside Loki Desktop beside your chat and agents, with persistent logins and per-domain agent permissions.",
+      "Pick any element on a page with Pick & Fix to send its selector and console errors straight to your agent.",
+      "Loki Desktop now auto-detects local dev servers on Linux and hides the default menu bar until Alt is pressed.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.85",
     tag: "fleet-runner-v0.8.85",
     date: "2026-12-19T17:45:00Z",

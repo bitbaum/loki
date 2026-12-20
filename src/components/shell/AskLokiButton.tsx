@@ -489,11 +489,11 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
                             key={s.id}
                             href={s.href}
                             onClick={() => setOpen(false)}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-accent-primary/35 bg-accent-primary/10 px-2.5 py-1.5 text-left text-xs text-text-primary hover:bg-accent-primary/15"
+                            className="flex items-center justify-between gap-2 rounded-lg border border-accent-primary/35 bg-accent-primary/10 px-2.5 py-1.5 text-start text-xs text-text-primary hover:bg-accent-primary/15"
                           >
                             <span className="min-w-0">
                               <span className="block font-medium">{s.label}</span>
-                              <span className="block truncate text-[11px] text-text-secondary">
+                              <span className="block truncate text-xs text-text-secondary">
                                 {s.whenToUse}
                               </span>
                             </span>

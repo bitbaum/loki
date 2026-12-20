@@ -3720,25 +3720,19 @@
     @apply block truncate text-xs text-text-tertiary;
   }
   .ui-term-monitor {
-    @apply flex min-h-0 flex-col gap-2 border-l border-border-subtle pl-3;
-  }
-  .ui-term-monitor-head {
-    @apply flex min-h-9 items-center gap-2;
-  }
-  .ui-term-monitor-title {
-    @apply mr-auto text-sm font-medium text-text-primary;
-  }
-  .ui-term-monitor-toggle {
-    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
+    @apply flex min-h-0 flex-col gap-2 border-s border-border-subtle ps-3;
   }
   .ui-term-pane-icon {
-    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;
   }
   .ui-term-pane-icon-on {
     @apply bg-accent-muted text-accent-text hover:bg-accent-muted hover:text-accent-text;
   }
-  .ui-term-monitor-body {
-    @apply flex min-h-0 flex-1;
+  .ui-loki-right-canvas {
+    width: 44%;
+    min-width: 360px;
+    max-width: 680px;
+    @apply hidden h-full shrink-0 border-s border-border-subtle lg:flex lg:flex-col;
   }
 
   /* Machines (components/machines/MachinesView): one card per machine. */

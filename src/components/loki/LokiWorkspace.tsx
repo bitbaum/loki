@@ -886,7 +886,7 @@ function LokiWorkspaceHeaderRow({
         <button
           type="button"
           onClick={onToggleRightCanvas}
-          className="mr-3 hidden shrink-0 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs text-text-secondary hover:bg-surface-hover hover:text-text-primary lg:inline-flex"
+          className="me-3 hidden shrink-0 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs text-text-secondary hover:bg-surface-hover hover:text-text-primary lg:inline-flex"
           title="Toggle Browser & Tools pane (Ctrl+Shift+B)"
         >
           {rightCanvasOpen ? "Hide pane" : "Browser & tabs"}
@@ -908,10 +908,7 @@ function LokiRightCanvasSlot({
   const overlayPaused = useDesktopOverlayOpen();
   if (!open) return null;
   return (
-    <aside
-      aria-label="Workspace right canvas"
-      className="hidden h-full w-[44%] max-w-[680px] min-w-[360px] shrink-0 border-l border-border-subtle lg:flex lg:flex-col"
-    >
+    <aside aria-label="Workspace right canvas" className="ui-loki-right-canvas">
       <WorkspaceRightCanvas overlayPaused={overlayPaused || paused} onClose={onClose} />
     </aside>
   );

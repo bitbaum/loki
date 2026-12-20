@@ -9,6 +9,7 @@ import { ColumnResizer, useColumnWidth } from "@/components/ui/ColumnResizer";
 import { WorkspaceRightCanvas } from "@/components/workspace/WorkspaceRightCanvas";
 import { useDesktopOverlayOpen } from "@/lib/desktop-overlay-bus";
 import type { TerminalTransport } from "./terminal-transport";
+import { TerminalView } from "./TerminalView";
 import type { useTerminalFont } from "@/hooks/use-terminal-font";
 import { TerminalSidebar, type MachineStatus } from "./TerminalSidebar";
 import type { TerminalLiveState } from "./TerminalMobileHeader";
@@ -166,11 +167,16 @@ export function TerminalWideShell({
             overlayPaused={overlayPaused}
             onClose={() => setOpen(false)}
             fix={monitor.fix}
-            terminal={{
-              transport: monitor.transport,
-              font: monitor.font,
-              enabled: canMirror,
-            }}
+            terminalSlot={
+              canMirror && monitor.transport ? (
+                <TerminalView
+                  transport={monitor.transport}
+                  fill
+                  font={monitor.font}
+                  compactChrome
+                />
+              ) : undefined
+            }
           />
         </aside>
       )}
