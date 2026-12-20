@@ -40,6 +40,7 @@ import {
   saveOwnModel,
   setForBuilding,
   setForOrangecat,
+  setOrangecatMonthlyCallLimit,
   setOwnModelChoice,
   type OwnModelSummary,
 } from "@/db/queries/user-model-keys";
@@ -63,6 +64,8 @@ function view(summary: OwnModelSummary) {
     label: summary.label,
     forBuilding: summary.forBuilding,
     forOrangecat: summary.forOrangecat,
+    orangecatMonthlyCallLimit: summary.orangecatMonthlyCallLimit,
+    orangecatCallsThisMonth: summary.orangecatCallsThisMonth,
     // Which agent CLI this key can drive in a private builder, or null when
     // it powers chat only (config/build-engines.ts).
     buildEngine: buildEngineFor(summary.vendor)?.agent ?? null,
@@ -178,6 +181,10 @@ const PatchBody = z.union([
   // "Also for your OrangeCat bots": Loki makes their model calls with this
   // key (lib/orangecat-model.ts); the key itself stays here.
   z.object({ vendor: Vendor, forOrangecat: z.boolean() }),
+  z.object({
+    vendor: Vendor,
+    orangecatMonthlyCallLimit: z.number().int().min(0).max(1_000_000).nullable(),
+  }),
 ]);
 
 export async function PATCH(req: NextRequest) {
@@ -192,6 +199,15 @@ export async function PATCH(req: NextRequest) {
   }
   if ("forOrangecat" in body) {
     const changed = await setForOrangecat(userId, body.vendor, body.forOrangecat);
+    if (!changed) return jsonError("That key is not stored, or cannot be shared.", 404);
+    return jsonOk({ model: view(changed) });
+  }
+  if ("orangecatMonthlyCallLimit" in body) {
+    const changed = await setOrangecatMonthlyCallLimit(
+      userId,
+      body.vendor,
+      body.orangecatMonthlyCallLimit,
+    );
     if (!changed) return jsonError("That key is not stored, or cannot be shared.", 404);
     return jsonOk({ model: view(changed) });
   }

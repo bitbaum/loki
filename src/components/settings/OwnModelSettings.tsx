@@ -3,13 +3,20 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUp, Check, ExternalLink, Loader2, Plus, Zap } from "lucide-react";
-import { CUSTOM_VENDOR_ID, isVendorId, vendorById, type VendorId } from "@/config/model-vendors";
+import {
+  CUSTOM_VENDOR_ID,
+  PLAN_VENDOR_ID,
+  isVendorId,
+  vendorById,
+  type VendorId,
+} from "@/config/model-vendors";
 import { MODEL_STORE_PATH } from "@/lib/own-model-path";
 import { ownModelRequest, type OwnModelRow } from "@/lib/own-model-client";
 import { AutoRouting } from "@/components/models/AutoRouting";
 import { RowActions } from "@/components/ui/row-actions";
 import { OwnModelForm } from "./OwnModelForm";
 import { BuildEngineToggle } from "./BuildEngineToggle";
+import { OrangecatCallLimit } from "./OrangecatCallLimit";
 import { OrangecatToggle } from "./OrangecatToggle";
 import { SettingsSectionHeader } from "./SettingsSectionHeader";
 
@@ -121,6 +128,25 @@ export function OwnModelSettings({
         forOrangecat,
       });
       setModels((rows) => rows.map((r) => (r.vendor === row.vendor ? data.model : r)));
+    } catch (e) {
+      setNote({ tone: "warn", text: e instanceof Error ? e.message : "That did not save." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveOrangecatCallLimit(
+    row: OwnModelRow,
+    orangecatMonthlyCallLimit: number | null,
+  ) {
+    setBusy(true);
+    try {
+      const data = await ownModelRequest<{ model: OwnModelRow }>("/api/settings/model", "PATCH", {
+        vendor: row.vendor,
+        orangecatMonthlyCallLimit,
+      });
+      setModels((rows) => rows.map((r) => (r.vendor === row.vendor ? data.model : r)));
+      setNote({ tone: "ok", text: "OrangeCat call limit saved." });
     } catch (e) {
       setNote({ tone: "warn", text: e instanceof Error ? e.message : "That did not save." });
     } finally {
@@ -306,6 +332,16 @@ export function OwnModelSettings({
                       onChange={(next) => void toggleOrangecat(row, next)}
                     />
                   )}
+                  {row.vendor !== CUSTOM_VENDOR_ID &&
+                    row.vendor !== PLAN_VENDOR_ID &&
+                    row.orangecatCallsThisMonth !== undefined && (
+                      <OrangecatCallLimit
+                        limit={row.orangecatMonthlyCallLimit ?? null}
+                        used={row.orangecatCallsThisMonth}
+                        busy={busy}
+                        onSave={(limit) => void saveOrangecatCallLimit(row, limit)}
+                      />
+                    )}
                 </div>
                 {/* The action people repeat stays inline; the rest live behind
                     one trigger, the same on every row. */}
@@ -402,6 +438,16 @@ export function OwnModelSettings({
                 setMode({ kind: "list" });
                 const row = next.find((m) => m.vendor === saved.vendor);
                 const name = `${row ? rowName(row) : label(saved.vendor)} · ${row?.model ?? ""}`;
+                if (
+                  models.some((old) => old.vendor === saved.vendor && old.forOrangecat) &&
+                  !row?.forOrangecat
+                ) {
+                  setNote({
+                    tone: "warn",
+                    text: `${name} saved. Approve this key again to let OrangeCat use it.`,
+                  });
+                  return;
+                }
                 if (saved.unfunded) {
                   setNote({
                     tone: "warn",

@@ -22,7 +22,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { vendorById, wireModelId } from "@/config/model-vendors";
 import { logDebug } from "@/db/queries/debug-logs";
-import { getOrangecatModelKey, listOwnModels, setForOrangecat } from "@/db/queries/user-model-keys";
+import {
+  getOrangecatModelKey,
+  listOwnModels,
+  reserveOrangecatModelCall,
+  setForOrangecat,
+} from "@/db/queries/user-model-keys";
 import { getUserByOrangeCatActorId } from "@/db/queries/users";
 import { isFreshIssuedAt } from "@/lib/integrations/orangecat-actor-status";
 import { readSignedOrangeCatBody } from "@/lib/integrations/orangecat-webhook";
@@ -90,6 +95,8 @@ export async function POST(req: NextRequest) {
           model: k.model,
           keyHint: k.keyHint,
           shared: k.forOrangecat,
+          monthlyCallLimit: k.orangecatMonthlyCallLimit,
+          callsThisMonth: k.orangecatCallsThisMonth,
         }));
       return NextResponse.json({ ok: true, keys }, noStore);
     }
@@ -117,10 +124,11 @@ export async function POST(req: NextRequest) {
     }
 
     const vendor = shareableVendor(request.vendor);
-    const key = vendor ? await getOrangecatModelKey(user.id, request.vendor) : null;
-    if (!vendor || !key) return NextResponse.json(NOT_SHARED, { status: 403 });
+    if (!vendor) return NextResponse.json(NOT_SHARED, { status: 403 });
 
     if (request.do === "models") {
+      const key = await getOrangecatModelKey(user.id, request.vendor);
+      if (!key) return NextResponse.json(NOT_SHARED, { status: 403 });
       const read = await readModels(`${vendor.baseUrl}/models`, key.apiKey, fetch);
       const models = read.records.map((r) => r.id).slice(0, 200);
       return NextResponse.json({ ok: true, vendor: vendor.id, chosen: key.model, models }, noStore);
@@ -136,6 +144,19 @@ export async function POST(req: NextRequest) {
         { status: 429 },
       );
     }
+    const reservation = await reserveOrangecatModelCall(user.id, request.vendor);
+    if (reservation.status === "limit") {
+      return NextResponse.json(
+        {
+          error: "monthly call limit reached",
+          detail:
+            "This OrangeCat connection has reached its monthly call limit. Manage it in Loki model settings.",
+        },
+        { status: 429 },
+      );
+    }
+    if (reservation.status !== "allowed") return NextResponse.json(NOT_SHARED, { status: 403 });
+    const { key } = reservation;
     const done = await completeAtVendor({
       baseUrl: vendor.baseUrl,
       apiKey: key.apiKey,

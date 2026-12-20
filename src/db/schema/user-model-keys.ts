@@ -68,6 +68,9 @@ export const userModelKeys = pgTable(
      * says so, here or on OrangeCat while signed in.
      */
     forOrangecat: boolean("for_orangecat").notNull().default(false),
+    orangecatMonthlyCallLimit: integer("orangecat_monthly_call_limit"),
+    orangecatCallMonth: text("orangecat_call_month"),
+    orangecatCalls: integer("orangecat_calls").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
