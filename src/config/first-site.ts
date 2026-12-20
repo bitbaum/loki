@@ -104,11 +104,11 @@ export const FIRST_SITE_COPY = {
 
   graduateTitle: "Make it its own project",
   graduateLead:
-    "When it needs more than pages — accounts, bookings, a shop — it becomes code of its own: a repository on your GitHub with every version as history, ready for a database.",
+    "When you need accounts, bookings, or a shop, export your site to a private repository on your GitHub account. This keeps its versions as code you can take to another host.",
   graduateDb: "It will need a database",
   graduateDbHint:
-    "Adds the database pieces (schema, migrations, a health check). Where it runs is your choice.",
-  graduateGo: "Make the repository",
+    "Include files to set up a database later. You choose where it runs. This step creates no database or server.",
+  graduateGo: "Create private GitHub repository",
   graduating: "Making the repository…",
   graduated: "It has its own repository",
   graduatedLead:

@@ -1,10 +1,8 @@
 /**
  * What the OrangeCat → Loki build handoff does on arrival.
  *
- * The default is to build: consume the intent, create the project, and land on
- * it with the kickoff already running (profile → milestones → repository →
- * agent). That is the one click the "Build it with Loki" button
- * promises. Two cases must NOT auto-create:
+ * New projects open the website builder with the saved OrangeCat brief.
+ * Two cases must avoid making a duplicate:
  *
  *   - `connected`: this entity already has a Loki project. Creating a
  *     second one is the duplicate the picker exists to prevent; open the one
@@ -67,4 +65,9 @@ export function isKickoffAuto(value: string | string[] | undefined): boolean {
 
 export function isInterviewAuto(value: string | string[] | undefined): boolean {
   return value === INTERVIEW_AUTO_VALUE;
+}
+
+/** Pass only the ID. The website builder loads the brief under the signed-in owner. */
+export function firstWebsiteHref(projectId: string): string {
+  return `/sites/new?${new URLSearchParams({ fromProject: projectId })}`;
 }

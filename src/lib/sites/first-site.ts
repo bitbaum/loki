@@ -10,7 +10,7 @@
  */
 import type { SiteSpec } from "@bitbaum/sitekit";
 import { FIRST_SITE, FIRST_SITE_COPY } from "@/config/first-site";
-import { addSiteVersion, getSiteVersionBody } from "@/db/queries/sites";
+import { addSiteVersion, getSiteForProject, getSiteVersionBody } from "@/db/queries/sites";
 import {
   siteBuildRequests,
   countSiteBuilds,
@@ -27,6 +27,7 @@ import { isDemoUserId } from "@/lib/demo-guard";
 import { GROQ_STRONG_MODEL, callGroqText } from "@/lib/groq";
 import { slugifyPreviewName } from "@/lib/previews/root";
 import { sitesBaseDomain } from "@/lib/site-cd";
+import { getUserProjectByEntityId } from "@/db/queries/user-projects";
 import { createDataSite } from "@/lib/sites/data-site";
 import {
   runFirstSiteBuild,
@@ -132,9 +133,28 @@ export type Started = {
  */
 export async function startFirstSite(
   userId: string,
-  input: { name: string; words: string; profile?: string },
+  input: { name: string; words: string; profile?: string; fromProject?: string },
   deps: { ask?: AskModel } = {},
 ): Promise<Started | Refusal> {
+  const project = input.fromProject
+    ? await getUserProjectByEntityId(userId, input.fromProject)
+    : null;
+  if (input.fromProject && !project)
+    return { ok: false, status: 404, code: "project", error: "Project not found." };
+  async function alreadyMade(): Promise<Refusal | null> {
+    const existing = project && (await getSiteForProject(project.id));
+    return existing
+      ? {
+          ok: false,
+          status: 409,
+          code: "has-site",
+          error: "This project already has a website.",
+          siteId: existing.id,
+        }
+      : null;
+  }
+  const existing = await alreadyMade();
+  if (existing) return existing;
   const allowed = await mayStartFirstSite(userId);
   if (!allowed.ok) return allowed;
   const base = siteSlugFrom(input.name);
@@ -144,9 +164,11 @@ export async function startFirstSite(
     made = await createDataSite(
       userId,
       { slug, title: input.name.trim() || "New site", note: "Started" },
-      { baseDomain: sitesBaseDomain() },
+      { baseDomain: sitesBaseDomain(), existingProjectId: project?.id },
     );
     if (made.ok || made.status !== 409) break;
+    const concurrentSite = await alreadyMade();
+    if (concurrentSite) return concurrentSite;
   }
   if (!made || !made.ok)
     return {

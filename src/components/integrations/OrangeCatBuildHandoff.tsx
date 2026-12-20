@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, Bot, ExternalLink, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowRight, Bot, ExternalLink } from "lucide-react";
 import type { OrangeCatBuildIntent } from "@/lib/integrations/orangecat-build-intent";
-import { decideHandoffMode, interviewAutoHref } from "@/lib/integrations/orangecat-handoff-mode";
+import { decideHandoffMode, firstWebsiteHref } from "@/lib/integrations/orangecat-handoff-mode";
 
 interface ProjectOption {
   id: string;
@@ -57,11 +57,6 @@ export function OrangeCatBuildHandoff({
   });
   const autoBuilding = handoffMode === "auto" && !autoFailed;
   const reviewHref = `/integrations/orangecat/build?intent=${encodeURIComponent(token)}&review=1`;
-  const websiteHref = `/sites/new?${new URLSearchParams({
-    name: intent.entity.title.slice(0, 80),
-    words: (intent.entity.description?.trim() || intent.entity.title).slice(0, 3000),
-  }).toString()}`;
-
   const selected = projects.find((project) => project.id === projectId) ?? null;
   // Only blocks when the chosen project is the origin of a *different* entity;
   // the server enforces the same rule, so a stale page cannot slip past it.
@@ -80,12 +75,11 @@ export function OrangeCatBuildHandoff({
           replaceExistingOrigin: mode === "existing" && replaceOrigin,
         }),
       });
-      const body = (await response.json()) as { url?: string; error?: string };
+      const body = (await response.json()) as { url?: string; projectId?: string; error?: string };
       if (!response.ok || !body.url) throw new Error(body.error || "Could not create project.");
-      // A new project lands on the interview, which runs the kickoff once it
-      // has answers; a linked existing one lands as it is — linking is not
-      // consent to start work on it.
-      window.location.assign(mode === "new" ? interviewAutoHref(body.url) : body.url);
+      window.location.assign(
+        mode === "new" && body.projectId ? firstWebsiteHref(body.projectId) : body.url,
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not create project.");
       setSubmitting(false);
@@ -127,11 +121,9 @@ export function OrangeCatBuildHandoff({
               <span aria-hidden>—</span>
               <span>
                 <strong className="font-medium text-text-primary">
-                  Loki asks you a few questions, then builds.
+                  Start with a website preview.
                 </strong>{" "}
-                It creates the project, asks what your public page could not say, and then fills the
-                profile, plans milestones, creates a repository and puts an agent on it. You can
-                skip every question. No money moves and nothing is published.{" "}
+                Review the brief, add details if you like, then build a private website preview.{" "}
                 <a href={reviewHref} className="ui-public-link">
                   Prefer to choose where it lands first?
                 </a>
@@ -208,24 +200,6 @@ export function OrangeCatBuildHandoff({
               real-world commitments.
             </p>
           </div>
-
-          {/* The shortest road from a declared thing to a page people can
-              open: its website, written from what this OrangeCat page already
-              says, while they watch (lib/sites/first-site.ts). */}
-          <div className="mt-8 rounded-xl border border-border-subtle bg-surface-raised p-5">
-            <h2 className="flex items-center gap-2 font-medium text-text-primary">
-              <Sparkles className="h-4 w-4 text-accent-text" aria-hidden />
-              Or just its website, now
-            </h2>
-            <p className="mt-2 text-sm text-text-secondary">
-              Loki writes a website for “{intent.entity.title}” from what this page says, while you
-              watch. Your first site is free, and you can change anything by saying so.
-            </p>
-            <a href={websiteHref} className="ui-btn-secondary mt-4 min-h-11 gap-2">
-              Build its website
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </a>
-          </div>
         </section>
 
         <section className="min-w-0 rounded-2xl border border-border-subtle bg-surface-base p-6">
@@ -249,7 +223,7 @@ export function OrangeCatBuildHandoff({
             <>
               <h2 className="text-lg font-semibold text-text-primary">Creating the project</h2>
               <p className="mt-2 text-sm text-text-secondary">
-                One moment — you will land on the new project with the first question ready.
+                One moment — your OrangeCat brief will be ready in the website builder.
               </p>
             </>
           ) : (

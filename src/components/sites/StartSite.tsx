@@ -5,21 +5,28 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, Sparkles } from "lucide-react";
+import { DictationField } from "@bitbaum/chatkit/react";
+import { LOKI_VOICE } from "@/components/composer/voice";
 import { FIRST_SITE, FIRST_SITE_COPY as C } from "@/config/first-site";
 
 export function StartSite({
   initialWords,
   initialName,
+  fromProject,
 }: {
   initialWords: string;
   initialName: string;
+  fromProject?: string;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const [words, setWords] = useState(initialWords);
+  const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ error: string; watchPath?: string } | null>(null);
-  const short = words.trim().length < FIRST_SITE.wordsMin;
+  const brief = [words.trim(), details.trim()].filter(Boolean).join("\n\n");
+  const short = brief.length < FIRST_SITE.wordsMin;
+  const full = brief.length > FIRST_SITE.wordsMax;
 
   const start = async () => {
     setBusy(true);
@@ -27,13 +34,13 @@ export function StartSite({
     const res = await fetch("/api/first-site", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: name.trim(), words: words.trim() }),
+      body: JSON.stringify({ name: name.trim(), words: brief, fromProject }),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as {
       watchPath?: string;
       error?: string;
     } | null;
-    if (res?.ok && body?.watchPath) return router.push(body.watchPath);
+    if (body?.watchPath && (res?.ok || res?.status === 409)) return router.push(body.watchPath);
     setBusy(false);
     setProblem({ error: body?.error ?? C.noModel, watchPath: body?.watchPath });
   };
@@ -44,7 +51,7 @@ export function StartSite({
       data-start-site
       onSubmit={(e) => {
         e.preventDefault();
-        if (!short && !busy) void start();
+        if (!short && !full && !busy) void start();
       }}
     >
       <header className="flex flex-col gap-2">
@@ -74,41 +81,43 @@ export function StartSite({
         <label htmlFor="site-words" className="text-text-primary text-sm font-medium">
           {C.wordsLabel}
         </label>
-        <textarea
+        <DictationField
           id="site-words"
           value={words}
-          rows={6}
-          maxLength={FIRST_SITE.wordsMax}
-          onChange={(e) => setWords(e.target.value)}
-          className="ui-assist-input w-full text-base"
+          onValueChange={setWords}
+          rows={4}
+          ariaLabel={C.wordsLabel}
+          voice={LOKI_VOICE}
           disabled={busy}
         />
         <p className="text-text-tertiary text-xs">{short && words ? C.tooShort : C.wordsHint}</p>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <p className="text-text-tertiary text-xs">{C.orExample}</p>
-        <div className="flex flex-wrap gap-1.5">
-          {C.examples.map((x) => (
-            <button
-              key={x.label}
-              type="button"
-              className="ui-birth-suggest"
-              disabled={busy}
-              onClick={() => {
-                setName(x.name);
-                setWords(x.words);
-              }}
-            >
-              {x.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <details open={initialWords.trim().length < 100} className="ui-card-shell space-y-2 p-4">
+        <summary className="cursor-pointer text-sm font-medium text-text-primary">
+          Add details or answer a question
+        </summary>
+        <label htmlFor="site-details" className="block text-sm text-text-secondary">
+          What should visitors know or do? You can skip this and build with what you have.
+        </label>
+        <DictationField
+          id="site-details"
+          value={details}
+          onValueChange={setDetails}
+          rows={3}
+          ariaLabel="What should visitors know or do?"
+          voice={LOKI_VOICE}
+          disabled={busy}
+        />
+      </details>
+      {full && <p role="alert">Use no more than {FIRST_SITE.wordsMax} characters.</p>}
+      <p className="text-sm text-text-secondary">
+        Loki hosts a private preview. You decide when to put it online.
+      </p>
 
       <button
         type="submit"
-        disabled={short || busy}
+        disabled={short || full || busy}
         className="ui-btn-primary min-h-12 gap-2 text-base sm:self-start sm:px-8"
         data-start-site-go
       >

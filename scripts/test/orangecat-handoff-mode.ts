@@ -6,6 +6,7 @@
 import {
   decideHandoffMode,
   interviewAutoHref,
+  firstWebsiteHref,
   isInterviewAuto,
   isKickoffAuto,
   kickoffAutoHref,
@@ -45,10 +46,7 @@ if (
   throw new Error("isKickoffAuto accepts exactly the single 'auto' value");
 }
 
-// A project the handoff CREATES is asked about before it is built. The two
-// flags must stay distinct: landing on ?kickoff=auto skips the interview, which
-// is right for a project whose profile is already written and wrong for a brand
-// new one carrying a single public sentence.
+// Explicit interview and kickoff links stay distinct for existing project flows.
 if (interviewAutoHref("/projects/abc") !== "/projects/abc?interview=auto") {
   throw new Error("interview href must append the interview flag");
 }
@@ -68,3 +66,7 @@ if (
 }
 
 console.log("✓ orangecat handoff mode");
+
+if (firstWebsiteHref("project-id") !== "/sites/new?fromProject=project-id") {
+  throw new Error("The website builder must receive only the owned project ID.");
+}

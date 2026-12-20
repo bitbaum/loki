@@ -51,7 +51,7 @@ export type CreateSiteResult =
 
 export async function createSite(
   input: CreateSiteInput,
-  opts: { apps?: readonly HostedApp[]; base?: string } = {},
+  opts: { apps?: readonly HostedApp[]; base?: string; singleSiteForProject?: boolean } = {},
 ): Promise<CreateSiteResult> {
   const slug = checkSiteSlug(
     input.slug,
@@ -65,6 +65,24 @@ export async function createSite(
 
   try {
     return await db.transaction(async (tx) => {
+      if (opts.singleSiteForProject) {
+        await tx
+          .select({ id: userProjects.id })
+          .from(userProjects)
+          .where(eq(userProjects.id, input.projectId))
+          .for("update");
+        const [existing] = await tx
+          .select({ id: sites.id })
+          .from(sites)
+          .where(eq(sites.projectId, input.projectId))
+          .limit(1);
+        if (existing)
+          return {
+            ok: false as const,
+            reason: "taken" as const,
+            message: "This project already has a website.",
+          };
+      }
       const [site] = await tx
         .insert(sites)
         .values({ slug: slug.slug, projectId: input.projectId })
