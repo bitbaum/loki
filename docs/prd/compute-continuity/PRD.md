@@ -29,6 +29,15 @@ A context window, a five-hour allowance, a weekly allowance and a cash balance a
 - **R906** Assemble a checkpoint from approved work notes and structured evidence. Include project, branch, revision, item, changed files, tests, unresolved decisions, side effects and next safe action. Exclude raw chat, commands containing secrets and unpublished drafts. Preview before any new disclosure. Make user-designated private turns ineligible before capture. Provide revocation and retention controls.
 - **R907** Let one eligible successor claim the checkpoint. Check permission, cost ceiling, fresh quota and checkout state first. On restart reconcile open jobs and uncertain side effects. Require independent verification before advancing delivery status.
 
+#### Delivery evidence · 20 December 2026
+
+[PR #1879](https://github.com/bitbaum/loki/pull/1879) added an atomic retry
+claim and tightened queue moves to protect claimed or machine-pinned work.
+The concurrency check exercised the retry guard. Continuing a running job
+from a reviewed checkpoint on another approved model or machine still needs
+implementation and acceptance evidence. A retry claim does not transfer a
+running job or prove its external effects safe to resume.
+
 ### Phase 3: More execution choices
 
 - **R908** Compare local computers, owned servers, cloud instances, hosted CI minutes, GPUs and explicitly offered third-party machines. Show relevant availability, trust, memory, accelerator, queue time, cost and data restrictions. Treat hosted CI as a constrained service. A borrowed machine cannot self-certify or receive protected source by default.
@@ -93,6 +102,24 @@ Said by G more than once, again on 15 Dec: a website for a bakery does not get i
 - **R945** "It needs to be an app": one press gives a site its own repository with its history, and a database only if it asks for one. Nothing is rebuilt.
 - **R946** "Not interested", and the list: a folder site can be closed (kept, not served), and every folder site shows where it stands: built, sent, opened, notes received, yes, no.
 - **R947** One page that shows the whole ladder for a project: where it is now, what the next step adds, what it costs, and the one press that takes it there.
+
+#### Delivery evidence · 20 December 2026
+
+The account-owned data-site path starts with the saved OrangeCat brief, optional
+dictation, and a private preview. It uses Loki's shared renderer and shared
+storage. Creating the preview requires neither a GitHub account nor a repository.
+[PR #1879](https://github.com/bitbaum/loki/pull/1879) removed the repository
+fallback and [PR #1880](https://github.com/bitbaum/loki/pull/1880) connected the
+handoff to the existing project. The [#1880 deployment](https://github.com/bitbaum/loki/actions/runs/50635302421)
+verified that production served the merge. The phone and desktop submission
+checks used a browser fixture with mocked transcription. The ordinary-account
+production walk through publishing is still open.
+
+The data-site export writes version history to a private GitHub repository and
+offers optional database setup files. It leaves database and server
+provisioning to a separate step. The folder-preview acceptance, custom domain
+and lifecycle, and the full hosting-and-cost ladder above still need their
+own evidence. These links record a delivered slice and do not close an item.
 
 ### Phase 8: Where work runs is a setting, and waste is caught while it happens
 

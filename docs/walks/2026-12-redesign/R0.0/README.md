@@ -23,3 +23,17 @@ are opened as drafts all the same.
   into `next` and is not given the auto-merge sentence. Ordinary dispatches
   are unchanged. The stale comment about the fleet brief is corrected.
 - Test: `scripts/test/project-dispatch-prompt.ts` (41 checks).
+
+## Follow-up check · 20 December 2026
+
+The item-tagged commit on both `main` and `next` is
+[a232942c](https://github.com/bitbaum/loki/commit/a232942cf206d5f9659d20448f1e1f556dc3d819).
+The dispatch-prompt suite was rerun from a Git archive of that exact commit
+with the local installed dependencies: 41 passed, 0 failed. At the time of the
+audit GitHub listed zero commit statuses and zero check runs for that SHA.
+This local result is not a forge status and does not satisfy the PRD tool's
+merge-commit check on its own.
+
+The standing files and dispatch test verify the draft-to-`next` instruction.
+The original walk did not verify what the live forge actually does with a
+draft targeting `next`. That remains an open acceptance check.
