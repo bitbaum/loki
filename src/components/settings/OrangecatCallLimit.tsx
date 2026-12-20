@@ -50,7 +50,7 @@ export function OrangecatCallLimit({
         </button>
         <p id={`${id}-hint`} className="w-full text-xs text-text-secondary">
           Leave blank for no monthly limit, or enter 0 to pause calls. Resets on the first of each
-          month in UTC. Provider charges vary by call.
+          month in UTC. Your AI tool’s charges vary by call.
         </p>
       </form>
     </details>
