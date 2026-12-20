@@ -28,7 +28,6 @@ import { DOC_PASTE_MAX } from "@/lib/constants";
 import { EXECUTION_STATUS } from "@/lib/execution-status";
 import { CharCount } from "@/components/ui/char-count";
 import { LinkGithubButton } from "@/components/onboarding/LinkGithubButton";
-import { kickoffAutoHref } from "@/lib/integrations/orangecat-handoff-mode";
 import {
   KICKOFF_STEP_LABEL,
   hasKickoffSource,
@@ -106,7 +105,7 @@ export function ProjectKickoff({
   const [editingBrief, setEditingBrief] = useState(
     !hasKickoffSource(description) || isThinBrief(description),
   );
-  const [wantRepo, setWantRepo] = useState(mayMakeRepo);
+  const [wantRepo, setWantRepo] = useState(false);
   const [visibility, setVisibility] = useState<"private" | "public">("private");
   const [repoOptionsOpen, setRepoOptionsOpen] = useState(false);
   const { deployment, setDeployment } = useSiteDeployment(projectId);
@@ -139,13 +138,14 @@ export function ProjectKickoff({
     attrs,
     goalCount,
     hasRepo,
-    wantRepo: !hasRepo && wantRepo,
+    wantRepo: !hasRepo && mayMakeRepo && wantRepo,
   });
   // The brief is always shown: every step reads it, dispatch included, so a
   // project whose plan is only "repo + dispatch" still deserves a say in what
   // gets built. It is only *required* by the steps that are extracted from it.
   const requiresSource = plan.includes("profile") || plan.includes("milestones");
   const ready = !requiresSource || hasKickoffSource(source);
+  const choosePreview = !hasRepo && !plan.includes("repo");
 
   function run() {
     // The server runs it; this card only watches (lib/kickoff-run).
@@ -157,12 +157,13 @@ export function ProjectKickoff({
   // button shows — starting on nothing would just fail four steps in a row.
   const autoFired = useRef(false);
   useEffect(() => {
-    if (!autoStart || autoFired.current || !needed || !ready || running || steps) return;
+    if (!autoStart || autoFired.current || !needed || !ready || running || steps || !hasRepo)
+      return;
     autoFired.current = true;
     void run();
     // run() reads the current plan/brief; those are exactly the values gating this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoStart, needed, ready, running, steps]);
+  }, [autoStart, needed, ready, running, steps, hasRepo]);
 
   const failures = (steps ?? []).filter((s) => s.state === "failed");
 
@@ -175,7 +176,7 @@ export function ProjectKickoff({
         <h2 id="project-kickoff-title" className="ui-project-section-title">
           Make it happen
         </h2>
-        {!steps && (
+        {!steps && !choosePreview && (
           <p className="mt-1 text-sm leading-relaxed text-text-secondary">
             One tap sets it up — {plan.map((id) => KICKOFF_STEP_LABEL[id].toLowerCase()).join(", ")}
             . Everything it writes stays editable.
@@ -231,16 +232,6 @@ export function ProjectKickoff({
         </div>
       )}
 
-      {/* The repository choice used to be a bordered box of checkbox, select
-          and a two-sentence explanation — the most visible thing on the card
-          after the button, for a default almost nobody changes. One line says
-          what will happen; Change opens the controls.
-
-          It says "Loki keeps the code", not "creates a GitHub repository":
-          most people who arrive with an idea have no GitHub account and no
-          wish to open one, and nothing here requires it. The code is theirs
-          to take to GitHub later, from Project settings, once there is
-          something worth taking. */}
       {!steps && !hasRepo && !mayMakeRepo && (
         <p className="text-xs text-text-secondary" data-kickoff-no-repo>
           {NO_NEW_REPO_YET}{" "}
@@ -255,14 +246,14 @@ export function ProjectKickoff({
       {!steps && !hasRepo && mayMakeRepo && !repoOptionsOpen && (
         <p className="text-xs text-text-secondary">
           {wantRepo
-            ? `Loki keeps the code for you${visibility === "public" ? ", in the open" : ", privately"} — yours to take to your own GitHub whenever you want.`
-            : "Nowhere to keep code — an agent can plan, but has nowhere to write it."}{" "}
+            ? `Loki will create a ${visibility} GitHub repository for this app.`
+            : "Building an app that needs its own repository?"}{" "}
           <button
             type="button"
             onClick={() => setRepoOptionsOpen(true)}
             className="font-medium text-text-primary underline-offset-2 hover:underline"
           >
-            Change
+            Repository options
           </button>
         </p>
       )}
@@ -275,7 +266,7 @@ export function ProjectKickoff({
               onChange={(e) => setWantRepo(e.target.checked)}
               className="h-5 w-5 shrink-0"
             />
-            Keep the code (Loki holds it for you)
+            Create a GitHub repository for this app
           </label>
           {wantRepo && (
             <select
@@ -293,15 +284,24 @@ export function ProjectKickoff({
 
       {!steps && (
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={run}
-            disabled={!ready}
-            className="ui-btn-primary gap-2 px-5 py-3 text-base"
-          >
-            <Zap className="h-4 w-4" aria-hidden="true" /> Make it happen
-          </button>
-          {!ready && (
+          {choosePreview ? (
+            <Link
+              href={`/sites/new?fromProject=${projectId}`}
+              className="ui-btn-primary gap-2 px-5 py-3 text-base"
+            >
+              Start with a website preview
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={run}
+              disabled={!ready}
+              className="ui-btn-primary gap-2 px-5 py-3 text-base"
+            >
+              <Zap className="h-4 w-4" aria-hidden="true" /> Make it happen
+            </button>
+          )}
+          {!choosePreview && !ready && (
             <span className="text-xs text-text-secondary">
               Write a sentence about the project first — that is the whole brief.
             </span>
@@ -370,7 +370,15 @@ export function ProjectKickoff({
           needsEngine={kickoff.needsEngine}
           failures={failures.length}
           projectId={projectId}
-          onRetry={run}
+          onRetry={
+            choosePreview
+              ? () => {
+                  clearKickoffRun(projectId);
+                  setRepoOptionsOpen(true);
+                }
+              : run
+          }
+          retryLabel={choosePreview ? "Review setup" : undefined}
           onDismiss={() => clearKickoffRun(projectId)}
           brief={{ changes: text }}
         />
@@ -410,6 +418,7 @@ function KickoffNextStep({
   failures,
   projectId,
   onRetry,
+  retryLabel = "Try again",
   onDismiss,
   brief,
 }: {
@@ -421,6 +430,7 @@ function KickoffNextStep({
   failures: number;
   projectId: string;
   onRetry: () => void;
+  retryLabel?: string;
   onDismiss: () => void;
   /** What the studio would be handed, if the person asks people instead. */
   brief?: { website?: string | null; changes?: string | null } | null;
@@ -432,23 +442,18 @@ function KickoffNextStep({
   );
 
   if (needsGithub) {
-    // Reached only when Loki cannot keep the code itself (a server with no org
-    // token, or a repository the person linked by hand) — on loki.orangecat.ch
-    // every account gets a place for its code without this. The one fix, as
-    // the one button: connecting GitHub returns here with ?kickoff=auto, so
-    // the build resumes by itself from the step that stopped.
     return (
       <div className="space-y-2 border-t border-border-subtle pt-3">
         <p className="text-sm font-medium text-text-primary">
-          Connect GitHub and the build carries on.
+          Connect GitHub to finish repository setup.
         </p>
         <p className="text-xs leading-relaxed text-text-secondary">
           Loki could not make a place for this project&apos;s code here, so it needs your GitHub
-          account to put it there. Connect it and you come straight back — everything above is
-          saved, and the build picks up where it stopped.
+          account to put it there. Your progress is saved. Review the repository setup when you
+          return.
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <LinkGithubButton callbackUrl={kickoffAutoHref(`/projects/${projectId}`)} />
+          <LinkGithubButton callbackUrl={`/projects/${projectId}`} />
           {dismiss}
         </div>
       </div>
@@ -486,7 +491,7 @@ function KickoffNextStep({
             Choose your AI tool
           </Link>
           <button type="button" onClick={onRetry} className="ui-btn-secondary gap-2">
-            <Zap className="h-4 w-4" aria-hidden="true" /> Try again
+            <Zap className="h-4 w-4" aria-hidden="true" /> {retryLabel}
           </button>
           {dismiss}
         </div>
@@ -544,7 +549,7 @@ function KickoffNextStep({
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={onRetry} className="ui-btn-primary gap-2">
-          <Zap className="h-4 w-4" aria-hidden="true" /> Try again
+          <Zap className="h-4 w-4" aria-hidden="true" /> {retryLabel}
         </button>
         {dismiss}
       </div>

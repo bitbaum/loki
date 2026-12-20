@@ -31,7 +31,7 @@ import { shouldInviteToPublicCatalogue } from "@/lib/listing-invitation";
 import { readAppsConf } from "@/lib/register/apps-conf";
 import { studioRepoRoot } from "@/lib/site-cd-local";
 import { siteAddresses } from "@/lib/site-domain";
-import { getProjectLinks } from "./project-detail-types";
+import { getDossierProjectLinks } from "./project-detail-types";
 import { WORKBENCH_PANES, workbenchHref } from "@/config/workbench";
 import { getHealthSignals, HEALTH_SIGNAL_CONFIG } from "./project-badges";
 import { computeProjectHealth } from "@/lib/project-health";
@@ -96,7 +96,7 @@ export function ProjectWorkspaceView({
   const project = detail.project;
   const attrs = detail.attrs;
   const workspaceKey = userProject?.name ?? project.name;
-  const links = getProjectLinks(attrs, userProject?.gitUrl ?? project.gitUrl, userProject?.liveUrl);
+  const links = getDossierProjectLinks(dossier);
   // Loki made and keeps this code (user_projects.code_custody). The person
   // may hold no GitHub account at all, so the page speaks of "the code", not
   // "the repository", and links to GitHub only where they can follow.

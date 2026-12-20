@@ -1,3 +1,4 @@
+import { getProjectLinks } from "../../src/components/projects/project-detail-types";
 // A build handoff from OrangeCat used to create a Loki project with a
 // name and a description and nothing else. These pin what the token now
 // states outright — who the client is, where the page lives, what comes next —
@@ -30,7 +31,16 @@ const base: OrangeCatBuildIntent = {
 {
   const attrs = handoffAttributes(base);
   assert.equal(attrs.url, "https://www.orangecat.ch/projects/e1");
-  assert.ok(attrs.next_step.includes("new-site.sh"), "next step names the scaffold");
+  const origin = [{ role: "origin", publicUrl: attrs.url }];
+  assert.equal(getProjectLinks(attrs, null, null, origin).prodUrl, null);
+  assert.equal(
+    getProjectLinks(attrs, null, "https://example.org", origin).prodUrl,
+    "https://example.org",
+  );
+  assert.equal(getProjectLinks(attrs, null, null).prodUrl, attrs.url);
+
+  assert.match(attrs.next_step, /private preview/);
+  assert.doesNotMatch(attrs.next_step, /new-site\.sh/);
   assert.equal(attrs.owner, undefined, "no owner claimed when the token carries none");
   assert.deepEqual(describeClient(base), [], "older tokens produce no client block");
 }

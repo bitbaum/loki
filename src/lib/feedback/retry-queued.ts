@@ -86,7 +86,10 @@ export async function autoRetryStuckFeedbackQueues(): Promise<{
       }
 
       // Stamp before re-inject so a crash mid-retry cannot loop forever.
-      await stampFeedbackAutoRetried(run.id, userId).catch(() => null);
+      if (!(await stampFeedbackAutoRetried(run.id, userId).catch(() => false))) {
+        skipped++;
+        continue;
+      }
 
       await closeRunUndelivered(
         run.id,
@@ -131,7 +134,9 @@ export async function autoRetryStuckFeedbackQueues(): Promise<{
         await setFeedbackStatus(userId, item.id, FEEDBACK_STATUS.DISPATCHED, body.runId);
         // Carry the retry stamp onto the NEW run so a second cron tick does not
         // fire again before the starting window elapses.
-        await stampFeedbackAutoRetried(run.id, userId).catch(() => null);
+        await stampFeedbackAutoRetried(body.runId, userId, { priorRunId: run.id }).catch(
+          () => null,
+        );
         retried++;
       } else {
         skipped++;

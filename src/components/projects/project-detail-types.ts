@@ -1,3 +1,4 @@
+import type { ProjectDossier } from "@/db/queries/project-dossier";
 import type { Milestone } from "@/db/schema/goals";
 import type { DevLogEntry, ProjectResource } from "@/db/schema/user-projects";
 import type { ProjectActivityEvent } from "@/db/queries/activity";
@@ -149,15 +150,31 @@ export function getProjectLinks(
   attrs: Record<string, string>,
   gitUrl?: string | null,
   liveUrl?: string | null,
+  linkedPages: readonly { role: string; publicUrl: string }[] = [],
 ): {
   prodUrl: string | null;
   repo: string | null;
 } {
-  const prod = liveUrl || attrs["production_url"] || attrs["url"];
+  const legacyUrl = attrs["url"];
+  // OrangeCat imports store their source page in the legacy URL field. An
+  // origin describes where the brief came from, not where Loki deployed it.
+  const isOrigin =
+    legacyUrl && linkedPages.some((link) => link.role === "origin" && link.publicUrl === legacyUrl);
+  const prod = liveUrl || attrs["production_url"] || (isOrigin ? undefined : legacyUrl);
   const attrRepo = attrs["repo"] ?? attrs["github_repo"];
   const repo = gitUrl || attrRepo;
   return {
     prodUrl: prod ? (prod.startsWith("http") ? prod : `https://${prod}`) : null,
     repo: repo ? (repo.startsWith("http") ? repo : `https://github.com/${repo}`) : null,
   };
+}
+
+export function getDossierProjectLinks(dossier: ProjectDossier) {
+  const { detail, userProject, orangecatLinks } = dossier;
+  return getProjectLinks(
+    detail.attrs,
+    userProject?.gitUrl ?? detail.project.gitUrl,
+    userProject?.liveUrl,
+    orangecatLinks,
+  );
 }

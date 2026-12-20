@@ -2,7 +2,7 @@ import { FileText, GitBranch, Globe, Lock, Target } from "lucide-react";
 import type { ProjectDossier } from "@/db/queries/project-dossier";
 import type { ProjectShare } from "@/db/schema/project-shares";
 import { DoneSection, NextSection, NowSection } from "@/components/projects/ProjectDossierSections";
-import { getProjectLinks } from "@/components/projects/project-detail-types";
+import { getDossierProjectLinks } from "@/components/projects/project-detail-types";
 import { summarizeDescription } from "@/lib/project-display";
 import { isResourceVisibleInShare } from "@/lib/project-share-visibility";
 
@@ -30,11 +30,7 @@ export function ProjectDossierView({
   const { detail, userProject } = dossier;
   const attrs = detail.attrs;
   const name = detail.project.name;
-  const links = getProjectLinks(
-    attrs,
-    userProject?.gitUrl ?? detail.project.gitUrl,
-    userProject?.liveUrl,
-  );
+  const links = getDossierProjectLinks(dossier);
   // Header lead = a SHORT summary. Descriptions are often the whole CLAUDE.md.
   const description =
     summarizeDescription(detail.project.description) ??

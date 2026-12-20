@@ -177,7 +177,8 @@ export async function autoRetryProjectRunAfterNack(
       return { retried: false, reason: "feedback-run" };
     }
     // Stamp first: a crash between here and the new run can never loop.
-    await stampFeedbackAutoRetried(runId, userId);
+    if (!(await stampFeedbackAutoRetried(runId, userId)))
+      return { retried: false, reason: "retry-already-claimed" };
     const result = await retryProjectRun(userId, runId, { auto: { because: decision.because } });
     void logDebug({
       source: "project-auto-retry",
