@@ -40,7 +40,7 @@ export function StartSite({
       watchPath?: string;
       error?: string;
     } | null;
-    if (body?.watchPath && (res?.ok || res?.status === 409)) return router.push(body.watchPath);
+    if (res?.ok && body?.watchPath) return router.push(body.watchPath);
     setBusy(false);
     setProblem({ error: body?.error ?? C.noModel, watchPath: body?.watchPath });
   };
