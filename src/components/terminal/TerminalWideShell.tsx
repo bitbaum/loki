@@ -1,14 +1,14 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
-import { Globe, SquareTerminal, X } from "lucide-react";
-import { ScreenPane } from "@/components/screen/ScreenPane";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Globe, SquareTerminal } from "lucide-react";
 import type { FixTarget } from "@/lib/browser-fix";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { cn } from "@/lib/utils";
 import { ColumnResizer, useColumnWidth } from "@/components/ui/ColumnResizer";
+import { WorkspaceRightCanvas } from "@/components/workspace/WorkspaceRightCanvas";
+import { useDesktopOverlayOpen } from "@/lib/desktop-overlay-bus";
 import type { TerminalTransport } from "./terminal-transport";
-import { TerminalView } from "./TerminalView";
 import type { useTerminalFont } from "@/hooks/use-terminal-font";
 import { TerminalSidebar, type MachineStatus } from "./TerminalSidebar";
 import type { TerminalLiveState } from "./TerminalMobileHeader";
@@ -69,12 +69,22 @@ export function TerminalWideShell({
   const [side, setSide] = useColumnWidth(SIDE.key, SIDE.initial);
   const [pane, setPane] = useColumnWidth(PANE.key, PANE.initial);
   const canMirror = monitor.mirror && monitor.transport !== null;
-  // The browser runs on Loki Cloud: an account the cloud is closed to has
-  // nothing there but "Connecting…" (walk, 7 Dec 2026), so no browser pane.
+  const overlayPaused = useDesktopOverlayOpen();
+  // On Loki Desktop we always have native WebContentsView tabs even without cloud browser.
+  const hasNativeDesktop =
+    typeof window !== "undefined" && Boolean(window.fleetRunner?.browserTabs);
   const cloud = sidebar.status.cloud;
-  const browserHere = cloud === "online" || cloud === "offline";
+  const browserHere = hasNativeDesktop || cloud === "online" || cloud === "offline";
   const paneShown = open && (browserHere || canMirror);
   const view: MonitorView = picked === "terminal" && canMirror ? "terminal" : "browser";
+
+  useEffect(() => {
+    const sub = window.fleetRunner?.onDesktopCommand;
+    if (!sub) return;
+    return sub((cmd) => {
+      if (cmd === "toggle-browser-pane") setOpen((v) => !v);
+    });
+  }, [setOpen]);
   // The pane's switches sit at the right of the session's header, as icons
   // (Claude's own app: terminal, browser, files beside the title). Pressing
   // the one already shown closes the pane; pressing another shows it.
@@ -147,31 +157,21 @@ export function TerminalWideShell({
         />
       )}
       {paneShown && (
-        <aside
-          className="ui-term-monitor"
-          aria-label={view === "terminal" ? "Terminal" : "Browser"}
-        >
-          <div className="ui-term-monitor-head">
-            <span className="ui-term-monitor-title">
-              {view === "terminal" ? "Terminal" : "Browser"}
-            </span>
-            <button
-              type="button"
-              className="ui-term-monitor-toggle"
-              onClick={() => setOpen(false)}
-              aria-label="Close the side pane"
-              title="Close"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-          <div className="ui-term-monitor-body">
-            {view === "terminal" && monitor.transport && canMirror ? (
-              <TerminalView transport={monitor.transport} fill font={monitor.font} compactChrome />
-            ) : (
-              <ScreenPane fix={monitor.fix} />
-            )}
-          </div>
+        <aside className="ui-term-monitor" aria-label="Workspace right pane">
+          <WorkspaceRightCanvas
+            key={view}
+            initialMode={
+              view === "terminal" ? "terminal" : hasNativeDesktop ? "new-tab" : "browser"
+            }
+            overlayPaused={overlayPaused}
+            onClose={() => setOpen(false)}
+            fix={monitor.fix}
+            terminal={{
+              transport: monitor.transport,
+              font: monitor.font,
+              enabled: canMirror,
+            }}
+          />
         </aside>
       )}
     </div>

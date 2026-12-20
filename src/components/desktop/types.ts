@@ -74,6 +74,88 @@ export type FleetRunnerBridge = {
     url: string,
     placement: "beside" | "other-screen",
   ) => Promise<{ ok: true; displays: number } | { ok: false; error?: string }>;
+  /** Native Electron 43 WebContentsView multi-tab browser inside Loki Desktop. */
+  browserTabs: DesktopBrowserTabsBridge;
+  /** Persistent per-domain permission vault for agent browser access. */
+  browserPermissions: DesktopBrowserPermissionsBridge;
+  /** Auto-detected local dev servers (localhost:3000, :5173, etc.). */
+  scanLocalDevPorts: () => Promise<DesktopLocalDevPort[]>;
+  /** Native keyboard shortcuts forwarded from Electron main process. */
+  onDesktopCommand: (cb: (command: DesktopCommand) => void) => () => void;
+};
+
+export type DomainPermission = "allow" | "read-only" | "ask" | "block";
+
+export type DesktopCommand =
+  | "new-tab"
+  | "close-tab"
+  | "focus-omnibox"
+  | "toggle-browser-pane"
+  | "toggle-terminal-tab"
+  | "toggle-chat-dock";
+
+export type DesktopLocalDevPort = {
+  port: number;
+  url: string;
+  label: string;
+};
+
+export type DesktopBrowserTabInfo = {
+  id: string;
+  url: string;
+  title: string;
+  favicon: string | null;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  domain: string;
+  permission: DomainPermission;
+  consoleErrorCount: number;
+  agentActive: boolean;
+};
+
+export type DesktopBrowserTabsSnapshot = {
+  tabs: DesktopBrowserTabInfo[];
+  activeId: string | null;
+};
+
+export type DesktopElementPickResult = {
+  url: string;
+  title: string;
+  selector: string;
+  tag: string;
+  text: string;
+  rect: { x: number; y: number; width: number; height: number };
+  consoleErrors: string[];
+  screenshotDataUrl?: string;
+};
+
+export type DesktopBrowserTabsBridge = {
+  list: () => Promise<DesktopBrowserTabsSnapshot>;
+  create: (url: string, activate?: boolean) => Promise<DesktopBrowserTabInfo | null>;
+  activate: (id: string | null) => Promise<boolean>;
+  close: (id: string) => Promise<boolean>;
+  navigate: (id: string, url: string) => Promise<boolean>;
+  goBack: (id: string) => Promise<boolean>;
+  goForward: (id: string) => Promise<boolean>;
+  reload: (id: string) => Promise<boolean>;
+  toggleDevTools: (id: string) => Promise<boolean>;
+  setBounds: (bounds: { x: number; y: number; width: number; height: number }) => Promise<boolean>;
+  setVisible: (visible: boolean) => Promise<boolean>;
+  pickElement: (id: string) => Promise<DesktopElementPickResult | null>;
+  inspect: (id: string) => Promise<unknown>;
+  onChanged: (cb: (snapshot: DesktopBrowserTabsSnapshot) => void) => () => void;
+};
+
+export type DesktopBrowserPermissionsBridge = {
+  get: (
+    urlOrHost: string,
+  ) => Promise<{ domain: string; permission: DomainPermission; source: "saved" | "default" }>;
+  set: (
+    urlOrHost: string,
+    permission: DomainPermission,
+  ) => Promise<{ domain: string; permission: DomainPermission; updatedAt: string }>;
+  list: () => Promise<Array<{ domain: string; permission: DomainPermission; updatedAt: string }>>;
 };
 
 /** Result of the v0.7.5 update-state IPC. */

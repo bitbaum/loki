@@ -44,6 +44,8 @@ import type {
 } from "./types";
 import { LOKI_PREFILL_EVENT } from "@/lib/client-events";
 import { localMessageImages } from "@/lib/loki/message-images";
+import { WorkspaceRightCanvas } from "@/components/workspace/WorkspaceRightCanvas";
+import { useDesktopOverlayOpen } from "@/lib/desktop-overlay-bus";
 
 const REFETCH_TIMEOUT_MS = 15_000;
 const HISTORY_PIN_KEY = "loki:history-pinned";
@@ -736,40 +738,30 @@ export function LokiWorkspace({
     />
   );
 
-  return (
-    <div
-      className={historyPinned ? "ui-loki-workspace ui-loki-workspace-split" : "ui-loki-workspace"}
-    >
-      {historyPinned && (
-        <aside className="ui-loki-history-rail" aria-label="Chats">
-          {historyList}
-        </aside>
-      )}
+  const [rightCanvasOpen, setRightCanvasOpen] = useLokiRightCanvasState();
 
-      <div className="ui-loki-main">
+  return (
+    <LokiWorkspaceFrame
+      historyPinned={historyPinned}
+      historyList={historyList}
+      wide={wide}
+      rightCanvasOpen={rightCanvasOpen}
+      onToggleRightCanvas={() => setRightCanvasOpen((v) => !v)}
+      onCloseRightCanvas={() => setRightCanvasOpen(false)}
+      rightCanvasPaused={historyOpen || filterOpen}
+      header={
         <WorkspaceChrome
           {...chrome}
           onNewChat={newChat.start}
           historyPinned={historyPinned}
           onToggleHistoryPinned={() => setHistoryPinned((open) => !open)}
         />
-
-        {/* One ChatScreen for the start and the thread alike: the composer
-            must not remount when the first message turns one into the other
-            (it would drop the model choice and anything staged). */}
-        <section
-          className={
-            isStart ? "ui-loki-stage ui-loki-stage-empty" : "ui-loki-stage ui-loki-stage-screen"
-          }
-        >
-          <ChatScreen
-            composer={dock}
-            header={wide ? undefined : <WorkspacePhoneHeader start={isStart} {...chrome} />}
-          >
-            {conversation}
-          </ChatScreen>
-        </section>
-
+      }
+      isStart={isStart}
+      dock={dock}
+      phoneHeader={wide ? undefined : <WorkspacePhoneHeader start={isStart} {...chrome} />}
+      conversation={conversation}
+      drawers={
         <WorkspaceDrawers
           historyOpen={historyOpen}
           onCloseHistory={() => setHistoryOpen(false)}
@@ -787,7 +779,140 @@ export function LokiWorkspace({
             onClear: clearProjects,
           }}
         />
+      }
+    />
+  );
+}
+
+function LokiWorkspaceFrame({
+  historyPinned,
+  historyList,
+  wide,
+  rightCanvasOpen,
+  onToggleRightCanvas,
+  onCloseRightCanvas,
+  rightCanvasPaused,
+  header,
+  isStart,
+  dock,
+  phoneHeader,
+  conversation,
+  drawers,
+}: {
+  historyPinned: boolean;
+  historyList: React.ReactNode;
+  wide: boolean;
+  rightCanvasOpen: boolean;
+  onToggleRightCanvas: () => void;
+  onCloseRightCanvas: () => void;
+  rightCanvasPaused: boolean;
+  header: React.ReactNode;
+  isStart: boolean;
+  dock: React.ReactNode;
+  phoneHeader?: React.ReactNode;
+  conversation: React.ReactNode;
+  drawers: React.ReactNode;
+}) {
+  return (
+    <div
+      className={historyPinned ? "ui-loki-workspace ui-loki-workspace-split" : "ui-loki-workspace"}
+    >
+      {historyPinned && (
+        <aside className="ui-loki-history-rail" aria-label="Chats">
+          {historyList}
+        </aside>
+      )}
+      <div className="flex min-h-0 min-w-0 flex-1">
+        <div className="ui-loki-main min-w-0 flex-1">
+          <LokiWorkspaceHeaderRow
+            wide={wide}
+            rightCanvasOpen={rightCanvasOpen}
+            onToggleRightCanvas={onToggleRightCanvas}
+          >
+            {header}
+          </LokiWorkspaceHeaderRow>
+          <section
+            className={
+              isStart ? "ui-loki-stage ui-loki-stage-empty" : "ui-loki-stage ui-loki-stage-screen"
+            }
+          >
+            <ChatScreen composer={dock} header={phoneHeader}>
+              {conversation}
+            </ChatScreen>
+          </section>
+          {drawers}
+        </div>
+        <LokiRightCanvasSlot
+          open={wide && rightCanvasOpen}
+          paused={rightCanvasPaused}
+          onClose={onCloseRightCanvas}
+        />
       </div>
     </div>
+  );
+}
+
+function useLokiRightCanvasState() {
+  const [open, setOpen] = useLocalStorageState<boolean>(
+    "loki:workspace-canvas-open",
+    false,
+    (v) => (v ? "1" : "0"),
+    (raw) => raw === "1",
+  );
+  useEffect(() => {
+    const unsub = window.fleetRunner?.onDesktopCommand?.((cmd) => {
+      if (cmd === "toggle-browser-pane" || cmd === "new-tab") setOpen(true);
+    });
+    return () => unsub?.();
+  }, [setOpen]);
+  return [open, setOpen] as const;
+}
+
+function LokiWorkspaceHeaderRow({
+  wide,
+  rightCanvasOpen,
+  onToggleRightCanvas,
+  children,
+}: {
+  wide: boolean;
+  rightCanvasOpen: boolean;
+  onToggleRightCanvas: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0 flex-1">{children}</div>
+      {wide && (
+        <button
+          type="button"
+          onClick={onToggleRightCanvas}
+          className="mr-3 hidden shrink-0 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs text-text-secondary hover:bg-surface-hover hover:text-text-primary lg:inline-flex"
+          title="Toggle Browser & Tools pane (Ctrl+Shift+B)"
+        >
+          {rightCanvasOpen ? "Hide pane" : "Browser & tabs"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function LokiRightCanvasSlot({
+  open,
+  paused,
+  onClose,
+}: {
+  open: boolean;
+  paused: boolean;
+  onClose: () => void;
+}) {
+  const overlayPaused = useDesktopOverlayOpen();
+  if (!open) return null;
+  return (
+    <aside
+      aria-label="Workspace right canvas"
+      className="hidden h-full w-[44%] max-w-[680px] min-w-[360px] shrink-0 border-l border-border-subtle lg:flex lg:flex-col"
+    >
+      <WorkspaceRightCanvas overlayPaused={overlayPaused || paused} onClose={onClose} />
+    </aside>
   );
 }

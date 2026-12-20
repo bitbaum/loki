@@ -45,6 +45,8 @@ import {
   type PanelTurn,
 } from "@/lib/loki/panel-thread";
 import { isProjectWorkspacePath } from "@/lib/navigation";
+import { suggestLokiScreens } from "@/config/screen-registry";
+import { useRegisterDesktopOverlay } from "@/lib/desktop-overlay-bus";
 
 /** Prior turns sent with an ask, and how much of each. Matches the loop's own trim. */
 const HISTORY_TURNS = 8;
@@ -166,9 +168,15 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
     useCallback(() => setOpen(false), []),
     !open,
   );
+  useRegisterDesktopOverlay(open);
 
   useEffect(() => {
     const keyHandler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === ".") {
+        e.preventDefault();
+        setOpen((v) => !v);
+        return;
+      }
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
         return;
@@ -178,7 +186,13 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
       }
     };
     window.addEventListener("keydown", keyHandler);
-    return () => window.removeEventListener("keydown", keyHandler);
+    const unsubDesktop = window.fleetRunner?.onDesktopCommand?.((cmd) => {
+      if (cmd === "toggle-chat-dock") setOpen((v) => !v);
+    });
+    return () => {
+      window.removeEventListener("keydown", keyHandler);
+      unsubDesktop?.();
+    };
   }, []);
 
   useEffect(() => {
@@ -454,6 +468,41 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
                 {turn.role === "loki" && i === turns.length - 1 && !asking && turn.replies && (
                   <ChatReplies replies={turn.replies} onPick={(r) => void ask(r)} />
                 )}
+                {turn.role === "loki" &&
+                  i === turns.length - 1 &&
+                  !asking &&
+                  (() => {
+                    const lastUser = turns
+                      .slice(0, i)
+                      .reverse()
+                      .find((t) => t.role === "user");
+                    const suggested = suggestLokiScreens(
+                      `${lastUser?.text ?? ""} ${turn.text}`,
+                      pathname,
+                      2,
+                    );
+                    if (suggested.length === 0) return null;
+                    return (
+                      <div className="mt-2 space-y-1.5" role="group" aria-label="Suggested screens">
+                        {suggested.map((s) => (
+                          <Link
+                            key={s.id}
+                            href={s.href}
+                            onClick={() => setOpen(false)}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-accent-primary/35 bg-accent-primary/10 px-2.5 py-1.5 text-left text-xs text-text-primary hover:bg-accent-primary/15"
+                          >
+                            <span className="min-w-0">
+                              <span className="block font-medium">{s.label}</span>
+                              <span className="block truncate text-[11px] text-text-secondary">
+                                {s.whenToUse}
+                              </span>
+                            </span>
+                            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
+                          </Link>
+                        ))}
+                      </div>
+                    );
+                  })()}
               </div>
             ))}
             {asking && (
