@@ -12,15 +12,18 @@ import { PrdView } from "./PrdView";
 
 type PrdResponse = { ok: true; prd: PrdLoadResult };
 
-/** The PRD tab of a project: reads the page's data and shows one of its states. */
-export function PrdTab({
-  projectId,
-  startIn = null,
-}: {
+type PrdTabProps = {
   projectId: string;
   /** The project's tab name, when the viewer may start work on it. */
   startIn?: string | null;
-}) {
+};
+
+/** The PRD tab of a project: reads the page's data and shows one of its states. */
+export function PrdTab(props: PrdTabProps) {
+  return <ProjectPrdTab key={props.projectId} {...props} />;
+}
+
+function ProjectPrdTab({ projectId, startIn = null }: PrdTabProps) {
   const [slug, setSlug] = useState("");
   const { data: catalog } = useFetch<{ slugs: string[] }>(
     `/api/v1/projects/${projectId}/prd?catalog=1`,
