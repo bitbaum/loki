@@ -100,38 +100,29 @@ export async function graduateSite(
   if (!commits.length)
     return { ok: false, status: 409, code: "github", error: "This site has no version yet." };
 
-  // The repository: the site's name, or a free variant of it.
+  // One name per site. A retry after a lost response or interrupted export
+  // cannot leave suffix copies on the owner's GitHub.
   type Repo = { name: string; owner: { login: string }; html_url: string; default_branch: string };
-  let repo = null as Repo | null;
-  for (const name of [site.slug, `${site.slug}-site`, `${site.slug}-2`, `${site.slug}-3`]) {
-    const made = await call<Repo>("POST", "/user/repos", token, {
-      name,
-      description: `${project.name} — made with Loki`,
-      private: true,
-      auto_init: true,
-    });
-    if (made.status === 201 && made.body) {
-      repo = made.body;
-      break;
-    }
-    if (made.status !== 422)
-      return {
-        ok: false,
-        status: 502,
-        code: made.status === 401 || made.status === 403 ? "needs-github" : "github",
-        error:
-          made.status === 401 || made.status === 403
-            ? "GitHub did not let Loki make a repository with your sign-in. Connect GitHub again and allow repositories."
-            : `GitHub refused the new repository (${made.status}).`,
-      };
-  }
-  if (!repo)
+  const made = await call<Repo>("POST", "/user/repos", token, {
+    name: site.slug,
+    description: `${project.name} — made with Loki`,
+    private: true,
+    auto_init: true,
+  });
+  if (made.status !== 201 || !made.body) {
+    const needsGithub = made.status === 401 || made.status === 403;
     return {
       ok: false,
-      status: 409,
-      code: "github",
-      error: "Every name Loki tried is taken on your GitHub.",
+      status: made.status === 422 ? 409 : 502,
+      code: needsGithub ? "needs-github" : "github",
+      error: needsGithub
+        ? "GitHub did not let Loki make a repository with your sign-in. Connect GitHub again and allow repositories."
+        : made.status === 422
+          ? `GitHub could not create “${site.slug}”. Check whether that repository already exists on your account.`
+          : `GitHub refused the new repository (${made.status}).`,
     };
+  }
+  const repo = made.body;
   const full = `/repos/${repo.owner.login}/${repo.name}`;
   const branch = repo.default_branch || "main";
 
