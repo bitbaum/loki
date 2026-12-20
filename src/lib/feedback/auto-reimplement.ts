@@ -70,7 +70,8 @@ export async function autoReimplementAfterRunnerNack(
     if (!feedback) return { retried: false, reason: "not-feedback" };
 
     // Stamp first: a crash between here and the new run can never loop.
-    await stampFeedbackAutoRetried(runId, userId);
+    if (!(await stampFeedbackAutoRetried(runId, userId)))
+      return { retried: false, reason: "retry-already-claimed" };
     const result = await implementFeedback(userId, feedback.id);
     const newRunId = typeof result.body.runId === "string" ? result.body.runId : undefined;
     if (!newRunId) {
@@ -120,7 +121,8 @@ async function failoverOnQuota(
   why: string,
 ): Promise<{ retried: boolean; reason?: string; newRunId?: string }> {
   const tried = providersTriedAfter(runPayload, runAdapter);
-  await stampFeedbackAutoRetried(runId, userId);
+  if (!(await stampFeedbackAutoRetried(runId, userId)))
+    return { retried: false, reason: "retry-already-claimed" };
   await mergeRunPayload(runId, { providersTried: tried }).catch(() => undefined);
   const result = await implementFeedback(userId, feedbackId, { exclude: tried });
   const newRunId = typeof result.body.runId === "string" ? result.body.runId : undefined;

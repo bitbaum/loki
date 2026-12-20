@@ -79,7 +79,7 @@ export function missingKickoffSetup(input: KickoffSetupInput): KickoffStepId[] {
 
 /**
  * The ordered run plan. Repo creation is the one irreversible step, so it is
- * opt-out (`wantRepo`) rather than implied; dispatch always closes the plan —
+ * an explicit choice (`wantRepo`); dispatch always closes the plan —
  * a kickoff that sets everything up and then puts nobody to work is the
  * cognitive-load bug in a new costume.
  */

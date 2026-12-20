@@ -38,8 +38,7 @@ import {
  * new version, plus improvements.html, the tour of what changed. The
  * repository comes when they say yes (graduation), never before.
  *
- * Returns null when this server has no preview folder (a dev laptop): the
- * caller then takes the repository path, so nobody hits a wall.
+ * Returns null when this server has no preview folder configured.
  */
 export type WebsitePreviewStart =
   | { ok: true; projectPath: string; previewUrl: string | null; accessCode: string | null }

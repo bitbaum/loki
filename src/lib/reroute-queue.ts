@@ -48,6 +48,10 @@ export async function rerouteQueuedToCloud(
   for (const row of wanted) {
     const payload = row.payload as Partial<InjectPayload & DispatchPayload>;
     const key = payload.projectKey ?? payload.tab ?? "";
+    if (payload.machineId) {
+      skipped.push({ projectKey: key, reason: "assigned to a specific computer" });
+      continue;
+    }
     const project =
       projects.find((p) => p.id === payload.projectId) ??
       projects.find((p) => p.name.toLowerCase() === key.toLowerCase());
@@ -85,12 +89,12 @@ export async function rerouteQueuedToCloud(
       // all, and must not be blamed for the minutes the laptop ignored it.
       reroutedAt: new Date().toISOString(),
     };
-    const moved = await retargetUnclaimedCommand(userId, row.id, {
+    const moved = await retargetUnclaimedCommand(userId, row.id, "local", {
       type: "dispatch",
       payload: next as unknown as Record<string, unknown>,
     });
     if (moved) rerouted++;
-    else skipped.push({ projectKey: key, reason: "a runner just picked it up" });
+    else skipped.push({ projectKey: key, reason: "the command changed while Loki was moving it" });
   }
   return { ok: true, rerouted, skipped };
 }

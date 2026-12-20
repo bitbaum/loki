@@ -39,6 +39,25 @@ import {
   type AutoRerouteSkipReason,
 } from "@/lib/auto-reroute";
 
+async function requestAgentSwitch(
+  tab: string,
+  dir: string,
+  toAgent: string,
+  fromAgent: string | null,
+): Promise<string | null> {
+  try {
+    const response = await postJson("/api/control/switch-agent", {
+      tab,
+      dir,
+      toAgent,
+      fromAgent: fromAgent ?? undefined,
+    });
+    return response.ok ? null : "Loki couldn't start the switch. Try again.";
+  } catch {
+    return "Loki couldn't confirm the switch. Check Sessions before trying again.";
+  }
+}
+
 export function ProjectCard({
   project,
   prompts,
@@ -126,28 +145,31 @@ export function ProjectCard({
     if (capacityIssue) setCapacityDismissed(false);
   }
 
-  const performAgentSwitch = async (agentId: string) => {
+  const [switchError, setSwitchError] = useState<string | null>(null);
+  const performAgentSwitch = async (agentId: string, automatic = false) => {
     const currentAgent = resolveOutgoingAgent(project, localAgent);
-    setLocalAgent(agentId);
-    if (project.id) {
-      patchJson(`/api/user-projects/${project.id}`, { agentPref: agentId }).catch(() => {});
-    }
     const workspaceTab = project.liveTab ?? project.tab;
     const tabIsOpen = isProjectTabOpen(project, liveTabs);
-    if (agentId === currentAgent || !tabIsOpen || !project.dir) return;
+    setSwitchError(null);
 
-    setSwitchingAgent(true);
-    try {
-      await postJson("/api/control/switch-agent", {
-        tab: workspaceTab,
-        dir: project.dir,
-        toAgent: agentId,
-        fromAgent: currentAgent ?? undefined,
-      });
-    } catch {
-      /* best effort */
-    } finally {
+    if (tabIsOpen && project.dir && agentId !== currentAgent) {
+      setSwitchingAgent(true);
+      const error = await requestAgentSwitch(workspaceTab, project.dir, agentId, currentAgent);
       setSwitchingAgent(false);
+      if (error) {
+        setSwitchError(error);
+        return;
+      }
+    } else if (automatic) {
+      setSwitchError("This session is no longer available to switch.");
+      return;
+    }
+
+    if (!automatic) {
+      setLocalAgent(agentId);
+      if (project.id) {
+        patchJson(`/api/user-projects/${project.id}`, { agentPref: agentId }).catch(() => {});
+      }
     }
   };
 
@@ -186,8 +208,6 @@ export function ProjectCard({
     }
     const signature = `${project.session?.mtime ?? ""}:${outgoingAgent ?? ""}`;
     if (signature === handledCapacitySignatureRef.current) return;
-    handledCapacitySignatureRef.current = signature;
-
     const decision = decideAutoReroute({
       capacityIssue,
       automationOn: autopilotOn,
@@ -197,9 +217,10 @@ export function ProjectCard({
       triedAgents: autoTriedAgentsRef.current,
     });
     if (decision.reroute) {
+      handledCapacitySignatureRef.current = signature;
       autoTriedAgentsRef.current.add(decision.toAgent);
       setAutoRerouteReason(null);
-      void performAgentSwitch(decision.toAgent);
+      void performAgentSwitch(decision.toAgent, true);
     } else {
       setAutoRerouteReason(decision.reason);
     }
@@ -218,10 +239,7 @@ export function ProjectCard({
 
   // Autopilot is actively switching (or about to) — distinct from "can't act"
   // skips like tab-closed, which surface no banner at all.
-  const autoRerouteHandling =
-    autopilotOn &&
-    capacityIssue &&
-    (autoRerouteReason === null || autoRerouteReason === "switch-in-flight");
+  const autoRerouteHandling = autopilotOn && capacityIssue && switchingAgent && !switchError;
 
   const [dismissed, setDismissed] = useState(false);
   const { enabled: autoContinueEnabled, toggle: toggleAutoContinue } = useAutoContinue(
@@ -390,11 +408,13 @@ export function ProjectCard({
             auto
             onSwitch={() => {}}
           />
-        ) : !capacityDismissed && shouldShowManualCapacityBanner(autopilotOn, autoRerouteReason) ? (
+        ) : !capacityDismissed &&
+          (switchError || shouldShowManualCapacityBanner(autopilotOn, autoRerouteReason)) ? (
           <CapacityIssueBanner
             currentAgentId={outgoingAgent ?? project.agentPref ?? "claude"}
             nextAgentId={suggestedFallback}
             switching={switchingAgent}
+            error={switchError}
             exhausted={autopilotOn && autoRerouteReason === "all-tried"}
             onSwitch={() => performAgentSwitch(suggestedFallback)}
             onDismiss={() => setCapacityDismissed(true)}

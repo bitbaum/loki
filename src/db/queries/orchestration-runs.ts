@@ -1387,16 +1387,24 @@ export async function stampFeedbackAutoRetried(
   runId: string,
   userId: string,
   extra?: Record<string, unknown>,
-): Promise<void> {
+): Promise<boolean> {
   const stamp = new Date().toISOString();
   let payloadSql = sql`jsonb_set(COALESCE(payload, '{}'), '{feedbackAutoRetriedAt}', ${JSON.stringify(stamp)}::jsonb)`;
   if (extra?.priorRunId && typeof extra.priorRunId === "string") {
     payloadSql = sql`jsonb_set(${payloadSql}, '{priorRunId}', ${JSON.stringify(extra.priorRunId)}::jsonb)`;
   }
-  await db
+  const claimed = await db
     .update(orchestrationRuns)
     .set({ payload: payloadSql })
-    .where(and(eq(orchestrationRuns.id, runId), eq(orchestrationRuns.userId, userId)));
+    .where(
+      and(
+        eq(orchestrationRuns.id, runId),
+        eq(orchestrationRuns.userId, userId),
+        sql`${orchestrationRuns.payload}->>'feedbackAutoRetriedAt' IS NULL`,
+      ),
+    )
+    .returning({ id: orchestrationRuns.id });
+  return claimed.length > 0;
 }
 
 /** Persist the pending command id on the run so Watch can poll live status. */

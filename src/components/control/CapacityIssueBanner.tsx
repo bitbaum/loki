@@ -9,6 +9,7 @@ export function CapacityIssueBanner({
   switching,
   auto,
   exhausted,
+  error,
   onSwitch,
   onDismiss,
 }: {
@@ -19,6 +20,7 @@ export function CapacityIssueBanner({
   auto?: boolean;
   /** Every installed fallback was auto-tried this episode — a human is needed. */
   exhausted?: boolean;
+  error?: string | null;
   onSwitch: () => void;
   onDismiss?: () => void;
 }) {
@@ -40,10 +42,11 @@ export function CapacityIssueBanner({
           <p className="text-sm font-medium text-text-primary">
             {agentLabel(currentAgentId)} hit a capacity limit
           </p>
-          <p className="text-xs text-text-secondary">
-            {exhausted
-              ? `Autopilot tried every installed agent and all hit limits. Switch to ${agentLabel(nextAgentId)} to retry, or wait for capacity to recover.`
-              : `Switch to ${agentLabel(nextAgentId)} and keep going — no terminal commands needed.`}
+          <p className="text-xs text-text-secondary" role={error ? "alert" : undefined}>
+            {error ??
+              (exhausted
+                ? `Autopilot tried every installed agent and all hit limits. Switch to ${agentLabel(nextAgentId)} to retry, or wait for capacity to recover.`
+                : `Switch the session to ${agentLabel(nextAgentId)}.`)}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

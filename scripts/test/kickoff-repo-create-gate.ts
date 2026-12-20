@@ -242,11 +242,15 @@ async function main() {
     const card = readFileSync("src/components/projects/ProjectKickoff.tsx", "utf8");
     assert.match(
       card,
-      /useState\(mayMakeRepo\)/,
-      "keep-code starts off for whoever the gate refuses",
+      /\[wantRepo, setWantRepo\] = useState\(false\)/,
+      "creating a repository requires an explicit choice, even for the operator",
     );
     assert.match(card, /!hasRepo && !mayMakeRepo && \(\s*<p[^>]*data-kickoff-no-repo/);
     assert.match(card, /\{NO_NEW_REPO_YET\}/);
+    assert.match(card, /Start with a website preview/);
+    const website = readFileSync("src/app/api/projects/from-website/route.ts", "utf8");
+    assert.doesNotMatch(website, /startBriefProject|provisionGithubRepo/);
+    assert.match(website, /if \(preview\) return NextResponse.json\(preview\)/);
     assert.match(
       card,
       /!hasRepo && mayMakeRepo && !repoOptionsOpen/,

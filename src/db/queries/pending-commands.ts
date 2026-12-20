@@ -177,6 +177,7 @@ export async function listUnclaimedForChannel(userId: string, channel: RunnerCha
 export async function retargetUnclaimedCommand(
   userId: string,
   id: string,
+  fromChannel: RunnerChannel,
   next: { type: string; payload: Record<string, unknown> },
 ): Promise<boolean> {
   const rows = await db
@@ -187,6 +188,8 @@ export async function retargetUnclaimedCommand(
         eq(pendingCommands.id, id),
         eq(pendingCommands.userId, userId),
         isNull(pendingCommands.claimedAt),
+        sql`${pendingCommands.payload}->>'channel' = ${fromChannel}`,
+        sql`${pendingCommands.payload}->>'machineId' IS NULL`,
         isNull(pendingCommands.executedAt),
       ),
     )
