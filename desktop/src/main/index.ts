@@ -32,6 +32,7 @@ import {
   type DomainPermission,
 } from './browser-permissions'
 import { scanLocalDevPorts } from './port-watcher'
+import { getLocalGitDiff, listLocalFiles, readLocalFile } from './local-workspace'
 
 // v0.7.4 — bundled renderer removed; one UI surface only.
 //
@@ -901,6 +902,23 @@ function createWindow(): void {
 
   // ── Localhost Dev-Server Port Scanner IPC ───────────────────────────────
   ipcHandle('scan-local-ports', async () => scanLocalDevPorts())
+
+  // ── Read-Only Local Git Diff & File Explorer IPC ────────────────────────
+  ipcHandle('local-workspace-diff', async (_e, repoPath: unknown) =>
+    getLocalGitDiff(typeof repoPath === 'string' ? repoPath : ''),
+  )
+  ipcHandle('local-workspace-files', async (_e, repoPath: unknown, relDir: unknown) =>
+    listLocalFiles(
+      typeof repoPath === 'string' ? repoPath : '',
+      typeof relDir === 'string' ? relDir : '',
+    ),
+  )
+  ipcHandle('local-workspace-read-file', async (_e, repoPath: unknown, relPath: unknown) =>
+    readLocalFile(
+      typeof repoPath === 'string' ? repoPath : '',
+      typeof relPath === 'string' ? relPath : '',
+    ),
+  )
 }
 
 // Deep-link auth: clicking `loki://auth?token=ck_...` from the web app

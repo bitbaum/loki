@@ -20,7 +20,8 @@ import {
   reduceTranscriptLine,
   type TranscriptItem,
 } from '@/lib/claude-transcript'
-import { ptyDirForTab } from './pty-runtime'
+import type { SessionTranscriptItem, TranscriptProvider } from '@/lib/session-transcript'
+import { ptyAgentForTab, ptyDirForTab } from './pty-runtime'
 
 const POLL_MS = 1000
 /** On (re)start, the conversation's tail — enough to read back, small enough to post. */
@@ -109,6 +110,29 @@ export async function readRange(file: string, start: number, end: number): Promi
   }
 }
 
+function toTranscriptItems(
+  provider: TranscriptProvider,
+  items: readonly SessionTranscriptItem[],
+): TranscriptItem[] {
+  return items.map((it, idx): TranscriptItem => {
+    if (it.role === 'user') {
+      return { id: `${provider}:${idx}:u`, at: it.at, kind: 'user', text: it.text }
+    }
+    if (it.role === 'tool') {
+      return {
+        id: `${provider}:${idx}:t`,
+        at: it.at,
+        kind: 'tool',
+        name: it.tool ?? 'tool',
+        summary: it.text,
+        status: 'done',
+        result: null,
+      }
+    }
+    return { id: `${provider}:${idx}:a`, at: it.at, kind: 'assistant', text: it.text }
+  })
+}
+
 export function startTranscript(base: string, token: string, tab: string): void {
   stopTranscript(tab)
   let stopped = false
@@ -117,15 +141,34 @@ export function startTranscript(base: string, token: string, tab: string): void 
   let partial = ''
   let state = newTranscriptState()
   let busy = false
-  // Said once: "this runner has the session, and Claude has written nothing
+  // Said once: "this runner has the session, and the agent has written nothing
   // yet". Without it the viewer could not tell an empty session from a
   // runner that never answered, and showed the second for both.
   let announcedEmpty = false
+  let lastOtherFingerprint = ''
 
   const tick = async () => {
     if (stopped || busy) return
     busy = true
     try {
+      const liveAgent = ptyAgentForTab(tab)
+      if (liveAgent === 'codex' || liveAgent === 'gemini') {
+        const { readSessionTranscript } = await import('./session-transcript-read')
+        const res = await readSessionTranscript({ tab, last: SNAPSHOT_ITEMS, provider: liveAgent })
+        const items = toTranscriptItems(liveAgent, res.items)
+        const tail = items[items.length - 1]
+        const tailPreview = tail
+          ? tail.kind === 'tool'
+            ? `${tail.name}:${tail.summary}`
+            : tail.text
+          : ''
+        const fingerprint = `${liveAgent}:${res.sessionId ?? ''}:${items.length}:${tailPreview.slice(-120)}`
+        if (fingerprint === lastOtherFingerprint) return
+        lastOtherFingerprint = fingerprint
+        await post(base, token, tab, { reset: true, sessionId: res.sessionId, items })
+        return
+      }
+
       const dir = ptyDirForTab(tab)
       if (!dir) return
       const log = await newestLog(dir)

@@ -64,11 +64,17 @@ export function ClaudeChatView({
   draft,
   project = null,
   waitingReason = null,
+  agentId = "claude",
+  agentLabel,
 }: {
   /** Why the session's screen is waiting on the person, when it is. */
   waitingReason?: string | null;
   /** The project's name in Loki — whose records the box can attach. */
   project?: string | null;
+  /** Active CLI agent id ("claude" | "codex" | "gemini"). */
+  agentId?: string | null;
+  /** Human-readable name for the active CLI agent. */
+  agentLabel?: string;
   /** "What's going on?" — Loki explains the session (first chip above the box). */
   onExplain?: () => void;
   /** Words for the box from Loki's summary, for the person to check and send. */
@@ -85,6 +91,10 @@ export function ClaudeChatView({
    *  screen explaining runner versions is a dead end, not a view. */
   onUnavailable?: () => void;
 }) {
+  const effectiveAgent = agentId || "claude";
+  const effectiveLabel =
+    agentLabel ||
+    (effectiveAgent === "codex" ? "Codex" : effectiveAgent === "gemini" ? "Gemini" : "Claude");
   const { items, connected, received, sessionId } = useClaudeTranscript(tab, channel);
   useEffect(() => {
     onLive?.(!received ? "connecting" : connected ? "live" : "stalled");
@@ -92,17 +102,17 @@ export function ClaudeChatView({
   const blocks = groupTranscript(items);
   const last = lastConversationItem(items);
   const now = useSecondTick(last?.kind === "user" || last?.kind === "tool");
-  const activity = transcriptActivity(items, now, connected, "Claude", waitingReason);
+  const activity = transcriptActivity(items, now, connected, effectiveLabel, waitingReason);
   const working = activity.working;
   const liveStatus = activity.label;
-  // Claude has finished and is waiting for you: its last reply says what it
+  // The agent has finished and is waiting for you: its last reply says what it
   // is waiting on, so the next step is one tap. The rules answer at once; the
   // fast model reads the whole reply and its steps lead once they arrive.
   const reply = last?.kind === "assistant" ? last.text : null;
-  const aiSteps = useAiNextSteps(reply, "reply", tab, "claude");
+  const aiSteps = useAiNextSteps(reply, "reply", tab, effectiveAgent);
   const stable = useStableSteps(reply, aiSteps, reply ? suggestFromReply(reply) : []);
-  // A usage limit is answered with Claude Code's own commands, not sentences.
-  const limited = limitSteps(reply, "claude");
+  // A usage limit is answered with the agent's own commands, not sentences.
+  const limited = limitSteps(reply, effectiveAgent);
   const suggestions = limited.length > 0 ? limited : stable;
   // The agent is signed out: nothing else can happen until it signs in, so
   // that is the one thing offered. The terminal view has had this button
@@ -110,7 +120,7 @@ export function ClaudeChatView({
   // agent's own words, "Please run /login", and chips that would fail the same
   // way (owner on a phone, 2026-11-11: could not find how to sign in).
   const signIn = reply
-    ? (screenActions(reply.split("\n"), "claude").find((a) => a.typed === "/login") ?? null)
+    ? (screenActions(reply.split("\n"), effectiveAgent).find((a) => a.typed === "/login") ?? null)
     : null;
   // A reply row pressed under the answer: sent by the box, the one send path.
   const [sendRequest, setSendRequest] = useState<{ text: string; nonce: number } | null>(null);
@@ -158,17 +168,22 @@ export function ClaudeChatView({
               silent={silent}
               connected={connected}
               started={sessionId !== null}
+              agentLabel={effectiveLabel}
               onShowTerminal={onShowTerminal}
             />
           ) : (
             blocks.map((block) => <Block key={blockKey(block)} block={block} />)
           )}
           {!working && signIn && (
-            <section className="ui-term-actions" aria-label="Claude needs you to sign in">
+            <section
+              className="ui-term-actions"
+              aria-label={`${effectiveLabel} needs you to sign in`}
+            >
               <p className="ui-term-actions-why">
                 <span>
-                  Claude is signed out here, so it cannot work until you sign in again. This opens
-                  the terminal and prints a link: open it, approve, and paste the code back.
+                  {effectiveLabel} is signed out here, so it cannot work until you sign in again.
+                  This opens the terminal and prints a link: open it, approve, and paste the code
+                  back.
                 </span>
               </p>
               <button
@@ -179,7 +194,7 @@ export function ClaudeChatView({
                   onShowTerminal();
                 }}
               >
-                Sign Claude in
+                Sign {effectiveLabel} in
               </button>
             </section>
           )}
@@ -187,7 +202,7 @@ export function ClaudeChatView({
             <ReplySteps
               steps={suggestions}
               onPick={(text) => setSendRequest({ text, nonce: Date.now() })}
-              label={(s) => stepLabel(s, "claude")}
+              label={(s) => stepLabel(s, effectiveAgent)}
             />
           )}
           <div ref={endRef} />
@@ -237,8 +252,8 @@ export function ClaudeChatView({
           channel={channel}
           onKey={onKey}
           live={connected}
-          agent="claude"
-          agentLabel="Claude"
+          agent={effectiveAgent}
+          agentLabel={effectiveLabel}
           project={project}
           sendRequest={sendRequest}
           offerFeedback={asksForFeedback(reply)}
@@ -271,12 +286,14 @@ function ChatEmpty({
   silent,
   connected,
   started,
+  agentLabel,
   onShowTerminal,
 }: {
   received: boolean;
   silent: boolean;
   connected: boolean;
   started: boolean;
+  agentLabel: string;
   onShowTerminal: () => void;
 }) {
   if (!received && !silent) {
@@ -289,10 +306,10 @@ function ChatEmpty({
   }
   const [title, body] = received
     ? started
-      ? ["Nothing said yet", "Write the first message below — it goes straight to Claude."]
+      ? ["Nothing said yet", `Write the first message below — it goes straight to ${agentLabel}.`]
       : [
-          "Claude hasn't started here yet",
-          "Write below to begin. If the agent in this session is not Claude, the terminal shows it.",
+          `${agentLabel} hasn't started here yet`,
+          "Write below to begin, or open the terminal to view the live session.",
         ]
     : connected
       ? // Only seen by a caller that does not take onUnavailable; the

@@ -46,6 +46,8 @@ import {
 } from "@/lib/loki/panel-thread";
 import { isProjectWorkspacePath } from "@/lib/navigation";
 import { suggestLokiScreens } from "@/config/screen-registry";
+import { readScreenSuggestions } from "@/lib/loki/turn-enrichment";
+import { BrowserPermissionCard } from "@/components/loki/BrowserPermissionCard";
 import { useRegisterDesktopOverlay } from "@/lib/desktop-overlay-bus";
 
 /** Prior turns sent with an ask, and how much of each. Matches the loop's own trim. */
@@ -260,6 +262,7 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
         }));
         const res = await postJson("/api/loki", {
           message,
+          ...(pathname ? { currentRoute: pathname } : {}),
           ...(pageContext ? { pageContext } : {}),
           ...(projectKey ? { projectKey, includeContext } : {}),
           ...(history.length > 0 ? { history } : {}),
@@ -281,7 +284,14 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
               text: body.text!,
               // The sources travel with the answer so its [F1] markers resolve
               // to the records they name, as they do on /loki.
-              meta: { ...pickProvenance(body), sources: body.sources },
+              meta: {
+                ...pickProvenance(body),
+                sources: body.sources,
+                ...(Array.isArray(body.screenSuggestions)
+                  ? { screenSuggestions: body.screenSuggestions }
+                  : {}),
+                ...(typeof body.modelTier === "string" ? { modelTier: body.modelTier } : {}),
+              },
               replies: readReplies(body),
               // Held back by the route when this message did not ask for
               // direction: offered under the answer, not written into it.
@@ -295,7 +305,7 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
         setAsking(false);
       }
     },
-    [input, asking, workspaceKey, activeForm, setTurns],
+    [input, asking, workspaceKey, pathname, activeForm, setTurns],
   );
 
   // /loki IS the assistant; /terminal carries it as its Loki panel (rail or
@@ -468,19 +478,31 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
                 {turn.role === "loki" && i === turns.length - 1 && !asking && turn.replies && (
                   <ChatReplies replies={turn.replies} onPick={(r) => void ask(r)} />
                 )}
+                {turn.role === "loki" && (
+                  <BrowserPermissionCard content={turn.text} meta={turn.meta} />
+                )}
                 {turn.role === "loki" &&
                   i === turns.length - 1 &&
                   !asking &&
                   (() => {
+                    const fromServer = readScreenSuggestions(turn.meta);
                     const lastUser = turns
                       .slice(0, i)
                       .reverse()
                       .find((t) => t.role === "user");
-                    const suggested = suggestLokiScreens(
-                      `${lastUser?.text ?? ""} ${turn.text}`,
-                      pathname,
-                      2,
-                    );
+                    const suggested =
+                      fromServer.length > 0
+                        ? fromServer.filter((s) => !pathname || s.href !== pathname)
+                        : suggestLokiScreens(
+                            `${lastUser?.text ?? ""} ${turn.text}`,
+                            pathname,
+                            2,
+                          ).map((s) => ({
+                            id: s.id,
+                            label: s.label,
+                            href: s.href,
+                            reason: s.whenToUse,
+                          }));
                     if (suggested.length === 0) return null;
                     return (
                       <div className="mt-2 space-y-1.5" role="group" aria-label="Suggested screens">
@@ -494,7 +516,7 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
                             <span className="min-w-0">
                               <span className="block font-medium">{s.label}</span>
                               <span className="block truncate text-xs text-text-secondary">
-                                {s.whenToUse}
+                                {s.reason}
                               </span>
                             </span>
                             <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-accent-primary" />

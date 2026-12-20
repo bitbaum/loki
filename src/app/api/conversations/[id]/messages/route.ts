@@ -2,6 +2,7 @@ import { isOperatorUser } from "@/lib/auth/operator";
 import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
 import { isBareConfirmation, offeredCommand } from "@/lib/loki/confirmation";
 import { holdBuildLine } from "@/lib/loki/build-line";
+import { compactTurnHistory, enrichLokiTurn } from "@/lib/loki/turn-enrichment";
 import { nameThreadSoon } from "@/lib/loki/name-thread";
 import { conversationDispatchPrompt } from "@/lib/loki/dispatch-context";
 /**
@@ -677,6 +678,12 @@ async function chatReply(
   // deterministic parsers above already handle create-project / profile-update,
   // so this only fires for the four external action types. Best-effort — a
   // failure just means nothing queued, never a broken reply.
+  const compactedHistory = compactTurnHistory(
+    ctx.existing.messages
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
+    ctx.model,
+  );
   const [loki, queued] = await Promise.all([
     askLoki(chatPrompt, {
       // The operator is watching this one: stream the prose and name each
@@ -694,12 +701,9 @@ async function chatReply(
       pool: ctx.pool,
       // This answer lands in a thread with reply buttons under it.
       replies: true,
-      // The thread so far, so the primary path has the same continuity the
-      // gateway's session memory used to give only the fallback. Trimmed by
-      // the loop; only role + content cross this seam.
-      history: ctx.existing.messages
-        .filter((m) => m.role === "user" || m.role === "assistant")
-        .map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
+      // The thread so far, compacted via @bitbaum/ai-kit/context so long
+      // threads stay KV-cache friendly and small models keep signal over noise.
+      history: compactedHistory.history,
     }),
     enqueueProposalFromMessage(ctx.userId, ctx.text, new Date().toISOString()).catch(() => null),
   ]);
@@ -711,7 +715,13 @@ async function chatReply(
       (typeof loki.body.error === "string" ? loki.body.error : "Loki is unavailable right now."),
     ctx.text,
   );
-  const reply = held.text;
+  const enriched = enrichLokiTurn({
+    userMessage: ctx.text,
+    assistantText: held.text,
+    currentRoute: "/loki",
+    modelName: typeof loki.body.model === "string" ? loki.body.model : ctx.model,
+  });
+  const reply = enriched.cleanedText;
   const assistant = await addMessage(ctx.conversationId, {
     role: "assistant",
     kind: "chat",
@@ -720,6 +730,11 @@ async function chatReply(
       ...extraMeta,
       projectKey: chatProject,
       ...(held.buildLine ? { buildLine: held.buildLine } : {}),
+      ...(enriched.screenSuggestions.length > 0
+        ? { screenSuggestions: enriched.screenSuggestions }
+        : {}),
+      modelTier: enriched.modelTier,
+      ...(enriched.offerEscalation ? { offerEscalation: true } : {}),
       // What the person is likely to say next, as one-tap buttons under the
       // latest answer. Kept apart from `content` so the stored answer — what
       // is copied, spoken, saved to memory and fed back as history — never

@@ -80,6 +80,8 @@ export type FleetRunnerBridge = {
   browserPermissions: DesktopBrowserPermissionsBridge;
   /** Auto-detected local dev servers (localhost:3000, :5173, etc.). */
   scanLocalDevPorts: () => Promise<DesktopLocalDevPort[]>;
+  /** Read-only local git diff & file browser for right-pane Diff/Files tabs. */
+  localWorkspace: DesktopLocalWorkspaceBridge;
   /** Native keyboard shortcuts forwarded from Electron main process. */
   onDesktopCommand: (cb: (command: DesktopCommand) => void) => () => void;
 };
@@ -156,6 +158,45 @@ export type DesktopBrowserPermissionsBridge = {
     permission: DomainPermission,
   ) => Promise<{ domain: string; permission: DomainPermission; updatedAt: string }>;
   list: () => Promise<Array<{ domain: string; permission: DomainPermission; updatedAt: string }>>;
+};
+
+export type DesktopLocalGitDiff = {
+  ok: boolean;
+  repoPath: string;
+  branch: string;
+  statusLines: string[];
+  diffStat: string;
+  diff: string;
+  truncated: boolean;
+  error?: string;
+};
+
+export type DesktopLocalFileEntry = {
+  name: string;
+  path: string;
+  kind: "file" | "dir";
+};
+
+export type DesktopLocalFilesList = {
+  ok: boolean;
+  repoPath: string;
+  dir: string;
+  entries: DesktopLocalFileEntry[];
+  error?: string;
+};
+
+export type DesktopLocalFileRead = {
+  ok: boolean;
+  path: string;
+  content: string;
+  truncated: boolean;
+  error?: string;
+};
+
+export type DesktopLocalWorkspaceBridge = {
+  gitDiff: (repoPath: string) => Promise<DesktopLocalGitDiff>;
+  listFiles: (repoPath: string, relDir?: string) => Promise<DesktopLocalFilesList>;
+  readFile: (repoPath: string, relPath: string) => Promise<DesktopLocalFileRead>;
 };
 
 /** Result of the v0.7.5 update-state IPC. */

@@ -6,12 +6,16 @@ import { getProjectContext } from "@/db/queries/project-context";
 import { isSiteOperator } from "@/db/queries/users";
 import { enqueueProposalFromMessage } from "@/lib/actions/enqueue-proposal";
 import { holdBuildLine } from "@/lib/loki/build-line";
+import { compactTurnHistory, enrichLokiTurn } from "@/lib/loki/turn-enrichment";
 
 const AskLokiBody = z.object({
   message: z.string().trim().min(1, "message is required"),
   // When set, scope the conversation to a project: load its brief + goals as
   // context so Loki reasons about it, and keep a per-project thread.
   projectKey: z.string().trim().max(120).optional(),
+  // The route the operator is currently on, so proactive screen suggestions
+  // never recommend the page they are already viewing.
+  currentRoute: z.string().trim().max(200).optional(),
   // Include the (token-heavy) full context this turn — the client sends true on
   // the first message of a project thread, false after (the agent's session
   // memory carries it forward).
@@ -99,11 +103,12 @@ export async function POST(req: NextRequest) {
   // context-wrapped prompt — and is fully best-effort: a null/throw just means
   // "nothing to queue this turn" and never blocks the reply. This is the queue's
   // producer; the operator still approves every draft before it executes.
+  const compacted = compactTurnHistory(dataOrResp.history);
   const [{ status, body }, queued] = await Promise.all([
     askLoki(message, {
       sessionKey,
       userId,
-      history: dataOrResp.history,
+      history: compacted.history,
       replies: dataOrResp.replies,
     }),
     enqueueProposalFromMessage(userId, dataOrResp.message, new Date().toISOString()).catch(
@@ -116,8 +121,19 @@ export async function POST(req: NextRequest) {
   // otherwise it travels apart, for the panel to offer rather than conclude.
   if (typeof body.text === "string") {
     const held = holdBuildLine(body.text, dataOrResp.message);
-    body.text = held.text;
+    const enriched = enrichLokiTurn({
+      userMessage: dataOrResp.message,
+      assistantText: held.text,
+      currentRoute: dataOrResp.currentRoute,
+      modelName: typeof body.model === "string" ? body.model : null,
+    });
+    body.text = enriched.cleanedText;
     if (held.buildLine) body.buildLine = held.buildLine;
+    if (enriched.screenSuggestions.length > 0) {
+      body.screenSuggestions = enriched.screenSuggestions;
+    }
+    body.modelTier = enriched.modelTier;
+    if (enriched.offerEscalation) body.offerEscalation = true;
   }
   return NextResponse.json(body, { status });
 }

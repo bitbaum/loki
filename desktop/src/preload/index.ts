@@ -124,6 +124,15 @@ contextBridge.exposeInMainWorld('fleetRunner', {
   // Localhost dev-server auto-detector for the New Tab view.
   scanLocalDevPorts: () => ipcRenderer.invoke('scan-local-ports'),
 
+  // Read-only local git diff & file browser for the right-pane Diff / Files tabs.
+  localWorkspace: {
+    gitDiff: (repoPath: string) => ipcRenderer.invoke('local-workspace-diff', repoPath),
+    listFiles: (repoPath: string, relDir = '') =>
+      ipcRenderer.invoke('local-workspace-files', repoPath, relDir),
+    readFile: (repoPath: string, relPath: string) =>
+      ipcRenderer.invoke('local-workspace-read-file', repoPath, relPath),
+  },
+
   // Native keyboard commands forwarded even when focus is inside a WebContentsView.
   onDesktopCommand: (cb: (command: string) => void) => {
     const handler = (_e: unknown, command: string) => cb(command)
