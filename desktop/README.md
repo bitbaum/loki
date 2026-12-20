@@ -1,7 +1,7 @@
 # Loki Desktop
 
 This is the native desktop application — the **local runtime** for Loki
-on the user's own machine (the "local fleet runner"). It is optional: cloud is
+on the user's own machine. It is optional: cloud is
 the default builder, and a project runs here only when its stored routing
 decision says so ("Runs on" in Control → project profile, or a laptop-only
 checkout).

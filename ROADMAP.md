@@ -90,7 +90,7 @@ The builder pays their model vendor directly and pays Loki for the platform; eve
 - [ ] A metered pool (wholesale tokens sold inside a plan) once the numbers say so
 
 ### Signed installers and native channels
-Make Fleet Runner trivial to install on every platform, including for builders who never open a terminal.
+Make Loki Desktop trivial to install on every platform, including for builders who never open a terminal.
 - [x] Headless CLI install path for servers and CI runners
 - [ ] Apple-signed and notarized macOS builds, and a signed Windows executable
 - [ ] Homebrew tap, winget, and a .deb apt repository
@@ -219,7 +219,7 @@ The web control plane coordinates fleets of AI agents across projects, with one-
 - [x] Handoff between agent sessions with truthful status on every card
 - [x] Multi-user foundation: sign-in through OrangeCat (or GitHub, Google, X, email), organizations, team invites, agent tokens
 
-### Fleet Runner desktop app
+### Loki Desktop
 The desktop app owns the agent terminals, agent launching and state sync on your computer — the same React tree the web serves.
 - [x] Tray icon, OS notifications on agent idle, embedded session watcher
 - [x] One tag push produces installers for Linux, macOS (Apple silicon) and Windows

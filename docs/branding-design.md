@@ -35,7 +35,7 @@ Rebrand process (one sentence): edit the two SSOT files + Caddy vhost domain + r
 A name must make the *right humans* understand the product instantly and feel confident using/running/buying/investing in it. It must also survive the product's actual roadmap.
 
 Required:
-- Preserves and amplifies the "fleet" language that already runs through every piece of copy and the architecture ("Run your fleet", "fleet scale", "fleet command", "Fleet Runner", "orchestrate ... at fleet scale", "robotic fleets").
+- Preserves and amplifies the "fleet" language that already runs through every piece of copy and the architecture ("Run your fleet", "fleet scale", "fleet command", "Loki Desktop", "orchestrate ... at fleet scale", "robotic fleets").
 - Evokes **active human command / control plane / direction / judgment** over distributed execution capacity. The scarce thing is the operator staying in the loop; the product is the durable layer that makes high-leverage direction possible.
 - Tone: serious infrastructure / operating system / control layer for power users and teams. "Serious operators", "no compromises", "built for serious builders". Must travel to enterprise, investors, and "the same patterns for robotic fleets".
 - Scalable beyond today's AI agents without sounding absurd or childish.
@@ -77,13 +77,13 @@ Loki is the name because it positions the *product* as the authoritative command
 - `public/icon.svg` (PWA, apple, manifest) and every `opengraph-*.tsx` / `twitter-image.tsx` **must render the identical geometry** (scaled). They duplicate the paths for static/edge reasons but are annotated with "must stay visually identical".
 - Never introduce a third mark. The crosshair/target that previously lived in the icon/OG was replaced (2026) to match the in-app control window because the latter better communicates "command center / control plane".
 - The wordmark next to the mark always comes from `APP_NAME` (never a second source).
-- Desktop ("Fleet Runner") currently uses its own header treatment ("LOKI" + "Fleet Runner") for native app feel; it should continue to feel authoritative and local while still being recognizably part of the same system.
+- Loki Desktop uses the same `APP_NAME` identity and renders the web app directly inside its native Electron shell so desktop and web stay recognizably one system.
 
 **Public / auth / download surfaces:**
 - Always dark (near-black) by design, even when the app is in light mode. This is why `ui-public-*` and `ui-auth-*` legitimately contain `text-white/xx` and `bg-white/xx` *inside the class definitions in globals.css only*. Components never use the opacity utilities directly.
 - The massive black download band and CTAs use `--public-accent` (warm orange) for the hover/CTA state — defined once in Layer 1, referenced from the ui-public-download-cta hover rule.
 
-**Desktop app styles — GONE.** `desktop/src/renderer/` was deleted in v0.7.4; `desktop/src/` is `main/` + `preload/` only. Fleet Runner renders the web app, so there is no second stylesheet to keep in sync. (`docs/HANDOFF.md` records this as "DO NOT bring it back".)
+**Desktop app styles — GONE.** `desktop/src/renderer/` was deleted in v0.7.4; `desktop/src/` is `main/` + `preload/` only. Loki Desktop renders the web app, so there is no second stylesheet to keep in sync. (`docs/HANDOFF.md` records this as "DO NOT bring it back".)
 - Separate from the web four-layer system on purpose (native Electron window, different constraints, "local authoritative" feel).
 - Uses its own minimal dark tokens + `fleet-*` and runner primitives.
 - Shares the same `--public-accent` / warm orange value for consistency with marketing CTAs.
