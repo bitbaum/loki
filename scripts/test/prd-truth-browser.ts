@@ -82,8 +82,8 @@ async function main() {
               start:(p)=><PrdView data={p.data} projectId="ready" startIn="corner-shop"/>,
               tab:(p)=><PrdTab projectId={p.id}/>};`,
     routes: {
-      "/api/v1/projects/ready/prd?section=0": { ok: true, section: sections[0] },
-      "/api/v1/projects/ready/prd?section=1": { ok: true, section: sections[1] },
+      "/api/v1/projects/ready/prd?section=0&slug=corner-shop": { ok: true, section: sections[0] },
+      "/api/v1/projects/ready/prd?section=1&slug=corner-shop": { ok: true, section: sections[1] },
       "/api/agents/handoffs?project=corner-shop": {
         entries: [
           {
@@ -105,6 +105,12 @@ async function main() {
         openUrl: "/terminal?source=cloud&tab=corner-shop",
       },
       "/api/control/prd-build": { ok: true, paused: true, item: "R2" },
+      "/api/v1/projects/ready/prd?catalog=1": { ok: true, slugs: ["corner-shop", "shipping"] },
+      "/api/v1/projects/ready/prd": { ok: true, prd: { state: "ready", data } },
+      "/api/v1/projects/ready/prd?slug=shipping": {
+        ok: true,
+        prd: { state: "ready", data: { ...data, slug: "shipping", title: "Shipping plan" } },
+      },
       "/api/v1/projects/gone/prd": {
         ok: true,
         prd: {
@@ -323,6 +329,17 @@ async function main() {
         0,
       );
       await page.keyboard.press("Escape");
+
+      await stage.mount(page, "tab", { id: "ready" });
+      await page.getByLabel("Project plan").selectOption("shipping");
+      await page.getByRole("heading", { name: "Shipping plan" }).waitFor();
+      assert.equal(
+        new URL(
+          (await page.getByText("See it as screens").getAttribute("href")) ?? "",
+          "https://fixture.test",
+        ).searchParams.get("slug"),
+        "shipping",
+      );
 
       // 4. A file that could not be read is said as that.
       await stage.mount(page, "tab", { id: "gone" });
