@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clearPrdCache, listProjectPrds, loadPrdPage } from "@/lib/prd/load";
-import { pickPrdFile } from "@/lib/prd/mirror";
+import { pickPrdFile, readBranchCommits } from "@/lib/prd/mirror";
 import { phaseLabel } from "@/lib/prd/page-data";
 
 const SAMPLE = readFileSync("scripts/test/fixtures/prd/sample-prd.md", "utf8");
@@ -98,6 +98,19 @@ async function main() {
     "",
   );
   assert.deepEqual(plans, ["corner-shop", "shipping"]);
+
+  const paged = await readBranchCommits(
+    "acme/shop",
+    "main",
+    mirror({
+      [`${API}/commits?sha=main&limit=50&page=1`]: Array.from({ length: 50 }, (_, i) =>
+        commit(`page-one-${i}`, "Other work"),
+      ),
+      [`${API}/commits?sha=main&limit=50&page=2`]: [commit("older", "[R0.0] Align standing files")],
+    }),
+  );
+  assert.equal(paged?.length, 51);
+  assert.equal(paged?.at(-1)?.sha, "older");
 
   clearPrdCache();
   const now = new Date("2027-01-04T12:00:00Z");

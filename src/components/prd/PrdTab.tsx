@@ -31,7 +31,7 @@ function ProjectPrdTab({ projectId, startIn = null }: PrdTabProps) {
   );
   return (
     <>
-      {(catalog?.slugs.length ?? 0) > 1 && (
+      {(catalog?.slugs?.length ?? 0) > 1 && (
         <label className="mb-4 flex flex-wrap items-center gap-2 text-sm">
           Project plan
           <select
