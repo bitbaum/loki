@@ -17,6 +17,8 @@ export type OwnModelRow = {
   forBuilding: boolean;
   /** The key also powers the person's OrangeCat bots, through Loki. */
   forOrangecat: boolean;
+  orangecatMonthlyCallLimit?: number | null;
+  orangecatCallsThisMonth?: number;
   /** Which CLI it can drive ("Claude Code"), or null when it powers chat only. */
   buildEngine: string | null;
 };

@@ -50,6 +50,8 @@ export type OwnModelSummary = {
   forBuilding: boolean;
   /** Also powers the person's OrangeCat bots, through Loki (lib/orangecat-model.ts). */
   forOrangecat: boolean;
+  orangecatMonthlyCallLimit: number | null;
+  orangecatCallsThisMonth: number;
 };
 
 /** The two columns only `custom` carries; read for no other vendor. */
@@ -58,6 +60,8 @@ function endpointOf(row: { vendor: string; baseUrl: string | null; label: string
     ? { baseUrl: row.baseUrl, label: row.label }
     : { baseUrl: null, label: null };
 }
+
+const utcMonth = () => new Date().toISOString().slice(0, 7);
 
 function summaryOf(row: typeof userModelKeys.$inferSelect): OwnModelSummary | null {
   if (!vendorById(row.vendor)) return null; // a vendor since removed from the closed list
@@ -69,6 +73,8 @@ function summaryOf(row: typeof userModelKeys.$inferSelect): OwnModelSummary | nu
     position: row.position,
     forBuilding: row.forBuilding,
     forOrangecat: row.forOrangecat,
+    orangecatMonthlyCallLimit: row.orangecatMonthlyCallLimit,
+    orangecatCallsThisMonth: row.orangecatCallMonth === utcMonth() ? row.orangecatCalls : 0,
     ...endpointOf(row),
   };
 }
@@ -157,7 +163,11 @@ export async function saveOwnModel(userId: string, config: OwnKeyConfig): Promis
   const [row] = await db
     .insert(userModelKeys)
     .values({ userId, vendor: config.vendor, position: Number(next), ...values })
-    .onConflictDoUpdate({ target: [userModelKeys.userId, userModelKeys.vendor], set: values })
+    // A newly saved credential requires fresh approval for use by another app.
+    .onConflictDoUpdate({
+      target: [userModelKeys.userId, userModelKeys.vendor],
+      set: { ...values, forOrangecat: false },
+    })
     .returning();
   const summary = summaryOf(row!);
   if (!summary) throw new Error(`unknown vendor ${config.vendor}`);
@@ -214,18 +224,91 @@ export async function setForOrangecat(
   return row ? summaryOf(row) : null;
 }
 
-/**
- * One vendor's key, opened, ONLY when the person switched it on for their
- * OrangeCat bots. The one reader the OrangeCat model door has: a key that was
- * not shared is not returned, whatever was asked for.
- */
+export async function setOrangecatMonthlyCallLimit(
+  userId: string,
+  vendor: VendorId,
+  limit: number | null,
+): Promise<OwnModelSummary | null> {
+  if (vendor === CUSTOM_VENDOR_ID || vendor === PLAN_VENDOR_ID) return null;
+  const [row] = await db
+    .update(userModelKeys)
+    .set({ orangecatMonthlyCallLimit: limit, updatedAt: new Date() })
+    .where(and(eq(userModelKeys.userId, userId), eq(userModelKeys.vendor, vendor)))
+    .returning();
+  return row ? summaryOf(row) : null;
+}
+
+function approvedOrangecatKey(userId: string, vendor: VendorId) {
+  return and(
+    eq(userModelKeys.userId, userId),
+    eq(userModelKeys.vendor, vendor),
+    eq(userModelKeys.forOrangecat, true),
+  );
+}
+
+function openOrangecatKey(row: typeof userModelKeys.$inferSelect): OwnKeyConfig | null {
+  const secret = ownModelSealSecret();
+  if (!secret || !vendorById(row.vendor)) return null;
+  try {
+    const apiKey = openSecret(row.sealedKey, secret, SEAL_CONTEXT);
+    return { vendor: row.vendor as VendorId, model: row.model, apiKey };
+  } catch {
+    return null;
+  }
+}
+
+/** Catalog discovery checks approval without using a call. */
 export async function getOrangecatModelKey(
   userId: string,
   vendor: VendorId,
 ): Promise<OwnKeyConfig | null> {
-  if (vendor === CUSTOM_VENDOR_ID) return null;
-  const shared = (await rowsFor(userId)).some((r) => r.vendor === vendor && r.forOrangecat);
-  return shared ? getOwnModelKey(userId, vendor) : null;
+  if (vendor === CUSTOM_VENDOR_ID || vendor === PLAN_VENDOR_ID) return null;
+  const [row] = await db
+    .select()
+    .from(userModelKeys)
+    .where(approvedOrangecatKey(userId, vendor))
+    .limit(1);
+  return row ? openOrangecatKey(row) : null;
+}
+
+/**
+ * Reserve before dispatch. An UPDATE locks the key row and rechecks its
+ * approval and cap after a concurrent writer. Count submitted attempts since
+ * a timeout can occur after a provider has accepted and billed the request.
+ */
+export async function reserveOrangecatModelCall(
+  userId: string,
+  vendor: VendorId,
+): Promise<{ status: "allowed"; key: OwnKeyConfig } | { status: "denied" | "limit" }> {
+  if (vendor === CUSTOM_VENDOR_ID || vendor === PLAN_VENDOR_ID || !ownModelSealSecret()) {
+    return { status: "denied" };
+  }
+  const month = utcMonth();
+  const calls = sql<number>`case when ${userModelKeys.orangecatCallMonth} = ${month}
+    then ${userModelKeys.orangecatCalls} else 0 end`;
+  const limit = userModelKeys.orangecatMonthlyCallLimit;
+  const approved = approvedOrangecatKey(userId, vendor);
+  const [row] = await db
+    .update(userModelKeys)
+    .set({ orangecatCallMonth: month, orangecatCalls: sql`${calls} + 1` })
+    .where(
+      and(
+        approved,
+        sql`(${userModelKeys.orangecatCallMonth} is null or ${userModelKeys.orangecatCallMonth} <= ${month})`,
+        sql`(${limit} is null or ${calls} < ${limit})`,
+      ),
+    )
+    .returning();
+  if (row) {
+    const key = openOrangecatKey(row);
+    return key ? { status: "allowed", key } : { status: "denied" };
+  }
+  const [stillApproved] = await db
+    .select({ vendor: userModelKeys.vendor })
+    .from(userModelKeys)
+    .where(approved)
+    .limit(1);
+  return { status: stillApproved ? "limit" : "denied" };
 }
 
 /**
