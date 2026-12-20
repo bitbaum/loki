@@ -24,6 +24,14 @@ import { peekPtyBuffer } from './pty-runtime'
 import { loadToken, saveToken, clearToken, tokenDir } from './token-store'
 import { ensureCaptureHook } from './capture-hook'
 import { openWorkbenchWindow, workbenchPreloadPath } from './workbench-windows'
+import { DesktopTabManager, type BrowserTabBounds } from './tab-views'
+import {
+  getDomainPermission,
+  listDomainPermissions,
+  setDomainPermission,
+  type DomainPermission,
+} from './browser-permissions'
+import { scanLocalDevPorts } from './port-watcher'
 
 // v0.7.4 — bundled renderer removed; one UI surface only.
 //
@@ -88,6 +96,7 @@ const OAUTH_PROVIDER_HOSTS = ['github.com', 'accounts.google.com', 'x.com', 'twi
 // aborts the process before main.ts runs.
 
 let mainWindow: BrowserWindow | null = null
+let tabManager: DesktopTabManager | null = null
 let stopWatcher: (() => void) | null = null
 
 // Latest auto-update state — captured from electron-updater events, exposed
@@ -478,6 +487,8 @@ function createWindow(): void {
     minWidth: 800,
     minHeight: 600,
     show: false,
+    // Keep Linux chrome calm & spacious like Codex/Linear (Alt reveals menu).
+    autoHideMenuBar: process.platform === 'linux',
     // Brand background so the first paint isn't Chromium-white before our
     // content (splash → web shell) appears. Combined with show:false and
     // ready-to-show, eliminates the white flash entirely.
@@ -533,7 +544,37 @@ function createWindow(): void {
   })
 
   mainWindow.on('closed', () => {
+    tabManager?.destroyAll()
+    tabManager = null
     mainWindow = null
+  })
+
+  // Native Electron 43 WebContentsView multi-tab browser manager inside the right pane.
+  tabManager = new DesktopTabManager(mainWindow, (snapshot) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      try {
+        mainWindow.webContents.send('desktop-tabs-changed', snapshot)
+      } catch {
+        /* ignore */
+      }
+    }
+  })
+
+  // Forward workspace keyboard shortcuts even when focus is inside a WebContentsView.
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || !(input.control || input.meta)) return
+    const key = input.key.toLowerCase()
+    let cmd: string | null = null
+    if (key === 't' && !input.shift) cmd = 'new-tab'
+    else if (key === 'w' && !input.shift) cmd = 'close-tab'
+    else if (key === 'l' && !input.shift) cmd = 'focus-omnibox'
+    else if (key === 'b' && input.shift) cmd = 'toggle-browser-pane'
+    else if (key === 'j' && !input.shift) cmd = 'toggle-terminal-tab'
+    else if (key === '.') cmd = 'toggle-chat-dock'
+    if (cmd && mainWindow && !mainWindow.isDestroyed()) {
+      event.preventDefault()
+      mainWindow.webContents.send('desktop-command', cmd)
+    }
   })
 
   // Keep OAuth redirects in the same window instead of spawning a popup
@@ -786,6 +827,80 @@ function createWindow(): void {
       return false
     }
   })
+
+  // ── Native WebContentsView Multi-Tab Browser IPC ────────────────────────
+  ipcHandle('desktop-tabs-list', async () => ({
+    tabs: tabManager?.listTabs() ?? [],
+    activeId: tabManager?.getActiveId() ?? null,
+  }))
+  ipcHandle('desktop-tabs-create', async (_e, url: unknown, activate: unknown) => {
+    if (!tabManager || typeof url !== 'string') return null
+    return tabManager.createTab(url, activate !== false)
+  })
+  ipcHandle('desktop-tabs-activate', async (_e, id: unknown) => {
+    tabManager?.activateTab(typeof id === 'string' ? id : null)
+    return true
+  })
+  ipcHandle('desktop-tabs-close', async (_e, id: unknown) => {
+    if (typeof id === 'string') tabManager?.closeTab(id)
+    return true
+  })
+  ipcHandle('desktop-tabs-navigate', async (_e, id: unknown, url: unknown) => {
+    if (!tabManager || typeof id !== 'string' || typeof url !== 'string') return false
+    return tabManager.navigate(id, url)
+  })
+  ipcHandle('desktop-tabs-back', async (_e, id: unknown) => {
+    if (typeof id === 'string') tabManager?.goBack(id)
+    return true
+  })
+  ipcHandle('desktop-tabs-forward', async (_e, id: unknown) => {
+    if (typeof id === 'string') tabManager?.goForward(id)
+    return true
+  })
+  ipcHandle('desktop-tabs-reload', async (_e, id: unknown) => {
+    if (typeof id === 'string') tabManager?.reload(id)
+    return true
+  })
+  ipcHandle('desktop-tabs-devtools', async (_e, id: unknown) => {
+    if (typeof id === 'string') tabManager?.toggleDevTools(id)
+    return true
+  })
+  ipcHandle('desktop-tabs-bounds', async (_e, bounds: unknown) => {
+    if (tabManager && bounds && typeof bounds === 'object') {
+      tabManager.setBounds(bounds as BrowserTabBounds)
+    }
+    return true
+  })
+  ipcHandle('desktop-tabs-visible', async (_e, visible: unknown) => {
+    tabManager?.setVisible(Boolean(visible))
+    return true
+  })
+  ipcHandle('desktop-tabs-pick-element', async (_e, id: unknown) => {
+    if (!tabManager || typeof id !== 'string') return null
+    return tabManager.startElementPicker(id)
+  })
+  ipcHandle('desktop-tabs-inspect', async (_e, id: unknown) => {
+    if (!tabManager || typeof id !== 'string') {
+      return { ok: false, reason: 'not_found', error: 'No tab id.' }
+    }
+    return tabManager.agentInspectTab(id)
+  })
+
+  // ── Per-Domain Browser Permission Vault IPC ─────────────────────────────
+  ipcHandle('browser-perm-get', async (_e, urlOrHost: unknown) =>
+    getDomainPermission(typeof urlOrHost === 'string' ? urlOrHost : ''),
+  )
+  ipcHandle('browser-perm-set', async (_e, urlOrHost: unknown, perm: unknown) => {
+    const valid: DomainPermission =
+      perm === 'allow' || perm === 'read-only' || perm === 'block' ? perm : 'ask'
+    const rule = setDomainPermission(typeof urlOrHost === 'string' ? urlOrHost : '', valid)
+    tabManager?.refreshPermissions()
+    return rule
+  })
+  ipcHandle('browser-perm-list', async () => listDomainPermissions())
+
+  // ── Localhost Dev-Server Port Scanner IPC ───────────────────────────────
+  ipcHandle('scan-local-ports', async () => scanLocalDevPorts())
 }
 
 // Deep-link auth: clicking `loki://auth?token=ck_...` from the web app

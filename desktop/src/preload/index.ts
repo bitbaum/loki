@@ -89,4 +89,45 @@ contextBridge.exposeInMainWorld('fleetRunner', {
     placement: 'beside' | 'other-screen'
   ): Promise<{ ok: true; displays: number } | { ok: false; error: string }> =>
     ipcRenderer.invoke('open-workbench-window', url, placement),
+
+  // Native Electron 43 WebContentsView multi-tab browser inside the right pane.
+  browserTabs: {
+    list: () => ipcRenderer.invoke('desktop-tabs-list'),
+    create: (url: string, activate = true) => ipcRenderer.invoke('desktop-tabs-create', url, activate),
+    activate: (id: string | null) => ipcRenderer.invoke('desktop-tabs-activate', id),
+    close: (id: string) => ipcRenderer.invoke('desktop-tabs-close', id),
+    navigate: (id: string, url: string) => ipcRenderer.invoke('desktop-tabs-navigate', id, url),
+    goBack: (id: string) => ipcRenderer.invoke('desktop-tabs-back', id),
+    goForward: (id: string) => ipcRenderer.invoke('desktop-tabs-forward', id),
+    reload: (id: string) => ipcRenderer.invoke('desktop-tabs-reload', id),
+    toggleDevTools: (id: string) => ipcRenderer.invoke('desktop-tabs-devtools', id),
+    setBounds: (bounds: { x: number; y: number; width: number; height: number }) =>
+      ipcRenderer.invoke('desktop-tabs-bounds', bounds),
+    setVisible: (visible: boolean) => ipcRenderer.invoke('desktop-tabs-visible', visible),
+    pickElement: (id: string) => ipcRenderer.invoke('desktop-tabs-pick-element', id),
+    inspect: (id: string) => ipcRenderer.invoke('desktop-tabs-inspect', id),
+    onChanged: (cb: (snapshot: unknown) => void) => {
+      const handler = (_e: unknown, snapshot: unknown) => cb(snapshot)
+      ipcRenderer.on('desktop-tabs-changed', handler)
+      return () => ipcRenderer.removeListener('desktop-tabs-changed', handler)
+    },
+  },
+
+  // Per-domain browser permission vault (allow / read-only / ask / block).
+  browserPermissions: {
+    get: (urlOrHost: string) => ipcRenderer.invoke('browser-perm-get', urlOrHost),
+    set: (urlOrHost: string, permission: 'allow' | 'read-only' | 'ask' | 'block') =>
+      ipcRenderer.invoke('browser-perm-set', urlOrHost, permission),
+    list: () => ipcRenderer.invoke('browser-perm-list'),
+  },
+
+  // Localhost dev-server auto-detector for the New Tab view.
+  scanLocalDevPorts: () => ipcRenderer.invoke('scan-local-ports'),
+
+  // Native keyboard commands forwarded even when focus is inside a WebContentsView.
+  onDesktopCommand: (cb: (command: string) => void) => {
+    const handler = (_e: unknown, command: string) => cb(command)
+    ipcRenderer.on('desktop-command', handler)
+    return () => ipcRenderer.removeListener('desktop-command', handler)
+  },
 })

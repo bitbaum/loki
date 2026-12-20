@@ -31,6 +31,7 @@ import { SessionExpiredPrompt } from "./SessionExpiredPrompt";
 import { FeedbackWidgetProvider } from "./FeedbackWidgetContext";
 import { PlanFactsProvider } from "@/components/plan/PlanFacts";
 import type { PlanFacts } from "@/lib/plan-badge";
+import { useRegisterDesktopOverlay } from "@/lib/desktop-overlay-bus";
 
 // The command palette brings search, dictation and its entries. Nobody needs
 // them before pressing its key, so they are not in any page's first download.
@@ -72,6 +73,7 @@ export function AppShell({
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const paletteApi = useCommandPaletteState();
   useCommandPaletteHotkey(paletteApi);
+  useRegisterDesktopOverlay(paletteApi.open);
   const [paletteSeen, setPaletteSeen] = useState(false);
   if (paletteApi.open && !paletteSeen) setPaletteSeen(true);
 
