@@ -154,36 +154,34 @@ async function main() {
         )) <= 0,
         `${view.name}: no sideways scroll`,
       );
-      // The decision panel (PRD 6.3): beside the list from 1024 px wide, never
-      // on a phone, where a line goes to the place it is decided.
-      if (view.width >= 1024) {
-        await first.click();
-        const panel = page.getByTestId("decision-panel");
-        await panel.waitFor();
-        const panelText = (await panel.innerText()).replace(/\s+/g, " ");
-        assert.match(panelText, /the weekly summary: three sites shipped/);
-        assert.match(panelText, /Why Loki asks: It is Monday/);
-        assert.match(panelText, /Approve/);
-        assert.equal(await first.getAttribute("aria-current"), "true");
-        assert.deepEqual(await smallTapTargets(page, ".ui-dlist-row"), []);
-        assert.ok(
-          (await page.evaluate(
-            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          )) <= 0,
-          `${view.name}: no sideways scroll with the panel open`,
-        );
-        if (WALK_DIR) {
-          await page.screenshot({
-            path: path.join(WALK_DIR, `inbox-panel-${view.name}.png`),
-          });
-        }
-        await panel.getByRole("button", { name: "Close" }).click();
-        assert.equal(await page.getByTestId("decision-panel").count(), 0);
-      } else {
-        await first.evaluate((el) => el.addEventListener("click", (e) => e.preventDefault()));
-        await first.click();
-        assert.equal(await page.getByTestId("decision-panel").count(), 0, "no panel on a phone");
+      // The decision panel: beside the list from 1024 px, and a full-screen
+      // detail with Back on a phone.
+      await first.click();
+      const panel = page.getByTestId("decision-panel");
+      await panel.waitFor();
+      const panelText = (await panel.innerText()).replace(/\s+/g, " ");
+      assert.match(panelText, /the weekly summary: three sites shipped/);
+      assert.match(panelText, /Why Loki asks: It is Monday/);
+      assert.match(panelText, /Approve/);
+      assert.equal(await first.getAttribute("aria-current"), "true");
+      assert.deepEqual(await smallTapTargets(page, ".ui-dlist-row"), []);
+      assert.ok(
+        (await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        )) <= 0,
+        `${view.name}: no sideways scroll with the panel open`,
+      );
+      if (WALK_DIR) {
+        await page.screenshot({
+          path: path.join(WALK_DIR, `inbox-panel-${view.name}.png`),
+        });
       }
+      if (view.width >= 1024) {
+        await panel.getByRole("button", { name: "Close" }).click();
+      } else {
+        await panel.getByRole("button", { name: "Inbox" }).click();
+      }
+      assert.equal(await page.getByTestId("decision-panel").count(), 0);
       assert.deepEqual(stageErrors(page), []);
       if (WALK_DIR) {
         fs.mkdirSync(WALK_DIR, { recursive: true });

@@ -193,10 +193,6 @@ export const PROVIDERS: readonly ProviderSpec[] = [
   },
 ];
 
-export function providerSpec(id: string): ProviderSpec | undefined {
-  return PROVIDERS.find((p) => p.id === id);
-}
-
 /** Session tools New session can start, in registry order. Grok stays last. */
 export function sessionToolSpecs(): ProviderSpec[] {
   const session = PROVIDERS.filter((p) => p.session);

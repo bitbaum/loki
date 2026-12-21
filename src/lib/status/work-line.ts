@@ -12,7 +12,10 @@ export type WorkLine = {
   text: string;
 };
 
-export function workLine(status: Status | null, clock: (ms: number) => string = ownerClock): WorkLine {
+export function workLine(
+  status: Status | null,
+  clock: (ms: number) => string = ownerClock,
+): WorkLine {
   if (!status) {
     return {
       running: [],

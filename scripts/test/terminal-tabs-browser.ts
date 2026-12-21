@@ -104,12 +104,75 @@ async function main() {
       await page.addInitScript(() => {
         (window as unknown as { process: unknown }).process = { env: { NODE_ENV: "production" } };
       });
-      await page.route("**/*", (route) =>
-        route.fulfill({
+      await page.route("**/*", (route) => {
+        const url = route.request().url();
+        if (url.includes("/api/terminal/launch-options")) {
+          return route.fulfill({
+            contentType: "application/json",
+            body: JSON.stringify({
+              ok: true,
+              machines: [
+                {
+                  id: "cloud",
+                  name: "Loki Cloud",
+                  online: true,
+                  lastSeen: "2026-12-21T19:00:00.000Z",
+                  lastSeenLabel: "20:00",
+                  memAvailableMb: 8000,
+                  memTotalMb: 16000,
+                  memoryLabel: "8 GB free",
+                  sessions: ["substrata", "orangecat"],
+                  sessionCount: 2,
+                  readyTools: ["Claude"],
+                  tools: [
+                    {
+                      id: "claude",
+                      label: "Claude",
+                      command: "claude",
+                      install: "npm i -g @anthropic-ai/claude-code",
+                      lastResort: false,
+                      accountSwitch: false,
+                      state: "ready",
+                      reason: "Ready",
+                      action: null,
+                      actionLabel: null,
+                      checkedAt: null,
+                      resetAt: null,
+                      models: [],
+                      modelsReadAt: null,
+                      modelsUnavailable: null,
+                      supportsEffort: true,
+                      startable: true,
+                    },
+                  ],
+                  extraTools: [],
+                  disabledReason: null,
+                },
+              ],
+              projects: [
+                {
+                  name: "substrata",
+                  dir: "/d/substrata",
+                  agentPref: null,
+                  openSessions: ["substrata"],
+                },
+                { name: "orangecat", dir: "/d/orangecat", agentPref: null, openSessions: [] },
+              ],
+              recommended: {
+                machineId: "cloud",
+                toolId: "claude",
+                model: "auto",
+                effort: "auto",
+                project: "substrata",
+              },
+            }),
+          });
+        }
+        return route.fulfill({
           contentType: "text/html",
           body: `<style>${styles.css}html,body{font-family:system-ui,sans-serif!important}</style><div id="app"></div>`,
-        }),
-      );
+        });
+      });
       const mount = async (query: string) => {
         await page.goto(`http://tabs.fixture/terminal${query}`);
         await page.addScriptTag({ content: bundle.outputFiles[0].text });
@@ -175,7 +238,7 @@ async function main() {
       // And starts another.
       await page.locator(".ui-term-mhead-btn").click();
       await sheet.getByRole("button", { name: "New session" }).click();
-      await page.getByRole("button", { name: "Start another session" }).waitFor();
+      await page.getByRole("button", { name: "Start another" }).waitFor();
 
       // News from another session: one line, with Open.
       await mount("?n=4&notice=1");
@@ -193,18 +256,18 @@ async function main() {
       await page.getByRole("dialog").waitFor();
       const text = await page.getByRole("dialog").innerText();
       assert(/already has a session/.test(text), "a busy project says so");
-      assert.equal(await page.getByRole("button", { name: "Start another session" }).count(), 1);
-      assert.equal(await page.getByRole("button", { name: "Go to its session" }).count(), 1);
+      assert.equal(await page.getByRole("button", { name: "Start another" }).count(), 1);
+      assert.equal(await page.getByRole("button", { name: "Open it" }).count(), 1);
       assert.equal(await overflow(), false);
       await page.screenshot({ path: path.join(shots, `${width}-new.png`) });
 
-      // "+" from inside the busy session: a free project, one primary, and no
-      // button back to the session already on screen.
+      // "+" from inside the busy session keeps that project and offers Open it
+      // / Start another, never a silent replacement.
       await mount("?n=1&new=1&cur=1");
       await page.getByRole("dialog").waitFor();
-      assert.equal(await page.locator("#terminal-launch-project").inputValue(), "orangecat");
-      assert(!/already has a session/.test(await page.getByRole("dialog").innerText()));
-      assert.equal(await page.getByRole("button", { name: "Go to its session" }).count(), 0);
+      assert.equal(await page.locator("#terminal-launch-project").inputValue(), "substrata");
+      assert(/already has a session/.test(await page.getByRole("dialog").innerText()));
+      assert.equal(await page.getByRole("button", { name: "Start another" }).count(), 1);
 
       // Every row says "Agent · state", the agent by name; switching the agent
       // arms first and confirms; an offline computer says so.

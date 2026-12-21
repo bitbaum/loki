@@ -73,10 +73,6 @@ export function launchTool(id: string): LaunchToolSpec | undefined {
   return LAUNCH_TOOLS.find((t) => t.id === id);
 }
 
-export function isLaunchToolId(id: string): boolean {
-  return LAUNCH_TOOLS.some((t) => t.id === id);
-}
-
 /** Known CLI tools the machine may report that New session cannot start. */
 export function extraReportedTools(
   reportedIds: readonly string[],
