@@ -13,6 +13,7 @@
  * rest of the app reads, and writes sentences.
  */
 import type { Status } from "@/lib/status/model";
+import { workLine } from "@/lib/status/work-line";
 
 export type BriefLineId = "overnight" | "needs-you" | "being-built" | "machines";
 
@@ -89,38 +90,22 @@ export function morningBrief(input: MorningBriefInput): BriefLine[] {
 
   const s = input.status;
   if (s) {
-    const working = s.machines.flatMap((m) =>
-      m.sessions
-        .filter((session) => session.state === "working")
-        .map((session) => ({
-          name: session.label ?? session.tab,
-          aiTool: session.aiTool,
-          machine: m.name,
-        })),
-    );
-    if (working.length === 0) {
+    const work = workLine(s, input.clock);
+    if (work.running.length === 0) {
       lines.push({
         id: "being-built",
         label: "Being built",
-        text: "Nothing is being built right now.",
-        aside: `Checked ${input.clock(Date.parse(s.readAt))}.`,
+        text: work.text,
+        aside: work.builderOffline ? null : `Checked ${input.clock(Date.parse(s.readAt))}.`,
         href: "/terminal",
         where: "Terminal",
         tone: "quiet",
       });
     } else {
-      const first = working[0]!;
-      // The AI tool and the machine by their own names; one that was not
-      // reported is left out of the sentence, never guessed.
-      const on = [first.aiTool, first.machine].filter(Boolean).join(", ");
       lines.push({
         id: "being-built",
         label: "Being built",
-        text: `${first.name}${on ? ` on ${on}` : ""}${
-          working.length > 1
-            ? `, and ${count(working.length - 1, "more session", "more sessions")}`
-            : ""
-        }.`,
+        text: work.text,
         aside: null,
         href: "/terminal",
         where: "Terminal",

@@ -12,6 +12,7 @@ import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
 import { cn } from "@/lib/utils";
 import { resumeSession, sessionLine } from "./TerminalSessionList";
 import { readableTabName } from "./terminal-tab-order";
+import { providerLabel } from "@/lib/agent-labels";
 
 const STATE_DOT: Record<SessionState, string> = {
   working: "ui-dot ui-dot-positive",
@@ -50,20 +51,11 @@ function startingRow(where: "cloud" | "machine", tab: string): SessionIndexRow {
   };
 }
 
-const AGENT_LABEL: Record<string, string> = {
-  claude: "Claude",
-  codex: "Codex",
-  gemini: "Gemini",
-  grok: "Grok",
-  cursor: "Cursor",
-  agent: "Cursor",
-  opencode: "OpenCode",
-};
-
 /** "Claude", "Codex" — the CLI a session runs, as a person names it. */
 function agentOf(provider: string | null): string | null {
   if (!provider) return null;
-  return AGENT_LABEL[provider.toLowerCase()] ?? provider;
+  if (provider.toLowerCase() === "agent") return providerLabel("cursor");
+  return providerLabel(provider.toLowerCase());
 }
 
 /** A session's second line: what it is doing, and on which model. */

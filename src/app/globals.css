@@ -699,6 +699,75 @@
     width: min(100%, var(--shell-max));
     @apply mx-auto px-4 py-5 sm:px-5 sm:py-6 md:px-8 md:py-8;
   }
+  .ui-page-shell-split,
+  .ui-page-shell-timeline,
+  .ui-page-shell-list {
+    width: min(100%, var(--shell-max));
+  }
+  .ui-page-shell-focus,
+  .ui-page-shell-settings {
+    width: min(100%, var(--shell-max));
+  }
+  .ui-filter-bar {
+    @apply sticky top-[var(--app-topbar-height)] z-20 -mx-4 flex gap-2 overflow-x-auto bg-surface-page px-4 py-2 md:mx-0 md:px-0;
+  }
+  .ui-status-chip {
+    @apply inline-flex items-center gap-1.5 text-sm text-text-secondary;
+  }
+  .ui-status-chip-positive {
+    @apply text-text-primary;
+  }
+  .ui-status-chip-warning,
+  .ui-status-chip-negative {
+    @apply text-text-primary;
+  }
+  .ui-data-table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+  .ui-data-table th {
+    @apply border-b border-border-subtle px-3 py-2 font-medium text-text-tertiary;
+  }
+  .ui-data-table td {
+    @apply border-b border-border-subtle px-3 py-2 text-text-primary;
+  }
+  .ui-list-detail {
+    @apply grid gap-6 md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)];
+  }
+  .ui-list-detail-pane {
+    @apply min-w-0;
+  }
+  .ui-list-detail-empty {
+    @apply text-sm text-text-tertiary;
+  }
+  @media (max-width: 47.99rem) {
+    .ui-list-detail-open .ui-list-detail-list {
+      display: none;
+    }
+    .ui-list-detail:not(.ui-list-detail-open) .ui-list-detail-pane {
+      display: none;
+    }
+  }
+  .ui-timeline-day-label {
+    @apply mb-2 mt-4 text-sm font-medium text-text-tertiary;
+  }
+  .ui-timeline-list {
+    @apply m-0 flex list-none flex-col p-0;
+  }
+  .ui-timeline-hit {
+    @apply grid min-h-14 w-full grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-2 text-left md:grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,1fr)_auto];
+  }
+  .ui-timeline-time {
+    @apply text-sm tabular-nums text-text-tertiary;
+  }
+  .ui-timeline-title {
+    @apply text-sm font-medium text-text-primary;
+  }
+  .ui-timeline-detail {
+    @apply col-start-2 text-sm text-text-secondary md:col-start-3;
+  }
+  .ui-timeline-status {
+    @apply col-start-2 md:col-start-4;
+  }
   .ui-mobile-nav {
     bottom: calc(var(--mobile-nav-offset) + var(--mobile-safe-bottom));
     height: var(--mobile-nav-height);
@@ -4563,6 +4632,11 @@
   .ui-dsplit {
     @apply flex flex-col gap-4;
   }
+  @media (max-width: 63.99rem) {
+    .ui-dsplit[data-open] .ui-dlist {
+      display: none;
+    }
+  }
   @media (min-width: 1024px) {
     .ui-dsplit[data-open] {
       @apply grid items-start gap-6;
@@ -5374,6 +5448,14 @@
     body.fc-chat-immersive .ui-mobile-nav,
     body.fc-chat-immersive .ui-app-topbar {
       display: none;
+    }
+    /* A pushed detail owns the phone: tabs step aside, Back stays. */
+    body.fc-detail-push .ui-mobile-nav {
+      display: none;
+    }
+    body.fc-detail-push .app-main,
+    body.fc-detail-push .app-main-column {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
     }
     body.fc-chat-immersive .app-main,
     body.fc-chat-immersive .app-main-column {

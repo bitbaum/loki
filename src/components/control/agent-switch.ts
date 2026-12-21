@@ -1,8 +1,10 @@
 import type { AgentSwitch } from "./AttentionBar";
 import type { ProjectState } from "@/lib/control-types";
 
+import { sessionToolSpecs } from "@/lib/agents/provider-specs";
+
 /** Most capable first — the order "Use … instead" offers them in. */
-const PREFERRED = ["claude", "codex", "cursor", "gemini", "grok"];
+const PREFERRED = sessionToolSpecs().map((tool) => tool.id);
 
 /**
  * The agent to offer when the project's agent is not installed on its

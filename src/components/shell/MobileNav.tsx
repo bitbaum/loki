@@ -39,20 +39,10 @@ export function MobileNav() {
 
   return (
     <>
-      {/* data-fc-place="tab": the FALLBACK shape of the feedback launcher on a
-          phone. On app pages the top bar draws the launcher itself
-          (FeedbackLauncher, data-fc-place="host", which outranks this), so
-          nothing floats over the content; when a page hides the top bar but
-          keeps this bar, the slim edge tab comes back. It is never "hidden":
-          this bar once carried that, and it took the launcher off every page.
-          An open dialog still wins (widget/placement.ts). data-fc-avoid: the round
-          button is draggable, and never onto this bar (widget/launcher.ts). */}
-      <nav
-        className="ui-mobile-nav"
-        aria-label={t("shell.primary")}
-        data-fc-place="tab"
-        data-fc-avoid
-      >
+      {/* The tab bar is only tabs. The feedback launcher lives in the top
+          bar (FeedbackLauncher, data-fc-place="host"). data-fc-avoid keeps a
+          floating fallback off this bar if a page hides the top bar. */}
+      <nav className="ui-mobile-nav" aria-label={t("shell.primary")} data-fc-avoid>
         {MOBILE_NAV_ITEMS.map((item) => {
           const isActive = isCurrentPath(pathname, item.href);
           const Icon = item.icon;

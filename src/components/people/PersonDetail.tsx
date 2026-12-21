@@ -105,7 +105,7 @@ export function PersonDetail({ person }: { person: PersonDetailData }) {
     .join("\n");
 
   return (
-    <PageLayout title={name} back={{ href: "/people", label: "People" }} maxWidth="max-w-2xl">
+    <PageLayout title={name} back={{ href: "/people", label: "People" }} kind="focus" pushed>
       <div className="space-y-3">
         {nameEdit.editing && (
           <input

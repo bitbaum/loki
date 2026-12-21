@@ -22,7 +22,9 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "desktop/**"
+      - "desktop/scripts/linux-launcher.sh"
+      - "desktop/scripts/afterPack.cjs"
+      - "desktop/scripts/ci-linux-sandbox.sh"
       - ".github/workflows/desktop-linux-sandbox.yml"
   workflow_dispatch:
 

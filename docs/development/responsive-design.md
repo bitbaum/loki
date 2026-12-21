@@ -2,7 +2,7 @@
 
 **Created:** 2026-06-27  
 **Last modified:** 2026-12-21  
-**Last modified summary:** New session is a dense panel of machine, tool, model and project rows, with Open it / Start another when the project already has a session.
+**Last modified summary:** Phone tab bar is Inbox · Projects · Terminal · Loki · More. PageShell is full width; a pushed detail hides the tabs. New session reads live machine, tool and model data.
 
 Loki is **mobile-first and dark-first**. Every authenticated route must be usable on a 320px-wide phone without horizontal page scroll, with primary actions reachable above the floating bottom nav.
 
@@ -50,7 +50,7 @@ routes.
 Navigation:
 
 - **Desktop (`md+`)**: `Sidebar` (Now / Fleet / Command + PIN-gated Private) + full `AppTopBar` search + `AccountMenu`
-- **Mobile**: `AppTopBar` page label + icon search + `AccountMenu`; bottom bar is **Home · Projects · Loki · More** — what is opened daily; the More sheet holds the rest in the sidebar's sections (grouped by thing), and carries no footer
+- **Mobile**: `AppTopBar` page label + icon search + `AccountMenu`; bottom bar is **Inbox · Projects · Terminal · Loki · More** — what is opened daily; the More sheet holds the rest in the sidebar's sections (grouped by thing), and carries no footer
 - **Account actions** (Settings, Download, appearance, lock private zone, sign out) live in `AccountMenu` only. They used to be duplicated in the sidebar footer and the Menu sheet footer — two account menus, neither called one, and none in the header where users look first.
 
 ## Component patterns

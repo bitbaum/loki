@@ -491,7 +491,7 @@ export function FeedbackInbox() {
   })();
 
   return (
-    <PageLayout title="Feedback" maxWidth="max-w-2xl">
+    <PageLayout title="Feedback" kind="split">
       {body}
 
       {/* One report, opened: Loki's decision with everything behind it, or the

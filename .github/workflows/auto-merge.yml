@@ -47,6 +47,9 @@ permissions:
 
 jobs:
   sweep:
+    # A failed or cancelled CI must not wake the sweep. Success still merges;
+    # the hourly cron remains the safety reconcile.
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     uses: bitbaum/fleet/.github/workflows/auto-merge-sweep.yml@main
     with:
       base_branch: main

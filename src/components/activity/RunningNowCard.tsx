@@ -33,7 +33,8 @@ export function RunningNowCard({
   now: Date;
 }) {
   const running = events.filter((e) => e.outcome === "running");
-  if (running.length === 0) return null;
+  const quiet = events.filter((e) => e.outcome === "silent");
+  if (running.length === 0 && quiet.length === 0) return null;
   return (
     <Section title="Running now">
       <List aria-label="Running now">
@@ -46,6 +47,19 @@ export function RunningNowCard({
               status="positive"
               title={titleFor(names, event.projectKey)}
               secondary={`Working for ${runningFor(event.occurredAt, now)} · ${what}`}
+              chevron
+            />
+          );
+        })}
+        {quiet.map((event) => {
+          const what = plainLine(event.ask?.preview ?? "") || event.intentLabel;
+          return (
+            <ListRow
+              key={event.id}
+              href={watchHref(event, names)}
+              status="warning"
+              title={titleFor(names, event.projectKey)}
+              secondary={`Stopped answering · ${what}`}
               chevron
             />
           );

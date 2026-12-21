@@ -193,7 +193,7 @@ export function PeopleList({
   return (
     <PageLayout
       title="People"
-      maxWidth="max-w-2xl"
+      kind="list"
       action={<NewPersonButton trigger="page-action" onCreated={reload} />}
     >
       {fetchError && (

@@ -125,7 +125,7 @@ export default async function ProjectsPage({
 
   return (
     <PullToRefresh>
-      <PageLayout title="Projects" maxWidth="max-w-3xl" action={chooser("page-action")}>
+      <PageLayout title="Projects" kind="list" action={chooser("page-action")}>
         <Suspense fallback={<CardSkeleton />}>
           <ProjectsWorkspace
             projects={projects}

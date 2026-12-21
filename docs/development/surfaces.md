@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-21
-last_modified_summary: New session reads live machine, tool and model data from `/api/terminal/launch-options`.
+last_modified_summary: Signed-in pages use PageShell (full width). Phone tabs are Inbox · Projects · Terminal · Loki · More.
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules
@@ -309,9 +309,9 @@ extension/         → Loki for Firefox (Android and desktop): fills a form Loki
 
 | View | Route | Status |
 |------|-------|--------|
-| Home | /control | (Was "Control".) The box to start work in a project, then what needs you, what is being built, what got done, and the project list. In-app primary buttons are monochrome (`ui-btn-primary` = `--accent-primary`); orange is the public site's only |
-| Missions | /missions | A search row, a Show menu and one row per project (the problem first, then work in progress). `/missions/[id]`: Objective, Next move (with the one permissioned Continue), Roadmap, Latest handoff, Recent runs. Progress is what the goals report — never described as verified |
-| Agents | /agents | RETIRED — redirects to /control. Control already is the roster; escalations land there |
+| Inbox | /inbox | `/control` and `/home` redirect here. The morning brief, every decision that waits, and the box to start work. |
+| Missions | /missions | RETIRED — redirects to /projects. |
+| Agents | /agents | RETIRED — redirects to /inbox. |
 | Loki | /loki | Chat assistant workspace — conversations, project-scoped dispatch, save-to-memory |
 | Suggestions | /suggestions | Every front Loki keeps records on — Build, Business, Goals, People, Money, Habits (SSOT `config/suggestion-avenues.ts`) — read into one board of things to do next, each naming the record it came from. "Do it" opens Loki with the ask written and the project set (or the page only the person can act on); "Not now" hides it for a month. Decisions are rows in `suggestion_decisions` and are the ONLY source of the page's numbers; the `/loki` and Control build rows honour them too. Rankers are pure (`lib/build-suggestions/rank.ts`, `lib/suggestions/life.ts`); `lib/suggestions/load.ts` gathers |
 | Approvals | /approvals | The Approval Queue as a destination — review/approve Loki's proposed actions; locked-zone state shows pending count + unlock CTA. Package updates a project's setting held (Update / Not now / Stay on this version) sit here too, shown behind the PIN as well — they name no private data. So do new accounts' build requests from /change (`config/build-requests`, operator only): the cloud builder runs only the operator's commands, so a stranger's "Make it real" is filed, approved here, and built as the operator's client work behind a code of that preview's own (`getProjectPreviewCode`); the visitor follows it on `/change/requests/<id>` |
@@ -320,7 +320,7 @@ extension/         → Loki for Firefox (Android and desktop): fills a form Loki
 | Sessions | /terminal | (Was "Terminal".) Each agent's session, read as Chat or as its Terminal (the Chat | Terminal pill names views, never the agent; an agent with no chat view shows only the terminal). The terminal scrolls with a finger and, past the oldest kept line, points at Chat. The model chip's sheet: Model and Effort as `<Segmented>` rows, each choice explained; Mode as a list, switched by Shift+Tab until Claude Code's own footer names it (`use-live-mode`, `lib/claude-mode-footer`). Watch/drive the cloud builder or local Loki Desktop PTY per project tab. Nothing open: your projects, each with Resume (TerminalResume → `/api/agent/launch {resume:true}` → `claude --resume` of the folder's newest conversation; Codex: `codex resume --last`; other agents say Start), never a form. The box runner writes down its open sessions (`desktop/src/main/tab-memory.ts`, `~/.loki/open-tabs.json`) and reopens them when it starts, so a deploy's restart no longer ends them. **Plain shell**: a row "Plain shell" (nothing open, and in the session sheet) opens a real bash login shell on the builder — no project, no agent — operator-only, behind the PIN with a 10-minute idle lock, audited without content (`docs/architecture/plain-shell.md`, `lib/shell-session.ts`); it takes raw keystrokes, never the agent box |
 | Activity | /activity | Fleet activity timeline — digests, event stream, per-project status strip across windows (hour/day/week/month). `/digests`, `/decisions` and `/history` are redirect stubs onto this page |
 | Atlas | /atlas | RETIRED — redirects to /projects. Live URL and down-state live on Projects |
-| Duet | /duet | RETIRED — redirects to /control (side-by-side prompt view earned nothing over Terminal + Control) |
+| Duet | /duet | RETIRED — redirects to /inbox |
 | Today | /today | Calendar, weather, commitments, bills, daily habit check-off, log conversation |
 | People | /people | Contacts as ListRows (search row, Show/Sort menus, "We talked today" in the row menu); import and merge in a sheet. `/people/[id]`: note, ways to reach them, conversations, details, actions |
 | Crew | /crew | Humans in the loop + the work you hand them. Draft → hand over (mints a share link) → they accept/decline/deliver → you accept. Paid assignments mirror to OrangeCat as a service; the roster is person entities flagged `crew:member`, never a parallel table |

@@ -9,6 +9,8 @@ import { ActionButtons } from "@/components/today/ActionButtons";
 import type { LoadedInbox } from "@/lib/inbox/list-load";
 import { INBOX_GROUPS, type InboxRow } from "@/lib/inbox/list";
 import { cn } from "@/lib/utils";
+import { PushedDetail } from "@/components/ui/pushed-detail";
+import { PageBack } from "@/components/ui/page-back";
 
 const GROUP_LABEL = Object.fromEntries(INBOX_GROUPS.map((g) => [g.id, g.label]));
 
@@ -75,7 +77,14 @@ function DecisionPanel({ row, onClose }: { row: InboxRow; onClose: () => void })
             {row.old ? " · may already be fixed" : ""}
           </p>
         </div>
-        <button type="button" className="ui-btn-secondary min-h-11" onClick={onClose}>
+        <span className="md:hidden">
+          <PageBack label="Inbox" onClick={onClose} />
+        </span>
+        <button
+          type="button"
+          className="ui-btn-secondary hidden min-h-11 md:inline-flex"
+          onClick={onClose}
+        >
           Close
         </button>
       </div>
@@ -109,8 +118,8 @@ export function InboxList() {
     30_000,
   );
   const inbox = data?.inbox;
-  // A wide screen opens a line in the panel beside the list; a phone goes to
-  // the place where it is decided (`inbox-item-phone-r3`).
+  // A line opens in the panel beside the list on a wide screen, and as a
+  // full-screen detail with Back on a phone.
   const wide = useMediaQuery("(min-width: 1024px)");
   const [pickedId, setPickedId] = useState<string | null>(null);
 
@@ -156,11 +165,12 @@ export function InboxList() {
 
   // A line that was decided leaves the list, and the panel goes with it.
   const all = [...inbox.recent.flatMap((g) => g.rows), ...inbox.older];
-  const picked = wide ? (all.find((r) => r.id === pickedId) ?? null) : null;
-  const onSelect = wide ? (r: InboxRow) => setPickedId(r.id) : null;
+  const picked = all.find((r) => r.id === pickedId) ?? null;
+  const onSelect = (r: InboxRow) => setPickedId(r.id);
 
   return (
     <div className="ui-dsplit" data-open={picked ? "true" : undefined}>
+      <PushedDetail active={Boolean(picked) && !wide} />
       <section className="ui-dlist" aria-label="What needs you">
         <p className="ui-dlist-headline">{inbox.headline}</p>
         {unread}

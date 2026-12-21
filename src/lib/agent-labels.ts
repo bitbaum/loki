@@ -2,23 +2,38 @@
 // Node imports (no fs, no child_process, no path) so it can be safely
 // imported from client components AND from the server-side registry.
 //
-// Why this exists separately from agent-registry.ts: that file imports
-// fs/child_process for runner-side stuff (scanning processes, locating
-// CLIs, etc.) which Turbopack will not bundle for a browser/edge
-// context. control-presenter.ts is imported by ControlPanel ("use client"),
-// so any client-reachable agent-label lookup must come from here, not
-// from the heavier registry.
+// Labels come from the provider inventory (provider-specs.ts), the one
+// table of tools a machine can report.
+
+import { PROVIDERS } from "@/lib/agents/provider-specs";
 
 export const ALL_AGENT_IDS = ["codex", "claude", "gemini", "cursor", "grok", "openclaw"] as const;
 export type AnyAgentId = (typeof ALL_AGENT_IDS)[number];
 
-/** Display labels for every agent ID — the SINGLE source of truth. */
+function labelFromInventory(id: string): string | undefined {
+  const spec = PROVIDERS.find((p) => p.id === id);
+  if (!spec) return undefined;
+  // Pricing and the sidebar name the product Antigravity. New session may
+  // still say Gemini as the CLI's own short name.
+  if (spec.id === "gemini") return spec.label;
+  return spec.sessionLabel ?? spec.label;
+}
+
+/** Display labels for every agent ID — derived from the provider inventory. */
 export const AGENT_LABELS: Record<AnyAgentId, string> = {
-  claude: "Claude",
-  codex: "Codex",
-  cursor: "Cursor",
-  // Kept as an internal adapter ID; the installed product is Antigravity.
-  gemini: "Antigravity",
-  grok: "Grok",
+  claude: labelFromInventory("claude") ?? "Claude",
+  codex: labelFromInventory("codex") ?? "Codex",
+  cursor: labelFromInventory("cursor") ?? "Cursor",
+  gemini: labelFromInventory("gemini") ?? "Antigravity",
+  grok: labelFromInventory("grok") ?? "Grok",
   openclaw: "OpenClaw",
 };
+
+/** The name a person sees for a tool the runner reported. */
+export function providerLabel(id: string): string {
+  return (
+    labelFromInventory(id) ??
+    AGENT_LABELS[id as AnyAgentId] ??
+    (id ? id[0]!.toUpperCase() + id.slice(1) : id)
+  );
+}

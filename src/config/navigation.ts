@@ -43,7 +43,7 @@ export type NavItem = {
   href: string;
   icon: LucideIcon;
   active: boolean;
-  /** Show in the mobile bottom tab bar (Home · Projects · Loki · More) */
+  /** Show in the mobile bottom tab bar (Inbox · Projects · Terminal · Loki · More) */
   mobile: boolean;
 };
 

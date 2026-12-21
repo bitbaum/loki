@@ -98,8 +98,9 @@ What that means when you build here:
 
 - **Loki's chat is the default screen** (`config/auth.ts` `APP_HOME`,
   `RUNNER_HOME`). A person can say what they want before they read anything.
-- **Three words at the top of the sidebar** — Loki, Home, Projects — the
-  same three as the phone's bottom bar (`config/navigation.ts`). Everything
+- **Three words at the top of the sidebar** — Loki, Home, Projects. The
+  phone's bottom bar is Inbox · Projects · Terminal · Loki · More
+  (`MOBILE_NAV_ITEMS` in `config/navigation.ts`). Everything
   else is folded under groups that each say the question they answer
   (never a drawer called More: that is where undecided pages rot,
   `scripts/test/navigation.ts`), and every line says what it is for on

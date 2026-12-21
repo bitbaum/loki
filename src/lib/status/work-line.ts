@@ -1,0 +1,73 @@
+/**
+ * One sentence for "what is running", read from the status model.
+ * Inbox, Compute, Activity and the workbench all use this, so they cannot
+ * disagree about whether work is in flight.
+ */
+import type { Status } from "./model";
+
+export type WorkLine = {
+  running: { name: string; aiTool: string | null; machine: string | null }[];
+  builderOffline: boolean;
+  lastSeenLabel: string | null;
+  text: string;
+};
+
+export function workLine(status: Status | null, clock?: (ms: number) => string): WorkLine {
+  if (!status) {
+    return {
+      running: [],
+      builderOffline: true,
+      lastSeenLabel: null,
+      text: "The builder has not reported yet.",
+    };
+  }
+  const machines = status.machines;
+  const connected = machines.some((m) => m.on);
+  const lastSeen = machines
+    .map((m) => m.lastSeen)
+    .filter((v): v is string => Boolean(v))
+    .sort()
+    .at(-1);
+  const lastSeenLabel =
+    lastSeen && clock ? clock(Date.parse(lastSeen)) : lastSeen ? lastSeen : null;
+
+  const running = machines.flatMap((m) =>
+    m.sessions
+      .filter((session) => session.state === "working")
+      .map((session) => ({
+        name: session.label ?? session.tab,
+        aiTool: session.aiTool,
+        machine: m.name,
+      })),
+  );
+
+  if (!connected) {
+    const seen = lastSeenLabel ? ` Last heard from ${lastSeenLabel}.` : "";
+    return {
+      running,
+      builderOffline: true,
+      lastSeenLabel,
+      text: `The builder is offline.${seen}`,
+    };
+  }
+  if (running.length === 0) {
+    return {
+      running,
+      builderOffline: false,
+      lastSeenLabel,
+      text: "Nothing is being built right now.",
+    };
+  }
+  const first = running[0]!;
+  const on = [first.aiTool, first.machine].filter(Boolean).join(", ");
+  const more =
+    running.length > 1
+      ? `, and ${running.length - 1} more ${running.length === 2 ? "session" : "sessions"}`
+      : "";
+  return {
+    running,
+    builderOffline: false,
+    lastSeenLabel,
+    text: `${first.name}${on ? ` on ${on}` : ""}${more}.`,
+  };
+}

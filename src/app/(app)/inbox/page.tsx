@@ -18,7 +18,7 @@ export default async function InboxPage() {
           and next actions" was meaningless preamble taking space the runner-
           status banner needs. Title alone is enough; the chip strip + banner
           below tell the user what's actually happening. */}
-      <PageLayout title="Inbox">
+      <PageLayout title="Inbox" kind="split">
         {/* The morning brief, in place of a separate Today page (redesign
             PRD 6.3): four lines at most, each opening where you act. */}
         <MorningBrief />
