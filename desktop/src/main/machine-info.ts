@@ -10,7 +10,7 @@ import { existsSync, readFileSync, statfsSync } from 'fs'
 import path from 'path'
 import { execFile } from 'child_process'
 import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
-import { stoppedLanes } from './box-watch'
+import { readMachineMemory, stoppedLanes, warnedLanes } from './box-watch'
 import {
   SOFTWARE_PROBES,
   SOFTWARE_REREAD_MS,
@@ -142,7 +142,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
         ...laneLimits(),
         minAvailableMb: laneMemoryLimits().minAvailableBytes / 1024 ** 2,
         maxSwapPercent: laneMemoryLimits().maxSwapUsed * 100,
-        boxMemoryMb: boxMemoryCapBytes() / 1024 ** 2,
+        boxMemoryMb: boxMemoryCapBytes(process.env, readMachineMemory()) / 1024 ** 2,
         agentDetectSeconds: agentDetectTtlMs() / 1000,
         providerProbeSeconds: providerProbeIntervalMs() / 1000,
         injectPickupSeconds: injectPickupMs() / 1000,
@@ -151,6 +151,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       ...readSwap(),
       // Sessions this runner stopped itself in the last day, and why.
       stopped: stoppedLanes(),
+      warned: warnedLanes(),
       software: await readSoftware(Date.now()),
       // Every AI tool session here, Loki's or not (lib/agents/session-census).
       sessions: await readSessionCensus(Date.now()),

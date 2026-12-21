@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import {
   BOX_GROUP_PINNED_MS,
   BOX_MEMORY_MAX_DEFAULT_BYTES,
+  BOX_MEMORY_WARN_SHARE,
   BOX_OVER_CAP_MS,
   BOX_UNANSWERED_MS,
   BOX_WATCH_START,
@@ -16,8 +17,10 @@ import {
   groupPinned,
   laneFromLookup,
   laneNamesFromStore,
+  machineUnderPressure,
   parseMemorySize,
   recentStops,
+  resumeAfterStopPrompt,
   sanitizeStoppedLanes,
   stoppedLaneSentence,
   stoppedLaneShort,
@@ -25,8 +28,20 @@ import {
   type BoxReading,
   type BoxWatchMemory,
   type GroupReading,
+  type MachineMemory,
   type ProcRow,
 } from "../../src/lib/agent-execution/box-watch";
+import {
+  INCIDENT_21_DEC_AVAILABLE_BYTES,
+  INCIDENT_21_DEC_CAP_BYTES,
+  INCIDENT_21_DEC_PROCESS_COUNT,
+  INCIDENT_21_DEC_RSS_SUM_BYTES,
+  INCIDENT_21_DEC_TOTAL_BYTES,
+  chooseBoxMemory,
+  cgroupIsTheBox,
+  cgroupWorkingSetBytes,
+  pidsForProcessMemory,
+} from "../../src/lib/agent-execution/box-memory";
 import {
   admitLane,
   reconcileLanes,
@@ -45,6 +60,16 @@ const check = (name: string, fn: () => void) => {
 const GiB = 1024 ** 3;
 const NOW = Date.parse("2026-12-10T16:56:00Z"); // 17:56 in Zurich
 const CAP = BOX_MEMORY_MAX_DEFAULT_BYTES;
+const PRESSURE: MachineMemory = {
+  memAvailableBytes: 1.5 * GiB,
+  memTotalBytes: 15.6 * GiB,
+  psiSomeAvg10: 0,
+};
+const ROOMY: MachineMemory = {
+  memAvailableBytes: INCIDENT_21_DEC_AVAILABLE_BYTES,
+  memTotalBytes: INCIDENT_21_DEC_TOTAL_BYTES,
+  psiSomeAvg10: 0.2,
+};
 const FROZEN = "fc-ws-3e3e35b2aaaaaaaaaaaaaaaa-0a1b2c";
 const OTHER = "fc-ws-7bdb7dd1bbbbbbbbbbbbbbbb-d4e5f6";
 const ID = "9f8e7d6c5b4a39281706f5e4d3c2b1a0998877665544332211ffeeddccbbaa00";
@@ -61,16 +86,31 @@ const box = (over: Partial<BoxReading> & { name: string }): BoxReading => ({
 /** Run the watch over readings taken every 15 s for `ms`, as the runner does. */
 function watchFor(
   ms: number,
-  at: (now: number) => { boxes: BoxReading[]; group: GroupReading | null },
+  at: (now: number) => {
+    boxes: BoxReading[];
+    group: GroupReading | null;
+    machine?: MachineMemory | null;
+    capBytes?: number;
+  },
 ) {
   let memory: BoxWatchMemory = BOX_WATCH_START;
   const stops: { at: number; name: string; why: string }[] = [];
+  const warnings: { at: number; name: string; why: string }[] = [];
   for (let t = 0; t <= ms; t += 15_000) {
-    const r = watchBoxes({ ...at(NOW + t), memory, capBytes: CAP, now: NOW + t });
+    const snap = at(NOW + t);
+    const r = watchBoxes({
+      boxes: snap.boxes,
+      group: snap.group,
+      machine: snap.machine ?? PRESSURE,
+      memory,
+      capBytes: snap.capBytes ?? CAP,
+      now: NOW + t,
+    });
     memory = r.memory;
     for (const s of r.stops) stops.push({ at: t, name: s.name, why: s.why });
+    for (const w of r.warnings) warnings.push({ at: t, name: w.name, why: w.why });
   }
-  return stops;
+  return { stops, warnings };
 }
 
 // ── Which boxes are alive ─────────────────────────────────────────────────
@@ -214,7 +254,7 @@ check("one frozen box no longer stops the others being counted or started", () =
 // ── The decision ──────────────────────────────────────────────────────────
 
 check("10 Dec: no answer and no output for three minutes, the box is stopped", () => {
-  const stops = watchFor(10 * 60_000, () => ({
+  const { stops } = watchFor(10 * 60_000, () => ({
     boxes: [
       box({
         name: FROZEN,
@@ -237,7 +277,7 @@ check("10 Dec: no answer and no output for three minutes, the box is stopped", (
 });
 
 check("slow to answer but printing is not frozen", () => {
-  const stops = watchFor(10 * 60_000, (now) => ({
+  const { stops } = watchFor(10 * 60_000, (now) => ({
     boxes: [box({ name: OTHER, answered: false, lastOutputAt: now - 20_000 })],
     group: null,
   }));
@@ -245,7 +285,7 @@ check("slow to answer but printing is not frozen", () => {
 });
 
 check("one missed lookup, then an answer: the count starts again", () => {
-  const stops = watchFor(10 * 60_000, (now) => ({
+  const { stops } = watchFor(10 * 60_000, (now) => ({
     boxes: [
       box({
         name: OTHER,
@@ -258,25 +298,121 @@ check("one missed lookup, then an answer: the count starts again", () => {
   assert.deepEqual(stops, []);
 });
 
-check("a box over its own cap for half a minute is stopped; a spike is not", () => {
-  const over = watchFor(2 * 60_000, () => ({
-    boxes: [box({ name: FROZEN, memoryBytes: 7.5 * GiB }), box({ name: OTHER })],
-    group: null,
-  }));
-  assert.equal(over[0]!.why, "over-memory");
-  assert.equal(over[0]!.at, BOX_OVER_CAP_MS);
-  assert.ok(over.every((s) => s.name === FROZEN));
+check(
+  "a box over its own cap for half a minute is stopped when the machine is under pressure; a spike is not",
+  () => {
+    const over = watchFor(2 * 60_000, () => ({
+      boxes: [box({ name: FROZEN, memoryBytes: 7.5 * GiB }), box({ name: OTHER })],
+      group: null,
+      machine: PRESSURE,
+    }));
+    assert.equal(over.stops[0]!.why, "over-memory");
+    assert.equal(over.stops[0]!.at, BOX_OVER_CAP_MS);
+    assert.ok(over.stops.every((s) => s.name === FROZEN));
 
-  const spike = watchFor(2 * 60_000, (now) => ({
-    boxes: [box({ name: FROZEN, memoryBytes: now === NOW + 15_000 ? 6 * GiB : 3 * GiB })],
+    const spike = watchFor(2 * 60_000, (now) => ({
+      boxes: [box({ name: FROZEN, memoryBytes: now === NOW + 15_000 ? 6 * GiB : 3 * GiB })],
+      group: null,
+      machine: PRESSURE,
+    }));
+    assert.deepEqual(spike.stops, []);
+  },
+);
+
+check("21 Dec: 13.9 GB summed across 167 processes, 6.4 GB still free: warn, do not kill", () => {
+  assert.equal(INCIDENT_21_DEC_PROCESS_COUNT, 167);
+  assert.ok(INCIDENT_21_DEC_RSS_SUM_BYTES > INCIDENT_21_DEC_CAP_BYTES);
+  assert.equal(machineUnderPressure(ROOMY), false);
+  const pass = watchFor(2 * 60_000, () => ({
+    boxes: [
+      box({
+        name: FROZEN,
+        tab: "loki~cursor",
+        memoryBytes: INCIDENT_21_DEC_RSS_SUM_BYTES,
+        memorySource: "rss",
+      }),
+    ],
     group: null,
+    machine: ROOMY,
+    capBytes: INCIDENT_21_DEC_CAP_BYTES,
   }));
-  assert.deepEqual(spike, []);
+  assert.deepEqual(pass.stops, [], "the machine still had 6.4 GB available");
+  assert.equal(pass.warnings[0]?.why, "over-cap-free");
+  assert.equal(pass.warnings.length, 1, "warned once, not every 15 s");
+});
+
+check("85% of the cap warns and leaves the session running", () => {
+  const held = Math.ceil(CAP * BOX_MEMORY_WARN_SHARE);
+  const pass = watchFor(60_000, () => ({
+    boxes: [box({ name: OTHER, memoryBytes: held, memorySource: "pss" })],
+    group: null,
+    machine: ROOMY,
+  }));
+  assert.deepEqual(pass.stops, []);
+  assert.equal(pass.warnings[0]?.why, "near-cap");
+});
+
+check(
+  "the cap is the configured floor, or half of free memory, never above total minus the reserve",
+  () => {
+    assert.equal(boxMemoryCapBytes({}, null), 4.5 * GiB);
+    // 21 Dec: configured 7 GB, half of 6.4 GB available is 3.2 GB, so the floor holds.
+    assert.equal(
+      boxMemoryCapBytes(
+        { LOKI_BOX_MEMORY_MAX: "7g" },
+        {
+          memAvailableBytes: INCIDENT_21_DEC_AVAILABLE_BYTES,
+          memTotalBytes: INCIDENT_21_DEC_TOTAL_BYTES,
+        },
+      ),
+      INCIDENT_21_DEC_CAP_BYTES,
+    );
+    // Idle machine: half of 12 GB available raises a 4.5 GB floor to 6 GB.
+    assert.equal(
+      boxMemoryCapBytes({}, { memAvailableBytes: 12 * GiB, memTotalBytes: 15.6 * GiB }),
+      6 * GiB,
+    );
+    // Never above total minus 3 GB, even if the setting asks for more.
+    assert.equal(
+      boxMemoryCapBytes(
+        { LOKI_BOX_MEMORY_MAX: "20g" },
+        { memAvailableBytes: 14 * GiB, memTotalBytes: 15.6 * GiB },
+      ),
+      15.6 * GiB - 3 * GiB,
+    );
+  },
+);
+
+check("cgroup working set drops inactive file cache; a shared runner cgroup is not the box", () => {
+  assert.equal(cgroupWorkingSetBytes(8 * GiB, 2 * GiB), 6 * GiB);
+  assert.equal(
+    chooseBoxMemory({
+      cgroupBytes: 5.1 * GiB,
+      pssBytes: 13.9 * GiB,
+      rssBytes: 13.9 * GiB,
+      memoryFileBytes: 0,
+    })?.source,
+    "cgroup",
+  );
+  assert.equal(
+    chooseBoxMemory({
+      cgroupBytes: null,
+      pssBytes: 4.8 * GiB,
+      rssBytes: 13.9 * GiB,
+      memoryFileBytes: 0,
+    })?.bytes,
+    4.8 * GiB,
+  );
+  assert.equal(cgroupIsTheBox("/sys/fs/cgroup/user.slice", "/sys/fs/cgroup/user.slice"), false);
+  const gvisor = pidsForProcessMemory([1, 2, 3], (pid) =>
+    pid === 1 ? ["conmon"] : pid === 2 ? ["runsc-sandbox"] : ["exe"],
+  );
+  assert.deepEqual(gvisor, [1, 2], "gVisor stubs are not summed");
 });
 
 check("a typecheck with the 3 GB heap the lane rules ask for fits under the cap", () => {
   assert.equal(BOX_MEMORY_MAX_DEFAULT_BYTES, 4.5 * GiB);
-  const stops = watchFor(5 * 60_000, () => ({
+  const { stops } = watchFor(5 * 60_000, () => ({
     boxes: [box({ name: OTHER, memoryBytes: 4.1 * GiB })],
     group: null,
   }));
@@ -287,7 +423,7 @@ check("the builder pinned at its limit and stalled: the largest box goes, once a
   // The unit's numbers on 10 Dec: MemoryHigh 5 GiB, everything waiting.
   const pinned: GroupReading = { limitBytes: 5 * GiB, heldBytes: 4.9 * GiB, stalledPercent: 85 };
   assert.equal(groupPinned(pinned), true);
-  const stops = watchFor(90_000, () => ({
+  const { stops } = watchFor(90_000, () => ({
     boxes: [
       box({ name: FROZEN, memoryBytes: 3.9 * GiB }),
       box({ name: OTHER, memoryBytes: 0.6 * GiB }),
@@ -320,7 +456,7 @@ check("a full page cache is not a pinned builder", () => {
 });
 
 check("nothing measured, nothing stopped", () => {
-  const stops = watchFor(10 * 60_000, () => ({
+  const { stops } = watchFor(10 * 60_000, () => ({
     boxes: [box({ name: OTHER, memoryBytes: null })],
     group: { limitBytes: 5 * GiB, heldBytes: 4.95 * GiB, stalledPercent: 90 },
   }));
@@ -454,7 +590,11 @@ check("the words say what Loki did and that nothing is lost; no inside names", (
       assert.doesNotMatch(text, /cgroup|container|box|gVisor|podman|lane|engine/i);
     }
     assert.match(stoppedLaneSentence(why), /kept/);
-    assert.match(stoppedLaneSentence(why), /resuming/);
+    assert.match(stoppedLaneSentence(why), /Resume/);
+    assert.match(
+      resumeAfterStopPrompt(why, "/home/ubuntu/.loki/worktrees/loki-3e3e35b2"),
+      /worktree/,
+    );
   }
 });
 

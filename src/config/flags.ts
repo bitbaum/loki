@@ -173,7 +173,7 @@ export const FLAGS = [
     owner: "Sandbox",
     default: "4.5g",
     changes:
-      "How much memory one agent container may hold before the runner stops it, so one heavy step cannot freeze the other sessions.",
+      "The floor for how much memory one agent container may hold. The runner may raise it to half of free memory, never above total minus a 3 GB reserve, and stops a session over the cap only when the machine itself is short of memory.",
     turnedOnBy: "operator",
   },
   {
@@ -182,7 +182,7 @@ export const FLAGS = [
     owner: "Sandbox",
     default: "act",
     changes:
-      "What the runner does with an agent container that has frozen or holds too much memory: act stops it and ends its session, log only says so, off stops the watch.",
+      "What the runner does with an agent container that has frozen or holds too much memory: act warns at 85% of the cap and stops it only when the machine is under pressure, log only says so, off stops the watch.",
     turnedOnBy: "operator",
   },
   {

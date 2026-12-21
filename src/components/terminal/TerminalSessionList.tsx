@@ -1,6 +1,10 @@
 "use client";
 
-import { stoppedLaneShort } from "@/lib/agent-execution/box-watch";
+import {
+  resumeAfterStopPrompt,
+  stoppedLaneShort,
+  type BoxStopWhy,
+} from "@/lib/agent-execution/box-watch";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +28,9 @@ const STATE_DOT: Record<SessionState, string> = {
  * "Resume" does in the session list and in the Terminal's sidebar.
  */
 export async function resumeSession(
-  s: Pick<SessionIndexRow, "tab" | "projectKey" | "title">,
+  s: Pick<SessionIndexRow, "tab" | "projectKey" | "title" | "folder"> & {
+    stopped?: { why: BoxStopWhy } | null;
+  },
 ): Promise<{ ok: boolean; note: string }> {
   if (!s.tab) return { ok: false, note: "This session has no tab to reopen." };
   try {
@@ -34,7 +40,7 @@ export async function resumeSession(
       body: JSON.stringify({
         tab: s.tab,
         session: "resume",
-        prompt: "Continue where you left off. First say in two lines where things stand.",
+        prompt: resumeAfterStopPrompt(s.stopped?.why ?? null, s.folder ?? null),
       }),
     });
     const body = (await res.json().catch(() => null)) as { error?: string } | null;

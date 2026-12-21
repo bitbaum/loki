@@ -6,11 +6,17 @@
  * here too (`machine_move`, `machine_cleanup`); nothing records them yet, so
  * none is listed.
  */
-import { stoppedLaneShort, type StoppedLane } from "@/lib/agent-execution/box-watch";
+import {
+  stoppedLaneShort,
+  warnedLaneSentence,
+  type StoppedLane,
+  type WarnedLane,
+} from "@/lib/agent-execution/box-watch";
 
 export type SystemLineKind =
   | "watchdog"
   | "machine_stop"
+  | "machine_warn"
   /** Reserved: written when work is moved between machines (R12). */
   | "machine_move"
   /** Reserved: written when a machine is cleaned up (R12, 7.4). */
@@ -29,7 +35,11 @@ export type SystemLine = {
 
 export function systemLines(input: {
   watchdog: ReadonlyArray<{ id: string; at: Date; action: string; text: string }>;
-  machines: ReadonlyArray<{ name: string | null; stopped: readonly StoppedLane[] }>;
+  machines: ReadonlyArray<{
+    name: string | null;
+    stopped: readonly StoppedLane[];
+    warned?: readonly WarnedLane[];
+  }>;
   /** Only what happened at or after this time. */
   sinceMs: number;
 }): SystemLine[] {
@@ -53,8 +63,20 @@ export function systemLines(input: {
         id: `stop:${machine.name ?? "machine"}:${stop.tab}:${stop.at}`,
         kind: "machine_stop",
         at: new Date(at).toISOString(),
-        text: `${machine.name ?? "A machine"}: ${stoppedLaneShort(stop.why)} (${stop.tab}). Its work is kept; it can be resumed.`,
+        text: `${machine.name ?? "A machine"}: ${stoppedLaneShort(stop.why)} (${stop.tab}). Its work is kept; Resume opens it in the same folder.`,
         href: `/terminal?tab=${encodeURIComponent(stop.tab)}`,
+        tone: "warning",
+      });
+    }
+    for (const warn of machine.warned ?? []) {
+      const at = Date.parse(warn.at);
+      if (!Number.isFinite(at) || at < input.sinceMs) continue;
+      lines.push({
+        id: `warn:${machine.name ?? "machine"}:${warn.tab}:${warn.at}`,
+        kind: "machine_warn",
+        at: new Date(at).toISOString(),
+        text: `${machine.name ?? "A machine"}: ${warnedLaneSentence(warn)} (${warn.tab}).`,
+        href: `/terminal?tab=${encodeURIComponent(warn.tab)}`,
         tone: "warning",
       });
     }

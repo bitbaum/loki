@@ -29,6 +29,18 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.91",
+    tag: "fleet-runner-v0.8.91",
+    date: "2026-12-21T19:00:00Z",
+    highlights: [
+      "A session is no longer stopped for memory the machine still has free.",
+      "Memory is read from the container, then from each process's share, so shared pages are not counted twice.",
+      "Activity warns when a session is near its memory cap, and Resume reopens a stopped session in the same folder.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.90",
     tag: "fleet-runner-v0.8.90",
     date: "2026-12-21T18:00:00Z",

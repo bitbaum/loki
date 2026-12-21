@@ -22,7 +22,12 @@
  */
 import type { PlatformFacts } from "@/lib/machines/platform-facts";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
-import { recentStops, type StoppedLane } from "@/lib/agent-execution/box-watch";
+import {
+  recentStops,
+  recentWarnings,
+  type StoppedLane,
+  type WarnedLane,
+} from "@/lib/agent-execution/box-watch";
 import { MACHINE_THRESHOLDS } from "@/config/machine-thresholds";
 import { suggestionsFor, type MachineFacts, type Suggestion } from "@/lib/machines/suggestions";
 import type { MachineSoftware } from "@/lib/machines/software";
@@ -48,6 +53,7 @@ export type StatusSnapshot = {
     swapTotalMb?: number | null;
     swapFreeMb?: number | null;
     stopped?: StoppedLane[] | null;
+    warned?: WarnedLane[] | null;
     gpus?: Array<{ memoryMb: number | null }> | null;
     software?: MachineSoftware | null;
     sessions?: SessionCensus | null;
@@ -134,6 +140,8 @@ export type MachineStatus = {
   census: SessionCensus | null;
   /** Sessions the machine stopped itself in the last day, and why. */
   stopped: StoppedLane[];
+  /** Sessions the machine warned about for memory, without stopping them. */
+  warned: WarnedLane[];
   /** What the machine needs, most useful first (lib/machines/suggestions). */
   care: Suggestion[];
   sessions: SessionStatus[];
@@ -273,6 +281,7 @@ export function machineStatusOf(
     // What a machine last said is not true of it once it is off.
     census: on ? (snapshot.machine?.sessions ?? null) : null,
     stopped: recentStops(snapshot.machine?.stopped ?? [], input.now.getTime()),
+    warned: recentWarnings(snapshot.machine?.warned ?? [], input.now.getTime()),
     sessions,
     aiTools: snapshot.aiTools
       ? snapshot.aiTools.map((t) => aiToolStatusOf(t, input.outOfQuota?.[t.id]))

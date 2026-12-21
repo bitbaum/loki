@@ -122,7 +122,7 @@ assert.deepEqual(
   );
   assert.equal(
     lines[3]!.text,
-    "Loki Cloud: Stopped by Loki: it had stopped answering (loki~3e3e35b2). Its work is kept; it can be resumed.",
+    "Loki Cloud: Stopped by Loki: it had stopped answering (loki~3e3e35b2). Its work is kept; Resume opens it in the same folder.",
   );
   assert.equal(lines[3]!.href, "/terminal?tab=loki~3e3e35b2");
   assert.ok(!lines.some((l) => l.text === "long ago"), "outside the window is not listed");

@@ -153,6 +153,37 @@ check("an ended lane is resumable for two weeks, then just ended", () => {
   assert.equal(byId("cloud:Heidi~aaaaaaaa").liveness, "ended");
 });
 
+check("a Cursor lane Loki stopped stays resumable, so Earlier still lists it", () => {
+  const cursor = buildSessionIndex({
+    now,
+    snapshots: [
+      {
+        channel: "cloud",
+        observedAt: fresh,
+        openTabs: [],
+        panes: [],
+        stopped: [
+          { tab: "loki~c0ffee12", why: "over-memory", at: new Date(now - 60_000).toISOString() },
+        ],
+      },
+    ],
+    runs: [
+      run({
+        id: "c0ffee12-0000-4000-8000-000000000099",
+        projectKey: "loki",
+        adapter: "cursor",
+        sessionTab: "loki~c0ffee12",
+        folder: "/home/ubuntu/.loki/worktrees/loki-c0ffee12",
+        finishedAt: new Date(now - 30_000),
+        outcome: "timeout",
+      }),
+    ],
+  }).find((r) => r.tab === "loki~c0ffee12")!;
+  assert.equal(cursor.liveness, "ended_resumable");
+  assert.equal(cursor.stopped?.why, "over-memory");
+  assert.equal(cursor.folder, "/home/ubuntu/.loki/worktrees/loki-c0ffee12");
+});
+
 check("what asks the person comes first; filters and pages have no cap", () => {
   assert.equal(rows[0]!.id, "cloud:Heidi~8ff7d94e");
   assert.equal(filterSessionIndex(rows, { live: true }).length, 2);

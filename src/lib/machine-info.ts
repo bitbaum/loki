@@ -3,7 +3,12 @@
  * (desktop/src/main/pusher.ts → /api/control/runtime-state →
  * runtime_snapshots.machine). Read by the Machines page.
  */
-import { sanitizeStoppedLanes, type StoppedLane } from "@/lib/agent-execution/box-watch";
+import {
+  sanitizeStoppedLanes,
+  sanitizeWarnedLanes,
+  type StoppedLane,
+  type WarnedLane,
+} from "@/lib/agent-execution/box-watch";
 import { sanitizeSoftware, type MachineSoftware } from "@/lib/machines/software";
 import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census";
 
@@ -45,6 +50,11 @@ export type MachineInfo = {
    * from a runner that does not watch its boxes.
    */
   stopped?: StoppedLane[];
+  /**
+   * Sessions the runner warned about because they were near or over the
+   * memory a session may have, without stopping them.
+   */
+  warned?: WarnedLane[];
   /**
    * The tools a job can need that are installed here, with the time the
    * runner looked (lib/machines/software). Absent from a runner that does not
@@ -169,6 +179,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...pair(num(r.diskTotalMb, 1e10), num(r.diskFreeMb, 1e10), "diskTotalMb", "diskFreeMb"),
     ...pair(num(r.swapTotalMb, 1e8), num(r.swapFreeMb, 1e8), "swapTotalMb", "swapFreeMb"),
     ...(Array.isArray(r.stopped) ? { stopped: sanitizeStoppedLanes(r.stopped) } : {}),
+    ...(Array.isArray(r.warned) ? { warned: sanitizeWarnedLanes(r.warned) } : {}),
     ...(software ? { software } : {}),
     ...(sessions ? { sessions } : {}),
     ...(sanitizeWork(r.work) ? { work: sanitizeWork(r.work) } : {}),

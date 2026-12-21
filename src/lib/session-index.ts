@@ -113,7 +113,7 @@ export type IndexHookSession = {
 /** A lane whose PTY is gone can be resumed for this long after it ended. */
 export const RESUMABLE_FOR_MS = 14 * 24 * 60 * 60 * 1000;
 /** CLIs whose conversation can be continued in place (lib/agents/session-steering). */
-const RESUMABLE_PROVIDERS = new Set(["claude", "codex", "gemini"]);
+const RESUMABLE_PROVIDERS = new Set(["claude", "codex", "gemini", "cursor", "grok"]);
 
 const lower = (s: string) => s.toLowerCase();
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);

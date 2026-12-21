@@ -67,7 +67,11 @@ export function planLaneSteer(input: {
     }
     return { kind: "deliver", midTurn: session.state === "working" };
   }
-  if (session?.liveness === "ended_resumable" && session.runId && session.provider) {
+  if (
+    session?.runId &&
+    session.provider &&
+    (session.liveness === "ended_resumable" || input.wantsResume)
+  ) {
     return {
       kind: "resume",
       resumeOf: session.runId,

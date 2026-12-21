@@ -366,7 +366,12 @@ export async function POST(req: NextRequest) {
   let laneNote: string | null = null;
   if (!project && isDerivedRunTab(tab)) {
     const session = await findSession(userId, tab).catch(() => null);
-    const plan = planLaneSteer({ tab, session, openUrl: session?.openUrl });
+    const plan = planLaneSteer({
+      tab,
+      session,
+      wantsResume: dataOrResp.session === "resume",
+      openUrl: session?.openUrl,
+    });
     if (plan.kind === "refuse") return NextResponse.json(plan.body, { status: plan.status });
     // A model named for a live lane goes the same road as a resume: one
     // dispatch that reopens the lane's own conversation on that model when
