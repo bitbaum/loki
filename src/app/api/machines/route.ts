@@ -84,6 +84,7 @@ export type MachineCard = {
   /** How full, 0 to 1, for the meter under each line; null when not reported. */
   diskUsed: number | null;
   memoryUsed: number | null;
+  runnerLimits?: import("@/lib/machine-info").RunnerLimits;
   /** "ok", or how much attention the disk needs (lib/machines/suggestions). */
   diskLevel: "ok" | "warn" | "bad" | "not-reported";
   /**
@@ -409,6 +410,7 @@ export async function GET() {
       disk: seesReadings && status ? diskLine(status) : null,
       memory: seesReadings && status ? memoryLine(status) : null,
       swap: seesReadings && status ? swapLine(status) : null,
+      runnerLimits: seesReadings ? info?.runnerLimits : undefined,
       sessionRows: (status?.sessions ?? [])
         .filter((s) => !isPersonTab(s.tab))
         .map((s) => ({

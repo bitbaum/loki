@@ -75,7 +75,10 @@ export type AgentRegistryEntry = {
  *  request: 6.5s before the Terminal showed "New session", with the whole
  *  server stalled meanwhile (walk, 7 Dec 2026). A CLI installed since shows
  *  up within this window. */
-const DETECT_TTL_MS = 5 * 60_000;
+export function agentDetectTtlMs(env: Record<string, string | undefined> = process.env): number {
+  const seconds = Number(env.LOKI_AGENT_DETECT_TTL_SECONDS);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 5 * 60_000;
+}
 const detected = new Map<
   string,
   { at: number; value: ReturnType<AgentAdapter["detectAvailable"]> }
@@ -83,7 +86,7 @@ const detected = new Map<
 
 function detectAvailable(adapter: AgentAdapter) {
   const hit = detected.get(adapter.id);
-  if (hit && Date.now() - hit.at < DETECT_TTL_MS) return hit.value;
+  if (hit && Date.now() - hit.at < agentDetectTtlMs()) return hit.value;
   const value = adapter.detectAvailable();
   detected.set(adapter.id, { at: Date.now(), value });
   return value;

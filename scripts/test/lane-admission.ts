@@ -10,6 +10,7 @@ import {
   LANE_MIN_AVAILABLE_BYTES,
   admitLane,
   laneLimits,
+  laneMemoryLimits,
   laneRefusal,
   reconcileLanes,
   parseMeminfo,
@@ -38,6 +39,25 @@ const lane = (name: string, state: LaneContainer["state"]): LaneContainer => ({
   state,
   startedAt: NOW - 3_600_000,
   tab: null,
+});
+
+check("memory settings control admission and name the measured limit", () => {
+  const memoryLimits = laneMemoryLimits({
+    LOKI_LANE_MIN_MEMORY_MB: "4096",
+    LOKI_LANE_MAX_SWAP_PERCENT: "75",
+  });
+  const verdict = admitLane({
+    lanes: [],
+    stoppingSince: new Map(),
+    session: unknownSessions,
+    memory: { availableBytes: 3 * GiB, swapUsed: 0 },
+    now: NOW,
+    limits,
+    memoryLimits,
+  });
+  assert.equal(!verdict.admit && verdict.reason, "low-memory");
+  assert.match(!verdict.admit ? verdict.detail : "", /needs 4\.0 GiB/);
+  assert.equal(memoryLimits.maxSwapUsed, 0.75);
 });
 
 // podman 5's `ps -a --format json`, trimmed to what is read.

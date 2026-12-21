@@ -362,11 +362,22 @@ check("a stop is told for a day, newest first, once per tab", () => {
 });
 
 check("the heartbeat's list is kept only where it is well-formed", () => {
+  const runnerLimits = {
+    workingMax: 2,
+    liveMax: 3,
+    minAvailableMb: 3072,
+    maxSwapPercent: 60,
+    boxMemoryMb: 4608,
+    agentDetectSeconds: 300,
+    providerProbeSeconds: 21600,
+    injectPickupSeconds: 5,
+  };
   const machine = sanitizeMachineInfo({
     hostname: "bitbaum",
     cpus: 8,
     memTotalMb: 16000,
     memAvailableMb: 6000,
+    runnerLimits,
     stopped: [
       { tab: "loki~3e3e35b2", why: "not-answering", at: at(5) },
       { tab: "x", why: "because", at: at(5) },
@@ -375,6 +386,17 @@ check("the heartbeat's list is kept only where it is well-formed", () => {
     ],
   })!;
   assert.deepEqual(machine.stopped, [{ tab: "loki~3e3e35b2", why: "not-answering", at: at(5) }]);
+  assert.deepEqual(machine.runnerLimits, runnerLimits);
+  assert.equal(
+    sanitizeMachineInfo({
+      hostname: "g",
+      cpus: 4,
+      memTotalMb: 1000,
+      memAvailableMb: 500,
+      runnerLimits: { ...runnerLimits, maxSwapPercent: 101 },
+    })?.runnerLimits,
+    undefined,
+  );
   assert.deepEqual(sanitizeStoppedLanes("nope"), []);
   // A runner that does not watch its boxes sends none, and none is stored.
   assert.equal(

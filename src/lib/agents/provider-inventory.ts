@@ -197,6 +197,12 @@ export type ProviderInventoryEntry = {
 };
 
 export const PROBE_EVERY_MS = 6 * 60 * 60 * 1000;
+export function providerProbeIntervalMs(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const seconds = Number(env.LOKI_PROVIDER_PROBE_INTERVAL_SECONDS);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : PROBE_EVERY_MS;
+}
 export const PROBE_FRESH_MS = 24 * 60 * 60 * 1000;
 
 const HOME = os.homedir();
@@ -447,7 +453,7 @@ export async function probeProviderInventory(
       bin &&
       spec.probe &&
       auth !== "none" &&
-      (!probe || now - Date.parse(probe.at) > PROBE_EVERY_MS)
+      (!probe || now - Date.parse(probe.at) > providerProbeIntervalMs())
     )
       due.push({ spec, bin });
   }

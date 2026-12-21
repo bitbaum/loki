@@ -9,6 +9,17 @@ import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census"
 
 export type MachineGpu = { name: string; memoryMb: number | null };
 
+export type RunnerLimits = {
+  workingMax: number;
+  liveMax: number;
+  minAvailableMb: number;
+  maxSwapPercent: number;
+  boxMemoryMb: number;
+  agentDetectSeconds: number;
+  providerProbeSeconds: number;
+  injectPickupSeconds: number;
+};
+
 export type MachineInfo = {
   /** The machine's own name, as the person knows it ("g-latitudee7470"). */
   hostname: string;
@@ -50,6 +61,7 @@ export type MachineInfo = {
    *  ~/forge-verify.lock): what runs now and what waits, oldest first. Absent
    *  where the machine has no such queue. */
   work?: MachineWork;
+  runnerLimits?: RunnerLimits;
 };
 
 /** One job in a machine's queue: its label as the queue wrote it
@@ -76,6 +88,24 @@ function sanitizeWork(raw: unknown): MachineWork | undefined {
         .filter((w): w is WorkItem => w !== null)
     : [];
   return { running: workItem(r.running), waiting };
+}
+
+function sanitizeRunnerLimits(raw: unknown): RunnerLimits | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const values = raw as Record<string, unknown>;
+  const keys: (keyof RunnerLimits)[] = [
+    "workingMax",
+    "liveMax",
+    "minAvailableMb",
+    "maxSwapPercent",
+    "boxMemoryMb",
+    "agentDetectSeconds",
+    "providerProbeSeconds",
+    "injectPickupSeconds",
+  ];
+  if (keys.some((key) => num(values[key], key === "maxSwapPercent" ? 100 : 1e9) === null))
+    return undefined;
+  return Object.fromEntries(keys.map((key) => [key, values[key]])) as RunnerLimits;
 }
 
 /** A queue label in a person's words: "Check before merging loki #1795",
@@ -142,6 +172,9 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...(software ? { software } : {}),
     ...(sessions ? { sessions } : {}),
     ...(sanitizeWork(r.work) ? { work: sanitizeWork(r.work) } : {}),
+    ...(sanitizeRunnerLimits(r.runnerLimits)
+      ? { runnerLimits: sanitizeRunnerLimits(r.runnerLimits) }
+      : {}),
   };
 }
 

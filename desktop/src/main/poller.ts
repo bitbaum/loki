@@ -61,6 +61,7 @@ import {
   ptyDirForTab,
 } from './pty-runtime'
 import { laneAdmission } from './lane-census'
+import { injectPickupMs } from '@/lib/inject-pickup'
 import { pushNow } from './pusher'
 import { machineId } from './machine-id'
 import { openHomePty } from './home-terminal'
@@ -604,9 +605,9 @@ async function handleCommand(
         ok = true
         // Post-flight verification — best effort, doesn't block the ack on
         // failure (we still report ok:true because the keystrokes landed).
-        verified = await waitForSessionFileBump(tab, baseline, 5000)
+        verified = await waitForSessionFileBump(tab, baseline, injectPickupMs())
         if (!verified) {
-          warning = 'delivered but agent did not pick up within 5s (agent may be hung or idle)'
+          warning = `delivered but agent did not pick up within ${injectPickupMs() / 1000}s (agent may be hung or idle)`
         }
         break
       }
