@@ -82,10 +82,31 @@ export function nextSessionTab(
   // The project's own tab first, whenever it is free — even beside a lane left
   // open after the first session closed.
   if (!open.some((tab) => !isDerivedRunTab(tab))) return projectKey;
-  if (open.length > MAX_PARALLEL_LANES_PER_PROJECT) return null;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  return nextLaneTab(tabs, projectKey, runId);
+}
+
+/**
+ * A fresh lane of `projectKey`, never the project's own tab and never an id
+ * already taken. `occupied` is every tab that must not be reused: live PTYs
+ * and lanes the session index still knows (a stopped `loki~12d228a6` is not
+ * open, but a new session must not be born with that name).
+ *
+ * "Start another session" always comes here. Using `nextSessionTab` for that
+ * click reused the project's own tab whenever only a lane was open, so the
+ * second session was not a lane at all (21 Dec 2026).
+ */
+export function nextLaneTab(
+  occupied: readonly string[],
+  projectKey: string,
+  runId: string,
+  liveTabs: readonly string[] = occupied,
+): string | null {
+  const live = sessionsOfProject(liveTabs, projectKey);
+  if (live.length > MAX_PARALLEL_LANES_PER_PROJECT) return null;
+  const taken = new Set(occupied.map((tab) => tab.toLowerCase()));
+  for (let attempt = 0; attempt < 8; attempt++) {
     const tab = deriveRunTab(projectKey, attempt === 0 ? runId : `${attempt}${runId}`);
-    if (!tabs.includes(tab)) return tab;
+    if (!taken.has(tab.toLowerCase()) && runLaneOfTab(tab)) return tab;
   }
   return null;
 }

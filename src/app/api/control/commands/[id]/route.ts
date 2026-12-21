@@ -93,6 +93,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
           }
         : null;
   return NextResponse.json({
+    claimed: Boolean(command.claimedAt),
+    executed: Boolean(command.executedAt),
     ...(held ? { held } : {}),
     // A refusal on the builder is said as one, with its reason — never as ok.
     ...(command.executedAt && (command.result as { ok?: boolean } | null)?.ok === false

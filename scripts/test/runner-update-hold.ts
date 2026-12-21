@@ -31,9 +31,17 @@ import { FLEET_RUNNER_RELEASES } from "@/config/changelog";
 import { buildRunTrack, type RunTrackInput } from "@/lib/run-track";
 
 // What starts work waits; what a person is waiting on this second does not.
-for (const t of ["dispatch", "launch_agent", "auto_continue", "browser_task"])
+for (const t of ["dispatch", "auto_continue", "browser_task"])
   assert.equal(holdsNewWork(t), true, `${t} starts work and waits for the restart`);
-for (const t of ["inject", "close_tab", "peek_tab", "peek_start", "peek_stop", "switch_agent"])
+for (const t of [
+  "inject",
+  "launch_agent",
+  "close_tab",
+  "peek_tab",
+  "peek_start",
+  "peek_stop",
+  "switch_agent",
+])
   assert.equal(holdsNewWork(t), false, `${t} is a person at the screen and is never held`);
 assert.equal(holdsNewWork("something_new"), false, "an unknown type is not held by accident");
 for (const t of HELD_WHILE_UPDATING)
@@ -44,6 +52,10 @@ for (const t of HELD_WHILE_UPDATING)
 const asked = ["inject", "dispatch", "peek_start", "auto_continue"];
 assert.deepEqual(claimableTypes(asked, false), asked, "current: exactly what it asked for");
 assert.deepEqual(claimableTypes(asked, true), ["inject", "peek_start"], "behind: no work-starters");
+assert.ok(
+  claimableTypes(["launch_agent", "peek_start"], true).includes("launch_agent"),
+  "behind: a person starting a session is still claimed",
+);
 assert.deepEqual(claimableTypes(undefined, false), FLEET_RUNNER_COMMAND_TYPES, "no list: all");
 assert.ok(!claimableTypes(undefined, true).includes("dispatch"), "no list, behind: still held");
 assert.ok(claimableTypes([], true).includes("inject"), "an empty list reads as all");

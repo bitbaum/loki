@@ -80,6 +80,7 @@
     "/api/control/close-tab handler",
     "/api/control/commands handler",
     "/api/control/commands/[id] handler",
+    "/api/control/commands/[id]/cancel handler",
     "/api/control/commands/[id]/retry handler",
     "/api/control/continue-in-cloud handler",
     "/api/control/dispatch handler",
