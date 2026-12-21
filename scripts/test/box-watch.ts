@@ -193,10 +193,7 @@ check("one frozen box no longer stops the others being counted or started", () =
     now: NOW,
   };
   // It holds a place: with two live of three, a third may start.
-  assert.equal(
-    admitLane({ ...input, limits: { workingMax: 2, liveMax: 3 } }).admit,
-    true,
-  );
+  assert.equal(admitLane({ ...input, limits: { workingMax: 2, liveMax: 3 } }).admit, true);
   const full = admitLane({ ...input, limits: { workingMax: 2, liveMax: 2 } });
   assert.equal(!full.admit && full.reason, "live-full");
   // Nobody can say what it is doing, so it counts as working.
