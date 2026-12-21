@@ -16,6 +16,10 @@ import { newestLog, readRange } from './transcript-streamer'
 import { newTranscriptState, reduceTranscriptLine, type TranscriptItem } from '@/lib/claude-transcript'
 import { latestRunStep } from '@/lib/run-step'
 import { cleanBranchName } from '@/lib/run-branches'
+import { stat } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { codexLog } from './session-transcript-read'
+import { codexTranscriptItems } from '@/lib/session-transcript'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 
@@ -218,7 +222,8 @@ async function tick(base: string, token: string, runId: string): Promise<void> {
   const decision = shouldBeat(t)
   if (decision === 'stop') { stopRunProgress(runId); return }
   if (decision === 'wait') return
-  const step = await currentStep(t.dir).catch(() => null)
+  const activity = await sessionLogActivity(t).catch(() => null)
+  const step = activity?.step
   const branches = await currentBranches(t.dir)
   const beat: RunProgressBeat = {
     outputBytes: t.bytesSinceBeat,
@@ -226,6 +231,7 @@ async function tick(base: string, token: string, runId: string): Promise<void> {
     blocked: t.blocked,
     ...(t.question ? { question: t.question } : {}),
     ...(t.busy ? { busy: t.busy, step: HEAVY_STEP_PROGRESS[t.busy] } : step ? { step } : {}),
+    ...(activity ? { lastLogAt: activity.lastLogAt } : {}),
     ...branches,
   }
   t.bytesSinceBeat = 0
@@ -297,14 +303,26 @@ const STEP_TAIL_BYTES = 96_000
  * same log the conversation view reads, so a Control card can say "Editing
  * Header.tsx" with nobody watching. Null for agents that keep no Claude log.
  */
-async function currentStep(dir: string): Promise<string | null> {
-  const log = await newestLog(dir)
-  if (!log) return null
-  const start = Math.max(0, log.size - STEP_TAIL_BYTES)
-  const lines = (await readRange(log.file, start, log.size)).split('\n')
+async function sessionLogActivity(track: Track): Promise<{ step: string | null; lastLogAt: string } | null> {
+  const agent = ptyAgentForTab(track.tab)
+  const codex = agent === 'codex'
+  if (!codex && agent !== 'claude') return null
+  const file = codex
+    ? await codexLog(track.dir, homedir())
+    : (await newestLog(track.dir))?.file
+  if (!file) return null
+  const { size, mtime } = await stat(file)
+  if (mtime.getTime() < track.startedAt) return null
+  const start = Math.max(0, size - STEP_TAIL_BYTES)
+  const lines = (await readRange(file, start, size)).split('\n')
   if (start > 0) lines.shift()
+  const lastLogAt = mtime.toISOString()
+  if (codex) {
+    const latest = codexTranscriptItems(lines.join('\n'), 1)[0]
+    return { lastLogAt, step: latest?.role === 'tool' ? latest.tool ?? null : latest?.text ?? null }
+  }
   const state = newTranscriptState()
   const items: TranscriptItem[] = []
   for (const line of lines) items.push(...reduceTranscriptLine(state, line))
-  return latestRunStep(items)
+  return { lastLogAt, step: latestRunStep(items) }
 }

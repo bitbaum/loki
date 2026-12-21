@@ -22,7 +22,7 @@ const DOT_CLASS: Record<TerminalLiveState, string> = {
 const STATE_LABEL: Record<TerminalLiveState, string> = {
   live: "live",
   connecting: "connecting",
-  stalled: "not responding",
+  stalled: "reconnecting…",
   idle: "no session",
 };
 
@@ -42,6 +42,7 @@ export function TerminalMobileHeader({
   agent,
   state,
   status = null,
+  activityLabel,
   backHref,
   onOpenSheet,
   onOpenMore,
@@ -58,6 +59,7 @@ export function TerminalMobileHeader({
   state: TerminalLiveState;
   /** What the session is doing, once the connection to it is live. */
   status?: SessionStatus | null;
+  activityLabel?: string;
   /** Kept for callers; the sheet names the builder and the other sessions. */
   builder?: string | null;
   sessionCount?: number;
@@ -76,7 +78,9 @@ export function TerminalMobileHeader({
 }) {
   // A status this build has no words for falls back to the connection's.
   const dotWords =
-    (state === "live" && status ? SESSION_STATUS_WORDS[status] : null) ?? STATE_LABEL[state];
+    activityLabel ??
+    (state === "live" && status ? SESSION_STATUS_WORDS[status] : null) ??
+    STATE_LABEL[state];
   const split = title.indexOf(" · ");
   const name = split > 0 ? title.slice(0, split) : title;
   const task = split > 0 ? title.slice(split + 3) : null;
@@ -85,7 +89,10 @@ export function TerminalMobileHeader({
   const subtitle =
     state === "idle"
       ? ""
-      : [state === "connecting" ? "Connecting…" : capital(dotWords), task ?? agent]
+      : [
+          activityLabel ?? (state === "connecting" ? "Connecting…" : capital(dotWords)),
+          task ?? agent,
+        ]
           .filter(Boolean)
           .join(" · ");
   return (

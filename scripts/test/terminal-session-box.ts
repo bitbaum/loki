@@ -69,7 +69,8 @@ const read = (f: string) => readFileSync(join(process.cwd(), "src/components/ter
     "both switches change the view",
   );
   ok(
-    /<TerminalMoreSheet[\s\S]*?onExplain=\{/.test(surface),
+    /<TerminalPhoneSheets[^]*?onExplain=\{/.test(surface) &&
+      /<TerminalMoreSheet[^]*?onExplain=\{/.test(read("TerminalSurfaceChrome.tsx")),
     "the Loki panel is reachable from the header's ⋮",
   );
   ok(

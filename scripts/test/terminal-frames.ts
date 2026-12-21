@@ -37,10 +37,7 @@ assert.equal(takesFrame({ join: true }, { live: true }), false);
 
 // The machine does not restart a running stream for a new window...
 const code = strip(streamer);
-assert.match(
-  code,
-  /if \(running\?\.live\) \{[\s\S]*?postFrame\(base, token, tab, 0, snapshot\.slice\(-MAX_FRAME\), false, true\)[\s\S]*?return/,
-);
+assert.match(code, /if \(running\?\.replay\) \{[\s\S]*?running\.replay\(\)[\s\S]*?return/);
 const poller = strip(fs.readFileSync("desktop/src/main/poller.ts", "utf8"));
 assert.doesNotMatch(
   poller,

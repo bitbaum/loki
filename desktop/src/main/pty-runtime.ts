@@ -24,6 +24,7 @@ import { forgetSessionFolderWork, sessionKeep, sessionWatchFile } from "./sessio
 import { deferredClosesDue, type SessionKeepReason } from "@/lib/session-keep";
 import { agentIdleCloseMs, idleSessionsToClose } from "@/lib/idle-sessions";
 import { provisionAgentWorkspace } from "@/lib/agent-execution/launch";
+import { shellPreflightFailure } from "@/lib/agent-execution/shell-preflight";
 import type { AgentOption } from "@/lib/agent-registry";
 import { missingAgentReason } from "@/lib/agents/launch-check";
 import { ensureGrokWorkspaceTrusted } from "./grok-prep";
@@ -366,7 +367,10 @@ export function waitForAgentComposer(
 
 /** Turn a silent PTY into a cause and a concrete recovery action. */
 export function explainPtyDispatchFailure(tab: string, agent: AgentOption): string {
-  const screen = peekPtyBuffer(tab)?.toLowerCase() ?? "";
+  const rawScreen = peekPtyBuffer(tab) ?? "";
+  const shellFailure = shellPreflightFailure(rawScreen);
+  if (shellFailure) return shellFailure;
+  const screen = rawScreen.toLowerCase();
   const capacity = capacityFailureFromScreen(screen, agent);
   if (capacity) return capacity;
   if (/do you trust|trust (?:this|the) (?:directory|folder|workspace)/.test(screen)) {

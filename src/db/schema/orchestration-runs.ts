@@ -172,6 +172,7 @@ export type OrchestrationRunPayload = {
   /** What the agent was doing at the last beat that could read its log
    *  (lib/run-step) — the line a Control job card shows. */
   lastStep?: { text: string; at: string };
+  lastLogAt?: string;
 };
 
 /** Canonical run outcome values live in @/lib/orchestration/contract (client-

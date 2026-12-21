@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2, Play } from "lucide-react";
-import { postJson } from "@/lib/api/fetch";
+import { postJson, throwApiError } from "@/lib/api/fetch";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import type { TerminalLaunchProject } from "@/app/api/terminal/context/route";
 import { MAX_PARALLEL_LANES_PER_PROJECT, nextSessionTab, sessionsOfProject } from "@/lib/run-tab";
@@ -76,7 +76,7 @@ export function TerminalLaunch({
   /** The session on screen when the form was opened, if any. */
   currentTab?: string | null;
   /** The tab the new session will appear as — the caller switches to it. */
-  onStarted?: (tab: string) => void;
+  onStarted?: (tab: string, commandId?: string) => void;
   /** Go to a session that is already open instead of starting another. */
   onOpenSession?: (tab: string) => void;
   /** False inside a sheet, which is already the frame. */
@@ -183,14 +183,16 @@ export function TerminalLaunch({
     setBusy(true);
     setError("");
     try {
-      await postJson("/api/agent/launch", {
+      const response = await postJson("/api/agent/launch", {
         tab,
         dir: project.dir,
         agent: agentId,
         channel,
       });
+      if (!response.ok) await throwApiError(response, "The session could not open.");
+      const { commandId } = (await response.json()) as { commandId?: string };
       setStartedAs(agents.find((a) => a.id === agentId)?.label ?? agentId);
-      onStarted?.(tab);
+      onStarted?.(tab, commandId);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Launch failed");
     } finally {

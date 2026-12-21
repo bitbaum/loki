@@ -117,12 +117,15 @@ export function TerminalSessionList({
 
   const row = (s: SessionIndexRow) => (
     <li key={s.id} className="ui-term-session-row">
-      <span className={STATE_DOT[s.state]} aria-hidden="true" />
+      <span
+        className={s.activity?.stalled ? "ui-dot-warning" : STATE_DOT[s.state]}
+        aria-hidden="true"
+      />
       <span className="min-w-0">
         <span className="block truncate text-sm text-text-primary">{sessionLine(s)}</span>
         <span className="block truncate text-xs text-text-tertiary">
           {[
-            SESSION_STATE_LABEL[s.state],
+            s.activity?.stalled ? "Stalled" : SESSION_STATE_LABEL[s.state],
             s.providerName ?? s.provider,
             s.model,
             machineNameFor(names, s.machine),
@@ -138,6 +141,11 @@ export function TerminalSessionList({
             .filter(Boolean)
             .join(" · ")}
         </span>
+        {s.activity?.stalled && s.activity.lastAction && (
+          <span className="block truncate text-xs text-text-tertiary">
+            Last action {s.activity.lastAction}
+          </span>
+        )}
         {/* Where it works, as `claude agents` shows: the folder, read from its end. */}
         {s.folder && (
           <span className="ui-term-session-folder" title={s.folder}>

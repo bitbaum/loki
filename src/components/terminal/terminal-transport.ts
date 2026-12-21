@@ -9,6 +9,11 @@
 import type { AgentEvent, AgentLifecycle } from "@/lib/agent-execution/types";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import { postJson } from "@/lib/api/fetch";
+import {
+  TERMINAL_STREAM_FIRST_FRAME_MS,
+  TERMINAL_STREAM_RETRY_MS,
+  TERMINAL_STREAM_STALE_MS,
+} from "@/lib/terminal-stream-timing";
 
 export interface TerminalStreamHandlers {
   /** Append bytes to the screen (a true byte delta). */
@@ -38,6 +43,48 @@ export interface TerminalTransport {
   sendKey: (data: string) => Promise<void>;
   /** Send a resize. */
   sendResize: (cols: number, rows: number) => void;
+}
+
+/**
+ * EventSource detects an explicit socket error, but cannot detect a half-open
+ * response. Reopen either way and require fresh data before reporting Live.
+ */
+function connectTerminalStream(
+  url: () => string,
+  h: TerminalStreamHandlers,
+  listen: (
+    source: EventSource,
+    stream: { healthy: () => void; reconnect: () => void; close: () => void },
+  ) => void,
+): () => void {
+  let source: EventSource | null = null;
+  let timer: ReturnType<typeof setTimeout>;
+  const close = () => {
+    clearTimeout(timer);
+    source?.close();
+    source = null;
+  };
+  const open = () => {
+    const current = new EventSource(url());
+    source = current;
+    const reconnect = () => {
+      if (source !== current) return;
+      close();
+      h.onConnected(false);
+      timer = setTimeout(open, TERMINAL_STREAM_RETRY_MS);
+    };
+    const healthy = () => {
+      if (source !== current) return;
+      clearTimeout(timer);
+      timer = setTimeout(reconnect, TERMINAL_STREAM_STALE_MS);
+      h.onConnected(true);
+    };
+    timer = setTimeout(reconnect, TERMINAL_STREAM_FIRST_FRAME_MS);
+    current.onerror = reconnect;
+    listen(current, { healthy, reconnect, close });
+  };
+  open();
+  return close;
 }
 
 /** A write the server refused; `status` 403 on a shell means it locked, and
@@ -85,21 +132,27 @@ export function workspaceTransport(id: string): TerminalTransport {
     key: `ws:${id}`,
     convertEol: false,
     connect: (h) => {
-      const source = new EventSource(`${base}/stream`);
-      source.onopen = () => h.onConnected(true);
-      source.onerror = () => h.onConnected(false);
-      source.onmessage = (msg) => {
-        let event: AgentEvent;
-        try {
-          event = JSON.parse(msg.data) as AgentEvent;
-        } catch {
-          return;
-        }
-        if (event.kind === "output" && event.data) h.onOutput(event.data);
-        else if (event.kind === "status" && event.status) h.onStatus(event.status);
-        else if (event.kind === "exit") h.onStatus("exited");
-      };
-      return () => source.close();
+      let lastEventId = "";
+      return connectTerminalStream(
+        () => `${base}/stream${lastEventId ? `?after=${encodeURIComponent(lastEventId)}` : ""}`,
+        h,
+        (source, stream) => {
+          source.addEventListener("heartbeat", stream.healthy);
+          source.onmessage = (msg) => {
+            let event: AgentEvent;
+            try {
+              event = JSON.parse(msg.data) as AgentEvent;
+            } catch {
+              return;
+            }
+            lastEventId = msg.lastEventId;
+            stream.healthy();
+            if (event.kind === "output" && event.data) h.onOutput(event.data);
+            else if (event.kind === "status" && event.status) h.onStatus(event.status);
+            else if (event.kind === "exit") h.onStatus("exited");
+          };
+        },
+      );
     },
     sendKey: (data) => post(base, { action: "input", data }),
     sendResize: (cols, rows) => void post(base, { action: "resize", cols, rows }).catch(() => {}),
@@ -151,32 +204,51 @@ export function runnerTransport(
     connect: (h) => {
       const params = new URLSearchParams({ tab });
       if (ch) params.set("channel", ch);
-      const es = new EventSource(`/api/control/peek-stream?${params.toString()}`);
-      es.addEventListener("ready", () => h.onConnected(true));
-      es.addEventListener("frame", (e: MessageEvent) => {
-        try {
-          const { frame, append, cached } = JSON.parse(e.data) as {
-            frame: string;
-            append?: boolean;
-            cached?: boolean;
-          };
-          h.onCached?.(cached === true);
-          if (!append) h.onReset(); // Snapshot → clear, then repaint the full screen.
-          h.onOutput(frame);
-        } catch {
-          /* ignore malformed frame */
-        }
-      });
-      es.addEventListener("locked", () => {
-        h.onConnected(false);
-        es.close();
-        onLocked?.();
-      });
-      es.onerror = () => {
-        h.onConnected(false);
-        onLocked?.();
-      };
-      return () => es.close();
+      return connectTerminalStream(
+        () => `/api/control/peek-stream?${params.toString()}`,
+        h,
+        (source, stream) => {
+          let lastSeq: number | null = null;
+          source.addEventListener("heartbeat", (event: MessageEvent) => {
+            if (lastSeq === null) return;
+            let seq: unknown;
+            try {
+              seq = JSON.parse(event.data).seq;
+            } catch {
+              return;
+            }
+            if (seq !== lastSeq) stream.reconnect();
+            else stream.healthy();
+          });
+          source.addEventListener("frame", (e: MessageEvent) => {
+            let data: { frame: string; append?: boolean; cached?: boolean; seq: number };
+            try {
+              data = JSON.parse(e.data) as typeof data;
+            } catch {
+              return;
+            }
+            const { append, cached, frame, seq } = data;
+            if (typeof frame !== "string" || !Number.isSafeInteger(seq)) return;
+            if (!cached) {
+              if (append && lastSeq !== null && seq !== lastSeq + 1) {
+                stream.reconnect();
+                return;
+              }
+              lastSeq = seq;
+              stream.healthy();
+            }
+            h.onCached?.(cached === true);
+            if (!append) h.onReset();
+            h.onOutput(frame);
+          });
+          source.addEventListener("locked", () => {
+            h.onConnected(false);
+            stream.close();
+            onLocked?.();
+          });
+          if (onLocked) source.addEventListener("error", onLocked);
+        },
+      );
     },
     sendKey: (data) =>
       guarded(() =>

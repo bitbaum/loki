@@ -305,17 +305,20 @@ check("a sealed builder opens it inside the seal, and the page says what differs
 
 check("the page opens on it, raw, with one line of chrome", () => {
   const surface = src("src/components/terminal/TerminalSurface.tsx");
+  const attachment = src("src/components/terminal/terminal-attachment.tsx");
   // No project named → the home terminal; a project's page and a link keep theirs.
-  assert.match(surface, /const homeWanted =\s*!quiet && !initialTab && source !== "shell"/);
-  assert.match(surface, /const selected = userSelection \?\? resolvedInitialTab \?\? homeTab;/);
+  assert.match(attachment, /const homeWanted =\s*!quiet && !initialTab && source !== "shell"/);
+  assert.match(attachment, /const selected = userSelection \?\? resolvedInitialTab \?\? homeTab;/);
   assert.match(
     src("src/components/terminal/use-home-terminal.ts"),
     /const homeTab = wantedNow && homeOpen \? HOME_TAB : null;/,
   );
   // Raw: keys straight to the screen, no prompt box, no conversation, no panel.
-  assert.match(surface, /const rawTab = isShell \|\| isHome;/);
-  assert.match(surface, /interactive=\{rawTab \|\| deck\.liveKeys\}/);
-  assert.match(surface, /autoFocus=\{rawTab\}/);
+  assert.match(attachment, /const rawTab = isShell \|\| isHome;/);
+  const pane = src("src/components/terminal/TerminalSessionPane.tsx");
+  assert.match(surface, /<TerminalSessionPane[^]*?liveKeys=\{deck\.liveKeys\}/);
+  assert.match(pane, /interactive=\{rawTab \|\| liveKeys\}/);
+  assert.match(pane, /autoFocus=\{rawTab\}/);
   assert.match(surface, /const projectKey = rawTab \? null :/);
   assert.match(surface, /pane === "terminal" && !rawTab && \(\s*<TerminalMobileDock/);
   // The project strip steps aside; the attach line takes its place.

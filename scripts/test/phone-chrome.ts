@@ -23,17 +23,25 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
   const surface = read("src/components/terminal/TerminalSurface.tsx");
   ok(!/Loki Desktop 0\.8\.38/.test(chat), "no runner-version dead end in the conversation view");
   ok(chat.includes("onUnavailable"), "the conversation view reports when it cannot load");
-  ok(surface.includes("onUnavailable={"), "the terminal surface falls back to the terminal");
+  const pane = read("src/components/terminal/TerminalSessionPane.tsx");
+  ok(
+    surface.includes("onTranscriptUnavailable={") &&
+      pane.includes("onUnavailable={onTranscriptUnavailable}"),
+    "the terminal surface falls back to the terminal",
+  );
   ok(!/attach=\{false\}/.test(chat), "the conversation view can attach a screenshot");
 }
 {
   // The empty terminal names a way forward and offers it as a button.
   const surface = read("src/components/terminal/TerminalSurface.tsx");
   const actions = read("src/components/terminal/TerminalOfflineActions.tsx");
+  const body = read("src/components/terminal/TerminalSessionBody.tsx");
   // The empty state lives in its own component since 7 Dec 2026 (TerminalEmpty).
   const empty = read("src/components/terminal/TerminalEmpty.tsx");
   ok(
-    surface.includes("<TerminalEmpty") && empty.includes("<TerminalOfflineActions"),
+    surface.includes("<TerminalSessionBody") &&
+      body.includes("<TerminalEmpty") &&
+      empty.includes("<TerminalOfflineActions"),
     "offline/gated empty state offers actions",
   );
   // The switch moved into the actions component (2026-10-12), which also
@@ -41,8 +49,7 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
   // while the cloud builder is private; an account with the cloud is offered
   // the cloud first.
   ok(
-    surface.includes("onSourceChange: setSource") &&
-      empty.includes("onSwitch={scope.onSourceChange}"),
+    body.includes("onSourceChange: setSource") && empty.includes("onSwitch={scope.onSourceChange}"),
     "offline/gated empty state can switch builders",
   );
   ok(

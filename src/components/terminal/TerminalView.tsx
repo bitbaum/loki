@@ -303,9 +303,11 @@ function openingTracker(setOpened: (s: OpenState) => void, markFramed: () => voi
     drew: () => {
       if (!cached) markFramed();
       const next = cached ? "cached" : "live";
-      if (shown === "live" || next === shown) return;
-      shown = next;
-      setOpened(next);
+      if (shown !== "live" && next !== shown) {
+        shown = next;
+        setOpened(next);
+      }
+      return !cached;
     },
   };
 }
@@ -333,6 +335,62 @@ const STALL_MS = 6000;
  *  same "not responding" as a stall, so no pane says "connecting…" forever
  *  (owner's phone, 2026-12-07; lib/terminal-wait). */
 const NO_CONNECT_MS = 15_000;
+
+function watchTerminalOutput(
+  transport: TerminalTransport,
+  {
+    setOpened,
+    setStalled,
+    setConnected,
+    setLastScreenAt,
+    onStatus,
+    write,
+    reset,
+  }: {
+    setOpened: (state: OpenState) => void;
+    setStalled: (state: boolean) => void;
+    setConnected: (state: boolean) => void;
+    setLastScreenAt: (at: number | null) => void;
+    onStatus: (status: AgentLifecycle) => void;
+    write: (data: string) => void;
+    reset: () => void;
+  },
+) {
+  let lastOutputAt: number | null = null;
+  let stallTimer = window.setTimeout(() => setStalled(true), NO_CONNECT_MS);
+  let framed = false;
+  const opening = openingTracker(setOpened, () => {
+    framed = true;
+    window.clearTimeout(stallTimer);
+    setStalled(false);
+  });
+  const unsubscribe = transport.connect({
+    onCached: opening.onCached,
+    onOutput: (data) => {
+      if (opening.drew() && data) lastOutputAt = Date.now();
+      write(data);
+    },
+    onReset: () => {
+      opening.drew();
+      reset();
+    },
+    onStatus,
+    onConnected: (connected) => {
+      setConnected(connected);
+      window.clearTimeout(stallTimer);
+      if (!connected) {
+        setLastScreenAt(lastOutputAt);
+        setStalled(true);
+      } else if (!framed) {
+        stallTimer = window.setTimeout(() => setStalled(true), STALL_MS);
+      }
+    },
+  });
+  return () => {
+    window.clearTimeout(stallTimer);
+    unsubscribe();
+  };
+}
 
 export function TerminalView({
   transport,
@@ -400,6 +458,7 @@ export function TerminalView({
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [connected, setConnected] = useState(false);
+  const [lastScreenAt, setLastScreenAt] = useState<number | null>(null);
   // Connected (SSE `ready`) but no frame within STALL_MS → the source is wedged.
   const [stalled, setStalled] = useState(false);
   const [opened, setOpened] = useState<OpenState>("waiting");
@@ -457,7 +516,18 @@ export function TerminalView({
   // re-renders on these never does so during this component's render.
   // The remembered screen is not live: until a live frame lands the caller's
   // dot and words say "connecting", not "live" over a stale picture.
-  const liveState = stalled ? "stalled" : connected && opened !== "cached" ? "live" : "connecting";
+  const liveState =
+    stalled || (!connected && opened === "live")
+      ? "stalled"
+      : connected && opened === "live"
+        ? "live"
+        : "connecting";
+  const reconnecting = stalled || (opened === "live" && liveState !== "live");
+  const reconnectingLine = reconnecting
+    ? lastScreenAt === null
+      ? "Reconnecting…"
+      : `Reconnecting… Last output at ${new Date(lastScreenAt).toLocaleTimeString()}.`
+    : undefined;
   const onLiveRef = useRef(onLive);
   useEffect(() => {
     onLiveRef.current = onLive;
@@ -489,6 +559,7 @@ export function TerminalView({
     // Fresh substrate (tab switch) → back to "connecting…" until it proves live.
     setConnected(false);
     setStalled(false);
+    setLastScreenAt(null);
     setOpened("waiting");
     let disposed = false;
     let disconnect = () => {};
@@ -784,53 +855,19 @@ export function TerminalView({
           }
         }, 150);
       };
-      // Stall watchdog: arm on connect, disarm on the first frame. If it fires,
-      // the stream said "ready" but the runner never streamed the screen —
-      // an honest "not responding" beats a black pane labelled "live".
-      let framed = false;
-      // Armed at once: never connecting at all ends as "not responding" too.
-      let stallTimer = window.setTimeout(() => setStalled(true), NO_CONNECT_MS);
-      const clearStallTimer = () => {
-        if (stallTimer) {
-          window.clearTimeout(stallTimer);
-          stallTimer = 0;
-        }
-      };
-      // Connected: no frame in STALL_MS is a stall. Not connected: none in
-      // NO_CONNECT_MS is "not responding" too, so nothing waits forever.
-      const armStall = (ms = STALL_MS) => {
-        if (framed) return;
-        clearStallTimer();
-        stallTimer = window.setTimeout(() => {
-          if (!framed) setStalled(true);
-        }, ms);
-      };
-      const markFramed = () => {
-        framed = true;
-        clearStallTimer();
-        setStalled(false);
-      };
-      const opening = openingTracker(setOpened, markFramed);
-      disconnect = transport.connect({
-        onCached: opening.onCached,
-        onOutput: (data) => {
-          opening.drew();
+      disconnect = watchTerminalOutput(transport, {
+        setOpened,
+        setStalled,
+        setConnected,
+        setLastScreenAt,
+        onStatus: (status) => onStatusRef.current?.(status),
+        write: (data) => {
           term.write(data);
           scheduleScan();
         },
-        onReset: () => {
-          opening.drew();
+        reset: () => {
           term.reset();
           setLinks([]);
-        },
-        onStatus: (status) => onStatusRef.current?.(status),
-        onConnected: (c) => {
-          setConnected(c);
-          if (c) armStall();
-          else {
-            setStalled(false);
-            armStall(NO_CONNECT_MS);
-          }
         },
       });
 
@@ -838,7 +875,6 @@ export function TerminalView({
         termRef.current = null;
         resyncRef.current = null;
         if (scanTimer) window.clearTimeout(scanTimer);
-        clearStallTimer();
         linkProvider.dispose();
         detachTouch();
         scrollDisposable.dispose();
@@ -883,7 +919,9 @@ export function TerminalView({
   const jumpToLive = () => termRef.current?.scrollToBottom();
   const paneOverlay = (
     <PaneOverlay
-      {...{ stalled, stalledHint, opened, scrolledBack, jumpToLive, atOldest, onShowChat }}
+      stalled={stalled || reconnecting}
+      stalledHint={reconnectingLine ?? stalledHint}
+      {...{ opened, scrolledBack, jumpToLive, atOldest, onShowChat }}
     />
   );
 
@@ -911,17 +949,19 @@ export function TerminalView({
     }
   };
 
-  const statusLabel = stalled
-    ? "not responding"
-    : opened === "cached"
-      ? "last screen · updating…"
-      : connected
-        ? interactive
-          ? `live · ${press.verb} to focus, type directly`
-          : onActivate
-            ? `live · ${press.verb} the screen to type`
-            : "live"
-        : "connecting…";
+  const statusLabel = reconnectingLine
+    ? reconnectingLine
+    : stalled
+      ? "Reconnecting…"
+      : opened === "cached"
+        ? "last screen · updating…"
+        : liveState === "live"
+          ? interactive
+            ? `live · ${press.verb} to focus, type directly`
+            : onActivate
+              ? `live · ${press.verb} the screen to type`
+              : "live"
+          : "connecting…";
   // Below the target the grid is narrower than the screen the agent drew, so
   // wide output WILL wrap oddly. Saying which is which costs one chip and turns
   // "the agent is broken" back into "my phone is 390px wide".

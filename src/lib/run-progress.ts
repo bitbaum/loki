@@ -129,6 +129,7 @@ export type RunProgressBeat = {
   /** What the agent is doing now, in a few words (lib/run-step), when the
    *  runner can read its session log. */
   step?: string;
+  lastLogAt?: string;
   /** The agent's own open PR, at its checked-out HEAD, while it sits idle:
    *  the run closes Done with this link (lib/salvage-plan shippedPr). */
   shipped?: string;

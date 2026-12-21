@@ -135,17 +135,21 @@ export function resolveTabAttachment({
   selected,
   tabs,
   loading,
+  launchTab,
 }: {
   requestedTab: string | null | undefined;
   selected: string | null;
   tabs: string[];
   loading: boolean;
+  launchTab?: string | null;
 }): TabAttachment {
-  const pending =
-    Boolean(requestedTab) && selected === requestedTab && !tabs.includes(requestedTab!);
-  if (pending) return { activeTab: null, deepLinkMiss: !loading };
-  const activeTab = selected && tabs.includes(selected) ? selected : (tabs[0] ?? null);
-  return { activeTab, deepLinkMiss: false };
+  const matched = selected
+    ? tabs.find((tab) => tab.toLowerCase() === selected.toLowerCase())
+    : null;
+  if (matched) return { activeTab: matched, deepLinkMiss: false };
+  if (selected && selected === launchTab) return { activeTab: null, deepLinkMiss: false };
+  if (requestedTab && selected === requestedTab) return { activeTab: null, deepLinkMiss: !loading };
+  return { activeTab: tabs[0] ?? null, deepLinkMiss: false };
 }
 
 // ── Fitting a phone to an 80-column screen ───────────────────────────────────

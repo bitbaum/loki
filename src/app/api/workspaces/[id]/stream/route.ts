@@ -3,7 +3,7 @@ import { executor } from "@/lib/agent-execution";
 import { ownsWorkspace } from "@/lib/agent-execution/ownership";
 import { getApiUserId } from "@/lib/session";
 import { decideWorkspaceAccess } from "@/lib/workspace-access";
-import { SSE_KEEPALIVE_MS } from "@/lib/constants/time";
+import { TERMINAL_STREAM_HEARTBEAT_MS } from "@/lib/terminal-stream-timing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,7 +26,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 
   // The browser resends the last seq it saw via Last-Event-ID on auto-reconnect.
-  const sinceSeq = Number(req.headers.get("last-event-id") ?? "0") || 0;
+  const cursor = req.headers.get("last-event-id") ?? new URL(req.url).searchParams.get("after");
+  const parsed = Number(cursor);
+  const sinceSeq = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
   const enc = new TextEncoder();
   let unsubscribe = () => {};
   let keepalive: ReturnType<typeof setInterval> | null = null;
@@ -43,7 +45,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       unsubscribe = executor.subscribe(id, sinceSeq, (event) => {
         safeEnqueue(`id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`);
       });
-      keepalive = setInterval(() => safeEnqueue(": ping\n\n"), SSE_KEEPALIVE_MS);
+      const heartbeat = () => safeEnqueue("event: heartbeat\ndata: {}\n\n");
+      heartbeat();
+      keepalive = setInterval(heartbeat, TERMINAL_STREAM_HEARTBEAT_MS);
       req.signal.addEventListener("abort", () => {
         if (keepalive) clearInterval(keepalive);
         unsubscribe();

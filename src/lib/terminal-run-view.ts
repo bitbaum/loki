@@ -36,7 +36,7 @@ export type TerminalRunPresentation = Pick<TerminalRunView, "label" | "stepSumma
  *  TerminalView's onLive states; `idle` means no session is selected. */
 export type TerminalPtyState = "live" | "connecting" | "stalled" | "idle";
 
-export const SESSION_LOST_LABEL = "Not responding";
+export const SESSION_LOST_LABEL = "View disconnected";
 
 /** Under a live session whose project has a task waiting behind it. */
 export const LIVE_WHILE_QUEUED_SUMMARY =
@@ -75,9 +75,8 @@ export function presentTerminalRun(
   }
   return {
     label: SESSION_LOST_LABEL,
-    stepSummary: "The agent's screen stopped answering",
-    nextAction:
-      "Usually the runner restarting — it reconnects by itself. If it stays like this, open the project and send the task again.",
+    stepSummary: "The terminal stopped receiving updates",
+    nextAction: "The view reconnects by itself. The session can keep working while it reconnects.",
   };
 }
 

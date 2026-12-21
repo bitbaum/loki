@@ -92,10 +92,10 @@ async function main() {
         .evaluate(() => (window as unknown as { written?: string[] }).written ?? [])
         .then((w) => w.filter((b) => b === "\x1b[Z").length)
         .catch(() => 0);
-      const frame = `> \n────\n  ${FOOTERS[presses % FOOTERS.length]}\n`;
+      const frame = `> \r\n────\r\n  ${FOOTERS[presses % FOOTERS.length]}\r\n`;
       await r.fulfill({
         contentType: "text/event-stream",
-        body: `retry: 100\n\nevent: ready\ndata: {}\n\nevent: frame\ndata: ${JSON.stringify({ frame, append: false })}\n\n`,
+        body: `event: ready\ndata: {}\n\nevent: frame\ndata: ${JSON.stringify({ frame, append: false, seq: presses })}\n\n`,
       });
     });
     await page.route(/^(?!.*peek-stream).*$/, (r) =>

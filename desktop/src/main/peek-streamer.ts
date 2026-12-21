@@ -18,13 +18,14 @@
 
 import { executor } from '@/lib/agent-execution'
 import { isPersonTab } from '@/lib/home-terminal'
+import { TERMINAL_STREAM_HEARTBEAT_MS } from '@/lib/terminal-stream-timing'
 import { isPtyBacked, peekPtyBuffer, runnerWorkspaceId } from './pty-runtime'
 import { startTranscript, stopAllTranscripts, stopTranscript } from './transcript-streamer'
 
 const MAX_FRAME = 256_000    // matches the cloud route's cap
 
 /** `live`: a real stream of the PTY's bytes; false for the placeholder of a tab with no PTY yet. */
-type Stream = { stop: () => void; live: boolean }
+type Stream = { stop: () => void; replay?: () => void }
 
 /** What a window shows for a tab with no AI tool in it. Terminal bytes: it brings its own carriage returns. */
 const NO_AGENT = (tab: string): string =>
@@ -46,10 +47,12 @@ async function postFrame(
   append: boolean,
   /** The screen again for a window that just opened; windows already live ignore it. */
   join = false,
+  heartbeat = false,
 ): Promise<void> {
   const channel = runnerChannel()
   await fetch(`${base}/api/control/peek-frame`, {
     method: 'POST',
+    signal: AbortSignal.timeout(4_000),
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       tab,
@@ -57,6 +60,7 @@ async function postFrame(
       frame,
       append,
       ...(join ? { join: true } : {}),
+      ...(heartbeat ? { heartbeat: true } : {}),
       ...(channel ? { channel } : {}),
     }),
   }).catch(() => { /* transient — drop this delta; the stream self-heals */ })
@@ -68,16 +72,13 @@ export function startPeek(base: string, token: string, tab: string): void {
   // A shell has no conversation to read.
   if (!isPersonTab(tab)) startTranscript(base, token, tab)
   const running = streams.get(key(tab))
-  if (running?.live) {
+  if (running?.replay) {
     // Another window opened on a tab that is already streamed. The stream
     // stays as it is: restarting it sent every open window a reset, so
     // opening the session on a phone wiped the scrollback on the computer
     // (G, 11 Dec 2026). The new window gets the screen in a frame marked
     // `join`, which windows that are already live do not take.
-    const snapshot = peekPtyBuffer(tab);
-    if (snapshot !== null) {
-      void postFrame(base, token, tab, 0, snapshot.slice(-MAX_FRAME), false, true)
-    }
+    running.replay()
     return
   }
   // A placeholder from before the AI tool started: replace it with the real stream.
@@ -86,7 +87,7 @@ export function startPeek(base: string, token: string, tab: string): void {
     streams.delete(key(tab))
   } else if (running) {
     // Still no AI tool in this tab: say so to the window that just opened.
-    void postFrame(base, token, tab, 0, NO_AGENT(tab), true, true)
+    void postFrame(base, token, tab, 0, NO_AGENT(tab), false, true)
     return
   }
   if (isPtyBacked(tab)) {
@@ -96,8 +97,8 @@ export function startPeek(base: string, token: string, tab: string): void {
     // peek — it blocks the event loop and wedges the poller (see header). Send
     // one async info frame and register a no-op stream so repeated peek_starts
     // don't pile up. peek_start still acks instantly.
-    void postFrame(base, token, tab, 0, NO_AGENT(tab), true)
-    streams.set(key(tab), { stop: () => {}, live: false })
+    void postFrame(base, token, tab, 0, NO_AGENT(tab), false)
+    streams.set(key(tab), { stop: () => {} })
   }
 }
 
@@ -106,26 +107,36 @@ export function startPeek(base: string, token: string, tab: string): void {
 function startPtyStream(base: string, token: string, tab: string): void {
   const id = runnerWorkspaceId(tab)
   let seq = 0
-  // Serialize POSTs so byte deltas arrive in generation order — out-of-order
-  // appends would corrupt the viewer's terminal. Each frame chains on the prev.
+  let stopped = false
+  let heartbeatPending = false
   let chain: Promise<void> = Promise.resolve()
-  const enqueue = (frame: string, append: boolean): void => {
-    const n = seq++
-    chain = chain.then(() => postFrame(base, token, tab, n, frame, append))
+  const enqueue = (n: number, frame: string, append: boolean, join = false, heartbeat = false) => {
+    chain = chain.then(async () => {
+      if (!stopped) await postFrame(base, token, tab, n, frame, append, join, heartbeat)
+      if (heartbeat) heartbeatPending = false
+    })
   }
-  // executor.subscribe replays the buffer synchronously first (pure in-memory,
-  // no I/O); coalesce that into ONE initial frame (keep the tail if it exceeds
-  // the cap), then stream live output deltas individually.
-  let initial = ''
-  let replaying = true
-  const unsub = executor.subscribe(id, 0, (e) => {
-    if (e.kind !== 'output' || !e.data) return
-    if (replaying) { initial += e.data; return }
-    enqueue(e.data, true)
+  // Serialize replays, deltas and heartbeats so their sequence numbers all
+  // describe the same screen, including when a second viewer joins.
+  const snapshot = () => (peekPtyBuffer(tab) ?? '').slice(-MAX_FRAME)
+  enqueue(seq, snapshot(), false)
+  const unsub = executor.subscribe(id, Number.MAX_SAFE_INTEGER, (event) => {
+    if (event.kind === 'output' && event.data) enqueue(++seq, event.data, true)
   })
-  replaying = false
-  if (initial) enqueue(initial.length > MAX_FRAME ? initial.slice(initial.length - MAX_FRAME) : initial, false)
-  streams.set(key(tab), { stop: unsub, live: true })
+  const pulse = setInterval(() => {
+    if (heartbeatPending) return
+    heartbeatPending = true
+    enqueue(seq, '', false, false, true)
+  }, TERMINAL_STREAM_HEARTBEAT_MS)
+  pulse.unref?.()
+  streams.set(key(tab), {
+    replay: () => enqueue(seq, snapshot(), false, true),
+    stop: () => {
+      stopped = true
+      clearInterval(pulse)
+      unsub()
+    },
+  })
 }
 
 export function stopPeek(tab: string): void {

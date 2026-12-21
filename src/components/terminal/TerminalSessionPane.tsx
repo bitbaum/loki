@@ -1,0 +1,103 @@
+import type { ComponentProps } from "react";
+import { ScreenPane } from "@/components/screen/ScreenPane";
+import { ClaudeChatView } from "./ClaudeChatView";
+import { TerminalView } from "./TerminalView";
+import type { sessionLayout } from "./session-layout";
+
+type Chat = ComponentProps<typeof ClaudeChatView>;
+type Terminal = ComponentProps<typeof TerminalView>;
+
+export function TerminalSessionPane({
+  pane,
+  tab: activeTab,
+  transport,
+  channel,
+  activeAgentId,
+  headerAgent,
+  waitingReason,
+  setLiveState,
+  sendReported,
+  showTerminal,
+  onExplain,
+  sessionDraft,
+  projectKey,
+  onTranscriptUnavailable,
+  rawTab,
+  liveKeys,
+  writeToSession,
+  immersive,
+  stalledHint,
+  font,
+  setGeometry,
+  paneActions,
+  readScreenRef,
+  showChat,
+}: {
+  pane: ReturnType<typeof sessionLayout>["bodyView"];
+  tab: string;
+  transport: Terminal["transport"];
+  channel: Chat["channel"];
+  activeAgentId: Chat["agentId"];
+  headerAgent: string | null;
+  waitingReason: Chat["waitingReason"];
+  setLiveState: Terminal["onLive"];
+  sendReported: Chat["onKey"];
+  showTerminal: Chat["onShowTerminal"];
+  onExplain: Chat["onExplain"];
+  sessionDraft: Chat["draft"];
+  projectKey: Chat["project"];
+  onTranscriptUnavailable: Chat["onUnavailable"];
+  rawTab: boolean;
+  liveKeys: boolean;
+  writeToSession: Terminal["onActivate"];
+  immersive: boolean;
+  stalledHint: Terminal["stalledHint"];
+  font: Terminal["font"];
+  setGeometry: Terminal["onGeometry"];
+  paneActions: Terminal["actions"];
+  readScreenRef: Terminal["readScreenRef"];
+  showChat: Terminal["onShowChat"];
+}) {
+  if (pane === "browser") return <ScreenPane />;
+  if (pane === "chat") {
+    return (
+      <ClaudeChatView
+        waitingReason={waitingReason}
+        key={`chat:${channel}:${activeTab}`}
+        tab={activeTab}
+        channel={channel}
+        agentId={activeAgentId}
+        agentLabel={headerAgent ?? undefined}
+        onLive={setLiveState}
+        onKey={sendReported}
+        onShowTerminal={showTerminal}
+        onExplain={onExplain}
+        draft={sessionDraft}
+        project={projectKey}
+        onUnavailable={onTranscriptUnavailable}
+      />
+    );
+  }
+  return (
+    <TerminalView
+      key={`${channel}:${activeTab}`}
+      transport={transport}
+      fill
+      // Live keystrokes (on by default on a computer, off on a phone, where
+      // a soft keyboard fights a terminal canvas): pressing the screen gives
+      // it the keyboard. Off, pressing it puts the cursor in the session box.
+      interactive={rawTab || liveKeys}
+      // A shell wants raw input: the keyboard comes up with the screen.
+      autoFocus={rawTab}
+      onActivate={rawTab || liveKeys ? undefined : writeToSession}
+      compactChrome={immersive}
+      stalledHint={stalledHint}
+      font={font}
+      onLive={setLiveState}
+      onGeometry={setGeometry}
+      actions={paneActions}
+      readScreenRef={readScreenRef}
+      onShowChat={showChat}
+    />
+  );
+}

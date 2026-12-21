@@ -204,6 +204,29 @@ eq(
   "nothing running is still a miss, not a blank live pane",
 );
 
+const launchedTab = "project~aabbccdd";
+const launching = {
+  requestedTab: null,
+  selected: launchedTab,
+  launchTab: launchedTab,
+  loading: false,
+};
+eq(
+  resolveTabAttachment({ ...launching, tabs: ["loki-home"] }),
+  { activeTab: null, deepLinkMiss: false },
+  "a held launch stays selected and never attaches to the home terminal",
+);
+eq(
+  resolveTabAttachment({ ...launching, requestedTab: launchedTab, tabs: [] }),
+  { activeTab: null, deepLinkMiss: false },
+  "a held launch takes precedence over a missing deep link",
+);
+eq(
+  resolveTabAttachment({ ...launching, tabs: ["loki-home", launchedTab] }),
+  { activeTab: launchedTab, deepLinkMiss: false },
+  "the waiting view attaches when the runner reports the new session",
+);
+
 // ── Fitting a phone to an 80-column screen ───────────────────────────────────
 
 eq(nextFontSizeForTarget(13, 80), null, "already at target — stop");

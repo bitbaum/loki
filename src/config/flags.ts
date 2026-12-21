@@ -622,6 +622,14 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_SESSION_STALL_MINUTES",
+    kind: "setting",
+    owner: "Sessions",
+    default: "5",
+    changes: "Minutes without activity before a working session is marked stalled.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_SESSION_TOKEN",
     kind: "secret",
     owner: "Accounts",

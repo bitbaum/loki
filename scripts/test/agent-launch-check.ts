@@ -7,7 +7,9 @@
  * Run: npx tsx scripts/test/agent-launch-check.ts
  */
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { agentNotInstalledMessage, missingAgentReason } from "@/lib/agents/launch-check";
+import { AGENT_SHELL_PREFLIGHT } from "@/lib/agent-execution/shell-preflight";
 
 const cloud = agentNotInstalledMessage("Codex", "cloud");
 assert.match(cloud, /^Codex is not installed on the cloud runner, so nothing was started\./);
@@ -23,4 +25,17 @@ assert.equal(
   "unknown ids are refused elsewhere",
 );
 
-console.log("✓ agent-launch-check: 7 checks passed");
+const shell = (path: string) =>
+  spawnSync("/bin/bash", ["-c", AGENT_SHELL_PREFLIGHT + "printf 'launched\\n'"], {
+    encoding: "utf8",
+    env: { ...process.env, PATH: path, SHELL: "/missing/loki/test-shell" },
+  });
+const success = shell(process.env.PATH ?? "");
+assert.equal(success.status, 0, success.stderr);
+assert.match(success.stdout, /Local shell check passed\.\nlaunched/);
+const failure = shell("/missing/loki/test-path");
+assert.equal(failure.status, 126);
+assert.match(failure.stderr, /Check that Git is installed/);
+assert.doesNotMatch(failure.stdout, /launched/);
+
+console.log("✓ agent-launch-check: passed");

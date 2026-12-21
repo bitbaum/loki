@@ -95,10 +95,6 @@ export async function GET(req: NextRequest) {
       // runner de-duplicates the underlying subscription but replays its PTY
       // buffer for each peek_start, so a quiet terminal still paints at once.
       addPeekViewer(userId, tab, runnerChannel);
-      await enqueuePeekCommand(userId, "peek_start", {
-        tab,
-        ...(runnerChannel ? { channel: runnerChannel } : {}),
-      }).catch(() => {});
       send(sseEvent("ready", { tab }));
       // The last screen this server saw, at once and marked `cached`: the
       // view shows it as "updating" until the runner's own replay lands.
@@ -110,6 +106,13 @@ export async function GET(req: NextRequest) {
       // business: taking it reset this window's screen and scrollback.
       const viewer = { live: false };
       const onFrame = (payload: PeekFrame) => {
+        if (payload.heartbeat) {
+          send(sseEvent("heartbeat", { seq: payload.seq }));
+          return;
+        }
+        // Start on a full replay. A delta could arrive before the runner
+        // answers this viewer's request, and has no screen to apply to yet.
+        if (!viewer.live && payload.append) return;
         if (!takesFrame(payload, viewer)) return;
         viewer.live = true;
         send(sseEvent("frame", payload));
@@ -155,7 +158,15 @@ export async function GET(req: NextRequest) {
       }, SSE_KEEPALIVE_MS);
 
       // Cleanup on disconnect — last viewer stops the runner's loop.
-      req.signal.addEventListener("abort", end);
+      if (req.signal.aborted) {
+        end();
+        return;
+      }
+      req.signal.addEventListener("abort", end, { once: true });
+      void enqueuePeekCommand(userId, "peek_start", {
+        tab,
+        ...(runnerChannel ? { channel: runnerChannel } : {}),
+      }).catch(() => {});
     },
   });
 

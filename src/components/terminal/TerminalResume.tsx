@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { postJson } from "@/lib/api/fetch";
+import { postJson, throwApiError } from "@/lib/api/fetch";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import type { TerminalLaunchProject } from "@/app/api/terminal/context/route";
 import { nextSessionTab } from "@/lib/run-tab";
@@ -52,7 +52,7 @@ export function TerminalResume({
   activeProject?: string | null;
   channel: BuilderChannel;
   openTabs?: readonly string[];
-  onStarted?: (tab: string) => void;
+  onStarted?: (tab: string, commandId?: string) => void;
   /** Every project, with a choice of agent (the new-session sheet). */
   onAllProjects?: () => void;
 }) {
@@ -77,14 +77,16 @@ export function TerminalResume({
     setOpening(p.name);
     setError("");
     try {
-      await postJson("/api/agent/launch", {
+      const response = await postJson("/api/agent/launch", {
         tab,
         dir: p.dir,
         agent,
         channel,
         resume: canResume(agent),
       });
-      onStarted?.(tab);
+      if (!response.ok) await throwApiError(response, "The session could not open.");
+      const { commandId } = (await response.json()) as { commandId?: string };
+      onStarted?.(tab, commandId);
     } catch (e) {
       setOpening(null);
       setError(e instanceof Error ? e.message : "It did not open. Try again.");

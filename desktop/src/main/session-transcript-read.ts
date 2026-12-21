@@ -56,7 +56,7 @@ async function newestIn(dir: string, keep: (name: string) => boolean): Promise<s
 }
 
 /** Codex's newest rollout recorded in `cwd` (its first line names the folder). */
-async function codexLog(cwd: string, home: string): Promise<string | null> {
+export async function codexLog(cwd: string, home: string): Promise<string | null> {
   const root = path.join(home, '.codex', 'sessions')
   const files: { file: string; mtime: number }[] = []
   const walk = async (dir: string, depth: number): Promise<void> => {

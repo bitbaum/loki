@@ -16,6 +16,7 @@ import {
 } from "@/lib/session-index";
 import { providerAuth, providerAuthLabel } from "@/lib/agents/provider-auth";
 import { aiToolName } from "@/lib/prd-build/tool-name";
+import { sessionActivity, type SessionActivity } from "@/lib/session-activity";
 
 const HOOK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -30,6 +31,7 @@ export type SessionIndexRow = SessionRecord & {
   providerName?: string | null;
   /** Where a person opens this session in Loki; null for a session Loki does not own. */
   openUrl: string | null;
+  activity?: SessionActivity | null;
 };
 
 export async function loadSessionIndex(
@@ -84,8 +86,10 @@ export async function loadSessionIndex(
     const entry = inventory?.find((p) => p.id === provider);
     return entry ? providerAuthLabel(providerAuth(entry)) : "unknown";
   };
+  const runsById = new Map(runs.map((run) => [run.id, run]));
   return records.map((r) => ({
     ...r,
+    activity: sessionActivity(r, r.runId ? (runsById.get(r.runId) ?? null) : null, now),
     providerAuth: authOf(r.machine, r.provider),
     providerName: r.provider ? aiToolName(r.provider) : null,
     openUrl: r.tab

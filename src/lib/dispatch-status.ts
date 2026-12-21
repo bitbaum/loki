@@ -280,6 +280,8 @@ export type DispatchLiveView = {
   tone: StatusTone;
   /** true once the command reached a settled state — the footer stops polling. */
   terminal: boolean;
+  /** A builder asked the queue to hold this command for another attempt. */
+  held?: { code: "builder-full" | "next-idle"; line: string; position: number | null };
   /** The finished run's own summary, in the chat's terms (lib/run-handoff). */
   handoff?: RunHandoff | null;
   /** After the run: the change's way to the live site, and Loki's look at it. */
