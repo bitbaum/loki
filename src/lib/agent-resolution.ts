@@ -12,8 +12,13 @@ import type { ProjectState } from "@/lib/control-types";
 
 export const AGENT_FALLBACK_ORDER = ["claude", "cursor", "codex", "gemini", "grok"] as const;
 
-const CAPACITY_ISSUE_RE =
-  /rate\s*limit|quota|credit|usage\s*limit|token\s*limit|weekly\s*limit|limit\s+left:\s*0%|hit your .{0,20}limit|out\s+of\s+tokens|context\s*(window|length|limit)|maximum\s+context|insufficient\s+quota/i;
+const QUOTA_ISSUE_RE =
+  /rate.?limit|quota|credit|usage\s*limit|token\s*limit|weekly\s*limit|limit\s+left:\s*0%|limit reached|hit your .{0,20}limit|out\s+of\s+tokens|\b429\b|exhaust/i;
+const CONTEXT_ISSUE_RE = /context\s*(window|length|limit)|maximum\s+context/i;
+
+export function looksLikeAgentQuotaIssue(text: string): boolean {
+  return QUOTA_ISSUE_RE.test(text);
+}
 
 /** Tab suffix → adapter id: "Loki Cursor" → "cursor". */
 export function inferAdapterFromTabName(tabName: string): AnyAgentId | null {
@@ -27,7 +32,7 @@ export function inferAdapterFromTabName(tabName: string): AnyAgentId | null {
 }
 
 export function looksLikeAgentCapacityIssue(text: string): boolean {
-  return CAPACITY_ISSUE_RE.test(text);
+  return looksLikeAgentQuotaIssue(text) || CONTEXT_ISSUE_RE.test(text);
 }
 
 /**

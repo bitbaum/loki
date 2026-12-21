@@ -19,6 +19,8 @@ import fs from "fs";
 import path from "path";
 import { HOME } from "@/lib/constants";
 import { shellEscape } from "@/lib/shell-escape";
+import { findCommandInPath } from "./helpers";
+import { execFileSync } from "node:child_process";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
 
 const SETTINGS_FILE = path.join(HOME, ".claude", "settings.json");
@@ -53,14 +55,23 @@ export const claudeAdapter: AgentAdapter = {
     sessionLifecycleSignals: true,
   },
 
-  // Claude has no installer command exposed in the UI — it's distributed
-  // separately via Anthropic's installer, and detection assumes the user
-  // followed those instructions. Always "available" by convention so the
-  // adapter never blocks the user from selecting it; if the binary really
-  // is missing, the dispatch will surface a "command not found" error
-  // honestly instead of silently falling back to another agent.
   detectAvailable(): AgentAvailability {
-    return { available: true };
+    const binary = findCommandInPath("claude");
+    if (!binary)
+      return {
+        available: false,
+        availabilityReason: "Claude Code is not installed on this machine.",
+      };
+    try {
+      execFileSync(binary, ["--version"], { timeout: 3000, stdio: "ignore" });
+      return { available: true };
+    } catch {
+      return {
+        available: false,
+        availabilityReason:
+          "Claude Code did not answer its version check. Open it on this machine to check it.",
+      };
+    }
   },
 
   readConfiguredModel(): string | null {

@@ -14,6 +14,7 @@ import { parseClaudeModelAliases } from "./claude-models";
 import { findAdapter } from "./index";
 import { hermesAdapter } from "./hermes";
 import { isModelId } from "./model-catalog";
+import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -360,6 +361,9 @@ export function nextActionFor(
   channel: "cloud" | "local",
 ): string | null {
   if (spec.kind === "cli" && !e.installed) return `install: ${spec.install}`;
+  if (e.probe && !e.probe.ok && looksLikeAgentQuotaIssue(e.probe.detail))
+    return "out of quota — wait for the reset or fail over";
+  if (e.probe && !e.probe.ok) return `fix: ${e.probe.detail}`;
   if (e.auth === "none") {
     const k = spec.keyEnvs[0];
     return channel === "cloud"
@@ -368,10 +372,6 @@ export function nextActionFor(
         ? `sign in on this computer (run ${spec.bins[0] ?? spec.id} once) or set ${k}`
         : `set ${k}`;
   }
-  if (e.probe && !e.probe.ok)
-    return /quota|rate.?limit|429|exhaust|usage limit/i.test(e.probe.detail)
-      ? "out of quota — wait for the reset or fail over"
-      : `fix: ${e.probe.detail}`;
   if (spec.kind === "cli" && !e.probe) return "waiting for its first probe";
   return null;
 }
@@ -483,11 +483,7 @@ export function usableAgents(inv: readonly ProviderInventoryEntry[]): string[] {
         e.kind === "cli" &&
         e.installed &&
         e.auth !== "none" &&
-        !(
-          e.probe &&
-          !e.probe.ok &&
-          !/quota|rate.?limit|429|exhaust|usage limit/i.test(e.probe.detail)
-        ),
+        !(e.probe && !e.probe.ok && !looksLikeAgentQuotaIssue(e.probe.detail)),
     )
     .map((e) => e.id);
 }

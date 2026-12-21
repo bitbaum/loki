@@ -8,8 +8,18 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseCliModelList } from "@/lib/agents/model-catalog";
+import {
+  buildAgentOptionLaunchCommand,
+  sanitizeAgentId,
+  type AgentOption,
+} from "@/lib/agent-registry";
 
 const cursor = cursorAdapter.buildLaunchCommand({ dir: "/tmp/project" });
+assert.throws(() => sanitizeAgentId("unknown-agent"), /Unknown agent/);
+assert.throws(
+  () => buildAgentOptionLaunchCommand({ agent: "unknown-agent" as AgentOption }, "/tmp/project"),
+  /Unknown agent/,
+);
 assert.match(cursor, /cursor-agent --trust --yolo$/);
 
 const grok = grokAdapter.buildLaunchCommand({ dir: "/tmp/project" });
@@ -31,23 +41,23 @@ process.env.CODEX_HOME = codexDir;
 writeFileSync(join(codexDir, "config.toml"), 'model = "configured-model"\n');
 writeFileSync(
   join(codexDir, "models_cache.json"),
-  JSON.stringify({ models: [{ slug: "gpt-5", visibility: "list" }] }),
+  JSON.stringify({ models: [{ slug: "test-model", visibility: "list" }] }),
 );
 assert.doesNotMatch(codexAdapter.buildLaunchCommand({ dir: "/tmp/project" }), /--model/);
 assert.doesNotMatch(
   codexAdapter.buildLaunchCommand({ dir: "/tmp/project", model: "stale-model" }),
   /--model/,
 );
-const codex = codexAdapter.buildLaunchCommand({ dir: "/tmp/project", model: "gpt-5" });
-assert.match(codex, /&& codex --model 'gpt-5' --no-alt-screen$/);
+const codex = codexAdapter.buildLaunchCommand({ dir: "/tmp/project", model: "test-model" });
+assert.match(codex, /&& codex --model 'test-model' --no-alt-screen$/);
 const resumed = codexAdapter.buildLaunchCommand({
   dir: "/tmp/project",
-  model: "gpt-5",
+  model: "test-model",
   resumeLatest: true,
 });
 assert.match(
   resumed,
-  /&& codex --model 'gpt-5' --no-alt-screen resume --last \|\| codex --model 'gpt-5' --no-alt-screen$/,
+  /&& codex --model 'test-model' --no-alt-screen resume --last \|\| codex --model 'test-model' --no-alt-screen$/,
 );
 if (originalCodexHome === undefined) delete process.env.CODEX_HOME;
 else process.env.CODEX_HOME = originalCodexHome;

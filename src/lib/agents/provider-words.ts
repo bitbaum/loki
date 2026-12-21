@@ -12,6 +12,7 @@
  * collapsed "Technical details" — still there for whoever fixes the machine.
  */
 import type { ProviderInventoryEntry } from "./provider-inventory";
+import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 
 export type ProviderFacts = Pick<
   ProviderInventoryEntry,
@@ -34,7 +35,6 @@ export function stripAnsi(s: string): string {
     .trim();
 }
 
-const QUOTA = /quota|rate.?limit|429|exhaust|usage limit/i;
 const SIGNED_OUT = /auth|oauth|expired|log ?in|sign ?in|unauthori[sz]ed|forbidden|401|403/i;
 const KEY_REFUSED = /api.?key|invalid.*key|key.*invalid/i;
 
@@ -54,14 +54,10 @@ export function providerPlainLine(p: ProviderFacts, channel: string): string {
   if (p.quota) return "Used up for now. Loki uses another one until it resets.";
   if (p.healthy) return p.version ? `Working · version ${p.version}` : "Working";
   if (p.kind === "cli" && !p.installed) return `Not set up on ${where}`;
-  if (p.auth === "none") {
-    return channel === "cloud"
-      ? "Not set up on Loki Cloud"
-      : "Signed out. Open it once on your computer to sign in again.";
-  }
   if (p.probe && !p.probe.ok) {
     const detail = stripAnsi(p.probe.detail);
-    if (QUOTA.test(detail)) return "Used up for now. Loki uses another one until it resets.";
+    if (looksLikeAgentQuotaIssue(detail))
+      return "Used up for now. Loki uses another one until it resets.";
     if (KEY_REFUSED.test(detail)) return "Its key was refused";
     if (SIGNED_OUT.test(detail)) {
       return channel === "cloud"
@@ -70,6 +66,7 @@ export function providerPlainLine(p: ProviderFacts, channel: string): string {
     }
     return "Did not answer when Loki tried it";
   }
+  if (p.auth === "none") return `Sign-in status is unknown on ${where}. Open the AI tool to check.`;
   return "Not tried yet";
 }
 

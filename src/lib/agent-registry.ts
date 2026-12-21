@@ -119,7 +119,8 @@ export function sanitizeAgentId(value: string | undefined): Agent {
   if (value === "gemini") return "gemini";
   if (value === "cursor") return "cursor";
   if (value === "grok") return "grok";
-  return "codex";
+  if (value === "codex") return "codex";
+  throw new Error(`Unknown agent: ${value ?? "(empty)"}`);
 }
 
 export function isAgentId(value: string | undefined | null): value is Agent {
@@ -210,7 +211,7 @@ export function buildAgentOptionLaunchCommand(
 ): string {
   const adapter = findAdapter(config.agent);
   if (!adapter) {
-    return findAdapter("codex")!.buildLaunchCommand({ dir, model: config.model });
+    throw new Error(`Unknown agent: ${config.agent}`);
   }
   return adapter.buildLaunchCommand({
     dir,

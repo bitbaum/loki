@@ -97,7 +97,7 @@ export function AgentSwitcherPopover({
               {isActive && <Check className="h-3 w-3 shrink-0" />}
               <span className={cn(isActive && "font-medium", !isActive && !unavailable && "pl-5")}>
                 {agent.label}
-                {unavailable && ` (${agent.unavailableNote ?? "not installed"})`}
+                {unavailable && agent.unavailableNote && ` (${agent.unavailableNote})`}
               </span>
             </span>
             {unavailable && agent.availabilityReason && (

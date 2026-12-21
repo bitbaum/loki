@@ -81,6 +81,13 @@ check(
 
 check("quota wins", providerPlainLine({ ...base, quota: "codex" }, "cloud").startsWith("Used up"));
 check(
+  "a weekly limit wins over unknown sign-in status",
+  providerPlainLine(
+    { ...base, auth: "none", probe: { ok: false, at: "", detail: "weekly limit reached" } },
+    "local",
+  ).startsWith("Used up"),
+);
+check(
   "working shows version",
   providerPlainLine({ ...base, healthy: true, version: "1.2" }, "cloud") ===
     "Working · version 1.2",
