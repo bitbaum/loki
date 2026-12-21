@@ -25,6 +25,7 @@ const validCases = [
   { type: "auto_continue", payload: { tab: "truthseeker", enabled: true } },
   { type: "install_cli", payload: { agent: "gemini" } },
   { type: "peek_tab", payload: { tab: "truthseeker" } },
+  { type: "provider_check", payload: {} },
 ] as const;
 
 for (const command of validCases) {

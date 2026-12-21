@@ -144,6 +144,11 @@ export interface ProviderLoginCommand {
   }
 }
 
+export interface ProviderCheckCommand {
+  type: 'provider_check'
+  payload: Record<string, never>
+}
+
 export interface PeekTabCommand {
   type: 'peek_tab'
   payload: {
@@ -185,6 +190,7 @@ export type ValidatedCommand =
   | AutoContinueCommand
   | InstallCliCommand
   | ProviderLoginCommand
+  | ProviderCheckCommand
   | PeekTabCommand
   | PeekStreamCommand
   | BrowserTaskCommand
@@ -249,6 +255,8 @@ export function validateCommand(raw: unknown): ValidationResult {
       return validateInstallCli(payload)
     case 'provider_login':
       return validateProviderLogin(payload)
+    case 'provider_check':
+      return { ok: true, command: { type: 'provider_check', payload: {} } }
     case 'peek_tab':
       return validatePeekTab(payload)
     case 'peek_start':

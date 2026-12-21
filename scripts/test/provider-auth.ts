@@ -212,6 +212,11 @@ async function checkAsync(name: string, fn: () => Promise<void>) {
 check("provider_login is a runner command; the runner leg is gated", () => {
   assert((PENDING_COMMAND_TYPES as readonly string[]).includes("provider_login"), "pending");
   assert((FLEET_RUNNER_COMMAND_TYPES as readonly string[]).includes("provider_login"), "fleet");
+  assert((PENDING_COMMAND_TYPES as readonly string[]).includes("provider_check"), "check pending");
+  assert(
+    (FLEET_RUNNER_COMMAND_TYPES as readonly string[]).includes("provider_check"),
+    "check fleet",
+  );
   assert(/LOKI_PROVIDER_LOGIN/.test(read("src/app/api/control/providers/login/route.ts")), "gate");
   assert(
     /'claude', 'codex', 'gemini'/.test(read("desktop/src/main/command-validator.ts")),

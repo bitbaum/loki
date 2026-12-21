@@ -237,18 +237,80 @@ export function MachineCardView({
         >
           Open its terminal
         </Link>
-        {/* The machine re-reads each tool's sign-in with every report; this
-            asks for its newest one. It makes no call to any AI tool. */}
-        <button type="button" className="ui-btn-secondary min-h-11" onClick={onChange}>
-          {C.tools.checkNow}
-        </button>
-        {m.lastSeen && (
-          <span className="text-xs text-text-tertiary" role="status">
-            {C.tools.readAt(clock(Date.parse(m.lastSeen)))}
-          </span>
-        )}
+        <CheckAiToolsButton machineId={m.id} lastSeen={m.lastSeen} onDone={onChange} />
       </div>
     </section>
+  );
+}
+
+/**
+ * Ask this machine to re-probe every AI tool, then reload the new report.
+ * Shows Checking… while it waits, and a clear error if the runner does not
+ * answer in time.
+ */
+export function CheckAiToolsButton({
+  machineId,
+  lastSeen,
+  onDone,
+}: {
+  machineId: "cloud" | "local";
+  lastSeen: string | null;
+  onDone: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const check = async () => {
+    setBusy(true);
+    setError(null);
+    const started = Date.now();
+    try {
+      const r = await postJson("/api/machines/ai-tools/check", { machine: machineId });
+      const j = (await r.json().catch(() => null)) as {
+        ok?: boolean;
+        resultUrl?: string;
+        error?: string;
+      } | null;
+      if (!r.ok || !j?.resultUrl) {
+        setError(j?.error ?? C.tools.checkNoAnswer);
+        return;
+      }
+      while (Date.now() - started < C.tools.checkWaitMs) {
+        await pause(1500);
+        const a = (await fetch(j.resultUrl)
+          .then((x) => (x.ok ? x.json() : null))
+          .catch(() => null)) as { status?: string; error?: string } | null;
+        if (a?.status === "ready") {
+          onDone();
+          return;
+        }
+        if (a?.status === "error") {
+          setError(a.error ?? C.tools.checkNoAnswer);
+          onDone();
+          return;
+        }
+      }
+      setError(C.tools.checkNoAnswer);
+      onDone();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button type="button" className="ui-btn-secondary min-h-11" onClick={check} disabled={busy}>
+        {busy ? C.tools.checking : C.tools.checkNow}
+      </button>
+      {error ? (
+        <span className="text-xs text-status-warning" role="status">
+          {error}
+        </span>
+      ) : lastSeen ? (
+        <span className="text-xs text-text-tertiary" role="status">
+          {C.tools.readAt(clock(Date.parse(lastSeen)))}
+        </span>
+      ) : null}
+    </>
   );
 }
 

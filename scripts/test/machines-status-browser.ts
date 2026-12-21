@@ -432,10 +432,7 @@ async function main() {
         .locator(".ui-mrow-detail")
         .getByRole("button", { name: "Check AI tools now" })
         .waitFor();
-      assert.match(
-        detail,
-        /Read from this machine's report of \d\d:\d\d\. Reads each tool's sign-in; changes nothing\./,
-      );
+      assert.match(detail, /Read from this machine's report of \d\d:\d\d\./);
       if (walk12)
         await page.screenshot({
           path: path.join(walk12, `machine-open-${view.name}.png`),
