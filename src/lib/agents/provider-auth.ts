@@ -8,6 +8,9 @@
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 import { explicitlySignedOut } from "./provider-words";
+import { sessionToolLabel, sessionToolSpecs } from "./provider-specs";
+import { SWITCHABLE_AI_TOOLS } from "@/config/machines";
+import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
 
 /** Session failover order — the one place. Grok and Cursor are never in it. */
 export const FAILOVER_ORDER = ["claude", "codex", "gemini"] as const;
@@ -99,7 +102,7 @@ export function expiryWarning(
 }
 
 export type PanelRow = {
-  id: "claude" | "codex" | "gemini" | "grok" | "cursor";
+  id: string;
   label: string;
   /** Locked rows have no button that starts anything. */
   locked: boolean;
@@ -113,13 +116,19 @@ export const NEEDS_OWNER_APPROVAL = "needs owner approval";
 /** A tool a person may switch on themselves: where. */
 export const TURN_ON_IN_MACHINES = "turn it on in Compute";
 
-export const PANEL_ROWS: readonly PanelRow[] = [
-  { id: "claude", label: "Claude", locked: false },
-  { id: "codex", label: "Codex", locked: false },
-  { id: "gemini", label: "Gemini", locked: false },
-  { id: "grok", label: "Grok", locked: true, lockedNote: NEEDS_OWNER_APPROVAL },
-  { id: "cursor", label: "Cursor", locked: true, lockedNote: NEEDS_OWNER_APPROVAL },
-];
+const OFF_UNTIL_CHOSEN = new Set(
+  sessionToolSpecs()
+    .filter((p) => p.accountSwitch)
+    .map((p) => p.id),
+);
+
+/** Every session tool the inventory knows, Grok last. */
+export const PANEL_ROWS: readonly PanelRow[] = sessionToolSpecs().map((spec) => ({
+  id: spec.id,
+  label: sessionToolLabel(spec),
+  locked: OFF_UNTIL_CHOSEN.has(spec.id),
+  ...(OFF_UNTIL_CHOSEN.has(spec.id) ? { lockedNote: NEEDS_OWNER_APPROVAL } : {}),
+}));
 
 export const GEMINI_API_KEY_REFUSAL = "API-key mode is refused; sign in with Google OAuth";
 
@@ -145,10 +154,15 @@ export type PanelRowView = PanelRow & {
 export function buildPanel(
   inventory: readonly ProviderInventoryEntry[] | null | undefined,
   now = Date.now(),
-  turnedOn: readonly string[] = [],
+  turnedOn: readonly string[] = aiToolsFromSettings({}),
 ): PanelRowView[] {
+  const on = new Set(turnedOn);
   return PANEL_ROWS.map((panelRow) => {
-    const row = turnedOn.includes(panelRow.id) ? { ...panelRow, locked: false } : panelRow;
+    const switchable = (SWITCHABLE_AI_TOOLS as readonly string[]).includes(panelRow.id);
+    const locked = switchable && !on.has(panelRow.id);
+    const row = locked
+      ? { ...panelRow, locked: true, lockedNote: TURN_ON_IN_MACHINES }
+      : { ...panelRow, locked: false };
     const entry = inventory?.find((e) => e.id === row.id) ?? null;
     // A locked provider is off whatever the machine has: nothing starts it.
     const status: ProviderAuthState = row.locked ? { state: "off" } : providerAuth(entry);

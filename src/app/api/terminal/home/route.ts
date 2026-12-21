@@ -20,8 +20,10 @@ import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { isValidUuid } from "@/lib/utils";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
+import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { enqueueLaunchAgentCommand, getCommandById } from "@/db/queries/pending-commands";
 import { HOME_TAB, isHomeTab, parseHomeTerminalInfo } from "@/lib/home-terminal";
+import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 
 export const runtime = "nodejs";
 
@@ -42,8 +44,25 @@ export async function POST(req: NextRequest) {
       { status: 403 },
     );
   }
-  const presence = await getBuilderPresence(userId).catch(() => null);
-  if (!presence?.[channel]) {
+  // Presence is the SSE flag AND a fresh heartbeat. Either can lag a runner
+  // that is already up, so wait briefly and accept a fresh heartbeat alone
+  // before telling the person the builder is offline.
+  let ready = false;
+  for (let i = 0; i < 6; i++) {
+    const presence = await getBuilderPresence(userId).catch(() => null);
+    if (presence?.[channel]) {
+      ready = true;
+      break;
+    }
+    const snap = await getRuntimeSnapshot(userId, channel).catch(() => null);
+    const seen = snap?.observedAt?.getTime();
+    if (seen && Date.now() - seen < RUNNER_OFFLINE_THRESHOLD_MS) {
+      ready = true;
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  if (!ready) {
     return NextResponse.json(
       {
         error:

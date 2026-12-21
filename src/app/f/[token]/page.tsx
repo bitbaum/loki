@@ -50,7 +50,7 @@ export default async function FeedbackLinkPage({
       <Outcome
         icon={<Link2Off className="h-5 w-5 text-text-tertiary" />}
         title="This link is no longer valid"
-        body="These links expire after 30 days and each one does one thing. Open Home to decide it there."
+        body="These links expire after 30 days and each one does one thing. Open Inbox to decide it there."
       />
     );
   }
@@ -186,7 +186,7 @@ function Outcome({
           </a>
         )}
         <Link href="/" className="ui-btn-secondary inline-flex">
-          Open Home
+          Open Inbox
         </Link>
       </div>
     </PageLayout>

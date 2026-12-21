@@ -26,7 +26,7 @@ function useInstallHelp(): InstallHelp | null {
   });
 }
 
-/** Settings › Notifications: how to install Loki on the device in hand. */
+/** Settings › You and Notifications: how to install Loki on the device in hand. */
 export function InstallHelpCard() {
   const help = useInstallHelp();
   if (!help) return null;

@@ -21,11 +21,13 @@ import { isPersonTab } from "@/lib/home-terminal";
 import { busyLine, capacityLine, workLabel, type WorkItem } from "@/lib/machine-info";
 import { openSecret } from "@/lib/secret-box";
 import { readAiTools } from "@/lib/machines/ai-tools";
+import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
 import { toolFactsLine } from "@/lib/machines/tool-facts";
 import { softwareWords } from "@/lib/machines/software";
 import { computeProvider } from "@/lib/machines/provider-registry";
 import { serverPrice, serverSize } from "@/lib/machines/providers";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
+import { workLine } from "@/lib/status/work-line";
 import { WRONG_TOOL, type ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
 import { aiToolName } from "@/lib/prd-build/tool-name";
@@ -143,8 +145,10 @@ export type MachinesResponse = {
     | { connected: true; ok: true; list: MachineServer[] }
     | { connected: true; ok: false; error: string };
   toolsOn: string[];
-  /** "Being built now: …", from the sessions on the machines shown. */
+  /** The shared work line, from the same status model Inbox and Activity read. */
   building: string;
+  /** Where Loki Cloud is, from the Hetzner list or LOKI_CLOUD_PLACE; null when unknown. */
+  cloudPlace: string | null;
   /** The most useful next step across the machines, or null. */
   nextStep: (Suggestion & { machineId: "cloud" | "local" }) | null;
   /**
@@ -266,42 +270,6 @@ export function toolsSummary(
 }
 
 /**
- * What is being built now, for the page's first line: the sessions at work
- * by name, then how many wait or sit idle, per machine. From the same rows
- * the cards show.
- */
-export function beingBuiltLine(
-  cards: ReadonlyArray<Pick<MachineCard, "name" | "sessionRows" | "online" | "lastSeen">>,
-): string {
-  const online = cards.some((c) => c.online);
-  if (!online) {
-    const seen = cards
-      .map((c) => c.lastSeen)
-      .filter((v): v is string => Boolean(v))
-      .sort()
-      .at(-1);
-    return seen
-      ? `The builder is offline. Last heard from ${ownerClock(Date.parse(seen))}.`
-      : "The builder is offline.";
-  }
-  const working = cards.flatMap((c) =>
-    c.sessionRows.filter((s) => s.state === "working").map((s) => s.name),
-  );
-  const rest: string[] = [];
-  for (const c of cards) {
-    const waiting = c.sessionRows.filter((s) => s.state === "waiting").length;
-    const idle = c.sessionRows.filter((s) => s.state === "idle").length;
-    if (waiting) rest.push(`${waiting} waiting for you on ${c.name}`);
-    if (idle) rest.push(`${idle} idle on ${c.name}`);
-  }
-  const first =
-    working.length > 0
-      ? `Being built now: ${working.join(", ")}.`
-      : "Nothing is being built right now.";
-  return rest.length > 0 ? `${first} ${rest.join(", ")}.` : first;
-}
-
-/**
  * GET /api/machines — the computers this account's work runs on, its own
  * servers, and the AI tools on each (docs/architecture/machines-and-engines.md).
  * Every account sees only its own: its computers, its Hetzner key's servers.
@@ -314,7 +282,7 @@ export async function GET() {
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     getExecutionAccess(userId).catch(() => null),
     getHetznerKey(userId).catch(() => null),
-    readAiTools(userId).catch(() => []),
+    readAiTools(userId).catch(() => aiToolsFromSettings({})),
   ]);
   const operator = isOperatorId(userId);
   const role: MachinesResponse["role"] = operator
@@ -379,7 +347,7 @@ export async function GET() {
     return {
       id,
       name: cloud ? MACHINES_COPY.loki.title : (info?.hostname ?? MACHINES_COPY.computer.title),
-      kind: cloud ? "Server · Falkenstein, Germany" : "Computer · Loki Desktop",
+      kind: cloud ? (cloudPlace ? `Server · ${cloudPlace}` : "Server") : "Computer · Loki Desktop",
       // On is the heartbeat alone (src/lib/status/model.ts): a machine that
       // reports is never shown Off. Whether it can take new work is the
       // second fact, and the screen says so instead of calling it Off.
@@ -482,6 +450,13 @@ export async function GET() {
       : { connected: true, ok: false, error: MACHINES_COPY.servers.errors[list.reason] };
   }
 
+  const cloudHost = snapshots.find((s) => s.channel === "cloud")?.machine?.hostname?.toLowerCase();
+  const cloudPlace =
+    servers.connected && servers.ok
+      ? (servers.list.find((s) => s.usedByLoki || s.name.toLowerCase() === cloudHost)?.place ??
+        null)
+      : process.env.LOKI_CLOUD_PLACE?.trim() || null;
+
   const loki = card("cloud");
   const computer = card("local");
   const shown = [computer, loki].filter((c): c is MachineCard => c !== null);
@@ -518,7 +493,12 @@ export async function GET() {
     computer,
     servers,
     toolsOn,
-    building: beingBuiltLine(shown),
+    building: workLine({
+      machines: statuses,
+      readAt: now.toISOString(),
+      viewer: operator ? "owner" : "member",
+    }).text,
+    cloudPlace,
     nextStep: top
       ? { ...top, machineId: shown.find((c) => c.name === top.machine)?.id ?? "local" }
       : null,

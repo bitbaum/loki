@@ -86,15 +86,15 @@ export function TerminalMobileHeader({
   const task = split > 0 ? title.slice(split + 3) : null;
   // State first: at 390px the line truncates, and the task can be long.
   // Nothing open: the title already says where you are; no second line.
-  const subtitle =
-    state === "idle"
-      ? ""
-      : [
-          activityLabel ?? (state === "connecting" ? "Connecting…" : capital(dotWords)),
-          task ?? agent,
-        ]
-          .filter(Boolean)
-          .join(" · ");
+  // One state at a time: Connecting while the screen is opening, never
+  // Connecting beside Ready or Working from a session that is not live yet.
+  const line =
+    state === "connecting"
+      ? "Connecting…"
+      : state === "stalled"
+        ? "Reconnecting…"
+        : (activityLabel ?? capital(dotWords));
+  const subtitle = state === "idle" ? "" : [line, task ?? agent].filter(Boolean).join(" · ");
   return (
     <div className="ui-term-mhead">
       <div className="ui-term-mhead-row">

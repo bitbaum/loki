@@ -114,7 +114,7 @@ export const ALERT_TYPES = {
   runner_stall: {
     label: "A queued command is not being executed",
     audience: "system",
-    action: "Open Home",
+    action: "Open Inbox",
     freshForDays: 1,
     producer: "src/app/api/crons/check-runner-stall/route.ts",
   },
@@ -142,13 +142,13 @@ export const ALERT_TYPES = {
   run_escalation: {
     label: "A project's escalation ladder reached the human rung",
     audience: "operator",
-    action: "Open Home",
+    action: "Open Inbox",
     producer: "src/db/queries/run-escalations.ts",
   },
   goal_capped: {
     label: "A goal stopped after too many attempts",
     audience: "operator",
-    action: "Open Home",
+    action: "Open Inbox",
     producer: "src/lib/orchestration/gate-and-close.ts",
   },
   new_feedback: {
@@ -161,7 +161,7 @@ export const ALERT_TYPES = {
   feedback_no_channel: {
     label: "Reports from visitors or clients reached no channel (push, Telegram, email)",
     audience: "operator",
-    action: "Open Home",
+    action: "Open Inbox",
     producer: "src/lib/notify/decision.ts",
   },
   studio_request: {

@@ -14,6 +14,9 @@ import {
 } from "@/lib/agents/launch-tool-state";
 import { recommendLaunch, buildLaunchMachine } from "@/lib/agents/launch-options";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
+import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
+
+const DEFAULT_ON = aiToolsFromSettings({});
 
 let failures = 0;
 function check(name: string, fn: () => void) {
@@ -154,7 +157,7 @@ check("every known session tool appears with a state", () => {
         healthy: false,
       }),
     ],
-    turnedOn: [],
+    turnedOn: DEFAULT_ON,
     machineOnline: true,
   });
   const byId = Object.fromEntries(tools.map((t) => [t.id, t]));
@@ -183,7 +186,7 @@ check("quota uses the reset time from the probe", () => {
       healthy: false,
     }),
     reported: true,
-    turnedOn: [],
+    turnedOn: DEFAULT_ON,
     machineOnline: true,
   });
   assert(view.state === "out_of_limit", view.state);
@@ -212,7 +215,7 @@ check("recommended pick never auto-selects Grok", () => {
     },
     connected: true,
     allowed: true,
-    turnedOn: ["grok"],
+    turnedOn: [...DEFAULT_ON, "grok"],
   });
   const rec = recommendLaunch({
     machines: [machine],

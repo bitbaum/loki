@@ -21,6 +21,6 @@ export const ACTION_COPY = {
     watch: "Watch on Home",
     stay: "Back to the queue",
     failed: "The agent did not start. Try again — the proposal is still here.",
-    deferred: "Queued, but nothing is running yet. Open Home to see why.",
+    deferred: "Queued, but nothing is running yet. Open Inbox to see why.",
   },
 } as const;

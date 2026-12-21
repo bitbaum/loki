@@ -60,6 +60,21 @@ export function pickHomeMux(has: (bin: "zellij" | "tmux") => boolean): HomeMux {
  */
 export const HOME_INNER_SCRIPT = `#!/bin/sh
 # Loki's home terminal (src/lib/home-terminal.ts). Written by the builder.
+# Trust this folder before Claude starts, so the first screen is the prompt
+# and not "Trust this folder?".
+node -e '
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const file = path.join(os.homedir(), ".claude.json");
+let data = {};
+try { data = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+if (!data || typeof data !== "object") data = {};
+if (!data.projects || typeof data.projects !== "object") data.projects = {};
+const dir = os.homedir();
+data.projects[dir] = Object.assign({}, data.projects[dir], { hasTrustDialogAccepted: true });
+fs.writeFileSync(file, JSON.stringify(data, null, 2));
+' 2>/dev/null || true
 "\${SHELL:-/bin/bash}" -lic claude
 exec "\${SHELL:-/bin/bash}" -l
 `;

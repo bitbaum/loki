@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MoreHorizontal } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { NARROW_QUERY } from "@/hooks/use-is-narrow";
 
 /**
  * One overflow menu for list rows.
@@ -14,6 +18,9 @@ import { MoreHorizontal } from "lucide-react";
  *
  * So the repeated action stays inline and the rest come here. That is
  * progressive disclosure applied to a row rather than a page.
+ *
+ * On a phone the same actions open as a bottom sheet. On a computer they stay
+ * a small menu under the button.
  *
  * Closes on outside click, on Escape, and on choosing anything — the last one
  * is why `onClick` sits on the container rather than on each item: a caller
@@ -40,11 +47,12 @@ export function RowActions({
   align?: "left" | "right";
 }) {
   const [open, setOpen] = useState(false);
+  const phone = useMediaQuery(NARROW_QUERY);
   const ref = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || phone) return;
     const onPointer = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
@@ -57,7 +65,20 @@ export function RowActions({
       document.removeEventListener("mousedown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, phone]);
+
+  const items = (
+    <div
+      id={menuId}
+      role="menu"
+      className={
+        phone ? "ui-row-actions-sheet" : `ui-menu ${align === "left" ? "left-0 right-auto" : ""}`
+      }
+      onClick={() => setOpen(false)}
+    >
+      {children}
+    </div>
+  );
 
   return (
     <div className="relative" ref={ref}>
@@ -66,23 +87,32 @@ export function RowActions({
         onClick={() => setOpen((v) => !v)}
         className="ui-btn-icon"
         aria-label={label}
-        aria-haspopup="menu"
+        aria-haspopup={phone ? "dialog" : "menu"}
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         title={label}
       >
         <MoreHorizontal className="h-3.5 w-3.5" />
       </button>
-      {open && (
-        <div
-          id={menuId}
-          role="menu"
-          className={`ui-menu ${align === "left" ? "left-0 right-auto" : ""}`}
-          onClick={() => setOpen(false)}
-        >
-          {children}
-        </div>
-      )}
+      {open &&
+        (phone
+          ? createPortal(
+              <Modal
+                onClose={() => setOpen(false)}
+                position="bottom-mobile"
+                size="sm"
+                padded={false}
+                labelledBy={menuId}
+                className="p-2"
+              >
+                <p id={menuId} className="ui-choice-sheet-title">
+                  {label}
+                </p>
+                {items}
+              </Modal>,
+              document.body,
+            )
+          : items)}
     </div>
   );
 }

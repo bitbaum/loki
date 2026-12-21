@@ -13,6 +13,7 @@
  * scripts/publish-desktop.sh: the installers and electron-updater's
  * latest*.yml manifests.
  */
+import fs from "node:fs";
 import path from "node:path";
 import artifacts from "@/config/desktop-artifacts.json";
 
@@ -53,3 +54,17 @@ export const DESKTOP_DOWNLOADS = {
   appImage: `${DESKTOP_RELEASES_PATH}/${artifacts.linux.secondary[0]}`,
   deb: `${DESKTOP_RELEASES_PATH}/${artifacts.linux.primary}`,
 } as const;
+
+/** The version the download manifest names, or null when none is published. */
+export function publishedDesktopVersion(dir = desktopReleasesDir()): string | null {
+  for (const name of [artifacts.linux.manifest, artifacts.mac.manifest, artifacts.win.manifest]) {
+    try {
+      const text = fs.readFileSync(path.join(dir, name), "utf8");
+      const version = /^version:\s*['"]?([0-9]+(?:\.[0-9]+)*)/m.exec(text)?.[1];
+      if (version) return version;
+    } catch {
+      // This platform's manifest is not on this host.
+    }
+  }
+  return null;
+}

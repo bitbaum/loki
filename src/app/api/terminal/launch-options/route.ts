@@ -15,6 +15,7 @@ import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { readAiTools } from "@/lib/machines/ai-tools";
+import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
 import {
   buildLaunchMachine,
   projectOpenSessions,
@@ -47,7 +48,7 @@ export async function GET(req: Request) {
     getRuntimeSnapshots(userId).catch(() => []),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     getExecutionAccess(userId).catch(() => null),
-    readAiTools(userId).catch(() => []),
+    readAiTools(userId).catch(() => aiToolsFromSettings({})),
   ]);
 
   const cloudAllowed = access?.cloudBuilderAllowed === true;
@@ -69,6 +70,7 @@ export async function GET(req: Request) {
               providerInventory: snap.providerInventory,
               openTabs: snap.openTabs,
               machine: snap.machine,
+              panes: snap.panes,
             }
           : null,
         connected: id === "cloud" ? presence.cloud : presence.local,

@@ -46,7 +46,7 @@ export async function POST(req: Request) {
   // LOKI_PROVIDER_LOGIN=on once the runner carries `provider_login`.
   // (Both runners have carried the handler since 5 Dec 2026: checked on the
   // box and on Loki Desktop 0.8.77, 15 Dec.)
-  if (process.env.LOKI_PROVIDER_LOGIN !== "on")
+  if (process.env.LOKI_PROVIDER_LOGIN === "off")
     return NextResponse.json(
       {
         error:

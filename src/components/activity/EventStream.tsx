@@ -26,6 +26,8 @@ import {
 } from "./activity-shared";
 import { eventLine, plainFailure, watchHref } from "./activity-words";
 import { DEFAULT_MACHINE_NAMES } from "@/lib/machine-name";
+import { Timeline } from "@/components/ui/timeline";
+import { StatusChip } from "@/components/ui/status-chip";
 
 const SHOW_LABEL: Record<ActivityFilter, string> = {
   all: "Everything",
@@ -133,30 +135,64 @@ export function EventStream({
         </EmptyState>
       ) : (
         <div className="ui-activity-stream flex flex-col gap-4">
-          {groups.map((group) => {
-            // Rows that only say "sent" fold into one line per day: the rows
-            // that say something were lost between 64 of them (2026-10-01).
-            const { rows, bare } = splitBareDispatches(group.events);
-            return (
-              <div key={group.day}>
-                <h3 className="ui-activity-dayhead">{formatDayHeading(group.day)}</h3>
-                <List aria-label={formatDayHeading(group.day)}>{rows.map(row)}</List>
-                {bare.length > 0 && (
-                  <details className="ui-activity-fold-row">
-                    <summary>
-                      <span className="ui-listrow-title">{bare.length} sent, no word back yet</span>
-                      <span className="ui-activity-fold-row-who">
-                        {projectTally(
-                          bare.map((e) => ({ ...e, projectKey: titleOf(e.projectKey) })),
-                        )}
-                      </span>
-                    </summary>
-                    <List>{bare.map(row)}</List>
-                  </details>
-                )}
-              </div>
-            );
-          })}
+          <div className="hidden md:block">
+            <Timeline
+              groups={groups.map((group) => ({
+                day: formatDayHeading(group.day),
+                items: splitBareDispatches(group.events).rows.map((event) => ({
+                  id: event.id,
+                  day: formatDayHeading(group.day),
+                  time: formatClockTime(event.occurredAt),
+                  title: titleOf(event.projectKey),
+                  detail: `${eventLine(event)}${
+                    (event.repeats ?? 1) > 1 ? ` ×${event.repeats}` : ""
+                  } · ${eventWhere(event, DEFAULT_MACHINE_NAMES)}`,
+                  status: (
+                    <StatusChip
+                      tone={
+                        event.status === "negative" || eventNeedsAttention(event)
+                          ? "negative"
+                          : event.outcome === "running"
+                            ? "positive"
+                            : "neutral"
+                      }
+                    >
+                      {event.outcome === "silent" ? "Stopped answering" : event.intentLabel}
+                    </StatusChip>
+                  ),
+                  href: watchHref(event, names),
+                })),
+              }))}
+            />
+          </div>
+          <div className="md:hidden">
+            {groups.map((group) => {
+              // Rows that only say "sent" fold into one line per day: the rows
+              // that say something were lost between 64 of them (2026-10-01).
+              const { rows, bare } = splitBareDispatches(group.events);
+              return (
+                <div key={group.day}>
+                  <h3 className="ui-activity-dayhead">{formatDayHeading(group.day)}</h3>
+                  <List aria-label={formatDayHeading(group.day)}>{rows.map(row)}</List>
+                  {bare.length > 0 && (
+                    <details className="ui-activity-fold-row">
+                      <summary>
+                        <span className="ui-listrow-title">
+                          {bare.length} sent, no word back yet
+                        </span>
+                        <span className="ui-activity-fold-row-who">
+                          {projectTally(
+                            bare.map((e) => ({ ...e, projectKey: titleOf(e.projectKey) })),
+                          )}
+                        </span>
+                      </summary>
+                      <List>{bare.map(row)}</List>
+                    </details>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </Section>

@@ -159,9 +159,9 @@ export function ModelStore({ initial }: { initial: ModelStoreData }) {
               company gives Auto alternatives.{" "}
               <Link
                 href={ownModelAddPath("openrouter")}
-                className="text-accent-text underline-offset-2 hover:underline"
+                className="ui-btn-secondary inline-flex min-h-11 items-center"
               >
-                Add a key →
+                Add a key
               </Link>
             </p>
           ) : (

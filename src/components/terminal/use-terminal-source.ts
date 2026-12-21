@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useFetch } from "@/hooks/use-fetch";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { useFleetProject } from "@/hooks/use-fleet-project";
 import type { BuilderChannel } from "@/lib/event-stream-types";
@@ -9,7 +8,10 @@ import { resolveTerminalSource } from "@/lib/terminal-deep-link";
 import { resolveProjectToTab } from "@/lib/terminal-project-selection";
 import { TERMINAL_MODE_STORAGE_KEY, type TerminalSource } from "@/config/terminal-modes";
 import type { TerminalContext } from "@/app/api/terminal/context/route";
-import { useTerminalTabs } from "./use-terminal-tabs";
+import { EXECUTOR_COPY } from "@/config/executor-copy";
+import type { BuilderPresenceSnapshot } from "@/hooks/use-builder-presence";
+import { useTerminalStatus } from "./use-terminal-status";
+import type { SessionIndexRow } from "@/lib/session-index-load";
 
 export const channelFor = (source: TerminalSource): BuilderChannel =>
   source === "machine" ? "local" : "cloud";
@@ -90,7 +92,6 @@ export function useTerminalSource({
     ? desiredSourceFromUrl
     : "cloud";
   const primaryChannel = channelFor(primarySource);
-  const primaryTabs = useTerminalTabs(primaryChannel);
 
   // The project the operator is looking at, independent of whether a PTY is
   // attached. The empty state needs exactly this: `activeTab` is null there by
@@ -105,30 +106,31 @@ export function useTerminalSource({
         ? "machine"
         : null;
   const otherChannel = otherSource ? channelFor(otherSource) : null;
-  const otherSourceTabs = useTerminalTabs(otherChannel ?? primaryChannel);
-
-  // Fetch context to map project names to tab names (must happen before resolving initialTab)
-  const primaryContext = useFetch<TerminalContext>(
-    `/api/terminal/context?channel=${primaryChannel}`,
-    { intervalMs: 15000 },
-  );
-  const otherContext = useFetch<TerminalContext>(
-    otherChannel ? `/api/terminal/context?channel=${otherChannel}` : null,
-    { intervalMs: 15000 },
-  );
+  const status = useTerminalStatus(primaryChannel, otherChannel);
+  const primaryTabs = status.data?.tabs ?? [];
+  const otherTabs = status.data?.other?.tabs ?? [];
+  const primaryContext = status.data?.context ?? null;
+  const otherContext = status.data?.other?.context ?? null;
+  const presence: BuilderPresenceSnapshot = status.data?.presence ?? {
+    runnerConnected: null,
+    runtimeAvailable: false,
+    builderPresence: null,
+    cloudBuilderAllowed: null,
+    cloudScope: null,
+  };
 
   // Resolve initialTab on BOTH sources to determine auto-switch
-  const resolvedOnPrimary = resolveProjectToTab(initialTab, primaryContext.data);
-  const resolvedOnOther = resolveProjectToTab(initialTab, otherContext.data);
+  const resolvedOnPrimary = resolveProjectToTab(initialTab, primaryContext);
+  const resolvedOnOther = resolveProjectToTab(initialTab, otherContext);
 
   // Auto-switch when: resolved tab not on primary source, but IS on other source
   const shouldUseOtherSource =
     resolvedOnPrimary &&
-    !primaryTabs.loading &&
-    !primaryTabs.tabs.some((t) => t.toLowerCase() === resolvedOnPrimary.toLowerCase()) &&
+    !status.loading &&
+    !primaryTabs.some((t) => t.toLowerCase() === resolvedOnPrimary.toLowerCase()) &&
     otherSource &&
-    !otherSourceTabs.loading &&
-    otherSourceTabs.tabs.some((t) => t.toLowerCase() === (resolvedOnOther ?? "").toLowerCase());
+    !status.loading &&
+    otherTabs.some((t) => t.toLowerCase() === (resolvedOnOther ?? "").toLowerCase());
 
   // Final source decision: user click > auto-switch > deep link > remembered mode
   const source: TerminalSource =
@@ -139,11 +141,22 @@ export function useTerminalSource({
         : primarySource;
 
   const channel = channelFor(source);
-  const { tabs, loading, gatedMessage, offline, presence } =
-    source === primarySource ? primaryTabs : otherSourceTabs;
+  const tabs = source === primarySource ? primaryTabs : otherTabs;
+  const loading = status.loading;
+  const unavailable =
+    source === primarySource ? status.data?.unavailable : status.data?.other?.unavailable;
+  const connected =
+    channel === "cloud" ? presence.builderPresence?.cloud : presence.builderPresence?.local;
+  const gatedByPresence =
+    channel === "cloud" && presence.cloudBuilderAllowed === false && tabs.length === 0
+      ? EXECUTOR_COPY.terminal.cloudNotYoursHint
+      : null;
+  const gatedMessage = unavailable?.message ?? gatedByPresence;
+  const offline = connected === false && tabs.length === 0 && !gatedMessage;
 
   // Use context for the active source
-  const context = source === primarySource ? primaryContext.data : otherContext.data;
+  const context: TerminalContext | null | undefined =
+    source === primarySource ? primaryContext : otherContext;
 
   // Final resolved tab for the active source
   const resolvedInitialTab = resolveProjectToTab(initialTab, context);
@@ -156,9 +169,11 @@ export function useTerminalSource({
   // Both machines' open tabs, for the wide page's sidebar (it lists every
   // machine at once).
   const tabsBySource: Partial<Record<TerminalSource, readonly string[]>> = {
-    [primarySource]: primaryTabs.tabs,
-    ...(otherSource ? { [otherSource]: otherSourceTabs.tabs } : {}),
+    [primarySource]: primaryTabs,
+    ...(otherSource ? { [otherSource]: otherTabs } : {}),
   };
+
+  const sessions: SessionIndexRow[] = status.data?.sessions ?? [];
 
   return {
     tabsBySource,
@@ -174,5 +189,7 @@ export function useTerminalSource({
     context,
     resolvedInitialTab,
     fleetProject,
+    sessions,
+    refreshSessions: status.refresh,
   };
 }

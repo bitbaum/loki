@@ -699,6 +699,14 @@
     width: min(100%, var(--shell-max));
     @apply mx-auto px-4 py-5 sm:px-5 sm:py-6 md:px-8 md:py-8;
   }
+  @media (max-width: 47.99rem) {
+    .ui-page-shell {
+      padding-bottom: calc(var(--mobile-chrome-bottom) + 0.75rem);
+    }
+    body.fc-detail-push .ui-page-shell {
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    }
+  }
   .ui-page-shell-split,
   .ui-page-shell-timeline,
   .ui-page-shell-list {
@@ -709,7 +717,10 @@
     width: min(100%, var(--shell-max));
   }
   .ui-filter-bar {
-    @apply sticky top-[var(--app-topbar-height)] z-20 -mx-4 flex gap-2 overflow-x-auto bg-surface-page px-4 py-2 md:mx-0 md:px-0;
+    /* app-main is the scroll container and already sits below the top bar,
+       so sticky top is 0. Using the top-bar height pushed the bar down over
+       the next line (Activity showed only "20:06."). */
+    @apply sticky top-0 z-20 -mx-4 flex gap-2 overflow-x-auto bg-surface-page px-4 py-2 md:mx-0 md:px-0;
   }
   .ui-status-chip {
     @apply inline-flex items-center gap-1.5 text-sm text-text-secondary;
@@ -745,6 +756,17 @@
     }
     .ui-list-detail:not(.ui-list-detail-open) .ui-list-detail-pane {
       display: none;
+    }
+    .ui-list-detail-open .ui-list-detail-pane {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      overflow: auto;
+      background: var(--surface-page);
+      padding: max(0.75rem, env(safe-area-inset-top)) 1rem max(1.25rem, env(safe-area-inset-bottom));
+    }
+    .ui-list-detail-phone-back {
+      margin-bottom: 0.75rem;
     }
   }
   .ui-timeline-day-label {
@@ -4628,24 +4650,9 @@
   .ui-dlist-row[data-selected] {
     @apply bg-surface-raised;
   }
-  /* The decision panel beside the list, on a wide screen only. */
-  .ui-dsplit {
-    @apply flex flex-col gap-4;
-  }
-  @media (max-width: 63.99rem) {
-    .ui-dsplit[data-open] .ui-dlist {
-      display: none;
-    }
-  }
-  @media (min-width: 1024px) {
-    .ui-dsplit[data-open] {
-      @apply grid items-start gap-6;
-      grid-template-columns: minmax(0, 1fr) 24rem;
-    }
-  }
   /* Beside the panel the list is narrow: keep the phone's two-line row. */
   @media (min-width: 768px) {
-    .ui-dsplit[data-open] .ui-dlist-row {
+    .ui-list-detail-open .ui-dlist-row {
       grid-template-columns: auto minmax(0, 1fr) auto auto;
       grid-template-areas:
         "dot who age action"
@@ -8306,7 +8313,7 @@
     display: none;
   }
   .ui-project-tab {
-    @apply relative inline-flex min-h-12 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-1 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
+    @apply relative inline-flex min-h-12 min-w-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
   }
   .ui-project-tab-active {
     @apply border-text-primary text-text-primary;
@@ -8961,7 +8968,7 @@
   /* A row's leading control that is its OWN action (a habit's check-off),
      drawn above the row's link so a tap on it never opens the row. */
   .ui-listrow-control {
-    @apply relative z-[1] flex h-10 w-10 shrink-0 items-center justify-center;
+    @apply relative z-[1] flex h-11 w-11 shrink-0 items-center justify-center;
   }
   .ui-habit-check {
     @apply flex h-11 w-11 items-center justify-center rounded-full text-text-muted transition-colors hover:text-text-secondary disabled:opacity-40;
@@ -10453,7 +10460,7 @@
   }
   /* "See all": a text link, 44px tall for a finger without growing the row. */
   .ui-section-link {
-    @apply -my-3 inline-flex min-h-11 shrink-0 items-center text-sm text-text-secondary transition-colors hover:text-text-primary;
+    @apply -my-3 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center text-sm text-text-secondary transition-colors hover:text-text-primary;
   }
 
   /* List + ListRow — a collection is rows: leading icon or avatar, a title,
@@ -10839,6 +10846,7 @@
   button,
   summary,
   select,
+  .ck-input,
   textarea,
   [role="button"],
   [role="switch"],

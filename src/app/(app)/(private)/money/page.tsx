@@ -105,7 +105,7 @@ export default async function MoneyPage() {
             {commitments.map((c) => (
               <ListRow
                 key={c.id}
-                href="/today"
+                href={`/money#commitment-${c.id}`}
                 icon={Wallet}
                 title={c.description}
                 secondary={c.dueDate ? `Due ${format(c.dueDate, "d MMM")}` : "No date"}

@@ -9,6 +9,7 @@ import { patchJson } from "@/lib/api/fetch";
 import { rememberFleetProject } from "@/lib/fleet-context";
 import { trackUsage } from "@/lib/usage/track";
 import { ROLE_LABELS } from "@/lib/project-capabilities";
+import { PushedDetail } from "@/components/ui/pushed-detail";
 import type { ProjectRole } from "@/db/schema/project-memberships";
 
 /**
@@ -61,6 +62,7 @@ export function ProjectWorkspaceHeader({
       };
   return (
     <header className="ui-project-header">
+      <PushedDetail active />
       <Link href="/projects" className="ui-page-back">
         <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
         Projects

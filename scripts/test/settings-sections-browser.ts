@@ -83,6 +83,7 @@ async function main() {
       "VoiceSettings",
       "LocationSettings",
       "PrivacySettings",
+      "InstallHelpCard",
     ]);
     assert.deepEqual(await page.locator(".ui-settings-part-title").allInnerTexts(), [
       "Profile",
@@ -91,6 +92,7 @@ async function main() {
       "Voice",
       "Location",
       "Your PIN and your data",
+      "Put Loki on your home screen",
     ]);
     if (WALK_DIR)
       await page.screenshot({ path: path.join(WALK_DIR, "settings-you-1280-dark.png") });

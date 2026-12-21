@@ -6,7 +6,10 @@
  */
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 import type { ProviderInventoryEntry } from "./provider-inventory";
+import { SWITCHABLE_AI_TOOLS } from "@/config/machines";
 import { LAUNCH_TOOLS, type LaunchToolSpec } from "./launch-registry";
+
+const SWITCHABLE = new Set<string>(SWITCHABLE_AI_TOOLS);
 
 export type LaunchToolState =
   | "ready"
@@ -108,8 +111,11 @@ export function launchToolState(input: {
   reported: boolean;
   turnedOn: readonly string[];
   machineOnline: boolean;
+  /** Tools with a live session on this machine: a running Claude is not out of limit. */
+  liveTools?: readonly string[];
 }): LaunchToolView {
   const { spec, entry, reported, turnedOn, machineOnline } = input;
+  const live = (input.liveTools ?? []).includes(spec.id);
   const models = modelsOf(spec, entry, reported);
   const base = {
     id: spec.id,
@@ -144,7 +150,7 @@ export function launchToolState(input: {
       startable: false,
     };
   }
-  if (spec.accountSwitch && !turnedOn.includes(spec.id)) {
+  if (SWITCHABLE.has(spec.id) && !turnedOn.includes(spec.id)) {
     return {
       ...base,
       state: "turned_off",
@@ -154,7 +160,7 @@ export function launchToolState(input: {
       startable: false,
     };
   }
-  if (entry?.disabled && !entry.installed) {
+  if (entry?.disabled && !entry.installed && !live) {
     return {
       ...base,
       state: "turned_off",
@@ -184,7 +190,7 @@ export function launchToolState(input: {
       startable: false,
     };
   }
-  if (entry.probe && !entry.probe.ok && looksLikeAgentQuotaIssue(entry.probe.detail)) {
+  if (entry.probe && !entry.probe.ok && looksLikeAgentQuotaIssue(entry.probe.detail) && !live) {
     const resetAt = resetTimeFromProbe(entry.probe.detail);
     return {
       ...base,
@@ -221,6 +227,7 @@ export function launchToolsForMachine(input: {
   inventory: readonly ProviderInventoryEntry[] | null | undefined;
   turnedOn: readonly string[];
   machineOnline: boolean;
+  liveTools?: readonly string[];
 }): LaunchToolView[] {
   const reported = Array.isArray(input.inventory);
   return LAUNCH_TOOLS.map((spec) =>
@@ -230,6 +237,7 @@ export function launchToolsForMachine(input: {
       reported,
       turnedOn: input.turnedOn,
       machineOnline: input.machineOnline,
+      liveTools: input.liveTools,
     }),
   );
 }

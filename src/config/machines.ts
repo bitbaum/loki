@@ -9,6 +9,8 @@
  * Everything after the first card is optional and says so.
  */
 
+import { PROVIDERS } from "@/lib/agents/provider-specs";
+
 export const MACHINES_COPY = {
   title: "Compute",
   intro:
@@ -153,7 +155,7 @@ export const MACHINES_COPY = {
       "An AI tool is a program that writes code when Loki asks it to: Claude, Codex and the others. Each one is signed in on a machine, with your own subscription or key. This is what each machine has, and what you can do about it.",
     learn: "What these are, in plain words",
     cloudOwner:
-      "Loki Cloud is the server in Falkenstein, Germany, that Loki itself runs on. On your account it is signed in with your subscriptions. No other account sees its sessions, files or sign-ins.",
+      "Loki Cloud is the server{place} that Loki itself runs on. On your account it is signed in with your subscriptions. No other account sees its sessions, files or sign-ins.",
     cloudGuest:
       "Loki Cloud is a server Loki runs for you. Its sessions, files and sign-ins are yours alone.",
     turnOn: "Turn on",
@@ -221,9 +223,21 @@ export const HETZNER_KEY_TRIES_PER_HOUR = 10;
 /** How long a server list stands before Loki asks Hetzner again. */
 export const HETZNER_LIST_TTL_MS = 60_000;
 
-/** The AI tools a person may switch on or off for their own account. */
-export const SWITCHABLE_AI_TOOLS = ["grok", "cursor"] as const;
+/** The AI tools a person may switch on or off for their own account: every
+ *  session tool the provider inventory knows. */
+export const SWITCHABLE_AI_TOOLS = PROVIDERS.filter((p) => p.session).map((p) => p.id) as [
+  string,
+  ...string[],
+];
 export type SwitchableAiTool = (typeof SWITCHABLE_AI_TOOLS)[number];
+
+/** Off until this account turns them on. The others stay on until turned off. */
+export const AI_TOOLS_OFF_UNTIL_CHOSEN = PROVIDERS.filter((p) => p.accountSwitch).map((p) => p.id);
+
+export function cloudOwnerCopy(place: string | null | undefined): string {
+  const where = place?.trim() ? ` in ${place.trim()}` : "";
+  return MACHINES_COPY.tools.cloudOwner.replace("{place}", where);
+}
 
 // The request body's shape lives beside its route (lib/machines/ai-tool-body):
 // this file is read by the browser, and a validation library imported here

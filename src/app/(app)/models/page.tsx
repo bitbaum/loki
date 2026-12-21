@@ -28,7 +28,13 @@ export default async function ModelsPage() {
       subtitle="Every model worth knowing, what it costs, and who you pay. Loki takes no cut."
       maxWidth="max-w-6xl"
     >
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <p className="text-sm text-text-secondary" role="status">
+            Reading the model catalogue…
+          </p>
+        }
+      >
         <ModelStore initial={data} />
       </Suspense>
     </PageLayout>

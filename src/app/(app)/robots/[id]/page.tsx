@@ -16,7 +16,12 @@ export default async function RobotPage({ params }: { params: Promise<{ id: stri
   const classLabel = robot.robotClass ? ROBOT_CLASS_LABEL[robot.robotClass] : "Robot";
 
   return (
-    <PageLayout title={robot.name} subtitle={classLabel} maxWidth="max-w-xl">
+    <PageLayout
+      title={robot.name}
+      subtitle={classLabel}
+      back={{ href: "/robots", label: "Robots" }}
+      pushed
+    >
       <RobotProfile robot={robot} />
     </PageLayout>
   );

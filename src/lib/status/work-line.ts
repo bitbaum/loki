@@ -33,15 +33,26 @@ export function workLine(
     .at(-1);
   const lastSeenLabel = lastSeen ? clock(Date.parse(lastSeen)) : null;
 
-  const running = machines.flatMap((m) =>
-    m.sessions
+  const running = machines.flatMap((m) => {
+    const fromSessions = m.sessions
       .filter((session) => session.state === "working")
       .map((session) => ({
         name: session.label ?? session.tab,
         aiTool: session.aiTool,
         machine: m.name,
-      })),
-  );
+      }));
+    if (fromSessions.length > 0) return fromSessions;
+    // Census is the same model's second list of the same sessions. If the
+    // pane list named none as working, still count what the tools themselves
+    // reported as working, so three screens cannot disagree.
+    return (m.census?.sessions ?? [])
+      .filter((session) => session.state === "working")
+      .map((session) => ({
+        name: session.name ?? session.id,
+        aiTool: session.tool,
+        machine: m.name,
+      }));
+  });
 
   if (!connected) {
     const seen = lastSeenLabel ? ` Last heard from ${lastSeenLabel}.` : "";

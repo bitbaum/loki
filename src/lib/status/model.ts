@@ -223,6 +223,68 @@ export function aiToolStatusOf(
   };
 }
 
+/**
+ * Sessions the panes report, plus any census session the panes missed.
+ * A pane with no last-output time is "unknown"; the tool's own list can
+ * still say it is working, and that is the fact Inbox, Activity and Compute
+ * have to share.
+ */
+export function sessionsOf(
+  snapshot: StatusSnapshot,
+  now: Date,
+  names: Readonly<Record<string, string>> = {},
+): SessionStatus[] {
+  const fromPanes = snapshot.panes
+    .filter((p) => p.agentCli)
+    .map((p) => sessionStatusOf(p, now, names));
+  const census = snapshot.machine?.sessions?.sessions ?? [];
+  if (census.length === 0) return fromPanes;
+
+  const used = new Set<number>();
+  const merged = fromPanes.map((session) => {
+    const hit = census.findIndex((row, i) => {
+      if (used.has(i)) return false;
+      const name = (row.name ?? "").toLowerCase();
+      const id = row.id.toLowerCase();
+      return (
+        session.tab.toLowerCase() === name ||
+        session.tab.toLowerCase() === id ||
+        (session.label != null && session.label.toLowerCase() === name)
+      );
+    });
+    if (hit < 0) return session;
+    used.add(hit);
+    const row = census[hit]!;
+    if (session.state === "waiting") return session;
+    if (row.state === "working" && session.state !== "working") {
+      return { ...session, state: "working" as const, since: null };
+    }
+    if (session.state === "unknown" && row.state !== "unknown") {
+      return {
+        ...session,
+        state: row.state,
+        waitingFor: row.state === "waiting" ? ("question" as const) : null,
+      };
+    }
+    return session;
+  });
+
+  for (let i = 0; i < census.length; i++) {
+    if (used.has(i)) continue;
+    const row = census[i]!;
+    merged.push({
+      tab: row.name ?? row.id,
+      label: row.name,
+      state: row.state,
+      waitingFor: row.state === "waiting" ? "question" : null,
+      since: row.startedAt ? new Date(row.startedAt).toISOString() : null,
+      aiTool: names[row.tool] ?? row.tool,
+      model: null,
+    });
+  }
+  return merged;
+}
+
 export function machineStatusOf(
   snapshot: StatusSnapshot,
   input: {
@@ -246,9 +308,7 @@ export function machineStatusOf(
   const diskFree = measured(snapshot.machine?.diskFreeMb);
   const swapTotal = measured(snapshot.machine?.swapTotalMb);
   const swapFree = measured(snapshot.machine?.swapFreeMb);
-  const sessions = on
-    ? snapshot.panes.filter((p) => p.agentCli).map((p) => sessionStatusOf(p, input.now, names))
-    : [];
+  const sessions = on ? sessionsOf(snapshot, input.now, names) : [];
   const status: Omit<MachineStatus, "care"> = {
     channel: snapshot.channel,
     name: snapshot.channel === "cloud" ? LOKI_CLOUD : hostname,
