@@ -2,7 +2,7 @@
 
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TerminalSessionPane } from "./TerminalSessionPane";
 import { TerminalSessionBody } from "./TerminalSessionBody";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
@@ -224,6 +224,17 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     onStarted: launchStarted,
     where: launchWhere(sources, source, setSource, presence, machineNames),
   });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey) return;
+      if (event.key.toLowerCase() !== "n") return;
+      if (!launchProps) return;
+      event.preventDefault();
+      setNewSessionOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [launchProps]);
   const cont = { termSource, setUserSelection, liveState, activeAgentId, rawTab, activeTab };
   const moveToCloud = useSessionContinue(cont);
   const canLaunch = launchable(launchProps, !gatedMessage && !offline);

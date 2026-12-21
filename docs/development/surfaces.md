@@ -1,5 +1,9 @@
 # Surfaces: component map and views
 
+created_date: 2026-04-05
+last_modified_date: 2026-12-21
+last_modified_summary: New session reads live machine, tool and model data from `/api/terminal/launch-options`.
+
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules
 these surfaces follow are in `AGENTS.md`. When a component or route moves,

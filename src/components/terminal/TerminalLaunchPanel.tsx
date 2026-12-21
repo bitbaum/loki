@@ -15,7 +15,7 @@ export function TerminalLaunchPanel({
   ...launch
 }: ComponentProps<typeof TerminalLaunch> & { onCancel: () => void }) {
   return (
-    <div className="relative hidden w-full max-w-xl md:block">
+    <div className="relative hidden w-full max-w-2xl md:block">
       <TerminalLaunch {...launch} />
       <button
         type="button"

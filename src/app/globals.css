@@ -3253,6 +3253,77 @@
   .ui-term-launch-close {
     @apply h-11 w-11;
   }
+  /* New session: a calm, dense panel. Rows share one anatomy; disabled rows
+     say why in words. Tokens only — light and dark follow the theme. */
+  .ui-launch-panel {
+    @apply mt-3 flex w-full max-w-2xl flex-col gap-4 p-4 text-left;
+  }
+  .ui-launch-panel-flush {
+    @apply mt-0 max-w-none border-0 bg-transparent p-0 shadow-none;
+  }
+  .ui-launch-head {
+    @apply flex flex-col gap-1;
+  }
+  .ui-launch-hint {
+    @apply text-micro leading-snug text-text-muted;
+  }
+  .ui-launch-section {
+    @apply flex flex-col gap-1.5;
+  }
+  .ui-launch-list {
+    @apply flex flex-col gap-1;
+  }
+  .ui-launch-row,
+  .ui-launch-row-active,
+  .ui-launch-row-disabled {
+    @apply flex min-h-11 w-full flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-left;
+  }
+  .ui-launch-row {
+    @apply border-transparent hover:bg-surface-raised;
+  }
+  .ui-launch-row-active {
+    @apply border-border-interactive bg-surface-raised;
+  }
+  .ui-launch-row-disabled {
+    @apply cursor-not-allowed border-transparent opacity-60;
+  }
+  .ui-launch-row-title {
+    @apply text-sm text-text-primary;
+  }
+  .ui-launch-row-detail {
+    @apply text-micro leading-snug text-text-muted;
+  }
+  .ui-launch-reason {
+    @apply text-micro leading-snug text-text-secondary;
+  }
+  .ui-launch-tool,
+  .ui-launch-tool-active {
+    @apply flex min-h-11 w-full items-center gap-2 rounded-xl border px-2 py-1;
+  }
+  .ui-launch-tool {
+    @apply border-transparent;
+  }
+  .ui-launch-tool-active {
+    @apply border-border-interactive bg-surface-raised;
+  }
+  .ui-launch-tool-pick {
+    @apply flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-0.5 px-1 text-left disabled:cursor-not-allowed;
+  }
+  .ui-launch-existing {
+    @apply flex flex-col gap-2 rounded-xl border border-border-subtle bg-surface-raised p-3;
+  }
+  .ui-launch-existing-actions {
+    @apply grid grid-cols-2 gap-2;
+  }
+  .ui-launch-skeleton {
+    @apply flex flex-col gap-4;
+  }
+  .ui-launch-skel-label {
+    @apply h-3 w-20 animate-pulse rounded bg-border-subtle;
+  }
+  .ui-launch-skel-row {
+    @apply h-11 w-full animate-pulse rounded-xl bg-surface-raised;
+  }
   /* The Terminal's own buttons on an empty or gated screen: the only things
      to press there, so full height at every width. */
   .ui-term-cta {
