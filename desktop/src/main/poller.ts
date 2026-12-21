@@ -1066,7 +1066,7 @@ async function handleCommand(
         } catch (e) {
           await ackCommand(base, token, command, {
             ok: false,
-            error: e instanceof Error ? e.message : 'The AI tool check failed',
+            error: redactedErrorText(e) || 'The AI tool check failed',
           })
         }
         console.log(`[poller] handled ${command.type} command ${command.id}`)
