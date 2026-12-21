@@ -22,8 +22,8 @@ export function TerminalNewSessionSheet({
         <TerminalLaunch
           {...launch}
           framed={false}
-          onStarted={(tab) => {
-            onStarted?.(tab);
+          onStarted={(tab, commandId) => {
+            onStarted?.(tab, commandId);
             onClose();
           }}
           onOpenSession={(tab) => {

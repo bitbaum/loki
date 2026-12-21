@@ -9,6 +9,7 @@ import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { AGENT_SWITCH_COPY } from "@/config/terminal-copy";
 import { deriveExecutorHonestyLabel } from "@/lib/executor-honesty";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
+import { useDispatchLiveStatus } from "@/hooks/use-dispatch-live-status";
 import { useTerminalInput } from "@/hooks/use-terminal-input";
 import { useTerminalFont } from "@/hooks/use-terminal-font";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -378,6 +379,16 @@ export function TerminalSurface({
   // (e.g., when context loads and maps "loki" → "Bitbaum"), without
   // needing an effect that triggers cascading renders.
   const [userSelection, setUserSelection] = useState<string | null>(null);
+  const [launch, setLaunch] = useState<{
+    tab: string;
+    channel: typeof channel;
+    commandId?: string;
+  } | null>(null);
+  const launchStarted = (tab: string, commandId?: string) => {
+    setLaunch({ tab, channel, commandId });
+    setUserSelection(tab);
+    ta.setLaunchOpen(false);
+  };
   // No project named: the page opens on the machine's home terminal (Claude
   // Code itself, lib/home-terminal). A project's own page (`quiet`) and a link
   // to a session keep what they name.
@@ -391,12 +402,18 @@ export function TerminalSurface({
   // else is running — see resolveTabAttachment for the incident this encodes.
   // But only show the miss UI after we've checked both sources (auto-switch above).
   // Use resolvedInitialTab (already mapped from project to tab) for all matching.
+  const selectedLaunch =
+    launch && launch.tab === selected && launch.channel === channel ? launch : null;
   const { activeTab, deepLinkMiss: rawDeepLinkMiss } = resolveTabAttachment({
     requestedTab: resolvedInitialTab,
     selected,
     tabs,
     loading,
+    launchTab: selectedLaunch?.tab,
   });
+  const waitingForLaunch = selectedLaunch && !activeTab ? selectedLaunch : null;
+  if (selectedLaunch && activeTab) setLaunch(null);
+  const launchStatus = useDispatchLiveStatus(waitingForLaunch?.commandId ?? null, null);
   // Auto-switching is already reflected in `source` and therefore in `tabs`.
   // Do not consult the statically named `otherSourceTabs` here: after a manual
   // source switch that hook can describe the CURRENT source, which suppressed
@@ -576,6 +593,7 @@ export function TerminalSurface({
     openTabs: tabs,
     currentTab: activeTab,
     select: setUserSelection,
+    onStarted: launchStarted,
     where: launchWhere(sources, source, setSource, presence, machineNames),
   });
   const cont = { termSource, setUserSelection, liveState, activeAgentId, rawTab, activeTab };
@@ -701,12 +719,39 @@ export function TerminalSurface({
       defaultAgent: context?.agents.defaultAgent ?? null,
       channel,
       openTabs: tabs,
-      onStarted: setUserSelection,
+      onStarted: launchStarted,
     };
     // A miss while the builder is offline or gated is not a miss: "Start it,
     // and it opens here" is false when nothing can start. The empty state
     // below says the builder is down and offers the way forward (owner, on a
     // second computer, 2026-10-12: "classic dead end").
+    if (waitingForLaunch) {
+      const failed = launchStatus?.status === "failed" || launchStatus?.status === "gone";
+      return (
+        <div className="ui-empty-page">
+          <div className="flex items-center gap-2 text-sm text-text-secondary" role="status">
+            {!failed && <Loader2 className="ui-spinner h-5 w-5 shrink-0" aria-hidden="true" />}
+            <p>
+              {failed
+                ? (launchStatus.detail ?? "The session could not open.")
+                : (launchStatus?.held?.line ?? "Opening the session…")}
+            </p>
+          </div>
+          {failed && (
+            <button
+              type="button"
+              className="ui-btn-secondary"
+              onClick={() => {
+                setLaunch(null);
+                setUserSelection(null);
+              }}
+            >
+              Back to sessions
+            </button>
+          )}
+        </div>
+      );
+    }
     if (idleProject)
       return <TerminalIdleSession project={idleProject} channel={channel} offline={offline} />;
     if (homePending) return <HomeTerminalOpening front={front} src={termSource} />;

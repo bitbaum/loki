@@ -16,7 +16,6 @@ import { execFile } from "child_process";
 import path from "path";
 import {
   admitLane,
-  countWorking,
   laneIsLive,
   laneRefusal,
   parseMeminfo,
@@ -75,17 +74,13 @@ export async function laneAdmission(tab: string): Promise<string | null> {
   } catch {
     /* not Linux: no memory guard */
   }
-  const working = lanes
-    ? countWorking(
-        lanes,
-        {
-          lastOutputAt: ptyLastOutputAt,
-          kept: (t) => Boolean(ptyKeepReason(t)),
-        },
-        now,
-      )
-    : 0;
-  const verdict = admitLane({ lanes, stoppingSince, working, memory, now });
+  const verdict = admitLane({
+    lanes,
+    stoppingSince,
+    session: { lastOutputAt: ptyLastOutputAt, kept: (t) => Boolean(ptyKeepReason(t)) },
+    memory,
+    now,
+  });
   if (verdict.admit) return null;
   console.log(`[lane-admission] ${tab} waits: ${verdict.reason} (${verdict.detail})`);
   return laneRefusal(verdict);

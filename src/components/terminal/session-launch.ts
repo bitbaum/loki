@@ -22,6 +22,7 @@ export function sessionLaunchProps(args: {
    *  request for something else, not a copy of it. */
   currentTab?: string | null;
   select: (tab: string) => void;
+  onStarted: (tab: string, commandId?: string) => void;
   /** Where it runs, chosen in the form. */
   where?: ComponentProps<typeof TerminalLaunch>["where"];
 }): ComponentProps<typeof TerminalLaunch> | null {
@@ -35,7 +36,7 @@ export function sessionLaunchProps(args: {
     channel: args.channel,
     openTabs: args.openTabs,
     currentTab: args.currentTab ?? null,
-    onStarted: args.select,
+    onStarted: args.onStarted,
     onOpenSession: args.select,
     where: args.where ?? null,
   };

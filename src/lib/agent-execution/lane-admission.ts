@@ -11,9 +11,11 @@
  * hands the text here (desktop/src/main/lane-census.ts).
  */
 
+import { isPersonTab } from "@/lib/home-terminal";
+
 /** Lanes that may be working at once. LOKI_LANES_WORKING_MAX overrides. */
 export const LANES_WORKING_MAX_DEFAULT = 2;
-/** Running lanes, idle ones included. LOKI_LANES_LIVE_MAX overrides. */
+/** Recently active project lanes. LOKI_LANES_LIVE_MAX overrides. */
 export const LANES_LIVE_MAX_DEFAULT = 3;
 /** Free memory below this and nothing new starts (the heavy-step lock's rule). */
 export const LANE_MIN_AVAILABLE_BYTES = 3 * 1024 ** 3;
@@ -157,8 +159,7 @@ export type AdmissionInput = {
   lanes: LaneContainer[] | null;
   /** trackStopping's map: when each stopping lane was first seen stopping. */
   stoppingSince: ReadonlyMap<string, number>;
-  /** Of the running lanes, how many are working (output, CPU, heavy lock). */
-  working: number;
+  session: { lastOutputAt: (tab: string) => number | null; kept: (tab: string) => boolean };
   memory: MemoryReading | null;
   now: number;
   limits?: { workingMax: number; liveMax: number };
@@ -177,9 +178,9 @@ export type AdmissionVerdict =
  * May a new lane start now? Checked before the git worktree step, so a
  * request that has to wait costs nothing (design §1, cause 3).
  *
- * Only live lanes (running, or alive and not answering) count against the
- * caps. Stopping, exited and created containers do not, but one stuck stopping for over a minute holds new
- * starts until the reaper clears it: its memory is not free yet.
+ * Count active project lanes against the caps. Stopping, exited and created
+ * containers do not count, but a stuck stop holds new starts until the reaper
+ * clears it. Memory and swap readings cover every container on the builder.
  */
 export function admitLane(input: AdmissionInput): AdmissionVerdict {
   const { workingMax, liveMax } = input.limits ?? laneLimits();
@@ -210,12 +211,12 @@ export function admitLane(input: AdmissionInput): AdmissionVerdict {
   if (stuck.length > 0) {
     return { admit: false, reason: "stuck", detail: `${stuck[0]!.name} is still stopping` };
   }
-  const running = input.lanes.filter(laneIsLive).length;
-  if (input.working >= workingMax) {
+  const { running, working } = laneOccupancy(input.lanes, input.session, input.now);
+  if (working >= workingMax) {
     return {
       admit: false,
       reason: "working-full",
-      detail: `${input.working} of ${workingMax} working`,
+      detail: `${working} of ${workingMax} working`,
     };
   }
   if (running >= liveMax) {
@@ -226,30 +227,26 @@ export function admitLane(input: AdmissionInput): AdmissionVerdict {
 
 /** How long a lane may print nothing and still count as working. */
 export const LANE_WORKING_QUIET_MS = 120_000;
+/** Give recently active lanes time to sit at a prompt without losing their place. */
+export const LANE_LIVE_QUIET_MS = 10 * 60_000;
 
-/**
- * Of the running lanes, the ones at work: output in the last two minutes, or
- * a reason it may not be parked (the heavy-step lock, work nobody else has).
- * A running container Loki cannot tie to a session it knows counts as
- * working: it holds memory, and guessing "idle" would let a new lane in.
- */
-export function countWorking(
+function laneOccupancy(
   lanes: LaneContainer[],
-  session: { lastOutputAt: (tab: string) => number | null; kept: (tab: string) => boolean },
+  session: AdmissionInput["session"],
   now: number,
-): number {
+): { running: number; working: number } {
+  let running = 0;
   let working = 0;
-  for (const l of lanes) {
-    if (!laneIsLive(l)) continue;
-    // Not answering is not idle: nobody can say what it is doing.
-    if (!l.tab || l.state === "unanswering") {
-      working += 1;
-      continue;
-    }
-    const last = session.lastOutputAt(l.tab);
-    if (last === null || now - last < LANE_WORKING_QUIET_MS || session.kept(l.tab)) working += 1;
+  for (const lane of lanes) {
+    if (!laneIsLive(lane) || isPersonTab(lane.tab)) continue;
+    // An unknown or unanswering container still takes a place.
+    const last = lane.tab && lane.state === "running" ? session.lastOutputAt(lane.tab) : null;
+    const quiet = last === null ? 0 : now - last;
+    const protectedWork = lane.tab && quiet >= LANE_WORKING_QUIET_MS && session.kept(lane.tab);
+    if (protectedWork || quiet < LANE_LIVE_QUIET_MS) running += 1;
+    if (protectedWork || quiet < LANE_WORKING_QUIET_MS) working += 1;
   }
-  return working;
+  return { running, working };
 }
 
 /**

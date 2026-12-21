@@ -29,7 +29,6 @@ import {
 } from "../../src/lib/agent-execution/box-watch";
 import {
   admitLane,
-  countWorking,
   reconcileLanes,
   type LaneContainer,
 } from "../../src/lib/agent-execution/lane-admission";
@@ -189,21 +188,20 @@ check("one frozen box no longer stops the others being counted or started", () =
   const input = {
     lanes,
     stoppingSince: new Map<string, number>(),
+    session: { lastOutputAt: () => NOW - 180_000, kept: () => false },
     memory: { availableBytes: 8 * GiB, swapUsed: 0.1 },
     now: NOW,
   };
   // It holds a place: with two live of three, a third may start.
   assert.equal(
-    admitLane({ ...input, working: 1, limits: { workingMax: 2, liveMax: 3 } }).admit,
+    admitLane({ ...input, limits: { workingMax: 2, liveMax: 3 } }).admit,
     true,
   );
-  const full = admitLane({ ...input, working: 1, limits: { workingMax: 2, liveMax: 2 } });
+  const full = admitLane({ ...input, limits: { workingMax: 2, liveMax: 2 } });
   assert.equal(!full.admit && full.reason, "live-full");
   // Nobody can say what it is doing, so it counts as working.
-  assert.equal(
-    countWorking(lanes, { lastOutputAt: () => NOW - 3_600_000, kept: () => false }, NOW),
-    1,
-  );
+  const frozen = admitLane({ ...input, limits: { workingMax: 1, liveMax: 3 } });
+  assert.equal(!frozen.admit && frozen.reason, "working-full");
   // The reaper does not forget its session: the watchdog decides.
   assert.deepEqual(
     reconcileLanes({

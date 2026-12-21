@@ -62,7 +62,13 @@ export const codexAdapter: AgentAdapter = {
   },
 
   buildLaunchCommand({ dir, model, resumeLatest }: AgentRuntimeConfig): string {
-    const m = (model ?? "").trim() || this.defaultModel;
+    const requested = model?.trim() ?? "";
+    // The project preference can outlive a provider switch. Only forward
+    // Codex suggestions and OpenAI text model names supported by this adapter.
+    const supported =
+      this.modelSuggestions.includes(requested) ||
+      /^gpt-[56](?:\.\d+)?(?:-(?:codex(?:-(?:mini|max))?|mini|nano|pro))?$/.test(requested);
+    const m = supported ? requested : this.defaultModel;
     // `codex resume --last` reopens the newest session started in this
     // folder (Codex filters by the working directory unless given --all).
     // The launch options go before the subcommand, where the root command

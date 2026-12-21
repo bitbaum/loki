@@ -6,9 +6,9 @@
  */
 import assert from "node:assert/strict";
 import {
+  LANE_LIVE_QUIET_MS,
   LANE_MIN_AVAILABLE_BYTES,
   admitLane,
-  countWorking,
   laneLimits,
   laneRefusal,
   reconcileLanes,
@@ -17,7 +17,8 @@ import {
   trackStopping,
   type LaneContainer,
 } from "../../src/lib/agent-execution/lane-admission";
-import { classifyExecutionFailure } from "../../src/lib/execution-status";
+import { builderSlotWaitLine, classifyExecutionFailure } from "../../src/lib/execution-status";
+import { HOME_TAB } from "../../src/lib/home-terminal";
 
 let n = 0;
 const check = (name: string, fn: () => void) => {
@@ -30,6 +31,7 @@ const NOW = Date.parse("2026-12-06T18:00:00Z");
 const GiB = 1024 ** 3;
 const roomy = { availableBytes: 8 * GiB, swapUsed: 0.1 };
 const limits = { workingMax: 2, liveMax: 3 };
+const unknownSessions = { lastOutputAt: () => null, kept: () => false };
 const lane = (name: string, state: LaneContainer["state"]): LaneContainer => ({
   name,
   id: name,
@@ -75,7 +77,7 @@ check("unreadable podman output is a failed census, not zero lanes", () => {
   const v = admitLane({
     lanes: null,
     stoppingSince: new Map(),
-    working: 0,
+    session: unknownSessions,
     memory: roomy,
     now: NOW,
     limits,
@@ -97,35 +99,51 @@ check("/proc/meminfo: available bytes and the share of swap in use", () => {
   assert.equal(parseMeminfo("nothing here"), null);
 });
 
-check("two working lanes: the third waits; one working: it starts", () => {
-  const lanes = [lane("fc-ws-a", "running"), lane("fc-ws-b", "running")];
-  const full = admitLane({
-    lanes,
-    stoppingSince: new Map(),
-    working: 2,
-    memory: roomy,
-    now: NOW,
-    limits,
-  });
+check("two working lanes hold a third, but one working and one quiet allow a start", () => {
+  const lanes = [
+    { ...lane("fc-ws-a", "running"), tab: "active" },
+    { ...lane("fc-ws-b", "running"), tab: "quiet" },
+  ];
+  const input = { lanes, stoppingSince: new Map(), memory: roomy, now: NOW, limits };
+  const full = admitLane({ ...input, session: unknownSessions });
   assert.equal(!full.admit && full.reason, "working-full");
-  assert.equal(
-    admitLane({ lanes, stoppingSince: new Map(), working: 1, memory: roomy, now: NOW, limits })
-      .admit,
-    true,
-  );
+  const session = {
+    lastOutputAt: (tab: string) => (tab === "quiet" ? NOW - 180_000 : NOW),
+    kept: () => false,
+  };
+  assert.equal(admitLane({ ...input, session }).admit, true);
 });
 
-check("three running lanes, even idle ones, fill the box", () => {
-  const lanes = ["a", "b", "c"].map((x) => lane(`fc-ws-${x}`, "running"));
-  const v = admitLane({
+check("three recently active lanes fill the box until one is long idle", () => {
+  const lanes = ["a", "b", "c"].map((tab) => ({ ...lane(`fc-ws-${tab}`, "running"), tab }));
+  const input = { lanes, stoppingSince: new Map(), memory: roomy, now: NOW, limits };
+  const session = { lastOutputAt: () => NOW - 180_000, kept: () => false };
+  const full = admitLane({ ...input, session });
+  assert.equal(!full.admit && full.reason, "live-full");
+  const withIdleLane = {
+    ...session,
+    lastOutputAt: (tab: string) => NOW - (tab === "c" ? LANE_LIVE_QUIET_MS : 180_000),
+  };
+  assert.equal(admitLane({ ...input, session: withIdleLane }).admit, true);
+});
+
+check("the home terminal and long-idle lanes leave room, with memory still guarded", () => {
+  const lanes = [HOME_TAB, "a", "b"].map((tab) => ({ ...lane(`fc-ws-${tab}`, "running"), tab }));
+  const session = {
+    lastOutputAt: (tab: string) => (tab === HOME_TAB ? NOW : NOW - LANE_LIVE_QUIET_MS),
+    kept: () => false,
+  };
+  const input = {
     lanes,
     stoppingSince: new Map(),
-    working: 0,
+    session,
     memory: roomy,
     now: NOW,
-    limits,
-  });
-  assert.equal(!v.admit && v.reason, "live-full");
+    limits: { workingMax: 1, liveMax: 1 },
+  };
+  assert.equal(admitLane(input).admit, true);
+  const low = admitLane({ ...input, memory: { availableBytes: 2 * GiB, swapUsed: 0 } });
+  assert.equal(!low.admit && low.reason, "low-memory");
 });
 
 check("stopping, exited and created containers do not count against the caps", () => {
@@ -138,7 +156,14 @@ check("stopping, exited and created containers do not count against the caps", (
   ];
   const since = trackStopping(new Map(), lanes, NOW);
   assert.equal(
-    admitLane({ lanes, stoppingSince: since, working: 1, memory: roomy, now: NOW, limits }).admit,
+    admitLane({
+      lanes,
+      stoppingSince: since,
+      session: unknownSessions,
+      memory: roomy,
+      now: NOW,
+      limits,
+    }).admit,
     true,
   );
 });
@@ -148,7 +173,14 @@ check("a container stopping for over a minute holds new starts until it is reape
   let since = trackStopping(new Map(), lanes, NOW - 90_000);
   since = trackStopping(since, lanes, NOW); // the first sighting is kept
   assert.equal(since.get("fc-ws-a"), NOW - 90_000);
-  const v = admitLane({ lanes, stoppingSince: since, working: 0, memory: roomy, now: NOW, limits });
+  const v = admitLane({
+    lanes,
+    stoppingSince: since,
+    session: unknownSessions,
+    memory: roomy,
+    now: NOW,
+    limits,
+  });
   assert.equal(!v.admit && v.reason, "stuck");
   // Once it is gone, the record goes too.
   assert.equal(trackStopping(since, [lane("fc-ws-a", "exited")], NOW).size, 0);
@@ -158,7 +190,7 @@ check("under 3 GiB free or swap over 60%: nothing new starts, whatever the count
   const low = admitLane({
     lanes: [],
     stoppingSince: new Map(),
-    working: 0,
+    session: unknownSessions,
     memory: { availableBytes: LANE_MIN_AVAILABLE_BYTES - 1, swapUsed: 0 },
     now: NOW,
     limits,
@@ -167,7 +199,7 @@ check("under 3 GiB free or swap over 60%: nothing new starts, whatever the count
   const swap = admitLane({
     lanes: [],
     stoppingSince: new Map(),
-    working: 0,
+    session: unknownSessions,
     memory: { availableBytes: 8 * GiB, swapUsed: 0.61 },
     now: NOW,
     limits,
@@ -184,32 +216,31 @@ check("limits: 2 working and 3 live by default; live never below working", () =>
   });
 });
 
-check("working: recent output or a keep reason; quiet and free is idle; unknown is working", () => {
-  const lanes: LaneContainer[] = [
-    { ...lane("fc-ws-a", "running"), tab: "busy" },
-    { ...lane("fc-ws-b", "running"), tab: "quiet" },
-    { ...lane("fc-ws-c", "running"), tab: "locked" },
-    { ...lane("fc-ws-d", "running"), tab: null },
-    { ...lane("fc-ws-e", "exited"), tab: "gone" },
+check("quiet lanes with protected work and unlabelled lanes still count as working", () => {
+  const lanes = [
+    { ...lane("fc-ws-quiet", "running"), tab: "quiet" },
+    { ...lane("fc-ws-locked", "running"), tab: "locked" },
+    lane("fc-ws-unknown", "running"),
   ];
-  const last: Record<string, number> = {
-    busy: NOW - 5_000,
-    quiet: NOW - 600_000,
-    locked: NOW - 600_000,
-  };
-  const working = countWorking(
+  const verdict = admitLane({
     lanes,
-    { lastOutputAt: (t) => last[t] ?? null, kept: (t) => t === "locked" },
-    NOW,
-  );
-  assert.equal(working, 3); // busy, locked, and the unlabelled one
+    stoppingSince: new Map(),
+    session: {
+      lastOutputAt: () => NOW - LANE_LIVE_QUIET_MS,
+      kept: (tab) => tab === "locked",
+    },
+    memory: roomy,
+    now: NOW,
+    limits,
+  });
+  assert.deepEqual(verdict, { admit: false, reason: "working-full", detail: "2 of 2 working" });
 });
 
 check("the refusal is read as builder-full: the queue holds it, a person sees plain words", () => {
   const v = admitLane({
     lanes: [lane("fc-ws-a", "running"), lane("fc-ws-b", "running")],
     stoppingSince: new Map(),
-    working: 2,
+    session: unknownSessions,
     memory: roomy,
     now: NOW,
     limits,
@@ -217,6 +248,11 @@ check("the refusal is read as builder-full: the queue holds it, a person sees pl
   assert.equal(v.admit, false);
   const text = laneRefusal(v as Extract<typeof v, { admit: false }>);
   assert.equal(classifyExecutionFailure(text), "builder-full");
+  assert.equal(builderSlotWaitLine(text), "Waiting for a free place: 2 of 2 working.");
+  const full = laneRefusal({ admit: false, reason: "live-full", detail: "3 of 3 running" });
+  assert.equal(builderSlotWaitLine(full), "Waiting for a free place: 3 of 3 running.");
+  const stuck = laneRefusal({ admit: false, reason: "stuck", detail: "container still stopping" });
+  assert.equal(builderSlotWaitLine(stuck), "Waiting for another session to finish closing.");
 });
 
 check(

@@ -114,6 +114,21 @@ const FAILURE_WORDINGS: ReadonlyArray<{
   },
 ];
 
+/** Human-readable details from the lane gate, without runner internals. */
+export function builderSlotWaitLine(reason: unknown): string {
+  if (typeof reason === "string") {
+    const capacity = reason.match(/\((?:working|live)-full: (\d+ of \d+ (?:working|running))\)/);
+    if (capacity) return `Waiting for a free place: ${capacity[1]}.`;
+    if (reason.includes("(low-memory:")) return "Waiting for the builder to free up memory.";
+    if (reason.includes("(swap-full:"))
+      return "Waiting for memory pressure on the builder to ease.";
+    if (reason.includes("(stuck:")) return "Waiting for another session to finish closing.";
+    if (reason.includes("(census-failed:"))
+      return "Waiting for the builder to check for a free place.";
+  }
+  return EXECUTION_STATUS["builder-full"].line;
+}
+
 /** The code a stored failure text means, or null when it is a real failure. */
 export function classifyExecutionFailure(
   text: string | null | undefined,

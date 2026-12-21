@@ -5,7 +5,7 @@ import {
   markCommandExecuted,
   slotQueuePosition,
 } from "@/db/queries/pending-commands";
-import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
+import { classifyExecutionFailure, builderSlotWaitLine } from "@/lib/execution-status";
 import { isSessionEndedError } from "@/lib/session-steer";
 import { SESSION_ENDED_CODE } from "@/lib/session-ended";
 import {
@@ -68,12 +68,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     : null;
   // Held for a place on a full builder: said as a queue position, in the
   // status model's words, so a caller polls nothing else to know it waits.
-  const heldFor = (command.payload as { heldFor?: unknown } | null)?.heldFor;
+  const payload = command.payload as { heldFor?: unknown; heldReason?: unknown } | null;
+  const heldFor = payload?.heldFor;
   const held =
     !command.executedAt && heldFor === "builder-full"
       ? {
           code: "builder-full" as const,
-          line: EXECUTION_STATUS["builder-full"].line,
+          line: builderSlotWaitLine(payload?.heldReason),
           position: await slotQueuePosition(userId, id).catch(() => null),
         }
       : !command.executedAt && heldFor === "next-idle"

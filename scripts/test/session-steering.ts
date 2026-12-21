@@ -100,6 +100,22 @@ const gemini = steeringFor("gemini")!;
 assert.equal(steeringFor("grok"), null);
 assert.equal(claudeAdapter.steering, claude);
 assert.equal(codexAdapter.steering, codex);
+const codexDefault = codexAdapter.buildLaunchCommand({ dir: "/d", resumeLatest: true });
+for (const model of [...claudeAdapter.modelSuggestions, "another-provider/model"]) {
+  assert.equal(
+    codexAdapter.buildLaunchCommand({ dir: "/d", model, resumeLatest: true }),
+    codexDefault,
+  );
+}
+const alternateCodexModel = codexAdapter.modelSuggestions.find(
+  (model) => model !== codexAdapter.defaultModel,
+);
+assert.ok(alternateCodexModel);
+assert.ok(
+  codexAdapter
+    .buildLaunchCommand({ dir: "/d", model: ` ${alternateCodexModel} ` })
+    .includes(`--model '${alternateCodexModel}'`),
+);
 assert.equal(geminiAdapter.steering, gemini);
 
 assert.equal(claude.listSessionsCommand(), "claude agents --json");
