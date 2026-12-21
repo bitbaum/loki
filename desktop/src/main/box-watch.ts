@@ -26,6 +26,7 @@ import {
   laneFromLookup,
   laneNamesFromStore,
   recentStops,
+  recentWarnings,
   watchBoxes,
   type BoxLookup,
   type BoxProcesses,
@@ -33,9 +34,22 @@ import {
   type BoxStop,
   type BoxWatchMemory,
   type GroupReading,
+  type MachineMemory,
   type ProcRow,
   type StoppedLane,
+  type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
+import {
+  cgroupIsTheBox,
+  cgroupWorkingSetBytes,
+  chooseBoxMemory,
+  parseMemoryStatInactiveFile,
+  parseSmapsPssBytes,
+  parseStatusRssBytes,
+  pidsForProcessMemory,
+  sumMeasured,
+  type BoxMemoryReading,
+} from "@/lib/agent-execution/box-memory";
 import type { LaneContainer } from "@/lib/agent-execution/lane-admission";
 import { closeLaneContainer, type LaneExec } from "@/lib/agent-execution/lane-close";
 import { sandboxContainerName } from "@/lib/agent-execution/sandbox";
@@ -81,26 +95,54 @@ export function readProcesses(): ProcRow[] {
   return rows;
 }
 
+function readCgroupPath(pid: number | "self"): string | null {
+  try {
+    const line = fs
+      .readFileSync(pid === "self" ? "/proc/self/cgroup" : `/proc/${pid}/cgroup`, "utf8")
+      .split("\n")
+      .find((l) => l.startsWith("0::"));
+    return line ? line.slice(3).trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * What a box holds: the larger of its processes' own share of memory and the
- * sandbox's memory file. gVisor keeps a sandbox's memory in one file in
- * memory; that file was the 7.5 GB of 10 Dec, and not all of it is mapped by
- * a process at any moment.
+ * The container's own cgroup working set, when the box does not share the
+ * runner's cgroup. Null when cgroups are off or the files cannot be read.
  */
-function readBoxMemory(box: BoxProcesses, rows: ReadonlyMap<number, ProcRow>): number | null {
-  let pss = 0;
-  let measured = false;
+function readBoxCgroupBytes(box: BoxProcesses): number | null {
+  const runner = readCgroupPath("self");
+  const pid = box.pids[0];
+  if (pid === undefined) return null;
+  const rel = readCgroupPath(pid);
+  if (!cgroupIsTheBox(rel, runner) || !rel) return null;
+  const dir = path.join("/sys/fs/cgroup", rel);
+  const current = readNumber(`${dir}/memory.current`);
+  if (current === null) return null;
+  let inactive: number | null = null;
+  try {
+    inactive = parseMemoryStatInactiveFile(fs.readFileSync(`${dir}/memory.stat`, "utf8"));
+  } catch {
+    /* no stat: subtract nothing */
+  }
+  return cgroupWorkingSetBytes(current, inactive);
+}
+
+function readPidMetric(pid: number, kind: "pss" | "rss"): number | null {
+  try {
+    if (kind === "pss") {
+      return parseSmapsPssBytes(fs.readFileSync(`/proc/${pid}/smaps_rollup`, "utf8"));
+    }
+    return parseStatusRssBytes(fs.readFileSync(`/proc/${pid}/status`, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function readMemoryFileBytes(box: BoxProcesses, rows: ReadonlyMap<number, ProcRow>): number {
   let memoryFile = 0;
   for (const pid of box.pids) {
-    try {
-      const m = fs.readFileSync(`/proc/${pid}/smaps_rollup`, "utf8").match(/^Pss:\s+(\d+)\s*kB/m);
-      if (m) {
-        pss += Number(m[1]) * 1024;
-        measured = true;
-      }
-    } catch {
-      /* not ours to read, or gone */
-    }
     if (!(rows.get(pid)?.args[0] ?? "").includes("runsc")) continue;
     try {
       for (const fd of fs.readdirSync(`/proc/${pid}/fd`)) {
@@ -112,8 +154,55 @@ function readBoxMemory(box: BoxProcesses, rows: ReadonlyMap<number, ProcRow>): n
       /* gone, or not ours */
     }
   }
-  if (!measured && memoryFile === 0) return null;
-  return Math.max(pss, memoryFile);
+  return memoryFile;
+}
+
+/**
+ * What a box holds, from the most accurate source that answered: the
+ * container's cgroup, then PSS, then RSS. The source is kept so a stop line
+ * can say which one was used. gVisor stubs are left out of the process sums
+ * (lib/agent-execution/box-memory).
+ */
+export function readBoxMemory(
+  box: BoxProcesses,
+  rows: ReadonlyMap<number, ProcRow>,
+): BoxMemoryReading | null {
+  const argsOf = (pid: number) => rows.get(pid)?.args ?? [];
+  const measure = pidsForProcessMemory(box.pids, argsOf);
+  const cgroupBytes = readBoxCgroupBytes(box);
+  return chooseBoxMemory({
+    // A zero reading is an empty or unaccounted group, not a box holding nothing.
+    cgroupBytes: cgroupBytes !== null && cgroupBytes > 0 ? cgroupBytes : null,
+    pssBytes: sumMeasured(measure.map((pid) => readPidMetric(pid, "pss"))),
+    rssBytes: sumMeasured(measure.map((pid) => readPidMetric(pid, "rss"))),
+    memoryFileBytes: readMemoryFileBytes(box, rows),
+  });
+}
+
+/** MemAvailable, MemTotal and PSI `some avg10` for the adaptive cap and the kill rule. */
+export function readMachineMemory(): MachineMemory {
+  let memAvailableBytes: number | null = null;
+  let memTotalBytes: number | null = null;
+  try {
+    const text = fs.readFileSync("/proc/meminfo", "utf8");
+    const kb = (key: string) => {
+      const m = text.match(new RegExp(`^${key}:\\s+(\\d+)\\s*kB`, "m"));
+      return m ? Number(m[1]) * 1024 : null;
+    };
+    memAvailableBytes = kb("MemAvailable");
+    memTotalBytes = kb("MemTotal");
+  } catch {
+    memAvailableBytes = os.freemem();
+    memTotalBytes = os.totalmem();
+  }
+  let psiSomeAvg10: number | null = null;
+  try {
+    const m = fs.readFileSync("/proc/pressure/memory", "utf8").match(/^some avg10=([\d.]+)/m);
+    psiSomeAvg10 = m ? Number(m[1]) : null;
+  } catch {
+    /* no PSI on this kernel */
+  }
+  return { memAvailableBytes, memTotalBytes, psiSomeAvg10 };
 }
 
 const readNumber = (file: string): number | null => {
@@ -247,12 +336,14 @@ export async function boxCensus(): Promise<BoxCensus> {
     if (!box) continue;
     // Only the session's own box is tied to the session's screen.
     const sessionTab = newestFor.get(name) ?? null;
+    const held = readBoxMemory(box, byPid);
     readings.push({
       name,
       tab: sessionTab,
       alive: true,
       answered: found.kind === "answered",
-      memoryBytes: readBoxMemory(box, byPid),
+      memoryBytes: held?.bytes ?? null,
+      memorySource: held?.source ?? null,
       lastOutputAt: sessionTab ? ptyLastOutputAt(sessionTab) : null,
     });
   }
@@ -262,7 +353,9 @@ export async function boxCensus(): Promise<BoxCensus> {
 // ── Stops, written down ───────────────────────────────────────────────────
 
 const stopsFile = () => path.join(os.homedir(), ".loki", "box-stops.json");
+const warnsFile = () => path.join(os.homedir(), ".loki", "box-warns.json");
 let stops: StoppedLane[] | null = null;
+let warns: WarnedLane[] | null = null;
 
 function loadStops(): StoppedLane[] {
   if (stops) return stops;
@@ -291,6 +384,33 @@ function recordStop(tab: string, why: BoxStop["why"], now: number): void {
   }
 }
 
+function loadWarns(): WarnedLane[] {
+  if (warns) return warns;
+  try {
+    const raw = JSON.parse(fs.readFileSync(warnsFile(), "utf8")) as unknown;
+    warns = Array.isArray(raw) ? (raw as WarnedLane[]) : [];
+  } catch {
+    warns = [];
+  }
+  return warns;
+}
+
+/** Boxes the runner warned about in the last day, for the heartbeat. */
+export function warnedLanes(now = Date.now()): WarnedLane[] {
+  return recentWarnings(loadWarns(), now);
+}
+
+function recordWarn(warn: WarnedLane, now: number): void {
+  warns = recentWarnings([warn, ...loadWarns()], now);
+  try {
+    fs.mkdirSync(path.dirname(warnsFile()), { recursive: true });
+    fs.writeFileSync(`${warnsFile()}.tmp`, JSON.stringify(warns, null, 2));
+    fs.renameSync(`${warnsFile()}.tmp`, warnsFile());
+  } catch (e) {
+    console.warn(`[box-watch] could not write the warning down: ${(e as Error).message}`);
+  }
+}
+
 // ── Acting ────────────────────────────────────────────────────────────────
 
 const exec: LaneExec = (cmd, args, timeoutMs) =>
@@ -300,9 +420,20 @@ const exec: LaneExec = (cmd, args, timeoutMs) =>
     );
   });
 
+const GRACE_MS = 2_000;
+
 async function stopBox(stop: BoxStop, box: BoxProcesses | undefined, now: number): Promise<void> {
   // By pid, the monitor last: it is what reports the exit to podman.
+  // SIGTERM first so a CLI can write its handoff; SIGKILL after a short wait.
   const pids = [...(box?.pids ?? [])].reverse();
+  for (const pid of pids) {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      /* already gone */
+    }
+  }
+  await new Promise((r) => setTimeout(r, GRACE_MS));
   let killed = 0;
   for (const pid of pids) {
     try {
@@ -349,7 +480,6 @@ export function startBoxWatch(
   }
   const mode = boxWatchMode(env);
   if (mode === "off") return;
-  const capBytes = boxMemoryCapBytes(env);
   let memory: BoxWatchMemory = BOX_WATCH_START;
   let running = false;
   const pass = async () => {
@@ -357,6 +487,8 @@ export function startBoxWatch(
     running = true;
     try {
       const now = Date.now();
+      const machine = readMachineMemory();
+      const capBytes = boxMemoryCapBytes(env, machine);
       const census = await boxCensus();
       const verdict = watchBoxes({
         boxes: census.readings,
@@ -364,8 +496,30 @@ export function startBoxWatch(
         memory,
         capBytes,
         now,
+        machine,
       });
       memory = verdict.memory;
+      for (const warn of verdict.warnings) {
+        const held = (warn.heldBytes / 1024 ** 3).toFixed(1);
+        const cap = (warn.capBytes / 1024 ** 3).toFixed(1);
+        console.warn(
+          `[box-watch] warn ${warn.name}${warn.tab ? ` (${warn.tab})` : ""}: ${warn.why} (${held} GB of ${cap} GB${
+            warn.source ? `, ${warn.source}` : ""
+          })`,
+        );
+        if (warn.tab) {
+          recordWarn(
+            {
+              tab: warn.tab,
+              why: warn.why,
+              heldBytes: warn.heldBytes,
+              capBytes: warn.capBytes,
+              at: new Date(now).toISOString(),
+            },
+            now,
+          );
+        }
+      }
       for (const stop of verdict.stops) {
         if (mode === "log") {
           console.log(`[box-watch] would stop ${stop.name}: ${stop.why} (${stop.detail})`);
@@ -377,15 +531,17 @@ export function startBoxWatch(
           now,
         );
       }
-      if (mode === "act" && verdict.stops.length > 0) onStopped();
+      if (mode === "act" && (verdict.stops.length > 0 || verdict.warnings.length > 0)) onStopped();
     } catch (e) {
       console.warn(`[box-watch] pass failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       running = false;
     }
   };
+  const startMachine = readMachineMemory();
+  const startCap = boxMemoryCapBytes(env, startMachine);
   console.log(
-    `[box-watch] on (${mode}); one box may hold ${(capBytes / 1024 ** 3).toFixed(1)} GB`,
+    `[box-watch] on (${mode}); one box may hold ${(startCap / 1024 ** 3).toFixed(1)} GB`,
   );
   void pass();
   setInterval(() => void pass(), PASS_MS).unref?.();

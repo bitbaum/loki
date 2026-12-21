@@ -1,5 +1,9 @@
 # R0.5 — the watchdog
 
+Created: 2026-12-10
+Last modified: 2026-12-21
+Last modified summary: Memory is read from the container cgroup, then PSS, then RSS; a box over its cap is warned at 85% and stopped only when the machine is under pressure; a stopped Cursor session stays resumable.
+
 Two parts. The first is built and wired into the runner. The second is still
 rules only.
 
@@ -30,7 +34,8 @@ Three things in Loki made that silent:
 | Piece | Where |
 |---|---|
 | The rules: when a box is frozen, over its memory, or the largest on a machine that is out | `src/lib/agent-execution/box-watch.ts` |
-| The reader and the hand: the process table, each box's memory, the memory group, one lookup per box; kills by process id | `desktop/src/main/box-watch.ts` |
+| How a box's memory is counted, and which source was used | `src/lib/agent-execution/box-memory.ts` |
+| The reader and the hand: the process table, each box's memory, the memory group, one lookup per box; SIGTERM then kill by process id | `desktop/src/main/box-watch.ts` |
 | Started with the runner on Loki Cloud | `scripts/box-runner.ts` |
 | The count of boxes uses one lookup per box, never `podman ps` | `desktop/src/main/lane-census.ts` |
 | The stop and its reason travel with the heartbeat | `src/lib/machine-info.ts`, `src/lib/session-index.ts` |
@@ -40,24 +45,36 @@ The rules, every 15 seconds:
 
 - **Not answering.** The box has processes, its own lookup has not answered
   for 3 minutes, and its screen printed nothing in that time. Stopped.
-- **Over its memory.** The box holds more than one box may (4.5 GB,
-  `LOKI_BOX_MEMORY_MAX`) for 30 seconds. Stopped. A typecheck with the 3 GB
-  heap the lane rules ask for fits; the 4 GB one of 10 Dec does not.
+- **Over its memory.** The box holds more than one box may for 30 seconds.
+  The cap is the configured floor (`LOKI_BOX_MEMORY_MAX`, default 4.5 GB) or
+  half of MemAvailable, whichever is larger, and never more than total minus
+  a 3 GB reserve. At 85% of the cap Activity warns. The box is stopped only
+  when the machine itself is under pressure (MemAvailable under 3 GB, or PSI
+  memory `some avg10` at least 10). A typecheck with the 3 GB heap the lane
+  rules ask for fits.
+
+  Memory is read in this order, and the stop line names the source: the
+  container's cgroup (`memory.current` minus `inactive_file`), then PSS from
+  `smaps_rollup`, then RSS. On 21 Dec 2026 a Cursor session was stopped four
+  times as holding 13.9 GB against a 7.0 GB cap while the machine still had
+  about 6.4 GB available; adding each of 167 processes counted shared
+  mappings once per process.
 - **Machine out of memory.** The runner's memory group holds 90% of its limit
   in memory it cannot give back, and its tasks spend 30% of the time waiting
   for memory, for a minute. The largest box is stopped, one a minute.
 
-A stopped box has its processes killed by process id (no command is started
-for that: on a machine out of memory a new process may never run), its session
-is ended like a closed tab, the next heartbeat drops it from the open tabs,
-and Resume starts a fresh box in the same folder on the same conversation.
+A stopped box is asked to end with SIGTERM, then killed by process id if it
+is still there (no command is started for that: on a machine out of memory a
+new process may never run), its session is ended like a closed tab, the next
+heartbeat drops it from the open tabs, and Resume starts a fresh CLI in the
+same folder with a note of what the previous session was doing.
 
 `LOKI_BOX_WATCHDOG=log` only says what it would stop; `off` stops the watch.
 The default acts.
 
 ### Evidence
 
-- `scripts/test/box-watch.ts`, 20 checks, with 10 Dec as the first fixture:
+- `scripts/test/box-watch.ts`, 24 checks, with 10 Dec and 21 Dec as fixtures:
   stopped after 3 minutes, its neighbour left alone; one frozen box no longer
   blocks the count.
 - `scripts/test/box-stopped-browser.ts`: the Terminal screen in a browser.

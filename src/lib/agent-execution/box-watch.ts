@@ -13,8 +13,9 @@
  * Three rules, each a function of what the runner measured:
  *   - a box whose processes are alive, whose own lookup has not answered for
  *     three minutes and whose screen printed nothing in that time is frozen;
- *   - a box that holds more memory than one box may have is stopped, so a
- *     heavy step ends with a clear reason instead of freezing its neighbours;
+ *   - a box that holds more memory than one box may have is warned at 85% of
+ *     the cap, and stopped only when the machine itself is under pressure, so
+ *     a heavy step on a machine with free memory is not killed (21 Dec 2026);
  *   - when the runner's whole group sits at its limit and is stalled, the
  *     largest box is stopped.
  *
@@ -41,6 +42,19 @@ export const BOX_GROUP_PINNED_SHARE_UNMEASURED = 0.97;
  * share that is a little over 4 GB, so 4 GB would stop honest work.
  */
 export const BOX_MEMORY_MAX_DEFAULT_BYTES = 4.5 * 1024 ** 3;
+/** Warn in Activity once a box holds this share of its cap. */
+export const BOX_MEMORY_WARN_SHARE = 0.85;
+/**
+ * Adaptive cap: at least the configured size, and this share of MemAvailable
+ * when the machine has more to spare. Never above total minus the reserve.
+ */
+export const BOX_MEMORY_AVAILABLE_SHARE = 0.5;
+/** Memory kept for the app, the database and the runner; matches the lane floor. */
+export const BOX_MEMORY_RESERVE_BYTES = 3 * 1024 ** 3;
+/** MemAvailable below this: the machine is under pressure. */
+export const BOX_PRESSURE_AVAILABLE_BYTES = 3 * 1024 ** 3;
+/** PSI memory `some avg10` above this: tasks are waiting for memory. */
+export const BOX_PRESSURE_PSI_SOME_AVG10 = 10;
 
 export type BoxWatchMode = "act" | "log" | "off";
 
@@ -67,9 +81,49 @@ export function parseMemorySize(raw: string | undefined): number | null {
   return bytes > 0 ? bytes : null;
 }
 
-/** The most memory one box may hold before it is stopped. */
-export function boxMemoryCapBytes(env: Record<string, string | undefined> = process.env): number {
-  return parseMemorySize(env.LOKI_BOX_MEMORY_MAX) ?? BOX_MEMORY_MAX_DEFAULT_BYTES;
+export type MachineMemory = {
+  memAvailableBytes: number | null;
+  memTotalBytes: number | null;
+  /** `/proc/pressure/memory` `some avg10`; null when the kernel has no PSI. */
+  psiSomeAvg10: number | null;
+};
+
+/**
+ * The most memory one box may hold. The configured size (`LOKI_BOX_MEMORY_MAX`,
+ * default 4.5 GB) is the floor; when MemAvailable is large the cap rises to
+ * half of it; it never exceeds total minus the reserve.
+ */
+export function boxMemoryCapBytes(
+  env: Record<string, string | undefined> = process.env,
+  machine?: Pick<MachineMemory, "memAvailableBytes" | "memTotalBytes"> | null,
+): number {
+  const configured = parseMemorySize(env.LOKI_BOX_MEMORY_MAX) ?? BOX_MEMORY_MAX_DEFAULT_BYTES;
+  const available = machine?.memAvailableBytes;
+  const share =
+    available !== null && available !== undefined && available > 0
+      ? Math.round(available * BOX_MEMORY_AVAILABLE_SHARE)
+      : 0;
+  let cap = Math.max(configured, share);
+  const total = machine?.memTotalBytes;
+  if (total !== null && total !== undefined && total > 0) {
+    cap = Math.min(cap, Math.max(0, total - BOX_MEMORY_RESERVE_BYTES));
+  }
+  return cap;
+}
+
+/** The machine itself is short of memory, or its tasks are waiting for it. */
+export function machineUnderPressure(machine: MachineMemory | null): boolean {
+  if (!machine) return false;
+  if (
+    machine.memAvailableBytes !== null &&
+    machine.memAvailableBytes < BOX_PRESSURE_AVAILABLE_BYTES
+  ) {
+    return true;
+  }
+  if (machine.psiSomeAvg10 !== null && machine.psiSomeAvg10 >= BOX_PRESSURE_PSI_SOME_AVG10) {
+    return true;
+  }
+  return false;
 }
 
 // ── Which boxes are alive, read from the process table ────────────────────
@@ -239,6 +293,8 @@ export type BoxReading = {
   answered: boolean;
   /** What it holds, in bytes; null when it could not be measured. */
   memoryBytes: number | null;
+  /** Which source `memoryBytes` came from; null when unmeasured. */
+  memorySource?: "cgroup" | "pss" | "rss" | "memory-file" | null;
   /** When its screen last printed (epoch ms); null when never or unknown. */
   lastOutputAt: number | null;
 };
@@ -263,6 +319,17 @@ export type BoxStop = {
   detail: string;
 };
 
+export type BoxWarnWhy = "near-cap" | "over-cap-free";
+
+export type BoxWarn = {
+  name: string;
+  tab: string | null;
+  why: BoxWarnWhy;
+  heldBytes: number;
+  capBytes: number;
+  source: string | null;
+};
+
 export type BoxWatchMemory = {
   /** When each box was first seen not answering. */
   unansweredSince: ReadonlyMap<string, number>;
@@ -270,12 +337,15 @@ export type BoxWatchMemory = {
   overCapSince: ReadonlyMap<string, number>;
   /** When the group was first seen pinned at its limit, or null. */
   groupPinnedSince: number | null;
+  /** Boxes already warned this climb, so Activity is not filled every pass. */
+  warned: ReadonlySet<string>;
 };
 
 export const BOX_WATCH_START: BoxWatchMemory = {
   unansweredSince: new Map(),
   overCapSince: new Map(),
   groupPinnedSince: null,
+  warned: new Set(),
 };
 
 const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -289,9 +359,13 @@ export function groupPinned(group: GroupReading | null): boolean {
   return share >= BOX_GROUP_PINNED_SHARE && group.stalledPercent >= BOX_GROUP_STALLED_PERCENT;
 }
 
+const sourceWord = (source: BoxReading["memorySource"]) =>
+  source ? `, measured from ${source}` : "";
+
 /**
- * One pass: which boxes to stop now, and what to remember for the next pass.
- * A box is named at most once, for the first rule it meets.
+ * One pass: which boxes to stop now, which to warn about, and what to
+ * remember for the next pass. A box is named at most once, for the first
+ * rule it meets.
  */
 export function watchBoxes(input: {
   boxes: readonly BoxReading[];
@@ -299,12 +373,17 @@ export function watchBoxes(input: {
   memory: BoxWatchMemory;
   capBytes: number;
   now: number;
-}): { stops: BoxStop[]; memory: BoxWatchMemory } {
+  machine?: MachineMemory | null;
+}): { stops: BoxStop[]; warnings: BoxWarn[]; memory: BoxWatchMemory } {
   const { now, capBytes } = input;
   const unansweredSince = new Map<string, number>();
   const overCapSince = new Map<string, number>();
+  const warned = new Set<string>();
   const stops: BoxStop[] = [];
+  const warnings: BoxWarn[] = [];
   const stopped = new Set<string>();
+  const pressure = machineUnderPressure(input.machine ?? null);
+  const warnAt = capBytes * BOX_MEMORY_WARN_SHARE;
 
   for (const b of input.boxes) {
     if (!b.alive) continue;
@@ -325,17 +404,35 @@ export function watchBoxes(input: {
         continue;
       }
     }
-    if (b.memoryBytes !== null && b.memoryBytes >= capBytes) {
-      const since = input.memory.overCapSince.get(b.name) ?? now;
-      overCapSince.set(b.name, since);
-      if (now - since >= BOX_OVER_CAP_MS) {
-        stops.push({
+    if (b.memoryBytes !== null && b.memoryBytes >= warnAt) {
+      const over = b.memoryBytes >= capBytes;
+      if (over) {
+        const since = input.memory.overCapSince.get(b.name) ?? now;
+        overCapSince.set(b.name, since);
+        if (now - since >= BOX_OVER_CAP_MS && pressure) {
+          stops.push({
+            name: b.name,
+            tab: b.tab,
+            why: "over-memory",
+            detail: `${gb(b.memoryBytes)} held, one box may hold ${gb(capBytes)}${sourceWord(
+              b.memorySource,
+            )}`,
+          });
+          stopped.add(b.name);
+          continue;
+        }
+      }
+      const already = input.memory.warned.has(b.name);
+      warned.add(b.name);
+      if (!already) {
+        warnings.push({
           name: b.name,
           tab: b.tab,
-          why: "over-memory",
-          detail: `${gb(b.memoryBytes)} held, one box may hold ${gb(capBytes)}`,
+          why: over ? "over-cap-free" : "near-cap",
+          heldBytes: b.memoryBytes,
+          capBytes,
+          source: b.memorySource ?? null,
         });
-        stopped.add(b.name);
       }
     }
   }
@@ -354,7 +451,9 @@ export function watchBoxes(input: {
           why: "builder-at-limit",
           detail: `the builder holds ${gb(input.group!.heldBytes!)} of ${gb(
             input.group!.limitBytes!,
-          )}; this box holds ${gb(largest.memoryBytes!)}, the most`,
+          )}; this box holds ${gb(largest.memoryBytes!)}, the most${sourceWord(
+            largest.memorySource,
+          )}`,
         });
         // The group gets a full minute to recover before another box goes.
         groupPinnedSince = now;
@@ -362,7 +461,7 @@ export function watchBoxes(input: {
     }
   }
 
-  return { stops, memory: { unansweredSince, overCapSince, groupPinnedSince } };
+  return { stops, warnings, memory: { unansweredSince, overCapSince, groupPinnedSince, warned } };
 }
 
 // ── What a person is told ─────────────────────────────────────────────────
@@ -371,6 +470,14 @@ export type StoppedLane = {
   tab: string;
   why: BoxStopWhy;
   /** ISO time the box was stopped. */
+  at: string;
+};
+
+export type WarnedLane = {
+  tab: string;
+  why: BoxWarnWhy;
+  heldBytes: number;
+  capBytes: number;
   at: string;
 };
 
@@ -395,6 +502,52 @@ export function recentStops(stops: readonly StoppedLane[], now: number): Stopped
 }
 
 const WHYS: readonly BoxStopWhy[] = ["not-answering", "over-memory", "builder-at-limit"];
+const WARN_WHYS: readonly BoxWarnWhy[] = ["near-cap", "over-cap-free"];
+
+export function sanitizeWarnedLanes(raw: unknown): WarnedLane[] {
+  if (!Array.isArray(raw)) return [];
+  const out: WarnedLane[] = [];
+  for (const r of raw.slice(0, STOPPED_LANES_MAX)) {
+    const s = r as Record<string, unknown> | null;
+    if (
+      s &&
+      typeof s.tab === "string" &&
+      s.tab.length > 0 &&
+      s.tab.length <= 200 &&
+      typeof s.at === "string" &&
+      Number.isFinite(Date.parse(s.at)) &&
+      WARN_WHYS.includes(s.why as BoxWarnWhy) &&
+      typeof s.heldBytes === "number" &&
+      Number.isFinite(s.heldBytes) &&
+      typeof s.capBytes === "number" &&
+      Number.isFinite(s.capBytes)
+    ) {
+      out.push({
+        tab: s.tab,
+        why: s.why as BoxWarnWhy,
+        heldBytes: s.heldBytes,
+        capBytes: s.capBytes,
+        at: new Date(s.at).toISOString(),
+      });
+    }
+  }
+  return out;
+}
+
+export function recentWarnings(warnings: readonly WarnedLane[], now: number): WarnedLane[] {
+  const seen = new Set<string>();
+  const out: WarnedLane[] = [];
+  for (const s of [...warnings].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))) {
+    const at = Date.parse(s.at);
+    if (!Number.isFinite(at) || now - at > STOPPED_LANE_TOLD_MS) continue;
+    const key = s.tab.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+    if (out.length >= STOPPED_LANES_MAX) break;
+  }
+  return out;
+}
 
 /** What a runner sent, kept only where it is well-formed. */
 export function sanitizeStoppedLanes(raw: unknown): StoppedLane[] {
@@ -424,12 +577,37 @@ export function sanitizeStoppedLanes(raw: unknown): StoppedLane[] {
 export function stoppedLaneSentence(why: BoxStopWhy): string {
   switch (why) {
     case "not-answering":
-      return "Loki stopped this session because it had stopped answering. Its files and its conversation are kept; resuming starts it fresh.";
+      return "Loki stopped this session because it had stopped answering. Its files and its conversation are kept; Resume starts it again in the same folder.";
     case "over-memory":
-      return "Loki stopped this session because one step used more memory than a session may have. Its files and its conversation are kept; resuming starts it fresh.";
+      return "Loki stopped this session because one step used more memory than a session may have. Its files and its conversation are kept; Resume starts it again in the same folder.";
     case "builder-at-limit":
-      return "Loki stopped this session because the machine ran out of memory and this session held the most. Its files and its conversation are kept; resuming starts it fresh.";
+      return "Loki stopped this session because the machine ran out of memory and this session held the most. Its files and its conversation are kept; Resume starts it again in the same folder.";
   }
+}
+
+/** Told to the AI tool when Resume starts a fresh CLI in the kept folder. */
+export function resumeAfterStopPrompt(why: BoxStopWhy | null, folder: string | null): string {
+  const where = folder ? ` The worktree is still at ${folder}.` : "";
+  const cause =
+    why === "over-memory"
+      ? "Loki stopped the previous session because it used more memory than a session may have."
+      : why === "builder-at-limit"
+        ? "Loki stopped the previous session because the machine ran out of memory."
+        : why === "not-answering"
+          ? "Loki stopped the previous session because it had stopped answering."
+          : "The previous session ended.";
+  return `${cause}${where} Continue the same work from the files in this folder. First say in two lines where things stand.`;
+}
+
+export function warnedLaneSentence(
+  warn: Pick<WarnedLane, "why" | "heldBytes" | "capBytes">,
+): string {
+  const held = gb(warn.heldBytes);
+  const cap = gb(warn.capBytes);
+  if (warn.why === "over-cap-free") {
+    return `This session holds ${held}, over the ${cap} a session may have. The machine still has free memory, so it was not stopped.`;
+  }
+  return `This session holds ${held} of the ${cap} a session may have. It is still running.`;
 }
 
 /** The same, for one line of a session list. */

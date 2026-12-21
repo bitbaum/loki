@@ -11,6 +11,9 @@ import { fleetSurfaceHref } from "@/lib/fleet-context";
 import { useKickoffRunForTab, type KickoffRun } from "@/lib/kickoff-run";
 import { KICKOFF_STEP_LABEL } from "@/lib/project-kickoff";
 import { stoppedLaneSentence, type BoxStopWhy } from "@/lib/agent-execution/box-watch";
+import { resumeSession } from "./TerminalSessionList";
+import { baseProjectKey } from "@/lib/run-tab";
+import { useState } from "react";
 
 /**
  * What a ?tab= deep link that matched nothing gets instead of somebody else's
@@ -38,7 +41,14 @@ export function TerminalSessionMiss({
    *  itself (a frozen box, too much memory); the reason is said here, above
    *  the row that starts it again. Before 10 Dec 2026 a frozen session
    *  stayed "open" and a refresh attached to it again. */
-  sessions?: readonly { tab: string | null; stopped?: { why: BoxStopWhy } | null }[];
+  sessions?: readonly {
+    tab: string | null;
+    projectKey?: string;
+    title?: string | null;
+    folder?: string | null;
+    liveness?: string;
+    stopped?: { why: BoxStopWhy } | null;
+  }[];
   /** What a Resume row needs (TerminalResume's props): this project's row is
    *  drawn when it can start here. The Sessions drawer sends a project that
    *  is not open to this screen, and "Start it from Loki" was one detour too
@@ -53,16 +63,23 @@ export function TerminalSessionMiss({
   // Someone who pressed "Make it happen" and came here to watch is not looking
   // for a session by name — they are asking "is it starting?". Answer that.
   const kickoff = useKickoffRunForTab(requestedTab);
+  const [resumeBusy, setResumeBusy] = useState(false);
+  const [resumeNote, setResumeNote] = useState<string | null>(null);
   if (kickoff && kickoff.dispatch !== "running") {
     return <KickoffInProgress run={kickoff} tab={requestedTab} />;
   }
-  const stopped =
-    sessions.find((r) => r.tab?.toLowerCase() === requestedTab.toLowerCase() && r.stopped)?.stopped
-      ?.why ?? null;
+  const match = sessions.find((r) => r.tab?.toLowerCase() === requestedTab.toLowerCase());
+  const stopped = match?.stopped?.why ?? null;
+  const projectKey = baseProjectKey(requestedTab);
   const own = (resume?.projects ?? []).filter(
-    (p) => p.name.toLowerCase() === requestedTab.toLowerCase(),
+    (p) =>
+      p.name.toLowerCase() === requestedTab.toLowerCase() ||
+      p.name.toLowerCase() === projectKey.toLowerCase(),
   );
-  const canResume = Boolean(resume) && own.length > 0;
+  const laneResume =
+    Boolean(match?.tab) &&
+    (match?.liveness === "ended_resumable" || Boolean(stopped) || Boolean(match?.folder));
+  const canResume = laneResume || (Boolean(resume) && own.length > 0);
   const name = projectTitle({ name: requestedTab });
   const others =
     openSessions.length > 0 && onOpenSession ? (
@@ -96,16 +113,39 @@ export function TerminalSessionMiss({
           {stoppedLaneSentence(stopped)}
         </p>
       ) : null}
-      {canResume && resume ? (
+      {laneResume && match?.tab ? (
+        <button
+          type="button"
+          className="ui-btn-secondary self-start"
+          disabled={resumeBusy}
+          onClick={() => {
+            setResumeBusy(true);
+            setResumeNote(null);
+            void resumeSession({
+              tab: match.tab,
+              projectKey: match.projectKey ?? projectKey,
+              title: match.title ?? null,
+              folder: match.folder ?? null,
+              stopped: match.stopped ?? null,
+            }).then((r) => {
+              setResumeNote(r.note);
+              setResumeBusy(false);
+            });
+          }}
+        >
+          {resumeBusy ? "Resuming…" : "Resume"}
+        </button>
+      ) : canResume && resume ? (
         <TerminalResume {...resume} projects={own} />
       ) : (
         <Link
-          href={`/loki?project=${encodeURIComponent(requestedTab)}`}
+          href={`/loki?project=${encodeURIComponent(projectKey)}`}
           className="ui-btn-secondary self-start"
         >
           Ask Loki to start it
         </Link>
       )}
+      {resumeNote && <p className="text-xs text-text-secondary">{resumeNote}</p>}
       {others}
     </div>
   );
