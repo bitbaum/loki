@@ -33,6 +33,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const body = (await req.json().catch(() => ({}))) as {
     outputBytes?: unknown;
     lastOutputAt?: unknown;
+    lastLogAt?: unknown;
     blocked?: unknown;
     busy?: unknown;
     step?: unknown;
@@ -91,6 +92,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // waiting its turn for a typecheck or a test run, or running one.
   const busy = isRunBusy(body.busy) ? body.busy : null;
   const working = isWorkingBeat({ outputBytes, blocked, busy });
+  const logMs = typeof body.lastLogAt === "string" ? Date.parse(body.lastLogAt) : NaN;
+  const lastLogAt = Number.isFinite(logMs)
+    ? new Date(Math.min(logMs, Date.now())).toISOString()
+    : null;
   const live = await stampRunProgress(
     id,
     userId,
@@ -99,6 +104,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     question,
     [branch, upstream],
     working,
+    lastLogAt,
   );
   if (live && working) {
     void emitRunEvent(id, userId, "progress", { outputBytes, lastOutputAt });

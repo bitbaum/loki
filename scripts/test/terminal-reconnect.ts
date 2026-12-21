@@ -84,6 +84,30 @@ try {
 const quiet = { ...session, lastOutputAt: work.payload.lastStep.at };
 assert.equal(sessionActivity(quiet, work, now, 5)?.stalled, true);
 assert.equal(sessionActivity(quiet, work, now, 5)?.lastAction, "Running tests");
+assert.equal(
+  sessionActivity(
+    quiet,
+    {
+      ...work,
+      payload: { lastStep: { ...work.payload.lastStep, at: new Date(now).toISOString() } },
+    },
+    now,
+  )?.stalled,
+  true,
+  "rebroadcasting an unchanged step is not activity",
+);
+assert.equal(
+  sessionActivity(
+    quiet,
+    {
+      ...work,
+      payload: { ...work.payload, lastLogAt: new Date(now - 1000).toISOString() },
+    },
+    now,
+  )?.stalled,
+  false,
+  "a moving log keeps an otherwise quiet terminal working",
+);
 assert.equal(sessionActivity(quiet, work, now, 10)?.stalled, false);
 assert.equal(
   sessionActivity({ ...quiet, heavyLockWaitSince: quiet.lastOutputAt }, work, now)?.stalled,

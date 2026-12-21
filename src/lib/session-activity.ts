@@ -24,6 +24,7 @@ export function sessionActivity(
     startedAt: Date;
     payload?: {
       deliveredAt?: string | null;
+      lastLogAt?: string;
       lastStep?: { text: string; at: string };
     } | null;
   } | null,
@@ -38,7 +39,7 @@ export function sessionActivity(
   const latest = Math.max(
     startedAt ?? 0,
     Date.parse(session.lastOutputAt ?? "") || 0,
-    Date.parse(step?.at ?? "") || 0,
+    Date.parse(run?.payload?.lastLogAt ?? "") || 0,
   );
   const threshold =
     Number.isFinite(quietMinutes) && quietMinutes > 0 ? quietMinutes : DEFAULT_STALL_MINUTES;

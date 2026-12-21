@@ -1183,6 +1183,7 @@ export async function stampRunProgress(
   /** A working beat moves lastProgressAt; a trickle from an idle prompt only
    *  says the session is there (lib/run-progress isWorkingBeat). */
   working = true,
+  lastLogAt: string | null = null,
 ): Promise<boolean> {
   const now = new Date().toISOString();
   // Any beat says the runner is reporting on this run (lastBeatAt): that is
@@ -1210,9 +1211,12 @@ export async function stampRunProgress(
     const after = seen.reduce<string[]>((list, b) => withReportedBranch(list, b), before);
     if (after.join("\n") !== before.join("\n")) branches = after;
   }
-  const base = branches
+  const branchPayload = branches
     ? sql`jsonb_set(${beat}, '{branches}', ${JSON.stringify(branches)}::jsonb)`
     : beat;
+  const base = lastLogAt
+    ? sql`jsonb_set(${branchPayload}, '{lastLogAt}', to_jsonb(GREATEST(payload->>'lastLogAt', ${lastLogAt}::text)))`
+    : branchPayload;
   const rows = await db
     .update(orchestrationRuns)
     .set({
