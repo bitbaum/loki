@@ -1,8 +1,14 @@
 # From merge to a live release
 
+created_date: 2026-09-16
+last_modified_date: 2026-12-21
+last_modified_summary: Deploy names the repository while it waits for main's CI, because that wait runs before checkout.
+
 A pull request earns its verification in [CI](../../.github/workflows/ci.yml).
 On a push to main, the tree check can reuse a verdict from the same tested
-tree. [Deploy](../../.github/workflows/deploy.yml) can start alongside CI.
+tree. [Deploy](../../.github/workflows/deploy.yml) starts with the merge and
+waits until that commit's CI is green before it builds. The wait names the
+repository, so `gh` does not have to infer it from the checkout.
 Read those workflows for the current gates and fallback paths.
 
 Confirm the shipped revision in the public

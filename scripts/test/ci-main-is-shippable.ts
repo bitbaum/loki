@@ -136,6 +136,14 @@ check(
 );
 
 check(
+  "the wait for main's CI names the repository",
+  /GH_REPO:\s*\$\{\{\s*github\.repository\s*\}\}/.test(DEPLOY) &&
+    /wait-for-main-ci\.sh/.test(DEPLOY),
+  'Without GH_REPO, gh can exit at once with "not a git repository" and the\n' +
+    "      commit never ships.",
+);
+
+check(
   "the build still has a dispatch path",
   blockKeys(DEPLOY, "on").includes("workflow_dispatch"),
   "deploy.yml lost `workflow_dispatch`: a push that was missed (or a re-build)\n" +
