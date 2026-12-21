@@ -41,10 +41,15 @@ async function main() {
     assert(unstable_doesProxyMatch({ config: proxyConfig, url }), `${url} stays protected`);
   const manifest = JSON.parse(fs.readFileSync("public/manifest.json", "utf8"));
   assert.equal(manifest.display, "standalone");
-  // The app opens on Loki (redesign PRD 2.6, R6). The install id matches
-  // that start address so a new home-screen install is this app.
+  // The app opens on Loki (redesign PRD 2.6, R6). The id stays what it was
+  // when it was implied by the old start address: it is the install's
+  // identity, and changing it makes every installed phone a second app.
   assert.equal(manifest.start_url, "/loki");
-  assert.equal(manifest.id, "/loki");
+  assert.equal(
+    manifest.id,
+    "/control",
+    "keep the previous install identity so existing phone installs update",
+  );
   assert.equal(manifest.scope, "/");
   for (const n of [192, 512]) {
     const icon = manifest.icons.find(

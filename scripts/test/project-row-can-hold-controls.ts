@@ -9,9 +9,10 @@
  * is a ListRow with nothing else in it: no health chip, no rail, no badges
  * (checks and counts are on the project page).
  *
- * So this pins: the row is a ListRow given an `href`; ListRow makes the title
- * the link with a stretched `::after`; and the row carries no control of its
- * own that would need to sit above that link.
+ * So this pins: the row is a ListRow; on a phone it opens `/projects/<id>`;
+ * on a computer `onSelect` opens the pane beside the list. ListRow makes the
+ * title the link or the button with a stretched `::after`; and the row
+ * carries no other control of its own that would need to sit above that.
  *
  * And the words: what the row says is lib/project-list-line.ts, checked here
  * by behaviour — the first true answer wins, broken before busy before
@@ -54,7 +55,8 @@ console.log("project-row-can-hold-controls:");
 check("the row is a ListRow that opens the project", () => {
   assert(row.includes("<ListRow"), "ProjectRow does not render a ListRow");
   assert(
-    /href=\{`\/projects\/\$\{project\.id\}`\}/.test(row),
+    /href=\{onSelect \? undefined : `\/projects\/\$\{project\.id\}`\}/.test(row) ||
+      /href=\{`\/projects\/\$\{project\.id\}`\}/.test(row),
     "the row does not open /projects/<id>",
   );
   assert(!/<Link\b/.test(row), "ProjectRow wraps its own <Link> again");
@@ -76,8 +78,9 @@ check("ListRow: the title is the link, stretched over the row", () => {
 });
 
 check("the row carries no control of its own (one target)", () => {
-  for (const banned of ["HealthScoreBar", "<button", "onClick", "ui-projects-rail"])
+  for (const banned of ["HealthScoreBar", "<button", "ui-projects-rail"])
     assert(!row.includes(banned), `ProjectRow carries ${banned}`);
+  assert(!/\bonClick=/.test(row) || /onClick=\{onSelect\}/.test(row), "ProjectRow carries onClick");
 });
 
 check("the line: broken, then busy, then waiting on you, then how it is", () => {

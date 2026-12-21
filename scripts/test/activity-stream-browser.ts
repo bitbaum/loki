@@ -52,6 +52,22 @@ const names = {
 const props = { events, filter: "all", digestWindow: "day", projectKey: null, names };
 const WALK_DIR = process.env.WALK_DIR;
 
+/** Phone draws list rows; a computer draws the timeline. Read whichever is on screen. */
+async function visibleLines(page: import("playwright").Page) {
+  const timeline = page.locator(".ui-timeline-row");
+  if ((await timeline.count()) > 0 && (await timeline.first().isVisible())) {
+    const rows = (await timeline.allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
+    const titles = await page.locator(".ui-timeline-title").allInnerTexts();
+    return { rows, titles };
+  }
+  await page.locator(".ui-listrow").first().waitFor();
+  const rows = (await page.locator(".ui-listrow").allInnerTexts()).map((t) =>
+    t.replace(/\s+/g, " "),
+  );
+  const titles = await page.locator(".ui-listrow-title").allInnerTexts();
+  return { rows, titles };
+}
+
 async function main() {
   const stage = await openStage({
     label: "activity-stream",
@@ -75,33 +91,28 @@ async function main() {
     for (const view of views) {
       const page = await stage.page(view);
       await stage.mount(page, "stream", props);
-      await page.locator(".ui-listrow").first().waitFor();
-      const rows = (await page.locator(".ui-listrow").allInnerTexts()).map((t) =>
-        t.replace(/\s+/g, " "),
-      );
-      const row = (name: string) => rows.find((r) => r.startsWith(name)) ?? "";
+      const { rows, titles } = await visibleLines(page);
+      const row = (name: string) => rows.find((r) => r.includes(name)) ?? "";
       // Every line: the AI tool and the machine by its own name.
       assert.match(row("Loki"), /· Claude · g-latitudee7470/, view.name);
       assert.match(row("Corner shop"), /· Codex · Loki Cloud/, view.name);
       // A run from before the machine was recorded says so.
       assert.match(row("Heidi"), /· Codex · machine not recorded/, view.name);
       // Three failures with one cause are one line that says how many.
-      assert.equal(rows.filter((r) => r.startsWith("Botsmann")).length, 1, view.name);
+      assert.equal(titles.filter((t) => t === "Botsmann").length, 1, view.name);
       assert.match(row("Botsmann"), /×3 · Claude · Loki Cloud/, view.name);
       assert.ok(!rows.join(" ").match(/your computer|this computer/i), view.name);
       // Nothing is cut off: the AI tool and the machine end the line, and a
       // phone shows them (the line takes a second row when it needs one).
       assert.deepEqual(
-        await page
-          .locator(".ui-listrow-secondary-text")
-          .evaluateAll((els) =>
-            els
-              .filter(
-                (el) =>
-                  el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
-              )
-              .map((el) => el.textContent),
-          ),
+        await page.locator(".ui-listrow-secondary-text, .ui-timeline-detail").evaluateAll((els) =>
+          els
+            .filter((el) => el.getClientRects().length > 0)
+            .filter(
+              (el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
+            )
+            .map((el) => el.textContent),
+        ),
         [],
         `${view.name}: no line is cut`,
       );
@@ -123,15 +134,8 @@ async function main() {
 
       // Narrowed to one machine: only its lines, and the count follows.
       await stage.mount(page, "stream", { ...props, where: { tool: null, machine: "Loki Cloud" } });
-      await page.locator(".ui-listrow").first().waitFor();
-      const onCloud = (await page.locator(".ui-listrow").allInnerTexts()).map((t) =>
-        t.replace(/\s+/g, " "),
-      );
-      assert.deepEqual(
-        onCloud.map((r) => r.split(" ")[0]),
-        ["Corner", "Botsmann"],
-        view.name,
-      );
+      const onCloud = await visibleLines(page);
+      assert.deepEqual(onCloud.titles, ["Corner shop", "Botsmann"], view.name);
       assert.match(
         (await page.locator("#app").innerText()).replace(/\s+/g, " "),
         /Everything \(4\)/,
@@ -146,8 +150,8 @@ async function main() {
         ...props,
         where: { tool: "Codex", machine: "not-recorded" },
       });
-      await page.locator(".ui-listrow").first().waitFor();
-      assert.equal(await page.locator(".ui-listrow").count(), 1);
+      const oneTool = await visibleLines(page);
+      assert.equal(oneTool.titles.length, 1);
       // A choice that matches nothing says so instead of showing everything.
       await stage.mount(page, "stream", { ...props, where: { tool: "Grok", machine: null } });
       await page.getByText("Nothing like that in this window.").waitFor();

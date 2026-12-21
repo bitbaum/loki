@@ -1,5 +1,9 @@
 # R15 — Settings
 
+created_date: 2026-12-14
+last_modified_date: 2026-12-21
+last_modified_summary: You now also holds how to put Loki on the home screen, beside Notifications.
+
 State: **started**. The seven sections are built. The new screens inside them
 (Team and plan against the plan models, You › Your data, the Admin rows) are
 not.
@@ -13,8 +17,8 @@ not.
 
   | Section | Holds |
   |---|---|
-  | You | Profile, Sign-in (was Account), Look (was Appearance), Voice, Location, Your PIN and your data (was Privacy) |
-  | Notifications | as before |
+  | You | Profile, Sign-in (was Account), Look (was Appearance), Voice, Location, Your PIN and your data (was Privacy), and how to put Loki on the home screen |
+  | Notifications | as before, including how to put Loki on the home screen |
   | AI tools and models | what is left, your own models, the AI tool builds run on, and "AI tools on your machines" (was Agent: the tools on each machine and the order they are tried in) |
   | Projects and automation | every project and your limit, and "What runs by itself" |
   | Team and plan | the people you work with, and "Plan and payments" (was Billing) |

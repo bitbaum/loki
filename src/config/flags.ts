@@ -222,6 +222,16 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_CLOUD_PLACE",
+    kind: "setting",
+    owner: "Compute",
+    default:
+      "unset: Compute names Loki Cloud as a server with no place until the Hetzner list answers",
+    changes:
+      "Where Loki Cloud is, shown on Compute when the Hetzner server list is not available. When that list answers, the place comes from the server Loki uses.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_COMPUTE_SALES_OPEN",
     kind: "switch",
     owner: "Billing",

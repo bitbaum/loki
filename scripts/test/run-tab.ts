@@ -99,12 +99,9 @@ check("a malformed suffix never becomes a wildcard in a query", () => {
 });
 
 check("the terminal resolves a lane tab to its project, not to nothing", () => {
-  const route = readFileSync(
-    join(__dirname, "../../src/app/api/terminal/context/route.ts"),
-    "utf8",
-  );
+  const load = readFileSync(join(__dirname, "../../src/lib/terminal/context-load.ts"), "utf8");
   assert(
-    /byName\.get\(baseProjectKey\(tab\)/.test(route),
+    /byName\.get\(baseProjectKey\(tab\)/.test(load),
     "terminal context must match tabs by baseProjectKey — the raw alias matched no project",
   );
 });
