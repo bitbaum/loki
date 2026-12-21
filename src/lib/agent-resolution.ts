@@ -7,10 +7,15 @@
  * resolveRunningAgentsInDir() in agent-process-scan.ts instead.
  */
 
-import { ALL_AGENT_IDS, AGENT_LABELS, type AnyAgentId } from "@/lib/agent-labels";
+import { ALL_AGENT_IDS, providerLabel, type AnyAgentId } from "@/lib/agent-labels";
 import type { ProjectState } from "@/lib/control-types";
 
-export const AGENT_FALLBACK_ORDER = ["claude", "cursor", "codex", "gemini", "grok"] as const;
+import { sessionToolSpecs } from "@/lib/agents/provider-specs";
+
+const SESSION_FALLBACK_IDS = ["claude", "cursor", "codex", "gemini", "grok"] as const;
+const SESSION_TOOL_IDS = new Set(sessionToolSpecs().map((tool) => tool.id));
+export const AGENT_FALLBACK_ORDER: readonly (typeof SESSION_FALLBACK_IDS)[number][] =
+  SESSION_FALLBACK_IDS.filter((id) => SESSION_TOOL_IDS.has(id));
 
 const QUOTA_ISSUE_RE =
   /rate.?limit|quota|credit|usage\s*limit|token\s*limit|weekly\s*limit|limit\s+left:\s*0%|limit reached|hit your .{0,20}limit|out\s+of\s+tokens|\b429\b|exhaust/i;
@@ -103,7 +108,7 @@ export function hasAgentLabelMismatch(
 }
 
 export function agentLabel(agentId: string): string {
-  return AGENT_LABELS[agentId as AnyAgentId] ?? agentId[0]?.toUpperCase() + agentId.slice(1);
+  return providerLabel(agentId);
 }
 
 /** Scan session fields for rate-limit / quota language. */

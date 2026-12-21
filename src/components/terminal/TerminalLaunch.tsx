@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Loader2, Play } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import { postJson, throwApiError } from "@/lib/api/fetch";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import type { TerminalLaunchProject } from "@/app/api/terminal/context/route";
@@ -12,53 +13,38 @@ import {
   sessionsOfProject,
 } from "@/lib/run-tab";
 import { projectTitle } from "@/lib/project-display";
+import { APP_URL } from "@/config/brand";
+import {
+  AUTO_CHOICE,
+  AUTO_MODEL_LABEL,
+  launchTool,
+  pickLaunchTool,
+} from "@/lib/agents/launch-registry";
+import type { LaunchMachineView, LaunchOptions } from "@/lib/agents/launch-options";
+import type { LaunchToolView } from "@/lib/agents/launch-tool-state";
 
-/**
- * Start an agent from the empty session view, in place.
- *
- * The empty state used to end in "go to Loki / go to Control" — the one page
- * whose whole job is the live session sent you elsewhere to create one. This
- * posts the same /api/agent/launch the Control launch modal uses, pinned to the
- * builder the user is currently looking at, so the session appears in the very
- * strip above this form within one poll.
- *
- * `activeProject` is the project the operator is already looking at. It used to
- * default to `projects[0]` — whichever project happened to sort first — while
- * the breadcrumb above said something else entirely, so the obvious click
- * started an agent in the wrong repository. The agent select was already
- * careful to honour `project.agentPref`; it was just reading the preference off
- * a project nobody had chosen.
- */
 /**
  * Which project the launcher offers before the operator picks one.
  *
- * Pure and exported so the rule can be pinned without React: the bug it fixes
- * was invisible in every test that rendered nothing, and reads as a styling
- * choice on screen.
+ * The page context wins, even when that project already has a session: the
+ * dialog then offers Open it / Start another on the same screen.
  */
 export function preferredLaunchProject(
   projects: TerminalLaunchProject[],
   activeProject: string | null | undefined,
-  /** Sessions already open, when the form is opened from inside one. Then a
-   *  project that has none is the likelier ask: from the Orangecat session,
-   *  "New session" opened on Orangecat with a warning and a primary button
-   *  that started a duplicate (audit, 2026-11-12). */
-  openTabs: readonly string[] = [],
+  _openTabs: readonly string[] = [],
 ): string {
-  // Only when it is actually launchable — a project in scope but with no linked
-  // directory cannot be started, and pre-selecting it would offer a button that
-  // fails every time.
   const active =
     activeProject && projects.some((p) => p.name === activeProject) ? activeProject : null;
-  const free = (name: string) => sessionsOfProject(openTabs, name).length === 0;
-  if (active && free(active)) return active;
-  return projects.find((p) => free(p.name))?.name ?? active ?? projects[0]?.name ?? "";
+  return active ?? projects[0]?.name ?? "";
 }
 
+type LoadState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; data: LaunchOptions };
+
 export function TerminalLaunch({
-  projects,
-  agents,
-  defaultAgent,
   activeProject,
   channel,
   openTabs = [],
@@ -67,126 +53,100 @@ export function TerminalLaunch({
   onStarted,
   onOpenSession,
   framed = true,
-  where = null,
 }: {
   projects: TerminalLaunchProject[];
-  /** Each agent, and whether it can start here (signed in, installed). */
   agents: { id: string; label: string; available?: boolean; availabilityReason?: string }[];
-  defaultAgent: string | null;
-  /** Null until the client knows it (SSR) or when no project is in scope. */
+  defaultAgent?: string | null;
   activeProject?: string | null;
   channel: BuilderChannel;
-  /** Sessions already open on this builder. Starting a project that has one
-   *  opens a SECOND session beside it (its own worktree), never a replacement. */
   openTabs?: readonly string[];
   /** Tabs that must not be reused, including stopped lanes the index still
    *  lists (`loki~12d228a6`). Defaults to `openTabs`. */
   reservedTabs?: readonly string[];
   /** The session on screen when the form was opened, if any. */
   currentTab?: string | null;
-  /** The tab the new session will appear as — the caller switches to it. */
   onStarted?: (tab: string, commandId?: string) => void;
-  /** Go to a session that is already open instead of starting another. */
   onOpenSession?: (tab: string) => void;
-  /** False inside a sheet, which is already the frame. */
   framed?: boolean;
-  /** Where it runs, chosen in the form (Cloud / This computer); null where
-   *  the place is already decided. */
   where?: {
     value: string;
     options: { id: string; label: string; disabledReason: string | null }[];
     onChange: (id: string) => void;
   } | null;
 }) {
-  const [projectOverride, setProjectOverride] = useState<string | null>(null);
-  const [agentOverride, setAgentOverride] = useState<string | null>(null);
+  const [load, setLoad] = useState<LoadState>({ status: "loading" });
+  const [machineId, setMachineId] = useState<string | null>(null);
+  const [toolId, setToolId] = useState<string | null>(null);
+  const [modelId, setModelId] = useState(AUTO_CHOICE);
+  const [effortId, setEffortId] = useState(AUTO_CHOICE);
+  const [projectName, setProjectName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [startedAs, setStartedAs] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
 
-  // DERIVED, not initial state. `activeProject` is null on the first render —
-  // it comes from a store the server cannot read — and arrives a tick later.
-  // A `useState(initialiser)` would capture that null forever and quietly go
-  // back to picking the first project in the list, which is the bug this is
-  // fixing. Same shape as the agent selection just below: the operator's own
-  // pick wins, and until they make one the scope answers.
-  const projectName =
-    projectOverride ?? preferredLaunchProject(projects, activeProject, currentTab ? openTabs : []);
-  const project = projects.find((p) => p.name === projectName) ?? null;
-  // Per-project preference wins until the user explicitly picks an agent.
-  const ready = (id: string) => agents.find((a) => a.id === id)?.available !== false;
-  const preferred =
-    agentOverride ??
-    (project?.agentPref && agents.some((a) => a.id === project.agentPref)
-      ? project.agentPref
-      : (defaultAgent ?? agents[0]?.id ?? ""));
-  // An agent that cannot start here is never the one picked for you.
-  const agentId = ready(preferred) ? preferred : (agents.find((a) => ready(a.id))?.id ?? "");
+  const reload = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (channel) params.set("channel", channel);
+    if (activeProject) params.set("project", activeProject);
+    const response = await fetch(`/api/terminal/launch-options?${params}`, { cache: "no-store" });
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      throw new Error(body.error ?? "The machines could not be read.");
+    }
+    return (await response.json()) as LaunchOptions & { ok: true };
+  }, [activeProject, channel]);
 
-  const whereControl = where && where.options.length > 1 && (
-    <div className="flex flex-col gap-1">
-      <span className="ui-micro-label">Runs on</span>
-      <div className="ui-term-views self-start" role="radiogroup" aria-label="Runs on">
-        {where.options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            role="radio"
-            aria-checked={where.value === o.id}
-            disabled={Boolean(o.disabledReason)}
-            title={o.disabledReason ?? undefined}
-            className={where.value === o.id ? "ui-term-view-active" : "ui-term-view"}
-            onClick={() => where.onChange(o.id)}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  useEffect(() => {
+    let cancelled = false;
+    reload()
+      .then((data) => {
+        if (cancelled) return;
+        setLoad({ status: "ready", data });
+        setMachineId((prev) => prev ?? data.recommended.machineId);
+        setToolId((prev) => prev ?? data.recommended.toolId);
+        setProjectName((prev) => prev ?? data.recommended.project);
+        setModelId(AUTO_CHOICE);
+        setEffortId(AUTO_CHOICE);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled)
+          setLoad({
+            status: "error",
+            message: e instanceof Error ? e.message : "The machines could not be read.",
+          });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reload]);
 
-  if (projects.length === 0 || agents.length === 0) {
-    // Not a blank form: say what is missing and where to get it.
-    return (
-      <div className="flex w-full flex-col gap-3 text-left">
-        <h2 className="ui-section-heading">New session</h2>
-        {whereControl}
-        <p className="text-sm text-text-secondary">
-          {agents.length === 0
-            ? "No agent is set up on this machine yet. Sign one in from Settings → Agent."
-            : "Add a project first: a session works in a project's folder."}
-        </p>
-        <a
-          className="ui-btn-primary self-start"
-          href={agents.length === 0 ? "/settings#agent" : "/projects"}
-        >
-          {agents.length === 0 ? "Sign in an agent" : "Add a project"}
-        </a>
-      </div>
-    );
-  }
-
-  const running = project ? sessionsOfProject(openTabs, project.name) : [];
+  const data = load.status === "ready" ? load.data : null;
+  const machine = data?.machines.find((m) => m.id === machineId) ?? data?.machines[0] ?? null;
+  const tools = machine?.tools ?? [];
+  const pickedToolId =
+    toolId && tools.some((t) => t.id === toolId && t.startable)
+      ? toolId
+      : machine
+        ? pickLaunchTool(
+            machine.tools.map((t) => ({ id: t.id, ready: t.startable, lastResort: t.lastResort })),
+            toolId,
+          )
+        : "";
+  const tool = tools.find((t) => t.id === pickedToolId) ?? null;
+  const project =
+    data?.projects.find((p) => p.name === (projectName ?? data.recommended.project)) ??
+    data?.projects[0] ??
+    null;
+  const machineTabs = machine?.sessions.length ? machine.sessions : openTabs;
+  const running = project ? sessionsOfProject(machineTabs, project.name) : [];
+  const elsewhere = running.find((tab) => tab !== currentTab) ?? running[0] ?? null;
   const full = running.length > MAX_PARALLEL_LANES_PER_PROJECT;
-  // "Go to its session" leads somewhere else; the one on screen is not that.
-  const elsewhere = running.find((tab) => tab !== currentTab) ?? null;
-
-  if (startedAs) {
-    // A live state, drawn as one: it used to be a sentence with no spinner,
-    // and read as a dead end until the session appeared (owner, 2026-10-19).
-    return (
-      <p
-        className="flex items-center justify-center gap-2 text-center text-sm text-text-secondary"
-        role="status"
-      >
-        <Loader2 className="ui-spinner h-4 w-4 shrink-0" aria-hidden="true" />
-        Opening {startedAs} in “{projectName}” — the session appears here in a moment.
-      </p>
-    );
-  }
+  const spec = tool ? launchTool(tool.id) : undefined;
 
   const start = async () => {
-    if (!project || !agentId) return;
+    if (!project || !tool?.startable || !machine || machine.disabledReason) return;
     const tab =
       running.length > 0
         ? nextLaneTab([...openTabs, ...reservedTabs], project.name, crypto.randomUUID(), openTabs)
@@ -198,12 +158,13 @@ export function TerminalLaunch({
       const response = await postJson("/api/agent/launch", {
         tab,
         dir: project.dir,
-        agent: agentId,
-        channel,
+        agent: tool.id,
+        channel: machine.id,
+        ...(modelId !== AUTO_CHOICE ? { model: modelId } : {}),
       });
       if (!response.ok) await throwApiError(response, "The session could not open.");
       const { commandId } = (await response.json()) as { commandId?: string };
-      setStartedAs(agents.find((a) => a.id === agentId)?.label ?? agentId);
+      setStartedAs(tool.label);
       onStarted?.(tab, commandId);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Launch failed");
@@ -212,102 +173,449 @@ export function TerminalLaunch({
     }
   };
 
+  const turnOn = async (id: string) => {
+    setError("");
+    try {
+      const response = await postJson("/api/machines/ai-tools", { tool: id, on: true });
+      if (!response.ok) await throwApiError(response, "The tool could not be turned on.");
+      const dataNext = await reload();
+      setLoad({ status: "ready", data: dataNext });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The tool could not be turned on.");
+    }
+  };
+
+  const checkAgain = async () => {
+    if (!machine) return;
+    setChecking(true);
+    setError("");
+    try {
+      const response = await postJson("/api/machines/ai-tools/check", { machine: machine.id });
+      if (!response.ok) await throwApiError(response, "The check did not start.");
+      const { resultUrl } = (await response.json()) as { resultUrl?: string };
+      if (resultUrl) {
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 1500));
+          const poll = await fetch(resultUrl, { cache: "no-store" });
+          const body = (await poll.json().catch(() => ({}))) as { status?: string; error?: string };
+          if (body.status === "ready") break;
+          if (body.status === "error") throw new Error(body.error ?? "The check failed.");
+        }
+      }
+      const dataNext = await reload();
+      setLoad({ status: "ready", data: dataNext });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The check failed.");
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const signIn = async (id: string) => {
+    if (!machine) return;
+    setError("");
+    const response = await postJson("/api/control/providers/login", {
+      provider: id,
+      channel: machine.id,
+    });
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      setError(
+        `${body.error ?? "Sign-in could not start."} Open ${APP_URL}/compute to finish it there.`,
+      );
+      return;
+    }
+    setError(`Finish signing in, then choose Check again. ${APP_URL}/compute`);
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      const tag = (event.target as HTMLElement).tagName;
+      if (tag !== "TEXTAREA" && tag !== "SELECT") {
+        event.preventDefault();
+        void start();
+      }
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const root = panelRef.current;
+    if (!root) return;
+    const items = [...root.querySelectorAll<HTMLElement>("[data-launch-choice]:not([disabled])")];
+    if (!items.length) return;
+    const current = items.findIndex((el) => el === document.activeElement);
+    const delta = event.key === "ArrowDown" ? 1 : -1;
+    const next = items[(current + delta + items.length) % items.length] ?? items[0];
+    event.preventDefault();
+    next?.focus();
+  };
+
+  if (startedAs) {
+    return (
+      <p
+        className="flex items-center justify-center gap-2 text-center text-sm text-text-secondary"
+        role="status"
+      >
+        <Loader2 className="ui-spinner h-4 w-4 shrink-0" aria-hidden="true" />
+        Opening {startedAs} in “{project?.name ?? ""}” — the session appears here in a moment.
+      </p>
+    );
+  }
+
   return (
     <div
-      className={
-        framed
-          ? "ui-card-shell mt-3 flex w-full max-w-xl flex-col gap-3 p-3 text-left"
-          : "flex w-full flex-col gap-3 text-left"
-      }
+      ref={panelRef}
+      tabIndex={-1}
+      className={framed ? "ui-card-shell ui-launch-panel" : "ui-launch-panel ui-launch-panel-flush"}
+      onKeyDown={onKeyDown}
     >
-      <h2 className="ui-section-heading">New session</h2>
-      {whereControl}
-      <div className="flex flex-col gap-1">
-        <span className="ui-micro-label">Agent</span>
-        <div
-          className="ui-filter-chip-row ui-scroll-fade-right"
-          role="radiogroup"
-          aria-label="Agent"
-        >
-          {agents
-            .filter((a) => a.available !== false)
-            .map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                role="radio"
-                aria-checked={agentId === a.id}
-                className={agentId === a.id ? "ui-chip-toggle-active" : "ui-chip-toggle"}
-                onClick={() => setAgentOverride(a.id)}
-              >
-                {a.label}
-              </button>
-            ))}
-        </div>
-        {/* The rest in one quiet line, not a row of greyed-out choices. */}
-        {agents.some((a) => a.available === false) && (
-          <p className="text-xs text-text-tertiary">
-            {/* Not installed here, or off for this account: Compute says
-                which, and turns them on. */}
-            Not ready here:{" "}
-            {agents
-              .filter((a) => a.available === false)
-              .map((a) => a.label)
-              .join(", ")}
-            .{" "}
-            <a className="ui-link-subtle" href="/compute">
-              See Compute
-            </a>
-          </p>
-        )}
+      <div className="ui-launch-head">
+        <h2 className="ui-section-heading" id="new-session-title">
+          New session
+        </h2>
+        <p className="ui-launch-hint">Enter starts. Arrows move. Ctrl+Shift+N opens this panel.</p>
       </div>
-      <div className="grid grid-cols-1 gap-3">
-        <label className="flex flex-col gap-1">
-          <span className="ui-micro-label">Project</span>
-          <select
-            id="terminal-launch-project"
-            className="ui-input-compact"
-            value={projectName}
-            onChange={(e) => setProjectOverride(e.target.value)}
-          >
-            {projects.map((p) => (
-              <option key={p.name} value={p.name}>
-                {projectTitle(p)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {running.length > 0 && (
-        <p className="text-xs text-text-secondary">
-          {full
-            ? `${projectTitle({ name: projectName })} already has ${running.length} sessions, the most one project runs at once. Close one to start another.`
-            : `${projectTitle({ name: projectName })} already has a session. Another one works in its own copy, so the two never get in each other’s way.`}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className="ui-btn-primary"
-          onClick={() => void start()}
-          disabled={busy || !project || !agentId || full}
-        >
-          {busy ? <Loader2 className="ui-spinner" /> : <Play className="h-3.5 w-3.5" />}
-          {running.length > 0 ? "Start another session" : "Start"}
-        </button>
-        {/* Never the session already on screen: the button only closed the
-            sheet. */}
-        {elsewhere && onOpenSession ? (
+
+      {load.status === "loading" && <LaunchSkeleton />}
+      {load.status === "error" && (
+        <div className="flex flex-col gap-2">
+          <p className="ui-error">{load.message}</p>
           <button
             type="button"
-            className="ui-btn-secondary"
-            onClick={() => onOpenSession(elsewhere)}
+            className="ui-btn-secondary self-start"
+            onClick={() => {
+              setLoad({ status: "loading" });
+              reload()
+                .then((data) => setLoad({ status: "ready", data }))
+                .catch((e: unknown) =>
+                  setLoad({
+                    status: "error",
+                    message: e instanceof Error ? e.message : "The machines could not be read.",
+                  }),
+                );
+            }}
           >
-            Go to its session
+            Try again
           </button>
-        ) : null}
-      </div>
+        </div>
+      )}
+
+      {data && (
+        <>
+          <section className="ui-launch-section" aria-labelledby="launch-machine-label">
+            <h3 id="launch-machine-label" className="ui-micro-label">
+              Machine
+            </h3>
+            <div className="ui-launch-list" role="listbox" aria-label="Machine">
+              {data.machines.map((m) => (
+                <MachineRow
+                  key={m.id}
+                  machine={m}
+                  selected={machine?.id === m.id}
+                  onSelect={() => {
+                    if (m.disabledReason) return;
+                    setMachineId(m.id);
+                    setToolId(null);
+                    setModelId(AUTO_CHOICE);
+                    setEffortId(AUTO_CHOICE);
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+
+          <section className="ui-launch-section" aria-labelledby="launch-tool-label">
+            <h3 id="launch-tool-label" className="ui-micro-label">
+              AI tool
+            </h3>
+            <div className="ui-launch-list" role="listbox" aria-label="AI tool">
+              {tools.map((t) => (
+                <ToolRow
+                  key={t.id}
+                  tool={t}
+                  selected={tool?.id === t.id}
+                  checking={checking}
+                  onSelect={() => {
+                    if (!t.startable) return;
+                    setToolId(t.id);
+                    setModelId(AUTO_CHOICE);
+                    setEffortId(AUTO_CHOICE);
+                  }}
+                  onTurnOn={() => void turnOn(t.id)}
+                  onSignIn={() => void signIn(t.id)}
+                  onCheck={() => void checkAgain()}
+                />
+              ))}
+            </div>
+            {machine?.extraTools.length ? (
+              <p className="ui-launch-hint">
+                Also on this machine, not started from here:{" "}
+                {machine.extraTools.map((t) => t.label).join(", ")}.
+              </p>
+            ) : null}
+          </section>
+
+          <section className="ui-launch-section" aria-labelledby="launch-model-label">
+            <h3 id="launch-model-label" className="ui-micro-label">
+              Model
+            </h3>
+            <div className="ui-launch-list" role="listbox" aria-label="Model">
+              <button
+                type="button"
+                role="option"
+                data-launch-choice=""
+                aria-selected={modelId === AUTO_CHOICE}
+                className={modelId === AUTO_CHOICE ? "ui-launch-row-active" : "ui-launch-row"}
+                onClick={() => setModelId(AUTO_CHOICE)}
+              >
+                <span className="ui-launch-row-title">{AUTO_MODEL_LABEL}</span>
+              </button>
+              {tool?.modelsUnavailable ? (
+                <p className="ui-launch-reason">{tool.modelsUnavailable}</p>
+              ) : (
+                tool?.models.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="option"
+                    data-launch-choice=""
+                    aria-selected={modelId === id}
+                    className={modelId === id ? "ui-launch-row-active" : "ui-launch-row"}
+                    onClick={() => setModelId(id)}
+                  >
+                    <span className="ui-launch-row-title">{id}</span>
+                  </button>
+                ))
+              )}
+            </div>
+            {tool?.modelsReadAt ? (
+              <p className="ui-launch-hint">
+                Model list read {new Date(tool.modelsReadAt).toLocaleString("en-GB")}.
+              </p>
+            ) : null}
+          </section>
+
+          {spec?.supportsEffort ? (
+            <section className="ui-launch-section" aria-labelledby="launch-effort-label">
+              <h3 id="launch-effort-label" className="ui-micro-label">
+                Effort
+              </h3>
+              <div className="ui-launch-list" role="listbox" aria-label="Effort">
+                {spec.efforts.map((choice) => (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    role="option"
+                    data-launch-choice=""
+                    aria-selected={effortId === choice.id}
+                    className={effortId === choice.id ? "ui-launch-row-active" : "ui-launch-row"}
+                    onClick={() => setEffortId(choice.id)}
+                  >
+                    <span className="ui-launch-row-title">{choice.label}</span>
+                    <span className="ui-launch-row-detail">{choice.means}</span>
+                  </button>
+                ))}
+              </div>
+              {effortId !== AUTO_CHOICE ? (
+                <p className="ui-launch-hint">
+                  The session starts on Auto effort. Change effort in the session after it opens.
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+
+          <section className="ui-launch-section" aria-labelledby="launch-project-label">
+            <h3 id="launch-project-label" className="ui-micro-label">
+              Project
+            </h3>
+            {data.projects.length === 0 ? (
+              <p className="text-sm text-text-secondary">
+                Add a project first: a session works in a project&apos;s folder.{" "}
+                <Link className="ui-link-subtle" href="/projects">
+                  Add a project
+                </Link>
+              </p>
+            ) : (
+              <label className="flex flex-col gap-1">
+                <span className="sr-only">Project</span>
+                <select
+                  id="terminal-launch-project"
+                  className="ui-input-compact"
+                  value={project?.name ?? ""}
+                  onChange={(e) => setProjectName(e.target.value)}
+                >
+                  {data.projects.map((p) => (
+                    <option key={p.name} value={p.name}>
+                      {projectTitle(p)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </section>
+
+          {running.length > 0 && project && (
+            <div className="ui-launch-existing">
+              <p className="text-sm text-text-secondary">
+                {full
+                  ? `${projectTitle(project)} already has ${running.length} sessions, the most one project runs at once.`
+                  : `${projectTitle(project)} already has a session.`}
+              </p>
+              <div className="ui-launch-existing-actions">
+                {elsewhere && onOpenSession ? (
+                  <button
+                    type="button"
+                    className="ui-btn-secondary"
+                    onClick={() => onOpenSession(elsewhere)}
+                  >
+                    Open it
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="ui-btn-primary"
+                  onClick={() => void start()}
+                  disabled={
+                    busy || !tool?.startable || !machine || Boolean(machine.disabledReason) || full
+                  }
+                >
+                  {busy ? <Loader2 className="ui-spinner" /> : null}
+                  Start another
+                </button>
+              </div>
+            </div>
+          )}
+
+          {running.length === 0 && (
+            <button
+              type="button"
+              className="ui-btn-primary self-start"
+              onClick={() => void start()}
+              disabled={
+                busy || !project || !tool?.startable || !machine || Boolean(machine.disabledReason)
+              }
+            >
+              {busy ? <Loader2 className="ui-spinner" /> : null}
+              Start
+            </button>
+          )}
+          {tool && !tool.startable ? (
+            <p className="ui-launch-reason">Start is off: {tool.reason}</p>
+          ) : null}
+          {machine?.disabledReason ? (
+            <p className="ui-launch-reason">Start is off: {machine.disabledReason}</p>
+          ) : null}
+        </>
+      )}
       {error && <p className="ui-error">{error}</p>}
+    </div>
+  );
+}
+
+function LaunchSkeleton() {
+  return (
+    <div className="ui-launch-skeleton" aria-busy="true" aria-live="polite">
+      <p className="sr-only">Reading machines and AI tools</p>
+      {["Machine", "AI tool", "Model", "Project"].map((label) => (
+        <div key={label} className="ui-launch-section">
+          <div className="ui-launch-skel-label" />
+          <div className="ui-launch-skel-row" />
+          <div className="ui-launch-skel-row" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MachineRow({
+  machine,
+  selected,
+  onSelect,
+}: {
+  machine: LaunchMachineView;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const detail = [
+    machine.online ? "Online" : "Offline",
+    machine.memoryLabel,
+    machine.sessionCount === 1 ? "1 session" : `${machine.sessionCount} sessions`,
+    machine.readyTools.length ? `${machine.readyTools.join(", ")} ready` : "No tool ready",
+    machine.disabledReason ? null : machine.lastSeenLabel,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <button
+      type="button"
+      role="option"
+      data-launch-choice=""
+      aria-selected={selected}
+      disabled={Boolean(machine.disabledReason)}
+      title={machine.disabledReason ?? undefined}
+      className={
+        machine.disabledReason
+          ? "ui-launch-row-disabled"
+          : selected
+            ? "ui-launch-row-active"
+            : "ui-launch-row"
+      }
+      onClick={onSelect}
+    >
+      <span className="ui-launch-row-title">{machine.name}</span>
+      <span className="ui-launch-row-detail">{detail}</span>
+      {machine.disabledReason ? (
+        <span className="ui-launch-reason">{machine.disabledReason}</span>
+      ) : null}
+    </button>
+  );
+}
+
+function ToolRow({
+  tool,
+  selected,
+  checking,
+  onSelect,
+  onTurnOn,
+  onSignIn,
+  onCheck,
+}: {
+  tool: LaunchToolView;
+  selected: boolean;
+  checking: boolean;
+  onSelect: () => void;
+  onTurnOn: () => void;
+  onSignIn: () => void;
+  onCheck: () => void;
+}) {
+  return (
+    <div className={selected ? "ui-launch-tool-active" : "ui-launch-tool"}>
+      <button
+        type="button"
+        role="option"
+        data-launch-choice=""
+        aria-selected={selected}
+        disabled={!tool.startable}
+        title={tool.startable ? undefined : tool.reason}
+        className="ui-launch-tool-pick"
+        onClick={onSelect}
+      >
+        <span className="ui-launch-row-title">{tool.label}</span>
+        <span className="ui-launch-row-detail">{tool.reason}</span>
+      </button>
+      {tool.action === "turn_on" ? (
+        <button type="button" className="ui-btn-secondary" onClick={onTurnOn}>
+          Turn on
+        </button>
+      ) : null}
+      {tool.action === "sign_in" ? (
+        <button type="button" className="ui-btn-secondary" onClick={onSignIn}>
+          Sign in
+        </button>
+      ) : null}
+      {tool.action === "check_again" ? (
+        <button type="button" className="ui-btn-secondary" onClick={onCheck} disabled={checking}>
+          {checking ? "Checking…" : "Check again"}
+        </button>
+      ) : null}
     </div>
   );
 }

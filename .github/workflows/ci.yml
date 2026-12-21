@@ -418,14 +418,12 @@ jobs:
   # server, none on any machine, with nothing anywhere reporting a problem.
   #
   # The split of responsibility is deliberate:
-  #   the BUMP is human    — it says "this change is meant to reach machines",
-  #                          and scripts/test/desktop-release-drift.ts fails the
-  #                          build when desktop/ changed without one.
-  #   the TAG is automatic — a purely mechanical step, and therefore exactly the
-  #                          kind of step a person forgets.
+  #   the BUMP is human    — a release is an explicit action, not a side effect
+  #                          of every pull request that touches desktop/.
+  #   the TAG is automatic — once the version is ahead of the last tag, a
+  #                          dispatch of this workflow on main mints it.
   #
-  # Idempotent by construction: it exits when the tag already exists, so it is a
-  # no-op on every push between version bumps.
+  # Idempotent by construction: it exits when the tag already exists.
   #
   # WHY IT DISPATCHES INSTEAD OF RELYING ON THE TAG PUSH: a push made with the
   # default GITHUB_TOKEN triggers no workflows, and desktop-release.yml fires on
@@ -437,8 +435,9 @@ jobs:
   # ---------------------------------------------------------------------------
   release-desktop:
     needs: check
-    # Also when check was skipped because the pull request already passed it.
-    if: ${{ !cancelled() && needs.check.result != 'failure' && github.ref == 'refs/heads/main' }}
+    # Only an explicit dispatch on main cuts a release. A merge that happens
+    # to touch desktop/ does not mint a tag or start the three-OS build.
+    if: ${{ !cancelled() && needs.check.result != 'failure' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

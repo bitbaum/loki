@@ -138,8 +138,8 @@ assert.ok(
   'the top bar must draw the feedback launcher (data-fc-place="host") on Loki\'s own pages',
 );
 assert.ok(
-  /data-fc-place="tab"/.test(src("components/shell/MobileNav.tsx")),
-  "the bottom bar must keep the edge tab as the launcher's fallback on a phone",
+  !/data-fc-place="tab"/.test(src("components/shell/MobileNav.tsx")),
+  "the bottom bar is only tabs; the feedback launcher lives in the top bar",
 );
 assert.equal(
   /openFeedback/.test(sheet),

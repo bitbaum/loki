@@ -22,7 +22,7 @@ export default async function PackagesPage() {
   const registerUrl = `https://github.com/${FLEET_REPO.owner}/${FLEET_REPO.repo}/blob/${FLEET_REPO.branch}/registers/packages.json`;
 
   return (
-    <PageLayout title="Packages" maxWidth="max-w-2xl">
+    <PageLayout title="Packages" kind="list">
       <ReadCoverageNote
         coverage={coverage}
         catalogueSource={catalogue.source}

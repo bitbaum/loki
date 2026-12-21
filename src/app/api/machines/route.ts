@@ -271,8 +271,19 @@ export function toolsSummary(
  * the cards show.
  */
 export function beingBuiltLine(
-  cards: ReadonlyArray<Pick<MachineCard, "name" | "sessionRows">>,
+  cards: ReadonlyArray<Pick<MachineCard, "name" | "sessionRows" | "online" | "lastSeen">>,
 ): string {
+  const online = cards.some((c) => c.online);
+  if (!online) {
+    const seen = cards
+      .map((c) => c.lastSeen)
+      .filter((v): v is string => Boolean(v))
+      .sort()
+      .at(-1);
+    return seen
+      ? `The builder is offline. Last heard from ${ownerClock(Date.parse(seen))}.`
+      : "The builder is offline.";
+  }
   const working = cards.flatMap((c) =>
     c.sessionRows.filter((s) => s.state === "working").map((s) => s.name),
   );
@@ -283,7 +294,10 @@ export function beingBuiltLine(
     if (waiting) rest.push(`${waiting} waiting for you on ${c.name}`);
     if (idle) rest.push(`${idle} idle on ${c.name}`);
   }
-  const first = `Being built now: ${working.length > 0 ? working.join(", ") : "nothing"}.`;
+  const first =
+    working.length > 0
+      ? `Being built now: ${working.join(", ")}.`
+      : "Nothing is being built right now.";
   return rest.length > 0 ? `${first} ${rest.join(", ")}.` : first;
 }
 

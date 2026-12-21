@@ -392,6 +392,7 @@
     "/api/telegram/webhook handler",
     "/api/terminal/context handler",
     "/api/terminal/home handler",
+    "/api/terminal/launch-options handler",
     "/api/terminal/next-steps handler",
     "/api/terminal/run handler",
     "/api/today/watch/compose handler",

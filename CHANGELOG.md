@@ -6,6 +6,16 @@ This file is the canonical changelog: the fleet map (`/api/fleet/map`) reads it,
 `/changelog` renders it, and every fleet site does the same with its own
 CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
+## 2026-12-21 — New session reads the machine
+
+- **New session lists every AI tool the machine reports.** {#new-session-live-tools}
+  The start panel shows each machine with online or offline, free memory,
+  sessions and ready tools; every known tool with its true state (Ready, Out
+  of limit, Turned off, Not signed in, Not installed, Check failed); models
+  from the tool itself, with Auto as the default; and the project already in
+  view. Gemini and Grok are listed. Grok is never preselected. Ctrl+Shift+N
+  (⌘⇧N on a Mac) opens the panel.
+
 ## 2026-12-19 — See what is waiting to reach production
 
 - **In flight shows where a change is waiting.** {#in-flight-review}

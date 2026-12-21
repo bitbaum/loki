@@ -71,7 +71,10 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
   const nav = read("src/components/shell/MobileNav.tsx");
   const menu = read("src/components/shell/AccountMenu.tsx");
   ok(!/<nav[^>]*data-fc-place="hidden"/.test(nav), "phone nav does not hide the widget launcher");
-  ok(/<nav[^>]*data-fc-place="tab"/.test(nav), "phone nav asks for the edge tab, not the pill");
+  ok(
+    !/<nav[^>]*data-fc-place="tab"/.test(nav),
+    "phone nav is only tabs; the launcher lives in the top bar",
+  );
   ok(
     menu.includes("Hide the spiral (feedback) from the top bar") &&
       menu.includes("Show the spiral (feedback) in the top bar"),

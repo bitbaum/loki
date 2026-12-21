@@ -1,0 +1,193 @@
+/**
+ * What New session needs, built from machine reports. Pure: the route loads
+ * the rows; this file never talks to the database.
+ */
+import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
+import { LOKI_CLOUD_NAME, UNNAMED_COMPUTER } from "@/lib/machine-name";
+import { sessionsOfProject } from "@/lib/run-tab";
+import type { ProviderInventoryEntry } from "./provider-inventory";
+import { extraReportedTools, pickLaunchTool } from "./launch-registry";
+import { launchToolsForMachine, type LaunchToolView } from "./launch-tool-state";
+
+export type LaunchMachineId = "cloud" | "local";
+
+export type LaunchMachineView = {
+  id: LaunchMachineId;
+  name: string;
+  online: boolean;
+  lastSeen: string | null;
+  lastSeenLabel: string | null;
+  memAvailableMb: number | null;
+  memTotalMb: number | null;
+  memoryLabel: string | null;
+  sessions: string[];
+  sessionCount: number;
+  readyTools: string[];
+  tools: LaunchToolView[];
+  extraTools: Array<{ id: string; label: string; install: string }>;
+  disabledReason: string | null;
+};
+
+export type LaunchProjectView = {
+  name: string;
+  dir: string;
+  agentPref: string | null;
+  openSessions: string[];
+};
+
+export type LaunchOptions = {
+  machines: LaunchMachineView[];
+  projects: LaunchProjectView[];
+  recommended: {
+    machineId: LaunchMachineId | null;
+    toolId: string;
+    model: "auto";
+    effort: "auto";
+    project: string;
+  };
+};
+
+export type LaunchSnapshot = {
+  channel: LaunchMachineId;
+  observedAt: Date | string | null;
+  providerInventory?: ProviderInventoryEntry[] | null;
+  openTabs?: string[] | null;
+  machine?: {
+    hostname?: string | null;
+    memAvailableMb?: number | null;
+    memTotalMb?: number | null;
+  } | null;
+};
+
+function iso(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  const t = value instanceof Date ? value.getTime() : Date.parse(value);
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+
+function onlineOf(observedAt: Date | string | null | undefined, now: number): boolean {
+  const stamp = iso(observedAt);
+  if (!stamp) return false;
+  return now - Date.parse(stamp) < RUNNER_OFFLINE_THRESHOLD_MS;
+}
+
+function lastSeenLabel(stamp: string | null, online: boolean): string | null {
+  if (online || !stamp) return online ? null : "never seen";
+  return `last seen ${new Date(stamp).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  })}`;
+}
+
+function memoryLabel(available: number | null, total: number | null): string | null {
+  if (available == null && total == null) return null;
+  if (available != null && total != null) {
+    return `${Math.round(available / 1024)} GB free of ${Math.round(total / 1024)} GB`;
+  }
+  if (available != null) return `${Math.round(available / 1024)} GB free`;
+  return `${Math.round((total ?? 0) / 1024)} GB memory`;
+}
+
+export function buildLaunchMachine(input: {
+  id: LaunchMachineId;
+  snapshot: LaunchSnapshot | null;
+  connected: boolean;
+  allowed: boolean;
+  turnedOn: readonly string[];
+  now?: number;
+}): LaunchMachineView {
+  const now = input.now ?? Date.now();
+  const stamp = iso(input.snapshot?.observedAt ?? null);
+  const heartbeat = onlineOf(input.snapshot?.observedAt ?? null, now);
+  const online = heartbeat && input.connected;
+  const tools = launchToolsForMachine({
+    inventory: input.snapshot?.providerInventory,
+    turnedOn: input.turnedOn,
+    machineOnline: online,
+  });
+  const sessions = online ? [...(input.snapshot?.openTabs ?? [])] : [];
+  const memAvailableMb =
+    typeof input.snapshot?.machine?.memAvailableMb === "number"
+      ? input.snapshot.machine.memAvailableMb
+      : null;
+  const memTotalMb =
+    typeof input.snapshot?.machine?.memTotalMb === "number"
+      ? input.snapshot.machine.memTotalMb
+      : null;
+  const name =
+    input.id === "cloud"
+      ? LOKI_CLOUD_NAME
+      : input.snapshot?.machine?.hostname?.trim() || UNNAMED_COMPUTER;
+  let disabledReason: string | null = null;
+  if (input.id === "cloud" && !input.allowed) {
+    disabledReason = "The cloud is for invited accounts during the beta.";
+  } else if (!online) {
+    disabledReason = lastSeenLabel(stamp, false);
+  }
+  return {
+    id: input.id,
+    name,
+    online,
+    lastSeen: stamp,
+    lastSeenLabel: lastSeenLabel(stamp, online),
+    memAvailableMb,
+    memTotalMb,
+    memoryLabel: memoryLabel(memAvailableMb, memTotalMb),
+    sessions,
+    sessionCount: sessions.length,
+    readyTools: tools.filter((t) => t.startable).map((t) => t.label),
+    tools: tools.map((tool) =>
+      tool.models.length && !tool.modelsReadAt && stamp ? { ...tool, modelsReadAt: stamp } : tool,
+    ),
+    extraTools: extraReportedTools(input.snapshot?.providerInventory?.map((e) => e.id) ?? []),
+    disabledReason,
+  };
+}
+
+export function recommendLaunch(input: {
+  machines: readonly LaunchMachineView[];
+  projects: readonly LaunchProjectView[];
+  activeProject: string | null | undefined;
+  preferredChannel: LaunchMachineId | null | undefined;
+}): LaunchOptions["recommended"] {
+  const open = input.machines.filter((m) => !m.disabledReason);
+  const preferred =
+    (input.preferredChannel && open.find((m) => m.id === input.preferredChannel)) ||
+    open.find((m) => m.tools.some((t) => t.startable && !t.lastResort)) ||
+    open[0] ||
+    null;
+  const project =
+    (input.activeProject && input.projects.some((p) => p.name === input.activeProject)
+      ? input.activeProject
+      : input.projects[0]?.name) ?? "";
+  const pref = input.projects.find((p) => p.name === project)?.agentPref ?? null;
+  const toolId = preferred
+    ? pickLaunchTool(
+        preferred.tools.map((t) => ({
+          id: t.id,
+          ready: t.startable,
+          lastResort: t.lastResort,
+        })),
+        pref,
+      )
+    : "";
+  return {
+    machineId: preferred?.id ?? null,
+    toolId,
+    model: "auto",
+    effort: "auto",
+    project,
+  };
+}
+
+export function projectOpenSessions(
+  projects: ReadonlyArray<{ name: string; dir: string; agentPref: string | null }>,
+  openTabs: readonly string[],
+): LaunchProjectView[] {
+  return projects.map((p) => ({
+    ...p,
+    openSessions: sessionsOfProject(openTabs, p.name),
+  }));
+}

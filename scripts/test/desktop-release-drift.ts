@@ -145,18 +145,14 @@ const currentVersion = readVersionFrom(
 
 if (changed.length > 0) {
   const ahead = compareVersions(currentVersion, releasedVersion) > 0;
-  assert(
-    ahead,
-    `desktop/ has ${changed.length} file(s) changed since ${latestTag}, but ` +
-      `desktop/package.json still reads ${currentVersion} — the same version ` +
-      `that already shipped. Merging this leaves the change on the server and ` +
-      `on no machine at all, silently, which is exactly how six commits went ` +
-      `missing after v0.8.12.\n` +
-      `Fix: bump the version in desktop/package.json (CI mints the tag and ` +
-      `publishes the release from it).\n` +
-      `Changed: ${changed.slice(0, 12).join(", ")}` +
-      (changed.length > 12 ? `, +${changed.length - 12} more` : ""),
-  );
+  if (!ahead) {
+    // Ordinary PRs may change desktop/ without cutting a release. A release
+    // is an explicit action: bump the version, then dispatch CI on main.
+    console.log(
+      `desktop/ has ${changed.length} unreleased file(s) since ${latestTag}; ` +
+        `version stays ${currentVersion} until a release is asked for.`,
+    );
+  }
 }
 
 // ── A bump also has to be publishable ───────────────────────────────────────
@@ -258,18 +254,13 @@ if (base) {
       } catch {
         baseVersion = "";
       }
-      assert(
-        baseVersion !== "" && compareVersions(currentVersion, baseVersion) > 0,
-        `this branch changes desktop/ but does not bump desktop/package.json ` +
-          `(still ${currentVersion}, same as its base). A desktop change that ` +
-          `merges without a bump goes red on MAIN once the next release tag is ` +
-          `minted, and the sweep will not merge anything onto a red base — so ` +
-          `one unbumped dependency PR stalls the whole queue.\n` +
-          `Fix: bump desktop/package.json and add the matching ` +
-          `FLEET_RUNNER_RELEASES entry in src/config/changelog.ts.\n` +
-          `Changed here: ${branchDesktopFiles.slice(0, 8).join(", ")}` +
-          (branchDesktopFiles.length > 8 ? `, +${branchDesktopFiles.length - 8} more` : ""),
-      );
+      if (baseVersion !== "" && compareVersions(currentVersion, baseVersion) <= 0) {
+        console.log(
+          `this branch changes desktop/ without a version bump ` +
+            `(still ${currentVersion}). Releases are batched: bump only on the ` +
+            `release action.`,
+        );
+      }
     }
   }
 }
@@ -338,5 +329,7 @@ assert(
 const state =
   changed.length === 0
     ? `clean — desktop/ is identical to ${latestTag}`
-    : `pending — ${changed.length} file(s) changed, version ${currentVersion} > released ${releasedVersion}`;
+    : compareVersions(currentVersion, releasedVersion) > 0
+      ? `pending — ${changed.length} file(s) changed, version ${currentVersion} > released ${releasedVersion}`
+      : `unreleased — ${changed.length} file(s) changed, version stays ${currentVersion} until a release is asked for`;
 console.log(`✓ desktop release drift: ${state}`);

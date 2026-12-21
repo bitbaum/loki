@@ -16,7 +16,14 @@ export function TerminalNewSessionSheet({
   ...launch
 }: ComponentProps<typeof TerminalLaunch> & { onClose: () => void }) {
   return (
-    <Modal onClose={onClose} position="bottom-mobile" padded={false} size="md" className="ui-sheet">
+    <Modal
+      onClose={onClose}
+      position="bottom-mobile"
+      padded={false}
+      size="2xl"
+      className="ui-sheet"
+      labelledBy="new-session-title"
+    >
       <div className="ui-sheet-grip" aria-hidden="true" />
       <div className="ui-sheet-body">
         <TerminalLaunch

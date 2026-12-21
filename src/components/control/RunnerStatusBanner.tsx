@@ -15,6 +15,8 @@ import {
   downloadIsTheWayForward,
   type CloudBuilderState,
 } from "@/lib/builder-way-forward";
+import { sessionToolSpecs } from "@/lib/agents/provider-specs";
+import { providerLabel } from "@/lib/agent-labels";
 
 type Props = {
   runnerNeverSeen: boolean;
@@ -333,18 +335,20 @@ export function RunnerStatusBanner({
               Missing an agent CLI? Click to open a dedicated terminal tab with the installer:
             </p>
             <div className="flex flex-wrap gap-2">
-              {["grok", "claude", "cursor", "gemini", "codex"].map((a) => (
-                <button
-                  key={a}
-                  onClick={() => {
-                    // Best effort — Loki Desktop opens the tab if connected.
-                    postJson("/api/agent/install-cli", { agent: a }).catch(() => {});
-                  }}
-                  className="ui-btn-secondary ui-btn-xs"
-                >
-                  Install {a[0].toUpperCase() + a.slice(1)}
-                </button>
-              ))}
+              {sessionToolSpecs()
+                .map((tool) => tool.id)
+                .map((a) => (
+                  <button
+                    key={a}
+                    onClick={() => {
+                      // Best effort — Loki Desktop opens the tab if connected.
+                      postJson("/api/agent/install-cli", { agent: a }).catch(() => {});
+                    }}
+                    className="ui-btn-secondary ui-btn-xs"
+                  >
+                    Install {providerLabel(a)}
+                  </button>
+                ))}
             </div>
             <p className="text-micro text-text-muted mt-1">
               When Loki Desktop is running, these buttons open a dedicated “Install X” tab with the

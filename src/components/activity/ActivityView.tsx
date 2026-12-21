@@ -7,6 +7,8 @@ import { formatClockTime } from "./activity-shared";
 import Link from "next/link";
 import { Activity } from "lucide-react";
 import { PageLayout } from "@/components/ui/page-layout";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { workLine } from "@/lib/status/work-line";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getActivitySnapshot, getProjectDigest, type DigestWindow } from "@/db/queries/digests";
 import { getProjects } from "@/db/queries/projects";
@@ -88,17 +90,20 @@ export async function ActivityView({
   return (
     <PageLayout
       title="Activity"
-      maxWidth="max-w-2xl"
+      kind="timeline"
       action={<ActivityReport window={digest.window} project={digest.projectKey} />}
     >
       <div className="flex flex-col gap-3">
-        <ActivityScope
-          window={digest.window}
-          project={digest.projectKey}
-          filter={filter}
-          where={where}
-          projects={digest.projects.map((p) => ({ key: p.key, title: titleOf(p.key) }))}
-        />
+        <FilterBar label="Activity filters">
+          <ActivityScope
+            window={digest.window}
+            project={digest.projectKey}
+            filter={filter}
+            where={where}
+            projects={digest.projects.map((p) => ({ key: p.key, title: titleOf(p.key) }))}
+          />
+        </FilterBar>
+        <p className="ui-activity-lede">{workLine(machineStatus).text}</p>
         {hasActivity && (
           <div>
             <p className="ui-activity-lede">{activityHeadline(summary)}</p>

@@ -18,161 +18,13 @@ import { findAdapter } from "./index";
 import { hermesAdapter } from "./hermes";
 import { isModelId } from "./model-catalog";
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
+import { PROVIDERS, type ProviderKind, type ProviderSpec } from "./provider-specs";
 import fs from "fs";
 import os from "os";
 import path from "path";
 import { execFile } from "child_process";
 
-export type ProviderKind = "cli" | "gateway";
-
-export type ProviderSpec = {
-  /** Loki agent id where one exists (failover candidates), else a provider id. */
-  id: string;
-  label: string;
-  kind: ProviderKind;
-  /** Binaries to look for, first found wins. Gateways have none. */
-  bins: string[];
-  versionArgs?: string[];
-  /** Env vars that each authenticate it on their own (any one is enough). */
-  keyEnvs: string[];
-  /** Files under $HOME whose presence means a logged-in CLI. Fallback only:
-   *  used when the CLI has no status command, or that command did not answer. */
-  loginFiles: string[];
-  /** The CLI's own sign-in check, when it has one (`cursor-agent status`). */
-  statusArgs?: string[];
-  /** A one-line non-interactive prompt that must print PONG. */
-  probe?: (bin: string) => string[];
-  /** Model gateways this CLI can front (informational). */
-  fronts?: string[];
-  install: string;
-};
-
-const PONG = "Reply with exactly: PONG";
-
-export const PROVIDERS: readonly ProviderSpec[] = [
-  {
-    id: "claude",
-    label: "Claude Code",
-    kind: "cli",
-    bins: ["claude"],
-    versionArgs: ["--version"],
-    keyEnvs: ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"],
-    loginFiles: [".claude/.credentials.json"],
-    statusArgs: ["auth", "status"],
-    probe: () => ["-p", PONG],
-    install: "npm i -g @anthropic-ai/claude-code",
-  },
-  {
-    id: "codex",
-    label: "Codex",
-    kind: "cli",
-    bins: ["codex"],
-    versionArgs: ["--version"],
-    keyEnvs: ["OPENAI_API_KEY", "CODEX_API_KEY"],
-    loginFiles: [".codex/auth.json"],
-    statusArgs: ["login", "status"],
-    probe: () => ["exec", "--skip-git-repo-check", PONG],
-    install: "npm i -g @openai/codex",
-  },
-  {
-    id: "cursor",
-    label: "Cursor",
-    kind: "cli",
-    bins: ["cursor-agent", "agent"],
-    versionArgs: ["--version"],
-    keyEnvs: ["CURSOR_API_KEY"],
-    loginFiles: [".config/cursor/auth.json", ".cursor/cli-config.json"],
-    statusArgs: ["status"],
-    probe: () => ["-p", "--trust", "--output-format", "text", PONG],
-    install: "curl https://cursor.com/install -fsS | bash",
-  },
-  {
-    id: "grok",
-    label: "Grok",
-    kind: "cli",
-    bins: ["grok"],
-    versionArgs: ["--version"],
-    keyEnvs: ["XAI_API_KEY", "GROK_DEPLOYMENT_KEY"],
-    loginFiles: [".grok/auth.json"],
-    statusArgs: ["whoami"],
-    probe: () => ["-p", PONG],
-    install: "curl -fsSL https://x.ai/cli/install.sh | bash",
-  },
-  {
-    id: "gemini",
-    label: "Antigravity",
-    kind: "cli",
-    bins: ["gemini"],
-    versionArgs: ["--version"],
-    keyEnvs: ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
-    loginFiles: [".gemini/oauth_creds.json"],
-    probe: () => ["--skip-trust", "-p", PONG],
-    install: "npm i -g @google/gemini-cli",
-  },
-  {
-    id: "opencode",
-    label: "opencode",
-    kind: "cli",
-    bins: ["opencode"],
-    versionArgs: ["--version"],
-    keyEnvs: [
-      "OPENROUTER_API_KEY",
-      "ANTHROPIC_API_KEY",
-      "OPENAI_API_KEY",
-      "DEEPSEEK_API_KEY",
-      "MOONSHOT_API_KEY",
-      "DASHSCOPE_API_KEY",
-      "MISTRAL_API_KEY",
-      "MINIMAX_API_KEY",
-    ],
-    loginFiles: [".local/share/opencode/auth.json"],
-    probe: () => ["run", PONG],
-    fronts: ["OpenRouter", "Qwen", "Kimi", "Mistral", "MiniMax", "DeepSeek"],
-    install: "npm i -g opencode-ai",
-  },
-  {
-    id: "qwen-code",
-    label: "Qwen Code",
-    kind: "cli",
-    bins: ["qwen"],
-    versionArgs: ["--version"],
-    keyEnvs: ["DASHSCOPE_API_KEY", "QWEN_API_KEY", "OPENAI_API_KEY"],
-    loginFiles: [".qwen/oauth_creds.json"],
-    probe: () => ["-p", PONG],
-    install: "npm i -g @qwen-code/qwen-code",
-  },
-  {
-    id: "kimi",
-    label: "Kimi CLI",
-    kind: "cli",
-    bins: ["kimi"],
-    versionArgs: ["--version"],
-    keyEnvs: ["MOONSHOT_API_KEY", "KIMI_API_KEY"],
-    loginFiles: [".kimi/credentials/kimi-code.json"],
-    probe: () => ["--print", "-c", PONG],
-    install: "uv tool install kimi-cli",
-  },
-  {
-    id: "hermes",
-    label: "Hermes",
-    kind: "cli",
-    bins: ["hermes"],
-    versionArgs: ["--version"],
-    keyEnvs: ["NOUS_API_KEY", "OPENROUTER_API_KEY"],
-    loginFiles: [".hermes/auth.json"],
-    install: "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
-  },
-  {
-    id: "openrouter",
-    label: "OpenRouter",
-    kind: "gateway",
-    bins: [],
-    keyEnvs: ["OPENROUTER_API_KEY"],
-    loginFiles: [],
-    fronts: ["Qwen", "Kimi", "Mistral", "MiniMax", "DeepSeek"],
-    install: "add OPENROUTER_API_KEY (used through opencode)",
-  },
-];
+export { PROVIDERS, type ProviderKind, type ProviderSpec } from "./provider-specs";
 
 export type AuthState = "key" | "login" | "none";
 
@@ -204,6 +56,8 @@ export type ProviderInventoryEntry = {
    *  read from the CLI's own help (Claude: lib/agents/claude-models). */
   models?: string[];
   modelDefault?: string | null;
+  /** When the model list was read on the machine (ISO). */
+  modelsReadAt?: string | null;
 };
 
 export const PROBE_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -653,9 +507,10 @@ export async function probeProviderInventory(
       spec.id === "claude" && bin && !wrongTool
         ? await claudeModels(bin, version)
         : catalog?.models;
+    const modelsReadAt = models ? new Date(now).toISOString() : null;
     const entry = {
       ...(disabled ? { disabled: true } : {}),
-      ...(models ? { models } : {}),
+      ...(models ? { models, modelsReadAt } : {}),
       ...(catalog ? { modelDefault: catalog.defaultModel } : {}),
       id: spec.id,
       label: spec.label,
@@ -733,6 +588,10 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
         ? {
             models: e.models.filter(isModelId).slice(0, 200),
             modelDefault: isModelId(e.modelDefault) ? e.modelDefault : null,
+            modelsReadAt:
+              typeof e.modelsReadAt === "string" && Number.isFinite(Date.parse(e.modelsReadAt))
+                ? new Date(e.modelsReadAt).toISOString()
+                : null,
           }
         : {}),
     }));

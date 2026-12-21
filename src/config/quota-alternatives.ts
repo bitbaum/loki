@@ -29,7 +29,10 @@ export type QuotaAlternativeId = (typeof AGENT_FALLBACK_ORDER)[number];
 export type QuotaAlternative = { id: QuotaAlternativeId; label: string };
 
 export const QUOTA_ALTERNATIVE_AGENTS: readonly QuotaAlternative[] = AGENT_FALLBACK_ORDER.map(
-  (id) => ({ id, label: PRODUCT_LABELS[id] ?? AGENT_LABELS[id] }),
+  (id) => ({
+    id,
+    label: PRODUCT_LABELS[id] ?? AGENT_LABELS[id as keyof typeof AGENT_LABELS] ?? id,
+  }),
 );
 
 export const QUOTA_ALTERNATIVE_IDS: readonly QuotaAlternativeId[] = AGENT_FALLBACK_ORDER;

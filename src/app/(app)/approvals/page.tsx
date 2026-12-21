@@ -90,7 +90,7 @@ export default async function ApprovalsPage() {
   if (await isPrivateZoneLocked(userId)) {
     const pendingCount = (await getPendingActions(userId)).length;
     return (
-      <PageLayout title="Approvals" maxWidth="max-w-2xl">
+      <PageLayout title="Approvals" kind="split">
         <EmptyState
           icon={Lock}
           title={
@@ -120,7 +120,7 @@ export default async function ApprovalsPage() {
     buildRequests.some((r) => r.status === "waiting");
 
   return (
-    <PageLayout title="Approvals" maxWidth="max-w-2xl">
+    <PageLayout title="Approvals" kind="split">
       <ActionQueueCard
         autoOpenTop
         emptyState={
