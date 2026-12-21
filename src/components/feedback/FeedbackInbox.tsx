@@ -19,6 +19,7 @@ import { rowStory } from "@/lib/feedback/row-story";
 import { projectTitle } from "@/lib/project-display";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageLayout } from "@/components/ui/page-layout";
+import { ListDetail } from "@/components/ui/list-detail";
 import { Section } from "@/components/ui/section-heading";
 import { List, ListRow } from "@/components/ui/list-row";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
@@ -492,31 +493,16 @@ export function FeedbackInbox() {
 
   return (
     <PageLayout title="Feedback" kind="split">
-      {body}
-
-      {/* One report, opened: Loki's decision with everything behind it, or the
-          report's own row with its moves. */}
-      {opened &&
-        createPortal(
-          <Modal
-            onClose={() => setOpenId(null)}
-            size="xl"
-            position="bottom-mobile"
-            padded={false}
-            className="flex flex-col"
-          >
-            <div className="ui-prompt-sheet-head">
-              <h2 className="ui-prompt-sheet-title">{titleOf(opened.projectName)}</h2>
-              <button
-                type="button"
-                onClick={() => setOpenId(null)}
-                className="ui-topbar-btn shrink-0"
-                aria-label="Close"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+      <ListDetail
+        detailOpen={Boolean(opened)}
+        onBack={() => setOpenId(null)}
+        backLabel="Feedback"
+        emptyDetail={<p>Pick a report to read Loki’s decision.</p>}
+        list={body}
+        detail={
+          opened ? (
             <div className="ui-prompt-sheet-body">
+              <h2 className="ui-prompt-sheet-title">{titleOf(opened.projectName)}</h2>
               {openedDecision ? (
                 <DecisionCard
                   item={opened}
@@ -539,9 +525,9 @@ export function FeedbackInbox() {
                 />
               )}
             </div>
-          </Modal>,
-          document.body,
-        )}
+          ) : null
+        }
+      />
 
       {confirmAll &&
         createPortal(

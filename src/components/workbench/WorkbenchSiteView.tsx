@@ -78,7 +78,7 @@ export function WorkbenchSiteView({
       : `Loki's last look: ${pathOf(frame.url)}`
     : site.kind === "preview"
       ? "Preview"
-      : "Live";
+      : "Serving";
   return (
     <WorkbenchFrame
       label="The site"

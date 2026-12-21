@@ -306,6 +306,9 @@ export function SettingsTabs({
               <Part id="privacy" title="Your PIN and your data">
                 <PrivacySettings />
               </Part>
+              <Part id="install" title="Put Loki on your home screen">
+                <InstallHelpCard />
+              </Part>
             </div>
           )}
           {shown === "notifications" && (

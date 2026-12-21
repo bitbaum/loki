@@ -33,9 +33,19 @@ const hiddenDay = () => {
  * brief. "Hide until tomorrow" keeps it away for the day, on this device.
  */
 export function MorningBrief() {
-  const { data } = useFetch<{ brief: Brief }>("/api/v1/brief");
+  const { data, error, refetch } = useFetch<{ brief: Brief }>("/api/v1/brief");
   const hidden = useSyncExternalStore(subscribe, hiddenDay, () => null);
   const brief = data?.brief;
+  if (error) {
+    return (
+      <div className="ui-callout-negative items-center justify-between">
+        <span>The morning brief could not be read.</span>
+        <button type="button" className="ui-btn-secondary min-h-11" onClick={() => refetch()}>
+          Try again
+        </button>
+      </div>
+    );
+  }
   if (!brief || brief.lines.length === 0 || hidden === brief.day) return null;
 
   const hide = () => {

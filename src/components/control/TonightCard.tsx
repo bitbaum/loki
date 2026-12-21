@@ -43,7 +43,7 @@ export function TonightCard() {
           ? `Runs without asking until ${allowance.until.slice(0, 10)}${
               allowance.capUsd != null ? `, up to $${allowance.capUsd.toFixed(2)} a night` : ""
             }.`
-          : "Approved — runs at 02:30 UTC.";
+          : "Approved — runs on the night schedule.";
 
   return (
     <section className="ui-away" aria-label="Tonight">

@@ -9,6 +9,8 @@
  * Everything after the first card is optional and says so.
  */
 
+import { PROVIDERS } from "@/lib/agents/provider-specs";
+
 export const MACHINES_COPY = {
   title: "Compute",
   intro:
@@ -222,7 +224,10 @@ export const HETZNER_KEY_TRIES_PER_HOUR = 10;
 export const HETZNER_LIST_TTL_MS = 60_000;
 
 /** The AI tools a person may switch on or off for their own account. */
-export const SWITCHABLE_AI_TOOLS = ["grok", "cursor"] as const;
+export const SWITCHABLE_AI_TOOLS = PROVIDERS.filter((p) => p.accountSwitch).map((p) => p.id) as [
+  string,
+  ...string[],
+];
 export type SwitchableAiTool = (typeof SWITCHABLE_AI_TOOLS)[number];
 
 // The request body's shape lives beside its route (lib/machines/ai-tool-body):

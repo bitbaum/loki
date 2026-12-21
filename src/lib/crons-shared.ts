@@ -100,5 +100,5 @@ const CRON_LABELS: Record<string, { compact: string; verbose: string }> = {
 export function humanCronSchedule(expr: string, tz?: string): string {
   const entry = CRON_LABELS[expr];
   if (tz) return `${entry?.verbose ?? describeCron(expr) ?? expr} (${tz})`;
-  return entry?.compact ?? expr;
+  return entry?.compact ?? describeCron(expr) ?? expr;
 }

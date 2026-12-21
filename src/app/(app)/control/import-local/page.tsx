@@ -72,11 +72,11 @@ export default function ImportFromLocalPage() {
             </li>
 
             <li>
-              <div className="font-medium text-text-primary mb-1">3. See them on Home</div>
+              <div className="font-medium text-text-primary mb-1">3. See them on Inbox</div>
               <p className="text-text-muted">
                 When the command finishes printing &quot;✓ Imported N project(s)&quot;, refresh{" "}
                 <Link href="/inbox" className="text-accent-text underline">
-                  /control
+                  Inbox
                 </Link>{" "}
                 — your local repos will appear alongside any GitHub imports.
               </p>

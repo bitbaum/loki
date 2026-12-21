@@ -16,7 +16,7 @@ export const GROUP_OPTIONS = ["live", "building", "profile"] as const;
 export type FleetGroup = (typeof GROUP_OPTIONS)[number];
 
 export const GROUP_LABEL: Record<FleetGroup, string> = {
-  live: "Live",
+  live: "Serving",
   building: "Being built",
   profile: "Profile only",
 };

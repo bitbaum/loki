@@ -72,11 +72,11 @@ async function loadTodayInputs() {
     // list sorts by, so a project cannot be flagged on one page and calm on
     // the other — two surfaces disagreeing about "needs you" is the defect
     // this whole section exists to end.
-    step("getProjects", () => getProjects(userId).catch(() => [])),
+    step("getProjects", () => getProjects(userId)),
     // The other half of "what needs you": a project whose AGENT is blocked.
     // Control counted these and /today did not, so the front door said seven
     // things needed you while Control named a project in none of the seven.
-    step("getProjectStates", () => getProjectStatesByUserId(userId).catch(() => [])),
+    step("getProjectStates", () => getProjectStatesByUserId(userId)),
     // Projects someone else shared: a Builder who owns nothing was told "Add
     // a project" here, though the one they were invited to was their way in.
     step("listSharedProjects", () => listSharedProjects(userId).catch(() => [])),
@@ -103,7 +103,7 @@ async function loadTodayInputs() {
   const [extras, night, zoneLocked] = await Promise.all([
     step("loadNeedsYouExtras", () => loadNeedsYouExtras(userId)),
     lastNightNote(userId).catch(() => null),
-    isPrivateZoneLocked(userId).catch(() => true),
+    isPrivateZoneLocked(userId),
   ]);
   const fresh = night && isFreshNight(night.night) ? night : null;
   const nightNote = fresh?.note ?? null;

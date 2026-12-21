@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { OptionRow } from "@/components/terminal/sheet-rows";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import type { RobotWithAttributes } from "@/db/queries/robots";
 import {
   MARKET_OFFERS,
@@ -186,9 +185,7 @@ export function RobotProfile({ robot }: { robot: RobotWithAttributes }) {
       {error && <p className="ui-error-xs">{error}</p>}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/robots" className="ui-link-subtle">
-          Back to robots
-        </Link>
+        <span />
         <button
           type="button"
           onClick={() => void remove()}

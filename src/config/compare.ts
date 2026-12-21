@@ -1,14 +1,17 @@
 /**
  * /compare — how Loki sits next to the tools people actually use.
  *
- * Every row was read from the vendor's own page on CHECKED_ON (research notes:
- * the 2026-10-01 marketing sweep). Prices are deliberately absent: they change
- * monthly and a stale price is a false claim. Anything a vendor page did not
- * state is "—", never a guess. When a row changes, re-read its source and bump
- * CHECKED_ON; scripts/test/compare-page.ts fails a row without a source.
+ * Every row was read from the vendor's own page on CHECKED_ON. Prices are
+ * deliberately absent: they change monthly and a stale price is a false claim.
+ * Anything a vendor page did not state is "—", never a guess. When a row
+ * changes, re-read its source and bump CHECKED_ON; scripts/test/compare-page.ts
+ * fails a row without a source.
+ *
+ * Re-read 2026-12-21: Claude Code overview (terminal, IDE, desktop, web,
+ * phone, Slack) and GitHub Copilot in the cloud (web, mobile, PRs).
  */
 
-export const COMPARE_CHECKED_ON = "2026-10-01";
+export const COMPARE_CHECKED_ON = "2026-12-21";
 
 export type CompareRow = {
   name: string;
@@ -38,7 +41,7 @@ export const COMPARE_GROUPS: CompareGroup[] = [
       {
         name: "Claude Code (Anthropic)",
         runs: "Your computer, or Anthropic's cloud",
-        handoff: "Terminal, editor, desktop, web, phone, Slack, GitHub",
+        handoff: "Terminal, editor, desktop, web, phone, Slack",
         prs: "Yes",
         hosts: "No",
         source: "https://code.claude.com/docs/en/overview",
@@ -60,9 +63,9 @@ export const COMPARE_GROUPS: CompareGroup[] = [
         source: "https://cursor.com/docs/cloud-agent",
       },
       {
-        name: "GitHub Copilot cloud agent",
+        name: "GitHub Copilot in the cloud",
         runs: "GitHub's cloud",
-        handoff: "Assign it an issue, or mention @copilot",
+        handoff: "GitHub.com, GitHub Mobile, Copilot app, IDE, CLI",
         prs: "Yes",
         hosts: "No",
         source:

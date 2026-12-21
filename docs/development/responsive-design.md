@@ -2,7 +2,7 @@
 
 **Created:** 2026-06-27  
 **Last modified:** 2026-12-21  
-**Last modified summary:** Phone tab bar is Inbox · Projects · Terminal · Loki · More. PageShell is full width; a pushed detail hides the tabs. New session reads live machine, tool and model data.
+**Last modified summary:** Detail pages hide the phone tab bar. Install steps are on Settings → You. Lists pad above the tab bar.
 
 Loki is **mobile-first and dark-first**. Every authenticated route must be usable on a 320px-wide phone without horizontal page scroll, with primary actions reachable above the floating bottom nav.
 

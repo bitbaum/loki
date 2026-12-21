@@ -26,6 +26,9 @@ import {
 import type { PersonWithAttributes } from "@/db/queries/people";
 import { NewPersonButton } from "./NewPersonButton";
 import { PeopleBookPanel } from "./PeopleBookPanel";
+import { ListDetail } from "@/components/ui/list-detail";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import Link from "next/link";
 
 const LIMIT = 50;
 const EVERYONE = "everyone";
@@ -111,6 +114,8 @@ export function PeopleList({
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
+  const wide = useMediaQuery("(min-width: 768px)");
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const skipInitialFetch = useRef(true);
 
   // /people?open=<id> was the drawer's deep link; the person has a page now.
@@ -248,11 +253,39 @@ export function PeopleList({
               }
             />
           ) : (
-            <List aria-label="People">
-              {people.map((person) => (
-                <PersonRow key={person.id} person={person} onLogged={onLogged} />
-              ))}
-            </List>
+            <ListDetail
+              detailOpen={Boolean(pickedId) && wide}
+              onBack={() => setPickedId(null)}
+              backLabel="People"
+              emptyDetail={<p>Pick a person to see them.</p>}
+              list={
+                <List aria-label="People">
+                  {people.map((person) => (
+                    <PersonRow
+                      key={person.id}
+                      person={person}
+                      onLogged={onLogged}
+                      onSelect={wide ? () => setPickedId(person.id) : undefined}
+                    />
+                  ))}
+                </List>
+              }
+              detail={
+                pickedId ? (
+                  <div className="space-y-3">
+                    <h2 className="ui-section-heading">
+                      {people.find((p) => p.id === pickedId)?.name ?? "Person"}
+                    </h2>
+                    <Link
+                      href={`/people/${pickedId}`}
+                      className="ui-btn-primary inline-flex min-h-11"
+                    >
+                      Open person
+                    </Link>
+                  </div>
+                ) : null
+              }
+            />
           )}
           {people.length < total && (
             <button
@@ -296,9 +329,11 @@ export function PeopleList({
 function PersonRow({
   person,
   onLogged,
+  onSelect,
 }: {
   person: PersonWithAttributes;
   onLogged: (id: string, at: Date) => void;
+  onSelect?: () => void;
 }) {
   const [logged, setLogged] = useState(false);
   const profession = person.attrs["profession"] ?? person.attrs["role"] ?? person.attrs["company"];
@@ -333,7 +368,8 @@ function PersonRow({
 
   return (
     <ListRow
-      href={`/people/${person.id}`}
+      href={onSelect ? undefined : `/people/${person.id}`}
+      onClick={onSelect}
       avatar={<RowInitial name={person.name} />}
       title={person.name}
       secondary={

@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-21
-last_modified_summary: Signed-in pages use PageShell (full width). Phone tabs are Inbox · Projects · Terminal · Loki · More.
+last_modified_summary: List/detail on Feedback, Projects and People. Activity is a full-width timeline. Detail pages hide the phone tab bar.
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules

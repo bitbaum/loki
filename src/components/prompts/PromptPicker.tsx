@@ -246,7 +246,6 @@ export function PromptPicker({
               >
                 <span className="flex items-center gap-2">
                   <span className="truncate text-xs font-medium text-text-primary">
-                    {template.icon ? `${template.icon} ` : ""}
                     {nameRanges ? (
                       <Highlight
                         text={template.name}
