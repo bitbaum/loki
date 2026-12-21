@@ -34,7 +34,10 @@ const raw = {
 const s = toServer(raw);
 assert.equal(s.place, "Falkenstein, Germany");
 assert.equal(serverSize(s), "8 cores · 16 GB memory · 160 GB disk");
-assert.equal(serverSize({ ...s, gpus: [{ name: "GPU", memoryGb: 24 }] }), "8 cores · 16 GB memory · 160 GB disk · GPU 24 GB");
+assert.equal(
+  serverSize({ ...s, gpus: [{ name: "GPU", memoryGb: 24 }] }),
+  "8 cores · 16 GB memory · 160 GB disk · GPU 24 GB",
+);
 assert.equal(serverPrice(s), "€15.71 a month");
 assert.equal(s.state, "running");
 assert.equal(toServer({ ...raw, status: "starting" }).state, "busy");
@@ -46,8 +49,17 @@ assert.equal(
 );
 
 async function main() {
-  const gpuProvider = { id: "gpu-provider", listServers: async () => ({ ok: true as const, servers: [{ ...s, id: "gpu-1", gpus: [{ name: "GPU", memoryGb: 24 }] }] }) };
-  const gpuResult = await providerFor([gpuProvider], "gpu-provider").listServers("user", "credential");
+  const gpuProvider = {
+    id: "gpu-provider",
+    listServers: async () => ({
+      ok: true as const,
+      servers: [{ ...s, id: "gpu-1", gpus: [{ name: "GPU", memoryGb: 24 }] }],
+    }),
+  };
+  const gpuResult = await providerFor([gpuProvider], "gpu-provider").listServers(
+    "user",
+    "credential",
+  );
   assert.ok(gpuResult.ok && serverSize(gpuResult.servers[0]!).includes("GPU 24 GB"));
   assert.throws(() => providerFor([gpuProvider], "unknown"), /Unknown compute provider/);
   // Read-only: one GET with the key, every page followed; a refused key says so.

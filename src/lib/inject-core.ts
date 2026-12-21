@@ -812,7 +812,9 @@ async function executeAndReport(
         (projectChannelLock(dbMatch) === null &&
         (pinnedChannel ?? pickDispatchChannel(dbMatch)) === "cloud"
           ? coldStartWorkspaceDir(canonical, dbMatch.gitUrl)
-          : null) ?? projectPath ?? coldStartWorkspaceDir(canonical, dbMatch.gitUrl),
+          : null) ??
+        projectPath ??
+        coldStartWorkspaceDir(canonical, dbMatch.gitUrl),
       projectBusy,
       whenBusy: params.whenBusy,
       session: params.session,

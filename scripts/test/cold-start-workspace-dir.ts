@@ -18,10 +18,7 @@ if (dir !== "workspace:heidi") throw new Error(`unexpected dir: ${dir}`);
 if (resolveRunnerWorkspaceDir("Heidi", dir) !== path.join(BOX_DEV_ROOT, "heidi")) {
   throw new Error("must equal what the runner derives for the same tab with no requested dir");
 }
-if (
-  coldStartWorkspaceDir("Zürich Dialekt/App", CLONEABLE) !==
-  "workspace:z-rich-dialekt-app"
-) {
+if (coldStartWorkspaceDir("Zürich Dialekt/App", CLONEABLE) !== "workspace:z-rich-dialekt-app") {
   throw new Error("must sanitize the project name the way the runner does");
 }
 if (coldStartWorkspaceDir("Heidi", null) !== null)

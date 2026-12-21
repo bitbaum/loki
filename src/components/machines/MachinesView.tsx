@@ -220,8 +220,15 @@ export function MachinesView({
               line (redesign PRD section 4): no GPU is connected, and no price
               is shown, because none is read from a source yet. */}
           {(() => {
-            const reported = [data.computer, data.loki].filter((machine) => machine?.online && machine.gpus);
-            const gpus = [...reported.flatMap((machine) => machine?.gpus ?? []), ...data.known.filter((machine) => machine.online).flatMap((machine) => machine.gpus ?? [])];
+            const reported = [data.computer, data.loki].filter(
+              (machine) => machine?.online && machine.gpus,
+            );
+            const gpus = [
+              ...reported.flatMap((machine) => machine?.gpus ?? []),
+              ...data.known
+                .filter((machine) => machine.online)
+                .flatMap((machine) => machine.gpus ?? []),
+            ];
             return gpus.length ? (
               <p className="ui-mgroup-title">GPUs · {[...new Set(gpus)].join(", ")}</p>
             ) : reported.length ? (

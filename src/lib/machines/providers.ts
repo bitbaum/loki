@@ -13,18 +13,14 @@ export type ComputeServer = {
 };
 
 export type ComputeProviderResult =
-  | { ok: true; servers: ComputeServer[] }
-  | { ok: false; reason: "rejected" | "unreachable" };
+  { ok: true; servers: ComputeServer[] } | { ok: false; reason: "rejected" | "unreachable" };
 
 export type ComputeProvider = {
   id: string;
   listServers(userId: string, credential: string): Promise<ComputeProviderResult>;
 };
 
-export function providerFor(
-  providers: readonly ComputeProvider[],
-  id: string,
-): ComputeProvider {
+export function providerFor(providers: readonly ComputeProvider[], id: string): ComputeProvider {
   const provider = providers.find((candidate) => candidate.id === id);
   if (!provider) throw new Error(`Unknown compute provider: ${id}`);
   return provider;
@@ -35,8 +31,12 @@ export function serverSize(server: ComputeServer): string {
     server.cores != null ? `${server.cores} cores` : null,
     server.memoryGb != null ? `${server.memoryGb} GB memory` : null,
     server.diskGb != null ? `${server.diskGb} GB disk` : null,
-    ...(server.gpus ?? []).map((gpu) => gpu.memoryGb == null ? gpu.name : `${gpu.name} ${gpu.memoryGb} GB`),
-  ].filter(Boolean).join(" · ");
+    ...(server.gpus ?? []).map((gpu) =>
+      gpu.memoryGb == null ? gpu.name : `${gpu.name} ${gpu.memoryGb} GB`,
+    ),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function serverPrice(server: ComputeServer): string | null {

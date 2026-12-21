@@ -49,9 +49,9 @@ export const TENANT_DEV_ROOT_RE = /^\/home\/lk-[0-9a-f]{8}\/dev(\/|$)/;
 /** Directory-safe form of a project/tab name. */
 export function sanitizeWorkspaceKey(tab: string): string {
   const key = tab
-      .toLowerCase()
-      .replace(/[^a-z0-9._-]+/g, "-")
-      .replace(/^-+|-+$/g, "");
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
   return key && key !== "." && key !== ".." ? key : "workspace";
 }
 

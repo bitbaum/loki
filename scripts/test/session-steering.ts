@@ -143,7 +143,9 @@ assert.match(
 );
 // A restart resumes Gemini by id (it used to come back fresh).
 const geminiBinDir = mkdtempSync(join(tmpdir(), "loki-gemini-"));
-writeFileSync(join(geminiBinDir, "gemini"), '#!/bin/sh\necho "--skip-trust --approval-mode"\n', { mode: 0o755 });
+writeFileSync(join(geminiBinDir, "gemini"), '#!/bin/sh\necho "--skip-trust --approval-mode"\n', {
+  mode: 0o755,
+});
 const originalPath = process.env.PATH;
 process.env.PATH = geminiBinDir;
 assert.match(

@@ -2,10 +2,7 @@ import type { RunnerChannel } from "@/db/schema/pending-commands";
 import type { BuilderChannelPresence } from "@/lib/builder-presence";
 import { isCloneableGitUrl } from "@/lib/git-url";
 import { DEFAULT_BUILDER_CHANNEL, isBuilderChannel } from "@/lib/constants/statuses";
-import {
-  workspaceReference,
-  TENANT_DEV_ROOT_RE,
-} from "@/lib/agent-execution/box-workspace-path";
+import { workspaceReference, TENANT_DEV_ROOT_RE } from "@/lib/agent-execution/box-workspace-path";
 import { isPreviewDir } from "@/lib/previews/root";
 import { EXECUTION_STATUS } from "@/lib/execution-status";
 import { isOperatorId, isOperatorUser } from "@/lib/auth/operator";

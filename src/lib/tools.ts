@@ -4,7 +4,16 @@ import { EXEC_TIMEOUT_MS } from "@/lib/constants/time";
 
 const HOME = homedir();
 function toolPath(): string {
-  return [process.env.PATH, process.env.NVM_BIN, `${HOME}/.nvm/current/bin`, `${HOME}/.local/bin`, `${HOME}/go/bin`, "/usr/local/bin", "/usr/bin", "/bin"]
+  return [
+    process.env.PATH,
+    process.env.NVM_BIN,
+    `${HOME}/.nvm/current/bin`,
+    `${HOME}/.local/bin`,
+    `${HOME}/go/bin`,
+    "/usr/local/bin",
+    "/usr/bin",
+    "/bin",
+  ]
     .filter(Boolean)
     .join(":");
 }

@@ -57,9 +57,7 @@ export const ALLOWED_PORTS: ReadonlySet<number> = new Set([80, 443]);
 export const MAX_REDIRECTS = 5;
 
 /** The box's own public IPv4 addresses: never fetched by address. */
-export const OWN_PUBLIC_ADDRESSES: ReadonlySet<string> = new Set([
-  "188.245.155.231",
-]);
+export const OWN_PUBLIC_ADDRESSES: ReadonlySet<string> = new Set(["188.245.155.231"]);
 
 /** Is this IP one of the box's own public addresses, in any spelling? */
 export function isOwnPublicAddress(ip: string): boolean {
@@ -78,10 +76,14 @@ export function isOwnPublicAddress(ip: string): boolean {
   if (own.has(addr)) return true;
   if (!addr.includes(":")) return false;
   const groups = parseIpv6(addr);
-  if (groups && [...own].some((address) => {
-    const candidate = parseIpv6(address);
-    return candidate !== null && candidate.every((value, index) => value === groups[index]);
-  })) return true;
+  if (
+    groups &&
+    [...own].some((address) => {
+      const candidate = parseIpv6(address);
+      return candidate !== null && candidate.every((value, index) => value === groups[index]);
+    })
+  )
+    return true;
   const v4 = groups ? embeddedIpv4(groups) : null;
   return v4 !== null && own.has(v4);
 }

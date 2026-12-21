@@ -60,10 +60,19 @@ export const geminiAdapter: AgentAdapter = {
     try {
       help = execFileSync(binary, ["--help"], { encoding: "utf8", timeout: 5000 });
     } catch {
-      throw new Error("Gemini CLI did not answer its help check. Open it on this machine and try again.");
+      throw new Error(
+        "Gemini CLI did not answer its help check. Open it on this machine and try again.",
+      );
     }
-    const approvalFlag = /--approval-mode\b/.test(help) ? " --approval-mode=yolo" : /--yolo\b/.test(help) ? " --yolo" : "";
-    if (!approvalFlag) throw new Error("This Gemini CLI does not offer an unattended approval mode. Update the CLI and try again.");
+    const approvalFlag = /--approval-mode\b/.test(help)
+      ? " --approval-mode=yolo"
+      : /--yolo\b/.test(help)
+        ? " --yolo"
+        : "";
+    if (!approvalFlag)
+      throw new Error(
+        "This Gemini CLI does not offer an unattended approval mode. Update the CLI and try again.",
+      );
     const trustFlag = /--skip-trust\b/.test(help) ? " --skip-trust" : "";
     const m = (model ?? "").trim();
     const modelFlag = m ? ` -m ${shellEscape(m)}` : "";

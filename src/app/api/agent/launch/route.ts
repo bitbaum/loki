@@ -9,7 +9,12 @@ import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { enqueueLaunchAgentCommand } from "@/db/queries/pending-commands";
 import { persistProjectRuntimeIfNewer } from "@/db/queries/project-states";
 import { stateFile } from "@/lib/agent-config";
-import { coldStartWorkspaceDir, executionAccessErrorBody, projectChannelLock, resolveQueuedExecution } from "@/lib/execution-access";
+import {
+  coldStartWorkspaceDir,
+  executionAccessErrorBody,
+  projectChannelLock,
+  resolveQueuedExecution,
+} from "@/lib/execution-access";
 import { workspaceIdFor } from "@/lib/agent-execution/ownership";
 import { baseProjectKey, isDerivedRunTab, runLaneOfTab } from "@/lib/run-tab";
 import { getOrgProjects } from "@/db/queries/user-projects";
@@ -148,12 +153,16 @@ export async function POST(req: NextRequest) {
       });
       if (full) return NextResponse.json({ error: full }, { status: 409 });
     }
-    const project = execution.channel === "cloud"
-      ? (await getOrgProjects(userId)).find((candidate) => candidate.name.toLowerCase() === baseProjectKey(tab).toLowerCase())
-      : undefined;
-    const workspace = project && projectChannelLock(project) === null
-      ? coldStartWorkspaceDir(project.name, project.gitUrl) ?? dir
-      : dir;
+    const project =
+      execution.channel === "cloud"
+        ? (await getOrgProjects(userId)).find(
+            (candidate) => candidate.name.toLowerCase() === baseProjectKey(tab).toLowerCase(),
+          )
+        : undefined;
+    const workspace =
+      project && projectChannelLock(project) === null
+        ? (coldStartWorkspaceDir(project.name, project.gitUrl) ?? dir)
+        : dir;
     const commandId = await enqueueLaunchAgentCommand(userId, {
       tab,
       ...(execution.channel ? { channel: execution.channel } : {}),
