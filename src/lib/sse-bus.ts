@@ -30,6 +30,7 @@ export type PeekFrame = {
   frame: string;
   at: number;
   append?: boolean;
+  heartbeat?: boolean;
   /**
    * The screen again, sent because another window opened. A window that is
    * already live must not take it: it would reset its screen and its
@@ -86,6 +87,7 @@ const SCREEN_CHARS = 256_000;
 const SCREEN_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
 function rememberScreen(key: string, frame: PeekFrame): void {
+  if (frame.heartbeat) return;
   const prior = lastScreens.get(key);
   if (!frame.append) {
     lastScreens.set(key, { seq: frame.seq, frame: frame.frame.slice(-SCREEN_CHARS), at: frame.at });

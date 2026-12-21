@@ -35,6 +35,7 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
     highlights: [
       "Start sessions when the cloud builder has room, even with the home terminal and long-idle sessions open.",
       "Open Codex sessions with a Codex model even after switching from a different agent.",
+      "The terminal catches up on its own when a connection drops.",
     ],
     breaking: [],
     notes: "",

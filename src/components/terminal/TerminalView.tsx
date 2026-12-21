@@ -303,9 +303,11 @@ function openingTracker(setOpened: (s: OpenState) => void, markFramed: () => voi
     drew: () => {
       if (!cached) markFramed();
       const next = cached ? "cached" : "live";
-      if (shown === "live" || next === shown) return;
-      shown = next;
-      setOpened(next);
+      if (shown !== "live" && next !== shown) {
+        shown = next;
+        setOpened(next);
+      }
+      return !cached;
     },
   };
 }
@@ -400,6 +402,7 @@ export function TerminalView({
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [connected, setConnected] = useState(false);
+  const [lastScreenAt, setLastScreenAt] = useState<number | null>(null);
   // Connected (SSE `ready`) but no frame within STALL_MS → the source is wedged.
   const [stalled, setStalled] = useState(false);
   const [opened, setOpened] = useState<OpenState>("waiting");
@@ -457,7 +460,16 @@ export function TerminalView({
   // re-renders on these never does so during this component's render.
   // The remembered screen is not live: until a live frame lands the caller's
   // dot and words say "connecting", not "live" over a stale picture.
-  const liveState = stalled ? "stalled" : connected && opened !== "cached" ? "live" : "connecting";
+  const liveState =
+    stalled || (!connected && lastScreenAt !== null)
+      ? "stalled"
+      : connected && opened === "live"
+        ? "live"
+        : "connecting";
+  const reconnecting = lastScreenAt !== null && liveState !== "live";
+  const reconnectingLine = reconnecting
+    ? `Reconnecting… Last output at ${new Date(lastScreenAt).toLocaleTimeString()}.`
+    : undefined;
   const onLiveRef = useRef(onLive);
   useEffect(() => {
     onLiveRef.current = onLive;
@@ -489,6 +501,7 @@ export function TerminalView({
     // Fresh substrate (tab switch) → back to "connecting…" until it proves live.
     setConnected(false);
     setStalled(false);
+    setLastScreenAt(null);
     setOpened("waiting");
     let disposed = false;
     let disconnect = () => {};
@@ -788,6 +801,7 @@ export function TerminalView({
       // the stream said "ready" but the runner never streamed the screen —
       // an honest "not responding" beats a black pane labelled "live".
       let framed = false;
+      let lastOutputAt: number | null = null;
       // Armed at once: never connecting at all ends as "not responding" too.
       let stallTimer = window.setTimeout(() => setStalled(true), NO_CONNECT_MS);
       const clearStallTimer = () => {
@@ -814,7 +828,7 @@ export function TerminalView({
       disconnect = transport.connect({
         onCached: opening.onCached,
         onOutput: (data) => {
-          opening.drew();
+          if (opening.drew() && data) lastOutputAt = Date.now();
           term.write(data);
           scheduleScan();
         },
@@ -826,9 +840,15 @@ export function TerminalView({
         onStatus: (status) => onStatusRef.current?.(status),
         onConnected: (c) => {
           setConnected(c);
-          if (c) armStall();
-          else {
-            setStalled(false);
+          if (c) {
+            if (framed) {
+              setStalled(false);
+              clearStallTimer();
+            } else {
+              armStall();
+            }
+          } else {
+            setLastScreenAt(lastOutputAt);
             armStall(NO_CONNECT_MS);
           }
         },
@@ -883,7 +903,9 @@ export function TerminalView({
   const jumpToLive = () => termRef.current?.scrollToBottom();
   const paneOverlay = (
     <PaneOverlay
-      {...{ stalled, stalledHint, opened, scrolledBack, jumpToLive, atOldest, onShowChat }}
+      stalled={stalled || reconnecting}
+      stalledHint={reconnectingLine ?? stalledHint}
+      {...{ opened, scrolledBack, jumpToLive, atOldest, onShowChat }}
     />
   );
 
@@ -911,17 +933,19 @@ export function TerminalView({
     }
   };
 
-  const statusLabel = stalled
-    ? "not responding"
-    : opened === "cached"
-      ? "last screen · updating…"
-      : connected
-        ? interactive
-          ? `live · ${press.verb} to focus, type directly`
-          : onActivate
-            ? `live · ${press.verb} the screen to type`
-            : "live"
-        : "connecting…";
+  const statusLabel = reconnectingLine
+    ? reconnectingLine
+    : stalled
+      ? "Reconnecting…"
+      : opened === "cached"
+        ? "last screen · updating…"
+        : liveState === "live"
+          ? interactive
+            ? `live · ${press.verb} to focus, type directly`
+            : onActivate
+              ? `live · ${press.verb} the screen to type`
+              : "live"
+          : "connecting…";
   // Below the target the grid is narrower than the screen the agent drew, so
   // wide output WILL wrap oddly. Saying which is which costs one chip and turns
   // "the agent is broken" back into "my phone is 390px wide".

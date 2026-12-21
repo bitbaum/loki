@@ -32,6 +32,7 @@ import { idleProjectFor } from "@/lib/terminal-project-selection";
 import { TerminalNewSessionSheet } from "./TerminalNewSessionSheet";
 import { launchWhere, sessionLaunchProps } from "./session-launch";
 import { TerminalSessionNotice } from "./TerminalSessionNotice";
+import { TerminalWorkStatus, useSessionActivityLabel } from "./TerminalWorkStatus";
 import { useSessionStatuses } from "./use-session-statuses";
 import { ShellWorkspace } from "./ShellWorkspace";
 import { TerminalSessionMiss } from "./TerminalSessionMiss";
@@ -581,6 +582,8 @@ export function TerminalSurface({
     agentShown,
     state: headerState,
   } = phoneHeader(front, activeStrip?.label, hs);
+  const activity = activeSession?.activity ?? null;
+  const activityLabel = useSessionActivityLabel(activity, headerState);
   const sessionName = isHome ? "Home terminal" : headerTitle;
   const fixTarget = useFixTarget(activeTab && sessionName, sendReported);
   const headerAgent =
@@ -606,6 +609,7 @@ export function TerminalSurface({
       agent={headerAgent}
       state={headerState}
       status={activeStrip?.status ?? null}
+      activityLabel={activityLabel}
       builder={source === "shell" ? null : machineNameFor(machineNames, source)}
       sessionCount={source === "shell" ? 0 : stripTabs.length}
       backHref={fleetSurfaceHref("control", projectKey ?? fleetProject)}
@@ -919,6 +923,15 @@ export function TerminalSurface({
         />
       )}
       <TerminalSessionNotice news={news} tabs={stripTabs} onOpen={setUserSelection} />
+      {activeTab && activity && (
+        <TerminalWorkStatus
+          key={`${channel}:${activeTab}`}
+          activity={activity}
+          label={activityLabel}
+          viewState={headerState}
+          sendKey={sendReported}
+        />
+      )}
       <ContinueInCloudBar move={moveToCloud} />
       {isShell && <ShellBanner channel={channel} shell={plainShell} />}
       {isHome && <HomeTerminalBar home={home} />}
