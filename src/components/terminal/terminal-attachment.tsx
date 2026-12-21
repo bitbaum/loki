@@ -1,0 +1,157 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { useDispatchLiveStatus } from "@/hooks/use-dispatch-live-status";
+import { useTerminalInput } from "@/hooks/use-terminal-input";
+import type { DispatchLiveView } from "@/lib/dispatch-status";
+import { idleProjectFor } from "@/lib/terminal-project-selection";
+import { resolveTabAttachment } from "@/lib/terminal-viewport";
+import { rememberFleetProject } from "@/lib/fleet-context";
+import { isHomeTab } from "@/lib/home-terminal";
+import { isShellTab } from "@/lib/shell-session";
+import { useHomeFront } from "./use-home-terminal";
+import { usePlainShell } from "./use-plain-shell";
+import type { useTerminalSource } from "./use-terminal-source";
+import { runnerTransport } from "./terminal-transport";
+
+export function useTerminalAttachment(
+  {
+    channel,
+    source,
+    tabs,
+    resolvedInitialTab,
+    loading,
+    gatedMessage,
+    offline,
+    context,
+  }: ReturnType<typeof useTerminalSource>,
+  initialTab: string | null | undefined,
+  quiet: boolean,
+) {
+  // Separate user's manual selection from the deep-linked/resolved initial tab.
+  // This way, selected automatically updates when resolvedInitialTab changes
+  // (e.g., when context loads and maps "loki" → "Bitbaum"), without
+  // needing an effect that triggers cascading renders.
+  const [userSelection, setUserSelection] = useState<string | null>(null);
+  const [launch, setLaunch] = useState<{
+    tab: string;
+    channel: typeof channel;
+    commandId?: string;
+  } | null>(null);
+  const startLaunch = (tab: string, commandId?: string) => {
+    setLaunch({ tab, channel, commandId });
+    setUserSelection(tab);
+  };
+  // No project named: the page opens on the machine's home terminal (Claude
+  // Code itself, lib/home-terminal). A project's own page (`quiet`) and a link
+  // to a session keep what they name.
+  const homeWanted =
+    !quiet && !initialTab && source !== "shell" && !gatedMessage && !offline && !loading;
+  const front = useHomeFront(channel, homeWanted, tabs, userSelection);
+  const { home, homeTab, homePending } = front;
+  const selected = userSelection ?? resolvedInitialTab ?? homeTab;
+  const plainShell = usePlainShell(channel, tabs, setUserSelection);
+  // A ?tab= deep link that matched nothing must not quietly attach to whatever
+  // else is running — see resolveTabAttachment for the incident this encodes.
+  // But only show the miss UI after we've checked both sources (auto-switch above).
+  // Use resolvedInitialTab (already mapped from project to tab) for all matching.
+  const selectedLaunch =
+    launch && launch.tab === selected && launch.channel === channel ? launch : null;
+  const { activeTab, deepLinkMiss: rawDeepLinkMiss } = resolveTabAttachment({
+    requestedTab: resolvedInitialTab,
+    selected,
+    tabs,
+    loading,
+    launchTab: selectedLaunch?.tab,
+  });
+  const waitingForLaunch = selectedLaunch && !activeTab ? selectedLaunch : null;
+  if (selectedLaunch && activeTab) setLaunch(null);
+  const launchStatus = useDispatchLiveStatus(waitingForLaunch?.commandId ?? null, null);
+  // Auto-switching is already reflected in `source` and therefore in `tabs`.
+  // Do not consult the statically named `otherSourceTabs` here: after a manual
+  // source switch that hook can describe the CURRENT source, which suppressed
+  // the miss state and left activeTab/transport null. That was the production
+  // "Cannot read properties of null (reading 'key')" crash.
+  const deepLinkMiss = Boolean(rawDeepLinkMiss && resolvedInitialTab);
+  const idleProject = idleProjectFor({
+    requested: initialTab,
+    activeTab,
+    loading,
+    gatedMessage,
+    shell: source === "shell",
+    context,
+  });
+
+  // The terminal is one of the four project surfaces, so the tab you are
+  // watching IS the fleet's active project — Control, Loki and the project
+  // profile follow you here instead of resetting.
+  const isShell = isShellTab(activeTab);
+  // The home terminal is Claude Code itself, raw: its own keys (Left arrow for
+  // its session list, Esc, Enter) must reach it as typed, so it gets no
+  // prompt box, no conversation view and no side panel — like a shell.
+  const isHome = isHomeTab(activeTab);
+  const rawTab = isShell || isHome;
+  useEffect(() => {
+    if (activeTab && !rawTab) rememberFleetProject(activeTab);
+  }, [activeTab, rawTab]);
+
+  const shellHooks = isShell ? plainShell.transportHooks : undefined;
+  const transport = useMemo(
+    () => (activeTab ? runnerTransport(activeTab, channel, shellHooks) : null),
+    [activeTab, channel, shellHooks],
+  );
+  const sendKey = useTerminalInput(transport);
+  const sendReported = useCallback((bytes: string) => sendKey(bytes, true), [sendKey]);
+  const cancelLaunch = () => {
+    setLaunch(null);
+    setUserSelection(null);
+  };
+  return {
+    setUserSelection,
+    startLaunch,
+    cancelLaunch,
+    front,
+    home,
+    homePending,
+    plainShell,
+    activeTab,
+    waitingForLaunch,
+    launchStatus,
+    deepLinkMiss,
+    idleProject,
+    isShell,
+    isHome,
+    rawTab,
+    transport,
+    sendKey,
+    sendReported,
+  };
+}
+
+export function TerminalLaunchPending({
+  launchStatus,
+  onBack,
+}: {
+  launchStatus: DispatchLiveView | null;
+  onBack: () => void;
+}) {
+  const failed = launchStatus?.status === "failed" || launchStatus?.status === "gone";
+  return (
+    <div className="ui-empty-page">
+      <div className="flex items-center gap-2 text-sm text-text-secondary" role="status">
+        {!failed && <Loader2 className="ui-spinner h-5 w-5 shrink-0" aria-hidden="true" />}
+        <p>
+          {failed
+            ? (launchStatus.detail ?? "The session could not open.")
+            : (launchStatus?.held?.line ?? "Opening the session…")}
+        </p>
+      </div>
+      {failed && (
+        <button type="button" className="ui-btn-secondary" onClick={onBack}>
+          Back to sessions
+        </button>
+      )}
+    </div>
+  );
+}

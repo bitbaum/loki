@@ -139,7 +139,7 @@ check("the view is phase + next action, not an event trail", () => {
   assert.equal("events" in view, false);
 });
 
-check("an open run never claims generation after its PTY is gone", () => {
+check("a disconnected terminal tells the watcher it will reconnect", () => {
   const view = buildTerminalRunView({
     runId: "run-stale",
     projectKey: "substrata",
@@ -148,7 +148,7 @@ check("an open run never claims generation after its PTY is gone", () => {
   const lost = presentTerminalRun(view, "stalled");
   assert.equal(lost.label, SESSION_LOST_LABEL);
   assert.doesNotMatch(lost.label, /working|generating/i);
-  assert.match(lost.nextAction, /open the project/i, "names the way forward");
+  assert.match(lost.nextAction, /reconnects by itself/i, "names the way forward");
   assert.equal(presentTerminalRun(view, "live").label, "Working · 2 min");
 });
 

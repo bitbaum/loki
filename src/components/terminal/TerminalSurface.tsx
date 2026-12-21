@@ -3,20 +3,18 @@
 import { reportedAgentFor } from "./terminal-agent";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
 import { AGENT_SWITCH_COPY } from "@/config/terminal-copy";
 import { deriveExecutorHonestyLabel } from "@/lib/executor-honesty";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
-import { useDispatchLiveStatus } from "@/hooks/use-dispatch-live-status";
-import { useTerminalInput } from "@/hooks/use-terminal-input";
 import { useTerminalFont } from "@/hooks/use-terminal-font";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useTerminalDeck } from "@/hooks/use-terminal-deck";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
-import { fleetSurfaceHref, rememberFleetProject } from "@/lib/fleet-context";
-import { resolveTabAttachment, type PtyGeometry } from "@/lib/terminal-viewport";
+import { fleetSurfaceHref } from "@/lib/fleet-context";
+import { type PtyGeometry } from "@/lib/terminal-viewport";
 import {
   TERMINAL_RAIL_QUERY,
   TERMINAL_RAIL_STORAGE_KEY,
@@ -28,7 +26,6 @@ import { TerminalLokiSheet, useTerminalExplain } from "./TerminalExplain";
 import { TerminalSessionBar, TerminalToolbar } from "./TerminalModeBar";
 import { SessionComposer } from "./SessionComposer";
 import { TerminalIdleSession } from "./TerminalIdleSession";
-import { idleProjectFor } from "@/lib/terminal-project-selection";
 import { TerminalNewSessionSheet } from "./TerminalNewSessionSheet";
 import { launchWhere, sessionLaunchProps } from "./session-launch";
 import { TerminalSessionNotice } from "./TerminalSessionNotice";
@@ -47,8 +44,6 @@ import { useSessionIndex, useSessionStrip } from "./use-session-index";
 import { TerminalSessionList } from "./TerminalSessionList";
 import { SESSION_STATUS_WORDS } from "@/lib/terminal-session-status";
 import { TerminalAgentTabs } from "./TerminalAgentTabs";
-import { runnerTransport } from "./terminal-transport";
-import { usePlainShell } from "./use-plain-shell";
 import { ProviderBanner } from "./ProviderStatus";
 import {
   ShellBanner,
@@ -57,9 +52,7 @@ import {
   ShellLockedPanel,
   ShellPinSheet,
 } from "./PlainShell";
-import { isShellTab } from "@/lib/shell-session";
-import { HOME_TAB_LABEL, isHomeTab } from "@/lib/home-terminal";
-import { useHomeFront } from "./use-home-terminal";
+import { HOME_TAB_LABEL } from "@/lib/home-terminal";
 import { HomeTerminalBar, HomeTerminalOpening } from "./HomeTerminalBar";
 import { ContinueInCloudBar } from "./ContinueInCloudBar";
 import { useSessionContinue } from "./use-continue-in-cloud";
@@ -69,6 +62,7 @@ import { TerminalPaneActions } from "./TerminalPaneActions";
 import { projectTitle } from "@/lib/project-display";
 import { useScreenSuggestions } from "./use-screen-suggestions";
 import { TerminalActions } from "./TerminalActions";
+import { TerminalLaunchPending, useTerminalAttachment } from "./terminal-attachment";
 import { useTerminalSource } from "./use-terminal-source";
 import { useSessionAgent } from "./use-session-agent";
 import { BrowserBeside, BrowserSessionBox, sessionLayout } from "./session-layout";
@@ -314,19 +308,7 @@ function Toolbar({
   );
 }
 
-export function TerminalSurface({
-  local,
-  immersive = false,
-  onToggleImmersive,
-  initialSource,
-  initialTab,
-  initialRunId = null,
-  initialExplain = false,
-  initialPrompt = null,
-  rail,
-  quiet = false,
-  toolbarExtra,
-}: {
+type TerminalSurfaceProps = {
   local: boolean;
   immersive?: boolean;
   /** Phone full-screen toggle — rendered inside the mobile control bar. */
@@ -356,7 +338,22 @@ export function TerminalSurface({
   quiet?: boolean;
   /** Page-level chips for the toolbar (who is signed in). */
   toolbarExtra?: React.ReactNode;
-}) {
+};
+
+export function TerminalSurface(props: TerminalSurfaceProps) {
+  const {
+    local,
+    immersive = false,
+    onToggleImmersive,
+    initialSource,
+    initialTab,
+    initialRunId = null,
+    initialExplain = false,
+    initialPrompt = null,
+    rail,
+    quiet = false,
+    toolbarExtra,
+  } = props;
   const termSource = useTerminalSource({ local, initialSource, initialTab });
   const {
     sources,
@@ -375,96 +372,30 @@ export function TerminalSurface({
   } = termSource;
   const copy = COPY[source === "machine" ? "machine" : "cloud"];
 
-  // Separate user's manual selection from the deep-linked/resolved initial tab.
-  // This way, selected automatically updates when resolvedInitialTab changes
-  // (e.g., when context loads and maps "loki" → "Bitbaum"), without
-  // needing an effect that triggers cascading renders.
-  const [userSelection, setUserSelection] = useState<string | null>(null);
-  const [launch, setLaunch] = useState<{
-    tab: string;
-    channel: typeof channel;
-    commandId?: string;
-  } | null>(null);
+  const {
+    setUserSelection,
+    startLaunch,
+    cancelLaunch,
+    front,
+    home,
+    homePending,
+    plainShell,
+    activeTab,
+    waitingForLaunch,
+    launchStatus,
+    deepLinkMiss,
+    idleProject,
+    isShell,
+    isHome,
+    rawTab,
+    transport,
+    sendKey,
+    sendReported,
+  } = useTerminalAttachment(termSource, initialTab, quiet);
   const launchStarted = (tab: string, commandId?: string) => {
-    setLaunch({ tab, channel, commandId });
-    setUserSelection(tab);
+    startLaunch(tab, commandId);
     ta.setLaunchOpen(false);
   };
-  // No project named: the page opens on the machine's home terminal (Claude
-  // Code itself, lib/home-terminal). A project's own page (`quiet`) and a link
-  // to a session keep what they name.
-  const homeWanted =
-    !quiet && !initialTab && source !== "shell" && !gatedMessage && !offline && !loading;
-  const front = useHomeFront(channel, homeWanted, tabs, userSelection);
-  const { home, homeTab, homePending } = front;
-  const selected = userSelection ?? resolvedInitialTab ?? homeTab;
-  const plainShell = usePlainShell(channel, tabs, setUserSelection);
-  // A ?tab= deep link that matched nothing must not quietly attach to whatever
-  // else is running — see resolveTabAttachment for the incident this encodes.
-  // But only show the miss UI after we've checked both sources (auto-switch above).
-  // Use resolvedInitialTab (already mapped from project to tab) for all matching.
-  const selectedLaunch =
-    launch && launch.tab === selected && launch.channel === channel ? launch : null;
-  const { activeTab, deepLinkMiss: rawDeepLinkMiss } = resolveTabAttachment({
-    requestedTab: resolvedInitialTab,
-    selected,
-    tabs,
-    loading,
-    launchTab: selectedLaunch?.tab,
-  });
-  const waitingForLaunch = selectedLaunch && !activeTab ? selectedLaunch : null;
-  if (selectedLaunch && activeTab) setLaunch(null);
-  const launchStatus = useDispatchLiveStatus(waitingForLaunch?.commandId ?? null, null);
-  // Auto-switching is already reflected in `source` and therefore in `tabs`.
-  // Do not consult the statically named `otherSourceTabs` here: after a manual
-  // source switch that hook can describe the CURRENT source, which suppressed
-  // the miss state and left activeTab/transport null. That was the production
-  // "Cannot read properties of null (reading 'key')" crash.
-  const deepLinkMiss = Boolean(rawDeepLinkMiss && resolvedInitialTab);
-  const idleProject = idleProjectFor({
-    requested: initialTab,
-    activeTab,
-    loading,
-    gatedMessage,
-    shell: source === "shell",
-    context,
-  });
-
-  // The terminal is one of the four project surfaces, so the tab you are
-  // watching IS the fleet's active project — Control, Loki and the project
-  // profile follow you here instead of resetting.
-  const isShell = isShellTab(activeTab);
-  // The home terminal is Claude Code itself, raw: its own keys (Left arrow for
-  // its session list, Esc, Enter) must reach it as typed, so it gets no
-  // prompt box, no conversation view and no side panel — like a shell.
-  const isHome = isHomeTab(activeTab);
-  const rawTab = isShell || isHome;
-  useEffect(() => {
-    if (activeTab && !rawTab) rememberFleetProject(activeTab);
-  }, [activeTab, rawTab]);
-
-  // One transport per attached session, shared by the view that renders it and
-  // the key deck that writes into it. Both need the same PTY; making it here
-  // rather than inline at the view keeps "which session am I typing into"
-  // impossible to get wrong.
-  const transport = useMemo(
-    () =>
-      activeTab
-        ? runnerTransport(activeTab, channel, isShell ? plainShell.transportHooks : undefined)
-        : null,
-    [activeTab, channel, isShell, plainShell.transportHooks],
-  );
-  // Awaited chunk-by-chunk: /api/control/tab-inject-raw caps one write at 4000
-  // bytes, and the composer will happily hand over a pasted paragraph. Sending
-  // the pieces without awaiting would let them arrive out of order — the same
-  // "echo" → "ehco" reordering TerminalView's own input buffer exists to stop.
-  // Every write goes through ONE chain, so a long paste split into chunks can
-  // never be overtaken by the Enter sent after it — and the caller can await
-  // the moment the last byte has actually left.
-  const sendKey = useTerminalInput(transport);
-  // What the session box sends with: a failed write is reported, so the box
-  // keeps the words instead of clearing them as if they had gone.
-  const sendReported = useCallback((bytes: string) => sendKey(bytes, true), [sendKey]);
 
   // Phone chrome state. Font and stream status are owned here rather than
   // inside TerminalView because the controls that read them now live outside
@@ -729,33 +660,8 @@ export function TerminalSurface({
     // and it opens here" is false when nothing can start. The empty state
     // below says the builder is down and offers the way forward (owner, on a
     // second computer, 2026-10-12: "classic dead end").
-    if (waitingForLaunch) {
-      const failed = launchStatus?.status === "failed" || launchStatus?.status === "gone";
-      return (
-        <div className="ui-empty-page">
-          <div className="flex items-center gap-2 text-sm text-text-secondary" role="status">
-            {!failed && <Loader2 className="ui-spinner h-5 w-5 shrink-0" aria-hidden="true" />}
-            <p>
-              {failed
-                ? (launchStatus.detail ?? "The session could not open.")
-                : (launchStatus?.held?.line ?? "Opening the session…")}
-            </p>
-          </div>
-          {failed && (
-            <button
-              type="button"
-              className="ui-btn-secondary"
-              onClick={() => {
-                setLaunch(null);
-                setUserSelection(null);
-              }}
-            >
-              Back to sessions
-            </button>
-          )}
-        </div>
-      );
-    }
+    if (waitingForLaunch)
+      return <TerminalLaunchPending launchStatus={launchStatus} onBack={cancelLaunch} />;
     if (idleProject)
       return <TerminalIdleSession project={idleProject} channel={channel} offline={offline} />;
     if (homePending) return <HomeTerminalOpening front={front} src={termSource} />;
