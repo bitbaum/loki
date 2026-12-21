@@ -15,6 +15,29 @@
  */
 export type ExecutionStatusCode = "queued-for-loki" | "cloud-builder-private" | "builder-full";
 
+export const LANE_HOLD_REASONS = [
+  "census-failed",
+  "working-full",
+  "live-full",
+  "low-memory",
+  "swap-full",
+  "stuck",
+] as const;
+export type LaneHold = { reason: (typeof LANE_HOLD_REASONS)[number]; detail: string };
+
+export function parseLaneHold(value: unknown): LaneHold | null {
+  if (!value || typeof value !== "object") return null;
+  const hold = value as { reason?: unknown; detail?: unknown };
+  if (
+    typeof hold.reason !== "string" ||
+    !(LANE_HOLD_REASONS as readonly string[]).includes(hold.reason) ||
+    typeof hold.detail !== "string" ||
+    hold.detail.length > 200
+  )
+    return null;
+  return { reason: hold.reason as LaneHold["reason"], detail: hold.detail };
+}
+
 export type ExecutionStatus = {
   code: ExecutionStatusCode;
   /** Two or three words for a chip, a sidebar row, a card title. */
@@ -48,7 +71,7 @@ export const EXECUTION_STATUS: Record<ExecutionStatusCode, ExecutionStatus> = {
     label: "Queued",
     line: "Loki is busy with other work and starts this as soon as a place is free. You do not need to do anything.",
     ownerDetail:
-      "The cloud builder had as many agent sessions open as it runs at once. Loki parks the longest-idle session and the queued work starts on the next pass.",
+      "The builder is waiting until it can admit the queued work. It checks again automatically.",
   },
 };
 
@@ -116,6 +139,22 @@ const FAILURE_WORDINGS: ReadonlyArray<{
 
 /** Human-readable details from the lane gate, without runner internals. */
 export function builderSlotWaitLine(reason: unknown): string {
+  const hold = parseLaneHold(reason);
+  if (hold) {
+    switch (hold.reason) {
+      case "working-full":
+      case "live-full":
+        return `Waiting for a free place: ${hold.detail}.`;
+      case "low-memory":
+        return `Waiting for the builder to free up memory (${hold.detail}).`;
+      case "swap-full":
+        return `Waiting for memory pressure on the builder to ease (${hold.detail}).`;
+      case "stuck":
+        return "Waiting for another session to finish closing.";
+      case "census-failed":
+        return "Waiting for the builder to check for a free place.";
+    }
+  }
   if (typeof reason === "string") {
     const capacity = reason.match(/\((?:working|live)-full: (\d+ of \d+ (?:working|running))\)/);
     if (capacity) return `Waiting for a free place: ${capacity[1]}.`;

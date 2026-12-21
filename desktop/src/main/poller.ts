@@ -486,7 +486,7 @@ const PROMPT_TAIL_BYTES = 512_000
  * (success, error, or already-done dedup hit) so a claimed row never
  * lingers waiting for the 90s stale-claim reaper.
  */
-type AckPayload = { ok: boolean; error?: string; text?: string; verified?: boolean; warning?: string; workspaceId?: string; deliveredAt?: string; sealed?: boolean }
+type AckPayload = { ok: boolean; error?: string; text?: string; verified?: boolean; warning?: string; workspaceId?: string; deliveredAt?: string; sealed?: boolean; laneHold?: import('@/lib/execution-status').LaneHold }
 
 async function ackCommand(
   base: string,
@@ -519,6 +519,7 @@ async function ackCommand(
         ...(body.workspaceId ? { workspaceId: body.workspaceId } : {}),
         // open_shell: this runner holds the tab's key and types only sealed keys.
         ...(body.sealed ? { sealed: true } : {}),
+        ...(body.laneHold ? { laneHold: body.laneHold } : {}),
       }),
       signal: AbortSignal.timeout(5000),
     })
@@ -551,6 +552,7 @@ async function handleCommand(
   let injectedAt: string | undefined
   // open_shell: whether this runner holds the tab's key for the sealed key lane.
   let sealed: boolean | undefined
+  let laneHold: import('@/lib/execution-status').LaneHold | undefined
   // Token accounting: set by the dispatch case when a Claude run is delivered;
   // consumed after the ack so tracking only starts for commands that landed.
   let usageTrack: { runId: string; dir: string; deliveredAtMs: number } | null = null
@@ -670,7 +672,8 @@ async function handleCommand(
         // (lane-census.ts; held and retried as builder-full).
         const waitForPlace = isPtyBacked(tab) ? null : await laneAdmission(tab)
         if (waitForPlace) {
-          error = waitForPlace
+          laneHold = waitForPlace
+          error = 'Waiting for the builder to admit this work.'
           break
         }
         const prompt = initialPrompt?.trim()
@@ -779,7 +782,8 @@ async function handleCommand(
           // on the shared checkout every 45 s while it waited (design §1).
           const waitForPlace = await laneAdmission(tab)
           if (waitForPlace) {
-            error = waitForPlace
+            laneHold = waitForPlace
+            error = 'Waiting for the builder to admit this work.'
             break
           }
           const placed = await dispatchLaunchDir(tab, dir, resume ? (resumeOf ?? runId) : runId, {
@@ -1153,7 +1157,7 @@ async function handleCommand(
     try { fs.writeFileSync(sentinel, '1', 'utf-8') } catch { /* tmpdir unwritable — fall back to "best effort" */ }
   }
 
-  await ackCommand(base, token, command, { ok, error, verified, warning, text, workspaceId, deliveredAt: injectedAt, sealed })
+  await ackCommand(base, token, command, { ok, error, verified, warning, text, workspaceId, deliveredAt: injectedAt, sealed, laneHold })
 
   // Only start metering runs whose prompt actually landed — a nacked dispatch
   // is closed server-side and would never answer done:true.

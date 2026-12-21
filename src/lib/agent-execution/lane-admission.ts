@@ -12,6 +12,7 @@
  */
 
 import { isPersonTab } from "@/lib/home-terminal";
+import { builderSlotWaitLine, type LaneHold } from "@/lib/execution-status";
 
 /** Lanes that may be working at once. LOKI_LANES_WORKING_MAX overrides. */
 export const LANES_WORKING_MAX_DEFAULT = 2;
@@ -170,7 +171,7 @@ export type AdmissionVerdict =
   | {
       admit: false;
       /** Why, for the log and the queue's words; never shown raw to a person. */
-      reason: "census-failed" | "working-full" | "live-full" | "low-memory" | "swap-full" | "stuck";
+      reason: LaneHold["reason"];
       detail: string;
     };
 
@@ -249,14 +250,9 @@ function laneOccupancy(
   return { running, working };
 }
 
-/**
- * The refusal in the words the queue already holds work on: lib/execution-status
- * reads "as many as it runs at once" as `builder-full`, so the command waits
- * and is tried again, and a person sees "Loki is busy with other work and
- * starts this as soon as a place is free" — never the reason code.
- */
+/** Human-readable description of a hold. */
 export function laneRefusal(verdict: Extract<AdmissionVerdict, { admit: false }>): string {
-  return `The cloud builder is running as many as it runs at once (${verdict.reason}: ${verdict.detail}). This starts when a place is free.`;
+  return builderSlotWaitLine(verdict);
 }
 
 /** A running container older than this with no session behind it is an orphan. */

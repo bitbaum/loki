@@ -17,7 +17,7 @@ import {
   trackStopping,
   type LaneContainer,
 } from "../../src/lib/agent-execution/lane-admission";
-import { builderSlotWaitLine, classifyExecutionFailure } from "../../src/lib/execution-status";
+import { builderSlotWaitLine, parseLaneHold } from "../../src/lib/execution-status";
 import { HOME_TAB } from "../../src/lib/home-terminal";
 
 let n = 0;
@@ -236,7 +236,7 @@ check("quiet lanes with protected work and unlabelled lanes still count as worki
   assert.deepEqual(verdict, { admit: false, reason: "working-full", detail: "2 of 2 working" });
 });
 
-check("the refusal is read as builder-full: the queue holds it, a person sees plain words", () => {
+check("the structured hold preserves the reason and presents plain words", () => {
   const v = admitLane({
     lanes: [lane("fc-ws-a", "running"), lane("fc-ws-b", "running")],
     stoppingSince: new Map(),
@@ -247,12 +247,13 @@ check("the refusal is read as builder-full: the queue holds it, a person sees pl
   });
   assert.equal(v.admit, false);
   const text = laneRefusal(v as Extract<typeof v, { admit: false }>);
-  assert.equal(classifyExecutionFailure(text), "builder-full");
-  assert.equal(builderSlotWaitLine(text), "Waiting for a free place: 2 of 2 working.");
-  const full = laneRefusal({ admit: false, reason: "live-full", detail: "3 of 3 running" });
+  assert.equal(text, "Waiting for a free place: 2 of 2 working.");
+  const full = { reason: "live-full", detail: "3 of 3 running" };
   assert.equal(builderSlotWaitLine(full), "Waiting for a free place: 3 of 3 running.");
-  const stuck = laneRefusal({ admit: false, reason: "stuck", detail: "container still stopping" });
+  const stuck = { reason: "stuck", detail: "container still stopping" };
   assert.equal(builderSlotWaitLine(stuck), "Waiting for another session to finish closing.");
+  assert.match(builderSlotWaitLine({ reason: "swap-full", detail: "swap 75% used" }), /75%/);
+  assert.equal(parseLaneHold({ reason: "other", detail: "x" }), null);
 });
 
 check(
