@@ -23,7 +23,8 @@ import { openSecret } from "@/lib/secret-box";
 import { readAiTools } from "@/lib/machines/ai-tools";
 import { toolFactsLine } from "@/lib/machines/tool-facts";
 import { softwareWords } from "@/lib/machines/software";
-import { hetznerServersFor, serverPrice, serverSize } from "@/lib/machines/hetzner";
+import { computeProvider } from "@/lib/machines/provider-registry";
+import { serverPrice, serverSize } from "@/lib/machines/providers";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
@@ -69,6 +70,7 @@ export type MachineCard = {
   version: string | null;
   /** "8 cores · 16 GB, 9 GB free · …", or a sentence for a shared machine. */
   size: string | null;
+  gpus?: string[];
   tools: MachineTool[];
   sessions: string[];
   /** "Very busy · load 20 on 4 cores", from its last report. */
@@ -119,7 +121,7 @@ export type MachineSession = {
 export type QueueItem = { what: string; since: string };
 
 export type MachineServer = {
-  id: number;
+  id: string | number;
   name: string;
   place: string;
   size: string;
@@ -375,6 +377,7 @@ export async function GET() {
         : info
           ? capacityLine(info)
           : null,
+      ...(seesReadings && info ? { gpus: info.gpus.map((gpu) => gpu.name) } : {}),
       tools,
       sessions: (snap?.openTabs ?? []).filter((t) => !isPersonTab(t)),
       diskUsed:
@@ -439,7 +442,7 @@ export async function GET() {
   if (key && !secret) {
     servers = { connected: true, ok: false, error: MACHINES_COPY.servers.errors.rejected };
   } else if (secret) {
-    const list = await hetznerServersFor(userId, secret);
+    const list = await computeProvider("hetzner").listServers(userId, secret);
     const hostnames = new Set(
       snapshots.map((s) => s.machine?.hostname?.toLowerCase()).filter(Boolean),
     );

@@ -720,7 +720,7 @@ export const FLAGS = [
     name: "LOKI_SITES_IP",
     kind: "setting",
     owner: "Sites",
-    default: "167.233.22.31",
+    default: "the address configured in scripts/hetzner/_box-env.sh",
     changes:
       "The IPv4 address a site's domain must point at; it also counts as one of the server's own addresses.",
     turnedOnBy: "operator",

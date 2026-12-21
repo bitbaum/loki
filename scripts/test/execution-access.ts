@@ -161,7 +161,7 @@ console.log("✓ execution-access tests passed");
   if (!/offlineFallback: project \? offlineFallbackChannel\(project\) : null/.test(route))
     throw new Error("the project composer must pass the project's offline fallback");
   if (
-    !/dir: reroutedFrom\s*\?\s*\(coldStartWorkspaceDir\(project\.name, project\.gitUrl\) \?\? project\.dirPath\)/.test(
+    !/dir: reroutedFrom[^?]*\?\s*\(coldStartWorkspaceDir\(project\.name, project\.gitUrl\) \?\? project\.dirPath\)/.test(
       route,
     )
   )

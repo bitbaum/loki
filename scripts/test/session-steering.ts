@@ -5,7 +5,8 @@
  * Run: npx tsx scripts/test/session-steering.ts
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { CLAUDE_BG_ID_SED, claudeAdapter } from "@/lib/agents/claude";
@@ -141,11 +142,17 @@ assert.match(
   /^\.gemini\/tmp\/abc\/chats$/,
 );
 // A restart resumes Gemini by id (it used to come back fresh).
+const geminiBinDir = mkdtempSync(join(tmpdir(), "loki-gemini-"));
+writeFileSync(join(geminiBinDir, "gemini"), '#!/bin/sh\necho "--skip-trust --approval-mode"\n', { mode: 0o755 });
+const originalPath = process.env.PATH;
+process.env.PATH = geminiBinDir;
 assert.match(
   geminiAdapter.buildLaunchCommand({ dir: "/d", sessionId: "0f3c2a10-1111" }),
   /--resume '0f3c2a10-1111' \|\| gemini /,
 );
 assert.doesNotMatch(geminiAdapter.buildLaunchCommand({ dir: "/d" }), /--resume/);
+process.env.PATH = originalPath;
+rmSync(geminiBinDir, { recursive: true, force: true });
 
 // ── waiting, on recorded screens ────────────────────────────────────────────
 assert.equal(detectSessionWaiting("claude", fx("claude-permission.txt")), "permission");

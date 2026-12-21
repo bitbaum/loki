@@ -2,9 +2,9 @@
  * Where a dispatched project actually lives on THIS runner — the one decision,
  * in one place.
  *
- * A dispatch carries the founder's LAPTOP path (`/home/g/dev/solon`). On the
- * laptop that path exists and is used as-is; on the always-on box it does not,
- * and the work happens in a box-local clone (`~/dev/solon`).
+ * A repository-backed dispatch carries a workspace reference. Each builder
+ * resolves it beneath its own root. Existing absolute paths remain readable
+ * for projects that predate workspace references.
  *
  * `ensureBoxWorkspace` has always made that call, but it made it *privately*:
  * the resolved directory never escaped `launchAgentPty`, so every other part of
@@ -48,12 +48,21 @@ export const TENANT_DEV_ROOT_RE = /^\/home\/lk-[0-9a-f]{8}\/dev(\/|$)/;
 
 /** Directory-safe form of a project/tab name. */
 export function sanitizeWorkspaceKey(tab: string): string {
-  return (
-    tab
+  const key = tab
       .toLowerCase()
       .replace(/[^a-z0-9._-]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "workspace"
-  );
+      .replace(/^-+|-+$/g, "");
+  return key && key !== "." && key !== ".." ? key : "workspace";
+}
+
+export function workspaceReference(tab: string): string {
+  return `workspace:${sanitizeWorkspaceKey(tab)}`;
+}
+
+export function workspaceReferenceKey(value: string): string | null {
+  const match = /^workspace:([a-z0-9._-]+)$/.exec(value);
+  const key = match?.[1];
+  return key && key !== "." && key !== ".." ? key : null;
 }
 
 /**
@@ -67,6 +76,9 @@ export function sanitizeWorkspaceKey(tab: string): string {
  * make them disagree during the first minute of a run.
  */
 export function resolveRunnerWorkspaceDir(tab: string, requestedDir: string): string {
+  const key = workspaceReferenceKey(requestedDir);
+  if (key) return path.join(BOX_DEV_ROOT, key);
+  if (requestedDir.startsWith("workspace:")) throw new Error("Invalid workspace reference.");
   if (requestedDir && fs.existsSync(requestedDir)) return requestedDir;
   return path.join(BOX_DEV_ROOT, sanitizeWorkspaceKey(tab));
 }

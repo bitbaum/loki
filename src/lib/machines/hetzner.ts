@@ -6,23 +6,12 @@
  * off, a monthly price — never Hetzner's own codes (fsn1, cpx31, "starting").
  */
 import { HETZNER_LIST_TTL_MS, HETZNER_PLACES } from "@/config/machines";
+import type { ComputeProvider, ComputeServer } from "./providers";
+export { serverSize, serverPrice } from "./providers";
 
 const API = "https://api.hetzner.cloud/v1";
 
-export type HetznerServer = {
-  id: number;
-  name: string;
-  /** "Falkenstein, Germany". */
-  place: string;
-  cores: number | null;
-  memoryGb: number | null;
-  diskGb: number | null;
-  /** On, off, or changing (starting, stopping, rebuilding…). */
-  state: "running" | "off" | "busy";
-  /** Euros a month, with VAT, as Hetzner prices it in that place. */
-  monthlyEur: number | null;
-  ipv4: string | null;
-};
+export type HetznerServer = ComputeServer & { id: number };
 
 export type HetznerList =
   { ok: true; servers: HetznerServer[] } | { ok: false; reason: "rejected" | "unreachable" };
@@ -117,18 +106,7 @@ export function forgetHetznerServers(userId: string): void {
   cache.delete(userId);
 }
 
-/** "8 cores · 15 GB memory · 160 GB disk". */
-export function serverSize(s: HetznerServer): string {
-  return [
-    s.cores != null ? `${s.cores} cores` : null,
-    s.memoryGb != null ? `${s.memoryGb} GB memory` : null,
-    s.diskGb != null ? `${s.diskGb} GB disk` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-/** "€15.70 a month". */
-export function serverPrice(s: HetznerServer): string | null {
-  return s.monthlyEur == null ? null : `€${s.monthlyEur.toFixed(2)} a month`;
-}
+export const hetznerProvider: ComputeProvider = {
+  id: "hetzner",
+  listServers: hetznerServersFor,
+};

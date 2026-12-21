@@ -32,7 +32,7 @@ import { startRunProgress } from './run-progress'
 import { getAgentInstallCommand, listAgentRegistry, type AgentOption } from '@/lib/agent-registry'
 import { executor } from '@/lib/agent-execution'
 import { SESSION_KEEP_LINE } from '@/lib/session-keep'
-import { resolveRunnerWorkspaceDir } from '@/lib/agent-execution/box-workspace-path'
+import { resolveRunnerWorkspaceDir, workspaceReferenceKey } from '@/lib/agent-execution/box-workspace-path'
 import {
   readClaudeLiveSessions,
   claudeLiveSessionForDir,
@@ -125,7 +125,10 @@ async function builderCheckoutDir(
   requestedDir: string,
   opts: { forLane?: boolean } = {},
 ): Promise<string> {
-  if (process.env.LOKI_BOX_PREPARE !== 'true') return requestedDir
+  if (requestedDir.startsWith('workspace:') && !workspaceReferenceKey(requestedDir)) {
+    throw new Error('Invalid workspace reference.')
+  }
+  if (process.env.LOKI_BOX_PREPARE !== 'true' && !workspaceReferenceKey(requestedDir)) return requestedDir
   const { ensureBoxWorkspace } = await import('@/lib/agent-execution/box-workspace')
   return ensureBoxWorkspace(projectKey, requestedDir, await fetchWorkspaceSource(projectKey), {
     pull: !opts.forLane,
@@ -693,9 +696,12 @@ async function handleCommand(
           break
         }
         if (lane.kind === 'lane') worktreeByTab.set(tab, { primaryDir: lane.primaryDir, launchDir: lane.dir })
+        const launchDir = lane.kind === 'plain' && workspaceReferenceKey(lane.dir)
+          ? await builderCheckoutDir(tab, lane.dir)
+          : lane.dir
         // Own the agent's PTY. A failed spawn is a failed launch, reported as
         // such — there is no other place for the agent to run.
-        await launchAgentPty(tab, lane.dir, agent as AgentOption, model, undefined, resume, { name })
+        await launchAgentPty(tab, launchDir, agent as AgentOption, model, undefined, resume, { name })
         clearHandoffSentinel(tab)
         // Inject the initial prompt once the agent is actually up, not on a blind timer.
         if (prompt) {

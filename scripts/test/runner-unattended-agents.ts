@@ -79,8 +79,18 @@ assert.equal(addTrustedGrokFolder(added, "/tmp/project", 456), added, "already t
 console.log("✓ unattended agent launch preparation");
 
 // Gemini 0.65 stopped at "Allow execution of [Shell]?" on Substrata (2026-10-21).
+const geminiBinDir = mkdtempSync(join(tmpdir(), "loki-gemini-"));
+const originalPath = process.env.PATH;
+process.env.PATH = geminiBinDir;
+writeFileSync(join(geminiBinDir, "gemini"), '#!/bin/sh\necho "--skip-trust --approval-mode"\n', { mode: 0o755 });
 assert.match(
   geminiAdapter.buildLaunchCommand({ dir: "/tmp/project" }),
   /gemini --skip-trust --approval-mode=yolo$/,
 );
+writeFileSync(join(geminiBinDir, "gemini"), '#!/bin/sh\necho "--yolo"\n', { mode: 0o755 });
+assert.match(geminiAdapter.buildLaunchCommand({ dir: "/tmp/project" }), /gemini --yolo$/);
+writeFileSync(join(geminiBinDir, "gemini"), '#!/bin/sh\necho "no supported flags"\n', { mode: 0o755 });
+assert.throws(() => geminiAdapter.buildLaunchCommand({ dir: "/tmp/project" }), /unattended approval mode/);
+process.env.PATH = originalPath;
+rmSync(geminiBinDir, { recursive: true, force: true });
 console.log("✓ gemini launches with auto-approve");

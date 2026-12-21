@@ -22,6 +22,8 @@ import {
   resolveRunnerWorkspaceDir,
   sanitizeWorkspaceKey,
   BOX_DEV_ROOT,
+  workspaceReference,
+  workspaceReferenceKey,
 } from "@/lib/agent-execution/box-workspace-path";
 import { claudeProjectSlug } from "@/lib/usage/claude-transcript-usage";
 
@@ -102,6 +104,14 @@ function runTests(): void {
       resolveRunnerWorkspaceDir("solon", "") === path.join(BOX_DEV_ROOT, "solon"),
       "an absent dir must fall back to the box clone path",
     );
+  });
+
+  check("workspace references resolve on this builder without allowing traversal", () => {
+    const ref = workspaceReference("A project");
+    assert(ref === "workspace:a-project", "reference uses the project identity");
+    assert(resolveRunnerWorkspaceDir("A project", ref) === path.join(BOX_DEV_ROOT, "a-project"), "builder supplies its own root");
+    assert(workspaceReferenceKey("workspace:..") === null, "parent directory is not a workspace");
+    assert(workspaceReferenceKey("workspace:../other") === null, "a reference cannot escape the root");
   });
 
   check("sanitizeWorkspaceKey never yields an empty segment", () => {

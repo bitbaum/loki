@@ -3,15 +3,11 @@ import { homedir } from "os";
 import { EXEC_TIMEOUT_MS } from "@/lib/constants/time";
 
 const HOME = homedir();
-const TOOL_PATH = [
-  `${HOME}/.nvm/versions/node/v22.22.0/bin`,
-  "/home/linuxbrew/.linuxbrew/bin",
-  `${HOME}/.local/bin`,
-  `${HOME}/go/bin`,
-  "/usr/local/bin",
-  "/usr/bin",
-  "/bin",
-].join(":");
+function toolPath(): string {
+  return [process.env.PATH, process.env.NVM_BIN, `${HOME}/.nvm/current/bin`, `${HOME}/.local/bin`, `${HOME}/go/bin`, "/usr/local/bin", "/usr/bin", "/bin"]
+    .filter(Boolean)
+    .join(":");
+}
 
 export function runTool(
   command: string,
@@ -24,7 +20,7 @@ export function runTool(
       {
         timeout,
         shell: "/bin/bash",
-        env: { ...process.env, PATH: TOOL_PATH, HOME, ...extraEnv },
+        env: { ...process.env, PATH: toolPath(), HOME, ...extraEnv },
       },
       (err, stdout, stderr) => {
         if (err) {
@@ -61,7 +57,7 @@ export function runToolArgs(
       {
         timeout,
         shell: false,
-        env: { ...process.env, PATH: TOOL_PATH, HOME, ...extraEnv },
+        env: { ...process.env, PATH: toolPath(), HOME, ...extraEnv },
       },
       (err, stdout, stderr) => {
         if (err) {
