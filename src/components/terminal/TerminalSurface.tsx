@@ -62,7 +62,11 @@ import { TerminalPaneActions } from "./TerminalPaneActions";
 import { projectTitle } from "@/lib/project-display";
 import { useScreenSuggestions } from "./use-screen-suggestions";
 import { TerminalActions } from "./TerminalActions";
-import { TerminalLaunchPending, useTerminalAttachment } from "./terminal-attachment";
+import {
+  TerminalLaunchPending,
+  useTerminalAttachment,
+  useTerminalLiveState,
+} from "./terminal-attachment";
 import { useTerminalSource } from "./use-terminal-source";
 import { useSessionAgent } from "./use-session-agent";
 import { BrowserBeside, BrowserSessionBox, sessionLayout } from "./session-layout";
@@ -420,7 +424,6 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   // pill row, no tab strip, no side panel with a box of its own.
   const wide = railFits && !quiet;
   const explainer = useTerminalExplain(initialExplain, railFits && quiet, () => setRailOpen(true));
-  const [liveState, setLiveState] = useState<TerminalLiveState>("connecting");
   // A press on the read-only screen means "let me write": the session box
   // takes the cursor. (Where keystrokes go live, the screen takes them itself.)
   const [focusRequest, setFocusRequest] = useState(0);
@@ -453,6 +456,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const layout = sessionLayout(termView, terminalOnly, chatAvailable, railFits, wide);
   // `pane` is what the main column draws; `view` is what the switch says.
   const { view, bodyView: pane, browserBeside, switchViews, canSwitchView } = layout;
+  const [liveState, setLiveState] = useTerminalLiveState(`${channel}:${activeTab}:${pane}`);
   // A shell has no project: no Loki rail, no fleet context, no screen read by a model.
   const projectKey = rawTab ? null : (tabContext?.projectName ?? activeTab ?? initialTab ?? null);
   const screenNext = useScreenSuggestions(

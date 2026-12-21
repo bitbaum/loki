@@ -14,6 +14,20 @@ import { useHomeFront } from "./use-home-terminal";
 import { usePlainShell } from "./use-plain-shell";
 import type { useTerminalSource } from "./use-terminal-source";
 import { runnerTransport } from "./terminal-transport";
+import type { TerminalLiveState } from "./TerminalMobileHeader";
+
+export function useTerminalLiveState(streamKey: string) {
+  const [report, setReport] = useState<{ key: string; state: TerminalLiveState }>({
+    key: streamKey,
+    state: "connecting",
+  });
+  if (report.key !== streamKey) setReport({ key: streamKey, state: "connecting" });
+  const reportState = useCallback(
+    (state: TerminalLiveState) => setReport({ key: streamKey, state }),
+    [streamKey],
+  );
+  return [report.key === streamKey ? report.state : "connecting", reportState] as const;
+}
 
 export function useTerminalAttachment(
   {
