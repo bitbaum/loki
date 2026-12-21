@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { MachinesResponse } from "@/app/api/machines/route";
-import { MACHINES_COPY as C } from "@/config/machines";
+import { cloudOwnerCopy, MACHINES_COPY as C } from "@/config/machines";
 import { AiQuotaSettings } from "@/components/settings/AiQuotaSettings";
 import { CheckAiToolsButton, ToolRow } from "./MachineCardView";
 
@@ -49,7 +49,7 @@ export function InferencePanel({
               </h2>
               {machine.id === "cloud" && (
                 <p className="mt-1 text-sm text-text-secondary">
-                  {data?.role === "operator" ? C.tools.cloudOwner : C.tools.cloudGuest}
+                  {data?.role === "operator" ? cloudOwnerCopy(data.cloudPlace) : C.tools.cloudGuest}
                 </p>
               )}
               {machine.tools.length === 0 ? (

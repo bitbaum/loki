@@ -395,6 +395,7 @@
     "/api/terminal/launch-options handler",
     "/api/terminal/next-steps handler",
     "/api/terminal/run handler",
+    "/api/terminal/status handler",
     "/api/today/watch/compose handler",
     "/api/token-session handler",
     "/api/usage handler",

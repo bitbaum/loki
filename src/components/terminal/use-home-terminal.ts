@@ -66,11 +66,17 @@ export function useHomeTerminal(
     void (async () => {
       const until = startedAt + WAIT_GIVE_UP_MS;
       try {
-        const res = await postJson("/api/terminal/home", { channel }, timed());
-        const body = (await res.json().catch(() => ({}))) as {
-          commandId?: string;
-          error?: string;
-        };
+        let res: Response | null = null;
+        let body: { commandId?: string; error?: string; code?: string } = {};
+        // Presence can lag a live runner by a heartbeat. Wait briefly instead
+        // of telling the person the builder is offline.
+        for (let i = 0; i < 6 && !gone; i++) {
+          res = await postJson("/api/terminal/home", { channel }, timed());
+          body = (await res.json().catch(() => ({}))) as typeof body;
+          if (res.status !== 409 || body.code !== "offline") break;
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+        if (!res) return fail("no-answer", "The builder did not answer.");
         if (res.status === 403) return set({ state: "refused" });
         if (!res.ok || !body.commandId) {
           return fail("error", body.error ?? "The terminal did not open.");

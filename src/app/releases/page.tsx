@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { FLEET_RUNNER_RELEASES, CURRENT_RELEASE } from "@/config/changelog";
+import { FLEET_RUNNER_RELEASES } from "@/config/changelog";
+import { publishedDesktopVersion } from "@/lib/desktop-releases";
 import { PublicSurface } from "@/components/public/PublicSurface";
 import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
 import { longDate } from "@/lib/dates";
@@ -77,7 +78,11 @@ function ReleaseArticle({ release, isLatest }: { release: FleetRunnerRelease; is
 }
 
 export default function ReleasesPage() {
-  const latestMinor = minorOf(FLEET_RUNNER_RELEASES[0].version);
+  const published = publishedDesktopVersion();
+  const latest =
+    (published && FLEET_RUNNER_RELEASES.find((r) => r.version === published)) ||
+    FLEET_RUNNER_RELEASES[0];
+  const latestMinor = minorOf(latest.version);
   const currentLine = FLEET_RUNNER_RELEASES.filter((r) => minorOf(r.version) === latestMinor);
   // Older minor lines, in release order — each becomes one collapsed group.
   const olderLines: { minor: string; releases: FleetRunnerRelease[] }[] = [];
@@ -98,8 +103,10 @@ export default function ReleasesPage() {
             <h1 className="ui-changelog-title">Loki Desktop releases</h1>
             <p className="ui-changelog-lede">
               Each version of Loki Desktop, the desktop app that runs agents on your own computer.
-              The latest is <span className="ui-changelog-code">v{CURRENT_RELEASE.version}</span>,
-              published {longDate(CURRENT_RELEASE.date)}. What changed in Loki itself is on the{" "}
+              The latest is{" "}
+              <span className="ui-changelog-code">v{published ?? latest.version}</span>
+              {published ? `, published ${longDate(latest.date)}` : ""}. What changed in Loki itself
+              is on the{" "}
               <Link href="/changelog" className="ui-changelog-link">
                 changelog
               </Link>
@@ -127,8 +134,12 @@ export default function ReleasesPage() {
 
           <div className="ui-changelog-feed">
             <h2 className="ui-changelog-title">Every version</h2>
-            {currentLine.slice(0, CURRENT_LINE_SHOWN).map((release, idx) => (
-              <ReleaseArticle key={release.tag} release={release} isLatest={idx === 0} />
+            {currentLine.slice(0, CURRENT_LINE_SHOWN).map((release) => (
+              <ReleaseArticle
+                key={release.tag}
+                release={release}
+                isLatest={release.version === (published ?? latest.version)}
+              />
             ))}
             {/* The current line folds too, after its newest few: v0.8 alone had
                 36 patch releases, all open, and made this page 21,000px on a

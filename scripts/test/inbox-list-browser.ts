@@ -176,10 +176,10 @@ async function main() {
           path: path.join(WALK_DIR, `inbox-panel-${view.name}.png`),
         });
       }
-      if (view.width >= 1024) {
+      if (view.width >= 768) {
         await panel.getByRole("button", { name: "Close" }).click();
       } else {
-        await panel.getByRole("button", { name: "Inbox" }).click();
+        await page.getByRole("button", { name: "Inbox" }).click();
       }
       assert.equal(await page.getByTestId("decision-panel").count(), 0);
       assert.deepEqual(stageErrors(page), []);

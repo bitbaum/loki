@@ -83,6 +83,7 @@ check("Zellij first, tmux second, else plain Claude Code — and it says which",
   assert.match(HOME_INNER_SCRIPT, /^#!\/bin\/sh\n/);
   // Claude through the person's interactive login shell: nvm's claude is on
   // that PATH, not on /bin/sh's.
+  assert.match(HOME_INNER_SCRIPT, /hasTrustDialogAccepted/);
   assert.match(
     HOME_INNER_SCRIPT,
     /\n"\$\{SHELL:-\/bin\/bash\}" -lic claude\nexec "\$\{SHELL:-\/bin\/bash\}" -l\n$/,

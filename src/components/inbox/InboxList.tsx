@@ -1,16 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { usePoll } from "@/hooks/use-poll";
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { ActionButtons } from "@/components/today/ActionButtons";
 import type { LoadedInbox } from "@/lib/inbox/list-load";
 import { INBOX_GROUPS, type InboxRow } from "@/lib/inbox/list";
 import { cn } from "@/lib/utils";
-import { PushedDetail } from "@/components/ui/pushed-detail";
-import { PageBack } from "@/components/ui/page-back";
+import { ListDetail } from "@/components/ui/list-detail";
 
 const GROUP_LABEL = Object.fromEntries(INBOX_GROUPS.map((g) => [g.id, g.label]));
 
@@ -77,9 +75,6 @@ function DecisionPanel({ row, onClose }: { row: InboxRow; onClose: () => void })
             {row.old ? " · may already be fixed" : ""}
           </p>
         </div>
-        <span className="md:hidden">
-          <PageBack label="Inbox" onClick={onClose} />
-        </span>
         <button
           type="button"
           className="ui-btn-secondary hidden min-h-11 md:inline-flex"
@@ -118,10 +113,10 @@ export function InboxList() {
     30_000,
   );
   const inbox = data?.inbox;
-  // A line opens in the panel beside the list on a wide screen, and as a
+  // A line opens in the panel beside the list on a computer, and as a
   // full-screen detail with Back on a phone.
-  const wide = useMediaQuery("(min-width: 1024px)");
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const closePicked = useCallback(() => setPickedId(null), []);
 
   if (loading && !inbox) {
     return (
@@ -168,58 +163,65 @@ export function InboxList() {
   const picked = all.find((r) => r.id === pickedId) ?? null;
   const onSelect = (r: InboxRow) => setPickedId(r.id);
 
-  return (
-    <div className="ui-dsplit" data-open={picked ? "true" : undefined}>
-      <PushedDetail active={Boolean(picked) && !wide} />
-      <section className="ui-dlist" aria-label="What needs you">
-        <p className="ui-dlist-headline">{inbox.headline}</p>
-        {unread}
-        {inbox.recent.length > 0 && (
-          <div className="ui-dlist-span">
-            <h2 className="ui-dlist-span-title">
-              Last 2 weeks <span>{inbox.recentCount}</span>
-            </h2>
-            {inbox.recent.map((group) => (
-              <div key={group.id} id={group.id}>
-                <h3 className="ui-dlist-group-title">
-                  {group.label} <span>{group.rows.length}</span>
-                </h3>
-                <ul className="ui-dlist-rows">
-                  {group.rows.map((row) => (
-                    <Row
-                      key={row.id}
-                      row={row}
-                      selected={row.id === picked?.id}
-                      onSelect={onSelect}
-                    />
-                  ))}
-                </ul>
-              </div>
+  const list = (
+    <section className="ui-dlist" aria-label="What needs you">
+      <p className="ui-dlist-headline">{inbox.headline}</p>
+      {unread}
+      {inbox.recent.length > 0 && (
+        <div className="ui-dlist-span">
+          <h2 className="ui-dlist-span-title">
+            Last 2 weeks <span>{inbox.recentCount}</span>
+          </h2>
+          {inbox.recent.map((group) => (
+            <div key={group.id} id={group.id}>
+              <h3 className="ui-dlist-group-title">
+                {group.label} <span>{group.rows.length}</span>
+              </h3>
+              <ul className="ui-dlist-rows">
+                {group.rows.map((row) => (
+                  <Row
+                    key={row.id}
+                    row={row}
+                    selected={row.id === picked?.id}
+                    onSelect={onSelect}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+      {inbox.older.length > 0 && (
+        <div className="ui-dlist-span">
+          <p className="ui-dlist-older">
+            <strong>Older than 2 weeks · {inbox.older.length}</strong> These may already be fixed.
+            Check them or close them.
+          </p>
+          <ul className="ui-dlist-rows">
+            {inbox.older.map((row) => (
+              <Row key={row.id} row={row} selected={row.id === picked?.id} onSelect={onSelect} />
             ))}
-          </div>
-        )}
-        {inbox.older.length > 0 && (
-          <div className="ui-dlist-span">
-            <p className="ui-dlist-older">
-              <strong>Older than 2 weeks · {inbox.older.length}</strong> These may already be fixed.
-              Check them or close them.
-            </p>
-            <ul className="ui-dlist-rows">
-              {inbox.older.map((row) => (
-                <Row key={row.id} row={row} selected={row.id === picked?.id} onSelect={onSelect} />
-              ))}
-            </ul>
-          </div>
-        )}
-        {/* What you reported yourself is not a decision that waits for you; it
+          </ul>
+        </div>
+      )}
+      {/* What you reported yourself is not a decision that waits for you; it
             has its own list (redesign PRD section 4: "Sent by you"). */}
-        <p className="ui-dlist-foot">
-          <Link href="/my-feedback" className="ui-dlist-foot-link">
-            Sent by you
-          </Link>
-        </p>
-      </section>
-      {picked && <DecisionPanel row={picked} onClose={() => setPickedId(null)} />}
-    </div>
+      <p className="ui-dlist-foot">
+        <Link href="/my-feedback" className="ui-dlist-foot-link">
+          Sent by you
+        </Link>
+      </p>
+    </section>
+  );
+
+  return (
+    <ListDetail
+      detailOpen={Boolean(picked)}
+      onBack={closePicked}
+      backLabel="Inbox"
+      emptyDetail={<p>Pick a line to see the decision.</p>}
+      list={list}
+      detail={picked ? <DecisionPanel row={picked} onClose={closePicked} /> : null}
+    />
   );
 }

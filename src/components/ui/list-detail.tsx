@@ -1,11 +1,14 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { PageBack } from "./page-back";
+import { PushedDetail } from "./pushed-detail";
 
 /**
  * List beside the open row on a computer. On a phone the open row is a
- * full-screen detail with Back; the list stays behind it.
+ * full-screen detail with Back; the list stays behind it. Browser Back
+ * closes the detail the same way the on-screen Back does.
  */
 export function ListDetail({
   list,
@@ -24,17 +27,41 @@ export function ListDetail({
   emptyDetail?: React.ReactNode;
   className?: string;
 }) {
+  const onBackRef = useRef(onBack);
+  useEffect(() => {
+    onBackRef.current = onBack;
+  }, [onBack]);
+
+  useEffect(() => {
+    if (!detailOpen || !onBackRef.current) return;
+    window.history.pushState({ lokiListDetail: true }, "");
+    const onPop = () => onBackRef.current?.();
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [detailOpen]);
+
+  const close = () => {
+    onBack?.();
+    if (
+      window.history.state &&
+      (window.history.state as { lokiListDetail?: boolean }).lokiListDetail
+    ) {
+      window.history.back();
+    }
+  };
+
   return (
     <div
       className={cn("ui-list-detail", detailOpen && "ui-list-detail-open", className)}
       data-detail-open={detailOpen ? "true" : "false"}
     >
+      <PushedDetail active={detailOpen} />
       <div className="ui-list-detail-list">{list}</div>
       <div className="ui-list-detail-pane">
         {detailOpen ? (
           <>
             <div className="ui-list-detail-phone-back md:hidden">
-              <PageBack label={backLabel} onClick={onBack} />
+              <PageBack label={backLabel} onClick={close} />
             </div>
             {detail}
           </>

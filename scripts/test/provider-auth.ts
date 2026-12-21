@@ -91,12 +91,12 @@ check("failover order is Claude -> Codex -> Gemini, never Grok/Cursor", () => {
   assert(FAILOVER_ORDER.join(">") === "claude>codex>gemini", FAILOVER_ORDER.join());
 });
 
-check("rows: Claude, Codex, Gemini, Grok, Cursor; the last two locked with no sign-in", () => {
+check("rows: every session tool; Grok and Cursor locked until turned on", () => {
   const rows = buildPanel([]);
-  assert(rows.map((r) => r.id).join() === "claude,codex,gemini,grok,cursor", "order");
+  assert(rows.map((r) => r.id).join() === "claude,codex,cursor,gemini,grok", "order");
   for (const id of ["grok", "cursor"]) {
     const r = rows.find((x) => x.id === id)!;
-    assert(r.locked && !r.canSignIn && r.lockedNote === "needs owner approval", id);
+    assert(r.locked && !r.canSignIn && r.lockedNote === "turn it on in Compute", id);
     assert(r.status.state === "off" && r.label_status === "off", `${id} reads a plain Off`);
     assert(loginPlan(id) === null, `${id} has a login plan`);
   }

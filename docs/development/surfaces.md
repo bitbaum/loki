@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-21
-last_modified_summary: List/detail on Feedback, Projects and People. Activity is a full-width timeline. Detail pages hide the phone tab bar.
+last_modified_summary: Inbox phone detail is a full-screen push with Back. Terminal reads one status endpoint. Compute switches every session tool.
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules
@@ -309,7 +309,7 @@ extension/         → Loki for Firefox (Android and desktop): fills a form Loki
 
 | View | Route | Status |
 |------|-------|--------|
-| Inbox | /inbox | `/control` and `/home` redirect here. The morning brief, every decision that waits, and the box to start work. |
+| Inbox | /inbox | `/control` and `/home` redirect here. The morning brief, every decision that waits, and the box to start work. On a phone a line opens a full-screen detail with Back; browser Back closes it too. |
 | Missions | /missions | RETIRED — redirects to /projects. |
 | Agents | /agents | RETIRED — redirects to /inbox. |
 | Loki | /loki | Chat assistant workspace — conversations, project-scoped dispatch, save-to-memory |

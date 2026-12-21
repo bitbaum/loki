@@ -34,7 +34,7 @@ export const COMPUTE_EXPLAINED: readonly ExplainedGroup[] = [
         term: "Loki Cloud",
         short: "A server Loki runs, so you can build without owning a computer that stays on.",
         more: [
-          "It is a rented server in Falkenstein, Germany. Work you start there runs in a space of your own: your sessions, your files and your sign-ins. Another account does not see them, and you do not see theirs.",
+          "It is a rented server Loki runs. Work you start there runs in a space of your own: your sessions, your files and your sign-ins. Another account does not see them, and you do not see theirs.",
           "Whether your account can build on Loki Cloud depends on your plan. If it cannot, connect a computer of your own and Loki works there.",
         ],
       },

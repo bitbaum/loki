@@ -26,7 +26,7 @@ import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
 import { agentName } from "./terminal-strip-tabs";
-import { useSessionIndex, useSessionStrip } from "./use-session-index";
+import { useSessionStrip } from "./use-session-index";
 import { TerminalSessionList } from "./TerminalSessionList";
 import { TerminalAgentTabs } from "./TerminalAgentTabs";
 import { ProviderBanner } from "./ProviderStatus";
@@ -87,6 +87,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     context,
     fleetProject,
     tabsBySource,
+    sessions,
+    refreshSessions,
   } = termSource;
 
   const attachment = useTerminalAttachment(termSource, initialTab, quiet);
@@ -167,8 +169,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   });
   const agentSwitchDisabledReason = agentSwitchBlocked(activeTab, tabContext?.dir);
   const news = useSessionStatuses(activeTab);
-  const index = useSessionIndex();
-  const stripIn = { sessions: index.sessions, source, tabs, context, activeTab, ...news };
+  const stripIn = { sessions, source, tabs, context, activeTab, ...news };
   const { activeSession, stripTabs } = useSessionStrip({ ...stripIn, ...ta });
 
   const machineNames = useMachineNames(); // each machine under its own name
@@ -186,9 +187,9 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     extra: (
       <>
         <TerminalSessionList
-          sessions={index.sessions}
+          sessions={sessions}
           onOpen={(s) => openSessionAt(sourceOfMachine(s.machine), s.tab)}
-          onChanged={index.refresh}
+          onChanged={refreshSessions}
         />
         {toolbarExtra}
       </>
@@ -217,7 +218,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     openTabs: tabs,
     reservedTabs: [
       ...tabs,
-      ...index.sessions.map((s) => s.tab).filter((tab): tab is string => Boolean(tab)),
+      ...sessions.map((s) => s.tab).filter((tab): tab is string => Boolean(tab)),
     ],
     currentTab: activeTab,
     select: setUserSelection,
@@ -394,7 +395,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
             agents={agents}
             onStarted={launchStarted}
             initialTab={initialTab}
-            sessions={index.sessions}
+            sessions={sessions}
             stripTabs={stripTabs}
             nothingOpen={{
               activeProject: initialTab ?? fleetProject,
@@ -499,7 +500,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     <TerminalWideShell
       style={rootStyle}
       sidebar={{
-        sessions: index.sessions,
+        sessions,
         tabsBySource,
         sources,
         source,
@@ -507,7 +508,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         status: machineStatuses(presence),
         onOpen: openSessionAt,
         onNew: launchProps ? () => setNewSessionOpen(true) : null,
-        onResumed: index.refresh,
+        onResumed: refreshSessions,
       }}
       session={activeTab ? { title: sessionName, state: headerState, bar: sessionBar } : null}
       column={column}

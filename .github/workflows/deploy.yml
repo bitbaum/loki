@@ -18,13 +18,9 @@
 name: Deploy
 
 on:
-  # The build starts at the merge, in parallel with CI's own run on main; it no
-  # longer waits for that run to finish. The change was already checked on its
-  # pull request, and the merge cannot happen without that check, so the run on
-  # main is a safety net, not the gate. Measured on #1808 (14 Dec 2026): CI on
-  # main took 4 min 42 s and the build waited for it, then took 3 min 13 s; the
-  # two now overlap. The push is made by the merge bridge with its own token
-  # (a merge made with GITHUB_TOKEN triggers no workflows at all).
+  # The build starts at the merge, then waits for main's CI to go green. When
+  # the tree matches the pull request, that CI is the fast gate (under a
+  # minute) and does not run the full Verify again.
   push:
     branches: [main]
   # Builds whatever is on main right now, for a push that was missed.
@@ -46,6 +42,7 @@ jobs:
     # steps). The last three steps ship it to the server over SSH.
     permissions:
       contents: write
+      actions: read
 
     # Build does DB queries during static pre-render, so give it a schema-only
     # Postgres (drizzle-kit push below). No real data — see the seed caveat above.
@@ -65,6 +62,35 @@ jobs:
       HETZNER_IP: ${{ vars.HETZNER_IP }}
 
     steps:
+      # Fast-merge-to-live: main's CI is the fast gate (tree check, or a full
+      # verify only when the tree moved). Deploy waits until that gate is green
+      # and does not run Verify again.
+      - name: Wait until main's fast gate is green
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            json=$(gh run list --workflow ci.yml --commit "$SHA" --limit 20 \
+              --json status,conclusion,event)
+            success=$(printf '%s' "$json" | jq '[.[] | select(.conclusion == "success")] | length')
+            pending=$(printf '%s' "$json" | jq '[.[] | select(.status != "completed")] | length')
+            failed=$(printf '%s' "$json" | jq '[.[] | select(.conclusion == "failure")] | length')
+            if [ "${success:-0}" -gt 0 ]; then
+              echo "CI for $SHA is green — building."
+              exit 0
+            fi
+            if [ "${pending:-0}" -eq 0 ] && [ "${failed:-0}" -gt 0 ]; then
+              echo "CI for $SHA failed — not building."
+              exit 1
+            fi
+            echo "waiting for CI on $SHA ($i)…"
+            sleep 10
+          done
+          echo "CI for $SHA did not go green in time."
+          exit 1
+
       - uses: actions/checkout@v7
         with:
           # The pushed commit, or the tip of the ref a dispatch ran on. Never an

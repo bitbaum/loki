@@ -56,7 +56,9 @@ export type LaunchSnapshot = {
     hostname?: string | null;
     memAvailableMb?: number | null;
     memTotalMb?: number | null;
+    sessions?: { sessions?: Array<{ tool: string }> } | null;
   } | null;
+  panes?: Array<{ agentCli?: string }> | null;
 };
 
 function iso(value: Date | string | null | undefined): string | null {
@@ -102,10 +104,19 @@ export function buildLaunchMachine(input: {
   const stamp = iso(input.snapshot?.observedAt ?? null);
   const heartbeat = onlineOf(input.snapshot?.observedAt ?? null, now);
   const online = heartbeat && input.connected;
+  const liveTools = [
+    ...new Set(
+      [
+        ...(input.snapshot?.panes ?? []).map((p) => p.agentCli),
+        ...(input.snapshot?.machine?.sessions?.sessions ?? []).map((s) => s.tool),
+      ].filter((id): id is string => Boolean(id)),
+    ),
+  ];
   const tools = launchToolsForMachine({
     inventory: input.snapshot?.providerInventory,
     turnedOn: input.turnedOn,
     machineOnline: online,
+    liveTools,
   });
   const sessions = online ? [...(input.snapshot?.openTabs ?? [])] : [];
   const memAvailableMb =

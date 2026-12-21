@@ -43,7 +43,7 @@ export function MessageReachCard({
         <p className="text-xs text-text-muted">Matched contact — nothing was sent.</p>
         <Link
           href={profileHref}
-          className="text-sm font-medium text-text-primary underline-offset-2 hover:underline"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-text-primary underline-offset-2 hover:underline"
         >
           {name}
         </Link>

@@ -209,6 +209,36 @@ assert.equal(
   1,
 );
 
+// Census working sessions count even when the pane list is empty.
+{
+  const m = machineStatusOf(
+    snapshot({
+      machine: {
+        hostname: "cloud",
+        sessions: {
+          readAt: now.getTime(),
+          sessions: [
+            {
+              tool: "claude",
+              id: "s1",
+              name: "loki",
+              cwd: "/opt/loki",
+              worktree: null,
+              state: "working",
+              startedAt: now.getTime(),
+              pid: 9,
+              from: "cli",
+            },
+          ],
+        },
+      },
+    }),
+    { connected: true, now },
+  );
+  assert.equal(m.sessions.length, 1);
+  assert.equal(m.sessions[0]?.state, "working");
+}
+
 // ── AI tools ────────────────────────────────────────────────────────────────
 const tool = {
   id: "claude",

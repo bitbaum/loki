@@ -98,22 +98,30 @@ async function main() {
   assert.deepEqual(down, { ok: false, reason: "unreachable" });
 
   // Grok and Cursor: off until this account turns them on; a turned-on tool
-  // has no Sign in button Loki cannot honour.
-  assert.deepEqual(aiToolsFromSettings({}), []);
-  assert.deepEqual(aiToolsFromSettings({ aiTools: { grok: true, cursor: false } }), ["grok"]);
-  assert.deepEqual(aiToolsFromSettings({ aiTools: { claude: true } }), []);
+  // has no Sign in button Loki cannot honour. Every other session tool is on
+  // until the person turns it off.
+  const defaults = aiToolsFromSettings({});
+  assert.ok(
+    defaults.includes("claude") && defaults.includes("codex") && defaults.includes("gemini"),
+  );
+  assert.ok(!defaults.includes("grok") && !defaults.includes("cursor"));
+  assert.ok(aiToolsFromSettings({ aiTools: { grok: true, cursor: false } }).includes("grok"));
+  assert.ok(!aiToolsFromSettings({ aiTools: { claude: false } }).includes("claude"));
   const inv = [
     { id: "grok", kind: "cli", installed: true, auth: "oauth" },
   ] as unknown as Parameters<typeof buildPanel>[0];
   const offRow = buildPanel(inv).find((r) => r.id === "grok")!;
   assert.equal(offRow.status.state, "off");
   assert.equal(offRow.note, TURN_ON_IN_MACHINES);
-  const onRow = buildPanel(inv, Date.now(), ["grok"]).find((r) => r.id === "grok")!;
+  const onRow = buildPanel(inv, Date.now(), [...defaults, "grok"]).find((r) => r.id === "grok")!;
   assert.equal(onRow.locked, false);
   assert.notEqual(onRow.status.state, "off");
   assert.equal(onRow.canSignIn, false);
   assert.ok(SetAiToolBody.safeParse({ tool: "grok", on: true }).success);
-  assert.ok(!SetAiToolBody.safeParse({ tool: "claude", on: false }).success, "not switchable");
+  assert.ok(
+    SetAiToolBody.safeParse({ tool: "claude", on: false }).success,
+    "every session tool switches",
+  );
   assert.ok(!SaveHetznerKeyBody.safeParse({ key: "short" }).success);
 
   // The page speaks to someone without servers: no Loki-internal words.

@@ -2,8 +2,8 @@
  * Which of the switchable AI tools (config/machines SWITCHABLE_AI_TOOLS) a
  * person has turned on, kept on their own account (users.fleet_settings.
  * aiTools) — never in a file on the server, which every account would share.
- * Off until they turn it on: Grok and Cursor are newer to Loki, and a person
- * should choose them.
+ * Grok and Cursor stay off until they turn them on. Every other session tool
+ * stays on until they turn it off. Grok is never auto-selected.
  */
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";

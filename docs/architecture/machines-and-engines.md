@@ -1,7 +1,7 @@
 ---
 created_date: 2026-12-07
 last_modified_date: 2026-12-21
-last_modified_summary: New session reads machines, tools and models from the live inventory; Gemini and Grok are listed; Grok is never preselected.
+last_modified_summary: Compute switches every session tool; Loki Cloud's place comes from the machine or Hetzner list; Inbox, Activity and Compute share one work line.
 ---
 
 # Asks, projects, engines, machines
@@ -26,7 +26,7 @@ A **session** is one project × engine × machine, started by a person or a bot.
 | Who asks | people and bots, always through a chat | you, clients, Loki bot, Cat bot (OrangeCat), Writer | every product's user bot |
 | Projects | what gets built | `user_projects` | — |
 | Engines | who thinks, on the person's own accounts | Claude, Codex, Gemini (Antigravity), Grok, Cursor — `runtime_snapshots.provider_inventory`, per machine | open-weight models on a rented GPU; a router that picks per job |
-| Machines | where it runs | Loki Cloud (the Hetzner box in Falkenstein, a sealed lane per session), a person's computers (Loki Desktop) | any server a person adds (the headless runner, `scripts/box-runner.ts`), rented GPUs, compute rented through OrangeCat |
+| Machines | where it runs | Loki Cloud (the server the Hetzner list or the machine report names, a sealed lane per session), a person's computers (Loki Desktop) | any server a person adds (the headless runner, `scripts/box-runner.ts`), rented GPUs, compute rented through OrangeCat |
 
 Freedom is the point of the shape: the person's own accounts, their machines
 or ours, any engine, open source, a copy anyone can run. Nothing in the model
