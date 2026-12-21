@@ -554,7 +554,7 @@ export const FLAGS = [
     kind: "setting",
     owner: "AI tools",
     default: "21600",
-    changes: "Time between provider checks, in seconds.",
+    changes: "Time between AI tool checks, in seconds.",
     turnedOnBy: "operator",
   },
   {

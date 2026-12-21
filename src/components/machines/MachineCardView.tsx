@@ -102,7 +102,7 @@ export function MachineCardView({
               {m.runnerLimits.minAvailableMb} MB free required · {m.runnerLimits.maxSwapPercent}%
               swap limit · {m.runnerLimits.boxMemoryMb} MB per session
               <span className="block text-xs text-text-tertiary">
-                Tool detection {m.runnerLimits.agentDetectSeconds}s · provider check{" "}
+                Tool detection {m.runnerLimits.agentDetectSeconds}s · AI tool check{" "}
                 {m.runnerLimits.providerProbeSeconds}s · input pickup{" "}
                 {m.runnerLimits.injectPickupSeconds}s
               </span>

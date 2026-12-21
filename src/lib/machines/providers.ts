@@ -22,7 +22,7 @@ export type ComputeProvider = {
 
 export function providerFor(providers: readonly ComputeProvider[], id: string): ComputeProvider {
   const provider = providers.find((candidate) => candidate.id === id);
-  if (!provider) throw new Error(`Unknown compute provider: ${id}`);
+  if (!provider) throw new Error(`Unknown compute service: ${id}`);
   return provider;
 }
 

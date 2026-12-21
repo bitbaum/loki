@@ -61,7 +61,7 @@ async function main() {
     "credential",
   );
   assert.ok(gpuResult.ok && serverSize(gpuResult.servers[0]!).includes("GPU 24 GB"));
-  assert.throws(() => providerFor([gpuProvider], "unknown"), /Unknown compute provider/);
+  assert.throws(() => providerFor([gpuProvider], "unknown"), /Unknown compute service/);
   // Read-only: one GET with the key, every page followed; a refused key says so.
   const calls: { url: string; method?: string; auth?: string }[] = [];
   const pages = [
