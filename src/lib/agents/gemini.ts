@@ -13,7 +13,27 @@ import { HOME } from "@/lib/constants";
 import { shellEscape } from "@/lib/shell-escape";
 import { commandExistsInPath, findCommandInPath } from "./helpers";
 import { execFileSync } from "node:child_process";
+import {
+  isModelId,
+  readCliModelCatalog,
+  readModelCommand,
+  type ToolModelCatalog,
+} from "./model-catalog";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
+
+/** Models named in `gemini --help`'s -m/--model entry. Empty when help names none. */
+export function parseGeminiHelpModels(help: string): ToolModelCatalog | null {
+  const at = help.search(/^\s*-m,\s*--model\b|^\s*--model\b/m);
+  if (at === -1) return null;
+  const rest = help.slice(at + 1);
+  const end = rest.search(/\n\s*-{1,2}[a-z]/);
+  const entry = (end === -1 ? rest : rest.slice(0, end)).replace(/\s+/g, " ");
+  const found = [...entry.matchAll(/['"]([a-z0-9][a-z0-9._:/@+-]{0,119})['"]/gi)]
+    .map((m) => m[1]!)
+    .filter(isModelId);
+  const models = [...new Set(found)];
+  return models.length ? { models, defaultModel: null } : null;
+}
 
 export const geminiAdapter: AgentAdapter = {
   id: "gemini",
@@ -48,6 +68,14 @@ export const geminiAdapter: AgentAdapter = {
 
   readConfiguredModel(): string | null {
     return null;
+  },
+
+  async readModelCatalog(bin = findCommandInPath("gemini") ?? undefined) {
+    if (!bin) return null;
+    const listed = await readCliModelCatalog(bin);
+    if (listed?.models.length) return listed;
+    const help = await readModelCommand(bin, ["--help"]);
+    return help ? parseGeminiHelpModels(help) : null;
   },
 
   buildLaunchCommand({ dir, model, sessionId }: AgentRuntimeConfig): string {

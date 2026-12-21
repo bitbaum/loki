@@ -1,7 +1,7 @@
 ---
 created_date: 2026-12-07
 last_modified_date: 2026-12-21
-last_modified_summary: Check AI tools now forces a full re-probe; failed probes retry within minutes; Cursor sign-in uses the CLI status command.
+last_modified_summary: New session reads machines, tools and models from the live inventory; Gemini and Grok are listed; Grok is never preselected.
 ---
 
 # Asks, projects, engines, machines
@@ -42,8 +42,12 @@ assumes Loki's cloud or a particular vendor.
   tool (whether the binary is still that tool, whether the CLI says it is
   signed in, and a real subscription prompt) and then shows the new report.
 - **Terminal**: sessions only, named by what they are about ("Demo site ·
-  Claude on Loki Cloud"). New session asks project (or none), engine, machine —
-  the machine pre-picked as the fastest online one with that engine signed in.
+  Claude on Loki Cloud"). New session reads `/api/terminal/launch-options`:
+  each machine (online or offline, free memory, sessions, ready tools), every
+  session tool from `provider-specs.ts` with its true state, models from the
+  machine report, Auto as the default model and effort, and the project
+  already in view. A project that already has a session offers Open it /
+  Start another on the same panel. Grok is listed and never preselected.
   A machine's own terminal is "no project" in New session, or its card.
 - **Chat** (Loki, Cat bot, any product's bot): the same sessions, started by
   asking. Which engine and machine ran a session is recorded on its run.
