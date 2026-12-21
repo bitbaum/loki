@@ -14,5 +14,6 @@ const empty: Status = {
 
 assert.equal(workLine(null).text, "The builder has not reported yet.");
 assert.equal(workLine(empty).builderOffline, true);
+assert.doesNotMatch(workLine(empty).text, /T\d{2}:/, "offline time is a clock, never an ISO stamp");
 
-console.log("work-line: 2 checks");
+console.log("work-line: 3 checks");

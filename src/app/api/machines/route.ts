@@ -280,7 +280,9 @@ export function beingBuiltLine(
       .filter((v): v is string => Boolean(v))
       .sort()
       .at(-1);
-    return seen ? `The builder is offline. Last heard from ${seen}.` : "The builder is offline.";
+    return seen
+      ? `The builder is offline. Last heard from ${ownerClock(Date.parse(seen))}.`
+      : "The builder is offline.";
   }
   const working = cards.flatMap((c) =>
     c.sessionRows.filter((s) => s.state === "working").map((s) => s.name),

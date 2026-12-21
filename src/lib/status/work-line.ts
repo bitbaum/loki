@@ -3,7 +3,7 @@
  * Inbox, Compute, Activity and the workbench all use this, so they cannot
  * disagree about whether work is in flight.
  */
-import type { Status } from "./model";
+import { ownerClock, type Status } from "./model";
 
 export type WorkLine = {
   running: { name: string; aiTool: string | null; machine: string | null }[];
@@ -12,7 +12,7 @@ export type WorkLine = {
   text: string;
 };
 
-export function workLine(status: Status | null, clock?: (ms: number) => string): WorkLine {
+export function workLine(status: Status | null, clock: (ms: number) => string = ownerClock): WorkLine {
   if (!status) {
     return {
       running: [],
@@ -28,8 +28,7 @@ export function workLine(status: Status | null, clock?: (ms: number) => string):
     .filter((v): v is string => Boolean(v))
     .sort()
     .at(-1);
-  const lastSeenLabel =
-    lastSeen && clock ? clock(Date.parse(lastSeen)) : lastSeen ? lastSeen : null;
+  const lastSeenLabel = lastSeen ? clock(Date.parse(lastSeen)) : null;
 
   const running = machines.flatMap((m) =>
     m.sessions
