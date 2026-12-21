@@ -2,12 +2,8 @@ import fs from "fs";
 import path from "path";
 import { APP_SLUG } from "@/config/brand";
 import { HOME } from "@/lib/constants";
-import {
-  AGENT_DEFAULT_MODELS,
-  type Agent,
-  sanitizeAgentId,
-  syncAgentSettings,
-} from "@/lib/agent-registry";
+import { AGENT_IDS, type Agent, sanitizeAgentId, syncAgentSettings } from "@/lib/agent-registry";
+import { findAdapter } from "@/lib/agents";
 
 const DEFAULT_AGENT: Agent = "claude";
 
@@ -24,46 +20,38 @@ type LegacyAgentConfig = {
   model?: string;
 };
 
-function sanitizeModel(agent: Agent, model: string | undefined): string {
-  if (typeof model === "string" && model.trim()) {
-    return model.trim();
-  }
-  return AGENT_DEFAULT_MODELS[agent];
-}
-
 function normalizePreferences(
   raw: Partial<AgentPreferences & LegacyAgentConfig>,
 ): AgentPreferences {
-  const defaultAgent = sanitizeAgentId(raw.defaultAgent ?? raw.agent);
+  const defaultAgent = sanitizeAgentId(raw.defaultAgent ?? raw.agent ?? DEFAULT_AGENT);
   const currentModels = raw.models ?? {};
 
-  const models: Partial<Record<Agent, string>> = {
-    claude: sanitizeModel("claude", currentModels.claude),
-    codex: sanitizeModel("codex", currentModels.codex),
-    gemini: sanitizeModel("gemini", currentModels.gemini),
-    cursor: sanitizeModel("cursor", currentModels.cursor),
-  };
+  const models: Partial<Record<Agent, string>> = {};
+  for (const agent of AGENT_IDS) {
+    const model = currentModels[agent];
+    if (typeof model === "string" && model.trim()) models[agent] = model.trim();
+  }
 
   if (!currentModels[defaultAgent] && raw.model) {
-    models[defaultAgent] = sanitizeModel(defaultAgent, raw.model);
+    models[defaultAgent] = raw.model.trim();
   }
 
   return { defaultAgent, models };
 }
 
 export function readAgentPreferences(): AgentPreferences {
+  let raw: Partial<AgentPreferences & LegacyAgentConfig>;
   try {
     const file = fs.existsSync(AGENT_PREFERENCES_FILE)
       ? AGENT_PREFERENCES_FILE
       : LEGACY_AGENT_PREFERENCES_FILE;
-    const raw = JSON.parse(fs.readFileSync(file, "utf-8")) as Partial<
+    raw = JSON.parse(fs.readFileSync(file, "utf-8")) as Partial<
       AgentPreferences & LegacyAgentConfig
     >;
-    return normalizePreferences(raw);
   } catch {
-    const defaultAgent = DEFAULT_AGENT;
-    return normalizePreferences({ defaultAgent });
+    return normalizePreferences({ defaultAgent: DEFAULT_AGENT });
   }
+  return normalizePreferences(raw);
 }
 
 export function writeAgentPreferences(preferences: AgentPreferences): AgentPreferences {
@@ -71,7 +59,7 @@ export function writeAgentPreferences(preferences: AgentPreferences): AgentPrefe
   fs.mkdirSync(path.dirname(AGENT_PREFERENCES_FILE), { recursive: true });
   fs.writeFileSync(AGENT_PREFERENCES_FILE, JSON.stringify(normalized, null, 2));
 
-  syncAgentSettings("claude", normalized.models.claude ?? AGENT_DEFAULT_MODELS.claude);
+  if (normalized.models.claude) syncAgentSettings("claude", normalized.models.claude);
   return normalized;
 }
 
@@ -82,6 +70,6 @@ export function resolveAgentConfig(preferences = readAgentPreferences()): {
   const agent = preferences.defaultAgent;
   return {
     agent,
-    model: preferences.models[agent] ?? AGENT_DEFAULT_MODELS[agent],
+    model: preferences.models[agent] ?? findAdapter(agent)?.readConfiguredModel() ?? "",
   };
 }

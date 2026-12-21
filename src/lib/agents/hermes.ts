@@ -20,7 +20,8 @@ import path from "path";
 import { existsSync } from "fs";
 import { HOME } from "@/lib/constants";
 import { shellEscape } from "@/lib/shell-escape";
-import { commandExistsInPath } from "./helpers";
+import { isModelId, readModelCommand } from "./model-catalog";
+import { commandExistsInPath, findCommandInPath } from "./helpers";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
 
 export const hermesAdapter: AgentAdapter = {
@@ -28,8 +29,8 @@ export const hermesAdapter: AgentAdapter = {
   label: "Hermes",
   processMatchers: ["hermes"],
   // Hermes routes to whatever model you point it at (model-agnostic runtime).
-  defaultModel: "auto",
-  modelSuggestions: ["auto", "anthropic/claude-sonnet-4.6", "hermes-4"],
+  defaultModel: "",
+  modelSuggestions: [],
   switchable: true,
   quitCommand: "/exit",
   installCommand: "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
@@ -59,9 +60,20 @@ export const hermesAdapter: AgentAdapter = {
   },
 
   readConfiguredModel(): string | null {
-    // Hermes keeps its model in config.yaml / HERMES_INFERENCE_MODEL; no stable
-    // file we read deterministically. Fall back to defaultModel ("auto").
     return null;
+  },
+
+  async readModelCatalog(bin = findCommandInPath("hermes") ?? undefined) {
+    if (!bin) return null;
+    // Hermes chooses from the configured provider. Ask for the resolved model
+    // field only, so credentials and unrelated configuration stay in Hermes.
+    const raw = await readModelCommand(bin, ["config", "get", "model.default", "--json"]);
+    try {
+      const model: unknown = raw && JSON.parse(raw);
+      return isModelId(model) ? { models: [model], defaultModel: model } : null;
+    } catch {
+      return null;
+    }
   },
 
   buildLaunchCommand({ dir }: AgentRuntimeConfig): string {

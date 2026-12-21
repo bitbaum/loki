@@ -13,15 +13,16 @@ import path from "path";
 import { existsSync } from "fs";
 import { HOME } from "@/lib/constants";
 import { shellEscape } from "@/lib/shell-escape";
-import { commandExistsInPath } from "./helpers";
+import { readCliModelCatalog } from "./model-catalog";
+import { commandExistsInPath, findCommandInPath } from "./helpers";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
 
 export const grokAdapter: AgentAdapter = {
   id: "grok",
   label: "Grok",
   processMatchers: ["grok"],
-  defaultModel: "auto",
-  modelSuggestions: ["auto", "grok-3", "grok-4"],
+  defaultModel: "",
+  modelSuggestions: [],
   switchable: true,
   quitCommand: "/exit",
   installCommand: "curl -fsSL https://x.ai/cli/install.sh | bash",
@@ -51,16 +52,19 @@ export const grokAdapter: AgentAdapter = {
   },
 
   readConfiguredModel(): string | null {
-    // Grok CLI doesn't expose its configured model via a stable file we
-    // can read deterministically. Return null so /control falls back to
-    // defaultModel ("auto" — Grok picks the best model internally).
     return null;
   },
 
-  buildLaunchCommand({ dir }: AgentRuntimeConfig): string {
+  readModelCatalog(bin = findCommandInPath("grok") ?? undefined) {
+    return bin ? readCliModelCatalog(bin) : null;
+  },
+
+  buildLaunchCommand({ dir, model }: AgentRuntimeConfig): string {
     // Keep the PTY in browser scrollback and let an Implement run use tools
     // without waiting for an invisible approval prompt. Workspace trust is
     // prepared by Loki Desktop before this command starts.
-    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && grok --always-approve --no-alt-screen`;
+    const selected = model?.trim();
+    const modelFlag = selected && selected !== "auto" ? ` --model ${shellEscape(selected)}` : "";
+    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && grok --always-approve --no-alt-screen${modelFlag}`;
   },
 };

@@ -58,7 +58,7 @@ export function BrainConfigPanel({
               {selectedDefinition?.label ?? getAdapterLabel(selectedAgent)}
             </span>
             <span className="text-xs text-text-tertiary">
-              · {model || selectedDefinition?.defaultModel}
+              · {model || selectedDefinition?.defaultModel || "Uses the tool's configured model"}
             </span>
           </div>
         </div>
@@ -108,6 +108,11 @@ export function BrainConfigPanel({
 
       <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="space-y-1.5">
+          {selectedDefinition?.modelListUnavailable && (
+            <p className="text-sm">
+              Model list unavailable. The AI tool uses its configured model.
+            </p>
+          )}
           {/* Model suggestions come strictly from the registry for the selected agent.
               Chips are quick picks; the input allows any custom value (with datalist for convenience). */}
           <div className="ui-filter-chip-row ui-scroll-fade-right items-center">
@@ -158,16 +163,12 @@ export function BrainConfigPanel({
           <div className="flex flex-wrap items-start gap-2 lg:justify-end">
             <button
               onClick={() => onSave(false)}
-              disabled={savingAgent || !model.trim()}
+              disabled={savingAgent}
               className="ui-btn-secondary"
             >
               Save
             </button>
-            <button
-              onClick={() => onSave(true)}
-              disabled={savingAgent || !model.trim()}
-              className="ui-btn-primary"
-            >
+            <button onClick={() => onSave(true)} disabled={savingAgent} className="ui-btn-primary">
               {savingAgent ? "…" : "Use it in running work too"}
             </button>
           </div>

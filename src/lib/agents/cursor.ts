@@ -17,21 +17,21 @@
  * so the generic basename matcher in control-fast-state handles it safely;
  * only the legacy `agent` needs the cursor-path disambiguation there.
  *
- * No persistent config we read; model is selected at launch via Cursor's
- * own UI inside the CLI, not via Loki's dropdown.
+ * The account model list comes from Cursor's own CLI.
  */
 
 import { execSync } from "child_process";
 import { shellEscape } from "@/lib/shell-escape";
-import { commandExistsInPath } from "./helpers";
+import { readCliModelCatalog } from "./model-catalog";
+import { commandExistsInPath, findCommandInPath } from "./helpers";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
 
 export const cursorAdapter: AgentAdapter = {
   id: "cursor",
   label: "Cursor",
   processMatchers: ["agent", "cursor-agent"],
-  defaultModel: "auto",
-  modelSuggestions: ["auto", "composer-1", "gpt-5.4", "claude-sonnet-4"],
+  defaultModel: "",
+  modelSuggestions: [],
   switchable: true,
   quitCommand: "/quit",
   capabilities: {
@@ -88,10 +88,18 @@ export const cursorAdapter: AgentAdapter = {
     return null;
   },
 
-  buildLaunchCommand({ dir }: AgentRuntimeConfig): string {
+  readModelCatalog(
+    bin = findCommandInPath("cursor-agent") ?? findCommandInPath("agent") ?? undefined,
+  ) {
+    return bin ? readCliModelCatalog(bin) : null;
+  },
+
+  buildLaunchCommand({ dir, model }: AgentRuntimeConfig): string {
     // Implement is unattended. `--trust` prevents the first paste from being
     // consumed by Cursor's workspace-trust screen; `--yolo` prevents a later
     // tool approval from turning a visible Working run into a silent stall.
-    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && cursor-agent --trust --yolo`;
+    const selected = model?.trim();
+    const modelFlag = selected ? ` --model ${shellEscape(selected)}` : "";
+    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && cursor-agent --trust --yolo${modelFlag}`;
   },
 };

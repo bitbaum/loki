@@ -47,19 +47,12 @@ export type AgentOption = Agent | "openclaw";
 
 export { ALL_AGENT_IDS, AGENT_LABELS, type AnyAgentId } from "./agent-labels";
 
-/** Pre-refactor public default-model map, derived from the adapter SSOT
- *  (each adapter's `defaultModel`). Still used in a handful of
- *  config-resolution paths; long-term those callers should read from the
- *  adapter directly. */
-export const AGENT_DEFAULT_MODELS: Record<Agent, string> = Object.fromEntries(
-  AGENT_IDS.map((id) => [id, findAdapter(id)!.defaultModel]),
-) as Record<Agent, string>;
-
 export type AgentRegistryEntry = {
   id: AgentOption;
   label: string;
   defaultModel: string;
   modelSuggestions: string[];
+  modelListUnavailable?: boolean;
   processMatchers: string[];
   switchable: boolean;
   available: boolean;
@@ -217,8 +210,6 @@ export function buildAgentOptionLaunchCommand(
 ): string {
   const adapter = findAdapter(config.agent);
   if (!adapter) {
-    // Defensive default — fall back to codex if somehow an unknown id reaches us.
-    // Pre-refactor the switch's default branch did exactly this.
     return findAdapter("codex")!.buildLaunchCommand({ dir, model: config.model });
   }
   return adapter.buildLaunchCommand({

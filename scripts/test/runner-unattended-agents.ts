@@ -4,15 +4,40 @@ import { cursorAdapter } from "@/lib/agents/cursor";
 import { geminiAdapter } from "@/lib/agents/gemini";
 import { grokAdapter } from "@/lib/agents/grok";
 import { addTrustedGrokFolder } from "../../desktop/src/main/grok-prep";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseCliModelList } from "@/lib/agents/model-catalog";
 
 const cursor = cursorAdapter.buildLaunchCommand({ dir: "/tmp/project" });
 assert.match(cursor, /cursor-agent --trust --yolo$/);
 
 const grok = grokAdapter.buildLaunchCommand({ dir: "/tmp/project" });
 assert.match(grok, /grok --always-approve --no-alt-screen$/);
+assert.deepEqual(
+  parseCliModelList("Available models:\n  auto - Auto (default)\n  future-model - Future\n"),
+  {
+    models: ["auto", "future-model"],
+    defaultModel: "auto",
+  },
+);
+assert.equal(parseCliModelList("You are not authenticated.\nAvailable models:\n  - example"), null);
 
 // Resume: the root options before the subcommand, and a fresh session when
 // the folder has none to continue.
+const codexDir = mkdtempSync(join(tmpdir(), "loki-codex-models-"));
+const originalCodexHome = process.env.CODEX_HOME;
+process.env.CODEX_HOME = codexDir;
+writeFileSync(join(codexDir, "config.toml"), 'model = "configured-model"\n');
+writeFileSync(
+  join(codexDir, "models_cache.json"),
+  JSON.stringify({ models: [{ slug: "gpt-5", visibility: "list" }] }),
+);
+assert.doesNotMatch(codexAdapter.buildLaunchCommand({ dir: "/tmp/project" }), /--model/);
+assert.doesNotMatch(
+  codexAdapter.buildLaunchCommand({ dir: "/tmp/project", model: "stale-model" }),
+  /--model/,
+);
 const codex = codexAdapter.buildLaunchCommand({ dir: "/tmp/project", model: "gpt-5" });
 assert.match(codex, /&& codex --model 'gpt-5' --no-alt-screen$/);
 const resumed = codexAdapter.buildLaunchCommand({
@@ -24,6 +49,9 @@ assert.match(
   resumed,
   /&& codex --model 'gpt-5' --no-alt-screen resume --last \|\| codex --model 'gpt-5' --no-alt-screen$/,
 );
+if (originalCodexHome === undefined) delete process.env.CODEX_HOME;
+else process.env.CODEX_HOME = originalCodexHome;
+rmSync(codexDir, { recursive: true, force: true });
 
 const added = addTrustedGrokFolder("", "/tmp/project", 123);
 assert.match(added, /\[folders\."\/tmp\/project"\]\ntrusted = true\ndecided_at = 123/);

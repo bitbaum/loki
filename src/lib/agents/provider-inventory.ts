@@ -11,6 +11,9 @@
  * PATH": an agent with no credential at all is not somewhere to fail over to.
  */
 import { parseClaudeModelAliases } from "./claude-models";
+import { findAdapter } from "./index";
+import { hermesAdapter } from "./hermes";
+import { isModelId } from "./model-catalog";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -139,6 +142,16 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     install: "uv tool install kimi-cli",
   },
   {
+    id: "hermes",
+    label: "Hermes",
+    kind: "cli",
+    bins: ["hermes"],
+    versionArgs: ["--version"],
+    keyEnvs: ["NOUS_API_KEY", "OPENROUTER_API_KEY"],
+    loginFiles: [".hermes/auth.json"],
+    install: "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+  },
+  {
     id: "openrouter",
     label: "OpenRouter",
     kind: "gateway",
@@ -179,6 +192,7 @@ export type ProviderInventoryEntry = {
   /** The model aliases this CLI can be started with, most capable first,
    *  read from the CLI's own help (Claude: lib/agents/claude-models). */
   models?: string[];
+  modelDefault?: string | null;
 };
 
 export const PROBE_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -406,10 +420,13 @@ export async function probeProviderInventory(
     const fresh = probe ? now - Date.parse(probe.at) < PROBE_FRESH_MS : false;
     const healthy = Boolean(probe?.ok && fresh && installed && auth !== "none");
     const disabled = spec.kind === "cli" && !bin && findDisabledBin(spec.bins);
-    const models = spec.id === "claude" && bin ? await claudeModels(bin, version) : undefined;
+    const adapter = spec.id === "hermes" ? hermesAdapter : findAdapter(spec.id);
+    const catalog = bin ? await adapter?.readModelCatalog?.(bin) : null;
+    const models = spec.id === "claude" && bin ? await claudeModels(bin, version) : catalog?.models;
     const entry = {
       ...(disabled ? { disabled: true } : {}),
       ...(models ? { models } : {}),
+      ...(catalog ? { modelDefault: catalog.defaultModel } : {}),
       id: spec.id,
       label: spec.label,
       kind: spec.kind,
@@ -512,9 +529,8 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
       ...(e.disabled === true ? { disabled: true } : {}),
       ...(Array.isArray(e.models)
         ? {
-            models: e.models
-              .filter((m): m is string => typeof m === "string" && /^[a-z][a-z0-9-]{1,30}$/.test(m))
-              .slice(0, 12),
+            models: e.models.filter(isModelId).slice(0, 200),
+            modelDefault: isModelId(e.modelDefault) ? e.modelDefault : null,
           }
         : {}),
     }));

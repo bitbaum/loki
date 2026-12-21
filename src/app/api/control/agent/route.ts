@@ -17,7 +17,7 @@ import { resolveQueuedExecution } from "@/lib/execution-access";
 
 const UpdateAgentBody = z.object({
   agent: z.enum(AGENT_IDS),
-  model: z.string().trim().min(1, "model is required").max(120, "model too long"),
+  model: z.string().trim().max(120, "model too long"),
   applyToOpenTabs: z.boolean().optional(),
 });
 

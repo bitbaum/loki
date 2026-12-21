@@ -107,15 +107,7 @@ for (const model of [...claudeAdapter.modelSuggestions, "another-provider/model"
     codexDefault,
   );
 }
-const alternateCodexModel = codexAdapter.modelSuggestions.find(
-  (model) => model !== codexAdapter.defaultModel,
-);
-assert.ok(alternateCodexModel);
-assert.ok(
-  codexAdapter
-    .buildLaunchCommand({ dir: "/d", model: ` ${alternateCodexModel} ` })
-    .includes(`--model '${alternateCodexModel}'`),
-);
+assert.doesNotMatch(codexDefault, /--model/);
 assert.equal(geminiAdapter.steering, gemini);
 
 assert.equal(claude.listSessionsCommand(), "claude agents --json");
