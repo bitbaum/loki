@@ -1,10 +1,15 @@
 import {
   PROVIDERS,
+  WRONG_TOOL,
   authOf,
   maskSecrets,
   nextActionFor,
+  probeIsDue,
+  probeRetryMs,
   sanitizeInventory,
+  statusSaysSignedIn,
   usableAgents,
+  versionBelongsTo,
   type ProviderInventoryEntry,
 } from "../../src/lib/agents/provider-inventory";
 
@@ -108,6 +113,73 @@ const clean = sanitizeInventory([
 ]);
 check("sanitize drops unknown ids", clean?.length === 1);
 check("sanitize masks secrets in free text", !clean![0].version!.includes("abcdefghijklmnop"));
+
+check("cursor version with a date stamp is Cursor", versionBelongsTo("cursor", "2026.01.08"));
+check(
+  "cursor-agent that now prints Grok is a different tool",
+  !versionBelongsTo("cursor", "grok 2.0.15 (unified) [unified]"),
+);
+check("a grok version is not treated as Cursor", !versionBelongsTo("cursor", "2.0.15"));
+check(
+  "claude naming itself still belongs to Claude",
+  versionBelongsTo("claude", "2.1.0 (Claude Code)"),
+);
+check(
+  "claude whose version names Grok is a different tool",
+  !versionBelongsTo("claude", "grok 2.0.15"),
+);
+
+check(
+  "cursor status JSON signed in",
+  statusSaysSignedIn("cursor", '{"loggedIn":true,"email":"a@b.c"}', true) === true,
+);
+check(
+  "cursor status words signed out",
+  statusSaysSignedIn("cursor", "Not logged in", false) === false,
+);
+check(
+  "claude auth status loggedIn false",
+  statusSaysSignedIn("claude", '{"loggedIn":false}', false) === false,
+);
+check(
+  "unreadable status falls back (null)",
+  statusSaysSignedIn("gemini", "something else", true) === null,
+);
+check(
+  "codex login status exit 0 is signed in",
+  statusSaysSignedIn("codex", "Logged in using ChatGPT", true) === true,
+);
+
+const now = Date.parse("2026-12-21T18:41:00Z");
+check("a missing probe is due", probeIsDue(null, now, false));
+check(
+  "a successful probe is not due again after 15 minutes",
+  !probeIsDue({ ok: true, at: "2026-12-21T18:26:00Z", detail: "PONG" }, now, false),
+);
+check(
+  "a failed probe is due again after a few minutes",
+  probeIsDue({ ok: false, at: "2026-12-21T18:26:00Z", detail: "timeout", fails: 1 }, now, false),
+);
+check(
+  "force makes even a fresh success due",
+  probeIsDue({ ok: true, at: "2026-12-21T18:40:00Z", detail: "PONG" }, now, true),
+);
+check("first retry is two minutes", probeRetryMs(1) === 2 * 60 * 1000);
+check("retry backoff doubles", probeRetryMs(2) === 4 * 60 * 1000);
+check("retry backoff caps at 30 minutes", probeRetryMs(10) === 30 * 60 * 1000);
+
+check(
+  "wrong binary is the next action",
+  nextActionFor(
+    spec("cursor"),
+    {
+      ...base,
+      probe: { ok: false, at: "", detail: WRONG_TOOL },
+    },
+    "cloud",
+  ) === WRONG_TOOL,
+);
+check("cursor registry asks its own status command", spec("cursor").statusArgs?.[0] === "status");
 
 if (failures) {
   console.log(`${failures} PROVIDER INVENTORY TEST(S) FAILED`);

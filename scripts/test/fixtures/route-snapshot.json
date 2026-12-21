@@ -214,6 +214,8 @@
     "/api/loki/suggestions handler",
     "/api/machines handler",
     "/api/machines/ai-tools handler",
+    "/api/machines/ai-tools/check handler",
+    "/api/machines/ai-tools/check/[id] handler",
     "/api/machines/hetzner handler",
     "/api/mcp handler",
     "/api/me handler",

@@ -1,7 +1,7 @@
 ---
 created_date: 2026-12-07
-last_modified_date: 2026-12-07
-last_modified_summary: Tenancy by role; every account's own Machines page, its own Hetzner servers and AI-tool switches.
+last_modified_date: 2026-12-21
+last_modified_summary: Check AI tools now forces a full re-probe; failed probes retry within minutes; Cursor sign-in uses the CLI status command.
 ---
 
 # Asks, projects, engines, machines
@@ -34,11 +34,13 @@ assumes Loki's cloud or a particular vendor.
 
 ## What each screen shows
 
-- **Machines** (`/machines`): one card per machine — online or not, its
+- **Machines** (`/machines`, now **Compute** `/compute`): one card per machine — online or not, its
   capacity, the engines signed in there with their quota and reset, the
   sessions running there, and its cost. "+ Add a machine" gives the one-line
   install. A sign-in that is ending is said here, once, not as a banner in
-  every session.
+  every session. **Check AI tools now** asks that machine to re-probe every
+  tool (whether the binary is still that tool, whether the CLI says it is
+  signed in, and a real subscription prompt) and then shows the new report.
 - **Terminal**: sessions only, named by what they are about ("Demo site ·
   Claude on Loki Cloud"). New session asks project (or none), engine, machine —
   the machine pre-picked as the fastest online one with that engine signed in.

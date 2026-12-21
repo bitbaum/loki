@@ -1052,6 +1052,27 @@ async function handleCommand(
         ok = true
         break
       }
+      case 'provider_check': {
+        // Compute asked for a fresh report: re-probe every tool now (identity,
+        // sign-in, subscription prompt), then push so the page is not waiting
+        // on the five-minute heartbeat.
+        const { probeProviderInventory } = await import('@/lib/agents/provider-inventory')
+        const channel =
+          (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? 'local').trim() === 'cloud' ? 'cloud' : 'local'
+        try {
+          await probeProviderInventory(channel, Date.now(), { force: true })
+          await pushNow()
+          await ackCommand(base, token, command, { ok: true })
+        } catch (e) {
+          await ackCommand(base, token, command, {
+            ok: false,
+            error: redactedErrorText(e) || 'The AI tool check failed',
+          })
+        }
+        console.log(`[poller] handled ${command.type} command ${command.id}`)
+        updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
+        return
+      }
       case 'provider_login': {
         // Sign-in panel: spawn the CLI's own login, answer with ONLY the user
         // code and approval link. The CLI keeps waiting for approval on its

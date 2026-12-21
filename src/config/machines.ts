@@ -163,8 +163,11 @@ export const MACHINES_COPY = {
       "Paid by is how the tool is signed in on this machine: a subscription or a key of your own. Plan names and renewal dates are not read yet.",
     modelsLink: "Models and prices",
     checkNow: "Check AI tools now",
-    readAt: (time: string) =>
-      `Read from this machine's report of ${time}. Reads each tool's sign-in; changes nothing.`,
+    checking: "Checking…",
+    checkNoAnswer: "This machine did not answer. Try again, or open its terminal.",
+    /** How long the page waits for the machine to finish a forced check. */
+    checkWaitMs: 150_000,
+    readAt: (time: string) => `Read from this machine's report of ${time}.`,
   },
 
   queue: {

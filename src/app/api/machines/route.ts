@@ -26,7 +26,7 @@ import { softwareWords } from "@/lib/machines/software";
 import { computeProvider } from "@/lib/machines/provider-registry";
 import { serverPrice, serverSize } from "@/lib/machines/providers";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
-import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
+import { WRONG_TOOL, type ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
@@ -229,13 +229,15 @@ function toolRow(
     // "Ready until 11 Dec" already says when; "sign in again soon" beside it
     // said it twice (G, 8 Dec 2026). A Gemini API key is still worth a word.
     note:
-      s.state === "quota"
-        ? "wait for the limit to reset"
-        : s.state === "error" || s.state === "unknown"
-          ? "open the tool on this machine to check"
-          : row.warn && s.state !== "expires"
-            ? (row.note ?? null)
-            : signInHere,
+      entry?.probe?.detail === WRONG_TOOL
+        ? WRONG_TOOL
+        : s.state === "quota"
+          ? "wait for the limit to reset"
+          : s.state === "error" || s.state === "unknown"
+            ? "open the tool on this machine to check"
+            : row.warn && s.state !== "expires"
+              ? (row.note ?? null)
+              : signInHere,
     switchable,
     signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,

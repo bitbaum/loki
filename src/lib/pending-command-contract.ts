@@ -28,6 +28,9 @@ export const PENDING_COMMAND_TYPES = [
   // the runner spawns the CLI's own device/OAuth login and answers with only
   // the user code and approval link. Owner-only; queued by /api/control/providers/login.
   "provider_login",
+  // Compute's "Check AI tools now": the runner re-probes every tool (version
+  // identity, sign-in, subscription prompt) and pushes a fresh report.
+  "provider_check",
   // The computer's own screen in Loki (lib/computer-screen): start/stop
   // capturing while someone watches, and press a tap or key. Always "local";
   // the runner refuses all three unless the person at the computer allowed it.
@@ -52,6 +55,9 @@ export const FLEET_RUNNER_COMMAND_TYPES = [
   "browser_task",
   "open_shell",
   "provider_login",
+  // Compute's "Check AI tools now": the runner re-probes every tool (version
+  // identity, sign-in, subscription prompt) and pushes a fresh report.
+  "provider_check",
   "screen_start",
   "screen_stop",
   "screen_input",
