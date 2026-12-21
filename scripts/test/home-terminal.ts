@@ -315,8 +315,10 @@ check("the page opens on it, raw, with one line of chrome", () => {
   );
   // Raw: keys straight to the screen, no prompt box, no conversation, no panel.
   assert.match(attachment, /const rawTab = isShell \|\| isHome;/);
-  assert.match(surface, /interactive=\{rawTab \|\| deck\.liveKeys\}/);
-  assert.match(surface, /autoFocus=\{rawTab\}/);
+  const pane = src("src/components/terminal/TerminalSessionPane.tsx");
+  assert.match(surface, /<TerminalSessionPane[^]*?liveKeys=\{deck\.liveKeys\}/);
+  assert.match(pane, /interactive=\{rawTab \|\| liveKeys\}/);
+  assert.match(pane, /autoFocus=\{rawTab\}/);
   assert.match(surface, /const projectKey = rawTab \? null :/);
   assert.match(surface, /pane === "terminal" && !rawTab && \(\s*<TerminalMobileDock/);
   // The project strip steps aside; the attach line takes its place.
