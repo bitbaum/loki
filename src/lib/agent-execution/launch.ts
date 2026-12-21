@@ -15,6 +15,7 @@ import { workspaceIdFor } from "@/lib/agent-execution/ownership";
 import type { AgentEvent, Unsubscribe, WorkspaceHandle } from "@/lib/agent-execution/types";
 import { buildAgentOptionLaunchCommand, type AgentOption } from "@/lib/agent-registry";
 import { sessionWatchPrefix } from "@/lib/session-watch";
+import { AGENT_SHELL_PREFLIGHT } from "./shell-preflight";
 
 export interface ProvisionAgentArgs {
   /** Project key — becomes the workspace id together with the user id. */
@@ -77,9 +78,10 @@ export async function provisionAgentWorkspace(
     command: "bash",
     args: [
       "-lic",
-      args.watchRecord
-        ? sessionWatchPrefix(args.watchRecord, undefined, args.dir) + launchCommand
-        : launchCommand,
+      AGENT_SHELL_PREFLIGHT +
+        (args.watchRecord
+          ? sessionWatchPrefix(args.watchRecord, undefined, args.dir) + launchCommand
+          : launchCommand),
     ],
     ...(args.env ? { env: args.env } : {}),
     cols: args.cols,
