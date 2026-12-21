@@ -1,3 +1,5 @@
+import type { ToolModelCatalog } from "./model-catalog";
+
 /**
  * AgentAdapter — the port that every agent CLI plugs into.
  *
@@ -41,7 +43,7 @@ export interface AgentCapabilities {
 export interface AgentRuntimeConfig {
   /** Working directory the agent should `cd` into before starting. */
   dir: string;
-  /** User-selected model override. When omitted, adapter uses defaultModel. */
+  /** User-selected model override. When omitted, the CLI can use its own configuration. */
   model?: string;
   /** The session's display name (its tab label), for a CLI that shows one
    *  (`claude --name`). */
@@ -101,6 +103,9 @@ export interface AgentAdapter {
    *  this so Loki's defaultModel for the adapter reflects whatever
    *  the user already set (e.g. claude `~/.claude/settings.json` model). */
   readConfiguredModel(): string | null;
+
+  /** Account model list, or null when the tool did not report it. */
+  readModelCatalog?(bin?: string): ToolModelCatalog | null | Promise<ToolModelCatalog | null>;
 
   /** Build the shell command that opens the agent in `config.dir`. */
   buildLaunchCommand(config: AgentRuntimeConfig): string;

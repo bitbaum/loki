@@ -17,6 +17,7 @@ import {
   coldStartWorkspaceDir,
   executionAccessErrorBody,
   offlineFallbackChannel,
+  projectChannelLock,
   resolveQueuedExecution,
 } from "@/lib/execution-access";
 import { queuedBehindSentence, rerouteNotice } from "@/lib/dispatch-status";
@@ -441,9 +442,10 @@ export async function POST(req: NextRequest) {
       ...(execution.channel ? { channel: execution.channel } : {}),
       // On the other builder the project's stored folder is another machine's
       // path; the cloud runner starts in the folder it clones into.
-      dir: reroutedFrom
-        ? (coldStartWorkspaceDir(project.name, project.gitUrl) ?? project.dirPath)
-        : project.dirPath,
+      dir:
+        reroutedFrom || (execution.channel === "cloud" && projectChannelLock(project) === null)
+          ? (coldStartWorkspaceDir(project.name, project.gitUrl) ?? project.dirPath)
+          : project.dirPath,
       agent: adapter,
       prompt: promptToSend,
       ...attachments,

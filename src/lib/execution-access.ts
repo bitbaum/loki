@@ -2,14 +2,9 @@ import type { RunnerChannel } from "@/db/schema/pending-commands";
 import type { BuilderChannelPresence } from "@/lib/builder-presence";
 import { isCloneableGitUrl } from "@/lib/git-url";
 import { DEFAULT_BUILDER_CHANNEL, isBuilderChannel } from "@/lib/constants/statuses";
-import {
-  BOX_DEV_ROOT,
-  sanitizeWorkspaceKey,
-  TENANT_DEV_ROOT_RE,
-} from "@/lib/agent-execution/box-workspace-path";
+import { workspaceReference, TENANT_DEV_ROOT_RE } from "@/lib/agent-execution/box-workspace-path";
 import { isPreviewDir } from "@/lib/previews/root";
 import { EXECUTION_STATUS } from "@/lib/execution-status";
-import path from "path";
 import { isOperatorId, isOperatorUser } from "@/lib/auth/operator";
 
 const CLOUD_BUILDER_PRIVATE_MESSAGE = EXECUTION_STATUS["cloud-builder-private"].line;
@@ -264,12 +259,9 @@ export function isBoxRootedDir(dirPath: string | null | undefined): boolean {
 }
 
 /**
- * The directory a builder materializes `name` into when the project has no
- * dirPath but a cloneable repo — the same path `ensureBoxWorkspace` and
- * `resolveRunnerWorkspaceDir` derive on the runner, so the queue can carry a
- * real `dir` and the executor enqueues a DISPATCH (cold start: clone → owned
- * PTY → agent) instead of a bare INJECT (which can only puppet an existing
- * zellij tab — the 2026-09-10 Heidi dead end on both channels).
+ * The workspace reference a builder resolves under its own root when the
+ * project has a cloneable repository. The queue uses it to select a dispatch
+ * and the builder materializes the checkout before launching the session.
  * Null when the project cannot be materialized at all.
  */
 export function coldStartWorkspaceDir(
@@ -277,7 +269,7 @@ export function coldStartWorkspaceDir(
   gitUrl: string | null | undefined,
 ): string | null {
   if (!isCloneableGitUrl(gitUrl)) return null;
-  return path.join(BOX_DEV_ROOT, sanitizeWorkspaceKey(name));
+  return workspaceReference(name);
 }
 
 /**

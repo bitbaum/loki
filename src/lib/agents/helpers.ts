@@ -38,25 +38,28 @@ function candidatePathDirs(): string[] {
   return [...new Set([...dirs, ...userDirs])];
 }
 
-/** Does `command` exist as an executable file on the user's $PATH? */
-export function commandExistsInPath(command: string): boolean {
+/** Find an executable in the same locations used for CLI detection. */
+export function findCommandInPath(command: string): string | null {
   for (const dir of candidatePathDirs()) {
-    const candidate = `${dir}/${command}`;
+    const candidate = path.resolve(dir, command);
     try {
-      if (existsSync(candidate) && fs.statSync(candidate).mode & 0o111) {
-        return true;
-      }
+      if (existsSync(candidate) && fs.statSync(candidate).mode & 0o111) return candidate;
     } catch {
       // Ignore malformed path entries.
     }
   }
-  return false;
+  return null;
 }
 
-/** Parse a top-level TOML string field. Tolerant of comments and surrounding
- *  whitespace; fails closed (returns null) on anything weird so the adapter
- *  falls back to its hard-coded defaultModel. */
+export function commandExistsInPath(command: string): boolean {
+  return findCommandInPath(command) !== null;
+}
+/** Read a top-level TOML string without picking up profile or tool settings. */
 export function parseTomlStringField(raw: string, key: string): string | null {
-  const match = raw.match(new RegExp(`^\\s*${key}\\s*=\\s*"([^"\\n]+)"`, "m"));
-  return match?.[1]?.trim() || null;
+  for (const line of raw.split(/\r?\n/)) {
+    if (line.trimStart().startsWith("[")) break;
+    const match = line.match(/^\s*([\w-]+)\s*=\s*(?:"([^"\\]*)"|'([^']*)')\s*(?:#.*)?$/);
+    if (match?.[1] === key) return (match[2] ?? match[3])?.trim() || null;
+  }
+  return null;
 }

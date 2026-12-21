@@ -12,6 +12,7 @@
  */
 
 import { isPersonTab } from "@/lib/home-terminal";
+import { builderSlotWaitLine, type LaneHold } from "@/lib/execution-status";
 
 /** Lanes that may be working at once. LOKI_LANES_WORKING_MAX overrides. */
 export const LANES_WORKING_MAX_DEFAULT = 2;
@@ -21,6 +22,18 @@ export const LANES_LIVE_MAX_DEFAULT = 3;
 export const LANE_MIN_AVAILABLE_BYTES = 3 * 1024 ** 3;
 /** Swap fuller than this and nothing new starts. */
 export const LANE_MAX_SWAP_USED = 0.6;
+export function laneMemoryLimits(env: Record<string, string | undefined> = process.env) {
+  const minMb = Number(env.LOKI_LANE_MIN_MEMORY_MB);
+  const swapPercent = Number(env.LOKI_LANE_MAX_SWAP_PERCENT);
+  return {
+    minAvailableBytes:
+      Number.isFinite(minMb) && minMb > 0 ? minMb * 1024 ** 2 : LANE_MIN_AVAILABLE_BYTES,
+    maxSwapUsed:
+      Number.isFinite(swapPercent) && swapPercent > 0 && swapPercent <= 100
+        ? swapPercent / 100
+        : LANE_MAX_SWAP_USED,
+  };
+}
 /** A container stopping longer than this is stuck: the reaper's, and a reason to wait. */
 export const LANE_STUCK_STOPPING_MS = 60_000;
 
@@ -163,6 +176,7 @@ export type AdmissionInput = {
   memory: MemoryReading | null;
   now: number;
   limits?: { workingMax: number; liveMax: number };
+  memoryLimits?: ReturnType<typeof laneMemoryLimits>;
 };
 
 export type AdmissionVerdict =
@@ -170,7 +184,7 @@ export type AdmissionVerdict =
   | {
       admit: false;
       /** Why, for the log and the queue's words; never shown raw to a person. */
-      reason: "census-failed" | "working-full" | "live-full" | "low-memory" | "swap-full" | "stuck";
+      reason: LaneHold["reason"];
       detail: string;
     };
 
@@ -188,18 +202,19 @@ export function admitLane(input: AdmissionInput): AdmissionVerdict {
     return { admit: false, reason: "census-failed", detail: "podman did not answer" };
   }
   const mem = input.memory;
-  if (mem && mem.availableBytes < LANE_MIN_AVAILABLE_BYTES) {
+  const memoryLimits = input.memoryLimits ?? laneMemoryLimits();
+  if (mem && mem.availableBytes < memoryLimits.minAvailableBytes) {
     return {
       admit: false,
       reason: "low-memory",
-      detail: `${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB available, needs 3`,
+      detail: `${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB available, needs ${(memoryLimits.minAvailableBytes / 1024 ** 3).toFixed(1)} GiB`,
     };
   }
-  if (mem && mem.swapUsed > LANE_MAX_SWAP_USED) {
+  if (mem && mem.swapUsed > memoryLimits.maxSwapUsed) {
     return {
       admit: false,
       reason: "swap-full",
-      detail: `swap ${Math.round(mem.swapUsed * 100)}% used`,
+      detail: `swap ${Math.round(mem.swapUsed * 100)}% used, limit ${Math.round(memoryLimits.maxSwapUsed * 100)}%`,
     };
   }
   const stuck = input.lanes.filter((l) => {
@@ -249,14 +264,9 @@ function laneOccupancy(
   return { running, working };
 }
 
-/**
- * The refusal in the words the queue already holds work on: lib/execution-status
- * reads "as many as it runs at once" as `builder-full`, so the command waits
- * and is tried again, and a person sees "Loki is busy with other work and
- * starts this as soon as a place is free" — never the reason code.
- */
+/** Human-readable description of a hold. */
 export function laneRefusal(verdict: Extract<AdmissionVerdict, { admit: false }>): string {
-  return `The cloud builder is running as many as it runs at once (${verdict.reason}: ${verdict.detail}). This starts when a place is free.`;
+  return builderSlotWaitLine(verdict);
 }
 
 /** A running container older than this with no session behind it is an orphan. */

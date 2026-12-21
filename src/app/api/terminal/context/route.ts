@@ -23,6 +23,7 @@ import { z } from "@/lib/api/route-helpers";
 import { listAgentRegistry } from "@/lib/agent-registry";
 import {
   buildSwitchableAgentCatalog,
+  readLocalModelInventory,
   type AgentAvailabilityOverride,
   type AgentCatalog,
 } from "@/lib/agent-catalog";
@@ -99,7 +100,12 @@ export async function GET(req: Request) {
         ]),
       ) as AgentAvailabilityOverride);
 
-  const catalog = buildSwitchableAgentCatalog(preferences.models, agentConfig.agent, availability);
+  const catalog = buildSwitchableAgentCatalog(
+    preferences.models,
+    agentConfig.agent,
+    availability,
+    isRuntimeAvailable() ? await readLocalModelInventory() : (snapshot?.providerInventory ?? []),
+  );
   // Grok and Cursor start only for an account that turned them on (Compute).
   const agents: AgentCatalog = {
     ...catalog,

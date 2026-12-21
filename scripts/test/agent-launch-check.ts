@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { agentNotInstalledMessage, missingAgentReason } from "@/lib/agents/launch-check";
+import { findAdapter } from "@/lib/agents";
 import { AGENT_SHELL_PREFLIGHT } from "@/lib/agent-execution/shell-preflight";
 
 const cloud = agentNotInstalledMessage("Codex", "cloud");
@@ -18,7 +19,12 @@ assert.match(cloud, /or install Codex on the cloud runner/);
 assert.match(agentNotInstalledMessage("Grok", "local"), /not installed on this computer/);
 assert.match(agentNotInstalledMessage("Grok", null), /not installed on this runner/);
 
-assert.equal(missingAgentReason("claude", "cloud"), null, "Claude is never refused here");
+const claudeAvailable = findAdapter("claude")!.detectAvailable().available;
+assert.equal(
+  missingAgentReason("claude", "cloud"),
+  claudeAvailable ? null : agentNotInstalledMessage("Claude", "cloud"),
+  "Claude is checked on the builder where it will run",
+);
 assert.equal(
   missingAgentReason("no-such-agent", "cloud"),
   null,

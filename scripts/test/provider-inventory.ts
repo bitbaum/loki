@@ -39,6 +39,14 @@ check("no key, no login → none", authOf(spec("grok"), {}, "/nonexistent").auth
 
 const base = { installed: true, auth: "key" as const, probe: null, healthy: false };
 check(
+  "weekly limit is reported even when auth is unknown",
+  nextActionFor(
+    spec("claude"),
+    { ...base, auth: "none", probe: { ok: false, at: "", detail: "weekly limit reached" } },
+    "cloud",
+  )?.includes("quota") === true,
+);
+check(
   "cloud missing key says which key and where",
   nextActionFor(spec("grok"), { ...base, auth: "none" }, "cloud")!.includes("XAI_API_KEY"),
 );

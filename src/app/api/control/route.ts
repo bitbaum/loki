@@ -30,6 +30,7 @@ import { getUserPreferences } from "@/db/queries/user-preferences";
 import { parseProviderOrder } from "@/lib/provider-switch";
 import {
   buildSwitchableAgentCatalog,
+  readLocalModelInventory,
   type AgentAvailabilityOverride,
   type AgentCatalog,
 } from "@/lib/agent-catalog";
@@ -125,6 +126,7 @@ type SlowCache = {
    *  reported (unknown, not "none"). A project is judged by the builder that
    *  will run it, not by whichever machine happened to report first. */
   installedAgentsByChannel: { cloud: string[] | null; local: string[] | null };
+  providerInventory: import("@/lib/agents/provider-inventory").ProviderInventoryEntry[];
   runnerVersion: string | null;
   /** Per-channel builder versions. Two builders can be online at once — one
    *  version string cannot describe both, and last-writer-wins between the
@@ -204,6 +206,7 @@ async function buildSlowData(
     // CLI availability describes the OPERATOR'S machine — the local channel is
     // authoritative when present; the cloud box's list is the fallback.
     installedAgents: localSnapshot?.installedAgents ?? cloudSnapshot?.installedAgents ?? [],
+    providerInventory: localSnapshot?.providerInventory ?? cloudSnapshot?.providerInventory ?? [],
     installedAgentsByChannel: {
       cloud: cloudSnapshot?.installedAgents?.length ? cloudSnapshot.installedAgents : null,
       local: localSnapshot?.installedAgents?.length ? localSnapshot.installedAgents : null,
@@ -852,6 +855,7 @@ export async function GET() {
     runtimeSnapshotUpdatedAt,
     installedAgents,
     installedAgentsByChannel,
+    providerInventory,
     runnerVersion,
     builderVersions,
   } = await getSlowData(
@@ -864,6 +868,7 @@ export async function GET() {
     preferences.models,
     agentConfig.agent,
     resolveRunnerAvailability(runtimeAvailable, installedAgents),
+    runtimeAvailable ? await readLocalModelInventory() : providerInventory,
   );
   // Detect any known agent running in a project dir — not just the configured default
   // A scan of every process on the machine, matched against the account's

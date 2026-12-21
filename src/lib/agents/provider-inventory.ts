@@ -11,6 +11,10 @@
  * PATH": an agent with no credential at all is not somewhere to fail over to.
  */
 import { parseClaudeModelAliases } from "./claude-models";
+import { findAdapter } from "./index";
+import { hermesAdapter } from "./hermes";
+import { isModelId } from "./model-catalog";
+import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -139,6 +143,16 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     install: "uv tool install kimi-cli",
   },
   {
+    id: "hermes",
+    label: "Hermes",
+    kind: "cli",
+    bins: ["hermes"],
+    versionArgs: ["--version"],
+    keyEnvs: ["NOUS_API_KEY", "OPENROUTER_API_KEY"],
+    loginFiles: [".hermes/auth.json"],
+    install: "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+  },
+  {
     id: "openrouter",
     label: "OpenRouter",
     kind: "gateway",
@@ -179,9 +193,16 @@ export type ProviderInventoryEntry = {
   /** The model aliases this CLI can be started with, most capable first,
    *  read from the CLI's own help (Claude: lib/agents/claude-models). */
   models?: string[];
+  modelDefault?: string | null;
 };
 
 export const PROBE_EVERY_MS = 6 * 60 * 60 * 1000;
+export function providerProbeIntervalMs(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const seconds = Number(env.LOKI_PROVIDER_PROBE_INTERVAL_SECONDS);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : PROBE_EVERY_MS;
+}
 export const PROBE_FRESH_MS = 24 * 60 * 60 * 1000;
 
 const HOME = os.homedir();
@@ -346,6 +367,9 @@ export function nextActionFor(
   channel: "cloud" | "local",
 ): string | null {
   if (spec.kind === "cli" && !e.installed) return `install: ${spec.install}`;
+  if (e.probe && !e.probe.ok && looksLikeAgentQuotaIssue(e.probe.detail))
+    return "out of quota — wait for the reset or fail over";
+  if (e.probe && !e.probe.ok) return `fix: ${e.probe.detail}`;
   if (e.auth === "none") {
     const k = spec.keyEnvs[0];
     return channel === "cloud"
@@ -354,10 +378,6 @@ export function nextActionFor(
         ? `sign in on this computer (run ${spec.bins[0] ?? spec.id} once) or set ${k}`
         : `set ${k}`;
   }
-  if (e.probe && !e.probe.ok)
-    return /quota|rate.?limit|429|exhaust|usage limit/i.test(e.probe.detail)
-      ? "out of quota — wait for the reset or fail over"
-      : `fix: ${e.probe.detail}`;
   if (spec.kind === "cli" && !e.probe) return "waiting for its first probe";
   return null;
 }
@@ -406,10 +426,13 @@ export async function probeProviderInventory(
     const fresh = probe ? now - Date.parse(probe.at) < PROBE_FRESH_MS : false;
     const healthy = Boolean(probe?.ok && fresh && installed && auth !== "none");
     const disabled = spec.kind === "cli" && !bin && findDisabledBin(spec.bins);
-    const models = spec.id === "claude" && bin ? await claudeModels(bin, version) : undefined;
+    const adapter = spec.id === "hermes" ? hermesAdapter : findAdapter(spec.id);
+    const catalog = bin ? await adapter?.readModelCatalog?.(bin) : null;
+    const models = spec.id === "claude" && bin ? await claudeModels(bin, version) : catalog?.models;
     const entry = {
       ...(disabled ? { disabled: true } : {}),
       ...(models ? { models } : {}),
+      ...(catalog ? { modelDefault: catalog.defaultModel } : {}),
       id: spec.id,
       label: spec.label,
       kind: spec.kind,
@@ -430,7 +453,7 @@ export async function probeProviderInventory(
       bin &&
       spec.probe &&
       auth !== "none" &&
-      (!probe || now - Date.parse(probe.at) > PROBE_EVERY_MS)
+      (!probe || now - Date.parse(probe.at) > providerProbeIntervalMs())
     )
       due.push({ spec, bin });
   }
@@ -466,11 +489,7 @@ export function usableAgents(inv: readonly ProviderInventoryEntry[]): string[] {
         e.kind === "cli" &&
         e.installed &&
         e.auth !== "none" &&
-        !(
-          e.probe &&
-          !e.probe.ok &&
-          !/quota|rate.?limit|429|exhaust|usage limit/i.test(e.probe.detail)
-        ),
+        !(e.probe && !e.probe.ok && !looksLikeAgentQuotaIssue(e.probe.detail)),
     )
     .map((e) => e.id);
 }
@@ -512,9 +531,8 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
       ...(e.disabled === true ? { disabled: true } : {}),
       ...(Array.isArray(e.models)
         ? {
-            models: e.models
-              .filter((m): m is string => typeof m === "string" && /^[a-z][a-z0-9-]{1,30}$/.test(m))
-              .slice(0, 12),
+            models: e.models.filter(isModelId).slice(0, 200),
+            modelDefault: isModelId(e.modelDefault) ? e.modelDefault : null,
           }
         : {}),
     }));

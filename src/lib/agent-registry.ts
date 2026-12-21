@@ -47,19 +47,12 @@ export type AgentOption = Agent | "openclaw";
 
 export { ALL_AGENT_IDS, AGENT_LABELS, type AnyAgentId } from "./agent-labels";
 
-/** Pre-refactor public default-model map, derived from the adapter SSOT
- *  (each adapter's `defaultModel`). Still used in a handful of
- *  config-resolution paths; long-term those callers should read from the
- *  adapter directly. */
-export const AGENT_DEFAULT_MODELS: Record<Agent, string> = Object.fromEntries(
-  AGENT_IDS.map((id) => [id, findAdapter(id)!.defaultModel]),
-) as Record<Agent, string>;
-
 export type AgentRegistryEntry = {
   id: AgentOption;
   label: string;
   defaultModel: string;
   modelSuggestions: string[];
+  modelListUnavailable?: boolean;
   processMatchers: string[];
   switchable: boolean;
   available: boolean;
@@ -82,7 +75,10 @@ export type AgentRegistryEntry = {
  *  request: 6.5s before the Terminal showed "New session", with the whole
  *  server stalled meanwhile (walk, 7 Dec 2026). A CLI installed since shows
  *  up within this window. */
-const DETECT_TTL_MS = 5 * 60_000;
+export function agentDetectTtlMs(env: Record<string, string | undefined> = process.env): number {
+  const seconds = Number(env.LOKI_AGENT_DETECT_TTL_SECONDS);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 5 * 60_000;
+}
 const detected = new Map<
   string,
   { at: number; value: ReturnType<AgentAdapter["detectAvailable"]> }
@@ -90,7 +86,7 @@ const detected = new Map<
 
 function detectAvailable(adapter: AgentAdapter) {
   const hit = detected.get(adapter.id);
-  if (hit && Date.now() - hit.at < DETECT_TTL_MS) return hit.value;
+  if (hit && Date.now() - hit.at < agentDetectTtlMs()) return hit.value;
   const value = adapter.detectAvailable();
   detected.set(adapter.id, { at: Date.now(), value });
   return value;
@@ -126,7 +122,8 @@ export function sanitizeAgentId(value: string | undefined): Agent {
   if (value === "gemini") return "gemini";
   if (value === "cursor") return "cursor";
   if (value === "grok") return "grok";
-  return "codex";
+  if (value === "codex") return "codex";
+  throw new Error(`Unknown agent: ${value ?? "(empty)"}`);
 }
 
 export function isAgentId(value: string | undefined | null): value is Agent {
@@ -217,9 +214,7 @@ export function buildAgentOptionLaunchCommand(
 ): string {
   const adapter = findAdapter(config.agent);
   if (!adapter) {
-    // Defensive default — fall back to codex if somehow an unknown id reaches us.
-    // Pre-refactor the switch's default branch did exactly this.
-    return findAdapter("codex")!.buildLaunchCommand({ dir, model: config.model });
+    throw new Error(`Unknown agent: ${config.agent}`);
   }
   return adapter.buildLaunchCommand({
     dir,

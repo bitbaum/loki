@@ -1,5 +1,5 @@
 /**
- * A site's own domain — the pure half. No I/O, so the rules are testable.
+ * A site's own domain — address configuration and DNS rules.
  *
  * Every site starts on <slug>.<base> (site-cd.ts). When its owner buys a
  * domain, the domain becomes the site's address and the free one forwards to
@@ -12,10 +12,21 @@
  * scripts/test/site-domain.ts pins that against the script's own text.
  */
 import { sitesBaseDomain } from "@/lib/site-cd";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 /** Matches scripts/hetzner/_box-env.sh HETZNER_IP — where every site is served. */
 export function sitesBoxIp(): string {
-  return (process.env.LOKI_SITES_IP ?? "167.233.22.31").trim() || "167.233.22.31";
+  const configured = process.env.LOKI_SITES_IP?.trim() || process.env.HETZNER_IP?.trim();
+  if (configured) return configured;
+  try {
+    const config = readFileSync(path.join(process.cwd(), "scripts/hetzner/_box-env.sh"), "utf8");
+    const address = config.match(/^HETZNER_IP="\$\{HETZNER_IP:-([\d.]+)\}"/m)?.[1];
+    if (address) return address;
+  } catch {
+    // The operator can supply the address through configuration.
+  }
+  throw new Error("Set LOKI_SITES_IP to the server's public address.");
 }
 
 /** Same grammar as attach-domain.sh: labels of a-z0-9 and inner hyphens, a TLD. */

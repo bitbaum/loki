@@ -17,7 +17,6 @@ import path from "path";
 import {
   admitLane,
   laneIsLive,
-  laneRefusal,
   parseMeminfo,
   reconcileLanes,
   trackStopping,
@@ -61,7 +60,7 @@ export async function laneCensus(now = Date.now()): Promise<LaneContainer[] | nu
  * holds the command on. A tab that already has a running container is not a
  * new lane.
  */
-export async function laneAdmission(tab: string): Promise<string | null> {
+export async function laneAdmission(tab: string): Promise<import("@/lib/execution-status").LaneHold | null> {
   if (!laneGateEnabled()) return null;
   const now = Date.now();
   const lanes = await laneCensus(now);
@@ -83,7 +82,7 @@ export async function laneAdmission(tab: string): Promise<string | null> {
   });
   if (verdict.admit) return null;
   console.log(`[lane-admission] ${tab} waits: ${verdict.reason} (${verdict.detail})`);
-  return laneRefusal(verdict);
+  return { reason: verdict.reason, detail: verdict.detail };
 }
 
 /**

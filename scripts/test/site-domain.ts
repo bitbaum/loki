@@ -102,6 +102,11 @@ ok(
 // The box address has one SSOT on the shell side; the app's default must match.
 const boxIp = boxEnv.match(/HETZNER_IP="\$\{HETZNER_IP:-([0-9.]+)\}"/)?.[1];
 eq(sitesBoxIp(), boxIp, "sitesBoxIp() default matches _box-env.sh HETZNER_IP");
+const previousSitesIp = process.env.LOKI_SITES_IP;
+process.env.LOKI_SITES_IP = "192.0.2.90";
+eq(sitesBoxIp(), "192.0.2.90", "configured server address takes precedence");
+if (previousSitesIp === undefined) delete process.env.LOKI_SITES_IP;
+else process.env.LOKI_SITES_IP = previousSitesIp;
 
 // ----------------------------------------------------------------- verdict
 eq(dnsVerdict("evig.ch", { a: [IP], aaaa: [] }, IP, null), { ready: true }, "A to the box → ready");

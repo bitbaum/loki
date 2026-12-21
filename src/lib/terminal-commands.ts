@@ -15,6 +15,7 @@
 import { commandOfKind, commandsFor, type AgentCommand } from "@/config/agent-commands";
 import { TERMINAL_KEYS } from "@/config/terminal-keys";
 import { typeCommand } from "@/lib/session-keystrokes";
+import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 
 /** Rows from the bottom of the screen worth reading — the live part. */
 export const COMMAND_WINDOW_ROWS = 40;
@@ -37,8 +38,6 @@ export type TerminalAction = {
 
 const SIGNED_OUT_RE =
   /(please run \/login|run \/login|invalid api key|missing api key|not logged in|please (?:log|sign) in|oauth token (?:has )?expired|authentication_error|\/auth to (?:sign|log) in)/i;
-const OUT_OF_QUOTA_RE =
-  /(usage limit|rate limit(?:ed| reached| exceeded)|limit reached|hit your (?:usage )?limit|out of credits|quota exceeded|credit balance is too low)/i;
 const CONTEXT_LEFT_RE = /context left until auto-compact:\s*(\d+)%/i;
 const CONTEXT_FULL_RE = /(prompt is too long|context window (?:is )?(?:full|exceeded))/i;
 /** Below this, Claude Code is about to compact on its own at a moment it picks. */
@@ -127,7 +126,7 @@ export function screenActions(
   }
 
   const model = commandOfKind(agent, "model");
-  if (model && OUT_OF_QUOTA_RE.test(text)) {
+  if (model && looksLikeAgentQuotaIssue(text)) {
     add(
       commandAction(
         model,

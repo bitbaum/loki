@@ -68,6 +68,14 @@ export type Flag = {
 
 export const FLAGS = [
   {
+    name: "LOKI_AGENT_DETECT_TTL_SECONDS",
+    kind: "setting",
+    owner: "AI tools",
+    default: "300",
+    changes: "How long a tool availability check is reused, in seconds.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_AGENT_ENV",
     kind: "switch",
     owner: "Sessions",
@@ -345,6 +353,14 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_INJECT_PICKUP_SECONDS",
+    kind: "setting",
+    owner: "Sessions",
+    default: "5",
+    changes: "How long the builder waits for an agent to pick up input, in seconds.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_LANES_LIVE_MAX",
     kind: "setting",
     owner: "Sandbox",
@@ -359,6 +375,22 @@ export const FLAGS = [
     owner: "Sandbox",
     default: "2",
     changes: "How many agent containers may be working at once.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_LANE_MAX_SWAP_PERCENT",
+    kind: "setting",
+    owner: "Sandbox",
+    default: "60",
+    changes: "Swap usage percentage above which new sessions wait.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_LANE_MIN_MEMORY_MB",
+    kind: "setting",
+    owner: "Sandbox",
+    default: "3072",
+    changes: "Free memory in MB required before starting a session.",
     turnedOnBy: "operator",
   },
   {
@@ -516,6 +548,14 @@ export const FLAGS = [
       "When set to off, the AI tool inventory stops running its periodic checks of each installed tool.",
     turnedOnBy: "operator",
     onWhen: { isNot: "off" },
+  },
+  {
+    name: "LOKI_PROVIDER_PROBE_INTERVAL_SECONDS",
+    kind: "setting",
+    owner: "AI tools",
+    default: "21600",
+    changes: "Time between AI tool checks, in seconds.",
+    turnedOnBy: "operator",
   },
   {
     name: "LOKI_REGISTER_SITE_SCRIPT",
@@ -680,7 +720,7 @@ export const FLAGS = [
     name: "LOKI_SITES_IP",
     kind: "setting",
     owner: "Sites",
-    default: "167.233.22.31",
+    default: "the address configured in scripts/hetzner/_box-env.sh",
     changes:
       "The IPv4 address a site's domain must point at; it also counts as one of the server's own addresses.",
     turnedOnBy: "operator",

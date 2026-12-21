@@ -5,7 +5,11 @@ import {
   markCommandExecuted,
   slotQueuePosition,
 } from "@/db/queries/pending-commands";
-import { classifyExecutionFailure, builderSlotWaitLine } from "@/lib/execution-status";
+import {
+  classifyExecutionFailure,
+  builderSlotWaitLine,
+  parseLaneHold,
+} from "@/lib/execution-status";
 import { isSessionEndedError } from "@/lib/session-steer";
 import { SESSION_ENDED_CODE } from "@/lib/session-ended";
 import {
@@ -68,13 +72,17 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     : null;
   // Held for a place on a full builder: said as a queue position, in the
   // status model's words, so a caller polls nothing else to know it waits.
-  const payload = command.payload as { heldFor?: unknown; heldReason?: unknown } | null;
+  const payload = command.payload as {
+    heldFor?: unknown;
+    heldReason?: unknown;
+    heldLane?: unknown;
+  } | null;
   const heldFor = payload?.heldFor;
   const held =
     !command.executedAt && heldFor === "builder-full"
       ? {
           code: "builder-full" as const,
-          line: builderSlotWaitLine(payload?.heldReason),
+          line: builderSlotWaitLine(parseLaneHold(payload?.heldLane) ?? payload?.heldReason),
           position: await slotQueuePosition(userId, id).catch(() => null),
         }
       : !command.executedAt && heldFor === "next-idle"
@@ -137,6 +145,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const deliveredAt = typeof body.deliveredAt === "string" ? body.deliveredAt : undefined;
   // open_shell: the runner holds the tab's key for the sealed key lane.
   const sealed = body.sealed === true ? true : undefined;
+  const laneHold = parseLaneHold(body.laneHold);
 
   // A full builder is not a failure: the work goes back in the queue and
   // starts when a place frees (lib/execution-status `builder-full`). The
@@ -144,16 +153,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // The same for a model change that waits for its session to go idle: held,
   // tried again, applied at the next idle point — and failed honestly only
   // when the session never goes idle inside the hold's limit.
-  const heldFor =
-    ok || !error
-      ? null
-      : classifyExecutionFailure(error) === "builder-full"
-        ? ("builder-full" as const)
-        : error.startsWith("next-idle:")
-          ? ("next-idle" as const)
-          : null;
+  const heldFor = ok
+    ? null
+    : laneHold || classifyExecutionFailure(error) === "builder-full"
+      ? ("builder-full" as const)
+      : error?.startsWith("next-idle:")
+        ? ("next-idle" as const)
+        : null;
   if (heldFor) {
-    if (await holdCommandForSlot(id, userId, error ?? heldFor, heldFor).catch(() => false)) {
+    if (
+      await holdCommandForSlot(id, userId, error ?? heldFor, heldFor, laneHold).catch(() => false)
+    ) {
       return NextResponse.json({ ok: true, held: heldFor });
     }
   }

@@ -73,6 +73,7 @@ const card = {
   name: laptop.name,
   kind: "Computer · Loki Desktop",
   online: laptop.on,
+  gpus: [],
   takesWork: laptop.takesWork,
   lastSeen: laptop.lastSeen,
   version: "0.8.77",

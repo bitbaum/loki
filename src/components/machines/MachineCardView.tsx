@@ -94,6 +94,21 @@ export function MachineCardView({
             </dd>
           </>
         )}
+        {m.runnerLimits && (
+          <>
+            <dt>Builder limits</dt>
+            <dd>
+              {m.runnerLimits.workingMax} working · {m.runnerLimits.liveMax} open ·{" "}
+              {m.runnerLimits.minAvailableMb} MB free required · {m.runnerLimits.maxSwapPercent}%
+              swap limit · {m.runnerLimits.boxMemoryMb} MB per session
+              <span className="block text-xs text-text-tertiary">
+                Tool detection {m.runnerLimits.agentDetectSeconds}s · AI tool check{" "}
+                {m.runnerLimits.providerProbeSeconds}s · input pickup{" "}
+                {m.runnerLimits.injectPickupSeconds}s
+              </span>
+            </dd>
+          </>
+        )}
         {/* What is installed, with the time it was read, and the rule for
             what is not (redesign PRD 7.11, R12.7). Loki Cloud's is the
             owner's to see, like its other readings. */}

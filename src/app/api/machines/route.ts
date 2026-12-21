@@ -16,14 +16,15 @@ import { readableTabName } from "@/components/terminal/terminal-tab-order";
 import { getHetznerKey } from "@/db/queries/hetzner-keys";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
-import { buildPanel, loginPlan, type PanelRowView } from "@/lib/agents/provider-auth";
+import { buildPanel, type PanelRowView } from "@/lib/agents/provider-auth";
 import { isPersonTab } from "@/lib/home-terminal";
 import { busyLine, capacityLine, workLabel, type WorkItem } from "@/lib/machine-info";
 import { openSecret } from "@/lib/secret-box";
 import { readAiTools } from "@/lib/machines/ai-tools";
 import { toolFactsLine } from "@/lib/machines/tool-facts";
 import { softwareWords } from "@/lib/machines/software";
-import { hetznerServersFor, serverPrice, serverSize } from "@/lib/machines/hetzner";
+import { computeProvider } from "@/lib/machines/provider-registry";
+import { serverPrice, serverSize } from "@/lib/machines/providers";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
@@ -69,6 +70,7 @@ export type MachineCard = {
   version: string | null;
   /** "8 cores · 16 GB, 9 GB free · …", or a sentence for a shared machine. */
   size: string | null;
+  gpus?: string[];
   tools: MachineTool[];
   sessions: string[];
   /** "Very busy · load 20 on 4 cores", from its last report. */
@@ -84,6 +86,7 @@ export type MachineCard = {
   /** How full, 0 to 1, for the meter under each line; null when not reported. */
   diskUsed: number | null;
   memoryUsed: number | null;
+  runnerLimits?: import("@/lib/machine-info").RunnerLimits;
   /** "ok", or how much attention the disk needs (lib/machines/suggestions). */
   diskLevel: "ok" | "warn" | "bad" | "not-reported";
   /**
@@ -118,7 +121,7 @@ export type MachineSession = {
 export type QueueItem = { what: string; since: string };
 
 export type MachineServer = {
-  id: number;
+  id: string | number;
   name: string;
   place: string;
   size: string;
@@ -184,9 +187,7 @@ function toolRow(
   const works = s.state === "signed_in" || s.state === "expires";
   // "Signed in" is what the file says; the probe is a real call. A copied
   // sign-in reads as signed in and fails every call.
-  const failing = works && entry?.probe && !entry.probe.ok;
   // Signed in on paper and failing every call: the repair is the same sign-in.
-  const canSignIn = !row.locked && loginPlan(row.id) !== null;
   if (switchable && !on)
     return {
       id: row.id,
@@ -198,17 +199,6 @@ function toolRow(
       signIn: null,
       on,
     };
-  if (failing)
-    return {
-      id: row.id,
-      label: row.label,
-      status: "Not working",
-      tone: "warning",
-      note: canSignIn ? null : "sign in again in this machine's terminal",
-      switchable,
-      signIn: canSignIn ? "Sign in again" : null,
-      on,
-    };
   const status =
     s.state === "expires"
       ? `Ready until ${DAY.format(new Date(s.expiresAt))}`
@@ -218,7 +208,11 @@ function toolRow(
           ? "Signed out"
           : s.state === "not_installed"
             ? "Not installed"
-            : "Not set up";
+            : s.state === "quota"
+              ? "Limit reached"
+              : s.state === "error"
+                ? "Check failed"
+                : "Not checked";
   // Grok and Cursor sign in on the machine itself: say where.
   const signInHere =
     s.state === "signed_out" && !row.canSignIn ? "sign in from its terminal" : null;
@@ -226,10 +220,22 @@ function toolRow(
     id: row.id,
     label: row.label,
     status,
-    tone: row.warn ? "warning" : works ? "positive" : "neutral",
+    tone:
+      row.warn || s.state === "quota" || s.state === "error"
+        ? "warning"
+        : works
+          ? "positive"
+          : "neutral",
     // "Ready until 11 Dec" already says when; "sign in again soon" beside it
     // said it twice (G, 8 Dec 2026). A Gemini API key is still worth a word.
-    note: row.warn && s.state !== "expires" ? (row.note ?? null) : signInHere,
+    note:
+      s.state === "quota"
+        ? "wait for the limit to reset"
+        : s.state === "error" || s.state === "unknown"
+          ? "open the tool on this machine to check"
+          : row.warn && s.state !== "expires"
+            ? (row.note ?? null)
+            : signInHere,
     switchable,
     signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,
@@ -374,6 +380,7 @@ export async function GET() {
         : info
           ? capacityLine(info)
           : null,
+      ...(seesReadings && info ? { gpus: info.gpus.map((gpu) => gpu.name) } : {}),
       tools,
       sessions: (snap?.openTabs ?? []).filter((t) => !isPersonTab(t)),
       diskUsed:
@@ -409,6 +416,7 @@ export async function GET() {
       disk: seesReadings && status ? diskLine(status) : null,
       memory: seesReadings && status ? memoryLine(status) : null,
       swap: seesReadings && status ? swapLine(status) : null,
+      runnerLimits: seesReadings ? info?.runnerLimits : undefined,
       sessionRows: (status?.sessions ?? [])
         .filter((s) => !isPersonTab(s.tab))
         .map((s) => ({
@@ -437,7 +445,7 @@ export async function GET() {
   if (key && !secret) {
     servers = { connected: true, ok: false, error: MACHINES_COPY.servers.errors.rejected };
   } else if (secret) {
-    const list = await hetznerServersFor(userId, secret);
+    const list = await computeProvider("hetzner").listServers(userId, secret);
     const hostnames = new Set(
       snapshots.map((s) => s.machine?.hostname?.toLowerCase()).filter(Boolean),
     );

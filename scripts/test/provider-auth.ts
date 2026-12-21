@@ -52,7 +52,31 @@ const ends = (day: string) => ({
 
 check("status words", () => {
   assert(providerAuth({ installed: false, auth: "none" }).state === "not_installed", "ni");
-  assert(providerAuth({ installed: true, auth: "none" }).state === "signed_out", "out");
+  assert(providerAuth({ installed: true, auth: "none" }).state === "unknown", "unknown");
+  assert(
+    providerAuth({
+      installed: true,
+      auth: "none",
+      probe: { ok: false, at: "", detail: "weekly limit reached" },
+    }).state === "quota",
+    "quota",
+  );
+  assert(
+    providerAuth({
+      installed: true,
+      auth: "none",
+      probe: { ok: false, at: "", detail: "authentication server timed out" },
+    }).state === "error",
+    "timeout",
+  );
+  assert(
+    providerAuth({
+      installed: true,
+      auth: "none",
+      probe: { ok: false, at: "", detail: "please sign in" },
+    }).state === "signed_out",
+    "verified sign-out",
+  );
   assert(providerAuth({ installed: true, auth: "login" }).state === "signed_in", "in");
   const e = providerAuth({ installed: true, auth: "login", ...ends("2026-12-08") });
   assert(e.state === "expires" && e.expiresAt.startsWith("2026-12-08"), "expires");
@@ -60,7 +84,7 @@ check("status words", () => {
   // itself: alone it is never the sign-in's end (Machines walk, 7 Dec 2026).
   const token = providerAuth({ installed: true, auth: "login", expiresAt: "2026-12-07T16:53:00Z" });
   assert(token.state === "signed_in", "an access token's time is not an expiry");
-  assert(providerAuth(null).state === "not_installed", "null");
+  assert(providerAuth(null).state === "unknown", "null");
 });
 
 check("failover order is Claude -> Codex -> Gemini, never Grok/Cursor", () => {
@@ -239,7 +263,14 @@ check(
       !far.canSignIn && far.action === undefined && far.tone === "positive",
       "signed in: no button",
     );
-    const out = buildPanel([{ id: "claude", installed: true, auth: "none" }] as never)[0]!;
+    const out = buildPanel([
+      {
+        id: "claude",
+        installed: true,
+        auth: "none",
+        probe: { ok: false, at: "", detail: "please sign in" },
+      },
+    ] as never)[0]!;
     assert(out.canSignIn && out.action === "Sign in", "signed out: button");
     assert(by("claude").action === "Sign in again", "expiring soon: sign in again");
     // No row, note or summary names a person.
@@ -380,7 +411,13 @@ async function loginTests() {
     assert(sessionProviderNeed(rows, null) === null, "banner without a session");
   });
   check("chip: a Codex session with Codex signed out gets the one banner", () => {
-    const rows = buildPanel(inv({ auth: "oauth" }, { auth: "none" }), now);
+    const rows = buildPanel(
+      inv(
+        { auth: "oauth" },
+        { auth: "none", probe: { ok: false, at: "", detail: "please sign in" } },
+      ),
+      now,
+    );
     const need = sessionProviderNeed(rows, "codex");
     assert(need?.action === "Sign in" && /Codex/.test(need.line), JSON.stringify(need));
   });

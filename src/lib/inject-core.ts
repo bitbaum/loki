@@ -808,7 +808,13 @@ async function executeAndReport(
       // A known checkout wins. Without one, hand the queue the directory the
       // runner will clone into — executeInject chooses DISPATCH (cold start)
       // over INJECT (tab puppeting) by whether `dir` is present.
-      dir: projectPath ?? coldStartWorkspaceDir(canonical, dbMatch.gitUrl),
+      dir:
+        (projectChannelLock(dbMatch) === null &&
+        (pinnedChannel ?? pickDispatchChannel(dbMatch)) === "cloud"
+          ? coldStartWorkspaceDir(canonical, dbMatch.gitUrl)
+          : null) ??
+        projectPath ??
+        coldStartWorkspaceDir(canonical, dbMatch.gitUrl),
       projectBusy,
       whenBusy: params.whenBusy,
       session: params.session,

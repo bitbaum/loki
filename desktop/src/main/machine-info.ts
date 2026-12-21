@@ -19,6 +19,11 @@ import {
 } from '@/lib/machines/software'
 import { readSessionCensus } from './session-census'
 import { readWorkQueue } from './work-queue'
+import { laneLimits, laneMemoryLimits } from '@/lib/agent-execution/lane-admission'
+import { boxMemoryCapBytes } from '@/lib/agent-execution/box-watch'
+import { agentDetectTtlMs } from '@/lib/agent-registry'
+import { providerProbeIntervalMs } from '@/lib/agents/provider-inventory'
+import { injectPickupMs } from '@/lib/inject-pickup'
 
 let gpus: MachineGpu[] | null = null
 
@@ -133,6 +138,15 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       memTotalMb: Math.round(os.totalmem() / 1024 / 1024),
       memAvailableMb: availableMb(),
       gpus,
+      runnerLimits: {
+        ...laneLimits(),
+        minAvailableMb: laneMemoryLimits().minAvailableBytes / 1024 ** 2,
+        maxSwapPercent: laneMemoryLimits().maxSwapUsed * 100,
+        boxMemoryMb: boxMemoryCapBytes() / 1024 ** 2,
+        agentDetectSeconds: agentDetectTtlMs() / 1000,
+        providerProbeSeconds: providerProbeIntervalMs() / 1000,
+        injectPickupSeconds: injectPickupMs() / 1000,
+      },
       ...readDisk(),
       ...readSwap(),
       // Sessions this runner stopped itself in the last day, and why.

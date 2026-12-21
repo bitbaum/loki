@@ -9,7 +9,7 @@ import { deriveProjectStateKey, projectStateDescription } from "@/lib/control-st
 
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { injectOwned, listOwnedTabs } from "@/lib/agent-execution/owned";
-import { AGENT_DEFAULT_MODELS } from "@/lib/agent-registry";
+import { codexModelOverride } from "@/lib/agents/codex";
 import {
   buildPromptWithSession,
   resolveEffectiveTab,
@@ -666,14 +666,13 @@ async function provisionTaskRunner(
     request.adapter === "gemini" ? "run-gemini-task.sh" : "run-codex-task.sh",
   );
   const taskModel =
-    request.model?.trim() ||
-    (request.adapter === "gemini" ? AGENT_DEFAULT_MODELS.gemini : AGENT_DEFAULT_MODELS.codex);
+    request.adapter === "codex" ? codexModelOverride(request.model) : request.model?.trim();
   const { executor } = await import("@/lib/agent-execution");
   await executor.provision({
     id: `${workspaceIdFor(userId, opts.effectiveKey)}:task:${Date.now()}`,
     cwd: request.projectPath,
     command: "bash",
-    args: [runner, opts.effectiveKey, request.projectPath, opts.promptFile, taskModel],
+    args: [runner, opts.effectiveKey, request.projectPath, opts.promptFile, taskModel ?? ""],
   });
 }
 

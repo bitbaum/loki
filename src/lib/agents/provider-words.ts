@@ -12,6 +12,7 @@
  * collapsed "Technical details" — still there for whoever fixes the machine.
  */
 import type { ProviderInventoryEntry } from "./provider-inventory";
+import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 
 export type ProviderFacts = Pick<
   ProviderInventoryEntry,
@@ -34,9 +35,14 @@ export function stripAnsi(s: string): string {
     .trim();
 }
 
-const QUOTA = /quota|rate.?limit|429|exhaust|usage limit/i;
-const SIGNED_OUT = /auth|oauth|expired|log ?in|sign ?in|unauthori[sz]ed|forbidden|401|403/i;
-const KEY_REFUSED = /api.?key|invalid.*key|key.*invalid/i;
+const SIGNED_OUT =
+  /not (?:logged|signed) in|(?:log|sign) ?in (?:required|again)|(?:please|must) (?:log|sign) ?in|(?:oauth|authentication|credential|token).{0,30}(?:expired|invalid|rejected|failed)|unauthori[sz]ed|\b401\b/i;
+const KEY_REFUSED =
+  /(?:invalid|rejected|refused).{0,20}(?:api.?key|credential)|(?:api.?key|credential).{0,20}(?:invalid|rejected|refused)/i;
+
+export function explicitlySignedOut(detail: string): boolean {
+  return SIGNED_OUT.test(detail);
+}
 
 /**
  * Not set up at all on this computer: no program, or no way to sign in. These
@@ -51,25 +57,21 @@ export function isUnused(p: ProviderFacts): boolean {
 /** The row's one line: what is true, then what to do, without builder words. */
 export function providerPlainLine(p: ProviderFacts, channel: string): string {
   const where = channel === "cloud" ? "Loki Cloud" : "your computer";
-  if (p.quota) return "Used up for now. Loki uses another one until it resets.";
+  if (p.quota) return "Used up for now. Wait for the limit to reset.";
   if (p.healthy) return p.version ? `Working · version ${p.version}` : "Working";
   if (p.kind === "cli" && !p.installed) return `Not set up on ${where}`;
-  if (p.auth === "none") {
-    return channel === "cloud"
-      ? "Not set up on Loki Cloud"
-      : "Signed out. Open it once on your computer to sign in again.";
-  }
   if (p.probe && !p.probe.ok) {
     const detail = stripAnsi(p.probe.detail);
-    if (QUOTA.test(detail)) return "Used up for now. Loki uses another one until it resets.";
+    if (looksLikeAgentQuotaIssue(detail)) return "Used up for now. Wait for the limit to reset.";
     if (KEY_REFUSED.test(detail)) return "Its key was refused";
-    if (SIGNED_OUT.test(detail)) {
+    if (explicitlySignedOut(detail)) {
       return channel === "cloud"
         ? "Signed out on Loki Cloud"
         : "Signed out. Open it once on your computer to sign in again.";
     }
     return "Did not answer when Loki tried it";
   }
+  if (p.auth === "none") return `Sign-in status is unknown on ${where}. Open the AI tool to check.`;
   return "Not tried yet";
 }
 

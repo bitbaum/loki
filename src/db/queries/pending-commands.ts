@@ -1123,6 +1123,7 @@ export async function holdCommandForSlot(
   userId: string,
   reason: string,
   heldFor: "builder-full" | "next-idle" = "builder-full",
+  laneHold: import("@/lib/execution-status").LaneHold | null = null,
 ) {
   const rows = await db
     .update(pendingCommands)
@@ -1133,6 +1134,7 @@ export async function holdCommandForSlot(
           'notBefore', to_char(now() + interval '1 second' * ${SLOT_HOLD_SECONDS}, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
           'heldFor', ${heldFor}::text,
           'heldReason', ${redactSecrets(reason)}::text,
+          'heldLane', ${JSON.stringify(laneHold && { ...laneHold, detail: redactSecrets(laneHold.detail) })}::jsonb,
           'heldSince', coalesce(${pendingCommands.payload}->>'heldSince', to_char(now(), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
         )`,
     })

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/session";
-import { listAgentRegistry } from "@/lib/agent-registry";
 import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration";
+import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
+import { buildSwitchableAgentCatalog, readLocalModelInventory } from "@/lib/agent-catalog";
+import { isRuntimeAvailable } from "@/lib/runtime";
 
 /**
  * Lean agent list for client pickers (the Loki composer model picker). Returns
@@ -19,8 +21,14 @@ export async function GET() {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const dispatchable = new Set<string>(ORCHESTRATION_ADAPTER_IDS);
-  const agents = listAgentRegistry()
-    .filter((a) => dispatchable.has(a.id))
+  const snapshot = await getRuntimeSnapshot(userId).catch(() => null);
+  const agents = buildSwitchableAgentCatalog(
+    {},
+    "claude",
+    undefined,
+    isRuntimeAvailable() ? await readLocalModelInventory() : (snapshot?.providerInventory ?? []),
+  )
+    .agents.filter((a) => dispatchable.has(a.id))
     .map((a) => ({
       id: a.id,
       label: a.label,

@@ -27,6 +27,7 @@ import { execFileSync } from "child_process";
 import {
   BOX_DEV_ROOT as DEV_ROOT,
   sanitizeWorkspaceKey as sanitizeKey,
+  workspaceReferenceKey,
 } from "@/lib/agent-execution/box-workspace-path";
 
 // Re-exported for existing importers; the implementation is the shared pure
@@ -36,6 +37,7 @@ import { normalizeGitHubCloneUrl } from "@/lib/git-url";
 import { ensureClaudeReady } from "@/lib/agent-execution/claude-prep";
 import { gitAuthEnv } from "@/lib/git-auth-env";
 import { redactedErrorText, redactSecrets } from "@/lib/secret-redact";
+import { baseProjectKey } from "@/lib/run-tab";
 import { isTokenRefusal, tokenRefusedText } from "@/lib/git-token-refused";
 import { isRepoMissing, repoMissingText } from "@/lib/git-repo-missing";
 
@@ -143,12 +145,16 @@ export async function ensureBoxWorkspace(
    */
   opts: { pull?: boolean } = {},
 ): Promise<string> {
+  const referenceKey = workspaceReferenceKey(requestedDir);
+  if (requestedDir.startsWith("workspace:") && referenceKey !== sanitizeKey(baseProjectKey(tab))) {
+    throw new Error("The workspace reference does not match the project.");
+  }
   if (requestedDir && fs.existsSync(requestedDir)) {
     ensureClaudeReady(requestedDir);
     return requestedDir;
   }
 
-  const boxDir = path.join(DEV_ROOT, sanitizeKey(tab));
+  const boxDir = path.join(DEV_ROOT, referenceKey ?? sanitizeKey(tab));
   if (fs.existsSync(boxDir)) {
     syncExistingClone(boxDir, source?.token ?? null, opts.pull !== false);
     ensureClaudeReady(boxDir);

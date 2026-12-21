@@ -11,7 +11,8 @@ import path from "path";
 import { existsSync } from "fs";
 import { HOME } from "@/lib/constants";
 import { shellEscape } from "@/lib/shell-escape";
-import { commandExistsInPath } from "./helpers";
+import { commandExistsInPath, findCommandInPath } from "./helpers";
+import { execFileSync } from "node:child_process";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
 
 export const geminiAdapter: AgentAdapter = {
@@ -53,12 +54,32 @@ export const geminiAdapter: AgentAdapter = {
     // Implement is unattended, like cursor --trust --yolo: without auto-approve
     // Gemini 0.65 stops at "Allow execution of [Shell]?" while the run reads
     // Working (Substrata, 2026-10-21). --approval-mode=yolo is 0.65's flag.
+    const binary = findCommandInPath("gemini");
+    if (!binary) throw new Error("Gemini CLI is not installed on this machine.");
+    let help: string;
+    try {
+      help = execFileSync(binary, ["--help"], { encoding: "utf8", timeout: 5000 });
+    } catch {
+      throw new Error(
+        "Gemini CLI did not answer its help check. Open it on this machine and try again.",
+      );
+    }
+    const approvalFlag = /--approval-mode\b/.test(help)
+      ? " --approval-mode=yolo"
+      : /--yolo\b/.test(help)
+        ? " --yolo"
+        : "";
+    if (!approvalFlag)
+      throw new Error(
+        "This Gemini CLI does not offer an unattended approval mode. Update the CLI and try again.",
+      );
+    const trustFlag = /--skip-trust\b/.test(help) ? " --skip-trust" : "";
     const m = (model ?? "").trim();
     const modelFlag = m ? ` -m ${shellEscape(m)}` : "";
     // A restart continues the conversation by id (`gemini --resume <uuid>`).
     // It used to come back as a fresh session with the conversation gone.
     // A conversation that is no longer there: the plain launch runs instead.
-    const base = `gemini --skip-trust --approval-mode=yolo${modelFlag}`;
+    const base = `gemini${trustFlag}${approvalFlag}${modelFlag}`;
     const run = sessionId ? `${base} --resume ${shellEscape(sessionId)} || ${base}` : base;
     return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${run}`;
   },

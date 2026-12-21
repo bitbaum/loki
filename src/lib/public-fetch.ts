@@ -7,7 +7,7 @@
  * this, "check my site" is a server-side request forgery: `127.0.0.1:18789`
  * (the gateway), `:2019` (Caddy's admin API), `169.254.169.254` (cloud
  * metadata), a LAN address or the box's own public address on a side port
- * (`167.233.22.31:33081` answered on 2026-12-06) would be fetched by Loki's
+ * (a side port answered on 2026-12-06) would be fetched by Loki's
  * box on a stranger's behalf, and the page shown back to them.
  *
  * The rules come from the endpoint guard (lib/models/endpoint-guard.ts) and
@@ -49,28 +49,41 @@ import {
 } from "@/lib/models/endpoint-guard";
 import { isServedHttpsHost } from "@/lib/own-site-hosts";
 import { embeddedIpv4, isPrivateAddress, parseIpv6 } from "@/lib/private-address";
+import { sitesBoxIp } from "@/lib/site-domain";
+import { networkInterfaces } from "node:os";
 
 /** The only ports a public web page is fetched on. */
 export const ALLOWED_PORTS: ReadonlySet<number> = new Set([80, 443]);
 export const MAX_REDIRECTS = 5;
 
 /** The box's own public IPv4 addresses: never fetched by address. */
-export const OWN_PUBLIC_ADDRESSES: ReadonlySet<string> = new Set([
-  "167.233.22.31",
-  "188.245.155.231",
-]);
+export const OWN_PUBLIC_ADDRESSES: ReadonlySet<string> = new Set(["188.245.155.231"]);
 
 /** Is this IP one of the box's own public addresses, in any spelling? */
 export function isOwnPublicAddress(ip: string): boolean {
   // LOKI_SITES_IP is the sites box's address where it is set (lib/site-domain.ts).
-  const extra = process.env.LOKI_SITES_IP?.trim();
-  const own = extra ? new Set([...OWN_PUBLIC_ADDRESSES, extra]) : OWN_PUBLIC_ADDRESSES;
+  const own = new Set([
+    ...OWN_PUBLIC_ADDRESSES,
+    sitesBoxIp(),
+    ...Object.values(networkInterfaces()).flatMap((addresses) =>
+      (addresses ?? []).map((address) => address.address.toLowerCase()),
+    ),
+  ]);
   const addr = ip
     .trim()
     .toLowerCase()
     .replace(/^\[|\]$/g, "");
-  if (!addr.includes(":")) return own.has(addr);
+  if (own.has(addr)) return true;
+  if (!addr.includes(":")) return false;
   const groups = parseIpv6(addr);
+  if (
+    groups &&
+    [...own].some((address) => {
+      const candidate = parseIpv6(address);
+      return candidate !== null && candidate.every((value, index) => value === groups[index]);
+    })
+  )
+    return true;
   const v4 = groups ? embeddedIpv4(groups) : null;
   return v4 !== null && own.has(v4);
 }

@@ -41,6 +41,7 @@ export type KnownMachine = {
   cpus: number | null;
   memTotalMb: number | null;
   platform: string | null;
+  gpus?: string[];
 };
 
 type Row = {
@@ -50,7 +51,7 @@ type Row = {
   runnerVersion: string | null;
   firstSeenAt: Date;
   lastSeenAt: Date;
-  info: { cpus?: number; memTotalMb?: number; platform?: string } | null;
+  info: { cpus?: number; memTotalMb?: number; platform?: string; gpus?: { name: string }[] } | null;
 };
 
 /**
@@ -71,6 +72,7 @@ export function knownMachines(rows: readonly Row[], now: number): KnownMachine[]
     cpus: r.info?.cpus ?? null,
     memTotalMb: r.info?.memTotalMb ?? null,
     platform: r.info?.platform ?? null,
+    ...(r.info?.gpus ? { gpus: r.info.gpus.map((gpu) => gpu.name) } : {}),
   }));
   const named = new Set(all.filter((m) => !m.legacy).map((m) => m.channel));
   return all
