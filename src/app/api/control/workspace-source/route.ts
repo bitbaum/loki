@@ -12,9 +12,10 @@
  * runner passes that token to the one agent run that needs it, never into
  * its own environment (docs/architecture/private-builders.md).
  */
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "@/lib/api/route-helpers";
-import { getApiUserId } from "@/lib/session";
+import { getApiActor } from "@/lib/session";
+import { getBearerUserId } from "@/lib/runner-auth";
 import { getOrgProjects } from "@/db/queries/user-projects";
 import { getRepoWriteToken, lokiKeepsCode } from "@/lib/github-org-token";
 import { normalizeGitHubCloneUrl } from "@/lib/git-url";
@@ -24,9 +25,17 @@ export const runtime = "nodejs";
 
 const Tab = z.string().trim().min(1).max(120);
 
-export async function GET(req: Request) {
-  const userId = await getApiUserId();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function GET(req: NextRequest) {
+  // A runner asks with its own ck_* bearer. A browser cookie must never
+  // receive a repository write token, even for the signed-in owner.
+  const userId = await getBearerUserId(req);
+  if (!userId) {
+    const actor = await getApiActor();
+    if (actor?.via === "session") {
+      return NextResponse.json({ error: "Runner token required" }, { status: 403 });
+    }
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const tab = Tab.safeParse(new URL(req.url).searchParams.get("tab"));
   if (!tab.success) return NextResponse.json({ error: "tab required" }, { status: 400 });
 

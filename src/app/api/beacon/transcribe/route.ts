@@ -15,10 +15,10 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const execFileAsync = promisify(execFile);
 
-// This route is excluded from the auth matcher (the beacon mic can be public),
-// and every call bills the Groq Whisper API or spawns ffmpeg + python3 Whisper.
-// Without these guards it is an open cost-drain / CPU-exhaustion vector. Cap the
-// upload and rate-limit per IP.
+// This route is excluded from the auth matcher so a signed-in mic still works
+// from pages the matcher treats as public. Every call bills Groq Whisper or
+// spawns ffmpeg + python3 Whisper, so the handler requires a session and
+// rate-limits per IP. The public widget mic is /api/widget/transcribe.
 // A mic take is a few hundred KB. A voice memo from a phone's recorder is
 // ~1 MB a minute, and an hour-long one is a real clip now that the composer
 // takes recordings as files (chatkit MAX_AUDIO_FILE_BYTES, the same number).
@@ -162,7 +162,11 @@ export async function POST(req: NextRequest) {
 
   // Every call bills Groq Whisper or spawns local Whisper. Matcher-excluded
   // path, so the gate lives here — see DEMO_HANDLER_ENFORCED in config/demo.ts.
-  const demoDenied = await denyDemoInHandler(await getApiUserId(), "spend");
+  // A session is required: without one this was an open spend. The public
+  // widget mic stays on /api/widget/transcribe, behind the widget token.
+  const userId = await getApiUserId();
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const demoDenied = await denyDemoInHandler(userId, "spend");
   if (demoDenied) return demoDenied;
 
   const form = await req.formData();

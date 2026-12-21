@@ -14,10 +14,10 @@ import { isWidgetOriginAllowed } from "@/lib/widget/origin";
  * Why this is a separate route from /api/beacon/transcribe, rather than that
  * one gaining CORS headers:
  *
- *   • The beacon route takes NO token. It is matcher-excluded so the operator's
- *     own mic works, and is guarded only by a per-IP limiter. Making it
- *     readable cross-origin would turn it into an anonymous endpoint that
- *     spends our Groq quota for anyone who finds the URL.
+ *   • The beacon route requires a signed-in session and is matcher-excluded
+ *     so the operator's own mic still works after sign-in. Making it
+ *     readable cross-origin would turn it into an endpoint that spends
+ *     Groq quota for anyone who finds the URL.
  *   • This route authenticates with the same write-only fcw_* widget token that
  *     already authorizes ingest, and enforces the same per-token origin
  *     allowlist. Spend is therefore always attributable to a project whose
