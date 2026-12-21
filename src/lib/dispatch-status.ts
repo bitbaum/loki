@@ -282,6 +282,10 @@ export type DispatchLiveView = {
   terminal: boolean;
   /** A builder asked the queue to hold this command for another attempt. */
   held?: { code: "builder-full" | "next-idle"; line: string; position: number | null };
+  /** The runner has the row. The Terminal's opening screen uses this to tell
+   *  "nobody picked it up" from "the tool is still starting". */
+  claimed?: boolean;
+  executed?: boolean;
   /** The finished run's own summary, in the chat's terms (lib/run-handoff). */
   handoff?: RunHandoff | null;
   /** After the run: the change's way to the live site, and Loki's look at it. */

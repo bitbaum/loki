@@ -5,7 +5,12 @@ import { Loader2, Play } from "lucide-react";
 import { postJson, throwApiError } from "@/lib/api/fetch";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import type { TerminalLaunchProject } from "@/app/api/terminal/context/route";
-import { MAX_PARALLEL_LANES_PER_PROJECT, nextSessionTab, sessionsOfProject } from "@/lib/run-tab";
+import {
+  MAX_PARALLEL_LANES_PER_PROJECT,
+  nextLaneTab,
+  nextSessionTab,
+  sessionsOfProject,
+} from "@/lib/run-tab";
 import { projectTitle } from "@/lib/project-display";
 
 /**
@@ -57,6 +62,7 @@ export function TerminalLaunch({
   activeProject,
   channel,
   openTabs = [],
+  reservedTabs = [],
   currentTab = null,
   onStarted,
   onOpenSession,
@@ -73,6 +79,9 @@ export function TerminalLaunch({
   /** Sessions already open on this builder. Starting a project that has one
    *  opens a SECOND session beside it (its own worktree), never a replacement. */
   openTabs?: readonly string[];
+  /** Tabs that must not be reused, including stopped lanes the index still
+   *  lists (`loki~12d228a6`). Defaults to `openTabs`. */
+  reservedTabs?: readonly string[];
   /** The session on screen when the form was opened, if any. */
   currentTab?: string | null;
   /** The tab the new session will appear as — the caller switches to it. */
@@ -178,7 +187,10 @@ export function TerminalLaunch({
 
   const start = async () => {
     if (!project || !agentId) return;
-    const tab = nextSessionTab(openTabs, project.name, crypto.randomUUID());
+    const tab =
+      running.length > 0
+        ? nextLaneTab([...openTabs, ...reservedTabs], project.name, crypto.randomUUID(), openTabs)
+        : nextSessionTab(openTabs, project.name, crypto.randomUUID());
     if (!tab) return;
     setBusy(true);
     setError("");

@@ -83,7 +83,14 @@ export function TerminalSessionBody({
   // below says the builder is down and offers the way forward (owner, on a
   // second computer, 2026-10-12: "classic dead end").
   if (waitingForLaunch)
-    return <TerminalLaunchPending launchStatus={launchStatus} onBack={cancelLaunch} />;
+    return (
+      <TerminalLaunchPending
+        launchStatus={launchStatus}
+        commandId={waitingForLaunch.commandId}
+        onBack={cancelLaunch}
+        onRetry={cancelLaunch}
+      />
+    );
   if (idleProject)
     return <TerminalIdleSession project={idleProject} channel={channel} offline={offline} />;
   if (homePending) return <HomeTerminalOpening front={front} src={termSource} />;

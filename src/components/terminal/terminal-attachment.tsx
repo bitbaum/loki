@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useDispatchLiveStatus } from "@/hooks/use-dispatch-live-status";
+import { launchWaitView } from "@/lib/launch-wait";
+import { postJson } from "@/lib/api/fetch";
 import { useTerminalInput } from "@/hooks/use-terminal-input";
 import type { DispatchLiveView } from "@/lib/dispatch-status";
 import { idleProjectFor } from "@/lib/terminal-project-selection";
@@ -118,8 +120,14 @@ export function useTerminalAttachment(
   const sendKey = useTerminalInput(transport);
   const sendReported = useCallback((bytes: string) => sendKey(bytes, true), [sendKey]);
   const cancelLaunch = () => {
+    const commandId = launch?.commandId;
     setLaunch(null);
     setUserSelection(null);
+    if (commandId) {
+      void postJson(`/api/control/commands/${commandId}/cancel`, {}).catch(() => {
+        /* the timeout path already told the person; a leftover claim is the runner's */
+      });
+    }
   };
   return {
     setUserSelection,
@@ -145,26 +153,50 @@ export function useTerminalAttachment(
 
 export function TerminalLaunchPending({
   launchStatus,
+  commandId,
   onBack,
+  onRetry,
 }: {
   launchStatus: DispatchLiveView | null;
+  commandId?: string;
   onBack: () => void;
+  onRetry?: () => void;
 }) {
-  const failed = launchStatus?.status === "failed" || launchStatus?.status === "gone";
+  const [startedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(startedAt);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(timer);
+  }, []);
+  const view = launchWaitView({
+    elapsedMs: now - startedAt,
+    status: launchStatus,
+    tabOpen: false,
+  });
+  const failed = view.kind === "failed";
+  useEffect(() => {
+    if (!view.cancelUnclaimed || !commandId) return;
+    void postJson(`/api/control/commands/${commandId}/cancel`, {}).catch(() => {
+      /* the screen already says nothing started */
+    });
+  }, [view.cancelUnclaimed, commandId]);
   return (
     <div className="ui-empty-page">
       <div className="flex items-center gap-2 text-sm text-text-secondary" role="status">
         {!failed && <Loader2 className="ui-spinner h-5 w-5 shrink-0" aria-hidden="true" />}
-        <p>
-          {failed
-            ? (launchStatus.detail ?? "The session could not open.")
-            : (launchStatus?.held?.line ?? "Opening the session…")}
-        </p>
+        <p>{view.line}</p>
       </div>
       {failed && (
-        <button type="button" className="ui-btn-secondary" onClick={onBack}>
-          Back to sessions
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {onRetry ? (
+            <button type="button" className="ui-btn-primary" onClick={onRetry}>
+              Try again
+            </button>
+          ) : null}
+          <button type="button" className="ui-btn-secondary" onClick={onBack}>
+            Back to sessions
+          </button>
+        </div>
       )}
     </div>
   );

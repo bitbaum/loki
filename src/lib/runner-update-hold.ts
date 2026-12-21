@@ -20,8 +20,9 @@
  * from config/changelog; while the first is behind the second, the commands
  * that would START work stay queued (they run, in order, after the restart)
  * and the ones a person is waiting on this second — typing into a live
- * session, closing a tab, looking at a screen — go through. The running
- * agents finish, nothing new starts, the drain restarts the runner, the
+ * session, closing a tab, looking at a screen, starting a session from the
+ * Terminal — go through. Autopilot starts nothing new, the running
+ * agents finish, the drain restarts the runner, the
  * queue drains on the new code. Control's builder line says so meanwhile
  * (lib/builder-presence builderUpdateNote), and so does the answer to the
  * person who sent the task (EXECUTOR_COPY.inject.builderUpdating). The wait
@@ -37,13 +38,16 @@ import {
 /**
  * Commands that start work an update would then have to wait for. `inject`
  * is not one: it is a person's own words into a session they are looking
- * at, and a held message would read as a dead Send. A message to an idle
- * session does wake it, which the drain then waits for — the cost of never
- * holding a person's words.
+ * at, and a held message would read as a dead Send. `launch_agent` is not
+ * one either: New session and Start another session are a person waiting
+ * on the opening screen this second. Holding those on 21 Dec 2026 left the
+ * Terminal on "Opening the session…" while the runner claimed only
+ * peek_start and peek_stop. A message to an idle session does wake it,
+ * which the drain then waits for — the cost of never holding a person's
+ * words.
  */
 export const HELD_WHILE_UPDATING: readonly FleetRunnerCommandType[] = [
   "dispatch",
-  "launch_agent",
   "auto_continue",
   "browser_task",
 ];

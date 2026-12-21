@@ -18,6 +18,9 @@ export function sessionLaunchProps(args: {
   activeProject: string | null;
   channel: BuilderChannel;
   openTabs: string[];
+  /** Stopped or ended lanes of this account, so a new session never reuses
+   *  their `project~id8` name. */
+  reservedTabs?: string[];
   /** The session on screen, if any: "New session" from inside it is a
    *  request for something else, not a copy of it. */
   currentTab?: string | null;
@@ -35,6 +38,7 @@ export function sessionLaunchProps(args: {
     activeProject: args.activeProject,
     channel: args.channel,
     openTabs: args.openTabs,
+    reservedTabs: args.reservedTabs ?? args.openTabs,
     currentTab: args.currentTab ?? null,
     onStarted: args.onStarted,
     onOpenSession: args.select,

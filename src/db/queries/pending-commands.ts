@@ -548,6 +548,37 @@ export async function enqueueLaunchAgentCommand(
   return enqueuePendingCommand({ userId, type: "launch_agent", payload });
 }
 
+/**
+ * Drop a launch nobody claimed. The Terminal calls this when the opening
+ * screen times out or the person goes back: an unclaimed launch_agent left
+ * in the queue would start later as a session nobody is waiting for, and
+ * would not show under Open, In flight, Compute or Activity until then.
+ * Claimed or finished rows are left alone — the runner already has those.
+ */
+export async function cancelUnclaimedLaunch(userId: string, id: string): Promise<boolean> {
+  const [row] = await db
+    .update(pendingCommands)
+    .set({
+      claimedAt: new Date(),
+      executedAt: new Date(),
+      result: {
+        ok: false,
+        error: "Cancelled: no runner picked this session up.",
+      },
+    })
+    .where(
+      and(
+        eq(pendingCommands.id, id),
+        eq(pendingCommands.userId, userId),
+        eq(pendingCommands.type, "launch_agent"),
+        isNull(pendingCommands.claimedAt),
+        isNull(pendingCommands.executedAt),
+      ),
+    )
+    .returning({ id: pendingCommands.id });
+  return Boolean(row);
+}
+
 /** Open a plain shell on a builder. Called by /api/shell/open only, after the
  *  operator, PIN and rate-limit gates. */
 export async function enqueueOpenShellCommand(

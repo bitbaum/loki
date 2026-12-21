@@ -2,13 +2,15 @@
 
 ---
 created_date: 2026-05-21
-last_modified_date: 2026-11-26
-last_modified_summary: Terminal → Browser — the screen of a bot's browser (lib/bot-browser), watched live and taken over from a phone (docs/architecture/screen.md).
+last_modified_date: 2026-12-21
+last_modified_summary: Start another session mints a new lane, the runner claims launch_agent even while an update is held, and the opening screen times out with a retry instead of waiting forever.
 ---
 
 Loki is a **hybrid** product: the hosted web app (cloud control plane) owns auth, the database, and the UI. Agents run via the **builder** — the cloud service on Hetzner (box-runner) and/or the optional desktop app on your computer.
 
 **Which builder runs a project is a stored decision, never a guess.** `pickDispatchChannel(project)` in `src/lib/execution-access.ts` reads the project only: a locus lock (a checkout that exists on one machine stays there; a checkout under the box clone root stays cloud), then the project's `builder_pref` ("Runs on" in Control → project profile), then the cloud floor (`DEFAULT_BUILDER_CHANNEL = "cloud"`). Runner presence and laptop power do not choose the builder. One narrow exception, `offlineFallbackChannel(project)`: a project that merely *prefers* this computer (no locus lock, cloneable repository) goes to the cloud builder when this computer is offline at dispatch time and the cloud is online — the chat says so (`reroutedFrom`), and the stored preference is untouched. Everything else that is offline queues the work visibly (`runnerConnected: false`); work already queued for a shut laptop has one tap to move it (`POST /api/control/reroute`, the Control hero's "Run it in the cloud"). A reroute stamps `reroutedAt` on the row, and the stall clock starts there, so the cloud is never blamed for the minutes the laptop ignored the work. Any other stall — work a connected builder is not picking up — has one tap too: "Stop waiting" (`POST /api/control/stop-waiting`) closes the stuck rows as failed dispatches, where Retry sends them again verbatim and Dismiss clears them. Every builder runs the agent in a PTY it owns (node-pty).
+
+**Start another session** on the Terminal always mints a new lane (`project~` plus eight hex digits), never the project's own tab and never a stopped lane's id. The launch is a `launch_agent` command the runner claims even while an update hold is on: a person is waiting on the opening screen. That screen polls the command; if nobody claims it, or the runner refuses it, or the tool never opens the tab, it says which of those happened and offers Try again. An unclaimed launch is cancelled so it cannot start later as a session nobody is waiting for (`POST /api/control/commands/:id/cancel`).
 
 **Cloud building is per account.** The founder builds on the box's own unit; any other account builds on the cloud only once the operator gives it a **private builder** (`users.private_builder`, System → Plans): its own Linux user, home, runner token and `loki-box-runner@<tenant>` unit, reconciled on the box from that flag (`scripts/hetzner/reconcile-tenants.sh`, `docs/architecture/private-builders.md`). The flag grants building, never the fleet's powers (`isFleetInfrastructureAllowed` stays the founder's). Everyone else runs through their own Loki Desktop on this computer (`src/lib/execution-access.ts`). Docs and UI must not pretend cloud building is universal.
 

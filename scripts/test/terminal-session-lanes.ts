@@ -11,6 +11,7 @@
  */
 import {
   MAX_PARALLEL_LANES_PER_PROJECT,
+  nextLaneTab,
   nextSessionTab,
   runLaneOfTab,
   sessionsOfProject,
@@ -54,6 +55,24 @@ async function main() {
       nextSessionTab(["substrata~1a2b3c4d"], "substrata", RUN) === "substrata",
       "the base tab was free",
     );
+  });
+
+  await check("Start another session always mints a lane, even when only a lane is open", () => {
+    const tab = nextLaneTab(["substrata~1a2b3c4d"], "substrata", RUN, ["substrata~1a2b3c4d"]);
+    assert(tab !== null && tab !== "substrata", `got ${tab}`);
+    assert(runLaneOfTab(tab!)?.project === "substrata", `${tab} is not a lane of substrata`);
+    assert(tab !== "substrata~1a2b3c4d", "reused the open lane");
+  });
+
+  await check("a stopped lane id is not reused for the next session", () => {
+    const tab = nextLaneTab(
+      ["loki", "loki~12d228a6"],
+      "loki",
+      "12d228a6-0000-4000-8000-000000000000",
+      ["loki"],
+    );
+    assert(tab !== "loki~12d228a6", `reused stopped lane ${tab}`);
+    assert(runLaneOfTab(tab!)?.project === "loki", `${tab} is not a lane of loki`);
   });
 
   await check("a lane id that is taken is not reused", () => {

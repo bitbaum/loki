@@ -268,9 +268,11 @@ Autopilot used to refill the queue the instant one finished, so from
 working" and the box ran code days behind the app (Control said "Model: not
 known yet" of an answer it was showing). While the cloud runner's heartbeat
 version is behind the deploy's (`config/changelog.ts`), the commands route
-hands it no work-starting commands (`src/lib/runner-update-hold.ts`): current
-tasks finish, nothing new starts, the restart lands, the queue resumes on the
-new code. The rule is server-side on purpose — a runner-side one would have
+hands it no autopilot work-starting commands (`src/lib/runner-update-hold.ts`):
+dispatch, auto-continue and browser tasks wait. A person starting a session
+from the Terminal (`launch_agent`) is claimed at once — they are waiting on
+the opening screen. Current tasks finish, the restart lands, the queue
+resumes on the new code. The rule is server-side on purpose — a runner-side one would have
 waited for the very restart it was meant to allow. Control's builder line
 says "a newer version waits for its agents to finish" meanwhile.
 

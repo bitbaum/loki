@@ -215,6 +215,10 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     activeProject: tabContext?.projectName ?? fleetProject,
     channel,
     openTabs: tabs,
+    reservedTabs: [
+      ...tabs,
+      ...index.sessions.map((s) => s.tab).filter((tab): tab is string => Boolean(tab)),
+    ],
     currentTab: activeTab,
     select: setUserSelection,
     onStarted: launchStarted,
