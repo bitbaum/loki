@@ -2,7 +2,7 @@
 
 created_date: 2026-09-16
 last_modified_date: 2026-12-21
-last_modified_summary: Deploy names the repository while it waits for main's CI, because that wait runs before checkout.
+last_modified_summary: Deploy checks the code out, then waits for main's CI and names the repository while it waits.
 
 A pull request earns its verification in [CI](../../.github/workflows/ci.yml).
 On a push to main, the tree check can reuse a verdict from the same tested
