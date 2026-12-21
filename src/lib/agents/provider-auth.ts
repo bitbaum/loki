@@ -6,6 +6,8 @@
  * into one of five words the panel and the session index both reuse.
  */
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
+import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
+import { explicitlySignedOut } from "./provider-words";
 
 /** Session failover order — the one place. Grok and Cursor are never in it. */
 export const FAILOVER_ORDER = ["claude", "codex", "gemini"] as const;
@@ -18,6 +20,9 @@ export type ProviderAuthState =
   | { state: "signed_out" }
   | { state: "expires"; expiresAt: string }
   | { state: "not_installed" }
+  | { state: "unknown" }
+  | { state: "quota" }
+  | { state: "error" }
   /** On the machine but switched off on purpose; switching it on is the owner's call. */
   | { state: "off" };
 
@@ -44,8 +49,14 @@ export function providerAuth(
 ): ProviderAuthState {
   // Parked aside (`gemini.disabled-…`) is not "not installed": it is there.
   if (entry?.disabled && !entry.installed) return { state: "off" };
-  if (!entry || !entry.installed) return { state: "not_installed" };
-  if (entry.auth === "none") return { state: "signed_out" };
+  if (!entry) return { state: "unknown" };
+  if (!entry.installed) return { state: "not_installed" };
+  if (entry.probe && !entry.probe.ok) {
+    if (looksLikeAgentQuotaIssue(entry.probe.detail)) return { state: "quota" };
+    if (explicitlySignedOut(entry.probe.detail)) return { state: "signed_out" };
+    return { state: "error" };
+  }
+  if (entry.auth === "none" && !entry.probe?.ok) return { state: "unknown" };
   // Only the end the CLI states. `expiresAt` from the credential file is the
   // access token's, hours long and renewed by the CLI itself: read as the
   // sign-in's end, every Claude and Gemini sign-in said "expires today" and
@@ -66,6 +77,12 @@ export function providerAuthLabel(a: ProviderAuthState): string {
       return "signed out";
     case "off":
       return "off";
+    case "quota":
+      return "limit reached";
+    case "error":
+      return "check failed";
+    case "unknown":
+      return "not checked";
     default:
       return "not installed";
   }
@@ -191,7 +208,7 @@ export function panelSummary(rows: readonly PanelRowView[]): { label: string; to
   );
   const warning = rows.find((r) => r.warn);
   const names = signedIn.map((r) => r.label).join(", ");
-  const base = names ? `${names} signed in` : "No AI tool signed in";
+  const base = names ? `${names} signed in` : "AI tool sign-in not confirmed";
   if (warning) return { label: `${base} · ${warning.label}: ${warning.note}`, tone: "warning" };
   return { label: base, tone: names ? "positive" : "warning" };
 }

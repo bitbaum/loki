@@ -16,7 +16,7 @@ import { readableTabName } from "@/components/terminal/terminal-tab-order";
 import { getHetznerKey } from "@/db/queries/hetzner-keys";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
-import { buildPanel, loginPlan, type PanelRowView } from "@/lib/agents/provider-auth";
+import { buildPanel, type PanelRowView } from "@/lib/agents/provider-auth";
 import { isPersonTab } from "@/lib/home-terminal";
 import { busyLine, capacityLine, workLabel, type WorkItem } from "@/lib/machine-info";
 import { openSecret } from "@/lib/secret-box";
@@ -187,9 +187,7 @@ function toolRow(
   const works = s.state === "signed_in" || s.state === "expires";
   // "Signed in" is what the file says; the probe is a real call. A copied
   // sign-in reads as signed in and fails every call.
-  const failing = works && entry?.probe && !entry.probe.ok;
   // Signed in on paper and failing every call: the repair is the same sign-in.
-  const canSignIn = !row.locked && loginPlan(row.id) !== null;
   if (switchable && !on)
     return {
       id: row.id,
@@ -201,17 +199,6 @@ function toolRow(
       signIn: null,
       on,
     };
-  if (failing)
-    return {
-      id: row.id,
-      label: row.label,
-      status: "Not working",
-      tone: "warning",
-      note: canSignIn ? null : "sign in again in this machine's terminal",
-      switchable,
-      signIn: canSignIn ? "Sign in again" : null,
-      on,
-    };
   const status =
     s.state === "expires"
       ? `Ready until ${DAY.format(new Date(s.expiresAt))}`
@@ -221,7 +208,11 @@ function toolRow(
           ? "Signed out"
           : s.state === "not_installed"
             ? "Not installed"
-            : "Not set up";
+            : s.state === "quota"
+              ? "Limit reached"
+              : s.state === "error"
+                ? "Check failed"
+                : "Not checked";
   // Grok and Cursor sign in on the machine itself: say where.
   const signInHere =
     s.state === "signed_out" && !row.canSignIn ? "sign in from its terminal" : null;
@@ -229,10 +220,22 @@ function toolRow(
     id: row.id,
     label: row.label,
     status,
-    tone: row.warn ? "warning" : works ? "positive" : "neutral",
+    tone:
+      row.warn || s.state === "quota" || s.state === "error"
+        ? "warning"
+        : works
+          ? "positive"
+          : "neutral",
     // "Ready until 11 Dec" already says when; "sign in again soon" beside it
     // said it twice (G, 8 Dec 2026). A Gemini API key is still worth a word.
-    note: row.warn && s.state !== "expires" ? (row.note ?? null) : signInHere,
+    note:
+      s.state === "quota"
+        ? "wait for the limit to reset"
+        : s.state === "error" || s.state === "unknown"
+          ? "open the tool on this machine to check"
+          : row.warn && s.state !== "expires"
+            ? (row.note ?? null)
+            : signInHere,
     switchable,
     signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,
