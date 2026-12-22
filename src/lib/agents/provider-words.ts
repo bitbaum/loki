@@ -13,6 +13,8 @@
  */
 import type { ProviderInventoryEntry } from "./provider-inventory";
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
+import { quotaFromText } from "@/lib/quota-reading";
+import { formatReset } from "@/lib/tool-state-label";
 
 export type ProviderFacts = Pick<
   ProviderInventoryEntry,
@@ -54,15 +56,23 @@ export function isUnused(p: ProviderFacts): boolean {
   return p.auth === "none" && !p.probe;
 }
 
+/** A used-up limit, with when it comes back where the tool said so (R101). */
+function usedUp(detail: string): string {
+  const reset = formatReset(quotaFromText(detail, "probe", Date.now()).resetsAt);
+  return reset
+    ? `Used up for now. It comes back ${reset}.`
+    : "Used up for now. Wait for the limit to reset.";
+}
+
 /** The row's one line: what is true, then what to do, without builder words. */
 export function providerPlainLine(p: ProviderFacts, channel: string): string {
   const where = channel === "cloud" ? "Loki Cloud" : "your computer";
-  if (p.quota) return "Used up for now. Wait for the limit to reset.";
+  if (p.quota) return usedUp(p.quota);
   if (p.healthy) return p.version ? `Working · version ${p.version}` : "Working";
   if (p.kind === "cli" && !p.installed) return `Not set up on ${where}`;
   if (p.probe && !p.probe.ok) {
     const detail = stripAnsi(p.probe.detail);
-    if (looksLikeAgentQuotaIssue(detail)) return "Used up for now. Wait for the limit to reset.";
+    if (looksLikeAgentQuotaIssue(detail)) return usedUp(detail);
     if (KEY_REFUSED.test(detail)) return "Its key was refused";
     if (explicitlySignedOut(detail)) {
       return channel === "cloud"

@@ -180,6 +180,8 @@ export function ClaudeChatView({
               silent={silent}
               connected={connected}
               started={sessionId !== null}
+              // A name is only passed for a tool the runner reports running.
+              running={agentLabel !== undefined}
               agentLabel={effectiveLabel}
               onShowTerminal={onShowTerminal}
             />
@@ -304,6 +306,7 @@ function ChatEmpty({
   silent,
   connected,
   started,
+  running,
   agentLabel,
   onShowTerminal,
 }: {
@@ -311,6 +314,7 @@ function ChatEmpty({
   silent: boolean;
   connected: boolean;
   started: boolean;
+  running: boolean;
   agentLabel: string;
   onShowTerminal: () => void;
 }) {
@@ -325,10 +329,13 @@ function ChatEmpty({
   const [title, body] = received
     ? started
       ? ["Nothing said yet", `Write the first message below — it goes straight to ${agentLabel}.`]
-      : [
-          `${agentLabel} hasn't started here yet`,
-          "Write below to begin, or open the terminal to view the live session.",
-        ]
+      : running
+        ? // Running, with no conversation Loki can read: never "not started" (R36).
+          [`${agentLabel} is running`, "Its conversation cannot be read here. Open the terminal."]
+        : [
+            `${agentLabel} hasn't started here yet`,
+            "Write below to begin, or open the terminal to view the live session.",
+          ]
     : connected
       ? // Only seen by a caller that does not take onUnavailable; the
         // terminal surface switches to the terminal instead.
