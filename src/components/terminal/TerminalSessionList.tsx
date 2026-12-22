@@ -3,6 +3,7 @@
 import { resumeAfterStopPrompt, type BoxStopWhy } from "@/lib/agent-execution/box-watch";
 import { resumeAfterEndPrompt, type SessionEnd } from "@/lib/session-end";
 import { useMachineNames } from "@/hooks/use-machine-names";
+import { modelLabel } from "@/lib/claude-transcript";
 import { machineNameFor } from "@/lib/machine-name";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
@@ -237,7 +238,7 @@ export function TerminalSessionList({
               : [
                   s.activity?.stalled ? "Stalled" : SESSION_STATE_LABEL[s.state],
                   s.providerName ?? s.provider,
-                  s.model,
+                  s.model && modelLabel(s.model),
                   machineNameFor(names, s.machine),
                   s.heavyLockSince
                     ? SESSION_KEEP_LINE["lock-held"]

@@ -103,6 +103,7 @@ import { fetchWorkspaceSource } from './workspace-source'
 import { fleetSessionsDir } from '@/lib/session-paths'
 import { FLEET_RUNNER_COMMAND_TYPES_PARAM } from '@/lib/pending-command-contract'
 import { redactSecrets, redactedErrorText } from '@/lib/secret-redact'
+import { isSameModel } from '@/lib/session-settings'
 
 /** Where Claude (and our handoff parser) writes the per-tab session file.
  *  Used by post-flight verification: if the file's mtime advances within a
@@ -779,7 +780,7 @@ async function handleCommand(
           applyModel &&
           model &&
           agent === 'claude' &&
-          ptyStartedForTab(tab)?.model !== model
+          !isSameModel(ptyStartedForTab(tab)?.model, model)
         ) {
           if (isPtyBusy(tab)) {
             error = `${NEXT_IDLE_MARK}: "${tab}" is mid-task; it is reopened on ${model} at its next idle point`

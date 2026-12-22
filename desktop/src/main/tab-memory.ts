@@ -95,6 +95,18 @@ export function rememberTab(entry: RememberedTab): number {
   return gen;
 }
 
+/** Its model or effort was changed inside it: a restart keeps the change. */
+export function updateRememberedTab(
+  tab: string,
+  patch: Pick<RememberedTab, "model" | "effort">,
+): void {
+  if (!file) return;
+  const key = tab.toLowerCase();
+  const tabs = rememberedTabs();
+  if (!tabs.some((t) => t.tab.toLowerCase() === key)) return;
+  save(tabs.map((t) => (t.tab.toLowerCase() === key ? { ...t, ...patch } : t)));
+}
+
 /** A session ended for real. With `gen`, only if no newer one has opened. */
 export function forgetTab(tab: string, gen?: number): void {
   const key = tab.toLowerCase();

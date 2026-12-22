@@ -31,7 +31,7 @@ import { ensureGrokWorkspaceTrusted } from "./grok-prep";
 import { fetchWorkspaceSource, repoTokenEnv } from "./workspace-source";
 import { baseProjectKey } from "@/lib/run-tab";
 import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
-import { EXIT_SETTLE_MS, forgetTab, rememberTab } from "./tab-memory";
+import { EXIT_SETTLE_MS, forgetTab, rememberTab, updateRememberedTab } from "./tab-memory";
 import {
   forgetWatchdogStop,
   recentlyRecorded,
@@ -49,10 +49,18 @@ const agentByTab = new Map<string, AgentOption>();
 /** The directory each tab's agent was actually launched in (after box
  *  workspace resolution) — where Claude Code writes its session log. */
 const dirByTab = new Map<string, string>();
-/** What each tab's agent was started with (model, effort, label, resumed id). */
+/** What each tab's agent was started with (label, resumed id), and the model
+ *  and effort it is on: changed inside the session, they change here. */
 const startedByTab = new Map<
   string,
-  { model?: string; effort?: string; name?: string; sessionId?: string; permission?: "ask" | "auto" | "full" }
+  {
+    model?: string;
+    effort?: string;
+    name?: string;
+    sessionId?: string;
+    permission?: "ask" | "auto" | "full";
+    startedAt: number;
+  }
 >();
 /** Tabs Loki closed on purpose, so an exit is not recorded as a crash. */
 const closedOnPurpose = new Set<string>();
@@ -227,6 +235,7 @@ export async function launchAgentPty(
     name: opts.name?.trim() || undefined,
     sessionId: sessionId || undefined,
     permission: opts.permission,
+    startedAt: Date.now(),
   });
   const gen = rememberTab({
     tab,
@@ -288,6 +297,44 @@ export function ptyStartedForTab(
   permission?: "ask" | "auto" | "full";
 } | null {
   return startedByTab.get(tab.toLowerCase()) ?? null;
+}
+
+/**
+ * The session's own log says which model and effort it is on (R35): the list,
+ * the record of its end and a restart then all use that, not what it was
+ * started with. True when something changed.
+ */
+export function adoptPtySettings(
+  tab: string,
+  now: { model?: string; effort?: string },
+): boolean {
+  const started = startedByTab.get(tab.toLowerCase());
+  if (!started) return false;
+  const { model = started.model, effort = started.effort } = now;
+  if (model === started.model && effort === started.effort) return false;
+  Object.assign(started, { model, effort });
+  updateRememberedTab(tab, {
+    ...(model ? { model } : {}),
+    ...(effort ? { effort } : {}),
+  });
+  return true;
+}
+
+/** Every open session with an AI tool in it, for the watch on its log. */
+export function openAgentSessions(): Array<{
+  tab: string;
+  dir: string;
+  agent: AgentOption;
+  startedAt: number;
+  sessionId?: string;
+}> {
+  return [...startedByTab].flatMap(([tab, started]) => {
+    const dir = dirByTab.get(tab);
+    const agent = agentByTab.get(tab);
+    if (!dir || !agent || !isPtyBacked(tab)) return [];
+    const { startedAt, sessionId } = started;
+    return [{ tab, dir, agent, startedAt, ...(sessionId ? { sessionId } : {}) }];
+  });
 }
 
 export function ptyAgentForTab(tab: string): AgentOption | null {

@@ -33,6 +33,7 @@ import { machineId } from './machine-id'
 import { branchOf } from './git-branch'
 import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
 import { watchWorkQueue } from './work-queue'
+import { watchSessionSettings } from './session-settings-watch'
 import { readdirSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
@@ -56,6 +57,8 @@ import {
   ptyLastOutputAt,
   ptyStartedForTab,
   runnerWorkspaceId,
+  adoptPtySettings,
+  openAgentSessions,
 } from './pty-runtime'
 import { detectSessionWaiting } from '@/lib/agents/session-steering'
 import { readHeavyLock, readHeavyLockWaiters, readParentPids, sessionLiveness } from './session-liveness'
@@ -466,13 +469,19 @@ export function startPusher(): void {
   }, PUSH_INTERVAL_MS)
   // The check queue changes between heartbeats; say so within seconds.
   stopWorkWatch = watchWorkQueue(() => void pushNow())
+  // So does a session whose model was changed in it.
+  stopSettingsWatch = watchSessionSettings(openAgentSessions, (tab, settings) => {
+    if (adoptPtySettings(tab, settings)) void pushNow()
+  })
 }
 
 let stopWorkWatch: () => void = () => {}
+let stopSettingsWatch: () => void = () => {}
 
 export function stopPusher(): void {
   stopped = true
   stopWorkWatch()
+  stopSettingsWatch()
   if (timer) {
     clearInterval(timer)
     timer = null

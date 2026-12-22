@@ -2,6 +2,7 @@
 
 import { useTabAliases } from "./use-terminal-tab-actions";
 import { useMachineNames } from "@/hooks/use-machine-names";
+import { modelLabel } from "@/lib/claude-transcript";
 import { machineNameFor } from "@/lib/machine-name";
 import { useState } from "react";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
@@ -184,7 +185,9 @@ export function TerminalSidebar({
                 ? `Claude Code on ${machineNameFor(names, where)}`
                 : s.id.startsWith("starting:")
                   ? "Open"
-                  : [agentOf(s.provider), s.model, STATE_WORD[s.state]].filter(Boolean).join(" · ");
+                  : [agentOf(s.provider), s.model && modelLabel(s.model), STATE_WORD[s.state]]
+                      .filter(Boolean)
+                      .join(" · ");
               return (
                 <li key={`${where}:${s.id}`}>
                   <button

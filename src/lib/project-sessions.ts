@@ -5,6 +5,7 @@
  * nothing here is a default: an AI tool or a model that was not recorded
  * says so.
  */
+import { modelLabel } from "@/lib/claude-transcript";
 import { baseProjectKey } from "@/lib/run-tab";
 import { machineNameFor, type MachineNames } from "@/lib/machine-name";
 import type { SessionActivity } from "@/lib/session-activity";
@@ -105,7 +106,7 @@ function toRow(
           : s.state === "working" && live
             ? "working"
             : "quiet",
-    where: [aiTool, s.model, machineNameFor(input.machineNames, s.machine)]
+    where: [aiTool, s.model && modelLabel(s.model), machineNameFor(input.machineNames, s.machine)]
       .filter(Boolean)
       .join(" · "),
     when: whenWords(s.lastActivityAt, input.now, live),

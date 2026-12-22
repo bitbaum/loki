@@ -36,6 +36,7 @@ import {
   sharedWorktrees,
   type SessionCensus,
 } from "@/lib/agents/session-census";
+import { modelLabel } from "@/lib/claude-transcript";
 import { explicitlySignedOut } from "@/lib/agents/provider-words";
 
 /** How recently a session must have printed to count as Working (PRD 2.1). */
@@ -187,7 +188,7 @@ export function sessionStatusOf(
     tab: pane.tab,
     label: pane.label ?? null,
     aiTool: pane.agentCli ? (names[pane.agentCli] ?? pane.agentCli) : null,
-    model: pane.model ?? null,
+    model: pane.model ? modelLabel(pane.model) : null,
   };
   const lastOutput = ms(pane.lastOutputAt);
   const waitingFor = WAITS_ON_PERSON.find((w) => w === pane.waiting) ?? null;

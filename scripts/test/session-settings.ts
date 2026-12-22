@@ -1,0 +1,92 @@
+/**
+ * The session list and the header name the model a session uses now (R35):
+ * read from the AI tool's own log, kept through a restart, and never taken
+ * from another session's log.
+ */
+import assert from "node:assert/strict";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { isSameModel, sessionSettingsOf } from "@/lib/session-settings";
+
+const home = mkdtempSync(join(tmpdir(), "loki-settings-"));
+process.env.HOME = home;
+const line = (o: unknown) => `${JSON.stringify(o)}\n`;
+const answer = (id: string, model: string, effort: string) =>
+  line({
+    type: "assistant",
+    uuid: id,
+    effort,
+    message: { id, role: "assistant", model, content: [{ type: "text", text: "ok" }] },
+  });
+const turn = (model: string, effort: string) =>
+  line({ type: "turn_context", payload: { cwd: "/w/a", model, effort } });
+
+async function main(): Promise<void> {
+  assert.equal(homedir(), home, "the test reads its own home");
+  assert.deepEqual(
+    sessionSettingsOf(
+      "claude",
+      answer("1", "claude-sonnet-5-6", "medium") + answer("2", "claude-opus-5-6", "high"),
+    ),
+    { model: "claude-opus-5-6", effort: "high" },
+  );
+  assert.deepEqual(
+    sessionSettingsOf("codex", `cut off"}\n${turn("gpt-a", "high")}${turn("gpt-b", "low")}`),
+    { model: "gpt-b", effort: "low" },
+  );
+  assert.deepEqual(sessionSettingsOf("codex", "not a log\n"), {});
+  assert.deepEqual(sessionSettingsOf("gemini", turn("x", "low")), {});
+
+  assert.equal(isSameModel("claude-opus-5-6", "opus"), true);
+  assert.equal(isSameModel("claude-sonnet-5-6", "opus"), false);
+  assert.equal(isSameModel("claude-opus-5-5", "claude-opus-5-6"), false);
+  assert.equal(isSameModel(undefined, "opus"), false);
+
+  const { readSessionSettings } = await import("../../desktop/src/main/session-settings-watch");
+  const day = join(home, ".codex", "sessions", "2026", "12", "22");
+  mkdirSync(day, { recursive: true });
+  const log = join(day, "rollout-2026-12-22T10-00-00-abc.jsonl");
+  writeFileSync(
+    log,
+    line({ type: "session_meta", payload: { cwd: "/w/a" } }) + turn("gpt-a", "high"),
+  );
+  const start = Date.now() - 60_000;
+  const codex = { tab: "Loki", dir: "/w/a", agent: "codex", startedAt: start };
+  const now = Date.now();
+  assert.deepEqual(await readSessionSettings([codex], now, home), [
+    { tab: "Loki", settings: { model: "gpt-a", effort: "high" } },
+  ]);
+  assert.deepEqual(await readSessionSettings([codex], now + 5_000, home), [], "said once");
+  appendFileSync(log, turn("gpt-b", "low"));
+  assert.deepEqual(await readSessionSettings([codex], now + 10_000, home), [
+    { tab: "Loki", settings: { model: "gpt-b", effort: "low" } },
+  ]);
+
+  // A log from before the session began is an earlier conversation's.
+  const later = { ...codex, tab: "Later", startedAt: Date.now() + 60_000 };
+  assert.deepEqual(await readSessionSettings([later], now, home), []);
+  // Two sessions in one folder: neither is given the other's model.
+  const twins = [
+    { ...codex, tab: "One" },
+    { ...codex, tab: "Two" },
+  ];
+  assert.deepEqual(await readSessionSettings(twins, now, home), []);
+
+  // The builder's memory of its open sessions follows, for a restart.
+  const memory = await import("../../desktop/src/main/tab-memory");
+  memory.enableTabMemory(join(home, "tabs.json"));
+  memory.rememberTab({ tab: "Loki", dir: "/w/a", agent: "codex", model: "gpt-a", name: "Fix" });
+  memory.updateRememberedTab("loki", { model: "gpt-b" });
+  assert.deepEqual(memory.rememberedTabs(), [
+    { tab: "Loki", dir: "/w/a", agent: "codex", model: "gpt-b", name: "Fix" },
+  ]);
+  console.log("session-settings: ok");
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(() => rmSync(home, { recursive: true, force: true }));

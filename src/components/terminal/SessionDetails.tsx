@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { memoryWarningWords } from "@/lib/agent-execution/box-watch";
+import { modelLabel } from "@/lib/claude-transcript";
 import { formatViewerDateTime } from "@/lib/dates";
 import { machineNameFor } from "@/lib/machine-name";
 import { LAUNCH_PERMISSION_CHOICES } from "@/lib/permission-level";
@@ -51,7 +52,7 @@ export function SessionDetails({
   const memory = session.memoryWarning ? memoryWarningWords(session.memoryWarning) : null;
   const facts: [string, string | null | undefined, string?][] = [
     ["Stopped", session.healed],
-    ["Model", session.model, session.routeReason ?? undefined],
+    ["Model", session.model && modelLabel(session.model), session.routeReason ?? undefined],
     ["Effort", session.effort],
     ["Limit", session.budget],
     ["Memory", memory && `${memory.held}, ${when(session.memoryWarning?.at)}`, memory?.rule],
