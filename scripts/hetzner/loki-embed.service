@@ -18,6 +18,7 @@ Environment=EMBED_PORT=7997
 # other apps' crons failed). Steady state is ~320MB.
 MemoryHigh=768M
 MemoryMax=1G
+CPUQuota=50%
 ExecStart=/opt/loki/embed/venv/bin/python /opt/loki/embed/server.py
 Restart=on-failure
 RestartSec=5

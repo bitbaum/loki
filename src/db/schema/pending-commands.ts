@@ -126,6 +126,8 @@ export type LaunchAgentPayload = {
   model?: string;
   /** The session's label, shown by the CLI and on its tab (`claude --name`). */
   name?: string;
+  /** The branch the worktree is cut from. Absent: the project's default. */
+  baseBranch?: string;
   initialPrompt?: string;
   /** Continue the project's last Claude conversation (`claude --resume`). */
   resume?: boolean;

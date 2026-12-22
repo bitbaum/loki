@@ -210,11 +210,17 @@ export function admitLane(input: AdmissionInput): AdmissionVerdict {
       detail: `${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB available, needs ${(memoryLimits.minAvailableBytes / 1024 ** 3).toFixed(1)} GiB`,
     };
   }
-  if (mem && mem.swapUsed > memoryLimits.maxSwapUsed) {
+  // Swap alone does not hold a launch while RAM is still free (R98). The
+  // swap line applies only when free memory is also under twice the floor.
+  if (
+    mem &&
+    mem.swapUsed > memoryLimits.maxSwapUsed &&
+    mem.availableBytes < memoryLimits.minAvailableBytes * 2
+  ) {
     return {
       admit: false,
       reason: "swap-full",
-      detail: `swap ${Math.round(mem.swapUsed * 100)}% used, limit ${Math.round(memoryLimits.maxSwapUsed * 100)}%`,
+      detail: `swap ${Math.round(mem.swapUsed * 100)}% used, limit ${Math.round(memoryLimits.maxSwapUsed * 100)}%, ${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB free`,
     };
   }
   const stuck = input.lanes.filter((l) => {

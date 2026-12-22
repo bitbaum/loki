@@ -35,6 +35,50 @@ import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
 
 import { listMachines } from "@/db/queries/machines";
 import { knownMachines, type KnownMachine } from "@/lib/machines/identity";
+import { idleLine } from "@/lib/awareness/picture";
+import { getUserProjects } from "@/db/queries/user-projects";
+import { getGithubToken } from "@/lib/github-token";
+import { githubRepoPath } from "@/lib/register/repo-records";
+import { ciJobFromRun, type CiJob } from "@/lib/ci-jobs";
+import { PRODUCT_LIMITS } from "@/config/product-limits";
+
+async function readCiJobs(userId: string): Promise<CiJob[]> {
+  const token = await getGithubToken(userId).catch(() => null);
+  if (!token) return [];
+  const projects = await getUserProjects(userId).catch(() => []);
+  const jobs: CiJob[] = [];
+  for (const project of projects.slice(0, 8)) {
+    const repo = githubRepoPath(project.gitUrl);
+    if (!repo) continue;
+    try {
+      const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=5`, {
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept: "application/vnd.github+json",
+        },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!res.ok) continue;
+      const body = (await res.json()) as { workflow_runs?: Array<Record<string, unknown>> };
+      for (const run of body.workflow_runs ?? []) {
+        const job = ciJobFromRun(
+          repo,
+          run as Parameters<typeof ciJobFromRun>[1],
+          typeof run.runner_name === "string" ? run.runner_name : "GitHub Actions",
+        );
+        if (
+          job &&
+          (job.status === "in_progress" || job.status === "queued" || job.status === "waiting")
+        ) {
+          jobs.push(job);
+        }
+      }
+    } catch {
+      // A repo whose runs cannot be read is left out, never guessed.
+    }
+  }
+  return jobs;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -163,6 +207,18 @@ export type MachinesResponse = {
    * list that tells two laptops apart. Loki's own computers are not in it.
    */
   known: KnownMachine[];
+  /** R94 / R110: what is running, including CI, or that nothing is. */
+  idleLine: string;
+  ciJobs: Array<{
+    id: number;
+    name: string;
+    repo: string;
+    pr: number | null;
+    status: string;
+    runner: string | null;
+    startedAt: string | null;
+  }>;
+  productLimits: Array<{ unit: string; memoryMax: string; cpuQuota: string }>;
 };
 
 const queueItem = (w: WorkItem): QueueItem => ({ what: workLabel(w.label), since: w.since });
@@ -507,6 +563,15 @@ export async function GET() {
       (await listMachines(userId).catch(() => [])).filter((m) => m.channel === "local"),
       now.getTime(),
     ),
+    idleLine: idleLine(
+      statuses.reduce(
+        (n, m) => n + (m.sessions?.filter((s) => s.state === "working").length ?? 0),
+        0,
+      ),
+      [],
+    ),
+    ciJobs: await readCiJobs(userId).catch(() => []),
+    productLimits: [...PRODUCT_LIMITS],
   };
   return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
 }

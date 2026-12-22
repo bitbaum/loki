@@ -129,7 +129,12 @@ function linkArtifacts(primaryDir: string, wtDir: string): void {
  * the feature existed. Idempotent per (tab, runId): re-launching a run
  * re-attaches to its existing worktree.
  */
-export function ensureWorktreeWorkspace(tab: string, primaryDir: string, runId: string): string {
+export function ensureWorktreeWorkspace(
+  tab: string,
+  primaryDir: string,
+  runId: string,
+  chosenBase?: string | null,
+): string {
   try {
     if (!runId || !primaryDir || !fs.existsSync(primaryDir)) return primaryDir;
     if (!isGitRepo(primaryDir)) return primaryDir;
@@ -145,7 +150,8 @@ export function ensureWorktreeWorkspace(tab: string, primaryDir: string, runId: 
     const branch = worktreeBranch(runId);
     // -B: a crashed earlier attempt may have left the branch without a
     // worktree; reuse it rather than failing the launch.
-    const base = isDerivedRunTab(tab) ? laneBaseRef(primaryDir) : "HEAD";
+    const named = chosenBase?.trim();
+    const base = named ? named : isDerivedRunTab(tab) ? laneBaseRef(primaryDir) : "HEAD";
     git(primaryDir, ["worktree", "add", "-B", branch, wtDir, base], 120_000);
     linkArtifacts(primaryDir, wtDir);
     console.log(`[worktree] ${tab}: dispatch runs in ${wtDir} (branch ${branch} from ${base})`);

@@ -33,6 +33,7 @@ import { baseProjectKey } from "@/lib/run-tab";
 import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
 import { EXIT_SETTLE_MS, forgetTab, rememberTab } from "./tab-memory";
 import { recentlyRecorded, recordSessionEnd } from "./session-ends";
+import { snapshotWorktree, stopKeptLine } from "@/lib/session-snapshot";
 import type { SessionEndWhy } from "@/lib/session-end";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
 import { containerStartFailure, promptAcceptedEvidence, WORKING_MARKERS } from "@/lib/prompt-evidence";
@@ -556,6 +557,11 @@ export function noteSessionEnd(tab: string, why: SessionEndWhy, wasWorking = why
 
 /** Kill the agent's PTY and release the workspace. */
 export async function terminatePty(tab: string, why: SessionEndWhy = "closed"): Promise<void> {
+  // Snapshot uncommitted work before the stop (R67). A failed snapshot is
+  // recorded in the log; the stop message must not claim the files were kept
+  // unless this check succeeded.
+  const snap = snapshotWorktree(tab, ptyDirForTab(tab));
+  if (!snap.ok) console.warn(`[snapshot] ${tab}: ${stopKeptLine(snap)}`);
   // Closed on purpose: it must not come back after the next restart.
   // The end is still written down, so Earlier can say when and why.
   noteSessionEnd(tab, why, why !== "closed" && why !== "idle" && why !== "exit");

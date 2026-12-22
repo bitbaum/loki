@@ -124,6 +124,34 @@ export function MachinesView({
         <p className="text-sm text-text-secondary">Looking at your machines…</p>
       ) : data ? (
         <div className="flex flex-col gap-5">
+          <p className="text-sm text-text-secondary" role="status">
+            {data.idleLine}
+          </p>
+          {data.ciJobs?.length ? (
+            <section className="ui-mgroup" aria-labelledby="machines-ci">
+              <h2 id="machines-ci" className="ui-mgroup-title">
+                CI
+              </h2>
+              <ul>
+                {data.ciJobs.map((job) => (
+                  <li key={job.id} className="text-sm text-text-secondary">
+                    {job.name}
+                    {job.pr ? ` · PR #${job.pr}` : ""} · {job.runner ?? "runner unknown"} ·{" "}
+                    {job.status}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {data.productLimits?.length ? (
+            <p className="text-sm text-text-secondary">
+              Live products:{" "}
+              {data.productLimits
+                .map((row) => `${row.unit} ${row.memoryMax} memory, ${row.cpuQuota} CPU`)
+                .join(" · ")}
+            </p>
+          ) : null}
+
           {data.nextStep && (
             <p className="ui-mnext" role="status">
               <Wrench className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />

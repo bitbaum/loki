@@ -9567,7 +9567,7 @@
   /* Sessions with nothing open (TerminalSurface): one line, then a Resume
      row per project, on the page rather than in a box. */
   .ui-term-nothing-open {
-    @apply mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col overflow-y-auto pt-2 md:pt-6;
+    @apply mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col items-center justify-center overflow-y-auto px-4 text-center;
   }
   /* − / + / Fit at the end of the "Text size" row in the session's ⋮ sheet. */
   .ui-sheet-step {
