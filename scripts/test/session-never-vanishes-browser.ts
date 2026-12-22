@@ -3,7 +3,7 @@
  * a folder on every row, today/yesterday times, and a wide board at 1920.
  * Screenshots at 390 and 1920.
  *
- *   WALK_DIR=docs/walks/2026-12-redesign/R87d npx tsx scripts/test/session-never-vanishes-browser.ts
+ *   WALK_DIR=docs/walks/2026-12-redesign/R87e npx tsx scripts/test/session-never-vanishes-browser.ts
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -64,7 +64,7 @@ const substrata = {
   projectKey: "substrata",
   folder: "/home/ubuntu/dev/substrata",
   provider: "claude",
-  title: "Continue draft PR substrata#431 (branch feature/foo)",
+  title: "Continue draft PR substrata#431 (branch fc/32ce015b-aaaa)",
   lastActivityAt: iso(40 * 60_000),
   openUrl: "/terminal?tab=substrata",
 };
@@ -91,6 +91,30 @@ const solon = {
   title: "Finish Solon PR #704 law-change drafts with evidence",
   lastActivityAt: iso(70 * 60_000),
   openUrl: "/terminal?tab=solon",
+};
+
+const untitled = {
+  ...base,
+  id: "cloud:loki-untitled",
+  tab: "loki~untitled",
+  projectKey: "loki",
+  folder: "/home/ubuntu/dev/loki",
+  provider: "claude",
+  title: null,
+  lastActivityAt: "2026-12-19T10:00:00.000Z",
+  openUrl: "/terminal?tab=loki~untitled",
+};
+
+const lokiPlace = {
+  ...base,
+  id: "cloud:loki-place",
+  tab: "loki~place",
+  projectKey: "loki",
+  folder: "/home/ubuntu/dev/loki",
+  provider: "claude",
+  title: "Make Loki the place where any person can build",
+  lastActivityAt: iso(20 * 60_000),
+  openUrl: "/terminal?tab=loki~place",
 };
 
 const causius = {
@@ -121,7 +145,7 @@ async function main() {
       import { TerminalSessionList } from './src/components/terminal/TerminalSessionList';
       window.stage = {
         sidebar: (props) => (
-          <div style={{ width: window.innerWidth < 768 ? '100%' : 400, minHeight: '100%' }}>
+          <div style={{ width: window.innerWidth < 768 ? '100%' : 480, minHeight: '100%' }}>
             <TerminalSidebar {...props} onOpen={()=>{}} onNew={()=>{}} onResumed={()=>{}} />
           </div>
         ),
@@ -132,11 +156,11 @@ async function main() {
         ),
         wide: (props) => (
           <div style={{ display: 'flex', minHeight: '100vh' }}>
-            <div style={{ width: 400, flex: 'none' }}>
+            <div style={{ width: 480, flex: 'none' }}>
               <TerminalSidebar {...props} onOpen={()=>{}} onNew={()=>{}} onResumed={()=>{}} />
             </div>
             <div style={{ flex: 1, padding: 24 }}>
-              <TerminalEarlierBoard sessions={props.sessions} onResumed={()=>{}} />
+              <p>Home terminal</p>
             </div>
           </div>
         ),
@@ -153,11 +177,11 @@ async function main() {
   const walk = process.env.WALK_DIR;
   if (walk) fs.mkdirSync(walk, { recursive: true });
   const props = {
-    sessions: [causius, recorded, solon, bitbaum, substrata],
-    tabsBySource: { cloud: [] },
+    sessions: [causius, recorded, solon, bitbaum, substrata, untitled, lokiPlace],
+    tabsBySource: { cloud: ["loki-home"] },
     sources: ["cloud"],
     source: "cloud",
-    activeTab: null,
+    activeTab: "loki-home",
     status: { cloud: "online" },
   };
 
@@ -168,6 +192,9 @@ async function main() {
   assert.match(phoneText, /Substrata · Continue draft PR substrata#431/);
   assert.match(phoneText, /Bitbaum · Box operation for the studio/);
   assert.match(phoneText, /Solon · Finish Solon PR #704 law-change drafts/);
+  assert.match(phoneText, /Loki · Untitled session/);
+  assert.match(phoneText, /Loki · Make Loki the place/);
+  assert.doesNotMatch(phoneText, /fc\/32ce015b/);
   assert.match(phoneText, /folder unknown/);
   assert.match(phoneText, /today \d{2}:\d{2}|yesterday \d{2}:\d{2}/);
   assert.match(phoneText, /Substrata · Continue draft PR substrata#431/);
@@ -179,7 +206,7 @@ async function main() {
   const phoneTitle = phone.getByRole("button", { name: /Substrata · Continue draft PR/ });
   await phoneTitle.click();
   await phone.getByRole("tooltip").waitFor();
-  assert.match((await phone.getByRole("tooltip").innerText()) ?? "", /branch feature\/foo/);
+  assert.match((await phone.getByRole("tooltip").innerText()) ?? "", /branch fc\/32ce015b/);
   const resume = phone.getByRole("button", { name: "Resume" }).first();
   const box = await resume.boundingBox();
   assert.ok(box && box.height >= 44, "Resume meets the 44 px touch target");
@@ -192,24 +219,35 @@ async function main() {
   assert.match(wideText, /Substrata · Continue draft PR substrata#431/);
   assert.match(wideText, /Bitbaum · Box operation for the studio/);
   assert.match(wideText, /Solon · Finish Solon PR #704 law-change drafts/);
+  assert.match(wideText, /Loki · Untitled session/);
+  assert.match(wideText, /Loki · Make Loki the place/);
+  assert.doesNotMatch(wideText, /fc\/32ce015b/);
   assert.match(wideText, /folder unknown/);
   assert.match(wideText, /…\/dev\/substrata/);
+  const resumes = wide.locator(".ui-term-sidebar-resume");
+  const firstResume = await resumes.nth(0).boundingBox();
+  const secondResume = await resumes.nth(1).boundingBox();
+  assert.ok(
+    firstResume && secondResume && Math.abs(firstResume.x - secondResume.x) < 2,
+    "Resume buttons share one column",
+  );
+  const sideTitle = wide.locator(".ui-term-sidebar-earlier .ui-term-sidebar-title").first();
+  const sideBox = await sideTitle.boundingBox();
+  assert.ok(sideBox && sideBox.width > 220, "left list titles have room for one line");
   assert.match(wideText, /today \d{2}:\d{2}/);
   assert.match(wideText, /yesterday \d{2}:\d{2}/);
-  const boardTitle = wide.locator(".ui-term-earlier-board").getByRole("button", {
+  const sideTitleBtn = wide.locator(".ui-term-sidebar-earlier").getByRole("button", {
     name: /Substrata · Continue draft PR/,
   });
-  const titleBox = await boardTitle.boundingBox();
-  assert.ok(titleBox && titleBox.width > 280, "wide Earlier titles have room for one line");
   const shot1920 = walk
     ? path.join(walk, "earlier-1920.png")
     : path.join(".tmp", "earlier-1920.png");
   await wide.screenshot({ path: shot1920, fullPage: true });
   console.log(`  screenshot ${shot1920}`);
-  await boardTitle.hover();
+  await sideTitleBtn.hover();
   await wide.getByRole("tooltip").waitFor();
-  assert.match((await wide.getByRole("tooltip").innerText()) ?? "", /branch feature\/foo/);
-  await boardTitle.focus();
+  assert.match((await wide.getByRole("tooltip").innerText()) ?? "", /branch fc\/32ce015b/);
+  await sideTitleBtn.focus();
   await wide.getByRole("tooltip").waitFor();
   await wide.close();
 

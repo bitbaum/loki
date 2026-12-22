@@ -19,6 +19,7 @@ import type { PlainShellControl } from "./use-plain-shell";
 import type { useTerminalView } from "./use-terminal-view";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sessionEndReason } from "@/lib/session-end";
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { resumeSession, sessionLine } from "./TerminalSessionList";
 import { TerminalEarlierBoard } from "./TerminalEarlierBoard";
 
@@ -63,6 +64,7 @@ export function TerminalNothingOpen({
   onResumed?: () => void;
 }) {
   const names = useMachineNames();
+  const timeZone = useSessionTimeZone();
   // Where there is room the page draws the browser in the column beside this
   // (sessionLayout's browserBeside): the list stays, and the row hides it.
   // Drawn here as well, a wide screen showed two browsers side by side (walk,
@@ -131,7 +133,7 @@ export function TerminalNothingOpen({
           (2026-11-11). */}
       <p className="ui-page-subtitle mb-0" role="status">
         {lastEnded?.ended
-          ? sessionEndReason(lastEnded.ended)
+          ? sessionEndReason(lastEnded.ended, undefined, timeZone)
           : `Nothing is running on ${where} right now.`}
       </p>
       {wide && onResumed && <TerminalEarlierBoard sessions={sessions} onResumed={onResumed} />}
@@ -141,7 +143,7 @@ export function TerminalNothingOpen({
           className="ui-btn-primary ui-term-cta mt-2 self-start"
           onClick={() => void resumeSession(lastEnded)}
         >
-          Resume {sessionLine(lastEnded)}
+          Resume {sessionLine(lastEnded, timeZone)}
         </button>
       )}
       <SectionHeading

@@ -20,7 +20,7 @@ type MonitorView = "browser" | "terminal";
 
 const MONITOR_OPEN_KEY = "loki.terminal.monitor.open";
 /** Both dividers drag (G, 7 Dec 2026); the session keeps room to read. */
-const SIDE = { key: "loki.terminal.width.sessions", initial: 400, min: 320 } as const;
+const SIDE = { key: "loki.terminal.width.sessions.v2", initial: 480, min: 400 } as const;
 const PANE = { key: "loki.terminal.width.pane", initial: 420, min: 300 } as const;
 const MAIN_MIN = 352;
 /** The grid's gap (gap-3); each divider fills one. */

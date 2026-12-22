@@ -17,8 +17,10 @@ import {
   earlierSessionStatus,
   fullSessionTitle,
   sessionDisplayTitle,
+  untitledSessionTitle,
 } from "@/lib/session-list-display";
 import { SessionTitleTip } from "./SessionTitleTip";
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 
 const STATE_DOT: Record<SessionState, string> = {
   working: "ui-dot-positive",
@@ -66,15 +68,36 @@ export function folderTail(folder: string): string {
   return earlierDistinguisher(folder) ?? folder;
 }
 
-export function sessionLine(s: Pick<SessionIndexRow, "projectKey" | "title">): string {
-  return sessionDisplayTitle(readableTabName(s.projectKey), s.title);
+export function sessionLine(
+  s: Pick<SessionIndexRow, "projectKey" | "title"> & {
+    lastActivityAt?: string | null;
+    ended?: { at: string } | null;
+  },
+  timeZone?: string,
+): string {
+  return sessionDisplayTitle(
+    readableTabName(s.projectKey),
+    s.title,
+    s.ended?.at ?? s.lastActivityAt,
+    timeZone,
+  );
 }
 
 /** The stored title, including a brief or path the short line hid. */
-export function sessionFullTitle(s: Pick<SessionIndexRow, "projectKey" | "title">): string {
+export function sessionFullTitle(
+  s: Pick<SessionIndexRow, "projectKey" | "title"> & {
+    lastActivityAt?: string | null;
+    ended?: { at: string } | null;
+  },
+  timeZone?: string,
+): string {
   const project = readableTabName(s.projectKey);
-  const full = fullSessionTitle(s.title, project);
-  return full === project ? project : `${project} · ${full}`;
+  const untitled = untitledSessionTitle(s.ended?.at ?? s.lastActivityAt, timeZone);
+  const full = fullSessionTitle(s.title, untitled);
+  if (!full || full === project || full.toLowerCase() === project.toLowerCase()) {
+    return `${project} · ${untitled}`;
+  }
+  return `${project} · ${full}`;
 }
 
 /**
@@ -98,6 +121,7 @@ export function TerminalSessionList({
   onChanged: () => void;
 }) {
   const names = useMachineNames();
+  const timeZone = useSessionTimeZone();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -139,9 +163,9 @@ export function TerminalSessionList({
     // Hook and census rows are listed as ended_resumable even while they
     // still run: they are not Loki's Earlier, and they keep their own state.
     const ended = Boolean(s.tab) && s.liveness === "ended_resumable";
-    const status = ended ? earlierSessionStatus(s) : null;
-    const short = sessionLine(s);
-    const full = sessionFullTitle(s);
+    const status = ended ? earlierSessionStatus(s, undefined, timeZone) : null;
+    const short = sessionLine(s, timeZone);
+    const full = sessionFullTitle(s, timeZone);
     return (
       <li key={s.id} className="ui-term-session-row">
         <span

@@ -7,6 +7,7 @@ import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
 import { listRecentAgentSessions } from "@/db/queries/agent-sessions";
 import { getPromptsByRunIds } from "@/db/queries/prompt-history";
+import { getUserProjects } from "@/db/queries/user-projects";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import type { BuilderChannel } from "@/lib/constants/statuses";
 import {
@@ -42,11 +43,16 @@ export async function loadSessionIndex(
   userId: string,
   now = Date.now(),
 ): Promise<SessionIndexRow[]> {
-  const [snapshots, runs, hooks] = await Promise.all([
+  const [snapshots, runs, hooks, projects] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     listRunsForSessionIndex(userId, RESUMABLE_FOR_MS).catch(() => []),
     listRecentAgentSessions(userId, HOOK_WINDOW_MS).catch(() => []),
+    getUserProjects(userId).catch(() => []),
   ]);
+  const projectFolders: Record<string, string> = {};
+  for (const p of projects) {
+    if (p.dirPath) projectFolders[p.name] = p.dirPath;
+  }
   const indexRuns: IndexRun[] = runs.map((r) => ({
     id: r.id,
     projectKey: r.projectKey ?? "",
@@ -62,6 +68,8 @@ export async function loadSessionIndex(
     delivered: Boolean(r.payload?.deliveredAt),
     folder: r.projectPath || r.payload?.projectPath || null,
     lastProgressAt: r.payload?.lastProgressAt ? new Date(r.payload.lastProgressAt) : null,
+    prdItem: r.payload?.prdBuild?.item ?? null,
+    branch: r.payload?.branches?.[0] ?? null,
   }));
   const records = buildSessionIndex({
     snapshots: snapshots.map((s) => ({
@@ -92,20 +100,49 @@ export async function loadSessionIndex(
     return entry ? providerAuthLabel(providerAuth(entry)) : "unknown";
   };
   const runsById = new Map(runs.map((run) => [run.id, run]));
-  const runIds = records.map((r) => r.runId).filter((id): id is string => Boolean(id));
+  const runFor = (r: SessionRecord) => {
+    if (r.runId && runsById.has(r.runId)) return runsById.get(r.runId)!;
+    const tab = r.tab?.toLowerCase();
+    const byTab = tab
+      ? runs.find((run) => run.payload?.sessionTab?.toLowerCase() === tab)
+      : undefined;
+    if (byTab) return byTab;
+    return runs.find((run) => run.projectKey.toLowerCase() === r.projectKey.toLowerCase()) ?? null;
+  };
+  const runIds = [
+    ...new Set(
+      records.map((r) => r.runId ?? runFor(r)?.id).filter((id): id is string => Boolean(id)),
+    ),
+  ];
   const prompts = await getPromptsByRunIds(userId, runIds).catch(() => new Map());
   const recovered = fillMissingFolders(
     records.map((r) => {
-      const prompt = r.runId ? prompts.get(r.runId) : undefined;
+      const run = runFor(r);
+      const prompt = run ? prompts.get(run.id) : r.runId ? prompts.get(r.runId) : undefined;
       const fromPrompt = prompt
         ? sessionTitleFor({ request: prompt.customPrompt ?? prompt.resolvedPrompt })
         : undefined;
+      const fromRun = run?.payload?.sessionTitle ?? null;
+      const fromPrd = run?.payload?.prdBuild?.item ? `PRD ${run.payload.prdBuild.item}` : null;
+      const fromBranch = run?.payload?.branches?.[0] ?? null;
+      const title =
+        preferFullerTitle(r.title, fromPrompt ?? null) ??
+        preferFullerTitle(r.title, fromRun) ??
+        preferFullerTitle(r.title, fromPrd) ??
+        preferFullerTitle(r.title, fromBranch);
       return {
         ...r,
-        title: preferFullerTitle(r.title, fromPrompt ?? null),
-        folder: r.folder || prompt?.projectPath || null,
+        runId: r.runId ?? run?.id ?? null,
+        title,
+        folder:
+          r.folder ||
+          prompt?.projectPath ||
+          run?.projectPath ||
+          projectFolders[r.projectKey] ||
+          null,
       };
     }),
+    projectFolders,
   );
   return recovered.map((r) => ({
     ...r,
