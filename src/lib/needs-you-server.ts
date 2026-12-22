@@ -47,17 +47,19 @@ export async function loadNeedsYouExtras(userId: string): Promise<{
       others: locked ? [] : others.map((a) => ({ id: a.id, title: a.title })),
     },
     // Locked: operator alerts may carry contact names, so they wait for the PIN
-    // like the card that used to show them did.
-    alerts: locked
-      ? []
-      : operator.map((a) => ({
-          id: a.id,
-          at: a.createdAt.toISOString(),
-          title: a.title,
-          description: a.description,
-          href: a.actionUrl,
-          urgent: a.severity === ALERT_SEVERITY.URGENT,
-        })),
+    // like the card that used to show them did. A session that stopped before
+    // it finished names a project and a machine, never a person, so it stays
+    // visible: hiding it left the Inbox looking as if only failed runs counted.
+    alerts: operator
+      .filter((a) => !locked || a.type === "session_ended_unexpectedly")
+      .map((a) => ({
+        id: a.id,
+        at: a.createdAt.toISOString(),
+        title: a.title,
+        description: a.description,
+        href: a.actionUrl,
+        urgent: a.severity === ALERT_SEVERITY.URGENT,
+      })),
     systemAlertCount,
   };
 }

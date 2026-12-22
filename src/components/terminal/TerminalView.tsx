@@ -720,10 +720,20 @@ export function TerminalView({
       const writeDisposable = term.onWriteParsed(syncScrolledBack);
       if (interactive) {
         host.tabIndex = 0;
-        host.addEventListener("mousedown", () => {
+        const takeKeys = () => {
           term.focus();
-        });
+        };
+        host.addEventListener("mousedown", takeKeys);
+        host.addEventListener("click", takeKeys);
+        // Opening /terminal must not put the keyboard in a running tool.
+        // Focus only after a click into the screen, or when the caller says
+        // the person opened or started this session on purpose.
         if (autoFocusRef.current) term.focus();
+        else {
+          term.blur();
+          const helper = host.querySelector("textarea");
+          if (helper instanceof HTMLElement) helper.blur();
+        }
       }
       // Read-only screen: a click or tap means "let me type here". Selecting
       // text to copy also ends in a click, so a selection is left alone; a

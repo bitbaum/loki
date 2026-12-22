@@ -319,7 +319,11 @@ check("the page opens on it, raw, with one line of chrome", () => {
   const pane = src("src/components/terminal/TerminalSessionPane.tsx");
   assert.match(surface, /<TerminalSessionPane[^]*?liveKeys=\{deck\.liveKeys\}/);
   assert.match(pane, /interactive=\{rawTab \|\| liveKeys\}/);
-  assert.match(pane, /autoFocus=\{rawTab\}/);
+  // Opening /terminal must not put the keyboard in the live screen. A shell
+  // takes it after a click, or when the person opened or started it on purpose.
+  assert.match(pane, /autoFocus=\{focusTerminal\}/);
+  assert.match(surface, /focusTerminal=\{focusTerminal\}/);
+  assert.doesNotMatch(pane, /autoFocus=\{rawTab\}/);
   assert.match(surface, /const projectKey = rawTab \? null :/);
   assert.match(surface, /pane === "terminal" && !rawTab && \(\s*<TerminalMobileDock/);
   // The project strip steps aside; the attach line takes its place.

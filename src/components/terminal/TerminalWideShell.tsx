@@ -20,7 +20,7 @@ type MonitorView = "browser" | "terminal";
 
 const MONITOR_OPEN_KEY = "loki.terminal.monitor.open";
 /** Both dividers drag (G, 7 Dec 2026); the session keeps room to read. */
-const SIDE = { key: "loki.terminal.width.sessions", initial: 240, min: 180 } as const;
+const SIDE = { key: "loki.terminal.width.sessions", initial: 320, min: 280 } as const;
 const PANE = { key: "loki.terminal.width.pane", initial: 420, min: 300 } as const;
 const MAIN_MIN = 352;
 /** The grid's gap (gap-3); each divider fills one. */
@@ -67,7 +67,8 @@ export function TerminalWideShell({
   );
   const [picked, setPicked] = useState<MonitorView>("browser");
   const shell = useRef<HTMLDivElement>(null);
-  const [side, setSide] = useColumnWidth(SIDE.key, SIDE.initial);
+  const [sideStored, setSide] = useColumnWidth(SIDE.key, SIDE.initial);
+  const side = Math.max(SIDE.min, sideStored);
   const [pane, setPane] = useColumnWidth(PANE.key, PANE.initial);
   const canMirror = monitor.mirror && monitor.transport !== null;
   const overlayPaused = useDesktopOverlayOpen();

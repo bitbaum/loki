@@ -110,6 +110,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const launchStarted = (tab: string, commandId?: string) => {
     startLaunch(tab, commandId);
     ta.setLaunchOpen(false);
+    setFocusTerminal(true);
   };
 
   // Share font and stream status with the phone chrome.
@@ -131,6 +132,9 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     initialPrompt ? { text: initialPrompt, nonce: 1 } : null,
   );
   const [keysOpen, setKeysOpen] = useState(false);
+  // Opening /terminal must not focus the live terminal. A click on a session
+  // or a start is the person asking for that session.
+  const [focusTerminal, setFocusTerminal] = useState(false);
   const canOpenShell = Boolean(plainShell.status?.allowed) && !gatedMessage && !offline;
   const shellLocked = isShell && plainShell.status !== null && !plainShell.status.unlocked;
   // The attached session's rendered screen, for the rail's AI summary.
@@ -177,7 +181,10 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   // A session on either machine: switch to its machine, then to its tab.
   const openSessionAt = (where: TerminalSource | null, tab: string | null) => {
     if (where && where !== source && sources.includes(where)) setSource(where);
-    if (tab) setUserSelection(tab);
+    if (tab) {
+      setUserSelection(tab);
+      setFocusTerminal(true);
+    }
   };
   const scope = {
     source,
@@ -426,6 +433,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
                   sendReported,
                 }}
                 {...{ rawTab, writeToSession, immersive, font, setGeometry, paneActions }}
+                focusTerminal={focusTerminal}
                 waitingReason={activeSession?.waitingReason ?? null}
                 showTerminal={termView.showTerminal}
                 onExplain={projectKey ? explainer.ask : undefined}

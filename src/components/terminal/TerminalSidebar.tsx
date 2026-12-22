@@ -10,11 +10,9 @@ import type { SessionState } from "@/lib/execution-status";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
 import { cn } from "@/lib/utils";
-import { resumeSession, sessionLine } from "./TerminalSessionList";
-import { readableTabName } from "./terminal-tab-order";
+import { resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
 import { providerLabel } from "@/lib/agent-labels";
-import { sessionEndAction, sessionEndReason } from "@/lib/session-end";
-import { stoppedLaneShort } from "@/lib/agent-execution/box-watch";
+import { earlierDistinguisher, earlierSessionStatus } from "@/lib/session-list-display";
 
 const STATE_DOT: Record<SessionState, string> = {
   working: "ui-dot ui-dot-positive",
@@ -116,6 +114,7 @@ export function TerminalSidebar({
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [fullTitleId, setFullTitleId] = useState<string | null>(null);
   const machines = sources.filter(
     (s): s is "cloud" | "machine" => s === "cloud" || s === "machine",
   );
@@ -184,11 +183,8 @@ export function TerminalSidebar({
           <ul>
             {rows.map(({ where, row: s, home }) => {
               const active = where === source && s.tab?.toLowerCase() === activeTab?.toLowerCase();
-              const title = home
-                ? `Home terminal`
-                : s.title
-                  ? `${readableTabName(s.projectKey)} · ${s.title}`
-                  : readableTabName(s.projectKey);
+              const title = home ? `Home terminal` : sessionLine(s);
+              const full = home ? title : sessionFullTitle(s);
               const meta = home
                 ? `Claude Code on ${machineNameFor(names, where)}`
                 : s.id.startsWith("starting:")
@@ -210,7 +206,9 @@ export function TerminalSidebar({
                       )}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="ui-term-sidebar-title">{title}</span>
+                      <span className="ui-term-sidebar-title" title={full}>
+                        {title}
+                      </span>
                       <span className="ui-term-sidebar-meta">{meta}</span>
                     </span>
                     <span className="ui-term-sidebar-where">{mark(where)}</span>
@@ -226,40 +224,52 @@ export function TerminalSidebar({
           <h2 className="ui-term-sidebar-head">Earlier</h2>
           <ul>
             {earlier.map((s) => {
-              const reason = s.ended
-                ? sessionEndReason(s.ended)
-                : s.stopped
-                  ? stoppedLaneShort(s.stopped.why)
-                  : "Ended";
-              const action = s.ended ? sessionEndAction(s.ended.why) : "Resume";
+              const status = earlierSessionStatus(s);
+              const short = sessionLine(s);
+              const full = sessionFullTitle(s);
+              const where = earlierDistinguisher(s.folder);
+              const expanded = fullTitleId === s.id;
               return (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    className="ui-term-sidebar-row"
-                    disabled={busy === s.id}
-                    onClick={() => void resume(s)}
-                    title="Reopen this session where it stopped"
-                  >
-                    <span className="ui-term-sidebar-mark" aria-hidden="true">
-                      <span
-                        className={
-                          s.ended?.unexpected || s.stopped
-                            ? "ui-dot ui-dot-negative"
-                            : "ui-dot ui-dot-neutral"
-                        }
-                      />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="ui-term-sidebar-title">{sessionLine(s)}</span>
-                      <span className="ui-term-sidebar-meta-wrap">
-                        {busy === s.id ? "Reopening…" : `${reason} · ${action}`}
+                <li key={s.id} className="ui-term-sidebar-earlier">
+                  <span className="ui-term-sidebar-mark" aria-hidden="true">
+                    <span
+                      className={
+                        s.ended?.unexpected || s.stopped
+                          ? "ui-dot ui-dot-negative"
+                          : "ui-dot ui-dot-neutral"
+                      }
+                    />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      className={expanded ? "ui-term-sidebar-title-full" : "ui-term-sidebar-title"}
+                      title={full}
+                      aria-expanded={full !== short ? expanded : undefined}
+                      onClick={() => setFullTitleId((id) => (id === s.id ? null : s.id))}
+                    >
+                      {expanded ? full : short}
+                    </button>
+                    <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
+                    {where && (
+                      <span className="ui-term-sidebar-meta" title={s.folder ?? undefined}>
+                        {where}
                       </span>
-                    </span>
+                    )}
+                  </span>
+                  <span className="ui-term-sidebar-earlier-actions">
                     <span className="ui-term-sidebar-where">
                       {mark(sourceOfMachine(s.machine) === "machine" ? "machine" : "cloud")}
                     </span>
-                  </button>
+                    <button
+                      type="button"
+                      className="ui-btn-secondary ui-term-sidebar-resume"
+                      disabled={busy === s.id}
+                      onClick={() => void resume(s)}
+                    >
+                      {busy === s.id ? "Reopening…" : status.action}
+                    </button>
+                  </span>
                 </li>
               );
             })}

@@ -168,6 +168,12 @@ async function main() {
     await page.screenshot({ path: ".tmp/home/resume-390.png" });
     await page.getByRole("button", { name: "Resume Bitbaum" }).click();
     await page.getByRole("status").getByText("Opening Bitbaum").waitFor();
+    // "Opening" is set before the launch request leaves the page. On a busy
+    // runner the status can show while the request is still in flight.
+    const launchDeadline = Date.now() + 5_000;
+    while (launches.length < 1 && Date.now() < launchDeadline) {
+      await page.waitForTimeout(50);
+    }
     assert.equal(launches.length, 1);
     const sent = launches[0] as Record<string, unknown>;
     assert.equal(sent.resume, true, "Resume asks the builder to continue the last conversation");
