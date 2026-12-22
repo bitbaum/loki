@@ -32,17 +32,21 @@ export function projectTitle(project: {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
+/** Words with their own spelling, which sentence case would get wrong. */
+const NAME_WORDS: Record<string, string> = { orangecat: "OrangeCat", sbb: "SBB", ai: "AI" };
+
 /**
- * A folder name, said as a word: "murphys-bar" → "Murphys bar", "loki" →
+ * A folder name, said as a word: "murphys-bar" → "Murphys-Bar", "loki" →
  * "Loki". Only an all-lowercase slug is rewritten — a name someone typed with
- * capitals ("BiasLens") is already how they say it. The owner read Home as a
- * list of folder names (2026-10-21); a project with no title was shown by its
- * folder everywhere this helper is used.
+ * capitals ("BiasLens") is already how they say it. Hyphens stay, so
+ * "sbb-lost-found" is "SBB-Lost-Found", not "Sbb lost found" (R133 item 9).
  */
 function readableName(name: string): string {
   if (!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(name)) return name;
-  const words = name.replace(/[-_]+/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return name
+    .split(/[-_]+/)
+    .map((word) => NAME_WORDS[word] ?? word.charAt(0).toUpperCase() + word.slice(1))
+    .join("-");
 }
 
 /**
@@ -194,7 +198,9 @@ export function answer(value: string | null | undefined): string | null {
   if (!v) return null;
   if (PLACEHOLDER_ANSWERS.has(v.toLowerCase().replace(/[.!]+$/, ""))) return null;
   if (UNSUBSTITUTED_TEMPLATE_RE.test(v)) return null;
-  return v;
+  // Internal decision tags are not a next step a person can act on (R134 item 9).
+  const withoutTag = v.replace(/^(?:DD|DLE)-\d+\s*[:·.\-–—]?\s*/i, "").trim();
+  return withoutTag || null;
 }
 
 /**

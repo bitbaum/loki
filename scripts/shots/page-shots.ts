@@ -251,7 +251,9 @@ async function startApp(port: string): Promise<ChildProcess> {
   for (let i = 0; i < 60; i++) {
     if (
       await fetch(`${BASE}/api/health`).then(
-        (r) => r.status < 500,
+        // Any answer means it is up: health is 503 here, where no runner and
+        // no mail key exist, and the pages do not need either.
+        () => true,
         () => false,
       )
     )

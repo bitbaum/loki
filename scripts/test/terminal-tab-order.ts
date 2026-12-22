@@ -105,7 +105,7 @@ ok(
   "a retired refresh copy reads as its site's name",
 );
 ok(readableTabName("farmhouse") === "Farmhouse", "a folder name reads as a word");
-ok(readableTabName("murphys-bar") === "Murphys bar", "dashes become spaces");
+ok(readableTabName("murphys-bar") === "Murphys-Bar", "hyphens stay in the name");
 ok(
   readableTabName("300d1519783b47d3ab1c7ddb77c5febf") === "300d1519783b47d3ab1c7ddb77c5febf",
   "a name that is only hex is kept",

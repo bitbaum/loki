@@ -78,6 +78,9 @@ export interface LaunchAgentCommand {
     /** The branch the worktree is cut from. */
     baseBranch?: string
     effort?: string
+    permission?: 'ask' | 'auto' | 'full'
+    /** Work in this kept worktree instead of cutting a new one. */
+    worktreeDir?: string
   }
 }
 
@@ -154,6 +157,16 @@ export interface ProviderCheckCommand {
   payload: Record<string, never>
 }
 
+export interface ReviewRunCommand {
+  type: 'review_run'
+  payload: {
+    reviewId: string
+    endpoint: string
+    token: string
+    source: string
+  }
+}
+
 export interface PeekTabCommand {
   type: 'peek_tab'
   payload: {
@@ -196,6 +209,7 @@ export type ValidatedCommand =
   | InstallCliCommand
   | ProviderLoginCommand
   | ProviderCheckCommand
+  | ReviewRunCommand
   | PeekTabCommand
   | PeekStreamCommand
   | BrowserTaskCommand
@@ -262,6 +276,8 @@ export function validateCommand(raw: unknown): ValidationResult {
       return validateProviderLogin(payload)
     case 'provider_check':
       return { ok: true, command: { type: 'provider_check', payload: {} } }
+    case 'review_run':
+      return validateReviewRun(payload)
     case 'peek_tab':
       return validatePeekTab(payload)
     case 'peek_start':
@@ -448,7 +464,7 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
   if (typeof agent !== 'string' || agent.trim().length === 0) {
     return { ok: false, error: "launch_agent payload missing required string 'agent'" }
   }
-  for (const field of ['model', 'initialPrompt', 'name', 'baseBranch', 'effort'] as const) {
+  for (const field of ['model', 'initialPrompt', 'name', 'baseBranch', 'effort', 'permission', 'worktreeDir'] as const) {
     const v = payload[field]
     if (v !== undefined && typeof v !== 'string') {
       return { ok: false, error: `launch_agent payload field '${field}' must be a string if present` }
@@ -472,6 +488,12 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
           : {}),
         ...(typeof payload.effort === 'string' && payload.effort.trim()
           ? { effort: payload.effort.trim() }
+          : {}),
+        ...(typeof payload.worktreeDir === 'string' && payload.worktreeDir.trim()
+          ? { worktreeDir: payload.worktreeDir.trim() }
+          : {}),
+        ...(payload.permission === 'ask' || payload.permission === 'auto' || payload.permission === 'full'
+          ? { permission: payload.permission }
           : {}),
       },
     },
@@ -541,6 +563,41 @@ function validateInstallCli(payload: Record<string, unknown>): ValidationResult 
     return { ok: false, error: "install_cli payload missing required string 'agent'" }
   }
   return { ok: true, command: { type: 'install_cli', payload: { agent } } }
+}
+
+const REVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function validateReviewRun(payload: Record<string, unknown>): ValidationResult {
+  const reviewId = payload.reviewId
+  const endpoint = payload.endpoint
+  const token = payload.token
+  const source = payload.source
+  if (typeof reviewId !== 'string' || !REVIEW_ID.test(reviewId)) {
+    return { ok: false, error: "review_run payload missing required review id" }
+  }
+  for (const [field, value] of [
+    ['endpoint', endpoint],
+    ['source', source],
+  ] as const) {
+    if (typeof value !== 'string' || !/^https?:\/\//.test(value)) {
+      return { ok: false, error: `review_run payload '${field}' must be an http(s) address` }
+    }
+  }
+  if (typeof token !== 'string' || token.trim().length < 16) {
+    return { ok: false, error: "review_run payload missing required token" }
+  }
+  return {
+    ok: true,
+    command: {
+      type: 'review_run',
+      payload: {
+        reviewId,
+        endpoint: endpoint as string,
+        token,
+        source: source as string,
+      },
+    },
+  }
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {

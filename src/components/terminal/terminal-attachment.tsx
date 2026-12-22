@@ -59,11 +59,10 @@ export function useTerminalAttachment(
     setLaunch({ tab, channel, commandId });
     setUserSelection(tab);
   };
-  // No project named: the page opens on the machine's home terminal (Claude
-  // Code itself, lib/home-terminal). A project's own page (`quiet`) and a link
-  // to a session keep what they name.
-  const homeWanted =
-    !quiet && !initialTab && source !== "shell" && !gatedMessage && !offline && !loading;
+  // Opening /terminal never starts a session (R134 item 6). The home terminal
+  // opens only when the person asks for it, or a link names it.
+  const homeNamed = [initialTab, resolvedInitialTab, userSelection].some((t) => isHomeTab(t));
+  const homeWanted = homeNamed && !gatedMessage && !offline && !loading;
   const front = useHomeFront(channel, homeWanted, tabs, userSelection);
   const { home, homeTab, homePending } = front;
   const selected = userSelection ?? resolvedInitialTab ?? homeTab;

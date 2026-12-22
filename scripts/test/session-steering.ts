@@ -92,7 +92,11 @@ assert.match(
   /claude --resume 'abc'$/,
   "a model the CLI does not have is not passed",
 );
-assert.match(claudeAdapter.buildLaunchCommand({ dir: "/d" }), /&& claude$/);
+assert.match(
+  claudeAdapter.buildLaunchCommand({ dir: "/d" }),
+  /&& claude$/,
+  "an omitted permission leaves Claude on the machine's own setting",
+);
 assert.match(
   claudeAdapter.buildLaunchCommand({ dir: "/d", effort: "high" }),
   /claude --effort 'high'$/,
@@ -107,6 +111,15 @@ assert.doesNotMatch(
   claudeAdapter.buildLaunchCommand({ dir: "/d", effort: "auto" }),
   /--effort/,
   "Auto leaves Claude on its own default",
+);
+assert.match(
+  claudeAdapter.buildLaunchCommand({ dir: "/d", permission: "full" }),
+  /--permission-mode bypassPermissions/,
+  "Full access is given to Claude at spawn",
+);
+assert.match(
+  claudeAdapter.buildLaunchCommand({ dir: "/d", permission: "ask" }),
+  /--permission-mode manual/,
 );
 
 // ── list, resume, transcript path ───────────────────────────────────────────

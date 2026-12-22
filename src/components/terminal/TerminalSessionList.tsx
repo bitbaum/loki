@@ -36,7 +36,7 @@ const STATE_DOT: Record<SessionState, string> = {
  * "Resume" does in the session list and in the Terminal's sidebar.
  */
 export async function resumeSession(
-  s: Pick<SessionIndexRow, "tab" | "projectKey" | "title" | "folder"> & {
+  s: Pick<SessionIndexRow, "tab" | "projectKey" | "title" | "folder" | "runId" | "provider"> & {
     stopped?: { why: BoxStopWhy } | null;
     ended?: SessionEnd | null;
   },
@@ -49,6 +49,7 @@ export async function resumeSession(
       body: JSON.stringify({
         tab: s.tab,
         session: "resume",
+        ...(s.runId ? { runId: s.runId } : {}),
         prompt: s.ended
           ? resumeAfterEndPrompt(s.ended)
           : resumeAfterStopPrompt(s.stopped?.why ?? null, s.folder ?? null),

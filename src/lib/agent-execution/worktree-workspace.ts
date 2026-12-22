@@ -28,7 +28,7 @@
  * never destroyed. `pruneWorktrees` sweeps stale clean ones (crashed runs).
  */
 import { sanitizeRunKey, worktreeBranchName } from "@/lib/run-branches";
-import { isDerivedRunTab } from "@/lib/run-tab";
+import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -91,6 +91,22 @@ export function isProjectWorktreeDir(
     first === base ||
     (first.startsWith(`${base}-`) && /^[0-9a-f]{8}$/.test(first.slice(base.length + 1)))
   );
+}
+
+/**
+ * A worktree an ended session left behind, checked before a new session works
+ * in it: it is one of Loki's own worktrees, of this tab's project, and still a
+ * checkout. Null otherwise; the caller refuses rather than falling back to a
+ * folder nobody picked.
+ */
+export function existingWorktree(
+  dir: string,
+  tab: string,
+  root: string = WORKTREES_ROOT,
+): string | null {
+  const wanted = path.resolve(dir);
+  if (!isProjectWorktreeDir(wanted, baseProjectKey(tab), root)) return null;
+  return fs.existsSync(path.join(wanted, ".git")) ? wanted : null;
 }
 
 /** True when the dir is inside a git repository (worktrees only make sense there). */

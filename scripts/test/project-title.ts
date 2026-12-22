@@ -28,8 +28,8 @@ assert.equal(
   "blank title is no title",
 );
 assert.equal(projectTitle({ name: "loki" }), "Loki", "a folder name reads as a word");
-assert.equal(projectTitle({ name: "murphys-bar" }), "Murphys bar", "dashes become spaces");
-assert.equal(projectTitle({ name: "orangecat-2" }), "Orangecat 2");
+assert.equal(projectTitle({ name: "murphys-bar" }), "Murphys-Bar", "hyphens stay in the name");
+assert.equal(projectTitle({ name: "orangecat-2" }), "OrangeCat-2");
 assert.equal(projectTitle({ name: "BiasLens" }), "BiasLens", "a name typed with capitals is kept");
 
 assert.equal(projectHeadline(brief), "A new version of xhiva.art.");

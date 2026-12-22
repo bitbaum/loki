@@ -24,16 +24,9 @@ const LOOP = [
   // header. `control` is the Inbox's key: links across the app name it.
   {
     id: "now",
-    items: ["loki", "control", "projects", "terminal", "compute", "robots", "activity"],
+    items: ["loki", "control", "projects", "terminal", "compute", "activity"],
     bare: true,
   },
-  // Everything else folded, each group one question — never a drawer.
-  { id: "waiting", items: ["approvals", "feedback", "in-flight"], bare: false },
-  { id: "day", items: ["today", "suggestions"], bare: false },
-  // "bots" opens the one list on OrangeCat (the bot's face is OrangeCat's,
-  // its work is Loki's; one list, not two — #1495).
-  { id: "talk", items: ["voice", "bots", "prompts"], bare: false },
-  { id: "hood", items: ["packages", "system"], bare: false },
 ] as const;
 
 for (const expected of LOOP) {
@@ -69,8 +62,8 @@ assert.deepEqual(
 );
 assert.deepEqual(
   SIDEBAR_PLACES.filter((i) => !MOBILE_NAV_ITEMS.includes(i)).map((i) => i.id),
-  ["compute", "robots", "activity"],
-  "Compute, Robots and Activity are the three the bottom bar cannot fit",
+  ["compute", "activity"],
+  "Compute and Activity are the two the bottom bar cannot fit",
 );
 // Every folded page says what it is for on hover (SidebarNavItem title).
 for (const section of SIDEBAR_SECTIONS.filter((s) => !s.bare))
@@ -179,12 +172,13 @@ for (const id of ["people", "crew"] as const) {
   );
   assert.equal(NAV[id].href, `/${id}`, `${id} has its own route`);
 }
-// Robots left the private book on 15 Dec 2026 (G): a fleet to run, rent and
-// offer is a place of its own beside Compute, never a kind of it.
+// Robots left the private book on 15 Dec 2026, and left the main nav on
+// 22 Dec (R134): they are a group on Compute, not a sidebar place.
 assert.ok(!priv.items.some((i) => i.id === "robots"), "robots are not behind the PIN");
+assert.ok(!SIDEBAR_PLACES.some((i) => i.id === "robots"), "Robots is not a sidebar place");
 assert.ok(
-  SIDEBAR_PLACES.some((i) => i.id === "robots") && SIDEBAR_PLACES.some((i) => i.id === "compute"),
-  "Robots and Compute are each a place of the sidebar",
+  SIDEBAR_PLACES.some((i) => i.id === "compute"),
+  "Compute is a sidebar place",
 );
 
 console.log("✓ navigation IA tests passed");

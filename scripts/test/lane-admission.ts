@@ -14,6 +14,7 @@ import {
   laneRefusal,
   reconcileLanes,
   parseMeminfo,
+  parseMemoryPressure,
   parsePodmanPs,
   trackStopping,
   type LaneContainer,
@@ -206,35 +207,40 @@ check("a container stopping for over a minute holds new starts until it is reape
   assert.equal(trackStopping(since, [lane("fc-ws-a", "exited")], NOW).size, 0);
 });
 
-check("under 3 GiB free or swap over 60%: nothing new starts, whatever the count", () => {
-  const low = admitLane({
-    lanes: [],
-    stoppingSince: new Map(),
-    session: unknownSessions,
-    memory: { availableBytes: LANE_MIN_AVAILABLE_BYTES - 1, swapUsed: 0 },
-    now: NOW,
-    limits,
-  });
-  assert.equal(!low.admit && low.reason, "low-memory");
-  const swapWithRam = admitLane({
-    lanes: [],
-    stoppingSince: new Map(),
-    session: unknownSessions,
-    memory: { availableBytes: 8 * GiB, swapUsed: 0.61 },
-    now: NOW,
-    limits,
-  });
-  assert.equal(swapWithRam.admit, true);
-  const swap = admitLane({
-    lanes: [],
-    stoppingSince: new Map(),
-    session: unknownSessions,
-    memory: { availableBytes: 4 * GiB, swapUsed: 0.61 },
-    now: NOW,
-    limits,
-  });
-  assert.equal(!swap.admit && swap.reason, "swap-full");
-});
+check(
+  "under 3 GiB free or real memory pressure: nothing new starts; swap used does not hold",
+  () => {
+    const low = admitLane({
+      lanes: [],
+      stoppingSince: new Map(),
+      session: unknownSessions,
+      memory: { availableBytes: LANE_MIN_AVAILABLE_BYTES - 1, swapUsed: 0 },
+      now: NOW,
+      limits,
+    });
+    assert.equal(!low.admit && low.reason, "low-memory");
+    const swapWithRam = admitLane({
+      lanes: [],
+      stoppingSince: new Map(),
+      session: unknownSessions,
+      memory: { availableBytes: 6.3 * GiB, swapUsed: 0.69, psiSomeAvg10: 0.07 },
+      now: NOW,
+      limits,
+    });
+    assert.equal(swapWithRam.admit, true, "cold swap with free RAM is not pressure");
+    const pressure = admitLane({
+      lanes: [],
+      stoppingSince: new Map(),
+      session: unknownSessions,
+      memory: { availableBytes: 4 * GiB, swapUsed: 0.2, psiSomeAvg10: 12 },
+      now: NOW,
+      limits,
+    });
+    assert.equal(!pressure.admit && pressure.reason, "low-memory");
+    assert.match(!pressure.admit ? pressure.detail : "", /Open Compute to free memory/);
+    assert.equal(parseMemoryPressure("some avg10=0.07 avg60=0.05 avg300=0.01 total=1\n"), 0.07);
+  },
+);
 
 check("limits: 2 working and 3 live by default; live never below working", () => {
   assert.deepEqual(laneLimits({}), { workingMax: 2, liveMax: 3 });

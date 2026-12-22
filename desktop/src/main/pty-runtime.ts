@@ -107,7 +107,7 @@ export async function launchAgentPty(
   /** Continue the newest Claude conversation in the folder (Resume). */
   resumeLatest = false,
   /** A new run: start the box checkout on a fresh branch off the default. */
-  opts: { runId?: string; name?: string; effort?: string } = {},
+  opts: { runId?: string; name?: string; effort?: string; permission?: "ask" | "auto" | "full" } = {},
 ): Promise<void> {
   // Refuse a CLI this builder does not have before opening a terminal for it:
   // otherwise the shell says "command not found" and the run reads as an agent
@@ -195,6 +195,7 @@ export async function launchAgentPty(
     agent,
     model,
     effort: opts.effort,
+    permission: opts.permission,
     name: opts.name,
     sessionId,
     // Agents that find their own newest conversation (Codex).

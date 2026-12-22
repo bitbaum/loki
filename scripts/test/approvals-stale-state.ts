@@ -71,7 +71,7 @@ t("the count and the queue read the same rows, through the one rule", () => {
   const pending = query.slice(query.indexOf("export async function getPendingActions"));
   assert.match(
     pending.slice(0, 700),
-    /drafts\.filter\(\(draft\) => isDraftDecidable\(draft, now\)\)/,
+    /drafts\s*\.filter\(\(draft\) => isDraftDecidable\(draft, now\)\)/,
   );
   // The locked page's count and the unlocked queue: one reader, no second query.
   const page = read("src/app/(app)/approvals/page.tsx");

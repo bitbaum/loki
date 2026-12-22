@@ -915,6 +915,8 @@
     position: sticky;
     top: 0;
     height: 100svh;
+    overflow-x: hidden;
+    scrollbar-width: none;
     @apply bg-sidebar/92 backdrop-blur-md;
     /* Soft right separation via inset shadow — no hard 1px border (the x.ai look). */
     box-shadow: inset -1px 0 0 oklch(1 0 0 / 0.04);
@@ -935,7 +937,7 @@
     @apply flex-col justify-center gap-1 px-0.5 py-2;
   }
   .ui-sidebar-rail-label {
-    @apply w-full truncate text-center text-[0.65rem] font-medium leading-tight;
+    @apply w-full truncate text-center text-micro font-medium leading-tight;
   }
   .ui-sidebar-tooltip {
     @apply pointer-events-none absolute left-full top-1/2 z-50 ml-3 whitespace-nowrap rounded-xl border border-border-default bg-surface-overlay px-3 py-1.5 text-xs font-medium text-text-primary;

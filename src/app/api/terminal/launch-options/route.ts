@@ -13,11 +13,13 @@ import { z } from "@/lib/api/route-helpers";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
-import { getExecutionAccess } from "@/lib/execution-access";
+import { getExecutionAccess, isFleetInfrastructureAllowed } from "@/lib/execution-access";
+import { loadSessionIndex } from "@/lib/session-index-load";
 import { readAiTools } from "@/lib/machines/ai-tools";
 import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
 import {
   buildLaunchMachine,
+  launchWorktrees,
   projectOpenSessions,
   recommendLaunch,
   type LaunchMachineId,
@@ -43,13 +45,16 @@ export async function GET(req: Request) {
   const preferredChannel = (parsed.success ? parsed.data.channel : undefined) ?? null;
   const activeProject = parsed.success ? (parsed.data.project ?? null) : null;
 
-  const [projects, snapshots, presence, access, turnedOn] = await Promise.all([
-    getUserProjects(userId).catch(() => []),
-    getRuntimeSnapshots(userId).catch(() => []),
-    getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
-    getExecutionAccess(userId).catch(() => null),
-    readAiTools(userId).catch(() => aiToolsFromSettings({})),
-  ]);
+  const [projects, snapshots, presence, access, turnedOn, ownerDefaults, sessions] =
+    await Promise.all([
+      getUserProjects(userId).catch(() => []),
+      getRuntimeSnapshots(userId).catch(() => []),
+      getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
+      getExecutionAccess(userId).catch(() => null),
+      readAiTools(userId).catch(() => aiToolsFromSettings({})),
+      isFleetInfrastructureAllowed(userId).catch(() => false),
+      loadSessionIndex(userId).catch(() => []),
+    ]);
 
   const cloudAllowed = access?.cloudBuilderAllowed === true;
   const machines = (["cloud", "local"] as const)
@@ -109,6 +114,12 @@ export async function GET(req: Request) {
     preferredChannel: preferredChannel as LaunchMachineId | null,
   });
 
-  const body: LaunchOptions = { machines, projects: projectViews, recommended };
+  const body: LaunchOptions = {
+    machines,
+    projects: projectViews,
+    worktrees: launchWorktrees(sessions),
+    ownerDefaults,
+    recommended,
+  };
   return NextResponse.json({ ok: true, ...body }, { headers: { "Cache-Control": "no-store" } });
 }

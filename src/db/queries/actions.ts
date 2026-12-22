@@ -20,6 +20,7 @@ import { ACTION_STATUS, type ActionType } from "@/lib/constants/statuses";
 import { BOOK_ACTION_TYPES } from "@/config/book";
 import { CHECKIN_TITLE_PREFIX } from "@/lib/actions/checkin-proposal";
 import { isDraftDecidable } from "@/lib/actions/decidable";
+import { isTestFixtureText } from "@/lib/test-fixture";
 
 export type ActionRow = typeof actions.$inferSelect;
 
@@ -358,7 +359,9 @@ export async function getPendingActions(userId: string, now: Date = new Date()) 
       ),
     )
     .orderBy(desc(actions.createdAt));
-  return drafts.filter((draft) => isDraftDecidable(draft, now));
+  return drafts
+    .filter((draft) => isDraftDecidable(draft, now))
+    .filter((draft) => !isTestFixtureText(draft.title) && !isTestFixtureText(draft.description));
 }
 
 /** Every action this user proposed since `since`, whatever its status. */

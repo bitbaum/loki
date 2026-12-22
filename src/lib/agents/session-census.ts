@@ -231,5 +231,5 @@ export const CENSUS_STATE: Record<CensusState, string> = {
   working: "Working",
   waiting: "Waiting for you",
   idle: "Idle",
-  unknown: "State not reported",
+  unknown: "Open",
 };

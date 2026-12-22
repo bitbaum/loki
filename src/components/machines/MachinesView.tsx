@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { AwarenessPicture } from "@/lib/awareness/picture";
+import { List, ListRow } from "@/components/ui/list-row";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Cloud, Laptop, Wrench } from "lucide-react";
@@ -391,6 +392,31 @@ export function MachinesView({
               )}
             </section>
           )}
+          <section className="ui-mgroup" aria-labelledby="machines-more">
+            <h2 id="machines-more" className="ui-mgroup-title">
+              Also here
+            </h2>
+            <List>
+              <ListRow
+                href="/robots"
+                title="Robots"
+                secondary="Vacuums and other robots, where they are and what they do"
+                chevron
+              />
+              <ListRow
+                href="/system"
+                title="System health"
+                secondary="Every check Loki runs on itself, and what failed"
+                chevron
+              />
+              <ListRow
+                href="/packages"
+                title="Shared packages"
+                secondary="The versions each project uses"
+                chevron
+              />
+            </List>
+          </section>
         </div>
       ) : (
         <p className="text-sm text-text-secondary">Machines did not load. Reload the page.</p>

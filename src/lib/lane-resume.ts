@@ -40,6 +40,8 @@ export async function resumeLane(
     askedModel?: string;
     title: string | null;
     model: string | null;
+    /** The ended session's own folder. Resume never opens a different worktree. */
+    folder?: string | null;
     /** The lane is live: reopen it on the asked model at its next idle point. */
     applyModel?: boolean;
     /** The run builds an item of a handed-over PRD; carried onto the new run. */
@@ -48,9 +50,9 @@ export async function resumeLane(
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const { tab, plan } = input;
   const project = input.projects.find((p) => p.name.toLowerCase() === plan.project.toLowerCase());
-  const dir = project
-    ? (project.dirPath ?? coldStartWorkspaceDir(project.name, project.gitUrl))
-    : null;
+  const dir =
+    input.folder?.trim() ||
+    (project ? (project.dirPath ?? coldStartWorkspaceDir(project.name, project.gitUrl)) : null);
   if (!project || !dir) return { status: 409, body: sessionEndedBody(tab, "send") };
   const adapter = (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(plan.provider)
     ? (plan.provider as AdapterId)

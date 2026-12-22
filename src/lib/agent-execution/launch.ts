@@ -27,6 +27,7 @@ export interface ProvisionAgentArgs {
   model?: string;
   /** Effort / reasoning level, for a CLI that takes one at spawn. */
   effort?: string;
+  permission?: "ask" | "auto" | "full";
   /** The session's display name, for a CLI that shows one. */
   name?: string;
   sessionId?: string;
@@ -68,6 +69,7 @@ export async function provisionAgentWorkspace(
       sessionId: args.sessionId,
       resumeLatest: args.resumeLatest,
       effort: args.effort,
+      permission: args.permission,
     },
     args.dir,
   );

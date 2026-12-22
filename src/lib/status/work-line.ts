@@ -3,6 +3,7 @@
  * Inbox, Compute, Activity and the workbench all use this, so they cannot
  * disagree about whether work is in flight.
  */
+import { projectTitle } from "@/lib/project-display";
 import { ownerClock, type Status } from "./model";
 
 export type WorkLine = {
@@ -37,7 +38,7 @@ export function workLine(
     const fromSessions = m.sessions
       .filter((session) => session.state === "working")
       .map((session) => ({
-        name: session.label ?? session.tab,
+        name: session.label?.trim() || projectTitle({ name: session.tab }),
         aiTool: session.aiTool,
         machine: m.name,
       }));
@@ -48,7 +49,7 @@ export function workLine(
     return (m.census?.sessions ?? [])
       .filter((session) => session.state === "working")
       .map((session) => ({
-        name: session.name ?? session.id,
+        name: session.name?.trim() || "a session",
         aiTool: session.tool,
         machine: m.name,
       }));

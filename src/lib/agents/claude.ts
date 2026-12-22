@@ -91,7 +91,14 @@ export const claudeAdapter: AgentAdapter = {
     };
   },
 
-  buildLaunchCommand({ dir, sessionId, model, name, effort }: AgentRuntimeConfig): string {
+  buildLaunchCommand({
+    dir,
+    sessionId,
+    model,
+    name,
+    effort,
+    permission,
+  }: AgentRuntimeConfig): string {
     // Plain launch. Unattended hosts (the box-runner) run claude without
     // prompts via a settings.json permissions allow-list seeded by
     // box-workspace — NOT --dangerously-skip-permissions, which has its own
@@ -110,7 +117,13 @@ export const claudeAdapter: AgentAdapter = {
       effortId && /^(low|medium|high|xhigh|max)$/.test(effortId)
         ? ` --effort ${shellEscape(effortId)}`
         : "";
-    const args = `${resume}${withModel}${withName}${withEffort}`;
+    // The level picked for this session (lib/permission-level). Omitted leaves
+    // Claude on the machine's own setting, never on full access by accident.
+    const permissionMode = permission
+      ? { ask: "manual", auto: "auto", full: "bypassPermissions" }[permission]
+      : null;
+    const withPermission = permissionMode ? ` --permission-mode ${permissionMode}` : "";
+    const args = `${resume}${withModel}${withName}${withEffort}${withPermission}`;
     const enter = `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && `;
     if (!nameArg) return `${enter}claude${args}`;
     // A named session is started as one of Claude Code's own background

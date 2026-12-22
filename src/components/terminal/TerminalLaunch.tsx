@@ -22,6 +22,14 @@ import {
 } from "@/lib/agents/launch-registry";
 import type { LaunchMachineView, LaunchOptions } from "@/lib/agents/launch-options";
 import type { LaunchToolView } from "@/lib/agents/launch-tool-state";
+import {
+  defaultLaunchPermission,
+  LAUNCH_PERMISSION_CHOICES,
+  launchPermissionsFor,
+  type LaunchPermission,
+} from "@/lib/permission-level";
+import { Segmented } from "@/components/ui/segmented";
+import { timeAgo } from "@/lib/dates";
 
 /**
  * Which project the launcher offers before the operator picks one.
@@ -79,10 +87,12 @@ export function TerminalLaunch({
   const [toolId, setToolId] = useState<string | null>(null);
   const [modelId, setModelId] = useState(AUTO_CHOICE);
   const [effortId, setEffortId] = useState(AUTO_CHOICE);
+  const [permissionId, setPermissionId] = useState<LaunchPermission | null>(null);
   const [projectName, setProjectName] = useState<string | null>(null);
   const [sessionName, setSessionName] = useState("");
   const [baseBranch, setBaseBranch] = useState("main");
   const [worktreeChoice, setWorktreeChoice] = useState<"new" | "existing">("new");
+  const [worktreeDir, setWorktreeDir] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [startedAs, setStartedAs] = useState<string | null>(null);
@@ -138,6 +148,13 @@ export function TerminalLaunch({
           )
         : "";
   const tool = tools.find((t) => t.id === pickedToolId) ?? null;
+  const checkFailed = tools.some((t) => t.state === "check_failed");
+  useEffect(() => {
+    if (!checkFailed || checking || !machine) return;
+    void checkAgain();
+    // Once per dialog open, when a tool's last check failed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkFailed, machine?.id]);
   const project =
     data?.projects.find((p) => p.name === (projectName ?? data.recommended.project)) ??
     data?.projects[0] ??
@@ -147,6 +164,19 @@ export function TerminalLaunch({
   const elsewhere = running.find((tab) => tab !== currentTab) ?? running[0] ?? null;
   const full = running.length > MAX_PARALLEL_LANES_PER_PROJECT;
   const spec = tool ? launchTool(tool.id) : undefined;
+
+  const levels = launchPermissionsFor(tool?.id);
+  const levelDefault = defaultLaunchPermission({
+    tool: tool?.id,
+    isOwner: data?.ownerDefaults ?? false,
+  });
+  const permission =
+    permissionId && levels.includes(permissionId) ? permissionId : (levelDefault?.level ?? null);
+  const kept = (data?.worktrees ?? []).filter(
+    (w) => w.project === project?.name && w.machineId === machine?.id,
+  );
+  const useKept = worktreeChoice === "existing" && kept.length > 0;
+  const keptDir = kept.some((w) => w.folder === worktreeDir) ? worktreeDir : kept[0]?.folder;
 
   const start = async () => {
     if (!project || !tool?.startable || !machine || machine.disabledReason) return;
@@ -165,9 +195,13 @@ export function TerminalLaunch({
         channel: machine.id,
         ...(modelId !== AUTO_CHOICE ? { model: modelId } : {}),
         ...(sessionName.trim() ? { name: sessionName.trim() } : {}),
-        ...(baseBranch.trim() ? { baseBranch: baseBranch.trim() } : {}),
+        ...(useKept && keptDir
+          ? { worktreeDir: keptDir }
+          : baseBranch.trim()
+            ? { baseBranch: baseBranch.trim() }
+            : {}),
         ...(effortId !== AUTO_CHOICE ? { effort: effortId } : {}),
-        worktree: worktreeChoice,
+        ...(permission ? { permission } : {}),
       });
       if (!response.ok) await throwApiError(response, "The session could not open.");
       const { commandId } = (await response.json()) as { commandId?: string };
@@ -427,45 +461,95 @@ export function TerminalLaunch({
             </section>
           ) : null}
 
+          {levels.length > 0 ? (
+            <section className="ui-launch-section" aria-labelledby="launch-permission-label">
+              <h3 id="launch-permission-label" className="ui-micro-label">
+                Permission
+              </h3>
+              <div className="ui-launch-list" role="listbox" aria-label="Permission">
+                {levels.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="option"
+                    data-launch-choice=""
+                    aria-selected={permission === id}
+                    className={permission === id ? "ui-launch-row-active" : "ui-launch-row"}
+                    onClick={() => setPermissionId(id)}
+                  >
+                    <span className="ui-launch-row-title">
+                      {LAUNCH_PERMISSION_CHOICES[id].label}
+                    </span>
+                    <span className="ui-launch-row-detail">
+                      {LAUNCH_PERMISSION_CHOICES[id].means}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {levelDefault ? <p className="ui-launch-hint">{levelDefault.why}</p> : null}
+            </section>
+          ) : null}
+
           <section className="ui-launch-section" aria-labelledby="launch-name-label">
             <h3 id="launch-name-label" className="ui-micro-label">
               Session name
             </h3>
             <input
               className="ui-input-compact"
+              aria-labelledby="launch-name-label"
               value={sessionName}
               onChange={(e) => setSessionName(e.target.value)}
               placeholder="Optional name"
               maxLength={80}
             />
-            <div className="mt-2 flex flex-col gap-1">
-              <span className="ui-micro-label">Worktree</span>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  className={worktreeChoice === "new" ? "ui-btn-secondary" : "ui-btn-ghost"}
-                  onClick={() => setWorktreeChoice("new")}
-                >
-                  New worktree
-                </button>
-                <button
-                  type="button"
-                  className={worktreeChoice === "existing" ? "ui-btn-secondary" : "ui-btn-ghost"}
-                  onClick={() => setWorktreeChoice("existing")}
-                >
-                  Existing worktree
-                </button>
-              </div>
-            </div>
-            <label className="mt-2 flex flex-col gap-1">
-              <span className="ui-micro-label">Base branch</span>
-              <input
-                className="ui-input-compact"
-                value={baseBranch}
-                onChange={(e) => setBaseBranch(e.target.value)}
-                maxLength={120}
+          </section>
+
+          <section className="ui-launch-section" aria-labelledby="launch-worktree-label">
+            <h3 id="launch-worktree-label" className="ui-micro-label">
+              Worktree
+            </h3>
+            {kept.length > 0 ? (
+              <Segmented
+                label="Worktree"
+                value={worktreeChoice}
+                onChange={(id) => setWorktreeChoice(id === "existing" ? "existing" : "new")}
+                options={[
+                  { id: "new", label: "New worktree" },
+                  { id: "existing", label: "Existing worktree" },
+                ]}
               />
-            </label>
+            ) : null}
+            {useKept ? (
+              <label className="flex flex-col gap-1">
+                <span className="ui-launch-hint">
+                  The files as an ended session left them, on its branch.
+                </span>
+                <select
+                  className="ui-input-compact"
+                  aria-label="Existing worktree"
+                  value={keptDir}
+                  onChange={(e) => setWorktreeDir(e.target.value)}
+                >
+                  {kept.map((w) => (
+                    <option key={w.folder} value={w.folder}>
+                      {[w.title, w.endedAt ? timeAgo(Date.parse(w.endedAt)) : null]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <label className="flex flex-col gap-1">
+                <span className="ui-launch-hint">Start from this branch</span>
+                <input
+                  className="ui-input-compact"
+                  value={baseBranch}
+                  onChange={(e) => setBaseBranch(e.target.value)}
+                  maxLength={120}
+                />
+              </label>
+            )}
           </section>
 
           <section className="ui-launch-section" aria-labelledby="launch-project-label">

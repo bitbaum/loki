@@ -28,6 +28,9 @@ export type ElapsedUnit = "now" | "m" | "h" | "d" | "mo" | "y";
 export type Elapsed = { value: number; unit: ElapsedUnit };
 
 export function elapsedSince(ms: number): Elapsed {
+  // A missing timestamp is not 1970. Projects showed "57y" on 22 Dec 2026
+  // when the date was 0 (R134 item 9).
+  if (!Number.isFinite(ms) || ms < Date.UTC(2000, 0, 1)) return { value: 0, unit: "now" };
   const seconds = Math.max(0, Math.floor((Date.now() - ms) / 1000));
   if (seconds < 60) return { value: 0, unit: "now" };
   const minutes = Math.floor(seconds / 60);
@@ -47,6 +50,7 @@ export function elapsedSince(ms: number): Elapsed {
  * `${shortTimeAgo(t)} ago` is reintroducing the "now ago" bug.
  */
 export function timeAgo(ms: number): string {
+  if (!Number.isFinite(ms) || ms < Date.UTC(2000, 0, 1)) return "unknown";
   const { value, unit } = elapsedSince(ms);
   return unit === "now" ? "just now" : `${value}${unit} ago`;
 }
@@ -88,6 +92,7 @@ export function toLocalDateStr(d: Date): string {
  */
 export function compactRelativeDate(date: Date | string): string {
   const d = date instanceof Date ? date : new Date(date);
+  if (!Number.isFinite(d.getTime()) || d.getTime() < Date.UTC(2000, 0, 1)) return "unknown";
   const diffDays = Math.floor((Date.now() - d.getTime()) / DAY_MS);
   if (diffDays <= 0) return "today";
   if (diffDays === 1) return "yesterday";
@@ -216,7 +221,7 @@ export function formatViewerDate(value: string | Date, locale?: string): string 
 
 export function longDate(value: string, opts: { weekday?: boolean } = {}): string {
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  return new Date(dateOnly ? `${value}T12:00:00Z` : value).toLocaleDateString("en-US", {
+  return new Date(dateOnly ? `${value}T12:00:00Z` : value).toLocaleDateString("en-CH", {
     ...(opts.weekday ? { weekday: "long" as const } : {}),
     year: "numeric",
     month: "long",

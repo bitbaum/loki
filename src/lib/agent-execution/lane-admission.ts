@@ -134,7 +134,23 @@ export function parsePodmanPs(json: string): LaneContainer[] | null {
   return lanes;
 }
 
-export type MemoryReading = { availableBytes: number; swapUsed: number };
+export type MemoryReading = {
+  availableBytes: number;
+  swapUsed: number;
+  /** `/proc/pressure/memory` `some avg10`; omitted when the kernel has no PSI. */
+  psiSomeAvg10?: number | null;
+};
+
+/** PSI `some avg10` at or above this: tasks are waiting for memory. */
+export const LANE_PRESSURE_PSI_SOME_AVG10 = 10;
+
+/** `/proc/pressure/memory` → `some avg10`, or null when it cannot be read. */
+export function parseMemoryPressure(text: string): number | null {
+  const m = text.match(/^some avg10=([\d.]+)/m);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isFinite(n) ? n : null;
+}
 
 /** /proc/meminfo → what the memory guard reads; null when it cannot be read. */
 export function parseMeminfo(text: string): MemoryReading | null {
@@ -211,17 +227,13 @@ export function admitLane(input: AdmissionInput): AdmissionVerdict {
       detail: `${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB available, needs ${(memoryLimits.minAvailableBytes / 1024 ** 3).toFixed(1)} GiB`,
     };
   }
-  // Swap alone does not hold a launch while RAM is still free (R98). The
-  // swap line applies only when free memory is also under twice the floor.
-  if (
-    mem &&
-    mem.swapUsed > memoryLimits.maxSwapUsed &&
-    mem.availableBytes < memoryLimits.minAvailableBytes * 2
-  ) {
+  // Admission follows memory pressure and free RAM, never swap used (R134
+  // 16:05): swap held cold pages of idle sites while 6.3 GiB was free.
+  if (mem?.psiSomeAvg10 != null && mem.psiSomeAvg10 >= LANE_PRESSURE_PSI_SOME_AVG10) {
     return {
       admit: false,
-      reason: "swap-full",
-      detail: `swap ${Math.round(mem.swapUsed * 100)}% used, limit ${Math.round(memoryLimits.maxSwapUsed * 100)}%, ${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB free`,
+      reason: "low-memory",
+      detail: `memory pressure ${mem.psiSomeAvg10}, ${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB free. Open Compute to free memory.`,
     };
   }
   const stuck = input.lanes.filter((l) => {

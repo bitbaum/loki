@@ -25,9 +25,24 @@ export function lokiDraftKey(conversationId: string | null): string {
   return `${PREFIX}${conversationId ?? "new"}`;
 }
 
+/** An agent brief left in the composer is not a person's draft (R134 item 9). */
+export function isLeftoverAgentBrief(text: string): boolean {
+  const t = text.trim();
+  if (t.length < 280) return false;
+  return (
+    /^(You are |Read \/home\/|PRIORITY:|EVERY_TURN:)/.test(t) ||
+    /LOKI-REDESIGN-PRD|box-runner|pending_commands/.test(t)
+  );
+}
+
 export function readLokiDraft(key: string): string {
   try {
-    return window.localStorage.getItem(key) ?? "";
+    const saved = window.localStorage.getItem(key) ?? "";
+    if (isLeftoverAgentBrief(saved)) {
+      window.localStorage.removeItem(key);
+      return "";
+    }
+    return saved;
   } catch {
     return "";
   }

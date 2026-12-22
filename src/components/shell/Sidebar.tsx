@@ -33,7 +33,7 @@ export function Sidebar({
       className={cn("ui-sidebar hidden md:flex md:flex-col", collapsed ? "md:w-20" : "md:w-72")}
     >
       <SidebarBrand collapsed={collapsed} onToggleCollapsed={onToggleCollapsed} />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <SidebarNav pathname={pathname} collapsed={collapsed} />
       </div>
       <SidebarMachines collapsed={collapsed} />

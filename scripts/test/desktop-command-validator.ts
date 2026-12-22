@@ -26,6 +26,15 @@ const validCases = [
   { type: "install_cli", payload: { agent: "gemini" } },
   { type: "peek_tab", payload: { tab: "truthseeker" } },
   { type: "provider_check", payload: {} },
+  {
+    type: "review_run",
+    payload: {
+      reviewId: "a59c5c05-0000-4000-8000-000000000001",
+      endpoint: "https://loki.example/api/reviews/a59c5c05-0000-4000-8000-000000000001/worker",
+      token: "review-token-value-ok",
+      source: "https://loki.example/inspection-worker.mjs",
+    },
+  },
 ] as const;
 
 for (const command of validCases) {
@@ -50,6 +59,7 @@ const invalidCases = [
   },
   { command: { type: "install_cli", payload: {} }, error: "agent" },
   { command: { type: "peek_tab", payload: {} }, error: "tab" },
+  { command: { type: "review_run", payload: {} }, error: "review id" },
   { command: { type: "transcribe", payload: {} }, error: "does not handle" },
   { command: { type: "repair_helper", payload: {} }, error: "does not handle" },
   // A row can only name a recipe — never a raw url or free-form steps.

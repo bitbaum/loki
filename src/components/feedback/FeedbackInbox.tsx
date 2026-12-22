@@ -211,16 +211,14 @@ export function FeedbackInbox() {
 
   /** Take one decision — the same routes the full row uses. */
   const inFlight = useRef<string | null>(null);
+  // Opening the list never marks a report read (R134 item 6). Loki reads a
+  // report only after the person opens it.
   useEffect(() => {
-    if (inFlight.current) return;
-    const next = decisions.find(
-      (d) =>
-        d.rec.kind === RECOMMEND.BUILD && !d.f.read && !(d.f.id in reads) && !isTaken(d.f, d.rec),
-    );
-    if (!next || Object.keys(reads).length >= READS_PER_VISIT) return;
-    const id = next.f.id;
+    if (!openId || inFlight.current) return;
+    const row = all.find((f) => f.id === openId);
+    if (!row || row.read || openId in reads) return;
+    const id = openId;
     inFlight.current = id;
-    // State moves in the request's own callbacks, never in the effect body.
     Promise.resolve()
       .then(() => setReadingId(id))
       .then(() => postJson(`/api/feedback/${id}/read`, {}))
@@ -233,8 +231,7 @@ export function FeedbackInbox() {
         inFlight.current = null;
         setReadingId(null);
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- isTaken reads `taken`
-  }, [decisions, reads, taken]);
+  }, [openId, all, reads]);
 
   const take = async (f: InboxItem, rec: Recommendation, ask?: string) => {
     switch (rec.kind) {

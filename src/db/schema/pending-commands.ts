@@ -129,6 +129,9 @@ export type LaunchAgentPayload = {
   /** The branch the worktree is cut from. Absent: the project's default. */
   baseBranch?: string;
   effort?: string;
+  permission?: "ask" | "auto" | "full";
+  /** Work in this kept worktree instead of cutting a new one. */
+  worktreeDir?: string;
   initialPrompt?: string;
   /** Continue the project's last Claude conversation (`claude --resume`). */
   resume?: boolean;

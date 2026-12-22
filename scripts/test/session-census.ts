@@ -246,7 +246,7 @@ assert.equal(
   censusLine({ readAt: 1, sessions: [merged[0]!] }, (t) => names[t] ?? null),
   "1 session: 1 Claude Code",
 );
-assert.equal(CENSUS_STATE.unknown, "State not reported");
+assert.equal(CENSUS_STATE.unknown, "Open");
 
 // ── Through the status model: carried while the machine is on, and a folder
 //    two sessions share is a finding ────────────────────────────────────────

@@ -943,7 +943,11 @@ export async function markCommandExecuted(
       result: sql`COALESCE(${pendingCommands.result}, ${JSON.stringify(redactSecretsDeep(result))}::jsonb)`,
       // An open_shell command carries the tab's key for the sealed key lane.
       // The runner has it now, so it does not stay in the table.
-      payload: sql`CASE WHEN ${pendingCommands.type} = 'open_shell' THEN jsonb_set(${pendingCommands.payload}, '{fk}', 'null'::jsonb) ELSE ${pendingCommands.payload} END`,
+      payload: sql`CASE
+        WHEN ${pendingCommands.type} = 'open_shell' THEN jsonb_set(${pendingCommands.payload}, '{fk}', 'null'::jsonb)
+        WHEN ${pendingCommands.type} = 'review_run' THEN jsonb_set(${pendingCommands.payload}, '{token}', 'null'::jsonb)
+        ELSE ${pendingCommands.payload}
+      END`,
     })
     .where(and(eq(pendingCommands.id, id), eq(pendingCommands.userId, userId)))
     .returning({ id: pendingCommands.id });

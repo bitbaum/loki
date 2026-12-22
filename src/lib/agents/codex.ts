@@ -92,7 +92,7 @@ export const codexAdapter: AgentAdapter = {
     };
   },
 
-  buildLaunchCommand({ dir, model, resumeLatest, effort }: AgentRuntimeConfig): string {
+  buildLaunchCommand({ dir, model, resumeLatest, effort, permission }: AgentRuntimeConfig): string {
     const override = codexModelOverride(model);
     const modelFlag = override ? ` --model ${shellEscape(override)}` : "";
     const effortId = effort?.trim().toLowerCase();
@@ -105,7 +105,18 @@ export const codexAdapter: AgentAdapter = {
     // The launch options go before the subcommand, where the root command
     // reads them. A folder with no session yet: the resume fails and the
     // plain launch runs — a fresh session, as Claude's Resume does.
-    const base = `codex${modelFlag}${effortFlag} --no-alt-screen`;
+    // The level picked for this session (lib/permission-level). Omitted leaves
+    // Codex on the machine's own config.toml.
+    const permissionFlag = permission
+      ? {
+          ask: " --sandbox read-only --ask-for-approval on-request",
+          auto: ` --sandbox workspace-write --ask-for-approval on-request -c ${shellEscape(
+            "sandbox_workspace_write.network_access=true",
+          )}`,
+          full: " --dangerously-bypass-approvals-and-sandbox",
+        }[permission]
+      : "";
+    const base = `codex${modelFlag}${effortFlag}${permissionFlag} --no-alt-screen`;
     const run = resumeLatest ? `${base} resume --last || ${base}` : base;
     return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${run}`;
   },

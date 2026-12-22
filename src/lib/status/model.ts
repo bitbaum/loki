@@ -509,5 +509,5 @@ export function sessionLine(session: SessionStatus, ago: string | null): string 
   }
   if (session.state === "working") return "Working";
   if (session.state === "idle") return ago ? `Idle since ${ago}` : "Idle";
-  return "State not reported";
+  return "Open";
 }

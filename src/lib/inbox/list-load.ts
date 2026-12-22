@@ -15,6 +15,7 @@ import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
 import { isPrivateZoneLocked } from "@/lib/private-zone";
 import { projectTitle } from "@/lib/project-display";
 import { ownerClock } from "@/lib/status/model";
+import { isTestFixtureText } from "@/lib/test-fixture";
 import { readStatus } from "@/lib/status/read";
 import {
   composeInboxList,
@@ -80,6 +81,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
     });
   } else {
     for (const action of pending) {
+      if (isTestFixtureText(action.title) || isTestFixtureText(action.description)) continue;
       items.push({
         id: `approval:${action.id}`,
         group: "approvals",
@@ -96,6 +98,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
   }
 
   for (const report of reports) {
+    if (isTestFixtureText(report.text) || isTestFixtureText(report.projectName)) continue;
     items.push({
       id: `report:${report.id}`,
       group: "visitor-reports",
@@ -114,6 +117,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
   // so is not a decision.
   for (const row of feedback) {
     if (row.status !== FEEDBACK_STATUS.NEW || row.source !== FEEDBACK_SOURCE.AGENT) continue;
+    if (isTestFixtureText(row.suggestion) || isTestFixtureText(row.projectName)) continue;
     items.push({
       id: `fix:${row.id}`,
       group: "suggested-fixes",

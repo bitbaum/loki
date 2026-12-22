@@ -16,6 +16,7 @@ import {
   type ReviewInput,
   type ReviewMode,
 } from "@/lib/inspection/contract";
+import { reviewWaitReason } from "@/lib/inspection/wait-reason";
 import type { publicReview } from "@/db/queries/site-reviews";
 import type { SiteReviewEvent } from "@/db/schema/site-reviews";
 
@@ -69,6 +70,15 @@ export function InspectionWorkspace({
       (now?.getTime() ?? new Date(review.heartbeatAt).getTime()) -
         new Date(review.heartbeatAt).getTime() >
         45000);
+  const waitReason =
+    review && now
+      ? reviewWaitReason({
+          workerState: review.workerState,
+          heartbeatAt: review.heartbeatAt,
+          createdAt: review.createdAt,
+          nowMs: now.getTime(),
+        })
+      : null;
   const currentComment = events.filter((e) => e.kind === "assistant").at(-1)?.text;
   const paused = review?.status === "paused";
   const driving = paused && review?.control?.by === "you";
@@ -259,9 +269,10 @@ export function InspectionWorkspace({
                         ? "Paused · ready to discuss"
                         : "Pause requested"
                       : waiting
-                        ? review.workerState === "queued"
-                          ? "Waiting for the engineer to open the browser"
-                          : "No recent update · last saved view"
+                        ? (waitReason ??
+                          (review.workerState === "queued" || review.workerState === "starting"
+                            ? "Opening the review browser"
+                            : "No recent update · last saved view"))
                         : review.status === "running"
                           ? "Reviewing"
                           : review.status === "finished"
@@ -269,7 +280,9 @@ export function InspectionWorkspace({
                             : review.status === "failed"
                               ? "Review interrupted · coverage is incomplete"
                               : review.status === "stopped"
-                                ? "Review stopped · progress saved"
+                                ? events.length || review.frame
+                                  ? "Review stopped · progress saved"
+                                  : "This review never started. Start a new one to see the site."
                                 : "Queued"}
                 </p>
               </div>
@@ -436,7 +449,9 @@ export function InspectionWorkspace({
                   hint={
                     active
                       ? "Sending pauses the review. Resume when you’re ready."
-                      : "Talk through the saved review."
+                      : events.length
+                        ? "Talk through the saved review."
+                        : "Start a review to see the site here."
                   }
                 />
               </section>

@@ -18,10 +18,8 @@ import {
   reviewIsActive,
   reviewUrl,
 } from "@/lib/inspection/contract";
-import { inspectionPrompt } from "@/lib/inspection/prompt";
+import { queueReviewWorker } from "@/lib/inspection/start-review";
 import { normalizeWebsite } from "@/lib/website-brief";
-import { injectPrompt } from "@/lib/inject-core";
-import { appUrl } from "@/lib/email";
 import { db } from "@/db";
 import { siteReviews } from "@/db/schema/site-reviews";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -86,29 +84,15 @@ export async function POST(req: NextRequest, ctx: Context) {
     .returning();
   if (!row) return jsonError("A review was just started. Refresh to open it.", 409);
   try {
-    const origin = appUrl().replace(/\/$/, "");
-    const result = await injectPrompt(
-      {
-        tab: registered?.name ?? project.name,
-        customPrompt: inspectionPrompt({
-          mode: body.mode,
-          endpoint: `${origin}/api/reviews/${row.id}/worker`,
-          token,
-          source: `${origin}/inspection-worker.mjs`,
-        }),
-        displayPrompt: `Review ${project.name}: ${REVIEW_MODES[body.mode].label}. Watch pages, discuss findings and choose fixes in the project review workspace. Review only; do not change the site.`,
-        notifyOnClose: true,
-      },
-      userId,
-    );
-    if (result.status >= 400) {
-      await updateSiteReview(row, { status: "failed" });
-      return NextResponse.json(result.body, { status: result.status });
-    }
-    return jsonOk({ review: publicReview(row) });
+    await queueReviewWorker({ userId, reviewId: row.id, token });
+    await updateSiteReview(row, { workerState: "starting" });
+    const started = await latestSiteReview(userId, id);
+    return jsonOk({ review: publicReview(started ?? row) });
   } catch (error) {
-    await updateSiteReview(row, { status: "failed" });
-    console.error("[site-review:start]", error instanceof Error ? error.message : error);
-    return jsonError("The review could not reach the runner. Try again.", 503);
+    await updateSiteReview(row, { status: "failed", workerState: "failed" });
+    const message =
+      error instanceof Error ? error.message : "The review could not reach the runner. Try again.";
+    console.error("[site-review:start]", message);
+    return jsonError(message, 503);
   }
 }

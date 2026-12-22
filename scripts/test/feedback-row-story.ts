@@ -53,6 +53,19 @@ s = rowStory(
   {
     ...base,
     work: work({
+      phase: FEEDBACK_WORK_PHASE.QUEUED,
+      label: "Queued",
+      since: new Date(NOW - 60 * 86_400_000).toISOString(),
+    }),
+  },
+  NOW,
+);
+assert.equal(s.headline, "This never started. A runner did not pick it up.");
+assert.equal(s.tone, "you");
+s = rowStory(
+  {
+    ...base,
+    work: work({
       phase: FEEDBACK_WORK_PHASE.WORKING,
       label: "Working · 4 min",
       since: new Date(NOW - 4 * 60_000).toISOString(),

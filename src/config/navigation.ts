@@ -435,57 +435,11 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     label: en.navSection.now,
     question: en.navSectionQuestion.now,
     bare: true,
-    // The redesign's sidebar (PRD section 4): Ask Loki, then Inbox, Projects,
-    // Terminal, Compute, Robots, Activity. Robots stand beside Compute and are
-    // not a kind of it (G, 15 Dec 2026): Compute is where software runs; a
-    // robot moves in a room, so it carries physical safety and liability a
-    // test machine never does (docs/architecture/robots.md). It left the
-    // private zone the same day: a fleet to run, rent and offer is not a diary.
-    items: [
-      NAV.loki,
-      NAV.control,
-      NAV.projects,
-      NAV.terminal,
-      NAV.compute,
-      NAV.robots,
-      NAV.activity,
-    ],
-  },
-  // Everything else, folded until opened, in groups that each say the
-  // question they answer — never a drawer called More, which is where
-  // undecided pages went to rot once (scripts/test/navigation.ts). Each
-  // page still exists at its address, and says what it is for on hover.
-  {
-    id: "waiting",
-    label: en.navSection.waiting,
-    question: en.navSectionQuestion.waiting,
-    foldedByDefault: true,
-    items: [NAV.approvals, NAV.feedback, NAV.inFlight],
-  },
-  {
-    id: "day",
-    label: en.navSection.day,
-    question: en.navSectionQuestion.day,
-    foldedByDefault: true,
-    items: [NAV.today, NAV.suggestions],
-  },
-  {
-    id: "talk",
-    label: en.navSection.talk,
-    // Bots open the one list on OrangeCat (the bot's face is OrangeCat's,
-    // its work is Loki's; one list, not two — #1495).
-    question: en.navSectionQuestion.talk,
-    foldedByDefault: true,
-    // Prompts joined this group when Missions was folded into Projects: the
-    // group it sat in ("Across your projects") was left with that one page.
-    items: [NAV.voice, NAV.bots, NAV.prompts],
-  },
-  {
-    id: "hood",
-    label: en.navSection.hood,
-    question: en.navSectionQuestion.hood,
-    foldedByDefault: true,
-    items: [NAV.packages, NAV.system],
+    // The redesign's sidebar (PRD section 4, R134 item 3): Ask Loki, then
+    // Inbox, Projects, Terminal, Compute, Activity. Robots live on Compute.
+    // Today, Approvals, Feedback and Suggestions are Inbox lines. Talk and
+    // Bots live in the composer. System health folds into Compute.
+    items: [NAV.loki, NAV.control, NAV.projects, NAV.terminal, NAV.compute, NAV.activity],
   },
   {
     id: "private",
@@ -582,7 +536,6 @@ export type MenuEntry = {
 
 const MENU = {
   compute: { id: "compute", label: NAV.compute.label, href: NAV.compute.href },
-  robots: { id: "robots", label: NAV.robots.label, href: NAV.robots.href },
   activity: { id: "activity", label: NAV.activity.label, href: NAV.activity.href },
   business: {
     id: "business",
@@ -620,7 +573,7 @@ export function avatarMenu(viewer: NavViewer, options: { builtOnly?: boolean } =
 /** The phone's More sheet, top to bottom, after the account header. */
 export function moreSheet(viewer: NavViewer, options: { builtOnly?: boolean } = {}): MenuEntry[] {
   return forViewer(
-    [MENU.compute, MENU.robots, MENU.activity, ...SHARED_MENU],
+    [MENU.compute, MENU.activity, ...SHARED_MENU],
     viewer,
     options.builtOnly ?? false,
   );
@@ -633,7 +586,6 @@ export const SIDEBAR_PLACES: NavItem[] = [
   NAV.projects,
   NAV.terminal,
   NAV.compute,
-  NAV.robots,
   NAV.activity,
 ];
 

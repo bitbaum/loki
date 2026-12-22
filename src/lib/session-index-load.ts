@@ -21,7 +21,7 @@ import { providerAuth, providerAuthLabel } from "@/lib/agents/provider-auth";
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { sessionActivity, type SessionActivity } from "@/lib/session-activity";
 import { sessionTitleFor } from "@/lib/session-model";
-import { preferFullerTitle } from "@/lib/session-list-display";
+import { looksTruncated, preferFullerTitle } from "@/lib/session-list-display";
 import os from "node:os";
 import { BOX_DEV_ROOT } from "@/lib/agent-execution/box-workspace-path";
 import path from "path";
@@ -126,7 +126,9 @@ export async function loadSessionIndex(
       ? runs.find((run) => run.payload?.sessionTab?.toLowerCase() === tab)
       : undefined;
     if (byTab) return byTab;
-    return runs.find((run) => run.projectKey.toLowerCase() === r.projectKey.toLowerCase()) ?? null;
+    // A launch with no run of its own must not inherit another session's
+    // title from the same project (R134 item 12).
+    return null;
   };
   const runIds = [
     ...new Set(
@@ -144,11 +146,16 @@ export async function loadSessionIndex(
       const fromRun = run?.payload?.sessionTitle ?? null;
       const fromPrd = run?.payload?.prdBuild?.item ? `PRD ${run.payload.prdBuild.item}` : null;
       const fromBranch = run?.payload?.branches?.[0] ?? null;
+      // A name the person typed stays. A stored prompt that was cut short
+      // may still be recovered; a recovered prompt never replaces a typed name.
+      const stored = r.title?.trim() || null;
       const title =
-        preferFullerTitle(r.title, fromPrompt ?? null) ??
-        preferFullerTitle(r.title, fromRun) ??
-        preferFullerTitle(r.title, fromPrd) ??
-        preferFullerTitle(r.title, fromBranch);
+        stored && !looksTruncated(stored)
+          ? stored
+          : (preferFullerTitle(stored, fromPrompt ?? null) ??
+            preferFullerTitle(stored, fromRun) ??
+            preferFullerTitle(stored, fromPrd) ??
+            preferFullerTitle(stored, fromBranch));
       return {
         ...r,
         runId: r.runId ?? run?.id ?? null,

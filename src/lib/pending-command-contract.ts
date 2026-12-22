@@ -31,6 +31,9 @@ export const PENDING_COMMAND_TYPES = [
   // Compute's "Check AI tools now": the runner re-probes every tool (version
   // identity, sign-in, subscription prompt) and pushes a fresh report.
   "provider_check",
+  // A site review's browser worker, started by the runner as its own process
+  // (R134 item 1a). Never tied to an AI session.
+  "review_run",
   // The computer's own screen in Loki (lib/computer-screen): start/stop
   // capturing while someone watches, and press a tap or key. Always "local";
   // the runner refuses all three unless the person at the computer allowed it.
@@ -58,6 +61,7 @@ export const FLEET_RUNNER_COMMAND_TYPES = [
   // Compute's "Check AI tools now": the runner re-probes every tool (version
   // identity, sign-in, subscription prompt) and pushes a fresh report.
   "provider_check",
+  "review_run",
   "screen_start",
   "screen_stop",
   "screen_input",

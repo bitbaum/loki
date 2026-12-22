@@ -37,9 +37,21 @@ export type LaunchProjectView = {
   openSessions: string[];
 };
 
+/** A worktree an ended session left behind, which a new session can work in. */
+export type LaunchWorktreeView = {
+  project: string;
+  machineId: LaunchMachineId;
+  folder: string;
+  title: string;
+  endedAt: string | null;
+};
+
 export type LaunchOptions = {
   machines: LaunchMachineView[];
   projects: LaunchProjectView[];
+  worktrees: LaunchWorktreeView[];
+  /** Whether this account's sessions start at full access (lib/permission-level). */
+  ownerDefaults: boolean;
   recommended: {
     machineId: LaunchMachineId | null;
     toolId: string;
@@ -157,6 +169,50 @@ export function buildLaunchMachine(input: {
     extraTools: extraReportedTools(input.snapshot?.providerInventory?.map((e) => e.id) ?? []),
     disabledReason,
   };
+}
+
+/**
+ * The kept worktrees a new session can continue in: folders under Loki's
+ * worktrees that belong to a session that has ended and that no live session
+ * uses, newest first, each folder once.
+ */
+export function launchWorktrees(
+  rows: ReadonlyArray<{
+    projectKey: string;
+    machine: string;
+    folder: string | null;
+    title: string | null;
+    liveness: string;
+    lastActivityAt: string | null;
+  }>,
+): LaunchWorktreeView[] {
+  const inUse = new Set(
+    rows.filter((r) => r.liveness === "live_pty" && r.folder).map((r) => r.folder),
+  );
+  const seen = new Set<string>();
+  return rows
+    .filter(
+      (r) =>
+        r.folder &&
+        /\/\.loki\/worktrees\/[^/]+\/[^/]+$/.test(r.folder) &&
+        r.liveness !== "live_pty" &&
+        !inUse.has(r.folder) &&
+        (r.machine === "cloud" || r.machine === "local"),
+    )
+    .sort((a, b) => (b.lastActivityAt ?? "").localeCompare(a.lastActivityAt ?? ""))
+    .flatMap((r) => {
+      if (seen.has(r.folder!)) return [];
+      seen.add(r.folder!);
+      return [
+        {
+          project: r.projectKey,
+          machineId: r.machine as LaunchMachineId,
+          folder: r.folder!,
+          title: r.title?.trim() || "Session with no name",
+          endedAt: r.lastActivityAt,
+        },
+      ];
+    });
 }
 
 export function recommendLaunch(input: {

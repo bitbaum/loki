@@ -136,6 +136,22 @@ check("one row per session: live PTYs, ended lanes, hook sessions; never a shell
   );
 });
 
+check("the project tab keeps the name given at launch, not an older run's title", () => {
+  const [row] = buildSessionIndex({
+    now,
+    snapshots: [
+      {
+        channel: "cloud",
+        observedAt: fresh,
+        openTabs: ["Heidi"],
+        panes: [{ tab: "Heidi", paneIndex: 0, agentCli: "claude", label: "Fix the footer" }],
+      },
+    ],
+    runs: [run({ title: "Review Heidi: Design and usability" })],
+  });
+  assert.equal(row?.title, "Fix the footer");
+});
+
 check("a lane in a fresh heartbeat is live, with its title, model and liveness", () => {
   const r = byId("cloud:Heidi~8ff7d94e");
   assert.equal(r.liveness, "live_pty");

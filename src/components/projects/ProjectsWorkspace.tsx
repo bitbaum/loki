@@ -361,7 +361,9 @@ function ProjectsOverview({
         <p className="text-sm text-text-secondary">
           {count(stats.total, "project", "projects")}
           {stats.working > 0 ? ` · ${count(stats.working, "working", "working")}` : ""}
-          {stats.attention > 0 ? ` · ${count(stats.attention, "needs you", "need you")}` : ""}
+          {stats.attention > 0
+            ? ` · ${count(stats.attention, "project needs you", "projects need you")}`
+            : ""}
           {stats.live > 0 ? ` · ${count(stats.live, "live", "live")}` : ""}
         </p>
       </div>

@@ -9,20 +9,24 @@ import { isThemeModeValue } from "@/config/theme";
  * shows. next-themes keeps the choice in localStorage on Loki's origin; the
  * widget on the owner's own site lives on another origin and cannot read it,
  * so the choice is also saved to the account (PUT /api/me/theme), where the
- * widget asks for it (widget/theme-mode.ts). Once per page load and on every
- * change — one small idempotent write, never cached per browser, because a
- * browser can be signed into more than one account. Renders nothing.
+ * widget asks for it (widget/theme-mode.ts). Saved once per page load, and
+ * again only when the choice actually changes — never on every navigation
+ * (R134 item 2). Renders nothing.
  */
+let lastSavedTheme: string | null = null;
+
 export function ThemeSync() {
   const { theme } = useTheme();
   useEffect(() => {
     if (!isThemeModeValue(theme)) return;
+    if (lastSavedTheme === theme) return;
+    lastSavedTheme = theme;
     void fetch("/api/me/theme", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ theme }),
     }).catch(() => {
-      // Offline: the next change, or the next load, tries again.
+      lastSavedTheme = null;
     });
   }, [theme]);
   return null;

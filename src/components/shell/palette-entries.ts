@@ -190,7 +190,7 @@ const SESSION_STATE: Record<PaletteMachine["sessions"][number]["state"], string>
   working: "Working",
   waiting: "Waiting for you",
   idle: "Idle",
-  unknown: "State not reported",
+  unknown: "Open",
 };
 
 /**

@@ -210,6 +210,7 @@ export function buildAgentOptionLaunchCommand(
     sessionId?: string;
     resumeLatest?: boolean;
     effort?: string;
+    permission?: "ask" | "auto" | "full";
   },
   dir: string,
 ): string {
@@ -224,5 +225,6 @@ export function buildAgentOptionLaunchCommand(
     sessionId: config.sessionId,
     resumeLatest: config.resumeLatest,
     effort: config.effort,
+    permission: config.permission,
   });
 }

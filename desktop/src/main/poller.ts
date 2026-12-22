@@ -71,6 +71,7 @@ import { deliverRawKey, dropShellKey, keepShellKey, shellTabSealed } from './she
 import {
   WORKTREE_DISPATCH_ENABLED,
   ensureWorktreeWorkspace,
+  existingWorktree,
   existingWorktreeWorkspace,
   pruneWorktrees,
   primaryCheckoutOf,
@@ -85,7 +86,7 @@ export const NEXT_IDLE_MARK = 'next-idle'
  *  it as the 409 `session-ended` (lib/session-ended SESSION_ENDED_CODE). */
 const SESSION_ENDED_MARK = 'session-ended'
 import { dispatchLaunchDir, laneLaunchDir } from './lane-workspace'
-import { isDerivedRunTab } from '@/lib/run-tab'
+import { isDerivedRunTab, WORKTREE_GONE } from '@/lib/run-tab'
 import { materializeImages } from '@/lib/agent-attachments-fs'
 import { newestLog, readRange } from './transcript-streamer'
 import { newTranscriptState, reduceTranscriptLine, type TranscriptItem } from '@/lib/claude-transcript'
@@ -661,7 +662,7 @@ async function handleCommand(
         break
       }
       case 'launch_agent': {
-        const { tab, dir, agent, model, initialPrompt, resume, name, home, baseBranch, effort } = validation.command.payload
+        const { tab, dir, agent, model, initialPrompt, resume, name, home, baseBranch, effort, permission, worktreeDir } = validation.command.payload
         if (home) {
           // The home terminal: Claude Code that belongs to no project, in the
           // machine's multiplexer session. The answer says which one it got
@@ -671,6 +672,12 @@ async function handleCommand(
           break
         }
         assertKnownLaunchAgent(agent)
+        // A launch never takes over a live session on the same tab (R134
+        // item 12). Resume is a different command.
+        if (isPtyBacked(tab) && !resume) {
+          error = 'That session is already open. Start another session instead of replacing it.'
+          break
+        }
         // Admission first, before any checkout or worktree: a request that has
         // to wait for a free place costs the shared checkout nothing
         // (lane-census.ts; held and retried as builder-full).
@@ -683,7 +690,14 @@ async function handleCommand(
         const prompt = initialPrompt?.trim()
         // A second session of a project (the terminal's "+") is a lane tab and
         // gets its own worktree — see lane-workspace.ts.
-        const lane = await laneLaunchDir(tab, dir, {
+        // A kept worktree the person picked is used as it is, or the launch is
+        // refused in words: never a different folder than the one they chose.
+        const kept = worktreeDir ? existingWorktree(worktreeDir, tab) : null
+        if (worktreeDir && (!kept || [...worktreeByTab].some(([t, w]) => w.launchDir === kept && isPtyBacked(t)))) {
+          error = WORKTREE_GONE
+          break
+        }
+        const lane = kept ? { kind: 'plain' as const, dir: kept } : await laneLaunchDir(tab, dir, {
           // Only ever called for a lane tab.
           baseDir: (project, requested) => builderCheckoutDir(project, requested, { forLane: true }),
           worktree: (laneTab, primaryDir, runKey, chosenBase) => {
@@ -696,12 +710,13 @@ async function handleCommand(
           break
         }
         if (lane.kind === 'lane') worktreeByTab.set(tab, { primaryDir: lane.primaryDir, launchDir: lane.dir })
-        let launchDir = lane.kind === 'plain' && workspaceReferenceKey(lane.dir)
+        let launchDir = lane.kind === 'plain' && !kept && workspaceReferenceKey(lane.dir)
           ? await builderCheckoutDir(tab, lane.dir)
           : lane.dir
         // A chosen base branch is a worktree of its own, even for the first
         // session: the primary checkout stays on whatever it was on (R99).
-        if (lane.kind === 'plain' && baseBranch?.trim()) {
+        if (kept) worktreeByTab.set(tab, { primaryDir: dir, launchDir: kept })
+        else if (lane.kind === 'plain' && baseBranch?.trim()) {
           const runKey = `${tab}-${Date.now().toString(36)}`
           pruneWorktrees(tab, launchDir)
           const cut = ensureWorktreeWorkspace(tab, launchDir, runKey, baseBranch.trim())
@@ -712,7 +727,7 @@ async function handleCommand(
         }
         // Own the agent's PTY. A failed spawn is a failed launch, reported as
         // such — there is no other place for the agent to run.
-        await launchAgentPty(tab, launchDir, agent as AgentOption, model, undefined, resume, { name, effort })
+        await launchAgentPty(tab, launchDir, agent as AgentOption, model, undefined, resume, { name, effort, permission })
         clearHandoffSentinel(tab)
         // Inject the initial prompt once the agent is actually up, not on a blind timer.
         if (prompt) {
@@ -1062,6 +1077,22 @@ async function handleCommand(
         await openInstallerPty(validation.command.payload.agent)
         ok = true
         break
+      }
+      case 'review_run': {
+        // The review browser is a process of this runner, never an AI session.
+        const { startReviewWorker } = await import('./review-run')
+        try {
+          await startReviewWorker(validation.command.payload)
+          await ackCommand(base, token, command, { ok: true })
+        } catch (e) {
+          await ackCommand(base, token, command, {
+            ok: false,
+            error: redactedErrorText(e) || 'The review browser did not start',
+          })
+        }
+        console.log(`[poller] handled ${command.type} command ${command.id}`)
+        updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
+        return
       }
       case 'provider_check': {
         // Compute asked for a fresh report: re-probe every tool now (identity,

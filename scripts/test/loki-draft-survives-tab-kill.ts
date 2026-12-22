@@ -13,6 +13,7 @@ import {
   lokiDraftKey,
   readLokiDraft,
   writeLokiDraft,
+  isLeftoverAgentBrief,
 } from "../../src/lib/loki/draft";
 
 // One key per thread; the start page has its own.
@@ -73,6 +74,15 @@ assert.match(
   workspace,
   /clearLokiDraft\(lokiDraftKey\(activeId\)\)/,
   "send must clear the draft under the key it was written in",
+);
+
+assert.equal(isLeftoverAgentBrief("use it to improve it. Ultimate dogfood"), false);
+assert.equal(
+  isLeftoverAgentBrief(
+    "You are building Loki. Read /home/ubuntu/dev/loki/docs/prd/loki-redesign/LOKI-REDESIGN-PRD.md and then implement every remaining item on the list until nothing is open. " +
+      "PRIORITY: keep going. ".repeat(8),
+  ),
+  true,
 );
 
 console.log("loki-draft-survives-tab-kill: ok");

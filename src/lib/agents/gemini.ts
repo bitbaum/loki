@@ -78,7 +78,7 @@ export const geminiAdapter: AgentAdapter = {
     return help ? parseGeminiHelpModels(help) : null;
   },
 
-  buildLaunchCommand({ dir, model, sessionId }: AgentRuntimeConfig): string {
+  buildLaunchCommand({ dir, model, sessionId, permission }: AgentRuntimeConfig): string {
     // Implement is unattended, like cursor --trust --yolo: without auto-approve
     // Gemini 0.65 stops at "Allow execution of [Shell]?" while the run reads
     // Working (Substrata, 2026-10-21). --approval-mode=yolo is 0.65's flag.
@@ -93,7 +93,7 @@ export const geminiAdapter: AgentAdapter = {
       );
     }
     const approvalFlag = /--approval-mode\b/.test(help)
-      ? " --approval-mode=yolo"
+      ? ` --approval-mode=${permission === "ask" ? "default" : permission === "auto" ? "auto_edit" : "yolo"}`
       : /--yolo\b/.test(help)
         ? " --yolo"
         : "";

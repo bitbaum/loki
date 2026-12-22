@@ -18,6 +18,7 @@ import {
   admitLane,
   laneIsLive,
   parseMeminfo,
+  parseMemoryPressure,
   reconcileLanes,
   trackStopping,
   type LaneContainer,
@@ -70,6 +71,16 @@ export async function laneAdmission(tab: string): Promise<import("@/lib/executio
   let memory = null;
   try {
     memory = parseMeminfo(fs.readFileSync("/proc/meminfo", "utf8"));
+    if (memory) {
+      try {
+        memory = {
+          ...memory,
+          psiSomeAvg10: parseMemoryPressure(fs.readFileSync("/proc/pressure/memory", "utf8")),
+        };
+      } catch {
+        /* no PSI on this kernel */
+      }
+    }
   } catch {
     /* not Linux: no memory guard */
   }

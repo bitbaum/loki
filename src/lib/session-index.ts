@@ -203,9 +203,10 @@ export function buildSessionIndex(input: {
         liveness: "live_pty",
         state,
         waitingReason,
-        // The run holds the title a person may have renamed; the pane holds
-        // what the CLI was started with.
-        title: run?.title ?? pane?.label ?? null,
+        // A lane's own run holds the title a person may have renamed. The
+        // project's shared tab only borrows the project's newest run, so there
+        // the name given at launch comes first (R134 item 12).
+        title: (isDerivedRunTab(tab) ? run?.title : null) ?? pane?.label ?? run?.title ?? null,
         model: pane?.model ?? run?.model ?? null,
         effort: pane?.effort ?? null,
         runId: run?.id ?? null,

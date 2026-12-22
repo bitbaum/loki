@@ -47,6 +47,8 @@ export function TerminalSessionMiss({
     title?: string | null;
     folder?: string | null;
     liveness?: string;
+    runId?: string | null;
+    provider?: string | null;
     stopped?: { why: BoxStopWhy } | null;
   }[];
   /** What a Resume row needs (TerminalResume's props): this project's row is
@@ -126,6 +128,8 @@ export function TerminalSessionMiss({
               projectKey: match.projectKey ?? projectKey,
               title: match.title ?? null,
               folder: match.folder ?? null,
+              runId: match.runId ?? null,
+              provider: match.provider ?? null,
               stopped: match.stopped ?? null,
             }).then((r) => {
               setResumeNote(r.note);

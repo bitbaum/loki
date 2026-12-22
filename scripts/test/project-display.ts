@@ -99,4 +99,7 @@ console.log("✓ project-display tests passed");
 {
   assert.equal(projectTitle({ name: "substrata~39554470" }), "Substrata");
   assert.equal(projectTitle({ name: "substrata" }), "Substrata");
+  assert.equal(projectTitle({ name: "sbb-lost-found" }), "SBB-Lost-Found");
+  assert.equal(projectTitle({ name: "orangecat" }), "OrangeCat");
+  assert.equal(answer("DD-51: wire the review worker"), "wire the review worker");
 }

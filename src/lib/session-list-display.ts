@@ -85,7 +85,7 @@ function looksLikeFilePath(value: string): boolean {
   return /^(?:~\/|\/|[A-Za-z]:\\)/.test(t) || /\/(?:home|Users)\//.test(t);
 }
 
-function looksTruncated(raw: string): boolean {
+export function looksTruncated(raw: string): boolean {
   const t = raw.trim();
   return /(?:…|\.\.\.)$/.test(t) || /\([^)]*$/.test(t) || /["“][^"”]*$/.test(t);
 }

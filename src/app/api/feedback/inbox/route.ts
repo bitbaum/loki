@@ -6,6 +6,7 @@ import { verifyDeployedFixes } from "@/lib/feedback/verify-live";
 import { lastNightNote } from "@/lib/autopilot-night-note";
 import { getProjects } from "@/db/queries/projects";
 import { projectTitle } from "@/lib/project-display";
+import { isTestFixtureText } from "@/lib/test-fixture";
 
 /**
  * The cross-project feedback inbox behind /feedback: every project's rows in
@@ -42,9 +43,11 @@ export async function GET() {
     )
   ).flat();
   const workById = new Map(enriched.map((item) => [item.id, item]));
-  const feedback = raw.map((item) => ({
-    ...(workById.get(item.id) ?? item),
-    projectTitle: titles.get(item.projectId) ?? projectTitle({ name: item.projectName }),
-  }));
+  const feedback = raw
+    .filter((item) => !isTestFixtureText(item.suggestion) && !isTestFixtureText(item.projectName))
+    .map((item) => ({
+      ...(workById.get(item.id) ?? item),
+      projectTitle: titles.get(item.projectId) ?? projectTitle({ name: item.projectName }),
+    }));
   return jsonOk({ feedback, metrics, night });
 }
