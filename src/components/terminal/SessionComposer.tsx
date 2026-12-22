@@ -15,6 +15,8 @@ import { SuggestionChips } from "./SuggestionChips";
 import { LokiFiles } from "./LokiFiles";
 import { SessionPicker } from "./SessionPicker";
 import { useLokiAttachments } from "./use-loki-attachments";
+import { DeliveryStatus } from "./DeliveryStatus";
+import { useMessageDelivery } from "./use-message-delivery";
 import { projectTitle } from "@/lib/project-display";
 
 const SCREENSHOT_ONLY = "Look at the attached screenshot and fix what is wrong.";
@@ -113,6 +115,7 @@ export function SessionComposer({
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
+  const delivery = useMessageDelivery({ tab, channel, writing: live && Boolean(text.trim()) });
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const loki = useLokiAttachments(project);
@@ -207,6 +210,7 @@ export function SessionComposer({
           );
           return false;
         }
+        delivery.sent(message);
         return true;
       }
       const data = await post("/api/control/tab-inject", { tab, prompt: message, attachments });
@@ -334,6 +338,11 @@ export function SessionComposer({
         </div>
       )}
       {status}
+      <DeliveryStatus
+        delivery={delivery}
+        agentLabel={agentLabel}
+        onSendAgain={(words) => void send(words, [])}
+      />
     </>
   );
 
