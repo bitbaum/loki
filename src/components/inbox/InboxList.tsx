@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { refreshInboxCount } from "@/hooks/use-inbox-count";
 import { useCallback, useState } from "react";
 import { Check, ChevronRight, Loader2, X } from "lucide-react";
 import { usePoll } from "@/hooks/use-poll";
@@ -349,7 +350,10 @@ export function InboxList() {
             row={picked}
             position={`${all.indexOf(picked) + 1} of ${all.length}`}
             onClose={closePicked}
-            onDone={refetch}
+            onDone={() => {
+              refetch();
+              refreshInboxCount();
+            }}
           />
         ) : null
       }

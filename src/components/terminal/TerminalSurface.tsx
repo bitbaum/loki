@@ -1,5 +1,6 @@
 "use client";
 
+import { reportedAgentFor } from "./terminal-agent";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
 import { useEffect, useRef, useState } from "react";
@@ -362,7 +363,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     activeTab && !rawTab ? (
       <TerminalSessionBar
         agents={agents}
-        activeAgentId={activeAgentId}
+        // The one the runner reports, never the preference (R102).
+        activeAgentId={reportedAgentFor(tabContext?.liveAgents, activeAgentId)}
         onSwitchAgent={(id) => void ta.switchAgent(id)}
         switchingAgent={ta.switchingAgent}
         agentSwitchDisabledReason={agentSwitchDisabledReason}

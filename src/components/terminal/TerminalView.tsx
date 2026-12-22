@@ -1,5 +1,7 @@
 "use client";
 
+import { isWorkLink } from "@/lib/terminal-links";
+import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { stripTerminalReports } from "@/lib/terminal-reports";
 import { keystrokeWrites } from "@/lib/session-keystrokes";
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
@@ -70,14 +72,29 @@ function extractUrlsFromBuffer(term: import("@xterm/xterm").Terminal): string[] 
 /** Real-DOM bar listing URLs detected in the terminal output — clickable + a
  *  one-click Copy each. Renders nothing until a URL appears, so it never steals
  *  terminal height. */
-function LinkBar({ links, onDismiss }: { links: string[]; onDismiss: () => void }) {
+function LinkBar({ links }: { links: string[] }) {
   const [copied, setCopied] = useState<string | null>(null);
   // Collapsed by default on phones. Four detected URLs render as four rows of
   // url + Copy + Open — ~190px measured, taken from a terminal that only had
   // ~300px to begin with. A link you might want later must not outrank the
   // session you are watching now.
   const [open, setOpen] = useState(false);
+  // Hidden once, hidden for good on this device, until shown again (R44).
+  const [hidden, setHidden] = useLocalStorageState<boolean>(
+    "loki:terminal-links-hidden",
+    false,
+    (v) => (v ? "1" : "0"),
+    (raw) => raw === "1",
+  );
   if (links.length === 0) return null;
+  if (hidden) {
+    return (
+      <button type="button" className="ui-term-linkbar-toggle" onClick={() => setHidden(false)}>
+        <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+        {links.length} link{links.length === 1 ? "" : "s"}
+      </button>
+    );
+  }
   const copy = (url: string) => {
     navigator.clipboard
       ?.writeText(url)
@@ -134,8 +151,8 @@ function LinkBar({ links, onDismiss }: { links: string[]; onDismiss: () => void 
         <button
           type="button"
           className="ui-term-linkbar-dismiss"
-          onClick={onDismiss}
-          aria-label="Dismiss links"
+          onClick={() => setHidden(true)}
+          aria-label="Hide links"
         >
           ✕
         </button>
@@ -855,7 +872,7 @@ export function TerminalView({
         if (scanTimer) return;
         scanTimer = window.setTimeout(() => {
           scanTimer = 0;
-          const urls = extractUrlsFromBuffer(term);
+          const urls = extractUrlsFromBuffer(term).filter(isWorkLink);
           if (urls.length) {
             setLinks((prev) => {
               const next = [...prev];
@@ -942,7 +959,7 @@ export function TerminalView({
           <div ref={hostRef} className="ui-term-host" />
           {paneOverlay}
         </div>
-        <LinkBar links={links} onDismiss={() => setLinks([])} />
+        <LinkBar links={links} />
       </div>
     );
   }
@@ -1040,7 +1057,7 @@ export function TerminalView({
         <div ref={hostRef} className="ui-term-host" />
         {paneOverlay}
       </div>
-      <LinkBar links={links} onDismiss={() => setLinks([])} />
+      <LinkBar links={links} />
       {onSend && !interactive && sendOpen && (
         <div className="flex items-center gap-2">
           <input

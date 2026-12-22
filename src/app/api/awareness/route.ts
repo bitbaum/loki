@@ -60,14 +60,12 @@ export async function GET() {
         };
       }
       const items = page.data.phases.flatMap((phase) => phase.items);
-      const done = items
-        .filter(
-          (item) => item.status === "live" || item.status === "verified" || item.status === "built",
-        )
-        .map((item) => item.id);
-      const left = items
-        .filter((item) => item.status !== "live" && item.status !== "verified")
-        .map((item) => item.id);
+      // Each item is in one of the two: built is done, though not yet proven
+      // live. It used to be counted in both.
+      const isDone = (status: string) =>
+        status === "live" || status === "verified" || status === "built";
+      const done = items.filter((item) => isDone(item.status)).map((item) => item.id);
+      const left = items.filter((item) => !isDone(item.status)).map((item) => item.id);
       return {
         key: p.name,
         done: fact(done, "merged PRs and /api/health", page.data.readAt, ""),

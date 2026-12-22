@@ -1,5 +1,6 @@
 "use client";
 
+import { useTabAliases } from "./use-terminal-tab-actions";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
 import { useState } from "react";
@@ -147,6 +148,7 @@ export function TerminalSidebar({
   }
 
   const names = useMachineNames();
+  const aliases = { cloud: useTabAliases("cloud"), machine: useTabAliases("local") };
   const mark = (where: "cloud" | "machine") =>
     where === "cloud" ? (
       <Cloud className="h-3.5 w-3.5" aria-label="Loki Cloud" />
@@ -174,7 +176,9 @@ export function TerminalSidebar({
           <ul>
             {rows.map(({ where, row: s, home }) => {
               const active = where === source && s.tab?.toLowerCase() === activeTab?.toLowerCase();
-              const title = home ? `Home terminal` : sessionLine(s, timeZone);
+              // A name the person gave the tab wins, as on the tab strip (R112).
+              const given = s.tab ? aliases[where][s.tab] : undefined;
+              const title = home ? `Home terminal` : (given ?? sessionLine(s, timeZone));
               const full = home ? title : sessionFullTitle(s, timeZone);
               const meta = home
                 ? `Claude Code on ${machineNameFor(names, where)}`

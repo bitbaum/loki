@@ -24,14 +24,17 @@ export function NowOnCompute({
 }) {
   const now = computeNow(picture);
   const quiet = !now.tools.length && !now.waiting.length && !now.outside && !restartWaiting?.length;
-  if (quiet && !now.projects.length) return null;
+  if (quiet && !now.projects.length && picture.runningAnywhere) return null;
   return (
     <>
       <Section title="What is going on">
         {quiet ? (
-          <p className="ui-home-none">Nothing waits, and no AI tool is short.</p>
+          <p className="ui-home-none">
+            {picture.runningAnywhere ? "Nothing waits, and no AI tool is short." : picture.idleLine}
+          </p>
         ) : (
           <List aria-label="What is going on">
+            {!picture.runningAnywhere && <ListRow title={picture.idleLine} />}
             {restartWaiting?.length ? (
               <ListRow
                 href="/terminal"
