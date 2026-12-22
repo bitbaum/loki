@@ -32,7 +32,8 @@ import { fetchWorkspaceSource, repoTokenEnv } from "./workspace-source";
 import { baseProjectKey } from "@/lib/run-tab";
 import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
 import { EXIT_SETTLE_MS, forgetTab, rememberTab } from "./tab-memory";
-import { recordSessionEnd } from "./session-ends";
+import { recentlyRecorded, recordSessionEnd } from "./session-ends";
+import type { SessionEndWhy } from "@/lib/session-end";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
 import { containerStartFailure, promptAcceptedEvidence, WORKING_MARKERS } from "@/lib/prompt-evidence";
 import { redactedErrorText } from "@/lib/secret-redact";
@@ -235,11 +236,15 @@ export async function launchAgentPty(
       const key = tab.toLowerCase();
       const started = startedByTab.get(key);
       const screen = peekPtyBuffer(tab)?.slice(-4000) ?? "";
-      const why = closedOnPurpose.has(key)
+      // Every end is written down. A close Loki asked for is "closed" unless
+      // a more specific reason (memory, idle, restart) was already recorded.
+      const why: SessionEndWhy | null = recentlyRecorded(tab)
         ? null
-        : looksLikeAgentCapacityIssue(screen)
-          ? ("quota" as const)
-          : ("crash" as const);
+        : closedOnPurpose.has(key)
+          ? "closed"
+          : looksLikeAgentCapacityIssue(screen)
+            ? "quota"
+            : "crash";
       if (why) {
         recordSessionEnd({
           tab,
@@ -250,7 +255,7 @@ export async function launchAgentPty(
           provider: agentByTab.get(key) ?? undefined,
           projectKey: baseProjectKey(tab),
           task: started?.name,
-          wasWorking: true,
+          wasWorking: why !== "closed",
         });
         void import("./pusher").then((m) => m.pushNow()).catch(() => undefined);
       }
@@ -530,9 +535,30 @@ export function resizePty(tab: string, cols: number, rows: number): void {
   executor.resize(runnerWorkspaceId(tab), cols, rows);
 }
 
+/** Record an end unless a more specific reason was written a moment ago. */
+export function noteSessionEnd(tab: string, why: SessionEndWhy, wasWorking = why !== "closed"): void {
+  if (recentlyRecorded(tab)) return;
+  const key = tab.toLowerCase();
+  const started = startedByTab.get(key);
+  recordSessionEnd({
+    tab,
+    why,
+    folder: dirByTab.get(key),
+    model: started?.model,
+    effort: started?.effort,
+    provider: agentByTab.get(key) ?? undefined,
+    projectKey: baseProjectKey(tab),
+    task: started?.name,
+    wasWorking,
+  });
+  void import("./pusher").then((m) => m.pushNow()).catch(() => undefined);
+}
+
 /** Kill the agent's PTY and release the workspace. */
-export async function terminatePty(tab: string): Promise<void> {
+export async function terminatePty(tab: string, why: SessionEndWhy = "closed"): Promise<void> {
   // Closed on purpose: it must not come back after the next restart.
+  // The end is still written down, so Earlier can say when and why.
+  noteSessionEnd(tab, why, why !== "closed" && why !== "idle" && why !== "exit");
   closedOnPurpose.add(tab.toLowerCase());
   forgetTab(tab);
   await executor.terminate(runnerWorkspaceId(tab));
@@ -574,7 +600,10 @@ export function ptyKeptOpen(tab: string): SessionKeepReason | null {
  * or holds work that is nowhere else; the close is then remembered and done
  * later. Returns the reason it was kept, or null when it was closed.
  */
-export async function autoClosePty(tab: string): Promise<SessionKeepReason | null> {
+export async function autoClosePty(
+  tab: string,
+  why: SessionEndWhy = "closed",
+): Promise<SessionKeepReason | null> {
   // Asked fresh: a decision to end a session is not made on a minute-old read.
   forgetSessionFolderWork(ptyDirForTab(tab));
   const keep = ptyKeepReason(tab);
@@ -584,7 +613,7 @@ export async function autoClosePty(tab: string): Promise<SessionKeepReason | nul
     console.log(`[auto-close] ${tab}: kept open (${keep}); closing later, when it is free and quiet`);
     return keep;
   }
-  await terminatePty(tab);
+  await terminatePty(tab, why);
   return null;
 }
 
@@ -637,21 +666,12 @@ export async function closeIdleSessions(now = Date.now()): Promise<string[]> {
   for (const tab of quiet) {
     // Quiet is not idle: a session waiting for the heavy-step lock prints
     // nothing, and one with work nobody else has must not lose its agent.
-    const kept = await autoClosePty(tab).catch((e) => {
+    const kept = await autoClosePty(tab, "idle").catch((e) => {
       console.warn(`[idle-close] ${tab}: ${redactedErrorText(e)}`);
       return "error" as const;
     });
     if (kept) continue;
     console.log(`[idle-close] ${tab}: no input or output for hours; closed to free memory`);
-    const started = startedByTab.get(tab.toLowerCase());
-    recordSessionEnd({
-      tab,
-      why: "idle",
-      folder: dirByTab.get(tab.toLowerCase()),
-      model: started?.model,
-      effort: started?.effort,
-      wasWorking: false,
-    });
     tabs.push(tab);
   }
   return [...tabs, ...(await closeDeferredSessions(now))];
@@ -688,7 +708,7 @@ export async function ensureAgentSlot(tab: string): Promise<string | null> {
     const park = sessionToPark({ now: Date.now(), sessions });
     if (!park) return refusal;
     console.log(`[agent-slot] builder full: parking idle session ${park} to start ${tab}`);
-    await terminatePty(park).catch((e) =>
+    await terminatePty(park, "closed").catch((e) =>
       console.warn(`[agent-slot] ${park}: ${redactedErrorText(e)}`),
     );
   }

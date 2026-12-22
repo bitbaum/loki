@@ -43,6 +43,14 @@ export function endedSessions(now = Date.now()): SessionEnd[] {
   return recentEnds(loadEnds(), now);
 }
 
+/** True when this tab already has an end written in the last few seconds. */
+export function recentlyRecorded(tab: string, now = Date.now(), withinMs = 5_000): boolean {
+  const key = tab.toLowerCase();
+  return loadEnds().some(
+    (e) => e.tab.toLowerCase() === key && now - Date.parse(e.at) >= 0 && now - Date.parse(e.at) < withinMs,
+  );
+}
+
 export function recordSessionEnd(input: {
   tab: string;
   why: SessionEndWhy;

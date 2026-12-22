@@ -68,7 +68,7 @@ export async function refreshOrInsertActiveAlert(
     renew?: (previous: Record<string, unknown> | null) => boolean;
   } = {},
 ): Promise<{ alert: Alert | null; created: boolean }> {
-  const [existing] = await db
+  const open = await db
     .select({ id: alerts.id, metadata: alerts.metadata })
     .from(alerts)
     .where(
@@ -77,8 +77,9 @@ export async function refreshOrInsertActiveAlert(
         eq(alerts.type, alert.type),
         eq(alerts.dismissed, false),
       ),
-    )
-    .limit(1);
+    );
+  const tab = typeof alert.metadata?.tab === "string" ? alert.metadata.tab : null;
+  const existing = tab ? open.find((row) => row.metadata?.tab === tab) : open[0];
 
   if (existing) {
     const [updated] = await db

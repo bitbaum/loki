@@ -12,6 +12,7 @@ import {
   sessionEndAction,
   sessionEndReason,
   sessionEndUnexpected,
+  endsToAnnounce,
   unexpectedEnds,
   type SessionEnd,
 } from "../../src/lib/session-end";
@@ -153,6 +154,22 @@ check("unexpected ends that are not live are the ones that alert", () => {
   assert.equal(due.length, 1);
   assert.equal(due[0]!.why, "crash");
   assert.equal(unexpectedEnds([end({ why: "crash" })], ["loki"], NOW).length, 0);
+});
+
+check("every end that is not live again is announced, including a close", () => {
+  const due = endsToAnnounce(
+    [
+      end({ why: "closed", unexpected: false }),
+      end({ tab: "other", why: "exit", unexpected: false }),
+    ],
+    [],
+    NOW,
+  );
+  assert.equal(due.length, 2);
+  assert.equal(
+    endsToAnnounce([end({ why: "closed", unexpected: false })], ["loki"], NOW).length,
+    0,
+  );
 });
 
 check("sanitize keeps a well-formed end and drops junk", () => {

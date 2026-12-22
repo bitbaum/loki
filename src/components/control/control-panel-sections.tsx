@@ -83,6 +83,8 @@ export function WorkspacesSection({
   runnerSyncStale: boolean;
   children: ReactNode;
 }) {
+  // An empty Workspaces block is a heading with nothing under it.
+  if (tabCount === 0) return null;
   const plural = `${tabCount} tab${tabCount === 1 ? "" : "s"}`;
   return (
     <details ref={detailsRef} className="ui-control-live-details">

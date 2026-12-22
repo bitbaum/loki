@@ -12,7 +12,7 @@
  * the owner expected the strongest model for (2026-12-05). Anyone else keeps
  * the CLI's default: their plan, their choice.
  */
-import { claudeModelArg, sessionNameArg, strongestClaudeModel } from "@/lib/agents/claude-models";
+import { claudeModelArg, strongestClaudeModel } from "@/lib/agents/claude-models";
 
 export type SessionModelSource = "asked" | "project" | "owner-strongest" | "cli-default";
 
@@ -86,11 +86,21 @@ export function sessionTitleFor(input: {
   title?: string | null;
   request?: string | null;
 }): string | undefined {
-  const given = sessionNameArg(input.title);
+  const clean = (value: string | null | undefined) => {
+    const n = value
+      ?.replace(/[\u0000-\u001f\u007f]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!n) return undefined;
+    // The CLI's --name is shortened separately. The stored title keeps the
+    // task, so a list can show a short line and the full words on hover.
+    return n.length > 400 ? n.slice(0, 400).trimEnd() : n;
+  };
+  const given = clean(input.title);
   if (given) return given;
   const firstLine = input.request
     ?.split("\n")
     .map((l) => l.trim())
     .find((l) => l && !/^(?:#|<|\[|NOTE:|This is a one-off session)/i.test(l));
-  return sessionNameArg(firstLine) ?? undefined;
+  return clean(firstLine);
 }
