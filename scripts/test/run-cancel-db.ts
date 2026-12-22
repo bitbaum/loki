@@ -125,6 +125,36 @@ async function main() {
   ]);
   assert.deepEqual(await routingOutcomeCounts(stranger), []);
 
+  // The same session started twice while it waits for a place: one start, with
+  // the newer choice, the first one's task and its place in line (R76).
+  const { enqueueLaunchAgentCommand, holdCommandForSlot } =
+    await import("@/db/queries/pending-commands");
+  const start = { tab: "loki~8ff7d94e", channel: "cloud" as const, dir: "/tmp/fixture/loki" };
+  const first = await enqueueLaunchAgentCommand(owner, {
+    ...start,
+    agent: "claude",
+    worktreeDir: "/tmp/fixture/kept",
+    initialPrompt: "Fix the header",
+  });
+  assert.equal(await holdCommandForSlot(first, owner, "swap is full"), true);
+  const second = await enqueueLaunchAgentCommand(owner, { ...start, agent: "codex" });
+  assert.equal(second, first, "one start, not two");
+  const [merged] = await db.select().from(pendingCommands).where(eq(pendingCommands.id, first));
+  const kept = merged!.payload as Record<string, unknown>;
+  assert.equal(kept.agent, "codex");
+  assert.equal(kept.initialPrompt, "Fix the header");
+  assert.equal(kept.worktreeDir, undefined, "the newer choice of folder");
+  assert.equal(kept.heldReason, "swap is full");
+  assert.notEqual(await enqueueLaunchAgentCommand(stranger, { ...start, agent: "codex" }), first);
+  const elsewhere = { ...start, channel: "local" as const, agent: "codex" };
+  assert.notEqual(await enqueueLaunchAgentCommand(owner, elsewhere), first, "another computer");
+  await db
+    .update(pendingCommands)
+    .set({ claimedAt: new Date() })
+    .where(eq(pendingCommands.id, first));
+  assert.notEqual(await enqueueLaunchAgentCommand(owner, { ...start, agent: "codex" }), first);
+
+  await db.delete(pendingCommands).where(eq(pendingCommands.userId, stranger));
   await db.delete(pendingCommands).where(eq(pendingCommands.userId, owner));
   await db.delete(orchestrationRuns).where(eq(orchestrationRuns.userId, owner));
   console.log("run-cancel-db: ok");

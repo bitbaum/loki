@@ -337,9 +337,10 @@ async function addressToMachine(
   } as NewPendingCommand["payload"];
 }
 
-export async function enqueuePendingCommand(
-  command: Omit<NewPendingCommand, "id" | "createdAt">,
-): Promise<string> {
+/** What every row that reaches the queue must pass, new or changed. */
+async function assertMayQueue(
+  command: Pick<NewPendingCommand, "userId" | "type" | "payload">,
+): Promise<void> {
   // Layer 2 of the demo sandbox (src/lib/demo-guard.ts). This row is the ONLY
   // way anything reaches the machine — Loki Desktop polls this table and types
   // the payload into a real shell. Guarding here rather than at the routes
@@ -360,6 +361,12 @@ export async function enqueuePendingCommand(
   // person types into it (lib/home-terminal).
   const homeRefusal = homeCommandRefusal(command.type, command.payload);
   if (homeRefusal) throw new Error(homeRefusal);
+}
+
+export async function enqueuePendingCommand(
+  command: Omit<NewPendingCommand, "id" | "createdAt">,
+): Promise<string> {
+  await assertMayQueue(command);
 
   // DB-write guard: a payload carries prompt and reason text (2026-12-13).
   const [row] = await db
@@ -545,11 +552,44 @@ export async function enqueueTabCommand(
   return enqueuePendingCommand({ userId, type, payload });
 }
 
+/**
+ * Start a session. A start of the same session that still waits for a place is
+ * changed to this one instead of queued beside it (R76): on 21 Dec 2026 a
+ * second launch waited next to the held first. It keeps its place in line and
+ * its task, when the new one brings none.
+ */
 export async function enqueueLaunchAgentCommand(
   userId: string,
   payload: LaunchAgentPayload,
 ): Promise<string> {
-  return enqueuePendingCommand({ userId, type: "launch_agent", payload });
+  const command = { userId, type: "launch_agent" as const, payload };
+  await assertMayQueue(command);
+  const next = JSON.stringify(guardSinkRow("pending_commands", command).payload);
+  const old = pendingCommands.payload;
+  const [waiting] = await db
+    .update(pendingCommands)
+    .set({
+      payload: sql`jsonb_strip_nulls(jsonb_build_object(
+          'initialPrompt', ${old}->'initialPrompt',
+          'notBefore', ${old}->'notBefore',
+          'heldFor', ${old}->'heldFor',
+          'heldReason', ${old}->'heldReason',
+          'heldLane', ${old}->'heldLane',
+          'heldSince', ${old}->'heldSince'
+        )) || ${next}::jsonb`,
+    })
+    .where(
+      and(
+        eq(pendingCommands.userId, userId),
+        eq(pendingCommands.type, "launch_agent"),
+        isNull(pendingCommands.claimedAt),
+        isNull(pendingCommands.executedAt),
+        sql`lower(${old}->>'tab') = ${payload.tab.toLowerCase()}`,
+        sql`${old}->>'channel' IS NOT DISTINCT FROM ${payload.channel ?? null}::text`,
+      ),
+    )
+    .returning({ id: pendingCommands.id });
+  return waiting?.id ?? enqueuePendingCommand(command);
 }
 
 /**

@@ -440,7 +440,7 @@ async function main() {
         );
       } else {
         // On a phone the state and the disk are words under the name.
-        assert.match(list, /Online · 6\.7 GB free of 233 GB/);
+        assert.match(list, /Working · 6\.7 GB free of 233 GB/);
       }
       assert.doesNotMatch(list, /Your computer|This computer|engine/i);
       assert.deepEqual(
