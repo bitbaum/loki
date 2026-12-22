@@ -2,6 +2,7 @@
 // saying so (src/lib/prd/status.ts, redesign PRD 9A).
 // Run: npx tsx scripts/test/prd-status.ts
 import assert from "node:assert/strict";
+import { nowEntries, staleNowEntries } from "@/lib/prd/now-block";
 import type { PrdItem } from "@/lib/prd/parse";
 import {
   countStatuses,
@@ -196,6 +197,35 @@ assert.equal(statusOf(R1, { ...proven, isLive: () => true }).status, "live");
 assert.equal(walkIsSaved(R1, undefined), false);
 assert.equal(walkIsSaved(R1, { files: ["a-390.png"] }), false, "phone alone is not a walk");
 assert.equal(walkIsSaved(R1, { files: ["a-390.png", "a-1280.png"] }), true);
+assert.equal(walkIsSaved(R1, { files: ["a-390.png", "a-1920.png"] }), true);
+assert.equal(walkIsSaved(R1, { files: ["a-1280.png", "a-1920.png"] }), false);
+
+// "Now" that names a merged pull request as open work is pointed out (R119).
+const now = nowEntries(
+  [
+    "## Now / Next / Later (updated)",
+    "Text with #1.",
+    "**Now (active)**",
+    "1. **Terminal fix:** PR #1884,",
+    "   with its tests.",
+    "2. **Live checks, #1892: merged and live.**",
+    "3. **Sessions:** #1894.",
+    "",
+    "**Next**",
+    "3. #1885",
+  ].join("\n"),
+);
+assert.equal(now.length, 3);
+assert.deepEqual(
+  staleNowEntries(now, [
+    pr({ number: 1884, state: "merged" }),
+    pr({ number: 1885, state: "merged" }),
+    pr({ number: 1892, state: "merged" }),
+    pr({ number: 1894, state: "open" }),
+  ]),
+  ['"Now" still lists #1884 as open work, and it is merged.'],
+);
+assert.deepEqual(nowEntries("# A PRD\n\nNo list."), []);
 assert.equal(walkIsSaved(R1, { files: ["a-1390.png", "a-1280.png"] }), false, "1390 is not 390");
 assert.equal(walkIsSaved(R1, { files: ["notes-390.md", "notes-1280.md"] }), false);
 const noScreens = item("R0.1", { mockups: null });

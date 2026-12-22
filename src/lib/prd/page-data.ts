@@ -2,6 +2,7 @@
  * The PRD page's data: a parsed PRD with each item's status from evidence,
  * grouped by phase (redesign PRD 9A). Pure; `load.ts` gathers the inputs.
  */
+import { staleNowEntries } from "./now-block";
 import type { PrdSuggestion } from "./suggestions";
 import { buildVersionLine, type PrdChange } from "./changes";
 import { versionWhen } from "./parse";
@@ -96,6 +97,8 @@ export function buildPrdPage(input: {
   statusLists?: PrdStatusList[];
   changes?: PrdChange[];
   sections?: PrdPageData["sections"];
+  /** What the file lists under "Now" (now-block). */
+  nowList?: string[];
   now: Date;
 }): PrdPageData {
   const { prd, evidence } = input;
@@ -142,7 +145,11 @@ export function buildPrdPage(input: {
     nextItemId: nextItem(prd.items, statuses)?.id ?? null,
     decisions: prd.decisions,
     stopPoints: prd.stopPoints,
-    problems: [...prd.problems, ...(input.unread ?? [])],
+    problems: [
+      ...prd.problems,
+      ...staleNowEntries(input.nowList ?? [], evidence.pullRequests),
+      ...(input.unread ?? []),
+    ],
     batchBranch: evidence.batchBranch,
     readAt: input.now.toISOString(),
     reports: input.reports ?? [],

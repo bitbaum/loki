@@ -35,6 +35,7 @@ import {
 import { buildPrdPage, type PrdPageData, type PrdStatusList } from "./page-data";
 import { splitSections, type PrdSection } from "./sections";
 import { PRD_CHANGES_FILE, parsePrdChanges } from "./changes";
+import { nowEntries } from "./now-block";
 import { parsePrd, type ParsedPrd } from "./parse";
 import { readSessions, type SessionStateRow } from "./sessions";
 import { itemIdsOf, type PrdEvidence, type PrdSession, type PrdTestResult } from "./status";
@@ -177,6 +178,7 @@ export async function loadPrdPage(input: {
       reports: read.reports,
       statusLists: mirrored.statusLists,
       changes: parsePrdChanges(chosen.changes ?? ""),
+      nowList: nowEntries(chosen.text),
       sections: mirrored.sections.map(({ index, title, level }) => ({ index, title, level })),
       now,
     }),

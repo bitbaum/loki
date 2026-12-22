@@ -167,7 +167,7 @@ export function walkIsSaved(item: Pick<PrdItem, "mockups">, walk: PrdWalk | unde
   const images = walk.files.filter((f) => IMAGE.test(f));
   return (
     images.some((f) => /(^|[^0-9])390([^0-9]|$)/.test(f)) &&
-    images.some((f) => /(^|[^0-9])1280([^0-9]|$)/.test(f))
+    images.some((f) => /(^|[^0-9])(?:1280|1920)([^0-9]|$)/.test(f))
   );
 }
 
