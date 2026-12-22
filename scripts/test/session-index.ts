@@ -454,6 +454,23 @@ check("what the machine itself reports is in the list (PRD 6.5.1 point 5)", () =
   assert.equal(rows.length, 4);
 });
 
+check("a row with no folder takes the project's own folder", () => {
+  const filled = fillMissingFolders(
+    [
+      {
+        ...byId("cloud:Heidi"),
+        id: "cloud:substrata-ended",
+        tab: "substrata",
+        projectKey: "substrata",
+        folder: null,
+        liveness: "ended_resumable",
+      },
+    ],
+    { substrata: "/home/ubuntu/dev/substrata" },
+  );
+  assert.equal(filled[0]?.folder, "/home/ubuntu/dev/substrata");
+});
+
 check("a row with no folder takes the same project's recorded worktree", () => {
   const filled = fillMissingFolders([
     {

@@ -3,6 +3,7 @@
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
 import { useState } from "react";
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { Cloud, Laptop, Plus, SquareTerminal } from "lucide-react";
 import { HOME_TAB, isHomeTab } from "@/lib/home-terminal";
 import Link from "next/link";
@@ -119,6 +120,7 @@ export function TerminalSidebar({
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const timeZone = useSessionTimeZone();
   const machines = sources.filter(
     (s): s is "cloud" | "machine" => s === "cloud" || s === "machine",
   );
@@ -190,8 +192,8 @@ export function TerminalSidebar({
           <ul>
             {rows.map(({ where, row: s, home }) => {
               const active = where === source && s.tab?.toLowerCase() === activeTab?.toLowerCase();
-              const title = home ? `Home terminal` : sessionLine(s);
-              const full = home ? title : sessionFullTitle(s);
+              const title = home ? `Home terminal` : sessionLine(s, timeZone);
+              const full = home ? title : sessionFullTitle(s, timeZone);
               const meta = home
                 ? `Claude Code on ${machineNameFor(names, where)}`
                 : s.id.startsWith("starting:")
@@ -234,9 +236,9 @@ export function TerminalSidebar({
           <h2 className="ui-term-sidebar-head">Earlier</h2>
           <ul>
             {earlier.map((s) => {
-              const status = earlierSessionStatus(s);
-              const short = sessionLine(s);
-              const full = sessionFullTitle(s);
+              const status = earlierSessionStatus(s, undefined, timeZone);
+              const short = sessionLine(s, timeZone);
+              const full = sessionFullTitle(s, timeZone);
               return (
                 <li key={s.id} className="ui-term-sidebar-earlier">
                   <span className="ui-term-sidebar-mark" aria-hidden="true">

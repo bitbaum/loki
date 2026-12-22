@@ -105,6 +105,10 @@ export type IndexRun = {
   delivered: boolean;
   folder: string | null;
   lastProgressAt: Date | null;
+  /** PRD item this run builds, when the handoff named one. */
+  prdItem?: string | null;
+  /** Branches the runner saw, when recorded. */
+  branch?: string | null;
 };
 
 export type IndexHookSession = {
@@ -410,9 +414,15 @@ export function buildSessionIndex(input: {
  * or of another session of the same project. Nothing is invented: if no
  * sibling recorded a folder, the row stays empty and the list says so.
  */
-export function fillMissingFolders(rows: readonly SessionRecord[]): SessionRecord[] {
+export function fillMissingFolders(
+  rows: readonly SessionRecord[],
+  projectFolders: Readonly<Record<string, string>> = {},
+): SessionRecord[] {
   const byTab = new Map<string, string>();
   const byProject = new Map<string, string>();
+  for (const [key, folder] of Object.entries(projectFolders)) {
+    if (folder) byProject.set(lower(key), folder);
+  }
   for (const row of rows) {
     if (!row.folder) continue;
     if (row.tab) byTab.set(lower(row.tab), row.folder);

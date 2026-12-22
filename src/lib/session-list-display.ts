@@ -12,13 +12,15 @@
  */
 import { stoppedLaneShort, type BoxStopWhy } from "@/lib/agent-execution/box-watch";
 import {
+  earlierDayLabel,
   earlierWhen,
+  SESSION_DISPLAY_TZ,
   sessionEndAction,
   sessionEndReason,
   type SessionEnd,
 } from "@/lib/session-end";
 
-export { earlierWhen, SESSION_DISPLAY_TZ } from "@/lib/session-end";
+export { earlierDayLabel, earlierWhen, SESSION_DISPLAY_TZ } from "@/lib/session-end";
 
 /** "Ended, reason not recorded" — never a guessed cause. */
 export const SESSION_END_REASON_UNKNOWN = "Ended, reason not recorded";
@@ -48,7 +50,34 @@ const STOP_END = new Set([
   "at",
   "by",
   "than",
+  "where",
+  "any",
+  "which",
+  "who",
+  "whom",
+  "whose",
+  "what",
+  "when",
+  "how",
+  "if",
+  "then",
+  "into",
+  "onto",
+  "about",
+  "over",
+  "under",
+  "after",
+  "before",
+  "between",
+  "through",
+  "during",
+  "without",
+  "within",
 ]);
+
+const ID_TOKEN = /^(?:fc\/)?[0-9a-f]{7,}$/i;
+const HASHY = /\b(?:fc\/)?[0-9a-f]{7,}(?:-[0-9a-f]{4,})*\b/gi;
+const BRANCH_CLAUSE = /\(\s*branch\b[^)]*\)?/gi;
 
 /** True when the whole string is a filesystem path, not a title. */
 function looksLikeFilePath(value: string): boolean {
@@ -95,6 +124,25 @@ function trimStopEnd(words: string[]): string[] {
     next.pop();
   }
   return next;
+}
+
+/** Drop branch ids, hashes and "(branch …)" so a title never wraps mid-id. */
+export function stripTitleIds(text: string): string {
+  return text
+    .replace(BRANCH_CLAUSE, " ")
+    .replace(HASHY, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s.:;,-]+|[\s.:;,-]+$/g, "")
+    .trim();
+}
+
+function endsComplete(words: string[]): boolean {
+  const last =
+    words
+      .at(-1)
+      ?.toLowerCase()
+      .replace(/[^a-z0-9#]+$/g, "") ?? "";
+  return Boolean(last) && !STOP_END.has(last) && !ID_TOKEN.test(last);
 }
 
 /** The task with paths and a stored ellipsis removed. Never a file path. */
@@ -147,19 +195,43 @@ export function humanSessionTitle(raw: string | null | undefined, fallback: stri
   if (wordsOf(clause).length >= 3) short = clause;
   const comma = short.split(",")[0]?.trim() ?? short;
   if (wordsOf(comma).length >= 3 && wordsOf(comma).length <= 6) short = comma;
-  short = short.replace(/["']/g, "").replace(/\s+/g, " ").trim();
+  short = stripTitleIds(short.replace(/["']/g, "").replace(/\s+/g, " ").trim());
   let words = wordsOf(short);
   if (words.length > 6) words = words.slice(0, 6);
   words = trimStopEnd(words);
+  if (!endsComplete(words) && wordsOf(short).length > words.length) {
+    const longer = trimStopEnd(wordsOf(short).slice(0, Math.min(8, wordsOf(short).length)));
+    if (endsComplete(longer)) words = longer;
+  }
   short = words.join(" ");
-  if (!short || looksLikeFilePath(short)) return fallback;
+  if (!short || looksLikeFilePath(short) || short.toLowerCase() === fallback.toLowerCase()) {
+    return fallback;
+  }
   return short;
 }
 
+/** "Untitled session, 19 Dec" — never a bare project name. */
+export function untitledSessionTitle(
+  at: string | null | undefined,
+  timeZone = SESSION_DISPLAY_TZ,
+): string {
+  const day = earlierDayLabel(at, timeZone);
+  return day ? `Untitled session, ${day}` : "Untitled session";
+}
+
 /** "Heidi · drills and verb forms" — project, then the short human title. */
-export function sessionDisplayTitle(project: string, rawTitle: string | null | undefined): string {
-  const human = humanSessionTitle(rawTitle, project);
-  return human === project ? project : `${project} · ${human}`;
+export function sessionDisplayTitle(
+  project: string,
+  rawTitle: string | null | undefined,
+  at?: string | null,
+  timeZone = SESSION_DISPLAY_TZ,
+): string {
+  const untitled = untitledSessionTitle(at, timeZone);
+  const human = humanSessionTitle(rawTitle, untitled);
+  if (!human || human === project || human.toLowerCase() === project.toLowerCase()) {
+    return `${project} · ${untitled}`;
+  }
+  return `${project} · ${human}`;
 }
 
 export type EarlierSessionFacts = {
@@ -175,26 +247,27 @@ export type EarlierSessionFacts = {
  */
 export function earlierSessionStatus(
   s: EarlierSessionFacts,
-  now = Date.now(),
+  now?: number,
+  timeZone = SESSION_DISPLAY_TZ,
 ): {
   reason: string;
   action: "Resume" | "Relaunch";
 } {
   if (s.ended) {
     return {
-      reason: sessionEndReason(s.ended, now),
+      reason: sessionEndReason(s.ended, now, timeZone),
       action: sessionEndAction(s.ended.why),
     };
   }
   if (s.stopped) {
-    const at = earlierWhen(s.stopped.at, now);
+    const at = earlierWhen(s.stopped.at, now, timeZone);
     const why = stoppedLaneShort(s.stopped.why);
     return {
       reason: at ? `${why} ${at}` : why,
       action: "Resume",
     };
   }
-  const at = earlierWhen(s.lastActivityAt, now);
+  const at = earlierWhen(s.lastActivityAt, now, timeZone);
   return {
     reason: at ? `${SESSION_END_REASON_UNKNOWN} · last activity ${at}` : SESSION_END_REASON_UNKNOWN,
     action: "Resume",

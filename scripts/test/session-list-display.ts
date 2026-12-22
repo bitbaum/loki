@@ -61,6 +61,12 @@ check("live truncated prompts become a 3-to-6-word summary, never a mid-word cut
       "Continue draft PR substrata#431",
     ],
     [
+      "Substrata",
+      "Continue draft PR substrata#431 (branch fc/32ce015b-aaaa)",
+      "Continue draft PR substrata#431",
+    ],
+    ["Loki", "Make Loki the place where any person can build", "Make Loki the place"],
+    [
       "Bitbaum",
       "Box operation for the studio, not a change to this",
       "Box operation for the studio",
@@ -92,6 +98,18 @@ check("live truncated prompts become a 3-to-6-word summary, never a mid-word cut
       assert.ok(task.includes(word) || short.includes(word), `whole word ${word}`);
     }
   }
+});
+
+check("a row with no task never shows a bare project name", () => {
+  assert.equal(
+    sessionDisplayTitle("Loki", null, "2026-12-19T10:00:00.000Z"),
+    "Loki · Untitled session, 19 Dec",
+  );
+  assert.equal(
+    sessionDisplayTitle("Loki", "Loki", "2026-12-19T10:00:00.000Z"),
+    "Loki · Untitled session, 19 Dec",
+  );
+  assert.doesNotMatch(sessionDisplayTitle("Loki", null, "2026-12-19T10:00:00.000Z"), /^Loki$/);
 });
 
 check("a recovered prompt replaces a stored title that was cut short", () => {
@@ -137,9 +155,25 @@ check("a legacy entry says the reason was not recorded and shows last activity",
 });
 
 check("today, yesterday and a short date tell rows apart", () => {
-  assert.equal(earlierWhen("2026-12-22T11:12:00.000Z", NOW), "today 12:12");
-  assert.equal(earlierWhen("2026-12-21T14:35:00.000Z", NOW), "yesterday 15:35");
-  assert.equal(earlierWhen("2026-12-18T09:00:00.000Z", NOW), "18 Dec 10:00");
+  assert.equal(earlierWhen("2026-12-22T11:12:00.000Z", NOW, "Europe/Zurich"), "today 12:12");
+  assert.equal(earlierWhen("2026-12-21T14:35:00.000Z", NOW, "Europe/Zurich"), "yesterday 15:35");
+  assert.equal(earlierWhen("2026-12-18T09:00:00.000Z", NOW, "Europe/Zurich"), "18 Dec 10:00");
+});
+
+check("today and yesterday follow Zurich across midnight, not the UTC day", () => {
+  // 00:30 Zurich on 22 Dec is still 21 Dec in UTC. A 23:30 Zurich end on
+  // 21 Dec is yesterday for the viewer, even though both instants share a UTC day.
+  const now = Date.parse("2026-12-21T23:30:00.000Z");
+  assert.equal(earlierWhen("2026-12-21T22:30:00.000Z", now, "Europe/Zurich"), "yesterday 23:30");
+  assert.equal(earlierWhen("2026-12-21T22:30:00.000Z", now, "UTC"), "today 22:30");
+  assert.equal(
+    earlierWhen(
+      "2026-12-22T11:12:00.000Z",
+      Date.parse("2026-12-22T12:20:00.000Z"),
+      "Europe/Zurich",
+    ),
+    "today 12:12",
+  );
 });
 
 check("two sessions with the same title can be told apart by folder", () => {

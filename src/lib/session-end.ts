@@ -52,8 +52,20 @@ const SESSION_ENDS_MAX = 40;
 
 const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 
-/** Product clock: the owner reads times in Zurich, including on a UTC box. */
+/** Product clock when the viewer's zone is not known: Cato reads Zurich. */
 export const SESSION_DISPLAY_TZ = "Europe/Zurich";
+
+/** The viewer's zone in the browser; Zurich on the server. */
+export function sessionDisplayTimeZone(explicit?: string | null): string {
+  if (explicit?.trim()) return explicit.trim();
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz) return tz;
+  } catch {
+    /* the product clock still works */
+  }
+  return SESSION_DISPLAY_TZ;
+}
 
 type ClockParts = { year: number; month: number; day: number; hour: string; minute: string };
 
@@ -90,21 +102,40 @@ function dayKey(p: ClockParts): number {
  * "today 15:35", "yesterday 15:35", or "21 Dec 15:35". Bare HH:MM made
  * yesterday's rows look out of order.
  */
-export function earlierWhen(iso: string | null | undefined, now = Date.now()): string | null {
+export function earlierWhen(
+  iso: string | null | undefined,
+  now = Date.now(),
+  timeZone = SESSION_DISPLAY_TZ,
+): string | null {
   if (!iso) return null;
-  const at = clockParts(iso);
-  const today = clockParts(new Date(now).toISOString());
+  const at = clockParts(iso, timeZone);
+  const today = clockParts(new Date(now).toISOString(), timeZone);
   if (!at || !today) return null;
   const hhmm = `${at.hour}:${at.minute}`;
   const delta = Math.round((dayKey(today) - dayKey(at)) / 86_400_000);
   if (delta === 0) return `today ${hhmm}`;
   if (delta === 1) return `yesterday ${hhmm}`;
   const date = new Intl.DateTimeFormat("en-GB", {
-    timeZone: SESSION_DISPLAY_TZ,
+    timeZone,
     day: "numeric",
     month: "short",
   }).format(new Date(iso));
   return `${date} ${hhmm}`;
+}
+
+/** "19 Dec" in the viewer's zone, for an untitled session. */
+export function earlierDayLabel(
+  iso: string | null | undefined,
+  timeZone = SESSION_DISPLAY_TZ,
+): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return null;
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    day: "numeric",
+    month: "short",
+  }).format(d);
 }
 
 export function isSessionEndWhy(value: unknown): value is SessionEndWhy {
@@ -123,9 +154,10 @@ export function sessionEndUnexpected(why: SessionEndWhy, wasWorking: boolean): b
  */
 export function sessionEndReason(
   end: Pick<SessionEnd, "why" | "at" | "heldBytes" | "capBytes">,
-  now = Date.now(),
+  now?: number,
+  timeZone = SESSION_DISPLAY_TZ,
 ): string {
-  const at = earlierWhen(end.at, now);
+  const at = earlierWhen(end.at, now, timeZone);
   const when = at ? ` ${at}` : "";
   switch (end.why) {
     case "over-memory": {

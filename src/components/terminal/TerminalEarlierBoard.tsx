@@ -9,6 +9,7 @@ import {
 } from "@/lib/session-list-display";
 import { resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
 import { SessionTitleTip } from "./SessionTitleTip";
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 
 /**
  * Earlier on a wide screen, in the main pane: titles fit on one line, each
@@ -26,6 +27,7 @@ export function TerminalEarlierBoard({
   );
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const timeZone = useSessionTimeZone();
   if (earlier.length === 0) return null;
 
   async function resume(s: SessionIndexRow) {
@@ -41,9 +43,9 @@ export function TerminalEarlierBoard({
       <h2 className="ui-term-sidebar-head">Earlier</h2>
       <ul>
         {earlier.map((s) => {
-          const status = earlierSessionStatus(s);
-          const short = sessionLine(s);
-          const full = sessionFullTitle(s);
+          const status = earlierSessionStatus(s, undefined, timeZone);
+          const short = sessionLine(s, timeZone);
+          const full = sessionFullTitle(s, timeZone);
           return (
             <li key={s.id} className="ui-term-earlier-board-row">
               <span className="min-w-0 flex-1">
