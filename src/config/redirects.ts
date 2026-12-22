@@ -52,6 +52,9 @@ export const REDIRECTS: RedirectRow[] = [
   { from: "/signup", to: "/sign-up", permanent: true },
   { from: "/register", to: "/sign-up", permanent: true },
   { from: "/welcome", to: "/onboarding", permanent: true },
+  // A plan's page carries its own last step: reserve now, pay once payments
+  // open (app/pricing/[plan]). The invoice itself is OrangeCat's.
+  { from: "/checkout/:plan", to: "/pricing/:plan", permanent: false },
   // The fleet map's old name. It had no page, so it answered 404 signed in and
   // /sign-in signed out (the proxy guards unknown paths); the map is /fleet.
   // next.config redirects run before the proxy, so both audiences land there.
