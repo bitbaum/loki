@@ -204,6 +204,8 @@ export type TerminalSurfaceProps = {
   /** `?explain=1` — arrived from a "What's going on?" tap elsewhere: open
    *  Loki and answer it as soon as the session is on screen. */
   initialExplain?: boolean;
+  /** The page this fills keeps its address on the open session. */
+  onAddress?: (href: string) => void;
   /** `?q=` — put these words in the rail's composer, for the person to check
    *  and send. The widget's "Continue in Loki → Terminal" carries the thread. */
   initialPrompt?: string | null;

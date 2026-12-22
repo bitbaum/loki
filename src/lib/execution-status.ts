@@ -23,7 +23,12 @@ export const LANE_HOLD_REASONS = [
   "swap-full",
   "stuck",
 ] as const;
-export type LaneHold = { reason: (typeof LANE_HOLD_REASONS)[number]; detail: string };
+export type LaneHold = {
+  reason: (typeof LANE_HOLD_REASONS)[number];
+  detail: string;
+  /** Held for memory: the session that holds the most of it. */
+  holder?: { tab: string; bytes: number };
+};
 
 export function parseLaneHold(value: unknown): LaneHold | null {
   if (!value || typeof value !== "object") return null;
@@ -35,7 +40,17 @@ export function parseLaneHold(value: unknown): LaneHold | null {
     hold.detail.length > 200
   )
     return null;
-  return { reason: hold.reason as LaneHold["reason"], detail: hold.detail };
+  const holder = (value as { holder?: { tab?: unknown; bytes?: unknown } | null }).holder;
+  return {
+    reason: hold.reason as LaneHold["reason"],
+    detail: hold.detail,
+    ...(typeof holder?.tab === "string" &&
+    holder.tab.length <= 200 &&
+    typeof holder.bytes === "number" &&
+    holder.bytes > 0
+      ? { holder: { tab: holder.tab, bytes: holder.bytes } }
+      : {}),
+  };
 }
 
 export type ExecutionStatus = {

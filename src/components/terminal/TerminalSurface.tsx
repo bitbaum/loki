@@ -60,6 +60,7 @@ import {
   useRailOpen,
   type TerminalSurfaceProps,
 } from "./TerminalSurfaceChrome";
+import { useSessionLink } from "./use-session-link";
 
 /** Shared terminal layout for cloud, local, and server shell sessions. */
 export function TerminalSurface(props: TerminalSurfaceProps) {
@@ -72,6 +73,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     initialRunId = null,
     initialExplain = false,
     initialPrompt = null,
+    onAddress,
     rail,
     quiet = false,
     toolbarExtra,
@@ -109,6 +111,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     sendKey,
     sendReported,
   } = attachment;
+  const linked = attachment.picked || !initialTab;
+  useSessionLink(linked && !rawTab ? activeTab : null, source, onAddress);
   const launchStarted = (tab: string, commandId?: string) => {
     startLaunch(tab, commandId);
     ta.setLaunchOpen(false);

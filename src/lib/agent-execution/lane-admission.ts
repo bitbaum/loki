@@ -185,6 +185,18 @@ export function trackStopping(
   return next;
 }
 
+/** The session holding the most memory, for a launch that waits for some. */
+export function largestHolder(
+  readings: readonly { tab: string | null; memoryBytes: number | null }[],
+): LaneHold["holder"] {
+  let top: LaneHold["holder"];
+  for (const r of readings) {
+    if (!r.tab || !r.memoryBytes || r.memoryBytes <= (top?.bytes ?? 0)) continue;
+    top = { tab: r.tab, bytes: r.memoryBytes };
+  }
+  return top;
+}
+
 export type AdmissionInput = {
   lanes: LaneContainer[] | null;
   /** trackStopping's map: when each stopping lane was first seen stopping. */
@@ -233,7 +245,7 @@ export function admitLane(input: AdmissionInput): AdmissionVerdict {
     return {
       admit: false,
       reason: "low-memory",
-      detail: `memory pressure ${mem.psiSomeAvg10}, ${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB free. Open Compute to free memory.`,
+      detail: `memory pressure ${mem.psiSomeAvg10}, ${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB free`,
     };
   }
   const stuck = input.lanes.filter((l) => {

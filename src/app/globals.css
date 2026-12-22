@@ -10809,6 +10809,9 @@
     font-size: var(--text-section);
     @apply px-3 pb-1 pt-1 font-semibold text-text-primary;
   }
+  .ui-choice-long {
+    @apply max-h-72 overflow-y-auto;
+  }
   .ui-choice-option {
     @apply flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-base text-text-primary transition-colors hover:bg-surface-raised md:min-h-10 md:text-sm;
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
@@ -10,6 +11,22 @@ import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sessionPlace } from "@/lib/session-place";
 import { sourceOfMachine } from "@/config/terminal-modes";
 import { STATE_DOT, STATE_WORD } from "./session-state";
+import { sessionHref } from "./use-session-link";
+
+/** This session's own address, to reopen it or send it to another device. */
+function CopyLink({ href }: { href: string }) {
+  const [said, setSaid] = useState<string | null>(null);
+  const copy = () =>
+    navigator.clipboard.writeText(new URL(href, window.location.origin).toString()).then(
+      () => setSaid("Copied"),
+      () => setSaid("Could not copy it"),
+    );
+  return (
+    <button type="button" className="ui-btn-secondary w-full" onClick={() => void copy()}>
+      <span aria-live="polite">{said ?? "Copy its link"}</span>
+    </button>
+  );
+}
 
 /**
  * What the open session is, beside it: its AI tool, computer, folder, branch
@@ -62,6 +79,11 @@ export function SessionDetails({
             </div>
           ))}
       </dl>
+      {session.tab && (
+        <footer className="ui-session-details-foot">
+          <CopyLink href={sessionHref(session.tab, sourceOfMachine(session.machine) ?? "cloud")} />
+        </footer>
+      )}
       {projectId && (
         <footer className="ui-session-details-foot">
           <Link href={`/projects/${projectId}/review`} className="ui-btn-secondary w-full">

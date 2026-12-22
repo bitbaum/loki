@@ -78,12 +78,24 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     heldLane?: unknown;
   } | null;
   const heldFor = payload?.heldFor;
+  const lane = parseLaneHold(payload?.heldLane);
+  // Named only when it is this person's own session: a shared builder also
+  // carries other people's.
+  const ownTabs =
+    lane?.holder && !command.executedAt
+      ? ((await getRuntimeSnapshot(userId, "cloud").catch(() => null))?.openTabs ?? [])
+      : [];
+  const holder =
+    lane?.holder && ownTabs.includes(lane.holder.tab)
+      ? { tab: lane.holder.tab, gb: Math.round((lane.holder.bytes / 1024 ** 3) * 10) / 10 }
+      : null;
   const held =
     !command.executedAt && heldFor === "builder-full"
       ? {
           code: "builder-full" as const,
-          line: builderSlotWaitLine(parseLaneHold(payload?.heldLane) ?? payload?.heldReason),
+          line: builderSlotWaitLine(lane ?? payload?.heldReason),
           position: await slotQueuePosition(userId, id).catch(() => null),
+          holder,
         }
       : !command.executedAt && heldFor === "next-idle"
         ? {

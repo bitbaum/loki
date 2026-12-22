@@ -17,6 +17,7 @@ import path from "path";
 import {
   admitLane,
   laneIsLive,
+  largestHolder,
   parseMeminfo,
   parseMemoryPressure,
   reconcileLanes,
@@ -43,12 +44,16 @@ const exec: LaneExec = (cmd, args, timeoutMs) =>
   });
 
 let stoppingSince = new Map<string, number>();
+/** What each box held at the last count: who to name when a launch waits for memory. */
+let lastReadings: Awaited<ReturnType<typeof boxCensus>>["readings"] = [];
 
 /** The lane containers, for the gate and the reconcile. Null when it could not be read. */
 export async function laneCensus(now = Date.now()): Promise<LaneContainer[] | null> {
   let lanes: LaneContainer[] | null = null;
   try {
-    lanes = (await boxCensus()).lanes;
+    const census = await boxCensus();
+    lanes = census.lanes;
+    lastReadings = census.readings;
   } catch (e) {
     console.warn(`[lane-census] failed: ${e instanceof Error ? e.message : String(e)}`);
   }
@@ -93,7 +98,8 @@ export async function laneAdmission(tab: string): Promise<import("@/lib/executio
   });
   if (verdict.admit) return null;
   console.log(`[lane-admission] ${tab} waits: ${verdict.reason} (${verdict.detail})`);
-  return { reason: verdict.reason, detail: verdict.detail };
+  const holder = verdict.reason === "low-memory" ? largestHolder(lastReadings) : undefined;
+  return { reason: verdict.reason, detail: verdict.detail, ...(holder ? { holder } : {}) };
 }
 
 /**

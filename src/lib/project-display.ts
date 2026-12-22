@@ -198,9 +198,18 @@ export function answer(value: string | null | undefined): string | null {
   if (!v) return null;
   if (PLACEHOLDER_ANSWERS.has(v.toLowerCase().replace(/[.!]+$/, ""))) return null;
   if (UNSUBSTITUTED_TEMPLATE_RE.test(v)) return null;
-  // Internal decision tags are not a next step a person can act on (R134 item 9).
-  const withoutTag = v.replace(/^(?:DD|DLE)-\d+\s*[:·.\-–—]?\s*/i, "").trim();
-  return withoutTag || null;
+  return withoutTicket(v) || null;
+}
+
+/**
+ * An agent's own ticket number ("DD-51: …", "… (DLE-24)") names nothing the
+ * owner can open (R134 item 9). Real names of that shape (UTF-16) stay.
+ */
+function withoutTicket(text: string): string {
+  return text
+    .replace(/^\s*[([]?(?:DD|DLE)-\d+[)\]]?\s*[:·.,\-–—]?\s*/i, "")
+    .replace(/\s*[([](?:DD|DLE)-\d+[)\]]/gi, "")
+    .trim();
 }
 
 /**
@@ -250,7 +259,7 @@ export function isPublicTestArtifact(name: string | null | undefined): boolean {
  * returned HTTP 307" reached the owner as the reason his project was red.
  */
 export function plainWords(text: string): string {
-  return text
+  return withoutTicket(text)
     .replace(/https?:\/\/(?:www\.)?([^\s/)]+)[^\s)]*/gi, "$1")
     .replace(/\bHTTP\s*(?:status\s*)?([1-5]\d\d)\b/gi, (_m, code: string) => {
       if (code.startsWith("3")) return "a redirect";

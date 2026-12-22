@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { useDispatchLiveStatus } from "@/hooks/use-dispatch-live-status";
 import { launchWaitView } from "@/lib/launch-wait";
+import { projectTitle } from "@/lib/project-display";
+import { sessionHref } from "./use-session-link";
 import { postJson } from "@/lib/api/fetch";
 import { useTerminalInput } from "@/hooks/use-terminal-input";
 import type { DispatchLiveView } from "@/lib/dispatch-status";
@@ -128,6 +131,8 @@ export function useTerminalAttachment(
     }
   };
   return {
+    /** The person chose what is on screen; a link did not. */
+    picked: userSelection !== null,
     setUserSelection,
     startLaunch,
     cancelLaunch,
@@ -172,6 +177,17 @@ export function TerminalLaunchPending({
     tabOpen: false,
   });
   const failed = view.kind === "failed";
+  const holder = launchStatus?.held?.holder ?? null;
+  const [freeing, setFreeing] = useState<"no" | "armed" | "closing" | "failed">("no");
+  // Closing ends somebody's work, so the first tap only asks.
+  const free = async (tab: string) => {
+    if (freeing !== "armed") return setFreeing("armed");
+    setFreeing("closing");
+    const res = await postJson("/api/control/close-tab", { tab, channel: "cloud" }).catch(
+      () => null,
+    );
+    if (!res?.ok) setFreeing("failed");
+  };
   useEffect(() => {
     if (!view.cancelUnclaimed || !commandId) return;
     void postJson(`/api/control/commands/${commandId}/cancel`, {}).catch(() => {
@@ -184,6 +200,35 @@ export function TerminalLaunchPending({
         {!failed && <Loader2 className="ui-spinner h-5 w-5 shrink-0" aria-hidden="true" />}
         <p>{view.line}</p>
       </div>
+      {!failed && holder && (
+        <div className="flex flex-col items-center gap-2 text-center">
+          <p className="text-sm text-text-secondary">
+            {projectTitle({ name: holder.tab })} holds the most: {holder.gb} GB.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Link href={sessionHref(holder.tab, "cloud")} className="ui-btn-secondary">
+              Look at it
+            </Link>
+            <button
+              type="button"
+              className="ui-btn-secondary"
+              disabled={freeing === "closing"}
+              onClick={() => void free(holder.tab)}
+            >
+              {freeing === "armed"
+                ? "Tap again to close it"
+                : freeing === "closing"
+                  ? "Closing it"
+                  : "Close it and free the memory"}
+            </button>
+          </div>
+          {freeing === "failed" && (
+            <p role="alert" className="ui-error-xs">
+              It could not be closed. Try again.
+            </p>
+          )}
+        </div>
+      )}
       {failed && (
         <div className="flex flex-wrap items-center justify-center gap-2">
           {onRetry ? (

@@ -9,6 +9,7 @@ import {
   LANE_LIVE_QUIET_MS,
   LANE_MIN_AVAILABLE_BYTES,
   admitLane,
+  largestHolder,
   laneLimits,
   laneMemoryLimits,
   laneRefusal,
@@ -289,6 +290,18 @@ check("the structured hold preserves the reason and presents plain words", () =>
   assert.equal(builderSlotWaitLine(stuck), "Waiting for another session to finish closing.");
   assert.match(builderSlotWaitLine({ reason: "swap-full", detail: "swap 75% used" }), /75%/);
   assert.equal(parseLaneHold({ reason: "other", detail: "x" }), null);
+  // A hold for memory carries who holds the most of it, and nothing malformed.
+  const holder = largestHolder([
+    { tab: "shop", memoryBytes: 2 * GiB },
+    { tab: "loki", memoryBytes: 5 * GiB },
+    { tab: null, memoryBytes: 9 * GiB },
+    { tab: "quiet", memoryBytes: null },
+  ]);
+  assert.deepEqual(holder, { tab: "loki", bytes: 5 * GiB });
+  assert.equal(largestHolder([]), undefined);
+  const hold = { reason: "low-memory", detail: "0.8 GiB available", holder };
+  assert.deepEqual(parseLaneHold(hold), hold);
+  assert.equal(parseLaneHold({ ...hold, holder: { tab: 7, bytes: 1 } })?.holder, undefined);
 });
 
 check(

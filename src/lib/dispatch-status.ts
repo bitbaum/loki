@@ -281,7 +281,13 @@ export type DispatchLiveView = {
   /** true once the command reached a settled state — the footer stops polling. */
   terminal: boolean;
   /** A builder asked the queue to hold this command for another attempt. */
-  held?: { code: "builder-full" | "next-idle"; line: string; position: number | null };
+  held?: {
+    code: "builder-full" | "next-idle";
+    line: string;
+    position: number | null;
+    /** Waiting for memory: this person's session that holds the most of it. */
+    holder?: { tab: string; gb: number } | null;
+  };
   /** The runner has the row. The Terminal's opening screen uses this to tell
    *  "nobody picked it up" from "the tool is still starting". */
   claimed?: boolean;

@@ -3,6 +3,7 @@ import { mergeInterviewIntoDescription } from "@/lib/project-interview";
 import { PROJECT_ATTR } from "@/config/project-attrs";
 import {
   answer,
+  plainWords,
   cleanDescription,
   projectHeadline,
   projectTitle,
@@ -102,4 +103,5 @@ console.log("✓ project-display tests passed");
   assert.equal(projectTitle({ name: "sbb-lost-found" }), "SBB-Lost-Found");
   assert.equal(projectTitle({ name: "orangecat" }), "OrangeCat");
   assert.equal(answer("DD-51: wire the review worker"), "wire the review worker");
+  assert.equal(plainWords("Ship it (DLE-24) today, in UTF-16"), "Ship it today, in UTF-16");
 }
