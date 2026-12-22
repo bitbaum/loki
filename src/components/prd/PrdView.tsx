@@ -566,6 +566,10 @@ export function PrdView({
               {working?.session && (
                 <span className="ui-prd-now-meta">
                   {[working.session.aiTool, working.session.machine].filter(Boolean).join(" · ")}
+                  {working.session.lastProgressAt &&
+                  Date.parse(data.readAt) - Date.parse(working.session.lastProgressAt) > 5 * 60_000
+                    ? " · stale: no progress in the last five minutes"
+                    : ""}
                 </span>
               )}
               <ChevronRight className="ui-prd-now-chevron" aria-hidden="true" />

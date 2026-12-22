@@ -204,9 +204,15 @@ async function main() {
   await phone.screenshot({ path: shot390, fullPage: true });
   console.log(`  screenshot ${shot390}`);
   const phoneTitle = phone.getByRole("button", { name: /Substrata · Continue draft PR/ });
-  await phoneTitle.click();
+  await phoneTitle.hover();
   await phone.getByRole("tooltip").waitFor();
   assert.match((await phone.getByRole("tooltip").innerText()) ?? "", /branch fc\/32ce015b/);
+  const untitledBtn = phone.getByRole("button", { name: /Untitled session/ });
+  assert.equal(
+    (await untitledBtn.count()) > 0,
+    true,
+    "an untitled title is a button that opens the session",
+  );
   const resume = phone.getByRole("button", { name: "Resume" }).first();
   const box = await resume.boundingBox();
   assert.ok(box && box.height >= 44, "Resume meets the 44 px touch target");

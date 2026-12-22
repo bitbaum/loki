@@ -80,6 +80,9 @@ export function TerminalLaunch({
   const [modelId, setModelId] = useState(AUTO_CHOICE);
   const [effortId, setEffortId] = useState(AUTO_CHOICE);
   const [projectName, setProjectName] = useState<string | null>(null);
+  const [sessionName, setSessionName] = useState("");
+  const [baseBranch, setBaseBranch] = useState("main");
+  const [worktreeChoice, setWorktreeChoice] = useState<"new" | "existing">("new");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [startedAs, setStartedAs] = useState<string | null>(null);
@@ -161,6 +164,10 @@ export function TerminalLaunch({
         agent: tool.id,
         channel: machine.id,
         ...(modelId !== AUTO_CHOICE ? { model: modelId } : {}),
+        ...(sessionName.trim() ? { name: sessionName.trim() } : {}),
+        ...(baseBranch.trim() ? { baseBranch: baseBranch.trim() } : {}),
+        ...(effortId !== AUTO_CHOICE ? { effort: effortId } : {}),
+        worktree: worktreeChoice,
       });
       if (!response.ok) await throwApiError(response, "The session could not open.");
       const { commandId } = (await response.json()) as { commandId?: string };
@@ -415,12 +422,51 @@ export function TerminalLaunch({
                 ))}
               </div>
               {effortId !== AUTO_CHOICE ? (
-                <p className="ui-launch-hint">
-                  The session starts on Auto effort. Change effort in the session after it opens.
-                </p>
+                <p className="ui-launch-hint">The session starts on {effortId} effort.</p>
               ) : null}
             </section>
           ) : null}
+
+          <section className="ui-launch-section" aria-labelledby="launch-name-label">
+            <h3 id="launch-name-label" className="ui-micro-label">
+              Session name
+            </h3>
+            <input
+              className="ui-input-compact"
+              value={sessionName}
+              onChange={(e) => setSessionName(e.target.value)}
+              placeholder="Optional name"
+              maxLength={80}
+            />
+            <div className="mt-2 flex flex-col gap-1">
+              <span className="ui-micro-label">Worktree</span>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  className={worktreeChoice === "new" ? "ui-btn-secondary" : "ui-btn-ghost"}
+                  onClick={() => setWorktreeChoice("new")}
+                >
+                  New worktree
+                </button>
+                <button
+                  type="button"
+                  className={worktreeChoice === "existing" ? "ui-btn-secondary" : "ui-btn-ghost"}
+                  onClick={() => setWorktreeChoice("existing")}
+                >
+                  Existing worktree
+                </button>
+              </div>
+            </div>
+            <label className="mt-2 flex flex-col gap-1">
+              <span className="ui-micro-label">Base branch</span>
+              <input
+                className="ui-input-compact"
+                value={baseBranch}
+                onChange={(e) => setBaseBranch(e.target.value)}
+                maxLength={120}
+              />
+            </label>
+          </section>
 
           <section className="ui-launch-section" aria-labelledby="launch-project-label">
             <h3 id="launch-project-label" className="ui-micro-label">

@@ -114,8 +114,8 @@ const failed = failedRunItems(
 assert.deepEqual(
   failed.map((f) => [f.who, f.text, f.action]),
   [
-    ["Botsmann", "3 runs ran out of time.", "Retry"],
-    ["Loki", "1 run stopped partway.", "Continue"],
+    ["Botsmann", "3 runs ran out of time. Retry or hand the job on.", "Retry"],
+    ["Loki", "1 run stopped partway. Retry or hand the job on.", "Continue"],
   ],
 );
 assert.equal(failed[0]!.href, "/terminal?tab=botsmann");

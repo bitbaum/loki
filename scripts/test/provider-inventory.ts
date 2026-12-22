@@ -161,8 +161,8 @@ check(
   probeIsDue({ ok: false, at: "2026-12-21T18:26:00Z", detail: "timeout", fails: 1 }, now, false),
 );
 check(
-  "force makes even a fresh success due",
-  probeIsDue({ ok: true, at: "2026-12-21T18:40:00Z", detail: "PONG" }, now, true),
+  "force re-probes a success older than a minute",
+  probeIsDue({ ok: true, at: "2026-12-21T18:00:00Z", detail: "PONG" }, now, true),
 );
 check("first retry is two minutes", probeRetryMs(1) === 2 * 60 * 1000);
 check("retry backoff doubles", probeRetryMs(2) === 4 * 60 * 1000);

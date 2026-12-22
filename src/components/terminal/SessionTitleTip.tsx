@@ -12,12 +12,15 @@ export function SessionTitleTip({
   full,
   className,
   nested = false,
+  onOpen,
 }: {
   short: string;
   full: string;
   className: string;
   /** True when the title already sits inside a row button. */
   nested?: boolean;
+  /** Opens the same session the row's Resume / Open button opens. */
+  onOpen?: () => void;
 }) {
   const id = useId();
   const root = useRef<HTMLSpanElement>(null);
@@ -40,8 +43,16 @@ export function SessionTitleTip({
     };
   }, [open]);
 
-  if (same) {
+  if (same && !onOpen) {
     return <span className={className}>{short}</span>;
+  }
+
+  if (same && onOpen) {
+    return (
+      <button type="button" className={className} onClick={onOpen}>
+        {short}
+      </button>
+    );
   }
 
   return (
@@ -62,7 +73,8 @@ export function SessionTitleTip({
           }}
           onClick={(e) => {
             e.stopPropagation();
-            setOpen(true);
+            if (onOpen) onOpen();
+            else setOpen(true);
           }}
         >
           {short}
@@ -77,7 +89,10 @@ export function SessionTitleTip({
           onBlur={(e) => {
             if (!root.current?.contains(e.relatedTarget as Node)) setOpen(false);
           }}
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            if (onOpen) onOpen();
+            else setOpen(true);
+          }}
         >
           {short}
         </button>

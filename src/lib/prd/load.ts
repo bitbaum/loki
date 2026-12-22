@@ -300,7 +300,7 @@ async function readMirrored(
     walks: {},
     tests: {},
     isLive: () => null,
-    batchBranch: batchBranch ?? "next",
+    batchBranch: batchBranch ?? "main",
     defaultBranch: null,
   };
   let statusLists: PrdStatusList[] = [];

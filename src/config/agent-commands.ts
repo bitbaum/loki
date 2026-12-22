@@ -138,10 +138,22 @@ const CODEX: readonly AgentCommand[] = [
     hint: "The agent forgets this conversation. The code stays exactly as it is.",
   },
   {
+    kind: "effort",
+    text: "/effort",
+    label: "Choose effort",
+    hint: "How long Codex thinks before it acts.",
+  },
+  {
     kind: "status",
     text: "/status",
     label: "Show account and model",
     hint: "Which account and model this session is using.",
+  },
+  {
+    kind: "status",
+    text: "/permissions",
+    label: "Show access",
+    hint: "The permission level this Codex session is running with.",
   },
 ];
 

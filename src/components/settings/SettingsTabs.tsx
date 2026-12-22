@@ -26,6 +26,7 @@ import { AiFleetSettings } from "./AiFleetSettings";
 import { OwnModelSettings } from "./OwnModelSettings";
 import { BuildEngineChoice } from "./BuildEngineChoice";
 import { ProviderOrderSettings } from "./ProviderOrderSettings";
+import { SwitchPolicySettings } from "./SwitchPolicySettings";
 import { AgentTokenSettings } from "./AgentTokenSettings";
 import { ProviderInventorySettings } from "./ProviderInventorySettings";
 import { BeaconSettings } from "./BeaconSettings";
@@ -335,6 +336,7 @@ export function SettingsTabs({
                 <div className="space-y-6">
                   <ProviderInventorySettings />
                   <ProviderOrderSettings initialPrefs={userPrefs} />
+                  <SwitchPolicySettings />
                 </div>
               </Part>
             </div>

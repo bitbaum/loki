@@ -248,7 +248,15 @@ const tool = {
   healthy: true,
 };
 assert.equal(aiToolStatusOf(tool).state, "ready");
-assert.equal(aiToolStatusOf({ ...tool, auth: "none" }).state, "signed-out");
+assert.equal(aiToolStatusOf({ ...tool, auth: "none" }).state, "unknown");
+assert.equal(
+  aiToolStatusOf({
+    ...tool,
+    auth: "none",
+    probe: { ok: false, detail: "Please sign in again" },
+  }).state,
+  "signed-out",
+);
 assert.equal(aiToolStatusOf({ ...tool, installed: false }).state, "not-installed");
 assert.equal(aiToolStatusOf({ ...tool, healthy: false }).state, "not-working");
 assert.equal(aiToolStatusOf({ ...tool, disabled: true }).state, "turned-off");

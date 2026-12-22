@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { AwarenessPicture } from "@/lib/awareness/picture";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Cloud, Laptop, Wrench } from "lucide-react";
@@ -89,6 +90,15 @@ export function MachinesView({
   const [panel, setPanel] = useState("Machines");
   const { data, loading, refetch } = usePoll<MachinesResponse>("/api/machines", 15_000);
   const [adding, setAdding] = useState(false);
+  const [picture, setPicture] = useState<AwarenessPicture | null>(null);
+  useEffect(() => {
+    void fetch("/api/awareness", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((body: { picture?: AwarenessPicture }) => {
+        if (body.picture) setPicture(body.picture);
+      })
+      .catch(() => undefined);
+  }, []);
 
   return (
     <PageLayout
@@ -124,6 +134,73 @@ export function MachinesView({
         <p className="text-sm text-text-secondary">Looking at your machines…</p>
       ) : data ? (
         <div className="flex flex-col gap-5">
+          <p className="text-sm text-text-secondary" role="status">
+            {data.idleLine}
+          </p>
+          {picture ? (
+            <section className="ui-mgroup" aria-labelledby="machines-picture">
+              <h2 id="machines-picture" className="ui-mgroup-title">
+                What is going on
+              </h2>
+              <p className="text-sm text-text-secondary">Read {picture.readAt}</p>
+              {picture.projects.map((project) => (
+                <p key={project.key} className="text-sm text-text-secondary">
+                  {project.key}:{" "}
+                  {project.done.value
+                    ? `${project.done.value.length} done`
+                    : `done unknown (${project.done.unknownWhy})`}
+                  {", "}
+                  {project.left.value
+                    ? `${project.left.value.length} left`
+                    : `left unknown (${project.left.unknownWhy})`}
+                </p>
+              ))}
+              {picture.tools.map((tool) => (
+                <p key={`${tool.machine}-${tool.id}`} className="text-sm text-text-secondary">
+                  {tool.id} on {tool.machine}: {tool.state}
+                  {tool.remaining === null
+                    ? ", quota unknown"
+                    : `, ${Math.round(tool.remaining * 100)}% left`}
+                  {tool.resetsAt ? `, resets ${tool.resetsAt}` : ""}
+                </p>
+              ))}
+            </section>
+          ) : null}
+          {data.ciJobs?.length ? (
+            <section className="ui-mgroup" aria-labelledby="machines-ci">
+              <h2 id="machines-ci" className="ui-mgroup-title">
+                CI
+              </h2>
+              <ul>
+                {data.ciJobs.map((job) => (
+                  <li key={job.id} className="text-sm text-text-secondary">
+                    {job.name}
+                    {job.pr ? ` · PR #${job.pr}` : ""} · {job.runner ?? "runner unknown"} ·{" "}
+                    {job.conclusion ?? job.status}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {data.productSwap?.length ? (
+            <p className="text-sm text-text-secondary">
+              Swap by product:{" "}
+              {data.productSwap
+                .map((row) =>
+                  row.swapMb === null ? `${row.unit} unknown` : `${row.unit} ${row.swapMb} MB`,
+                )
+                .join(" · ")}
+            </p>
+          ) : null}
+          {data.productLimits?.length ? (
+            <p className="text-sm text-text-secondary">
+              Live products:{" "}
+              {data.productLimits
+                .map((row) => `${row.unit} ${row.memoryMax} memory, ${row.cpuQuota} CPU`)
+                .join(" · ")}
+            </p>
+          ) : null}
+
           {data.nextStep && (
             <p className="ui-mnext" role="status">
               <Wrench className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />

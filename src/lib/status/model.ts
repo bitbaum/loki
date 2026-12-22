@@ -36,6 +36,7 @@ import {
   sharedWorktrees,
   type SessionCensus,
 } from "@/lib/agents/session-census";
+import { explicitlySignedOut } from "@/lib/agents/provider-words";
 
 /** How recently a session must have printed to count as Working (PRD 2.1). */
 export const WORKING_WINDOW_MS = 10 * 60_000;
@@ -80,6 +81,7 @@ export type StatusSnapshot = {
     auth: "key" | "login" | "none";
     healthy: boolean;
     disabled?: boolean;
+    probe?: { ok: boolean; detail: string } | null;
   }> | null;
 };
 
@@ -107,7 +109,7 @@ export type AiToolUsage = { state: "out"; note: string } | { state: "unknown" };
 export type AiToolStatus = {
   id: string;
   name: string;
-  state: "ready" | "signed-out" | "not-installed" | "not-working" | "turned-off";
+  state: "ready" | "signed-out" | "not-installed" | "not-working" | "turned-off" | "unknown";
   usage: AiToolUsage;
 };
 
@@ -215,7 +217,9 @@ export function aiToolStatusOf(
     : !tool.installed
       ? "not-installed"
       : tool.auth === "none"
-        ? "signed-out"
+        ? tool.probe && !tool.probe.ok && explicitlySignedOut(tool.probe.detail)
+          ? "signed-out"
+          : "unknown"
         : tool.healthy
           ? "ready"
           : "not-working";

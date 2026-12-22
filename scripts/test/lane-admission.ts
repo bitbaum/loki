@@ -216,11 +216,20 @@ check("under 3 GiB free or swap over 60%: nothing new starts, whatever the count
     limits,
   });
   assert.equal(!low.admit && low.reason, "low-memory");
-  const swap = admitLane({
+  const swapWithRam = admitLane({
     lanes: [],
     stoppingSince: new Map(),
     session: unknownSessions,
     memory: { availableBytes: 8 * GiB, swapUsed: 0.61 },
+    now: NOW,
+    limits,
+  });
+  assert.equal(swapWithRam.admit, true);
+  const swap = admitLane({
+    lanes: [],
+    stoppingSince: new Map(),
+    session: unknownSessions,
+    memory: { availableBytes: 4 * GiB, swapUsed: 0.61 },
     now: NOW,
     limits,
   });

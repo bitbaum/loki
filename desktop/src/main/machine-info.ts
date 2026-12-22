@@ -25,6 +25,8 @@ import { boxMemoryCapBytes } from '@/lib/agent-execution/box-watch'
 import { agentDetectTtlMs } from '@/lib/agent-registry'
 import { providerProbeIntervalMs } from '@/lib/agents/provider-inventory'
 import { injectPickupMs } from '@/lib/inject-pickup'
+import { readProductSwap } from '@/lib/product-swap'
+import { execFileSync } from 'child_process'
 
 let gpus: MachineGpu[] | null = null
 
@@ -150,6 +152,17 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       },
       ...readDisk(),
       ...readSwap(),
+      productSwap: readProductSwap(undefined, (unit) => {
+        try {
+          const pid = execFileSync('systemctl', ['show', '-p', 'MainPID', '--value', unit], {
+            timeout: 2000,
+            encoding: 'utf8',
+          }).trim()
+          return pid && pid !== '0' ? pid : null
+        } catch {
+          return null
+        }
+      }),
       // Sessions this runner stopped itself in the last day, and why.
       stopped: stoppedLanes(),
       ended: endedSessions(),

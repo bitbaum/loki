@@ -59,15 +59,19 @@ const enc = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 
 type ContentEntry = { name: string; type: string; sha: string };
 
-/** The branch a batch is built on: `next` when the repository has one, else its default branch. */
+/**
+ * The branch a batch is built on: the repository's default branch (`main`).
+ * The old `next` branch is retired (R91). It is read only when the default
+ * branch cannot be read, so a lagging `next` never hides work on main.
+ */
 export async function readBatchBranch(
   repoPath: string,
   fetcher: Fetcher = fetch,
 ): Promise<string | null> {
-  const next = await getJson<{ name: string }>(`${API}/${repoPath}/branches/next`, fetcher);
-  if (next?.name) return next.name;
   const repo = await getJson<{ default_branch?: string }>(`${API}/${repoPath}`, fetcher);
-  return repo?.default_branch ?? null;
+  if (repo?.default_branch) return repo.default_branch;
+  const next = await getJson<{ name: string }>(`${API}/${repoPath}/branches/next`, fetcher);
+  return next?.name ?? null;
 }
 
 export type PrdFileRef = { slug: string; file: string; path: string };

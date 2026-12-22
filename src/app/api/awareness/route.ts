@@ -1,0 +1,100 @@
+import { NextResponse } from "next/server";
+import { getApiUserId } from "@/lib/session";
+import { loadSessionIndex } from "@/lib/session-index-load";
+import { getUserProjects } from "@/db/queries/user-projects";
+import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
+import { fact, pictureOf } from "@/lib/awareness/picture";
+import { aiToolStatusOf } from "@/lib/status/model";
+import { loadPrdPage } from "@/lib/prd/load";
+import { quotaFromText } from "@/lib/quota-reading";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const userId = await getApiUserId();
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const now = new Date();
+  const [projects, sessions, snapshots] = await Promise.all([
+    getUserProjects(userId).catch(() => []),
+    loadSessionIndex(userId).catch(() => []),
+    getRuntimeSnapshots(userId).catch(() => []),
+  ]);
+  const projectFacts = await Promise.all(
+    projects.map(async (p) => {
+      if (!p.gitUrl) {
+        return {
+          key: p.name,
+          done: fact<string[]>(null, "PRD page", null, "This project has no repository."),
+          left: fact<string[]>(null, "PRD page", null, "This project has no repository."),
+        };
+      }
+      const page = await loadPrdPage({ gitUrl: p.gitUrl }).catch(() => null);
+      if (!page || page.state !== "ready") {
+        return {
+          key: p.name,
+          done: fact<string[]>(null, "PRD page", now.toISOString(), "The PRD could not be read."),
+          left: fact<string[]>(null, "PRD page", now.toISOString(), "The PRD could not be read."),
+        };
+      }
+      const items = page.data.phases.flatMap((phase) => phase.items);
+      const done = items
+        .filter(
+          (item) => item.status === "live" || item.status === "verified" || item.status === "built",
+        )
+        .map((item) => item.id);
+      const left = items
+        .filter((item) => item.status !== "live" && item.status !== "verified")
+        .map((item) => item.id);
+      return {
+        key: p.name,
+        done: fact(done, "merged PRs and /api/health", page.data.readAt, ""),
+        left: fact(left, "PRD items not yet verified", page.data.readAt, ""),
+      };
+    }),
+  );
+  const picture = pictureOf({
+    now,
+    projects: projectFacts,
+    sessions: sessions.map((s) => ({
+      id: s.id,
+      project: s.projectKey,
+      tool: s.provider,
+      model: s.model,
+      effort: s.effort ?? null,
+      machine: s.machine,
+      state: s.activity?.stalled ? "stalled" : s.state,
+      readAt: s.lastActivityAt ?? null,
+    })),
+    tools: snapshots.flatMap((snap) =>
+      (snap.providerInventory ?? []).map((tool) => {
+        const status = aiToolStatusOf({
+          id: tool.id,
+          label: tool.label,
+          installed: tool.installed,
+          auth: tool.auth,
+          healthy: tool.healthy,
+          disabled: tool.disabled,
+          probe: tool.probe,
+        });
+        const quota = quotaFromText(tool.probe?.detail, `${tool.id} probe`, now.getTime());
+        return {
+          id: tool.id,
+          machine: snap.channel,
+          state: status.state,
+          remaining: quota.remaining,
+          resetsAt: quota.resetsAt ? new Date(quota.resetsAt).toISOString() : null,
+          readAt: tool.probe?.at ?? snap.observedAt?.toISOString?.() ?? null,
+          source: quota.source,
+        };
+      }),
+    ),
+    waiting: sessions
+      .filter((s) => s.state === "queued" || s.activity?.stalled)
+      .map((s) =>
+        s.activity?.stalled
+          ? `${s.projectKey}: stalled${s.activity.lastAction ? ` (${s.activity.lastAction})` : ""}`
+          : `${s.projectKey}: queued`,
+      ),
+  });
+  return NextResponse.json({ ok: true, picture });
+}

@@ -138,7 +138,7 @@ async function main() {
   assert.equal(sent.tab, "loki");
   assert.match(String(sent.prompt), /resuming item R12 of a PRD build/);
   assert.match(String(sent.prompt), /the machine list/);
-  assert.match(String(sent.prompt), /draft pull request into `next`/);
+  assert.match(String(sent.prompt), /draft pull request into `main`/);
   assert.doesNotMatch(String(sent.prompt), /enable auto-merge/);
 
   // Both runs say what the watchdog did; nobody was alerted.

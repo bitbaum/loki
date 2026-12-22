@@ -85,6 +85,8 @@ KillMode=mixed
 # alone instead of taking the whole small box down. MemoryHigh throttles first.
 MemoryMax=1G
 MemoryHigh=768M
+# CPU ceiling so a build job cannot starve a live product (R77).
+CPUQuota=80%
 StandardOutput=journal
 StandardError=journal
 

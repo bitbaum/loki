@@ -64,6 +64,9 @@ export function recordSessionEnd(input: {
   projectKey?: string;
   provider?: string;
   wasWorking?: boolean;
+  snapshotDir?: string;
+  filesKept?: boolean;
+  snapshotFailed?: string;
 }): SessionEnd {
   const now = input.now ?? Date.now();
   const row: SessionEnd = {
@@ -79,6 +82,9 @@ export function recordSessionEnd(input: {
     ...(input.task ? { task: input.task } : {}),
     ...(input.projectKey ? { projectKey: input.projectKey } : {}),
     ...(input.provider ? { provider: input.provider } : {}),
+    ...(input.snapshotDir ? { snapshotDir: input.snapshotDir } : {}),
+    ...(input.filesKept === true || input.filesKept === false ? { filesKept: input.filesKept } : {}),
+    ...(input.snapshotFailed ? { snapshotFailed: input.snapshotFailed } : {}),
   };
   saveEnds(recentEnds([row, ...loadEnds()], now));
   return row;

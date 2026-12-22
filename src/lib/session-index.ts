@@ -427,6 +427,8 @@ export function fillMissingFolders(
     if (!row.folder) continue;
     if (row.tab) byTab.set(lower(row.tab), row.folder);
     if (row.projectKey) byProject.set(lower(row.projectKey), row.folder);
+    const base = row.folder.split("/").filter(Boolean).pop();
+    if (base) byProject.set(lower(base), row.folder);
   }
   return rows.map((row) => {
     if (row.folder) return row;

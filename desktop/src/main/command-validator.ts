@@ -75,6 +75,9 @@ export interface LaunchAgentCommand {
     resume?: boolean
     /** Open the home terminal (lib/home-terminal), not a project's agent. */
     home?: boolean
+    /** The branch the worktree is cut from. */
+    baseBranch?: string
+    effort?: string
   }
 }
 
@@ -108,6 +111,8 @@ export interface DispatchCommand {
     resumeOf?: string
     /** The caller named this model: reopen a live session on it when idle. */
     applyModel?: boolean
+    /** The branch the worktree is cut from. */
+    baseBranch?: string
   }
 }
 
@@ -376,7 +381,7 @@ function validateDispatch(payload: Record<string, unknown>): ValidationResult {
   if (typeof prompt !== 'string' || prompt.length === 0) {
     return { ok: false, error: "dispatch payload missing required string 'prompt'" }
   }
-  for (const field of ['model', 'promptKey', 'promptLabel', 'projectKey', 'runId', 'sessionId', 'name', 'resumeOf'] as const) {
+  for (const field of ['model', 'promptKey', 'promptLabel', 'projectKey', 'runId', 'sessionId', 'name', 'resumeOf', 'baseBranch'] as const) {
     const v = payload[field]
     if (v !== undefined && typeof v !== 'string') {
       return { ok: false, error: `dispatch payload field '${field}' must be a string if present` }
@@ -403,6 +408,9 @@ function validateDispatch(payload: Record<string, unknown>): ValidationResult {
         resume: payload.resume === true ? true : undefined,
         resumeOf: payload.resume === true ? (payload.resumeOf as string | undefined) : undefined,
         applyModel: payload.applyModel === true ? true : undefined,
+        ...(typeof payload.baseBranch === 'string' && payload.baseBranch.trim()
+          ? { baseBranch: payload.baseBranch.trim() }
+          : {}),
         ...(dispatchImages.images.length > 0 ? { attachments: dispatchImages.images } : {}),
       },
     },
@@ -440,7 +448,7 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
   if (typeof agent !== 'string' || agent.trim().length === 0) {
     return { ok: false, error: "launch_agent payload missing required string 'agent'" }
   }
-  for (const field of ['model', 'initialPrompt', 'name'] as const) {
+  for (const field of ['model', 'initialPrompt', 'name', 'baseBranch', 'effort'] as const) {
     const v = payload[field]
     if (v !== undefined && typeof v !== 'string') {
       return { ok: false, error: `launch_agent payload field '${field}' must be a string if present` }
@@ -459,6 +467,12 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
         initialPrompt: payload.initialPrompt as string | undefined,
         resume: payload.resume === true ? true : undefined,
         ...(payload.home === true ? { home: true } : {}),
+        ...(typeof payload.baseBranch === 'string' && payload.baseBranch.trim()
+          ? { baseBranch: payload.baseBranch.trim() }
+          : {}),
+        ...(typeof payload.effort === 'string' && payload.effort.trim()
+          ? { effort: payload.effort.trim() }
+          : {}),
       },
     },
   }

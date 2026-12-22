@@ -14,7 +14,8 @@
  */
 
 import { claudeSteering } from "./session-steering";
-import { claudeModelArg, sessionNameArg } from "./claude-models";
+import { claudeModelArg, parseClaudeModelAliases, sessionNameArg } from "./claude-models";
+import { readModelCommand } from "./model-catalog";
 import fs from "fs";
 import path from "path";
 import { HOME } from "@/lib/constants";
@@ -42,8 +43,8 @@ export const claudeAdapter: AgentAdapter = {
   id: "claude",
   label: "Claude",
   processMatchers: ["claude"],
-  defaultModel: "sonnet",
-  modelSuggestions: ["sonnet", "haiku", "opus"],
+  defaultModel: "",
+  modelSuggestions: [],
   switchable: true,
   steering: claudeSteering,
   quitCommand: "/exit",
@@ -76,6 +77,18 @@ export const claudeAdapter: AgentAdapter = {
 
   readConfiguredModel(): string | null {
     return readModelFromSettings(SETTINGS_FILE) ?? readModelFromSettings(DOTFILES_SETTINGS_FILE);
+  },
+
+  async readModelCatalog(bin = findCommandInPath("claude") ?? undefined) {
+    if (!bin) return null;
+    const help = await readModelCommand(bin, ["--help"]);
+    const models = parseClaudeModelAliases(help);
+    if (!models.length) return null;
+    return {
+      models,
+      defaultModel:
+        readModelFromSettings(SETTINGS_FILE) ?? readModelFromSettings(DOTFILES_SETTINGS_FILE),
+    };
   },
 
   buildLaunchCommand({ dir, sessionId, model, name }: AgentRuntimeConfig): string {

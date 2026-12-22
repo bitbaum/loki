@@ -772,6 +772,14 @@ export const FLAGS = [
     onWhen: { is: "1" },
   },
   {
+    name: "LOKI_SNAPSHOT_ROOT",
+    kind: "setting",
+    owner: "Sessions",
+    default: "~/.loki/snapshots",
+    changes: "Where a stop copies uncommitted files before the session ends.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_TELEGRAM_CHAT_ID",
     kind: "setting",
     owner: "Notifications",

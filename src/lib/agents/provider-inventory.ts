@@ -87,7 +87,16 @@ export function probeIsDue(
   force: boolean,
   intervalMs = providerProbeIntervalMs(),
 ): boolean {
-  if (force) return true;
+  if (force) {
+    // A full re-probe still reuses a result younger than a minute: the cheap
+    // checks (binary, sign-in) already answered, and a model call is spent
+    // only when nothing cheaper can (R100).
+    if (prev) {
+      const age = now - Date.parse(prev.at);
+      if (Number.isFinite(age) && age < 60_000) return false;
+    }
+    return true;
+  }
   if (!prev) return true;
   const age = now - Date.parse(prev.at);
   if (!Number.isFinite(age)) return true;

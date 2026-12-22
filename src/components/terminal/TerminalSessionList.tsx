@@ -174,15 +174,26 @@ export function TerminalSessionList({
         />
         <span className="min-w-0">
           {s.tab ? (
-            <SessionTitleTip short={short} full={full} className="ui-term-session-title" />
+            <SessionTitleTip
+              short={short}
+              full={full}
+              className="ui-term-session-title"
+              onOpen={() => {
+                if (ended) void resume(s);
+                else {
+                  onOpen(s);
+                  setOpen(false);
+                }
+              }}
+            />
           ) : (
             <span className="ui-term-session-title">{short}</span>
           )}
           <span className="ui-term-session-meta">
             {ended
               ? [
-                  status!.reason,
                   earlierFolderLine(s.folder),
+                  status!.reason,
                   s.providerName ?? s.provider,
                   machineNameFor(names, s.machine),
                 ]

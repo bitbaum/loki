@@ -570,7 +570,7 @@ export async function cancelUnclaimedLaunch(userId: string, id: string): Promise
       and(
         eq(pendingCommands.id, id),
         eq(pendingCommands.userId, userId),
-        eq(pendingCommands.type, "launch_agent"),
+        inArray(pendingCommands.type, ["launch_agent", "dispatch"]),
         isNull(pendingCommands.claimedAt),
         isNull(pendingCommands.executedAt),
       ),

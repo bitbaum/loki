@@ -44,6 +44,12 @@ export type SessionEnd = {
   provider?: string;
   /** True when the session was at work and did not finish. */
   unexpected: boolean;
+  /** Where uncommitted files were copied before the stop, when the snapshot succeeded. */
+  snapshotDir?: string;
+  /** True when the snapshot ran and found the files kept. */
+  filesKept?: boolean;
+  /** Why a snapshot could not be made. */
+  snapshotFailed?: string;
 };
 
 /** How long an end is still listed (two weeks, matching a resumable lane). */
@@ -153,44 +159,67 @@ export function sessionEndUnexpected(why: SessionEndWhy, wasWorking: boolean): b
  * the real cap that applied, never a hardcoded size.
  */
 export function sessionEndReason(
-  end: Pick<SessionEnd, "why" | "at" | "heldBytes" | "capBytes">,
+  end: Pick<
+    SessionEnd,
+    "why" | "at" | "heldBytes" | "capBytes" | "filesKept" | "snapshotDir" | "snapshotFailed"
+  >,
   now?: number,
   timeZone = SESSION_DISPLAY_TZ,
 ): string {
   const at = earlierWhen(end.at, now, timeZone);
   const when = at ? ` ${at}` : "";
-  switch (end.why) {
-    case "over-memory": {
-      const held =
-        typeof end.heldBytes === "number" && Number.isFinite(end.heldBytes)
-          ? gb(end.heldBytes)
-          : null;
-      const cap =
-        typeof end.capBytes === "number" && Number.isFinite(end.capBytes) ? gb(end.capBytes) : null;
-      if (held && cap) {
-        return `Stopped by Loki${when}: the session used ${held}, more than the ${cap} one session may have.`;
+  const line = (() => {
+    switch (end.why) {
+      case "over-memory": {
+        const held =
+          typeof end.heldBytes === "number" && Number.isFinite(end.heldBytes)
+            ? gb(end.heldBytes)
+            : null;
+        const cap =
+          typeof end.capBytes === "number" && Number.isFinite(end.capBytes)
+            ? gb(end.capBytes)
+            : null;
+        if (held && cap) {
+          return `Stopped by Loki${when}: the session used ${held}, more than the ${cap} one session may have.`;
+        }
+        return `Stopped by Loki${when}: the session used more memory than one session may have.`;
       }
-      return `Stopped by Loki${when}: the session used more memory than one session may have.`;
+      case "not-answering":
+        return `Stopped by Loki${when}: the session had stopped answering.`;
+      case "builder-at-limit":
+        return `Stopped by Loki${when}: the machine ran out of memory and this session held the most.`;
+      case "reaper":
+        return `Stopped by Loki${when}: the session's container was gone.`;
+      case "idle":
+        return `Closed by Loki${when}: nobody had used the session for hours.`;
+      case "crash":
+        return `The session stopped unexpectedly${when}.`;
+      case "quota":
+        return `The session stopped${when}: the AI tool ran out of usage.`;
+      case "exit":
+        return `The session ended${when}.`;
+      case "runner-restart":
+        return `The builder restarted${when} and this session ended with it.`;
+      case "closed":
+        return `The session was closed${when}.`;
     }
-    case "not-answering":
-      return `Stopped by Loki${when}: the session had stopped answering.`;
-    case "builder-at-limit":
-      return `Stopped by Loki${when}: the machine ran out of memory and this session held the most.`;
-    case "reaper":
-      return `Stopped by Loki${when}: the session's container was gone.`;
-    case "idle":
-      return `Closed by Loki${when}: nobody had used the session for hours.`;
-    case "crash":
-      return `The session stopped unexpectedly${when}.`;
-    case "quota":
-      return `The session stopped${when}: the AI tool ran out of usage.`;
-    case "exit":
-      return `The session ended${when}.`;
-    case "runner-restart":
-      return `The builder restarted${when} and this session ended with it.`;
-    case "closed":
-      return `The session was closed${when}.`;
+  })();
+  return withKept(line, end);
+}
+
+function withKept(
+  line: string,
+  end: Pick<SessionEnd, "filesKept" | "snapshotDir" | "snapshotFailed">,
+): string {
+  if (end.filesKept === true && end.snapshotDir) {
+    return `${line} Uncommitted files were copied to ${end.snapshotDir}.`;
   }
+  if (end.filesKept === false) {
+    return `${line} The uncommitted files could not be snapshotted${
+      end.snapshotFailed ? ` (${end.snapshotFailed})` : ""
+    }.`;
+  }
+  return line;
 }
 
 /** Resume continues the same conversation; Relaunch starts the same task again. */
@@ -253,6 +282,9 @@ export function sanitizeSessionEnds(raw: unknown): SessionEnd[] {
       ...(text(s.task, 400) ? { task: text(s.task, 400) } : {}),
       ...(text(s.projectKey, 120) ? { projectKey: text(s.projectKey, 120) } : {}),
       ...(text(s.provider, 40) ? { provider: text(s.provider, 40) } : {}),
+      ...(text(s.snapshotDir, 400) ? { snapshotDir: text(s.snapshotDir, 400) } : {}),
+      ...(s.filesKept === true || s.filesKept === false ? { filesKept: s.filesKept } : {}),
+      ...(text(s.snapshotFailed, 200) ? { snapshotFailed: text(s.snapshotFailed, 200) } : {}),
     });
   }
   return out;

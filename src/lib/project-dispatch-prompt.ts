@@ -38,9 +38,10 @@ export type ComposedPrompt = { prompt: string; error?: never } | { prompt?: neve
  *
  * An ordinary dispatch ships by itself: a green pull request merges and
  * deploys. A run that builds a handed-over PRD does not. Its pull requests go
- * into `next` as drafts, and `next` is released once, by Loki, when every
- * release check passes. Telling such a run to turn on auto-merge would ask it
- * for the one thing it must never do, so that sentence is not given to it.
+ * into `main` as drafts, behind the hold label, and merge only with green
+ * checks and the owner's approval where required. The old `next` branch is
+ * retired. Telling such a run to turn on auto-merge would ask it for the one
+ * thing it must never do, so that sentence is not given to it.
  */
 export type DispatchShipping = "auto-merge" | "prd-build";
 
@@ -48,7 +49,7 @@ const SHIP_AUTO_MERGE =
   "Ship it: commit on a branch, push it, open a PR, and enable auto-merge on it (`gh pr merge --auto --squash`) before your run ends — CI is the reviewer, and a green PR merges and deploys without anyone pressing a button. Work left uncommitted in the workspace does not exist.";
 
 const SHIP_PRD_BUILD =
-  "Ship it: commit on a branch whose name carries the item's ID, push it, and open a draft pull request into `next` with the ID at the start of its title, before your run ends. Do not merge it, do not turn on automatic merging and do not deploy: `next` is released once, when every release check passes. Work left uncommitted in the workspace does not exist.";
+  "Ship it: commit on a branch whose name carries the item's ID, push it, and open a draft pull request into `main` with the ID at the start of its title and the hold label, before your run ends. Group the jobs of one deployable unit into that one pull request, with a separate commit per batch. Do not merge it, do not turn on automatic merging and do not deploy. Work left uncommitted in the workspace does not exist.";
 
 /** The shipping rule for a run that builds a PRD item, for a custom prompt. */
 export function prdBuildClosing(): string {

@@ -99,6 +99,20 @@ async function main(): Promise<void> {
     assert(fs.existsSync(path.join(wt, "app.ts")), "checkout missing tracked file");
   });
 
+  check("a chosen base branch is what the worktree is cut from", () => {
+    git(primary, ["checkout", "-q", "-b", "feature"]);
+    fs.writeFileSync(path.join(primary, "feature.ts"), "export const f = 1\n");
+    git(primary, ["add", "-A"]);
+    git(primary, ["commit", "-q", "-m", "feature"]);
+    git(primary, ["checkout", "-q", "main"]);
+    const wt = ensureWorktreeWorkspace(TAB, primary, "run-base", "feature");
+    assert(wt !== primary, "should cut a worktree");
+    assert(fs.existsSync(path.join(wt, "feature.ts")), "worktree should contain the chosen base");
+    assert(!fs.existsSync(path.join(primary, "feature.ts")), "primary stays on main");
+    git(primary, ["worktree", "remove", "--force", wt]);
+    git(primary, ["branch", "-D", worktreeBranch("run-base")]);
+  });
+
   check("re-launch of the same run re-attaches to the existing worktree", () => {
     const again = ensureWorktreeWorkspace(TAB, primary, "run-1");
     assert(again === worktreePath(TAB, "run-1"), "should reuse, not fail or recreate");

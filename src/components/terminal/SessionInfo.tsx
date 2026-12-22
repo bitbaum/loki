@@ -27,6 +27,7 @@ import type { BuilderChannel } from "@/lib/constants/statuses";
 import { typeCommand } from "@/lib/session-keystrokes";
 import { OptionRow } from "./sheet-rows";
 import { useLiveMode } from "./use-live-mode";
+import { permissionBadge, permissionLevelLabel, permissionLevelOf } from "@/lib/permission-level";
 
 /**
  * Which model is answering, how hard it thinks, and what it may do without
@@ -241,6 +242,12 @@ export function SessionInfo({
       >
         <Cpu className="h-4 w-4 shrink-0" aria-hidden />
         <span className="truncate">{chip}</span>
+        <span
+          className="ui-badge"
+          title={permissionLevelLabel(permissionLevelOf(modeWords ?? null))}
+        >
+          {permissionBadge(permissionLevelOf(modeWords ?? null))}
+        </span>
       </button>
       {open &&
         createPortal(

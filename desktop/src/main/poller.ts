@@ -661,7 +661,7 @@ async function handleCommand(
         break
       }
       case 'launch_agent': {
-        const { tab, dir, agent, model, initialPrompt, resume, name, home } = validation.command.payload
+        const { tab, dir, agent, model, initialPrompt, resume, name, home, baseBranch, effort } = validation.command.payload
         if (home) {
           // The home terminal: Claude Code that belongs to no project, in the
           // machine's multiplexer session. The answer says which one it got
@@ -686,22 +686,33 @@ async function handleCommand(
         const lane = await laneLaunchDir(tab, dir, {
           // Only ever called for a lane tab.
           baseDir: (project, requested) => builderCheckoutDir(project, requested, { forLane: true }),
-          worktree: (laneTab, primaryDir, runKey) => {
+          worktree: (laneTab, primaryDir, runKey, chosenBase) => {
             pruneWorktrees(laneTab, primaryDir)
-            return ensureWorktreeWorkspace(laneTab, primaryDir, runKey)
+            return ensureWorktreeWorkspace(laneTab, primaryDir, runKey, chosenBase)
           },
-        })
+        }, baseBranch)
         if (lane.kind === 'refused') {
           error = lane.error
           break
         }
         if (lane.kind === 'lane') worktreeByTab.set(tab, { primaryDir: lane.primaryDir, launchDir: lane.dir })
-        const launchDir = lane.kind === 'plain' && workspaceReferenceKey(lane.dir)
+        let launchDir = lane.kind === 'plain' && workspaceReferenceKey(lane.dir)
           ? await builderCheckoutDir(tab, lane.dir)
           : lane.dir
+        // A chosen base branch is a worktree of its own, even for the first
+        // session: the primary checkout stays on whatever it was on (R99).
+        if (lane.kind === 'plain' && baseBranch?.trim()) {
+          const runKey = `${tab}-${Date.now().toString(36)}`
+          pruneWorktrees(tab, launchDir)
+          const cut = ensureWorktreeWorkspace(tab, launchDir, runKey, baseBranch.trim())
+          if (cut !== launchDir) {
+            worktreeByTab.set(tab, { primaryDir: launchDir, launchDir: cut })
+            launchDir = cut
+          }
+        }
         // Own the agent's PTY. A failed spawn is a failed launch, reported as
         // such — there is no other place for the agent to run.
-        await launchAgentPty(tab, launchDir, agent as AgentOption, model, undefined, resume, { name })
+        await launchAgentPty(tab, launchDir, agent as AgentOption, model, undefined, resume, { name, effort })
         clearHandoffSentinel(tab)
         // Inject the initial prompt once the agent is actually up, not on a blind timer.
         if (prompt) {
@@ -716,7 +727,7 @@ async function handleCommand(
         // The reliable product loop, done where we have ground truth (the
         // local machine): ensure the tab + agent, then inject — and VERIFY,
         // so the cloud/UI learns the real outcome instead of a fake ok.
-        const { tab, dir, agent, model, runId, sessionId, attachments, name, resume, resumeOf, applyModel } = validation.command.payload
+        const { tab, dir, agent, model, runId, sessionId, attachments, name, resume, resumeOf, applyModel, baseBranch } = validation.command.payload
         const prompt = materializeImages(validation.command.payload.prompt, attachments ?? [])
         assertKnownLaunchAgent(agent)
         // Worktree-per-agent (opt-in via LOKI_WORKTREE_DISPATCH): a FRESH
@@ -801,7 +812,7 @@ async function handleCommand(
               // fresh one (and never the sweep, which removes a clean one).
               if (resume) return existingWorktreeWorkspace(laneTab, base, runKey) ?? base
               pruneWorktrees(laneTab, base) // sweep clean leftovers before adding one
-              return ensureWorktreeWorkspace(laneTab, base, runKey)
+              return ensureWorktreeWorkspace(laneTab, base, runKey, baseBranch)
             },
             worktreeEveryRun: WORKTREE_DISPATCH_ENABLED,
           })
