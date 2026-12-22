@@ -24,6 +24,7 @@ import {
   type InboxGroupId,
   type InboxItem,
   type InboxList,
+  type InboxRow,
 } from "./list";
 
 const DAY = 24 * 3_600_000;
@@ -39,6 +40,11 @@ const feedbackHref = (projectName: string, id: string) =>
 export type LoadedInbox = InboxList & {
   /** Groups whose source could not be read just now. */
   unread: InboxGroupId[];
+  /**
+   * Items that are clearly somebody's test. Never counted and never among the
+   * decisions; the list shows them only behind its "Test items" switch.
+   */
+  tests: InboxRow[];
 };
 
 export async function loadInbox(userId: string, now = Date.now()): Promise<LoadedInbox> {
@@ -67,6 +73,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
   ]);
 
   const items: InboxItem[] = [];
+  const tests: InboxItem[] = [];
 
   // Approvals. Behind the PIN only their number may be said.
   if (locked && pending.length > 0) {
@@ -81,8 +88,8 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
     });
   } else {
     for (const action of pending) {
-      if (isTestFixtureText(action.title) || isTestFixtureText(action.description)) continue;
-      items.push({
+      const test = isTestFixtureText(action.title) || isTestFixtureText(action.description);
+      (test ? tests : items).push({
         id: `approval:${action.id}`,
         group: "approvals",
         who: "Loki",
@@ -98,8 +105,8 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
   }
 
   for (const report of reports) {
-    if (isTestFixtureText(report.text) || isTestFixtureText(report.projectName)) continue;
-    items.push({
+    const test = isTestFixtureText(report.text) || isTestFixtureText(report.projectName);
+    (test ? tests : items).push({
       id: `report:${report.id}`,
       group: "visitor-reports",
       who: title(report.projectName),
@@ -117,8 +124,8 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
   // so is not a decision.
   for (const row of feedback) {
     if (row.status !== FEEDBACK_STATUS.NEW || row.source !== FEEDBACK_SOURCE.AGENT) continue;
-    if (isTestFixtureText(row.suggestion) || isTestFixtureText(row.projectName)) continue;
-    items.push({
+    const test = isTestFixtureText(row.suggestion) || isTestFixtureText(row.projectName);
+    (test ? tests : items).push({
       id: `fix:${row.id}`,
       group: "suggested-fixes",
       who: title(row.projectName),
@@ -180,5 +187,10 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
   const status = await read("machines", () => readStatus(userId, new Date(now)), null);
   if (status) items.push(...machineCareItems(status.machines, status.readAt));
 
-  return { ...composeInboxList({ items, now, clock: ownerClock }), unread };
+  const hidden = composeInboxList({ items: tests, now, clock: ownerClock });
+  return {
+    ...composeInboxList({ items, now, clock: ownerClock }),
+    unread,
+    tests: [...hidden.recent.flatMap((g) => g.rows), ...hidden.older],
+  };
 }

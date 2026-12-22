@@ -262,7 +262,9 @@
     1 0 0
   ); /* switch knob — stays light in both themes (sits on a colored/overlay track) */
   --surface-terminal: #0a0a0a; /* MUST match PALETTE.dark.surfacePage in src/lib/palette.ts — the JS mirror used by xterm/OG/email/themeColor (they can't read CSS vars) */
-  --shell-max: 90rem;
+  /* Wide enough that a 1920 screen is used edge to edge beside the sidebar
+     (redesign R134-13: no narrow block with empty sides). */
+  --shell-max: 112rem;
   /* The signed-out site: one width for the header, the page and the footer. */
   --public-max: 100rem;
   /* Mobile chrome — bottom nav + safe area (Layer 1) */
@@ -4584,8 +4586,7 @@
   }
 
   /* ── The Inbox's list (redesign PRD 6.3) ────────────────────────────────
-     One line per decision: who, what, how long ago, the one thing to do. On
-     a phone the sentence takes its own line under who it is about. */
+     One line per decision: who, what, how long ago, the one thing to do. */
   .ui-dlist {
     @apply flex flex-col gap-4;
   }
@@ -4594,9 +4595,6 @@
   }
   .ui-dlist-note {
     @apply flex flex-wrap items-center gap-3 text-sm text-text-secondary;
-  }
-  .ui-dlist-clear {
-    @apply flex items-center gap-2 text-base text-text-primary;
   }
   .ui-dlist-span {
     @apply flex flex-col gap-2;
@@ -4614,74 +4612,123 @@
   .ui-dlist-rows > li {
     @apply border-t border-border-subtle;
   }
+  /* A phone reads the decision first, then who and how long ago under it. */
   .ui-dlist-row {
-    @apply grid min-h-12 items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm hover:bg-surface-raised;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    @apply grid min-h-14 items-center gap-x-3 gap-y-1 px-2 py-3 text-sm hover:bg-surface-raised;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "dot who age action"
-      ". text text text";
-  }
-  @media (min-width: 768px) {
-    .ui-dlist-row {
-      grid-template-columns: auto 11rem minmax(0, 1fr) 4rem 7rem;
-      grid-template-areas: "dot who text age action";
-    }
+      "dot text text action"
+      ". who age action";
   }
   .ui-dlist-row > .ui-dot {
     grid-area: dot;
   }
   .ui-dlist-who {
     grid-area: who;
-    @apply truncate font-medium text-text-primary;
+    @apply max-w-[12rem] truncate text-xs text-text-tertiary md:max-w-none md:text-sm md:font-medium md:text-text-primary;
   }
   .ui-dlist-text {
     grid-area: text;
-    @apply min-w-0 text-text-secondary;
+    @apply line-clamp-3 min-w-0 break-words text-base text-text-primary md:line-clamp-2 md:text-sm md:text-text-secondary;
   }
   .ui-dlist-age {
     grid-area: age;
-    @apply text-right text-xs text-text-tertiary;
+    @apply whitespace-nowrap text-xs text-text-tertiary md:text-right;
   }
   .ui-dlist-age-old {
     @apply font-medium text-status-warning;
   }
   .ui-dlist-action {
     grid-area: action;
-    @apply text-right text-sm text-text-primary;
+    @apply inline-flex items-center justify-end gap-1 text-sm text-text-secondary;
   }
   .ui-dlist-row[data-selected] {
-    @apply bg-surface-raised;
+    @apply rounded-lg bg-surface-raised;
+    box-shadow: inset 3px 0 0 var(--accent-primary);
   }
-  /* Beside the panel the list keeps the phone's two-line row, open or closed,
-     so the decision text is not squeezed to one word a line. */
-  @media (min-width: 768px) {
-    .ui-list-detail .ui-dlist-row {
+  /* A tablet keeps two lines a row, so the words are not squeezed; from
+     1280px a decision is one line: who, what, how long ago, what to do. */
+  @media (min-width: 48rem) {
+    .ui-dlist-row {
+      @apply px-3 py-2;
       grid-template-columns: auto minmax(0, 1fr) auto auto;
       grid-template-areas:
         "dot who age action"
         ". text text text";
     }
   }
+  @media (min-width: 80rem) {
+    .ui-dlist-row {
+      grid-template-columns: auto 10rem minmax(0, 1fr) 4rem 6rem;
+      grid-template-areas: "dot who text age action";
+    }
+    /* The list takes the width; the decision sits in a panel at its right. */
+    .ui-list-detail.ui-inbox {
+      grid-template-columns: minmax(0, 1fr) minmax(24rem, 30%);
+    }
+    .ui-list-detail.ui-inbox:not(.ui-list-detail-open) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ui-inbox:not(.ui-list-detail-open) > .ui-list-detail-pane {
+      display: none;
+    }
+  }
+  .ui-dlist-top {
+    @apply flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between;
+  }
+  .ui-dlist-filters {
+    @apply flex gap-2 overflow-x-auto;
+    scrollbar-width: none;
+  }
+  .ui-dlist-filter {
+    @apply inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-border-subtle px-4 text-sm text-text-secondary hover:text-text-primary;
+  }
+  .ui-dlist-filter[aria-pressed="true"] {
+    @apply border-border-strong bg-surface-raised font-medium text-text-primary;
+  }
+  /* The decision itself. On a phone it is the whole screen, with what to do
+     held at the foot of it, under the thumb. */
   .ui-dpanel {
-    @apply sticky top-4 flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-base p-4;
+    @apply flex flex-col gap-5;
+    min-height: calc(100dvh - 7rem);
+  }
+  @media (min-width: 48rem) {
+    .ui-dpanel {
+      @apply sticky top-4 overflow-y-auto rounded-xl border border-border-subtle bg-surface-base p-5;
+      min-height: 24rem;
+      max-height: calc(100dvh - 8rem);
+    }
   }
   .ui-dpanel-head {
-    @apply flex items-start justify-between gap-3;
+    @apply flex items-start justify-between gap-3 border-b border-border-subtle pb-4;
   }
-  .ui-dpanel-who {
-    @apply text-base font-semibold text-text-primary;
+  .ui-dpanel-kind,
+  .ui-dpanel-label {
+    @apply text-xs font-medium text-text-tertiary;
+  }
+  .ui-dpanel-title {
+    @apply mt-1 break-words text-lg font-semibold leading-snug text-text-primary;
   }
   .ui-dpanel-age {
-    @apply text-xs text-text-tertiary;
+    @apply mt-1 text-sm text-text-tertiary;
+  }
+  .ui-dpanel-part {
+    @apply flex flex-col gap-1.5;
   }
   .ui-dpanel-text {
-    @apply whitespace-pre-wrap break-words text-sm text-text-primary;
-  }
-  .ui-dpanel-reason {
-    @apply rounded-lg bg-surface-raised px-3 py-2 text-sm text-text-secondary;
+    @apply whitespace-pre-wrap break-words text-sm leading-relaxed text-text-primary;
   }
   .ui-dpanel-actions {
-    @apply flex flex-wrap items-center gap-2 pt-1;
+    @apply sticky bottom-0 mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border-subtle bg-surface-page pt-4 md:static md:bg-transparent;
+  }
+  .ui-dpanel-yes {
+    @apply inline-flex min-h-11 w-full items-center justify-center rounded-full bg-accent-primary px-4 text-sm font-semibold text-text-inverted transition-colors hover:bg-accent-hover disabled:bg-surface-raised disabled:text-text-muted;
+  }
+  .ui-dpanel-more {
+    @apply inline-flex min-h-11 items-center px-2 text-sm text-text-secondary underline-offset-4 hover:text-text-primary hover:underline;
+  }
+  .ui-dpanel-promise {
+    @apply w-full text-center text-xs text-text-tertiary;
   }
   .ui-dlist-older {
     @apply rounded-xl border border-border-subtle px-3 py-2 text-sm text-text-secondary;

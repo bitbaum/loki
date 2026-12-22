@@ -84,8 +84,8 @@ const items: InboxItem[] = [
   },
 ];
 const clock = (t: number) => new Date(t).toISOString().slice(11, 16);
-const inbox = { ...composeInboxList({ items, now, clock }), unread: [] };
-const empty = { ...composeInboxList({ items: [], now, clock }), unread: [] };
+const inbox = { ...composeInboxList({ items, now, clock }), unread: [], tests: [] };
+const empty = { ...composeInboxList({ items: [], now, clock }), unread: [], tests: [] };
 const WALK_DIR = process.env.WALK_DIR;
 
 async function main() {
@@ -162,6 +162,11 @@ async function main() {
         `${view.name}: groups in the fixed order`,
       );
       assert.match(text, /These may already be fixed\. Check them or close them\./);
+      // A stretch of time can be shown on its own, and the count stays said.
+      await page.getByRole("button", { name: "Older 1" }).click();
+      assert.equal(await page.locator(".ui-dlist-row").count(), 1);
+      await page.getByRole("button", { name: "All 7" }).click();
+      assert.equal(await page.locator(".ui-dlist-row").count(), 7);
       // Each line: who, what, how long ago, the one thing to do; it opens that place.
       const first = page.locator(".ui-dlist-row").first();
       assert.equal(await first.getAttribute("href"), "/approvals");
@@ -183,7 +188,7 @@ async function main() {
       await panel.waitFor();
       const panelText = (await panel.innerText()).replace(/\s+/g, " ");
       assert.match(panelText, /the weekly summary: three sites shipped/);
-      assert.match(panelText, /Why Loki asks: It is Monday/);
+      assert.match(panelText, /Why Loki asks It is Monday/);
       assert.match(panelText, /Approve/);
       assert.equal(await first.getAttribute("aria-current"), "true");
       assert.deepEqual(await smallTapTargets(page, ".ui-dlist-row"), []);
