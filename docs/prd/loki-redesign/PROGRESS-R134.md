@@ -2,7 +2,7 @@
 
 created_date: 2026-12-22
 last_modified_date: 2026-12-22
-last_modified_summary: Started; the page shots that prove each page.
+last_modified_summary: Session restart bugs (R134-14) and self-healing sessions (R136) built.
 
 Branch `prd-remainder`, one pull request into `main` with the `hold` label.
 
@@ -28,3 +28,16 @@ Status words: **open** · **built** (in this branch, not photographed) ·
 ## Pages
 
 The first run of the job sets the starting point; the table is filled from it.
+
+## Open items built in this branch
+
+Status as above; none is **done** until the live proof after the deploy.
+
+| Item | Status | What is in the branch | Still open |
+|---|---|---|---|
+| R134-14 resume goes to its own worktree | built | runner resumes in the recorded folder; a project tab resumes too; a refusal is shown | live proof |
+| R134-14 existing worktree list | built | the runner reports the copies on disk with their branch | live proof |
+| R134-14 tab id in the address | built | `c90cb99ea` | live proof |
+| R134-14 every stop recorded with its reason | built | unmatched stops written down; a crash near the cap says how full it was | live proof |
+| R134-14 restart waits, home terminal | built | the drain names what it waits for; Compute shows it; the home terminal never holds it | live proof |
+| R136 sessions heal themselves | partly built | crash, memory and freeze stops resume in place with a brief, at most 3 an hour; bell and phone | hand-off to another AI tool when usage runs out; the kill-a-test-session check on every deploy; live proof |
