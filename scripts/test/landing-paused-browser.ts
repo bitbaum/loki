@@ -67,10 +67,13 @@ async function main() {
         await document.fonts.ready;
         // Declared is not loaded, and another text's font is not this one's: the
         // face that counts is the first the headline itself asks for.
-        const bare = (name: string) => name.replace(/["']/g, "").trim().toLowerCase();
-        const first = bare(getComputedStyle(el).fontFamily.split(",")[0] ?? "");
+        // No named function in here: tsx wraps one in a helper the page lacks.
+        const [first = ""] = getComputedStyle(el).fontFamily.split(",");
+        const own = first.replace(/["']/g, "").trim().toLowerCase();
         return [...document.fonts].some(
-          (face) => face.status === "loaded" && bare(face.family) === first,
+          (face) =>
+            face.status === "loaded" &&
+            face.family.replace(/["']/g, "").trim().toLowerCase() === own,
         );
       });
       if (ownFont) {
