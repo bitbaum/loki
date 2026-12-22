@@ -12,6 +12,7 @@
  * pictures cannot show (focus staying in the open menu, the main action's
  * fill, the bar's blur) to OUT/facts.json.
  */
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
@@ -21,6 +22,16 @@ const OUT = process.env.OUT ?? "ledger";
 const pages = ["/", "/pricing", ...process.argv.slice(2)];
 const widths = [360, 390, 834, 1280, 1440];
 fs.mkdirSync(OUT, { recursive: true });
+
+// Every page of the app, signed in and out, at 390 and 1920 px, beside the
+// chrome's own pictures (OUT/pages). It starts the same build once more on a
+// port of its own, so the two never share a session.
+const everyPage = spawnSync("npx", ["tsx", "scripts/shots/page-shots.ts"], {
+  stdio: "inherit",
+  env: { ...process.env, OUT: path.join(OUT, "pages"), START_APP: "3100" },
+});
+if (everyPage.status !== 0) process.exitCode = 1;
+
 const facts = {};
 
 const browser = await chromium.launch();
