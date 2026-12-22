@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { SignInError } from "@bitbaum/accountkit";
 import { redirect } from "next/navigation";
 import { ROUTES } from "@/config/auth";
@@ -21,7 +22,7 @@ export default async function SignInErrorPage({
   // A new account refused while sign-ups are closed: the waitlist, not an error.
   if (error === SIGNUPS_PAUSED_CODE) redirect(`${WAITLIST_PATH}?from=sign-in`);
   return (
-    <main className="min-h-dvh px-4">
+    <AuthShell>
       <SignInError
         error={error}
         retry={ROUTES.SIGN_IN}
@@ -33,6 +34,6 @@ export default async function SignInErrorPage({
             "Nothing was changed. Start again — it usually works the second time. If it keeps failing, the service you signed in with may be briefly unavailable.",
         }}
       />
-    </main>
+    </AuthShell>
   );
 }

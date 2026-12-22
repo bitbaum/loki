@@ -54,17 +54,14 @@ export function AuthCard({ children }: { children: React.ReactNode }) {
 export function AuthHeading({
   title,
   description,
-  badge,
 }: {
   title: string;
   /** Only for a state the title cannot say ("we sent a link to …"). A form
       that explains itself under its title is design reset rule 2. */
   description?: string;
-  badge?: React.ReactNode;
 }) {
   return (
-    <div className="mb-8 text-center">
-      {badge}
+    <div className="ui-auth-head">
       <h1 className="ui-auth-title">{title}</h1>
       {description && <p className="ui-auth-subtitle">{description}</p>}
     </div>
@@ -111,13 +108,14 @@ export function AuthShell({
           report yet; the launcher returns on every page after this one. */}
       <main className="ui-auth-main" data-fc-place="hidden">
         <div className="ui-auth-container">{children}</div>
+        <p className="ui-auth-help">
+          <Link href="/support" className="ui-auth-hint-link">
+            Need help? Tell us
+          </Link>
+        </p>
       </main>
     </PublicSurface>
   );
-}
-
-export function AuthIconBadge({ children }: { children: React.ReactNode }) {
-  return <div className="ui-auth-icon-badge">{children}</div>;
 }
 
 export function AuthDivider({ label }: { label: string }) {

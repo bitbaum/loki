@@ -1,10 +1,11 @@
 import NextAuth from "next-auth";
-import type { NextFetchEvent, NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { authConfig } from "@/auth.config";
 import { sharedRuntimeEnabled } from "@bitbaum/accountkit/auth/switch";
 import { siteUrl } from "@/lib/auth/shared/runtime";
 import { compat } from "@/lib/auth/shared/compat";
 import { proxyAnswer } from "@/lib/auth/proxy-answer";
+import { isUnknownAddress } from "@/config/app-addresses";
 
 // Edge-safe auth middleware — uses only the JWT session and the authorized()
 // callback from auth.config.ts. No DB adapter, no Node.js crypto.
@@ -29,6 +30,12 @@ const authJsProxy = NextAuth(authConfig).auth as unknown as (
  * sends it. Otherwise the Auth.js JWT, exactly as before.
  */
 export default async function proxy(req: NextRequest, ev: NextFetchEvent) {
+  // An address of nothing is the page-not-found page, signed in or not. It is
+  // rewritten to an address that has no page rather than let through, so a
+  // page missing from the list is hidden and never opened to a stranger.
+  if (isUnknownAddress(req.nextUrl.pathname)) {
+    return NextResponse.rewrite(new URL("/page-not-found", req.url));
+  }
   if (!sharedRuntimeEnabled()) return authJsProxy(req, ev);
   // Reading the session may clear a stale cookie or re-set a refreshed one;
   // proxyAnswer() keeps every answer writable so those Set-Cookie lines land

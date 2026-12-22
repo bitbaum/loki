@@ -12,7 +12,6 @@ import {
   AuthCard,
   CreateAccountFields,
   AuthSubmitButton,
-  AuthIconBadge,
   AuthHeading,
 } from "@/components/auth/AuthShell";
 
@@ -62,7 +61,6 @@ export function SetupForm() {
   return (
     <AuthShell>
       <AuthHeading
-        badge={<AuthIconBadge>✦</AuthIconBadge>}
         title={`Set up ${APP_NAME}`}
         description="Create your admin account to get started."
       />

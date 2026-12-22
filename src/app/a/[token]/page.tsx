@@ -1,6 +1,4 @@
-import { CalendarCheck, CircleCheck, CircleSlash, Link2Off } from "lucide-react";
-import Link from "next/link";
-import { PageLayout } from "@/components/ui/page-layout";
+import { StateCard } from "@/components/auth/StateCard";
 import { verifyActionLinkToken } from "@/lib/actions/action-link";
 import { approveAction, getActionById, rejectAction } from "@/db/queries/actions";
 import { recordActionAuditEvent } from "@/db/queries/control-audit-events";
@@ -41,9 +39,8 @@ export default async function ActionLinkPage({ params }: { params: Promise<{ tok
   if (!claim) {
     return (
       <Outcome
-        icon={<Link2Off className="h-5 w-5 text-text-tertiary" />}
         title="This link is no longer valid"
-        body="Approval links expire, and each one works for a single decision. Open the queue to decide it there."
+        body="Approval links expire, and each one works for a single decision. Open the Inbox to decide it there."
       />
     );
   }
@@ -52,7 +49,6 @@ export default async function ActionLinkPage({ params }: { params: Promise<{ tok
   if (!action) {
     return (
       <Outcome
-        icon={<Link2Off className="h-5 w-5 text-text-tertiary" />}
         title="That item is gone"
         body="It was expired or removed from the queue. Nothing was changed."
       />
@@ -65,7 +61,6 @@ export default async function ActionLinkPage({ params }: { params: Promise<{ tok
   if (action.status !== ACTION_STATUS.DRAFT) {
     return (
       <Outcome
-        icon={<CircleCheck className="h-5 w-5 text-text-tertiary" />}
         title={`Already ${action.status}`}
         body={`“${action.title}” was ${action.status} already — this link changed nothing.`}
       />
@@ -80,7 +75,6 @@ export default async function ActionLinkPage({ params }: { params: Promise<{ tok
     });
     return (
       <Outcome
-        icon={<CircleSlash className="h-5 w-5 text-text-tertiary" />}
         title="Rejected"
         body={`“${action.title}” will not happen. Nothing was sent or booked.`}
       />
@@ -100,7 +94,6 @@ export default async function ActionLinkPage({ params }: { params: Promise<{ tok
 
   return (
     <Outcome
-      icon={<CalendarCheck className="h-5 w-5 text-accent-text" />}
       title="Approved"
       body={
         pendingBooking
@@ -117,28 +110,18 @@ export default async function ActionLinkPage({ params }: { params: Promise<{ tok
 function RaceLost({ title }: { title: string }) {
   return (
     <Outcome
-      icon={<CircleCheck className="h-5 w-5 text-text-tertiary" />}
       title="Someone got there first"
       body={`“${title}” was already decided somewhere else. Nothing was changed here.`}
     />
   );
 }
 
-function Outcome({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
+function Outcome({ title, body }: { title: string; body: string }) {
   return (
-    <PageLayout title="" maxWidth="max-w-md">
-      <div className="ui-card space-y-3 p-5">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 shrink-0">{icon}</span>
-          <div className="min-w-0 space-y-1">
-            <h1 className="text-base font-medium">{title}</h1>
-            <p className="text-sm text-text-secondary">{body}</p>
-          </div>
-        </div>
-        <Link href="/inbox/approvals" className="ui-btn-secondary inline-flex">
-          Open the queue
-        </Link>
-      </div>
-    </PageLayout>
+    <StateCard
+      title={title}
+      body={body}
+      main={{ href: "/inbox/approvals", label: "Open the Inbox" }}
+    />
   );
 }

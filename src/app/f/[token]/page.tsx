@@ -1,6 +1,5 @@
-import { CircleCheck, CircleSlash, Link2Off, Rocket } from "lucide-react";
 import Link from "next/link";
-import { PageLayout } from "@/components/ui/page-layout";
+import { StateCard } from "@/components/auth/StateCard";
 import {
   DECLINE_REASONS,
   feedbackEditUrl,
@@ -48,9 +47,8 @@ export default async function FeedbackLinkPage({
   if (!claim) {
     return (
       <Outcome
-        icon={<Link2Off className="h-5 w-5 text-text-tertiary" />}
         title="This link is no longer valid"
-        body="These links expire after 30 days and each one does one thing. Open Inbox to decide it there."
+        body="These links expire after 30 days and each one does one thing. Open the Inbox to decide it there."
       />
     );
   }
@@ -61,13 +59,7 @@ export default async function FeedbackLinkPage({
     .limit(1);
   // A token minted for another owner never touches this row.
   if (!row || row.userId !== claim.userId) {
-    return (
-      <Outcome
-        icon={<Link2Off className="h-5 w-5 text-text-tertiary" />}
-        title="That report is gone"
-        body="It was removed. Nothing was changed."
-      />
-    );
+    return <Outcome title="That report is gone" body="It was removed. Nothing was changed." />;
   }
   const [project] = await db
     .select({ name: entities.name })
@@ -80,35 +72,21 @@ export default async function FeedbackLinkPage({
     if (r.kind === "approved")
       return (
         <Outcome
-          icon={<Rocket className="h-5 w-5 text-accent-text" />}
           title="Approved"
           body="The build has started. You get a card when there is something to look at; the live site is not touched until you publish."
         />
       );
     if (r.kind === "already")
-      return (
-        <Outcome
-          icon={<CircleCheck className="h-5 w-5 text-text-tertiary" />}
-          title={alreadyWords(r)}
-          body="This link changed nothing."
-        />
-      );
+      return <Outcome title={alreadyWords(r)} body="This link changed nothing." />;
     if (r.kind === "refused")
       return (
         <Outcome
-          icon={<Link2Off className="h-5 w-5 text-text-tertiary" />}
           title="It could not be started"
           body={r.message}
           editHref={feedbackEditUrl(project?.name ?? "", claim.feedbackId)}
         />
       );
-    return (
-      <Outcome
-        icon={<Link2Off className="h-5 w-5 text-text-tertiary" />}
-        title="That report is gone"
-        body="Nothing was changed."
-      />
-    );
+    return <Outcome title="That report is gone" body="Nothing was changed." />;
   }
 
   // Decline: one tap, asks nothing. A chip tapped afterwards only labels it.
@@ -119,13 +97,7 @@ export default async function FeedbackLinkPage({
     isDeclineReason(reason) ? reason : null,
   );
   if (r.kind === "already" && r.what !== "declined")
-    return (
-      <Outcome
-        icon={<CircleCheck className="h-5 w-5 text-text-tertiary" />}
-        title={alreadyWords(r)}
-        body="This link changed nothing."
-      />
-    );
+    return <Outcome title={alreadyWords(r)} body="This link changed nothing." />;
   const chips = DECLINE_REASONS.map((c) => ({
     code: c,
     label: REASON_LABEL[c],
@@ -133,7 +105,6 @@ export default async function FeedbackLinkPage({
   }));
   return (
     <Outcome
-      icon={<CircleSlash className="h-5 w-5 text-text-tertiary" />}
       title={r.kind === "already" ? alreadyWords(r) : "Declined"}
       body="Nothing is built. The sender is told in their own words. Add a reason if you like:"
       chips={chips}
@@ -143,52 +114,40 @@ export default async function FeedbackLinkPage({
 }
 
 function Outcome({
-  icon,
   title,
   body,
   chips,
   chosen,
   editHref,
 }: {
-  icon: React.ReactNode;
   title: string;
   body: string;
   chips?: { code: string; label: string; href: string }[];
   chosen?: string | null;
   editHref?: string;
 }) {
+  const inbox = { href: "/inbox/reports", label: "Open the Inbox" };
   return (
-    <PageLayout title="" maxWidth="max-w-md">
-      <div className="ui-card space-y-3 p-5">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 shrink-0">{icon}</span>
-          <div className="min-w-0 space-y-1">
-            <h1 className="text-base font-medium">{title}</h1>
-            <p className="text-sm text-text-secondary">{body}</p>
-          </div>
+    <StateCard
+      title={title}
+      body={body}
+      main={editHref ? { href: editHref, label: "Open the report" } : inbox}
+      other={editHref ? inbox : undefined}
+    >
+      {chips && (
+        <div className="ui-auth-choices" role="group" aria-label="Reason">
+          {chips.map((c) => (
+            <Link
+              key={c.code}
+              href={c.href}
+              className="ui-dlist-filter"
+              aria-current={chosen === c.code ? "true" : undefined}
+            >
+              {c.label}
+            </Link>
+          ))}
         </div>
-        {chips && (
-          <div className="flex flex-wrap gap-2">
-            {chips.map((c) => (
-              <Link
-                key={c.code}
-                href={c.href}
-                className={chosen === c.code ? "ui-btn-primary" : "ui-btn-secondary"}
-              >
-                {c.label}
-              </Link>
-            ))}
-          </div>
-        )}
-        {editHref && (
-          <a href={editHref} className="ui-btn-secondary inline-flex">
-            Open the report
-          </a>
-        )}
-        <Link href="/" className="ui-btn-secondary inline-flex">
-          Open Inbox
-        </Link>
-      </div>
-    </PageLayout>
+      )}
+    </StateCard>
   );
 }
