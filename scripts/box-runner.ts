@@ -30,7 +30,13 @@ import { APP_URL } from "@/config/brand";
 import { startWatcher } from "../home/watcher";
 import { homedir } from "os";
 import { enableTabMemory, restoreTabs } from "../desktop/src/main/tab-memory";
-import { closeIdleSessions, isPtyBacked, launchAgentPty } from "../desktop/src/main/pty-runtime";
+import {
+  closeIdleSessions,
+  isPtyBacked,
+  launchAgentPty,
+  listPtyTabs,
+  noteSessionEnd,
+} from "../desktop/src/main/pty-runtime";
 import { startLaneReconcile } from "../desktop/src/main/lane-census";
 import { startBoxWatch } from "../desktop/src/main/box-watch";
 import { openHomePty } from "../desktop/src/main/home-terminal";
@@ -178,6 +184,14 @@ function main(): void {
     if (shuttingDown) return;
     shuttingDown = true;
     log(`${sig} → draining`);
+    // A restart ends every PTY in this process. Write that down before the
+    // process is gone, so a session that does not come back still has a
+    // reason. One that is reopened is live again and leaves Earlier.
+    try {
+      for (const tab of listPtyTabs()) noteSessionEnd(tab, "runner-restart", true);
+    } catch {
+      /* best-effort */
+    }
     try {
       stopPoller();
     } catch {

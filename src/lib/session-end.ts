@@ -187,3 +187,13 @@ export function unexpectedEnds(
   const live = new Set(liveTabs.map((t) => t.toLowerCase()));
   return recentEnds(ends, now).filter((e) => e.unexpected && !live.has(e.tab.toLowerCase()));
 }
+
+/** Every end that is not live again: each one is a bell and Inbox item. */
+export function endsToAnnounce(
+  ends: readonly SessionEnd[],
+  liveTabs: readonly string[],
+  now: number,
+): SessionEnd[] {
+  const live = new Set(liveTabs.map((t) => t.toLowerCase()));
+  return recentEnds(ends, now).filter((e) => !live.has(e.tab.toLowerCase()));
+}

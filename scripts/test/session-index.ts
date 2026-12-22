@@ -284,6 +284,8 @@ check("a session is called by its title or its request, never its tab id", () =>
     }),
     "Fix the login page spacing.",
   );
+  const long = 'Every substrata PR is red on one test: "no committed dataset in the fixture"';
+  assert.equal(sessionTitleFor({ request: long }), long);
   assert.equal(sessionTitleFor({}), undefined);
 });
 

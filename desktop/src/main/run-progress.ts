@@ -214,7 +214,7 @@ async function tick(base: string, token: string, runId: string): Promise<void> {
       // request. A run already closed another way answers live:false too, and
       // its session may by now be serving the next run.
       if (answer?.closed === true) {
-        await terminatePty(t.tab).catch((e) => console.warn('[run-done] stop failed:', (e as Error).message))
+        await terminatePty(t.tab, 'exit').catch((e) => console.warn('[run-done] stop failed:', (e as Error).message))
       }
       return
     }

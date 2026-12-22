@@ -45,6 +45,39 @@ check("the list line is the project, then the human title", () => {
   );
 });
 
+check("real task prompts become a short title, not a cut-down prompt", () => {
+  const cases: Array<[string, string, string]> = [
+    [
+      "Substrata",
+      'Every substrata PR is red on one test: "no committed dataset"',
+      "Every substrata PR is red on one test",
+    ],
+    [
+      "Bitbaum",
+      "Box operation for the studio, not a change to this project's code",
+      "Box operation for the studio, not a change to this",
+    ],
+    [
+      "Causius",
+      'G, 2 Dec: Causius should be "more beautiful than any other site"',
+      "Causius should be more beautiful than any other site",
+    ],
+  ];
+  for (const [project, task, short] of cases) {
+    const line = sessionDisplayTitle(project, task);
+    assert.equal(line, `${project} · ${short}`);
+    assert.doesNotMatch(line, /…/);
+    assert.ok(humanSessionTitle(task, project).length <= 56);
+  }
+  assert.equal(
+    sessionDisplayTitle(
+      "Substrata",
+      'Every substrata PR is red on one test: "no committed datase…',
+    ),
+    "Substrata · Every substrata PR is red on one test",
+  );
+});
+
 check("a recorded end names when and why", () => {
   const status = earlierSessionStatus({
     ended: {
@@ -76,6 +109,8 @@ check("two sessions with the same title can be told apart by folder", () => {
     earlierDistinguisher("/home/ubuntu/.loki/worktrees/causius/round-5"),
     "…/causius/round-5",
   );
+  assert.equal(earlierDistinguisher("/home/ubuntu/dev/causius"), "…/dev/causius");
+  assert.equal(earlierDistinguisher("Causius"), null);
 });
 
 check("the ended-session alert is for the person, the bell, and the Inbox", () => {

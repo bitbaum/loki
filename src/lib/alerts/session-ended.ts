@@ -1,12 +1,12 @@
 /**
- * A session that was working and ended without finishing: one alert on the
- * bell (the Inbox counts it) and a line the session list can show.
+ * A session that ended: one alert on the bell (the Inbox counts it) and a
+ * line the session list can show.
  *
  * Raised from the runner heartbeat, which is pushed the moment a session
  * ends, so the builder hears within a minute.
  */
 import { refreshOrInsertActiveAlert } from "@/db/queries/alerts";
-import { unexpectedEnds, sessionEndReason, type SessionEnd } from "@/lib/session-end";
+import { endsToAnnounce, sessionEndReason, type SessionEnd } from "@/lib/session-end";
 
 export async function alertUnexpectedSessionEnds(input: {
   userId: string;
@@ -15,7 +15,7 @@ export async function alertUnexpectedSessionEnds(input: {
   now?: number;
 }): Promise<number> {
   const now = input.now ?? Date.now();
-  const due = unexpectedEnds(input.ends, input.liveTabs, now);
+  const due = endsToAnnounce(input.ends, input.liveTabs, now);
   let created = 0;
   for (const end of due) {
     const reason = sessionEndReason(end);
@@ -23,8 +23,10 @@ export async function alertUnexpectedSessionEnds(input: {
       {
         userId: input.userId,
         type: "session_ended_unexpectedly",
-        severity: "urgent",
-        title: `${end.projectKey ?? end.tab} stopped before it finished`,
+        severity: end.unexpected ? "urgent" : "warning",
+        title: end.unexpected
+          ? `${end.projectKey ?? end.tab} stopped before it finished`
+          : `${end.projectKey ?? end.tab} ended`,
         description: `${reason} The worktree is kept. Resume continues the same task.`,
         actionUrl: `/terminal?tab=${encodeURIComponent(end.tab)}`,
         metadata: { tab: end.tab, why: end.why, at: end.at },

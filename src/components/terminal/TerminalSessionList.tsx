@@ -13,6 +13,7 @@ import { readableTabName } from "./terminal-tab-order";
 import {
   earlierDistinguisher,
   earlierSessionStatus,
+  fullSessionTitle,
   sessionDisplayTitle,
 } from "@/lib/session-list-display";
 
@@ -59,8 +60,7 @@ export async function resumeSession(
 /** "Heidi · drills and verb forms" — the project, then what the session is for. */
 /** "…/corner-shop/11111111": the end of a folder says which project and worktree. */
 export function folderTail(folder: string): string {
-  const parts = folder.split("/").filter(Boolean);
-  return parts.length > 3 ? `…/${parts.slice(-2).join("/")}` : folder;
+  return earlierDistinguisher(folder) ?? folder;
 }
 
 export function sessionLine(s: Pick<SessionIndexRow, "projectKey" | "title">): string {
@@ -70,7 +70,8 @@ export function sessionLine(s: Pick<SessionIndexRow, "projectKey" | "title">): s
 /** The stored title, including a brief or path the short line hid. */
 export function sessionFullTitle(s: Pick<SessionIndexRow, "projectKey" | "title">): string {
   const project = readableTabName(s.projectKey);
-  return s.title?.trim() ? `${project} · ${s.title.trim()}` : project;
+  const full = fullSessionTitle(s.title, project);
+  return full === project ? project : `${project} · ${full}`;
 }
 
 /**

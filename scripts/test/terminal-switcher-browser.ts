@@ -125,7 +125,7 @@ async function main() {
       // Started outside Loki: listed as reported, and nothing pretends to open them.
       assert.match(
         text,
-        /On your machines, started outside Loki .*weekly notes.* Working · Claude Code · g-laptop .*\/home\/g\/notes/,
+        /On your machines, started outside Loki .*weekly notes.* Working · Claude Code · g-laptop .*…\/g\/notes/,
       );
       assert.match(text, /Open · Codex · g-laptop …\/dev\/corner-shop/);
       assert.match(text, /Listed as their AI tool reports them\. They cannot be opened here yet\./);

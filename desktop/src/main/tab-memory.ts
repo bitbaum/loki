@@ -157,6 +157,21 @@ export async function restoreTabs(opts: {
     } catch (e) {
       forgetTab(t.tab);
       opts.log?.(`could not reopen ${t.tab}: ${e instanceof Error ? e.message : String(e)}`);
+      try {
+        const { recordSessionEnd } = await import("./session-ends");
+        recordSessionEnd({
+          tab: t.tab,
+          why: "runner-restart",
+          folder: t.dir,
+          model: t.model,
+          effort: t.effort,
+          task: t.name,
+          provider: t.agent === "shell" || t.agent === "home" ? undefined : t.agent,
+          wasWorking: true,
+        });
+      } catch {
+        /* the list still shows the session from its run */
+      }
     }
   }
   return restored;
