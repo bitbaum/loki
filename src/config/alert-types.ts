@@ -232,6 +232,12 @@ export const ALERT_TYPES = {
     freshForDays: 1,
     producer: "src/lib/alerts/session-ended.ts",
   },
+  ai_tool_limit: {
+    label: "An AI tool ran out of its limit, or will before it starts again",
+    audience: "operator",
+    action: "See AI tools",
+    producer: "src/lib/alerts/tool-limits.ts",
+  },
 } as const satisfies Record<string, AlertTypeSpec>;
 
 export type AlertType = keyof typeof ALERT_TYPES;

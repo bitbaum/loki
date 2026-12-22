@@ -28,6 +28,7 @@ import { isDerivedRunTab } from "@/lib/run-tab";
 import { SESSION_STATUS } from "@/lib/constants/statuses";
 import { closeRunsEndedByRunnerRestart } from "@/db/queries/orchestration-runs";
 import { parseBootedAt } from "@/lib/orchestration/runner-restart";
+import { alertToolLimits } from "@/lib/alerts/tool-limits";
 import { alertUnexpectedSessionEnds } from "@/lib/alerts/session-ended";
 import { sanitizeSessionEnds } from "@/lib/session-end";
 
@@ -191,6 +192,7 @@ export async function POST(req: NextRequest) {
     const before = panes?.some((p) => p.waiting)
       ? await getRuntimeSnapshot(userId, channel).catch(() => null)
       : null;
+    const providerInventory = sanitizeInventory(body.providerInventory);
     await upsertRuntimeSnapshotIfNewer({
       userId,
       channel,
@@ -200,9 +202,15 @@ export async function POST(req: NextRequest) {
       panes,
       runnerVersion,
       powerSource,
-      providerInventory: sanitizeInventory(body.providerInventory),
+      providerInventory,
       machine: sanitizeMachineInfo(body.machine) ?? undefined,
     }).catch((err) => console.error("[runtime-state] runtime snapshot write failed:", err));
+    // A tool that ran out, or will before its reset, is said without asking.
+    if (providerInventory?.length) {
+      void alertToolLimits({ userId, machine: channel, inventory: providerInventory }).catch(
+        (err) => console.error("[runtime-state] tool-limit alert failed:", err),
+      );
+    }
     // The machine by its own identity (R914), beside the per-channel snapshot
     // above. Its own write, so a failure here can never cost the heartbeat.
     await seeMachine({

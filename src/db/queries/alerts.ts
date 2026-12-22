@@ -1,7 +1,7 @@
 import { db } from "@/db";
 import { alerts } from "@/db/schema";
 import type { Alert, NewAlert } from "@/db/schema/alerts";
-import { eq, and, desc, inArray, notInArray } from "drizzle-orm";
+import { eq, and, desc, gte, inArray, notInArray } from "drizzle-orm";
 import { ALERT_TYPE_IDS } from "@/config/alert-types";
 import { isAlertCurrent } from "@/lib/alerts/relevance";
 import { guardSinkRow } from "@/lib/secret-redact";
@@ -188,4 +188,25 @@ export async function dismissAlert(id: string, userId: string) {
     .set({ dismissed: true, dismissedAt: new Date() })
     .where(and(eq(alerts.id, id), eq(alerts.userId, userId)))
     .returning();
+}
+
+/** Alerts of one type since a time, closed ones too: whether something was
+ *  said before, whatever the person did with it. */
+export async function listRecentAlertsOfType(userId: string, type: string, since: Date) {
+  return db
+    .select({ id: alerts.id, dismissed: alerts.dismissed, metadata: alerts.metadata })
+    .from(alerts)
+    .where(and(eq(alerts.userId, userId), eq(alerts.type, type), gte(alerts.createdAt, since)));
+}
+
+export async function insertAlert(alert: NewAlert): Promise<void> {
+  await db.insert(alerts).values(guardSinkRow("alerts", alert));
+}
+
+export async function dismissAlertsById(userId: string, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await db
+    .update(alerts)
+    .set({ dismissed: true, dismissedAt: new Date() })
+    .where(and(eq(alerts.userId, userId), inArray(alerts.id, [...ids])));
 }
