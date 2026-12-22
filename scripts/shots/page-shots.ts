@@ -134,7 +134,8 @@ async function pages(): Promise<{ shots: Shot[]; ownerId: string }> {
       ["settings-developer", "/settings#developer"],
       ["settings-admin", "/settings#admin"],
       ["admin", "/admin"],
-      ["admin-presentations", "/admin/presentations"],
+      ["admin-deck", "/admin/presentations/investors"],
+      ["new-site", "/sites/new"],
       ["unlock", "/unlock"],
     ];
     const privateArea: [string, string | undefined][] = [
@@ -244,6 +245,9 @@ type Row = {
 async function startApp(port: string): Promise<ChildProcess> {
   process.env.AUTH_SECRET = randomBytes(32).toString("hex");
   execFileSync("pnpm", ["run", "seed:showcase"], { stdio: "inherit" });
+  // The showcase account runs this instance, so the owner's own pages (Business)
+  // open instead of answering "not found".
+  process.env.LOKI_OPERATOR_USER_ID = (await pages()).ownerId;
   const log = fs.openSync(path.join(OUT, "app.log"), "w");
   const app = spawn("pnpm", ["start", "-p", port], {
     env: { ...process.env, AUTH_URL: BASE, NEXTAUTH_URL: BASE, AUTH_TRUST_HOST: "true" },

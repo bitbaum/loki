@@ -32,7 +32,7 @@ export default async function NewSitePage({
       const sitePath = `/sites/${mine[0].siteId}`;
       if (!project) redirect(sitePath);
       return (
-        <div className="app-page mx-auto max-w-3xl space-y-4">
+        <div className="app-page space-y-4">
           <h1 className="ui-birth-title">Your free website is already in use</h1>
           <p className="text-text-secondary">
             The brief for {project.name} is saved in its project. You can keep editing the website
@@ -51,7 +51,7 @@ export default async function NewSitePage({
     }
   }
   return (
-    <div className="app-page mx-auto max-w-3xl">
+    <div className="app-page">
       <StartSite
         fromProject={catalogProject ? project?.id : undefined}
         initialWords={(words ?? project?.description ?? "").slice(0, FIRST_SITE.wordsMax)}

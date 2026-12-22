@@ -32,6 +32,17 @@ import { requirePageUserId } from "@/lib/session";
 export const metadata = { title: "Business", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
+const PARTS = [
+  { label: "Now", href: "#now-title" },
+  { label: "Plans and revenue", href: "#plans" },
+  { label: "Business model", href: "#business-model" },
+  { label: "Financial model", href: "#model" },
+  { label: "Presentations", href: "#presentations" },
+  { label: "Sign-ups", href: "#sign-ups" },
+  { label: "People", href: "#people" },
+  { label: "Ready to open", href: "#ready" },
+] as const;
+
 const DAY = 24 * 3_600_000;
 
 /**
@@ -62,11 +73,17 @@ export default async function BusinessPage() {
   const cards = nowCards({ metrics, signupsOpen: open, waitlist });
 
   return (
-    <PageLayout title="Business" maxWidth="max-w-3xl">
-      <p className="text-sm text-text-secondary">
-        Only you see this. It shows what is recorded and where each figure comes from. The one thing
-        that can be changed here is a plan granted by hand, under Plans and revenue.
-      </p>
+    <PageLayout
+      title="Business"
+      subtitle="Only you see this. Every figure says where it comes from."
+    >
+      <nav aria-label="On this page" className="ui-project-tabs">
+        {PARTS.map((part) => (
+          <a key={part.href} href={part.href} className="ui-project-tab">
+            {part.label}
+          </a>
+        ))}
+      </nav>
 
       <BusinessOverview cards={cards} figures={figures} />
 
@@ -74,7 +91,7 @@ export default async function BusinessPage() {
         <h2 id="plans-title" className="ui-biz-heading">
           Plans and revenue
         </h2>
-        <div className="flex flex-col gap-6">
+        <div className="grid items-start gap-6 lg:grid-cols-2">
           <Suspense fallback={<CardSkeleton />}>
             <RevenueCard />
           </Suspense>
@@ -144,78 +161,80 @@ export default async function BusinessPage() {
         )}
       </section>
 
-      <section
-        id="presentations"
-        aria-labelledby="presentations-title"
-        className="ui-biz-section scroll-mt-24"
-      >
-        <h2 id="presentations-title" className="ui-biz-heading">
-          Presentations
-        </h2>
-        <ul className="ui-biz-decks">
-          {PRESENTATIONS.map((deck) => (
-            <li key={deck.slug}>
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium text-text-primary">{deck.title}</span>
-                <span className="block text-xs text-text-tertiary">{deckLine(deck)}</span>
-              </span>
-              <Link
-                href={`/admin/presentations/${deck.slug}`}
-                className="ui-btn-secondary min-h-11"
-              >
-                Preview
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <p className="text-sm text-text-secondary">
-          Their words are the site&apos;s own and their numbers are read from their sources when a
-          deck is opened; nothing is typed into a slide. Both are drafts for you to finish.
-        </p>
-        <p className="text-sm text-text-secondary">
-          Sharing a deck by a personal link, seeing who opened what and turning a link off happen in
-          the project&apos;s room on OrangeCat. Loki keeps no second count. A deck cannot be opened
-          from such a link here yet: that needs the room to hand the link to Loki.
-        </p>
-        <a
-          href={ECOSYSTEM_LINKS.loki}
-          target="_blank"
-          rel="noreferrer"
-          className="ui-btn-secondary min-h-11 self-start"
+      <div className="ui-biz-pair">
+        <section
+          id="presentations"
+          aria-labelledby="presentations-title"
+          className="ui-biz-section scroll-mt-24"
         >
-          Open Loki on OrangeCat
-        </a>
-      </section>
+          <h2 id="presentations-title" className="ui-biz-heading">
+            Presentations
+          </h2>
+          <ul className="ui-biz-decks">
+            {PRESENTATIONS.map((deck) => (
+              <li key={deck.slug}>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium text-text-primary">{deck.title}</span>
+                  <span className="block text-xs text-text-tertiary">{deckLine(deck)}</span>
+                </span>
+                <Link
+                  href={`/admin/presentations/${deck.slug}`}
+                  className="ui-btn-secondary min-h-11"
+                >
+                  Preview
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-text-secondary">
+            Their words are the site&apos;s own and their numbers are read from their sources when a
+            deck is opened; nothing is typed into a slide. Both are drafts for you to finish.
+          </p>
+          <p className="text-sm text-text-secondary">
+            Sharing a deck by a personal link, seeing who opened what and turning a link off happen
+            in the project&apos;s room on OrangeCat. Loki keeps no second count. A deck cannot be
+            opened from such a link here yet: that needs the room to hand the link to Loki.
+          </p>
+          <a
+            href={ECOSYSTEM_LINKS.loki}
+            target="_blank"
+            rel="noreferrer"
+            className="ui-btn-secondary min-h-11 self-start"
+          >
+            Open Loki on OrangeCat
+          </a>
+        </section>
 
-      <section
-        id="sign-ups"
-        aria-labelledby="signups-title"
-        className="ui-biz-section scroll-mt-24"
-      >
-        <h2 id="signups-title" className="ui-biz-heading">
-          Sign-ups
-        </h2>
-        <p className="text-base text-text-primary">
-          {open ? "Sign-ups are open." : "Sign-ups are paused."}
-        </p>
-        <p className="text-sm text-text-secondary">
-          {open
-            ? "Anyone can make an account."
-            : "Nobody new can make an account; a new person is offered the waitlist."}{" "}
-          This is set on the server (LOKI_SIGNUPS_OPEN) and changed with the &ldquo;Loki
-          switches&rdquo; workflow on GitHub, not from this page.
-        </p>
-        <p className="text-sm text-text-secondary">
-          {waitlist === null
-            ? "The waitlist could not be read just now."
-            : waitlist.waiting === 0
-              ? "Nobody is on the waitlist."
-              : `${waitlist.waiting} on the waitlist: ${waitlist.confirmed} confirmed their address, ${waitlist.waiting - waitlist.confirmed} not yet, ${waitlist.invited} invited.`}
-        </p>
-        <Link href="/inbox/studio" className="ui-btn-secondary min-h-11 self-start">
-          Studio requests
-        </Link>
-      </section>
+        <section
+          id="sign-ups"
+          aria-labelledby="signups-title"
+          className="ui-biz-section scroll-mt-24"
+        >
+          <h2 id="signups-title" className="ui-biz-heading">
+            Sign-ups
+          </h2>
+          <p className="text-base text-text-primary">
+            {open ? "Sign-ups are open." : "Sign-ups are paused."}
+          </p>
+          <p className="text-sm text-text-secondary">
+            {open
+              ? "Anyone can make an account."
+              : "Nobody new can make an account; a new person is offered the waitlist."}{" "}
+            This is set on the server (LOKI_SIGNUPS_OPEN) and changed with the &ldquo;Loki
+            switches&rdquo; workflow on GitHub, not from this page.
+          </p>
+          <p className="text-sm text-text-secondary">
+            {waitlist === null
+              ? "The waitlist could not be read just now."
+              : waitlist.waiting === 0
+                ? "Nobody is on the waitlist."
+                : `${waitlist.waiting} on the waitlist: ${waitlist.confirmed} confirmed their address, ${waitlist.waiting - waitlist.confirmed} not yet, ${waitlist.invited} invited.`}
+          </p>
+          <Link href="/inbox/studio" className="ui-btn-secondary min-h-11 self-start">
+            Studio requests
+          </Link>
+        </section>
+      </div>
 
       <section id="people" aria-labelledby="people-title" className="ui-biz-section scroll-mt-24">
         <h2 id="people-title" className="ui-biz-heading">
@@ -236,36 +255,38 @@ export default async function BusinessPage() {
         )}
       </section>
 
-      <section id="ready" aria-labelledby="ready-title" className="ui-biz-section scroll-mt-24">
-        <h2 id="ready-title" className="ui-biz-heading">
-          Ready to open
-        </h2>
-        <p className="text-sm text-text-secondary">
-          What each door needs on this server, and whether it is there. Names only: a value is never
-          shown.
-        </p>
-        <ReadinessList rails={rails} />
-      </section>
+      <div className="ui-biz-pair">
+        <section id="ready" aria-labelledby="ready-title" className="ui-biz-section scroll-mt-24">
+          <h2 id="ready-title" className="ui-biz-heading">
+            Ready to open
+          </h2>
+          <p className="text-sm text-text-secondary">
+            What each door needs on this server, and whether it is there. Names only: a value is
+            never shown.
+          </p>
+          <ReadinessList rails={rails} />
+        </section>
 
-      <section aria-labelledby="switches-title" className="ui-biz-section">
-        <h2 id="switches-title" className="ui-biz-heading">
-          Switches only you turn on
-        </h2>
-        <ul className="ui-biz-switches">
-          {GUARDED_FLAGS.map((flag) => {
-            const state = flagState(flag.name);
-            return (
-              <li key={flag.name}>
-                <span className="font-mono text-xs text-text-secondary">{flag.name}</span>
-                <span className={state.on ? "text-status-warning" : "text-text-tertiary"}>
-                  {flag.plannedOnly ? "not built yet" : state.on ? "on" : "off"}
-                </span>
-                <span className="ui-biz-source">{flag.changes}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+        <section aria-labelledby="switches-title" className="ui-biz-section">
+          <h2 id="switches-title" className="ui-biz-heading">
+            Switches only you turn on
+          </h2>
+          <ul className="ui-biz-switches">
+            {GUARDED_FLAGS.map((flag) => {
+              const state = flagState(flag.name);
+              return (
+                <li key={flag.name}>
+                  <span className="font-mono text-xs text-text-secondary">{flag.name}</span>
+                  <span className={state.on ? "text-status-warning" : "text-text-tertiary"}>
+                    {flag.plannedOnly ? "not built yet" : state.on ? "on" : "off"}
+                  </span>
+                  <span className="ui-biz-source">{flag.changes}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
 
       <section
         id="not-built"

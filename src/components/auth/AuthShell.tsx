@@ -151,7 +151,11 @@ export function AuthSecondaryButton({
 
 export function AuthProgressBar({ activeStep, steps = 3 }: { activeStep: number; steps?: number }) {
   return (
-    <div className="ui-auth-progress-row">
+    <div
+      className="ui-auth-progress-row"
+      role="img"
+      aria-label={`Step ${Math.min(activeStep + 1, steps)} of ${steps}`}
+    >
       {Array.from({ length: steps }, (_, i) => (
         <div
           key={i}

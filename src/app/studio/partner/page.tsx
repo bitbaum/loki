@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { PageLayout } from "@/components/ui/page-layout";
+import { AuthCard, AuthHeading, AuthShell } from "@/components/auth/AuthShell";
 import { COMMISSION } from "@/config/commission";
 import { getUserById } from "@/db/queries/users";
 import { studioApplicationsForActor } from "@/db/queries/studio-requests";
@@ -21,8 +21,9 @@ export default async function StudioPartnerPage() {
     : null;
   const orangecat = getEnabledAuthProviders().orangecat;
   return (
-    <PageLayout title="Your builder application" maxWidth="max-w-xl">
-      <div className="ui-card space-y-4 p-5">
+    <AuthShell>
+      <AuthHeading title="Your builder application" />
+      <AuthCard>
         {!applications ? (
           <>
             <p className="text-sm text-text-secondary">
@@ -31,7 +32,7 @@ export default async function StudioPartnerPage() {
             </p>
             {orangecat ? (
               <form action={continueWithOrangecat.bind(null, "/studio/partner")}>
-                <button type="submit" className="ui-btn-primary">
+                <button type="submit" className="ui-auth-submit-btn">
                   Continue with OrangeCat
                 </button>
               </form>
@@ -50,7 +51,7 @@ export default async function StudioPartnerPage() {
             <form key={a.id} action={reopenApplication.bind(null, a.id)} className="space-y-2">
               <p className="font-medium text-text-primary">{a.name ?? "Builder application"}</p>
               <p className="text-sm text-text-secondary">{a.status.title}</p>
-              <button type="submit" className="ui-btn-primary">
+              <button type="submit" className="ui-auth-submit-btn">
                 Open my application
               </button>
               <p className="text-sm text-text-muted">
@@ -59,10 +60,10 @@ export default async function StudioPartnerPage() {
             </form>
           ))
         )}
-        <a className="ui-btn-secondary inline-flex" href={`${COMMISSION.studioOrigin}/portal/`}>
+        <a className="ui-auth-secondary-btn" href={`${COMMISSION.studioOrigin}/portal/`}>
           The studio portal
         </a>
-      </div>
-    </PageLayout>
+      </AuthCard>
+    </AuthShell>
   );
 }

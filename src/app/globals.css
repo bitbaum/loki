@@ -4378,13 +4378,17 @@
     text-align: end;
   }
   .ui-biz-section {
-    @apply mt-10 flex flex-col gap-3;
+    @apply mt-10 flex min-w-0 flex-col gap-3;
+  }
+  /* Two sections beside each other where there is room. */
+  .ui-biz-pair {
+    @apply grid gap-x-8 lg:grid-cols-2;
   }
   .ui-biz-heading {
     @apply text-lg font-semibold text-text-primary;
   }
   .ui-biz-cards {
-    @apply grid gap-3 md:grid-cols-2;
+    @apply grid gap-3 md:grid-cols-2 xl:grid-cols-3;
   }
   .ui-biz-card {
     @apply flex flex-col gap-2 rounded-xl border border-border-subtle bg-surface-base p-4;
@@ -4399,7 +4403,7 @@
     @apply border-transparent bg-accent-muted text-status-warning;
   }
   .ui-biz-figures {
-    @apply grid gap-3 sm:grid-cols-2;
+    @apply grid gap-3 sm:grid-cols-2 xl:grid-cols-4;
   }
   .ui-biz-figure {
     @apply flex flex-col gap-1 rounded-xl border border-border-subtle bg-surface-base p-4;
@@ -4478,8 +4482,23 @@
     @apply min-h-11 cursor-pointer py-2.5;
   }
   /* A builder's public profile: two counted figures and twelve weeks of shipping. */
+  .ui-profile {
+    @apply mx-auto w-full max-w-screen-2xl px-4 pt-8 pb-20 sm:px-8;
+  }
+  .ui-profile-head {
+    @apply flex flex-col items-center gap-2 py-6 text-center md:py-10;
+  }
+  .ui-profile-head h1 {
+    @apply mt-2 text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl;
+  }
+  .ui-profile-head p {
+    @apply text-sm text-text-secondary;
+  }
   .ui-profile-figures {
-    @apply flex gap-8;
+    @apply mb-10 grid grid-cols-2 border-y border-border-subtle;
+  }
+  .ui-profile-figures > div {
+    @apply flex flex-col-reverse px-4 py-4 first:border-e first:border-border-subtle first:ps-0 md:py-6 md:first:ps-4;
   }
   .ui-profile-figures dt {
     @apply text-xs text-text-tertiary;
@@ -4487,8 +4506,23 @@
   .ui-profile-figures dd {
     @apply text-2xl font-semibold tabular-nums text-text-primary;
   }
+  .ui-profile-title {
+    @apply mb-4 text-xl font-semibold text-text-primary;
+  }
+  .ui-profile-projects {
+    @apply grid gap-3 xl:grid-cols-2;
+  }
+  .ui-profile-card {
+    @apply rounded-2xl border border-border-subtle bg-surface-base p-5;
+  }
+  .ui-profile-card > h2 {
+    @apply text-sm font-medium text-text-primary;
+  }
+  .ui-profile-span {
+    @apply mt-2 flex justify-between text-xs text-text-tertiary;
+  }
   .ui-profile-weeks {
-    @apply mt-4 flex h-12 items-end gap-1;
+    @apply mt-4 flex h-24 items-end gap-1;
   }
   .ui-profile-week {
     @apply flex-1 rounded-sm bg-border-subtle;
@@ -5660,6 +5694,23 @@
     min-height: calc(100svh - var(--public-nav-height));
     @apply relative z-10 flex flex-col items-center gap-5 px-4 pb-16 pt-5 sm:justify-center sm:pt-8;
   }
+  /* The mark's rings behind a page that is one card: signing in, onboarding,
+     an ask shared by link. Drawn from the theme's border ink; still. */
+  .ui-auth-main::before {
+    content: "";
+    @apply pointer-events-none absolute inset-0 -z-10;
+    background: repeating-radial-gradient(
+      circle at 50% 45%,
+      transparent 0 4.5rem,
+      color-mix(in oklab, var(--border-subtle) 45%, transparent) 4.6rem 6rem,
+      transparent 6.1rem 7.5rem
+    );
+    mask-image: radial-gradient(circle at 50% 45%, black 10rem, transparent 52rem);
+  }
+  /* An ask shared by link: the whole card on the rings. */
+  .ui-share-card {
+    @apply w-full max-w-2xl rounded-2xl border border-border-subtle bg-surface-base p-5 sm:p-8;
+  }
   .ui-auth-label {
     @apply block text-sm font-medium text-text-secondary;
   }
@@ -5876,7 +5927,7 @@
     @apply text-xs text-text-muted;
   }
   .ui-auth-repo-scroll {
-    @apply max-h-60 space-y-1.5 overflow-y-auto pr-1;
+    @apply max-h-60 space-y-1.5 overflow-y-auto pr-1 lg:max-h-[55dvh];
   }
   .ui-auth-repo-name {
     @apply truncate text-sm font-medium text-text-secondary;

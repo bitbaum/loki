@@ -47,98 +47,101 @@ export function StartSite({
 
   return (
     <form
-      className="flex flex-col gap-5"
+      className="ui-pcols"
       data-start-site
       onSubmit={(e) => {
         e.preventDefault();
         if (!short && !full && !busy) void start();
       }}
     >
-      <header className="flex flex-col gap-2">
-        <p className="text-text-tertiary flex items-center gap-1.5 text-xs font-medium">
-          <Sparkles className="h-3.5 w-3.5" aria-hidden /> {C.free}
+      <div className="flex min-w-0 flex-col gap-5">
+        <header className="flex flex-col gap-2">
+          <p className="text-text-tertiary flex items-center gap-1.5 text-xs font-medium">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden /> {C.free}
+          </p>
+          <h1 className="ui-birth-title">{C.title}</h1>
+          <p className="text-text-secondary max-w-prose text-base">{C.lead}</p>
+        </header>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="site-name" className="text-text-primary text-sm font-medium">
+            {C.nameLabel}
+          </label>
+          <input
+            id="site-name"
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+            className="ui-assist-input w-full text-base"
+            placeholder="Flux"
+            disabled={busy}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="site-words" className="text-text-primary text-sm font-medium">
+            {C.wordsLabel}
+          </label>
+          <DictationField
+            id="site-words"
+            value={words}
+            onValueChange={setWords}
+            rows={8}
+            ariaLabel={C.wordsLabel}
+            voice={LOKI_VOICE}
+            disabled={busy}
+          />
+          <p className="text-text-tertiary text-xs">{short && words ? C.tooShort : C.wordsHint}</p>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-5">
+        <details open={initialWords.trim().length < 100} className="ui-card-shell space-y-2 p-4">
+          <summary className="cursor-pointer text-sm font-medium text-text-primary">
+            Add details or answer a question
+          </summary>
+          <label htmlFor="site-details" className="block text-sm text-text-secondary">
+            What should visitors know or do? You can skip this and build with what you have.
+          </label>
+          <DictationField
+            id="site-details"
+            value={details}
+            onValueChange={setDetails}
+            rows={6}
+            ariaLabel="What should visitors know or do?"
+            voice={LOKI_VOICE}
+            disabled={busy}
+          />
+        </details>
+        {full && <p role="alert">Use no more than {FIRST_SITE.wordsMax} characters.</p>}
+        <p className="text-sm text-text-secondary">
+          Loki hosts a private preview. You decide when to put it online.
         </p>
-        <h1 className="ui-birth-title">{C.title}</h1>
-        <p className="text-text-secondary max-w-prose text-base">{C.lead}</p>
-      </header>
 
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="site-name" className="text-text-primary text-sm font-medium">
-          {C.nameLabel}
-        </label>
-        <input
-          id="site-name"
-          value={name}
-          maxLength={80}
-          onChange={(e) => setName(e.target.value)}
-          className="ui-assist-input w-full text-base"
-          placeholder="Flux"
-          disabled={busy}
-        />
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="site-words" className="text-text-primary text-sm font-medium">
-          {C.wordsLabel}
-        </label>
-        <DictationField
-          id="site-words"
-          value={words}
-          onValueChange={setWords}
-          rows={4}
-          ariaLabel={C.wordsLabel}
-          voice={LOKI_VOICE}
-          disabled={busy}
-        />
-        <p className="text-text-tertiary text-xs">{short && words ? C.tooShort : C.wordsHint}</p>
-      </div>
-
-      <details open={initialWords.trim().length < 100} className="ui-card-shell space-y-2 p-4">
-        <summary className="cursor-pointer text-sm font-medium text-text-primary">
-          Add details or answer a question
-        </summary>
-        <label htmlFor="site-details" className="block text-sm text-text-secondary">
-          What should visitors know or do? You can skip this and build with what you have.
-        </label>
-        <DictationField
-          id="site-details"
-          value={details}
-          onValueChange={setDetails}
-          rows={3}
-          ariaLabel="What should visitors know or do?"
-          voice={LOKI_VOICE}
-          disabled={busy}
-        />
-      </details>
-      {full && <p role="alert">Use no more than {FIRST_SITE.wordsMax} characters.</p>}
-      <p className="text-sm text-text-secondary">
-        Loki hosts a private preview. You decide when to put it online.
-      </p>
-
-      <button
-        type="submit"
-        disabled={short || full || busy}
-        className="ui-btn-primary min-h-12 gap-2 text-base sm:self-start sm:px-8"
-        data-start-site-go
-      >
-        {busy ? (
-          <Loader2 className="ui-spinner-sm" aria-hidden />
-        ) : (
-          <Sparkles className="h-4 w-4" aria-hidden />
-        )}
-        {busy ? C.starting : C.start}
-      </button>
-
-      {problem && (
-        <p role="alert" className="text-status-negative text-sm">
-          {problem.error}{" "}
-          {problem.watchPath && (
-            <Link href={problem.watchPath} className="underline">
-              Open it
-            </Link>
+        <button
+          type="submit"
+          disabled={short || full || busy}
+          className="ui-btn-primary min-h-12 gap-2 text-base sm:self-start sm:px-8"
+          data-start-site-go
+        >
+          {busy ? (
+            <Loader2 className="ui-spinner-sm" aria-hidden />
+          ) : (
+            <Sparkles className="h-4 w-4" aria-hidden />
           )}
-        </p>
-      )}
+          {busy ? C.starting : C.start}
+        </button>
+
+        {problem && (
+          <p role="alert" className="text-status-negative text-sm">
+            {problem.error}{" "}
+            {problem.watchPath && (
+              <Link href={problem.watchPath} className="underline">
+                Open it
+              </Link>
+            )}
+          </p>
+        )}
+      </div>
     </form>
   );
 }

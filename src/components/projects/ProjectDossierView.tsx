@@ -65,7 +65,7 @@ export function ProjectDossierView({
               {attrs.status && <span className="ui-tag ui-tag-neutral">{attrs.status}</span>}
               {attrs.maturity && <span className="ui-tag ui-tag-neutral">{attrs.maturity}</span>}
               <span className="ui-tag ui-tag-neutral gap-1">
-                <Lock className="h-3 w-3" /> Shared dossier
+                <Lock className="h-3 w-3" /> Shared with you, read only
               </span>
             </div>
             <h1 className="text-3xl font-semibold tracking-normal text-text-primary">{name}</h1>
@@ -102,94 +102,90 @@ export function ProjectDossierView({
         </div>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
-        <NowSection dossier={dossier} interactive={false} />
-        {showRoadmap ? (
-          <NextSection dossier={dossier} interactive={false} />
-        ) : (
-          <section className="ui-card-shell p-4 sm:p-5">
-            <p className="ui-kicker">Next</p>
-            <h2 className="font-medium text-text-primary">Roadmap hidden</h2>
-            <p className="mt-2 text-sm text-text-muted">
-              This shared view does not include roadmap details.
-            </p>
-          </section>
-        )}
-      </div>
-
-      {(business.length > 0 || build.length > 0) && (
-        <section className="grid gap-5 md:grid-cols-2">
-          {business.length > 0 && (
-            <div className="ui-card-shell p-4 sm:p-5 space-y-3">
-              <div className="flex items-center gap-2">
-                <Target className="h-4 w-4 text-accent-text" />
-                <h2 className="font-medium text-text-primary">Why it matters</h2>
-              </div>
-              {business.map(([label, value]) => (
-                <div key={label}>
-                  <p className="ui-micro-label">{label}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-text-secondary">{value}</p>
-                </div>
-              ))}
-            </div>
+      <div className="ui-pcols">
+        <div className="flex min-w-0 flex-col gap-6">
+          <NowSection dossier={dossier} interactive={false} />
+          {showRoadmap ? (
+            <NextSection dossier={dossier} interactive={false} />
+          ) : (
+            <p className="text-sm text-text-tertiary">What comes next is not part of this link.</p>
           )}
-          {build.length > 0 && (
-            <div className="ui-card-shell p-4 sm:p-5 space-y-3">
+          {showChangelog && <DoneSection dossier={dossier} />}
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          {(business.length > 0 || build.length > 0) && (
+            <section className="grid gap-5">
+              {business.length > 0 && (
+                <div className="ui-card-shell p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Target className="h-4 w-4 text-accent-text" />
+                    <h2 className="font-medium text-text-primary">Why it matters</h2>
+                  </div>
+                  {business.map(([label, value]) => (
+                    <div key={label}>
+                      <p className="ui-micro-label">{label}</p>
+                      <p className="mt-1 text-sm leading-relaxed text-text-secondary">{value}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {build.length > 0 && (
+                <div className="ui-card-shell p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-accent-text" />
+                    <h2 className="font-medium text-text-primary">Technology</h2>
+                  </div>
+                  {build.map(([label, value]) => (
+                    <div key={label}>
+                      <p className="ui-micro-label">{label}</p>
+                      <p className="mt-1 text-sm leading-relaxed text-text-secondary">{value}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {resources.length > 0 && (
+            <section className="ui-card-shell p-4 sm:p-5 space-y-3">
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-accent-text" />
-                <h2 className="font-medium text-text-primary">Technology</h2>
+                <h2 className="font-medium text-text-primary">Resources</h2>
               </div>
-              {build.map(([label, value]) => (
-                <div key={label}>
-                  <p className="ui-micro-label">{label}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-text-secondary">{value}</p>
-                </div>
-              ))}
-            </div>
+              <div className="grid gap-2 md:grid-cols-2">
+                {resources.map((resource) => (
+                  <div
+                    key={resource.id}
+                    className="rounded-lg border border-border-subtle bg-surface-raised p-3"
+                  >
+                    <div className="mb-1 flex items-center gap-2">
+                      <span className="ui-micro-badge">{resourceLabel(resource.kind)}</span>
+                      <span className="ui-micro-badge">{resource.visibility ?? "private"}</span>
+                      {resource.url ? (
+                        <a
+                          href={resource.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="min-w-0 truncate text-sm text-accent-text hover:underline"
+                        >
+                          {resource.title}
+                        </a>
+                      ) : (
+                        <span className="min-w-0 truncate text-sm text-text-primary">
+                          {resource.title}
+                        </span>
+                      )}
+                    </div>
+                    {resource.notes && (
+                      <p className="text-xs leading-relaxed text-text-muted">{resource.notes}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
-        </section>
-      )}
-
-      {resources.length > 0 && (
-        <section className="ui-card-shell p-4 sm:p-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 text-accent-text" />
-            <h2 className="font-medium text-text-primary">Resources</h2>
-          </div>
-          <div className="grid gap-2 md:grid-cols-2">
-            {resources.map((resource) => (
-              <div
-                key={resource.id}
-                className="rounded-lg border border-border-subtle bg-surface-raised p-3"
-              >
-                <div className="mb-1 flex items-center gap-2">
-                  <span className="ui-micro-badge">{resourceLabel(resource.kind)}</span>
-                  <span className="ui-micro-badge">{resource.visibility ?? "private"}</span>
-                  {resource.url ? (
-                    <a
-                      href={resource.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="min-w-0 truncate text-sm text-accent-text hover:underline"
-                    >
-                      {resource.title}
-                    </a>
-                  ) : (
-                    <span className="min-w-0 truncate text-sm text-text-primary">
-                      {resource.title}
-                    </span>
-                  )}
-                </div>
-                {resource.notes && (
-                  <p className="text-xs leading-relaxed text-text-muted">{resource.notes}</p>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {showChangelog && <DoneSection dossier={dossier} />}
+        </div>
+      </div>
     </div>
   );
 }
