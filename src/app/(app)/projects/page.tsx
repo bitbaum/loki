@@ -12,6 +12,7 @@ import { listFeedbackSummary } from "@/db/queries/site-feedback";
 import { ProjectsWorkspace } from "@/components/projects/ProjectsWorkspace";
 import { NewProjectChooser } from "@/components/projects/NewProjectChooser";
 import { FleetRegisterNote } from "@/components/projects/FleetRegisterNote";
+import type { ProjectGoalLine } from "@/components/projects/ProjectsPane";
 import type { ProjectGridRow } from "@/components/projects/project-grid-row";
 import { getPreviewCode } from "@/db/queries/preview-code";
 import { requirePageUserId } from "@/lib/session";
@@ -70,6 +71,13 @@ export default async function ProjectsPage({
   for (const goal of flattenGoals(goalTree)) {
     if (!goal.entityId) continue;
     goalsByProject.set(goal.entityId, [...(goalsByProject.get(goal.entityId) ?? []), goal]);
+  }
+  const goalLines: Record<string, ProjectGoalLine[]> = {};
+  for (const [id, goals] of goalsByProject) {
+    goalLines[id] = goals
+      .map((g) => ({ title: g.title, progress: g.progress ?? 0 }))
+      .sort((a, b) => Number(a.progress >= 100) - Number(b.progress >= 100))
+      .slice(0, 6);
   }
   const planByProject: Record<string, ProjectPlanState> = {};
   for (const project of ownProjects) {
@@ -134,6 +142,7 @@ export default async function ProjectsPage({
             runNowByProject={now.runNow}
             workingByProject={now.working}
             planByProject={planByProject}
+            goalsByProject={goalLines}
             emptyAction={chooser("button")}
           />
         </Suspense>

@@ -7,7 +7,6 @@ import { ProjectStaleFields } from "@/components/projects/ProjectStaleFields";
 import { staleFields } from "@/lib/context-packet/stale-fields";
 import { Eye, Globe, LayoutGrid } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
-import { SectionHeading } from "@/components/ui/section-heading";
 import { ownerSiteUrl } from "../../../widget/owner-pass";
 import type { ProjectDossier } from "@/db/queries/project-dossier";
 import { ProjectWorkspaceHeader } from "./ProjectWorkspaceHeader";
@@ -35,7 +34,7 @@ import { getDossierProjectLinks } from "./project-detail-types";
 import { WORKBENCH_PANES, workbenchHref } from "@/config/workbench";
 import { getHealthSignals, HEALTH_SIGNAL_CONFIG } from "./project-badges";
 import { computeProjectHealth } from "@/lib/project-health";
-import { FixSignalButton } from "./ProjectActionButtons";
+import { ProjectNeedsFixing } from "./ProjectNeedsFixing";
 import { ProjectKickoff } from "./ProjectKickoff";
 import { CODE_CUSTODY } from "@/db/schema/user-projects";
 import { ProjectInterview } from "./ProjectInterview";
@@ -173,39 +172,6 @@ export function ProjectWorkspaceView({
       buildBusy: showKickoff || isBuildActive(buildStatus),
     });
 
-  // Attention-worthy flags outrank routine build state. A section with a
-  // plain heading and one row per problem — the problem in a sentence, the
-  // button that fixes it beside it (rules 4, 8 and 9).
-  const flagsBlock =
-    healthSignals.length > 0 ? (
-      <section aria-labelledby="project-flags-title">
-        <SectionHeading id="project-flags-title" title="Needs fixing" />
-        <ul className="ui-project-flag-list">
-          {healthSignals.map((signal) => {
-            const signalKey = HEALTH_SIGNAL_CONFIG.find((c) => c.kind === signal.kind)?.key;
-            return (
-              <li key={signal.kind} className="ui-project-flag">
-                <div className="min-w-0 flex-1">
-                  <p className="ui-project-flag-title">
-                    <span className="ui-dot ui-dot-negative" aria-hidden />
-                    {signal.label}
-                  </p>
-                  <p className="ui-project-flag-text">{plainWords(signal.value)}</p>
-                </div>
-                {!dossier.readonly && signalKey && (
-                  <FixSignalButton
-                    projectId={project.id}
-                    workspaceKey={workspaceKey}
-                    signalKey={signalKey}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-    ) : null;
-
   // Where to go from Overview, as rows: the live site, and a review of it.
   const siteHref = links.prodUrl
     ? ownerPass
@@ -325,168 +291,183 @@ export function ProjectWorkspaceView({
               count: healthSignals.length,
               urgent: healthSignals.length > 0,
               content: (
-                <>
-                  {flagsBlock}
-                  {dossier.readonly && dossier.viewerRole && dossier.viewerRole !== "owner" && (
-                    <MemberGuide
-                      projectId={project.id}
-                      role={dossier.viewerRole}
-                      projectName={projectTitle(project)}
-                      ownerName={dossier.ownerName}
-                      liveUrl={userProject?.liveUrl ?? links.prodUrl}
-                      ownerPass={ownerPass}
-                      memberPass={memberPass}
-                      joined={joined}
-                      ready={dossier.viewerReady}
-                    />
-                  )}
-                  <ProjectBuildStatus
-                    status={buildStatus}
-                    liveUrl={userProject?.liveUrl ?? links.prodUrl}
-                    projectId={project.id}
-                    workspaceKey={workspaceKey}
-                    readonly={dossier.readonly}
-                    setupNeeded={showKickoff}
-                    hasNextStep={Boolean(nextStep)}
-                  />
-                  {/* A site that is a row: what is public, Publish, Undo. Owner only —
+                // Two columns on a computer (sheet v5-project-overview): what
+                // is happening, the story and the goals; beside them the ways
+                // in and what changed. One column in reading order on a phone.
+                <div className="ui-pcols">
+                  <div className="ui-pcol">
+                    <div className="ui-pcol-part">
+                      <ProjectNeedsFixing
+                        signals={healthSignals}
+                        projectId={project.id}
+                        workspaceKey={workspaceKey}
+                        readonly={dossier.readonly}
+                      />
+                      {dossier.readonly && dossier.viewerRole && dossier.viewerRole !== "owner" && (
+                        <MemberGuide
+                          projectId={project.id}
+                          role={dossier.viewerRole}
+                          projectName={projectTitle(project)}
+                          ownerName={dossier.ownerName}
+                          liveUrl={userProject?.liveUrl ?? links.prodUrl}
+                          ownerPass={ownerPass}
+                          memberPass={memberPass}
+                          joined={joined}
+                          ready={dossier.viewerReady}
+                        />
+                      )}
+                      <ProjectBuildStatus
+                        status={buildStatus}
+                        liveUrl={userProject?.liveUrl ?? links.prodUrl}
+                        projectId={project.id}
+                        workspaceKey={workspaceKey}
+                        readonly={dossier.readonly}
+                        setupNeeded={showKickoff}
+                        hasNextStep={Boolean(nextStep)}
+                      />
+                      {/* A site that is a row: what is public, Publish, Undo. Owner only —
                       the /api/sites routes refuse anyone else anyway. */}
-                  {dossier.dataSite && !dossier.readonly && (
-                    <SitePublishPanel
-                      site={dossier.dataSite}
-                      previewUrl={sitePreviewUrl(dossier.dataSite.id)}
-                      publicUrl={`https://${dossier.dataSite.slug}.${sitesBaseDomain()}`}
-                    />
-                  )}
-                  {/* While it builds, "Building now · View progress" already
+                      {dossier.dataSite && !dossier.readonly && (
+                        <SitePublishPanel
+                          site={dossier.dataSite}
+                          previewUrl={sitePreviewUrl(dossier.dataSite.id)}
+                          publicUrl={`https://${dossier.dataSite.slug}.${sitesBaseDomain()}`}
+                        />
+                      )}
+                      {/* While it builds, "Building now · View progress" already
                       answers what happens next; a second answer under it
                       is the same question twice. */}
-                  {!showKickoff && !isBuildActive(buildStatus) && (
-                    <NextSection
-                      dossier={dossier}
-                      interactive={false}
-                      showGoals={false}
-                      ownerView={!dossier.readonly}
-                    />
-                  )}
-                  {!dossier.readonly && (!showKickoff || autoInterview) && (
-                    <ProjectInterview
-                      projectId={project.id}
-                      needed={needsInterview({ attrs })}
-                      planned={planInterview({ attrs }).map((field) => field.id)}
-                      autoStart={autoInterview}
-                      kickoffHref={kickoffAutoHref(`/projects/${project.id}`)}
-                    />
-                  )}
-                  {!dossier.readonly && !autoInterview && (
-                    <ProjectKickoff
-                      projectId={project.id}
-                      projectName={project.name}
-                      workspaceKey={workspaceKey}
-                      description={cleanDescription(project.description)}
-                      attrs={attrs}
-                      goalCount={detail.linkedGoals.length}
-                      hasRepo={Boolean(links.repo)}
-                      mayMakeRepo={viewerIsSiteOperator}
-                      needed={showKickoff}
-                      autoStart={autoKickoff}
-                      interviewHref={
-                        needsInterview({ attrs }) ? `/projects/${project.id}?interview=1` : null
-                      }
-                      firstTarget={
-                        detail.linkedGoals
-                          .slice()
-                          .sort(
-                            (a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0),
-                          )
-                          .find((g) => (g.progress ?? 0) < 100)?.title ?? null
-                      }
-                    />
-                  )}
-                  {showKickoff && <KitPlanPreview dossier={dossier} clientWork={clientWork} />}
-                  {shortcuts}
-                  {/* The project's story: why it exists, who it is for, what
+                      {!showKickoff && !isBuildActive(buildStatus) && (
+                        <NextSection
+                          dossier={dossier}
+                          interactive={false}
+                          showGoals={false}
+                          ownerView={!dossier.readonly}
+                        />
+                      )}
+                      {!dossier.readonly && (!showKickoff || autoInterview) && (
+                        <ProjectInterview
+                          projectId={project.id}
+                          needed={needsInterview({ attrs })}
+                          planned={planInterview({ attrs }).map((field) => field.id)}
+                          autoStart={autoInterview}
+                          kickoffHref={kickoffAutoHref(`/projects/${project.id}`)}
+                        />
+                      )}
+                      {!dossier.readonly && !autoInterview && (
+                        <ProjectKickoff
+                          projectId={project.id}
+                          projectName={project.name}
+                          workspaceKey={workspaceKey}
+                          description={cleanDescription(project.description)}
+                          attrs={attrs}
+                          goalCount={detail.linkedGoals.length}
+                          hasRepo={Boolean(links.repo)}
+                          mayMakeRepo={viewerIsSiteOperator}
+                          needed={showKickoff}
+                          autoStart={autoKickoff}
+                          interviewHref={
+                            needsInterview({ attrs }) ? `/projects/${project.id}?interview=1` : null
+                          }
+                          firstTarget={
+                            detail.linkedGoals
+                              .slice()
+                              .sort(
+                                (a, b) =>
+                                  (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0),
+                              )
+                              .find((g) => (g.progress ?? 0) < 100)?.title ?? null
+                          }
+                        />
+                      )}
+                      {showKickoff && <KitPlanPreview dossier={dossier} clientWork={clientWork} />}
+                    </div>
+                    {/* The project's story: why it exists, who it is for, what
                       it does. Every dispatch briefs the AI tool from these
                       fields, so this is where an owner TELLS the project. It
                       was a tab ("Context", then "Story"); the redesign puts
                       it on the Overview (PRD 9C.3), under its own heading, and
                       #context still opens it. */}
-                  <div id="context" className="ui-ptab-part">
-                    <h2 className="ui-ptab-heading">Story</h2>
-                    <ProjectIdentitySettings
-                      projectId={project.id}
-                      userProjectId={userProject?.id ?? null}
-                      description={cleanDescription(project.description)}
-                      status={attrs.status ?? null}
-                      health={health}
-                      readonly={dossier.readonly}
-                    />
-                    <ProjectContextEditor
-                      projectId={project.id}
-                      projectName={workspaceKey}
-                      attrs={attrs}
-                      gitUrl={userProject?.gitUrl ?? project.gitUrl ?? null}
-                      resources={detail.resources ?? []}
-                      readonly={dossier.readonly}
-                    />
-                    <div className="mt-7">
-                      <ProjectBuiltFrom
+                    <div id="context" className="ui-ptab-part order-3">
+                      <h2 className="ui-ptab-heading">Story</h2>
+                      <ProjectIdentitySettings
+                        projectId={project.id}
                         userProjectId={userProject?.id ?? null}
-                        hasRepo={Boolean(userProject?.gitUrl)}
-                        readonly={dossier.readonly || !ownerPass}
+                        description={cleanDescription(project.description)}
+                        status={attrs.status ?? null}
+                        health={health}
+                        readonly={dossier.readonly}
                       />
-                      {userProject && (
-                        <ProjectPlannedKits
-                          ownerId={dossier.ownerId}
-                          entityProjectId={project.id}
-                          userProjectId={userProject.id}
-                          plan={userProject.kitPlan ?? null}
-                        />
-                      )}
-                    </div>
-                    {!dossier.readonly && (
+                      <ProjectContextEditor
+                        projectId={project.id}
+                        projectName={workspaceKey}
+                        attrs={attrs}
+                        gitUrl={userProject?.gitUrl ?? project.gitUrl ?? null}
+                        resources={detail.resources ?? []}
+                        readonly={dossier.readonly}
+                      />
                       <div className="mt-7">
-                        {/* Fields that may be stale, with the fix one click away
+                        <ProjectBuiltFrom
+                          userProjectId={userProject?.id ?? null}
+                          hasRepo={Boolean(userProject?.gitUrl)}
+                          readonly={dossier.readonly || !ownerPass}
+                        />
+                        {userProject && (
+                          <ProjectPlannedKits
+                            ownerId={dossier.ownerId}
+                            entityProjectId={project.id}
+                            userProjectId={userProject.id}
+                            plan={userProject.kitPlan ?? null}
+                          />
+                        )}
+                      </div>
+                      {!dossier.readonly && (
+                        <div className="mt-7">
+                          {/* Fields that may be stale, with the fix one click away
                               (redesign PRD R21.1). Empty when none is. */}
-                        <ProjectStaleFields
+                          <ProjectStaleFields
+                            projectId={project.id}
+                            fields={staleFields(detail.attrMeta)}
+                          />
+                        </div>
+                      )}
+                      <div className="mt-7">
+                        <ProjectFlags
                           projectId={project.id}
-                          fields={staleFields(detail.attrMeta)}
+                          attrs={attrs}
+                          attrMeta={detail.attrMeta}
+                          readonly={dossier.readonly}
                         />
                       </div>
-                    )}
-                    <div className="mt-7">
-                      <ProjectFlags
+                    </div>
+                    <div id="plan" className="ui-ptab-part order-4">
+                      <h2 className="ui-ptab-heading">Goals</h2>
+                      <ProjectPlanSection
                         projectId={project.id}
+                        projectName={project.name}
                         attrs={attrs}
-                        attrMeta={detail.attrMeta}
+                        goals={detail.linkedGoals}
                         readonly={dossier.readonly}
                       />
                     </div>
                   </div>
-                  <div id="plan" className="ui-ptab-part">
-                    <h2 className="ui-ptab-heading">Goals</h2>
-                    <ProjectPlanSection
-                      projectId={project.id}
-                      projectName={project.name}
-                      attrs={attrs}
-                      goals={detail.linkedGoals}
-                      readonly={dossier.readonly}
-                    />
-                  </div>
-                  {/* What was built, when, by which AI tool (PRD 9C.3): from
+                  <div className="ui-pcol">
+                    <div className="order-2">{shortcuts}</div>
+                    {/* What was built, when, by which AI tool (PRD 9C.3): from
                       commits, runs and reports, never typed. */}
-                  <div id="changelog" className="ui-ptab-part">
-                    <h2 className="ui-ptab-heading">Changelog</h2>
-                    <ProjectChangelog
-                      dossier={dossier}
-                      runHref={
-                        dossier.readonly
-                          ? undefined
-                          : (runId) => `/projects/${project.id}/watch?run=${runId}`
-                      }
-                    />
+                    <div id="changelog" className="ui-ptab-part order-5">
+                      <h2 className="ui-ptab-heading">Changelog</h2>
+                      <ProjectChangelog
+                        dossier={dossier}
+                        runHref={
+                          dossier.readonly
+                            ? undefined
+                            : (runId) => `/projects/${project.id}/watch?run=${runId}`
+                        }
+                      />
+                    </div>
                   </div>
-                </>
+                </div>
               ),
             },
             {
@@ -513,21 +494,25 @@ export function ProjectWorkspaceView({
               // #activity open this tab at that place.
               anchors: ["activity"],
               content: (
-                <>
-                  <ProjectSessions
-                    projectKeys={[project.name, userProject?.name].filter((key): key is string =>
-                      Boolean(key),
-                    )}
-                  />
-                  <div id="activity" className="ui-ptab-part">
-                    <h2 className="ui-ptab-heading">What happened</h2>
-                    <ProjectWhatHappened
-                      dossier={dossier}
-                      projectId={project.id}
-                      fundingUrl={primaryOrangeCatLink?.publicUrl ?? null}
+                <div className="ui-pcols">
+                  <div className="ui-pcol">
+                    <ProjectSessions
+                      projectKeys={[project.name, userProject?.name].filter((key): key is string =>
+                        Boolean(key),
+                      )}
                     />
                   </div>
-                </>
+                  <div className="ui-pcol">
+                    <div id="activity" className="ui-ptab-part">
+                      <h2 className="ui-ptab-heading">What happened</h2>
+                      <ProjectWhatHappened
+                        dossier={dossier}
+                        projectId={project.id}
+                        fundingUrl={primaryOrangeCatLink?.publicUrl ?? null}
+                      />
+                    </div>
+                  </div>
+                </div>
               ),
             },
             ...(dossier.readonly
@@ -564,62 +549,72 @@ export function ProjectWorkspaceView({
                     label: "Share",
                     anchors: ["people"],
                     content: (
-                      <>
-                        <ProjectMembersPanel
-                          projectId={project.id}
-                          projectName={projectTitle(project)}
-                          defaultRole={userProject?.clientWork ? "client" : "viewer"}
-                        />
-                        {/* What is public, and to whom (it sat in Settings). */}
-                        <div className="ui-ptab-part">
-                          <h2 className="ui-ptab-heading">What is public</h2>
-                          <ProjectPublishingSettings
+                      <div className="ui-pcols">
+                        <div className="ui-pcol">
+                          <ProjectMembersPanel
                             projectId={project.id}
-                            userProject={userProject}
-                            clientWork={clientWork}
-                            clientConsentAt={clientConsentAt}
-                            awaitingClientConsent={awaitingClientConsent}
-                            viewerIsSiteOperator={viewerIsSiteOperator}
-                            shareAction={shareAction}
+                            projectName={projectTitle(project)}
+                            defaultRole={userProject?.clientWork ? "client" : "viewer"}
                           />
-                          {inviteToCatalogue && <ProjectListingInvitation projectId={project.id} />}
                         </div>
-                      </>
+                        <div className="ui-pcol">
+                          {/* What is public, and to whom (it sat in Settings). */}
+                          <div className="ui-ptab-part">
+                            <h2 className="ui-ptab-heading">What is public</h2>
+                            <ProjectPublishingSettings
+                              projectId={project.id}
+                              userProject={userProject}
+                              clientWork={clientWork}
+                              clientConsentAt={clientConsentAt}
+                              awaitingClientConsent={awaitingClientConsent}
+                              viewerIsSiteOperator={viewerIsSiteOperator}
+                              shareAction={shareAction}
+                            />
+                            {inviteToCatalogue && (
+                              <ProjectListingInvitation projectId={project.id} />
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     ),
                   },
                   {
                     id: "settings",
                     label: "Settings",
                     content: (
-                      <>
-                        <ProjectConnectionsSection
-                          projectId={project.id}
-                          userProjectId={userProject?.id ?? null}
-                          liveUrl={links.prodUrl}
-                          repoUrl={showRepoLink ? links.repo : null}
-                          hasRepo={Boolean(links.repo)}
-                          ownerPass={ownerPass}
-                          siteAddress={siteAddress}
-                        />
-                        {userProject && (
-                          <ProjectRunsOn
-                            userProjectId={userProject.id}
-                            builderPref={userProject.builderPref}
-                            machinePref={userProject.machinePref}
+                      <div className="ui-pcols">
+                        <div className="ui-pcol">
+                          <ProjectConnectionsSection
+                            projectId={project.id}
+                            userProjectId={userProject?.id ?? null}
+                            liveUrl={links.prodUrl}
+                            repoUrl={showRepoLink ? links.repo : null}
+                            hasRepo={Boolean(links.repo)}
+                            ownerPass={ownerPass}
+                            siteAddress={siteAddress}
                           />
-                        )}
-                        <ProjectSettingsPanel
-                          projectId={project.id}
-                          projectName={project.name}
-                          hasRepo={Boolean(links.repo)}
-                          repoUrl={links.repo}
-                          hasLocalPath={Boolean(userProject?.dirPath)}
-                          liveUrl={userProject?.liveUrl ?? links.prodUrl}
-                          codeKeptByLoki={codeKeptByLoki}
-                          isFolderSite={Boolean(siteShare)}
-                          hasGithub={viewerHasGithub}
-                        />
-                      </>
+                          {userProject && (
+                            <ProjectRunsOn
+                              userProjectId={userProject.id}
+                              builderPref={userProject.builderPref}
+                              machinePref={userProject.machinePref}
+                            />
+                          )}
+                        </div>
+                        <div className="ui-pcol">
+                          <ProjectSettingsPanel
+                            projectId={project.id}
+                            projectName={project.name}
+                            hasRepo={Boolean(links.repo)}
+                            repoUrl={links.repo}
+                            hasLocalPath={Boolean(userProject?.dirPath)}
+                            liveUrl={userProject?.liveUrl ?? links.prodUrl}
+                            codeKeptByLoki={codeKeptByLoki}
+                            isFolderSite={Boolean(siteShare)}
+                            hasGithub={viewerHasGithub}
+                          />
+                        </div>
+                      </div>
                     ),
                   },
                 ]),

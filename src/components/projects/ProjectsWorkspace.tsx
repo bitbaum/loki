@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { FolderKanban, SearchX } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
-import { List, ListRow, ListSearch } from "@/components/ui/list-row";
+import { List, ListSearch } from "@/components/ui/list-row";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/constants/timings";
 import { PROJECTS_LIST_CHUNK } from "@/lib/projects-display";
@@ -18,22 +18,21 @@ import {
   type ProjectsPageFilter,
   type ProjectsPageStats,
   type ProjectsSort,
-  type ProjectRowFacts,
 } from "@/lib/projects-page-stats";
 import {
   isArchivedProject,
   isEarlierCopy,
   projectListLine,
+  projectListTrailing,
   type ProjectRunNow,
 } from "@/lib/project-list-line";
 import type { WorkingSession } from "@/lib/project-working-session";
 import type { ProjectGridRow } from "./project-grid-row";
 import { ProjectRow } from "./ProjectRow";
+import { ProjectsPane, type ProjectGoalLine } from "./ProjectsPane";
+import { ProjectsTable } from "./ProjectsTable";
 import { ListDetail } from "@/components/ui/list-detail";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import Link from "next/link";
-import { projectTitle } from "@/lib/project-display";
-import { shortTimeAgo } from "@/lib/dates";
 
 const FILTER_PARAMS = new Set<ProjectsPageFilter>([
   "working",
@@ -69,6 +68,8 @@ const SHOW: {
   { id: "reported-done", label: "Reported done", count: (s) => s.reportedDone },
 ];
 const ALL = "all";
+/** The pane was closed on purpose; null means nothing was chosen yet. */
+const CLOSED = "closed";
 
 /** A search is a row worth having once the list is longer than a screen. */
 const SEARCH_FROM = 8;
@@ -86,6 +87,7 @@ export function ProjectsWorkspace({
   runNowByProject = {},
   workingByProject = {},
   planByProject = {},
+  goalsByProject = {},
   emptyAction,
 }: {
   projects: ProjectGridRow[];
@@ -99,6 +101,8 @@ export function ProjectsWorkspace({
   workingByProject?: Record<string, WorkingSession>;
   /** entity id → where the project is against its goals (Missions' two lenses). */
   planByProject?: Record<string, ProjectPlanState>;
+  /** entity id → its first goals, open ones first, for the pane. */
+  goalsByProject?: Record<string, ProjectGoalLine[]>;
   /** The button an empty list offers — the same choice as the page's `+`. */
   emptyAction?: React.ReactNode;
 }) {
@@ -117,7 +121,7 @@ export function ProjectsWorkspace({
   const [listExpanded, setListExpanded] = useState(false);
   // One clock for every row's "2h", read once per render of the list.
   const [nowMs] = useState(() => Date.now());
-  const wide = useMediaQuery("(min-width: 768px)");
+  const table = useMediaQuery("(min-width: 80rem)");
   const [pickedId, setPickedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -191,221 +195,166 @@ export function ProjectsWorkspace({
       working={workingByProject[p.id] ?? null}
       nowMs={nowMs}
       secondary={secondary}
-      onSelect={wide ? () => setPickedId(p.id) : undefined}
     />
   );
-  const picked = projects.find((p) => p.id === pickedId) ?? null;
+  // A computer opens the first project beside the list, so the pane says
+  // something true from the start; a phone goes to the project's own page.
+  const picked =
+    projects.find((p) => p.id === pickedId) ??
+    (table && pickedId === null ? visible[0] : undefined);
+  const close = () => setPickedId(CLOSED);
 
+  const filters = (
+    <div className="ui-projects-menus">
+      {lenses.length > 1 ? (
+        <>
+          <div className="ui-projects-pills" role="group" aria-label="Which projects to show">
+            {lenses.map((l) => (
+              <button
+                key={l.id ?? ALL}
+                type="button"
+                aria-pressed={pageFilter === l.id}
+                className="ui-dlist-filter"
+                onClick={() => {
+                  setPageFilter(l.id);
+                  setPickedId(null);
+                  setListExpanded(false);
+                }}
+              >
+                {l.label} {l.count(stats)}
+              </button>
+            ))}
+          </div>
+          <div className="xl:hidden">
+            <ChoiceMenu
+              label="Show"
+              align="start"
+              value={pageFilter ?? ALL}
+              options={lenses.map((l) => ({
+                value: l.id ?? ALL,
+                label: `${l.label} (${l.count(stats)})`,
+              }))}
+              onChange={(v) => {
+                setPageFilter(v === ALL ? null : parseFilter(v));
+                setListExpanded(false);
+              }}
+            />
+          </div>
+        </>
+      ) : (
+        <span className="ui-projects-count">
+          {current.length} {current.length === 1 ? "project" : "projects"}
+        </span>
+      )}
+      <ChoiceMenu
+        label="Sort"
+        value={sort}
+        options={PROJECTS_SORTS.map(({ id, label, hint }) => ({
+          value: id,
+          label,
+          hint,
+        }))}
+        onChange={(id) => {
+          if (!isProjectsSort(id)) return;
+          setSort(id);
+          setListExpanded(false);
+        }}
+      />
+    </div>
+  );
+
+  const list = (
+    <div className="space-y-6">
+      <section aria-label="Projects">
+        <div className="ui-projects-top">
+          {projects.length >= SEARCH_FROM && (
+            <ListSearch
+              value={query}
+              onChange={(v) => {
+                setQuery(v);
+                setListExpanded(false);
+              }}
+              placeholder="Search projects"
+            />
+          )}
+          {/* Fit or menu (rule 7): two one-button menus on one line on a phone;
+              a wide screen has the room to show every lens. */}
+          {filters}
+        </div>
+
+        {filtered.length === 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title={debouncedQuery ? `Nothing matches “${debouncedQuery}”` : "No projects here"}
+            action={
+              <button type="button" onClick={clear} className="ui-btn-secondary min-h-11">
+                Show all projects
+              </button>
+            }
+          />
+        ) : table ? (
+          <ProjectsTable
+            projects={visible}
+            pickedId={picked?.id ?? null}
+            onPick={setPickedId}
+            facts={{ lastDispatchByProject, newNotesByProject, runNowByProject, workingByProject }}
+            nowMs={nowMs}
+          />
+        ) : (
+          <List aria-label="Projects">{visible.map((p) => row(p))}</List>
+        )}
+        {listOverflow && !listExpanded && (
+          <button
+            type="button"
+            onClick={() => setListExpanded(true)}
+            className="ui-projects-show-more"
+          >
+            Show all {filtered.length}
+          </button>
+        )}
+      </section>
+
+      {archivedShown.length > 0 && (
+        <details className="ui-projects-archived" open={Boolean(debouncedQuery.trim())}>
+          <summary className="ui-projects-archived-summary">
+            <span className="ui-section-heading">
+              Archived <span className="ui-projects-archived-count">{archivedShown.length}</span>
+            </span>
+          </summary>
+          <List aria-label="Archived projects">
+            {archivedShown.map((p) =>
+              row(p, isEarlierCopy(p.name) ? "An earlier copy" : "Archived"),
+            )}
+          </List>
+        </details>
+      )}
+    </div>
+  );
+
+  if (!table) return list;
   return (
     <ListDetail
-      detailOpen={Boolean(picked) && wide}
-      onBack={() => setPickedId(null)}
-      backLabel="Projects"
-      emptyDetail={
-        <ProjectsOverview
-          stats={stats}
-          projects={current}
-          lastDispatchByProject={lastDispatchByProject}
-          facts={rowFacts}
-          nowMs={nowMs}
-          onPick={setPickedId}
-        />
-      }
-      list={
-        <div className="space-y-6">
-          <section aria-label="Projects">
-            {projects.length >= SEARCH_FROM && (
-              <ListSearch
-                value={query}
-                onChange={(v) => {
-                  setQuery(v);
-                  setListExpanded(false);
-                }}
-                placeholder="Search projects"
-              />
-            )}
-
-            {/* Fit or menu (rule 7): two one-button menus on one line, never a
-            row of chips cut at the screen's edge. */}
-            <div className="ui-projects-menus">
-              {lenses.length > 1 ? (
-                <ChoiceMenu
-                  label="Show"
-                  align="start"
-                  value={pageFilter ?? ALL}
-                  options={lenses.map((l) => ({
-                    value: l.id ?? ALL,
-                    label: `${l.label} (${l.count(stats)})`,
-                  }))}
-                  onChange={(v) => {
-                    setPageFilter(v === ALL ? null : parseFilter(v));
-                    setListExpanded(false);
-                  }}
-                />
-              ) : (
-                <span className="ui-projects-count">
-                  {current.length} {current.length === 1 ? "project" : "projects"}
-                </span>
-              )}
-              <ChoiceMenu
-                label="Sort"
-                value={sort}
-                options={PROJECTS_SORTS.map(({ id, label, hint }) => ({
-                  value: id,
-                  label,
-                  hint,
-                }))}
-                onChange={(id) => {
-                  if (!isProjectsSort(id)) return;
-                  setSort(id);
-                  setListExpanded(false);
-                }}
-              />
-            </div>
-
-            {filtered.length === 0 ? (
-              <EmptyState
-                icon={SearchX}
-                title={debouncedQuery ? `Nothing matches “${debouncedQuery}”` : "No projects here"}
-                action={
-                  <button type="button" onClick={clear} className="ui-btn-secondary min-h-11">
-                    Show all projects
-                  </button>
-                }
-              />
-            ) : (
-              <List aria-label="Projects">{visible.map((p) => row(p))}</List>
-            )}
-            {listOverflow && !listExpanded && (
-              <button
-                type="button"
-                onClick={() => setListExpanded(true)}
-                className="ui-projects-show-more"
-              >
-                Show all {filtered.length}
-              </button>
-            )}
-          </section>
-
-          {archivedShown.length > 0 && (
-            <details className="ui-projects-archived" open={Boolean(debouncedQuery.trim())}>
-              <summary className="ui-projects-archived-summary">
-                <span className="ui-section-heading">
-                  Archived{" "}
-                  <span className="ui-projects-archived-count">{archivedShown.length}</span>
-                </span>
-              </summary>
-              <List aria-label="Archived projects">
-                {archivedShown.map((p) =>
-                  row(p, isEarlierCopy(p.name) ? "An earlier copy" : "Archived"),
-                )}
-              </List>
-            </details>
-          )}
-        </div>
-      }
+      className="ui-projects-split"
+      detailOpen={Boolean(picked)}
+      onBack={close}
+      list={list}
       detail={
         picked ? (
-          <div className="space-y-3">
-            <h2 className="ui-section-heading">{projectTitle(picked)}</h2>
-            <p className="text-sm text-text-secondary">
-              {
-                projectListLine(picked, {
-                  lastRunAt: lastDispatchByProject[picked.id] ?? null,
-                  newNotes: newNotesByProject[picked.id] ?? 0,
-                  runNow: runNowByProject[picked.id] ?? null,
-                  working: workingByProject[picked.id] ?? null,
-                }).text
-              }
-            </p>
-            <Link href={`/projects/${picked.id}`} className="ui-btn-primary inline-flex min-h-11">
-              Open project
-            </Link>
-          </div>
+          <ProjectsPane
+            project={picked}
+            line={projectListLine(picked, {
+              lastRunAt: lastDispatchByProject[picked.id] ?? null,
+              newNotes: newNotesByProject[picked.id] ?? 0,
+              runNow: runNowByProject[picked.id] ?? null,
+              working: workingByProject[picked.id] ?? null,
+            })}
+            updated={projectListTrailing(lastDispatchByProject[picked.id], nowMs)}
+            working={workingByProject[picked.id] ?? null}
+            goals={goalsByProject[picked.id] ?? []}
+            onClose={close}
+          />
         ) : null
       }
     />
-  );
-}
-
-/** Desktop: the right side of Projects when no project is picked. */
-function ProjectsOverview({
-  stats,
-  projects,
-  lastDispatchByProject,
-  facts,
-  nowMs,
-  onPick,
-}: {
-  stats: ProjectsPageStats;
-  projects: ProjectGridRow[];
-  lastDispatchByProject: Record<string, string>;
-  facts: ProjectRowFacts;
-  nowMs: number;
-  onPick: (id: string) => void;
-}) {
-  const attention = projects.filter((p) => projectRowWantsYou(p, facts)).slice(0, 5);
-  const recent = [...projects]
-    .filter((p) => lastDispatchByProject[p.id])
-    .sort(
-      (a, b) =>
-        Date.parse(lastDispatchByProject[b.id] ?? "") -
-        Date.parse(lastDispatchByProject[a.id] ?? ""),
-    )
-    .slice(0, 5);
-  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  return (
-    <div className="ui-projects-overview space-y-6" data-testid="projects-overview">
-      <div>
-        <h2 className="ui-section-heading">Your projects</h2>
-        <p className="text-sm text-text-secondary">
-          {count(stats.total, "project", "projects")}
-          {stats.working > 0 ? ` · ${count(stats.working, "working", "working")}` : ""}
-          {stats.attention > 0
-            ? ` · ${count(stats.attention, "project needs you", "projects need you")}`
-            : ""}
-          {stats.live > 0 ? ` · ${count(stats.live, "live", "live")}` : ""}
-        </p>
-      </div>
-      {attention.length > 0 && (
-        <section aria-label="Needs you">
-          <h3 className="ui-micro-label">Needs you</h3>
-          <List aria-label="Projects that need you">
-            {attention.map((p) => {
-              const line = projectListLine(p, {
-                lastRunAt: lastDispatchByProject[p.id] ?? null,
-                newNotes: facts.newNotesByProject?.[p.id] ?? 0,
-                runNow: facts.runNowByProject?.[p.id] ?? null,
-              });
-              return (
-                <ListRow
-                  key={p.id}
-                  title={projectTitle(p)}
-                  secondary={line.text}
-                  status={line.tone ?? undefined}
-                  onClick={() => onPick(p.id)}
-                />
-              );
-            })}
-          </List>
-        </section>
-      )}
-      {recent.length > 0 && (
-        <section aria-label="Recent activity">
-          <h3 className="ui-micro-label">Recent activity</h3>
-          <List aria-label="Recent project activity">
-            {recent.map((p) => (
-              <ListRow
-                key={p.id}
-                title={projectTitle(p)}
-                trailing={shortTimeAgo(nowMs - Date.parse(lastDispatchByProject[p.id]!))}
-                onClick={() => onPick(p.id)}
-              />
-            ))}
-          </List>
-        </section>
-      )}
-      <p className="text-sm text-text-tertiary">Pick a project to see how it is.</p>
-    </div>
   );
 }

@@ -58,85 +58,84 @@ async function main() {
     for (const view of views) {
       const page = await stage.page(view);
       await stage.mount(page, "list", props);
-      const list = page.locator(".ui-list-detail-list");
-      await list.locator(".ui-listrow").first().waitFor();
-      const rows = (await list.locator(".ui-listrow").allInnerTexts()).map((t) =>
+      // A table with a pane beside it on a computer; rows on a phone.
+      const wide = view.width >= 1280;
+      const rowClass = wide ? ".ui-ptable-row" : ".ui-listrow";
+      const nameClass = wide ? ".ui-ptable-name" : ".ui-listrow-title";
+      const list = wide ? page.locator(".ui-ptable") : page.locator("body");
+      await list.locator(rowClass).first().waitFor();
+      const choose = async (label: string, n: number) => {
+        if (wide) return page.getByRole("button", { name: `${label} ${n}`, exact: true }).click();
+        await page.getByRole("button", { name: /^Show/ }).click();
+        await page.getByRole("option", { name: `${label} (${n})` }).click();
+      };
+      const rows = (await list.locator(rowClass).allInnerTexts()).map((t) =>
         t.replace(/\s+/g, " "),
       );
       const row = (name: string) => rows.find((r) => r.includes(name)) ?? "";
-      assert.match(row("Loki"), /Building now · Claude Code · g-latitudee7470/, view.name);
+      assert.match(row("Loki"), /Building now (· )?Claude Code · g-latitudee7470/, view.name);
       // A machine that was not recorded is left out, never filled in.
-      assert.match(row("Field notes"), /Building now · Grok(?! ·)/, view.name);
+      assert.match(row("Field notes"), /Building now (· )?Grok(?! ·)/, view.name);
       assert.match(row("Corner shop"), /Needs you: 2 notes/, view.name);
       assert.doesNotMatch(row("Annushka Wild Spirit Art"), /Building now/, view.name);
       // The sheet's filters, with their counts (projects-phone-r3): All,
       // Working, Needs you, Live. The list had "With a problem" for the third.
-      const show = (await page.locator(".ui-projects-menus").innerText()).replace(/\s+/g, " ");
-      assert.match(show, /Show: All \(4\)/, view.name);
-      await page.getByRole("button", { name: /^Show/ }).click();
-      const options = (await page.getByRole("option").allInnerTexts()).map((t) =>
-        t.replace(/\s+/g, " ").trim(),
-      );
+      if (wide) {
+        assert.deepEqual(
+          (await page.locator(".ui-projects-pills button").allInnerTexts()).slice(0, 4),
+          ["All 4", "Working 2", "Needs you 1", "Live 1"],
+          view.name,
+        );
+      } else {
+        await page.getByRole("button", { name: /^Show/ }).click();
+        const options = (await page.getByRole("option").allInnerTexts()).map((t) =>
+          t.replace(/\s+/g, " ").trim(),
+        );
+        assert.deepEqual(
+          options.slice(0, 4),
+          ["All (4)", "Working (2)", "Needs you (1)", "Live (1)"],
+          view.name,
+        );
+        await page.keyboard.press("Escape");
+      }
+      await choose("Working", 2);
       assert.deepEqual(
-        options.slice(0, 4),
-        ["All (4)", "Working (2)", "Needs you (1)", "Live (1)"],
-        view.name,
-      );
-      await page.getByRole("option", { name: "Working (2)" }).click();
-      assert.deepEqual(
-        (await list.locator(".ui-listrow-title").allInnerTexts()).sort(),
+        (await list.locator(nameClass).allInnerTexts()).sort(),
         ["Field notes", "Loki"],
         `${view.name}: only what is being built`,
       );
-      await page.getByRole("button", { name: /^Show/ }).click();
-      await page.getByRole("option", { name: "Live (1)" }).click();
-      assert.deepEqual(await list.locator(".ui-listrow-title").allInnerTexts(), ["Corner shop"]);
+      await choose("Live", 1);
+      assert.deepEqual(await list.locator(nameClass).allInnerTexts(), ["Corner shop"]);
       // Back to everything, for the rest of the checks and the picture.
-      await page.getByRole("button", { name: /^Show/ }).click();
-      await page.getByRole("option", { name: "All (4)" }).click();
-      assert.equal(await list.locator(".ui-listrow").count(), 4);
+      await choose("All", 4);
+      assert.equal(await list.locator(rowClass).count(), 4);
       // No machine is called "Your computer" (the sheet's word is stale).
       assert.ok(!rows.join(" ").includes("Your computer"), view.name);
-      if (view.width >= 1280) {
-        const listWidth = await page
-          .locator(".ui-list-detail-list")
-          .evaluate((el) => el.clientWidth);
-        assert.ok(listWidth >= 480, `${view.name}: the list is ${listWidth}px, under 480`);
-        const name = list.locator(".ui-listrow-title", { hasText: "Annushka Wild Spirit Art" });
-        const wrap = await name.evaluate((el) => {
-          const line = Number.parseFloat(getComputedStyle(el).lineHeight) || 20;
-          return {
-            oneLine: el.clientHeight <= line + 2,
-            twoLines: el.clientHeight <= line * 2 + 2,
-          };
-        });
-        assert.ok(wrap.twoLines, `${view.name}: a long project name wraps past two lines`);
-        if (view.width >= 1920) {
-          assert.ok(wrap.oneLine, `${view.name}: a long project name should fit on one line`);
-          await page.getByTestId("projects-overview").waitFor();
-          const overview = (await page.getByTestId("projects-overview").innerText()).replace(
-            /\s+/g,
-            " ",
-          );
-          assert.match(overview, /Your projects/);
-          assert.match(overview, /4 projects/);
-          assert.match(overview, /Needs you/);
-          assert.match(overview, /Recent activity/);
-          const pane = await page.locator(".ui-list-detail-pane").evaluate((el) => el.clientWidth);
-          assert.ok(pane >= 480, `${view.name}: the overview pane is ${pane}px, under 480`);
-        }
-      } else {
-        assert.equal(
-          await page.getByTestId("projects-overview").isVisible(),
-          false,
-          `${view.name}: the phone list stays the list, without the desktop overview`,
+      if (wide) {
+        // A long name fits on one line, and the pane beside says how the
+        // project is and offers one way in.
+        const name = list.locator(nameClass, { hasText: "Annushka Wild Spirit Art" });
+        assert.ok(
+          await name.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+          `${view.name}: a long project name is not cut`,
         );
+        await list.locator(rowClass, { hasText: "Field notes" }).click();
+        const pane = page.getByTestId("project-pane");
+        await pane.getByRole("heading", { name: "Field notes" }).waitFor();
+        const text = (await pane.innerText()).replace(/\s+/g, " ");
+        assert.match(text, /Building now/);
+        assert.match(text, /No goals written yet/);
+        await pane.getByRole("link", { name: "Open project" }).waitFor();
+        await pane.getByRole("button", { name: "Close" }).click();
+        await pane.waitFor({ state: "detached" });
+      } else {
+        assert.equal(await page.getByTestId("project-pane").count(), 0, view.name);
       }
       // Nothing runs off the side of a phone.
-      const wide = await page.evaluate(
+      const sideways = await page.evaluate(
         "document.documentElement.scrollWidth > document.documentElement.clientWidth",
       );
-      assert.equal(wide, false, `${view.name}: no sideways scroll`);
+      assert.equal(sideways, false, `${view.name}: no sideways scroll`);
       if (WALK_DIR) {
         fs.mkdirSync(WALK_DIR, { recursive: true });
         await page.screenshot({ path: path.join(WALK_DIR, `projects-list-${view.name}.png`) });
