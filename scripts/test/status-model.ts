@@ -387,4 +387,33 @@ assert.equal(aiToolStatusOf(tool).name, "Claude Code");
   assert.deepEqual(presenceOf({ machines: [] }), { cloud: false, local: false, any: false });
 }
 
+// Idle census records in one folder are not a shared-folder warning.
+{
+  const idle = (id: string) => ({
+    tool: "claude",
+    id,
+    name: id,
+    cwd: "/home/ubuntu/dev/loki",
+    worktree: "/home/ubuntu/dev/loki",
+    state: "idle" as const,
+    startedAt: null,
+    pid: null,
+    from: "cli" as const,
+  });
+  const m = machineStatusOf(
+    snapshot({
+      channel: "cloud",
+      machine: {
+        hostname: "cloud",
+        sessions: { readAt: now.getTime(), sessions: [idle("a"), idle("b"), idle("c")] },
+      },
+    }),
+    { connected: true, now },
+  );
+  assert.equal(
+    m.care.some((c) => /sessions are working/.test(c.text)),
+    false,
+  );
+}
+
 console.log("status-model: ok");

@@ -1,8 +1,8 @@
 # Responsive Design — Loki Web App
 
 **Created:** 2026-06-27  
-**Last modified:** 2026-12-21  
-**Last modified summary:** Detail pages hide the phone tab bar. Install steps are on Settings → You. Lists pad above the tab bar.
+**Last modified:** 2026-12-22  
+**Last modified summary:** Wide list-and-detail columns stay at least 480px. Phone scroll areas clear the tab bar and the safe area.
 
 Loki is **mobile-first and dark-first**. Every authenticated route must be usable on a 320px-wide phone without horizontal page scroll, with primary actions reachable above the floating bottom nav.
 

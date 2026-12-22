@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { usePoll } from "@/hooks/use-poll";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { ActionButtons } from "@/components/today/ActionButtons";
 import type { LoadedInbox } from "@/lib/inbox/list-load";
 import { INBOX_GROUPS, type InboxRow } from "@/lib/inbox/list";
@@ -115,8 +116,11 @@ export function InboxList() {
   const inbox = data?.inbox;
   // A line opens in the panel beside the list on a computer, and as a
   // full-screen detail with Back on a phone.
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  // undefined: not chosen yet. null: closed. A computer opens the first line
+  // until the person closes it; a phone starts on the list.
+  const [pickedId, setPickedId] = useState<string | null | undefined>(undefined);
   const closePicked = useCallback(() => setPickedId(null), []);
+  const wide = useMediaQuery("(min-width: 768px)");
 
   if (loading && !inbox) {
     return (
@@ -160,7 +164,14 @@ export function InboxList() {
 
   // A line that was decided leaves the list, and the panel goes with it.
   const all = [...inbox.recent.flatMap((g) => g.rows), ...inbox.older];
-  const picked = all.find((r) => r.id === pickedId) ?? null;
+  // On a computer the first line opens beside the list, so the pane is never
+  // an empty "Pick a line". A phone still starts on the list.
+  const picked =
+    pickedId === undefined
+      ? wide
+        ? (all[0] ?? null)
+        : null
+      : (all.find((r) => r.id === pickedId) ?? null);
   const onSelect = (r: InboxRow) => setPickedId(r.id);
 
   const list = (

@@ -145,12 +145,22 @@ export function holderSentence(holder: ReportedSession, toolName: string): strin
   return `${who} is already working in ${holder.worktree ?? holder.cwd}. Two sessions in one folder overwrite each other's work: give this one a worktree of its own.`;
 }
 
-/** Folders more than one session works in: what the guard would have refused. */
+/**
+ * A session that is running now. A finished or idle record, or a list entry
+ * with no process behind it, is not a session that can overwrite files.
+ */
+export function liveCensusSession(s: ReportedSession): boolean {
+  if (s.from === "process" || s.pid !== null) return true;
+  return s.state === "working" || s.state === "waiting";
+}
+
+/** Folders more than one live session works in: what the guard would have refused. */
 export function sharedWorktrees(
   sessions: readonly ReportedSession[],
 ): Array<{ worktree: string; sessions: ReportedSession[] }> {
   const by = new Map<string, ReportedSession[]>();
   for (const s of sessions) {
+    if (!liveCensusSession(s)) continue;
     const k = s.worktree ?? s.cwd;
     by.set(k, [...(by.get(k) ?? []), s]);
   }

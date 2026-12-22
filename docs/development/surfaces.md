@@ -1,8 +1,8 @@
 # Surfaces: component map and views
 
 created_date: 2026-04-05
-last_modified_date: 2026-12-21
-last_modified_summary: Inbox phone detail is a full-screen push with Back. Terminal reads one status endpoint. Compute switches every session tool.
+last_modified_date: 2026-12-22
+last_modified_summary: Inbox and Projects keep a wide list beside the detail. Shared-folder warnings count only live sessions. Compute names each session once.
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules
@@ -309,7 +309,7 @@ extension/         → Loki for Firefox (Android and desktop): fills a form Loki
 
 | View | Route | Status |
 |------|-------|--------|
-| Inbox | /inbox | `/control` and `/home` redirect here. The morning brief, every decision that waits, and the box to start work. On a phone a line opens a full-screen detail with Back; browser Back closes it too. |
+| Inbox | /inbox | `/control` and `/home` redirect here. The morning brief, every decision that waits, and the box to start work. On a phone a line opens a full-screen detail with Back; browser Back closes it too. On a computer the list stays wide enough to read, and the first line opens beside it. Opening a line shows the decision; it does not approve it. |
 | Missions | /missions | RETIRED — redirects to /projects. |
 | Agents | /agents | RETIRED — redirects to /inbox. |
 | Loki | /loki | Chat assistant workspace — conversations, project-scoped dispatch, save-to-memory |

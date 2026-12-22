@@ -31,7 +31,11 @@ import {
 import { MACHINE_THRESHOLDS } from "@/config/machine-thresholds";
 import { suggestionsFor, type MachineFacts, type Suggestion } from "@/lib/machines/suggestions";
 import type { MachineSoftware } from "@/lib/machines/software";
-import { sharedWorktrees, type SessionCensus } from "@/lib/agents/session-census";
+import {
+  liveCensusSession,
+  sharedWorktrees,
+  type SessionCensus,
+} from "@/lib/agents/session-census";
 
 /** How recently a session must have printed to count as Working (PRD 2.1). */
 export const WORKING_WINDOW_MS = 10 * 60_000;
@@ -237,7 +241,7 @@ export function sessionsOf(
   const fromPanes = snapshot.panes
     .filter((p) => p.agentCli)
     .map((p) => sessionStatusOf(p, now, names));
-  const census = snapshot.machine?.sessions?.sessions ?? [];
+  const census = (snapshot.machine?.sessions?.sessions ?? []).filter(liveCensusSession);
   if (census.length === 0) return fromPanes;
 
   const used = new Set<number>();

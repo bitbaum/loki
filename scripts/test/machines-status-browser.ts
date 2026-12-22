@@ -308,6 +308,7 @@ async function main() {
       { name: "390-dark", width: 390, height: 844, theme: "dark" },
       { name: "390-light", width: 390, height: 844, theme: "light" },
       { name: "1280-dark", width: 1280, height: 800, theme: "dark" },
+      { name: "1920-dark", width: 1920, height: 1080, theme: "dark" },
     ];
     for (const view of views) {
       const page = await stage.page(view);
@@ -347,6 +348,20 @@ async function main() {
       assert.match(list, /Loki Cloud Server · Falkenstein, Germany/);
       // Each session: what it is, its AI tool and its state; it opens in the Terminal.
       assert.match(list, /Loki · Redesign .*Working/);
+      assert.equal(
+        ((await page.locator(".ui-mrow").first().innerText()).match(/Loki · Redesign/g) ?? [])
+          .length,
+        1,
+        `${view.name}: a session title is shown once while the row is closed`,
+      );
+      await page.locator(".ui-mrow-head").first().click();
+      await page.locator(".ui-mrow-detail").first().waitFor();
+      assert.equal(
+        await page.locator(".ui-mrow").first().locator(".ui-mrow-session").count(),
+        0,
+        `${view.name}: the open row does not repeat the session titles`,
+      );
+      await page.locator(".ui-mrow-head").first().click();
       const session = page.locator(".ui-mrow-session").first();
       assert.match(
         (await session.getAttribute("href")) ?? "",

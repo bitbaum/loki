@@ -567,6 +567,11 @@
     .app-main-column {
       padding-bottom: var(--mobile-chrome-bottom);
     }
+    /* The scroll container itself clears the tab bar, so the last row of
+       Projects and Compute is not covered or clipped. */
+    .app-main {
+      padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+    }
   }
   @media (min-width: 48rem) {
     .app-main {
@@ -743,6 +748,13 @@
   }
   .ui-list-detail {
     @apply grid gap-6 md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)];
+  }
+  /* A wide screen keeps the list readable: about 40% and never under 480px.
+     The old 22rem cap squeezed Inbox rows to one word a line. */
+  @media (min-width: 80rem) {
+    .ui-list-detail {
+      grid-template-columns: minmax(30rem, 40%) minmax(0, 1fr);
+    }
   }
   .ui-list-detail-pane {
     @apply min-w-0;
@@ -4650,9 +4662,10 @@
   .ui-dlist-row[data-selected] {
     @apply bg-surface-raised;
   }
-  /* Beside the panel the list is narrow: keep the phone's two-line row. */
+  /* Beside the panel the list keeps the phone's two-line row, open or closed,
+     so the decision text is not squeezed to one word a line. */
   @media (min-width: 768px) {
-    .ui-list-detail-open .ui-dlist-row {
+    .ui-list-detail .ui-dlist-row {
       grid-template-columns: auto minmax(0, 1fr) auto auto;
       grid-template-areas:
         "dot who age action"

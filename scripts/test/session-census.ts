@@ -10,6 +10,7 @@ import {
   mergeCensus,
   parseClaudeAgents,
   sanitizeCensus,
+  liveCensusSession,
   sharedWorktrees,
   worktreeHolder,
 } from "../../src/lib/agents/session-census";
@@ -134,6 +135,49 @@ assert.equal(worktreeHolder(merged, { worktree: null, cwd: "/home/u" })?.name, "
 assert.deepEqual(
   sharedWorktrees(merged).map((w) => [w.worktree, w.sessions.map((s) => s.tool)]),
   [["/home/u/dev/shop", ["codex", "grok"]]],
+);
+// Finished or idle records in one folder are not live sessions.
+assert.equal(
+  sharedWorktrees([
+    {
+      tool: "claude",
+      id: "old-1",
+      name: "done",
+      cwd: "/home/ubuntu/dev/loki",
+      worktree: "/home/ubuntu/dev/loki",
+      state: "idle",
+      startedAt: null,
+      pid: null,
+      from: "cli",
+    },
+    {
+      tool: "claude",
+      id: "old-2",
+      name: "also done",
+      cwd: "/home/ubuntu/dev/loki",
+      worktree: "/home/ubuntu/dev/loki",
+      state: "idle",
+      startedAt: null,
+      pid: null,
+      from: "cli",
+    },
+  ]).length,
+  0,
+);
+assert.equal(liveCensusSession(merged[3]!), true);
+assert.equal(
+  liveCensusSession({
+    tool: "claude",
+    id: "old-1",
+    name: "done",
+    cwd: "/home/ubuntu/dev/loki",
+    worktree: "/home/ubuntu/dev/loki",
+    state: "idle",
+    startedAt: null,
+    pid: null,
+    from: "cli",
+  }),
+  false,
 );
 
 // ── What the server stores is bounded and typed ─────────────────────────────
