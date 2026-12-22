@@ -42,12 +42,11 @@ import {
 import {
   cgroupIsTheBox,
   cgroupWorkingSetBytes,
-  chooseBoxMemory,
+  measureBoxMemory,
   parseMemoryStatInactiveFile,
   parseSmapsPssBytes,
+  parseSmapsPssOutsideShmemBytes,
   parseStatusRssBytes,
-  pidsForProcessMemory,
-  sumMeasured,
   type BoxMemoryReading,
 } from "@/lib/agent-execution/box-memory";
 import type { LaneContainer } from "@/lib/agent-execution/lane-admission";
@@ -56,12 +55,11 @@ import { sandboxContainerName } from "@/lib/agent-execution/sandbox";
 import {
   isPtyBacked,
   listPtyTabs,
+  noteSessionEnd,
   ptyLastOutputAt,
-  ptyStartedForTab,
   runnerWorkspaceId,
   terminatePty,
 } from "./pty-runtime";
-import { recordSessionEnd } from "./session-ends";
 
 const LOOKUP_TIMEOUT_MS = 5_000;
 const PASS_MS = 15_000;
@@ -131,12 +129,13 @@ function readBoxCgroupBytes(box: BoxProcesses): number | null {
   return cgroupWorkingSetBytes(current, inactive);
 }
 
-function readPidMetric(pid: number, kind: "pss" | "rss"): number | null {
+function readPidMetric(pid: number, kind: "pss" | "pss-outside-shmem" | "rss"): number | null {
   try {
-    if (kind === "pss") {
-      return parseSmapsPssBytes(fs.readFileSync(`/proc/${pid}/smaps_rollup`, "utf8"));
+    if (kind === "rss") {
+      return parseStatusRssBytes(fs.readFileSync(`/proc/${pid}/status`, "utf8"));
     }
-    return parseStatusRssBytes(fs.readFileSync(`/proc/${pid}/status`, "utf8"));
+    const smaps = fs.readFileSync(`/proc/${pid}/smaps_rollup`, "utf8");
+    return kind === "pss" ? parseSmapsPssBytes(smaps) : parseSmapsPssOutsideShmemBytes(smaps);
   } catch {
     return null;
   }
@@ -161,24 +160,33 @@ function readMemoryFileBytes(box: BoxProcesses, rows: ReadonlyMap<number, ProcRo
 
 /**
  * What a box holds, from the most accurate source that answered: the
- * container's cgroup, then PSS, then RSS. The source is kept so a stop line
- * can say which one was used. gVisor stubs are left out of the process sums
- * (lib/agent-execution/box-memory).
+ * container's cgroup; for a gVisor box without one, its memory file plus its
+ * helpers; else PSS, then RSS. The source is kept so a stop line can say which
+ * one was used. The rule is lib/agent-execution/box-memory `measureBoxMemory`.
  */
 export function readBoxMemory(
   box: BoxProcesses,
   rows: ReadonlyMap<number, ProcRow>,
 ): BoxMemoryReading | null {
-  const argsOf = (pid: number) => rows.get(pid)?.args ?? [];
-  const measure = pidsForProcessMemory(box.pids, argsOf);
   const cgroupBytes = readBoxCgroupBytes(box);
-  return chooseBoxMemory({
+  return measureBoxMemory({
+    pids: box.pids,
+    argsOf: (pid) => rows.get(pid)?.args ?? [],
     // A zero reading is an empty or unaccounted group, not a box holding nothing.
     cgroupBytes: cgroupBytes !== null && cgroupBytes > 0 ? cgroupBytes : null,
-    pssBytes: sumMeasured(measure.map((pid) => readPidMetric(pid, "pss"))),
-    rssBytes: sumMeasured(measure.map((pid) => readPidMetric(pid, "rss"))),
     memoryFileBytes: readMemoryFileBytes(box, rows),
+    pssOf: (pid) => readPidMetric(pid, "pss"),
+    pssOutsideShmemOf: (pid) => readPidMetric(pid, "pss-outside-shmem"),
+    rssOf: (pid) => readPidMetric(pid, "rss"),
   });
+}
+
+/** Everything the builder's own cgroup is charged, with every box that shares it. */
+export function readBuilderBytes(): number | null {
+  const own = readCgroupPath("self");
+  // The root group has no memory.current, and would be the whole machine.
+  if (!own || own === "/") return null;
+  return readNumber(path.join("/sys/fs/cgroup", own, "memory.current"));
 }
 
 /** MemAvailable, MemTotal and PSI `some avg10` for the adaptive cap and the kill rule. */
@@ -375,8 +383,15 @@ export function stoppedLanes(now = Date.now()): StoppedLane[] {
   return recentStops(loadStops(), now);
 }
 
-function recordStop(tab: string, why: BoxStop["why"], now: number): void {
-  stops = recentStops([{ tab, why, at: new Date(now).toISOString() }, ...loadStops()], now);
+function recordStop(tab: string, stop: BoxStop, now: number): void {
+  const row: StoppedLane = {
+    tab,
+    why: stop.why,
+    at: new Date(now).toISOString(),
+    ...(stop.heldBytes ? { heldBytes: stop.heldBytes } : {}),
+    ...(stop.capBytes ? { capBytes: stop.capBytes } : {}),
+  };
+  stops = recentStops([row, ...loadStops()], now);
   try {
     fs.mkdirSync(path.dirname(stopsFile()), { recursive: true });
     fs.writeFileSync(`${stopsFile()}.tmp`, JSON.stringify(stops, null, 2));
@@ -425,6 +440,17 @@ const exec: LaneExec = (cmd, args, timeoutMs) =>
 const GRACE_MS = 2_000;
 
 async function stopBox(stop: BoxStop, box: BoxProcesses | undefined, now: number): Promise<void> {
+  // The reason is written down BEFORE anything is killed. The session's own
+  // process exits within the grace below, and that exit used to be recorded
+  // first, as a crash; the stop then found no session and was never told.
+  const sessionTab = stop.tab && isPtyBacked(stop.tab) ? stop.tab : null;
+  if (sessionTab) {
+    recordStop(sessionTab, stop, now);
+    noteSessionEnd(sessionTab, stop.why, true, {
+      heldBytes: stop.heldBytes,
+      capBytes: stop.capBytes,
+    });
+  }
   // By pid, the monitor last: it is what reports the exit to podman.
   // SIGTERM first so a CLI can write its handoff; SIGKILL after a short wait.
   const pids = [...(box?.pids ?? [])].reverse();
@@ -445,22 +471,10 @@ async function stopBox(stop: BoxStop, box: BoxProcesses | undefined, now: number
       /* already gone */
     }
   }
-  if (stop.tab && isPtyBacked(stop.tab)) {
-    recordStop(stop.tab, stop.why, now);
-    const started = ptyStartedForTab(stop.tab);
-    recordSessionEnd({
-      tab: stop.tab,
-      why: stop.why,
-      now,
-      heldBytes: stop.heldBytes,
-      capBytes: stop.capBytes,
-      model: started?.model,
-      effort: started?.effort,
-      wasWorking: true,
-    });
+  if (sessionTab) {
     // Ends the session like a closed tab: forgotten, its container removed.
-    await terminatePty(stop.tab).catch((e) =>
-      console.warn(`[box-watch] ${stop.tab}: ${e instanceof Error ? e.message : String(e)}`),
+    await terminatePty(sessionTab, stop.why).catch((e) =>
+      console.warn(`[box-watch] ${sessionTab}: ${e instanceof Error ? e.message : String(e)}`),
     );
   } else {
     const runtimeDir = process.env.XDG_RUNTIME_DIR;
@@ -510,8 +524,20 @@ export function startBoxWatch(
         capBytes,
         now,
         machine,
+        builderBytes: readBuilderBytes(),
       });
       memory = verdict.memory;
+      for (const r of verdict.refused) {
+        console.warn(
+          `[box-watch] ignored a reading for ${r.name}${r.tab ? ` (${r.tab})` : ""}: ${(
+            r.heldBytes /
+            1024 ** 3
+          ).toFixed(1)} GB${r.source ? `, ${r.source}` : ""}, but at most ${(
+            r.boundBytes /
+            1024 ** 3
+          ).toFixed(1)} GB is possible`,
+        );
+      }
       for (const warn of verdict.warnings) {
         const held = (warn.heldBytes / 1024 ** 3).toFixed(1);
         const cap = (warn.capBytes / 1024 ** 3).toFixed(1);

@@ -32,7 +32,12 @@ import { fetchWorkspaceSource, repoTokenEnv } from "./workspace-source";
 import { baseProjectKey } from "@/lib/run-tab";
 import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
 import { EXIT_SETTLE_MS, forgetTab, rememberTab } from "./tab-memory";
-import { recentlyRecorded, recordSessionEnd } from "./session-ends";
+import {
+  forgetWatchdogStop,
+  recentlyRecorded,
+  recordSessionEnd,
+  watchdogStopOf,
+} from "./session-ends";
 import { snapshotWorktree, stopKeptLine } from "@/lib/session-snapshot";
 import type { SessionEndWhy } from "@/lib/session-end";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
@@ -210,6 +215,7 @@ export async function launchAgentPty(
     watchRecord: sessionWatchFile(tab),
     workspaceId: runnerWorkspaceId(tab),
   });
+  forgetWatchdogStop(tab);
   agentByTab.set(tab.toLowerCase(), agent);
   dirByTab.set(tab.toLowerCase(), effectiveDir);
   // Written down so a builder restart reopens it (tab-memory). Crossed off
@@ -240,13 +246,14 @@ export async function launchAgentPty(
       const screen = peekPtyBuffer(tab)?.slice(-4000) ?? "";
       // Every end is written down. A close Loki asked for is "closed" unless
       // a more specific reason (memory, idle, restart) was already recorded.
-      const why: SessionEndWhy | null = recentlyRecorded(tab)
-        ? null
-        : closedOnPurpose.has(key)
-          ? "closed"
-          : looksLikeAgentCapacityIssue(screen)
-            ? "quota"
-            : "crash";
+      const why: SessionEndWhy | null =
+        recentlyRecorded(tab) || watchdogStopOf(tab)
+          ? null
+          : closedOnPurpose.has(key)
+            ? "closed"
+            : looksLikeAgentCapacityIssue(screen)
+              ? "quota"
+              : "crash";
       if (why) {
         recordSessionEnd({
           tab,
@@ -537,14 +544,23 @@ export function resizePty(tab: string, cols: number, rows: number): void {
   executor.resize(runnerWorkspaceId(tab), cols, rows);
 }
 
-/** Record an end unless a more specific reason was written a moment ago. */
+/**
+ * Record an end unless a more specific reason was written a moment ago. After
+ * a watchdog stop the later facts (the copied files) are added to that stop.
+ */
 export function noteSessionEnd(
   tab: string,
   why: SessionEndWhy,
   wasWorking = why !== "closed",
-  kept?: { snapshotDir?: string; filesKept?: boolean; snapshotFailed?: string },
+  kept?: {
+    snapshotDir?: string;
+    filesKept?: boolean;
+    snapshotFailed?: string;
+    heldBytes?: number;
+    capBytes?: number;
+  },
 ): void {
-  if (recentlyRecorded(tab)) return;
+  if (recentlyRecorded(tab) && !watchdogStopOf(tab)) return;
   const key = tab.toLowerCase();
   const started = startedByTab.get(key);
   recordSessionEnd({
@@ -560,6 +576,8 @@ export function noteSessionEnd(
     snapshotDir: kept?.snapshotDir,
     filesKept: kept?.filesKept,
     snapshotFailed: kept?.snapshotFailed,
+    heldBytes: kept?.heldBytes,
+    capBytes: kept?.capBytes,
   });
   void import("./pusher").then((m) => m.pushNow()).catch(() => undefined);
 }

@@ -18,9 +18,18 @@
  *   2. PSS from smaps_rollup, which splits shared pages among the mappers;
  *   3. RSS, last, and only when neither of the above can be read.
  *
- * gVisor stub processes (`exe`) map the sandbox. They are left out of a PSS
- * or RSS sum: the sandbox and its memory file already hold that memory, and
- * counting the stubs again is the overcount of 21 Dec.
+ * gVisor boxes are read differently (22 Dec 2026). They start with runsc's
+ * `ignore-cgroups`, so they have no cgroup of their own, and each keeps 44 to
+ * 76 `[gvisor_sentry]` processes that all map one shared memory file
+ * (`/memfd:runsc-memory`). The rule above still summed those: it looked for
+ * stubs named `exe` only, reported "30.3 GB held" on a 15 GB machine whose
+ * whole builder held about 0.9 GB, and a working session was stopped. A gVisor
+ * box holds its memory file, counted once, plus what its few real helpers
+ * hold outside that file (`measureBoxMemory`).
+ *
+ * No reading is acted on when it is larger than what contains it
+ * (`boxMemoryBound`): a box cannot hold more than the machine has, nor, when
+ * it shares the builder's cgroup, more than that cgroup is charged.
  *
  * Pure: parsers and the choice of source. desktop/src/main/box-watch.ts
  * reads /proc and the cgroup.
@@ -58,6 +67,19 @@ export function parseSmapsPssBytes(text: string): number | null {
   return Number.isFinite(n) ? n * 1024 : null;
 }
 
+/**
+ * A process's share of memory that is not shared memory. gVisor's memory file
+ * is a memfd, which the kernel counts as shmem, and the sandbox maps it; the
+ * file is counted whole on its own, so its mapped share must not be added
+ * again. A kernel that does not split PSS gives the plain figure.
+ */
+export function parseSmapsPssOutsideShmemBytes(text: string): number | null {
+  const pss = parseSmapsPssBytes(text);
+  if (pss === null) return null;
+  const m = text.match(/^Pss_Shmem:\s+(\d+)\s*kB/m);
+  return Math.max(0, pss - (m ? Number(m[1]) * 1024 : 0));
+}
+
 export function parseStatusRssBytes(text: string): number | null {
   const m = text.match(/^VmRSS:\s+(\d+)\s*kB/m);
   if (!m) return null;
@@ -67,9 +89,22 @@ export function parseStatusRssBytes(text: string): number | null {
 
 const base = (p: string | undefined) => (p ?? "").split("/").pop() ?? "";
 
-/** A gVisor stub: the host process that stands in for one guest task. */
+/**
+ * A gVisor stub: the host process that stands in for one guest task. `ps`
+ * shows it as `[gvisor_sentry]` (older releases: `exe`). It unmaps its own
+ * arguments, so its command line usually reads as empty: the brackets are how
+ * `ps` prints a process without one.
+ */
 export function isGvisorStub(args: readonly string[]): boolean {
-  return base(args[0]) === "exe";
+  const name = base(args[0]).replace(/^\[|\]$/g, "");
+  return name === "" || name === "exe" || name === "gvisor_sentry";
+}
+
+/** The few real processes of a gVisor box, which hold memory of their own. */
+export function isGvisorHelper(args: readonly string[]): boolean {
+  if (isGvisorStub(args)) return false;
+  const name = base(args[0]);
+  return name.startsWith("runsc") || name === "conmon" || name === "slirp4netns";
 }
 
 export function boxUsesGvisor(
@@ -80,15 +115,16 @@ export function boxUsesGvisor(
 }
 
 /**
- * Processes whose PSS or RSS may be summed. Under gVisor the stubs are left
- * out; under runc every process of the box is a real holder of its own pages.
+ * Processes whose PSS or RSS may be summed. Under gVisor only its helpers
+ * (the sandbox, the gofer, the monitor and the network process); under runc
+ * every process of the box is a real holder of its own pages.
  */
 export function pidsForProcessMemory(
   pids: readonly number[],
   argsOf: (pid: number) => readonly string[],
 ): number[] {
   if (!boxUsesGvisor(pids, argsOf)) return [...pids];
-  return pids.filter((pid) => !isGvisorStub(argsOf(pid)));
+  return pids.filter((pid) => isGvisorHelper(argsOf(pid)));
 }
 
 /**
@@ -129,6 +165,58 @@ export function chooseBoxMemory(input: {
   }
   if (file > 0) return { bytes: file, source: "memory-file" };
   return null;
+}
+
+/**
+ * What one box holds, from readers of single values (desktop/src/main/box-watch
+ * reads /proc). A box with its own cgroup is read from it. A gVisor box without
+ * one is its memory file plus its helpers' memory outside that file. Any other
+ * box is the sum of its processes' shares.
+ */
+export function measureBoxMemory(input: {
+  pids: readonly number[];
+  argsOf: (pid: number) => readonly string[];
+  /** The box's own cgroup; null when it has none. */
+  cgroupBytes: number | null;
+  /** The size of gVisor's memory file; 0 when there is none or it is unreadable. */
+  memoryFileBytes: number;
+  pssOf: (pid: number) => number | null;
+  /** PSS without shared memory (`parseSmapsPssOutsideShmemBytes`). */
+  pssOutsideShmemOf: (pid: number) => number | null;
+  rssOf: (pid: number) => number | null;
+}): BoxMemoryReading | null {
+  const { pids, argsOf, cgroupBytes, memoryFileBytes } = input;
+  if (cgroupBytes !== null) return { bytes: cgroupBytes, source: "cgroup" };
+  const measured = pidsForProcessMemory(pids, argsOf);
+  if (memoryFileBytes > 0 && boxUsesGvisor(pids, argsOf)) {
+    const helpers = sumMeasured(measured.map(input.pssOutsideShmemOf)) ?? 0;
+    return { bytes: memoryFileBytes + helpers, source: "memory-file" };
+  }
+  const pssBytes = sumMeasured(measured.map(input.pssOf));
+  return chooseBoxMemory({
+    cgroupBytes: null,
+    pssBytes,
+    rssBytes: pssBytes === null ? sumMeasured(measured.map(input.rssOf)) : null,
+    memoryFileBytes,
+  });
+}
+
+/**
+ * The most a box can truthfully be said to hold. The machine's total bounds
+ * every reading. The builder's own cgroup bounds a reading that was added up
+ * from processes and files, because such a box has no cgroup of its own and
+ * is charged to the builder's; a reading from the box's own cgroup is not.
+ * Null when neither is known.
+ */
+export function boxMemoryBound(
+  source: BoxMemorySource | null,
+  limits: { builderBytes: number | null; machineTotalBytes: number | null },
+): number | null {
+  const bounds = [
+    limits.machineTotalBytes,
+    source === "cgroup" ? null : limits.builderBytes,
+  ].filter((n): n is number => n !== null && n > 0);
+  return bounds.length > 0 ? Math.min(...bounds) : null;
 }
 
 /** Sum of per-process readings, skipping those that could not be read. */

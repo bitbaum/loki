@@ -128,7 +128,7 @@ export function projectSessionRows(input: {
           .filter(Boolean)
           .join(" · "),
         when: whenWords(s.lastActivityAt, now, live),
-        stopped: s.stopped ? stoppedLaneShort(s.stopped.why) : null,
+        stopped: s.stopped ? stoppedLaneShort(s.stopped) : null,
         live,
         href: s.openUrl ?? null,
       };

@@ -63,7 +63,7 @@ export function systemLines(input: {
         id: `stop:${machine.name ?? "machine"}:${stop.tab}:${stop.at}`,
         kind: "machine_stop",
         at: new Date(at).toISOString(),
-        text: `${machine.name ?? "A machine"}: ${stoppedLaneShort(stop.why)} (${stop.tab}). Its work is kept; Resume opens it in the same folder.`,
+        text: `${machine.name ?? "A machine"}: ${stoppedLaneShort(stop)} (${stop.tab}). Its work is kept; Resume opens it in the same folder.`,
         href: `/terminal?tab=${encodeURIComponent(stop.tab)}`,
         tone: "warning",
       });

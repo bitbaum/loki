@@ -10,7 +10,7 @@
  * ("Continue draft PR substrata#431 (branch"). The short line is now a
  * 3-to-6-word summary of the task, never a mid-word cut.
  */
-import { stoppedLaneShort, type BoxStopWhy } from "@/lib/agent-execution/box-watch";
+import { stoppedLaneShort, type StoppedWhy } from "@/lib/agent-execution/box-watch";
 import {
   earlierDayLabel,
   earlierWhen,
@@ -236,7 +236,7 @@ export function sessionDisplayTitle(
 
 export type EarlierSessionFacts = {
   ended?: SessionEnd | null;
-  stopped?: { why: BoxStopWhy; at: string } | null;
+  stopped?: (StoppedWhy & { at: string }) | null;
   lastActivityAt?: string | null;
 };
 
@@ -261,7 +261,7 @@ export function earlierSessionStatus(
   }
   if (s.stopped) {
     const at = earlierWhen(s.stopped.at, now, timeZone);
-    const why = stoppedLaneShort(s.stopped.why);
+    const why = stoppedLaneShort(s.stopped);
     return {
       reason: at ? `${why} ${at}` : why,
       action: "Resume",

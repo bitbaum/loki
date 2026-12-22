@@ -10,7 +10,7 @@ import { Section } from "@/components/ui/section-heading";
 import { fleetSurfaceHref } from "@/lib/fleet-context";
 import { useKickoffRunForTab, type KickoffRun } from "@/lib/kickoff-run";
 import { KICKOFF_STEP_LABEL } from "@/lib/project-kickoff";
-import { stoppedLaneSentence, type BoxStopWhy } from "@/lib/agent-execution/box-watch";
+import { stoppedLaneSentence, type StoppedWhy } from "@/lib/agent-execution/box-watch";
 import { resumeSession } from "./TerminalSessionList";
 import { baseProjectKey } from "@/lib/run-tab";
 import { useState } from "react";
@@ -49,7 +49,7 @@ export function TerminalSessionMiss({
     liveness?: string;
     runId?: string | null;
     provider?: string | null;
-    stopped?: { why: BoxStopWhy } | null;
+    stopped?: StoppedWhy | null;
   }[];
   /** What a Resume row needs (TerminalResume's props): this project's row is
    *  drawn when it can start here. The Sessions drawer sends a project that
@@ -71,7 +71,7 @@ export function TerminalSessionMiss({
     return <KickoffInProgress run={kickoff} tab={requestedTab} />;
   }
   const match = sessions.find((r) => r.tab?.toLowerCase() === requestedTab.toLowerCase());
-  const stopped = match?.stopped?.why ?? null;
+  const stopped = match?.stopped ?? null;
   const projectKey = baseProjectKey(requestedTab);
   const own = (resume?.projects ?? []).filter(
     (p) =>

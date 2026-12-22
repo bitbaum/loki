@@ -6,12 +6,17 @@
  * Run: npx tsx scripts/test/session-end.ts
  */
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
+  WATCHDOG_STOP_SETTLES_MS,
   resumeAfterEndPrompt,
   sanitizeSessionEnds,
   sessionEndAction,
   sessionEndReason,
   sessionEndUnexpected,
+  settleSessionEnd,
   endsToAnnounce,
   unexpectedEnds,
   type SessionEnd,
@@ -20,6 +25,12 @@ import { buildSessionIndex } from "../../src/lib/session-index";
 import { runsEndedByRestart } from "../../src/lib/orchestration/runner-restart";
 import { boxMemoryCapBytes } from "../../src/lib/agent-execution/box-watch";
 import { codexAdapter } from "../../src/lib/agents/codex";
+import {
+  endedSessions,
+  forgetWatchdogStop,
+  recordSessionEnd,
+  resetSessionEndsForTest,
+} from "../../desktop/src/main/session-ends";
 
 let n = 0;
 const check = (name: string, fn: () => void) => {
@@ -54,9 +65,7 @@ check("memory stop names the real hold and the real cap, with the time", () => {
     },
     NOW,
   );
-  assert.match(text, /Stopped by Loki today 15:35/);
-  assert.match(text, /10\.8 GB/);
-  assert.match(text, /7\.0 GB/);
+  assert.equal(text, "Stopped: used 10.8 GB of 7.0 GB, today 15:35.");
   assert.doesNotMatch(text, /4\.5/);
 });
 
@@ -186,6 +195,85 @@ check("sanitize keeps a well-formed end and drops junk", () => {
   ]);
   assert.equal(kept.length, 1);
   assert.equal(kept[0]!.why, "quota");
+});
+
+// ── 22 Dec 2026: the stop's reason was overwritten ───────────────────────
+
+const later = (ms: number) => new Date(Date.parse(AT) + ms).toISOString();
+
+check("the close and the exit that follow a stop keep the stop's reason", () => {
+  const stop = end({ why: "over-memory", heldBytes: HELD, capBytes: CAP });
+  // loki~99c50a99: stopped 14:44:40, written again as "closed" at 14:44:45.
+  // loki~a3fa10a0: its process exited first and was written as "crash".
+  for (const why of ["closed", "crash", "exit", "quota"] as const) {
+    const kept = settleSessionEnd(
+      stop,
+      end({ why, at: later(5_400), unexpected: false, filesKept: true, snapshotDir: "/kept" }),
+    );
+    assert.equal(kept.why, "over-memory");
+    assert.equal(kept.at, AT);
+    assert.equal(kept.heldBytes, HELD);
+    assert.equal(kept.unexpected, true);
+    assert.equal(
+      sessionEndReason(kept, NOW),
+      "Stopped: used 10.8 GB of 7.0 GB, today 15:35. Uncommitted files were copied to /kept.",
+    );
+  }
+});
+
+check("a later end that is not part of the stop is its own", () => {
+  const stop = end({ why: "over-memory", heldBytes: HELD, capBytes: CAP });
+  const closed = end({ why: "closed", at: later(WATCHDOG_STOP_SETTLES_MS + 1) });
+  assert.equal(settleSessionEnd(stop, closed).why, "closed");
+  assert.equal(settleSessionEnd(null, closed).why, "closed");
+  assert.equal(settleSessionEnd(stop, { ...closed, at: later(10), tab: "heidi" }).why, "closed");
+  // Only the watchdog's stops win: a restart after a crash is what it says.
+  assert.equal(settleSessionEnd(end({ why: "crash" }), { ...closed, at: later(10) }).why, "closed");
+});
+
+check("the runner writes a stop once: closed after it does not replace it", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "loki-session-ends-"));
+  const before = process.env.HOME;
+  process.env.HOME = home;
+  try {
+    resetSessionEndsForTest();
+    const t = Date.parse(AT);
+    recordSessionEnd({ tab: "loki~a", why: "over-memory", now: t, heldBytes: HELD, capBytes: CAP });
+    recordSessionEnd({ tab: "Loki~A", why: "closed", now: t + 5_400, filesKept: true });
+    const rows = endedSessions(t + 6_000);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]!.why, "over-memory");
+    assert.equal(rows[0]!.capBytes, CAP);
+    assert.equal(rows[0]!.filesKept, true);
+    const saved = JSON.parse(
+      fs.readFileSync(path.join(home, ".loki", "session-ends.json"), "utf8"),
+    ) as { why: string }[];
+    assert.deepEqual(
+      saved.map((r) => r.why),
+      ["over-memory"],
+    );
+    // Resumed, then closed by the person a moment later: that is a close.
+    forgetWatchdogStop("loki~a");
+    recordSessionEnd({ tab: "loki~a", why: "closed", now: t + 30_000 });
+    assert.equal(endedSessions(t + 31_000)[0]!.why, "closed");
+  } finally {
+    process.env.HOME = before;
+    resetSessionEndsForTest();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+check("the runner writes the reason down before it kills anything", () => {
+  const watch = fs.readFileSync("desktop/src/main/box-watch.ts", "utf8");
+  const stopBox = watch.slice(watch.indexOf("async function stopBox("));
+  const at = (what: string) => {
+    const i = stopBox.indexOf(what);
+    assert.ok(i > 0, what);
+    return i;
+  };
+  assert.ok(at("noteSessionEnd(sessionTab, stop.why") < at("process.kill("));
+  assert.ok(at("recordStop(sessionTab, stop") < at("process.kill("));
+  assert.ok(at("terminatePty(sessionTab, stop.why)") > at('"SIGKILL"'));
 });
 
 check("a runner restart does not close a run whose session was reopened", () => {
