@@ -16,7 +16,6 @@ import {
 } from "@/lib/auto-mode/router";
 import { NEVER_AUTOMATIC, maySwitchAutomatically, type SwitchPolicy } from "@/lib/switch-policy";
 import { toolQuotaOf, type ToolLimits } from "@/lib/agents/tool-limits";
-import { summarizeOutcomes } from "@/lib/routing-outcomes";
 
 export type JobProfile = {
   workClass: WorkClass;
@@ -98,7 +97,6 @@ export type RouteInput = {
   policy: SwitchPolicy;
   now: number;
   contextTokens?: number;
-  userId?: string;
 };
 
 export type RouteDecision = RouterDecision & {
@@ -124,18 +122,7 @@ export function routeJob(input: RouteInput): RouteDecision {
     workClass: profile.workClass,
     candidates: input.candidates,
     rules,
-    evidence:
-      input.evidence ??
-      (input.userId
-        ? summarizeOutcomes(input.userId).map((row) => ({
-            aiTool: row.aiTool,
-            model: row.model,
-            effort: row.effort,
-            workClass: row.workClass as JobProfile["workClass"],
-            results: row.results,
-            passed: row.results ? row.passed / row.results : 0,
-          }))
-        : []),
+    evidence: input.evidence ?? [],
     contextTokens: input.contextTokens ?? 0,
     current: null,
     writtenBy: null,

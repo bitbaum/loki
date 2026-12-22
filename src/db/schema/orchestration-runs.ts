@@ -91,6 +91,9 @@ export type OrchestrationRunPayload = {
   sessionTitle?: string;
   /** Why Loki chose the model, when nobody named one (R93). */
   routeReason?: string;
+  /** What kind of work was asked for (lib/autopilot-routing profileJob): how
+   *  it ended is then evidence for the next choice of model (R93). */
+  workClass?: string;
   /** The run whose lane this one continues in place (`session: "resume"`). */
   resumeOf?: string;
   /** A fresh one-off session (inject `session: "fresh"`): its lane tab is

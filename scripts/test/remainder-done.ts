@@ -5,12 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { quotaFromText } from "../../src/lib/quota-reading";
-import {
-  fleetAggregate,
-  recordOutcome,
-  resetOutcomesForTest,
-  summarizeOutcomes,
-} from "../../src/lib/routing-outcomes";
+import { evidenceFrom } from "../../src/lib/routing-outcomes";
 import { sessionEndReason } from "../../src/lib/session-end";
 import { swapGrowthFlag } from "../../src/lib/product-swap";
 import { statusOf } from "../../src/lib/prd/status";
@@ -44,40 +39,22 @@ check("quota from tool output reads share left and out-of-limit", () => {
   assert.equal(new Date(named.resetsAt!).getUTCFullYear(), 2026);
 });
 
-check("routing learning stays per account and the fleet aggregate has no user content", () => {
-  resetOutcomesForTest();
-  recordOutcome({
-    userId: "a",
-    workClass: "mechanical",
-    aiTool: "codex",
-    model: "terra",
-    effort: "low",
-    success: true,
-    retries: 0,
-    tokens: 100,
-    ms: 1000,
-    checksPassed: true,
-  });
-  recordOutcome({
-    userId: "b",
-    workClass: "hard",
-    aiTool: "codex",
-    model: "sol",
-    effort: "high",
-    success: false,
-    retries: 1,
-    tokens: 400,
-    ms: 4000,
-    checksPassed: false,
-  });
-  assert.equal(summarizeOutcomes("a").length, 1);
-  assert.equal(summarizeOutcomes("a")[0]?.model, "terra");
-  const fleet = fleetAggregate();
-  assert.equal(fleet.length, 2);
-  assert.equal(
-    fleet.some((row) => "userId" in row || "prompt" in row),
-    false,
-  );
+check("earlier results become evidence for the model, at any effort", () => {
+  const evidence = evidenceFrom([
+    { workClass: "mechanical", aiTool: "codex", model: "terra", results: 4, passed: 3 },
+    { workClass: "unheard-of", aiTool: "codex", model: "terra", results: 4, passed: 4 },
+    { workClass: "hard", aiTool: "codex", model: null, results: 4, passed: 4 },
+  ]);
+  assert.deepEqual(evidence, [
+    {
+      aiTool: "codex",
+      model: "terra",
+      effort: null,
+      workClass: "mechanical",
+      results: 4,
+      passed: 0.75,
+    },
+  ]);
 });
 
 check("a stop names the snapshot only when the files were kept", () => {

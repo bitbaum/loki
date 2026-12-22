@@ -100,6 +100,31 @@ async function main() {
   assert.equal(await commands.claimNextPendingCommand([owner], ["dispatch"]), null);
   assert.ok(await commands.retryFailedCommand(owner, c.commandId));
 
+  // What the router learns from (R93): delivered runs that ended by themselves,
+  // this account's only. The cancelled ones above are not evidence.
+  const { routingOutcomeCounts } = await import("@/db/queries/routing-evidence");
+  for (const outcome of ["success", "success", "error", "user_abort"] as const) {
+    const { runId } = await queue();
+    await db
+      .update(orchestrationRuns)
+      .set({
+        outcome,
+        finishedAt: new Date(),
+        payload: {
+          projectKey: "loki",
+          projectPath: "/tmp/fixture/loki",
+          model: "opus",
+          workClass: "hard",
+          deliveredAt: new Date().toISOString(),
+        },
+      })
+      .where(eq(orchestrationRuns.id, runId));
+  }
+  assert.deepEqual(await routingOutcomeCounts(owner), [
+    { workClass: "hard", aiTool: "claude", model: "opus", results: 3, passed: 2 },
+  ]);
+  assert.deepEqual(await routingOutcomeCounts(stranger), []);
+
   await db.delete(pendingCommands).where(eq(pendingCommands.userId, owner));
   await db.delete(orchestrationRuns).where(eq(orchestrationRuns.userId, owner));
   console.log("run-cancel-db: ok");

@@ -10,6 +10,7 @@
  * This path is autopilot-critical — keep it behavior-preserving.
  */
 import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
+import { profileJob } from "@/lib/autopilot-routing";
 import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
 import { ensureUserProjectEntityLinks, getOrgProjects } from "@/db/queries/user-projects";
 import type { UserProject } from "@/db/schema";
@@ -348,6 +349,8 @@ async function openTrackedRun(
     sessionTitle?: string;
     /** Why Loki chose this model, when nobody named one (R93). */
     routeReason?: string;
+    /** What was asked, to file its result under a kind of work (R93). */
+    request?: string | null;
     promptLabel: string;
     /** Which engine pays for this run (lib/build-engine/allowance.ts). */
     engine?: string;
@@ -368,6 +371,7 @@ async function openTrackedRun(
         projectPath: ctx.resolvedProjectPath,
         model: ctx.eventModel,
         ...(ctx.sessionTitle ? { sessionTitle: ctx.sessionTitle } : {}),
+        ...(ctx.request ? { workClass: profileJob(ctx.request).workClass } : {}),
         ...(ctx.routeReason ? { routeReason: ctx.routeReason } : {}),
         ...(ctx.engine ? { engine: ctx.engine } : {}),
         ...(params.notifyOnClose ? { notifyOnClose: true } : {}),
@@ -1108,6 +1112,8 @@ async function injectPromptOnce(
       const { getRuntimeSnapshot } = await import("@/db/queries/runtime-snapshots");
       const { candidatesFromInventory, routeJob } = await import("@/lib/autopilot-routing");
       const { policyFromFleetSettings } = await import("@/lib/switch-policy");
+      const { routingOutcomeCounts } = await import("@/db/queries/routing-evidence");
+      const { evidenceFrom } = await import("@/lib/routing-outcomes");
       const { db } = await import("@/db");
       const { users } = await import("@/db/schema");
       const { eq } = await import("drizzle-orm");
@@ -1130,7 +1136,8 @@ async function injectPromptOnce(
           candidates,
           policy: policyFromFleetSettings(row?.fleetSettings),
           now: Date.now(),
-          userId,
+          // Earlier results are a help, never a condition.
+          evidence: evidenceFrom(await routingOutcomeCounts(userId).catch(() => [])),
         });
         if (decision.chosen && !decision.needsApproval) {
           routedModel = decision.chosen.model;
@@ -1244,6 +1251,7 @@ async function injectPromptOnce(
       eventIntent,
       eventModel,
       sessionTitle,
+      request: customPrompt,
       // Only the reason for the model the run actually got.
       ...(routeReason && routedModel === eventModel ? { routeReason } : {}),
       promptLabel,
