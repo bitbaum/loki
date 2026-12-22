@@ -1,0 +1,60 @@
+name: Attic
+
+# Tlonix's binary cache on the box (scripts/hetzner/install-attic.sh): CI
+# builds Tlonix once and pushes it here; every Tlonix machine downloads it
+# instead of compiling. Manual on purpose: it writes to the box.
+#   gh workflow run attic.yml                      install / update; prints the PUBLIC key
+#   gh workflow run attic.yml -f push_token=true   also put a push token into
+#                                                  bitbaum/tlonix's secret ATTIC_TOKEN
+# The token goes from the box straight into the secret and is never printed
+# (this repository is public, so its logs are too).
+on:
+  workflow_dispatch:
+    inputs:
+      push_token:
+        description: "Write a push token into bitbaum/tlonix's ATTIC_TOKEN secret"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HETZNER_IP: ${{ vars.HETZNER_IP }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: SSH setup
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.HETZNER_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
+      - name: Install on the box
+        run: |
+          set -euo pipefail
+          BOX="ubuntu@$HETZNER_IP"
+          SSH="ssh -o BatchMode=yes -i $HOME/.ssh/id_deploy"
+          $SSH "$BOX" 'sudo mkdir -p /opt/attic/install && sudo chown ubuntu:ubuntu /opt/attic /opt/attic/install'
+          scp -q -o BatchMode=yes -i ~/.ssh/id_deploy \
+            scripts/hetzner/install-attic.sh scripts/hetzner/attic/server.toml \
+            scripts/hetzner/attic/tlonix-attic.service scripts/hetzner/attic/attic.caddy \
+            "$BOX:/opt/attic/install/"
+          $SSH "$BOX" 'bash /opt/attic/install/install-attic.sh'
+          curl -fsS -o /dev/null https://tlonix-cache.orangecat.ch/tlonix/nix-cache-info && echo "cache answers over HTTPS"
+      - name: Push token into bitbaum/tlonix
+        if: inputs.push_token
+        env:
+          GH_TOKEN: ${{ secrets.FLEET_PAT }}
+        run: |
+          set -euo pipefail
+          ssh -o BatchMode=yes -i ~/.ssh/id_deploy "ubuntu@$HETZNER_IP" 'bash /opt/attic/install/install-attic.sh push-token' \
+            | tail -n1 | gh secret set ATTIC_TOKEN -R bitbaum/tlonix
+          echo "ATTIC_TOKEN set in bitbaum/tlonix"
