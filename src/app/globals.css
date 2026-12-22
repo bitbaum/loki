@@ -8054,6 +8054,22 @@
   .ui-sys-block {
     @apply flex min-w-0 flex-col;
   }
+  /* One computer's readings on Compute > Health. */
+  .ui-pin {
+    @apply mx-auto w-full max-w-md rounded-2xl border border-border-subtle bg-surface-base p-5 sm:p-6;
+  }
+  .ui-mhealth {
+    @apply mt-2 first-of-type:mt-0;
+  }
+  .ui-mhealth-name {
+    @apply flex items-baseline justify-between gap-3 py-2 text-sm font-medium text-text-primary;
+  }
+  .ui-mhealth-name > span {
+    @apply text-xs font-normal text-text-tertiary;
+  }
+  .ui-mhealth-look {
+    @apply font-medium text-status-warning;
+  }
   /* "More records": one row that opens the rest. */
   .ui-sys-more > summary {
     @apply flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-border-subtle pt-4;
@@ -9910,6 +9926,32 @@
      the choices as titled sections of rows — the shape of every other page. */
   .ui-voice-start {
     @apply mx-auto flex w-full max-w-md flex-1 flex-col gap-6 pb-[max(1.5rem,env(safe-area-inset-bottom))];
+  }
+  .ui-voice-start-part {
+    @apply flex min-w-0 flex-col gap-6;
+  }
+  /* On a computer: talking on the left, the choices and the words beside it. */
+  @media (min-width: 64rem) {
+    .ui-voice-start {
+      @apply grid max-w-none items-start gap-12 px-4;
+      grid-template-columns: minmax(20rem, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+    .ui-voice-start-head {
+      @apply sticky top-0 row-span-2 min-h-[min(36rem,70dvh)] justify-center;
+    }
+    .ui-voice-start-btn {
+      @apply max-w-xs;
+    }
+  }
+  @media (min-width: 90rem) {
+    .ui-voice-start {
+      grid-template-columns: minmax(20rem, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto;
+    }
+    .ui-voice-start-head {
+      @apply row-span-1;
+    }
   }
   .ui-voice-start-head {
     @apply flex flex-col items-center gap-3 pt-4 text-center md:pt-8;
