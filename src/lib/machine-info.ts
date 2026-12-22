@@ -26,6 +26,40 @@ export type RunnerLimits = {
   injectPickupSeconds: number;
 };
 
+/** One project copy on a machine's disk, as its runner read it. */
+export type KeptWorktree = {
+  folder: string;
+  /** The folder above it: the project, or "<project>-<run>". */
+  dir: string;
+  branch?: string;
+  changedAt: string;
+};
+
+function sanitizeWorktrees(raw: unknown[]): KeptWorktree[] {
+  return raw.slice(0, 60).flatMap((entry) => {
+    const w = entry as Record<string, unknown> | null;
+    if (
+      !w ||
+      typeof w.folder !== "string" ||
+      typeof w.dir !== "string" ||
+      !w.folder.startsWith("/") ||
+      w.folder.length > 400 ||
+      typeof w.changedAt !== "string" ||
+      !Number.isFinite(Date.parse(w.changedAt))
+    ) {
+      return [];
+    }
+    return [
+      {
+        folder: w.folder,
+        dir: w.dir.slice(0, 160),
+        ...(typeof w.branch === "string" && w.branch ? { branch: w.branch.slice(0, 200) } : {}),
+        changedAt: w.changedAt,
+      },
+    ];
+  });
+}
+
 export type MachineInfo = {
   /** The machine's own name, as the person knows it ("g-latitudee7470"). */
   hostname: string;
@@ -51,6 +85,8 @@ export type MachineInfo = {
    * from a runner that does not watch its boxes.
    */
   stopped?: StoppedLane[];
+  /** The project copies on its disk, newest first. */
+  worktrees?: KeptWorktree[];
   /** Sessions a pending runner update is waiting for (the drain names them). */
   restartWaiting?: string[];
   /**
@@ -189,6 +225,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...pair(num(r.diskTotalMb, 1e10), num(r.diskFreeMb, 1e10), "diskTotalMb", "diskFreeMb"),
     ...pair(num(r.swapTotalMb, 1e8), num(r.swapFreeMb, 1e8), "swapTotalMb", "swapFreeMb"),
     ...(Array.isArray(r.stopped) ? { stopped: sanitizeStoppedLanes(r.stopped) } : {}),
+    ...(Array.isArray(r.worktrees) ? { worktrees: sanitizeWorktrees(r.worktrees) } : {}),
     ...(Array.isArray(r.restartWaiting)
       ? {
           restartWaiting: r.restartWaiting

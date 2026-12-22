@@ -117,7 +117,13 @@ export async function GET(req: Request) {
   const body: LaunchOptions = {
     machines,
     projects: projectViews,
-    worktrees: launchWorktrees(sessions),
+    worktrees: launchWorktrees(
+      sessions,
+      snapshots.flatMap((s) =>
+        (s.machine?.worktrees ?? []).map((w) => ({ ...w, machine: s.channel })),
+      ),
+      launchable.map((p) => p.name),
+    ),
     ownerDefaults,
     recommended,
   };

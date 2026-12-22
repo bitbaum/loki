@@ -2,6 +2,8 @@
  * What New session needs, built from machine reports. Pure: the route loads
  * the rows; this file never talks to the database.
  */
+import { sanitizeRunKey } from "@/lib/run-branches";
+import type { KeptWorktree } from "@/lib/machine-info";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 import { LOKI_CLOUD_NAME, UNNAMED_COMPUTER } from "@/lib/machine-name";
 import { sessionsOfProject } from "@/lib/run-tab";
@@ -44,6 +46,7 @@ export type LaunchWorktreeView = {
   folder: string;
   title: string;
   endedAt: string | null;
+  branch?: string | null;
 };
 
 export type LaunchOptions = {
@@ -185,12 +188,15 @@ export function launchWorktrees(
     liveness: string;
     lastActivityAt: string | null;
   }>,
+  /** What each machine's disk holds, and the projects to match it to. */
+  onDisk: ReadonlyArray<KeptWorktree & { machine: string }> = [],
+  projects: readonly string[] = [],
 ): LaunchWorktreeView[] {
   const inUse = new Set(
     rows.filter((r) => r.liveness === "live_pty" && r.folder).map((r) => r.folder),
   );
   const seen = new Set<string>();
-  return rows
+  const fromRows: LaunchWorktreeView[] = rows
     .filter(
       (r) =>
         r.folder &&
@@ -213,6 +219,30 @@ export function launchWorktrees(
         },
       ];
     });
+  // The disk is the truth about which copies exist; a session record only
+  // names one.
+  const titled = new Map(fromRows.map((w) => [w.folder, w]));
+  const byKey = new Map(projects.map((name) => [sanitizeRunKey(name), name]));
+  const live = new Set(rows.filter((r) => r.liveness === "live_pty").map((r) => r.folder));
+  const disk: LaunchWorktreeView[] = onDisk.flatMap((w) => {
+    const project = byKey.get(w.dir) ?? byKey.get(w.dir.replace(/-[0-9a-f]{8}$/, ""));
+    if (!project || live.has(w.folder)) return [];
+    const known = titled.get(w.folder);
+    return [
+      {
+        project,
+        machineId: w.machine as LaunchMachineId,
+        folder: w.folder,
+        title: known?.title ?? "",
+        endedAt: known?.endedAt ?? w.changedAt,
+        branch: w.branch ?? null,
+      },
+    ];
+  });
+  const listed = new Set(disk.map((w) => w.folder));
+  return [...disk, ...fromRows.filter((w) => !listed.has(w.folder))].sort((a, b) =>
+    (b.endedAt ?? "").localeCompare(a.endedAt ?? ""),
+  );
 }
 
 export function recommendLaunch(input: {

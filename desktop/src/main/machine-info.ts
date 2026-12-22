@@ -13,6 +13,7 @@ import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
 import { readMachineMemory, stoppedLanes, warnedLanes } from './box-watch'
 import { endedSessions } from './session-ends'
 import { restartWaitingOn } from './restart-waiting'
+import { keptWorktrees } from './kept-worktrees'
 import {
   SOFTWARE_PROBES,
   SOFTWARE_REREAD_MS,
@@ -165,6 +166,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
         }
       }),
       // Sessions this runner stopped itself in the last day, and why.
+      worktrees: await keptWorktrees(),
       stopped: stoppedLanes(),
       ...(restartWaitingOn() ? { restartWaiting: restartWaitingOn()! } : {}),
       ended: endedSessions(),

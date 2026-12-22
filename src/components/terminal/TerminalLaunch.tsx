@@ -493,7 +493,7 @@ export function TerminalLaunch({
                 >
                   {kept.map((w) => (
                     <option key={w.folder} value={w.folder}>
-                      {[w.title, w.endedAt ? timeAgo(Date.parse(w.endedAt)) : null]
+                      {[w.branch, w.title, w.endedAt ? timeAgo(Date.parse(w.endedAt)) : null]
                         .filter(Boolean)
                         .join(" · ")}
                     </option>
