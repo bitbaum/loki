@@ -70,7 +70,7 @@ export function SwitchPolicySettings() {
       {MACHINES.map((machine) => (
         <div key={machine} className="flex flex-col gap-1">
           <span className="text-sm text-text-primary">
-            {machine === "cloud" ? "Loki Cloud" : "This computer"}
+            {machine === "cloud" ? "Loki Cloud" : "Computer"}
           </span>
           <Segmented
             label={`${machine} switch`}

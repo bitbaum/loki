@@ -4,23 +4,34 @@
  * Run: npx tsx scripts/test/r85-full-sweep.ts
  */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const root = join(import.meta.dirname, "../..");
 
-function rg(pattern: string, paths: string[]): string {
-  try {
-    return execFileSync("rg", ["-n", pattern, ...paths], {
-      cwd: root,
-      encoding: "utf8",
-    });
-  } catch (e) {
-    const err = e as { status?: number; stdout?: string };
-    if (err.status === 1) return "";
-    throw e;
+function walk(dir: string, files: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) walk(path, files);
+    else if (/\.(ts|tsx|js|mjs)$/.test(name)) files.push(path);
   }
+  return files;
+}
+
+function search(pattern: string, paths: string[]): string {
+  const re = new RegExp(pattern);
+  const hits: string[] = [];
+  for (const rel of paths) {
+    const abs = join(root, rel);
+    const files = statSync(abs).isDirectory() ? walk(abs) : [abs];
+    for (const file of files) {
+      const lines = readFileSync(file, "utf8").split("\n");
+      lines.forEach((line, i) => {
+        if (re.test(line)) hits.push(`${file.slice(root.length + 1)}:${i + 1}:${line}`);
+      });
+    }
+  }
+  return hits.join("\n");
 }
 
 let n = 0;
@@ -49,12 +60,12 @@ check("adapters carry no hardcoded model default or stale list", () => {
 });
 
 check("launch code has no pinned Node or Homebrew path", () => {
-  const hits = rg("v22\\.22\\.0|linuxbrew", ["src", "desktop/src"]);
+  const hits = search("v22\\.22\\.0|linuxbrew", ["src", "desktop/src"]);
   assert.equal(hits.trim(), "");
 });
 
 check("app source does not hardcode the server IP as a value", () => {
-  const hits = rg("167\\.233\\.22\\.31", [
+  const hits = search("167\\.233\\.22\\.31", [
     "src/lib/site-domain.ts",
     "src/config/flags.ts",
     "src/lib/public-fetch.ts",
@@ -71,9 +82,8 @@ check("the runner passes the chosen base into the worktree", () => {
 check("there is one quota matcher covering weekly limit", () => {
   const text = readFileSync(join(root, "src/lib/agent-resolution.ts"), "utf8");
   assert.match(text, /weekly\\s\*limit/);
-  const copies = rg("quota\\|rate\\.\\?limit\\|429", ["src/lib", "src/components"]);
-  // The shared matcher is the one producer; other files import it.
-  assert.ok(copies.split("\n").filter(Boolean).length <= 2, copies);
+  const copies = search("QUOTA_ISSUE_RE\\s*=", ["src/lib", "src/components"]);
+  assert.equal(copies.split("\n").filter(Boolean).length, 1, copies);
 });
 
 console.log(`r85-full-sweep: ${n} checks passed`);

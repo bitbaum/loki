@@ -1113,7 +1113,7 @@ async function injectPromptOnce(
       const inventory = snap?.providerInventory ?? [];
       const candidates = candidatesFromInventory(
         inventory,
-        channel === "cloud" ? "Loki Cloud" : "This computer",
+        channel === "cloud" ? "Loki Cloud" : "Computer",
         Date.now(),
       ).filter((c) => c.aiTool === eventAdapter);
       if (candidates.length) {

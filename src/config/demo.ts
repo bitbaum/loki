@@ -291,6 +291,7 @@ export const DEMO_SAFE_FAMILIES: readonly string[] = [
   "studio-recover", // Public write under the fixed studio owner; query rejects a demo owner; mails only the address a request already holds.
   "activity",
   "v1", // The versioned API (redesign PRD 2.6.1). Today one read: a project's PRD with its build evidence, for a project the caller is on; it reads the public source mirror and writes nothing. Classify each new /api/v1 route here or under a denied prefix when it is added.
+  "awareness", // Read-only: the caller's own projects, sessions and quota picture.
   "machines", // Read-only: the caller's own machines, engines and sessions.
   "alerts",
   "autopilot", // Tonight's plan, read back from the caller's own approval queue and settings.
