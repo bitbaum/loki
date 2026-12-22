@@ -585,6 +585,15 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_RUNNER_AS",
+    kind: "setting",
+    owner: "Compute",
+    default: "empty: Loki Cloud's own runner",
+    changes:
+      "What the runner without a screen is: desktop for a person's own computer, server for a server they added, which takes only work sent to it by name.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_SANDBOX_CPUS",
     kind: "setting",
     owner: "Sandbox",
