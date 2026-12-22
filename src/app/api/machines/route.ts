@@ -209,6 +209,8 @@ export type MachinesResponse = {
   known: KnownMachine[];
   /** R94 / R110: what is running, including CI, or that nothing is. */
   idleLine: string;
+  productSwap?: Array<{ unit: string; swapMb: number | null; source: string }>;
+  awareness?: { idle: string; alerts: string[] };
   ciJobs: Array<{
     id: number;
     name: string;
@@ -217,6 +219,7 @@ export type MachinesResponse = {
     status: string;
     runner: string | null;
     startedAt: string | null;
+    conclusion: string | null;
   }>;
   productLimits: Array<{ unit: string; memoryMax: string; cpuQuota: string }>;
 };
@@ -543,6 +546,7 @@ export async function GET() {
     hidden: operator ? new Set() : new Set(["cloud"]),
     at: ownerClock,
   });
+  const ciJobs = await readCiJobs(userId).catch(() => []);
   const body: MachinesResponse = {
     role,
     loki,
@@ -567,11 +571,19 @@ export async function GET() {
       statuses.reduce(
         (n, m) => n + (m.sessions?.filter((s) => s.state === "working").length ?? 0),
         0,
+      ) + ciJobs.filter((j) => j.status === "in_progress" || j.status === "queued").length,
+      statuses.flatMap((m) =>
+        (m.sessions ?? [])
+          .filter((s) => s.state === "waiting")
+          .map((s) => `${s.label ?? s.tab}: waiting${s.waitingFor ? ` (${s.waitingFor})` : ""}`),
       ),
-      [],
     ),
-    ciJobs: await readCiJobs(userId).catch(() => []),
+    ciJobs,
     productLimits: [...PRODUCT_LIMITS],
+    productSwap:
+      snapshots.find((s) => s.channel === "cloud")?.machine?.productSwap ??
+      snapshots.find((s) => s.channel === "local")?.machine?.productSwap ??
+      [],
   };
   return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
 }

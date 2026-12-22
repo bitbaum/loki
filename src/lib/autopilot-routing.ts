@@ -15,6 +15,8 @@ import {
   type WorkClass,
 } from "@/lib/auto-mode/router";
 import { NEVER_AUTOMATIC, maySwitchAutomatically, type SwitchPolicy } from "@/lib/switch-policy";
+import { quotaFromText } from "@/lib/quota-reading";
+import { summarizeOutcomes } from "@/lib/routing-outcomes";
 
 export type JobProfile = {
   workClass: WorkClass;
@@ -96,6 +98,7 @@ export type RouteInput = {
   policy: SwitchPolicy;
   now: number;
   contextTokens?: number;
+  userId?: string;
 };
 
 export type RouteDecision = RouterDecision & {
@@ -108,11 +111,9 @@ export function routeJob(input: RouteInput): RouteDecision {
   const profile = profileJob(input.text, input.weight);
   const rules: OwnerRules = {
     neverTools: [],
-    needsYes: Object.fromEntries(
-      input.candidates
-        .filter((c) => NEVER_AUTOMATIC.has(c.aiTool.toLowerCase()))
-        .map((c) => [c.aiTool, false]),
-    ),
+    // Grok stays a candidate so it can be offered. Approval is decided after
+    // the choice: it is never applied automatically.
+    needsYes: {},
     paidUsageAllowed: false,
     reserve: {},
   };
@@ -123,7 +124,18 @@ export function routeJob(input: RouteInput): RouteDecision {
     workClass: profile.workClass,
     candidates: input.candidates,
     rules,
-    evidence: input.evidence ?? [],
+    evidence:
+      input.evidence ??
+      (input.userId
+        ? summarizeOutcomes(input.userId).map((row) => ({
+            aiTool: row.aiTool,
+            model: row.model,
+            effort: row.effort,
+            workClass: row.workClass as JobProfile["workClass"],
+            results: row.results,
+            passed: row.results ? row.passed / row.results : 0,
+          }))
+        : []),
     contextTokens: input.contextTokens ?? 0,
     current: null,
     writtenBy: null,
@@ -171,6 +183,7 @@ export function candidatesFromInventory(
     healthy: boolean;
     models?: string[];
     disabled?: boolean;
+    probe?: { detail?: string | null } | null;
   }>,
   machine: string,
   now: number,
@@ -193,7 +206,16 @@ export function candidatesFromInventory(
           installed: true,
           signedIn: tool.auth !== "none" || tool.healthy,
           paidBy: "subscription",
-          quota: unknownQuota("not read", now),
+          quota: (() => {
+            const read = quotaFromText(tool.probe?.detail, `${tool.id} probe`, now);
+            return {
+              remaining: read.remaining,
+              resetsAt: read.resetsAt,
+              out: read.out,
+              source: read.source,
+              readAt: read.readAt,
+            };
+          })(),
           contextWindow: null,
           strength,
         });

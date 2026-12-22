@@ -140,7 +140,11 @@ export function itemIdsOf(
 }
 
 const openLabel = (pr: PrdPullRequest) =>
-  pr.number === null ? `Branch ${pr.branch} pushed, not merged` : `PR #${pr.number} open`;
+  pr.base && pr.base !== "main"
+    ? `${pr.number === null ? "Open pull request" : `PR #${pr.number} open`} against ${pr.base}, not main`
+    : pr.number === null
+      ? `Branch ${pr.branch} pushed, not merged`
+      : `PR #${pr.number} open`;
 
 /** Every item ID written in brackets in a line of text. */
 export function bracketIds(text: string): string[] {

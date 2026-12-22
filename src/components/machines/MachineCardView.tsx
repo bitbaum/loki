@@ -168,6 +168,11 @@ export function MachineCardView({
           {m.care.map((c) => (
             <li key={c.text} className={cn(c.level === "bad" && "ui-machine-care-bad")}>
               {c.text}
+              {c.action === "see-space" || c.action === "clean" ? (
+                <Link href="/compute" className="ui-btn-ghost ml-2">
+                  See what is taking space
+                </Link>
+              ) : null}
             </li>
           ))}
         </ul>

@@ -128,6 +128,7 @@ export type LaunchAgentPayload = {
   name?: string;
   /** The branch the worktree is cut from. Absent: the project's default. */
   baseBranch?: string;
+  effort?: string;
   initialPrompt?: string;
   /** Continue the project's last Claude conversation (`claude --resume`). */
   resume?: boolean;
@@ -161,6 +162,8 @@ export type DispatchPayload = {
   sessionId?: string;
   /** The session's label, shown by the CLI and on its tab (`claude --name`). */
   name?: string;
+  /** The branch the worktree is cut from. Absent: the project's default. */
+  baseBranch?: string;
   /**
    * Resume in place: the tab's session has ended but its worktree is still on
    * the builder. The runner reopens the SAME worktree on the same branch and

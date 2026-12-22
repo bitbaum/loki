@@ -76,6 +76,8 @@ export async function executeInject(
      *  shared tab (orchestration/busy-placement.ts DispatchSession). */
     session?: DispatchSession;
     freshPrd?: import("@/db/schema/orchestration-runs").PrdBuildMark;
+    /** The branch a new worktree is cut from. */
+    baseBranch?: string;
     /** Local runtime with NO live owned PTY for this tab: there is nothing to
      *  type at, so queue (a dispatch cold-starts the agent) instead of calling
      *  injectFn. The queued row is visible in Control; a guessed terminal tab
@@ -159,6 +161,7 @@ export async function executeInject(
           prompt: plan?.prompt ?? payload.prompt,
           model: payload.model,
           ...(payload.name ? { name: payload.name } : {}),
+          ...(payload.baseBranch ? { baseBranch: payload.baseBranch } : {}),
           ...(payload.applyModel ? { applyModel: true } : {}),
           promptKey: payload.promptKey,
           promptLabel: payload.promptLabel,

@@ -29,6 +29,8 @@ const LaunchAgentBody = z.object({
   model: z.string().trim().max(160).optional(),
   name: z.string().trim().max(80).optional(),
   baseBranch: z.string().trim().max(120).optional(),
+  effort: z.string().trim().max(20).optional(),
+  worktree: z.enum(["new", "existing"]).optional(),
   initialPrompt: z.string().trim().max(4000).optional(),
   /** Continue the project's last Claude conversation instead of a new one. */
   resume: z.boolean().optional(),
@@ -106,7 +108,8 @@ export async function POST(req: NextRequest) {
   const dataOrResp = await readJsonBody(req, LaunchAgentBody);
   if (dataOrResp instanceof NextResponse) return dataOrResp;
 
-  const { tab, dir, agent, model, initialPrompt, channel, resume, name, baseBranch } = dataOrResp;
+  const { tab, dir, agent, model, initialPrompt, channel, resume, name, baseBranch, effort } =
+    dataOrResp;
   // A second session of a project is a lane tab ("<project>~<id8>", run-tab.ts).
   // Anything else carrying the reserved separator is not a tab Loki minted.
   if (isDerivedRunTab(tab) && !runLaneOfTab(tab)) {
@@ -174,6 +177,7 @@ export async function POST(req: NextRequest) {
       initialPrompt,
       ...(name ? { name } : {}),
       ...(baseBranch ? { baseBranch } : {}),
+      ...(effort ? { effort } : {}),
       ...(resume ? { resume: true } : {}),
     });
     return NextResponse.json({
@@ -194,7 +198,18 @@ export async function POST(req: NextRequest) {
     // go-to-tab-name puppeting blocked forever. The owned PTY is viewable in the
     // browser terminal and needs no attached human terminal. See
     // docs/architecture/agent-execution-platform.md (step 3).
-    await provisionAgentWorkspace(userId, { projectKey: tab, dir, agent: exactEntry.id, model });
+    let launchDir = dir;
+    if (baseBranch?.trim()) {
+      const { ensureWorktreeWorkspace } = await import("@/lib/agent-execution/worktree-workspace");
+      launchDir = ensureWorktreeWorkspace(tab, dir, `${tab}-local`, baseBranch.trim());
+    }
+    await provisionAgentWorkspace(userId, {
+      projectKey: tab,
+      dir: launchDir,
+      agent: exactEntry.id,
+      model,
+      effort,
+    });
     const promptText = initialPrompt?.trim();
     await recordLaunchedState(
       userId,

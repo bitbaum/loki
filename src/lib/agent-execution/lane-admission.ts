@@ -13,15 +13,16 @@
 
 import { isPersonTab } from "@/lib/home-terminal";
 import { builderSlotWaitLine, type LaneHold } from "@/lib/execution-status";
+import { MACHINE_THRESHOLDS } from "@/config/machine-thresholds";
 
 /** Lanes that may be working at once. LOKI_LANES_WORKING_MAX overrides. */
 export const LANES_WORKING_MAX_DEFAULT = 2;
 /** Recently active project lanes. LOKI_LANES_LIVE_MAX overrides. */
 export const LANES_LIVE_MAX_DEFAULT = 3;
 /** Free memory below this and nothing new starts (the heavy-step lock's rule). */
-export const LANE_MIN_AVAILABLE_BYTES = 3 * 1024 ** 3;
+export const LANE_MIN_AVAILABLE_BYTES = MACHINE_THRESHOLDS.memory.heavyStepAvailableBytes;
 /** Swap fuller than this and nothing new starts. */
-export const LANE_MAX_SWAP_USED = 0.6;
+export const LANE_MAX_SWAP_USED = MACHINE_THRESHOLDS.swap.sessionStartUsed;
 export function laneMemoryLimits(env: Record<string, string | undefined> = process.env) {
   const minMb = Number(env.LOKI_LANE_MIN_MEMORY_MB);
   const swapPercent = Number(env.LOKI_LANE_MAX_SWAP_PERCENT);

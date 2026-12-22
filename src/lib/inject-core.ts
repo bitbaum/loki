@@ -104,6 +104,8 @@ export type InjectParams = {
   /** Per-dispatch model override (e.g. Loki's composer model picker). Wins over
    *  the project's stored modelPref; the runner reads it on auto-launch. */
   model?: string;
+  /** The branch a new worktree is cut from. Absent: the project's default. */
+  baseBranch?: string;
   runId?: string;
   /** Push the close outcome to chat (Telegram). Set by chat-originated
    *  dispatches (Loki's fleet skill) — see lib/orchestration/notify-close.ts. */
@@ -819,6 +821,7 @@ async function executeAndReport(
       whenBusy: params.whenBusy,
       session: params.session,
       freshPrd: params.freshPrd,
+      ...(params.baseBranch?.trim() ? { baseBranch: params.baseBranch.trim() } : {}),
       ...(pinnedChannel ? { channel: pinnedChannel } : {}),
       // Lifecycle commands act on a PTY that exists on one machine; they never
       // fall through.
@@ -1124,6 +1127,7 @@ async function injectPromptOnce(
           candidates,
           policy: policyFromFleetSettings(row?.fleetSettings),
           now: Date.now(),
+          userId,
         });
         if (decision.chosen && !decision.needsApproval) {
           routedModel = decision.chosen.model;

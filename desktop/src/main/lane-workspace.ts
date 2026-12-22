@@ -20,7 +20,7 @@ export type LaneDirDeps = {
   /** The project's own checkout on this builder (the box clones on demand). */
   baseDir: (projectKey: string, requestedDir: string) => Promise<string>
   /** A worktree of `primaryDir` for this lane; returns `primaryDir` on failure. */
-  worktree: (tab: string, primaryDir: string, runKey: string) => string
+  worktree: (tab: string, primaryDir: string, runKey: string, baseBranch?: string | null) => string
 }
 
 export type LaneDir =
@@ -28,11 +28,16 @@ export type LaneDir =
   | { kind: 'lane'; dir: string; primaryDir: string }
   | { kind: 'refused'; error: string }
 
-export async function laneLaunchDir(tab: string, dir: string, deps: LaneDirDeps): Promise<LaneDir> {
+export async function laneLaunchDir(
+  tab: string,
+  dir: string,
+  deps: LaneDirDeps,
+  baseBranch?: string | null,
+): Promise<LaneDir> {
   const lane = runLaneOfTab(tab)
   if (!lane) return { kind: 'plain', dir }
   const primaryDir = await deps.baseDir(lane.project, dir)
-  const wt = deps.worktree(tab, primaryDir, lane.runPrefix)
+  const wt = deps.worktree(tab, primaryDir, lane.runPrefix, baseBranch)
   if (!wt || wt === primaryDir) {
     return {
       kind: 'refused',

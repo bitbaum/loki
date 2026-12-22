@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ChevronRight, Loader2, MessageCircle, TerminalSquare } from "lucide-react";
 import { AnswerActions } from "@/components/loki/AnswerActions";
 import { MarkdownText } from "@/components/ui/markdown-text";
-import { useClaudeTranscript } from "@/hooks/use-claude-transcript";
+import { useSessionTranscript } from "@/hooks/use-session-transcript";
 import {
   describeToolRun,
   groupTranscript,
@@ -95,7 +95,11 @@ export function ClaudeChatView({
   const effectiveLabel =
     agentLabel ||
     (effectiveAgent === "codex" ? "Codex" : effectiveAgent === "gemini" ? "Gemini" : "Claude");
-  const { items, connected, received, sessionId } = useClaudeTranscript(tab, channel);
+  const { items, connected, received, sessionId } = useSessionTranscript(
+    tab,
+    channel,
+    effectiveAgent,
+  );
   useEffect(() => {
     onLive?.(!received ? "connecting" : connected ? "live" : "stalled");
   }, [connected, received, onLive]);

@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-22
-last_modified_summary: Earlier never shows a bare project name, ends titles on a complete phrase, uses the project folder when needed, and reads today or yesterday in the viewer timezone.
+last_modified_summary: Settings AI tools now includes the switching policy; Compute shows the live picture, CI, and swap by product.
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules
@@ -335,4 +335,4 @@ extension/         → Loki for Firefox (Android and desktop): fills a form Loki
 | System | /system | Gateway, memory, disk, uptime, autopilot jobs |
 | Memory | /memory | Private connected workspace: ecosystem roles, project purposes and next actions; research articles and canonical roadmap; recorded relationships and reusable foundations, with technical dependencies secondary; search and portable agent handoffs (`docs/architecture/knowledge-map.md`). Activity and data controls remain together below the map |
 | Thoughts | /thoughts | Published essays on architecture and execution systems |
-| Settings | /settings | Twelve sections: a list of rows on a phone (each opens with a back row; the back gesture returns to the list), a rail from lg. Deep links `#ai`, `#agent` open a section |
+| Settings | /settings | Twelve sections: a list of rows on a phone (each opens with a back row; the back gesture returns to the list), a rail from lg. Deep links `#ai`, `#agent` open a section. AI tools includes the switching policy: ask or automatic per tool and machine, Grok always ask |

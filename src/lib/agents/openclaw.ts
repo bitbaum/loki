@@ -22,8 +22,8 @@ export const openclawAdapter: AgentAdapter = {
   id: "openclaw",
   label: "OpenClaw",
   processMatchers: ["openclaw"],
-  defaultModel: "gateway-default",
-  modelSuggestions: ["gateway-default"],
+  defaultModel: "",
+  modelSuggestions: [],
   switchable: false,
   quitCommand: "q",
   capabilities: {

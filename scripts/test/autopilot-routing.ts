@@ -80,7 +80,8 @@ check("Grok is never chosen automatically", () => {
     policy: { ...EMPTY_SWITCH_POLICY, tools: { grok: "automatic" } },
     now: NOW,
   });
-  assert.equal(decision.chosen, null);
+  assert.equal(decision.needsApproval, true);
+  assert.match(decision.approvalReason ?? "", /never chosen automatically/);
 });
 
 check("an installer never turns a tool on", () => {

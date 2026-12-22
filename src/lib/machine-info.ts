@@ -78,6 +78,8 @@ export type MachineInfo = {
    *  where the machine has no such queue. */
   work?: MachineWork;
   runnerLimits?: RunnerLimits;
+  /** Swap held by each product on this machine (R111). Absent: not reported. */
+  productSwap?: Array<{ unit: string; swapMb: number | null; source: string }>;
 };
 
 /** One job in a machine's queue: its label as the queue wrote it
@@ -192,6 +194,21 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...(sanitizeWork(r.work) ? { work: sanitizeWork(r.work) } : {}),
     ...(sanitizeRunnerLimits(r.runnerLimits)
       ? { runnerLimits: sanitizeRunnerLimits(r.runnerLimits) }
+      : {}),
+    ...(Array.isArray(r.productSwap)
+      ? {
+          productSwap: r.productSwap
+            .filter((row): row is { unit: string; swapMb: number | null; source: string } => {
+              const s = row as { unit?: unknown };
+              return typeof s?.unit === "string";
+            })
+            .map((row) => ({
+              unit: row.unit.slice(0, 80),
+              swapMb:
+                typeof row.swapMb === "number" && Number.isFinite(row.swapMb) ? row.swapMb : null,
+              source: typeof row.source === "string" ? row.source.slice(0, 120) : "not read",
+            })),
+        }
       : {}),
   };
 }
