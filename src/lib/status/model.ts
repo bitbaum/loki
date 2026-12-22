@@ -440,9 +440,20 @@ export function memoryLine(
   return `${gbWords(m.memoryFreeMb * MB)} free of ${gbWords(m.memoryTotalMb * MB)}`;
 }
 
+/** A run an AI tool is working on now (lib/status/open-runs.ts). */
+export type WorkingRun = {
+  project: string;
+  /** Its terminal, so a run is never counted beside its own session. */
+  tab: string;
+  aiTool: string | null;
+  machine: string | null;
+};
+
 export type Status = {
   machines: MachineStatus[];
   readAt: string;
+  /** Runs heard from lately. Absent from an answer that predates it. */
+  workingRuns?: WorkingRun[];
   /**
    * Who is looking: the owner sees Business and the Private area, a member
    * does not (redesign PRD 4.2, 5.3). Carried here because every menu already

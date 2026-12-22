@@ -260,14 +260,19 @@ async function main() {
     entry: `import{MachineCardView}from'./src/components/machines/MachineCardView';
             import{SidebarMachines}from'./src/components/shell/sidebar/SidebarMachines';
             import{MachinesView}from'./src/components/machines/MachinesView';
+            import{ComputeAiView}from'./src/components/machines/ComputeAiView';
+            import{SpeedPanel}from'./src/components/machines/SpeedPanel';
             import{Laptop}from'lucide-react';
             window.stage={
-              list:()=><MachinesView subscriptions={[{id:"1",name:"Example plan",status:"active"}]}/>,
+              list:()=><MachinesView/>,
+              ai:()=><ComputeAiView subscriptions={[{id:"1",name:"Example plan",status:"active"}]}/>,
+              speed:()=><SpeedPanel/>,
               card:(p)=><MachineCardView m={p.card} icon={Laptop} onChange={()=>{}}/>,
               foot:(p)=><div style={{width:288}}><SidebarMachines collapsed={false}/></div>};`,
     routes: {
       "/api/v1/status": { status: { machines: [cloud, laptop], readAt: now.toISOString() } },
       "/api/machines": machines,
+      "/api/awareness": { picture: null },
       "/api/ai/quota": {
         summary: "No observations",
         providers: [],
@@ -532,7 +537,7 @@ async function main() {
           fullPage: true,
         });
 
-      await page.getByRole("radio", { name: "Inference", exact: true }).click();
+      await stage.mount(page, "ai", {});
       await page.getByText("Example plan", { exact: false }).waitFor();
       // Inference: every state ends in something to press, and Loki Cloud
       // says what it is and who can see it (G, 15 Dec 2026).
@@ -540,11 +545,6 @@ async function main() {
       assert.match(await cloudTools.innerText(), /No other account sees its sessions/);
       await cloudTools.getByRole("button", { name: "Check AI tools now" }).waitFor();
       await cloudTools.getByRole("link", { name: "Open terminal", exact: true }).waitFor();
-      assert.equal(
-        await page.getByRole("radio", { name: "Notes", exact: true }).count(),
-        0,
-        "work notes are not a Compute view",
-      );
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -558,7 +558,7 @@ async function main() {
 
       // Speed: one figure, then each finding as a sentence with its cost and
       // its fix; the reasoning opens in place (PRD compute-continuity R925).
-      await page.getByRole("radio", { name: "Speed", exact: true }).click();
+      await stage.mount(page, "speed", {});
       assert.equal(
         await page.locator("[data-speed-share]").innerText(),
         "48% of run time ended with no result",

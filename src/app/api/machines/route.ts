@@ -35,7 +35,8 @@ import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
 
 import { listMachines } from "@/db/queries/machines";
 import { knownMachines, type KnownMachine } from "@/lib/machines/identity";
-import { idleLine } from "@/lib/awareness/picture";
+import { workingRunsOf } from "@/lib/status/open-runs";
+import { listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { getGithubToken } from "@/lib/github-token";
 import { githubRepoPath } from "@/lib/register/repo-records";
@@ -48,36 +49,44 @@ async function readCiJobs(userId: string): Promise<{ jobs: CiJob[]; error: strin
   const projects = await getUserProjects(userId).catch(() => []);
   const jobs: CiJob[] = [];
   let failed = 0;
-  let tried = 0;
-  for (const project of projects.slice(0, 8)) {
-    const repo = githubRepoPath(project.gitUrl);
-    if (!repo) continue;
-    tried += 1;
-    try {
-      const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=5`, {
-        headers: {
-          authorization: `Bearer ${token}`,
-          accept: "application/vnd.github+json",
-        },
-        signal: AbortSignal.timeout(4000),
-      });
-      if (!res.ok) {
+  // Asked side by side: eight repositories one after another held the whole
+  // page back for as long as GitHub took to answer all of them.
+  const repos = [
+    ...new Set(
+      projects
+        .map((project) => githubRepoPath(project.gitUrl))
+        .filter((repo): repo is string => Boolean(repo)),
+    ),
+  ].slice(0, 8);
+  const tried = repos.length;
+  await Promise.all(
+    repos.map(async (repo) => {
+      try {
+        const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=5`, {
+          headers: {
+            authorization: `Bearer ${token}`,
+            accept: "application/vnd.github+json",
+          },
+          signal: AbortSignal.timeout(4000),
+        });
+        if (!res.ok) {
+          failed += 1;
+          return;
+        }
+        const body = (await res.json()) as { workflow_runs?: Array<Record<string, unknown>> };
+        for (const run of body.workflow_runs ?? []) {
+          const job = ciJobFromRun(
+            repo,
+            run as Parameters<typeof ciJobFromRun>[1],
+            typeof run.runner_name === "string" ? run.runner_name : "GitHub Actions",
+          );
+          if (job) jobs.push(job);
+        }
+      } catch {
         failed += 1;
-        continue;
       }
-      const body = (await res.json()) as { workflow_runs?: Array<Record<string, unknown>> };
-      for (const run of body.workflow_runs ?? []) {
-        const job = ciJobFromRun(
-          repo,
-          run as Parameters<typeof ciJobFromRun>[1],
-          typeof run.runner_name === "string" ? run.runner_name : "GitHub Actions",
-        );
-        if (job) jobs.push(job);
-      }
-    } catch {
-      failed += 1;
-    }
-  }
+    }),
+  );
   if (tried > 0 && failed === tried) {
     return { jobs: [], error: "GitHub could not be read, so CI jobs are not shown." };
   }
@@ -211,10 +220,7 @@ export type MachinesResponse = {
    * list that tells two laptops apart. Loki's own computers are not in it.
    */
   known: KnownMachine[];
-  /** R94 / R110: what is running, including CI, or that nothing is. */
-  idleLine: string;
   productSwap?: Array<{ unit: string; swapMb: number | null; source: string }>;
-  awareness?: { idle: string; alerts: string[] };
   ciJobs: Array<{
     id: number;
     name: string;
@@ -551,10 +557,13 @@ export async function GET() {
     hidden: operator ? new Set() : new Set(["cloud"]),
     at: ownerClock,
   });
-  const ciRead = await readCiJobs(userId).catch(() => ({
-    jobs: [] as CiJob[],
-    error: "GitHub could not be read, so CI jobs are not shown.",
-  }));
+  const [open, ciRead] = await Promise.all([
+    listRunsForSessionIndex(userId, 0).catch(() => []),
+    readCiJobs(userId).catch(() => ({
+      jobs: [] as CiJob[],
+      error: "GitHub could not be read, so CI jobs are not shown.",
+    })),
+  ]);
   const ciJobs = ciRead.jobs;
   const body: MachinesResponse = {
     role,
@@ -565,8 +574,9 @@ export async function GET() {
     building: workLine({
       machines: statuses,
       readAt: now.toISOString(),
+      workingRuns: workingRunsOf(open, now.getTime()),
       viewer: operator ? "owner" : "member",
-    }).text,
+    }).sentence,
     cloudPlace,
     nextStep: top
       ? { ...top, machineId: shown.find((c) => c.name === top.machine)?.id ?? "local" }
@@ -575,17 +585,6 @@ export async function GET() {
     known: knownMachines(
       (await listMachines(userId).catch(() => [])).filter((m) => m.channel === "local"),
       now.getTime(),
-    ),
-    idleLine: idleLine(
-      statuses.reduce(
-        (n, m) => n + (m.sessions?.filter((s) => s.state === "working").length ?? 0),
-        0,
-      ) + ciJobs.filter((j) => j.status === "in_progress" || j.status === "queued").length,
-      statuses.flatMap((m) =>
-        (m.sessions ?? [])
-          .filter((s) => s.state === "waiting")
-          .map((s) => `${s.label ?? s.tab}: waiting${s.waitingFor ? ` (${s.waitingFor})` : ""}`),
-      ),
     ),
     ciJobs,
     ciError: ciRead.error,

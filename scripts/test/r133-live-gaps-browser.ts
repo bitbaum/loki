@@ -13,10 +13,10 @@ const walk = process.env.WALK_DIR ?? "docs/walks/2026-12-redesign/R133";
 async function main() {
   const stage = await openStage({
     label: "r133",
-    entry: `import { ComputePicture } from './src/components/machines/MachinesView';
+    entry: `import { CiJobs, LiveProducts, NowOnCompute } from './src/components/machines/ComputeNow';
       import { TerminalEarlierBoard } from './src/components/terminal/TerminalEarlierBoard';
       window.stage = {
-        compute: (props) => <div className="app-page"><ComputePicture picture={props.picture} /><section className="ui-mgroup"><h2 className="ui-mgroup-title">CI</h2><p className="text-sm text-text-secondary">bitbaum/loki · PR #1899 · CI · GitHub Actions · passed</p></section><section className="ui-mgroup"><h2 className="ui-mgroup-title">Swap by product</h2><p className="text-sm text-text-secondary">substrata-app: 120 MB</p></section></div>,
+        compute: (props) => <div className="app-page"><NowOnCompute picture={props.picture} machineName={(c) => (c === "cloud" ? "Loki Cloud" : "Computer")} /><CiJobs jobs={[{ id: 1, name: "CI", repo: "corner/shop", pr: 12, status: "completed", conclusion: "success", runner: "GitHub Actions", startedAt: null }]} error={null} /><LiveProducts swap={[{ unit: "substrata-app", swapMb: 120, source: "x" }]} limits={[]} /></div>,
         earlier: (props) => <div className="app-page"><TerminalEarlierBoard sessions={props.sessions} onResumed={()=>{}} /></div>,
       };`,
   });

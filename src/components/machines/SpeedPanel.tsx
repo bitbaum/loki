@@ -67,7 +67,7 @@ export function SpeedPanel() {
           data-speed-blocked
         >
           <p>{data.reason ?? C.failed}</p>
-          {data.action === "connect-github" && <LinkGithubButton callbackUrl="/compute" />}
+          {data.action === "connect-github" && <LinkGithubButton callbackUrl="/compute/speed" />}
         </div>
       ) : n.runs === 0 ? (
         <p className="text-sm text-text-secondary">{C.quiet(r.repo)}</p>

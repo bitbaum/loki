@@ -131,6 +131,24 @@ export const NAV = {
     active: true,
     mobile: false,
   },
+  computeAi: {
+    id: "compute-ai",
+    label: en.nav["compute-ai"],
+    description: en.navDescription["compute-ai"],
+    href: "/compute/ai",
+    icon: Server,
+    active: true,
+    mobile: false,
+  },
+  computeSpeed: {
+    id: "compute-speed",
+    label: en.nav["compute-speed"],
+    description: en.navDescription["compute-speed"],
+    href: "/compute/speed",
+    icon: Server,
+    active: true,
+    mobile: false,
+  },
   // The key stays `control` (links across the app name it); the place is the
   // Inbox since the 2026-12 redesign (PRD section 4): what waits for you, what
   // is being built and what got done, at /inbox. /control redirects there.
@@ -457,6 +475,8 @@ export const PAGE_GROUPS: PageGroup[] = [
     label: en.pageTabs.compute,
     tabs: [
       { label: en.pageTabs.machines, href: NAV.compute.href },
+      { label: en.pageTabs["ai-tools"], href: NAV.computeAi.href },
+      { label: en.pageTabs.speed, href: NAV.computeSpeed.href },
       { label: en.pageTabs.health, href: NAV.system.href },
       { label: NAV.robots.label, href: NAV.robots.href },
     ],
