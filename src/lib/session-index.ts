@@ -402,7 +402,30 @@ export function buildSessionIndex(input: {
     }
   }
 
-  return orderSessionIndex(out);
+  return orderSessionIndex(fillMissingFolders(out));
+}
+
+/**
+ * A row whose folder was never stored takes the worktree of the same tab,
+ * or of another session of the same project. Nothing is invented: if no
+ * sibling recorded a folder, the row stays empty and the list says so.
+ */
+export function fillMissingFolders(rows: readonly SessionRecord[]): SessionRecord[] {
+  const byTab = new Map<string, string>();
+  const byProject = new Map<string, string>();
+  for (const row of rows) {
+    if (!row.folder) continue;
+    if (row.tab) byTab.set(lower(row.tab), row.folder);
+    if (row.projectKey) byProject.set(lower(row.projectKey), row.folder);
+  }
+  return rows.map((row) => {
+    if (row.folder) return row;
+    const folder =
+      (row.tab ? byTab.get(lower(row.tab)) : undefined) ??
+      (row.projectKey ? byProject.get(lower(row.projectKey)) : undefined) ??
+      null;
+    return folder ? { ...row, folder } : row;
+  });
 }
 
 const STATE_ORDER: Record<SessionState, number> = {

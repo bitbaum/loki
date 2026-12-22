@@ -6,17 +6,21 @@
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
 import { listRecentAgentSessions } from "@/db/queries/agent-sessions";
+import { getPromptsByRunIds } from "@/db/queries/prompt-history";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import type { BuilderChannel } from "@/lib/constants/statuses";
 import {
   RESUMABLE_FOR_MS,
   buildSessionIndex,
+  fillMissingFolders,
   type IndexRun,
   type SessionRecord,
 } from "@/lib/session-index";
 import { providerAuth, providerAuthLabel } from "@/lib/agents/provider-auth";
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { sessionActivity, type SessionActivity } from "@/lib/session-activity";
+import { sessionTitleFor } from "@/lib/session-model";
+import { preferFullerTitle } from "@/lib/session-list-display";
 
 const HOOK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -56,7 +60,7 @@ export async function loadSessionIndex(
     title: r.payload?.sessionTitle ?? null,
     error: r.payload?.error ?? null,
     delivered: Boolean(r.payload?.deliveredAt),
-    folder: r.payload?.projectPath ?? null,
+    folder: r.projectPath || r.payload?.projectPath || null,
     lastProgressAt: r.payload?.lastProgressAt ? new Date(r.payload.lastProgressAt) : null,
   }));
   const records = buildSessionIndex({
@@ -88,7 +92,22 @@ export async function loadSessionIndex(
     return entry ? providerAuthLabel(providerAuth(entry)) : "unknown";
   };
   const runsById = new Map(runs.map((run) => [run.id, run]));
-  return records.map((r) => ({
+  const runIds = records.map((r) => r.runId).filter((id): id is string => Boolean(id));
+  const prompts = await getPromptsByRunIds(userId, runIds).catch(() => new Map());
+  const recovered = fillMissingFolders(
+    records.map((r) => {
+      const prompt = r.runId ? prompts.get(r.runId) : undefined;
+      const fromPrompt = prompt
+        ? sessionTitleFor({ request: prompt.customPrompt ?? prompt.resolvedPrompt })
+        : undefined;
+      return {
+        ...r,
+        title: preferFullerTitle(r.title, fromPrompt ?? null),
+        folder: r.folder || prompt?.projectPath || null,
+      };
+    }),
+  );
+  return recovered.map((r) => ({
     ...r,
     activity: sessionActivity(r, r.runId ? (runsById.get(r.runId) ?? null) : null, now),
     providerAuth: authOf(r.machine, r.provider),

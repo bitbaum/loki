@@ -1,8 +1,9 @@
 /**
- * The terminal sidebar with Earlier: a legacy entry and a recorded end.
+ * The terminal Earlier list: summarised titles, a visible full-title panel,
+ * a folder on every row, today/yesterday times, and a wide board at 1920.
  * Screenshots at 390 and 1920.
  *
- *   WALK_DIR=docs/walks/2026-12-redesign/R87c npx tsx scripts/test/session-never-vanishes-browser.ts
+ *   WALK_DIR=docs/walks/2026-12-redesign/R87d npx tsx scripts/test/session-never-vanishes-browser.ts
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -11,6 +12,8 @@ import { openStage } from "./lib/render-fixture";
 
 const HELD = 10.8 * 1024 ** 3;
 const CAP = 7 * 1024 ** 3;
+const NOW = Date.now();
+const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
 
 const base = {
   machine: "cloud",
@@ -38,12 +41,12 @@ const recorded = {
   folder: "/home/ubuntu/.loki/worktrees/loki",
   provider: "codex",
   title: "PR 1884",
-  lastActivityAt: "2026-12-21T14:35:00.000Z",
+  lastActivityAt: iso(26 * 60 * 60_000),
   openUrl: "/terminal?tab=loki",
   ended: {
     tab: "loki",
     why: "over-memory",
-    at: "2026-12-21T14:35:00.000Z",
+    at: iso(26 * 60 * 60_000),
     heldBytes: HELD,
     capBytes: CAP,
     unexpected: true,
@@ -61,8 +64,8 @@ const substrata = {
   projectKey: "substrata",
   folder: "/home/ubuntu/dev/substrata",
   provider: "claude",
-  title: 'Every substrata PR is red on one test: "no committed datase…',
-  lastActivityAt: "2026-12-22T11:12:00.000Z",
+  title: "Continue draft PR substrata#431 (branch feature/foo)",
+  lastActivityAt: iso(40 * 60_000),
   openUrl: "/terminal?tab=substrata",
 };
 
@@ -73,9 +76,21 @@ const bitbaum = {
   projectKey: "bitbaum",
   folder: "/home/ubuntu/dev/bitbaum",
   provider: "claude",
-  title: "Box operation for the studio, not a change to this project'…",
-  lastActivityAt: "2026-12-22T11:08:00.000Z",
+  title: "Box operation for the studio, not a change to this project's code",
+  lastActivityAt: iso(50 * 60_000),
   openUrl: "/terminal?tab=bitbaum",
+};
+
+const solon = {
+  ...base,
+  id: "cloud:solon",
+  tab: "solon",
+  projectKey: "solon",
+  folder: null,
+  provider: "claude",
+  title: "Finish Solon PR #704 law-change drafts with evidence",
+  lastActivityAt: iso(70 * 60_000),
+  openUrl: "/terminal?tab=solon",
 };
 
 const causius = {
@@ -85,16 +100,16 @@ const causius = {
   projectKey: "causius",
   folder: "/home/ubuntu/dev/causius",
   provider: "claude",
-  title: 'G, 2 Dec: Causius should be "more beautiful than any other…',
-  lastActivityAt: "2026-12-22T11:12:00.000Z",
+  title: 'G, 2 Dec: Causius should be "more beautiful than any other site"',
+  lastActivityAt: iso(30 * 60 * 60_000),
   openUrl: "/terminal?tab=causius",
   ended: {
     tab: "causius",
     why: "closed",
-    at: "2026-12-22T11:12:00.000Z",
+    at: iso(30 * 60 * 60_000),
     unexpected: false,
     folder: "/home/ubuntu/dev/causius",
-    task: 'G, 2 Dec: Causius should be "more beautiful than any other…',
+    task: 'G, 2 Dec: Causius should be "more beautiful than any other site"',
   },
 };
 
@@ -102,10 +117,27 @@ async function main() {
   const stage = await openStage({
     label: "session-never-vanishes",
     entry: `import { TerminalSidebar } from './src/components/terminal/TerminalSidebar';
+      import { TerminalEarlierBoard } from './src/components/terminal/TerminalEarlierBoard';
+      import { TerminalSessionList } from './src/components/terminal/TerminalSessionList';
       window.stage = {
         sidebar: (props) => (
-          <div style={{ width: window.innerWidth < 768 ? '100%' : 320, minHeight: '100%' }}>
+          <div style={{ width: window.innerWidth < 768 ? '100%' : 400, minHeight: '100%' }}>
             <TerminalSidebar {...props} onOpen={()=>{}} onNew={()=>{}} onResumed={()=>{}} />
+          </div>
+        ),
+        phone: (props) => (
+          <div className="min-h-screen p-3">
+            <TerminalSessionList sessions={props.sessions} onOpen={()=>{}} onChanged={()=>{}} />
+          </div>
+        ),
+        wide: (props) => (
+          <div style={{ display: 'flex', minHeight: '100vh' }}>
+            <div style={{ width: 400, flex: 'none' }}>
+              <TerminalSidebar {...props} onOpen={()=>{}} onNew={()=>{}} onResumed={()=>{}} />
+            </div>
+            <div style={{ flex: 1, padding: 24 }}>
+              <TerminalEarlierBoard sessions={props.sessions} onResumed={()=>{}} />
+            </div>
           </div>
         ),
       };`,
@@ -121,49 +153,66 @@ async function main() {
   const walk = process.env.WALK_DIR;
   if (walk) fs.mkdirSync(walk, { recursive: true });
   const props = {
-    sessions: [recorded, substrata, bitbaum, causius],
+    sessions: [causius, recorded, solon, bitbaum, substrata],
     tabsBySource: { cloud: [] },
     sources: ["cloud"],
     source: "cloud",
     activeTab: null,
     status: { cloud: "online" },
   };
-  for (const width of [390, 1920] as const) {
-    const page = await stage.page({ width, height: width === 390 ? 844 : 1080, theme: "dark" });
-    await stage.mount(page, "sidebar", props);
-    const body = await page.locator("body").innerText();
-    assert.match(body, /Earlier/);
-    assert.match(body, /Stopped by Loki at 14:35/);
-    assert.match(body, /10\.8 GB/);
-    assert.match(body, /7\.0 GB/);
-    assert.match(body, /Ended, reason not recorded/);
-    assert.match(body, /The session was closed at 11:12/);
-    assert.match(body, /Substrata · Every substrata PR is red on one test/);
-    assert.match(body, /Bitbaum · Box operation for the studio/);
-    assert.match(body, /Causius · Causius should be more beautiful/);
-    assert.match(body, /…\/dev\/causius/);
-    assert.match(body, /…\/dev\/substrata/);
-    assert.doesNotMatch(body, /no committed datase…/);
-    assert.doesNotMatch(body, /Ended · Resume/);
-    assert.match(body, /Resume/);
-    const title = page.getByRole("button", { name: /Substrata · Every substrata PR/ });
-    assert.match((await title.getAttribute("title")) ?? "", /no committed datase/);
-    const resume = page.getByRole("button", { name: "Resume" }).first();
-    const box = await resume.boundingBox();
-    assert.ok(box && box.height >= 44, "Resume meets the 44 px touch target");
-    const shot = walk
-      ? path.join(walk, `earlier-${width}.png`)
-      : path.join(".tmp", `earlier-${width}.png`);
-    fs.mkdirSync(path.dirname(shot), { recursive: true });
-    await page.screenshot({ path: shot, fullPage: true });
-    console.log(`  screenshot ${shot}`);
-    await page
-      .getByRole("button", { name: /Causius · Causius should be more beautiful/ })
-      .first()
-      .click();
-    const opened = await page.locator("body").innerText();
-    assert.match(opened, /more beautiful than any other/);
-  }
+
+  const phone = await stage.page({ width: 390, height: 844, theme: "dark" });
+  await stage.mount(phone, "phone", props);
+  await phone.getByRole("button", { name: /to resume/ }).click();
+  const phoneText = await phone.locator("body").innerText();
+  assert.match(phoneText, /Substrata · Continue draft PR substrata#431/);
+  assert.match(phoneText, /Bitbaum · Box operation for the studio/);
+  assert.match(phoneText, /Solon · Finish Solon PR #704 law-change drafts/);
+  assert.match(phoneText, /folder unknown/);
+  assert.match(phoneText, /today \d{2}:\d{2}|yesterday \d{2}:\d{2}/);
+  assert.match(phoneText, /Substrata · Continue draft PR substrata#431/);
+  assert.doesNotMatch(phoneText, /Substrata · Continue draft PR substrata#431 \(branch/);
+  const shot390 = walk ? path.join(walk, "earlier-390.png") : path.join(".tmp", "earlier-390.png");
+  fs.mkdirSync(path.dirname(shot390), { recursive: true });
+  await phone.screenshot({ path: shot390, fullPage: true });
+  console.log(`  screenshot ${shot390}`);
+  const phoneTitle = phone.getByRole("button", { name: /Substrata · Continue draft PR/ });
+  await phoneTitle.click();
+  await phone.getByRole("tooltip").waitFor();
+  assert.match((await phone.getByRole("tooltip").innerText()) ?? "", /branch feature\/foo/);
+  const resume = phone.getByRole("button", { name: "Resume" }).first();
+  const box = await resume.boundingBox();
+  assert.ok(box && box.height >= 44, "Resume meets the 44 px touch target");
+  await phone.close();
+
+  const wide = await stage.page({ width: 1920, height: 1080, theme: "dark" });
+  await stage.mount(wide, "wide", props);
+  const wideText = await wide.locator("body").innerText();
+  assert.match(wideText, /Earlier/);
+  assert.match(wideText, /Substrata · Continue draft PR substrata#431/);
+  assert.match(wideText, /Bitbaum · Box operation for the studio/);
+  assert.match(wideText, /Solon · Finish Solon PR #704 law-change drafts/);
+  assert.match(wideText, /folder unknown/);
+  assert.match(wideText, /…\/dev\/substrata/);
+  assert.match(wideText, /today \d{2}:\d{2}/);
+  assert.match(wideText, /yesterday \d{2}:\d{2}/);
+  const boardTitle = wide.locator(".ui-term-earlier-board").getByRole("button", {
+    name: /Substrata · Continue draft PR/,
+  });
+  const titleBox = await boardTitle.boundingBox();
+  assert.ok(titleBox && titleBox.width > 280, "wide Earlier titles have room for one line");
+  const shot1920 = walk
+    ? path.join(walk, "earlier-1920.png")
+    : path.join(".tmp", "earlier-1920.png");
+  await wide.screenshot({ path: shot1920, fullPage: true });
+  console.log(`  screenshot ${shot1920}`);
+  await boardTitle.hover();
+  await wide.getByRole("tooltip").waitFor();
+  assert.match((await wide.getByRole("tooltip").innerText()) ?? "", /branch feature\/foo/);
+  await boardTitle.focus();
+  await wide.getByRole("tooltip").waitFor();
+  await wide.close();
+
   await stage.close();
   console.log("session-never-vanishes-browser: ok");
 }

@@ -3812,9 +3812,6 @@
   .ui-term-session-title {
     @apply line-clamp-2 w-full whitespace-normal text-start text-sm text-text-primary;
   }
-  .ui-term-session-title-full {
-    @apply w-full whitespace-normal text-start text-sm text-text-primary;
-  }
   .ui-term-session-meta {
     @apply block text-xs text-text-secondary;
   }
@@ -3859,10 +3856,10 @@
      session | the Monitor — the layout of a coding agent's own app. */
   .ui-term-shell {
     @apply relative grid h-full min-h-0 gap-3;
-    grid-template-columns: var(--term-side, 20rem) minmax(0, 1fr) var(--term-pane, 26rem);
+    grid-template-columns: var(--term-side, 25rem) minmax(0, 1fr) var(--term-pane, 26rem);
   }
   .ui-term-shell-no-monitor {
-    grid-template-columns: var(--term-side, 20rem) minmax(0, 1fr);
+    grid-template-columns: var(--term-side, 25rem) minmax(0, 1fr);
   }
   /* A draggable divider in the gap between two columns (ui/ColumnResizer):
      invisible until hovered or focused, then a 1px line — Claude's own app. */
@@ -3924,9 +3921,6 @@
   .ui-term-sidebar-title {
     @apply line-clamp-2 w-full whitespace-normal text-start text-sm text-text-primary;
   }
-  .ui-term-sidebar-title-full {
-    @apply w-full whitespace-normal text-start text-sm text-text-primary;
-  }
   .ui-term-sidebar-meta {
     @apply block truncate text-xs text-text-tertiary;
   }
@@ -3941,6 +3935,22 @@
   }
   .ui-term-sidebar-resume {
     @apply inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm;
+  }
+  .ui-term-title-tip {
+    @apply relative block min-w-0;
+  }
+  .ui-term-title-tip-panel {
+    @apply mt-1 block max-w-full rounded-lg border border-border-default bg-surface-overlay px-3 py-2 text-sm text-text-primary;
+    box-shadow: var(--shadow-panel-strong);
+  }
+  .ui-term-earlier-board {
+    @apply mt-4 flex flex-col gap-1;
+  }
+  .ui-term-earlier-board-row {
+    @apply flex items-start gap-3 rounded-lg px-2 py-2;
+  }
+  .ui-term-earlier-board-title {
+    @apply block w-full truncate text-start text-sm text-text-primary;
   }
   .ui-term-monitor {
     @apply flex min-h-0 flex-col gap-2 border-s border-border-subtle ps-3;

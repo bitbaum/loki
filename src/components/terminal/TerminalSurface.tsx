@@ -418,6 +418,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
                       s.tab?.toLowerCase() === (initialTab ?? fleetProject)!.toLowerCase() ||
                       s.projectKey.toLowerCase() === (initialTab ?? fleetProject)!.toLowerCase()),
                 ) ?? null,
+              sessions,
+              onResumed: refreshSessions,
             }}
           >
             {(tab, transport) => (

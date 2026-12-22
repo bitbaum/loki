@@ -1607,6 +1607,7 @@ export async function listRunsForSessionIndex(userId: string, windowMs: number, 
     .select({
       id: orchestrationRuns.id,
       projectKey: orchestrationRuns.projectKey,
+      projectPath: orchestrationRuns.projectPath,
       adapter: orchestrationRuns.adapter,
       startedAt: orchestrationRuns.startedAt,
       finishedAt: orchestrationRuns.finishedAt,

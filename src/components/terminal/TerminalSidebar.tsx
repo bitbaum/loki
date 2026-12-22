@@ -11,8 +11,13 @@ import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
 import { cn } from "@/lib/utils";
 import { resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
+import { SessionTitleTip } from "./SessionTitleTip";
 import { providerLabel } from "@/lib/agent-labels";
-import { earlierDistinguisher, earlierSessionStatus } from "@/lib/session-list-display";
+import {
+  earlierFolderLine,
+  earlierNewestFirst,
+  earlierSessionStatus,
+} from "@/lib/session-list-display";
 
 const STATE_DOT: Record<SessionState, string> = {
   working: "ui-dot ui-dot-positive",
@@ -114,7 +119,6 @@ export function TerminalSidebar({
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [fullTitleId, setFullTitleId] = useState<string | null>(null);
   const machines = sources.filter(
     (s): s is "cloud" | "machine" => s === "cloud" || s === "machine",
   );
@@ -144,7 +148,10 @@ export function TerminalSidebar({
       (a.row.projectKey ?? "").localeCompare(b.row.projectKey ?? "") ||
       a.where.localeCompare(b.where),
   );
-  const earlier = owned.filter((s) => s.liveness === "ended_resumable").slice(0, EARLIER_MAX);
+  const earlier = earlierNewestFirst(owned.filter((s) => s.liveness === "ended_resumable")).slice(
+    0,
+    EARLIER_MAX,
+  );
   const unexpectedEarlier = earlier.filter((s) => s.ended?.unexpected || s.stopped);
 
   async function resume(s: SessionIndexRow) {
@@ -206,9 +213,12 @@ export function TerminalSidebar({
                       )}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="ui-term-sidebar-title" title={full}>
-                        {title}
-                      </span>
+                      <SessionTitleTip
+                        short={title}
+                        full={full}
+                        className="ui-term-sidebar-title"
+                        nested
+                      />
                       <span className="ui-term-sidebar-meta">{meta}</span>
                     </span>
                     <span className="ui-term-sidebar-where">{mark(where)}</span>
@@ -227,8 +237,6 @@ export function TerminalSidebar({
               const status = earlierSessionStatus(s);
               const short = sessionLine(s);
               const full = sessionFullTitle(s);
-              const where = earlierDistinguisher(s.folder);
-              const expanded = fullTitleId === s.id;
               return (
                 <li key={s.id} className="ui-term-sidebar-earlier">
                   <span className="ui-term-sidebar-mark" aria-hidden="true">
@@ -241,21 +249,9 @@ export function TerminalSidebar({
                     />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      className={expanded ? "ui-term-sidebar-title-full" : "ui-term-sidebar-title"}
-                      title={full}
-                      aria-expanded={full !== short ? expanded : undefined}
-                      onClick={() => setFullTitleId((id) => (id === s.id ? null : s.id))}
-                    >
-                      {expanded ? full : short}
-                    </button>
+                    <SessionTitleTip short={short} full={full} className="ui-term-sidebar-title" />
                     <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
-                    {where && (
-                      <span className="ui-term-sidebar-meta" title={s.folder ?? undefined}>
-                        {where}
-                      </span>
-                    )}
+                    <span className="ui-term-sidebar-meta">{earlierFolderLine(s.folder)}</span>
                   </span>
                   <span className="ui-term-sidebar-earlier-actions">
                     <span className="ui-term-sidebar-where">
