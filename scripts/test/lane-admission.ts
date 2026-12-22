@@ -238,7 +238,10 @@ check(
       limits,
     });
     assert.equal(!pressure.admit && pressure.reason, "low-memory");
-    assert.match(!pressure.admit ? pressure.detail : "", /Open Compute to free memory/);
+    assert.match(
+      !pressure.admit ? pressure.detail : "",
+      /4\.0 GiB free, and running work is waiting/,
+    );
     assert.equal(parseMemoryPressure("some avg10=0.07 avg60=0.05 avg300=0.01 total=1\n"), 0.07);
   },
 );

@@ -245,7 +245,7 @@ export function admitLane(input: AdmissionInput): AdmissionVerdict {
     return {
       admit: false,
       reason: "low-memory",
-      detail: `memory pressure ${mem.psiSomeAvg10}, ${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB free`,
+      detail: `${(mem.availableBytes / 1024 ** 3).toFixed(1)} GiB free, and running work is waiting for it`,
     };
   }
   const stuck = input.lanes.filter((l) => {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Link2, Loader2, Pencil } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { projectTitle } from "@/lib/project-display";
 import { PageLayout } from "@/components/ui/page-layout";
 import { Section as PageSection } from "@/components/ui/section-heading";
 import { List, ListRow } from "@/components/ui/list-row";
@@ -129,116 +130,125 @@ export function PersonDetail({ person }: { person: PersonDetailData }) {
         {error && <p className="ui-error-xs">{error}</p>}
       </div>
 
-      <PageSection title="Your note">
-        {descEdit.editing ? (
-          <div className="space-y-2">
-            <DictationField
-              value={descEdit.draft}
-              onValueChange={descEdit.setDraft}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") descEdit.cancel();
-              }}
-              onSubmit={commitDescription}
-              autoFocus
-              rows={4}
-              ariaLabel="Your note"
-              placeholder="How you know them, what they care about"
-              voice={LOKI_VOICE}
-            />
-            <div className="flex items-center gap-2">
+      <div className="ui-pcols">
+        <div className="ui-pcol">
+          <PageSection title="Your note">
+            {descEdit.editing ? (
+              <div className="space-y-2">
+                <DictationField
+                  value={descEdit.draft}
+                  onValueChange={descEdit.setDraft}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") descEdit.cancel();
+                  }}
+                  onSubmit={commitDescription}
+                  autoFocus
+                  rows={4}
+                  ariaLabel="Your note"
+                  placeholder="How you know them, what they care about"
+                  voice={LOKI_VOICE}
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={commitDescription}
+                    disabled={descEdit.saving}
+                    className="ui-btn-secondary"
+                  >
+                    {descEdit.saving ? <Loader2 className="ui-spinner-xs" /> : "Save"}
+                  </button>
+                  <button type="button" onClick={descEdit.cancel} className="ui-btn-ghost">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
               <button
                 type="button"
-                onClick={commitDescription}
-                disabled={descEdit.saving}
-                className="ui-btn-secondary"
+                onClick={() => descEdit.start(description ?? "")}
+                className="ui-life-editable"
               >
-                {descEdit.saving ? <Loader2 className="ui-spinner-xs" /> : "Save"}
+                {description ? (
+                  <span className="ui-life-prose">{description}</span>
+                ) : (
+                  <span className="ui-life-prose-empty">Add a note</span>
+                )}
               </button>
-              <button type="button" onClick={descEdit.cancel} className="ui-btn-ghost">
-                Cancel
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => descEdit.start(description ?? "")}
-            className="ui-life-editable"
-          >
-            {description ? (
-              <span className="ui-life-prose">{description}</span>
-            ) : (
-              <span className="ui-life-prose-empty">Add a note</span>
             )}
-          </button>
-        )}
-      </PageSection>
+          </PageSection>
 
-      <ChannelsSection personId={person.id} attrs={attrs} onUpdate={setAttrs} />
-      {!reachable && (
-        <p className="-mt-4 text-sm text-text-tertiary">
-          Without one, this is only a name — Loki cannot remind you how to reach them.
-        </p>
-      )}
+          <InteractionsSection
+            personId={person.id}
+            interactions={interactions}
+            onAdd={(ix) => setInteractions((prev) => [ix, ...prev])}
+          />
+        </div>
+        <div className="ui-pcol">
+          <ChannelsSection personId={person.id} attrs={attrs} onUpdate={setAttrs} />
+          {!reachable && (
+            <p className="-mt-4 text-sm text-text-tertiary">
+              Without one, this is only a name — Loki cannot remind you how to reach them.
+            </p>
+          )}
 
-      <InteractionsSection
-        personId={person.id}
-        interactions={interactions}
-        onAdd={(ix) => setInteractions((prev) => [ix, ...prev])}
-      />
+          <DetailAttrs personId={person.id} attrs={attrs} onUpdate={setAttrs} />
 
-      <DetailAttrs personId={person.id} attrs={attrs} onUpdate={setAttrs} />
+          {attrs["aliases"] && (
+            <PageSection title="Also known as">
+              <p className="text-base text-text-primary">
+                {parseAliases(attrs["aliases"]).join(" · ")}
+              </p>
+            </PageSection>
+          )}
 
-      {attrs["aliases"] && (
-        <PageSection title="Also known as">
-          <p className="text-base text-text-primary">
-            {parseAliases(attrs["aliases"]).join(" · ")}
-          </p>
-        </PageSection>
-      )}
+          {person.relations.length > 0 && (
+            <PageSection title="Connected to">
+              <List aria-label="Connections">
+                {person.relations.map((rel, i) => (
+                  <ListRow
+                    key={`${rel.targetId}:${i}`}
+                    href={rel.targetType === "person" ? `/people/${rel.targetId}` : undefined}
+                    icon={Link2}
+                    title={
+                      rel.targetType === "project"
+                        ? projectTitle({ name: rel.targetName })
+                        : rel.targetName
+                    }
+                    secondary={formatKey(rel.type)}
+                    chevron={rel.targetType === "person"}
+                  />
+                ))}
+              </List>
+            </PageSection>
+          )}
 
-      {person.relations.length > 0 && (
-        <PageSection title="Connected to">
-          <List aria-label="Connections">
-            {person.relations.map((rel, i) => (
-              <ListRow
-                key={`${rel.targetId}:${i}`}
-                href={rel.targetType === "person" ? `/people/${rel.targetId}` : undefined}
-                icon={Link2}
-                title={rel.targetName}
-                secondary={formatKey(rel.type)}
-                chevron={rel.targetType === "person"}
+          <PageSection title="Actions">
+            <SheetActions>
+              <SheetAction icon={Pencil} onClick={() => nameEdit.start(name)}>
+                Rename
+              </SheetAction>
+              <LokiDispatchButton
+                prompt={lokiPrompt}
+                title="Ask Loki about this person"
+                label="Ask Loki about them"
+                className={SHEET_ACTION}
               />
-            ))}
-          </List>
-        </PageSection>
-      )}
-
-      <PageSection title="Actions">
-        <SheetActions>
-          <SheetAction icon={Pencil} onClick={() => nameEdit.start(name)}>
-            Rename
-          </SheetAction>
-          <LokiDispatchButton
-            prompt={lokiPrompt}
-            title="Ask Loki about this person"
-            label="Ask Loki about them"
-            className={SHEET_ACTION}
-          />
-          <DeleteButton
-            onDelete={async () => {
-              const res = await deleteJson(`/api/people/${person.id}`);
-              if (!res.ok) await throwApiError(res, "Could not delete — try again");
-              router.push("/people");
-              router.refresh();
-            }}
-            label={`Delete ${name} and everything noted about them?`}
-            triggerTitle="Delete person"
-            triggerLabel="Delete from your book"
-            triggerClassName={SHEET_ACTION_DANGER}
-          />
-        </SheetActions>
-      </PageSection>
+              <DeleteButton
+                onDelete={async () => {
+                  const res = await deleteJson(`/api/people/${person.id}`);
+                  if (!res.ok) await throwApiError(res, "Could not delete — try again");
+                  router.push("/people");
+                  router.refresh();
+                }}
+                label={`Delete ${name} and everything noted about them?`}
+                triggerTitle="Delete person"
+                triggerLabel="Delete from your book"
+                triggerClassName={SHEET_ACTION_DANGER}
+              />
+            </SheetActions>
+          </PageSection>
+        </div>
+      </div>
     </PageLayout>
   );
 }

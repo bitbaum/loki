@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { CHANNEL_NAMES } from "@/config/channels";
-import { APP_LOCALE } from "@/lib/constants";
+import { formatCalendarDate } from "@/lib/dates";
 import { EmptyState } from "@/components/ui/empty-state";
 import { postJson } from "@/lib/api/fetch";
 import { toLocalDateStr } from "@/lib/dates";
@@ -128,7 +128,7 @@ export function InteractionsSection({
             )}
           </div>
           <span className="shrink-0 self-start pt-2.5 text-meta text-text-tertiary">
-            {new Date(ix.occurredAt).toLocaleDateString(APP_LOCALE)}
+            {formatCalendarDate(ix.occurredAt)}
           </span>
         </div>
       ))}

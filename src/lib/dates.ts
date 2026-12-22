@@ -229,6 +229,17 @@ export function formatViewerDate(value: string | Date): string {
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** A day somebody wrote down (a conversation, a birthday): the same words on
+ *  the server and in every browser, whatever their time zones. */
+export function formatCalendarDate(value: string): string {
+  return new Date(`${value.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export function longDate(value: string, opts: { weekday?: boolean } = {}): string {
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
   return new Date(dateOnly ? `${value}T12:00:00Z` : value).toLocaleDateString("en-CH", {

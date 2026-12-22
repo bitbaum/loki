@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { ChoiceMenu } from "@/components/ui/choice-menu";
+import { projectTitle } from "@/lib/project-display";
 import { usePoll } from "@/hooks/use-poll";
 import { span } from "@/lib/analyzer/findings";
 import type { AnalysisResponse } from "@/app/api/compute/analysis/route";
@@ -45,20 +47,13 @@ export function SpeedPanel() {
         </a>
       </p>
       {data.projects.length > 1 && (
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-text-secondary">{C.project}</span>
-          <select
-            className="ui-input w-full sm:max-w-xs"
-            value={data.selected ?? ""}
-            onChange={(e) => setProject(e.target.value)}
-          >
-            {data.projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ChoiceMenu
+          label={C.project}
+          align="start"
+          value={data.selected ?? data.projects[0]!.id}
+          onChange={setProject}
+          options={data.projects.map((p) => ({ value: p.id, label: projectTitle(p) }))}
+        />
       )}
 
       {!r || !n ? (
