@@ -250,7 +250,7 @@ export default async function LandingPage({
                       {/* No raw page path ("/pricing"), and the year: "fixed Jul 31"
                         read as this summer's news in November (2026-11-12). */}
                       {entry.project} · fixed{" "}
-                      {new Date(entry.resolvedAt).toLocaleDateString("en-US", {
+                      {new Date(entry.resolvedAt).toLocaleDateString("en-GB", {
                         month: "short",
                         day: "numeric",
                         year: "numeric",

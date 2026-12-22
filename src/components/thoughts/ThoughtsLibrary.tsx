@@ -26,7 +26,7 @@ function shortDate(iso: string): string {
   const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
   if (Number.isNaN(d.getTime())) return iso;
   const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear();
-  return d.toLocaleDateString("en-US", {
+  return d.toLocaleDateString("en-GB", {
     month: "short",
     day: "numeric",
     ...(sameYear ? {} : { year: "numeric" }),

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatViewerDate } from "@/lib/dates";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -58,7 +59,7 @@ export function PlanGrantForm({ users }: { users: { id: string; label: string; p
         text:
           data.plan === "free"
             ? "Reverted to Free."
-            : `${data.plan} until ${new Date(data.expiresAt!).toLocaleDateString()}.${frontier}`,
+            : `${data.plan} until ${formatViewerDate(data.expiresAt!)}.${frontier}`,
       });
       setReason("");
       router.refresh();

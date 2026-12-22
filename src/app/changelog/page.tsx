@@ -32,7 +32,7 @@ function monthKey(date: string): string {
 }
 
 function monthLabel(key: string): string {
-  return new Date(`${key}-15T12:00:00Z`).toLocaleDateString("en-US", {
+  return new Date(`${key}-15T12:00:00Z`).toLocaleDateString("en-GB", {
     month: "long",
     year: "numeric",
     timeZone: "UTC",

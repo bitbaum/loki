@@ -76,7 +76,7 @@ export function NpmPublishPanel() {
   }
 
   const until = saved?.expiresAt
-    ? new Date(saved.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "long" })
+    ? new Date(saved.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long" })
     : null;
 
   return (

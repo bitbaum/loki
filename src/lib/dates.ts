@@ -211,12 +211,11 @@ export function compactDurationHours(hours: number): string {
  * the previous day for every reader west of Greenwich — the date column says
  * one day and the page says another.
  */
-/** A calendar date in the viewer's locale. de-CH stays day-first. */
-export function formatViewerDate(value: string | Date, locale?: string): string {
+/** A calendar date with its month in letters, "22 Dec 2026". A number for the
+ *  month reads as another day to half the world. */
+export function formatViewerDate(value: string | Date): string {
   const date = value instanceof Date ? value : new Date(value);
-  const wanted = locale || (typeof navigator !== "undefined" ? navigator.language : "") || "en-CH";
-  const tag = wanted.toLowerCase().startsWith("de-ch") ? "de-CH" : wanted;
-  return date.toLocaleDateString(tag, { day: "numeric", month: "numeric", year: "numeric" });
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function longDate(value: string, opts: { weekday?: boolean } = {}): string {
