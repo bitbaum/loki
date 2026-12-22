@@ -572,8 +572,13 @@
       padding-bottom: var(--mobile-chrome-bottom);
     }
     /* The scroll container itself clears the tab bar, so the last row of
-       Projects and Compute is not covered or clipped. */
+       Projects and Compute is not covered or clipped. List pages also keep
+       room for a floating launcher; a full-height pane already fills the
+       column and must not lose that height. */
     .app-main {
+      padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+    }
+    .app-main:not(:has(.app-viewport-pane)) {
       padding-bottom: calc(
         var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + var(--fab-clearance)
       );
@@ -582,6 +587,11 @@
   @media (min-width: 48rem) {
     .app-main {
       padding-bottom: var(--fab-clearance);
+    }
+    /* A full-height pane (Terminal, Loki chat) already fills the column.
+       Extra FAB padding would push the composer over the replies. */
+    .app-main:has(.app-viewport-pane) {
+      padding-bottom: 0;
     }
   }
   /* Full-height panes derive their size from the remaining shell space. This

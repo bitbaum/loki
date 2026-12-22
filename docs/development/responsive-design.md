@@ -36,7 +36,7 @@ Defined in `src/app/globals.css` `:root`:
 
 ```
 .app-shell-frame          overflow-x-clip — no page-level horizontal bleed
-.app-main                 padding-bottom: FAB clearance; on a phone, tab bar + safe area + FAB clearance
+.app-main                 padding-bottom: FAB clearance; on a phone, tab bar + safe area, plus FAB clearance on list pages
 .app-page                 Standard page gutter (px-4 … md:px-8)
 .app-page-compact         Tighter vertical padding for chat/terminal pages
 .app-viewport-pane        Full remaining viewport height
