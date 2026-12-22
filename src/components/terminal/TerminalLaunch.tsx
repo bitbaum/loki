@@ -1,5 +1,6 @@
 "use client";
 
+import { PROJECT_DEFAULT_BASE } from "@/lib/project-default-base";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
@@ -99,7 +100,7 @@ export function TerminalLaunch({
   const [permissionId, setPermissionId] = useState<LaunchPermission | null>(null);
   const [projectName, setProjectName] = useState<string | null>(null);
   const [sessionName, setSessionName] = useState("");
-  const [baseBranch, setBaseBranch] = useState("main");
+  const [baseBranch, setBaseBranch] = useState("");
   const [worktreeChoice, setWorktreeChoice] = useState<"new" | "existing">("new");
   const [worktreeDir, setWorktreeDir] = useState("");
   const [busy, setBusy] = useState(false);
@@ -234,9 +235,7 @@ export function TerminalLaunch({
         ...(sessionName.trim() ? { name: sessionName.trim() } : {}),
         ...(useKept && keptDir
           ? { worktreeDir: keptDir }
-          : baseBranch.trim()
-            ? { baseBranch: baseBranch.trim() }
-            : {}),
+          : { baseBranch: baseBranch.trim() || PROJECT_DEFAULT_BASE }),
         ...(effortId !== AUTO_CHOICE ? { effort: effortId } : {}),
         ...(permission ? { permission } : {}),
       });
@@ -507,6 +506,7 @@ export function TerminalLaunch({
                 <input
                   className="ui-input-compact"
                   value={baseBranch}
+                  placeholder="The project's main branch"
                   onChange={(e) => setBaseBranch(e.target.value)}
                   maxLength={120}
                 />

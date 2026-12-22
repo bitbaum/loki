@@ -27,6 +27,7 @@
  * uncommitted changes AND no unpushed commits — an agent's unfinished work is
  * never destroyed. `pruneWorktrees` sweeps stale clean ones (crashed runs).
  */
+import { PROJECT_DEFAULT_BASE } from "@/lib/project-default-base";
 import { sanitizeRunKey, worktreeBranchName } from "@/lib/run-branches";
 import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
 import fs from "fs";
@@ -135,6 +136,33 @@ function linkArtifacts(primaryDir: string, wtDir: string): void {
 }
 
 /**
+ * The commit a chosen base branch means. "main" on a builder is its checkout's
+ * own copy, which can be weeks old, so the branch as it is on the remote comes
+ * first. Only a side branch with commits that were never pushed is taken as it
+ * is here: those commits exist nowhere else. PROJECT_DEFAULT_BASE is whatever
+ * the repository's own default branch is, `main` or not.
+ */
+export function chosenBaseRef(primaryDir: string, name: string): string {
+  const onDefault = laneBaseRef(primaryDir);
+  if (name === PROJECT_DEFAULT_BASE) return onDefault;
+  const remote = `origin/${name}`;
+  const holds = (args: string[]) => {
+    try {
+      git(primaryDir, args);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (!holds(["rev-parse", "--verify", "--quiet", `refs/remotes/${remote}`])) return name;
+  if (remote === onDefault) return remote;
+  if (!holds(["rev-parse", "--verify", "--quiet", `refs/heads/${name}`])) return remote;
+  return holds(["merge-base", "--is-ancestor", `refs/heads/${name}`, `refs/remotes/${remote}`])
+    ? remote
+    : name;
+}
+
+/**
  * Resolve the effective working dir for a dispatch: an isolated worktree at
  * ~/.loki/worktrees/<tab>/<runId> on branch fc/<runId>, created from the
  * primary checkout's current HEAD — except for a lane tab (`<project>~<run>`),
@@ -167,7 +195,11 @@ export function ensureWorktreeWorkspace(
     // -B: a crashed earlier attempt may have left the branch without a
     // worktree; reuse it rather than failing the launch.
     const named = chosenBase?.trim();
-    const base = named ? named : isDerivedRunTab(tab) ? laneBaseRef(primaryDir) : "HEAD";
+    const base = named
+      ? chosenBaseRef(primaryDir, named)
+      : isDerivedRunTab(tab)
+        ? laneBaseRef(primaryDir)
+        : "HEAD";
     git(primaryDir, ["worktree", "add", "-B", branch, wtDir, base], 120_000);
     linkArtifacts(primaryDir, wtDir);
     console.log(`[worktree] ${tab}: dispatch runs in ${wtDir} (branch ${branch} from ${base})`);
