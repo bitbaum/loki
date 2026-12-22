@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { signIn } from "next-auth/react";
+import { AuthHeading, AuthLoadingCenter, AuthShell } from "@/components/auth/AuthShell";
 
 /**
  * Final hop of the OAuth 1.0a "Sign in with X" flow. The callback route set a
@@ -15,8 +16,9 @@ export default function XLoginComplete() {
   }, []);
 
   return (
-    <div className="ui-empty-page">
-      <p className="ui-page-subtitle">Finishing sign-in with X…</p>
-    </div>
+    <AuthShell>
+      <AuthHeading title="Signing you in with X" description="One moment." />
+      <AuthLoadingCenter />
+    </AuthShell>
   );
 }

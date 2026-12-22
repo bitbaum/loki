@@ -919,6 +919,14 @@
   .ui-sidebar-machine {
     @apply flex min-h-9 items-center gap-2 rounded-md px-2 text-xs text-text-secondary hover:bg-surface-raised hover:text-text-primary;
   }
+  /* Folded, a dot alone said nothing: its name stays, small, under it. */
+  .ui-sidebar-machine-folded {
+    @apply flex-col justify-center gap-1 px-0 text-center;
+    font-size: var(--text-micro);
+  }
+  .ui-sidebar-machine-folded > span:last-child {
+    @apply w-full flex-none;
+  }
   .ui-sidebar {
     position: sticky;
     top: 0;
@@ -11592,14 +11600,7 @@
   .ui-memory-detail a {
     min-height: 2.75rem;
   }
-  .ui-memory-intro {
-    display: flex;
-    align-items: start;
-    justify-content: space-between;
-    gap: 1rem;
-  }
   .ui-memory-kicker,
-  .ui-memory-private,
   .ui-memory-role,
   .ui-memory-count {
     color: var(--text-tertiary);
@@ -11608,14 +11609,6 @@
   .ui-memory-kicker {
     margin-bottom: 0.5rem;
   }
-  .ui-memory-intro h2 {
-    font-size: var(--text-3xl);
-    letter-spacing: var(--tracking-tight);
-    font-weight: 500;
-    line-height: 1.2;
-    margin-bottom: 0.5rem;
-  }
-  .ui-memory-intro p:last-child,
   .ui-memory-section-head p,
   .ui-memory-plan p {
     color: var(--text-secondary);
@@ -12002,15 +11995,6 @@
   @media (max-width: 767px) {
     .ui-memory-workspace {
       gap: 1.5rem;
-    }
-    .ui-memory-intro h2 {
-      font-size: var(--text-2xl);
-    }
-    .ui-memory-intro > div > p:last-child {
-      font-size: var(--text-sm);
-    }
-    .ui-memory-private {
-      display: none;
     }
     .ui-memory-reading > a {
       gap: 0.5rem;
@@ -12633,53 +12617,8 @@
   .ui-inflight-count {
     @apply ms-1 tabular-nums text-text-muted;
   }
-  .ui-inflight-lanes {
-    @apply grid gap-2 md:grid-cols-3 xl:grid-cols-6;
-  }
-  .ui-inflight-lane {
-    @apply flex min-w-0 flex-col rounded-xl border border-border-subtle bg-surface-base md:max-h-[34rem];
-  }
-  .ui-inflight-lane-on {
-    @apply border-border-interactive;
-  }
-  .ui-inflight-lane-head {
-    @apply flex flex-col gap-1 border-b border-border-subtle px-3 py-3;
-  }
-  .ui-inflight-lane-count {
-    @apply text-xl font-semibold tabular-nums text-text-primary;
-  }
-  .ui-inflight-tone-failed {
-    color: var(--status-negative);
-  }
-  .ui-inflight-tone-local,
-  .ui-inflight-tone-merged {
-    color: var(--status-warning);
-  }
-  .ui-inflight-tone-you {
-    color: var(--accent-text);
-  }
-  .ui-inflight-owner-agent {
-    color: var(--status-warning);
-    border-color: color-mix(in oklch, var(--status-warning) 35%, transparent);
-  }
-  .ui-inflight-owner-robot {
-    @apply border-border-default text-text-tertiary;
-  }
-  .ui-inflight-owner-you {
-    color: var(--accent-text);
-    border-color: color-mix(in oklch, var(--accent-primary) 35%, transparent);
-  }
-  .ui-inflight-cards {
-    @apply flex flex-col gap-1.5 overflow-y-auto p-2;
-  }
-  .ui-inflight-card {
-    @apply flex min-h-11 w-full flex-col gap-0.5 rounded-lg border border-transparent bg-surface-raised px-2.5 py-2 text-start transition-colors hover:border-border-default focus-visible:border-border-interactive;
-  }
-  .ui-inflight-card-title {
-    @apply line-clamp-2 text-sm text-text-primary;
-  }
   .ui-inflight-machines {
-    @apply grid gap-2 sm:grid-cols-2 lg:grid-cols-4;
+    @apply grid gap-2 sm:grid-cols-2 lg:grid-cols-1;
   }
   .ui-inflight-machine {
     @apply flex min-w-0 flex-col gap-1 rounded-xl border border-border-subtle bg-surface-base px-3 py-3;

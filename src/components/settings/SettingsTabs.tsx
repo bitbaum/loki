@@ -385,13 +385,15 @@ export function SettingsTabs({
           {shown === "team" && (
             <div className="ui-pcols">
               <div className="ui-pcol">
-                <TeamSettings invitations={invitations} canInvite={user.operator} />
-              </div>
-              <div className="ui-pcol">
                 <Part id="billing" title="Plan and payments">
                   <Suspense>
                     <BillingSettings {...billing} operator={user.operator} />
                   </Suspense>
+                </Part>
+              </div>
+              <div className="ui-pcol">
+                <Part id="people" title="People">
+                  <TeamSettings invitations={invitations} canInvite={user.operator} />
                 </Part>
               </div>
             </div>
