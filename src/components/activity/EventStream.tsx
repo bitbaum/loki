@@ -24,10 +24,9 @@ import {
   titleFor,
   type ProjectNames,
 } from "./activity-shared";
-import { eventLine, plainFailure, watchHref } from "./activity-words";
+import { eventLine, isCapacityFailure, plainFailure, plainLine, watchHref } from "./activity-words";
 import { DEFAULT_MACHINE_NAMES } from "@/lib/machine-name";
-import { Timeline } from "@/components/ui/timeline";
-import { StatusChip } from "@/components/ui/status-chip";
+import { ActivityTable, type ActivityLine } from "./ActivityTable";
 
 const SHOW_LABEL: Record<ActivityFilter, string> = {
   all: "Everything",
@@ -51,6 +50,7 @@ export function EventStream({
   digestWindow,
   projectKey,
   names,
+  side,
 }: {
   events: ActivityEvent[];
   filter: ActivityFilter;
@@ -59,6 +59,8 @@ export function EventStream({
   digestWindow: DigestWindow;
   projectKey: string | null;
   names: ProjectNames;
+  /** What stands beside the table on a computer until a line is opened. */
+  side?: React.ReactNode;
 }) {
   // The menus offer what the whole window names; the list and its counts are
   // of the AI tool and machine chosen.
@@ -103,6 +105,33 @@ export function EventStream({
     />
   );
 
+  const lineOf = (event: ActivityEvent, day: string): ActivityLine => {
+    const failed = event.status === "negative" || eventNeedsAttention(event);
+    return {
+      id: event.id,
+      time: formatClockTime(event.occurredAt),
+      project: titleOf(event.projectKey),
+      what: eventLine(event),
+      where: eventWhere(event, DEFAULT_MACHINE_NAMES),
+      tone: failed
+        ? "negative"
+        : event.outcome === "waiting"
+          ? "warning"
+          : event.outcome === "running" || event.outcome === "success"
+            ? "positive"
+            : "neutral",
+      repeats: event.repeats ?? 1,
+      href: watchHref(event, names),
+      day,
+      kind: event.outcomeLabel,
+      asked: plainLine(event.ask?.task ?? event.ask?.preview ?? "", 400) || null,
+      done: event.done ? plainLine(event.done, 400) || null : null,
+      next: event.next ? plainLine(event.next, 400) || null : null,
+      took: event.durationLabel,
+      retry: failed && !isCapacityFailure(event) ? event : null,
+    };
+  };
+
   return (
     <Section
       title="What happened"
@@ -126,42 +155,24 @@ export function EventStream({
         machines={choices.machines}
       />
       {visible.length === 0 ? (
-        <EmptyState>
-          {filter === "attention"
-            ? "Nothing needs you in this window."
-            : filter === "running"
-              ? "Nothing is running right now."
-              : "Nothing like that in this window."}
-        </EmptyState>
+        <>
+          {side && <div className="hidden md:block">{side}</div>}
+          <EmptyState>
+            {filter === "attention"
+              ? "Nothing needs you in this window."
+              : filter === "running"
+                ? "Nothing is running right now."
+                : "Nothing like that in this window."}
+          </EmptyState>
+        </>
       ) : (
         <div className="ui-activity-stream flex flex-col gap-4">
           <div className="hidden md:block">
-            <Timeline
+            <ActivityTable
+              side={side}
               groups={groups.map((group) => ({
                 day: formatDayHeading(group.day),
-                items: splitBareDispatches(group.events).rows.map((event) => ({
-                  id: event.id,
-                  day: formatDayHeading(group.day),
-                  time: formatClockTime(event.occurredAt),
-                  title: titleOf(event.projectKey),
-                  detail: `${eventLine(event)}${
-                    (event.repeats ?? 1) > 1 ? ` ×${event.repeats}` : ""
-                  } · ${eventWhere(event, DEFAULT_MACHINE_NAMES)}`,
-                  status: (
-                    <StatusChip
-                      tone={
-                        event.status === "negative" || eventNeedsAttention(event)
-                          ? "negative"
-                          : event.outcome === "running"
-                            ? "positive"
-                            : "neutral"
-                      }
-                    >
-                      {event.outcome === "silent" ? "Stopped answering" : event.intentLabel}
-                    </StatusChip>
-                  ),
-                  href: watchHref(event, names),
-                })),
+                lines: group.events.map((e) => lineOf(e, formatDayHeading(group.day))),
               }))}
             />
           </div>

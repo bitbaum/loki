@@ -87,6 +87,43 @@ export async function ActivityView({
   // that has it.
   const suggestion = hasActivity ? null : lookback(snapshot.latestPromptAt, digest.until);
 
+  // What Loki did by itself: the watchdog's actions and a machine stopping a
+  // session (redesign PRD 0A.2, 6.6). Shown also when the window holds no run
+  // of the owner's own.
+  const ownWork =
+    selfLines.length > 0 ? (
+      <Section title="What Loki did by itself">
+        <div className="ui-activity-self">
+          <List aria-label="What Loki did by itself">
+            {selfLines.map((line) => (
+              <ListRow
+                key={line.id}
+                href={line.href}
+                status={line.tone === "warning" ? "negative" : undefined}
+                title={line.text}
+                trailing={formatClockTime(line.at)}
+              />
+            ))}
+          </List>
+        </div>
+      </Section>
+    ) : null;
+  const running = digest.events.some((e) => e.outcome === "running" || e.outcome === "silent");
+  const beside =
+    running || (attentionEvents.length > 0 && filter !== "attention") || ownWork ? (
+      <div className="ui-activity-beside">
+        <RunningNowCard events={digest.events} names={names} now={new Date(digest.until)} />
+        <NeedsYouCard
+          filter={filter}
+          events={attentionEvents}
+          digestWindow={digest.window}
+          projectKey={digest.projectKey}
+          names={names}
+        />
+        {ownWork}
+      </div>
+    ) : null;
+
   return (
     <PageLayout
       title="Activity"
@@ -103,7 +140,7 @@ export async function ActivityView({
             projects={digest.projects.map((p) => ({ key: p.key, title: titleOf(p.key) }))}
           />
         </FilterBar>
-        <p className="ui-activity-lede">{workLine(machineStatus).text}</p>
+        <p className="ui-activity-lede">{workLine(machineStatus).sentence}</p>
         {hasActivity && (
           <div>
             <p className="ui-activity-lede">{activityHeadline(summary)}</p>
@@ -112,37 +149,11 @@ export async function ActivityView({
         )}
       </div>
 
-      {/* What Loki did by itself: the watchdog's actions and a machine
-          stopping a session (redesign PRD 0A.2, 6.6). Shown also when the
-          window holds no run of the owner's own. */}
-      {selfLines.length > 0 && (
-        <Section title="What Loki did by itself">
-          <div className="ui-activity-self">
-            <List aria-label="What Loki did by itself">
-              {selfLines.map((line) => (
-                <ListRow
-                  key={line.id}
-                  href={line.href}
-                  status={line.tone === "warning" ? "negative" : undefined}
-                  title={line.text}
-                  trailing={formatClockTime(line.at)}
-                />
-              ))}
-            </List>
-          </div>
-        </Section>
-      )}
-
       {hasActivity ? (
         <>
-          <RunningNowCard events={digest.events} names={names} now={new Date(digest.until)} />
-          <NeedsYouCard
-            filter={filter}
-            events={attentionEvents}
-            digestWindow={digest.window}
-            projectKey={digest.projectKey}
-            names={names}
-          />
+          {/* On a phone what runs and what needs you come first; on a computer
+              they stand beside the table until a line is opened. */}
+          {beside && <div className="ui-activity-first">{beside}</div>}
           <EventStream
             events={digest.events}
             filter={filter}
@@ -150,31 +161,35 @@ export async function ActivityView({
             digestWindow={digest.window}
             projectKey={digest.projectKey}
             names={names}
+            side={beside}
           />
           {digest.listCapped && (
             <p className="text-sm text-text-tertiary">Showing the latest {digest.events.length}.</p>
           )}
         </>
       ) : (
-        <EmptyState
-          icon={Activity}
-          title={
-            digest.projectKey
-              ? `Nothing in ${titleOf(digest.projectKey)} in ${RANGE_LABEL[digest.window]}`
-              : `Nothing happened in ${RANGE_LABEL[digest.window]}`
-          }
-          action={
-            digest.projectKey ? (
-              <Link href={activityHref({ window: digest.window })} className="ui-btn-secondary">
-                Show every project
-              </Link>
-            ) : suggestion && suggestion !== digest.window ? (
-              <Link href={activityHref({ window: suggestion })} className="ui-btn-secondary">
-                Show {RANGE_LABEL[suggestion]}
-              </Link>
-            ) : undefined
-          }
-        />
+        <>
+          {ownWork}
+          <EmptyState
+            icon={Activity}
+            title={
+              digest.projectKey
+                ? `Nothing in ${titleOf(digest.projectKey)} in ${RANGE_LABEL[digest.window]}`
+                : `Nothing happened in ${RANGE_LABEL[digest.window]}`
+            }
+            action={
+              digest.projectKey ? (
+                <Link href={activityHref({ window: digest.window })} className="ui-btn-secondary">
+                  Show every project
+                </Link>
+              ) : suggestion && suggestion !== digest.window ? (
+                <Link href={activityHref({ window: suggestion })} className="ui-btn-secondary">
+                  Show {RANGE_LABEL[suggestion]}
+                </Link>
+              ) : undefined
+            }
+          />
+        </>
       )}
     </PageLayout>
   );
