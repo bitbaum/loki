@@ -15,6 +15,7 @@ import { FleetDoctorCard } from "@/components/system/FleetDoctorCard";
 import { FrontierProposalsCard } from "@/components/system/FrontierProposalsCard";
 import { RecentControlAuditCard } from "@/components/system/RecentControlAuditCard";
 import { GlobalAutoContinueCard } from "@/components/system/GlobalAutoContinueCard";
+import { MachineHealthCard } from "@/components/system/MachineHealthCard";
 import { SystemAlertsCard } from "@/components/system/SystemAlertsCard";
 import { CardSkeleton } from "@/components/ui/card";
 import { PullToRefresh } from "@/components/shared/PullToRefresh";
@@ -65,67 +66,75 @@ export default async function SystemPage() {
             plain heading over its content (SystemBlock); it was eleven
             bordered cards under three question headings, "Fleet Doctor" and
             "Global auto-continue" among them. */}
-        <Suspense fallback={<CardSkeleton />}>
-          <SystemAlertsCard />
-        </Suspense>
-        {isFounder && (
-          <>
-            <SystemStats />
-            {/* Directly under the server: when disk/RAM are tight, the next
+        <div className="ui-pcols">
+          <div className="ui-pcol">
+            <Suspense fallback={<CardSkeleton />}>
+              <SystemAlertsCard />
+            </Suspense>
+            <Suspense fallback={<CardSkeleton />}>
+              <MachineHealthCard userId={userId} />
+            </Suspense>
+            {isFounder && (
+              <>
+                <SystemStats />
+                {/* Directly under the server: when disk/RAM are tight, the next
                 question is always "can I upgrade yet?" */}
-            <HetznerCapacityCard />
-            <Suspense fallback={<CardSkeleton />}>
-              <CapacityCard />
-            </Suspense>
-            <FleetDoctorCard />
-            <Suspense fallback={<CardSkeleton />}>
-              <RecentFailuresCard />
-            </Suspense>
-          </>
-        )}
-
-        <GlobalAutoContinueCard />
-        <ScheduledJobsCard initialJobs={jobs} />
-
-        {/* Records, not decisions: closed by default, still in the DOM. */}
-        <details className="ui-sys-more">
-          <summary>
-            <span className="ui-section-heading">More records</span>
-            {/* Names only what is always there: revenue and memory draw
-                nothing when they have nothing, and the hint promised them. */}
-            <span className="ui-sys-more-hint">
-              {isFounder ? "Plans, decisions, ideas and more" : "Decisions, ideas and more"}
-            </span>
-            <ChevronDown className="ui-sys-more-chevron" aria-hidden="true" />
-          </summary>
-          <div className="mt-4 flex flex-col gap-6">
-            {isFounder && (
-              <Suspense fallback={<CardSkeleton />}>
-                <RevenueCard />
-              </Suspense>
+                <HetznerCapacityCard />
+                <Suspense fallback={<CardSkeleton />}>
+                  <CapacityCard />
+                </Suspense>
+                <FleetDoctorCard />
+                <Suspense fallback={<CardSkeleton />}>
+                  <RecentFailuresCard />
+                </Suspense>
+              </>
             )}
-            {isFounder && (
-              <Suspense fallback={<CardSkeleton />}>
-                <PlansCard />
-              </Suspense>
-            )}
-            {isFounder && (
-              <Suspense fallback={<CardSkeleton />}>
-                <PrivateBuildersCard />
-              </Suspense>
-            )}
-            <Suspense fallback={<CardSkeleton />}>
-              <MemorySummaryCard />
-            </Suspense>
-            <Suspense fallback={<CardSkeleton />}>
-              <RecentControlAuditCard userId={userId} />
-            </Suspense>
-            {/* Last: a reading queue of ideas, not machine health. */}
-            <Suspense fallback={<CardSkeleton />}>
-              <FrontierProposalsCard userId={userId} />
-            </Suspense>
           </div>
-        </details>
+          <div className="ui-pcol">
+            <GlobalAutoContinueCard />
+            <ScheduledJobsCard initialJobs={jobs} />
+
+            {/* Records, not decisions: closed by default, still in the DOM. */}
+            <details className="ui-sys-more">
+              <summary>
+                <span className="ui-section-heading">More records</span>
+                {/* Names only what is always there: revenue and memory draw
+                nothing when they have nothing, and the hint promised them. */}
+                <span className="ui-sys-more-hint">
+                  {isFounder ? "Plans, decisions, ideas and more" : "Decisions, ideas and more"}
+                </span>
+                <ChevronDown className="ui-sys-more-chevron" aria-hidden="true" />
+              </summary>
+              <div className="mt-4 flex flex-col gap-6">
+                {isFounder && (
+                  <Suspense fallback={<CardSkeleton />}>
+                    <RevenueCard />
+                  </Suspense>
+                )}
+                {isFounder && (
+                  <Suspense fallback={<CardSkeleton />}>
+                    <PlansCard />
+                  </Suspense>
+                )}
+                {isFounder && (
+                  <Suspense fallback={<CardSkeleton />}>
+                    <PrivateBuildersCard />
+                  </Suspense>
+                )}
+                <Suspense fallback={<CardSkeleton />}>
+                  <MemorySummaryCard />
+                </Suspense>
+                <Suspense fallback={<CardSkeleton />}>
+                  <RecentControlAuditCard userId={userId} />
+                </Suspense>
+                {/* Last: a reading queue of ideas, not machine health. */}
+                <Suspense fallback={<CardSkeleton />}>
+                  <FrontierProposalsCard userId={userId} />
+                </Suspense>
+              </div>
+            </details>
+          </div>
+        </div>
         <AutoRefresh intervalMs={REFRESH_CADENCE.system} />
       </PageLayout>
     </PullToRefresh>
