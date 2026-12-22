@@ -1093,14 +1093,59 @@ async function injectPromptOnce(
   // "gpt-5" gets gpt-5 instead of the runner's hardcoded gpt-5.4 default.
   // Given to the CLI at spawn (`--model`), never typed as `/model`. The owner's
   // own asks default to the strongest model the builder offers (session-model).
+  // When nobody named a model, Loki routes from the job and the live inventory
+  // (R93). Grok is never chosen automatically.
+  let routedModel = params.model;
+  let routeReason: string | null = null;
+  if (!routedModel?.trim() && customPrompt) {
+    try {
+      const { getRuntimeSnapshot } = await import("@/db/queries/runtime-snapshots");
+      const { candidatesFromInventory, routeJob } = await import("@/lib/autopilot-routing");
+      const { policyFromFleetSettings } = await import("@/lib/switch-policy");
+      const { db } = await import("@/db");
+      const { users } = await import("@/db/schema");
+      const { eq } = await import("drizzle-orm");
+      const channel = params.builderChannel ?? "cloud";
+      const snap = await getRuntimeSnapshot(userId, channel).catch(() => null);
+      const inventory = snap?.providerInventory ?? [];
+      const candidates = candidatesFromInventory(
+        inventory,
+        channel === "cloud" ? "Loki Cloud" : "This computer",
+        Date.now(),
+      ).filter((c) => c.aiTool === eventAdapter);
+      if (candidates.length) {
+        const row = await db.query.users.findFirst({
+          where: eq(users.id, userId),
+          columns: { fleetSettings: true },
+        });
+        const decision = routeJob({
+          itemId: canonical,
+          text: customPrompt,
+          candidates,
+          policy: policyFromFleetSettings(row?.fleetSettings),
+          now: Date.now(),
+        });
+        if (decision.chosen && !decision.needsApproval) {
+          routedModel = decision.chosen.model;
+          routeReason = decision.reason;
+        } else if (decision.chosen) {
+          routeReason = `${decision.reason}. ${decision.approvalReason ?? ""}`.trim();
+        }
+      }
+    } catch {
+      // Routing is advice on top of the existing model choice. A failed read
+      // leaves the previous order: asked, project, owner-strongest, CLI default.
+    }
+  }
   const eventModel = (
     await sessionModelFor(userId, {
       adapter: eventAdapter,
-      asked: params.model,
+      asked: routedModel,
       projectPref: params.freshPrd && eventAdapter !== dbMatch.agentPref ? null : dbMatch.modelPref,
       channel: params.builderChannel ?? null,
     })
   ).model;
+  void routeReason;
   const sessionTitle = sessionTitleFor({ title: params.title, request: customPrompt });
 
   const effectiveTab = canonical;
