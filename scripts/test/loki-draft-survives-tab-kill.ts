@@ -14,6 +14,8 @@ import {
   readLokiDraft,
   writeLokiDraft,
   isLeftoverAgentBrief,
+  isOldDraft,
+  lokiDraftWrittenAt,
 } from "../../src/lib/loki/draft";
 
 // One key per thread; the start page has its own.
@@ -34,6 +36,13 @@ const store = new Map<string, string>();
 const key = lokiDraftKey("t1");
 writeLokiDraft(key, "use it to improve it. Ultimate dogfood");
 assert.equal(readLokiDraft(key), "use it to improve it. Ultimate dogfood");
+
+// It knows when it was written, and one from yesterday asks before it is sent (R37).
+const writtenAt = lokiDraftWrittenAt(key)!;
+assert.ok(Math.abs(Date.now() - writtenAt) < 5_000);
+assert.equal(isOldDraft(writtenAt, writtenAt + 60 * 60_000), false);
+assert.equal(isOldDraft(writtenAt, writtenAt + 13 * 60 * 60_000), true);
+assert.equal(isOldDraft(null, writtenAt), true);
 
 // Whitespace is not a draft: a cleared box must not come back as one space.
 writeLokiDraft(key, "   ");

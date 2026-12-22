@@ -16,11 +16,13 @@ import { isPrivateZoneLocked } from "@/lib/private-zone";
 import { projectTitle } from "@/lib/project-display";
 import { ownerClock } from "@/lib/status/model";
 import { isTestFixtureText } from "@/lib/test-fixture";
+import { loadSessionIndex } from "@/lib/session-index-load";
 import { readStatus } from "@/lib/status/read";
 import {
   composeInboxList,
   failedRunItems,
   machineCareItems,
+  waitingSessionItems,
   type InboxGroupId,
   type InboxItem,
   type InboxList,
@@ -103,6 +105,9 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       });
     }
   }
+
+  const sessions = await read("approvals", () => loadSessionIndex(userId, now), []);
+  items.push(...waitingSessionItems(sessions, title, new Date(now).toISOString()));
 
   for (const report of reports) {
     const test = isTestFixtureText(report.text) || isTestFixtureText(report.projectName);

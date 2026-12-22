@@ -9,6 +9,7 @@ import {
   failedRunItems,
   inboxAge,
   type InboxItem,
+  waitingSessionItems,
 } from "../../src/lib/inbox/list";
 
 const now = Date.parse("2026-12-10T20:00:00Z");
@@ -216,5 +217,35 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
   const project = withBoth.recent.find((g) => g.id === "projects")!.rows[0]!;
   assert.equal(project.urgent, true, "an urgent project keeps its flag for the dot");
   assert.equal(INBOX_GROUPS.find((g) => g.id === "projects")!.label, "Projects that need you");
+}
+// A session stopped at a question on its screen waits for the person (R56);
+// one that works, or waits for CI, does not.
+{
+  const session = {
+    id: "cloud:loki~1234abcd",
+    projectKey: "loki",
+    title: "Fix the header",
+    providerName: "Codex",
+    state: "waiting",
+    waitingReason: "permission",
+    lastOutputAt: "2026-12-21T09:00:00.000Z",
+    openUrl: "/terminal?tab=loki~1234abcd",
+  };
+  const read = "2026-12-21T10:00:00.000Z";
+  const items = waitingSessionItems(
+    [
+      session,
+      { ...session, id: "b", state: "working", waitingReason: "ci" },
+      { ...session, id: "c", state: "working", waitingReason: null },
+    ],
+    (name) => name.toUpperCase(),
+    read,
+  );
+  assert.equal(items.length, 1);
+  assert.equal(items[0]!.group, "approvals");
+  assert.equal(items[0]!.who, "LOKI");
+  assert.equal(items[0]!.text, "Codex asks for your permission to go on.");
+  assert.equal(items[0]!.at, session.lastOutputAt);
+  assert.equal(items[0]!.href, session.openUrl);
 }
 console.log("inbox-list: ok");

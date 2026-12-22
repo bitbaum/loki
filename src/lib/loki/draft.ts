@@ -52,11 +52,36 @@ export function readLokiDraft(key: string): string {
  *  cleared composer must not come back as a one-space draft. */
 export function writeLokiDraft(key: string, text: string): void {
   try {
-    if (text.trim()) window.localStorage.setItem(key, text);
-    else window.localStorage.removeItem(key);
+    if (text.trim()) {
+      window.localStorage.setItem(key, text);
+      window.localStorage.setItem(writtenKey(key), String(Date.now()));
+    } else {
+      window.localStorage.removeItem(key);
+      window.localStorage.removeItem(writtenKey(key));
+    }
   } catch {
     /* storage unavailable — the in-memory draft still works */
   }
+}
+
+/** A draft older than this is not sent on the first press (R37). */
+export const OLD_DRAFT_MS = 12 * 60 * 60_000;
+
+const writtenKey = (key: string) => `${key}:at`;
+
+/** When the draft was last written; null when that was never recorded. */
+export function lokiDraftWrittenAt(key: string): number | null {
+  try {
+    const at = Number(window.localStorage.getItem(writtenKey(key)));
+    return Number.isFinite(at) && at > 0 ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A draft with no recorded time was kept before times were: it is old. */
+export function isOldDraft(writtenAt: number | null, now: number): boolean {
+  return writtenAt === null || now - writtenAt > OLD_DRAFT_MS;
 }
 
 export function clearLokiDraft(key: string): void {

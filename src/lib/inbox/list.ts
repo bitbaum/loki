@@ -106,6 +106,52 @@ export function machineCareItems(
   return items;
 }
 
+const SESSION_ASKS: Record<string, string> = {
+  permission: "asks for your permission to go on.",
+  question: "asks you a question.",
+  dialog: "shows a choice it cannot go past alone.",
+  sign_in: "waits for a sign-in.",
+};
+
+/**
+ * Open sessions stopped at a question on their own screen (R56): they wait for
+ * the person like any approval, and leave when it is answered anywhere. What
+ * the screen says stays on the machine, so the line names the tool, the kind
+ * of question and the session, and opens it to be answered. Pure.
+ */
+export function waitingSessionItems(
+  sessions: ReadonlyArray<{
+    id: string;
+    projectKey: string;
+    title: string | null;
+    providerName?: string | null;
+    state: string;
+    waitingReason: string | null;
+    lastOutputAt: string | null;
+    openUrl: string | null;
+  }>,
+  title: (name: string) => string,
+  readAt: string,
+): InboxItem[] {
+  return sessions.flatMap((s): InboxItem[] => {
+    const asks = s.waitingReason ? SESSION_ASKS[s.waitingReason] : undefined;
+    if (s.state !== "waiting" || !asks || !s.openUrl) return [];
+    return [
+      {
+        id: `session:${s.id}`,
+        group: "approvals",
+        who: s.projectKey ? title(s.projectKey) : "Terminal",
+        text: `${s.providerName ?? "The AI tool"} ${asks}`,
+        ...(s.title ? { detail: `Session: ${s.title}` } : {}),
+        // Its screen last changed when it asked.
+        at: s.lastOutputAt ?? readAt,
+        action: "Answer",
+        href: s.openUrl,
+      },
+    ];
+  });
+}
+
 /** Older than this, an item is listed apart: it may already be fixed. */
 export const INBOX_RECENT_MS = 14 * 24 * 3_600_000;
 
