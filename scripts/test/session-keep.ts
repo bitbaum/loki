@@ -351,9 +351,13 @@ async function main() {
       assert.ok(from > 0, name);
       return runtime.slice(from, runtime.indexOf("\nexport ", from + 10));
     };
-    // Hours idle: asked, never ended directly.
-    assert.match(fn("closeIdleSessions"), /autoClosePty\(tab\)/);
+    // Hours idle: asked, never ended directly. The close writes an idle end
+    // record, so Earlier can say when and why.
+    assert.match(fn("closeIdleSessions"), /autoClosePty\(tab, "idle"\)/);
     assert.doesNotMatch(fn("closeIdleSessions"), /terminatePty\(/);
+    assert.match(fn("autoClosePty"), /terminatePty\(tab, why\)/);
+    assert.match(fn("terminatePty"), /noteSessionEnd\(tab, why/);
+    assert.match(runtime, /recordSessionEnd\(\{/);
     // Builder full: a kept session is `busy`, and sessionToPark never takes one.
     assert.match(fn("ensureAgentSlot"), /busy: Boolean\(ptyKeepReason\(open\)\)/);
     // The session is told its tab, so the lock's records name it exactly.
