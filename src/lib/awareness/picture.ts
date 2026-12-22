@@ -26,6 +26,9 @@ export type AwarenessPicture = {
     machine: string;
     state: string;
     readAt: string | null;
+    title?: string | null;
+    folder?: string | null;
+    outside?: boolean;
   }>;
   tools: Array<{
     id: string;
@@ -56,7 +59,9 @@ export function fact<T>(
 export function idleLine(running: number, waiting: readonly string[]): string {
   if (running > 0) return `${running} ${running === 1 ? "job is" : "jobs are"} running.`;
   if (waiting.length === 0) return "Nothing is running anywhere.";
-  return `Nothing is running anywhere. Waiting: ${waiting.join("; ")}.`;
+  return `Nothing is running anywhere. ${waiting.length} ${
+    waiting.length === 1 ? "session is" : "sessions are"
+  } waiting.`;
 }
 
 export function pictureOf(input: {

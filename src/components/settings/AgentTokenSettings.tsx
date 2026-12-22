@@ -11,6 +11,7 @@ import { FEEDBACK_MEDIUM_MS } from "@/lib/constants/timings";
 // module pulls in the declare-global so we can use window.fleetRunner here.
 import "@/components/desktop/types";
 import { useInsideFleetRunner } from "@/hooks/use-inside-fleet-runner";
+import { formatViewerDate } from "@/lib/dates";
 
 type TokenMeta = {
   id: string;
@@ -307,9 +308,9 @@ export function AgentTokenSettings() {
                   )}
                 </div>
                 <p className="text-xs text-text-tertiary mt-0.5">
-                  Created {new Date(t.createdAt).toLocaleDateString()}
+                  Created {formatViewerDate(t.createdAt)}
                   {t.lastUsedAt
-                    ? ` · last used ${new Date(t.lastUsedAt).toLocaleDateString()}`
+                    ? ` · last used ${formatViewerDate(t.lastUsedAt)}`
                     : " · never used"}
                 </p>
               </div>

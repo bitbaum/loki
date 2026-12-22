@@ -12,6 +12,7 @@ import {
 } from "@/config/model-vendors";
 import { MODEL_STORE_PATH } from "@/lib/own-model-path";
 import { ownModelRequest, type OwnModelRow } from "@/lib/own-model-client";
+import { formatViewerDate } from "@/lib/dates";
 import { AutoRouting } from "@/components/models/AutoRouting";
 import { RowActions } from "@/components/ui/row-actions";
 import { OwnModelForm } from "./OwnModelForm";
@@ -299,7 +300,7 @@ export function OwnModelSettings({
                     {row.vendor === CUSTOM_VENDOR_ID && hostOf(row.baseUrl)
                       ? ` · ${hostOf(row.baseUrl)}`
                       : ""}
-                    {` · key ${row.keyHint} · checked ${new Date(row.verifiedAt).toLocaleDateString()}`}
+                    {` · key ${row.keyHint} · checked ${formatViewerDate(row.verifiedAt)}`}
                     {/* What is left and the cap live at the vendor, not here: say where,
                         on the row, not only behind the menu. */}
                     {billing[row.vendor]?.billingUrl && (

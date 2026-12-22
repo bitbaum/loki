@@ -6,6 +6,7 @@ import { OWN_MODEL_SETTINGS_PATH } from "@/lib/own-model-path";
 import { passDaysLeft } from "@/lib/plan-pass";
 import { planCheckoutPath } from "@/lib/plan-reservation";
 import type { Plan } from "@/db/schema/users";
+import { formatViewerDate } from "@/lib/dates";
 
 const PLAN_LABEL = Object.fromEntries(PRICING_PLANS.map((p) => [p.key, p.name])) as Record<
   Plan,
@@ -87,7 +88,7 @@ export function BillingSettings({
         <>
           {" · "}
           {daysLeft > 0 ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : "ended"}, until{" "}
-          {expiry.toLocaleDateString()}
+          {formatViewerDate(expiry)}
         </>
       )}
     </>
@@ -177,7 +178,7 @@ export function BillingSettings({
                 key={g.id}
                 icon={Check}
                 title={PLAN_LABEL[g.plan]}
-                secondary={`${g.periodDays} days · until ${new Date(g.expiresAt).toLocaleDateString()}`}
+                secondary={`${g.periodDays} days · until ${formatViewerDate(g.expiresAt)}`}
                 trailing={g.amountBtc ? `₿${g.amountBtc}` : "granted"}
               />
             ))}

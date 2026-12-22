@@ -55,7 +55,15 @@ export async function resumeSession(
       }),
     });
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    if (!res.ok) return { ok: false, note: body?.error ?? "Could not resume this session." };
+    if (!res.ok) {
+      const raw = body?.error ?? "";
+      const note = /home terminal|POST \/api\//i.test(raw)
+        ? "This session cannot be reopened from here. Open its details, or start a new session."
+        : raw && !/[{[]/.test(raw) && raw.length < 160
+          ? raw
+          : "Could not resume this session.";
+      return { ok: false, note };
+    }
     return { ok: true, note: `${sessionLine(s)} is being reopened.` };
   } catch {
     return { ok: false, note: "Could not reach Loki. Check your connection and try again." };
@@ -179,7 +187,7 @@ export function TerminalSessionList({
               full={full}
               className="ui-term-session-title"
               onOpen={() => {
-                if (ended) void resume(s);
+                if (ended) setNote(sessionFullTitle(s, timeZone));
                 else {
                   onOpen(s);
                   setOpen(false);

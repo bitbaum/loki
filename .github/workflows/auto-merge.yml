@@ -45,11 +45,31 @@ permissions:
   checks: read # statusCheckRollup — only load-bearing on private repos
   statuses: read
 
+concurrency:
+  group: auto-merge-${{ github.repository }}
+  cancel-in-progress: false
+
 jobs:
-  sweep:
-    # A failed or cancelled CI must not wake the sweep. Success still merges;
-    # the hourly cron remains the safety reconcile.
+  prs:
+    # A CI or Deploy completion with no pull request to merge must not start
+    # the sweep. The hourly cron still reconciles a missed deploy.
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    outputs:
+      any: ${{ steps.check.outputs.any }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --json number,isDraft,labels \
+            --jq '[.[] | select(.isDraft|not) | select([.labels[].name] | index("hold") | not)] | length')
+          echo "any=$count" >> "$GITHUB_OUTPUT"
+          echo "open pull requests that can merge: $count"
+
+  sweep:
+    needs: prs
+    if: ${{ needs.prs.outputs.any != '0' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     uses: bitbaum/fleet/.github/workflows/auto-merge-sweep.yml@main
     with:
       base_branch: main

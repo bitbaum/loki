@@ -42,14 +42,17 @@ import { githubRepoPath } from "@/lib/register/repo-records";
 import { ciJobFromRun, type CiJob } from "@/lib/ci-jobs";
 import { PRODUCT_LIMITS } from "@/config/product-limits";
 
-async function readCiJobs(userId: string): Promise<CiJob[]> {
+async function readCiJobs(userId: string): Promise<{ jobs: CiJob[]; error: string | null }> {
   const token = await getGithubToken(userId).catch(() => null);
-  if (!token) return [];
+  if (!token) return { jobs: [], error: "GitHub is not connected, so CI jobs cannot be read." };
   const projects = await getUserProjects(userId).catch(() => []);
   const jobs: CiJob[] = [];
+  let failed = 0;
+  let tried = 0;
   for (const project of projects.slice(0, 8)) {
     const repo = githubRepoPath(project.gitUrl);
     if (!repo) continue;
+    tried += 1;
     try {
       const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=5`, {
         headers: {
@@ -58,7 +61,10 @@ async function readCiJobs(userId: string): Promise<CiJob[]> {
         },
         signal: AbortSignal.timeout(4000),
       });
-      if (!res.ok) continue;
+      if (!res.ok) {
+        failed += 1;
+        continue;
+      }
       const body = (await res.json()) as { workflow_runs?: Array<Record<string, unknown>> };
       for (const run of body.workflow_runs ?? []) {
         const job = ciJobFromRun(
@@ -66,18 +72,16 @@ async function readCiJobs(userId: string): Promise<CiJob[]> {
           run as Parameters<typeof ciJobFromRun>[1],
           typeof run.runner_name === "string" ? run.runner_name : "GitHub Actions",
         );
-        if (
-          job &&
-          (job.status === "in_progress" || job.status === "queued" || job.status === "waiting")
-        ) {
-          jobs.push(job);
-        }
+        if (job) jobs.push(job);
       }
     } catch {
-      // A repo whose runs cannot be read is left out, never guessed.
+      failed += 1;
     }
   }
-  return jobs;
+  if (tried > 0 && failed === tried) {
+    return { jobs: [], error: "GitHub could not be read, so CI jobs are not shown." };
+  }
+  return { jobs, error: failed > 0 ? "Some repositories' CI jobs could not be read." : null };
 }
 
 export const dynamic = "force-dynamic";
@@ -222,6 +226,7 @@ export type MachinesResponse = {
     conclusion: string | null;
   }>;
   productLimits: Array<{ unit: string; memoryMax: string; cpuQuota: string }>;
+  ciError: string | null;
 };
 
 const queueItem = (w: WorkItem): QueueItem => ({ what: workLabel(w.label), since: w.since });
@@ -255,7 +260,7 @@ function toolRow(
     return {
       id: row.id,
       label: row.label,
-      status: "Off",
+      status: "Turned off",
       tone: "neutral",
       note: null,
       switchable,
@@ -266,16 +271,16 @@ function toolRow(
     s.state === "expires"
       ? `Ready until ${DAY.format(new Date(s.expiresAt))}`
       : s.state === "signed_in"
-        ? "Ready"
+        ? "Available"
         : s.state === "signed_out"
-          ? "Signed out"
+          ? "Not signed in"
           : s.state === "not_installed"
             ? "Not installed"
             : s.state === "quota"
-              ? "Limit reached"
+              ? "Out of limit"
               : s.state === "error"
-                ? "Check failed"
-                : "Not checked";
+                ? "Not working"
+                : "Not checked yet";
   // Grok and Cursor sign in on the machine itself: say where.
   const signInHere =
     s.state === "signed_out" && !row.canSignIn ? "sign in from its terminal" : null;
@@ -546,7 +551,11 @@ export async function GET() {
     hidden: operator ? new Set() : new Set(["cloud"]),
     at: ownerClock,
   });
-  const ciJobs = await readCiJobs(userId).catch(() => []);
+  const ciRead = await readCiJobs(userId).catch(() => ({
+    jobs: [] as CiJob[],
+    error: "GitHub could not be read, so CI jobs are not shown.",
+  }));
+  const ciJobs = ciRead.jobs;
   const body: MachinesResponse = {
     role,
     loki,
@@ -579,6 +588,7 @@ export async function GET() {
       ),
     ),
     ciJobs,
+    ciError: ciRead.error,
     productLimits: [...PRODUCT_LIMITS],
     productSwap:
       snapshots.find((s) => s.channel === "cloud")?.machine?.productSwap ??

@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-22
-last_modified_summary: Settings AI tools now includes the switching policy; Compute shows the live picture, CI, and swap by product.
+last_modified_summary: Compute shows CI, swap by product, and a readable picture; Earlier titles open details; new session keeps project names and effort.
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules

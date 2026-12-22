@@ -424,14 +424,15 @@ export function fillMissingFolders(
     if (folder) byProject.set(lower(key), folder);
   }
   for (const row of rows) {
-    if (!row.folder) continue;
+    if (!row.folder || !row.folder.includes("/")) continue;
     if (row.tab) byTab.set(lower(row.tab), row.folder);
     if (row.projectKey) byProject.set(lower(row.projectKey), row.folder);
     const base = row.folder.split("/").filter(Boolean).pop();
     if (base) byProject.set(lower(base), row.folder);
   }
+  const realPath = (folder: string | null | undefined) => Boolean(folder && folder.includes("/"));
   return rows.map((row) => {
-    if (row.folder) return row;
+    if (realPath(row.folder)) return row;
     const folder =
       (row.tab ? byTab.get(lower(row.tab)) : undefined) ??
       (row.projectKey ? byProject.get(lower(row.projectKey)) : undefined) ??

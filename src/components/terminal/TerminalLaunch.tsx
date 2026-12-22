@@ -490,7 +490,7 @@ export function TerminalLaunch({
                 >
                   {data.projects.map((p) => (
                     <option key={p.name} value={p.name}>
-                      {projectTitle(p)}
+                      {p.title?.trim() || p.name}
                     </option>
                   ))}
                 </select>

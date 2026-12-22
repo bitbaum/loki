@@ -20,7 +20,7 @@ const check = (name: string, fn: () => void) => {
 
 check("nothing running is said, with what is waiting", () => {
   assert.equal(idleLine(0, []), "Nothing is running anywhere.");
-  assert.match(idleLine(0, ["hold label"]), /Waiting: hold label/);
+  assert.match(idleLine(0, ["hold label"]), /1 session is waiting/);
   assert.match(idleLine(2, []), /2 jobs are running/);
 });
 

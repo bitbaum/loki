@@ -22,6 +22,7 @@ import { aiToolName } from "@/lib/prd-build/tool-name";
 import { sessionActivity, type SessionActivity } from "@/lib/session-activity";
 import { sessionTitleFor } from "@/lib/session-model";
 import { preferFullerTitle } from "@/lib/session-list-display";
+import os from "node:os";
 import { BOX_DEV_ROOT } from "@/lib/agent-execution/box-workspace-path";
 import path from "path";
 
@@ -153,11 +154,12 @@ export async function loadSessionIndex(
         runId: r.runId ?? run?.id ?? null,
         title,
         folder:
-          r.folder ||
+          (r.folder && r.folder.includes("/") ? r.folder : null) ||
           prompt?.projectPath ||
           run?.projectPath ||
           projectFolders[r.projectKey] ||
           projectFolders[r.projectKey.toLowerCase()] ||
+          (r.tab?.toLowerCase() === "loki-home" ? os.homedir() : null) ||
           null,
       };
     }),

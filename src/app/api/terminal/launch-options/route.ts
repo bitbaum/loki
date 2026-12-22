@@ -94,7 +94,12 @@ export async function GET(req: Request) {
 
   const launchable = projects
     .filter((p) => p.dirPath)
-    .map((p) => ({ name: p.name, dir: p.dirPath!, agentPref: p.agentPref ?? null }));
+    .map((p) => ({
+      name: p.name,
+      title: p.name,
+      dir: p.dirPath!,
+      agentPref: p.agentPref ?? null,
+    }));
   const openTabs = machines.flatMap((m) => m.sessions);
   const projectViews = projectOpenSessions(launchable, openTabs);
   const recommended = recommendLaunch({
