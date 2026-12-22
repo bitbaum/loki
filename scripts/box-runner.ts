@@ -37,6 +37,7 @@ import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
 import { newestGeminiSessionId } from "../desktop/src/main/session-transcript-read";
 import { installConsoleRedaction } from "@/lib/console-redact";
+import { redactedErrorText } from "@/lib/secret-redact";
 
 // Every line this process writes goes to journald: none may carry a secret,
 // whatever formatted it (lib/console-redact, 2026-12-13).
@@ -141,7 +142,7 @@ function main(): void {
     }
     chmodSync(join(here, "browser-step.sh"), 0o755);
   } catch (e) {
-    log(`browser-step wrappers: ${e instanceof Error ? e.message : String(e)}`);
+    log(`browser-step wrappers: ${redactedErrorText(e)}`);
   }
   void restoreTabs({
     isLive: isPtyBacked,

@@ -8,8 +8,6 @@
 import { refreshOrInsertActiveAlert } from "@/db/queries/alerts";
 import { unexpectedEnds, sessionEndReason, type SessionEnd } from "@/lib/session-end";
 
-export const SESSION_ENDED_ALERT = "session_ended_unexpectedly";
-
 export async function alertUnexpectedSessionEnds(input: {
   userId: string;
   ends: readonly SessionEnd[];
