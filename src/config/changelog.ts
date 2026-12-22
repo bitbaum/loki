@@ -29,6 +29,18 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.92",
+    tag: "fleet-runner-v0.8.92",
+    date: "2026-12-22T17:00:00Z",
+    highlights: [
+      "A healthy cloud session is no longer stopped because its memory was counted several times.",
+      "A memory reading larger than the machine or the builder can hold is ignored.",
+      "A session Loki stopped says why, with the memory it used and the memory it may use.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.91",
     tag: "fleet-runner-v0.8.91",
     date: "2026-12-21T19:00:00Z",

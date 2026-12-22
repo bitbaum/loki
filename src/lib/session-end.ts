@@ -27,6 +27,14 @@ export const SESSION_END_WHYS = [
 
 export type SessionEndWhy = (typeof SESSION_END_WHYS)[number];
 
+/** The stops the memory and freeze watchdog makes (agent-execution/box-watch). */
+const WATCHDOG_WHYS = ["over-memory", "not-answering", "builder-at-limit"] as const;
+export type WatchdogEndWhy = (typeof WATCHDOG_WHYS)[number];
+
+export function isWatchdogEnd(why: SessionEndWhy): why is WatchdogEndWhy {
+  return (WATCHDOG_WHYS as readonly SessionEndWhy[]).includes(why);
+}
+
 export type SessionEnd = {
   tab: string;
   why: SessionEndWhy;
@@ -148,6 +156,32 @@ export function isSessionEndWhy(value: unknown): value is SessionEndWhy {
   return typeof value === "string" && (SESSION_END_WHYS as readonly string[]).includes(value);
 }
 
+/** How long after a stop the session's own exit still belongs to that stop. */
+export const WATCHDOG_STOP_SETTLES_MS = 2 * 60_000;
+
+/**
+ * The record to keep when a session's end is written down twice. Stopping a
+ * session also closes it and makes its process exit, and each of those writes
+ * an end too. On 22 Dec 2026 the later "closed" replaced the memory stop and
+ * the Terminal said "The session was closed". The stop's reason, time and
+ * sizes stay; what the later record learned (the copied files) is added.
+ * `previous` is the stop this session was given and has not been started
+ * again since, or null.
+ */
+export function settleSessionEnd(previous: SessionEnd | null, next: SessionEnd): SessionEnd {
+  if (!previous || !isWatchdogEnd(previous.why)) return next;
+  if (previous.tab.toLowerCase() !== next.tab.toLowerCase()) return next;
+  const after = Date.parse(next.at) - Date.parse(previous.at);
+  if (!(after >= 0 && after <= WATCHDOG_STOP_SETTLES_MS)) return next;
+  return {
+    ...next,
+    ...previous,
+    ...(next.snapshotDir ? { snapshotDir: next.snapshotDir } : {}),
+    ...(next.filesKept !== undefined ? { filesKept: next.filesKept } : {}),
+    ...(next.snapshotFailed ? { snapshotFailed: next.snapshotFailed } : {}),
+  };
+}
+
 /** A session that was working and did not finish: the builder is told. */
 export function sessionEndUnexpected(why: SessionEndWhy, wasWorking: boolean): boolean {
   if (!wasWorking) return false;
@@ -169,25 +203,20 @@ export function sessionEndReason(
   const at = earlierWhen(end.at, now, timeZone);
   const when = at ? ` ${at}` : "";
   const line = (() => {
+    const has = (n: number | undefined): n is number => typeof n === "number" && n > 0;
     switch (end.why) {
       case "over-memory": {
-        const held =
-          typeof end.heldBytes === "number" && Number.isFinite(end.heldBytes)
-            ? gb(end.heldBytes)
-            : null;
-        const cap =
-          typeof end.capBytes === "number" && Number.isFinite(end.capBytes)
-            ? gb(end.capBytes)
-            : null;
-        if (held && cap) {
-          return `Stopped by Loki${when}: the session used ${held}, more than the ${cap} one session may have.`;
+        if (has(end.heldBytes) && has(end.capBytes)) {
+          return `Stopped: used ${gb(end.heldBytes)} of ${gb(end.capBytes)}${at ? `, ${at}` : ""}.`;
         }
         return `Stopped by Loki${when}: the session used more memory than one session may have.`;
       }
       case "not-answering":
         return `Stopped by Loki${when}: the session had stopped answering.`;
       case "builder-at-limit":
-        return `Stopped by Loki${when}: the machine ran out of memory and this session held the most.`;
+        return `Stopped by Loki${when}: the machine ran out of memory and this session held the most${
+          has(end.heldBytes) ? ` (${gb(end.heldBytes)})` : ""
+        }.`;
       case "reaper":
         return `Stopped by Loki${when}: the session's container was gone.`;
       case "idle":

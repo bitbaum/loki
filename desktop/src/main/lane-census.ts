@@ -129,7 +129,7 @@ export function startLaneReconcile(env: Record<string, string | undefined> = pro
         } else {
           const { recordSessionEnd } = await import("./session-ends");
           recordSessionEnd({ tab: a.tab, why: "reaper", wasWorking: true });
-          await terminatePty(a.tab).catch(() => undefined);
+          await terminatePty(a.tab, "reaper").catch(() => undefined);
           console.log(`[lane-reaper] forgot tab ${a.tab} (${a.why})`);
         }
       }

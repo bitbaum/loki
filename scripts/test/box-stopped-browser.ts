@@ -36,7 +36,7 @@ async function main() {
       await page.locator(".ui-term-miss-title").waitFor();
       assert.equal(
         (await page.locator(".ui-term-stopped").textContent())?.trim(),
-        stoppedLaneSentence("not-answering"),
+        stoppedLaneSentence({ why: "not-answering" }),
       );
       // The way forward is on the same screen.
       const resume = page.getByRole("button").first();

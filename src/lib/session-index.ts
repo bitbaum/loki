@@ -25,15 +25,32 @@ import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
 import { isPersonTab } from "@/lib/home-terminal";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isSessionKeepReason, type SessionKeepReason } from "@/lib/session-keep";
-import type { BoxStopWhy, StoppedLane } from "@/lib/agent-execution/box-watch";
+import type { StoppedLane } from "@/lib/agent-execution/box-watch";
 import type { SessionCensus } from "@/lib/agents/session-census";
-import { recentEnds, type SessionEnd } from "@/lib/session-end";
+import { isWatchdogEnd, recentEnds, type SessionEnd } from "@/lib/session-end";
 
 /**
  * `machine_reported`: a session the machine's own census found (the AI
  * tool's list or its process), that Loki did not start and no hook told of.
  */
 export type SessionOrigin = "loki_pty" | "hook_reported" | "machine_reported";
+
+/** Why Loki stopped a session itself, when, and the sizes it measured. */
+export type SessionStopped = Omit<StoppedLane, "tab">;
+
+function stoppedFacts(stop: SessionStopped): SessionStopped {
+  return {
+    why: stop.why,
+    at: stop.at,
+    ...(stop.heldBytes ? { heldBytes: stop.heldBytes } : {}),
+    ...(stop.capBytes ? { capBytes: stop.capBytes } : {}),
+  };
+}
+
+function stoppedByWatchdog(end: SessionEnd): SessionStopped | null {
+  const { why, ...rest } = end;
+  return isWatchdogEnd(why) ? stoppedFacts({ why, ...rest }) : null;
+}
 
 export type SessionRecord = {
   /** Stable: "<machine>:<tab>" for a Loki PTY or lane, "hook:<sessionId>". */
@@ -70,7 +87,7 @@ export type SessionRecord = {
    * Set on an ended session Loki stopped itself because its box froze or
    * held too much memory (lib/agent-execution/box-watch): why, and when.
    */
-  stopped?: { why: BoxStopWhy; at: string } | null;
+  stopped?: SessionStopped | null;
   /** Why the session ended, for any reason, when the runner recorded it. */
   ended?: SessionEnd | null;
 };
@@ -272,7 +289,7 @@ export function buildSessionIndex(input: {
       heavyLockSince: null,
       heavyLockWaitSince: null,
       keptOpen: null,
-      stopped: stop ? { why: stop.why, at: stop.at } : null,
+      stopped: stop ? stoppedFacts(stop) : null,
     });
   }
 
@@ -291,13 +308,8 @@ export function buildSessionIndex(input: {
         existing.effort ??= end.effort ?? null;
         existing.title ??= end.task ?? null;
         if (existing.liveness === "ended") existing.liveness = "ended_resumable";
-        if (
-          end.why === "over-memory" ||
-          end.why === "not-answering" ||
-          end.why === "builder-at-limit"
-        ) {
-          existing.stopped = { why: end.why, at: end.at };
-        }
+        const stop = stoppedByWatchdog(end);
+        if (stop) existing.stopped = stop;
         continue;
       }
       if (knownTabs.has(lower(end.tab))) continue;
@@ -325,10 +337,7 @@ export function buildSessionIndex(input: {
         heavyLockWaitSince: null,
         keptOpen: null,
         ended: end,
-        stopped:
-          end.why === "over-memory" || end.why === "not-answering" || end.why === "builder-at-limit"
-            ? { why: end.why, at: end.at }
-            : null,
+        stopped: stoppedByWatchdog(end),
       });
     }
   }

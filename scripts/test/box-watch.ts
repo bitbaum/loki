@@ -24,6 +24,7 @@ import {
   sanitizeStoppedLanes,
   stoppedLaneSentence,
   stoppedLaneShort,
+  stopUsedWords,
   watchBoxes,
   type BoxReading,
   type BoxWatchMemory,
@@ -37,9 +38,14 @@ import {
   INCIDENT_21_DEC_PROCESS_COUNT,
   INCIDENT_21_DEC_RSS_SUM_BYTES,
   INCIDENT_21_DEC_TOTAL_BYTES,
+  boxMemoryBound,
   chooseBoxMemory,
   cgroupIsTheBox,
   cgroupWorkingSetBytes,
+  isGvisorStub,
+  measureBoxMemory,
+  parseSmapsPssBytes,
+  parseSmapsPssOutsideShmemBytes,
   pidsForProcessMemory,
 } from "../../src/lib/agent-execution/box-memory";
 import {
@@ -91,11 +97,13 @@ function watchFor(
     group: GroupReading | null;
     machine?: MachineMemory | null;
     capBytes?: number;
+    builderBytes?: number | null;
   },
 ) {
   let memory: BoxWatchMemory = BOX_WATCH_START;
   const stops: { at: number; name: string; why: string }[] = [];
   const warnings: { at: number; name: string; why: string }[] = [];
+  const refused: { at: number; name: string; heldBytes: number; boundBytes: number }[] = [];
   for (let t = 0; t <= ms; t += 15_000) {
     const snap = at(NOW + t);
     const r = watchBoxes({
@@ -105,12 +113,15 @@ function watchFor(
       memory,
       capBytes: snap.capBytes ?? CAP,
       now: NOW + t,
+      builderBytes: snap.builderBytes ?? null,
     });
     memory = r.memory;
     for (const s of r.stops) stops.push({ at: t, name: s.name, why: s.why });
     for (const w of r.warnings) warnings.push({ at: t, name: w.name, why: w.why });
+    for (const x of r.refused)
+      refused.push({ at: t, name: x.name, heldBytes: x.heldBytes, boundBytes: x.boundBytes });
   }
-  return { stops, warnings };
+  return { stops, warnings, refused };
 }
 
 // ── Which boxes are alive ─────────────────────────────────────────────────
@@ -410,6 +421,141 @@ check("cgroup working set drops inactive file cache; a shared runner cgroup is n
   assert.deepEqual(gvisor, [1, 2], "gVisor stubs are not summed");
 });
 
+// ── 22 Dec 2026: "30.3 GB held" on a 15 GB machine ────────────────────────
+
+const MiB = 1024 ** 2;
+const SENTRIES = 60; // measured: 44 to 76 per box
+const MEMFD = 700 * MiB;
+
+/** `ps` prints the name in brackets because these processes have no arguments. */
+const sentryArgs = [["[gvisor_sentry]"], ["gvisor_sentry"], []];
+const GVISOR_PROCS: ProcRow[] = [
+  {
+    pid: 100,
+    ppid: 1,
+    args: ["/usr/bin/conmon", "-c", ID, "-r", "/usr/bin/runsc", "-n", FROZEN],
+  },
+  { pid: 101, ppid: 100, args: ["runsc-gofer", "--root=/run/runsc", "gofer", ID] },
+  { pid: 102, ppid: 100, args: ["runsc-sandbox", "--root=/run/runsc", "boot", ID] },
+  { pid: 103, ppid: 100, args: ["/usr/bin/slirp4netns", "--mtu=65520", "tap0"] },
+  ...Array.from({ length: SENTRIES }, (_, i) => ({
+    pid: 200 + i,
+    ppid: 102,
+    args: sentryArgs[i % sentryArgs.length]!,
+  })),
+];
+/** What each process reads: every sentry maps the whole shared memory file. */
+const gvisorSmaps = (pid: number): string => {
+  const kb = (bytes: number) => Math.round(bytes / 1024);
+  const own = { 100: 2 * MiB, 101: 20 * MiB, 102: 90 * MiB, 103: 6 * MiB }[pid];
+  if (own === undefined) {
+    // Chosen so that adding them up gives the 30.3 GB the stop line reported.
+    return `Rss: ${kb(MEMFD)} kB\nPss: ${kb(517 * MiB)} kB\nPss_Shmem: ${kb(517 * MiB)} kB\n`;
+  }
+  const mapped = pid === 102 ? MEMFD : 0;
+  return `Rss: ${kb(own + mapped)} kB\nPss: ${kb(own + mapped)} kB\nPss_Anon: ${kb(own)} kB\nPss_Shmem: ${kb(mapped)} kB\n`;
+};
+
+const measureGvisor = (memoryFileBytes: number) => {
+  const box = boxesFromProcesses(GVISOR_PROCS)[0]!;
+  const byPid = new Map(GVISOR_PROCS.map((r) => [r.pid, r.args] as const));
+  return {
+    box,
+    reading: measureBoxMemory({
+      pids: box.pids,
+      argsOf: (pid) => byPid.get(pid) ?? [],
+      cgroupBytes: null, // ignore-cgroups: the box has none of its own
+      memoryFileBytes,
+      pssOf: (pid) => parseSmapsPssBytes(gvisorSmaps(pid)),
+      pssOutsideShmemOf: (pid) => parseSmapsPssOutsideShmemBytes(gvisorSmaps(pid)),
+      rssOf: () => null,
+    })!,
+  };
+};
+
+check("22 Dec: sentries that share the memory file are not added up", () => {
+  const { box, reading } = measureGvisor(MEMFD);
+  assert.equal(box.pids.length, SENTRIES + 4, "every sentry is still a process of the box");
+  // What the old rule reported: only processes named `exe` were left out.
+  const old = box.pids.reduce((sum, pid) => sum + parseSmapsPssBytes(gvisorSmaps(pid))!, 0);
+  assert.ok(old > 30 * GiB, `the old sum was ${(old / GiB).toFixed(1)} GB`);
+  // The file once, and what the four helpers hold outside it.
+  assert.equal(reading.source, "memory-file");
+  assert.equal(reading.bytes, MEMFD + (2 + 20 + 90 + 6) * MiB);
+});
+
+check("a memory file that cannot be read leaves only the helpers, never the sentries", () => {
+  const { reading } = measureGvisor(0);
+  assert.equal(reading.source, "pss");
+  assert.equal(reading.bytes, MEMFD + (2 + 20 + 90 + 6) * MiB);
+});
+
+check("a sentry is a stub by any of its names, and without arguments", () => {
+  for (const args of [["[gvisor_sentry]"], ["gvisor_sentry"], ["exe"], ["[exe]"], []])
+    assert.equal(isGvisorStub(args), true, JSON.stringify(args));
+  for (const args of [["runsc-sandbox"], ["/usr/bin/conmon"], ["runsc-gofer"], ["slirp4netns"]])
+    assert.equal(isGvisorStub(args), false, args[0]);
+});
+
+check("a box under runc still counts every one of its processes", () => {
+  const args = [["/usr/bin/conmon", "-r", "/usr/bin/crun"], ["node"], ["exe"]];
+  const reading = measureBoxMemory({
+    pids: [0, 1, 2],
+    argsOf: (pid) => args[pid]!,
+    cgroupBytes: null,
+    memoryFileBytes: 0,
+    pssOf: () => 100 * MiB,
+    pssOutsideShmemOf: () => 1,
+    rssOf: () => null,
+  })!;
+  assert.deepEqual(reading, { bytes: 300 * MiB, source: "pss" });
+});
+
+check("a reading larger than the builder or the machine is never acted on", () => {
+  // The numbers of the stop at 15:21 UTC, on a machine that is short of memory.
+  const run = (over: Partial<BoxReading>, builderBytes: number | null) =>
+    watchFor(5 * 60_000, () => ({
+      boxes: [box({ name: FROZEN, tab: "loki~a3fa10a0", memorySource: "pss", ...over })],
+      // Also at its limit and stalled, so the "largest box" rule is asked too.
+      group: { limitBytes: 5 * GiB, heldBytes: 4.9 * GiB, stalledPercent: 85 },
+      machine: PRESSURE,
+      capBytes: 7 * GiB,
+      builderBytes,
+    }));
+  const real = run({ memoryBytes: 30.3 * GiB }, 0.9 * GiB);
+  assert.deepEqual(real.stops, []);
+  assert.deepEqual(real.warnings, []);
+  assert.deepEqual(
+    real.refused,
+    [{ at: 0, name: FROZEN, heldBytes: 30.3 * GiB, boundBytes: 0.9 * GiB }],
+    "said once, not every pass",
+  );
+  // The builder's own group could not be read: the machine still bounds it.
+  assert.equal(run({ memoryBytes: 30.3 * GiB }, null).refused[0]!.boundBytes, 15.6 * GiB);
+  assert.deepEqual(run({ memoryBytes: 30.3 * GiB }, null).stops, []);
+  // Under the machine's total but over the whole builder: still impossible.
+  assert.deepEqual(run({ memoryBytes: 8 * GiB }, 0.9 * GiB).stops, []);
+  // A box that truly holds too much is stopped as before.
+  assert.equal(run({ memoryBytes: 8 * GiB }, 9 * GiB).stops[0]!.why, "over-memory");
+  // A box with a cgroup of its own is not charged to the builder's.
+  assert.equal(
+    run({ memoryBytes: 8 * GiB, memorySource: "cgroup" }, 0.9 * GiB).stops[0]!.why,
+    "over-memory",
+  );
+  // A box that has frozen is still stopped, whatever its reading says.
+  assert.equal(
+    run({ memoryBytes: 30.3 * GiB, answered: false, lastOutputAt: null }, 0.9 * GiB).stops[0]!.why,
+    "not-answering",
+  );
+});
+
+check("the bound is the smaller of what is known, or nothing", () => {
+  const limits = { builderBytes: 2 * GiB, machineTotalBytes: 15 * GiB };
+  assert.equal(boxMemoryBound("pss", limits), 2 * GiB);
+  assert.equal(boxMemoryBound("cgroup", limits), 15 * GiB);
+  assert.equal(boxMemoryBound("rss", { builderBytes: null, machineTotalBytes: null }), null);
+});
+
 check("a typecheck with the 3 GB heap the lane rules ask for fits under the cap", () => {
   assert.equal(BOX_MEMORY_MAX_DEFAULT_BYTES, 4.5 * GiB);
   const { stops } = watchFor(5 * 60_000, () => ({
@@ -585,17 +731,34 @@ check("the session shows as ended, resumable, with why Loki stopped it", () => {
 
 check("the words say what Loki did and that nothing is lost; no inside names", () => {
   for (const why of ["not-answering", "over-memory", "builder-at-limit"] as const) {
-    for (const text of [stoppedLaneSentence(why), stoppedLaneShort(why)]) {
+    for (const text of [stoppedLaneSentence({ why }), stoppedLaneShort({ why })]) {
       assert.match(text, /Loki/);
       assert.doesNotMatch(text, /cgroup|container|box|gVisor|podman|lane|engine/i);
     }
-    assert.match(stoppedLaneSentence(why), /kept/);
-    assert.match(stoppedLaneSentence(why), /Resume/);
+    assert.match(stoppedLaneSentence({ why }), /kept/);
+    assert.match(stoppedLaneSentence({ why }), /Resume/);
     assert.match(
       resumeAfterStopPrompt(why, "/home/ubuntu/.loki/worktrees/loki-3e3e35b2"),
       /worktree/,
     );
   }
+});
+
+check("a memory stop says what was used and what is allowed, on every surface", () => {
+  const stop = { why: "over-memory" as const, heldBytes: 10.8 * GiB, capBytes: 7 * GiB };
+  assert.equal(stopUsedWords(stop), "used 10.8 GB of 7.0 GB");
+  assert.equal(stoppedLaneShort(stop), "Stopped: used 10.8 GB of 7.0 GB");
+  assert.match(stoppedLaneSentence(stop), /^Stopped: used 10\.8 GB of 7\.0 GB\. .*kept.*Resume/);
+  // Older runners send no sizes; the words fall back and claim none.
+  assert.doesNotMatch(stoppedLaneSentence({ why: "over-memory" }), /\d/);
+  // The sizes survive the heartbeat; nonsense ones are dropped, not the stop.
+  assert.deepEqual(sanitizeStoppedLanes([{ tab: "a", at: at(5), ...stop }]), [
+    { tab: "a", at: at(5), ...stop },
+  ]);
+  assert.deepEqual(
+    sanitizeStoppedLanes([{ tab: "a", at: at(5), why: "over-memory", heldBytes: "lots" }]),
+    [{ tab: "a", at: at(5), why: "over-memory" }],
+  );
 });
 
 console.log(`\nbox-watch: ${n} checks passed`);
