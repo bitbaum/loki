@@ -1,0 +1,112 @@
+/**
+ * Cancelling a run against a real database (R73): a cancelled command can
+ * never be claimed, offered for Retry or sent again, and nobody can cancel
+ * somebody else's.
+ *
+ * Only against a scratch database it was pointed at on purpose:
+ *   TEST_DATABASE_URL=postgres://…@127.0.0.1:…/…scratch… npx tsx scripts/test/run-cancel-db.ts
+ */
+import assert from "node:assert/strict";
+import { isScratchDatabase } from "../../src/lib/prd-build/scratch";
+
+const target = process.env.TEST_DATABASE_URL;
+if (!target || !isScratchDatabase(target)) {
+  console.log(
+    "run-cancel-db: SKIP — needs TEST_DATABASE_URL pointing at a scratch database on this machine.",
+  );
+  process.exit(0);
+}
+process.env.DATABASE_URL = target;
+
+async function main() {
+  const { ensureFixtureWorld } = await import("../prd-fixture-accounts");
+  const { db } = await import("@/db");
+  const { eq } = await import("drizzle-orm");
+  const { orchestrationRuns, pendingCommands } = await import("@/db/schema");
+  const { createOrchestrationRun, getOrchestrationRunById } =
+    await import("@/db/queries/orchestration-runs");
+  const commands = await import("@/db/queries/pending-commands");
+  const cancel = await import("@/db/queries/run-cancel");
+  const { ORCH_STATE } = await import("@/lib/orchestration");
+
+  const world = await ensureFixtureWorld("fixture-password-for-tests");
+  const owner = world.accounts.owner;
+  const stranger = world.accounts["first-time"];
+  await db.delete(pendingCommands).where(eq(pendingCommands.userId, owner));
+  await db.delete(orchestrationRuns).where(eq(orchestrationRuns.userId, owner));
+
+  const queue = async (held?: string) => {
+    const run = await createOrchestrationRun({
+      userId: owner,
+      projectId: world.ownerProjectId,
+      adapter: "claude",
+      intent: "custom",
+      state: ORCH_STATE.WAITING,
+      projectKey: "loki",
+      projectPath: "/tmp/fixture/loki",
+      payload: { projectKey: "loki", projectPath: "/tmp/fixture/loki" },
+    });
+    const [command] = await db
+      .insert(pendingCommands)
+      .values({
+        userId: owner,
+        type: "dispatch",
+        payload: {
+          tab: "loki",
+          prompt: "x",
+          runId: run.id,
+          ...(held ? { heldReason: held } : {}),
+        } as never,
+      })
+      .returning();
+    return { runId: run.id, commandId: command!.id };
+  };
+
+  const a = await queue("no place (swap-full: 70% used)");
+  const b = await queue();
+  const reasons = await cancel.queuedRunReasons(owner, [a.runId, b.runId]);
+  assert.match(reasons.get(a.runId)!, /memory pressure/);
+  assert.equal(reasons.get(b.runId), null);
+  assert.equal((await cancel.queuedRunReasons(stranger, [a.runId])).size, 0);
+
+  // Somebody else's id does nothing.
+  assert.equal(await cancel.cancelQueuedCommandsOfRun(stranger, a.runId), 0);
+  assert.equal(await cancel.closeRunCancelled(stranger, a.runId), false);
+
+  assert.equal(await cancel.cancelQueuedCommandsOfRun(owner, a.runId), 1);
+  assert.equal(await cancel.runIsStarting(owner, a.runId), false);
+  assert.equal(await cancel.closeRunCancelled(owner, a.runId), true);
+  assert.equal(await cancel.closeRunCancelled(owner, a.runId), false, "only once");
+  assert.equal((await getOrchestrationRunById(owner, a.runId))?.outcome, "user_abort");
+  assert.equal(await commands.retryFailedCommand(owner, a.commandId), null, "never sent again");
+  assert.deepEqual(await commands.getRecentFailedCommands([owner]), [], "and no failure");
+
+  // The next claim is the other run's, and then there is nothing left.
+  const claimed = await commands.claimNextPendingCommand([owner], ["dispatch"]);
+  assert.equal(claimed?.id, b.commandId);
+  assert.equal(await commands.claimNextPendingCommand([owner], ["dispatch"]), null);
+  assert.equal(await cancel.runIsStarting(owner, b.runId), true);
+  assert.equal(await cancel.cancelQueuedCommandsOfRun(owner, b.runId), 0, "a computer has it");
+  assert.equal((await cancel.queuedRunReasons(owner, [b.runId])).size, 0);
+
+  // "Stop waiting" takes the row out for good too, and Retry may send it again.
+  await db.delete(pendingCommands).where(eq(pendingCommands.userId, owner));
+  const c = await queue();
+  await db
+    .update(pendingCommands)
+    .set({ createdAt: new Date(Date.now() - 600_000) })
+    .where(eq(pendingCommands.id, c.commandId));
+  assert.equal((await commands.stopWaitingOnStalledCommands(owner)).length, 1);
+  assert.equal(await commands.claimNextPendingCommand([owner], ["dispatch"]), null);
+  assert.ok(await commands.retryFailedCommand(owner, c.commandId));
+
+  await db.delete(pendingCommands).where(eq(pendingCommands.userId, owner));
+  await db.delete(orchestrationRuns).where(eq(orchestrationRuns.userId, owner));
+  console.log("run-cancel-db: ok");
+  process.exit(0);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

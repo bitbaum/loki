@@ -229,7 +229,7 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
     state: "waiting",
     waitingReason: "permission",
     lastOutputAt: "2026-12-21T09:00:00.000Z",
-    openUrl: "/terminal?tab=loki~1234abcd",
+    openUrl: "https://loki.example/terminal?project=loki~1234abcd",
   };
   const read = "2026-12-21T10:00:00.000Z";
   const items = waitingSessionItems(
@@ -246,6 +246,6 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
   assert.equal(items[0]!.who, "LOKI");
   assert.equal(items[0]!.text, "Codex asks for your permission to go on.");
   assert.equal(items[0]!.at, session.lastOutputAt);
-  assert.equal(items[0]!.href, session.openUrl);
+  assert.equal(items[0]!.href, "/terminal?project=loki~1234abcd");
 }
 console.log("inbox-list: ok");

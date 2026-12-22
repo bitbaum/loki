@@ -146,7 +146,8 @@ export function waitingSessionItems(
         // Its screen last changed when it asked.
         at: s.lastOutputAt ?? readAt,
         action: "Answer",
-        href: s.openUrl,
+        // A path, like every other line: the session's own address is absolute.
+        href: s.openUrl.replace(/^https?:\/\/[^/]+/, ""),
       },
     ];
   });
