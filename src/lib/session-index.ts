@@ -69,6 +69,10 @@ export type SessionRecord = {
   model: string | null;
   /** Effort / reasoning level the session was running with, when known. */
   effort?: string | null;
+  /** The branch in its folder, and the access it was started with. */
+  branch?: string | null;
+  permission?: PaneRecord["permission"] | null;
+  startedAt?: string | null;
   runId: string | null;
   /** The CLI's own conversation id, when known. */
   sessionId: string | null;
@@ -226,6 +230,9 @@ export function buildSessionIndex(input: {
         title: (isDerivedRunTab(tab) ? run?.title : null) ?? pane?.label ?? run?.title ?? null,
         model: pane?.model ?? run?.model ?? null,
         effort: pane?.effort ?? null,
+        branch: pane?.branch ?? run?.branch ?? null,
+        permission: pane?.permission ?? null,
+        startedAt: iso(run?.startedAt),
         runId: run?.id ?? null,
         sessionId: pane?.sessionId ?? null,
         lastActivityAt: latest(
@@ -282,6 +289,8 @@ export function buildSessionIndex(input: {
       title: run.title,
       model: run.model,
       effort: null,
+      branch: run.branch ?? null,
+      startedAt: iso(run.startedAt),
       runId: run.id,
       sessionId: null,
       lastActivityAt: iso(ended),

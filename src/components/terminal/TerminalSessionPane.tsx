@@ -15,6 +15,7 @@ export function TerminalSessionPane({
   activeAgentId,
   headerAgent,
   waitingReason,
+  permission,
   setLiveState,
   sendReported,
   showTerminal,
@@ -41,6 +42,7 @@ export function TerminalSessionPane({
   activeAgentId: Chat["agentId"];
   headerAgent: string | null;
   waitingReason: Chat["waitingReason"];
+  permission: Chat["permission"];
   setLiveState: Terminal["onLive"];
   sendReported: Chat["onKey"];
   showTerminal: Chat["onShowTerminal"];
@@ -66,6 +68,7 @@ export function TerminalSessionPane({
     return (
       <ClaudeChatView
         waitingReason={waitingReason}
+        permission={permission}
         key={`chat:${channel}:${activeTab}`}
         tab={activeTab}
         channel={channel}

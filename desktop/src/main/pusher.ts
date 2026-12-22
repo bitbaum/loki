@@ -30,6 +30,7 @@
 
 import { readMachineInfo } from './machine-info'
 import { machineId } from './machine-id'
+import { branchOf } from './git-branch'
 import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
 import { watchWorkQueue } from './work-queue'
 import { readdirSync } from 'fs'
@@ -320,7 +321,10 @@ function sessionFacts(
   const started = ptyStartedForTab(tab)
   const waiting = detectSessionWaiting(agentId, peekPtyBuffer(tab)?.slice(-6000))
   const lastOutput = ptyLastOutputAt(tab)
+  const branch = branchOf(ptyDirForTab(tab))
   return {
+    ...(branch ? { branch } : {}),
+    ...(started?.permission ? { permission: started.permission } : {}),
     ...(started?.model ? { model: started.model } : {}),
     ...(started?.effort ? { effort: started.effort } : {}),
     ...(started?.name ? { label: started.name } : {}),

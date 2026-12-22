@@ -27,7 +27,13 @@ import type { BuilderChannel } from "@/lib/constants/statuses";
 import { typeCommand } from "@/lib/session-keystrokes";
 import { OptionRow } from "./sheet-rows";
 import { useLiveMode } from "./use-live-mode";
-import { permissionBadge, permissionLevelLabel, permissionLevelOf } from "@/lib/permission-level";
+import {
+  LAUNCH_PERMISSION_CHOICES,
+  permissionBadge,
+  permissionLevelLabel,
+  permissionLevelOf,
+  type LaunchPermission,
+} from "@/lib/permission-level";
 
 /**
  * Which model is answering, how hard it thinks, and what it may do without
@@ -85,6 +91,7 @@ export function TerminalSessionInfo({
   onKey,
   model = null,
   effort = null,
+  permission = null,
 }: {
   tab: string;
   channel: BuilderChannel;
@@ -93,9 +100,11 @@ export function TerminalSessionInfo({
   /** The model the session is running, from the session index — never a default. */
   model?: string | null;
   effort?: string | null;
+  permission?: LaunchPermission | null;
 }) {
   if (!agent) return null;
-  if (agent === "claude") return <ClaudeLogInfo tab={tab} channel={channel} onKey={onKey} />;
+  if (agent === "claude")
+    return <ClaudeLogInfo tab={tab} channel={channel} onKey={onKey} permission={permission} />;
   return (
     <SessionInfo
       model={model}
@@ -103,6 +112,7 @@ export function TerminalSessionInfo({
       mode={null}
       onKey={onKey}
       agent={agent}
+      permission={permission}
     />
   );
 }
@@ -111,13 +121,23 @@ function ClaudeLogInfo({
   tab,
   channel,
   onKey,
+  permission,
 }: {
   tab: string;
   channel: BuilderChannel;
   onKey: (bytes: string) => void | Promise<void>;
+  permission: LaunchPermission | null;
 }) {
   const { items } = useClaudeTranscript(tab, channel);
-  return <SessionInfo {...sessionInfoFrom(items)} tab={tab} channel={channel} onKey={onKey} />;
+  return (
+    <SessionInfo
+      {...sessionInfoFrom(items)}
+      tab={tab}
+      channel={channel}
+      onKey={onKey}
+      permission={permission}
+    />
+  );
 }
 
 /**
@@ -147,7 +167,10 @@ export function SessionInfo({
   agent = "claude",
   tab = null,
   channel = null,
+  permission = null,
 }: {
+  /** What it was started with, until its own screen or log says. */
+  permission?: LaunchPermission | null;
   /** The session, so the sheet can read its screen while open (the mode). */
   tab?: string | null;
   channel?: BuilderChannel | null;
@@ -231,6 +254,10 @@ export function SessionInfo({
     );
   };
 
+  const read = permissionLevelOf(modeWords ?? null);
+  const level =
+    read === "unknown" && permission ? LAUNCH_PERMISSION_CHOICES[permission].level : read;
+
   return (
     <>
       <button
@@ -242,12 +269,11 @@ export function SessionInfo({
       >
         <Cpu className="h-4 w-4 shrink-0" aria-hidden />
         <span className="truncate">{chip}</span>
-        <span
-          className="ui-badge"
-          title={permissionLevelLabel(permissionLevelOf(modeWords ?? null))}
-        >
-          {permissionBadge(permissionLevelOf(modeWords ?? null))}
-        </span>
+        {level !== "unknown" && (
+          <span className="ui-badge" title={permissionLevelLabel(level)}>
+            {permissionBadge(level)}
+          </span>
+        )}
       </button>
       {open &&
         createPortal(

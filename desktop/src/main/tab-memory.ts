@@ -37,6 +37,8 @@ export type RememberedTab = {
   model?: string;
   effort?: string;
   name?: string;
+  /** What it may do without asking: a restart must not change it. */
+  permission?: "ask" | "auto" | "full";
 };
 
 /** How long an exit must stand before it counts as the session ending. A
@@ -126,7 +128,7 @@ export async function restoreTabs(opts: {
     dir: string,
     agent: RememberedAgent,
     sessionId?: string,
-    started?: { model?: string; name?: string; effort?: string },
+    started?: Pick<RememberedTab, "model" | "name" | "effort" | "permission">,
   ) => Promise<void>;
   /** The conversation to resume in `dir`, for an agent resumed by id. */
   sessionFor: (dir: string, agent: RememberedAgent) => Promise<string | null>;
@@ -151,6 +153,7 @@ export async function restoreTabs(opts: {
         model: t.model,
         name: t.name,
         effort: t.effort,
+        permission: t.permission,
       });
       restored.push(t.tab);
       opts.log?.(`reopened ${t.tab} (${t.agent}${sessionId ? `, resumed ${sessionId}` : ""})`);

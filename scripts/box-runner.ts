@@ -175,6 +175,7 @@ function main(): void {
           : launchAgentPty(tab, dir, agent, started?.model, sessionId, agent === "codex", {
               name: started?.name,
               effort: started?.effort,
+              permission: started?.permission,
             }),
     sessionFor: async (dir, agent) => {
       if (agent === "gemini") return newestGeminiSessionId(dir);

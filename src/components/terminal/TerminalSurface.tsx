@@ -24,6 +24,8 @@ import { useSessionStatuses } from "./use-session-statuses";
 import { TerminalMobileHeader } from "./TerminalMobileHeader";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
+import { SessionDetails } from "./SessionDetails";
+import { sessionWhereLine } from "@/lib/session-place";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
 import { agentName } from "./terminal-strip-tabs";
 import { useSessionStrip } from "./use-session-index";
@@ -247,6 +249,20 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const moveToCloud = useSessionContinue(cont);
   const canLaunch = launchable(launchProps, !gatedMessage && !offline);
   const explainInMore = explainChipHidden(!!(projectKey && activeTab), pane, keysOpen || immersive);
+  const details =
+    activeSession && !rawTab ? (
+      <SessionDetails
+        session={activeSession}
+        tool={headerAgent || null}
+        projectId={tabContext?.projectId ?? null}
+      />
+    ) : null;
+  const where = sessionWhereLine({
+    tool: headerAgent || null,
+    machine: machineNameFor(machineNames, source),
+    folder: activeSession?.folder ?? tabContext?.dir,
+    branch: activeSession?.branch,
+  });
   const mobileHeader = (
     <TerminalMobileHeader
       title={headerTitle}
@@ -317,6 +333,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       onExplain={explainInMore ? explainer.ask : undefined}
       onContinueInCloud={moveToCloud.start}
       columns={geometry?.cols ?? null}
+      details={details}
     />
   );
 
@@ -437,6 +454,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
                 {...{ rawTab, writeToSession, immersive, font, setGeometry, paneActions }}
                 focusTerminal={focusTerminal}
                 waitingReason={activeSession?.waitingReason ?? null}
+                permission={activeSession?.permission ?? null}
                 showTerminal={termView.showTerminal}
                 onExplain={projectKey ? explainer.ask : undefined}
                 sessionDraft={sessionDraft}
@@ -490,6 +508,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
             onKey: sendReported,
             model: activeSession?.model ?? null,
             effort: activeSession?.effort ?? null,
+            permission: activeSession?.permission ?? null,
           }}
           box={(tools) => (
             <SessionComposer
@@ -536,9 +555,17 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         onNew: launchProps ? () => setNewSessionOpen(true) : null,
         onResumed: refreshSessions,
       }}
-      session={activeTab ? { title: sessionName, state: headerState, bar: sessionBar } : null}
+      session={
+        activeTab ? { title: sessionName, where, state: headerState, bar: sessionBar } : null
+      }
       column={column}
-      monitor={{ transport, mirror: Boolean(activeTab) && pane === "chat", font, fix: fixTarget }}
+      monitor={{
+        details,
+        transport,
+        mirror: Boolean(activeTab) && pane === "chat",
+        font,
+        fix: fixTarget,
+      }}
     />
   );
 }

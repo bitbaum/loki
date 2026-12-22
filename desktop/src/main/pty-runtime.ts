@@ -52,7 +52,7 @@ const dirByTab = new Map<string, string>();
 /** What each tab's agent was started with (model, effort, label, resumed id). */
 const startedByTab = new Map<
   string,
-  { model?: string; effort?: string; name?: string; sessionId?: string }
+  { model?: string; effort?: string; name?: string; sessionId?: string; permission?: "ask" | "auto" | "full" }
 >();
 /** Tabs Loki closed on purpose, so an exit is not recorded as a crash. */
 const closedOnPurpose = new Set<string>();
@@ -226,6 +226,7 @@ export async function launchAgentPty(
     effort: opts.effort?.trim() || undefined,
     name: opts.name?.trim() || undefined,
     sessionId: sessionId || undefined,
+    permission: opts.permission,
   });
   const gen = rememberTab({
     tab,
@@ -234,6 +235,7 @@ export async function launchAgentPty(
     ...(model?.trim() ? { model: model.trim() } : {}),
     ...(opts.effort?.trim() ? { effort: opts.effort.trim() } : {}),
     ...(opts.name?.trim() ? { name: opts.name.trim() } : {}),
+    ...(opts.permission ? { permission: opts.permission } : {}),
   });
   exitWatch.get(tab.toLowerCase())?.();
   exitWatch.set(
@@ -278,7 +280,13 @@ export async function launchAgentPty(
  *  conversation. Reported in the heartbeat so the session list can say them. */
 export function ptyStartedForTab(
   tab: string,
-): { model?: string; effort?: string; name?: string; sessionId?: string } | null {
+): {
+  model?: string;
+  effort?: string;
+  name?: string;
+  sessionId?: string;
+  permission?: "ask" | "auto" | "full";
+} | null {
   return startedByTab.get(tab.toLowerCase()) ?? null;
 }
 

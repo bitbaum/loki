@@ -28,6 +28,7 @@ import { LOKI_SENT_COPY, TERMINAL_CHAT_COPY } from "@/config/terminal-copy";
 import { humanToolLine } from "@/lib/tool-line";
 import { SessionComposer } from "./SessionComposer";
 import { ReplySteps } from "./SuggestionChips";
+import type { LaunchPermission } from "@/lib/permission-level";
 import { SessionInfo, sessionInfoFrom } from "./SessionInfo";
 import {
   dispatchMessageDisplay,
@@ -65,11 +66,14 @@ export function ClaudeChatView({
   draft,
   project = null,
   waitingReason = null,
+  permission = null,
   agentId = "claude",
   agentLabel,
 }: {
   /** Why the session's screen is waiting on the person, when it is. */
   waitingReason?: string | null;
+  /** What the session was started to do without asking. */
+  permission?: LaunchPermission | null;
   /** The project's name in Loki — whose records the box can attach. */
   project?: string | null;
   /** Active CLI agent id ("claude" | "codex" | "gemini"). */
@@ -271,7 +275,13 @@ export function ClaudeChatView({
           onShowTerminal={onShowTerminal}
           onSent={() => setFollowing(true)}
           tools={
-            <SessionInfo {...sessionInfoFrom(items)} tab={tab} channel={channel} onKey={onKey} />
+            <SessionInfo
+              {...sessionInfoFrom(items)}
+              tab={tab}
+              channel={channel}
+              onKey={onKey}
+              permission={permission}
+            />
           }
         />
       </div>

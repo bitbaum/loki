@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Globe, SquareTerminal } from "lucide-react";
+import { Globe, Info, SquareTerminal } from "lucide-react";
 import type { FixTarget } from "@/lib/browser-fix";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,7 @@ import type { TerminalLiveState } from "./TerminalMobileHeader";
 import type { BuilderPresenceSnapshot } from "@/hooks/use-builder-presence";
 import type { TerminalSource } from "@/config/terminal-modes";
 
-type MonitorView = "browser" | "terminal";
+type MonitorView = "details" | "browser" | "terminal";
 
 const MONITOR_OPEN_KEY = "loki.terminal.monitor.open";
 /** Both dividers drag (G, 7 Dec 2026); the session keeps room to read. */
@@ -50,6 +50,8 @@ export function TerminalWideShell({
   /** The session itself: body, keys, the one box. */
   column: ReactNode;
   monitor: {
+    /** What the open session is (SessionDetails); null with none open. */
+    details: ReactNode;
     /** The session's transport, for the terminal mirror; null with none open. */
     transport: TerminalTransport | null;
     /** The middle shows the conversation: the Monitor may show the terminal. */
@@ -65,7 +67,7 @@ export function TerminalWideShell({
     (v) => (v ? "1" : "0"),
     (raw) => raw !== "0",
   );
-  const [picked, setPicked] = useState<MonitorView>("browser");
+  const [picked, setPicked] = useState<MonitorView>("details");
   const shell = useRef<HTMLDivElement>(null);
   const [sideStored, setSide] = useColumnWidth(SIDE.key, SIDE.initial);
   const side = Math.max(SIDE.min, sideStored);
@@ -77,8 +79,15 @@ export function TerminalWideShell({
     typeof window !== "undefined" && Boolean(window.fleetRunner?.browserTabs);
   const cloud = sidebar.status.cloud;
   const browserHere = hasNativeDesktop || cloud === "online" || cloud === "offline";
-  const paneShown = open && (browserHere || canMirror);
-  const view: MonitorView = picked === "terminal" && canMirror ? "terminal" : "browser";
+  // The pane opens on what the session is. The browser is one press away: it
+  // was the default and stood empty beside every session.
+  const offered: Record<MonitorView, boolean> = {
+    details: Boolean(monitor.details),
+    terminal: canMirror,
+    browser: browserHere,
+  };
+  const view: MonitorView | null = offered[picked] ? picked : offered.details ? "details" : null;
+  const paneShown = open && view !== null;
 
   useEffect(() => {
     const sub = window.fleetRunner?.onDesktopCommand;
@@ -140,6 +149,7 @@ export function TerminalWideShell({
         <div className="ui-term-shell-header">
           <div className="min-w-0 flex-1">{session && <WideSessionHeader {...session} />}</div>
           <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Side pane">
+            {offered.details && paneButton("details", "Details", Info)}
             {canMirror && paneButton("terminal", "Terminal", SquareTerminal)}
             {browserHere && paneButton("browser", "Browser", Globe)}
           </div>
@@ -158,7 +168,12 @@ export function TerminalWideShell({
           style={{ right: pane }}
         />
       )}
-      {paneShown && (
+      {paneShown && view === "details" && (
+        <aside className="ui-term-monitor" aria-label="This session">
+          {monitor.details}
+        </aside>
+      )}
+      {paneShown && view !== "details" && (
         <aside className="ui-term-monitor" aria-label="Workspace right pane">
           <WorkspaceRightCanvas
             key={view}
@@ -202,16 +217,22 @@ const LIVE_DOT: Record<TerminalLiveState, string> = {
 /** The session's one header row: its name and state, then its switches. */
 export function WideSessionHeader({
   title,
+  where,
   state,
   bar,
 }: {
   title: string;
+  /** AI tool, computer, folder and branch: what a message here reaches. */
+  where: string;
   state: TerminalLiveState;
   bar: ReactNode;
 }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <h1 className="truncate text-sm font-medium text-text-primary">{title}</h1>
+      <div className="min-w-0">
+        <h1 className="truncate text-sm font-medium text-text-primary">{title}</h1>
+        {where && <p className="ui-term-where">{where}</p>}
+      </div>
       {LIVE_WORD[state] && (
         <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-text-tertiary">
           <span className={LIVE_DOT[state]} aria-hidden="true" />

@@ -211,6 +211,17 @@ export function compactDurationHours(hours: number): string {
  * the previous day for every reader west of Greenwich — the date column says
  * one day and the page says another.
  */
+/** "22 Dec, 18:14", in the zone the person reads times in. */
+export function formatViewerDateTime(value: string | Date, timeZone?: string): string {
+  return new Date(value).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  });
+}
+
 /** A calendar date with its month in letters, "22 Dec 2026". A number for the
  *  month reads as another day to half the world. */
 export function formatViewerDate(value: string | Date): string {

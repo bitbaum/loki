@@ -7,11 +7,11 @@ import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { Cloud, Laptop, Plus, SquareTerminal } from "lucide-react";
 import { HOME_TAB, isHomeTab } from "@/lib/home-terminal";
 import Link from "next/link";
-import type { SessionState } from "@/lib/execution-status";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
 import { cn } from "@/lib/utils";
 import { resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
+import { STATE_DOT, STATE_WORD } from "./session-state";
 import { SessionTitleTip } from "./SessionTitleTip";
 import { providerLabel } from "@/lib/agent-labels";
 import {
@@ -19,15 +19,6 @@ import {
   earlierNewestFirst,
   earlierSessionStatus,
 } from "@/lib/session-list-display";
-
-const STATE_DOT: Record<SessionState, string> = {
-  working: "ui-dot ui-dot-positive",
-  waiting: "ui-dot ui-dot-warning",
-  failed: "ui-dot ui-dot-negative",
-  queued: "ui-dot ui-dot-neutral",
-  idle: "ui-dot ui-dot-neutral",
-  done: "ui-dot ui-dot-neutral",
-};
 
 /** A tab the machine has open that the session index has not read yet. */
 function startingRow(where: "cloud" | "machine", tab: string): SessionIndexRow {
@@ -64,16 +55,6 @@ function agentOf(provider: string | null): string | null {
   if (provider.toLowerCase() === "agent") return providerLabel("cursor");
   return providerLabel(provider.toLowerCase());
 }
-
-/** A session's second line: what it is doing, and on which model. */
-const STATE_WORD: Record<SessionState, string> = {
-  working: "Working",
-  waiting: "Asking you",
-  failed: "Stopped with an error",
-  queued: "Waiting for a place",
-  idle: "Ready",
-  done: "Finished",
-};
 
 /** Where a group's sessions run, and whether anything can run there now. */
 export type MachineStatus = "online" | "offline" | "private" | "unknown";

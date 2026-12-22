@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Keyboard, MessageSquare } from "lucide-react";
 import { TERMINAL_KEYS } from "@/config/terminal-keys";
+import type { LaunchPermission } from "@/lib/permission-level";
 import type { BuilderChannel } from "@/lib/constants/statuses";
 import { TerminalSessionInfo } from "./SessionInfo";
 import { KeyCap, TerminalKeyDeck } from "./TerminalKeyDeck";
@@ -45,6 +46,7 @@ export function TerminalMobileDock({
     onKey: (bytes: string) => void | Promise<void>;
     model?: string | null;
     effort?: string | null;
+    permission?: LaunchPermission | null;
   };
   keysOpen: boolean;
   onKeysOpenChange: (open: boolean) => void;

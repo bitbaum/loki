@@ -247,7 +247,9 @@ export function TerminalPhoneSheets({
   font,
   columns,
   deck,
+  details,
 }: {
+  details: MoreSheet["details"];
   termSource: ReturnType<typeof useTerminalSource>;
   attachment: ReturnType<typeof useTerminalAttachment>;
   tabActions: ReturnType<typeof useTerminalTabActions>;
@@ -301,6 +303,7 @@ export function TerminalPhoneSheets({
     return (
       <TerminalMoreSheet
         onClose={closeMoreSheet}
+        details={details}
         onExplain={onExplain}
         onContinueInCloud={onContinueInCloud}
         immersive={immersive}

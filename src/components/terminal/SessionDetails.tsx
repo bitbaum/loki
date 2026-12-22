@@ -1,0 +1,75 @@
+"use client";
+
+import Link from "next/link";
+import { useMachineNames } from "@/hooks/use-machine-names";
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
+import { formatViewerDateTime } from "@/lib/dates";
+import { machineNameFor } from "@/lib/machine-name";
+import { LAUNCH_PERMISSION_CHOICES } from "@/lib/permission-level";
+import type { SessionIndexRow } from "@/lib/session-index-load";
+import { sessionPlace } from "@/lib/session-place";
+import { sourceOfMachine } from "@/config/terminal-modes";
+import { STATE_DOT, STATE_WORD } from "./session-state";
+
+/**
+ * What the open session is, beside it: its AI tool, computer, folder, branch
+ * and what it may do. Only what is recorded has a line; nothing reads
+ * "unknown". On a phone the same list is in the header's "⋮".
+ */
+export function SessionDetails({
+  session,
+  tool,
+  projectId = null,
+}: {
+  session: SessionIndexRow;
+  tool: string | null;
+  projectId?: string | null;
+}) {
+  const names = useMachineNames();
+  const timeZone = useSessionTimeZone();
+  const when = (iso: string | null | undefined) =>
+    iso ? formatViewerDateTime(iso, timeZone) : null;
+  const access = session.permission ? LAUNCH_PERMISSION_CHOICES[session.permission] : null;
+  const facts: [string, string | null | undefined, string?][] = [
+    ["Model", session.model],
+    ["Effort", session.effort],
+    ["Computer", machineNameFor(names, sourceOfMachine(session.machine) ?? "cloud")],
+    ["Folder", sessionPlace(session.folder)],
+    ["Branch", session.branch],
+    ["Access", access?.label, access?.means],
+    ["Started", when(session.startedAt)],
+    ["Last output", when(session.lastOutputAt)],
+  ];
+  return (
+    <section className="ui-session-details" aria-label="This session">
+      <header className="ui-session-details-head">
+        <h2 className="ui-dpanel-title">{tool ?? session.providerName ?? "Session"}</h2>
+        <span className="ui-session-details-state">
+          <span className={STATE_DOT[session.state]} aria-hidden="true" />
+          {STATE_WORD[session.state]}
+        </span>
+      </header>
+      <dl className="ui-pane-facts">
+        {facts
+          .filter(([, value]) => value)
+          .map(([name, value, means]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>
+                {value}
+                {means && <span className="ui-session-details-means">{means}</span>}
+              </dd>
+            </div>
+          ))}
+      </dl>
+      {projectId && (
+        <footer className="ui-session-details-foot">
+          <Link href={`/projects/${projectId}/review`} className="ui-btn-secondary w-full">
+            Walk through it
+          </Link>
+          <p>You use the site, and Loki lists what it finds.</p>
+        </footer>
+      )}
+    </section>
+  );
+}
