@@ -13,7 +13,7 @@
  * Three rules, each a function of what the runner measured:
  *   - a box whose processes are alive, whose own lookup has not answered for
  *     three minutes and whose screen printed nothing in that time is frozen;
- *   - a box that holds more memory than one box may have is warned at 85% of
+ *   - a box that holds more memory than one box may have is warned at 80% of
  *     the cap, and stopped only when the machine itself is under pressure, so
  *     a heavy step on a machine with free memory is not killed (21 Dec 2026);
  *   - when the runner's whole group sits at its limit and is stalled, the
@@ -48,7 +48,7 @@ export const BOX_GROUP_PINNED_SHARE_UNMEASURED = 0.97;
  */
 export const BOX_MEMORY_MAX_DEFAULT_BYTES = 4.5 * 1024 ** 3;
 /** Warn in Activity once a box holds this share of its cap. */
-export const BOX_MEMORY_WARN_SHARE = 0.85;
+export const BOX_MEMORY_WARN_SHARE = 0.8;
 /**
  * Adaptive cap: at least the configured size, and this share of MemAvailable
  * when the machine has more to spare. Never above total minus the reserve.
@@ -695,6 +695,17 @@ export function warnedLaneSentence(
     return `This session holds ${held}, over the ${cap} a session may have. The machine still has free memory, so it was not stopped.`;
   }
   return `This session holds ${held} of the ${cap} a session may have. It is still running.`;
+}
+
+/** The same on the session itself, read later: what it held then, and the rule. */
+export function memoryWarningWords(warn: Pick<WarnedLane, "heldBytes" | "capBytes">): {
+  held: string;
+  rule: string;
+} {
+  return {
+    held: `Held ${gb(warn.heldBytes)} of the ${gb(warn.capBytes)} it may have`,
+    rule: "Loki on this computer stops a session that goes over when the computer runs short. Its files are kept.",
+  };
 }
 
 /** The same, for one line of a session list. */

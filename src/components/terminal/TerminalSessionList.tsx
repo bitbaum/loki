@@ -246,6 +246,7 @@ export function TerminalSessionList({
                       : s.keptOpen
                         ? SESSION_KEEP_LINE[s.keptOpen]
                         : null,
+                  s.memoryWarning ? "Came near its memory limit" : null,
                   s.effort,
                 ]
                   .filter(Boolean)

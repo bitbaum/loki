@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { branchOf } from "../../desktop/src/main/git-branch";
 import { sanitizePaneSessionFacts } from "@/db/schema/runtime-snapshots";
+import { memoryWarningWords } from "@/lib/agent-execution/box-watch";
 import { buildSessionIndex } from "@/lib/session-index";
 import { sessionPlace, sessionWhereLine } from "@/lib/session-place";
 
@@ -73,4 +74,35 @@ const [row] = buildSessionIndex({
 });
 assert.equal(row?.branch, "feat/side");
 assert.equal(row?.permission, "full");
+
+// A session that came near its memory limit says so on itself (R72), until it
+// is restarted: the new one starts from nothing.
+const GB = 1024 ** 3;
+const at = (min: number) => new Date(now - min * 60_000).toISOString();
+const warnedRow = (endedAt: string | null) =>
+  buildSessionIndex({
+    snapshots: [
+      {
+        channel: "cloud",
+        observedAt: new Date(now),
+        openTabs: ["loki", "other"],
+        panes: [],
+        warned: [
+          { tab: "Loki", why: "near-cap", heldBytes: 3.9 * GB, capBytes: 4.5 * GB, at: at(20) },
+        ],
+        ended: endedAt ? [{ tab: "loki", why: "closed", at: endedAt, unexpected: false }] : [],
+      },
+    ],
+    runs: [],
+    hookSessions: [],
+    now,
+  });
+const [warned, other] = warnedRow(at(60));
+assert.equal(warned?.memoryWarning?.at, at(20));
+assert.equal(
+  memoryWarningWords(warned!.memoryWarning!).held,
+  "Held 3.9 GB of the 4.5 GB it may have",
+);
+assert.equal(other?.memoryWarning, null, "only the session it was about");
+assert.equal(warnedRow(at(10))[0]?.memoryWarning, null, "restarted after the warning");
 console.log("session-details: ok");

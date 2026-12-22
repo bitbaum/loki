@@ -102,6 +102,7 @@ export async function loadSessionIndex(
       panes: s.panes,
       stopped: s.machine?.stopped ?? null,
       ended: s.machine?.ended ?? null,
+      warned: s.machine?.warned ?? null,
       census: s.machine?.sessions ?? null,
     })),
     runs: indexRuns.filter((r) => r.projectKey),

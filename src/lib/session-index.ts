@@ -25,7 +25,7 @@ import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
 import { isPersonTab } from "@/lib/home-terminal";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isSessionKeepReason, type SessionKeepReason } from "@/lib/session-keep";
-import type { StoppedLane } from "@/lib/agent-execution/box-watch";
+import { recentWarnings, type StoppedLane, type WarnedLane } from "@/lib/agent-execution/box-watch";
 import type { SessionCensus } from "@/lib/agents/session-census";
 import { sessionEndReason, isWatchdogEnd, recentEnds, type SessionEnd } from "@/lib/session-end";
 
@@ -50,6 +50,17 @@ function stoppedFacts(stop: SessionStopped): SessionStopped {
 function stoppedByWatchdog(end: SessionEnd): SessionStopped | null {
   const { why, ...rest } = end;
   return isWatchdogEnd(why) ? stoppedFacts({ why, ...rest }) : null;
+}
+
+/** The live session's memory warning, unless the session was restarted since. */
+function memoryWarningOf(snap: IndexSnapshot, tab: string, now: number) {
+  const found = recentWarnings(snap.warned ?? [], now).find((w) => lower(w.tab) === lower(tab));
+  if (!found) return null;
+  const restarted = (snap.ended ?? []).some(
+    (e) => lower(e.tab) === lower(tab) && Date.parse(e.at) >= Date.parse(found.at),
+  );
+  const { tab: _tab, ...warning } = found;
+  return restarted ? null : warning;
 }
 
 export type SessionRecord = {
@@ -98,6 +109,9 @@ export type SessionRecord = {
   stopped?: SessionStopped | null;
   /** Why the session ended, for any reason, when the runner recorded it. */
   ended?: SessionEnd | null;
+  /** On a live session: its last warning about memory, and when (R72). The
+   *  runner warns once per climb, so this is what it held then, not now. */
+  memoryWarning?: Omit<WarnedLane, "tab"> | null;
 };
 
 export type IndexSnapshot = {
@@ -109,6 +123,8 @@ export type IndexSnapshot = {
   stopped?: readonly StoppedLane[] | null;
   /** Every session the runner ended, with the reason (machine.ended). */
   ended?: readonly SessionEnd[] | null;
+  /** Sessions the runner warned about their memory (machine.warned). */
+  warned?: readonly WarnedLane[] | null;
   /** Every AI tool session the machine reports (machine.sessions). */
   census?: SessionCensus | null;
 };
@@ -251,6 +267,7 @@ export function buildSessionIndex(input: {
         heavyLockSince: pane?.heavyLockSince ?? null,
         heavyLockWaitSince: pane?.heavyLockWaitSince ?? null,
         keptOpen: isSessionKeepReason(pane?.keptOpen) ? pane.keptOpen : null,
+        memoryWarning: memoryWarningOf(snap, tab, now),
       });
     }
   }

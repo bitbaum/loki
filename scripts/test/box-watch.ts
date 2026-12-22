@@ -352,7 +352,7 @@ check("21 Dec: 13.9 GB summed across 167 processes, 6.4 GB still free: warn, do 
   assert.equal(pass.warnings.length, 1, "warned once, not every 15 s");
 });
 
-check("85% of the cap warns and leaves the session running", () => {
+check("80% of the cap warns and leaves the session running", () => {
   const held = Math.ceil(CAP * BOX_MEMORY_WARN_SHARE);
   const pass = watchFor(60_000, () => ({
     boxes: [box({ name: OTHER, memoryBytes: held, memorySource: "pss" })],

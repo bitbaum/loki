@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
+import { memoryWarningWords } from "@/lib/agent-execution/box-watch";
 import { formatViewerDateTime } from "@/lib/dates";
 import { machineNameFor } from "@/lib/machine-name";
 import { LAUNCH_PERMISSION_CHOICES } from "@/lib/permission-level";
@@ -47,11 +48,13 @@ export function SessionDetails({
   const when = (iso: string | null | undefined) =>
     iso ? formatViewerDateTime(iso, timeZone) : null;
   const access = session.permission ? LAUNCH_PERMISSION_CHOICES[session.permission] : null;
+  const memory = session.memoryWarning ? memoryWarningWords(session.memoryWarning) : null;
   const facts: [string, string | null | undefined, string?][] = [
     ["Stopped", session.healed],
     ["Model", session.model, session.routeReason ?? undefined],
     ["Effort", session.effort],
     ["Limit", session.budget],
+    ["Memory", memory && `${memory.held}, ${when(session.memoryWarning?.at)}`, memory?.rule],
     ["Computer", machineNameFor(names, sourceOfMachine(session.machine) ?? "cloud")],
     ["Folder", sessionPlace(session.folder)],
     ["Branch", session.branch],

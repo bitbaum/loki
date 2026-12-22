@@ -50,3 +50,4 @@ Status as above; none is **done** until the live proof after the deploy.
 | R37 old drafts | partly built | the home chat dates a draft older than 12 hours, offers Clear, and asks before it is sent | the project card's box; live proof |
 | R43 sent, delivered, picked up | partly built | a typed message says Sent, Delivered, Picked up, or Not delivered with "Send again", read from the session's own screen | messages with a file, and notes sent from the PRD page; live proof on each AI tool |
 | R99 base branch of a new session | built | an empty box means the project's own default branch, whatever it is called; a named branch is the remote's copy, not an old one on the machine, unless it holds unpushed commits | live proof |
+| R72 warning before a stop | built | a live session that passed 80% of its memory (was 85%) says so in the session list and in its details, with what it held, when, and which limit applies | live proof |
