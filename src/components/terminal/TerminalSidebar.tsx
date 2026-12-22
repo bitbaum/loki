@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { resumeSession, sessionLine } from "./TerminalSessionList";
 import { readableTabName } from "./terminal-tab-order";
 import { providerLabel } from "@/lib/agent-labels";
+import { sessionEndAction, sessionEndReason } from "@/lib/session-end";
+import { stoppedLaneShort } from "@/lib/agent-execution/box-watch";
 
 const STATE_DOT: Record<SessionState, string> = {
   working: "ui-dot ui-dot-positive",
@@ -38,6 +40,7 @@ function startingRow(where: "cloud" | "machine", tab: string): SessionIndexRow {
     waitingReason: null,
     title: null,
     model: null,
+    effort: null,
     runId: null,
     sessionId: null,
     lastActivityAt: null,
@@ -143,6 +146,7 @@ export function TerminalSidebar({
       a.where.localeCompare(b.where),
   );
   const earlier = owned.filter((s) => s.liveness === "ended_resumable").slice(0, EARLIER_MAX);
+  const unexpectedEarlier = earlier.filter((s) => s.ended?.unexpected || s.stopped);
 
   async function resume(s: SessionIndexRow) {
     setBusy(s.id);
@@ -171,7 +175,11 @@ export function TerminalSidebar({
       <section className="ui-term-sidebar-group">
         <h2 className="ui-term-sidebar-head">Open</h2>
         {rows.length === 0 ? (
-          <p className="ui-term-sidebar-empty">Nothing open. Start one above.</p>
+          <p className="ui-term-sidebar-empty">
+            {unexpectedEarlier.length > 0
+              ? "The last session ended. Resume it under Earlier."
+              : "Nothing open. Start one above."}
+          </p>
         ) : (
           <ul>
             {rows.map(({ where, row: s, home }) => {
@@ -217,30 +225,44 @@ export function TerminalSidebar({
         <section className="ui-term-sidebar-group">
           <h2 className="ui-term-sidebar-head">Earlier</h2>
           <ul>
-            {earlier.map((s) => (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  className="ui-term-sidebar-row"
-                  disabled={busy === s.id}
-                  onClick={() => void resume(s)}
-                  title="Reopen this session where it stopped"
-                >
-                  <span className="ui-term-sidebar-mark" aria-hidden="true">
-                    <span className="ui-dot ui-dot-neutral" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="ui-term-sidebar-title">{sessionLine(s)}</span>
-                    <span className="ui-term-sidebar-meta">
-                      {busy === s.id ? "Reopening…" : "Ended · press to resume"}
+            {earlier.map((s) => {
+              const reason = s.ended
+                ? sessionEndReason(s.ended)
+                : s.stopped
+                  ? stoppedLaneShort(s.stopped.why)
+                  : "Ended";
+              const action = s.ended ? sessionEndAction(s.ended.why) : "Resume";
+              return (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    className="ui-term-sidebar-row"
+                    disabled={busy === s.id}
+                    onClick={() => void resume(s)}
+                    title="Reopen this session where it stopped"
+                  >
+                    <span className="ui-term-sidebar-mark" aria-hidden="true">
+                      <span
+                        className={
+                          s.ended?.unexpected || s.stopped
+                            ? "ui-dot ui-dot-negative"
+                            : "ui-dot ui-dot-neutral"
+                        }
+                      />
                     </span>
-                  </span>
-                  <span className="ui-term-sidebar-where">
-                    {mark(sourceOfMachine(s.machine) === "machine" ? "machine" : "cloud")}
-                  </span>
-                </button>
-              </li>
-            ))}
+                    <span className="min-w-0 flex-1">
+                      <span className="ui-term-sidebar-title">{sessionLine(s)}</span>
+                      <span className="ui-term-sidebar-meta-wrap">
+                        {busy === s.id ? "Reopening…" : `${reason} · ${action}`}
+                      </span>
+                    </span>
+                    <span className="ui-term-sidebar-where">
+                      {mark(sourceOfMachine(s.machine) === "machine" ? "machine" : "cloud")}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           {note && <p className="ui-term-sidebar-empty">{note}</p>}
         </section>

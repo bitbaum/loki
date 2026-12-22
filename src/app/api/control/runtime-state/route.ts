@@ -27,6 +27,8 @@ import { isDerivedRunTab } from "@/lib/run-tab";
 import { SESSION_STATUS } from "@/lib/constants/statuses";
 import { closeRunsEndedByRunnerRestart } from "@/db/queries/orchestration-runs";
 import { parseBootedAt } from "@/lib/orchestration/runner-restart";
+import { alertUnexpectedSessionEnds } from "@/lib/alerts/session-ended";
+import { sanitizeSessionEnds } from "@/lib/session-end";
 
 function sanitizePanes(raw: unknown[]): PaneRecord[] {
   const out: PaneRecord[] = [];
@@ -131,10 +133,15 @@ export async function POST(req: NextRequest) {
   // a heuristic — see lib/orchestration/runner-restart. Idempotent, so the
   // repeat on every post is a no-op (one cheap probe when nothing is open).
   const bootedAtMs = parseBootedAt(body.bootedAt, Date.now());
+  const openTabsNow = Array.isArray(body.openTabs)
+    ? body.openTabs.filter((tab): tab is string => typeof tab === "string" && tab.trim().length > 0)
+    : [];
   if (bootedAtMs != null) {
-    await closeRunsEndedByRunnerRestart(userId, { bootedAtMs, channel }).catch((err) =>
-      console.error("[runtime-state] runner-restart close failed:", err),
-    );
+    await closeRunsEndedByRunnerRestart(userId, {
+      bootedAtMs,
+      channel,
+      openTabs: openTabsNow,
+    }).catch((err) => console.error("[runtime-state] runner-restart close failed:", err));
   }
 
   // Work only this machine has (In flight). Held in memory as a heartbeat
@@ -185,6 +192,18 @@ export async function POST(req: NextRequest) {
       runnerVersion,
       info: sanitizeMachineInfo(body.machine) ?? undefined,
     }).catch((err) => console.error("[runtime-state] machine write failed:", err));
+    const ended = sanitizeSessionEnds(
+      body.machine && typeof body.machine === "object"
+        ? (body.machine as { ended?: unknown }).ended
+        : [],
+    );
+    if (ended.length > 0) {
+      await alertUnexpectedSessionEnds({
+        userId,
+        ends: ended,
+        liveTabs: openTabs,
+      }).catch((err) => console.error("[runtime-state] session-end alert failed:", err));
+    }
     // A session that began asking the person something: one `blocked` hop on
     // its run, so every reader of the ledger says so.
     for (const { tab, reason } of newlyAskingTabs(before?.panes, panes)) {

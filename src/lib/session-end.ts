@@ -1,0 +1,189 @@
+/**
+ * Why a session ended, in the words a person reads, and the record the
+ * runner writes down so the terminal can keep the session under Earlier.
+ *
+ * On 21 Dec 2026 a working Codex session was stopped by the memory watchdog
+ * at 14:35. By 14:52 the terminal showed "Nothing open", the ended session
+ * was not listed with a reason, and no alert was raised. A later runner
+ * restart dropped another running session, and after the reconnect the
+ * footer fell back to a model nobody picked.
+ *
+ * Pure: no clock of its own, no disk. The runner records; the session index
+ * and the terminal read.
+ */
+
+export const SESSION_END_WHYS = [
+  "over-memory",
+  "not-answering",
+  "builder-at-limit",
+  "reaper",
+  "idle",
+  "crash",
+  "quota",
+  "exit",
+  "runner-restart",
+  "closed",
+] as const;
+
+export type SessionEndWhy = (typeof SESSION_END_WHYS)[number];
+
+export type SessionEnd = {
+  tab: string;
+  why: SessionEndWhy;
+  /** ISO time the session ended. */
+  at: string;
+  /** Bytes the session held, when the stop measured them. */
+  heldBytes?: number;
+  /** The cap that applied at the stop, from the live configuration. */
+  capBytes?: number;
+  model?: string;
+  effort?: string;
+  folder?: string;
+  task?: string;
+  projectKey?: string;
+  provider?: string;
+  /** True when the session was at work and did not finish. */
+  unexpected: boolean;
+};
+
+/** How long an end is still listed (two weeks, matching a resumable lane). */
+export const SESSION_END_LISTED_MS = 14 * 24 * 60 * 60_000;
+const SESSION_ENDS_MAX = 40;
+
+const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+
+const hhmm = (iso: string) => {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return null;
+  const h = String(d.getUTCHours()).padStart(2, "0");
+  const m = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${h}:${m}`;
+};
+
+export function isSessionEndWhy(value: unknown): value is SessionEndWhy {
+  return typeof value === "string" && (SESSION_END_WHYS as readonly string[]).includes(value);
+}
+
+/** A session that was working and did not finish: the builder is told. */
+export function sessionEndUnexpected(why: SessionEndWhy, wasWorking: boolean): boolean {
+  if (!wasWorking) return false;
+  return why !== "closed" && why !== "exit" && why !== "idle";
+}
+
+/**
+ * The sentence under Earlier. Memory stops name the real measured hold and
+ * the real cap that applied, never a hardcoded size.
+ */
+export function sessionEndReason(
+  end: Pick<SessionEnd, "why" | "at" | "heldBytes" | "capBytes">,
+): string {
+  const at = hhmm(end.at);
+  const when = at ? ` at ${at}` : "";
+  switch (end.why) {
+    case "over-memory": {
+      const held =
+        typeof end.heldBytes === "number" && Number.isFinite(end.heldBytes)
+          ? gb(end.heldBytes)
+          : null;
+      const cap =
+        typeof end.capBytes === "number" && Number.isFinite(end.capBytes) ? gb(end.capBytes) : null;
+      if (held && cap) {
+        return `Stopped by Loki${when}: the session used ${held}, more than the ${cap} one session may have.`;
+      }
+      return `Stopped by Loki${when}: the session used more memory than one session may have.`;
+    }
+    case "not-answering":
+      return `Stopped by Loki${when}: the session had stopped answering.`;
+    case "builder-at-limit":
+      return `Stopped by Loki${when}: the machine ran out of memory and this session held the most.`;
+    case "reaper":
+      return `Stopped by Loki${when}: the session's container was gone.`;
+    case "idle":
+      return `Closed by Loki${when}: nobody had used the session for hours.`;
+    case "crash":
+      return `The session stopped unexpectedly${when}.`;
+    case "quota":
+      return `The session stopped${when}: the AI tool ran out of usage.`;
+    case "exit":
+      return `The session ended${when}.`;
+    case "runner-restart":
+      return `The builder restarted${when} and this session ended with it.`;
+    case "closed":
+      return `The session was closed${when}.`;
+  }
+}
+
+/** Resume continues the same conversation; Relaunch starts the same task again. */
+export function sessionEndAction(why: SessionEndWhy): "Resume" | "Relaunch" {
+  return why === "crash" || why === "quota" || why === "runner-restart" ? "Relaunch" : "Resume";
+}
+
+export function resumeAfterEndPrompt(end: Pick<SessionEnd, "why" | "folder" | "task">): string {
+  const where = end.folder ? ` The worktree is still at ${end.folder}.` : "";
+  const task = end.task?.trim() ? ` The task was: ${end.task.trim()}` : "";
+  const cause = sessionEndReason({ why: end.why, at: "" });
+  return `${cause}${where}${task} Continue the same work from the files in this folder. First say in two lines where things stand.`;
+}
+
+export function recentEnds(ends: readonly SessionEnd[], now: number): SessionEnd[] {
+  const seen = new Set<string>();
+  const out: SessionEnd[] = [];
+  for (const e of [...ends].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))) {
+    const at = Date.parse(e.at);
+    if (!Number.isFinite(at) || now - at > SESSION_END_LISTED_MS) continue;
+    const key = e.tab.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(e);
+    if (out.length >= SESSION_ENDS_MAX) break;
+  }
+  return out;
+}
+
+export function sanitizeSessionEnds(raw: unknown): SessionEnd[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SessionEnd[] = [];
+  for (const r of raw.slice(0, SESSION_ENDS_MAX)) {
+    const s = r as Record<string, unknown> | null;
+    if (
+      !s ||
+      typeof s.tab !== "string" ||
+      s.tab.length === 0 ||
+      s.tab.length > 200 ||
+      typeof s.at !== "string" ||
+      !Number.isFinite(Date.parse(s.at)) ||
+      !isSessionEndWhy(s.why)
+    ) {
+      continue;
+    }
+    const num = (v: unknown) =>
+      typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined;
+    const text = (v: unknown, max: number) =>
+      typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
+    out.push({
+      tab: s.tab,
+      why: s.why,
+      at: new Date(s.at).toISOString(),
+      unexpected: s.unexpected === true,
+      ...(num(s.heldBytes) !== undefined ? { heldBytes: num(s.heldBytes) } : {}),
+      ...(num(s.capBytes) !== undefined ? { capBytes: num(s.capBytes) } : {}),
+      ...(text(s.model, 80) ? { model: text(s.model, 80) } : {}),
+      ...(text(s.effort, 40) ? { effort: text(s.effort, 40) } : {}),
+      ...(text(s.folder, 400) ? { folder: text(s.folder, 400) } : {}),
+      ...(text(s.task, 400) ? { task: text(s.task, 400) } : {}),
+      ...(text(s.projectKey, 120) ? { projectKey: text(s.projectKey, 120) } : {}),
+      ...(text(s.provider, 40) ? { provider: text(s.provider, 40) } : {}),
+    });
+  }
+  return out;
+}
+
+/** Ends that still need the builder: unexpected, and not yet resumed. */
+export function unexpectedEnds(
+  ends: readonly SessionEnd[],
+  liveTabs: readonly string[],
+  now: number,
+): SessionEnd[] {
+  const live = new Set(liveTabs.map((t) => t.toLowerCase()));
+  return recentEnds(ends, now).filter((e) => e.unexpected && !live.has(e.tab.toLowerCase()));
+}

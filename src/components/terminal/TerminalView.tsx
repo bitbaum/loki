@@ -525,8 +525,8 @@ export function TerminalView({
   const reconnecting = stalled || (opened === "live" && liveState !== "live");
   const reconnectingLine = reconnecting
     ? lastScreenAt === null
-      ? "Reconnecting…"
-      : `Reconnecting… Last output at ${new Date(lastScreenAt).toLocaleTimeString()}.`
+      ? "The connection dropped. Reattaching; the session continued."
+      : `The connection dropped. Reattaching; the session continued. Last output at ${new Date(lastScreenAt).toLocaleTimeString()}.`
     : undefined;
   const onLiveRef = useRef(onLive);
   useEffect(() => {

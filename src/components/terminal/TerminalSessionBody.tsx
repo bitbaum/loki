@@ -126,7 +126,12 @@ export function TerminalSessionBody({
         offline={offline}
         presence={presence}
         scope={{ source, sources, onSourceChange: setSource }}
-        nothingOpen={{ ...nothingOpen, resume, plainShell }}
+        nothingOpen={{
+          ...nothingOpen,
+          resume,
+          plainShell,
+          lastEnded: nothingOpen.lastEnded ?? null,
+        }}
       />
     );
   }

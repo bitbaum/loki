@@ -1,0 +1,82 @@
+/**
+ * Every session this runner ended, written down so the terminal can keep it
+ * under Earlier with the reason. Beside box-stops.json, which still holds
+ * the watchdog's own list for older readers.
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  recentEnds,
+  sanitizeSessionEnds,
+  sessionEndUnexpected,
+  type SessionEnd,
+  type SessionEndWhy,
+} from "@/lib/session-end";
+
+const endsFile = () => path.join(os.homedir(), ".loki", "session-ends.json");
+let ends: SessionEnd[] | null = null;
+
+function loadEnds(): SessionEnd[] {
+  if (ends) return ends;
+  try {
+    ends = sanitizeSessionEnds(JSON.parse(fs.readFileSync(endsFile(), "utf8")));
+  } catch {
+    ends = [];
+  }
+  return ends;
+}
+
+function saveEnds(next: SessionEnd[]): void {
+  ends = next;
+  try {
+    fs.mkdirSync(path.dirname(endsFile()), { recursive: true });
+    fs.writeFileSync(`${endsFile()}.tmp`, JSON.stringify(ends, null, 2));
+    fs.renameSync(`${endsFile()}.tmp`, endsFile());
+  } catch (e) {
+    console.warn(`[session-ends] could not write: ${(e as Error).message}`);
+  }
+}
+
+/** Sessions this runner ended in the last two weeks, for the heartbeat. */
+export function endedSessions(now = Date.now()): SessionEnd[] {
+  return recentEnds(loadEnds(), now);
+}
+
+export function recordSessionEnd(input: {
+  tab: string;
+  why: SessionEndWhy;
+  now?: number;
+  heldBytes?: number;
+  capBytes?: number;
+  model?: string;
+  effort?: string;
+  folder?: string;
+  task?: string;
+  projectKey?: string;
+  provider?: string;
+  wasWorking?: boolean;
+}): SessionEnd {
+  const now = input.now ?? Date.now();
+  const row: SessionEnd = {
+    tab: input.tab,
+    why: input.why,
+    at: new Date(now).toISOString(),
+    unexpected: sessionEndUnexpected(input.why, input.wasWorking ?? true),
+    ...(input.heldBytes !== undefined ? { heldBytes: input.heldBytes } : {}),
+    ...(input.capBytes !== undefined ? { capBytes: input.capBytes } : {}),
+    ...(input.model ? { model: input.model } : {}),
+    ...(input.effort ? { effort: input.effort } : {}),
+    ...(input.folder ? { folder: input.folder } : {}),
+    ...(input.task ? { task: input.task } : {}),
+    ...(input.projectKey ? { projectKey: input.projectKey } : {}),
+    ...(input.provider ? { provider: input.provider } : {}),
+  };
+  saveEnds(recentEnds([row, ...loadEnds()], now));
+  return row;
+}
+
+/** Tests: start from an empty list. */
+export function resetSessionEndsForTest(): void {
+  ends = [];
+}

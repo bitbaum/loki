@@ -3915,6 +3915,9 @@
   .ui-term-sidebar-meta {
     @apply block truncate text-xs text-text-tertiary;
   }
+  .ui-term-sidebar-meta-wrap {
+    @apply block text-xs text-text-tertiary;
+  }
   .ui-term-monitor {
     @apply flex min-h-0 flex-col gap-2 border-s border-border-subtle ps-3;
   }

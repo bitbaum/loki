@@ -17,6 +17,9 @@ import { TerminalResume } from "./TerminalResume";
 import { ShellEntryRows } from "./PlainShell";
 import type { PlainShellControl } from "./use-plain-shell";
 import type { useTerminalView } from "./use-terminal-view";
+import type { SessionIndexRow } from "@/lib/session-index-load";
+import { sessionEndReason } from "@/lib/session-end";
+import { resumeSession, sessionLine } from "./TerminalSessionList";
 
 /**
  * Allowed and connected, nothing open: what you had, one tap from each — not a
@@ -38,6 +41,7 @@ export function TerminalNothingOpen({
   quiet,
   plainShell,
   browser,
+  lastEnded = null,
 }: {
   source: TerminalSource;
   sources: TerminalSource[];
@@ -49,6 +53,8 @@ export function TerminalNothingOpen({
   plainShell: PlainShellControl;
   /** The view state, when the builder offers its browser here. */
   browser: ReturnType<typeof useTerminalView> | null;
+  /** The project's last session, when it ended unexpectedly. */
+  lastEnded?: SessionIndexRow | null;
 }) {
   const names = useMachineNames();
   // Where there is room the page draws the browser in the column beside this
@@ -118,8 +124,19 @@ export function TerminalNothingOpen({
           had ended every session, could not tell whether anything was running
           (2026-11-11). */}
       <p className="ui-page-subtitle mb-0" role="status">
-        Nothing is running on {where} right now.
+        {lastEnded?.ended
+          ? sessionEndReason(lastEnded.ended)
+          : `Nothing is running on ${where} right now.`}
       </p>
+      {lastEnded?.tab && (
+        <button
+          type="button"
+          className="ui-btn-primary ui-term-cta mt-2 self-start"
+          onClick={() => void resumeSession(lastEnded)}
+        >
+          Resume {sessionLine(lastEnded)}
+        </button>
+      )}
       <SectionHeading
         title="Start one where you left off"
         right={

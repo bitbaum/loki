@@ -209,6 +209,7 @@ export function buildAgentOptionLaunchCommand(
     name?: string;
     sessionId?: string;
     resumeLatest?: boolean;
+    effort?: string;
   },
   dir: string,
 ): string {
@@ -222,5 +223,6 @@ export function buildAgentOptionLaunchCommand(
     name: config.name,
     sessionId: config.sessionId,
     resumeLatest: config.resumeLatest,
+    effort: config.effort,
   });
 }

@@ -5,6 +5,12 @@ import {
   stoppedLaneShort,
   type BoxStopWhy,
 } from "@/lib/agent-execution/box-watch";
+import {
+  resumeAfterEndPrompt,
+  sessionEndAction,
+  sessionEndReason,
+  type SessionEnd,
+} from "@/lib/session-end";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +36,7 @@ const STATE_DOT: Record<SessionState, string> = {
 export async function resumeSession(
   s: Pick<SessionIndexRow, "tab" | "projectKey" | "title" | "folder"> & {
     stopped?: { why: BoxStopWhy } | null;
+    ended?: SessionEnd | null;
   },
 ): Promise<{ ok: boolean; note: string }> {
   if (!s.tab) return { ok: false, note: "This session has no tab to reopen." };
@@ -40,7 +47,9 @@ export async function resumeSession(
       body: JSON.stringify({
         tab: s.tab,
         session: "resume",
-        prompt: resumeAfterStopPrompt(s.stopped?.why ?? null, s.folder ?? null),
+        prompt: s.ended
+          ? resumeAfterEndPrompt(s.ended)
+          : resumeAfterStopPrompt(s.stopped?.why ?? null, s.folder ?? null),
       }),
     });
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -142,7 +151,12 @@ export function TerminalSessionList({
                 : s.keptOpen
                   ? SESSION_KEEP_LINE[s.keptOpen]
                   : null,
-            s.stopped ? stoppedLaneShort(s.stopped.why) : null,
+            s.ended
+              ? sessionEndReason(s.ended)
+              : s.stopped
+                ? stoppedLaneShort(s.stopped.why)
+                : null,
+            s.effort,
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -177,7 +191,7 @@ export function TerminalSessionList({
           disabled={busy === s.id}
           onClick={() => void resume(s)}
         >
-          {busy === s.id ? "Resuming…" : "Resume"}
+          {busy === s.id ? "Resuming…" : s.ended ? sessionEndAction(s.ended.why) : "Resume"}
         </button>
       )}
     </li>

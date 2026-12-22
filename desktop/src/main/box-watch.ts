@@ -57,9 +57,11 @@ import {
   isPtyBacked,
   listPtyTabs,
   ptyLastOutputAt,
+  ptyStartedForTab,
   runnerWorkspaceId,
   terminatePty,
 } from "./pty-runtime";
+import { recordSessionEnd } from "./session-ends";
 
 const LOOKUP_TIMEOUT_MS = 5_000;
 const PASS_MS = 15_000;
@@ -445,6 +447,17 @@ async function stopBox(stop: BoxStop, box: BoxProcesses | undefined, now: number
   }
   if (stop.tab && isPtyBacked(stop.tab)) {
     recordStop(stop.tab, stop.why, now);
+    const started = ptyStartedForTab(stop.tab);
+    recordSessionEnd({
+      tab: stop.tab,
+      why: stop.why,
+      now,
+      heldBytes: stop.heldBytes,
+      capBytes: stop.capBytes,
+      model: started?.model,
+      effort: started?.effort,
+      wasWorking: true,
+    });
     // Ends the session like a closed tab: forgotten, its container removed.
     await terminatePty(stop.tab).catch((e) =>
       console.warn(`[box-watch] ${stop.tab}: ${e instanceof Error ? e.message : String(e)}`),

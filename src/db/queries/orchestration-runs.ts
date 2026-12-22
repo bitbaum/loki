@@ -1471,6 +1471,9 @@ export async function listOpenRunRestartFacts(userId: string): Promise<OpenRunRe
           AND pc.payload->>'runId' = ${orchestrationRuns.id}::text
           AND pc.executed_at IS NULL
       )`,
+      sessionTab: sql<
+        string | null
+      >`COALESCE(${orchestrationRuns.payload}->>'sessionTab', ${orchestrationRuns.projectKey})`,
     })
     .from(orchestrationRuns)
     .where(and(eq(orchestrationRuns.userId, userId), isNull(orchestrationRuns.finishedAt)));
@@ -1481,6 +1484,7 @@ export async function listOpenRunRestartFacts(userId: string): Promise<OpenRunRe
     firstSessionEventAtMs: ms(r.firstMs),
     lastSessionEventAtMs: ms(r.lastMs),
     hasOutstandingCommand: r.outstanding === true,
+    sessionTab: r.sessionTab ?? null,
   }));
 }
 
@@ -1508,7 +1512,7 @@ export async function listOpenRunRestartFacts(userId: string): Promise<OpenRunRe
  */
 export async function closeRunsEndedByRunnerRestart(
   userId: string,
-  boot: { bootedAtMs: number; channel: string },
+  boot: { bootedAtMs: number; channel: string; openTabs?: readonly string[] },
 ) {
   const facts = await listOpenRunRestartFacts(userId);
   if (facts.length === 0) return [];
