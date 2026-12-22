@@ -13,6 +13,7 @@ import {
   liveCensusSession,
   sharedWorktrees,
   worktreeHolder,
+  workingCensusSession,
 } from "../../src/lib/agents/session-census";
 
 // The shape `claude agents --json` printed on 13 Dec 2026 (Claude Code
@@ -131,9 +132,36 @@ assert.equal(
 assert.equal(worktreeHolder(merged, merged[1]!, merged[1]!.id), null);
 // A folder that is no repository is held by its own path.
 assert.equal(worktreeHolder(merged, { worktree: null, cwd: "/home/u" })?.name, "notes");
-// What is already shared today (Codex and Grok in one checkout) is found.
+// Codex and Grok in one checkout, state not reported: not counted as working.
+assert.deepEqual(sharedWorktrees(merged), []);
+assert.equal(workingCensusSession(merged[3]!), false);
+// Two sessions the tool reports as working in one folder are the warning.
+const workingPair = [
+  {
+    tool: "codex",
+    id: "pid:5100",
+    name: null,
+    cwd: "/home/u/dev/shop",
+    worktree: "/home/u/dev/shop",
+    state: "working" as const,
+    startedAt: null,
+    pid: 5100,
+    from: "process" as const,
+  },
+  {
+    tool: "grok",
+    id: "pid:5200",
+    name: null,
+    cwd: "/home/u/dev/shop",
+    worktree: "/home/u/dev/shop",
+    state: "working" as const,
+    startedAt: null,
+    pid: 5200,
+    from: "process" as const,
+  },
+];
 assert.deepEqual(
-  sharedWorktrees(merged).map((w) => [w.worktree, w.sessions.map((s) => s.tool)]),
+  sharedWorktrees(workingPair).map((w) => [w.worktree, w.sessions.map((s) => s.tool)]),
   [["/home/u/dev/shop", ["codex", "grok"]]],
 );
 // Finished or idle records in one folder are not live sessions.
@@ -165,6 +193,7 @@ assert.equal(
   0,
 );
 assert.equal(liveCensusSession(merged[3]!), true);
+assert.equal(workingCensusSession(merged[2]!), true);
 assert.equal(
   liveCensusSession({
     tool: "claude",
@@ -244,7 +273,24 @@ assert.equal(CENSUS_STATE.unknown, "State not reported");
   });
   assert.equal(on.census?.sessions.length, 5);
   assert.ok(
-    on.care.some(
+    !on.care.some((c) => /sessions are working in/.test(c.text)),
+    "unknown process sessions in one folder are not a shared-folder warning",
+  );
+  const workingOn = machineStatusOf(
+    {
+      ...snapshot(new Date(now.getTime() - 20_000)),
+      machine: {
+        hostname: "laptop",
+        cpus: 4,
+        memTotalMb: 16000,
+        memAvailableMb: 8000,
+        sessions: { readAt: now.getTime(), sessions: workingPair },
+      },
+    } as never,
+    { connected: true, now },
+  );
+  assert.ok(
+    workingOn.care.some(
       (c) =>
         c.text ===
         "2 sessions are working in /home/u/dev/shop at once. They overwrite each other's files and commits: give each a worktree of its own.",
@@ -258,6 +304,57 @@ assert.equal(CENSUS_STATE.unknown, "State not reported");
   assert.equal(off.census, null);
   assert.ok(!off.care.some((c) => /sessions are working in/.test(c.text)));
 }
+// Live 22 Dec 2026: 13 Loki Cloud sessions listed, mostly waiting or not
+// reported, nothing being built. A pid on a waiting session is not working.
+{
+  const folder = "/home/ubuntu/dev/loki";
+  const listed = Array.from({ length: 13 }, (_, i) => ({
+    tool: "claude",
+    id: `cloud-${i}`,
+    name: `session ${i}`,
+    cwd: folder,
+    worktree: folder,
+    state: (i < 10 ? "waiting" : "unknown") as "waiting" | "unknown",
+    startedAt: null,
+    pid: 1000 + i,
+    from: "cli" as const,
+  }));
+  assert.equal(sharedWorktrees(listed).length, 0);
+  const now = new Date("2026-12-22T08:44:00Z");
+  const live = machineStatusOf(
+    {
+      channel: "cloud",
+      observedAt: new Date(now.getTime() - 20_000),
+      runnerVersion: "box",
+      machine: {
+        hostname: "bitbaum",
+        sessions: { readAt: now.getTime(), sessions: listed },
+      },
+      powerSource: null,
+      panes: [],
+      aiTools: null,
+    } as never,
+    { connected: true, now },
+  );
+  assert.equal(
+    live.care.some((c) => /sessions are working/.test(c.text)),
+    false,
+    "waiting Loki Cloud sessions are not called working",
+  );
+  const laptopUnknown = Array.from({ length: 8 }, (_, i) => ({
+    tool: "claude",
+    id: `pid:${2000 + i}`,
+    name: null,
+    cwd: "/home/g",
+    worktree: "/home/g",
+    state: "unknown" as const,
+    startedAt: null,
+    pid: 2000 + i,
+    from: "process" as const,
+  }));
+  assert.equal(sharedWorktrees(laptopUnknown).length, 0);
+}
+
 // The machine asks Claude's own list, with a time limit, at most once a minute.
 const gather = fs.readFileSync("desktop/src/main/session-census.ts", "utf8");
 assert.match(gather, /run\('claude', \['agents', '--json'\]\)/);

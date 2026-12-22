@@ -387,6 +387,38 @@ assert.equal(aiToolStatusOf(tool).name, "Claude Code");
   assert.deepEqual(presenceOf({ machines: [] }), { cloud: false, local: false, any: false });
 }
 
+// Waiting or unreported census records in one folder are not a shared-folder warning.
+{
+  const waiting = (id: string, state: "waiting" | "unknown") => ({
+    tool: "claude",
+    id,
+    name: id,
+    cwd: "/home/ubuntu/dev/loki",
+    worktree: "/home/ubuntu/dev/loki",
+    state,
+    startedAt: null,
+    pid: 42,
+    from: "cli" as const,
+  });
+  const m = machineStatusOf(
+    snapshot({
+      channel: "cloud",
+      machine: {
+        hostname: "cloud",
+        sessions: {
+          readAt: now.getTime(),
+          sessions: [waiting("a", "waiting"), waiting("b", "waiting"), waiting("c", "unknown")],
+        },
+      },
+    }),
+    { connected: true, now },
+  );
+  assert.equal(
+    m.care.some((c) => /sessions are working/.test(c.text)),
+    false,
+  );
+}
+
 // Idle census records in one folder are not a shared-folder warning.
 {
   const idle = (id: string) => ({
