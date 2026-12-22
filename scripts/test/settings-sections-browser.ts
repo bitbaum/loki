@@ -110,7 +110,7 @@ async function main() {
       "ProviderOrderSettings",
     ]);
     assert.deepEqual(await open("Projects and automation"), ["ProjectsSettings", "BeaconSettings"]);
-    assert.deepEqual(await open("Team and plan"), ["TeamSettings", "BillingSettings"]);
+    assert.deepEqual(await open("Team and plan"), ["BillingSettings", "TeamSettings"]);
     assert.deepEqual(await open("Developer"), ["AgentTokenSettings"]);
     assert.deepEqual(await open("Admin"), ["AiFleetSettings", "AiQuotaSettings"]);
     // Admin keeps a row to the Business area (PRD 9.2).
@@ -171,7 +171,7 @@ async function main() {
     if (WALK_DIR)
       await phone.screenshot({ path: path.join(WALK_DIR, "settings-list-390-dark.png") });
     await list.getByText("Team and plan").click();
-    assert.deepEqual(await visiblePanels(phone), ["TeamSettings", "BillingSettings"]);
+    assert.deepEqual(await visiblePanels(phone), ["BillingSettings", "TeamSettings"]);
     await phone.getByRole("button", { name: "Settings" }).click();
     await list.waitFor();
   } finally {
