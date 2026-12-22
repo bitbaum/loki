@@ -28,8 +28,8 @@ src/
 │   │                 new-project form at the end of onboarding or sign-in.
 │   │                 Its microphone is the browser's own recogniser
 │   │                 (composer/voice.ts VISITOR_VOICE): the server leg needs
-│   │                 a session. LoopFigure = the three drawn figures on the
-│   │                 homepage's steps, in tokens, hidden from assistive tech.
+│   │                 a session. ProductPicture = the homepage's drawn picture
+│   │                 of the product, hidden from assistive tech, with a caption.
 │   │                 ProblemsSection = three rows on the homepage, all of
 │   │                 them on /why. One label per destination: sign-up is
 │   │                 "Start a project" wherever it is a button or a row link.

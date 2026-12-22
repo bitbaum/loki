@@ -150,7 +150,7 @@ async function main() {
       // What the person sent themselves has its own list, one tap from here.
       assert.equal(
         await page.getByRole("link", { name: "Sent by you" }).getAttribute("href"),
-        "/my-feedback",
+        "/inbox/sent",
       );
       assert.ok(
         order.every((i) => i >= 0),
