@@ -28,7 +28,12 @@ import { Modal } from "@/components/ui/modal";
 import { FeedbackItemRow } from "@/components/feedback/FeedbackItemRow";
 import { AGENT_MAX_OPEN_DEFAULT } from "@/lib/agent-session-limit";
 import { NAV } from "@/config/navigation";
-import { NIGHT_NOT_APPROVED } from "@/config/autopilot-night";
+import {
+  estimateNightCost,
+  estimateText,
+  NIGHT_NOT_APPROVED,
+  type RunCostSample,
+} from "@/config/autopilot-night";
 import { DecisionCard } from "@/components/feedback/DecisionCard";
 import { useFeedbackActions } from "@/components/feedback/use-feedback-actions";
 import {
@@ -88,6 +93,7 @@ export function FeedbackInbox() {
     feedback: InboxItem[];
     metrics: FeedbackLoopMetrics | null;
     night: { night: string; note: string } | null;
+    runCosts?: RunCostSample[];
   }>("/api/feedback/inbox");
   const searchParams = useSearchParams();
   const requestedProject = searchParams.get("project");
@@ -549,6 +555,12 @@ export function FeedbackInbox() {
                 Loki takes its own advice on every report in the list. Anything filed away comes
                 back with one tap.
               </p>
+              {summary.runs > 0 && (
+                <p className="mt-2 text-sm text-text-primary" data-testid="do-all-cost">
+                  Expected cost of {summary.runs} {summary.runs === 1 ? "run" : "runs"}:{" "}
+                  {estimateText(estimateNightCost(data?.runCosts ?? [], summary.runs))}.
+                </p>
+              )}
               {summary.runs > AGENT_MAX_OPEN_DEFAULT && (
                 <p className="mt-2 text-sm text-text-secondary">
                   The cloud builder runs {AGENT_MAX_OPEN_DEFAULT} at a time. Runs past that are

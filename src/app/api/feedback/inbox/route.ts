@@ -5,6 +5,7 @@ import { attachFeedbackWork } from "@/lib/feedback/attach-work";
 import { verifyDeployedFixes } from "@/lib/feedback/verify-live";
 import { lastNightNote } from "@/lib/autopilot-night-note";
 import { getProjects } from "@/db/queries/projects";
+import { listRunCostSamples } from "@/db/queries/orchestration-runs";
 import { projectTitle } from "@/lib/project-display";
 import { isTestFixtureText } from "@/lib/test-fixture";
 
@@ -17,11 +18,12 @@ import { isTestFixtureText } from "@/lib/test-fixture";
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return jsonError("Unauthorized", 401);
-  const [raw, metrics, night, projects] = await Promise.all([
+  const [raw, metrics, night, projects, runCosts] = await Promise.all([
     listUserFeedback(userId),
     getFeedbackLoopMetrics(userId).catch(() => null),
     lastNightNote(userId),
     getProjects(userId).catch(() => []),
+    listRunCostSamples(userId).catch(() => []),
   ]);
   // What a person calls each project (projectTitle), so no row is labelled
   // with a folder key. A project shared with the viewer falls back to the
@@ -49,5 +51,6 @@ export async function GET() {
       ...(workById.get(item.id) ?? item),
       projectTitle: titles.get(item.projectId) ?? projectTitle({ name: item.projectName }),
     }));
-  return jsonOk({ feedback, metrics, night });
+  // What the last runs cost, for "Do all" to say its price before the yes.
+  return jsonOk({ feedback, metrics, night, runCosts });
 }
