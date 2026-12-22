@@ -8,12 +8,7 @@ import { insertPromptHistory } from "@/db/queries/prompt-history";
 import { createOrchestrationRun } from "@/db/queries/orchestration-runs";
 import { emitRunEvent } from "@/db/queries/run-events";
 import { coldStartWorkspaceDir } from "@/lib/execution-access";
-import {
-  DEFAULT_ADAPTER_ID,
-  ORCHESTRATION_ADAPTER_IDS,
-  ORCH_STATE,
-  type AdapterId,
-} from "@/lib/orchestration";
+import { ORCHESTRATION_ADAPTER_IDS, ORCH_STATE, type AdapterId } from "@/lib/orchestration";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import { sessionEndedBody } from "@/lib/session-ended";
 import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
@@ -54,9 +49,16 @@ export async function resumeLane(
     input.folder?.trim() ||
     (project ? (project.dirPath ?? coldStartWorkspaceDir(project.name, project.gitUrl)) : null);
   if (!project || !dir) return { status: 409, body: sessionEndedBody(tab, "send") };
-  const adapter = (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(plan.provider)
-    ? (plan.provider as AdapterId)
-    : DEFAULT_ADAPTER_ID;
+  // The same AI tool as the ended run, or nothing: another one would open the
+  // folder without its conversation (R134, 15:48).
+  if (!(ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(plan.provider))
+    return {
+      status: 409,
+      body: {
+        error: `Loki cannot start ${plan.provider || "the AI tool this session ran on"} again. Start a new session in its folder instead.`,
+      },
+    };
+  const adapter = plan.provider as AdapterId;
   const channel = (plan.machine === "local" ? "local" : "cloud") as RunnerChannel;
   // A resumed conversation keeps its model unless the caller names another.
   const model =
