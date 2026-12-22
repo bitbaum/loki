@@ -39,6 +39,7 @@ import {
   type StoppedLane,
   type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
+import { noteBoxMemory } from "./session-ends";
 import {
   cgroupIsTheBox,
   cgroupWorkingSetBytes,
@@ -450,6 +451,10 @@ async function stopBox(stop: BoxStop, box: BoxProcesses | undefined, now: number
       heldBytes: stop.heldBytes,
       capBytes: stop.capBytes,
     });
+  } else {
+    // A stop that matches no open session is written down too: the 22 Dec
+    // 17:21 stop was in no file at all (R134-14).
+    recordStop(stop.tab ?? stop.name, stop, now);
   }
   // By pid, the monitor last: it is what reports the exit to podman.
   // SIGTERM first so a CLI can write its handoff; SIGKILL after a short wait.
@@ -517,6 +522,10 @@ export function startBoxWatch(
       const machine = readMachineMemory();
       const capBytes = boxMemoryCapBytes(env, machine);
       const census = await boxCensus();
+      // What each session holds, so a crash can say how full it was.
+      for (const r of census.readings) {
+        if (r.tab && r.memoryBytes) noteBoxMemory(r.tab, r.memoryBytes, capBytes, now);
+      }
       const verdict = watchBoxes({
         boxes: census.readings,
         group: readGroup(),

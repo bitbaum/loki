@@ -39,7 +39,7 @@ import { isShellTab } from "@/lib/shell-session";
 import { isHomeTab } from "@/lib/home-terminal";
 import { sessionEndedResponse } from "@/lib/session-ended";
 import { tabHasEnded } from "@/lib/runner-tabs";
-import { resumeLane } from "@/lib/lane-resume";
+import { resumeLane, resumeProjectTab } from "@/lib/lane-resume";
 import { prdBuildClosing } from "@/lib/project-dispatch-prompt";
 import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
 import { findSession, loadSessionIndex } from "@/lib/session-index-load";
@@ -366,6 +366,20 @@ export async function POST(req: NextRequest) {
   // but its work folder is not, refuse while its agent is asking something,
   // and say `session-ended` only when there is nothing left (session-steer).
   let laneNote: string | null = null;
+  // "Resume" on a project's own tab: back where it ended, not a new session.
+  if (project && dataOrResp.session === "resume") {
+    const resumed = await resumeProjectTab(userId, {
+      tab,
+      project: project.name,
+      projects,
+      prompt: promptWithAttachments,
+      label: prompt,
+      images: staged.images,
+      askedModel,
+      title: title ?? null,
+    });
+    if (resumed) return NextResponse.json(resumed.body, { status: resumed.status });
+  }
   if (!project && isDerivedRunTab(tab)) {
     const rows = await loadSessionIndex(userId).catch(() => []);
     const liveOnTab = rows.find(

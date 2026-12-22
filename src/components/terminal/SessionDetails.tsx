@@ -48,6 +48,7 @@ export function SessionDetails({
     iso ? formatViewerDateTime(iso, timeZone) : null;
   const access = session.permission ? LAUNCH_PERMISSION_CHOICES[session.permission] : null;
   const facts: [string, string | null | undefined, string?][] = [
+    ["Stopped", session.healed],
     ["Model", session.model],
     ["Effort", session.effort],
     ["Computer", machineNameFor(names, sourceOfMachine(session.machine) ?? "cloud")],

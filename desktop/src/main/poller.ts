@@ -87,7 +87,7 @@ export const NEXT_IDLE_MARK = 'next-idle'
  *  it as the 409 `session-ended` (lib/session-ended SESSION_ENDED_CODE). */
 const SESSION_ENDED_MARK = 'session-ended'
 import { dispatchLaunchDir, laneLaunchDir } from './lane-workspace'
-import { isDerivedRunTab, WORKTREE_GONE } from '@/lib/run-tab'
+import { isDerivedRunTab, runLaneOfTab, WORKTREE_GONE } from '@/lib/run-tab'
 import { materializeImages } from '@/lib/agent-attachments-fs'
 import { newestLog, readRange } from './transcript-streamer'
 import { newTranscriptState, reduceTranscriptLine, type TranscriptItem } from '@/lib/claude-transcript'
@@ -829,12 +829,19 @@ async function handleCommand(
             worktree: (laneTab, base, runKey) => {
               // Resume in place: the SAME worktree on the same branch, never a
               // fresh one (and never the sweep, which removes a clean one).
-              if (resume) return existingWorktreeWorkspace(laneTab, base, runKey) ?? base
+              if (resume) {
+                const prefix = runLaneOfTab(laneTab)?.runPrefix ?? ''
+                return (
+                  existingWorktreeWorkspace(laneTab, base, runKey) ??
+                  existingWorktreeWorkspace(laneTab, base, prefix) ??
+                  base
+                )
+              }
               pruneWorktrees(laneTab, base) // sweep clean leftovers before adding one
               return ensureWorktreeWorkspace(laneTab, base, runKey, baseBranch)
             },
             worktreeEveryRun: WORKTREE_DISPATCH_ENABLED,
-          })
+          }, resume ? dir : null)
           if (resume && placed.kind === 'refused' && isDerivedRunTab(tab)) {
             // The words the cloud turns into a 409 "session-ended".
             error = `${SESSION_ENDED_MARK}: the work folder of "${tab}" is no longer on this builder, so there is nothing to resume`

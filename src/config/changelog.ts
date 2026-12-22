@@ -37,6 +37,8 @@ export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
       "A new session starts at the permission level you pick, and can continue in a worktree an ended session left behind.",
       "Starting a session never replaces one that is already open.",
       "A launch waits only when the machine is short of memory, not when old pages sit in swap.",
+      "A session that crashes or is stopped for memory is resumed by itself in its own folder and conversation, up to three times an hour.",
+      "Resume on an ended session returns to the folder it ran in, not the main checkout.",
     ],
     breaking: [],
     notes: "",

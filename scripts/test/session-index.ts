@@ -252,6 +252,12 @@ check(
     assert.equal(gone.kind === "refuse" && gone.body.code, "session-ended");
     assert.equal(planLaneSteer({ tab: "Heidi~cccccccc", session: null }).kind, "refuse");
     assert.equal(planLaneSteer({ tab: "Heidi", session: null }).kind, "not-a-lane");
+    // Opened in the terminal: no run, but its folder is there to go back to.
+    const opened = { ...ended, runId: null, folder: "/w/heidi-b1d5bd70/b1d5bd70" };
+    assert.equal(
+      planLaneSteer({ tab: ended.tab!, session: opened, wantsResume: true }).kind,
+      "resume",
+    );
   },
 );
 

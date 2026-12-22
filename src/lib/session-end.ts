@@ -58,6 +58,10 @@ export type SessionEnd = {
   filesKept?: boolean;
   /** Why a snapshot could not be made. */
   snapshotFailed?: string;
+  /** ISO time Loki brought the session back by itself (lib/session-heal). */
+  resumedAt?: string;
+  /** Why Loki did not bring it back. */
+  notResumed?: string;
 };
 
 /** How long an end is still listed (two weeks, matching a resumable lane). */
@@ -196,7 +200,8 @@ export function sessionEndReason(
   end: Pick<
     SessionEnd,
     "why" | "at" | "heldBytes" | "capBytes" | "filesKept" | "snapshotDir" | "snapshotFailed"
-  >,
+  > &
+    Pick<SessionEnd, "resumedAt" | "notResumed">,
   now?: number,
   timeZone = SESSION_DISPLAY_TZ,
 ): string {
@@ -222,6 +227,12 @@ export function sessionEndReason(
       case "idle":
         return `Closed by Loki${when}: nobody had used the session for hours.`;
       case "crash":
+        // Close to the cap it was memory, whatever the process said.
+        if (has(end.heldBytes) && has(end.capBytes)) {
+          return end.heldBytes >= end.capBytes * 0.9
+            ? `Stopped: used ${gb(end.heldBytes)} of ${gb(end.capBytes)}${at ? `, ${at}` : ""}.`
+            : `The session stopped unexpectedly${when}, holding ${gb(end.heldBytes)} of ${gb(end.capBytes)}.`;
+        }
         return `The session stopped unexpectedly${when}.`;
       case "quota":
         return `The session stopped${when}: the AI tool ran out of usage.`;
@@ -233,7 +244,13 @@ export function sessionEndReason(
         return `The session was closed${when}.`;
     }
   })();
-  return withKept(line, end);
+  const resumed = earlierWhen(end.resumedAt, now, timeZone);
+  const after = resumed
+    ? ` Loki resumed it ${resumed}.`
+    : end.notResumed
+      ? ` Not resumed by itself: ${end.notResumed}`
+      : "";
+  return `${withKept(line, end)}${after}`;
 }
 
 function withKept(
@@ -251,9 +268,12 @@ function withKept(
   return line;
 }
 
-/** Resume continues the same conversation; Relaunch starts the same task again. */
-export function sessionEndAction(why: SessionEndWhy): "Resume" | "Relaunch" {
-  return why === "crash" || why === "quota" || why === "runner-restart" ? "Relaunch" : "Resume";
+/**
+ * Every ended session resumes: the same AI tool, conversation and folder. A
+ * crash used to offer "Relaunch", which started over elsewhere (R134-14).
+ */
+export function sessionEndAction(_why: SessionEndWhy): "Resume" {
+  return "Resume";
 }
 
 export function resumeAfterEndPrompt(end: Pick<SessionEnd, "why" | "folder" | "task">): string {
@@ -314,6 +334,10 @@ export function sanitizeSessionEnds(raw: unknown): SessionEnd[] {
       ...(text(s.snapshotDir, 400) ? { snapshotDir: text(s.snapshotDir, 400) } : {}),
       ...(s.filesKept === true || s.filesKept === false ? { filesKept: s.filesKept } : {}),
       ...(text(s.snapshotFailed, 200) ? { snapshotFailed: text(s.snapshotFailed, 200) } : {}),
+      ...(typeof s.resumedAt === "string" && Number.isFinite(Date.parse(s.resumedAt))
+        ? { resumedAt: new Date(s.resumedAt).toISOString() }
+        : {}),
+      ...(text(s.notResumed, 200) ? { notResumed: text(s.notResumed, 200) } : {}),
     });
   }
   return out;
@@ -336,5 +360,6 @@ export function endsToAnnounce(
   now: number,
 ): SessionEnd[] {
   const live = new Set(liveTabs.map((t) => t.toLowerCase()));
-  return recentEnds(ends, now).filter((e) => !live.has(e.tab.toLowerCase()));
+  // A session Loki already brought back is live again, and still worth saying.
+  return recentEnds(ends, now).filter((e) => e.resumedAt || !live.has(e.tab.toLowerCase()));
 }

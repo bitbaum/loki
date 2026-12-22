@@ -27,7 +27,7 @@ import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isSessionKeepReason, type SessionKeepReason } from "@/lib/session-keep";
 import type { StoppedLane } from "@/lib/agent-execution/box-watch";
 import type { SessionCensus } from "@/lib/agents/session-census";
-import { isWatchdogEnd, recentEnds, type SessionEnd } from "@/lib/session-end";
+import { sessionEndReason, isWatchdogEnd, recentEnds, type SessionEnd } from "@/lib/session-end";
 
 /**
  * `machine_reported`: a session the machine's own census found (the AI
@@ -87,6 +87,8 @@ export type SessionRecord = {
   heavyLockWaitSince: string | null;
   /** Why Loki did not close it when it meant to (lib/session-keep), or null. */
   keptOpen: SessionKeepReason | null;
+  /** On a live session Loki brought back by itself: what happened, in words. */
+  healed?: string | null;
   /**
    * Set on an ended session Loki stopped itself because its box froze or
    * held too much memory (lib/agent-execution/box-watch): why, and when.
@@ -309,11 +311,21 @@ export function buildSessionIndex(input: {
   const knownTabs = new Set(out.filter((r) => r.tab).map((r) => lower(r.tab!)));
   for (const snap of input.snapshots) {
     for (const end of recentEnds(snap.ended ?? [], now)) {
-      if (liveKeys.has(lower(end.tab))) continue;
+      if (liveKeys.has(lower(end.tab))) {
+        // Running again: the stop stays said on its page for a day.
+        if (end.resumedAt && now - Date.parse(end.resumedAt) < 24 * 60 * 60_000) {
+          const live = out.find((r) => r.tab && lower(r.tab) === lower(end.tab));
+          if (live) live.healed = sessionEndReason(end, now);
+        }
+        continue;
+      }
       const existing = out.find((r) => r.tab && lower(r.tab) === lower(end.tab));
       if (existing) {
         existing.ended = end;
-        existing.folder ??= end.folder ?? null;
+        // Where it ran is what the runner saw; a run row holds the project's
+        // main checkout, and a resume sent there opens another conversation.
+        existing.folder = end.folder ?? existing.folder;
+        existing.provider ??= end.provider ?? null;
         existing.model ??= end.model ?? null;
         existing.effort ??= end.effort ?? null;
         existing.title ??= end.task ?? null;

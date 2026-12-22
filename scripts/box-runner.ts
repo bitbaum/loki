@@ -39,6 +39,7 @@ import {
 } from "../desktop/src/main/pty-runtime";
 import { startLaneReconcile } from "../desktop/src/main/lane-census";
 import { startBoxWatch } from "../desktop/src/main/box-watch";
+import { startSessionHeal } from "../desktop/src/main/session-heal";
 import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
 import { newestGeminiSessionId } from "../desktop/src/main/session-transcript-read";
@@ -244,6 +245,8 @@ function main(): void {
 
   // A box that has frozen or holds more memory than one box may: stopped,
   // its session ended, and the next heartbeat drops the tab (box-watch).
+  // A session stopped by the watch, a crash or the memory limit comes back by itself.
+  startSessionHeal(() => void pushNow());
   startBoxWatch(() => void pushNow());
 
   // Nothing else holds the event loop open (poller/pusher run on timers), so

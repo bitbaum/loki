@@ -37,10 +37,12 @@ const WAITING_WORDS: Record<string, string> = {
 /** Pure: what a prompt for `tab` should do, given the session index's row. */
 export function planLaneSteer(input: {
   tab: string;
-  session: Pick<
-    SessionRecord,
-    "liveness" | "state" | "waitingReason" | "runId" | "provider" | "machine"
-  > | null;
+  session:
+    | (Pick<
+        SessionRecord,
+        "liveness" | "state" | "waitingReason" | "runId" | "provider" | "machine"
+      > & { folder?: string | null })
+    | null;
   /** The caller asked for a resume by name (`session: "resume"`). */
   wantsResume?: boolean;
   openUrl?: string | null;
@@ -67,14 +69,16 @@ export function planLaneSteer(input: {
     }
     return { kind: "deliver", midTurn: session.state === "working" };
   }
+  // A session opened in the terminal has no run; its folder is what there is
+  // to go back to.
   if (
-    session?.runId &&
-    session.provider &&
+    session?.provider &&
+    (session.runId || (session.folder && input.wantsResume)) &&
     (session.liveness === "ended_resumable" || input.wantsResume)
   ) {
     return {
       kind: "resume",
-      resumeOf: session.runId,
+      resumeOf: session.runId ?? "",
       project: baseProjectKey(tab),
       provider: session.provider,
       machine: session.machine,

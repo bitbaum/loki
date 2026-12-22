@@ -102,10 +102,10 @@ check("a working session that crashes is unexpected; an idle close is not", () =
   assert.equal(sessionEndUnexpected("closed", true), false);
 });
 
-check("Resume or Relaunch is offered from the reason", () => {
+check("every ended session offers Resume", () => {
   assert.equal(sessionEndAction("over-memory"), "Resume");
-  assert.equal(sessionEndAction("crash"), "Relaunch");
-  assert.equal(sessionEndAction("quota"), "Relaunch");
+  assert.equal(sessionEndAction("crash"), "Resume");
+  assert.equal(sessionEndAction("quota"), "Resume");
 });
 
 check("resume keeps the same task and the same worktree", () => {

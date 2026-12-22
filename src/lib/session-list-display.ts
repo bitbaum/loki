@@ -251,7 +251,7 @@ export function earlierSessionStatus(
   timeZone = SESSION_DISPLAY_TZ,
 ): {
   reason: string;
-  action: "Resume" | "Relaunch";
+  action: "Resume";
 } {
   if (s.ended) {
     return {

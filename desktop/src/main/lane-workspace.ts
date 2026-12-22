@@ -2,6 +2,7 @@ import fs from 'fs'
 import { baseProjectKey, isDerivedRunTab, runLaneOfTab } from '@/lib/run-tab'
 import { saysRepoMissing } from '@/lib/git-repo-missing'
 import { redactedErrorText } from '@/lib/secret-redact'
+import { existingWorktree } from '@/lib/agent-execution/worktree-workspace'
 
 /**
  * Where a second session of a project runs when a person starts it by hand —
@@ -82,6 +83,8 @@ export async function dispatchLaunchDir(
   dir: string,
   runId: string | null | undefined,
   deps: DispatchDirDeps,
+  /** A resume: the folder the ended session ran in, as this builder reported it. */
+  resumeIn?: string | null,
 ): Promise<DispatchDir> {
   const project = baseProjectKey(tab)
   const lane = isDerivedRunTab(tab)
@@ -111,6 +114,12 @@ export async function dispatchLaunchDir(
       error: `workspace ${primaryDir} does not exist on this machine — the project lives on another builder; nothing was launched here`,
     }
   }
+  // A resume goes back to the folder the session ran in. A terminal lane's
+  // copy is named after the tab's eight characters, not the run that resumes
+  // it, so naming it from the run id missed it and reopened the session in the
+  // main checkout, on another conversation (R134-14, 22 Dec).
+  const kept = resumeIn ? existingWorktree(resumeIn, tab) : null
+  if (kept) return { kind: 'ready', dir: kept, primaryDir, isolated: true }
   const runKey = runId || runLaneOfTab(tab)?.runPrefix || ''
   if (!(lane || deps.worktreeEveryRun) || !runKey) {
     if (lane) {
