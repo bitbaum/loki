@@ -19,9 +19,14 @@
  *   - when the runner's whole group sits at its limit and is stalled, the
  *     largest box is stopped.
  *
+ * A memory reading larger than the machine, or than the builder's whole
+ * cgroup, is wrong and nothing is done about it: on 22 Dec 2026 a healthy
+ * session was stopped at "30.3 GB held" on a 15 GB machine (box-memory).
+ *
  * Pure: no clock, no /proc, no podman. desktop/src/main/box-watch.ts reads
  * and acts; scripts/test/box-watch.ts pins every case.
  */
+import { boxMemoryBound, type BoxMemorySource } from "./box-memory";
 import { LANE_CONTAINER_PREFIX, type LaneContainer, type LaneState } from "./lane-admission";
 
 /** A lookup that has not answered for this long, on a silent box, is frozen. */
@@ -294,7 +299,7 @@ export type BoxReading = {
   /** What it holds, in bytes; null when it could not be measured. */
   memoryBytes: number | null;
   /** Which source `memoryBytes` came from; null when unmeasured. */
-  memorySource?: "cgroup" | "pss" | "rss" | "memory-file" | null;
+  memorySource?: BoxMemorySource | null;
   /** When its screen last printed (epoch ms); null when never or unknown. */
   lastOutputAt: number | null;
 };
@@ -332,6 +337,15 @@ export type BoxWarn = {
   source: string | null;
 };
 
+/** A memory reading that cannot be true, and so was not acted on. */
+export type BoxRefusedReading = {
+  name: string;
+  tab: string | null;
+  heldBytes: number;
+  boundBytes: number;
+  source: string | null;
+};
+
 export type BoxWatchMemory = {
   /** When each box was first seen not answering. */
   unansweredSince: ReadonlyMap<string, number>;
@@ -341,6 +355,8 @@ export type BoxWatchMemory = {
   groupPinnedSince: number | null;
   /** Boxes already warned this climb, so Activity is not filled every pass. */
   warned: ReadonlySet<string>;
+  /** Boxes whose reading was refused last pass, so the log says it once. */
+  refused: ReadonlySet<string>;
 };
 
 export const BOX_WATCH_START: BoxWatchMemory = {
@@ -348,6 +364,7 @@ export const BOX_WATCH_START: BoxWatchMemory = {
   overCapSince: new Map(),
   groupPinnedSince: null,
   warned: new Set(),
+  refused: new Set(),
 };
 
 const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -376,8 +393,36 @@ export function watchBoxes(input: {
   capBytes: number;
   now: number;
   machine?: MachineMemory | null;
-}): { stops: BoxStop[]; warnings: BoxWarn[]; memory: BoxWatchMemory } {
+  /** What the builder's own cgroup is charged (memory.current); null when unread. */
+  builderBytes?: number | null;
+}): {
+  stops: BoxStop[];
+  warnings: BoxWarn[];
+  refused: BoxRefusedReading[];
+  memory: BoxWatchMemory;
+} {
   const { now, capBytes } = input;
+  const refused: BoxRefusedReading[] = [];
+  const refusedNames = new Set<string>();
+  // A reading that cannot be true counts as not measured, for every rule.
+  const boxes = input.boxes.map((b) => {
+    const boundBytes = boxMemoryBound(b.memorySource ?? null, {
+      builderBytes: input.builderBytes ?? null,
+      machineTotalBytes: input.machine?.memTotalBytes ?? null,
+    });
+    if (b.memoryBytes === null || boundBytes === null || b.memoryBytes <= boundBytes) return b;
+    refusedNames.add(b.name);
+    if (!input.memory.refused.has(b.name)) {
+      refused.push({
+        name: b.name,
+        tab: b.tab,
+        heldBytes: b.memoryBytes,
+        boundBytes,
+        source: b.memorySource ?? null,
+      });
+    }
+    return { ...b, memoryBytes: null };
+  });
   const unansweredSince = new Map<string, number>();
   const overCapSince = new Map<string, number>();
   const warned = new Set<string>();
@@ -387,7 +432,7 @@ export function watchBoxes(input: {
   const pressure = machineUnderPressure(input.machine ?? null);
   const warnAt = capBytes * BOX_MEMORY_WARN_SHARE;
 
-  for (const b of input.boxes) {
+  for (const b of boxes) {
     if (!b.alive) continue;
     if (!b.answered) {
       const since = input.memory.unansweredSince.get(b.name) ?? now;
@@ -445,7 +490,7 @@ export function watchBoxes(input: {
   if (groupPinned(input.group)) {
     groupPinnedSince = input.memory.groupPinnedSince ?? now;
     if (now - groupPinnedSince >= BOX_GROUP_PINNED_MS && stops.length === 0) {
-      const largest = input.boxes
+      const largest = boxes
         .filter((b) => b.alive && b.memoryBytes !== null && !stopped.has(b.name))
         .sort((a, b) => b.memoryBytes! - a.memoryBytes!)[0];
       if (largest) {
@@ -458,6 +503,7 @@ export function watchBoxes(input: {
           )}; this box holds ${gb(largest.memoryBytes!)}, the most${sourceWord(
             largest.memorySource,
           )}`,
+          heldBytes: largest.memoryBytes!,
         });
         // The group gets a full minute to recover before another box goes.
         groupPinnedSince = now;
@@ -465,7 +511,18 @@ export function watchBoxes(input: {
     }
   }
 
-  return { stops, warnings, memory: { unansweredSince, overCapSince, groupPinnedSince, warned } };
+  return {
+    stops,
+    warnings,
+    refused,
+    memory: {
+      unansweredSince,
+      overCapSince,
+      groupPinnedSince,
+      warned,
+      refused: refusedNames,
+    },
+  };
 }
 
 // ── What a person is told ─────────────────────────────────────────────────
@@ -475,7 +532,13 @@ export type StoppedLane = {
   why: BoxStopWhy;
   /** ISO time the box was stopped. */
   at: string;
+  /** What it held and what it may hold, when the stop measured them. */
+  heldBytes?: number;
+  capBytes?: number;
 };
+
+/** A stop as the words need it: the reason, and the sizes where known. */
+export type StoppedWhy = Pick<StoppedLane, "why" | "heldBytes" | "capBytes">;
 
 export type WarnedLane = {
   tab: string;
@@ -568,21 +631,41 @@ export function sanitizeStoppedLanes(raw: unknown): StoppedLane[] {
       Number.isFinite(Date.parse(s.at)) &&
       WHYS.includes(s.why as BoxStopWhy)
     ) {
-      out.push({ tab: s.tab, why: s.why as BoxStopWhy, at: new Date(s.at).toISOString() });
+      const size = (v: unknown) =>
+        typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined;
+      const heldBytes = size(s.heldBytes);
+      const capBytes = size(s.capBytes);
+      out.push({
+        tab: s.tab,
+        why: s.why as BoxStopWhy,
+        at: new Date(s.at).toISOString(),
+        ...(heldBytes !== undefined ? { heldBytes } : {}),
+        ...(capBytes !== undefined ? { capBytes } : {}),
+      });
     }
   }
   return out;
+}
+
+/** "used 10.8 GB of 7.0 GB", or null when the stop did not measure both. */
+export function stopUsedWords(stop: { heldBytes?: number; capBytes?: number }): string | null {
+  return stop.heldBytes && stop.capBytes
+    ? `used ${gb(stop.heldBytes)} of ${gb(stop.capBytes)}`
+    : null;
 }
 
 /**
  * The sentence under "<project> isn't open". It says what Loki did and that
  * the work is still there; the Resume row beside it is the way forward.
  */
-export function stoppedLaneSentence(why: BoxStopWhy): string {
-  switch (why) {
+export function stoppedLaneSentence(stop: StoppedWhy): string {
+  const used = stopUsedWords(stop);
+  switch (stop.why) {
     case "not-answering":
       return "Loki stopped this session because it had stopped answering. Its files and its conversation are kept; Resume starts it again in the same folder.";
     case "over-memory":
+      if (used)
+        return `Stopped: ${used}. Loki stops a session that needs more memory than it may have when the machine runs short. Its files and its conversation are kept; Resume starts it again in the same folder.`;
       return "Loki stopped this session because one step used more memory than a session may have. Its files and its conversation are kept; Resume starts it again in the same folder.";
     case "builder-at-limit":
       return "Loki stopped this session because the machine ran out of memory and this session held the most. Its files and its conversation are kept; Resume starts it again in the same folder.";
@@ -615,12 +698,13 @@ export function warnedLaneSentence(
 }
 
 /** The same, for one line of a session list. */
-export function stoppedLaneShort(why: BoxStopWhy): string {
-  switch (why) {
+export function stoppedLaneShort(stop: StoppedWhy): string {
+  const used = stopUsedWords(stop);
+  switch (stop.why) {
     case "not-answering":
       return "Stopped by Loki: it had stopped answering";
     case "over-memory":
-      return "Stopped by Loki: one step used too much memory";
+      return used ? `Stopped: ${used}` : "Stopped by Loki: one step used too much memory";
     case "builder-at-limit":
       return "Stopped by Loki: the machine ran out of memory";
   }

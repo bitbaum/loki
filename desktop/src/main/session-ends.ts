@@ -7,15 +7,34 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  isWatchdogEnd,
   recentEnds,
   sanitizeSessionEnds,
   sessionEndUnexpected,
+  settleSessionEnd,
   type SessionEnd,
   type SessionEndWhy,
 } from "@/lib/session-end";
 
 const endsFile = () => path.join(os.homedir(), ".loki", "session-ends.json");
 let ends: SessionEnd[] | null = null;
+
+/**
+ * Sessions the watchdog stopped and nobody has started again since. The close
+ * and the exit that follow a stop belong to it and do not replace its reason
+ * (lib/session-end `settleSessionEnd`).
+ */
+const watchdogStops = new Map<string, SessionEnd>();
+
+/** The watchdog stop this tab was given, until the tab is started again. */
+export function watchdogStopOf(tab: string): SessionEnd | null {
+  return watchdogStops.get(tab.toLowerCase()) ?? null;
+}
+
+/** The tab runs again: its next end is its own. */
+export function forgetWatchdogStop(tab: string): void {
+  watchdogStops.delete(tab.toLowerCase());
+}
 
 function loadEnds(): SessionEnd[] {
   if (ends) return ends;
@@ -69,7 +88,7 @@ export function recordSessionEnd(input: {
   snapshotFailed?: string;
 }): SessionEnd {
   const now = input.now ?? Date.now();
-  const row: SessionEnd = {
+  const written: SessionEnd = {
     tab: input.tab,
     why: input.why,
     at: new Date(now).toISOString(),
@@ -86,11 +105,15 @@ export function recordSessionEnd(input: {
     ...(input.filesKept === true || input.filesKept === false ? { filesKept: input.filesKept } : {}),
     ...(input.snapshotFailed ? { snapshotFailed: input.snapshotFailed } : {}),
   };
-  saveEnds(recentEnds([row, ...loadEnds()], now));
+  const row = settleSessionEnd(watchdogStopOf(input.tab), written);
+  if (isWatchdogEnd(row.why)) watchdogStops.set(input.tab.toLowerCase(), row);
+  const key = input.tab.toLowerCase();
+  saveEnds(recentEnds([row, ...loadEnds().filter((e) => e.tab.toLowerCase() !== key)], now));
   return row;
 }
 
 /** Tests: start from an empty list. */
 export function resetSessionEndsForTest(): void {
   ends = [];
+  watchdogStops.clear();
 }
