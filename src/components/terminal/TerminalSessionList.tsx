@@ -133,10 +133,14 @@ export function TerminalSessionList({
   }
 
   const row = (s: SessionIndexRow) => {
-    const ended = s.liveness === "ended_resumable";
+    // Hook and census rows are listed as ended_resumable even while they
+    // still run: they are not Loki's Earlier, and they keep their own state.
+    const ended = Boolean(s.tab) && s.liveness === "ended_resumable";
     const status = ended ? earlierSessionStatus(s) : null;
     const short = sessionLine(s);
     const full = sessionFullTitle(s);
+    const titleClass =
+      fullTitleId === s.id ? "ui-term-session-title-full" : "ui-term-session-title";
     return (
       <li key={s.id} className="ui-term-session-row">
         <span
@@ -144,17 +148,21 @@ export function TerminalSessionList({
           aria-hidden="true"
         />
         <span className="min-w-0">
-          <button
-            type="button"
-            className={
-              fullTitleId === s.id ? "ui-term-session-title-full" : "ui-term-session-title"
-            }
-            title={full}
-            aria-expanded={full !== short ? fullTitleId === s.id : undefined}
-            onClick={() => setFullTitleId((id) => (id === s.id ? null : s.id))}
-          >
-            {fullTitleId === s.id ? full : short}
-          </button>
+          {s.tab ? (
+            <button
+              type="button"
+              className={titleClass}
+              title={full}
+              aria-expanded={full !== short ? fullTitleId === s.id : undefined}
+              onClick={() => setFullTitleId((id) => (id === s.id ? null : s.id))}
+            >
+              {fullTitleId === s.id ? full : short}
+            </button>
+          ) : (
+            <span className={titleClass} title={full}>
+              {short}
+            </span>
+          )}
           <span className="ui-term-session-meta">
             {ended
               ? [

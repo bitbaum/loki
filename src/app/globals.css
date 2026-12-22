@@ -3810,10 +3810,10 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
   .ui-term-session-title {
-    @apply line-clamp-2 w-full whitespace-normal text-left text-sm text-text-primary;
+    @apply line-clamp-2 w-full whitespace-normal text-start text-sm text-text-primary;
   }
   .ui-term-session-title-full {
-    @apply w-full whitespace-normal text-left text-sm text-text-primary;
+    @apply w-full whitespace-normal text-start text-sm text-text-primary;
   }
   .ui-term-session-meta {
     @apply block text-xs text-text-secondary;
@@ -3922,10 +3922,10 @@
     @apply px-1 py-1 text-text-secondary underline-offset-2 hover:text-text-primary hover:underline;
   }
   .ui-term-sidebar-title {
-    @apply line-clamp-2 w-full whitespace-normal text-left text-sm text-text-primary;
+    @apply line-clamp-2 w-full whitespace-normal text-start text-sm text-text-primary;
   }
   .ui-term-sidebar-title-full {
-    @apply w-full whitespace-normal text-left text-sm text-text-primary;
+    @apply w-full whitespace-normal text-start text-sm text-text-primary;
   }
   .ui-term-sidebar-meta {
     @apply block truncate text-xs text-text-tertiary;
