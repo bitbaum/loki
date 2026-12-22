@@ -89,6 +89,8 @@ export type OrchestrationRunPayload = {
    *  line (lib/session-model sessionTitleFor). Shown on its tab and in every
    *  session list instead of the tab's id. */
   sessionTitle?: string;
+  /** Why Loki chose the model, when nobody named one (R93). */
+  routeReason?: string;
   /** The run whose lane this one continues in place (`session: "resume"`). */
   resumeOf?: string;
   /** A fresh one-off session (inject `session: "fresh"`): its lane tab is

@@ -346,6 +346,8 @@ async function openTrackedRun(
     eventModel?: string;
     /** The session's title, kept on the run so every list can say it. */
     sessionTitle?: string;
+    /** Why Loki chose this model, when nobody named one (R93). */
+    routeReason?: string;
     promptLabel: string;
     /** Which engine pays for this run (lib/build-engine/allowance.ts). */
     engine?: string;
@@ -366,6 +368,7 @@ async function openTrackedRun(
         projectPath: ctx.resolvedProjectPath,
         model: ctx.eventModel,
         ...(ctx.sessionTitle ? { sessionTitle: ctx.sessionTitle } : {}),
+        ...(ctx.routeReason ? { routeReason: ctx.routeReason } : {}),
         ...(ctx.engine ? { engine: ctx.engine } : {}),
         ...(params.notifyOnClose ? { notifyOnClose: true } : {}),
         ...(params.conversationId ? { conversationId: params.conversationId } : {}),
@@ -1149,7 +1152,6 @@ async function injectPromptOnce(
       channel: params.builderChannel ?? null,
     })
   ).model;
-  void routeReason;
   const sessionTitle = sessionTitleFor({ title: params.title, request: customPrompt });
 
   const effectiveTab = canonical;
@@ -1242,6 +1244,8 @@ async function injectPromptOnce(
       eventIntent,
       eventModel,
       sessionTitle,
+      // Only the reason for the model the run actually got.
+      ...(routeReason && routedModel === eventModel ? { routeReason } : {}),
       promptLabel,
     });
   }

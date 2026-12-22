@@ -87,6 +87,8 @@ export type SessionRecord = {
   heavyLockWaitSince: string | null;
   /** Why Loki did not close it when it meant to (lib/session-keep), or null. */
   keptOpen: SessionKeepReason | null;
+  /** Why Loki chose this model, when nobody named one (R93). */
+  routeReason?: string | null;
   /** On a live session Loki brought back by itself: what happened, in words. */
   healed?: string | null;
   /**
@@ -130,6 +132,7 @@ export type IndexRun = {
   lastProgressAt: Date | null;
   /** PRD item this run builds, when the handoff named one. */
   prdItem?: string | null;
+  routeReason?: string | null;
   /** Branches the runner saw, when recorded. */
   branch?: string | null;
 };
@@ -231,6 +234,7 @@ export function buildSessionIndex(input: {
         // the name given at launch comes first (R134 item 12).
         title: (isDerivedRunTab(tab) ? run?.title : null) ?? pane?.label ?? run?.title ?? null,
         model: pane?.model ?? run?.model ?? null,
+        routeReason: run?.routeReason ?? null,
         effort: pane?.effort ?? null,
         branch: pane?.branch ?? run?.branch ?? null,
         permission: pane?.permission ?? null,
@@ -290,6 +294,7 @@ export function buildSessionIndex(input: {
       waitingReason: null,
       title: run.title,
       model: run.model,
+      routeReason: run.routeReason ?? null,
       effort: null,
       branch: run.branch ?? null,
       startedAt: iso(run.startedAt),

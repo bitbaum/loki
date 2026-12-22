@@ -49,7 +49,7 @@ export function SessionDetails({
   const access = session.permission ? LAUNCH_PERMISSION_CHOICES[session.permission] : null;
   const facts: [string, string | null | undefined, string?][] = [
     ["Stopped", session.healed],
-    ["Model", session.model],
+    ["Model", session.model, session.routeReason ?? undefined],
     ["Effort", session.effort],
     ["Computer", machineNameFor(names, sourceOfMachine(session.machine) ?? "cloud")],
     ["Folder", sessionPlace(session.folder)],
