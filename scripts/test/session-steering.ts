@@ -102,7 +102,7 @@ assert.equal(steeringFor("grok"), null);
 assert.equal(claudeAdapter.steering, claude);
 assert.equal(codexAdapter.steering, codex);
 const codexDefault = codexAdapter.buildLaunchCommand({ dir: "/d", resumeLatest: true });
-for (const model of [...claudeAdapter.modelSuggestions, "another-provider/model"]) {
+for (const model of ["sonnet", "haiku", "opus", "another-provider/model"]) {
   assert.equal(
     codexAdapter.buildLaunchCommand({ dir: "/d", model, resumeLatest: true }),
     codexDefault,
