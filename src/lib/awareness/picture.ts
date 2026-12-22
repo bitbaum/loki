@@ -1,0 +1,81 @@
+/**
+ * One live picture per account (R92): projects, sessions, compute and quota.
+ * A fact that could not be read is unknown, never guessed. Each fact carries
+ * its source and the time it was read.
+ */
+export type AwarenessFact<T> = {
+  value: T | null;
+  source: string;
+  readAt: string | null;
+  unknownWhy: string | null;
+};
+
+export type AwarenessPicture = {
+  readAt: string;
+  projects: Array<{
+    key: string;
+    done: AwarenessFact<string[]>;
+    left: AwarenessFact<string[]>;
+  }>;
+  sessions: Array<{
+    id: string;
+    project: string;
+    tool: string | null;
+    model: string | null;
+    effort: string | null;
+    machine: string;
+    state: string;
+    readAt: string | null;
+  }>;
+  tools: Array<{
+    id: string;
+    machine: string;
+    state: string;
+    remaining: number | null;
+    resetsAt: string | null;
+    readAt: string | null;
+    source: string;
+  }>;
+  runningAnywhere: boolean;
+  idleLine: string;
+  waiting: string[];
+};
+
+export function fact<T>(
+  value: T | null | undefined,
+  source: string,
+  readAt: string | null,
+  unknownWhy: string,
+): AwarenessFact<T> {
+  if (value === null || value === undefined) {
+    return { value: null, source, readAt, unknownWhy };
+  }
+  return { value, source, readAt, unknownWhy: null };
+}
+
+export function idleLine(running: number, waiting: readonly string[]): string {
+  if (running > 0) return `${running} ${running === 1 ? "job is" : "jobs are"} running.`;
+  if (waiting.length === 0) return "Nothing is running anywhere.";
+  return `Nothing is running anywhere. Waiting: ${waiting.join("; ")}.`;
+}
+
+export function pictureOf(input: {
+  now: Date;
+  projects: AwarenessPicture["projects"];
+  sessions: AwarenessPicture["sessions"];
+  tools: AwarenessPicture["tools"];
+  waiting: string[];
+}): AwarenessPicture {
+  const running = input.sessions.filter(
+    (s) => s.state === "working" || s.state === "waiting",
+  ).length;
+  return {
+    readAt: input.now.toISOString(),
+    projects: input.projects,
+    sessions: input.sessions,
+    tools: input.tools,
+    runningAnywhere: running > 0,
+    idleLine: idleLine(running, input.waiting),
+    waiting: input.waiting,
+  };
+}

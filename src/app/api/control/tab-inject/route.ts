@@ -282,7 +282,7 @@ export async function POST(req: NextRequest) {
       })
     : null;
   const assembledPrompt = assembled?.ok ? assembled.prompt : promptWithAttachments;
-  // A PRD build is told how it ships: a draft into `next`, never a merge.
+  // A PRD build is told how it ships: a draft into `main`, never a merge.
   const promptToSend = prdBuild ? `${assembledPrompt}\n\n${prdBuildClosing()}` : assembledPrompt;
   // The LABEL stays the words the human typed. An attachment can add thousands
   // of characters of machine-written description, and labelling the dispatch

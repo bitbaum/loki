@@ -12,7 +12,7 @@ import { phaseLabel } from "@/lib/prd/page-data";
 
 const SAMPLE = readFileSync("scripts/test/fixtures/prd/sample-prd.md", "utf8");
 const API = "https://git.orangecat.ch/api/v1/repos/acme/shop";
-const RAW = "https://git.orangecat.ch/acme/shop/raw/branch/next";
+const RAW = "https://git.orangecat.ch/acme/shop/raw/branch/main";
 
 function mirror(table: Record<string, unknown>, calls: string[] = []): typeof fetch {
   return (async (input: RequestInfo | URL) => {
@@ -39,15 +39,15 @@ const commit = (sha: string, message: string) => ({
 });
 
 const base = {
-  [`${API}/branches/next`]: { name: "next" },
-  [`${API}/contents/docs/prd?ref=next`]: [{ name: "corner-shop", type: "dir", sha: "p1" }],
-  [`${API}/contents/docs/prd/corner-shop?ref=next`]: [
+  [API]: { default_branch: "main" },
+  [`${API}/contents/docs/prd?ref=main`]: [{ name: "corner-shop", type: "dir", sha: "p1" }],
+  [`${API}/contents/docs/prd/corner-shop?ref=main`]: [
     { name: "SHOP-PRD.md", type: "file", sha: "f1" },
     { name: "SHOP-PRD.v1-0900.md", type: "file", sha: "f0" },
     { name: "README.md", type: "file", sha: "f2" },
   ],
   [`${RAW}/docs/prd/corner-shop/SHOP-PRD.md`]: SAMPLE,
-  [`${API}/commits?sha=next`]: [
+  [`${API}/commits?sha=main`]: [
     commit("aaa", "[R1] One status module (#12)\n\nbody"),
     commit("bbb", "[R0.1] gate reading (#11)"),
     commit("ccc", "chore: unrelated"),
@@ -57,7 +57,7 @@ const base = {
     { name: "prd/r2-shelves" },
     { name: "fix/typo" },
   ],
-  [`${API}/contents/docs?ref=next`]: [{ name: "walks", type: "dir", sha: "w1" }],
+  [`${API}/contents/docs?ref=main`]: [{ name: "walks", type: "dir", sha: "w1" }],
   [`${API}/git/trees/w1`]: {
     tree: [
       { path: "2027-01-shop/R0.1", type: "tree" },
@@ -126,7 +126,7 @@ async function main() {
   assert.equal(d.slug, "corner-shop");
   assert.equal(d.file, "docs/prd/corner-shop/SHOP-PRD.md");
   assert.equal(d.version, "1.2");
-  assert.equal(d.batchBranch, "next");
+  assert.equal(d.batchBranch, "main");
   assert.deepEqual(
     d.phases.map((p) => [p.label, p.items.map((i) => `${i.id}:${i.status}`)]),
     [
@@ -144,7 +144,7 @@ async function main() {
   assert.equal(d.nextItemId, "R0.1a");
   const r1 = d.phases[1].items[0];
   assert.equal(r1.pullRequest?.number, 12);
-  assert.ok(r1.chips.some((c) => c.label === "PR #12 merged into next" && c.met));
+  assert.ok(r1.chips.some((c) => c.label === "PR #12 merged into main" && c.met));
   assert.ok(r1.chips.some((c) => c.label === "Production build not read" && !c.met));
   const r01 = d.phases[0].items[0];
   assert.ok(r01.chips.some((c) => c.label === "Tests not run on this commit" && !c.met));
@@ -181,7 +181,7 @@ async function main() {
   {
     const noWalks = await loadPrdPage({
       gitUrl: "https://github.com/acme/shop",
-      fetcher: mirror({ ...base, [`${API}/contents/docs?ref=next`]: undefined }),
+      fetcher: mirror({ ...base, [`${API}/contents/docs?ref=main`]: undefined }),
       privateRoot: "",
       now,
     });
@@ -197,11 +197,11 @@ async function main() {
   assert.deepEqual(
     await loadPrdPage({
       gitUrl: "https://github.com/acme/shop",
-      fetcher: mirror({ [`${API}/branches/next`]: { name: "next" } }),
+      fetcher: mirror({ [API]: { default_branch: "main" } }),
       privateRoot: "",
       now,
     }),
-    { state: "no-prd", batchBranch: "next" },
+    { state: "no-prd", batchBranch: "main" },
   );
 
   // The mirror is down: unreadable, not "no PRD".
