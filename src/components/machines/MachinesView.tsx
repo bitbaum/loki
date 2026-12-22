@@ -10,6 +10,7 @@ import { PageActionButton } from "@/components/ui/page-action";
 import { Segmented } from "@/components/ui/segmented";
 import { usePoll } from "@/hooks/use-poll";
 import type { MachinesResponse } from "@/app/api/machines/route";
+import { formatReset } from "@/lib/tool-state-label";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { MachineRow } from "./MachineRow";
 import { ServersSection } from "./ServersSection";
@@ -76,6 +77,64 @@ function plainReason(p: Placed): string {
     : `${C.placement.none}${not ? ` ${not}` : ""}`;
 }
 
+function ciResult(job: { status: string; conclusion: string | null }): string {
+  if (job.status === "in_progress" || job.status === "queued" || job.status === "waiting") {
+    return job.status === "in_progress" ? "running" : "waiting";
+  }
+  if (job.conclusion === "success") return "passed";
+  if (job.conclusion === "failure") return "failed";
+  if (job.conclusion) return job.conclusion;
+  return job.status;
+}
+
+export function ComputePicture({ picture }: { picture: AwarenessPicture }) {
+  const waiting = picture.sessions.filter(
+    (s) => s.state === "waiting" || s.state === "queued" || s.state === "stalled",
+  );
+  const outside = picture.sessions.filter((s) => s.outside);
+  const byProject = new Map<string, typeof waiting>();
+  for (const session of waiting) {
+    const key = session.project || "No project";
+    byProject.set(key, [...(byProject.get(key) ?? []), session]);
+  }
+  return (
+    <section className="ui-mgroup" aria-labelledby="machines-picture">
+      <h2 id="machines-picture" className="ui-mgroup-title">
+        What is going on
+      </h2>
+      <p className="text-sm text-text-secondary">{picture.idleLine}</p>
+      {picture.projects.map((project) => (
+        <p key={project.key} className="text-sm text-text-secondary">
+          {project.key}:{" "}
+          {project.done.value ? `${project.done.value.length} done` : project.done.unknownWhy}
+          {project.left.value ? ` · ${project.left.value.length} left` : ""}
+        </p>
+      ))}
+      {picture.tools.map((tool) => (
+        <p key={`${tool.machine}-${tool.id}`} className="text-sm text-text-secondary">
+          {tool.id} on {tool.machine === "cloud" ? "Loki Cloud" : "Computer"}: {tool.state}
+          {tool.remaining === null ? "" : ` · ${Math.round(tool.remaining * 100)}% left`}
+          {formatReset(tool.resetsAt) ? ` · resets ${formatReset(tool.resetsAt)}` : ""}
+        </p>
+      ))}
+      {[...byProject.entries()].map(([project, rows]) => (
+        <p key={project} className="text-sm text-text-secondary">
+          {project}: {rows.length} waiting
+          {rows[0]?.title ? ` · ${rows[0].title}` : ""}
+        </p>
+      ))}
+      {outside.length > 0 ? (
+        <p className="text-sm text-text-secondary">
+          {outside.length} AI tool {outside.length === 1 ? "process is" : "processes are"} running
+          outside a Loki session
+          {outside[0]?.folder ? `, in ${outside[0].folder}` : ""}. They were not started from a
+          project tab.
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
 const KNOWN_WHEN = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -137,61 +196,45 @@ export function MachinesView({
           <p className="text-sm text-text-secondary" role="status">
             {data.idleLine}
           </p>
-          {picture ? (
-            <section className="ui-mgroup" aria-labelledby="machines-picture">
-              <h2 id="machines-picture" className="ui-mgroup-title">
-                What is going on
-              </h2>
-              <p className="text-sm text-text-secondary">Read {picture.readAt}</p>
-              {picture.projects.map((project) => (
-                <p key={project.key} className="text-sm text-text-secondary">
-                  {project.key}:{" "}
-                  {project.done.value
-                    ? `${project.done.value.length} done`
-                    : `done unknown (${project.done.unknownWhy})`}
-                  {", "}
-                  {project.left.value
-                    ? `${project.left.value.length} left`
-                    : `left unknown (${project.left.unknownWhy})`}
-                </p>
-              ))}
-              {picture.tools.map((tool) => (
-                <p key={`${tool.machine}-${tool.id}`} className="text-sm text-text-secondary">
-                  {tool.id} on {tool.machine}: {tool.state}
-                  {tool.remaining === null
-                    ? ", quota unknown"
-                    : `, ${Math.round(tool.remaining * 100)}% left`}
-                  {tool.resetsAt ? `, resets ${tool.resetsAt}` : ""}
-                </p>
-              ))}
-            </section>
-          ) : null}
-          {data.ciJobs?.length ? (
-            <section className="ui-mgroup" aria-labelledby="machines-ci">
-              <h2 id="machines-ci" className="ui-mgroup-title">
-                CI
-              </h2>
+          {picture ? <ComputePicture picture={picture} /> : null}
+          <section className="ui-mgroup" aria-labelledby="machines-ci">
+            <h2 id="machines-ci" className="ui-mgroup-title">
+              CI
+            </h2>
+            {data.ciError ? (
+              <p className="text-sm text-text-secondary">{data.ciError}</p>
+            ) : data.ciJobs?.length ? (
               <ul>
                 {data.ciJobs.map((job) => (
                   <li key={job.id} className="text-sm text-text-secondary">
-                    {job.name}
-                    {job.pr ? ` · PR #${job.pr}` : ""} · {job.runner ?? "runner unknown"} ·{" "}
-                    {job.conclusion ?? job.status}
+                    {job.repo}
+                    {job.pr ? ` · PR #${job.pr}` : ""} · {job.name} ·{" "}
+                    {job.runner ?? "runner unknown"} · {ciResult(job)}
                   </li>
                 ))}
               </ul>
-            </section>
-          ) : null}
-          {data.productSwap?.length ? (
-            <p className="text-sm text-text-secondary">
-              Swap by product:{" "}
-              {data.productSwap
-                .map((row) =>
-                  row.swapMb === null ? `${row.unit} unknown` : `${row.unit} ${row.swapMb} MB`,
-                )
-                .join(" · ")}
-            </p>
-          ) : null}
+            ) : (
+              <p className="text-sm text-text-secondary">No recent GitHub Actions jobs.</p>
+            )}
+          </section>
+          <section className="ui-mgroup" aria-labelledby="machines-swap">
+            <h2 id="machines-swap" className="ui-mgroup-title">
+              Swap by product
+            </h2>
+            {data.productSwap?.length ? (
+              <ul>
+                {data.productSwap.map((row) => (
+                  <li key={row.unit} className="text-sm text-text-secondary">
+                    {row.unit}: {row.swapMb === null ? "not reported" : `${row.swapMb} MB`}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-text-secondary">
+                The runner has not reported swap by product yet.
+              </p>
+            )}
+          </section>
           {data.productLimits?.length ? (
             <p className="text-sm text-text-secondary">
               Live products:{" "}

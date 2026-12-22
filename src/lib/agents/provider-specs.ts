@@ -76,6 +76,7 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     probe: () => ["exec", "--skip-git-repo-check", PONG],
     install: "npm i -g @openai/codex",
     session: true,
+    supportsEffort: true,
     modelsHow: "cli-config",
   },
   {

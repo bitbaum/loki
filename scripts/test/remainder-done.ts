@@ -38,6 +38,10 @@ check("quota from tool output reads share left and out-of-limit", () => {
   assert.equal(out.remaining, 0);
   const unknown = quotaFromText(null, "codex", NOW);
   assert.equal(unknown.remaining, null);
+  const named = quotaFromText("out of limit, resets Dec 24", "claude", NOW);
+  assert.ok(named.resetsAt);
+  assert.notEqual(new Date(named.resetsAt!).toISOString(), "2001-12-24T00:00:00.000Z");
+  assert.equal(new Date(named.resetsAt!).getUTCFullYear(), 2026);
 });
 
 check("routing learning stays per account and the fleet aggregate has no user content", () => {

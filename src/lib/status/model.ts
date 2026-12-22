@@ -388,7 +388,7 @@ export function machineFactsOf(
           sessions: w.sessions.length,
         }))
       : [],
-    canClean: false,
+    canClean: m.channel === "cloud",
     diskTotalBytes: m.disk?.totalBytes ?? null,
     diskFreeBytes: m.disk?.freeBytes ?? null,
     memAvailableBytes: m.memoryFreeMb === null ? null : m.memoryFreeMb * MB,

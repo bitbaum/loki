@@ -206,6 +206,14 @@ export function compactDurationHours(hours: number): string {
  * the previous day for every reader west of Greenwich — the date column says
  * one day and the page says another.
  */
+/** A calendar date in the viewer's locale. de-CH stays day-first. */
+export function formatViewerDate(value: string | Date, locale?: string): string {
+  const date = value instanceof Date ? value : new Date(value);
+  const wanted = locale || (typeof navigator !== "undefined" ? navigator.language : "") || "en-CH";
+  const tag = wanted.toLowerCase().startsWith("de-ch") ? "de-CH" : wanted;
+  return date.toLocaleDateString(tag, { day: "numeric", month: "numeric", year: "numeric" });
+}
+
 export function longDate(value: string, opts: { weekday?: boolean } = {}): string {
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
   return new Date(dateOnly ? `${value}T12:00:00Z` : value).toLocaleDateString("en-US", {

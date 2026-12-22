@@ -27,6 +27,7 @@ export function TerminalEarlierBoard({
   );
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [details, setDetails] = useState<string | null>(null);
   const timeZone = useSessionTimeZone();
   if (earlier.length === 0) return null;
 
@@ -53,10 +54,22 @@ export function TerminalEarlierBoard({
                   short={short}
                   full={full}
                   className="ui-term-earlier-board-title"
-                  onOpen={() => void resume(s)}
+                  onOpen={() => setDetails(details === s.id ? null : s.id)}
                 />
                 <span className="ui-term-sidebar-meta">{earlierFolderLine(s.folder)}</span>
                 <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
+                {details === s.id ? (
+                  <span className="ui-term-sidebar-meta-wrap">
+                    {[
+                      full,
+                      earlierFolderLine(s.folder),
+                      status.reason,
+                      s.providerName ?? s.provider,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                ) : null}
               </span>
               <button
                 type="button"

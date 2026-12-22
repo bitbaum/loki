@@ -30,6 +30,8 @@ export type LaunchMachineView = {
 
 export type LaunchProjectView = {
   name: string;
+  /** The project's own title, when it has one. */
+  title?: string | null;
   dir: string;
   agentPref: string | null;
   openSessions: string[];
@@ -194,7 +196,12 @@ export function recommendLaunch(input: {
 }
 
 export function projectOpenSessions(
-  projects: ReadonlyArray<{ name: string; dir: string; agentPref: string | null }>,
+  projects: ReadonlyArray<{
+    name: string;
+    title?: string | null;
+    dir: string;
+    agentPref: string | null;
+  }>,
   openTabs: readonly string[],
 ): LaunchProjectView[] {
   return projects.map((p) => ({

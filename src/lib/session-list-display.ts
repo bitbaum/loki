@@ -287,7 +287,10 @@ export function earlierDistinguisher(folder: string | null | undefined): string 
 
 /** Every Earlier row gets a folder line, or the honest "folder unknown". */
 export function earlierFolderLine(folder: string | null | undefined): string {
-  return earlierDistinguisher(folder) ?? SESSION_FOLDER_UNKNOWN;
+  const shown = earlierDistinguisher(folder);
+  if (shown) return shown;
+  if (folder?.trim()) return folder.trim();
+  return SESSION_FOLDER_UNKNOWN;
 }
 
 /** Newest ended session first, by the end time or the last activity. */

@@ -154,7 +154,7 @@ export function launchToolState(input: {
     return {
       ...base,
       state: "turned_off",
-      reason: "Turned off by you.",
+      reason: "Turned off.",
       action: "turn_on",
       actionLabel: "Turn on",
       startable: false,

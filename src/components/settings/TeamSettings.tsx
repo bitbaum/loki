@@ -8,6 +8,7 @@ import { postJson } from "@/lib/api/fetch";
 import type { InvitationView } from "@/db/queries/invitations";
 import type { OrgWithMembers } from "@/app/api/orgs/route";
 import { SIGNUP_INVITE_TTL_HOURS } from "@/config/invites";
+import { formatViewerDate } from "@/lib/dates";
 
 type Props = { invitations: InvitationView[]; canInvite: boolean };
 
@@ -141,7 +142,7 @@ export function TeamSettings({ invitations: initial, canInvite }: Props) {
                         ? "Withdrawn"
                         : expired
                           ? "Expired"
-                          : `Works until ${new Date(inv.expiresAt).toLocaleString()}`
+                          : `Works until ${formatViewerDate(inv.expiresAt)}`
                   }
                   status={open ? "positive" : undefined}
                   menu={

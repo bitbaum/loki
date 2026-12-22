@@ -340,6 +340,13 @@ jobs:
           gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}" \
             -f state="$state" -f context=forge/verify \
             -f description="GitHub check $word on merge ${GITHUB_SHA:0:12}"
+          # The job itself must fail when a needed job failed. Writing a red
+          # forge/verify and then exiting 0 made `gate` report PASS on #1900
+          # while check and unit (2/3) were red (run 51081031979).
+          if [ "$state" != success ]; then
+            echo "gate failed: checks=$CHECK, unit tests=$UNIT, page sizes=$BUDGET"
+            exit 1
+          fi
 
   # ── Close the CD gap where it opens, instead of polling for it ──────────────
   #

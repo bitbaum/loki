@@ -7,6 +7,9 @@ import { fact, pictureOf } from "@/lib/awareness/picture";
 import { aiToolStatusOf } from "@/lib/status/model";
 import { loadPrdPage } from "@/lib/prd/load";
 import { quotaFromText } from "@/lib/quota-reading";
+import { readLocalPrd } from "@/lib/prd/local-checkout";
+import { githubRepoPath } from "@/lib/register/repo-records";
+import { toolCapacityOf, toolStateLabel } from "@/lib/tool-state-label";
 
 export const dynamic = "force-dynamic";
 
@@ -30,10 +33,30 @@ export async function GET() {
       }
       const page = await loadPrdPage({ gitUrl: p.gitUrl }).catch(() => null);
       if (!page || page.state !== "ready") {
+        const repo = githubRepoPath(p.gitUrl)?.split("/")[1] ?? p.slug ?? p.name;
+        const local = readLocalPrd(repo);
+        if (local.ok) {
+          return {
+            key: p.name,
+            done: fact<string[]>(
+              null,
+              local.path,
+              now.toISOString(),
+              "The PRD file was read from the project checkout. Merged work was not checked for this copy.",
+            ),
+            left: fact(local.left, local.path, now.toISOString(), ""),
+          };
+        }
+        const why =
+          page?.state === "no-prd"
+            ? "This project has no PRD in its repository."
+            : page?.state === "file-unreadable"
+              ? page.looked
+              : local.why;
         return {
           key: p.name,
-          done: fact<string[]>(null, "PRD page", now.toISOString(), "The PRD could not be read."),
-          left: fact<string[]>(null, "PRD page", now.toISOString(), "The PRD could not be read."),
+          done: fact<string[]>(null, "PRD page", now.toISOString(), why),
+          left: fact<string[]>(null, "PRD page", now.toISOString(), why),
         };
       }
       const items = page.data.phases.flatMap((phase) => phase.items);
@@ -57,13 +80,16 @@ export async function GET() {
     projects: projectFacts,
     sessions: sessions.map((s) => ({
       id: s.id,
-      project: s.projectKey,
+      project: s.projectKey || "No project",
       tool: s.provider,
       model: s.model,
       effort: s.effort ?? null,
       machine: s.machine,
       state: s.activity?.stalled ? "stalled" : s.state,
       readAt: s.lastActivityAt ?? null,
+      title: s.title,
+      folder: s.folder,
+      outside: !s.tab,
     })),
     tools: snapshots.flatMap((snap) =>
       (snap.providerInventory ?? []).map((tool) => {
@@ -77,10 +103,11 @@ export async function GET() {
           probe: tool.probe,
         });
         const quota = quotaFromText(tool.probe?.detail, `${tool.id} probe`, now.getTime());
+        const capacity = toolCapacityOf({ remaining: quota.remaining, out: quota.out });
         return {
           id: tool.id,
           machine: snap.channel,
-          state: status.state,
+          state: toolStateLabel(capacity === "unknown" ? status.state : capacity),
           remaining: quota.remaining,
           resetsAt: quota.resetsAt ? new Date(quota.resetsAt).toISOString() : null,
           readAt: tool.probe?.at ?? snap.observedAt?.toISOString?.() ?? null,
