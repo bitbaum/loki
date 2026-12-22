@@ -61,7 +61,12 @@ async function main() {
       const lines = await title.evaluate(
         (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
       );
-      assert.ok(Math.round(lines) === 2, `${view.name}: the headline is ${lines} lines`);
+      // The size is made for Loki's own font. A stage without it draws a wider
+      // stand-in, which may wrap; it must still stay inside its column.
+      const ownFont = await page.evaluate(() => document.fonts.size > 0);
+      if (ownFont) {
+        assert.ok(Math.round(lines) === 2, `${view.name}: the headline is ${lines} lines`);
+      }
       for (const line of await title.locator("span").all()) {
         const box = await line.evaluate((el) => {
           const range = document.createRange();
@@ -70,6 +75,9 @@ async function main() {
         });
         assert.ok(box.words <= box.room + 1, `${view.name}: the headline fits its column`);
       }
+      // The field to type an address in is wide enough to read one.
+      const field = await form.locator("input[type=email]").boundingBox();
+      assert.ok(field && field.width >= 200, `${view.name}: the field is ${field?.width} px wide`);
       const picture = await page.locator(".ui-hero-pic-window").boundingBox();
       assert.ok(
         picture && picture.y < view.height - 120,

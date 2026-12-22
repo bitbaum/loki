@@ -413,6 +413,7 @@
     "/api/v1/projects/[id]/prd/item handler",
     "/api/v1/projects/[id]/site handler",
     "/api/v1/projects/[id]/walkthrough handler",
+    "/api/v1/projects/progress handler",
     "/api/v1/status handler",
     "/api/voice/snapshot handler",
     "/api/voice/speak handler",

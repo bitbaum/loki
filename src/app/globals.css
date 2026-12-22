@@ -1755,8 +1755,11 @@
   .ui-hero-waitlist-form {
     @apply relative flex w-full flex-col gap-3;
   }
+  .ui-hero-waitlist-form > button {
+    @apply w-full;
+  }
   .ui-hero-waitlist-input {
-    @apply min-h-13 w-full rounded-full border border-border-default bg-surface-base px-5 text-base text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-border-strong;
+    @apply min-h-13 w-full min-w-0 rounded-full border border-border-default bg-surface-base px-5 text-base text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-border-strong;
   }
   .ui-hero-waitlist-note {
     @apply max-w-md text-sm text-text-secondary;
@@ -2197,7 +2200,8 @@
     @apply mb-3 sm:mb-5;
   }
   /* Two sentences, two lines, at every width: the size is the one that fits
-     the longer sentence in the column it has. */
+     the longer sentence in the column it has. In a stand-in font, while ours
+     loads, a wider sentence wraps rather than run off the screen. */
   .ui-hero-title {
     @apply font-heading font-semibold text-text-primary;
     font-size: clamp(1.6rem, 9vw, 4rem);
@@ -2205,7 +2209,7 @@
     letter-spacing: -0.04em;
   }
   .ui-hero-title > span {
-    @apply block whitespace-nowrap;
+    @apply block;
   }
   @media (min-width: 64rem) {
     .ui-hero-title {
@@ -9321,43 +9325,64 @@
   .ui-loki-stage {
     @apply mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col lg:max-w-3xl xl:max-w-4xl;
   }
-  /* Start screen. On a phone the composer docks to the bottom — it is the one
-     control on the page, and the bottom third is the only part of a 6" screen a
-     thumb reaches without regripping. Centring it (the previous rule) put the
-     single interactive element in the middle of ~1000px of empty grey. From sm
-     up the pair is centred again, where reach is not a constraint. */
+  /* Start screen. The composer docks at the foot of the page on every screen:
+     the page above it is the person's work, not one centred question. */
   .ui-loki-stage-empty {
-    @apply justify-end gap-3 pb-1 sm:justify-center sm:gap-4 sm:pb-16;
+    @apply max-w-none justify-end gap-3 pb-1 lg:max-w-none xl:max-w-none;
   }
 
-  /* ── design reset: Talk ── Loki's empty chat (StartScreen): the spiral and
-     one question centred in the free space, then a few rows — recent chats,
-     "Build next" — docked just above the composer, as Claude's and ChatGPT's
-     empty chats do. The stage is justify-end on a phone, so the greeting
-     takes flex-1 and centres itself. This content scrolls on its own, so it
-     can never push the composer out of the viewport. */
+  /* What is above the composer scrolls on its own, so it can never push the
+     composer out of the viewport. */
   .ui-loki-start {
     @apply flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto;
   }
-  /* The inbox line above the greeting: what needs you, what runs, what
-     came back — each part a tap. Plain words, centred like the greeting. */
-  .ui-loki-start-inbox {
-    @apply flex flex-wrap items-center justify-center gap-x-4 gap-y-1;
-  }
-  .ui-loki-start-inbox-item {
-    @apply inline-flex min-h-11 items-center gap-1 text-sm text-text-secondary transition-colors hover:text-text-primary;
-  }
-  .ui-loki-start-inbox-needs {
-    @apply font-medium text-text-primary;
-  }
   .ui-loki-start-hello {
-    @apply flex flex-1 flex-col items-center justify-center gap-3 text-center sm:flex-none sm:pt-8;
+    @apply flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1;
   }
   .ui-loki-start-title {
-    @apply text-xl font-medium text-text-primary sm:text-2xl;
+    @apply text-xl font-semibold text-text-primary sm:text-2xl;
   }
   .ui-loki-start-date {
-    @apply -mt-2 mb-0 text-sm text-text-tertiary;
+    @apply text-sm text-text-tertiary;
+  }
+  /* The person's work on the first screen (StartToday): one next action
+     across the page, then what runs and what needs them side by side, then
+     their projects. One column on a phone, in the same order. */
+  .ui-home-today {
+    @apply flex flex-col gap-6;
+  }
+  .ui-home-next {
+    @apply flex min-h-28 flex-col gap-3 rounded-xl border border-border-default bg-surface-raised p-4 sm:min-h-24 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-5;
+  }
+  .ui-home-next-label {
+    @apply text-xs font-medium text-text-tertiary;
+  }
+  .ui-home-next-title {
+    @apply line-clamp-2 break-words text-lg font-semibold leading-snug text-text-primary;
+  }
+  .ui-home-next-why {
+    @apply mt-0.5 text-sm text-text-secondary;
+  }
+  .ui-home-next-go {
+    @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-accent-primary px-5 text-sm font-semibold text-text-inverted transition-colors hover:bg-accent-hover;
+  }
+  .ui-home-parts {
+    @apply grid gap-6 lg:grid-cols-2 lg:gap-x-10;
+  }
+  .ui-home-parts > section {
+    @apply min-w-0;
+  }
+  .ui-home-projects {
+    @apply lg:col-span-2;
+  }
+  .ui-home-none {
+    @apply py-2 text-sm text-text-secondary;
+  }
+  .ui-home-progress {
+    @apply inline-flex items-center gap-2 tabular-nums;
+  }
+  .ui-home-progress-bar {
+    @apply hidden h-1.5 w-32 sm:block;
   }
   /* A titled block of rows (Recent, Build next) — the List bleeds 12px. */
   .ui-loki-start-section {
@@ -10914,8 +10939,8 @@
    recent chats, Build next — scrolls under them with the page's gutter and
    the measured insets as its padding, so nothing is ever clipped between
    two bars (owner, 2026-10-21: the spiral and Build next both cut off
-   inside an inner scroller). From sm up the composer sits in the flow,
-   centred with the greeting, as before. */
+   inside an inner scroller). From sm up the composer sits in the flow, at
+   the foot of the page. */
 .ui-loki-stage-empty .ck-screen-body {
   flex: 1;
 }
@@ -10937,11 +10962,10 @@
     background: none;
   }
   .ui-loki-stage-empty > .ck-screen {
-    justify-content: center;
     gap: 1rem;
   }
-  .ui-loki-stage-empty .ck-screen-body {
-    flex: 0 1 auto;
+  .ui-loki-stage-empty .ui-loki-start {
+    padding: 0.5rem 1rem 1rem;
   }
 }
 /* With a row of chips above the box, chatkit's dock fade (solid only for its

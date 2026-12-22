@@ -3,7 +3,7 @@
  *
  * 2026-11-12, the owner at 06:05: the first screen "could tell what time it
  * is and say what's today and let's start my day". /loki is the home after
- * sign-in (2026-11-01), so the start carries a date line and ONE row into the
+ * sign-in (2026-11-01), so the start carries a date line and ONE way into the
  * day (the Inbox since Today was folded into it, 22 Dec 2026), named for the reader's hour —
  * not the card that was removed. Both read the reader's clock after mount:
  * the box runs UTC (hooks/use-local-now).
@@ -29,7 +29,12 @@ console.log("  ✓ the date line names the weekday, the date and the time");
 const src = readFileSync("src/components/loki/StartScreen.tsx", "utf8");
 assert.ok(src.includes("useLocalNow()"), "the clock is the reader's, read after mount");
 assert.ok(!/new Date\(\)/.test(src), "no server clock in render: it hydrates as a mismatch");
-assert.ok(src.includes("NAV.control.href"), "the row opens the Inbox, where what needs you is");
+assert.ok(src.includes("dayRowTitle(now.getHours())"), "the way into the day has the hour's name");
+const today = readFileSync("src/components/loki/StartToday.tsx", "utf8");
+assert.ok(
+  /link=\{\{ href: NAV\.control\.href, label: dayLabel \}\}/.test(today),
+  "it opens the Inbox, where what needs you is",
+);
 console.log("  ✓ reader's clock only; the row links the Inbox");
 
 console.log("loki start knows the day: all passed");

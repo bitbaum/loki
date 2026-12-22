@@ -102,7 +102,7 @@ export function HeroWaitlist({
             onChange={(e) => setTrap(e.target.value)}
           />
         </div>
-        <button type="submit" className="ui-public-cta-lg w-full" disabled={state === "sending"}>
+        <button type="submit" className="ui-public-cta-lg" disabled={state === "sending"}>
           {state === "sending" ? COPY.submitting : COPY.submit}
         </button>
       </form>
