@@ -257,6 +257,7 @@
     "/api/orangecat/telegram-reply handler",
     "/api/orchestration/run handler",
     "/api/orchestration/runs/[id] handler",
+    "/api/orchestration/runs/[id]/cancel handler",
     "/api/orchestration/runs/[id]/finish handler",
     "/api/orchestration/runs/[id]/picture handler",
     "/api/orchestration/runs/[id]/usage handler",
