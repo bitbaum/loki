@@ -93,6 +93,21 @@ assert.match(
   "a model the CLI does not have is not passed",
 );
 assert.match(claudeAdapter.buildLaunchCommand({ dir: "/d" }), /&& claude$/);
+assert.match(
+  claudeAdapter.buildLaunchCommand({ dir: "/d", effort: "high" }),
+  /claude --effort 'high'$/,
+  "a chosen effort is given to Claude at spawn",
+);
+assert.match(
+  claudeAdapter.buildLaunchCommand({ dir: "/d", name: "DHE-21 drills", effort: "max" }),
+  /claude --bg --name 'DHE-21 drills' --effort 'max'/,
+  "a named Claude session carries the same effort on --bg",
+);
+assert.doesNotMatch(
+  claudeAdapter.buildLaunchCommand({ dir: "/d", effort: "auto" }),
+  /--effort/,
+  "Auto leaves Claude on its own default",
+);
 
 // ── list, resume, transcript path ───────────────────────────────────────────
 const claude = steeringFor("claude")!;

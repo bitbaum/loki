@@ -30,8 +30,20 @@ async function main() {
     projects: [
       {
         key: "substrata",
-        done: { value: null, source: "PRD", readAt: null, unknownWhy: "Loki looks in the repository docs/prd and in the project checkout. No readable PRD was found there." },
-        left: { value: null, source: "PRD", readAt: null, unknownWhy: "Loki looks in the repository docs/prd and in the project checkout. No readable PRD was found there." },
+        done: {
+          value: null,
+          source: "PRD",
+          readAt: null,
+          unknownWhy:
+            "Loki looks in the repository docs/prd and in the project checkout. No readable PRD was found there.",
+        },
+        left: {
+          value: null,
+          source: "PRD",
+          readAt: null,
+          unknownWhy:
+            "Loki looks in the repository docs/prd and in the project checkout. No readable PRD was found there.",
+        },
       },
     ],
     sessions: [

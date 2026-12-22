@@ -39,5 +39,10 @@ assert.match(
   /if: always\(\) && github\.event_name == 'pull_request'/,
   "the verdict is written even when a job failed",
 );
+assert.match(
+  ci,
+  /if \[ "\$state" != success \]; then[\s\S]*?exit 1/,
+  "the gate job itself fails when a needed job did not succeed",
+);
 
 console.log("verify-split: ok");

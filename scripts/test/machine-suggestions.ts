@@ -81,6 +81,14 @@ assert.equal(diskLevel(facts({ diskFreeBytes: null })).level, "not-reported");
   );
   assert.equal(s[0].action, "see-space");
   assert.match(s[0].text, /Loki cannot clean this machine/);
+  assert.match(s[0].text, /see what is taking space/);
+}
+// A machine Loki can clean, with no cleanup plan yet, names leftover work.
+{
+  const s = suggestionsFor(facts({ diskFreeBytes: 10 * GB }), now);
+  assert.equal(s[0].action, "clean");
+  assert.match(s[0].text, /leftover session worktrees and regenerable caches/);
+  assert.match(s[0].text, /Nothing is deleted until you say so/);
 }
 // A failed unit appears as a suggestion.
 assert.deepEqual(

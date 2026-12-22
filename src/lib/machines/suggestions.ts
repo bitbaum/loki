@@ -162,7 +162,7 @@ export function suggestionsFor(
         level,
         text: f.canClean
           ? `${reading} · leftover session worktrees and regenerable caches are the first things to clear. Nothing is deleted until you say so.`
-          : `${reading} · see what is taking space`,
+          : `${reading} · Loki cannot clean this machine; see what is taking space`,
         action: f.canClean ? "clean" : "see-space",
       });
     }
