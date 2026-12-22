@@ -154,6 +154,8 @@ vitareba|ORANGECAT_OAUTH_CLIENT|oc-client:vitareba
 # BETTER_AUTH_SECRET signs sessions; TLONIX_PORTAL=on opens the portal routes.
 tlonix|BETTER_AUTH_SECRET|hex32
 tlonix|TLONIX_PORTAL|literal:on
+tlonix|TLONIX_ORANGECAT|literal:on
+tlonix|ORANGECAT_OAUTH_CLIENT|oc-client:tlonix
 REG
 )"
 
