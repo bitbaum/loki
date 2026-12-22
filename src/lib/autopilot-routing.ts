@@ -15,7 +15,7 @@ import {
   type WorkClass,
 } from "@/lib/auto-mode/router";
 import { NEVER_AUTOMATIC, maySwitchAutomatically, type SwitchPolicy } from "@/lib/switch-policy";
-import { quotaFromText } from "@/lib/quota-reading";
+import { toolQuotaOf, type ToolLimits } from "@/lib/agents/tool-limits";
 import { summarizeOutcomes } from "@/lib/routing-outcomes";
 
 export type JobProfile = {
@@ -184,6 +184,7 @@ export function candidatesFromInventory(
     models?: string[];
     disabled?: boolean;
     probe?: { detail?: string | null } | null;
+    limits?: ToolLimits | null;
   }>,
   machine: string,
   now: number,
@@ -206,16 +207,7 @@ export function candidatesFromInventory(
           installed: true,
           signedIn: tool.auth !== "none" || tool.healthy,
           paidBy: "subscription",
-          quota: (() => {
-            const read = quotaFromText(tool.probe?.detail, `${tool.id} probe`, now);
-            return {
-              remaining: read.remaining,
-              resetsAt: read.resetsAt,
-              out: read.out,
-              source: read.source,
-              readAt: read.readAt,
-            };
-          })(),
+          quota: toolQuotaOf(tool, now),
           contextWindow: null,
           strength,
         });

@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { orchestrationRuns, pendingCommands } from "@/db/schema";
 import { emitRunEvent } from "@/db/queries/run-events";
 import { ORCH_STATE, ORCHESTRATION_OUTCOME } from "@/lib/orchestration/contract";
+import { builderSlotWaitLine } from "@/lib/execution-status";
 import { CANCELLED_WARNING } from "@/lib/run-cancel";
 
 const ofRun = (userId: string, runId: string) =>
@@ -77,7 +78,11 @@ export async function queuedRunReasons(
   if (runIds.length === 0) return new Map();
   const runId = sql<string>`${pendingCommands.payload}->>'runId'`;
   const rows = await db
-    .select({ runId, reason: sql<string | null>`${pendingCommands.payload}->>'heldReason'` })
+    .select({
+      runId,
+      lane: sql<unknown>`${pendingCommands.payload}->'heldLane'`,
+      reason: sql<string | null>`${pendingCommands.payload}->>'heldReason'`,
+    })
     .from(pendingCommands)
     .where(
       and(
@@ -87,5 +92,7 @@ export async function queuedRunReasons(
         inArray(runId, runIds),
       ),
     );
-  return new Map(rows.map((r) => [r.runId, r.reason]));
+  return new Map(
+    rows.map((r) => [r.runId, r.lane || r.reason ? builderSlotWaitLine(r.lane ?? r.reason) : null]),
+  );
 }

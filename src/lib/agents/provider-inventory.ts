@@ -16,7 +16,9 @@
 import { parseClaudeModelAliases } from "./claude-models";
 import { findAdapter } from "./index";
 import { hermesAdapter } from "./hermes";
+import { readCodexLimits } from "./codex-limits";
 import { isModelId } from "./model-catalog";
+import { sanitizeToolLimits, type ToolLimits } from "./tool-limits";
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 import { PROVIDERS, type ProviderKind, type ProviderSpec } from "./provider-specs";
 import fs from "fs";
@@ -58,6 +60,9 @@ export type ProviderInventoryEntry = {
   modelDefault?: string | null;
   /** When the model list was read on the machine (ISO). */
   modelsReadAt?: string | null;
+  /** Its limits as the tool itself reports them. Absent when it reports none:
+   *  that is unknown, never plenty. */
+  limits?: ToolLimits | null;
 };
 
 export const PROBE_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -517,7 +522,9 @@ export async function probeProviderInventory(
         ? await claudeModels(bin, version)
         : catalog?.models;
     const modelsReadAt = models ? new Date(now).toISOString() : null;
+    const limits = spec.id === "codex" && installed ? readCodexLimits(HOME) : null;
     const entry = {
+      ...(limits ? { limits } : {}),
       ...(disabled ? { disabled: true } : {}),
       ...(models ? { models, modelsReadAt } : {}),
       ...(catalog ? { modelDefault: catalog.defaultModel } : {}),
@@ -568,6 +575,7 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
     )
     .slice(0, PROVIDERS.length)
     .map((e) => ({
+      ...(e.limits ? { limits: sanitizeToolLimits(e.limits) } : {}),
       id: e.id,
       label: String(e.label).slice(0, 40),
       kind: e.kind === "gateway" ? "gateway" : "cli",

@@ -88,7 +88,7 @@ export function RunningNowCard({
               key={event.id}
               href={watchHref(event, names)}
               title={titleFor(names, event.projectKey)}
-              secondary={`Queued: ${event.waitingFor ?? "waiting for a computer"} · ${what}`}
+              secondary={`Queued · ${event.waitingFor ?? "Waiting for a computer."} ${what}`}
               menu={cancel(event)}
             />
           );

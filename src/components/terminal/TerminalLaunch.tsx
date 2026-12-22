@@ -419,9 +419,10 @@ export function TerminalLaunch({
             ]}
             unavailable={tool?.modelsUnavailable ?? null}
             hint={
-              tool?.modelsReadAt
+              tool?.budget ??
+              (tool?.modelsReadAt
                 ? `Model list read ${new Date(tool.modelsReadAt).toLocaleString("en-GB")}.`
-                : null
+                : null)
             }
           />
 

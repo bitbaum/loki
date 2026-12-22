@@ -51,6 +51,7 @@ export function SessionDetails({
     ["Stopped", session.healed],
     ["Model", session.model, session.routeReason ?? undefined],
     ["Effort", session.effort],
+    ["Limit", session.budget],
     ["Computer", machineNameFor(names, sourceOfMachine(session.machine) ?? "cloud")],
     ["Folder", sessionPlace(session.folder)],
     ["Branch", session.branch],

@@ -6,7 +6,7 @@ import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { fact, pictureOf } from "@/lib/awareness/picture";
 import { aiToolStatusOf } from "@/lib/status/model";
 import { loadPrdPage } from "@/lib/prd/load";
-import { quotaFromText } from "@/lib/quota-reading";
+import { toolQuotaOf } from "@/lib/agents/tool-limits";
 import { readLocalPrd } from "@/lib/prd/local-checkout";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { toolCapacityOf, toolStateLabel } from "@/lib/tool-state-label";
@@ -100,7 +100,7 @@ export async function GET() {
           disabled: tool.disabled,
           probe: tool.probe,
         });
-        const quota = quotaFromText(tool.probe?.detail, `${tool.id} probe`, now.getTime());
+        const quota = toolQuotaOf(tool, now.getTime());
         const capacity = toolCapacityOf({ remaining: quota.remaining, out: quota.out });
         return {
           id: tool.id,
@@ -108,7 +108,7 @@ export async function GET() {
           state: toolStateLabel(capacity === "unknown" ? status.state : capacity),
           remaining: quota.remaining,
           resetsAt: quota.resetsAt ? new Date(quota.resetsAt).toISOString() : null,
-          readAt: tool.probe?.at ?? snap.observedAt?.toISOString?.() ?? null,
+          readAt: tool.limits?.readAt ?? tool.probe?.at ?? snap.observedAt?.toISOString?.() ?? null,
           source: quota.source,
         };
       }),

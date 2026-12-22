@@ -3,6 +3,7 @@
  * merge). One loader for the API route, the Terminal's session list, the cap
  * and anything else that asks "which sessions exist".
  */
+import { toolBudgetAdvice } from "@/lib/budget-advice";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
 import { listRecentAgentSessions } from "@/db/queries/agent-sessions";
@@ -31,6 +32,8 @@ const HOOK_WINDOW_MS = 24 * 60 * 60 * 1000;
 export type SessionIndexRow = SessionRecord & {
   /** signed in | signed out | expires <date> | not installed | off | unknown. */
   providerAuth: string;
+  /** The limit will not last until its reset: how much is left and what to do. */
+  budget?: string | null;
   /**
    * The AI tool by the name a person reads ("Claude Code"). Worked out here,
    * on the server: the list of AI tools reads the machine's files and cannot
@@ -119,6 +122,16 @@ export async function loadSessionIndex(
     const entry = inventory?.find((p) => p.id === provider);
     return entry ? providerAuthLabel(providerAuth(entry)) : "unknown";
   };
+  /** Whether this session's limit will last until it resets, with numbers (R86). */
+  const budgetOf = (r: SessionRecord): string | null => {
+    if (!r.provider || !r.liveness.startsWith("live")) return null;
+    const entry = snapshots
+      .find((s) => s.channel === r.machine)
+      ?.providerInventory?.find((p) => p.id === r.provider);
+    if (!entry?.limits) return null;
+    const advice = toolBudgetAdvice(entry, aiToolName(r.provider), r.model, now);
+    return advice.kind === "warn" ? advice.line : null;
+  };
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const runFor = (r: SessionRecord) => {
     if (r.runId && runsById.has(r.runId)) return runsById.get(r.runId)!;
@@ -177,6 +190,7 @@ export async function loadSessionIndex(
     ...r,
     activity: sessionActivity(r, r.runId ? (runsById.get(r.runId) ?? null) : null, now),
     providerAuth: authOf(r.machine, r.provider),
+    budget: budgetOf(r),
     providerName: r.provider ? aiToolName(r.provider) : null,
     openUrl: r.tab
       ? sessionOpenUrl(

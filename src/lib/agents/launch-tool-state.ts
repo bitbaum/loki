@@ -7,6 +7,8 @@
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 import type { ProviderInventoryEntry } from "./provider-inventory";
 import { SWITCHABLE_AI_TOOLS } from "@/config/machines";
+import { toolBudgetAdvice } from "@/lib/budget-advice";
+import { toolQuotaOf } from "./tool-limits";
 import { LAUNCH_TOOLS, type LaunchToolSpec } from "./launch-registry";
 
 const SWITCHABLE = new Set<string>(SWITCHABLE_AI_TOOLS);
@@ -40,6 +42,8 @@ export type LaunchToolView = {
   modelsUnavailable: string | null;
   supportsEffort: boolean;
   startable: boolean;
+  /** Said before the start, with numbers, when the limit will not last (R86). */
+  budget: string | null;
 };
 
 const RESET_RE =
@@ -127,6 +131,7 @@ export function launchToolState(input: {
     checkedAt: entry?.probe?.at ?? null,
     resetAt: null as string | null,
     supportsEffort: spec.supportsEffort,
+    budget: null as string | null,
     ...models,
   };
 
@@ -190,6 +195,22 @@ export function launchToolState(input: {
       startable: false,
     };
   }
+  const quota = entry.limits ? toolQuotaOf(entry, Date.now()) : null;
+  // It answered after that reading (extra credits, say): it can be started.
+  const answeredSince =
+    entry.probe?.ok === true && Date.parse(entry.probe.at) > (quota?.readAt ?? Infinity);
+  if (quota?.out && !live && !answeredSince) {
+    const resetAt = quota.resetsAt ? new Date(quota.resetsAt).toISOString() : null;
+    return {
+      ...base,
+      state: "out_of_limit",
+      reason: resetAt ? `Out of limit until ${formatWhen(resetAt)}.` : "Out of limit.",
+      action: "check_again",
+      actionLabel: "Check again",
+      resetAt,
+      startable: false,
+    };
+  }
   if (entry.probe && !entry.probe.ok && looksLikeAgentQuotaIssue(entry.probe.detail) && !live) {
     const resetAt = resetTimeFromProbe(entry.probe.detail);
     return {
@@ -213,8 +234,12 @@ export function launchToolState(input: {
       startable: false,
     };
   }
+  const budget = entry.limits
+    ? toolBudgetAdvice(entry, spec.label, entry.modelDefault ?? null, Date.now())
+    : null;
   return {
     ...base,
+    budget: budget?.kind === "warn" ? budget.line : null,
     state: "ready",
     reason: spec.lastResort ? "Ready. Last resort: pick it yourself." : "Ready.",
     action: null,
