@@ -26,7 +26,7 @@ const props = {
     project("p1", "Corner shop", { liveUrl: "https://corner.example", siteOk: true }),
     project("p2", "Loki"),
     project("p3", "Field notes"),
-    project("p4", "Reading list"),
+    project("p4", "Annushka Wild Spirit Art"),
   ],
   lastDispatchByProject: { p1: ago(26 * H), p2: ago(60_000), p3: ago(2 * 60_000) },
   newNotesByProject: { p1: 2 },
@@ -53,6 +53,7 @@ async function main() {
       { name: "390-dark", width: 390, height: 844, theme: "dark" },
       { name: "390-light", width: 390, height: 844, theme: "light" },
       { name: "1280-dark", width: 1280, height: 800, theme: "dark" },
+      { name: "1920-dark", width: 1920, height: 1080, theme: "dark" },
     ];
     for (const view of views) {
       const page = await stage.page(view);
@@ -66,7 +67,7 @@ async function main() {
       // A machine that was not recorded is left out, never filled in.
       assert.match(row("Field notes"), /Building now · Grok(?! ·)/, view.name);
       assert.match(row("Corner shop"), /Needs you: 2 notes/, view.name);
-      assert.doesNotMatch(row("Reading list"), /Building now/, view.name);
+      assert.doesNotMatch(row("Annushka Wild Spirit Art"), /Building now/, view.name);
       // The sheet's filters, with their counts (projects-phone-r3): All,
       // Working, Needs you, Live. The list had "With a problem" for the third.
       const show = (await page.locator(".ui-projects-menus").innerText()).replace(/\s+/g, " ");
@@ -95,6 +96,18 @@ async function main() {
       assert.equal(await page.locator(".ui-listrow").count(), 4);
       // No machine is called "Your computer" (the sheet's word is stale).
       assert.ok(!rows.join(" ").includes("Your computer"), view.name);
+      if (view.width >= 1280) {
+        const listWidth = await page
+          .locator(".ui-list-detail-list")
+          .evaluate((el) => el.clientWidth);
+        assert.ok(listWidth >= 480, `${view.name}: the list is ${listWidth}px, under 480`);
+        const name = page.locator(".ui-listrow-title", { hasText: "Annushka Wild Spirit Art" });
+        const wrap = await name.evaluate((el) => {
+          const line = Number.parseFloat(getComputedStyle(el).lineHeight) || 20;
+          return el.clientHeight <= line * 2 + 2;
+        });
+        assert.ok(wrap, `${view.name}: a long project name wraps past two lines`);
+      }
       // Nothing runs off the side of a phone.
       const wide = await page.evaluate(
         "document.documentElement.scrollWidth > document.documentElement.clientWidth",

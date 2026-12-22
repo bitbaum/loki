@@ -108,11 +108,29 @@ async function main() {
       { name: "390-dark", width: 390, height: 844, theme: "dark" },
       { name: "390-light", width: 390, height: 844, theme: "light" },
       { name: "1280-dark", width: 1280, height: 800, theme: "dark" },
+      { name: "1920-dark", width: 1920, height: 1080, theme: "dark" },
     ];
     for (const view of views) {
       const page = await stage.page(view);
       await stage.mount(page, "list");
       await page.locator(".ui-dlist-row").first().waitFor();
+      if (view.width >= 1280) {
+        const listWidth = await page
+          .locator(".ui-list-detail-list")
+          .evaluate((el) => el.clientWidth);
+        assert.ok(listWidth >= 480, `${view.name}: the list is ${listWidth}px, under 480`);
+        const rowBox = await page
+          .locator(".ui-dlist-text")
+          .first()
+          .evaluate((el) => ({
+            height: el.clientHeight,
+            line: Number.parseFloat(getComputedStyle(el).lineHeight) || 20,
+          }));
+        assert.ok(
+          rowBox.height <= rowBox.line * 2 + 2,
+          `${view.name}: a decision wraps past two lines`,
+        );
+      }
       const text = (await page.locator(".ui-dlist").innerText()).replace(/\s+/g, " ");
       assert.match(
         text,
@@ -156,7 +174,7 @@ async function main() {
       );
       // The decision panel: beside the list from 1024 px, and a full-screen
       // detail with Back on a phone.
-      await first.click();
+      if (view.width < 768) await first.click();
       const panel = page.getByTestId("decision-panel");
       await panel.waitFor();
       const panelText = (await panel.innerText()).replace(/\s+/g, " ");

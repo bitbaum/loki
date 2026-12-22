@@ -144,21 +144,22 @@ export function MachineRow({
         </p>
       )}
 
-      {m.sessionRows.map((s) => (
-        <Link
-          key={s.tab}
-          href={`/terminal?source=${where}&tab=${encodeURIComponent(s.tab)}`}
-          className="ui-mrow-line ui-mrow-session"
-          aria-label={`${s.name}: ${s.line}. Open in Terminal`}
-        >
-          <SquareTerminal className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
-          <span className="ui-mrow-session-name">{s.name}</span>
-          <span className="ui-mrow-session-tool">
-            {[s.aiTool ?? C.facts.aiToolMissing, s.model].filter(Boolean).join(" · ")}
-          </span>
-          <span className="ui-mrow-session-state">{s.line}</span>
-        </Link>
-      ))}
+      {!open &&
+        m.sessionRows.map((s) => (
+          <Link
+            key={s.tab}
+            href={`/terminal?source=${where}&tab=${encodeURIComponent(s.tab)}`}
+            className="ui-mrow-line ui-mrow-session"
+            aria-label={`${s.name}: ${s.line}. Open in Terminal`}
+          >
+            <SquareTerminal className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
+            <span className="ui-mrow-session-name">{s.name}</span>
+            <span className="ui-mrow-session-tool">
+              {[s.aiTool ?? C.facts.aiToolMissing, s.model].filter(Boolean).join(" · ")}
+            </span>
+            <span className="ui-mrow-session-state">{s.line}</span>
+          </Link>
+        ))}
 
       {open && (
         <div className="ui-mrow-detail">
