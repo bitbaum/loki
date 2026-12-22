@@ -176,6 +176,22 @@ check("today and yesterday follow Zurich across midnight, not the UTC day", () =
   );
 });
 
+check("Earlier rows put the folder line before the time and reason", () => {
+  const board = readFileSync("src/components/terminal/TerminalEarlierBoard.tsx", "utf8");
+  const sidebar = readFileSync("src/components/terminal/TerminalSidebar.tsx", "utf8");
+  const list = readFileSync("src/components/terminal/TerminalSessionList.tsx", "utf8");
+  for (const src of [board, sidebar, list]) {
+    const folderAt = src.indexOf("earlierFolderLine");
+    const reasonAt =
+      src.indexOf("status.reason") >= 0
+        ? src.indexOf("status.reason")
+        : src.indexOf("status!.reason");
+    assert.ok(folderAt >= 0 && reasonAt >= 0 && folderAt < reasonAt);
+  }
+  const tip = readFileSync("src/components/terminal/SessionTitleTip.tsx", "utf8");
+  assert.match(tip, /onOpen/);
+});
+
 check("two sessions with the same title can be told apart by folder", () => {
   assert.equal(
     earlierDistinguisher("/home/ubuntu/.loki/worktrees/causius/round-5"),

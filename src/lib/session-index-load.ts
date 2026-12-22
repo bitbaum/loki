@@ -22,6 +22,8 @@ import { aiToolName } from "@/lib/prd-build/tool-name";
 import { sessionActivity, type SessionActivity } from "@/lib/session-activity";
 import { sessionTitleFor } from "@/lib/session-model";
 import { preferFullerTitle } from "@/lib/session-list-display";
+import { BOX_DEV_ROOT } from "@/lib/agent-execution/box-workspace-path";
+import path from "path";
 
 const HOOK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -51,7 +53,23 @@ export async function loadSessionIndex(
   ]);
   const projectFolders: Record<string, string> = {};
   for (const p of projects) {
-    if (p.dirPath) projectFolders[p.name] = p.dirPath;
+    // A known project always has a folder: the stored path, or the box
+    // checkout kickoff writes (`LOKI_BOX_DEV_ROOT/<slug>`). Substrata's
+    // Earlier rows said "folder unknown" on 22 Dec 2026 while
+    // /home/ubuntu/dev/substrata existed, because dirPath was empty.
+    const folder =
+      p.dirPath?.trim() ||
+      (p.slug?.trim() ? path.join(BOX_DEV_ROOT, p.slug.trim()) : null) ||
+      (p.name?.trim() ? path.join(BOX_DEV_ROOT, p.name.trim().toLowerCase()) : null);
+    if (!folder) continue;
+    if (p.name) {
+      projectFolders[p.name] = folder;
+      projectFolders[p.name.toLowerCase()] = folder;
+    }
+    if (p.slug) {
+      projectFolders[p.slug] = folder;
+      projectFolders[p.slug.toLowerCase()] = folder;
+    }
   }
   const indexRuns: IndexRun[] = runs.map((r) => ({
     id: r.id,
@@ -139,6 +157,7 @@ export async function loadSessionIndex(
           prompt?.projectPath ||
           run?.projectPath ||
           projectFolders[r.projectKey] ||
+          projectFolders[r.projectKey.toLowerCase()] ||
           null,
       };
     }),

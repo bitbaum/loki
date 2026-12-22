@@ -53,9 +53,10 @@ export function TerminalEarlierBoard({
                   short={short}
                   full={full}
                   className="ui-term-earlier-board-title"
+                  onOpen={() => void resume(s)}
                 />
-                <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
                 <span className="ui-term-sidebar-meta">{earlierFolderLine(s.folder)}</span>
+                <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
               </span>
               <button
                 type="button"

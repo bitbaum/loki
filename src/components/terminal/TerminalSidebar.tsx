@@ -251,9 +251,14 @@ export function TerminalSidebar({
                     />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <SessionTitleTip short={short} full={full} className="ui-term-sidebar-title" />
-                    <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
+                    <SessionTitleTip
+                      short={short}
+                      full={full}
+                      className="ui-term-sidebar-title"
+                      onOpen={() => void resume(s)}
+                    />
                     <span className="ui-term-sidebar-meta">{earlierFolderLine(s.folder)}</span>
+                    <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
                   </span>
                   <span className="ui-term-sidebar-earlier-actions">
                     <span className="ui-term-sidebar-where">
