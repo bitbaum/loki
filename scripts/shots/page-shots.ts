@@ -93,12 +93,11 @@ async function pages(): Promise<{ shots: Shot[]; ownerId: string }> {
 
     const owned: [string, string | undefined][] = [
       ["inbox", "/inbox"],
-      ["inbox-sent", "/my-feedback"],
-      ["approvals", "/approvals"],
-      ["feedback", "/feedback"],
-      ["feedback-studio", "/feedback/studio"],
-      ["suggestions", "/suggestions"],
-      ["today", "/today"],
+      ["inbox-sent", "/inbox/sent"],
+      ["approvals", "/inbox/approvals"],
+      ["feedback", "/inbox/reports"],
+      ["feedback-studio", "/inbox/studio"],
+      ["suggestions", "/inbox/suggestions"],
       ["loki", "/loki"],
       ["voice", "/voice"],
       ["prompts", "/prompts"],
@@ -116,10 +115,10 @@ async function pages(): Promise<{ shots: Shot[]; ownerId: string }> {
       ["new-github", "/control/import"],
       ["new-local", "/control/import-local"],
       ["terminal", "/terminal"],
-      ["in-flight", "/in-flight"],
+      ["in-flight", "/activity/in-flight"],
       ["compute", "/compute"],
       ["robots", "/robots"],
-      ["system", "/system"],
+      ["compute-health", "/compute/health"],
       ["models", "/models"],
       ["packages", "/packages"],
       ["package", "/packages/chatkit"],
@@ -137,6 +136,7 @@ async function pages(): Promise<{ shots: Shot[]; ownerId: string }> {
       ["unlock", "/unlock"],
     ];
     const privateArea: [string, string | undefined][] = [
+      ["private", "/private"],
       ["private-memory", "/memory"],
       ["private-people", "/people"],
       ["private-person", person && `/people/${person}`],

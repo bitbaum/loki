@@ -68,7 +68,11 @@ export function AppTopBar({
   // A page BELOW a nav entry that draws its own h1 ("Start a new project"
   // under /control) names itself. Showing the parent's label too put three
   // names on one screen: "Home" here, "Back to Inbox", and the page's title.
-  const childWithOwnTitle = pageHasHeading && !!currentNavItem && pathname !== currentNavItem.href && !pageGroupOf(pathname);
+  const childWithOwnTitle =
+    pageHasHeading &&
+    !!currentNavItem &&
+    pathname !== currentNavItem.href &&
+    !pageGroupOf(pathname);
   const barLabel = childWithOwnTitle ? "" : pageLabel;
 
   return (

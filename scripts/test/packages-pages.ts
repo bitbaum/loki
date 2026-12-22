@@ -17,7 +17,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { PackagesList } from "@/components/packages/PackagesList";
 import { PackageDependents } from "@/components/packages/PackageDependents";
 import { PackageStatusTag } from "@/components/packages/PackageStatusTag";
-import { NAV, SIDEBAR_SECTIONS } from "@/config/navigation";
+import { NAV, SIDEBAR_PLACES } from "@/config/navigation";
 import { packageStatus } from "@/lib/packages/status";
 import { buildDependents, type PackageListRow } from "@/lib/packages/view";
 
@@ -138,7 +138,7 @@ check(
 );
 
 check("Packages is reached from Compute, not from the sidebar", () => {
-  assert.ok(!SIDEBAR_SECTIONS.some((s) => s.items.some((i) => i.id === "packages")));
+  assert.ok(!SIDEBAR_PLACES.some((i) => i.id === "packages"));
   assert.match(src("src/components/machines/MachinesView.tsx"), /href="\/packages"/);
   assert.equal(NAV.packages.href, "/packages");
 });

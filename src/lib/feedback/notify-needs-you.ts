@@ -102,7 +102,7 @@ export async function syncFeedbackNeedsYou(): Promise<{
           [
             {
               text: "Open Feedback",
-              url: `${APP_URL}/feedback?project=${encodeURIComponent(project)}`,
+              url: `${APP_URL}/inbox/reports?project=${encodeURIComponent(project)}`,
             },
           ],
         ],

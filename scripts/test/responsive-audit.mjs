@@ -122,11 +122,11 @@ const PAGES = [
   // Business: the owner's area (the audit runs as the operator).
   "/admin",
   "/admin/presentations/investors",
-  "/today",
+  "/private",
   "/loki",
   "/voice",
   "/inbox",
-  "/in-flight",
+  "/activity/in-flight",
   "/projects",
   "/sites/new",
   // Package rows carry a name, a version and up to four tags that wrap; a
@@ -134,20 +134,20 @@ const PAGES = [
   // sample is a package every fleet register lists (it is the AI layer).
   "/packages",
   "/packages/ai-kit",
-  "/approvals",
+  "/inbox/approvals",
   // Where a form hand-off starts, and it is opened on a PHONE more than
   // anywhere — the point of it is filling a form from the device in hand.
   // Measured with a real recipe so the value chips are on the page.
   "/fill?recipe=npm-trusted-publisher&package=%40bitbaum%2Fchatkit&owner=bitbaum&repo=chatkit&workflow=publish.yml",
   // Six avenues of cards plus a filter strip: a page built to be thumbed
   // through on a phone, so it is measured from the day it ships.
-  "/suggestions",
+  "/inbox/suggestions",
   // /feedback and /robots were reachable from the sidebar and audited by
   // neither list — the same hole the paragraph above describes, still open.
   // /feedback is where an operator spends the triage half of their day, and its
   // per-row action cluster is the densest control group in the app.
-  "/feedback",
-  "/feedback/studio",
+  "/inbox/reports",
+  "/inbox/studio",
   "/robots",
   // Authenticated, and both were reachable and unmeasured. /my-feedback is
   // the REPORTER's view — the one feedback surface whose reader may be a
@@ -155,13 +155,13 @@ const PAGES = [
   // been forgotten before ("the three-line clamp shipped to the operator
   // inbox never reached it"). /unlock is the PIN gate, which is a real
   // rendered form, not a redirect.
-  "/my-feedback",
+  "/inbox/sent",
   "/unlock",
   "/terminal",
   "/compute",
   "/prompts",
   "/activity",
-  "/system",
+  "/compute/health",
   "/thoughts",
   "/settings",
   "/models",

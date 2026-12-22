@@ -1,7 +1,6 @@
 import {
   Route,
   House,
-  Sun,
   Users,
   Wallet,
   Target,
@@ -53,15 +52,6 @@ export type NavItem = {
 // both consume the same source. Never duplicate an entry.
 
 export const NAV = {
-  today: {
-    id: "today",
-    label: en.nav.today,
-    description: en.navDescription.today,
-    href: "/today",
-    icon: Sun,
-    active: true,
-    mobile: false,
-  },
   suggestions: {
     id: "suggestions",
     label: en.nav.suggestions,

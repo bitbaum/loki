@@ -58,7 +58,7 @@ export function feedbackLinkUrl(claim: FeedbackLinkClaim, now = Date.now()): str
 
 /** Edit opens the report with Loki's read prefilled; composition is not one-tap. */
 export function feedbackEditUrl(projectName: string, feedbackId: string): string {
-  return `${APP_URL}/feedback?project=${encodeURIComponent(projectName)}&focus=${encodeURIComponent(feedbackId)}&edit=1`;
+  return `${APP_URL}/inbox/reports?project=${encodeURIComponent(projectName)}&focus=${encodeURIComponent(feedbackId)}&edit=1`;
 }
 
 /** Why a report was declined: chips G can tap. The sender sees `senderKey`'s words (config/feedback-status.ts). */

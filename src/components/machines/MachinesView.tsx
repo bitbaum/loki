@@ -4,7 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { AwarenessPicture } from "@/lib/awareness/picture";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Cloud, Laptop, Wrench } from "lucide-react";
+import { Boxes, Cloud, Laptop, Wrench } from "lucide-react";
+import { List, ListRow } from "@/components/ui/list-row";
 import { PageLayout } from "@/components/ui/page-layout";
 import { PageActionButton } from "@/components/ui/page-action";
 import { Segmented } from "@/components/ui/segmented";
@@ -355,6 +356,16 @@ export function MachinesView({
               <p className="ui-mgroup-title">{C.gpusNone}</p>
             ) : null;
           })()}
+
+          <List aria-label="What your projects run on">
+            <ListRow
+              href="/packages"
+              icon={Boxes}
+              title="Packages"
+              secondary="The shared packages your projects use, and which ones are behind"
+              chevron
+            />
+          </List>
 
           {(data.placement?.length ?? 0) > 0 && (
             <section aria-labelledby="placement-title">

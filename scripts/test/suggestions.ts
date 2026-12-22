@@ -18,7 +18,7 @@ import {
   type SuggestionDecisionRecord,
 } from "@/lib/suggestions/types";
 import { KIND_AVENUE, SUGGESTION_AVENUES } from "@/config/suggestion-avenues";
-import { SIDEBAR_SECTIONS } from "@/config/navigation";
+import { SIDEBAR_PLACES } from "@/config/navigation";
 import { DAY_MS } from "@/lib/constants/time";
 
 // A Wednesday at noon, so weekday habits are scheduled.
@@ -49,7 +49,7 @@ const iso = (daysFromNow: number) => new Date(NOW.getTime() + daysFromNow * DAY_
   assert.ok(!ids.includes("habit:h3"), "a weekly habit is not offered mid-week");
   const run = out.find((s) => s.id === "habit:h1")!;
   assert.equal(run.prompt, null);
-  assert.equal(run.href, "/today#habits", "a habit opens where it is checked off");
+  assert.equal(run.href, "/habits", "a habit opens where it is checked off");
   assert.match(run.label, /Keep the streak/);
   assert.ok(ids.includes("crew_review:t1"), "a delivered task asks for the yes");
   assert.ok(ids.includes("crew_handover:t2"), "an old draft asks to be handed over");
@@ -293,7 +293,7 @@ const iso = (daysFromNow: number) => new Date(NOW.getTime() + daysFromNow * DAY_
   }
   // Suggestions are lines of the Inbox, not a place in the sidebar (R134 item 3).
   assert.ok(
-    !SIDEBAR_SECTIONS.some((s) => s.items.some((i) => i.id === "suggestions")),
+    !SIDEBAR_PLACES.some((i) => i.id === "suggestions"),
     "Suggestions is not a sidebar place",
   );
 }

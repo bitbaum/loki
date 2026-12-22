@@ -40,7 +40,7 @@ import { logDebug } from "@/db/queries/debug-logs";
 import { APP_URL } from "@/config/brand";
 
 /** Where a standing approval is switched off. */
-const APPROVALS_URL = `${APP_URL}/approvals`;
+const APPROVALS_URL = `${APP_URL}/inbox/approvals`;
 
 /** Human label per type, for the card's first line. */
 const TYPE_LABEL: Record<string, string> = {

@@ -112,7 +112,10 @@ ok(parseStickyNoteRequest("note:   ") === null, "empty body falls through");
 // --- replies ------------------------------------------------------------
 ok(formatStickyAddReply("buy film", 1).includes("1 item open"), "add reply singular");
 ok(formatStickyAddReply("buy film", 3).includes("3 items open"), "add reply plural");
-ok(formatStickyAddReply("buy film", 3).includes("/private#sticky-note"), "add reply links the Private area");
+ok(
+  formatStickyAddReply("buy film", 3).includes("/private#sticky-note"),
+  "add reply links the Private area",
+);
 eq(formatStickyListReply([], 0), "Your sticky note is clear.", "empty list reply");
 const listReply = formatStickyListReply([{ body: "a" }, { body: "b" }], 12);
 ok(listReply.includes("12 items open"), "list reply honest total");

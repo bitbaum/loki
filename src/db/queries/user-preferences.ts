@@ -5,7 +5,7 @@ import { isThemeModeValue, type ThemeModeValue } from "@/config/theme";
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import { WEATHER_CITY } from "@/lib/constants/today";
 import { ACTION_TYPE } from "@/lib/constants/statuses";
-import { sanitizeStandingApprovals } from "@/lib/actions/standing-approval";
+import { sanitizeStandingApprovals } from "@/lib/actions/standing-approval-options";
 import { DEFAULT_STANCE, isStance, type Stance } from "@/lib/models/auto-picks";
 
 export type UserPreferencesData = {

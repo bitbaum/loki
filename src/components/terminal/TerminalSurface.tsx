@@ -91,7 +91,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     refreshSessions,
   } = termSource;
 
-  const attachment = useTerminalAttachment(termSource, initialTab, quiet);
+  const attachment = useTerminalAttachment(termSource, initialTab);
   const {
     setUserSelection,
     startLaunch,

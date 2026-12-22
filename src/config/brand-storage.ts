@@ -19,8 +19,6 @@ export const DRAFT_STORAGE_PREFIX = `${APP_SLUG}:draft:`;
 export const LEGACY_DRAFT_STORAGE_PREFIX = "cockpit:draft:";
 
 /** Sidebar section expand/collapse preference. */
-export const SIDEBAR_SECTIONS_STORAGE_KEY = `${APP_SLUG}-sidebar-sections-v1`;
-export const LEGACY_SIDEBAR_SECTIONS_STORAGE_KEY = "cockpit-sidebar-sections-v1";
 
 /** Cmd+K palette recent entries. */
 export const PALETTE_RECENT_STORAGE_KEY = `${APP_SLUG}.palette.recent`;

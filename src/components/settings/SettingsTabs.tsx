@@ -34,7 +34,7 @@ import { StandingApprovals } from "@/components/today/StandingApprovals";
 import {
   STANDING_APPROVAL_OPTIONS,
   sanitizeStandingApprovals,
-} from "@/lib/actions/standing-approval";
+} from "@/lib/actions/standing-approval-options";
 import { BillingSettings, type BillingView } from "./BillingSettings";
 import { ProjectsSettings } from "./ProjectsSettings";
 import { TeamSettings } from "./TeamSettings";

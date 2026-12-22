@@ -11,13 +11,7 @@ import {
   reviewTokenHash,
   updateSiteReview,
 } from "@/db/queries/site-reviews";
-import {
-  REVIEW_MODES,
-  ReviewStart,
-  REVIEW_LIMITS,
-  reviewIsActive,
-  reviewUrl,
-} from "@/lib/inspection/contract";
+import { ReviewStart, REVIEW_LIMITS, reviewIsActive, reviewUrl } from "@/lib/inspection/contract";
 import { queueReviewWorker } from "@/lib/inspection/start-review";
 import { normalizeWebsite } from "@/lib/website-brief";
 import { db } from "@/db";

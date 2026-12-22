@@ -27,17 +27,18 @@ const RESUME_LIMIT = 3;
  * with a project column, a horizontally scrolling strip of suggestion chips
  * with its scrollbar showing, and three starter chips over the composer
  * (owner, 2026-10-21: "poorly designed … makes me look bad"). Both cards are
- * Home's and Today's, where they still are; the suggestions are rows; the
+ * the Inbox's; the suggestions are rows; the
  * starters are gone — "Build next" answers "what should I do" from the
  * person's own records, which a generic "What needs me" chip only asked.
  */
 /**
  * The row into the day, named for the reader's hour. /loki became the home
  * after sign-in (2026-11-01), and the day — what needs you, habits,
- * commitments — stayed on Today (2026-10-21), so the page a person lands on
+ * commitments — stayed on its own page (2026-10-21), so the page a person lands on
  * every morning said nothing about the morning (owner, 2026-11-12: "it could
  * tell what time it is and say what's today and let's start my day"). One
- * row, not the card that was removed: the day itself stays Today's.
+ * row, not the card that was removed. It opens the Inbox, which took over what
+ * needs you when Today was folded into it (22 Dec 2026).
  */
 export function dayRowTitle(hour: number): string {
   if (hour >= 5 && hour < 12) return "Start my day";
@@ -121,9 +122,9 @@ export function StartScreen({
       <nav aria-label="Your day" className="ui-loki-start-section">
         <List>
           <ListRow
-            href={NAV.today.href}
-            icon={NAV.today.icon}
-            title={now ? dayRowTitle(now.getHours()) : NAV.today.label}
+            href={NAV.control.href}
+            icon={NAV.control.icon}
+            title={now ? dayRowTitle(now.getHours()) : NAV.control.label}
             secondary="What needs you today"
             chevron
           />

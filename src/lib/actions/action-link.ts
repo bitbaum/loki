@@ -98,5 +98,5 @@ export function actionLinkUrl(claim: ActionLinkClaim, now = Date.now()): string 
  * this row expanded rather than pretending a chat button can do it.
  */
 export function actionEditUrl(actionId: string): string {
-  return `${APP_URL}/approvals?focus=${encodeURIComponent(actionId)}`;
+  return `${APP_URL}/inbox/approvals?focus=${encodeURIComponent(actionId)}`;
 }

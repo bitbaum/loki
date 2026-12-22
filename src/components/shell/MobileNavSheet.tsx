@@ -14,11 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
-import {
-  PRIVATE_NAV_ITEMS,
-  moreSheet,
-  type NavItem,
-} from "@/config/navigation";
+import { PRIVATE_NAV_ITEMS, moreSheet, type NavItem } from "@/config/navigation";
 import { ROUTES } from "@/config/auth";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { isCurrentPath } from "@/lib/navigation";

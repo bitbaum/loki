@@ -156,7 +156,7 @@ export async function GET(req: NextRequest) {
                 ],
                 [{ text: "✏️ Edit", url: actionEditUrl(s.oldestId) }],
               ]
-            : [[{ text: `📋 Review ${s.pending} items`, url: `${APP_URL}/approvals` }]];
+            : [[{ text: `📋 Review ${s.pending} items`, url: `${APP_URL}/inbox/approvals` }]];
 
         const sent = await notifyPerson(s.userId, {
           source: "approvals",

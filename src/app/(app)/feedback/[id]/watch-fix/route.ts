@@ -32,7 +32,7 @@ import { ownerStatusFor } from "@/lib/feedback/owner-view";
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const inbox = NextResponse.redirect(`${APP_URL}/feedback`);
+  const inbox = NextResponse.redirect(`${APP_URL}/inbox/reports`);
   if (!isValidUuid(id)) return inbox;
   const userId = await getApiUserId();
   if (!userId) {
@@ -42,7 +42,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const row = await getFeedbackWithProject(userId, id);
   if (!row) return inbox;
   const projectInbox = NextResponse.redirect(
-    `${APP_URL}/feedback?project=${encodeURIComponent(row.projectName)}`,
+    `${APP_URL}/inbox/reports?project=${encodeURIComponent(row.projectName)}`,
   );
   const live = livePageHref(row.liveUrl, row.feedback.url, row.feedback.page);
   const runId = row.feedback.dispatchedRunId;

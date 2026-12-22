@@ -43,7 +43,6 @@ export function useTerminalAttachment(
     context,
   }: ReturnType<typeof useTerminalSource>,
   initialTab: string | null | undefined,
-  quiet: boolean,
 ) {
   // Separate user's manual selection from the deep-linked/resolved initial tab.
   // This way, selected automatically updates when resolvedInitialTab changes

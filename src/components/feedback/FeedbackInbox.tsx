@@ -46,9 +46,6 @@ type InboxItem = UserFeedbackListItem & {
   projectTitle?: string;
 };
 
-/** Reads asked for per page load — a long queue is read as the owner scrolls back. */
-const READS_PER_VISIT = 8;
-
 /**
  * /feedback — a queue of decisions Loki has already made, waiting for a yes.
  *

@@ -5,7 +5,7 @@ import { getUserPreferences, upsertUserPreferences } from "@/db/queries/user-pre
 import {
   STANDING_APPROVAL_ELIGIBLE,
   sanitizeStandingApprovals,
-} from "@/lib/actions/standing-approval";
+} from "@/lib/actions/standing-approval-options";
 import { PROVIDER_IDS, serializeProviderOrder } from "@/lib/provider-switch";
 
 const SUPPORTED_TIMEZONES = new Set(Intl.supportedValuesOf("timeZone"));

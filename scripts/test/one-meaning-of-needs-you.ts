@@ -54,11 +54,8 @@ assert(
   /loadNeedsYouProjects\(/.test(inboxLoader),
   "the Inbox takes its projects from the same rule, so the two cannot disagree",
 );
-// The verdict renders what lib/needs-you composes, so its rules live in both.
-const verdict = strip(
-  readFileSync(join(ROOT, "src/lib/needs-you.ts"), "utf8") +
-    readFileSync(join(ROOT, "src/lib/needs-you-projects.ts"), "utf8"),
-);
+// The list itself is composed here.
+const verdict = strip(readFileSync(join(ROOT, "src/lib/needs-you.ts"), "utf8"));
 const hero = strip(
   readFileSync(join(ROOT, "src/components/control/ControlFleetStatus.tsx"), "utf8"),
 );
