@@ -1,16 +1,7 @@
 "use client";
 
-import {
-  resumeAfterStopPrompt,
-  stoppedLaneShort,
-  type BoxStopWhy,
-} from "@/lib/agent-execution/box-watch";
-import {
-  resumeAfterEndPrompt,
-  sessionEndAction,
-  sessionEndReason,
-  type SessionEnd,
-} from "@/lib/session-end";
+import { resumeAfterStopPrompt, type BoxStopWhy } from "@/lib/agent-execution/box-watch";
+import { resumeAfterEndPrompt, type SessionEnd } from "@/lib/session-end";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
 import { useEffect, useRef, useState } from "react";
@@ -19,6 +10,11 @@ import { SESSION_STATE_LABEL, type SessionState } from "@/lib/execution-status";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { SESSION_KEEP_LINE } from "@/lib/session-keep";
 import { readableTabName } from "./terminal-tab-order";
+import {
+  earlierDistinguisher,
+  earlierSessionStatus,
+  sessionDisplayTitle,
+} from "@/lib/session-list-display";
 
 const STATE_DOT: Record<SessionState, string> = {
   working: "ui-dot-positive",
@@ -68,8 +64,13 @@ export function folderTail(folder: string): string {
 }
 
 export function sessionLine(s: Pick<SessionIndexRow, "projectKey" | "title">): string {
+  return sessionDisplayTitle(readableTabName(s.projectKey), s.title);
+}
+
+/** The stored title, including a brief or path the short line hid. */
+export function sessionFullTitle(s: Pick<SessionIndexRow, "projectKey" | "title">): string {
   const project = readableTabName(s.projectKey);
-  return s.title ? `${project} · ${s.title}` : project;
+  return s.title?.trim() ? `${project} · ${s.title.trim()}` : project;
 }
 
 /**
@@ -96,6 +97,7 @@ export function TerminalSessionList({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [fullTitleId, setFullTitleId] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -130,72 +132,92 @@ export function TerminalSessionList({
     setBusy(null);
   }
 
-  const row = (s: SessionIndexRow) => (
-    <li key={s.id} className="ui-term-session-row">
-      <span
-        className={s.activity?.stalled ? "ui-dot-warning" : STATE_DOT[s.state]}
-        aria-hidden="true"
-      />
-      <span className="min-w-0">
-        <span className="block truncate text-sm text-text-primary">{sessionLine(s)}</span>
-        <span className="block truncate text-xs text-text-tertiary">
-          {[
-            s.activity?.stalled ? "Stalled" : SESSION_STATE_LABEL[s.state],
-            s.providerName ?? s.provider,
-            s.model,
-            machineNameFor(names, s.machine),
-            s.heavyLockSince
-              ? SESSION_KEEP_LINE["lock-held"]
-              : s.heavyLockWaitSince
-                ? SESSION_KEEP_LINE["lock-wait"]
-                : s.keptOpen
-                  ? SESSION_KEEP_LINE[s.keptOpen]
-                  : null,
-            s.ended
-              ? sessionEndReason(s.ended)
-              : s.stopped
-                ? stoppedLaneShort(s.stopped.why)
-                : null,
-            s.effort,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+  const row = (s: SessionIndexRow) => {
+    const ended = s.liveness === "ended_resumable";
+    const status = ended ? earlierSessionStatus(s) : null;
+    const short = sessionLine(s);
+    const full = sessionFullTitle(s);
+    return (
+      <li key={s.id} className="ui-term-session-row">
+        <span
+          className={s.activity?.stalled ? "ui-dot-warning" : STATE_DOT[s.state]}
+          aria-hidden="true"
+        />
+        <span className="min-w-0">
+          <button
+            type="button"
+            className={
+              fullTitleId === s.id ? "ui-term-session-title-full" : "ui-term-session-title"
+            }
+            title={full}
+            aria-expanded={full !== short ? fullTitleId === s.id : undefined}
+            onClick={() => setFullTitleId((id) => (id === s.id ? null : s.id))}
+          >
+            {fullTitleId === s.id ? full : short}
+          </button>
+          <span className="ui-term-session-meta">
+            {ended
+              ? [
+                  status!.reason,
+                  earlierDistinguisher(s.folder),
+                  s.providerName ?? s.provider,
+                  machineNameFor(names, s.machine),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : [
+                  s.activity?.stalled ? "Stalled" : SESSION_STATE_LABEL[s.state],
+                  s.providerName ?? s.provider,
+                  s.model,
+                  machineNameFor(names, s.machine),
+                  s.heavyLockSince
+                    ? SESSION_KEEP_LINE["lock-held"]
+                    : s.heavyLockWaitSince
+                      ? SESSION_KEEP_LINE["lock-wait"]
+                      : s.keptOpen
+                        ? SESSION_KEEP_LINE[s.keptOpen]
+                        : null,
+                  s.effort,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+          </span>
+          {s.activity?.stalled && s.activity.lastAction && (
+            <span className="block truncate text-xs text-text-tertiary">
+              Last action {s.activity.lastAction}
+            </span>
+          )}
+          {/* Where it works, as `claude agents` shows: the folder, read from its end. */}
+          {s.folder && !ended && (
+            <span className="ui-term-session-folder" title={s.folder}>
+              {folderTail(s.folder)}
+            </span>
+          )}
         </span>
-        {s.activity?.stalled && s.activity.lastAction && (
-          <span className="block truncate text-xs text-text-tertiary">
-            Last action {s.activity.lastAction}
-          </span>
+        {!s.tab ? null : s.liveness === "live_pty" ? (
+          <button
+            type="button"
+            className="ui-btn-xs"
+            onClick={() => {
+              onOpen(s);
+              setOpen(false);
+            }}
+          >
+            Open
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="ui-btn-secondary ui-term-session-resume"
+            disabled={busy === s.id}
+            onClick={() => void resume(s)}
+          >
+            {busy === s.id ? "Resuming…" : (status?.action ?? "Resume")}
+          </button>
         )}
-        {/* Where it works, as `claude agents` shows: the folder, read from its end. */}
-        {s.folder && (
-          <span className="ui-term-session-folder" title={s.folder}>
-            {folderTail(s.folder)}
-          </span>
-        )}
-      </span>
-      {!s.tab ? null : s.liveness === "live_pty" ? (
-        <button
-          type="button"
-          className="ui-btn-xs"
-          onClick={() => {
-            onOpen(s);
-            setOpen(false);
-          }}
-        >
-          Open
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="ui-btn-xs"
-          disabled={busy === s.id}
-          onClick={() => void resume(s)}
-        >
-          {busy === s.id ? "Resuming…" : s.ended ? sessionEndAction(s.ended.why) : "Resume"}
-        </button>
-      )}
-    </li>
-  );
+      </li>
+    );
+  };
 
   return (
     <div ref={root} className="relative">

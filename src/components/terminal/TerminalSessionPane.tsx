@@ -24,6 +24,7 @@ export function TerminalSessionPane({
   onTranscriptUnavailable,
   rawTab,
   liveKeys,
+  focusTerminal = false,
   writeToSession,
   immersive,
   stalledHint,
@@ -49,6 +50,8 @@ export function TerminalSessionPane({
   onTranscriptUnavailable: Chat["onUnavailable"];
   rawTab: boolean;
   liveKeys: boolean;
+  /** True after the person opened or started this session on purpose. */
+  focusTerminal?: boolean;
   writeToSession: Terminal["onActivate"];
   immersive: boolean;
   stalledHint: Terminal["stalledHint"];
@@ -87,8 +90,9 @@ export function TerminalSessionPane({
       // a soft keyboard fights a terminal canvas): pressing the screen gives
       // it the keyboard. Off, pressing it puts the cursor in the session box.
       interactive={rawTab || liveKeys}
-      // A shell wants raw input: the keyboard comes up with the screen.
-      autoFocus={rawTab}
+      // The keyboard stays out of the live terminal until a click into it,
+      // or until the person opened or started this session on purpose.
+      autoFocus={focusTerminal}
       onActivate={rawTab || liveKeys ? undefined : writeToSession}
       compactChrome={immersive}
       stalledHint={stalledHint}
