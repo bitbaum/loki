@@ -31,6 +31,25 @@ async function main(): Promise<void> {
     ),
     { model: "claude-opus-5-6", effort: "high" },
   );
+  // The end of a working session is tool calls, a subagent's among them, and
+  // lines Claude Code wrote itself.
+  assert.deepEqual(
+    sessionSettingsOf(
+      "claude",
+      line({
+        type: "assistant",
+        effort: "high",
+        message: {
+          model: "claude-opus-5-6",
+          content: [{ type: "tool_use", id: "t", name: "Bash" }],
+        },
+      }) +
+        line({ type: "assistant", isSidechain: true, message: { model: "claude-haiku-5-5" } }) +
+        line({ type: "assistant", message: { model: "<synthetic>" } }) +
+        line({ type: "user", message: { content: "x" } }),
+    ),
+    { model: "claude-opus-5-6", effort: "high" },
+  );
   assert.deepEqual(
     sessionSettingsOf("codex", `cut off"}\n${turn("gpt-a", "high")}${turn("gpt-b", "low")}`),
     { model: "gpt-b", effort: "low" },
@@ -49,7 +68,9 @@ async function main(): Promise<void> {
   const log = join(day, "rollout-2026-12-22T10-00-00-abc.jsonl");
   writeFileSync(
     log,
-    line({ type: "session_meta", payload: { cwd: "/w/a" } }) + turn("gpt-a", "high"),
+    // As long as Codex really writes it: its instructions are in this line.
+    line({ type: "session_meta", payload: { cwd: "/w/a", base: "é".repeat(70_000) } }) +
+      turn("gpt-a", "high"),
   );
   const start = Date.now() - 60_000;
   const codex = { tab: "Loki", dir: "/w/a", agent: "codex", startedAt: start };

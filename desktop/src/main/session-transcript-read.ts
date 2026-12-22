@@ -28,6 +28,24 @@ import { ptyAgentForTab, ptyDirForTab } from './pty-runtime'
 const TAIL_BYTES = 768 * 1024
 /** Codex keeps one file per session for every project: look at the newest few. */
 const CODEX_FILES_SCANNED = 60
+/** Its first line names the folder, and carries Codex's own instructions too:
+ *  29 KB in 0.174. Read up to this much of it. */
+const CODEX_FIRST_LINE_MAX = 512 * 1024
+const CODEX_FIRST_LINE_STEP = 64 * 1024
+
+async function firstLine(fh: fs.FileHandle): Promise<string> {
+  const parts: Buffer[] = []
+  for (let at = 0; at < CODEX_FIRST_LINE_MAX; ) {
+    const buf = Buffer.alloc(CODEX_FIRST_LINE_STEP)
+    const { bytesRead } = await fh.read(buf, 0, buf.length, at)
+    const read = buf.subarray(0, bytesRead)
+    const end = read.indexOf(10)
+    parts.push(end >= 0 ? read.subarray(0, end) : read)
+    if (end >= 0 || bytesRead < buf.length) break
+    at += bytesRead
+  }
+  return Buffer.concat(parts).toString('utf8')
+}
 
 async function tail(file: string): Promise<string> {
   const fh = await fs.open(file, 'r')
@@ -75,10 +93,7 @@ export async function codexLog(cwd: string, home: string): Promise<string | null
     const fh = await fs.open(file, 'r').catch(() => null)
     if (!fh) continue
     try {
-      const buf = Buffer.alloc(4096)
-      const { bytesRead } = await fh.read(buf, 0, buf.length, 0)
-      const first = buf.toString('utf8', 0, bytesRead).split('\n')[0] ?? ''
-      if (codexRolloutCwd(first) === cwd) return file
+      if (codexRolloutCwd(await firstLine(fh)) === cwd) return file
     } finally {
       await fh.close()
     }
