@@ -62,40 +62,22 @@ jobs:
       HETZNER_IP: ${{ vars.HETZNER_IP }}
 
     steps:
-      # Fast-merge-to-live: main's CI is the fast gate (tree check, or a full
-      # verify only when the tree moved). Deploy waits until that gate is green
-      # and does not run Verify again.
-      - name: Wait until main's fast gate is green
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          for i in $(seq 1 90); do
-            json=$(gh run list --workflow ci.yml --commit "$SHA" --limit 20 \
-              --json status,conclusion,event)
-            success=$(printf '%s' "$json" | jq '[.[] | select(.conclusion == "success")] | length')
-            pending=$(printf '%s' "$json" | jq '[.[] | select(.status != "completed")] | length')
-            failed=$(printf '%s' "$json" | jq '[.[] | select(.conclusion == "failure")] | length')
-            if [ "${success:-0}" -gt 0 ]; then
-              echo "CI for $SHA is green — building."
-              exit 0
-            fi
-            if [ "${pending:-0}" -eq 0 ] && [ "${failed:-0}" -gt 0 ]; then
-              echo "CI for $SHA failed — not building."
-              exit 1
-            fi
-            echo "waiting for CI on $SHA ($i)…"
-            sleep 10
-          done
-          echo "CI for $SHA did not go green in time."
-          exit 1
-
       - uses: actions/checkout@v7
         with:
           # The pushed commit, or the tip of the ref a dispatch ran on. Never an
           # empty string: that silently checks out the default branch.
           ref: ${{ github.sha }}
+
+      # Fast-merge-to-live: main's CI is the fast gate (tree check, or a full
+      # verify only when the tree moved). Deploy waits until that gate is green
+      # and does not run Verify again. The wait names the repository so `gh`
+      # does not have to infer it.
+      - name: Wait until main's fast gate is green
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: bash scripts/ci/wait-for-main-ci.sh "$SHA"
 
       - uses: pnpm/action-setup@v6
 
