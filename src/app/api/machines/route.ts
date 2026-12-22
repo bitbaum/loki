@@ -12,7 +12,7 @@ import {
   type SessionStatus,
 } from "@/lib/status/model";
 import { diskLevel, topSuggestions, type Suggestion } from "@/lib/machines/suggestions";
-import { readableTabName } from "@/components/terminal/terminal-tab-order";
+import { sessionDisplayName } from "@/lib/machines/session-display-name";
 import { getHetznerKey } from "@/db/queries/hetzner-keys";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
@@ -405,7 +405,7 @@ export async function GET() {
         .filter((s) => !isPersonTab(s.tab))
         .map((s) => ({
           tab: s.tab,
-          name: s.label ? `${readableTabName(s.tab)} · ${s.label}` : readableTabName(s.tab),
+          name: sessionDisplayName(s.tab, s.label),
           aiTool: s.aiTool,
           model: s.model,
           state: s.state,

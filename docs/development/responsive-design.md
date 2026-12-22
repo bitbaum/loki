@@ -2,7 +2,7 @@
 
 **Created:** 2026-06-27  
 **Last modified:** 2026-12-22  
-**Last modified summary:** Wide list-and-detail columns stay at least 480px. Phone scroll areas clear the tab bar and the safe area.
+**Last modified summary:** Scroll areas clear the floating Loki button. Desktop Projects shows an overview beside the list. The top-bar "need you" count keeps space from the bell and avatar.
 
 Loki is **mobile-first and dark-first**. Every authenticated route must be usable on a 320px-wide phone without horizontal page scroll, with primary actions reachable above the floating bottom nav.
 
@@ -36,7 +36,7 @@ Defined in `src/app/globals.css` `:root`:
 
 ```
 .app-shell-frame          overflow-x-clip — no page-level horizontal bleed
-.app-main                 padding-bottom: mobile chrome + 1rem
+.app-main                 padding-bottom: FAB clearance; on a phone, tab bar + safe area + FAB clearance
 .app-page                 Standard page gutter (px-4 … md:px-8)
 .app-page-compact         Tighter vertical padding for chat/terminal pages
 .app-viewport-pane        Full remaining viewport height

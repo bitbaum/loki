@@ -119,6 +119,10 @@ async function main() {
           .locator(".ui-list-detail-list")
           .evaluate((el) => el.clientWidth);
         assert.ok(listWidth >= 480, `${view.name}: the list is ${listWidth}px, under 480`);
+        if (view.width >= 1920) {
+          const pane = await page.locator(".ui-list-detail-pane").evaluate((el) => el.clientWidth);
+          assert.ok(pane > 0, `${view.name}: Inbox uses the width beside the list`);
+        }
         const rowBox = await page
           .locator(".ui-dlist-text")
           .first()

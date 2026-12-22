@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { FolderKanban, SearchX } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
-import { List, ListSearch } from "@/components/ui/list-row";
+import { List, ListRow, ListSearch } from "@/components/ui/list-row";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/constants/timings";
 import { PROJECTS_LIST_CHUNK } from "@/lib/projects-display";
@@ -18,6 +18,7 @@ import {
   type ProjectsPageFilter,
   type ProjectsPageStats,
   type ProjectsSort,
+  type ProjectRowFacts,
 } from "@/lib/projects-page-stats";
 import {
   isArchivedProject,
@@ -32,6 +33,7 @@ import { ListDetail } from "@/components/ui/list-detail";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import Link from "next/link";
 import { projectTitle } from "@/lib/project-display";
+import { shortTimeAgo } from "@/lib/dates";
 
 const FILTER_PARAMS = new Set<ProjectsPageFilter>([
   "working",
@@ -199,7 +201,16 @@ export function ProjectsWorkspace({
       detailOpen={Boolean(picked) && wide}
       onBack={() => setPickedId(null)}
       backLabel="Projects"
-      emptyDetail={<p>Pick a project to see how it is.</p>}
+      emptyDetail={
+        <ProjectsOverview
+          stats={stats}
+          projects={current}
+          lastDispatchByProject={lastDispatchByProject}
+          facts={rowFacts}
+          nowMs={nowMs}
+          onPick={setPickedId}
+        />
+      }
       list={
         <div className="space-y-6">
           <section aria-label="Projects">
@@ -314,5 +325,85 @@ export function ProjectsWorkspace({
         ) : null
       }
     />
+  );
+}
+
+/** Desktop: the right side of Projects when no project is picked. */
+function ProjectsOverview({
+  stats,
+  projects,
+  lastDispatchByProject,
+  facts,
+  nowMs,
+  onPick,
+}: {
+  stats: ProjectsPageStats;
+  projects: ProjectGridRow[];
+  lastDispatchByProject: Record<string, string>;
+  facts: ProjectRowFacts;
+  nowMs: number;
+  onPick: (id: string) => void;
+}) {
+  const attention = projects.filter((p) => projectRowWantsYou(p, facts)).slice(0, 5);
+  const recent = [...projects]
+    .filter((p) => lastDispatchByProject[p.id])
+    .sort(
+      (a, b) =>
+        Date.parse(lastDispatchByProject[b.id] ?? "") -
+        Date.parse(lastDispatchByProject[a.id] ?? ""),
+    )
+    .slice(0, 5);
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  return (
+    <div className="ui-projects-overview space-y-6" data-testid="projects-overview">
+      <div>
+        <h2 className="ui-section-heading">Your projects</h2>
+        <p className="text-sm text-text-secondary">
+          {count(stats.total, "project", "projects")}
+          {stats.working > 0 ? ` · ${count(stats.working, "working", "working")}` : ""}
+          {stats.attention > 0 ? ` · ${count(stats.attention, "needs you", "need you")}` : ""}
+          {stats.live > 0 ? ` · ${count(stats.live, "live", "live")}` : ""}
+        </p>
+      </div>
+      {attention.length > 0 && (
+        <section aria-label="Needs you">
+          <h3 className="ui-micro-label">Needs you</h3>
+          <List aria-label="Projects that need you">
+            {attention.map((p) => {
+              const line = projectListLine(p, {
+                lastRunAt: lastDispatchByProject[p.id] ?? null,
+                newNotes: facts.newNotesByProject?.[p.id] ?? 0,
+                runNow: facts.runNowByProject?.[p.id] ?? null,
+              });
+              return (
+                <ListRow
+                  key={p.id}
+                  title={projectTitle(p)}
+                  secondary={line.text}
+                  status={line.tone ?? undefined}
+                  onClick={() => onPick(p.id)}
+                />
+              );
+            })}
+          </List>
+        </section>
+      )}
+      {recent.length > 0 && (
+        <section aria-label="Recent activity">
+          <h3 className="ui-micro-label">Recent activity</h3>
+          <List aria-label="Recent project activity">
+            {recent.map((p) => (
+              <ListRow
+                key={p.id}
+                title={projectTitle(p)}
+                trailing={shortTimeAgo(nowMs - Date.parse(lastDispatchByProject[p.id]!))}
+                onClick={() => onPick(p.id)}
+              />
+            ))}
+          </List>
+        </section>
+      )}
+      <p className="text-sm text-text-tertiary">Pick a project to see how it is.</p>
+    </div>
   );
 }

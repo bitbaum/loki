@@ -276,6 +276,10 @@
   );
   --app-topbar-height: 3.25rem;
   --app-viewport-height: calc(100svh - var(--app-topbar-height) - var(--mobile-chrome-bottom));
+  /* Room under the last row so the floating Loki button (and, on a phone,
+     a widget launcher that comes back when the top bar is hidden) does not
+     cover list or status text. Button is 3.5rem, 1.75rem from the edge. */
+  --fab-clearance: 6rem;
   --public-nav-height: 76px;
   --public-backdrop-primary-width: 900px;
   --public-backdrop-primary-height: 700px;
@@ -570,12 +574,14 @@
     /* The scroll container itself clears the tab bar, so the last row of
        Projects and Compute is not covered or clipped. */
     .app-main {
-      padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+      padding-bottom: calc(
+        var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + var(--fab-clearance)
+      );
     }
   }
   @media (min-width: 48rem) {
     .app-main {
-      padding-bottom: 0;
+      padding-bottom: var(--fab-clearance);
     }
   }
   /* Full-height panes derive their size from the remaining shell space. This
@@ -616,7 +622,7 @@
     @apply truncate;
   }
   .ui-app-topbar-right {
-    @apply ml-auto flex shrink-0 items-center gap-0.5 md:gap-2;
+    @apply ml-auto flex shrink-0 items-center gap-1 md:gap-3;
   }
   /* The page's name, phones only (the sidebar names it from md up). Left-
      aligned, 17px, never two lines. */
@@ -750,10 +756,16 @@
     @apply grid gap-6 md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)];
   }
   /* A wide screen keeps the list readable: about 40% and never under 480px.
-     The old 22rem cap squeezed Inbox rows to one word a line. */
+     The old 22rem cap squeezed Inbox rows to one word a line. At 1920 the
+     page uses the remaining width for the detail, not an empty column. */
   @media (min-width: 80rem) {
     .ui-list-detail {
       grid-template-columns: minmax(30rem, 40%) minmax(0, 1fr);
+    }
+  }
+  @media (min-width: 96rem) {
+    .ui-list-detail {
+      grid-template-columns: minmax(32rem, 36%) minmax(0, 1fr);
     }
   }
   .ui-list-detail-pane {
@@ -812,7 +824,7 @@
   }
   /* "12 need you" in the top bar, from a tablet's width up. */
   .ui-topbar-need {
-    @apply hidden min-h-9 items-center gap-1.5 rounded-full border border-border-subtle px-3 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary md:inline-flex;
+    @apply mx-1 hidden min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle px-3 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary md:inline-flex;
   }
   .ui-topbar-need-n {
     @apply font-semibold tabular-nums text-status-warning;

@@ -30,7 +30,10 @@ Added in PRD 5.14 (6.5.1 point 5; G, 11 Dec 2026, 10:41). Built 13 Dec.
 - **One writer per worktree, as a rule**: `worktreeHolder` says which
   session already works in a folder, `holderSentence` what the second one
   is told. Folders that two sessions share today are a finding on the
-  machine ("2 sessions are working in … at once…").
+  machine ("2 sessions are working in … at once…"). The warning counts only
+  sessions the tool reports as working: waiting, idle, and "State not
+  reported" do not count, even when a pid is present (live check, 22 Dec
+  2026).
 
 ## Not built
 

@@ -18,6 +18,7 @@ import {
   swapLine,
   sessionLine,
 } from "../../src/lib/status/model";
+import { sessionDisplayName } from "../../src/lib/machines/session-display-name";
 
 void Laptop;
 const now = new Date();
@@ -60,7 +61,38 @@ const cloud = machineStatusOf(
     channel: "cloud",
     observedAt: ago(40_000),
     runnerVersion: "box-0.8.77",
-    machine: { hostname: "bitbaum", memTotalMb: 15900, memAvailableMb: 6800 },
+    machine: {
+      hostname: "bitbaum",
+      memTotalMb: 15900,
+      memAvailableMb: 6800,
+      sessions: {
+        readAt: now.getTime(),
+        sessions: [
+          {
+            tool: "claude",
+            id: "c1",
+            name: "loki live-site change",
+            cwd: "/home/ubuntu/dev/loki",
+            worktree: "/home/ubuntu/dev/loki",
+            state: "waiting",
+            startedAt: now.getTime(),
+            pid: 11,
+            from: "cli",
+          },
+          {
+            tool: "claude",
+            id: "c2",
+            name: "Automated incident dispatch from bitbaum's monitoring (incl…",
+            cwd: "/home/ubuntu/dev/loki",
+            worktree: "/home/ubuntu/dev/loki",
+            state: "waiting",
+            startedAt: now.getTime(),
+            pid: 12,
+            from: "cli",
+          },
+        ],
+      },
+    },
     powerSource: null,
     panes: [],
     aiTools: null,
@@ -168,13 +200,20 @@ const cloudCard = {
       on: true,
     },
   ],
-  sessions: [],
+  sessions: cloud.sessions.map((s) => s.tab),
   // A runner that does not send its disk yet: not reported, never zero.
   disk: null,
   memory: "6.6 GB free of 16 GB",
   swap: null,
-  sessionRows: [],
-  care: [],
+  sessionRows: cloud.sessions.map((s) => ({
+    tab: s.tab,
+    name: sessionDisplayName(s.tab, s.label),
+    aiTool: s.aiTool,
+    model: s.model,
+    state: s.state,
+    line: sessionLine(s, s.since ? clock(s.since) : null),
+  })),
+  care: cloud.care,
   diskUsed: null,
   memoryUsed: 1 - 6800 / 15900,
   diskLevel: "not-reported",
@@ -348,6 +387,23 @@ async function main() {
       assert.match(list, /Loki Cloud Server · Falkenstein, Germany/);
       // Each session: what it is, its AI tool and its state; it opens in the Terminal.
       assert.match(list, /Loki · Redesign .*Working/);
+      assert.match(list, /loki live-site change/);
+      assert.equal(
+        (list.match(/loki live-site change/g) ?? []).length,
+        1,
+        `${view.name}: a Loki Cloud session title is shown once`,
+      );
+      assert.doesNotMatch(
+        list,
+        /loki live-site change · loki live-site change/,
+        `${view.name}: the title is not doubled`,
+      );
+      assert.doesNotMatch(
+        list,
+        /sessions are working in/,
+        `${view.name}: waiting sessions are not called working`,
+      );
+      assert.match(list, /Waiting for your answer/);
       assert.equal(
         ((await page.locator(".ui-mrow").first().innerText()).match(/Loki · Redesign/g) ?? [])
           .length,

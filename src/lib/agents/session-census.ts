@@ -146,21 +146,31 @@ export function holderSentence(holder: ReportedSession, toolName: string): strin
 }
 
 /**
- * A session that is running now. A finished or idle record, or a list entry
- * with no process behind it, is not a session that can overwrite files.
+ * A session that is still present: a running process, a session with a pid,
+ * or one the tool reports as working or waiting. Used to list sessions, not
+ * to decide whether they are writing files.
  */
 export function liveCensusSession(s: ReportedSession): boolean {
   if (s.from === "process" || s.pid !== null) return true;
   return s.state === "working" || s.state === "waiting";
 }
 
-/** Folders more than one live session works in: what the guard would have refused. */
+/**
+ * A session that is writing now. Waiting for an answer, idle, or a process
+ * whose state was not reported is not working — a pid alone does not mean
+ * the session is changing files.
+ */
+export function workingCensusSession(s: ReportedSession): boolean {
+  return s.state === "working";
+}
+
+/** Folders more than one working session shares: what the guard would have refused. */
 export function sharedWorktrees(
   sessions: readonly ReportedSession[],
 ): Array<{ worktree: string; sessions: ReportedSession[] }> {
   const by = new Map<string, ReportedSession[]>();
   for (const s of sessions) {
-    if (!liveCensusSession(s)) continue;
+    if (!workingCensusSession(s)) continue;
     const k = s.worktree ?? s.cwd;
     by.set(k, [...(by.get(k) ?? []), s]);
   }
