@@ -1002,114 +1002,8 @@
      surface (see CLAUDE.md). */
   /* Standalone dark page (x.ai/build/changelog is on near-black, not the light
      marketing surface). Own minimal nav so the whole page reads dark. */
-  /* Page refactor (2026-10-02): an older changelog month, folded to its line. */
-  .ui-changelog-month-summary {
-    @apply flex min-h-11 cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-4 gap-y-1;
-  }
-  .ui-changelog-month-summary::-webkit-details-marker {
-    display: none;
-  }
-  .ui-changelog-month[open] > .ui-changelog-month-summary {
-    @apply mb-2;
-  }
-  .ui-changelog-root {
-    @apply min-h-screen bg-black text-white;
-  }
-  .ui-changelog-page {
-    @apply mx-auto max-w-3xl px-4 pb-20 pt-8 sm:px-6 sm:pb-32 sm:pt-12;
-  }
-  .ui-changelog-eyebrow {
-    @apply text-micro font-medium text-white/40;
-  }
-  .ui-changelog-title {
-    @apply mt-3 text-4xl font-medium tracking-tight text-white sm:text-5xl;
-    font-family: var(--font-heading);
-  }
-  .ui-changelog-lede {
-    @apply mt-4 max-w-xl text-base leading-relaxed text-white/55 sm:mt-5;
-    text-wrap: pretty;
-  }
-  .ui-changelog-feed {
-    @apply mt-12 sm:mt-20;
-  }
-  .ui-changelog-entry {
-    @apply border-t border-border-subtle py-9 first:border-t-0 first:pt-0 sm:py-14;
-  }
-  .ui-changelog-meta {
-    @apply flex flex-wrap items-center gap-x-3 gap-y-1;
-  }
-  /* white/60 (was /40) — dates and version numbers are primary scanning
-     targets on a changelog, not decoration; /40 failed WCAG AA on black. */
-  .ui-changelog-date {
-    @apply text-micro font-medium text-white/60;
-  }
-  .ui-changelog-version {
-    @apply font-mono text-micro text-white/60;
-  }
-  .ui-changelog-current {
-    @apply rounded-full border border-white/15 px-2 py-0.5 text-micro font-medium text-white/75;
-  }
-  .ui-changelog-entry-title {
-    @apply mt-3 text-xl font-medium tracking-tight text-white sm:text-2xl;
-    font-family: var(--font-heading);
-  }
-  .ui-changelog-notes {
-    @apply mt-3 max-w-2xl text-sm leading-relaxed text-white/55;
-  }
-  .ui-changelog-list {
-    @apply mt-5 space-y-3 sm:mt-7 sm:space-y-3.5;
-  }
-  .ui-changelog-item {
-    @apply flex gap-3 text-[15px] leading-relaxed text-white/80 sm:gap-3.5 sm:text-base;
-  }
-  .ui-changelog-bullet {
-    @apply mt-[0.6rem] h-1 w-1 shrink-0 rounded-full bg-white/25;
-  }
-  .ui-changelog-breaking-label {
-    @apply mb-3 mt-9 text-micro font-medium text-status-warning;
-  }
-  .ui-changelog-breaking .ui-changelog-bullet {
-    @apply bg-status-warning/60;
-  }
-  .ui-changelog-foot {
-    @apply mt-5 flex flex-wrap items-center gap-x-5 text-sm sm:mt-6;
-  }
-  .ui-changelog-link {
-    @apply inline-flex min-h-11 items-center text-white/45 underline-offset-4 transition-colors hover:text-white;
-  }
-  .ui-changelog-tag {
-    @apply font-mono text-micro text-white/30;
-  }
-  .ui-changelog-code {
-    @apply font-mono text-white;
-  }
   /* Compact version index under the changelog header. */
-  /* One scrolling row of version chips on a phone. Wrapped, thirty 12px mono
-     links formed a dense block where no single version was a reliable tap
-     target; a chip row keeps them 44px tall and scannable. */
-  .ui-changelog-index {
-    @apply -mx-4 mt-8 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:mt-10 sm:flex-wrap sm:gap-2 sm:px-0;
-    scrollbar-width: none;
-  }
-  .ui-changelog-index::-webkit-scrollbar {
-    display: none;
-  }
-  .ui-changelog-index-link {
-    @apply inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-white/12 px-3 font-mono text-xs text-white/50 transition-colors hover:border-white/30 hover:text-white;
-  }
   /* Collapsed minor-line groups — everything below the current minor. */
-  .ui-changelog-archive {
-    @apply border-t border-white/[0.12] py-6;
-  }
-  .ui-changelog-archive-summary {
-    @apply flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-0.5 text-sm font-medium text-white/60 transition-colors hover:text-white sm:items-baseline;
-  }
-  .ui-changelog-archive-summary::-webkit-details-marker {
-    display: none;
-  }
-  .ui-changelog-archive-range {
-    @apply text-xs font-normal text-white/40;
-  }
   .ui-public-release-section-heading {
     @apply mb-2 mt-4 text-micro text-white/40;
   }
@@ -1140,18 +1034,6 @@
   }
   .ui-public-primary-action {
     @apply rounded-full bg-accent-primary px-8 py-3 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover;
-  }
-  .ui-public-feature-card {
-    @apply rounded-2xl border border-border-subtle bg-surface-base p-6 text-left;
-  }
-  .ui-public-feature-icon {
-    @apply mb-3 text-xl text-text-tertiary;
-  }
-  .ui-public-feature-title {
-    @apply mb-1.5 text-sm font-semibold text-text-secondary;
-  }
-  .ui-public-feature-body {
-    @apply text-sm leading-relaxed text-text-muted;
   }
   /* break-words, because these carry bare URLs in the legal pages. An unbroken
      "github.com/maonakamoto/loki/issues" is 331px wide — wider than a
@@ -1620,13 +1502,6 @@
   }
   /* Whitepaper (2026-10-02): the short version above the long one, and
      diagrams that wrap instead of running off a phone's edge. */
-  .ui-whitepaper-summary {
-    @apply mb-10 border-l-2 border-border-default pl-4 sm:pl-6;
-  }
-  .ui-whitepaper-body pre {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
   .ui-public-doc-footer {
     @apply mt-14 border-t border-border-subtle pt-10 text-center sm:mt-24 sm:pt-16;
   }
@@ -1833,14 +1708,6 @@
      content needed it, so the hero console — the one piece of evidence on the
      page — always started below the fold with a band of empty grid above it.
      The content is now the height. */
-  .ui-public-hero-fold {
-    @apply relative z-10 flex flex-col items-center justify-center px-4 pb-10 pt-10 text-center sm:px-6 sm:pb-16 sm:pt-10;
-  }
-  @media (min-width: 40rem) {
-    .ui-public-hero-fold {
-      min-height: 84vh;
-    }
-  }
   /* Standard vertical rhythm for a marketing section. Phones get roughly half
      the desktop padding: at 390px an 80px gap already reads as a hard section
      break, while the 96px the desktop uses reads as the page having ended. */
@@ -1856,12 +1723,6 @@
   .ui-public-container {
     @apply mx-auto w-full px-4 sm:px-6 lg:px-10;
     max-width: var(--public-max);
-  }
-  .ui-public-container-narrow {
-    @apply mx-auto w-full max-w-3xl px-4 sm:px-6;
-  }
-  .ui-public-container-mid {
-    @apply mx-auto w-full max-w-4xl px-4 sm:px-6;
   }
   /* Anchor row for pages that run many screens deep on a phone. Scrolls
      horizontally rather than wrapping, so the row height stays predictable
@@ -1882,26 +1743,12 @@
   .ui-public-surface [id] {
     scroll-margin-top: 5rem;
   }
-  .ui-public-container-wide {
-    @apply mx-auto w-full max-w-5xl px-4 sm:px-6;
-  }
-  /* Compact variant — statement pages (mission) pair the fold with body copy
-     directly below; the full 84vh fold forces ~700px of empty black between
-     statement and body. Declared after the base rules so it wins the cascade
-     at equal specificity. */
-  .ui-public-hero-fold-compact {
-    @apply pb-16 pt-24 sm:pb-20 sm:pt-32;
-    min-height: 0;
-  }
   /* 20px body copy set six lines deep is a wall on a 390px screen. 16px on a
      phone puts the same sentence in four lines at a comfortable measure. */
   .ui-public-section-lede {
     @apply max-w-2xl text-base leading-relaxed text-text-secondary sm:text-xl sm:leading-normal;
     text-wrap: pretty;
     overflow-wrap: anywhere;
-  }
-  .ui-public-step-num {
-    @apply w-8 shrink-0 font-mono text-sm text-text-secondary;
   }
   .ui-public-prose-strong {
     @apply font-medium text-text-primary;
@@ -2124,9 +1971,6 @@
   /* Under a changelog line: the roadmap step it delivered. */
   .ui-changelog-advance {
     @apply mt-1 flex text-xs text-text-tertiary underline-offset-4 hover:text-text-secondary hover:underline;
-  }
-  .ui-changelog-entry {
-    @apply scroll-mt-24;
   }
   .ui-journey-step-list > li[id] {
     @apply scroll-mt-24;
@@ -2623,24 +2467,6 @@
   .ui-public-start-card:hover .ui-public-start-card-title {
     @apply decoration-border-interactive;
   }
-  /* /fund: the road from an idea to something built, as three numbered
-     steps. One column at every width: it is a sequence, and a sequence read
-     across three columns loses its order on the way down a phone. */
-  .ui-fund-actions {
-    @apply mt-7 flex flex-col items-center justify-center gap-3 sm:mt-9 sm:flex-row;
-  }
-  .ui-fund-steps {
-    @apply flex flex-col;
-  }
-  .ui-fund-step {
-    @apply flex gap-4 border-t border-border-subtle py-6 sm:gap-6 sm:py-7;
-  }
-  .ui-fund-step-num {
-    @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-default font-mono text-sm text-text-secondary sm:h-11 sm:w-11 sm:text-base;
-  }
-  .ui-fund-step-where {
-    @apply text-micro font-semibold text-text-tertiary;
-  }
   /* A secondary action written as a link: one line, underlined, 44px tall so
      a thumb can hit it. */
   .ui-public-text-link {
@@ -2652,6 +2478,376 @@
   }
   .ui-fleet-search-icon {
     @apply pointer-events-none absolute left-4 top-3.5 h-5 w-5 text-text-muted;
+  }
+  /* ── A public page that is read (components/public/PublicPage) ─────────
+     One layout for the documentation, the legal pages, the changelog and the
+     rest. A wide screen gets three columns inside the header's own width: the
+     sections, each heading, its text. A phone gets one. */
+  .ui-pp {
+    @apply mx-auto w-full px-4 pb-14 pt-8 sm:px-6 sm:pb-24 sm:pt-14 lg:px-10;
+    max-width: var(--public-max);
+  }
+  .ui-pp-after {
+    @apply grid gap-10 border-t border-border-subtle pt-10;
+  }
+  .ui-pp-head {
+    @apply grid gap-5 pb-8 sm:pb-12;
+  }
+  .ui-pp-back {
+    @apply mb-3 text-sm;
+  }
+  .ui-pp-back > a,
+  .ui-pp-head .ui-public-facts > a {
+    @apply inline-flex min-h-11 items-center text-text-secondary underline decoration-transparent underline-offset-4 transition-colors hover:text-text-primary hover:decoration-border-interactive;
+  }
+  .ui-pp-lede {
+    @apply text-base leading-relaxed text-text-secondary sm:text-xl sm:leading-relaxed;
+    text-wrap: pretty;
+  }
+  .ui-pp-actions {
+    @apply mt-6 flex flex-wrap items-center gap-3;
+  }
+  .ui-pp-toc {
+    display: none;
+  }
+  .ui-pp-toc-list {
+    @apply flex flex-col;
+  }
+  .ui-pp-toc-link {
+    @apply flex min-h-11 items-center border-l border-border-subtle py-1.5 pl-4 text-sm leading-snug text-text-tertiary transition-colors hover:text-text-primary;
+  }
+  .ui-pp-toc-link[aria-current] {
+    @apply border-text-primary text-text-primary;
+  }
+  .ui-pp-toc-fold {
+    @apply border-y border-border-subtle;
+  }
+  .ui-pp-toc-fold > .ui-pp-toc-list {
+    @apply pb-4;
+  }
+  .ui-pp-toc-summary,
+  .ui-pp-fold > summary {
+    @apply flex min-h-12 cursor-pointer list-none items-center gap-2 text-sm font-medium text-text-primary;
+  }
+  .ui-pp-toc-summary {
+    @apply justify-between;
+  }
+  .ui-pp-toc-summary::-webkit-details-marker,
+  .ui-pp-fold > summary::-webkit-details-marker,
+  .ui-pp-folds summary::-webkit-details-marker {
+    display: none;
+  }
+  .ui-pp-fold-note {
+    @apply font-normal text-text-tertiary;
+  }
+  .ui-pp-body {
+    @apply min-w-0 text-base leading-relaxed;
+  }
+  .ui-pp-body > * + * {
+    margin-top: 0;
+  }
+  .ui-pp-body > section {
+    @apply border-t border-border-subtle py-8 sm:py-12;
+  }
+  .ui-pp-body > :not(section) {
+    @apply mb-8 sm:mb-12;
+  }
+  .ui-pp-body > section > h2 {
+    @apply mb-4 text-xl font-semibold tracking-tight text-text-primary sm:text-2xl;
+    text-wrap: balance;
+  }
+  .ui-pp-body > section > * + * {
+    @apply mt-4;
+  }
+  .ui-pp-body > section > h2 + * {
+    margin-top: 0;
+  }
+  .ui-pp-body h3 {
+    @apply text-base font-semibold text-text-primary sm:text-lg;
+  }
+  /* Short points side by side, each under its own hairline. */
+  .ui-pp-points {
+    @apply grid gap-x-10 sm:grid-cols-2;
+  }
+  .ui-pp-points > li {
+    @apply border-t border-border-subtle py-5;
+  }
+  .ui-pp-points > li > h3 + p {
+    @apply mt-1.5;
+  }
+  .ui-pp-numbered {
+    @apply list-decimal space-y-3 pl-6 marker:text-text-tertiary;
+  }
+  .ui-pp-figures {
+    @apply grid grid-cols-2 gap-6 pb-4 sm:grid-cols-3;
+  }
+  .ui-pp-figures > div {
+    @apply flex flex-col-reverse gap-1;
+  }
+  .ui-pp-figures dt {
+    @apply text-sm text-text-tertiary;
+  }
+  .ui-pp-figures dd {
+    @apply text-3xl font-semibold tabular-nums text-text-primary sm:text-4xl;
+  }
+  .ui-pp-terms {
+    @apply space-y-5;
+  }
+  .ui-pp-terms dt {
+    @apply text-sm text-text-tertiary;
+  }
+  .ui-pp-terms dd {
+    @apply mt-1 text-text-primary;
+    overflow-wrap: anywhere;
+  }
+  .ui-pp-cards {
+    @apply grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3;
+  }
+  .ui-pp-card {
+    @apply flex flex-col rounded-2xl border border-border-subtle bg-surface-base p-5 transition-colors hover:border-border-default hover:bg-surface-raised sm:p-6;
+  }
+  .ui-pp-card-icon {
+    @apply mb-4 h-5 w-5 text-text-secondary;
+  }
+  .ui-pp-card > :is(h2, h3) {
+    @apply text-lg font-semibold text-text-primary;
+  }
+  .ui-pp-card > p {
+    @apply mt-1.5 text-base leading-relaxed text-text-secondary;
+  }
+  .ui-pp-card-link {
+    @apply mt-auto inline-flex items-center gap-1 break-all pt-4 text-sm font-medium text-text-primary;
+  }
+  /* One line that opens in place. */
+  .ui-pp-folds {
+    @apply divide-y divide-border-subtle border-y border-border-subtle;
+  }
+  .ui-pp-folds summary {
+    @apply flex min-h-12 cursor-pointer list-none items-center py-3 text-text-secondary transition-colors hover:text-text-primary;
+  }
+  .ui-pp-folds summary strong,
+  .ui-pp-folds details[open] > summary {
+    @apply text-text-primary;
+  }
+  .ui-pp-folds details > div {
+    @apply space-y-3 pb-5;
+  }
+  /* Dated entries: a changelog, a release list, a roadmap. */
+  .ui-pp-entries {
+    @apply space-y-8 sm:space-y-10;
+  }
+  .ui-pp-entries > li > time {
+    @apply text-sm text-text-tertiary;
+  }
+  .ui-pp-entries > li > * + * {
+    @apply mt-2;
+  }
+  .ui-pp-entries h4 {
+    @apply mb-1.5 mt-3 text-sm font-medium text-text-primary;
+  }
+  .ui-pp-entries strong {
+    @apply font-medium text-text-primary;
+  }
+  .ui-pp-entries ul:not([data-plain]) {
+    @apply list-disc space-y-2 pl-5 marker:text-text-tertiary;
+  }
+  .ui-pp-entries ul[data-plain] {
+    @apply space-y-2;
+  }
+  .ui-pp-tag {
+    @apply ml-2 rounded-full border border-border-subtle px-2 py-0.5 align-middle text-xs font-medium text-text-secondary;
+  }
+  .ui-pp-newsletter {
+    @apply pt-6;
+  }
+  .ui-pp-article pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 64rem) {
+    .ui-pp-head:has(> :nth-child(2)) {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
+      @apply items-end gap-x-16;
+    }
+    .ui-pp-cols {
+      display: grid;
+      grid-template-columns: 13rem minmax(0, 1fr);
+      @apply gap-x-16;
+    }
+    .ui-pp-toc-fold {
+      display: none;
+    }
+    .ui-pp-toc {
+      @apply sticky block self-start overflow-y-auto pt-12;
+      top: 4rem;
+      max-height: calc(100dvh - 4rem);
+    }
+    .ui-pp-toc-link {
+      min-height: 2.25rem;
+    }
+    .ui-pp-card {
+      min-height: 13rem;
+    }
+  }
+  @media (min-width: 80rem) {
+    /* The heading beside its text. Every child but the heading is in the
+       second column; the heading spans them all, so it can follow the reader
+       down a long section. */
+    .ui-pp-body > section:not([data-stack]) {
+      display: grid;
+      grid-template-columns: 17rem minmax(0, 1fr);
+      @apply gap-x-14;
+    }
+    .ui-pp-body > section:not([data-stack]) > * {
+      grid-column: 2;
+      max-width: 46rem;
+    }
+    .ui-pp-body > section:not([data-stack]) > [data-wide] {
+      max-width: none;
+    }
+    .ui-pp-body > section:not([data-stack]) > h2 {
+      grid-column: 1;
+      grid-row: 1 / span 60;
+      @apply sticky mb-0 self-start;
+      top: 6rem;
+    }
+    .ui-pp-body > :not(section, [data-wide]) {
+      max-width: 46rem;
+    }
+    .ui-pp-cols > .ui-pp-body > :not(section, [data-wide]) {
+      margin-left: 20.5rem;
+    }
+    .ui-pp-body > section[data-stack] > p {
+      max-width: 46rem;
+    }
+    section[data-stack] > .ui-pp-points {
+      grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    }
+    .ui-journey {
+      display: grid;
+      grid-template-columns: 26rem minmax(0, 1fr);
+      @apply gap-x-20;
+    }
+    .ui-journey-headline {
+      @apply sticky self-start;
+      top: 6rem;
+    }
+  }
+  .ui-pp-card-over {
+    @apply mb-4 text-sm text-text-tertiary;
+  }
+  .ui-pp-card > .ui-public-start-card-title {
+    text-decoration: none;
+  }
+  /* /pricing: the plans across the page. */
+  .ui-price-grid {
+    @apply grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4;
+  }
+  .ui-plan {
+    @apply grid gap-8;
+  }
+  .ui-plan-facts {
+    @apply order-last divide-y divide-border-subtle border-y border-border-subtle;
+  }
+  .ui-plan-facts > div {
+    @apply grid gap-1 py-4 sm:grid-cols-2 sm:gap-6;
+  }
+  .ui-plan-facts dt {
+    @apply text-text-tertiary;
+  }
+  .ui-plan-facts dd {
+    @apply text-text-primary;
+  }
+  /* /take and /change: what it is on the left, what you do on the right. */
+  .ui-take,
+  .ui-change,
+  .ui-dl {
+    @apply grid gap-6;
+  }
+  .ui-take-list {
+    @apply flex flex-col gap-2;
+  }
+  .ui-take-list > legend {
+    @apply mb-3 text-sm font-medium text-text-primary;
+  }
+  .ui-take-option,
+  .ui-dl-system {
+    @apply flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-border-subtle p-4 text-left transition-colors hover:border-border-default;
+  }
+  .ui-take-option:has(input:checked),
+  .ui-dl-system[aria-pressed="true"] {
+    @apply border-border-interactive bg-surface-raised;
+  }
+  .ui-take-option input {
+    @apply mt-1 h-4 w-4 shrink-0 accent-current;
+  }
+  .ui-take-option > span,
+  .ui-dl-system {
+    @apply flex min-w-0 flex-col gap-0.5;
+  }
+  .ui-take-option span > span,
+  .ui-dl-system > span {
+    @apply text-sm text-text-secondary;
+  }
+  .ui-take-option strong,
+  .ui-dl-system > strong {
+    @apply font-medium text-text-primary;
+  }
+  .ui-change-intro {
+    @apply space-y-4;
+  }
+  .ui-change-work {
+    @apply min-w-0 space-y-4;
+  }
+  .ui-dl-systems {
+    @apply grid gap-2 sm:grid-cols-3;
+  }
+  @media (min-width: 64rem) {
+    .ui-take {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      @apply items-start gap-x-16;
+    }
+    .ui-change {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
+      @apply items-start gap-x-20;
+    }
+    .ui-change-intro {
+      @apply sticky;
+      top: 7rem;
+    }
+    .ui-plan {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      @apply items-start gap-x-16;
+    }
+    .ui-plan-facts {
+      order: 0;
+    }
+  }
+  /* The essays: the newest one leads, then the search and the topics beside
+     the list. */
+  .ui-thoughts {
+    @apply grid gap-8;
+  }
+  .ui-thoughts-topics {
+    @apply pb-1;
+  }
+  @media (min-width: 64rem) {
+    .ui-thoughts {
+      grid-template-columns: 20rem minmax(0, 1fr);
+      @apply gap-x-16 gap-y-12;
+    }
+    .ui-thoughts > .ui-thoughts-lead {
+      grid-column: 1 / -1;
+    }
+    .ui-thoughts-find {
+      @apply sticky self-start;
+      top: 5.5rem;
+    }
+    .ui-thoughts-topics {
+      @apply flex-wrap overflow-visible;
+      mask-image: none;
+      -webkit-mask-image: none;
+    }
   }
   /* /thoughts: the lead essay, on the page rather than in a card. */
   .ui-thoughts-lead {
@@ -2690,23 +2886,9 @@
      black and the accent button (black in Light) vanished into it (2026-11-12).
      Surface, text and border tokens only. JSX uses only the semantic names +
      layout utilities. */
-  .ui-public-download {
-    @apply border-t border-border-subtle bg-surface-page py-14 text-text-primary sm:py-20;
-  }
-  .ui-public-download-title {
-    font-size: clamp(2rem, 9vw, 3.5rem);
-    line-height: 1.02;
-    font-weight: 600;
-    letter-spacing: -0.035em;
-    @apply mb-3 text-text-primary;
-    text-wrap: balance;
-  }
   .ui-public-download-lede {
     @apply mx-auto max-w-sm text-base text-text-secondary sm:text-lg;
     text-wrap: pretty;
-  }
-  .ui-public-download-note {
-    @apply text-center text-xs text-text-tertiary mb-8;
   }
   /* Stacks label over note and goes full width on a phone. Side by side, the
      ~30-character label and its ~45-character note each wrapped to three lines
@@ -2722,18 +2904,6 @@
   }
   .ui-public-download-secondary {
     @apply inline-flex min-h-11 items-center rounded-full border border-border-default px-4 py-2 text-xs font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary;
-  }
-  .ui-public-download-platform-bar {
-    @apply mx-auto mb-8 flex w-full max-w-sm gap-1 rounded-full border border-border-subtle p-1 sm:mb-12;
-  }
-  .ui-public-download-platform {
-    @apply inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-3 text-sm font-medium transition-colors;
-  }
-  .ui-public-download-platform-active {
-    @apply bg-accent-primary text-on-accent;
-  }
-  .ui-public-download-platform-idle {
-    @apply text-text-secondary hover:text-text-primary;
   }
   .ui-public-download-command {
     @apply mb-10 rounded-2xl border border-border-subtle bg-surface-raised p-4 text-left;
@@ -2757,59 +2927,6 @@
   }
   .ui-public-download-command-copy {
     @apply inline-flex shrink-0 items-center justify-center gap-1.5 self-end rounded-lg border border-border-subtle bg-surface-overlay px-3.5 py-2.5 text-xs font-medium text-text-secondary transition hover:border-border-strong hover:bg-surface-overlay hover:text-text-primary sm:self-auto sm:rounded-md sm:px-2.5 sm:py-1.5;
-  }
-  .ui-public-download-prereqs {
-    @apply mb-10 border-t border-border-subtle pt-9 text-left;
-  }
-  .ui-public-download-prereqs-heading {
-    @apply mb-4 text-center text-micro font-mono text-text-tertiary;
-  }
-  .ui-public-download-prereq-card {
-    @apply border-t border-border-subtle py-5;
-  }
-  .ui-public-download-prereq-title {
-    @apply text-sm font-medium text-text-primary;
-  }
-  .ui-public-download-prereq-role {
-    @apply mt-0.5 text-xs text-text-tertiary;
-  }
-  .ui-public-download-prereq-card p {
-    @apply mt-3 text-xs leading-relaxed text-text-secondary;
-  }
-  .ui-public-download-prereq-card code {
-    @apply mt-3 block whitespace-pre-wrap break-words rounded-lg border border-border-subtle bg-surface-base px-3 py-2 font-mono text-xs text-text-secondary;
-  }
-  .ui-public-download-prereq-link {
-    @apply mt-3 inline-flex text-xs font-medium text-text-primary underline underline-offset-4;
-  }
-  .ui-public-download-fallback {
-    @apply border-t border-border-subtle pt-9 text-center text-sm;
-  }
-  .ui-public-download-fallback-label {
-    @apply text-text-tertiary mb-1;
-  }
-  .ui-public-download-fallback-desc {
-    @apply text-text-tertiary text-xs max-w-xs mx-auto mb-4;
-  }
-  .ui-public-download-fallback-code {
-    @apply font-mono text-xs bg-surface-raised border border-border-subtle px-3 py-1.5 rounded text-text-secondary inline-block;
-  }
-  .ui-public-download-build {
-    @apply mt-8 text-micro text-text-tertiary;
-  }
-  .ui-public-download-build-step {
-    @apply font-mono text-text-secondary;
-  }
-
-  /* ── Download page additions ──────────────────────────────────────────
-     The redesigned download surface introduces patterns that didn't exist
-     in the previous flat-CTA-plus-prereqs layout: a web-vs-desktop compare
-     band, a status-aware platform panel, a numbered post-install step grid,
-     plain-language prereq cards with required/optional badges, and a
-     collapsed developer drawer. All live inside the same dark Loki Desktop
-     band, so they use the same surface/text/border tokens. */
-  .ui-public-download-compare {
-    @apply mb-3 grid md:grid-cols-2 md:gap-x-8;
   }
   /* The web-vs-desktop comparison, folded below the download (2026-10-02). */
   /* /change (2026-10-02): what was said, shown back as the brief to build. */
@@ -3015,44 +3132,6 @@
       animation: none;
     }
   }
-  .ui-public-download-compare-fold {
-    @apply mt-10;
-  }
-  .ui-public-download-compare-fold > summary {
-    @apply list-none cursor-pointer;
-  }
-  .ui-public-download-compare-fold > summary::-webkit-details-marker {
-    display: none;
-  }
-  .ui-public-download-compare-card {
-    @apply border-t border-border-subtle py-5 text-left;
-  }
-  .ui-public-download-compare-card-emphasis {
-    @apply border-border-strong;
-  }
-  .ui-public-download-compare-label {
-    @apply text-sm font-medium text-text-primary;
-  }
-  .ui-public-download-compare-tagline {
-    @apply mt-1 text-xs text-text-tertiary;
-  }
-  .ui-public-download-compare-list {
-    @apply mt-4 space-y-2 text-sm text-text-secondary;
-  }
-  .ui-public-download-compare-list li {
-    @apply relative pl-4;
-  }
-  .ui-public-download-compare-list li::before {
-    content: "·";
-    @apply absolute left-0 text-text-tertiary;
-  }
-  .ui-public-download-compare-note {
-    @apply mb-10 mt-3 text-center text-sm leading-relaxed text-text-secondary max-w-2xl mx-auto;
-  }
-
-  .ui-public-download-platform-soon {
-    @apply ml-1.5 rounded-full bg-surface-overlay px-1.5 py-0.5 text-micro font-medium text-text-secondary;
-  }
 
   .ui-public-download-panel {
     @apply mb-12 flex flex-col gap-6;
@@ -3093,93 +3172,8 @@
   .ui-public-download-reveal {
     @apply mb-10 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-raised px-4 text-sm text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary;
   }
-
-  .ui-public-download-soon {
-    @apply rounded-2xl border border-border-subtle bg-surface-raised p-8 text-center;
-  }
-  .ui-public-download-soon-badge {
-    @apply mb-3 inline-block rounded-full bg-surface-overlay px-3 py-1 text-micro font-medium text-text-secondary;
-  }
-  .ui-public-download-soon-message {
-    @apply mx-auto mb-6 max-w-md text-sm leading-relaxed text-text-secondary;
-  }
-
-  .ui-public-download-steps {
-    @apply mb-12 border-t border-border-subtle pt-10;
-  }
-  .ui-public-download-steps-heading {
-    @apply mb-6 text-center text-micro font-mono text-text-tertiary;
-  }
-  .ui-public-download-steps-grid {
-    @apply grid md:grid-cols-3 md:gap-x-8;
-  }
-  .ui-public-download-step {
-    @apply border-t border-border-subtle py-5 text-left;
-  }
-  .ui-public-download-step-num {
-    @apply mb-3 font-mono text-xs text-text-tertiary;
-  }
-  .ui-public-download-step-title {
-    @apply text-sm font-medium text-text-primary;
-  }
-  .ui-public-download-step-body {
-    @apply mt-2 text-sm leading-relaxed text-text-secondary;
-  }
-
-  .ui-public-download-prereqs-title {
-    @apply mb-2 text-center text-base font-medium text-text-primary;
-  }
-  .ui-public-download-prereqs-desc {
-    @apply mx-auto mb-6 max-w-xl text-center text-sm leading-relaxed text-text-secondary;
-  }
-  .ui-public-download-prereqs-grid {
-    @apply grid gap-x-8 grid-cols-[repeat(auto-fit,minmax(16rem,1fr))];
-  }
-  .ui-public-download-prereq-head {
-    @apply mb-3 flex items-start justify-between gap-3;
-  }
-  .ui-public-download-prereq-required {
-    @apply rounded-full bg-surface-overlay px-2 py-0.5 text-micro font-medium text-text-primary;
-  }
-  .ui-public-download-prereq-optional {
-    @apply rounded-full border border-border-subtle px-2 py-0.5 text-micro font-medium text-text-tertiary;
-  }
-  .ui-public-download-prereq-why {
-    @apply mb-3 text-sm leading-relaxed text-text-secondary;
-  }
-  .ui-public-download-prereq-command {
-    @apply mb-3 block whitespace-pre-wrap break-words rounded-lg border border-border-subtle bg-surface-base px-3 py-2 font-mono text-xs text-text-secondary;
-  }
   .ui-public-download-prereq-link-icon {
     @apply ml-1 h-3 w-3 inline-block;
-  }
-
-  .ui-public-download-dev {
-    @apply mt-4 border-t border-border-subtle pt-8;
-  }
-  .ui-public-download-dev-toggle {
-    @apply flex w-full items-center justify-between rounded-xl border border-border-subtle bg-surface-raised px-4 py-3 text-sm text-text-secondary transition-colors hover:border-border-default hover:text-text-primary;
-  }
-  .ui-public-download-dev-toggle-icon {
-    @apply font-mono text-base leading-none text-text-tertiary;
-  }
-  .ui-public-download-dev-body {
-    @apply mt-4 space-y-6 text-left;
-  }
-  .ui-public-download-dev-desc {
-    @apply text-xs leading-relaxed text-text-tertiary;
-  }
-  .ui-public-download-dev-block {
-    @apply rounded-xl border border-border-subtle bg-surface-raised p-4;
-  }
-  .ui-public-download-dev-block-title {
-    @apply text-sm font-medium text-text-primary;
-  }
-  .ui-public-download-dev-block-body {
-    @apply mt-2 text-xs leading-relaxed text-text-secondary;
-  }
-  .ui-public-download-dev-command {
-    @apply mt-3 block whitespace-pre-wrap break-words rounded-lg border border-border-subtle bg-surface-base px-3 py-2 font-mono text-xs text-text-secondary;
   }
 
   .ui-brand-mark {

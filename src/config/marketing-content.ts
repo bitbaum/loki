@@ -454,7 +454,7 @@ export const DESKTOP_DOWNLOAD = {
         "git clone https://github.com/bitbaum/loki.git && cd loki/desktop && npm install && npm run dist:linux  # or dist:mac / dist:win",
     },
     headlessAgent: {
-      label: "Headless CLI agent",
+      label: "A server without a screen",
       body: "For CI runners, headless servers, or operators who prefer a pure terminal flow. Loki Desktop is the recommended path; the CLI agent covers machines that can't run a desktop app.",
       command: "curl -fsSL https://loki.orangecat.ch/api/agent/install | node - init",
     },

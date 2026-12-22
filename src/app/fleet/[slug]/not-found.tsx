@@ -1,7 +1,5 @@
 import Link from "next/link";
-import { Compass } from "lucide-react";
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { PublicPage } from "@/components/public/PublicPage";
 
 /**
  * What a reader gets when a project has no public build profile.
@@ -19,28 +17,25 @@ import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
  */
 export default function ProjectProfileNotFound() {
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <div className="ui-public-container-mid py-16 sm:py-24">
-        <Compass className="h-10 w-10 text-text-muted" aria-hidden />
-        <h1 className="ui-public-page-title mt-6">No public profile for this project</h1>
-        <p className="ui-public-section-lede mt-4">
-          Projects built with Loki publish a public page — purpose, roadmap, changelog, and what
-          moved last — from their own record. This one has not published yet, or is not listed
-          publicly.
-        </p>
-        <div className="mt-8 flex flex-wrap gap-3">
+    <PublicPage
+      back={<Link href="/fleet">All projects</Link>}
+      title="No public page for this project"
+      lede="Projects built with Loki can publish a page with their purpose, roadmap and changelog. This one has not, or is not listed publicly."
+      actions={
+        <>
           <Link href="/fleet" className="ui-public-cta">
-            Browse the projects that have
+            See the projects that have
           </Link>
-          <Link href="/sign-up" className="ui-public-cta-ghost">
-            Publish yours
+          <Link href="/build" className="ui-public-cta-ghost">
+            Build something
           </Link>
-        </div>
-        <p className="ui-public-meta mt-6">
-          Already building here? A project publishes this page from its workspace — turn on public
-          listing in the project&apos;s settings.
-        </p>
-      </div>
-    </PublicSurface>
+        </>
+      }
+    >
+      <p>
+        Building this one yourself? Turn on public listing in the project&apos;s settings, and its
+        page appears here.
+      </p>
+    </PublicPage>
   );
 }

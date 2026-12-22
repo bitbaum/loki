@@ -4,15 +4,14 @@ import fs from "fs";
 import path from "path";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
-import { DocContents } from "@/components/public/DocContents";
+import { PublicPage } from "@/components/public/PublicPage";
 import { extractToc, normalizeMarkdown, parseFrontmatter } from "@bitbaum/bip-kit";
 import "@bitbaum/bip-kit/styles.css";
 import "../thoughts/[slug]/thoughts-article.css";
-import { ThoughtArticleBody } from "@/components/thoughts/ThoughtArticleBody";
+import { ArticleSections } from "@/components/thoughts/ArticleSections";
 import { parseThoughtBlocks } from "@/lib/thoughts-content";
 import { APP_NAME } from "@/config/brand";
+import { longDate } from "@/lib/dates";
 
 export const metadata: Metadata = {
   title: "Whitepaper",
@@ -42,55 +41,48 @@ export default function WhitepaperPage() {
   const minutes = Math.max(1, Math.round(body.split(/\s+/).filter(Boolean).length / 230));
 
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <div className="relative z-10 mx-auto max-w-3xl px-4 pb-20 pt-10 sm:px-10 sm:pb-32 sm:pt-16">
-        <div className="ui-public-doc-header">
-          <h1 className="ui-public-doc-title">{title}</h1>
-          {subtitle && <p className="ui-public-doc-subtitle">{subtitle}</p>}
-          <p className="ui-public-facts">
-            Whitepaper · v{version}
-            {publishedAt ? ` · ${publishedAt}` : ""} · {minutes} min read
-          </p>
-        </div>
+    <PublicPage
+      title={title}
+      lede={subtitle || undefined}
+      facts={
+        <>
+          Whitepaper {version}
+          {publishedAt ? ` · ${longDate(publishedAt)}` : ""} · {minutes} min read
+        </>
+      }
+      contents={[
+        ...(summary.length > 0 ? [{ id: "in-short", label: "In short" }] : []),
+        ...toc.map((entry) => ({ id: entry.id, label: entry.text })),
+      ]}
+    >
+      {summary.length > 0 && (
+        <section id="in-short">
+          <h2>In short</h2>
+          <ul className="list-disc space-y-2 pl-6">
+            {summary.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-        {summary.length > 0 && (
-          <section className="ui-whitepaper-summary" aria-labelledby="in-short">
-            <h2 id="in-short" className="ui-public-h3">
-              In short
-            </h2>
-            <ul className="mt-3 space-y-2">
-              {summary.map((line) => (
-                <li key={line} className="ui-public-prose-li">
-                  <span className="ui-public-prose-bullet" />
-                  <span className="min-w-0">{line}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+      <ArticleSections blocks={blocks} />
 
-        {toc.length > 1 && <DocContents toc={toc} />}
-
-        <article className="ui-whitepaper-body">
-          <ThoughtArticleBody blocks={blocks} />
-        </article>
-
-        <div className="ui-public-doc-footer">
-          <p className="ui-public-doc-footer-title">Ready to close the execution gap?</p>
-          {/* One story (lib/public-story): while sign-ups are paused this
-              offers the waitlist, not an account that cannot be made. */}
-          <p className="ui-public-doc-footer-note">
-            {open
-              ? `Create an account and give ${APP_NAME} your first project. It is free while prices are not announced.`
-              : "Sign-up is paused for now. Leave your email, and we'll invite you when it reopens."}
-          </p>
-          <div className="mx-auto max-w-sm sm:max-w-none">
-            <Link href={start.href} className="ui-public-cta w-full sm:w-auto">
-              {open ? "Get started" : start.label}
-            </Link>
-          </div>
-        </div>
-      </div>
-    </PublicSurface>
+      {/* One story (lib/public-story): while sign-ups are paused this offers
+          the waitlist, not an account that cannot be made. */}
+      <section id="start">
+        <h2>Try it</h2>
+        <p>
+          {open
+            ? `Create an account and give ${APP_NAME} your first project. It is free while prices are not announced.`
+            : "Sign-up is paused for now. Leave your email, and we'll invite you when it reopens."}
+        </p>
+        <p>
+          <Link href={start.href} className="ui-public-cta">
+            {open ? "Get started" : start.label}
+          </Link>
+        </p>
+      </section>
+    </PublicPage>
   );
 }

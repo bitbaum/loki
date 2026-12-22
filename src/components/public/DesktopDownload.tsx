@@ -80,205 +80,104 @@ export function DesktopDownload() {
   // need the moment a new platform is announced.
   const platforms: DesktopDownloadPlatform[] = DESKTOP_DOWNLOAD.platforms;
   const active = platforms.find((platform) => platform.id === activePlatformId) ?? platforms[0];
-  const [showDeveloper, setShowDeveloper] = useState(false);
 
   return (
-    <div className="ui-public-download">
-      <div className="mx-auto max-w-[960px] px-6">
-        <div className="text-center mb-12">
-          {/* The page's one h1 — it was an h2, so /download had no title at
-              all to a screen reader or a search engine (audit 2026-10-01). */}
-          <h1 className="ui-public-download-title">{DESKTOP_DOWNLOAD.hero.title}</h1>
-          <p className="ui-public-download-lede">{DESKTOP_DOWNLOAD.hero.lede}</p>
-          <p className="ui-public-download-lede">{DESKTOP_DOWNLOAD.hero.before}</p>
-        </div>
+    <>
+      {detected.handheld && <HandheldHandoff />}
 
-        {detected.handheld && <HandheldHandoff />}
+      {!showInstall && (
+        <button
+          type="button"
+          onClick={() => setInstallShown(true)}
+          className="ui-public-download-reveal"
+        >
+          Show the desktop downloads anyway
+          <ChevronDown className="h-4 w-4" aria-hidden />
+        </button>
+      )}
 
-        {!showInstall && (
-          <button
-            type="button"
-            onClick={() => setInstallShown(true)}
-            className="ui-public-download-reveal"
-          >
-            Show the desktop downloads anyway
-            <ChevronDown className="h-4 w-4" aria-hidden />
-          </button>
-        )}
-
-        {/* The download comes first: a person who opened /download came for
-            the button. The "do I need this?" comparison used to stand between
-            them and it; the hero's lede already answers it in one sentence,
-            and the side-by-side is one tap away below. */}
-        {showInstall && (
-          <>
-            {/* Platform switcher */}
-            <div className="ui-public-download-platform-bar">
-              {DESKTOP_DOWNLOAD.platforms.map((p) => (
+      {/* The download comes first: a person who opened /download came for the
+          button. */}
+      {showInstall && (
+        <section id="download">
+          <h2>Download</h2>
+          <div className="ui-dl" data-wide>
+            <div className="ui-dl-systems" role="group" aria-label="Your computer">
+              {platforms.map((p) => (
                 <button
                   key={p.id}
                   type="button"
+                  aria-pressed={active.id === p.id}
                   onClick={() => setSelectedPlatformId(p.id)}
-                  className={`ui-public-download-platform ${active.id === p.id ? "ui-public-download-platform-active" : "ui-public-download-platform-idle"}`}
+                  className="ui-dl-system"
                 >
-                  {p.label}
+                  <strong>{p.label}</strong>
+                  <span>{p.status === "ready" ? p.primary.note : "Not published yet"}</span>
                 </button>
               ))}
             </div>
-
             {active.status === "ready" ? (
               <ReadyPlatformPanel platform={active} />
             ) : (
               <ComingSoonPanel platform={active} />
             )}
-          </>
-        )}
-
-        <details className="ui-public-download-compare-fold">
-          <summary className="ui-public-download-reveal">
-            Do I need Loki Desktop?
-            <ChevronDown className="h-4 w-4" aria-hidden />
-          </summary>
-          <div className="ui-public-download-compare">
-            <div className="ui-public-download-compare-card">
-              <div className="ui-public-download-compare-label">
-                {DESKTOP_DOWNLOAD.comparison.web.label}
-              </div>
-              <div className="ui-public-download-compare-tagline">
-                {DESKTOP_DOWNLOAD.comparison.web.tagline}
-              </div>
-              <ul className="ui-public-download-compare-list">
-                {DESKTOP_DOWNLOAD.comparison.web.bullets.map((b) => (
-                  <li key={b}>{b}</li>
-                ))}
-              </ul>
-            </div>
-            <div className="ui-public-download-compare-card ui-public-download-compare-card-emphasis">
-              <div className="ui-public-download-compare-label">
-                {DESKTOP_DOWNLOAD.comparison.desktop.label}
-              </div>
-              <div className="ui-public-download-compare-tagline">
-                {DESKTOP_DOWNLOAD.comparison.desktop.tagline}
-              </div>
-              <ul className="ui-public-download-compare-list">
-                {DESKTOP_DOWNLOAD.comparison.desktop.bullets.map((b) => (
-                  <li key={b}>{b}</li>
-                ))}
-              </ul>
-            </div>
           </div>
-          <p className="ui-public-download-compare-note">{DESKTOP_DOWNLOAD.comparison.note}</p>
-        </details>
+          <p>{DESKTOP_DOWNLOAD.hero.before}</p>
+        </section>
+      )}
 
-        {/* 3-step "what happens next" — only once the downloads are in view.
-            On a phone they are folded away, and these steps (Gatekeeper,
-            SmartScreen, a terminal line) were still printed below them. */}
-        {showInstall && (
-          <div className="ui-public-download-steps">
-            <div className="ui-public-download-steps-heading">After install</div>
-            <div className="ui-public-download-steps-grid">
-              {DESKTOP_DOWNLOAD.setupSteps.map((step) => (
-                <div key={step.number} className="ui-public-download-step">
-                  <div className="ui-public-download-step-num">{step.number}</div>
-                  <div className="ui-public-download-step-title">{step.title}</div>
-                  <p className="ui-public-download-step-body">{step.body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* What it uses on your computer — plain-language prereqs */}
-        <div className="ui-public-download-prereqs">
-          <div className="ui-public-download-prereqs-title">
-            {DESKTOP_DOWNLOAD.prerequisites.title}
-          </div>
-          <p className="ui-public-download-prereqs-desc">
-            {DESKTOP_DOWNLOAD.prerequisites.description}
-          </p>
-          <div className="ui-public-download-prereqs-grid">
-            {DESKTOP_DOWNLOAD.prerequisites.items.map((item) => (
-              <div key={item.title} className="ui-public-download-prereq-card">
-                <div className="ui-public-download-prereq-head">
-                  <div>
-                    <div className="ui-public-download-prereq-title">{item.title}</div>
-                    <div className="ui-public-download-prereq-role">{item.role}</div>
-                  </div>
-                  <span
-                    className={
-                      item.required
-                        ? "ui-public-download-prereq-required"
-                        : "ui-public-download-prereq-optional"
-                    }
-                  >
-                    {item.required ? "Required" : "Optional"}
-                  </span>
-                </div>
-                <p className="ui-public-download-prereq-why">{item.whyYouNeedIt}</p>
-                {item.command && (
-                  <code className="ui-public-download-prereq-command">{item.command}</code>
-                )}
-                {item.href && item.installLabel && (
-                  <a
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="ui-public-download-prereq-link"
-                  >
-                    {item.installLabel}
-                    <ExternalLink className="ui-public-download-prereq-link-icon" aria-hidden />
-                  </a>
-                )}
-              </div>
+      {/* What happens next, only once the downloads are in view: on a phone
+          these steps (a terminal line, SmartScreen) help nobody. */}
+      {showInstall && (
+        <section id="after">
+          <h2>After you install it</h2>
+          <ol className="ui-pp-points" data-wide>
+            {DESKTOP_DOWNLOAD.setupSteps.map((step) => (
+              <li key={step.number}>
+                <h3>{step.title}</h3>
+                <p>{step.body}</p>
+              </li>
             ))}
-          </div>
-        </div>
+          </ol>
+        </section>
+      )}
 
-        {/* For developers — collapsed by default so the page doesn't lead with jargon */}
-        <div className="ui-public-download-dev">
-          <button
-            type="button"
-            onClick={() => setShowDeveloper((s) => !s)}
-            className="ui-public-download-dev-toggle"
-            aria-expanded={showDeveloper}
-          >
-            <span>{DESKTOP_DOWNLOAD.developer.label}</span>
-            <span className="ui-public-download-dev-toggle-icon">{showDeveloper ? "−" : "+"}</span>
-          </button>
-          {showDeveloper && (
-            <div className="ui-public-download-dev-body">
-              <p className="ui-public-download-dev-desc">
-                {DESKTOP_DOWNLOAD.developer.description}
-              </p>
+      <section id="needed">
+        <h2>Do I need it?</h2>
+        <ul className="ui-pp-points" data-wide>
+          {[DESKTOP_DOWNLOAD.comparison.web, DESKTOP_DOWNLOAD.comparison.desktop].map((side) => (
+            <li key={side.label}>
+              <h3>{side.label}</h3>
+              <p>{side.tagline}</p>
+              <ul className="mt-3 list-disc space-y-1.5 pl-5">
+                {side.bullets.map((b) => (
+                  <li key={b}>{b}</li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+        <p>{DESKTOP_DOWNLOAD.comparison.note}</p>
+      </section>
 
-              <div className="ui-public-download-dev-block">
-                <div className="ui-public-download-dev-block-title">
-                  {DESKTOP_DOWNLOAD.developer.buildFromSource.label}
-                </div>
-                <p className="ui-public-download-dev-block-body">
-                  {DESKTOP_DOWNLOAD.developer.buildFromSource.body}
-                </p>
-                <code className="ui-public-download-dev-command">
-                  {DESKTOP_DOWNLOAD.developer.buildFromSource.command}
-                </code>
+      <section id="developers">
+        <h2>{DESKTOP_DOWNLOAD.developer.label}</h2>
+        <div className="ui-pp-folds">
+          {[
+            DESKTOP_DOWNLOAD.developer.headlessAgent,
+            DESKTOP_DOWNLOAD.developer.buildFromSource,
+          ].map((way) => (
+            <details key={way.label}>
+              <summary>{way.label}</summary>
+              <div>
+                <p>{way.body}</p>
+                <CopyableCommand command={way.command} />
               </div>
-
-              <div className="ui-public-download-dev-block">
-                <div className="ui-public-download-dev-block-title">
-                  {DESKTOP_DOWNLOAD.developer.headlessAgent.label}
-                </div>
-                <p className="ui-public-download-dev-block-body">
-                  {DESKTOP_DOWNLOAD.developer.headlessAgent.body}
-                </p>
-                <code className="ui-public-download-dev-command">
-                  {DESKTOP_DOWNLOAD.developer.headlessAgent.command}
-                </code>
-              </div>
-            </div>
-          )}
+            </details>
+          ))}
         </div>
-      </div>
-    </div>
+      </section>
+    </>
   );
 }
 

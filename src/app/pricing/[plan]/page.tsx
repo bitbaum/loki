@@ -1,13 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import { auth } from "@/auth";
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { PublicPage } from "@/components/public/PublicPage";
 import { ReservePlanButton } from "@/components/billing/ReservePlanButton";
 import { ROUTES } from "@/config/auth";
-import { PRICING_CURRENCY, PRICING_PLANS } from "@/config/plans";
+import { PRICING_COMPARISON, PRICING_CURRENCY, PRICING_PLANS } from "@/config/plans";
 import { OWN_MODEL_SETTINGS_PATH } from "@/lib/own-model-path";
 import { planCheckout, planCheckoutPath } from "@/lib/plan-reservation";
 import { getPlanReservation } from "@/db/queries/plan-reservations";
@@ -37,25 +35,21 @@ export default async function PlanCheckoutPage({ params }: { params: Promise<{ p
   const here = planCheckoutPath(plan.key);
 
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <main className="ui-public-container py-12 sm:py-20">
-        <div className="ui-public-price-card mx-auto max-w-md">
-          <div className="ui-public-eyebrow">{plan.name}</div>
-          <div className="mt-3 flex items-baseline gap-1.5">
+    <PublicPage back={<Link href="/pricing">Pricing</Link>} title={plan.name} lede={plan.tagline}>
+      <div className="ui-plan" data-wide>
+        <dl className="ui-plan-facts">
+          {PRICING_COMPARISON.map((row) => (
+            <div key={row.label}>
+              <dt>{row.label}</dt>
+              <dd>{row.values[plan.key]}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="ui-public-price-card">
+          <div className="flex items-baseline gap-1.5">
             <span className="ui-public-price-amount">{`${PRICING_CURRENCY} ${plan.priceMonthly}`}</span>
             <span className="text-sm text-text-secondary">/ month</span>
           </div>
-          <p className="mt-3 text-sm leading-snug text-text-secondary">{plan.tagline}</p>
-
-          <ul className="mt-5 flex flex-col gap-2.5">
-            {plan.highlights.map((h) => (
-              <li key={h} className="ui-public-price-feature">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-status-positive" aria-hidden />
-                <span>{h}</span>
-              </li>
-            ))}
-          </ul>
-
           <div className="mt-6 flex flex-col gap-3">
             {checkout.kind === "pay" ? (
               <a href={checkout.url} className="ui-public-cta w-full text-center">
@@ -83,24 +77,15 @@ export default async function PlanCheckoutPage({ params }: { params: Promise<{ p
               </p>
             )}
           </div>
+          <p className="mt-6 border-t border-border-subtle pt-4 text-sm text-text-secondary">
+            Want more answers today?{" "}
+            <Link href={OWN_MODEL_SETTINGS_PATH} className="ui-public-link">
+              Add your own model key
+            </Link>
+            . It works now, on every plan, and the AI company bills you directly.
+          </p>
         </div>
-
-        <p className="mx-auto mt-6 max-w-md text-center text-sm text-text-secondary">
-          Want more answers today?{" "}
-          <Link
-            href={OWN_MODEL_SETTINGS_PATH}
-            className="ui-public-link text-text-primary underline underline-offset-2"
-          >
-            Add your own model key
-          </Link>{" "}
-          — it works now, on every plan, and the AI company bills you directly.
-        </p>
-        <p className="mx-auto mt-3 max-w-md text-center text-sm">
-          <Link href="/pricing" className="ui-public-link-standalone min-h-11">
-            See all plans
-          </Link>
-        </p>
-      </main>
-    </PublicSurface>
+      </div>
+    </PublicPage>
   );
 }

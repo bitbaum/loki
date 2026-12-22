@@ -110,7 +110,7 @@ export function ThoughtsLibrary({
   // and every other essay is one row — title, one grey line, the date on the
   // right. No cards, no tag chips on every row.
   return (
-    <div className="space-y-8">
+    <div className="ui-thoughts">
       {featuredVisible && (
         <Link href={`/thoughts/${featuredVisible.slug}`} className="ui-thoughts-lead">
           <span className="ui-thoughts-lead-meta">{formatMeta(featuredVisible)}</span>
@@ -119,13 +119,13 @@ export function ThoughtsLibrary({
         </Link>
       )}
 
-      <div>
+      <div className="ui-thoughts-find">
         <ListSearch value={query} onChange={setQuery} placeholder="Search essays" />
 
         {/* One line of topics that scrolls sideways on a phone and fades at
             the edge, so no word is cut. */}
         <div
-          className="ui-filter-chip-row ui-scroll-fade-right pb-1"
+          className="ui-thoughts-topics ui-filter-chip-row ui-scroll-fade-right"
           role="group"
           aria-label="Topics"
         >
@@ -178,7 +178,7 @@ export function ThoughtsLibrary({
           }
         />
       ) : (
-        <>
+        <div className="min-w-0 space-y-8">
           {recent.length > 0 && (
             <List aria-label="Recent essays">
               {recent.map((article) => (
@@ -214,7 +214,7 @@ export function ThoughtsLibrary({
               ))}
             </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );

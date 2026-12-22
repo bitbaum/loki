@@ -63,7 +63,11 @@ async function main() {
       );
       // The size is made for Loki's own font. A stage without it draws a wider
       // stand-in, which may wrap; it must still stay inside its column.
-      const ownFont = await page.evaluate(() => document.fonts.size > 0);
+      const ownFont = await page.evaluate(async () => {
+        await document.fonts.ready;
+        // Declared is not loaded: a stage can name the font and never get it.
+        return [...document.fonts].some((face) => face.status === "loaded");
+      });
       if (ownFont) {
         assert.ok(Math.round(lines) === 2, `${view.name}: the headline is ${lines} lines`);
       }

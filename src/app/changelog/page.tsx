@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { type ReactNode } from "react";
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { PublicPage } from "@/components/public/PublicPage";
 import { ownRecord } from "@/lib/register/own-record";
 import { loadRepoRecords, type RepoChangelogEntry } from "@/lib/register/repo-records";
 import { longDate } from "@/lib/dates";
@@ -27,15 +26,6 @@ export const metadata = {
 };
 
 export const revalidate = 300;
-
-/**
- * "(#937, #943)" stays as written. Each number was a link to its pull
- * request; the repository is hidden from anyone not signed in to it, so every
- * one of them answered 404 to a visitor (checked 11 Dec 2026).
- */
-function withPrLinks(text: string): ReactNode {
-  return text;
-}
 
 function monthKey(date: string): string {
   return date.slice(0, 7);
@@ -85,107 +75,76 @@ export default async function ChangelogPage() {
   }
 
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      {/* Title, then the record. The month jump row went: it ran off a phone's
-          edge mid-word, and every older month is already one folded line
-          below, a tap from open. */}
-      <div className="ui-public-container-mid pb-4 pt-10 sm:pb-8 sm:pt-16">
-        <h1 className="ui-public-page-title">Changelog</h1>
-      </div>
-
-      <div className="ui-public-container-mid pb-14 sm:pb-24">
-        {!record ? (
-          <p className="ui-public-section-lede" role="status">
-            The development record is temporarily unavailable. Please retry shortly.
-          </p>
-        ) : entries.length === 0 ? (
-          <p className="ui-public-section-lede">No changes have been recorded yet.</p>
-        ) : (
-          <div className="space-y-14 sm:space-y-20">
-            {months.map((month, monthIndex) => (
-              <ChangelogMonth
-                key={month.key}
-                id={`m-${month.key}`}
-                label={monthLabel(month.key)}
-                count={month.entries.length}
-                open={monthIndex === 0}
-              >
-                <ol className="mt-8 space-y-10 sm:mt-12 sm:space-y-14">
-                  {month.entries.map((entry, i) => (
-                    <li
-                      key={`${entry.date}-${i}`}
-                      id={anchorOf(entry.date)}
-                      className="ui-changelog-entry max-w-2xl"
-                    >
-                      <h3 className="ui-public-meta">
-                        <time dateTime={entry.date}>{longDate(entry.date)}</time>
-                        {entry.title ? (
-                          <>
-                            {" · "}
-                            <span className="ui-public-prose-strong">{entry.title}</span>
-                          </>
-                        ) : null}
-                      </h3>
-                      {entry.sections.map((section, s) => (
-                        <div key={s} className="mt-4">
-                          {section.heading && (
-                            <h4 className="ui-public-section-kicker">{section.heading}</h4>
-                          )}
-                          <ul className="space-y-3">
-                            {section.items.map((item, j) => (
-                              <li key={j} className="ui-public-prose-li">
-                                <span className="ui-public-prose-bullet" />
-                                <span className="min-w-0">
-                                  {item.lead && (
-                                    <span className="ui-public-prose-strong">
-                                      {recordText(item.lead)}
-                                    </span>
-                                  )}
-                                  {item.lead && item.text ? " " : null}
-                                  {withPrLinks(recordText(item.text))}
-                                  {links.advances(`${item.lead ?? ""} ${item.text}`).map((a) => (
-                                    <a
-                                      key={a.stepAnchor ?? a.goalAnchor}
-                                      href={`/roadmap#${a.stepAnchor ?? a.goalAnchor}`}
-                                      className="ui-changelog-advance"
-                                    >
-                                      → {recordText(a.goal)}
-                                      {a.step ? ` · ${recordText(a.step)}` : ""}
-                                    </a>
-                                  ))}
-                                </span>
-                              </li>
+    <PublicPage
+      title="Changelog"
+      lede="What changed in Loki, newest first, in the words of someone using it."
+      facts={
+        <>
+          <Link href="/releases">Loki Desktop releases</Link> · <Link href="/roadmap">Roadmap</Link>
+        </>
+      }
+      contents={months.map((month) => ({ id: `m-${month.key}`, label: monthLabel(month.key) }))}
+    >
+      {!record ? (
+        <p role="status">
+          The development record is temporarily unavailable. Please retry shortly.
+        </p>
+      ) : entries.length === 0 ? (
+        <p>No changes have been recorded yet.</p>
+      ) : (
+        months.map((month, monthIndex) => (
+          <ChangelogMonth
+            key={month.key}
+            id={`m-${month.key}`}
+            label={monthLabel(month.key)}
+            count={month.entries.length}
+            open={monthIndex === 0}
+          >
+            <ol className="ui-pp-entries">
+              {month.entries.map((entry, i) => (
+                <li key={`${entry.date}-${i}`} id={anchorOf(entry.date)}>
+                  <time dateTime={entry.date}>{longDate(entry.date)}</time>
+                  {entry.title ? <h3>{entry.title}</h3> : null}
+                  {entry.sections.map((section, s) => (
+                    <div key={s}>
+                      {section.heading && <h4>{section.heading}</h4>}
+                      <ul>
+                        {section.items.map((item, j) => (
+                          <li key={j}>
+                            {item.lead && <strong>{recordText(item.lead)}</strong>}
+                            {item.lead && item.text ? " " : null}
+                            {recordText(item.text)}
+                            {links.advances(`${item.lead ?? ""} ${item.text}`).map((a) => (
+                              <a
+                                key={a.stepAnchor ?? a.goalAnchor}
+                                href={`/roadmap#${a.stepAnchor ?? a.goalAnchor}`}
+                                className="ui-changelog-advance"
+                              >
+                                {recordText(a.goal)}
+                                {a.step ? ` · ${recordText(a.step)}` : ""}
+                              </a>
                             ))}
-                          </ul>
-                        </div>
-                      ))}
-                    </li>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   ))}
-                </ol>
-              </ChangelogMonth>
-            ))}
-          </div>
-        )}
-        {source && (
-          <p className="ui-public-meta mt-12 max-w-2xl">
-            This page renders{" "}
-            <a href={source} className="ui-public-link">
-              CHANGELOG.md
-            </a>{" "}
-            from the repository, through the same fleet record every site uses. The installer&apos;s
-            own release notes are on{" "}
-            <Link href="/releases" className="ui-public-link">
-              Loki Desktop releases
-            </Link>
-            ; what comes next is on the{" "}
-            <Link href="/roadmap" className="ui-public-link">
-              roadmap
-            </Link>
-            .
-          </p>
-        )}
-      </div>
-    </PublicSurface>
+                </li>
+              ))}
+            </ol>
+          </ChangelogMonth>
+        ))
+      )}
+      {source && (
+        <p className="ui-public-meta">
+          This page renders{" "}
+          <a href={source} className="ui-public-link">
+            CHANGELOG.md
+          </a>{" "}
+          from the repository.
+        </p>
+      )}
+    </PublicPage>
   );
 }
 
@@ -193,7 +152,7 @@ export default async function ChangelogPage() {
  * The newest month reads in full; every older month folds behind one line that
  * says how much is in it. All 56 entries open on a phone made this page
  * 43,000px tall (2026-10-01) — the record was complete and unreadable. Nothing
- * is dropped: the jump links land on each month's line, one tap opens it.
+ * is dropped: the list of months lands on each one, one tap opens it.
  */
 function ChangelogMonth({
   id,
@@ -208,24 +167,20 @@ function ChangelogMonth({
   open: boolean;
   children: ReactNode;
 }) {
-  if (open) {
-    return (
-      <section id={id} className="border-t border-border-subtle pt-10 sm:pt-16">
-        <h2 className="ui-public-h2">{label}</h2>
-        {children}
-      </section>
-    );
-  }
   return (
-    <details id={id} className="ui-changelog-month border-t border-border-subtle pt-8 sm:pt-12">
-      <summary className="ui-changelog-month-summary">
-        <h2 className="ui-public-h2">{label}</h2>
-        <span className="ui-public-meta inline-flex items-center gap-1.5">
-          {count} {count === 1 ? "entry" : "entries"}
-          <ChevronDown className="ui-disclosure-chevron" aria-hidden />
-        </span>
-      </summary>
-      {children}
-    </details>
+    <section id={id}>
+      <h2>{label}</h2>
+      {open ? (
+        children
+      ) : (
+        <details className="ui-pp-fold">
+          <summary>
+            {count} {count === 1 ? "entry" : "entries"}
+            <ChevronDown className="ui-disclosure-chevron" aria-hidden />
+          </summary>
+          {children}
+        </details>
+      )}
+    </section>
   );
 }
