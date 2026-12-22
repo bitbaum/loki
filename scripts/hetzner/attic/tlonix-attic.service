@@ -1,0 +1,20 @@
+[Unit]
+Description=Tlonix binary cache (atticd)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+ExecStartPre=-/usr/bin/docker rm -f tlonix-attic
+ExecStart=/usr/bin/docker run --rm --name tlonix-attic \
+  --env-file /opt/attic/env \
+  -v /opt/attic:/data \
+  -p 127.0.0.1:8091:8080 \
+  --memory 512m \
+  ghcr.io/zhaofengli/attic@sha256:18574aba70fc89d2b695273fbe2e7b2f8ad7e8e786b4cc535124fbe14bada1d0 \
+  -f /data/server.toml
+ExecStop=/usr/bin/docker stop tlonix-attic
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
