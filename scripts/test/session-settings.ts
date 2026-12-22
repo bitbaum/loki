@@ -54,6 +54,29 @@ async function main(): Promise<void> {
     sessionSettingsOf("codex", `cut off"}\n${turn("gpt-a", "high")}${turn("gpt-b", "low")}`),
     { model: "gpt-b", effort: "low" },
   );
+  const policy = (approval_policy: string, type: string) =>
+    sessionSettingsOf(
+      "codex",
+      line({
+        type: "turn_context",
+        payload: { model: "gpt-a", approval_policy, sandbox_policy: { type } },
+      }),
+    ).permission;
+  assert.equal(policy("never", "danger-full-access"), "full");
+  assert.equal(policy("never", "workspace-write"), "auto");
+  assert.equal(policy("on-request", "workspace-write"), "auto");
+  assert.equal(policy("on-request", "read-only"), "ask");
+  const sent = (permissionMode: string) =>
+    line({ type: "user", permissionMode, message: { content: "go" } });
+  assert.deepEqual(
+    sessionSettingsOf(
+      "claude",
+      sent("bypassPermissions") + sent("plan") + answer("3", "m-1", "low"),
+    ),
+    { model: "m-1", effort: "low", permission: "ask" },
+    "the mode of the last message",
+  );
+  assert.equal(sessionSettingsOf("claude", sent("somethingNew")).permission, undefined);
   assert.deepEqual(sessionSettingsOf("codex", "not a log\n"), {});
   assert.deepEqual(sessionSettingsOf("gemini", turn("x", "low")), {});
 

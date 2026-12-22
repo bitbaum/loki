@@ -110,3 +110,26 @@ export function resolveLaunchPermission(input: {
   if (input.asked && launchPermissionsFor(input.tool).includes(input.asked)) return input.asked;
   return defaultLaunchPermission(input)?.level;
 }
+
+/** The level Codex runs a turn at, from the two settings it writes down with it. */
+export function codexPermission(approval: unknown, sandbox: unknown): LaunchPermission | undefined {
+  const type = (sandbox as { type?: unknown } | null | undefined)?.type;
+  if (typeof type !== "string" || !approval) return undefined;
+  if (type === "read-only" || approval === "untrusted") return "ask";
+  // Nothing asks and nothing but the machine holds it.
+  if (approval === "never" && type !== "workspace-write") return "full";
+  return "auto";
+}
+
+const CLAUDE_MODE_LEVEL: Record<string, LaunchPermission> = {
+  default: "ask",
+  manual: "ask",
+  plan: "ask",
+  acceptEdits: "auto",
+  auto: "auto",
+  bypassPermissions: "full",
+};
+
+/** Claude Code's permission mode as a level; undefined for one we do not know. */
+export const claudePermission = (mode: unknown): LaunchPermission | undefined =>
+  typeof mode === "string" ? CLAUDE_MODE_LEVEL[mode] : undefined;

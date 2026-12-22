@@ -35,7 +35,8 @@ export type PaneRecord = {
   effort?: string;
   /** The branch checked out in the session's folder. */
   branch?: string;
-  /** What it was started to do without asking (lib/permission-level). */
+  /** What it does without asking (lib/permission-level): as its own log says,
+   *  else as it was started. */
   permission?: "ask" | "auto" | "full";
   /** The session's label (`claude --name`): what its tab is called. */
   label?: string;

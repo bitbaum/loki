@@ -73,7 +73,12 @@ export async function readSessionSettings(
       was.size = st.size
       const text = await readRange(was.file, Math.max(0, st.size - TAIL_BYTES), st.size)
       const next = { ...was.settings, ...sessionSettingsOf(s.agent, text) }
-      if (next.model !== was.settings.model || next.effort !== was.settings.effort) {
+      const old = was.settings
+      if (
+        next.model !== old.model ||
+        next.effort !== old.effort ||
+        next.permission !== old.permission
+      ) {
         changed.push({ tab: s.tab, settings: next })
       }
       was.settings = next

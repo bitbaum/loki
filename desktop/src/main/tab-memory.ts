@@ -98,7 +98,7 @@ export function rememberTab(entry: RememberedTab): number {
 /** Its model or effort was changed inside it: a restart keeps the change. */
 export function updateRememberedTab(
   tab: string,
-  patch: Pick<RememberedTab, "model" | "effort">,
+  patch: Pick<RememberedTab, "model" | "effort" | "permission">,
 ): void {
   if (!file) return;
   const key = tab.toLowerCase();

@@ -43,6 +43,7 @@ import type { SessionEndWhy } from "@/lib/session-end";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
 import { containerStartFailure, promptAcceptedEvidence, WORKING_MARKERS } from "@/lib/prompt-evidence";
 import { redactedErrorText } from "@/lib/secret-redact";
+import type { SessionSettings } from "@/lib/session-settings";
 import { saysRepoMissing } from "@/lib/git-repo-missing";
 
 const agentByTab = new Map<string, AgentOption>();
@@ -306,16 +307,22 @@ export function ptyStartedForTab(
  */
 export function adoptPtySettings(
   tab: string,
-  now: { model?: string; effort?: string },
+  now: SessionSettings,
 ): boolean {
   const started = startedByTab.get(tab.toLowerCase());
   if (!started) return false;
-  const { model = started.model, effort = started.effort } = now;
-  if (model === started.model && effort === started.effort) return false;
-  Object.assign(started, { model, effort });
+  const { model = started.model, effort = started.effort, permission = started.permission } = now;
+  if (
+    model === started.model &&
+    effort === started.effort &&
+    permission === started.permission
+  )
+    return false;
+  Object.assign(started, { model, effort, permission });
   updateRememberedTab(tab, {
     ...(model ? { model } : {}),
     ...(effort ? { effort } : {}),
+    ...(permission ? { permission } : {}),
   });
   return true;
 }
