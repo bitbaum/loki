@@ -15,19 +15,32 @@ import { formatReset } from "@/lib/tool-state-label";
 export function NowOnCompute({
   picture,
   machineName,
+  restartWaiting = null,
 }: {
   picture: AwarenessPicture;
   machineName: (channel: string) => string;
+  /** Sessions a runner update is waiting for; null when none is pending. */
+  restartWaiting?: string[] | null;
 }) {
   const now = computeNow(picture);
-  if (!now.tools.length && !now.waiting.length && !now.outside && !now.projects.length) return null;
+  const quiet = !now.tools.length && !now.waiting.length && !now.outside && !restartWaiting?.length;
+  if (quiet && !now.projects.length) return null;
   return (
     <>
       <Section title="What is going on">
-        {!now.tools.length && !now.waiting.length && !now.outside ? (
+        {quiet ? (
           <p className="ui-home-none">Nothing waits, and no AI tool is short.</p>
         ) : (
           <List aria-label="What is going on">
+            {restartWaiting?.length ? (
+              <ListRow
+                href="/terminal"
+                status="warning"
+                title={`Waiting to restart because of ${restartWaiting.join(", ")}`}
+                secondary="Loki Cloud updates itself when they finish. Nothing is stopped for it."
+                chevron
+              />
+            ) : null}
             {now.tools.map((tool) => {
               const reset = formatReset(tool.resetsAt);
               return (

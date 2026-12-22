@@ -51,6 +51,8 @@ export type MachineInfo = {
    * from a runner that does not watch its boxes.
    */
   stopped?: StoppedLane[];
+  /** Sessions a pending runner update is waiting for (the drain names them). */
+  restartWaiting?: string[];
   /**
    * Every session this runner ended in the last two weeks, with the reason
    * (lib/session-end). Absent from a runner that does not record ends.
@@ -187,6 +189,14 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...pair(num(r.diskTotalMb, 1e10), num(r.diskFreeMb, 1e10), "diskTotalMb", "diskFreeMb"),
     ...pair(num(r.swapTotalMb, 1e8), num(r.swapFreeMb, 1e8), "swapTotalMb", "swapFreeMb"),
     ...(Array.isArray(r.stopped) ? { stopped: sanitizeStoppedLanes(r.stopped) } : {}),
+    ...(Array.isArray(r.restartWaiting)
+      ? {
+          restartWaiting: r.restartWaiting
+            .filter((n): n is string => typeof n === "string" && n.length > 0)
+            .slice(0, 12)
+            .map((n) => n.slice(0, 120)),
+        }
+      : {}),
     ...(Array.isArray(r.ended) ? { ended: sanitizeSessionEnds(r.ended) } : {}),
     ...(Array.isArray(r.warned) ? { warned: sanitizeWarnedLanes(r.warned) } : {}),
     ...(software ? { software } : {}),

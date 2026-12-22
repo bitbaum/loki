@@ -12,6 +12,7 @@ import { execFile } from 'child_process'
 import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
 import { readMachineMemory, stoppedLanes, warnedLanes } from './box-watch'
 import { endedSessions } from './session-ends'
+import { restartWaitingOn } from './restart-waiting'
 import {
   SOFTWARE_PROBES,
   SOFTWARE_REREAD_MS,
@@ -165,6 +166,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       }),
       // Sessions this runner stopped itself in the last day, and why.
       stopped: stoppedLanes(),
+      ...(restartWaitingOn() ? { restartWaiting: restartWaitingOn()! } : {}),
       ended: endedSessions(),
       warned: warnedLanes(),
       software: await readSoftware(Date.now()),

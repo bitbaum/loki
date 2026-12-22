@@ -221,6 +221,8 @@ export type MachinesResponse = {
    */
   known: KnownMachine[];
   productSwap?: Array<{ unit: string; swapMb: number | null; source: string }>;
+  /** Sessions Loki Cloud's pending update is waiting for. */
+  restartWaiting?: string[] | null;
   ciJobs: Array<{
     id: number;
     name: string;
@@ -589,6 +591,7 @@ export async function GET() {
     ciJobs,
     ciError: ciRead.error,
     productLimits: [...PRODUCT_LIMITS],
+    restartWaiting: snapshots.find((s) => s.channel === "cloud")?.machine?.restartWaiting ?? null,
     productSwap:
       snapshots.find((s) => s.channel === "cloud")?.machine?.productSwap ??
       snapshots.find((s) => s.channel === "local")?.machine?.productSwap ??

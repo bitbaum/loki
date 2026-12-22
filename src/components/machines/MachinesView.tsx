@@ -159,6 +159,7 @@ export function MachinesView() {
               {awareness?.picture && (
                 <NowOnCompute
                   picture={awareness.picture}
+                  restartWaiting={data.restartWaiting}
                   machineName={(channel) =>
                     channel === "cloud"
                       ? (data.loki?.name ?? C.loki.title)

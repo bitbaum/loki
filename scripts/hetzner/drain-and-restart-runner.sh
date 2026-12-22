@@ -45,6 +45,10 @@ QUIET_BYTES="${LOKI_RUNNER_QUIET_BYTES:-512}"
 # that deploys several times an hour.
 QUIET_STATE="${LOKI_RUNNER_QUIET_STATE:-/run/loki-drain/${UNIT}}"
 
+# Which sessions this drain is waiting on, for the runner to report to Compute
+# (R134-14). One name a line; gone once it restarts or gives up.
+WAITING_FILE="${LOKI_RUNNER_WAITING_FILE:-/run/loki-drain/${UNIT}.waiting}"
+
 log() { logger -t loki-drain "$*" 2>/dev/null || true; echo "[drain] $*"; }
 
 # agent_is_busy <comm> <status> — does this agent process hold work a restart
@@ -98,6 +102,23 @@ agent_is_busy() { # <comm> <status or empty> [age in seconds] [quiet for, second
   [ "$1" = claude ] && [ -z "$2" ] && [ "${3:-0}" -ge "$LEFTOVER" ] 2>/dev/null && return 1
   [ "$1" = sealed-agent ] && [ -n "${4:-}" ] && [ "$4" -ge "$QUIET_SECS" ] 2>/dev/null && return 1
   return 0
+}
+
+# home_terminal <pid> — the home terminal's agent: the one started in HOME.
+# It belongs to no project and is left open for days; it never holds a restart.
+home_terminal() {
+  local root="${PROC_ROOT:-/proc}" home cwd
+  home="$({ tr '\0' '\n' < "$root/$1/environ"; } 2>/dev/null | sed -n 's/^HOME=//p' | head -1)"
+  cwd="$(readlink "$root/$1/cwd" 2>/dev/null || true)"
+  [ -n "$home" ] && [ "$cwd" = "$home" ]
+}
+
+# session_name <pid> — what to call the session a process belongs to.
+session_name() {
+  local root="${PROC_ROOT:-/proc}" tab
+  tab="$({ tr '\0' '\n' < "$root/$1/environ"; } 2>/dev/null | sed -n 's/^LOKI_TAB=//p' | head -1)"
+  [ -n "$tab" ] || tab="$(basename "$(readlink "$root/$1/cwd" 2>/dev/null || echo "process $1")")"
+  echo "$tab"
 }
 
 # relayed_bytes <pid> — everything the process has read and written, or empty.
@@ -215,7 +236,10 @@ unit_procs() {
 
 if [ -n "${DRAIN_LIB_ONLY:-}" ]; then return 0; fi
 
+mkdir -p "$(dirname "$WAITING_FILE")" 2>/dev/null || true
+
 count_agents() {
+  : > "${WAITING_FILE}.new" 2>/dev/null || true
   [ -d "$CGROUP" ] || { echo 0; return 0; }
   local c=0 p comm quiet now open open_ok=""
   now="$(date +%s)"
@@ -239,8 +263,13 @@ count_agents() {
         continue
       fi
     fi
-    agent_is_busy "$comm" "$(session_status "$p")" "$(ps -o etimes= -p "$p" 2>/dev/null | tr -d ' ')" "$quiet" && c=$((c + 1))
+    [ "$comm" != sealed-agent ] && home_terminal "$p" && continue
+    if agent_is_busy "$comm" "$(session_status "$p")" "$(ps -o etimes= -p "$p" 2>/dev/null | tr -d ' ')" "$quiet"; then
+      c=$((c + 1))
+      if [ "$comm" = sealed-agent ]; then sealed_name "$p"; else session_name "$p"; fi >> "${WAITING_FILE}.new" 2>/dev/null || true
+    fi
   done
+  mv -f "${WAITING_FILE}.new" "$WAITING_FILE" 2>/dev/null || true
   echo "$c"
 }
 
@@ -249,6 +278,7 @@ while :; do
   n="$(count_agents)"
   case "$(drain_decision "$n" "$waited" "$MAX")" in
     restart)
+      rm -f "$WAITING_FILE"
       log "no agent working after ${waited}s — restarting to pick up new code (open sessions reopen when it starts; Claude resumes each conversation)"
       systemctl restart "$UNIT" && sleep 4
       if systemctl is-active "$UNIT" >/dev/null 2>&1; then
@@ -264,6 +294,7 @@ while :; do
       waited=$((waited + INTERVAL))
       ;;
     leave)
+      rm -f "$WAITING_FILE"
       # Loud on purpose: the runner is now behind the code that was deployed.
       log "⚠ ${n} agent(s) still working after ${MAX}s — NOT restarting; ${UNIT} keeps its current code until the next deploy or the next idle moment"
       exit 0
