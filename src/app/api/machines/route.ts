@@ -22,11 +22,12 @@ import { busyLine, capacityLine, workLabel, type WorkItem } from "@/lib/machine-
 import { openSecret } from "@/lib/secret-box";
 import { readAiTools } from "@/lib/machines/ai-tools";
 import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
+import { accountOffWords, parkedWords } from "@/lib/agents/turned-off";
 import { toolFactsLine } from "@/lib/machines/tool-facts";
 import { softwareWords } from "@/lib/machines/software";
 import { computeProvider } from "@/lib/machines/provider-registry";
 import { serverPrice, serverSize } from "@/lib/machines/providers";
-import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
+import { MACHINES_COPY, SWITCHABLE_AI_TOOLS, AI_TOOLS_OFF_UNTIL_CHOSEN } from "@/config/machines";
 import { workLine } from "@/lib/status/work-line";
 import { WRONG_TOOL, type ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
@@ -288,7 +289,7 @@ function toolRow(
       label: row.label,
       status: "Turned off",
       tone: "neutral",
-      note: null,
+      note: accountOffWords((AI_TOOLS_OFF_UNTIL_CHOSEN as readonly string[]).includes(row.id)),
       switchable,
       signIn: null,
       on,
@@ -306,7 +307,9 @@ function toolRow(
               ? "Out of limit"
               : s.state === "error"
                 ? "Not working"
-                : "Not checked yet";
+                : s.state === "off"
+                  ? "Turned off"
+                  : "Not checked yet";
   // Grok and Cursor sign in on the machine itself: say where.
   const signInHere =
     s.state === "signed_out" && !row.canSignIn ? "sign in from its terminal" : null;
@@ -327,11 +330,13 @@ function toolRow(
         ? WRONG_TOOL
         : s.state === "quota"
           ? "wait for the limit to reset"
-          : s.state === "error" || s.state === "unknown"
-            ? "open the tool on this machine to check"
-            : row.warn && s.state !== "expires"
-              ? (row.note ?? null)
-              : signInHere,
+          : s.state === "off"
+            ? parkedWords(entry?.disabledNote)
+            : s.state === "error" || s.state === "unknown"
+              ? "open the tool on this machine to check"
+              : row.warn && s.state !== "expires"
+                ? (row.note ?? null)
+                : signInHere,
     switchable,
     signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,

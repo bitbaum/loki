@@ -13,6 +13,7 @@
  * Failover (#1367) reads `usableAgents()` from this instead of "is it on
  * PATH": an agent with no credential at all is not somewhere to fail over to.
  */
+import { parkedNote } from "./turned-off";
 import { parseClaudeModelAliases } from "./claude-models";
 import { findAdapter } from "./index";
 import { hermesAdapter } from "./hermes";
@@ -54,6 +55,8 @@ export type ProviderInventoryEntry = {
    * is there, and switching it on is the owner's decision.
    */
   disabled?: boolean;
+  /** What the parked file's name adds: a date, and a word ("2026-12-01-ask-G"). */
+  disabledNote?: string;
   /** The model aliases this CLI can be started with, most capable first,
    *  read from the CLI's own help (Claude: lib/agents/claude-models). */
   models?: string[];
@@ -229,12 +232,12 @@ export function findBin(bins: string[]): string | null {
 }
 
 /**
- * True when one of `bins` sits in a bin folder under a "switched off" name:
+ * The parked file's name when one of `bins` sits in a bin folder under a "switched off" name:
  * `<bin>.disabled`, `<bin>.disabled-<anything>`, `<bin>.off`. Only the file's
  * name is read. A CLI parked this way used to read "not installed", which
  * sent the owner looking for an install that was already there.
  */
-export function findDisabledBin(bins: string[], dirs: string[] = binDirs()): boolean {
+export function findDisabledBin(bins: string[], dirs: string[] = binDirs()): string | null {
   for (const d of dirs) {
     let names: string[];
     try {
@@ -242,10 +245,12 @@ export function findDisabledBin(bins: string[], dirs: string[] = binDirs()): boo
     } catch {
       continue;
     }
-    if (names.some((n) => bins.some((b) => n.startsWith(`${b}.disabled`) || n === `${b}.off`)))
-      return true;
+    const parked = names.find((n) =>
+      bins.some((b) => n.startsWith(`${b}.disabled`) || n === `${b}.off`),
+    );
+    if (parked) return parked;
   }
-  return false;
+  return null;
 }
 
 /** `claude --help`, read once per CLI version, for the model list. */
@@ -471,7 +476,7 @@ export async function probeProviderInventory(
     wrongTool: boolean;
     auth: AuthState;
     via: string | null;
-    disabled: boolean;
+    disabled: string | null;
   }> = [];
   for (const spec of PROVIDERS) {
     const bin = spec.kind === "cli" ? findBin(spec.bins) : null;
@@ -487,7 +492,7 @@ export async function probeProviderInventory(
     const { auth, via } = wrongTool
       ? { auth: "none" as const, via: null }
       : await resolveAuth(spec, bin);
-    const disabled = spec.kind === "cli" && !bin && findDisabledBin(spec.bins);
+    const disabled = spec.kind === "cli" && !bin ? findDisabledBin(spec.bins) : null;
     measured.push({ spec, bin, installed, version, wrongTool, auth, via, disabled });
     const probe = cache[spec.id] ?? null;
     if (wrongTool) {
@@ -525,7 +530,7 @@ export async function probeProviderInventory(
     const limits = spec.id === "codex" && installed ? readCodexLimits(HOME) : null;
     const entry = {
       ...(limits ? { limits } : {}),
-      ...(disabled ? { disabled: true } : {}),
+      ...(disabled ? { disabled: true, disabledNote: parkedNote(disabled) } : {}),
       ...(models ? { models, modelsReadAt } : {}),
       ...(catalog ? { modelDefault: catalog.defaultModel } : {}),
       id: spec.id,
@@ -601,6 +606,9 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
       healthy: e.healthy === true,
       nextAction: typeof e.nextAction === "string" ? e.nextAction.slice(0, 200) : null,
       ...(e.disabled === true ? { disabled: true } : {}),
+      ...(e.disabled === true && typeof e.disabledNote === "string"
+        ? { disabledNote: parkedNote(`x.disabled-${e.disabledNote}`) }
+        : {}),
       ...(Array.isArray(e.models)
         ? {
             models: e.models.filter(isModelId).slice(0, 200),

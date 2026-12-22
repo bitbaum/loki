@@ -4,6 +4,7 @@
  * Pure: inventory row + account switches in, a state and the reason out.
  * Missing inventory is "not reported", never "not installed".
  */
+import { accountOffWords, parkedWords } from "./turned-off";
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 import type { ProviderInventoryEntry } from "./provider-inventory";
 import { SWITCHABLE_AI_TOOLS } from "@/config/machines";
@@ -159,7 +160,7 @@ export function launchToolState(input: {
     return {
       ...base,
       state: "turned_off",
-      reason: "Turned off.",
+      reason: accountOffWords(spec.accountSwitch),
       action: "turn_on",
       actionLabel: "Turn on",
       startable: false,
@@ -169,7 +170,7 @@ export function launchToolState(input: {
     return {
       ...base,
       state: "turned_off",
-      reason: "Turned off on this machine.",
+      reason: parkedWords(entry.disabledNote),
       action: null,
       actionLabel: null,
       startable: false,

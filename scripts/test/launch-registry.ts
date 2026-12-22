@@ -15,6 +15,7 @@ import {
 import { recommendLaunch, buildLaunchMachine } from "@/lib/agents/launch-options";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
+import { parkedNote, parkedWords } from "@/lib/agents/turned-off";
 
 const DEFAULT_ON = aiToolsFromSettings({});
 
@@ -191,6 +192,26 @@ check("quota uses the reset time from the probe", () => {
   });
   assert(view.state === "out_of_limit", view.state);
   assert(view.reason.includes("2026-12-21T18:00:00.000Z"), view.reason);
+});
+
+check("a tool that is off says who turned it off, and when", () => {
+  const view = (id: string, over: Partial<ProviderInventoryEntry>, turnedOn: string[]) =>
+    launchToolState({
+      spec: LAUNCH_TOOLS.find((t) => t.id === id)!,
+      entry: entry({ id, ...over }),
+      reported: true,
+      turnedOn,
+      machineOnline: true,
+    }).reason;
+  assert(view("cursor", {}, []) === "Off until you turn it on.", "never chosen");
+  assert(view("claude", {}, []) === "You turned it off on Compute.", "turned off by the person");
+  const note = parkedNote("gemini.disabled-2026-12-01-ask-G");
+  const parked = { installed: false, disabled: true, disabledNote: note };
+  const said = view("gemini", parked, ["gemini"]);
+  assert(said === "Turned off on this machine on 1 Dec 2026: ask G.", said);
+  assert(parkedWords(parkedNote("gemini.off")) === "Turned off on this machine.", "no date");
+  assert(parkedWords("later") === "Turned off on this machine: later.", "a word, no date");
+  assert(!/[<>]/.test(parkedNote("x.disabled-<b>hi")), "only letters and digits are shown");
 });
 
 check("recommended pick never auto-selects Grok", () => {
