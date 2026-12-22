@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { PageLayout } from "@/components/ui/page-layout";
 import { ControlPanel } from "@/components/control/ControlPanel";
 import { MorningBrief } from "@/components/inbox/MorningBrief";
+import { StartMyDay } from "@/components/control/StartMyDay";
 import { InboxList } from "@/components/inbox/InboxList";
 import { PullToRefresh } from "@/components/shared/PullToRefresh";
 import { listSharedProjects } from "@/db/queries/project-access";
@@ -26,6 +27,7 @@ export default async function InboxPage() {
             filed. What Home held (projects, the field to start work) follows
             below until Projects takes it over (R9). */}
         <InboxList />
+        <StartMyDay onlyWithWork />
         <Suspense fallback={null}>
           <ControlPanel sharedProjects={sharedProjects} />
         </Suspense>

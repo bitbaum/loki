@@ -163,7 +163,7 @@ export function composeNeedsYou(input: NeedsYouInputs): {
         items.push({
           key: "approvals:checkins",
           label: n === 1 ? `Reach out to ${a.checkinNames[0]}` : `Reach out to ${n} people`,
-          href: "/approvals",
+          href: "/inbox/approvals",
           detail: n === 1 ? undefined : a.checkinNames,
           weight: n,
           tier: "decide",
@@ -174,7 +174,7 @@ export function composeNeedsYou(input: NeedsYouInputs): {
           key: `approval:${o.id}`,
           label: o.title,
           reason: "Waiting for your approval",
-          href: "/approvals",
+          href: "/inbox/approvals",
           weight: 1,
           tier: "decide",
         });
@@ -187,7 +187,7 @@ export function composeNeedsYou(input: NeedsYouInputs): {
     items.push({
       key: "feedback",
       label: `${n} visitor ${n === 1 ? "report" : "reports"} to read`,
-      href: "/feedback",
+      href: "/inbox/reports",
       weight: n,
       tier: "decide",
     });
@@ -198,7 +198,7 @@ export function composeNeedsYou(input: NeedsYouInputs): {
     items.push({
       key: "widget",
       label: `${n} ${n === 1 ? "site" : "sites"} without the feedback button`,
-      href: "/feedback",
+      href: "/inbox/reports",
       weight: n,
       tier: "tidy",
     });

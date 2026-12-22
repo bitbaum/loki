@@ -2,7 +2,7 @@ import { PageLayout } from "@/components/ui/page-layout";
 import { InFlightBoard } from "@/components/in-flight/InFlightBoard";
 import { requirePageUserId } from "@/lib/session";
 
-export const metadata = { title: "In flight" };
+export const metadata = { title: "On its way live" };
 
 /**
  * Every change a person has between "written" and "live", across their
@@ -13,7 +13,7 @@ export const metadata = { title: "In flight" };
 export default async function InFlightPage() {
   await requirePageUserId();
   return (
-    <PageLayout title="In flight" maxWidth="max-w-7xl">
+    <PageLayout title="Activity">
       <InFlightBoard />
     </PageLayout>
   );

@@ -212,7 +212,7 @@ export default async function BusinessPage() {
               ? "Nobody is on the waitlist."
               : `${waitlist.waiting} on the waitlist: ${waitlist.confirmed} confirmed their address, ${waitlist.waiting - waitlist.confirmed} not yet, ${waitlist.invited} invited.`}
         </p>
-        <Link href="/feedback/studio" className="ui-btn-secondary min-h-11 self-start">
+        <Link href="/inbox/studio" className="ui-btn-secondary min-h-11 self-start">
           Studio requests
         </Link>
       </section>

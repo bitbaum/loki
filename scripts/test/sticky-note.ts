@@ -112,15 +112,15 @@ ok(parseStickyNoteRequest("note:   ") === null, "empty body falls through");
 // --- replies ------------------------------------------------------------
 ok(formatStickyAddReply("buy film", 1).includes("1 item open"), "add reply singular");
 ok(formatStickyAddReply("buy film", 3).includes("3 items open"), "add reply plural");
-ok(formatStickyAddReply("buy film", 3).includes("/today#sticky-note"), "add reply links Today");
+ok(formatStickyAddReply("buy film", 3).includes("/private#sticky-note"), "add reply links the Private area");
 eq(formatStickyListReply([], 0), "Your sticky note is clear.", "empty list reply");
 const listReply = formatStickyListReply([{ body: "a" }, { body: "b" }], 12);
 ok(listReply.includes("12 items open"), "list reply honest total");
 ok(listReply.includes("…and 10 more"), "list reply names the hidden remainder");
 ok(listReply.includes("- a"), "list reply bullets items");
 ok(
-  formatStickyListReply([{ body: "a" }], 1).includes("/today#sticky-note"),
-  "list reply always links Today",
+  formatStickyListReply([{ body: "a" }], 1).includes("/private#sticky-note"),
+  "list reply always links the Private area",
 );
 
 console.log(`${pass}/${pass + fail} sticky-note assertions passed`);

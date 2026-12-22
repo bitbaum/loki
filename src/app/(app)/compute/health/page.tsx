@@ -24,7 +24,7 @@ import { requirePageUserId } from "@/lib/session";
 import { getUserById } from "@/db/queries/users";
 import { listCronJobsForUser } from "@/db/queries/cron-jobs";
 
-export const metadata = { title: "System" };
+export const metadata = { title: "Health" };
 
 export default async function SystemPage() {
   const userId = await requirePageUserId();
@@ -58,7 +58,7 @@ export default async function SystemPage() {
 
   return (
     <PullToRefresh>
-      <PageLayout title="System" maxWidth="max-w-2xl">
+      <PageLayout title="Compute">
         {/* One page, read top to bottom in the order an operator asks:
             anything wrong (alarms, then — the founder's — the server), what
             runs by itself, and the records behind one tap. Each part is a

@@ -59,7 +59,7 @@ export async function decisionNoticeFor(
       ? `${row.suggestion.slice(0, EXCERPT_MAX_CHARS)}…`
       : row.suggestion;
   const where = row.page ?? row.url;
-  const inboxPath = `/feedback?project=${encodeURIComponent(projectName)}`;
+  const inboxPath = `/inbox/reports?project=${encodeURIComponent(projectName)}`;
   const large = row.read?.size === "large";
   return {
     feedbackId: row.id,

@@ -13,12 +13,12 @@
     "missions": "Missions",
     "packages": "Packages",
     "fleet": "Fleet",
-    "feedback": "Feedback",
-    "my-feedback": "My feedback",
+    "feedback": "Reports",
+    "my-feedback": "Sent by you",
     "prompts": "Prompts",
     "activity": "Activity",
     "in-flight": "In flight",
-    "system": "System",
+    "system": "System health",
     "memory": "Memory",
     "thoughts": "Thoughts",
     "people": "People",
@@ -34,7 +34,8 @@
     "investors": "Investors",
     "whitepaper": "Whitepaper",
     "models": "Models",
-    "settings": "Settings"
+    "settings": "Settings",
+    "private": "Private area"
   },
   "navDescription": {
     "today": "Daily overview & action queue",
@@ -71,25 +72,8 @@
     "investors": "For investors",
     "whitepaper": "Technical architecture",
     "models": "Every model, what it costs, and who you pay",
-    "settings": "Profile & team management"
-  },
-  "navSection": {
-    "now": "Loki",
-    "waiting": "Waiting for you",
-    "day": "Your day",
-    "talk": "Other ways to talk",
-    "across": "Across your projects",
-    "hood": "Under the hood",
-    "private": "Private"
-  },
-  "navSectionQuestion": {
-    "now": "Say it, see it, build it.",
-    "waiting": "What is waiting for my yes?",
-    "day": "What now, beyond the chat: the day, and what is worth doing next.",
-    "talk": "Loki out loud, and the bots you talk to.",
-    "across": "What is every project doing, and what do I tell the agents?",
-    "hood": "What is it all built on, and is it well?",
-    "private": "My own data."
+    "settings": "Profile & team management",
+    "private": "Your day, and the pages behind your PIN"
   },
   "shell": {
     "primary": "Primary",
@@ -202,5 +186,18 @@
     "dismiss": "Dismiss",
     "dismissWhat": "Dismiss: {title}",
     "times": "{count} times"
+  },
+  "pageTabs": {
+    "inbox": "Inbox sections",
+    "needs-you": "Needs you",
+    "reports": "Reports",
+    "sent": "Sent by you",
+    "compute": "Compute sections",
+    "machines": "Machines",
+    "health": "Health",
+    "activity": "Activity sections",
+    "happened": "What happened",
+    "on-its-way": "On its way live",
+    "overview": "Overview"
   }
 }

@@ -475,11 +475,7 @@ export function FeedbackInbox() {
             {metrics && metrics.total > 0 ? metricsLine(metrics) : null}
           </span>
           <span className="flex items-center gap-4">
-            {/* Reports the owner sent himself, as their reporter sees them. */}
-            <Link href="/my-feedback" className="ui-link-muted min-h-11 whitespace-nowrap">
-              Reports you sent
-            </Link>
-            <Link href="/feedback/studio" className="ui-link-muted min-h-11 whitespace-nowrap">
+            <Link href="/inbox/studio" className="ui-link-muted min-h-11 whitespace-nowrap">
               Studio requests
             </Link>
           </span>
@@ -489,11 +485,11 @@ export function FeedbackInbox() {
   })();
 
   return (
-    <PageLayout title="Feedback" kind="split">
+    <PageLayout title="Inbox" kind="split">
       <ListDetail
         detailOpen={Boolean(opened)}
         onBack={() => setOpenId(null)}
-        backLabel="Feedback"
+        backLabel="Reports"
         emptyDetail={<p>Pick a report to read Loki’s decision.</p>}
         list={body}
         detail={

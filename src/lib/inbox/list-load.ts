@@ -34,7 +34,7 @@ const title = (name: string) => projectTitle({ name });
  * one, which this list used at first, led nowhere.)
  */
 const feedbackHref = (projectName: string, id: string) =>
-  `/feedback?project=${encodeURIComponent(projectName)}&focus=${encodeURIComponent(id)}`;
+  `/inbox/reports?project=${encodeURIComponent(projectName)}&focus=${encodeURIComponent(id)}`;
 
 export type LoadedInbox = InboxList & {
   /** Groups whose source could not be read just now. */
@@ -89,7 +89,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
         text: action.title,
         at: action.createdAt.toISOString(),
         action: "Review",
-        href: "/approvals",
+        href: "/inbox/approvals",
         ...(action.description ? { detail: action.description } : {}),
         ...(action.reasoning ? { reason: action.reasoning } : {}),
         actionId: action.id,
@@ -139,7 +139,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       text: "A build request waits for your decision.",
       at: request.createdAt.toISOString(),
       action: "Decide",
-      href: "/feedback/studio",
+      href: "/inbox/studio",
     });
   }
 
@@ -171,7 +171,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       ...(a.description ? { detail: a.description.split(/\n\s*\n/)[0]!.trim() } : {}),
       at: a.at ?? new Date(now).toISOString(),
       action: "Open",
-      href: a.href ?? "/system",
+      href: a.href ?? "/compute/health",
       ...(a.urgent ? { urgent: true } : {}),
     });
   }

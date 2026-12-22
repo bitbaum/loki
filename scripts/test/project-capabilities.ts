@@ -185,8 +185,8 @@ check("the chat knows where a shared project is changed", () => {
   const read = (f: string) => readFileSync(f, "utf8");
   assert.match(read("src/lib/agent/sources-fleet.ts"), /projects_shared_with_you/);
   assert.match(read("src/lib/agent/sources.ts"), /sharedProjectFacts\(userId\)/);
-  // Today and Control lead with the shared project, not "Add a project" or a download.
-  assert.match(read("src/app/(app)/today/page.tsx"), /<SharedProjectsCard/);
+  // The Inbox leads with the shared project, not "Add a project" or a download.
+  assert.match(read("src/app/(app)/inbox/page.tsx"), /sharedProjects=\{sharedProjects\}/);
   assert.match(read("src/components/control/ControlPanel.tsx"), /onlyShared && \(/);
   assert.match(
     read("src/components/projects/ProjectWorkspaceHeader.tsx"),

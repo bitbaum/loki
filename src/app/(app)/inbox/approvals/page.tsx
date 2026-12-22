@@ -6,12 +6,6 @@ import { requirePageUserId } from "@/lib/session";
 import { isPrivateZoneLocked } from "@/lib/private-zone";
 import { getPendingActions } from "@/db/queries/actions";
 import { ActionQueueCard } from "@/components/today/ActionQueueCard";
-import { StandingApprovals } from "@/components/today/StandingApprovals";
-import { getUserPreferences } from "@/db/queries/user-preferences";
-import {
-  STANDING_APPROVAL_OPTIONS,
-  sanitizeStandingApprovals,
-} from "@/lib/actions/standing-approval";
 import { approvalsSentence } from "@/lib/needs-you";
 import { loadRecentUpdateDecisions, loadUpdateCards } from "@/lib/packages/load";
 import { PackageUpdateQueue } from "@/components/packages/PackageUpdateQueue";
@@ -90,7 +84,7 @@ export default async function ApprovalsPage() {
   if (await isPrivateZoneLocked(userId)) {
     const pendingCount = (await getPendingActions(userId)).length;
     return (
-      <PageLayout title="Approvals" kind="split">
+      <PageLayout title="Inbox" kind="split">
         <EmptyState
           icon={Lock}
           title={
@@ -101,7 +95,7 @@ export default async function ApprovalsPage() {
           action={
             // The page's one primary while locked: a filled "Update" on a
             // package card below drew the eye first (2026-11-12).
-            <Link href="/unlock?next=/approvals" className="ui-btn-primary min-h-11">
+            <Link href="/unlock?next=/inbox/approvals" className="ui-btn-primary min-h-11">
               Unlock to review
             </Link>
           }
@@ -113,14 +107,13 @@ export default async function ApprovalsPage() {
     );
   }
 
-  const prefs = await getUserPreferences(userId).catch(() => null);
   const otherWaiting =
     updates.length > 0 ||
     queuedBuilds.length > 0 ||
     buildRequests.some((r) => r.status === "waiting");
 
   return (
-    <PageLayout title="Approvals" kind="split">
+    <PageLayout title="Inbox" kind="split">
       <ActionQueueCard
         autoOpenTop
         emptyState={
@@ -130,10 +123,6 @@ export default async function ApprovalsPage() {
       <QueuedBuilds builds={queuedBuilds} />
       <BuildRequestQueue requests={buildRequests} />
       <PackageUpdateQueue updates={updates} recent={recentUpdates} />
-      <StandingApprovals
-        options={STANDING_APPROVAL_OPTIONS.map((o) => ({ ...o }))}
-        initial={sanitizeStandingApprovals(prefs?.standingApprovals)}
-      />
     </PageLayout>
   );
 }

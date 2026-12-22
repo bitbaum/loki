@@ -135,7 +135,7 @@ function Outcome({ icon, title, body }: { icon: React.ReactNode; title: string; 
             <p className="text-sm text-text-secondary">{body}</p>
           </div>
         </div>
-        <Link href="/approvals" className="ui-btn-secondary inline-flex">
+        <Link href="/inbox/approvals" className="ui-btn-secondary inline-flex">
           Open the queue
         </Link>
       </div>

@@ -59,7 +59,7 @@ export const LOKI_SCREENS: readonly LokiScreenDef[] = [
   {
     id: "approvals",
     label: "Approvals",
-    href: "/approvals",
+    href: "/inbox/approvals",
     whenToUse: "Review and approve pending deployments, actions, or agent escalations",
     keywords: ["approve", "approval", "approvals", "deploy", "permission", "confirm", "release"],
   },

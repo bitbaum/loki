@@ -7,7 +7,7 @@ import { AutoRefresh } from "@/components/feedback/AutoRefresh";
 import { isFinalStage } from "@/lib/feedback/sender-stage";
 import { getProjectAccess } from "@/db/queries/project-access";
 
-export const metadata = { title: "My feedback" };
+export const metadata = { title: "Sent by you" };
 
 /**
  * The reporter's side of the feedback loop — the only feedback surface whose
@@ -38,7 +38,7 @@ export default async function MyFeedbackPage() {
   const canEdit = new Map(access);
 
   return (
-    <PageLayout title="My feedback" maxWidth="max-w-2xl">
+    <PageLayout title="Inbox">
       <AutoRefresh active={rows.some((r) => !isFinalStage(r.stage))} />
       <MyFeedbackList
         rows={rows}

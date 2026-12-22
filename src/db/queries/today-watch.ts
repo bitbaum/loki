@@ -250,7 +250,7 @@ function pickFocus(
       kind: "overdue-commitment",
       title: c.description,
       context: daysOverdue !== null ? `Overdue by ${daysOverdue}d` : "Overdue",
-      href: "/today#commitments",
+      href: "/private#commitments",
       lokiPrompt: `An overdue commitment needs attention:\n\n"${c.description}"\n${daysOverdue !== null ? `It's ${daysOverdue} days past the due date.\n` : ""}\nWhat's the cleanest path to close this out today?`,
     };
   }

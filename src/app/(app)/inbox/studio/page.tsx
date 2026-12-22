@@ -3,7 +3,7 @@ import { StudioRequests } from "@/components/studio/StudioRequests";
 import { requirePageUserId } from "@/lib/session";
 import { listStudioRequests } from "@/db/queries/studio-requests";
 import { getUserProjects } from "@/db/queries/user-projects";
-export const metadata = { title: "Bitbaum studio requests" };
+export const metadata = { title: "Studio requests" };
 export default async function StudioRequestsPage({
   searchParams,
 }: {
@@ -21,8 +21,7 @@ export default async function StudioRequestsPage({
     <PageLayout
       title="Studio requests"
       subtitle="Review briefs, builder applications and previews for your studio account."
-      back={{ href: "/feedback", label: "Feedback" }}
-      maxWidth="max-w-6xl"
+      back={{ href: "/inbox/reports", label: "Reports" }}
     >
       <StudioRequests
         initialRequests={requests}

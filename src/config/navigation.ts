@@ -30,6 +30,7 @@ import {
   Lightbulb,
   Boxes,
   Cpu,
+  Lock,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import en from "@/messages/en.json";
@@ -48,7 +49,7 @@ export type NavItem = {
 };
 
 // ─── Individual nav items ─────────────────────────────────────────────────────
-// Defined once so SIDEBAR_SECTIONS (groupings) and MOBILE_NAV_ITEMS (filter)
+// Defined once so SIDEBAR_PLACES (groupings) and MOBILE_NAV_ITEMS (filter)
 // both consume the same source. Never duplicate an entry.
 
 export const NAV = {
@@ -65,7 +66,7 @@ export const NAV = {
     id: "suggestions",
     label: en.nav.suggestions,
     description: en.navDescription.suggestions,
-    href: "/suggestions",
+    href: "/inbox/suggestions",
     icon: Lightbulb,
     active: true,
     mobile: false,
@@ -74,7 +75,7 @@ export const NAV = {
     id: "in-flight",
     label: en.nav["in-flight"],
     description: en.navDescription["in-flight"],
-    href: "/in-flight",
+    href: "/activity/in-flight",
     icon: Route,
     active: true,
     mobile: false,
@@ -114,7 +115,7 @@ export const NAV = {
     id: "approvals",
     label: en.nav.approvals,
     description: en.navDescription.approvals,
-    href: "/approvals",
+    href: "/inbox/approvals",
     icon: Inbox,
     active: true,
     mobile: false,
@@ -183,7 +184,7 @@ export const NAV = {
     id: "feedback",
     label: en.nav.feedback,
     description: en.navDescription.feedback,
-    href: "/feedback",
+    href: "/inbox/reports",
     icon: MessagesSquare,
     active: true,
     mobile: false,
@@ -195,7 +196,7 @@ export const NAV = {
     id: "my-feedback",
     label: en.nav["my-feedback"],
     description: en.navDescription["my-feedback"],
-    href: "/my-feedback",
+    href: "/inbox/sent",
     icon: MessagesSquare,
     active: true,
     mobile: false,
@@ -222,12 +223,23 @@ export const NAV = {
     id: "system",
     label: en.nav.system,
     description: en.navDescription.system,
-    href: "/system",
+    href: "/compute/health",
     icon: Server,
     active: true,
     mobile: false,
   },
 
+  // The Private area's first page: what the day holds, and a row per private
+  // page. Reached from the avatar menu and the phone's More, never the sidebar.
+  privateArea: {
+    id: "private",
+    label: en.nav.private,
+    description: en.navDescription.private,
+    href: "/private",
+    icon: Lock,
+    active: true,
+    mobile: false,
+  },
   memory: {
     id: "memory",
     label: en.nav.memory,
@@ -381,88 +393,118 @@ export const NAV = {
   },
 } satisfies Record<string, NavItem>;
 
-// ─── Sidebar sections — SSOT for sidebar groupings ────────────────────────────
+// ─── The sidebar's places ─────────────────────────────────────────────────────
 //
-// Grouped by THING, not by question. Until 2026-10-19 the sections were three
-// operator questions — Now ("what needs me?"), Fleet, Command — and a person
-// looking for the terminal had to know it "commands". People look for pages
-// by what they are about:
-//   • Build — the work: Home, Projects, Sessions (each agent's session, read
-//     as a chat or as its terminal), and the saved prompts you send them.
-//   • Loki — the assistant: talk to it, by voice too, your day as it keeps
-//     it, and what it suggests next.
-//   • To review — what waits for your yes.
-//   • The fleet — the plumbing.
-//   • Private — the PIN-locked book.
-// The phone's bottom bar carries the three you open daily — Home, Projects,
-// Loki — and "More" opens the rest, in these sections. Every section keeps at
-// least two entries on the phone too: a heading over one row (it was "Your
-// day" over Today alone, and "Build" over Terminal alone) reads as a menu
-// that lost its contents (owner, 2026-10-19).
-//
-// Two sections sit deliberately OUTSIDE the sidebar:
+// Three things sit deliberately outside the sidebar:
+//   • The Private area, in the avatar menu and the phone's More.
 //   • Account — Settings, appearance, Download, sign out. These are reached
 //     from the header account menu, not browsed, so they own no sidebar seat.
 //   • The public marketing pages (Why, Roadmap, Investors, Whitepaper,
 //     Thoughts, the /fleet register). They stay in NAV so the command palette
 //     can still jump to them, and live in the public nav where they belong.
 
-export type SidebarSection = {
-  id: string;
-  label: string;
-  items: NavItem[];
-  /** One line: which of the operator's questions this section answers. */
-  question: string;
-  /** Hidden behind the PIN gate when configured + locked. */
-  private?: boolean;
-  /** No header, never folded: the items stand on their own (the first four). */
-  bare?: boolean;
-  /** Folded until opened: there when wanted, not read every day. */
-  foldedByDefault?: boolean;
-};
-
-export const SIDEBAR_SECTIONS: SidebarSection[] = [
-  // Four words, and the same four on the phone's bottom bar: a person's
-  // questions, not the product's kinds. Loki first — it is the default
-  // screen (config/auth.ts APP_HOME): the owner's own call, 2026-11-01,
-  // "a good Loki chat … accessible really easy … the default screen that
-  // opens when people open the app, while they still are able to easily
-  // go and navigate". The sections used to be Build / Loki / To review /
-  // The fleet / Private, by kind of thing — and a newcomer does not know
-  // the kinds yet.
-  {
-    id: "now",
-    label: en.navSection.now,
-    question: en.navSectionQuestion.now,
-    bare: true,
-    // The redesign's sidebar (PRD section 4, R134 item 3): Ask Loki, then
-    // Inbox, Projects, Terminal, Compute, Activity. Robots live on Compute.
-    // Today, Approvals, Feedback and Suggestions are Inbox lines. Talk and
-    // Bots live in the composer. System health folds into Compute.
-    items: [NAV.loki, NAV.control, NAV.projects, NAV.terminal, NAV.compute, NAV.activity],
-  },
-  {
-    id: "private",
-    label: en.navSection.private,
-    question: en.navSectionQuestion.private,
-    private: true,
-    items: [NAV.memory, NAV.people, NAV.crew, NAV.goals, NAV.habits, NAV.events, NAV.money],
-  },
+/**
+ * The desktop sidebar (PRD section 4): the places, with no groups. The phone's
+ * bottom bar holds four of them and the More sheet leads with the other two.
+ */
+export const SIDEBAR_PLACES: NavItem[] = [
+  NAV.loki,
+  NAV.control,
+  NAV.projects,
+  NAV.terminal,
+  NAV.compute,
+  NAV.activity,
 ];
 
 // ─── The private zone — what the PIN protects ─────────────────────────────────
-// Derived from the "private" section above, so Settings → Privacy, /unlock and
+// One list, so Settings → Privacy, /unlock and
 // the no-PIN page cannot each give their own list. They did: one named Crew
 // but not Robots, one Robots but not Crew, and /unlock added Commitments,
 // which are part of Money.
-export const PRIVATE_NAV_ITEMS: NavItem[] =
-  SIDEBAR_SECTIONS.find((s) => s.id === "private")?.items ?? [];
+export const PRIVATE_NAV_ITEMS: NavItem[] = [
+  NAV.memory,
+  NAV.people,
+  NAV.crew,
+  NAV.goals,
+  NAV.habits,
+  NAV.events,
+  NAV.money,
+];
 
 /** "Memory, People, Crew, …, and Money" — the private areas as one phrase. */
 export const PRIVATE_AREAS_PHRASE = new Intl.ListFormat("en", {
   style: "long",
   type: "conjunction",
 }).format(PRIVATE_NAV_ITEMS.map((i) => i.label));
+
+// ─── Pages that are one place ────────────────────────────────────────────────
+// A place in the sidebar can hold several pages (PRD section 4: the Inbox
+// takes in Approvals, Feedback and Suggestions; health folds into Compute).
+// Each page keeps an address of its own; the row of tabs under the title
+// (SectionTabs, drawn by PageShell) goes between them.
+export type PageGroup = {
+  /** The place's own name: the title of every page in it. Null: each page
+   *  keeps its own title (the Private area's pages are places themselves). */
+  title: string | null;
+  label: string;
+  tabs: { label: string; href: string }[];
+};
+
+export const PAGE_GROUPS: PageGroup[] = [
+  {
+    title: NAV.control.label,
+    label: en.pageTabs.inbox,
+    tabs: [
+      { label: en.pageTabs["needs-you"], href: NAV.control.href },
+      { label: NAV.approvals.label, href: NAV.approvals.href },
+      { label: en.pageTabs.reports, href: NAV.feedback.href },
+      { label: NAV.suggestions.label, href: NAV.suggestions.href },
+      { label: en.pageTabs.sent, href: NAV.myFeedback.href },
+    ],
+  },
+  {
+    title: NAV.compute.label,
+    label: en.pageTabs.compute,
+    tabs: [
+      { label: en.pageTabs.machines, href: NAV.compute.href },
+      { label: en.pageTabs.health, href: NAV.system.href },
+      { label: NAV.robots.label, href: NAV.robots.href },
+    ],
+  },
+  {
+    title: NAV.activity.label,
+    label: en.pageTabs.activity,
+    tabs: [
+      { label: en.pageTabs.happened, href: NAV.activity.href },
+      { label: en.pageTabs["on-its-way"], href: NAV.inFlight.href },
+    ],
+  },
+  {
+    title: null,
+    label: NAV.privateArea.label,
+    tabs: [
+      { label: en.pageTabs.overview, href: NAV.privateArea.href },
+      ...PRIVATE_NAV_ITEMS.map((i) => ({ label: i.label, href: i.href })),
+    ],
+  },
+];
+
+/** The group a page is a tab of. A page below a tab (one person) is not one. */
+export function pageGroupOf(pathname: string): PageGroup | null {
+  return PAGE_GROUPS.find((g) => g.tabs.some((t) => t.href === pathname)) ?? null;
+}
+
+/**
+ * The name a page goes by in the top bar: its place's name when it is one of
+ * the place's tabs, else the nearest page above it that the navigation knows.
+ */
+export function navItemForPath(pathname: string): NavItem | undefined {
+  const title = pageGroupOf(pathname)?.title;
+  if (title) return NAV_ITEMS.find((i) => i.label === title);
+  return NAV_ITEMS.filter((i) => i.href === pathname || pathname.startsWith(`${i.href}/`)).sort(
+    (a, b) => b.href.length - a.href.length,
+  )[0];
+}
 
 /** Titles for pages that are reachable but not in NAV (the top bar's name). */
 export const UNLISTED_PAGE_TITLES: Record<string, string> = {
@@ -492,7 +534,7 @@ export const SITE_NAV_ITEMS: NavItem[] = [
 // Flat list of every reachable destination — the command palette's index and
 // the "which page am I on?" lookup used by AppTopBar and PageTitle.
 //
-// Derived from NAV itself, NOT from SIDEBAR_SECTIONS. Curating the sidebar
+// Derived from NAV itself, NOT from SIDEBAR_PLACES. Curating the sidebar
 // must never make a page unfindable: Cmd-K still reaches Whitepaper even
 // though no operator needs a sidebar seat for it. Retired redirect stubs
 // (the old `agents` → /control and `atlas` → /projects entries) were deleted
@@ -543,7 +585,7 @@ const MENU = {
     href: "/admin",
     ownerOnly: true,
   },
-  private: { id: "private", label: en.menu.private, href: "/unlock", ownerOnly: true },
+  private: { id: "private", label: en.menu.private, href: NAV.privateArea.href, ownerOnly: true },
   settings: { id: "settings", label: NAV.settings.label, href: NAV.settings.href },
   look: { id: "look", label: en.menu.look, href: null },
   help: { id: "help", label: en.menu.help, href: "/support" },
@@ -578,16 +620,6 @@ export function moreSheet(viewer: NavViewer, options: { builtOnly?: boolean } = 
     options.builtOnly ?? false,
   );
 }
-
-/** The sidebar's own places on a computer: the bare first group. */
-export const SIDEBAR_PLACES: NavItem[] = [
-  NAV.loki,
-  NAV.control,
-  NAV.projects,
-  NAV.terminal,
-  NAV.compute,
-  NAV.activity,
-];
 
 /**
  * How many taps a place is from anywhere, on each kind of screen: a bar item

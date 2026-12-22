@@ -4656,6 +4656,10 @@
   .ui-brief-where {
     @apply flex shrink-0 items-center gap-1 text-xs text-text-tertiary;
   }
+  /* Two columns of equal standing on a wide screen, one on a phone. */
+  .ui-two-up {
+    @apply grid gap-8 lg:grid-cols-2 lg:gap-10;
+  }
   .ui-brief-foot {
     @apply flex justify-end border-t border-border-subtle px-2;
   }

@@ -12,8 +12,8 @@ import { FeedbackLauncher } from "./FeedbackLauncher";
 import { FleetRunnerStatusPill } from "@/components/desktop/FleetRunnerStatusPill";
 import { AccountMenu } from "@/components/shell/AccountMenu";
 import { TopbarPlanBadge } from "@/components/plan/PlanFacts";
-import { NAV_ITEMS, UNLISTED_PAGE_TITLES } from "@/config/navigation";
-import { isCurrentPath, isProjectPagePath } from "@/lib/navigation";
+import { navItemForPath, pageGroupOf, UNLISTED_PAGE_TITLES } from "@/config/navigation";
+import { isProjectPagePath } from "@/lib/navigation";
 import { useT } from "@/components/i18n/Messages";
 import { navLabel } from "@/lib/i18n/nav";
 
@@ -53,7 +53,7 @@ export function AppTopBar({
   // The page's name: the label the sidebar and the More sheet use. Pages
   // outside the nav config (sign-in, /u/<username>) get none rather than a
   // guess, and a project's own workspace names itself in its header.
-  const currentNavItem = NAV_ITEMS.find((item) => isCurrentPath(pathname, item.href));
+  const currentNavItem = navItemForPath(pathname);
   const pageLabel = isProjectPagePath(pathname)
     ? ""
     : currentNavItem
@@ -68,7 +68,7 @@ export function AppTopBar({
   // A page BELOW a nav entry that draws its own h1 ("Start a new project"
   // under /control) names itself. Showing the parent's label too put three
   // names on one screen: "Home" here, "Back to Inbox", and the page's title.
-  const childWithOwnTitle = pageHasHeading && !!currentNavItem && pathname !== currentNavItem.href;
+  const childWithOwnTitle = pageHasHeading && !!currentNavItem && pathname !== currentNavItem.href && !pageGroupOf(pathname);
   const barLabel = childWithOwnTitle ? "" : pageLabel;
 
   return (

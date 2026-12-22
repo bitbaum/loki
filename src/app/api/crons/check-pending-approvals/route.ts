@@ -118,7 +118,7 @@ export async function GET(req: NextRequest) {
       severity: "warning",
       title: `${s.pending} ${noun} waiting for your approval`,
       description: `Oldest: "${s.oldestTitle}" — waiting ${waited}. Nothing in the queue runs until you approve it.`,
-      actionUrl: "/approvals",
+      actionUrl: "/inbox/approvals",
       metadata: {
         pending: s.pending,
         oldestTitle: s.oldestTitle,

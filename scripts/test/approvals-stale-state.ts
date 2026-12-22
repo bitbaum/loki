@@ -74,7 +74,7 @@ t("the count and the queue read the same rows, through the one rule", () => {
     /drafts\s*\.filter\(\(draft\) => isDraftDecidable\(draft, now\)\)/,
   );
   // The locked page's count and the unlocked queue: one reader, no second query.
-  const page = read("src/app/(app)/approvals/page.tsx");
+  const page = read("src/app/(app)/inbox/approvals/page.tsx");
   assert.match(page, /const pendingCount = \(await getPendingActions\(userId\)\)\.length;/);
   assert.match(read("src/components/today/ActionQueueCard.tsx"), /getPendingActions\(userId\)/);
   // The cron retires on the same age the reader hides at.

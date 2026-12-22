@@ -78,7 +78,7 @@ export async function syncFeedbackNeedsYou(): Promise<{
         severity: stuck.length ? "warning" : "info",
         title,
         description,
-        actionUrl: "/feedback",
+        actionUrl: "/inbox/reports",
         metadata: {
           stuck: stuck.length,
           checkLive: live.length,

@@ -263,11 +263,15 @@ export function isRegisteredAlertType(type: string): type is AlertType {
 
 /** A button named for where it goes, by the page's path. */
 const ALERT_DESTINATION_ACTIONS: Record<string, string> = {
+  "/inbox/approvals": "Review",
+  "/inbox/reports": "Open Reports",
+  // Alerts written before 22 Dec 2026 carry the old addresses, which redirect.
   "/approvals": "Review",
-  "/feedback": "Open Feedback",
+  "/feedback": "Open Reports",
   "/projects": "Open Projects",
   "/inbox": "Open Inbox",
-  "/system": "Open System",
+  "/compute/health": "Open Health",
+  "/system": "Open Health",
   "/settings": "Open Settings",
   "/download": "Get the update",
 };

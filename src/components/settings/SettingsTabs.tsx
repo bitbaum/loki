@@ -30,6 +30,11 @@ import { SwitchPolicySettings } from "./SwitchPolicySettings";
 import { AgentTokenSettings } from "./AgentTokenSettings";
 import { ProviderInventorySettings } from "./ProviderInventorySettings";
 import { BeaconSettings } from "./BeaconSettings";
+import { StandingApprovals } from "@/components/today/StandingApprovals";
+import {
+  STANDING_APPROVAL_OPTIONS,
+  sanitizeStandingApprovals,
+} from "@/lib/actions/standing-approval";
 import { BillingSettings, type BillingView } from "./BillingSettings";
 import { ProjectsSettings } from "./ProjectsSettings";
 import { TeamSettings } from "./TeamSettings";
@@ -350,6 +355,12 @@ export function SettingsTabs({
               />
               <Part id="autopilot" title="What runs by itself">
                 <BeaconSettings />
+              </Part>
+              <Part id="standing-approvals" title="Standing approvals">
+                <StandingApprovals
+                  options={STANDING_APPROVAL_OPTIONS.map((o) => ({ ...o }))}
+                  initial={sanitizeStandingApprovals(userPrefs.standingApprovals)}
+                />
               </Part>
             </div>
           )}

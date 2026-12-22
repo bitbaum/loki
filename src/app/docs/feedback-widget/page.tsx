@@ -136,7 +136,7 @@ export default function FeedbackWidgetDocsPage() {
           <p>
             <strong>Visitors can follow their report.</strong> Someone who signs in to Loki sees
             every report they have sent, and where its fix stands, on{" "}
-            <Link href="/my-feedback" className="ui-public-link">
+            <Link href="/inbox/sent" className="ui-public-link">
               My feedback
             </Link>
             .
@@ -178,7 +178,7 @@ export default function FeedbackWidgetDocsPage() {
           <h2 className="ui-public-prose-h2">6. From report to fix</h2>
           <p>
             Reports land in the project&apos;s inbox and in{" "}
-            <Link href="/feedback" className="ui-public-link">
+            <Link href="/inbox/reports" className="ui-public-link">
               Feedback
             </Link>{" "}
             (after you sign in), which shows every project&apos;s reports in one list and what stage
