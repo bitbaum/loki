@@ -108,7 +108,9 @@ export async function ActivityView({
         </div>
       </Section>
     ) : null;
-  const running = digest.events.some((e) => e.outcome === "running" || e.outcome === "silent");
+  const running = digest.events.some(
+    (e) => e.outcome === "running" || e.outcome === "silent" || e.outcome === "queued",
+  );
   const beside =
     running || (attentionEvents.length > 0 && filter !== "attention") || ownWork ? (
       <div className="ui-activity-beside">

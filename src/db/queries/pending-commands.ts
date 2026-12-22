@@ -1,3 +1,4 @@
+import { CANCELLED_WARNING } from "@/lib/run-cancel";
 import { db } from "@/db";
 import {
   pendingCommands,
@@ -137,6 +138,9 @@ export async function stopWaitingOnStalledCommands(
   const rows = await db
     .update(pendingCommands)
     .set({
+      // Claimed too: the claim query looks at claimed_at, so without it a
+      // computer could still take the row (R73).
+      claimedAt: new Date(),
       executedAt: new Date(),
       result: {
         ok: false,
@@ -610,6 +614,10 @@ export async function enqueueBrowserTaskCommand(
 /** Re-enqueues a failed (or delivered-but-unverified) command verbatim.
  *  Returns the new command id, or null when the source command doesn't
  *  exist, belongs to another user, or never actually failed. */
+/** Not one the person cancelled (lib/run-cancel): that is no failure. */
+const notCancelled = () =>
+  sql`coalesce(${pendingCommands.result}->>'warning', '') <> ${CANCELLED_WARNING}`;
+
 /**
  * Re-enqueue a failed command. With `agent`, the same command for another
  * agent — the fix for "Grok is not installed on the cloud builder", which a
@@ -630,6 +638,13 @@ export async function retryFailedCommand(
         eq(pendingCommands.userId, userId),
         isNotNull(pendingCommands.executedAt),
         sql`((${pendingCommands.result}->>'ok') = 'false' OR (${pendingCommands.result}->>'verified') = 'false')`,
+        notCancelled(),
+        // Work that finished, or that the person stopped, is not sent again.
+        sql`NOT EXISTS (
+          SELECT 1 FROM orchestration_runs r
+          WHERE r.id::text = ${pendingCommands.payload}->>'runId'
+            AND r.outcome IN ('success', 'user_abort')
+        )`,
       ),
     )
     .limit(1);
@@ -900,6 +915,7 @@ export async function claimNextPendingCommand(
           channelFilter,
           machineFilter,
           isNull(pendingCommands.claimedAt),
+          isNull(pendingCommands.executedAt),
           // Held for a place on a full builder: not before its next try.
           sql`(${pendingCommands.payload}->>'notBefore' IS NULL OR (${pendingCommands.payload}->>'notBefore')::timestamptz <= now())`,
           // A busy project's rows are skipped so a different project's row is
@@ -984,6 +1000,7 @@ export async function getRecentFailedCommands(userIds: string[]): Promise<Failed
         userFilter,
         isNotNull(pendingCommands.executedAt),
         sql`((${pendingCommands.result}->>'ok') = 'false' OR ((${pendingCommands.result}->>'ok') = 'true' AND (${pendingCommands.result}->>'verified') = 'false'))`,
+        notCancelled(),
         sql`${pendingCommands.executedAt} > NOW() - INTERVAL '10 minutes'`,
       ),
     )

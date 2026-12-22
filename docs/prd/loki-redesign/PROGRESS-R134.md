@@ -41,3 +41,6 @@ Status as above; none is **done** until the live proof after the deploy.
 | R134-14 every stop recorded with its reason | built | unmatched stops written down; a crash near the cap says how full it was | live proof |
 | R134-14 restart waits, home terminal | built | the drain names what it waits for; Compute shows it; the home terminal never holds it | live proof |
 | R136 sessions heal themselves | partly built | crash, memory and freeze stops resume in place with a brief, at most 3 an hour; bell and phone | hand-off to another AI tool when usage runs out; the kill-a-test-session check on every deploy; live proof |
+| R88 task box in the empty terminal | built | a task typed there starts on the open project | live proof |
+| R93 why this model | partly built | the run keeps the reason and the session shows it | learning from outcomes; live proof |
+| R73 cancel one run | built | Cancel on Activity and on the run page; a queued run leaves the queue for good, a run in its own session ends that session, a run in the shared session has its turn stopped; Activity says "Queued" and why; "Stop waiting" and Retry no longer bring work back | live proof on each AI tool, and of the new database queries |

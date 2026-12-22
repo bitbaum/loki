@@ -30,6 +30,7 @@ import {
 } from "@/lib/project-watch";
 import { KICKOFF_STEP_LABEL } from "@/lib/project-kickoff";
 import type { KickoffRunState } from "@/lib/kickoff/orchestrate";
+import { CancelRunButton } from "@/components/activity/CancelRunButton";
 import { ProviderSwitch } from "@/components/agents/ProviderSwitch";
 import { FAILURE_REMEDY, remedyForFailure } from "@/lib/failure-remedy";
 import type { AutoInjectMode } from "@/config/beacon";
@@ -73,6 +74,8 @@ type WatchPayload = {
     quotaDeath: boolean;
   };
   canRetry?: boolean;
+  /** The viewer owns the run, so they may stop it. */
+  canCancel?: boolean;
   userProjectId?: string | null;
   tab?: string;
   terminalHref?: string;
@@ -292,6 +295,17 @@ export function ProjectWatch({
           follow={p.follow ?? null}
           walkthrough={p.walkthrough ?? null}
           actions={tracked ? failureActions : null}
+        />
+      )}
+
+      {p.run && runLive && p.canCancel && (
+        <CancelRunButton
+          key={`cancel-${p.run.id}`}
+          runId={p.run.id}
+          what="this run"
+          running={status?.terminalReady ?? true}
+          className="ui-btn-secondary"
+          onCancelled={() => void load()}
         />
       )}
 
