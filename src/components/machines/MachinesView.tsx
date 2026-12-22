@@ -14,6 +14,7 @@ import type { MachinesResponse } from "@/app/api/machines/route";
 import type { AwarenessPicture } from "@/lib/awareness/picture";
 import { busyLine } from "@/lib/machine-info";
 import { MACHINES_COPY as C } from "@/config/machines";
+import { liveCiCount } from "@/lib/ci-jobs";
 import { CiJobs, LiveProducts, NowOnCompute } from "./ComputeNow";
 import { MachineRow } from "./MachineRow";
 import { ServersSection } from "./ServersSection";
@@ -160,6 +161,7 @@ export function MachinesView() {
                 <NowOnCompute
                   picture={awareness.picture}
                   restartWaiting={data.restartWaiting}
+                  checks={{ live: liveCiCount(data.ciJobs ?? []), read: !data.ciError }}
                   machineName={(channel) =>
                     channel === "cloud"
                       ? (data.loki?.name ?? C.loki.title)

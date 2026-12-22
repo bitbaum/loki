@@ -71,9 +71,9 @@ export function pictureOf(input: {
   tools: AwarenessPicture["tools"];
   waiting: string[];
 }): AwarenessPicture {
-  const running = input.sessions.filter(
-    (s) => s.state === "working" || s.state === "waiting",
-  ).length;
+  // One that waits for the person's answer is not running: it is the reason
+  // nothing is.
+  const running = input.sessions.filter((s) => s.state === "working").length;
   return {
     readAt: input.now.toISOString(),
     projects: input.projects,

@@ -60,3 +60,25 @@ export function waitingWords(w: WaitingWork): string {
     .filter(Boolean)
     .join(" · ");
 }
+
+/**
+ * Said when no session works. GitHub's machines are compute too (R94): a run
+ * there is named, and "nothing anywhere" is only said when GitHub was read.
+ */
+export function idleWords(
+  picture: Pick<AwarenessPicture, "idleLine">,
+  checks: { live: number; read: boolean },
+): string {
+  if (checks.live > 0) {
+    return `No AI tool is working. ${checks.live} ${
+      checks.live === 1 ? "check runs" : "checks run"
+    } on GitHub.`;
+  }
+  if (!checks.read) {
+    return picture.idleLine.replace(
+      "Nothing is running anywhere.",
+      "No AI tool is working. Whether GitHub runs something could not be read.",
+    );
+  }
+  return picture.idleLine;
+}

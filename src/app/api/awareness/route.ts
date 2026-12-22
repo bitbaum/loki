@@ -114,11 +114,13 @@ export async function GET() {
       }),
     ),
     waiting: sessions
-      .filter((s) => s.state === "queued" || s.activity?.stalled)
+      .filter((s) => s.state === "queued" || s.state === "waiting" || s.activity?.stalled)
       .map((s) =>
         s.activity?.stalled
           ? `${s.projectKey}: stalled${s.activity.lastAction ? ` (${s.activity.lastAction})` : ""}`
-          : `${s.projectKey}: queued`,
+          : s.state === "waiting"
+            ? `${s.projectKey}: waiting for your answer`
+            : `${s.projectKey}: queued`,
       ),
   });
   return NextResponse.json({ ok: true, picture });

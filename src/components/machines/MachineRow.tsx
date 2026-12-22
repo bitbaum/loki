@@ -80,9 +80,16 @@ export function MachineRow({
   onChange: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Working or idle, not only reachable (R110). A session that waits for the
+  // person is neither the machine's work nor a free machine: its row says so.
+  const working = m.sessionRows.filter((s) => s.state === "working").length;
   const state = m.online
     ? m.takesWork
-      ? "Online"
+      ? working
+        ? "Working"
+        : m.sessionRows.length === 0
+          ? "Online · idle"
+          : "Online"
       : MACHINE_NOT_CONNECTED
     : m.lastSeen
       ? "Off"

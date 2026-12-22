@@ -16,7 +16,7 @@ async function main() {
     entry: `import { CiJobs, LiveProducts, NowOnCompute } from './src/components/machines/ComputeNow';
       import { TerminalEarlierBoard } from './src/components/terminal/TerminalEarlierBoard';
       window.stage = {
-        compute: (props) => <div className="app-page"><NowOnCompute picture={props.picture} machineName={(c) => (c === "cloud" ? "Loki Cloud" : "Computer")} /><CiJobs jobs={[{ id: 1, name: "CI", repo: "corner/shop", pr: 12, status: "completed", conclusion: "success", runner: "GitHub Actions", startedAt: null }]} error={null} /><LiveProducts swap={[{ unit: "substrata-app", swapMb: 120, source: "x" }]} limits={[]} /></div>,
+        compute: (props) => <div className="app-page"><NowOnCompute checks={{ live: 0, read: true }} picture={props.picture} machineName={(c) => (c === "cloud" ? "Loki Cloud" : "Computer")} /><CiJobs jobs={[{ id: 1, name: "CI", repo: "corner/shop", pr: 12, status: "completed", conclusion: "success", runner: "GitHub Actions", startedAt: null }]} error={null} /><LiveProducts swap={[{ unit: "substrata-app", swapMb: 120, source: "x" }]} limits={[]} /></div>,
         earlier: (props) => <div className="app-page"><TerminalEarlierBoard sessions={props.sessions} onResumed={()=>{}} /></div>,
       };`,
   });

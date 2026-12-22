@@ -40,7 +40,7 @@ import { listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { getGithubToken } from "@/lib/github-token";
 import { githubRepoPath } from "@/lib/register/repo-records";
-import { ciJobFromRun, type CiJob } from "@/lib/ci-jobs";
+import { ciJobFromRun, shownCiJobs, withCiParts, type CiJob } from "@/lib/ci-jobs";
 import { PRODUCT_LIMITS } from "@/config/product-limits";
 
 async function readCiJobs(userId: string): Promise<{ jobs: CiJob[]; error: string | null }> {
@@ -49,6 +49,11 @@ async function readCiJobs(userId: string): Promise<{ jobs: CiJob[]; error: strin
   const projects = await getUserProjects(userId).catch(() => []);
   const jobs: CiJob[] = [];
   let failed = 0;
+  const ask = (path: string) =>
+    fetch(`https://api.github.com/repos/${path}`, {
+      headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
+      signal: AbortSignal.timeout(4000),
+    });
   // Asked side by side: eight repositories one after another held the whole
   // page back for as long as GitHub took to answer all of them.
   const repos = [
@@ -62,13 +67,7 @@ async function readCiJobs(userId: string): Promise<{ jobs: CiJob[]; error: strin
   await Promise.all(
     repos.map(async (repo) => {
       try {
-        const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=5`, {
-          headers: {
-            authorization: `Bearer ${token}`,
-            accept: "application/vnd.github+json",
-          },
-          signal: AbortSignal.timeout(4000),
-        });
+        const res = await ask(`${repo}/actions/runs?per_page=5`);
         if (!res.ok) {
           failed += 1;
           return;
@@ -90,7 +89,24 @@ async function readCiJobs(userId: string): Promise<{ jobs: CiJob[]; error: strin
   if (tried > 0 && failed === tried) {
     return { jobs: [], error: "GitHub could not be read, so CI jobs are not shown." };
   }
-  return { jobs, error: failed > 0 ? "Some repositories' CI jobs could not be read." : null };
+  // Which part failed or runs now, only for the runs that are shown and where
+  // it says something: a run that passed has nothing to name.
+  const shown = await Promise.all(
+    shownCiJobs(jobs).map(async (job) => {
+      if (job.conclusion && job.conclusion !== "failure") return job;
+      try {
+        const res = await ask(`${job.repo}/actions/runs/${job.id}/jobs?per_page=50`);
+        if (!res.ok) return job;
+        const body = (await res.json()) as { jobs?: Parameters<typeof withCiParts>[1] };
+        return withCiParts(job, body.jobs ?? []);
+      } catch {
+        return job;
+      }
+    }),
+  );
+  const read = new Map(shown.map((job) => [job.id, job]));
+  const all = jobs.map((job) => read.get(job.id) ?? job);
+  return { jobs: all, error: failed > 0 ? "Some repositories' CI jobs could not be read." : null };
 }
 
 export const dynamic = "force-dynamic";
@@ -232,6 +248,8 @@ export type MachinesResponse = {
     runner: string | null;
     startedAt: string | null;
     conclusion: string | null;
+    failed?: string[];
+    running?: string[];
   }>;
   productLimits: Array<{ unit: string; memoryMax: string; cpuQuota: string }>;
   ciError: string | null;

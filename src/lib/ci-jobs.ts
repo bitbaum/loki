@@ -12,7 +12,55 @@ export type CiJob = {
   runner: string | null;
   startedAt: string | null;
   htmlUrl: string | null;
+  /** Which of its parts failed or run now, by name; absent while not read. */
+  failed?: string[];
+  running?: string[];
 };
+
+const CI_SHOWN = 6;
+
+const isLive = (job: Pick<CiJob, "conclusion">) => !job.conclusion;
+
+/** The ones Compute shows: what runs or waits now first, then the latest. */
+export function shownCiJobs<T extends Pick<CiJob, "conclusion" | "startedAt">>(
+  jobs: readonly T[],
+): T[] {
+  return [...jobs]
+    .sort(
+      (a, b) =>
+        Number(isLive(b)) - Number(isLive(a)) ||
+        (b.startedAt ?? "").localeCompare(a.startedAt ?? ""),
+    )
+    .slice(0, CI_SHOWN);
+}
+
+/** How many runs GitHub is working on or about to. */
+export const liveCiCount = (jobs: readonly Pick<CiJob, "conclusion">[]) =>
+  jobs.filter(isLive).length;
+
+/** A run's own parts, from the Actions API: which failed, which run, and where. */
+export function withCiParts(
+  job: CiJob,
+  parts: ReadonlyArray<{
+    name?: string;
+    status?: string;
+    conclusion?: string | null;
+    runner_name?: string | null;
+  }>,
+): CiJob {
+  const named = (keep: (p: (typeof parts)[number]) => boolean) =>
+    parts.flatMap((p) => (p.name && keep(p) ? [p.name] : []));
+  const runners = new Set(parts.flatMap((p) => (p.runner_name ? [p.runner_name] : [])));
+  // GitHub numbers its own machines anew for every job: one name for all of
+  // them. A machine of the person's own is named as they named it.
+  const own = [...runners].filter((r) => !/^GitHub Actions \d+$/.test(r));
+  return {
+    ...job,
+    failed: named((p) => p.conclusion === "failure" || p.conclusion === "timed_out"),
+    running: named((p) => p.status === "in_progress"),
+    runner: own.length ? own.join(", ") : job.runner,
+  };
+}
 
 export function ciJobFromRun(
   repo: string,

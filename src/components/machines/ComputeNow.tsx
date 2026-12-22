@@ -2,7 +2,9 @@ import { List, ListRow } from "@/components/ui/list-row";
 import { Section } from "@/components/ui/section-heading";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import type { AwarenessPicture } from "@/lib/awareness/picture";
-import { aiToolLabel, computeNow, waitingWords } from "@/lib/awareness/compute-now";
+import { aiToolLabel, computeNow, idleWords, waitingWords } from "@/lib/awareness/compute-now";
+import { shownCiJobs } from "@/lib/ci-jobs";
+import { elapsedLabel } from "@/lib/dispatch-status";
 import { projectTitle } from "@/lib/project-display";
 import { formatReset } from "@/lib/tool-state-label";
 
@@ -16,13 +18,17 @@ export function NowOnCompute({
   picture,
   machineName,
   restartWaiting = null,
+  checks,
 }: {
   picture: AwarenessPicture;
   machineName: (channel: string) => string;
   /** Sessions a runner update is waiting for; null when none is pending. */
   restartWaiting?: string[] | null;
+  /** Runs on GitHub now, and whether GitHub could be read: they are work too. */
+  checks: { live: number; read: boolean };
 }) {
   const now = computeNow(picture);
+  const idleLine = idleWords(picture, checks);
   const quiet = !now.tools.length && !now.waiting.length && !now.outside && !restartWaiting?.length;
   if (quiet && !now.projects.length && picture.runningAnywhere) return null;
   return (
@@ -30,11 +36,11 @@ export function NowOnCompute({
       <Section title="What is going on">
         {quiet ? (
           <p className="ui-home-none">
-            {picture.runningAnywhere ? "Nothing waits, and no AI tool is short." : picture.idleLine}
+            {picture.runningAnywhere ? "Nothing waits, and no AI tool is short." : idleLine}
           </p>
         ) : (
           <List aria-label="What is going on">
-            {!picture.runningAnywhere && <ListRow title={picture.idleLine} />}
+            {!picture.runningAnywhere && <ListRow title={idleLine} />}
             {restartWaiting?.length ? (
               <ListRow
                 href="/terminal"
@@ -115,12 +121,18 @@ function jobState(job: Job): {
   return { words: "Ended", status: "neutral" };
 }
 
+/** "Failed: unit (2/3) · 14m", "Running: check, unit (1/3) · 4m". */
+function jobWords(job: Job, words: string): string {
+  const parts = job.conclusion ? job.failed : job.running;
+  const since = job.conclusion ? null : elapsedLabel(job.startedAt);
+  return [parts?.length ? `${words}: ${parts.join(", ")}` : words, since]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** Checks on GitHub (R94, R110): the ones running first, then the latest. */
 export function CiJobs({ jobs, error }: { jobs: readonly Job[]; error: string | null }) {
-  const live = (job: Job) => Number(!job.conclusion);
-  const shown = [...jobs]
-    .sort((a, b) => live(b) - live(a) || (b.startedAt ?? "").localeCompare(a.startedAt ?? ""))
-    .slice(0, 6);
+  const shown = shownCiJobs(jobs);
   return (
     <Section title="CI">
       {error && <p className="ui-home-none">{error}</p>}
@@ -135,7 +147,7 @@ export function CiJobs({ jobs, error }: { jobs: readonly Job[]; error: string | 
                 external
                 status={state.status}
                 title={`${job.repo.split("/")[1] ?? job.repo} · ${job.name}`}
-                secondary={[state.words, job.pr ? `PR #${job.pr}` : null, job.runner]
+                secondary={[jobWords(job, state.words), job.pr ? `PR #${job.pr}` : null, job.runner]
                   .filter(Boolean)
                   .join(" · ")}
               />

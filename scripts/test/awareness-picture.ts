@@ -4,7 +4,14 @@
  */
 import assert from "node:assert/strict";
 import { idleLine, pictureOf, fact } from "../../src/lib/awareness/picture";
-import { ciJobFromRun, unexpectedBase } from "../../src/lib/ci-jobs";
+import { idleWords } from "../../src/lib/awareness/compute-now";
+import {
+  ciJobFromRun,
+  liveCiCount,
+  shownCiJobs,
+  unexpectedBase,
+  withCiParts,
+} from "../../src/lib/ci-jobs";
 import { snapshotWorktree } from "../../src/lib/session-snapshot";
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -77,6 +84,50 @@ check("the picture joins sessions and says when nothing runs", () => {
   });
   assert.equal(p.runningAnywhere, false);
   assert.match(p.idleLine, /Nothing is running anywhere/);
+});
+
+check("a session waiting for an answer is not running", () => {
+  const session = { id: "a", project: "loki", tool: null, model: null, effort: null };
+  const at = (state: string) =>
+    pictureOf({
+      now: new Date("2026-12-22T12:00:00Z"),
+      projects: [],
+      sessions: [{ ...session, machine: "cloud", state, readAt: null }],
+      tools: [],
+      waiting: state === "waiting" ? ["loki: waiting for your answer"] : [],
+    });
+  assert.equal(at("working").runningAnywhere, true);
+  assert.equal(at("waiting").runningAnywhere, false);
+  assert.match(at("waiting").idleLine, /1 session is waiting/);
+});
+
+check("GitHub's checks count as something running", () => {
+  const quiet = { idleLine: idleLine(0, ["x"]) };
+  assert.equal(idleWords(quiet, { live: 0, read: true }), quiet.idleLine);
+  assert.equal(
+    idleWords(quiet, { live: 2, read: true }),
+    "No AI tool is working. 2 checks run on GitHub.",
+  );
+  assert.doesNotMatch(idleWords(quiet, { live: 0, read: false }), /Nothing is running anywhere/);
+});
+
+check("a CI run names the part that failed and a person's own runner", () => {
+  const run = { id: 1, name: "CI", status: "completed", conclusion: "failure" };
+  const job = ciJobFromRun("a/b", run, "GitHub Actions")!;
+  const parts = [
+    { name: "unit (1/3)", conclusion: "success", runner_name: "GitHub Actions 1000184517" },
+    { name: "unit (2/3)", conclusion: "failure", runner_name: "GitHub Actions 1000184518" },
+  ];
+  assert.deepEqual(withCiParts(job, parts).failed, ["unit (2/3)"]);
+  assert.equal(withCiParts(job, parts).runner, "GitHub Actions");
+  assert.equal(withCiParts(job, [{ name: "x", runner_name: "bitbaum-1" }]).runner, "bitbaum-1");
+  const old = { ...job, id: 2, startedAt: "2026-12-22T10:00:00Z" };
+  const live = { ...job, id: 3, conclusion: null, startedAt: "2026-12-22T09:00:00Z" };
+  assert.deepEqual(
+    shownCiJobs([old, live]).map((j) => j.id),
+    [3, 2],
+  );
+  assert.equal(liveCiCount([old, live]), 1);
 });
 
 console.log(`awareness-picture: ${n} checks ok`);
