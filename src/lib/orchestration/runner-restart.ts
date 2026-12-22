@@ -61,13 +61,16 @@ export interface OpenRunRestartFacts {
   lastSessionEventAtMs: number | null;
   /** A command for this run is claimed-or-queued but not yet acked. */
   hasOutstandingCommand: boolean;
+  /** The tab this run's session uses, when known. */
+  sessionTab?: string | null;
 }
 
 /** Ids of the runs this boot ended. Pure. */
 export function runsEndedByRestart(
   runs: readonly OpenRunRestartFacts[],
-  boot: { bootedAtMs: number; channel: string },
+  boot: { bootedAtMs: number; channel: string; openTabs?: readonly string[] },
 ): string[] {
+  const live = new Set((boot.openTabs ?? []).map((t) => t.toLowerCase()));
   return runs
     .filter(
       (r) =>
@@ -75,7 +78,9 @@ export function runsEndedByRestart(
         r.firstSessionEventAtMs != null &&
         r.firstSessionEventAtMs < boot.bootedAtMs &&
         (r.lastSessionEventAtMs == null || r.lastSessionEventAtMs < boot.bootedAtMs) &&
-        !r.hasOutstandingCommand,
+        !r.hasOutstandingCommand &&
+        // The new runner reopened the session (tab memory): the run is not over.
+        !(r.sessionTab && live.has(r.sessionTab.toLowerCase())),
     )
     .map((r) => r.id);
 }

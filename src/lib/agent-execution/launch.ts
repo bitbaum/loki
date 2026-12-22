@@ -25,6 +25,8 @@ export interface ProvisionAgentArgs {
   /** A validated agent id (caller must have checked isAgentId / the registry). */
   agent: AgentOption;
   model?: string;
+  /** Effort / reasoning level, for a CLI that takes one at spawn. */
+  effort?: string;
   /** The session's display name, for a CLI that shows one. */
   name?: string;
   sessionId?: string;
@@ -65,6 +67,7 @@ export async function provisionAgentWorkspace(
       name: args.name,
       sessionId: args.sessionId,
       resumeLatest: args.resumeLatest,
+      effort: args.effort,
     },
     args.dir,
   );

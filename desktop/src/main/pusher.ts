@@ -320,6 +320,7 @@ function sessionFacts(
   const lastOutput = ptyLastOutputAt(tab)
   return {
     ...(started?.model ? { model: started.model } : {}),
+    ...(started?.effort ? { effort: started.effort } : {}),
     ...(started?.name ? { label: started.name } : {}),
     ...(started?.sessionId ? { sessionId: started.sessionId } : {}),
     ...(waiting ? { waiting } : {}),

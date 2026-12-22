@@ -231,7 +231,11 @@ count_agents() {
     if [ "$comm" = podman ] && sealed_container "$p"; then
       comm=sealed-agent
       quiet="$(quiet_for "$p" "$now")"
-      if [ -n "$open_ok" ] && between_runs "$(sealed_name "$p")" "$open" "$(ps -o etimes= -p "$p" 2>/dev/null | tr -d ' ')"; then
+      # A sealed session with no open run is between tasks only when it is
+      # also quiet. A working session with no recorded run still holds the
+      # restart: on 21 Dec 2026 a deploy forwarded SIGTERM into a working
+      # Codex container.
+      if [ -n "$open_ok" ] && between_runs "$(sealed_name "$p")" "$open" "$(ps -o etimes= -p "$p" 2>/dev/null | tr -d ' ')" && [ -n "$quiet" ] && [ "$quiet" -ge "$QUIET_SECS" ] 2>/dev/null; then
         continue
       fi
     fi

@@ -43,6 +43,8 @@ export function TerminalMobileDock({
     channel: BuilderChannel;
     agent: string | null;
     onKey: (bytes: string) => void | Promise<void>;
+    model?: string | null;
+    effort?: string | null;
   };
   keysOpen: boolean;
   onKeysOpenChange: (open: boolean) => void;

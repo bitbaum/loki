@@ -306,7 +306,7 @@ function buildPodmanRunArgs(
     "--env",
     `HOME=${config.home}`,
     "--env",
-    `PATH=${config.home}/.local/bin:${config.home}/.npm-global/bin:/usr/local/bin:/usr/bin:/bin`,
+    `PATH=${config.home}/.loki/bin:${config.home}/.local/bin:${config.home}/.npm-global/bin:/usr/local/bin:/usr/bin:/bin`,
     ...gitArgs,
     ...credentialArgs,
     ...envArgs,

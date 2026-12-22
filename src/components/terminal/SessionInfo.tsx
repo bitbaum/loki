@@ -82,15 +82,28 @@ export function TerminalSessionInfo({
   channel,
   agent,
   onKey,
+  model = null,
+  effort = null,
 }: {
   tab: string;
   channel: BuilderChannel;
   agent: string | null;
   onKey: (bytes: string) => void | Promise<void>;
+  /** The model the session is running, from the session index — never a default. */
+  model?: string | null;
+  effort?: string | null;
 }) {
   if (!agent) return null;
   if (agent === "claude") return <ClaudeLogInfo tab={tab} channel={channel} onKey={onKey} />;
-  return <SessionInfo model={null} mode={null} onKey={onKey} agent={agent} />;
+  return (
+    <SessionInfo
+      model={model}
+      effort={effort ? { id: effort, label: effort } : null}
+      mode={null}
+      onKey={onKey}
+      agent={agent}
+    />
+  );
 }
 
 function ClaudeLogInfo({

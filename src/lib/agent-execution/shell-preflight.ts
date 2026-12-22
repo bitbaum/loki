@@ -11,6 +11,8 @@ export function shellPreflightFailure(screen: string): string | null {
 
 export const AGENT_SHELL_PREFLIGHT = `
 if [[ ! -x "$SHELL" ]]; then export SHELL="$BASH"; fi
+# Browser tests inside a cloud box run one at a time, with a memory ceiling.
+if [[ -d "$HOME/.loki/bin" ]]; then export PATH="$HOME/.loki/bin:$PATH"; fi
 if ! "$SHELL" -c 'test -r . && test -x .'; then
   printf '%s\\n' '${SHELL_FAILURES.shell}' >&2
   exit 126

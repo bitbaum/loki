@@ -402,6 +402,15 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
               onAllProjects: launchProps && !quiet ? () => setNewSessionOpen(true) : undefined,
               quiet,
               browser: termView.browserAvailable ? termView : null,
+              lastEnded:
+                sessions.find(
+                  (s) =>
+                    s.liveness === "ended_resumable" &&
+                    Boolean(s.ended?.unexpected || s.stopped) &&
+                    (!(initialTab ?? fleetProject) ||
+                      s.tab?.toLowerCase() === (initialTab ?? fleetProject)!.toLowerCase() ||
+                      s.projectKey.toLowerCase() === (initialTab ?? fleetProject)!.toLowerCase()),
+                ) ?? null,
             }}
           >
             {(tab, transport) => (
@@ -464,7 +473,14 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
           keysOpen={keysOpen}
           onKeysOpenChange={setKeysOpen}
           immersive={immersive}
-          session={{ tab: activeTab, channel, agent: activeAgentId, onKey: sendReported }}
+          session={{
+            tab: activeTab,
+            channel,
+            agent: activeAgentId,
+            onKey: sendReported,
+            model: activeSession?.model ?? null,
+            effort: activeSession?.effort ?? null,
+          }}
           box={(tools) => (
             <SessionComposer
               tab={activeTab}

@@ -27,6 +27,7 @@ import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isSessionKeepReason, type SessionKeepReason } from "@/lib/session-keep";
 import type { BoxStopWhy, StoppedLane } from "@/lib/agent-execution/box-watch";
 import type { SessionCensus } from "@/lib/agents/session-census";
+import { recentEnds, type SessionEnd } from "@/lib/session-end";
 
 /**
  * `machine_reported`: a session the machine's own census found (the AI
@@ -49,6 +50,8 @@ export type SessionRecord = {
   /** What the session is for, in the person's words when known. */
   title: string | null;
   model: string | null;
+  /** Effort / reasoning level the session was running with, when known. */
+  effort?: string | null;
   runId: string | null;
   /** The CLI's own conversation id, when known. */
   sessionId: string | null;
@@ -68,6 +71,8 @@ export type SessionRecord = {
    * held too much memory (lib/agent-execution/box-watch): why, and when.
    */
   stopped?: { why: BoxStopWhy; at: string } | null;
+  /** Why the session ended, for any reason, when the runner recorded it. */
+  ended?: SessionEnd | null;
 };
 
 export type IndexSnapshot = {
@@ -77,6 +82,8 @@ export type IndexSnapshot = {
   panes: readonly PaneRecord[] | null;
   /** Sessions the runner stopped itself in the last day (machine.stopped). */
   stopped?: readonly StoppedLane[] | null;
+  /** Every session the runner ended, with the reason (machine.ended). */
+  ended?: readonly SessionEnd[] | null;
   /** Every AI tool session the machine reports (machine.sessions). */
   census?: SessionCensus | null;
 };
@@ -196,6 +203,7 @@ export function buildSessionIndex(input: {
         // what the CLI was started with.
         title: run?.title ?? pane?.label ?? null,
         model: pane?.model ?? run?.model ?? null,
+        effort: pane?.effort ?? null,
         runId: run?.id ?? null,
         sessionId: pane?.sessionId ?? null,
         lastActivityAt: latest(
@@ -251,6 +259,7 @@ export function buildSessionIndex(input: {
       waitingReason: null,
       title: run.title,
       model: run.model,
+      effort: null,
       runId: run.id,
       sessionId: null,
       lastActivityAt: iso(ended),
@@ -261,6 +270,63 @@ export function buildSessionIndex(input: {
       keptOpen: null,
       stopped: stop ? { why: stop.why, at: stop.at } : null,
     });
+  }
+
+  // Sessions the runner wrote down when they ended, including a project's
+  // own tab (no lane). Without this a stopped session vanished from the
+  // list and the terminal said "Nothing open" (21 Dec 2026).
+  const knownTabs = new Set(out.filter((r) => r.tab).map((r) => lower(r.tab!)));
+  for (const snap of input.snapshots) {
+    for (const end of recentEnds(snap.ended ?? [], now)) {
+      if (liveKeys.has(lower(end.tab))) continue;
+      const existing = out.find((r) => r.tab && lower(r.tab) === lower(end.tab));
+      if (existing) {
+        existing.ended = end;
+        existing.folder ??= end.folder ?? null;
+        existing.model ??= end.model ?? null;
+        existing.effort ??= end.effort ?? null;
+        existing.title ??= end.task ?? null;
+        if (existing.liveness === "ended") existing.liveness = "ended_resumable";
+        if (
+          end.why === "over-memory" ||
+          end.why === "not-answering" ||
+          end.why === "builder-at-limit"
+        ) {
+          existing.stopped = { why: end.why, at: end.at };
+        }
+        continue;
+      }
+      if (knownTabs.has(lower(end.tab))) continue;
+      knownTabs.add(lower(end.tab));
+      out.push({
+        id: sessionIdOf(snap.channel, end.tab),
+        tab: end.tab,
+        projectKey: end.projectKey ?? baseProjectKey(end.tab),
+        machine: snap.channel,
+        folder: end.folder ?? null,
+        provider: end.provider ?? null,
+        origin: "loki_pty",
+        liveness: "ended_resumable",
+        state: end.unexpected ? "failed" : "done",
+        waitingReason: null,
+        title: end.task ?? null,
+        model: end.model ?? null,
+        effort: end.effort ?? null,
+        runId: null,
+        sessionId: null,
+        lastActivityAt: end.at,
+        lastOutputAt: null,
+        children: null,
+        heavyLockSince: null,
+        heavyLockWaitSince: null,
+        keptOpen: null,
+        ended: end,
+        stopped:
+          end.why === "over-memory" || end.why === "not-answering" || end.why === "builder-at-limit"
+            ? { why: end.why, at: end.at }
+            : null,
+      });
+    }
   }
 
   // CLI sessions the person runs themselves, reported by the CLI's hooks.
@@ -281,6 +347,7 @@ export function buildSessionIndex(input: {
       waitingReason: null,
       title: null,
       model: null,
+      effort: null,
       runId: null,
       sessionId: hook.sessionId,
       lastActivityAt: iso(hook.updatedAt),
@@ -322,6 +389,7 @@ export function buildSessionIndex(input: {
         waitingReason: null,
         title: s.name,
         model: null,
+        effort: null,
         runId: null,
         sessionId: s.from === "cli" ? s.id : null,
         lastActivityAt: s.startedAt === null ? null : new Date(s.startedAt).toISOString(),

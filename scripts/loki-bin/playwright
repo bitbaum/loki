@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# PATH wrapper: a browser test inside a cloud box runs one at a time, with a
+# memory ceiling (scripts/browser-step.sh).
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+if [ -x "$ROOT/scripts/browser-step.sh" ]; then
+  exec "$ROOT/scripts/browser-step.sh" -- playwright "$@"
+fi
+exec playwright "$@"

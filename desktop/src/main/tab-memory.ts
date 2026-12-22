@@ -35,6 +35,7 @@ export type RememberedTab = {
   /** What the session was started with, so a restart reopens the same model
    *  under the same label instead of the builder's default and a bare tab. */
   model?: string;
+  effort?: string;
   name?: string;
 };
 
@@ -125,7 +126,7 @@ export async function restoreTabs(opts: {
     dir: string,
     agent: RememberedAgent,
     sessionId?: string,
-    started?: { model?: string; name?: string },
+    started?: { model?: string; name?: string; effort?: string },
   ) => Promise<void>;
   /** The conversation to resume in `dir`, for an agent resumed by id. */
   sessionFor: (dir: string, agent: RememberedAgent) => Promise<string | null>;
@@ -146,7 +147,11 @@ export async function restoreTabs(opts: {
       // fresh session with the conversation gone.
       const byId = t.agent === "claude" || t.agent === "gemini";
       const sessionId = byId ? ((await opts.sessionFor(t.dir, t.agent)) ?? undefined) : undefined;
-      await opts.launch(t.tab, t.dir, t.agent, sessionId, { model: t.model, name: t.name });
+      await opts.launch(t.tab, t.dir, t.agent, sessionId, {
+        model: t.model,
+        name: t.name,
+        effort: t.effort,
+      });
       restored.push(t.tab);
       opts.log?.(`reopened ${t.tab} (${t.agent}${sessionId ? `, resumed ${sessionId}` : ""})`);
     } catch (e) {

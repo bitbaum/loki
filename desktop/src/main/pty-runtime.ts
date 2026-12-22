@@ -32,6 +32,7 @@ import { fetchWorkspaceSource, repoTokenEnv } from "./workspace-source";
 import { baseProjectKey } from "@/lib/run-tab";
 import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
 import { EXIT_SETTLE_MS, forgetTab, rememberTab } from "./tab-memory";
+import { recordSessionEnd } from "./session-ends";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
 import { containerStartFailure, promptAcceptedEvidence, WORKING_MARKERS } from "@/lib/prompt-evidence";
 import { redactedErrorText } from "@/lib/secret-redact";
@@ -41,8 +42,13 @@ const agentByTab = new Map<string, AgentOption>();
 /** The directory each tab's agent was actually launched in (after box
  *  workspace resolution) — where Claude Code writes its session log. */
 const dirByTab = new Map<string, string>();
-/** What each tab's agent was started with (model, label, resumed id). */
-const startedByTab = new Map<string, { model?: string; name?: string; sessionId?: string }>();
+/** What each tab's agent was started with (model, effort, label, resumed id). */
+const startedByTab = new Map<
+  string,
+  { model?: string; effort?: string; name?: string; sessionId?: string }
+>();
+/** Tabs Loki closed on purpose, so an exit is not recorded as a crash. */
+const closedOnPurpose = new Set<string>();
 /** The exit watch on each tab's current PTY (tab-memory). */
 const exitWatch = new Map<string, () => void>();
 /** When each tab's screen last printed anything (epoch ms). */
@@ -99,7 +105,7 @@ export async function launchAgentPty(
   /** Continue the newest Claude conversation in the folder (Resume). */
   resumeLatest = false,
   /** A new run: start the box checkout on a fresh branch off the default. */
-  opts: { runId?: string; name?: string } = {},
+  opts: { runId?: string; name?: string; effort?: string } = {},
 ): Promise<void> {
   // Refuse a CLI this builder does not have before opening a terminal for it:
   // otherwise the shell says "command not found" and the run reads as an agent
@@ -186,6 +192,7 @@ export async function launchAgentPty(
     dir: effectiveDir,
     agent,
     model,
+    effort: opts.effort,
     name: opts.name,
     sessionId,
     // Agents that find their own newest conversation (Codex).
@@ -207,6 +214,7 @@ export async function launchAgentPty(
   // a restart ends both at once, and that is not the session ending.
   startedByTab.set(tab.toLowerCase(), {
     model: model?.trim() || undefined,
+    effort: opts.effort?.trim() || undefined,
     name: opts.name?.trim() || undefined,
     sessionId: sessionId || undefined,
   });
@@ -215,6 +223,7 @@ export async function launchAgentPty(
     dir: effectiveDir,
     agent,
     ...(model?.trim() ? { model: model.trim() } : {}),
+    ...(opts.effort?.trim() ? { effort: opts.effort.trim() } : {}),
     ...(opts.name?.trim() ? { name: opts.name.trim() } : {}),
   });
   exitWatch.get(tab.toLowerCase())?.();
@@ -223,6 +232,29 @@ export async function launchAgentPty(
     executor.subscribe(runnerWorkspaceId(tab), 0, (e) => {
       if (e.kind === "output") lastOutputByTab.set(tab.toLowerCase(), Date.now());
       if (e.kind !== "exit") return;
+      const key = tab.toLowerCase();
+      const started = startedByTab.get(key);
+      const screen = peekPtyBuffer(tab)?.slice(-4000) ?? "";
+      const why = closedOnPurpose.has(key)
+        ? null
+        : looksLikeAgentCapacityIssue(screen)
+          ? ("quota" as const)
+          : ("crash" as const);
+      if (why) {
+        recordSessionEnd({
+          tab,
+          why,
+          folder: dirByTab.get(key),
+          model: started?.model,
+          effort: started?.effort,
+          provider: agentByTab.get(key) ?? undefined,
+          projectKey: baseProjectKey(tab),
+          task: started?.name,
+          wasWorking: true,
+        });
+        void import("./pusher").then((m) => m.pushNow()).catch(() => undefined);
+      }
+      closedOnPurpose.delete(key);
       setTimeout(() => forgetTab(tab, gen), EXIT_SETTLE_MS).unref();
     }),
   );
@@ -232,7 +264,7 @@ export async function launchAgentPty(
  *  conversation. Reported in the heartbeat so the session list can say them. */
 export function ptyStartedForTab(
   tab: string,
-): { model?: string; name?: string; sessionId?: string } | null {
+): { model?: string; effort?: string; name?: string; sessionId?: string } | null {
   return startedByTab.get(tab.toLowerCase()) ?? null;
 }
 
@@ -501,6 +533,7 @@ export function resizePty(tab: string, cols: number, rows: number): void {
 /** Kill the agent's PTY and release the workspace. */
 export async function terminatePty(tab: string): Promise<void> {
   // Closed on purpose: it must not come back after the next restart.
+  closedOnPurpose.add(tab.toLowerCase());
   forgetTab(tab);
   await executor.terminate(runnerWorkspaceId(tab));
   agentByTab.delete(tab.toLowerCase());
@@ -610,6 +643,15 @@ export async function closeIdleSessions(now = Date.now()): Promise<string[]> {
     });
     if (kept) continue;
     console.log(`[idle-close] ${tab}: no input or output for hours; closed to free memory`);
+    const started = startedByTab.get(tab.toLowerCase());
+    recordSessionEnd({
+      tab,
+      why: "idle",
+      folder: dirByTab.get(tab.toLowerCase()),
+      model: started?.model,
+      effort: started?.effort,
+      wasWorking: false,
+    });
     tabs.push(tab);
   }
   return [...tabs, ...(await closeDeferredSessions(now))];

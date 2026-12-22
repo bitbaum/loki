@@ -317,6 +317,8 @@ export type BoxStop = {
   why: BoxStopWhy;
   /** For the log line: the numbers the rule saw. */
   detail: string;
+  heldBytes?: number;
+  capBytes?: number;
 };
 
 export type BoxWarnWhy = "near-cap" | "over-cap-free";
@@ -417,6 +419,8 @@ export function watchBoxes(input: {
             detail: `${gb(b.memoryBytes)} held, one box may hold ${gb(capBytes)}${sourceWord(
               b.memorySource,
             )}`,
+            heldBytes: b.memoryBytes,
+            capBytes,
           });
           stopped.add(b.name);
           continue;

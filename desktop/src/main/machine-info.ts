@@ -11,6 +11,7 @@ import path from 'path'
 import { execFile } from 'child_process'
 import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
 import { readMachineMemory, stoppedLanes, warnedLanes } from './box-watch'
+import { endedSessions } from './session-ends'
 import {
   SOFTWARE_PROBES,
   SOFTWARE_REREAD_MS,
@@ -151,6 +152,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       ...readSwap(),
       // Sessions this runner stopped itself in the last day, and why.
       stopped: stoppedLanes(),
+      ended: endedSessions(),
       warned: warnedLanes(),
       software: await readSoftware(Date.now()),
       // Every AI tool session here, Loki's or not (lib/agents/session-census).

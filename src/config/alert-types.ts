@@ -225,6 +225,13 @@ export const ALERT_TYPES = {
     action: "Reconnect",
     producer: "src/lib/integrations/orangecat-identity.ts",
   },
+  session_ended_unexpectedly: {
+    label: "A session stopped before it finished",
+    audience: "operator",
+    action: "Open the session",
+    freshForDays: 1,
+    producer: "src/lib/alerts/session-ended.ts",
+  },
 } as const satisfies Record<string, AlertTypeSpec>;
 
 export type AlertType = keyof typeof ALERT_TYPES;

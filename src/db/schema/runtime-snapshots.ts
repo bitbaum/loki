@@ -31,6 +31,8 @@ export type PaneRecord = {
   // treats a missing fact as unknown, never as false.
   /** The model the session was started with (`claude --model`). */
   model?: string;
+  /** The effort / reasoning level the session was started with, when known. */
+  effort?: string;
   /** The session's label (`claude --name`): what its tab is called. */
   label?: string;
   /** The CLI's own conversation id, when the runner resumed or found one. */
@@ -62,6 +64,8 @@ export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<
     typeof v === "string" && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : undefined;
   const model = text(obj.model, 80);
   if (model && /^[a-z0-9.[\]-]+$/i.test(model)) out.model = model;
+  const effort = text(obj.effort, 40);
+  if (effort && /^[a-z0-9._-]+$/i.test(effort)) out.effort = effort;
   const label = text(obj.label, 80);
   if (label) out.label = label;
   const sessionId = text(obj.sessionId, 80);

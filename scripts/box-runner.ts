@@ -15,7 +15,7 @@
  * HTTP + a ck_ runner token, no direct DB. Run via tsx from
  * /opt/loki/runner. See docs/architecture/box-owned-pty-executor.md.
  */
-import { readFileSync } from "fs";
+import { chmodSync, copyFileSync, mkdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import {
@@ -129,6 +129,20 @@ function main(): void {
   // Reopen the sessions that were open when this process last stopped — a
   // deploy's restart ends them, and Claude Code resumes each conversation.
   enableTabMemory(join(homedir(), ".loki", "open-tabs.json"));
+  // Browser tests inside a session run one at a time, with a memory ceiling.
+  try {
+    const bin = join(homedir(), ".loki", "bin");
+    mkdirSync(bin, { recursive: true });
+    const here = dirname(fileURLToPath(import.meta.url));
+    for (const name of ["playwright", "chromium"] as const) {
+      const dest = join(bin, name);
+      copyFileSync(join(here, "loki-bin", name), dest);
+      chmodSync(dest, 0o755);
+    }
+    chmodSync(join(here, "browser-step.sh"), 0o755);
+  } catch (e) {
+    log(`browser-step wrappers: ${e instanceof Error ? e.message : String(e)}`);
+  }
   void restoreTabs({
     isLive: isPtyBacked,
     // Codex finds its own newest conversation in the folder (resumeLatest).
@@ -141,6 +155,7 @@ function main(): void {
             openHomePty(tab).then(() => undefined)
           : launchAgentPty(tab, dir, agent, started?.model, sessionId, agent === "codex", {
               name: started?.name,
+              effort: started?.effort,
             }),
     sessionFor: async (dir, agent) => {
       if (agent === "gemini") return newestGeminiSessionId(dir);

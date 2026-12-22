@@ -54,6 +54,8 @@ export interface AgentRuntimeConfig {
    *  find it itself (`codex resume --last`). Claude's is found by Loki and
    *  passed as `sessionId` instead. */
   resumeLatest?: boolean;
+  /** Effort / reasoning level, for a CLI that takes one at spawn. */
+  effort?: string;
 }
 
 /** Availability detection result. Both fields exist so the UI can show
