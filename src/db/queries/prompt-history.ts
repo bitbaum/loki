@@ -276,21 +276,34 @@ export async function getProjectPromptActivity(
 export async function getPromptsByRunIds(
   userId: string,
   runIds: string[],
-): Promise<Map<string, { customPrompt: string | null; resolvedPrompt: string | null }>> {
+): Promise<
+  Map<
+    string,
+    { customPrompt: string | null; resolvedPrompt: string | null; projectPath: string | null }
+  >
+> {
   if (runIds.length === 0) return new Map();
   const rows = await db
     .select({
       runId: promptHistory.runId,
       customPrompt: promptHistory.customPrompt,
       resolvedPrompt: promptHistory.resolvedPrompt,
+      projectPath: promptHistory.projectPath,
     })
     .from(promptHistory)
     .where(and(eq(promptHistory.userId, userId), inArray(promptHistory.runId, runIds)))
     .orderBy(desc(promptHistory.dispatchedAt));
-  const byRun = new Map<string, { customPrompt: string | null; resolvedPrompt: string | null }>();
+  const byRun = new Map<
+    string,
+    { customPrompt: string | null; resolvedPrompt: string | null; projectPath: string | null }
+  >();
   for (const row of rows) {
     if (row.runId && !byRun.has(row.runId)) {
-      byRun.set(row.runId, { customPrompt: row.customPrompt, resolvedPrompt: row.resolvedPrompt });
+      byRun.set(row.runId, {
+        customPrompt: row.customPrompt,
+        resolvedPrompt: row.resolvedPrompt,
+        projectPath: row.projectPath,
+      });
     }
   }
   return byRun;

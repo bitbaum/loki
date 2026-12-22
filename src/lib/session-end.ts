@@ -52,13 +52,60 @@ const SESSION_ENDS_MAX = 40;
 
 const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 
-const hhmm = (iso: string) => {
+/** Product clock: the owner reads times in Zurich, including on a UTC box. */
+export const SESSION_DISPLAY_TZ = "Europe/Zurich";
+
+type ClockParts = { year: number; month: number; day: number; hour: string; minute: string };
+
+function clockParts(iso: string, timeZone = SESSION_DISPLAY_TZ): ClockParts | null {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return null;
-  const h = String(d.getUTCHours()).padStart(2, "0");
-  const m = String(d.getUTCMinutes()).padStart(2, "0");
-  return `${h}:${m}`;
-};
+  const bag = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value]),
+  );
+  return {
+    year: Number(bag.year),
+    month: Number(bag.month),
+    day: Number(bag.day),
+    hour: bag.hour ?? "00",
+    minute: bag.minute ?? "00",
+  };
+}
+
+function dayKey(p: ClockParts): number {
+  return Date.UTC(p.year, p.month - 1, p.day);
+}
+
+/**
+ * "today 15:35", "yesterday 15:35", or "21 Dec 15:35". Bare HH:MM made
+ * yesterday's rows look out of order.
+ */
+export function earlierWhen(iso: string | null | undefined, now = Date.now()): string | null {
+  if (!iso) return null;
+  const at = clockParts(iso);
+  const today = clockParts(new Date(now).toISOString());
+  if (!at || !today) return null;
+  const hhmm = `${at.hour}:${at.minute}`;
+  const delta = Math.round((dayKey(today) - dayKey(at)) / 86_400_000);
+  if (delta === 0) return `today ${hhmm}`;
+  if (delta === 1) return `yesterday ${hhmm}`;
+  const date = new Intl.DateTimeFormat("en-GB", {
+    timeZone: SESSION_DISPLAY_TZ,
+    day: "numeric",
+    month: "short",
+  }).format(new Date(iso));
+  return `${date} ${hhmm}`;
+}
 
 export function isSessionEndWhy(value: unknown): value is SessionEndWhy {
   return typeof value === "string" && (SESSION_END_WHYS as readonly string[]).includes(value);
@@ -76,9 +123,10 @@ export function sessionEndUnexpected(why: SessionEndWhy, wasWorking: boolean): b
  */
 export function sessionEndReason(
   end: Pick<SessionEnd, "why" | "at" | "heldBytes" | "capBytes">,
+  now = Date.now(),
 ): string {
-  const at = hhmm(end.at);
-  const when = at ? ` at ${at}` : "";
+  const at = earlierWhen(end.at, now);
+  const when = at ? ` ${at}` : "";
   switch (end.why) {
     case "over-memory": {
       const held =

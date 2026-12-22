@@ -20,6 +20,7 @@ import type { useTerminalView } from "./use-terminal-view";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sessionEndReason } from "@/lib/session-end";
 import { resumeSession, sessionLine } from "./TerminalSessionList";
+import { TerminalEarlierBoard } from "./TerminalEarlierBoard";
 
 /**
  * Allowed and connected, nothing open: what you had, one tap from each — not a
@@ -42,6 +43,8 @@ export function TerminalNothingOpen({
   plainShell,
   browser,
   lastEnded = null,
+  sessions = [],
+  onResumed,
 }: {
   source: TerminalSource;
   sources: TerminalSource[];
@@ -55,6 +58,9 @@ export function TerminalNothingOpen({
   browser: ReturnType<typeof useTerminalView> | null;
   /** The project's last session, when it ended unexpectedly. */
   lastEnded?: SessionIndexRow | null;
+  /** Ended sessions, for the wide Earlier board in the main pane. */
+  sessions?: readonly SessionIndexRow[];
+  onResumed?: () => void;
 }) {
   const names = useMachineNames();
   // Where there is room the page draws the browser in the column beside this
@@ -128,6 +134,7 @@ export function TerminalNothingOpen({
           ? sessionEndReason(lastEnded.ended)
           : `Nothing is running on ${where} right now.`}
       </p>
+      {wide && onResumed && <TerminalEarlierBoard sessions={sessions} onResumed={onResumed} />}
       {lastEnded?.tab && (
         <button
           type="button"

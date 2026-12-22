@@ -5,28 +5,96 @@
  * cut by an ellipsis, and a legacy row with no end record said only "Ended".
  * A person needs a short human title, never a file path, and the real reason
  * or an honest "reason not recorded".
+ *
+ * Live rows on 22 Dec 2026 still showed prompts cut at a fixed length
+ * ("Continue draft PR substrata#431 (branch"). The short line is now a
+ * 3-to-6-word summary of the task, never a mid-word cut.
  */
 import { stoppedLaneShort, type BoxStopWhy } from "@/lib/agent-execution/box-watch";
-import { sessionEndAction, sessionEndReason, type SessionEnd } from "@/lib/session-end";
+import {
+  earlierWhen,
+  sessionEndAction,
+  sessionEndReason,
+  type SessionEnd,
+} from "@/lib/session-end";
+
+export { earlierWhen, SESSION_DISPLAY_TZ } from "@/lib/session-end";
 
 /** "Ended, reason not recorded" — never a guessed cause. */
 export const SESSION_END_REASON_UNKNOWN = "Ended, reason not recorded";
 
+/** Shown on every Earlier row when no folder was stored or derived. */
+export const SESSION_FOLDER_UNKNOWN = "folder unknown";
+
 const PATH =
   /(?:^|[\s"'`(])(?:~\/|\/(?:home|Users|opt|var|tmp|usr|private)\/|[A-Za-z]:\\)[^\s"'`)]+/g;
 
-const hhmm = (iso: string): string | null => {
-  const d = new Date(iso);
-  if (!Number.isFinite(d.getTime())) return null;
-  const h = String(d.getUTCHours()).padStart(2, "0");
-  const m = String(d.getUTCMinutes()).padStart(2, "0");
-  return `${h}:${m}`;
-};
+const STOP_END = new Set([
+  "a",
+  "an",
+  "the",
+  "to",
+  "of",
+  "for",
+  "and",
+  "or",
+  "on",
+  "in",
+  "with",
+  "from",
+  "this",
+  "that",
+  "not",
+  "at",
+  "by",
+  "than",
+]);
 
 /** True when the whole string is a filesystem path, not a title. */
 function looksLikeFilePath(value: string): boolean {
   const t = value.trim();
   return /^(?:~\/|\/|[A-Za-z]:\\)/.test(t) || /\/(?:home|Users)\//.test(t);
+}
+
+function looksTruncated(raw: string): boolean {
+  const t = raw.trim();
+  return /(?:…|\.\.\.)$/.test(t) || /\([^)]*$/.test(t) || /["“][^"”]*$/.test(t);
+}
+
+/** Drop a stored ellipsis and a last token the cut left unfinished. */
+function dropUnfinishedTail(text: string, raw: string): string {
+  let t = text.replace(/(?:…|\.\.\.)+$/g, "").trim();
+  const opens = (t.match(/\(/g) ?? []).length;
+  const closes = (t.match(/\)/g) ?? []).length;
+  if (opens > closes) t = t.replace(/\s*\([^)]*$/, "").trim();
+  const withoutParen = t.replace(/\s*\([^)]*\)\s*$/, "").trim();
+  if (withoutParen.split(/\s+/).filter(Boolean).length >= 3) t = withoutParen;
+  if (looksTruncated(raw) || looksTruncated(text)) {
+    const words = t.split(/\s+/).filter(Boolean);
+    const last = words.at(-1) ?? "";
+    if (words.length > 1 && (/^[A-Za-z]$/.test(last) || /[-–—/]$/.test(last))) {
+      words.pop();
+      t = words.join(" ");
+    }
+  }
+  return t;
+}
+
+function wordsOf(text: string): string[] {
+  return text.split(/\s+/).filter(Boolean);
+}
+
+function trimStopEnd(words: string[]): string[] {
+  const next = [...words];
+  while (next.length > 3) {
+    const last = next
+      .at(-1)!
+      .toLowerCase()
+      .replace(/[^a-z0-9#]+$/g, "");
+    if (!STOP_END.has(last)) break;
+    next.pop();
+  }
+  return next;
 }
 
 /** The task with paths and a stored ellipsis removed. Never a file path. */
@@ -37,7 +105,7 @@ export function fullSessionTitle(raw: string | null | undefined, fallback: strin
     .replace(/\bRead\s+(?:~\/|\/|[A-Za-z]:\\)[^\s]+/gi, " ")
     .replace(PATH, " ")
     .replace(/\s+/g, " ")
-    .replace(/…+$/g, "")
+    .replace(/(?:…|\.\.\.)+$/g, "")
     .replace(/^[\s.:;,-]+|[\s.:;,-]+$/g, "")
     .trim();
   if (!stripped || looksLikeFilePath(stripped)) return fallback;
@@ -45,25 +113,45 @@ export function fullSessionTitle(raw: string | null | undefined, fallback: strin
 }
 
 /**
- * A short human title from the task. File paths and "Read /…" instructions
- * are stripped. The first clause is kept, cut at a word, with no ellipsis:
- * the full title is on hover, focus or tap.
+ * Prefer the longer recovered task when the stored title was cut short.
+ * A stored ellipsis is enough to take the recovered words.
+ */
+export function preferFullerTitle(
+  stored: string | null | undefined,
+  recovered: string | null | undefined,
+): string | null {
+  const a = stored?.replace(/\s+/g, " ").trim() || null;
+  const b = recovered?.replace(/\s+/g, " ").trim() || null;
+  if (!b) return a;
+  if (!a) return b;
+  const aBare = a.replace(/(?:…|\.\.\.)+$/g, "").trim();
+  if (looksTruncated(a) || b.length > aBare.length) return b;
+  return a;
+}
+
+/**
+ * A short human title of about 3 to 6 words, summarised rather than cut.
+ * File paths and "Read /…" instructions are stripped. Never a mid-word cut
+ * and never an ellipsis: the full task is in the title popover.
  */
 export function humanSessionTitle(raw: string | null | undefined, fallback: string): string {
+  const given = raw?.replace(/\s+/g, " ").trim() ?? "";
   const full = fullSessionTitle(raw, fallback);
-  if (full === fallback && !(raw ?? "").trim()) return fallback;
+  if (full === fallback && !given) return fallback;
   let short = full
     .replace(/^[A-Z],\s+\d{1,2}\s+[A-Z][a-z]{2}:\s+/, "")
     .replace(/^["']|["']$/g, "")
     .trim();
+  short = dropUnfinishedTail(short, given);
   const clause = short.split(/\s*[:.!?]\s+/)[0]?.trim() ?? short;
-  if (clause.length >= 12) short = clause;
+  if (wordsOf(clause).length >= 3) short = clause;
+  const comma = short.split(",")[0]?.trim() ?? short;
+  if (wordsOf(comma).length >= 3 && wordsOf(comma).length <= 6) short = comma;
   short = short.replace(/["']/g, "").replace(/\s+/g, " ").trim();
-  if (short.length > 56) {
-    const cut = short.slice(0, 56);
-    const at = cut.lastIndexOf(" ");
-    short = (at >= 24 ? cut.slice(0, at) : cut).trim();
-  }
+  let words = wordsOf(short);
+  if (words.length > 6) words = words.slice(0, 6);
+  words = trimStopEnd(words);
+  short = words.join(" ");
   if (!short || looksLikeFilePath(short)) return fallback;
   return short;
 }
@@ -85,22 +173,28 @@ export type EarlierSessionFacts = {
  * A legacy row with no end record says the reason was not recorded and
  * shows its last-activity time.
  */
-export function earlierSessionStatus(s: EarlierSessionFacts): {
+export function earlierSessionStatus(
+  s: EarlierSessionFacts,
+  now = Date.now(),
+): {
   reason: string;
   action: "Resume" | "Relaunch";
 } {
   if (s.ended) {
-    return { reason: sessionEndReason(s.ended), action: sessionEndAction(s.ended.why) };
+    return {
+      reason: sessionEndReason(s.ended, now),
+      action: sessionEndAction(s.ended.why),
+    };
   }
   if (s.stopped) {
-    const at = hhmm(s.stopped.at);
+    const at = earlierWhen(s.stopped.at, now);
     const why = stoppedLaneShort(s.stopped.why);
     return {
-      reason: at ? `${why} at ${at}` : why,
+      reason: at ? `${why} ${at}` : why,
       action: "Resume",
     };
   }
-  const at = s.lastActivityAt ? hhmm(s.lastActivityAt) : null;
+  const at = earlierWhen(s.lastActivityAt, now);
   return {
     reason: at ? `${SESSION_END_REASON_UNKNOWN} · last activity ${at}` : SESSION_END_REASON_UNKNOWN,
     action: "Resume",
@@ -116,4 +210,20 @@ export function earlierDistinguisher(folder: string | null | undefined): string 
   const parts = folder.split("/").filter(Boolean);
   if (parts.length < 2) return null;
   return parts.length > 2 ? `…/${parts.slice(-2).join("/")}` : parts.join("/");
+}
+
+/** Every Earlier row gets a folder line, or the honest "folder unknown". */
+export function earlierFolderLine(folder: string | null | undefined): string {
+  return earlierDistinguisher(folder) ?? SESSION_FOLDER_UNKNOWN;
+}
+
+/** Newest ended session first, by the end time or the last activity. */
+export function earlierNewestFirst<
+  T extends { ended?: { at: string } | null; lastActivityAt?: string | null; id: string },
+>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => {
+    const tb = Date.parse(b.ended?.at ?? b.lastActivityAt ?? "") || 0;
+    const ta = Date.parse(a.ended?.at ?? a.lastActivityAt ?? "") || 0;
+    return tb - ta || a.id.localeCompare(b.id);
+  });
 }

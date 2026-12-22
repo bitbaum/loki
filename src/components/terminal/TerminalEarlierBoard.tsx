@@ -1,0 +1,73 @@
+"use client";
+
+import { useState } from "react";
+import type { SessionIndexRow } from "@/lib/session-index-load";
+import {
+  earlierFolderLine,
+  earlierNewestFirst,
+  earlierSessionStatus,
+} from "@/lib/session-list-display";
+import { resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
+import { SessionTitleTip } from "./SessionTitleTip";
+
+/**
+ * Earlier on a wide screen, in the main pane: titles fit on one line, each
+ * row has its folder, its time and Resume. The phone keeps the session list.
+ */
+export function TerminalEarlierBoard({
+  sessions,
+  onResumed,
+}: {
+  sessions: readonly SessionIndexRow[];
+  onResumed: () => void;
+}) {
+  const earlier = earlierNewestFirst(
+    sessions.filter((s) => Boolean(s.tab) && s.liveness === "ended_resumable"),
+  );
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  if (earlier.length === 0) return null;
+
+  async function resume(s: SessionIndexRow) {
+    setBusy(s.id);
+    const r = await resumeSession(s);
+    setNote(r.note);
+    setBusy(null);
+    if (r.ok) onResumed();
+  }
+
+  return (
+    <section className="ui-term-earlier-board" aria-label="Earlier sessions">
+      <h2 className="ui-term-sidebar-head">Earlier</h2>
+      <ul>
+        {earlier.map((s) => {
+          const status = earlierSessionStatus(s);
+          const short = sessionLine(s);
+          const full = sessionFullTitle(s);
+          return (
+            <li key={s.id} className="ui-term-earlier-board-row">
+              <span className="min-w-0 flex-1">
+                <SessionTitleTip
+                  short={short}
+                  full={full}
+                  className="ui-term-earlier-board-title"
+                />
+                <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
+                <span className="ui-term-sidebar-meta">{earlierFolderLine(s.folder)}</span>
+              </span>
+              <button
+                type="button"
+                className="ui-btn-secondary ui-term-sidebar-resume"
+                disabled={busy === s.id}
+                onClick={() => void resume(s)}
+              >
+                {busy === s.id ? "Reopening…" : status.action}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {note && <p className="ui-term-sidebar-empty">{note}</p>}
+    </section>
+  );
+}

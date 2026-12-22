@@ -45,13 +45,16 @@ const end = (over: Partial<SessionEnd> & Pick<SessionEnd, "why">): SessionEnd =>
 });
 
 check("memory stop names the real hold and the real cap, with the time", () => {
-  const text = sessionEndReason({
-    why: "over-memory",
-    at: AT,
-    heldBytes: HELD,
-    capBytes: CAP,
-  });
-  assert.match(text, /Stopped by Loki at 14:35/);
+  const text = sessionEndReason(
+    {
+      why: "over-memory",
+      at: AT,
+      heldBytes: HELD,
+      capBytes: CAP,
+    },
+    NOW,
+  );
+  assert.match(text, /Stopped by Loki today 15:35/);
   assert.match(text, /10\.8 GB/);
   assert.match(text, /7\.0 GB/);
   assert.doesNotMatch(text, /4\.5/);
@@ -63,18 +66,21 @@ check("the cap in the sentence is the configured adaptive cap, not a hardcoded s
     { memAvailableBytes: 8 * 1024 ** 3, memTotalBytes: 16 * 1024 ** 3 },
   );
   assert.ok(cap >= 7 * 1024 ** 3);
-  const text = sessionEndReason({
-    why: "over-memory",
-    at: AT,
-    heldBytes: HELD,
-    capBytes: cap,
-  });
+  const text = sessionEndReason(
+    {
+      why: "over-memory",
+      at: AT,
+      heldBytes: HELD,
+      capBytes: cap,
+    },
+    NOW,
+  );
   assert.match(text, new RegExp(`${(cap / 1024 ** 3).toFixed(1)} GB`));
 });
 
 for (const why of ["reaper", "crash", "quota", "idle", "exit", "runner-restart"] as const) {
   check(`${why} has a plain-words reason`, () => {
-    const text = sessionEndReason({ why, at: AT });
+    const text = sessionEndReason({ why, at: AT }, NOW);
     assert.ok(text.length > 10);
     assert.doesNotMatch(text, /cgroup|gVisor|podman|lane|SIGTERM/i);
   });

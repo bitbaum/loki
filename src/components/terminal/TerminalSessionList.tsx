@@ -12,10 +12,13 @@ import { SESSION_KEEP_LINE } from "@/lib/session-keep";
 import { readableTabName } from "./terminal-tab-order";
 import {
   earlierDistinguisher,
+  earlierFolderLine,
+  earlierNewestFirst,
   earlierSessionStatus,
   fullSessionTitle,
   sessionDisplayTitle,
 } from "@/lib/session-list-display";
+import { SessionTitleTip } from "./SessionTitleTip";
 
 const STATE_DOT: Record<SessionState, string> = {
   working: "ui-dot-positive",
@@ -98,7 +101,6 @@ export function TerminalSessionList({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [fullTitleId, setFullTitleId] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -121,7 +123,7 @@ export function TerminalSessionList({
   const outside = sessions.filter((s) => !s.tab && s.state !== "done" && s.state !== "failed");
   if (owned.length === 0 && outside.length === 0) return null;
   const live = owned.filter((s) => s.liveness === "live_pty");
-  const resumable = owned.filter((s) => s.liveness === "ended_resumable");
+  const resumable = earlierNewestFirst(owned.filter((s) => s.liveness === "ended_resumable"));
   const asking = live.filter((s) => s.state === "waiting").length;
 
   async function resume(s: SessionIndexRow) {
@@ -140,8 +142,6 @@ export function TerminalSessionList({
     const status = ended ? earlierSessionStatus(s) : null;
     const short = sessionLine(s);
     const full = sessionFullTitle(s);
-    const titleClass =
-      fullTitleId === s.id ? "ui-term-session-title-full" : "ui-term-session-title";
     return (
       <li key={s.id} className="ui-term-session-row">
         <span
@@ -150,25 +150,15 @@ export function TerminalSessionList({
         />
         <span className="min-w-0">
           {s.tab ? (
-            <button
-              type="button"
-              className={titleClass}
-              title={full}
-              aria-expanded={full !== short ? fullTitleId === s.id : undefined}
-              onClick={() => setFullTitleId((id) => (id === s.id ? null : s.id))}
-            >
-              {fullTitleId === s.id ? full : short}
-            </button>
+            <SessionTitleTip short={short} full={full} className="ui-term-session-title" />
           ) : (
-            <span className={titleClass} title={full}>
-              {short}
-            </span>
+            <span className="ui-term-session-title">{short}</span>
           )}
           <span className="ui-term-session-meta">
             {ended
               ? [
                   status!.reason,
-                  earlierDistinguisher(s.folder),
+                  earlierFolderLine(s.folder),
                   s.providerName ?? s.provider,
                   machineNameFor(names, s.machine),
                 ]

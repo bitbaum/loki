@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import {
   buildSessionIndex,
+  fillMissingFolders,
   filterSessionIndex,
   longestIdleSession,
   pageSessionIndex,
@@ -451,6 +452,21 @@ check("what the machine itself reports is in the list (PRD 6.5.1 point 5)", () =
     false,
   );
   assert.equal(rows.length, 4);
+});
+
+check("a row with no folder takes the same project's recorded worktree", () => {
+  const filled = fillMissingFolders([
+    {
+      ...byId("cloud:Heidi"),
+      id: "cloud:heidi-ended",
+      tab: "Heidi",
+      folder: null,
+      liveness: "ended_resumable",
+    },
+    byId("cloud:Heidi"),
+  ]);
+  const ended = filled.find((r) => r.id === "cloud:heidi-ended");
+  assert.equal(ended?.folder, byId("cloud:Heidi").folder);
 });
 
 console.log(`session-index: ${n} checks ok`);
