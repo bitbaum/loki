@@ -64,6 +64,7 @@ import { laneAdmission } from './lane-census'
 import { injectPickupMs } from '@/lib/inject-pickup'
 import { pushNow } from './pusher'
 import { machineId } from './machine-id'
+import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
 import { openHomePty } from './home-terminal'
 import { trackRunUsage } from './usage-reporter'
 import { resolveRunnerPresenceChannel, startBridgeSubscriber } from './bridge-subscriber'
@@ -253,7 +254,9 @@ export function startPoller(): void {
   // bridge is the fast path (<500ms after INSERT); the long-poll is the
   // safety net. Both drain the same /api/control/commands endpoint with
   // FOR UPDATE SKIP LOCKED, so commands go to exactly one consumer.
-  bridgeHandle = startBridgeSubscriber(token, {
+  // A server keeps to the poll: a connection there would say "your computer is
+  // online" for a machine nobody sits at (lib/machines/server-role).
+  if (!isServerRunner()) bridgeHandle = startBridgeSubscriber(token, {
     onCommandPending: () => {
         // Wake the polling loop by aborting the in-flight request/sleep. The
         // loop always drains with wait=0; this just removes up to 2s of idle
@@ -322,6 +325,7 @@ async function runLoop(token: string, lifetimeSignal: AbortSignal): Promise<void
       const channel = runnerPresenceChannel()
       if (channel) params.set('channel', channel)
       params.set('machine', machineId())
+      if (isServerRunner()) params.set('role', SERVER_ROLE)
       const resp = await fetch(`${base}/api/control/commands?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.any([currentFetchCtrl.signal, AbortSignal.timeout(POLL_FETCH_TIMEOUT_MS)]),

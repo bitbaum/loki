@@ -82,6 +82,7 @@ desktop/resources/bin/
 /extension/artifacts/
 
 /public/inspection-worker.mjs
+/public/loki-agent-runner.mjs
 .screen-test-*/
 
 # The redesign PRD package is private while this repository is public. It is

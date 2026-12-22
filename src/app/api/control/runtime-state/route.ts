@@ -12,7 +12,8 @@ import {
 import { recordSessionHandoffChangelog } from "@/db/queries/user-projects";
 import { getRuntimeSnapshot, upsertRuntimeSnapshotIfNewer } from "@/db/queries/runtime-snapshots";
 import { seeMachine } from "@/db/queries/machines";
-import { machineIdOf } from "@/lib/machines/identity";
+import { isLegacyMachineId, machineIdOf } from "@/lib/machines/identity";
+import { roleOf } from "@/lib/machines/server-role";
 import { getLatestRunForProjectKey } from "@/db/queries/orchestration-runs";
 import { emitRunEvent } from "@/db/queries/run-events";
 import { askingReason, newlyAskingTabs } from "@/lib/session-waiting-events";
@@ -106,6 +107,7 @@ export async function POST(req: NextRequest) {
     providerInventory?: unknown;
     machine?: unknown;
     machineId?: unknown;
+    role?: unknown;
     observedAt?: unknown;
     panes?: unknown;
     runnerVersion?: unknown;
@@ -126,6 +128,25 @@ export async function POST(req: NextRequest) {
 
   const runnerVersion = typeof body.runnerVersion === "string" ? body.runnerVersion : undefined;
   const channel = isCloudRunnerVersion(runnerVersion) ? "cloud" : "local";
+
+  // A server the person added is its own row and nothing else: it must not
+  // replace the open sessions of the computer they sit at, nor close its runs
+  // (lib/machines/server-role).
+  if (roleOf(body.role)) {
+    const machineId = machineIdOf(body.machineId, channel);
+    if (isLegacyMachineId(machineId))
+      return NextResponse.json({ error: "A server must send its machine id." }, { status: 400 });
+    await seeMachine({
+      userId,
+      machineId,
+      channel: "local",
+      seenAt: observedAt,
+      runnerVersion,
+      info: sanitizeMachineInfo(body.machine) ?? undefined,
+    });
+    emitStateChanged(userId);
+    return NextResponse.json({ ok: true, count: 0 });
+  }
 
   // The runner restarted: every agent PTY it owned died with the old process.
   // Close the runs those sessions were serving now, from the boot time, instead

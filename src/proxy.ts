@@ -99,7 +99,7 @@ export const config = {
      *   api/auth                   – NextAuth internal endpoints
      *   api/agent/install          – serves the @loki/agent CLI for curl|node install
      *                                (public so new customers can run it before they sign in)
-     *   api/agent/daemon           – serves the gzipped daemon-scripts tarball for the
+     *   api/agent/daemon           – serves the headless agent (one file) for the
      *                                CLI's install step (same pre-auth rationale as /install)
      *   api/health, api/setup      – infrastructure endpoints (pre-auth)
      *   api/ops/auth               – Caddy forward_auth for /ops: answers 204/401/403 with no body

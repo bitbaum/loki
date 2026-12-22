@@ -89,4 +89,9 @@ assert.equal(
   2,
 );
 
+// A computer with nothing new to say speaks every five minutes: between two
+// heartbeats it is on, not off.
+assert.equal(knownMachines([row("aaaaaaaa-1", 299, "a")], now)[0]!.online, true);
+assert.equal(knownMachines([row("aaaaaaaa-1", 900, "a")], now)[0]!.online, false);
+
 console.log("machine-identity: ok");

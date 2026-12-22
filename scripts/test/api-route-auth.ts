@@ -132,7 +132,7 @@ const PUBLIC: Record<string, string> = {
   // — Bootstrap and installers. Deliberately fetchable without an account.
   setup: "first-run only — returns 409 once any user exists (verified)",
   "agent/install": "serves the agent CLI body so a new customer can install before signing in",
-  "agent/daemon": "serves the shell daemon tarball; same bootstrap reason",
+  "agent/daemon": "serves the headless agent file; same bootstrap reason",
 
   // — Operator-local surfaces. These read the BOX's own state via TOOLS_DIR,
   //   not any user's records, so there is no per-user data to scope.

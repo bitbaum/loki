@@ -47,16 +47,27 @@ export const MACHINES_COPY = {
       goodFor:
         "Good for everyday work: writing code, checking it, building it. Costs nothing. Stops when the computer sleeps.",
     },
+    ownServer: {
+      title: "Connect a server without a screen",
+      why: "One command on a Linux server gives it its own line here, with its real readings.",
+      goodFor:
+        "It needs Node 20 or newer. Loki sends it only the projects you set to run on it, and it stays on when your computer is off.",
+      steps: [
+        "Make an agent token in Settings, one for each server.",
+        "Copy the command shown with the token and run it on the server.",
+      ],
+      action: "Make an agent token",
+    },
     server: {
-      title: "Connect a server you rent",
+      title: "See the servers you rent",
       why: "Show your Hetzner servers here, with a read-only key.",
       goodFor:
-        "Good for work that should go on while your computer is off. Costs a monthly rent. Today Loki shows them here and works only on the one it runs on itself.",
+        "This only shows them, with their size and price. To let Loki work on one, connect it with the command above.",
       action: "Go to your servers",
     },
     notYet: {
       title: "Not possible yet",
-      body: "A second computer of your own, a computer with a GPU for running AI models yourself, and a machine someone else shares with you. Loki knows one computer per account today.",
+      body: "Running AI models yourself on a computer with a GPU, and using a machine someone else shares with you.",
     },
     learn: "What a machine is, in plain words",
   },
@@ -71,14 +82,19 @@ export const MACHINES_COPY = {
 
   /** Every computer by its own id (R914), under the one card. */
   known: {
-    heading: (n: number) => `${n} computers of yours have reported`,
-    why: "The line above shows the one heard from most recently. Work is not yet sent to one of them by name.",
     on: "On now",
     off: (when: string) => `Last heard from ${when}`,
     unnamed: "A computer that sent no name",
     legacy: "An older Loki Desktop that cannot be told apart. Update it and it gets its own line.",
     size: (cpus: number | null, memMb: number | null) =>
       [cpus ? `${cpus} cores` : null, memMb ? `${Math.round(memMb / 1024)} GB memory` : null]
+        .filter(Boolean)
+        .join(" · "),
+    now: (memFreeMb: number | null, diskFreeMb: number | null) =>
+      [
+        memFreeMb !== null ? `${Math.round(memFreeMb / 1024)} GB memory free` : null,
+        diskFreeMb !== null ? `${Math.round(diskFreeMb / 1024)} GB disk free` : null,
+      ]
         .filter(Boolean)
         .join(" · "),
   },

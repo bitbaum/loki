@@ -842,7 +842,10 @@ export async function claimNextPendingCommand(
   /** The polling computer's own id (lib/machines/identity). A command that
    *  names a computer is handed to that computer alone (R915). */
   runnerMachine?: string,
+  /** A server the person added (lib/machines/server-role): only rows that name it. */
+  addressedOnly = false,
 ) {
+  if (addressedOnly && !runnerMachine) return null;
   if (userIds.length === 0) return null;
   await purgeStalePendingCommands(userIds);
   await reclaimStalePendingCommands(userIds);
@@ -878,12 +881,14 @@ export async function claimNextPendingCommand(
         OR ${pendingCommands.payload}->>'channel' = ${runnerChannel}
       )`
     : sql`${pendingCommands.payload}->>'channel' IS NULL`;
-  const machineFilter = runnerMachine
-    ? sql`(
+  const machineFilter = addressedOnly
+    ? sql`${pendingCommands.payload}->>'machineId' = ${runnerMachine}`
+    : runnerMachine
+      ? sql`(
         ${pendingCommands.payload}->>'machineId' IS NULL
         OR ${pendingCommands.payload}->>'machineId' = ${runnerMachine}
       )`
-    : sql`${pendingCommands.payload}->>'machineId' IS NULL`;
+      : sql`${pendingCommands.payload}->>'machineId' IS NULL`;
   return db.transaction(async (tx) => {
     const [row] = await tx
       .select()

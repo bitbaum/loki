@@ -12,6 +12,7 @@ import { useFetch } from "@/hooks/use-fetch";
 import { usePoll } from "@/hooks/use-poll";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import type { AwarenessPicture } from "@/lib/awareness/picture";
+import { busyLine } from "@/lib/machine-info";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { CiJobs, LiveProducts, NowOnCompute } from "./ComputeNow";
 import { MachineRow } from "./MachineRow";
@@ -234,6 +235,16 @@ function Computers({ data, onChange }: { data: MachinesResponse; onChange: () =>
               {m.online ? C.known.on : C.known.off(shortWhen(m.lastSeenAt))}
             </span>
           </div>
+          {m.online && (m.cpus || m.memAvailableMb !== null) && (
+            <p className="ui-mrow-kind">
+              {[
+                busyLine({ load1: m.load1, cpus: m.cpus ?? 0 }),
+                C.known.now(m.memAvailableMb, m.diskFreeMb),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
         </div>
       ))}
     </section>

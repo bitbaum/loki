@@ -42,6 +42,7 @@ import { startBoxWatch } from "../desktop/src/main/box-watch";
 import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
 import { newestGeminiSessionId } from "../desktop/src/main/session-transcript-read";
+import { isServerRunner } from "@/lib/machines/server-role";
 import { installConsoleRedaction } from "@/lib/console-redact";
 import { redactedErrorText } from "@/lib/secret-redact";
 
@@ -57,6 +58,10 @@ installConsoleRedaction();
  * not running. Env stays as fallback only for the odd manual invocation.
  */
 function boxRunnerVersion(): string {
+  // The one-file agent a server installs carries its version in the build
+  // (scripts/build-agent-runner.mjs); there is no package.json beside it.
+  const built = process.env.LOKI_RUNNER_BUILT_VERSION;
+  if (built) return `box-${built}`;
   try {
     const pkgPath = join(dirname(fileURLToPath(import.meta.url)), "..", "desktop", "package.json");
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: string };
@@ -70,7 +75,11 @@ function boxRunnerVersion(): string {
 // LOKI_RUNNER_AS=desktop: the same core as a person's own computer (no "box-"
 // version, presence "local"), so "This computer" can be walked for real
 // without the Electron app — the local walk runs one of each.
-const AS_DESKTOP = process.env.LOKI_RUNNER_AS === "desktop";
+// LOKI_RUNNER_AS=server: a server the person added (packages/agent). Their own
+// machine too, but it takes only work addressed to it and never answers for
+// "your computer" (lib/machines/server-role).
+const AS_SERVER = isServerRunner();
+const AS_DESKTOP = process.env.LOKI_RUNNER_AS === "desktop" || AS_SERVER;
 const VERSION = AS_DESKTOP ? boxRunnerVersion().replace(/^box-/, "") : boxRunnerVersion();
 // The pusher reports whatever this env holds (lazily) — publish the derived
 // version so the heartbeat and Settings agree with the log line below.
@@ -137,18 +146,21 @@ function main(): void {
   // deploy's restart ends them, and Claude Code resumes each conversation.
   enableTabMemory(join(homedir(), ".loki", "open-tabs.json"));
   // Browser tests inside a session run one at a time, with a memory ceiling.
-  try {
-    const bin = join(homedir(), ".loki", "bin");
-    mkdirSync(bin, { recursive: true });
-    const here = dirname(fileURLToPath(import.meta.url));
-    for (const name of ["playwright", "chromium"] as const) {
-      const dest = join(bin, name);
-      copyFileSync(join(here, "loki-bin", name), dest);
-      chmodSync(dest, 0o755);
+  // The one-file agent has no wrappers beside it.
+  if (!AS_SERVER) {
+    try {
+      const bin = join(homedir(), ".loki", "bin");
+      mkdirSync(bin, { recursive: true });
+      const here = dirname(fileURLToPath(import.meta.url));
+      for (const name of ["playwright", "chromium"] as const) {
+        const dest = join(bin, name);
+        copyFileSync(join(here, "loki-bin", name), dest);
+        chmodSync(dest, 0o755);
+      }
+      chmodSync(join(here, "browser-step.sh"), 0o755);
+    } catch (e) {
+      log(`browser-step wrappers: ${redactedErrorText(e)}`);
     }
-    chmodSync(join(here, "browser-step.sh"), 0o755);
-  } catch (e) {
-    log(`browser-step wrappers: ${redactedErrorText(e)}`);
   }
   void restoreTabs({
     isLive: isPtyBacked,

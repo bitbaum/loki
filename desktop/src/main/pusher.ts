@@ -30,6 +30,7 @@
 
 import { readMachineInfo } from './machine-info'
 import { machineId } from './machine-id'
+import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
 import { watchWorkQueue } from './work-queue'
 import { readdirSync } from 'fs'
 import { homedir } from 'os'
@@ -174,6 +175,7 @@ async function pushOnce(): Promise<void> {
         ...(machine ? { machine } : {}),
         // Which machine this is (R914). A server that predates it ignores the field.
         machineId: machineId(),
+        ...(isServerRunner() ? { role: SERVER_ROLE } : {}),
         ...(gitState ? { gitState } : {}),
         observedAt: Date.now(),
       }),

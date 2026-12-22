@@ -8,7 +8,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
-    "prebuild": "npx tsx scripts/generate-bash-state-vocab.ts && npx tsx scripts/generate-widget-theme.ts && pnpm run build:widget && pnpm run build:inspection",
+    "prebuild": "npx tsx scripts/generate-bash-state-vocab.ts && npx tsx scripts/generate-widget-theme.ts && pnpm run build:widget && pnpm run build:inspection && pnpm run build:agent",
     "build:extension": "npx tsx scripts/build-extension.ts",
     "build:widget": "esbuild widget/main.ts --bundle --minify --format=iife --outfile=public/widget.js --log-level=warning && esbuild widget/instant-page.ts --bundle --minify --format=iife --outfile=public/instant-page.js --log-level=warning && npx tsx scripts/build-widget-chat.ts",
     "build": "next build",
@@ -120,6 +120,7 @@
     "format:check": "prettier --check .",
     "check:no-experiment-litter": "bash scripts/ci/check-no-experiment-litter.sh",
     "test:experiment-litter-gate": "bash scripts/test/experiment-litter-gate.sh",
+    "build:agent": "node scripts/build-agent-runner.mjs",
     "build:inspection": "esbuild scripts/inspection-worker.ts --bundle --platform=node --format=esm --external:playwright --outfile=public/inspection-worker.mjs --log-level=warning",
     "db:rehearse-import": "accountkit-rehearse-import scripts/db/accountkit-import.sql"
   },
