@@ -22,6 +22,7 @@ import { sessionEndReason } from "@/lib/session-end";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { resumeSession, sessionLine } from "./TerminalSessionList";
 import { TerminalEarlierBoard } from "./TerminalEarlierBoard";
+import { TerminalTaskBox } from "./TerminalTaskBox";
 
 /**
  * Allowed and connected, nothing open: what you had, one tap from each — not a
@@ -136,6 +137,9 @@ export function TerminalNothingOpen({
           ? sessionEndReason(lastEnded.ended, undefined, timeZone)
           : `Nothing is running on ${where} right now.`}
       </p>
+      {activeProject && (
+        <TerminalTaskBox key={activeProject} project={activeProject} onSent={onResumed} />
+      )}
       {wide && onResumed && <TerminalEarlierBoard sessions={sessions} onResumed={onResumed} />}
       {lastEnded?.tab && (
         <button
