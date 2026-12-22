@@ -149,7 +149,7 @@ export function GoalsList({
 
 export function GoalRows({ goals }: { goals: GoalWithChildren[] }) {
   return (
-    <List aria-label="Goals">
+    <List columns aria-label="Goals">
       {goals.map((goal) => {
         const line = goalLine(goal);
         const progress = goalProgress(goal);

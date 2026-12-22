@@ -680,7 +680,6 @@
   /* App footer — desktop only, micro strip */
   .ui-app-footer {
     @apply hidden md:flex items-center gap-4 px-5 py-2 text-text-tertiary;
-    font-family: var(--font-mono);
     font-size: var(--text-micro);
     box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.04);
   }
@@ -756,6 +755,12 @@
   .ui-list-detail-pane {
     @apply min-w-0;
   }
+  /* The open row stays in sight while the list beside it is read. */
+  @media (min-width: 64rem) {
+    .ui-list-detail-pane {
+      @apply sticky top-4 self-start;
+    }
+  }
   .ui-list-detail-empty {
     @apply text-sm text-text-tertiary;
   }
@@ -778,26 +783,58 @@
       margin-bottom: 0.75rem;
     }
   }
-  .ui-timeline-day-label {
-    @apply mb-2 mt-4 text-sm font-medium text-text-tertiary;
+  /* Activity: a table, with the opened line (or what needs you) beside it. */
+  .ui-activity-beside {
+    @apply flex flex-col gap-8;
   }
-  .ui-timeline-list {
-    @apply m-0 flex list-none flex-col p-0;
+  .ui-activity-first {
+    @apply md:hidden;
   }
-  .ui-timeline-hit {
-    @apply grid min-h-14 w-full grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-2 text-left md:grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,1fr)_auto];
+  .ui-atable-split {
+    @apply grid gap-8;
   }
-  .ui-timeline-time {
-    @apply text-sm tabular-nums text-text-tertiary;
+  .ui-atable-side {
+    @apply -order-1 min-w-0;
   }
-  .ui-timeline-title {
-    @apply text-sm font-medium text-text-primary;
+  @media (min-width: 64rem) {
+    .ui-atable-split:not([data-alone]) {
+      @apply gap-10;
+      grid-template-columns: minmax(0, 1fr) minmax(22rem, 28%);
+    }
+    .ui-atable-side {
+      @apply sticky top-4 order-none self-start;
+    }
   }
-  .ui-timeline-detail {
-    @apply col-start-2 text-sm text-text-secondary md:col-start-3;
+  .ui-atable-head,
+  .ui-atable-row {
+    @apply grid items-start gap-6 px-3;
+    grid-template-columns: 3.5rem minmax(0, 9rem) minmax(0, 1fr) minmax(0, 13rem);
   }
-  .ui-timeline-status {
-    @apply col-start-2 md:col-start-4;
+  .ui-atable-head {
+    @apply min-h-10 items-center border-b border-border-subtle text-xs font-medium text-text-tertiary;
+  }
+  .ui-atable-day {
+    @apply px-3 pb-1 pt-5 text-sm font-medium text-text-tertiary;
+  }
+  .ui-atable-row {
+    @apply min-h-12 border-b border-border-subtle py-3 text-sm text-text-secondary transition-colors hover:bg-surface-raised;
+  }
+  .ui-atable-row[aria-current] {
+    @apply bg-surface-raised;
+    box-shadow: inset 3px 0 0 var(--accent-primary);
+  }
+  .ui-atable-time {
+    @apply tabular-nums text-text-tertiary;
+  }
+  .ui-atable-project {
+    @apply truncate font-medium text-text-primary;
+  }
+  .ui-atable-what {
+    @apply flex min-w-0 items-baseline gap-2.5 text-text-primary;
+  }
+  .ui-atable-times,
+  .ui-atable-where {
+    @apply text-text-tertiary;
   }
   .ui-mobile-nav {
     bottom: calc(var(--mobile-nav-offset) + var(--mobile-safe-bottom));
@@ -2033,6 +2070,7 @@
   }
   .ui-hero-words {
     @apply min-w-0;
+    container-type: inline-size;
   }
   .ui-hero .ui-public-hero-badge {
     @apply mb-3 sm:mb-5;
@@ -2042,7 +2080,7 @@
      loads, a wider sentence wraps rather than run off the screen. */
   .ui-hero-title {
     @apply font-heading font-semibold text-text-primary;
-    font-size: clamp(1.6rem, 9vw, 4rem);
+    font-size: clamp(1.5rem, 9.1cqi, 4rem);
     line-height: 1.04;
     letter-spacing: -0.04em;
   }
@@ -2051,7 +2089,7 @@
   }
   @media (min-width: 64rem) {
     .ui-hero-title {
-      font-size: clamp(2rem, 3.35vw, 4.25rem);
+      font-size: clamp(2rem, 9.1cqi, 4.25rem);
     }
   }
   .ui-hero-lede {
@@ -3952,7 +3990,40 @@
   /* A part of a project tab that used to be a tab of its own (Story, Goals,
      What happened): set apart, under its own heading. */
   .ui-ptab-part {
-    @apply mt-10 scroll-mt-24 border-t border-border-subtle pt-6;
+    @apply mt-4 scroll-mt-24 border-t border-border-subtle pt-6;
+  }
+  /* A project's tab: two columns on a computer. On a phone the columns are
+     not there and their parts follow one another in the order given. */
+  .ui-pcols {
+    @apply flex flex-col gap-6;
+  }
+  .ui-pcol {
+    @apply contents;
+  }
+  /* Notes first; how the button behaves beside them, above them on a phone. */
+  .ui-pfb-list {
+    @apply order-2 min-w-0;
+  }
+  .ui-pfb-side {
+    @apply order-1 min-w-0;
+  }
+  .ui-pcol-part {
+    @apply order-1 flex min-w-0 flex-col gap-6;
+  }
+  @media (min-width: 64rem) {
+    .ui-pcols {
+      @apply grid items-start gap-x-12;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .ui-pcol {
+      @apply flex min-w-0 flex-col gap-6;
+    }
+    .ui-pcol > .ui-ptab-part:first-child {
+      @apply mt-0 border-t-0 pt-0;
+    }
+    .ui-pcols-wide {
+      grid-template-columns: minmax(0, 1fr) minmax(22rem, 30%);
+    }
   }
   .ui-ptab-heading {
     @apply mb-4 text-lg font-semibold text-text-primary;
@@ -4435,7 +4506,7 @@
   }
   /* A project's Site tab: the live address, pages and findings of the last walk. */
   .ui-psite {
-    @apply grid gap-4 md:grid-cols-2;
+    @apply grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3;
   }
   .ui-psite-card {
     @apply flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-base p-4;
@@ -4655,13 +4726,13 @@
       grid-template-areas: "dot who text age action";
     }
     /* The list takes the width; the decision sits in a panel at its right. */
-    .ui-list-detail.ui-inbox {
+    .ui-list-detail.ui-inbox-split {
       grid-template-columns: minmax(0, 1fr) minmax(24rem, 30%);
     }
-    .ui-list-detail.ui-inbox:not(.ui-list-detail-open) {
+    .ui-list-detail.ui-inbox-split:not(.ui-list-detail-open) {
       grid-template-columns: minmax(0, 1fr);
     }
-    .ui-inbox:not(.ui-list-detail-open) > .ui-list-detail-pane {
+    .ui-inbox-split:not(.ui-list-detail-open) > .ui-list-detail-pane {
       display: none;
     }
   }
@@ -4735,6 +4806,40 @@
      meters become words under the name. */
   .ui-mgroup {
     @apply flex flex-col gap-2;
+  }
+  /* The machines take the width; what else uses them stands beside them. */
+  .ui-compute {
+    @apply grid items-start gap-8 xl:gap-12;
+  }
+  @media (min-width: 80rem) {
+    .ui-compute {
+      grid-template-columns: minmax(0, 1fr) minmax(22rem, 26%);
+    }
+  }
+  .ui-compute-main,
+  .ui-compute-side {
+    @apply flex min-w-0 flex-col gap-8;
+  }
+  .ui-compute-placement {
+    @apply mt-3 grid gap-2 lg:grid-cols-2;
+  }
+  .ui-compute-table {
+    @apply flex flex-col text-sm;
+  }
+  .ui-compute-table > div {
+    @apply flex min-h-11 items-center justify-between gap-4 border-b border-border-subtle;
+  }
+  .ui-compute-table dt {
+    @apply min-w-0 truncate text-text-secondary;
+  }
+  .ui-compute-table dd {
+    @apply shrink-0 tabular-nums text-text-primary;
+  }
+  .ui-compute-limits > summary {
+    @apply flex min-h-11 cursor-pointer items-center text-sm text-text-secondary hover:text-text-primary;
+  }
+  .ui-known-state {
+    @apply inline-flex shrink-0 items-center gap-1.5 text-sm text-text-secondary;
   }
   .ui-mgroup-title {
     @apply text-sm font-medium text-text-secondary;
@@ -8202,6 +8307,71 @@
   .ui-projects-menus {
     @apply mb-1 flex min-h-11 items-center justify-between gap-3;
   }
+  .ui-projects-pills {
+    @apply hidden flex-wrap gap-2 xl:flex;
+  }
+  @media (min-width: 80rem) {
+    .ui-projects-top {
+      @apply mb-2;
+    }
+    .ui-list-detail.ui-projects-split {
+      grid-template-columns: minmax(0, 1fr) minmax(24rem, 28%);
+    }
+    .ui-list-detail.ui-projects-split:not(.ui-list-detail-open) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ui-projects-split:not(.ui-list-detail-open) > .ui-list-detail-pane {
+      display: none;
+    }
+  }
+  .ui-ptable-head,
+  .ui-ptable-row {
+    @apply grid items-center gap-6 px-3;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 5rem;
+  }
+  .ui-ptable-head {
+    @apply min-h-10 border-b border-border-subtle text-xs font-medium text-text-tertiary;
+  }
+  .ui-ptable-row {
+    @apply min-h-14 border-b border-border-subtle text-sm text-text-secondary transition-colors hover:bg-surface-raised;
+  }
+  .ui-ptable-row[data-selected] {
+    @apply bg-surface-raised;
+    box-shadow: inset 3px 0 0 var(--accent-primary);
+  }
+  .ui-ptable-name {
+    @apply truncate text-base font-medium text-text-primary;
+  }
+  .ui-ptable-state {
+    @apply flex min-w-0 items-center gap-2;
+  }
+  .ui-ptable-who {
+    @apply truncate;
+  }
+  .ui-ptable-when {
+    @apply whitespace-nowrap text-right tabular-nums text-text-tertiary;
+  }
+  .ui-ptable-head > :last-child {
+    @apply text-right;
+  }
+  .ui-pane-state {
+    @apply mt-1 flex items-center gap-2 text-sm text-text-secondary;
+  }
+  .ui-pane-facts > div {
+    @apply grid grid-cols-[8rem_minmax(0,1fr)] gap-4 border-b border-border-subtle py-2 text-sm last:border-b-0;
+  }
+  .ui-pane-facts dt {
+    @apply text-text-tertiary;
+  }
+  .ui-pane-facts dd {
+    @apply break-words text-text-primary;
+  }
+  .ui-pane-goals > li {
+    @apply flex min-h-11 items-center justify-between gap-4 border-b border-border-subtle py-2 text-sm text-text-primary last:border-b-0;
+  }
+  .ui-pane-goal-state {
+    @apply shrink-0 text-text-tertiary;
+  }
   .ui-projects-count {
     @apply text-sm text-text-secondary;
   }
@@ -8250,7 +8420,7 @@
     @apply space-y-3;
   }
   .ui-project-workspace {
-    @apply max-w-3xl space-y-6;
+    @apply space-y-6;
   }
   .ui-project-title {
     @apply break-words text-2xl font-semibold leading-tight tracking-tight text-text-primary sm:text-3xl;
@@ -8550,9 +8720,6 @@
   }
 
   /* FAB — desktop only; mobile reaches Loki via the bottom tab bar */
-  .ui-fab {
-    @apply rounded-full bg-text-primary text-text-inverted transition-opacity hover:opacity-90;
-  }
 
   /* ── Section heading + disclosure ────────────────────────────────────────
      A page that stacks a dozen equally-weighted cards asks the reader to rank
@@ -9401,7 +9568,7 @@
   .ui-home-parts > section {
     @apply min-w-0;
   }
-  .ui-home-projects {
+  .ui-home-all {
     @apply lg:col-span-2;
   }
   .ui-home-none {
@@ -10403,11 +10570,20 @@
   .ui-list {
     @apply -mx-3 flex list-none flex-col p-0;
   }
+  @media (min-width: 80rem) {
+    .ui-list-columns {
+      @apply grid gap-x-10;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
   .ui-listrow {
     @apply relative flex min-h-14 items-center gap-3 rounded-xl px-3;
   }
   .ui-listrow-interactive {
     @apply transition-colors hover:bg-surface-raised active:bg-surface-raised;
+  }
+  .ui-listrow[aria-current="true"] {
+    @apply bg-surface-raised;
   }
   .ui-listrow-interactive:has(.ui-listrow-hit:focus-visible) {
     outline: 2px solid var(--accent-primary);
@@ -11239,8 +11415,7 @@
   body.fc-workbench-focus .ui-sidebar,
   body.fc-workbench-focus .ui-app-topbar,
   body.fc-workbench-focus .ui-mobile-nav,
-  body.fc-workbench-focus .ui-app-footer,
-  body.fc-workbench-focus .ui-fab {
+  body.fc-workbench-focus .ui-app-footer {
     display: none;
   }
   body.fc-workbench-focus .app-main,

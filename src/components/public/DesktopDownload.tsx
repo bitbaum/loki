@@ -102,7 +102,7 @@ export function DesktopDownload() {
         <section id="download">
           <h2>Download</h2>
           <div className="ui-dl" data-wide>
-            <div className="ui-dl-systems" role="group" aria-label="Your computer">
+            <div className="ui-dl-systems" role="group" aria-label="Which computer it is for">
               {platforms.map((p) => (
                 <button
                   key={p.id}

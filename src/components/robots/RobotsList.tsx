@@ -105,7 +105,7 @@ export function RobotsList({
               }
             />
           ) : (
-            <List aria-label="Robots">
+            <List columns aria-label="Robots">
               {robots.map((robot) => (
                 <ListRow
                   key={robot.id}

@@ -63,10 +63,15 @@ async function main() {
       );
       // The size is made for Loki's own font. A stage without it draws a wider
       // stand-in, which may wrap; it must still stay inside its column.
-      const ownFont = await page.evaluate(async () => {
+      const ownFont = await title.evaluate(async (el) => {
         await document.fonts.ready;
-        // Declared is not loaded: a stage can name the font and never get it.
-        return [...document.fonts].some((face) => face.status === "loaded");
+        // Declared is not loaded, and another text's font is not this one's: the
+        // face that counts is the first the headline itself asks for.
+        const bare = (name: string) => name.replace(/["']/g, "").trim().toLowerCase();
+        const first = bare(getComputedStyle(el).fontFamily.split(",")[0] ?? "");
+        return [...document.fonts].some(
+          (face) => face.status === "loaded" && bare(face.family) === first,
+        );
       });
       if (ownFont) {
         assert.ok(Math.round(lines) === 2, `${view.name}: the headline is ${lines} lines`);

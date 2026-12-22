@@ -51,7 +51,7 @@ export function formatReset(
   if (isoOrMs === null || isoOrMs === undefined || isoOrMs === "") return null;
   const at = typeof isoOrMs === "number" ? isoOrMs : Date.parse(isoOrMs);
   if (!Number.isFinite(at) || new Date(at).getUTCFullYear() < 2020) return null;
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat("en-GB", {
     weekday: "short",
     day: "numeric",
     month: "short",

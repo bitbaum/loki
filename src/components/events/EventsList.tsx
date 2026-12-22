@@ -109,7 +109,7 @@ export function EventsList({
   const onCreated = (event: EventRow) => setItems((prev) => [...prev, event]);
 
   const rows = (list: EventRow[], dim = false) => (
-    <List aria-label="Events">
+    <List columns aria-label="Events">
       {list.map((e) => (
         <EventListRow key={e.id} event={e} dim={dim} onOpen={() => setOpenId(e.id)} />
       ))}

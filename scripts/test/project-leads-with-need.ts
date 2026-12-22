@@ -39,7 +39,7 @@ const view = strip(
   readFileSync(join(ROOT, "src/components/projects/ProjectWorkspaceView.tsx"), "utf8"),
 );
 // The block itself: which problems, their heading and their buttons.
-const block = strip(
+const needsFixing = strip(
   readFileSync(join(ROOT, "src/components/projects/ProjectNeedsFixing.tsx"), "utf8"),
 );
 const css = readFileSync(join(ROOT, "src/app/globals.css"), "utf8");
@@ -90,7 +90,7 @@ check("a project with NO flags still leads with the build status", () => {
   // wrong, "nothing is being built right now" is the useful headline, so the
   // block must be null rather than an empty heading.
   assert(
-    /signals\.length === 0\) return null/.test(block),
+    /signals\.length === 0\) return null/.test(needsFixing),
     "the flags block is not conditional on there being flags — a clean project would render an empty alarm",
   );
 });
@@ -98,7 +98,10 @@ check("a project with NO flags still leads with the build status", () => {
 check("the block has a heading naming what it is, in words", () => {
   // Design reset (2026-10-21): a sentence-case section heading — "Needs
   // fixing" — over one row per problem, not a coloured count.
-  assert(/title="Needs fixing"/.test(block), "the flags block has no heading naming what it is");
+  assert(
+    /title="Needs fixing"/.test(needsFixing),
+    "the flags block has no heading naming what it is",
+  );
 });
 
 check("it carries no tint: the alarm is a red dot per row (principles 2 and 3)", () => {
@@ -109,7 +112,7 @@ check("it carries no tint: the alarm is a red dot per row (principles 2 and 3)",
     !/\bbg-(?!transparent)/.test(block),
     `the alarm is tinted; the dot is the only colour: ${block.replace(/\s+/g, " ")}`,
   );
-  assert(/ui-dot-negative/.test(block), "a flag row carries no red dot");
+  assert(/ui-dot-negative/.test(needsFixing), "a flag row carries no red dot");
 });
 
 console.log(failures === 0 ? "  all good" : `  ${failures} failure(s)`);

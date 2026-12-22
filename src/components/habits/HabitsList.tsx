@@ -61,7 +61,7 @@ export function HabitsList({
   const paused = habits.filter((h) => !h.active);
 
   const rows = (list: HabitRowData[]) => (
-    <List aria-label="Habits">
+    <List columns aria-label="Habits">
       {list.map((h) => (
         <HabitRow
           key={h.id}

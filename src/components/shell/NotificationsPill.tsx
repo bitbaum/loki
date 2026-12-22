@@ -84,7 +84,10 @@ export function NotificationsPill() {
       >
         <Bell className="h-5 w-5" />
         {hasAlerts && (
-          <span className="ui-notification-badge">{totalCount > 99 ? "99+" : totalCount}</span>
+          // From md up "12 need you" stands beside the bell: one count, once.
+          <span className="ui-notification-badge md:hidden">
+            {totalCount > 99 ? "99+" : totalCount}
+          </span>
         )}
       </button>
 

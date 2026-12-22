@@ -3,16 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  ArrowUpRight,
-  Loader2,
-  MessageSquare,
-  Play,
-  Sparkles,
-  Stethoscope,
-  Wrench,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, Loader2, Play, Sparkles, Stethoscope, Wrench, X } from "lucide-react";
 import { ChatReplies } from "@bitbaum/chatkit/react";
 import { Composer } from "@/components/composer/Composer";
 import { readPageContext } from "@fleet/ai-forms/react";
@@ -44,7 +35,6 @@ import {
   writePanelThread,
   type PanelTurn,
 } from "@/lib/loki/panel-thread";
-import { isProjectWorkspacePath } from "@/lib/navigation";
 import { suggestLokiScreens } from "@/config/screen-registry";
 import { readScreenSuggestions } from "@/lib/loki/turn-enrichment";
 import { BrowserPermissionCard } from "@/components/loki/BrowserPermissionCard";
@@ -323,7 +313,7 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
     <>
       {open && (
         <div
-          className={`fixed bottom-24 right-4 ${layer} flex max-h-[70vh] w-96 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-border-default bg-surface-overlay shadow-panel-strong sm:right-7`}
+          className={`fixed bottom-24 right-4 md:bottom-12 ${layer} flex max-h-[70vh] w-96 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-border-default bg-surface-overlay shadow-panel-strong sm:right-7`}
           role="dialog"
           aria-label="Loki assistant"
         >
@@ -570,18 +560,6 @@ export function AskLokiButton({ viewerId = null }: { viewerId?: string | null })
             />
           </div>
         </div>
-      )}
-
-      {!isProjectWorkspacePath(pathname) && (
-        <button
-          onClick={() => setOpen((v) => !v)}
-          className={`ui-fab fixed bottom-7 right-7 ${layer} hidden h-14 w-14 items-center justify-center active:scale-95 md:flex focus-visible:ring-2 focus-visible:ring-accent-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background`}
-          title={open ? "Close Loki (press ?)" : "Open Loki (press ?)"}
-          aria-label={open ? "Close Loki assistant" : "Open Loki assistant"}
-          aria-expanded={open}
-        >
-          <MessageSquare className="h-6 w-6" />
-        </button>
       )}
     </>
   );

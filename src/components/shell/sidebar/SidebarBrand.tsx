@@ -17,7 +17,13 @@ export function SidebarBrand({
 
   return (
     <div className="ui-sidebar-section border-b border-border-subtle">
-      <div className="flex items-center justify-between gap-3">
+      <div
+        className={
+          // The folded rail is 80px: mark and control side by side ran past
+          // its edge, and half the control was cut off. One above the other.
+          collapsed ? "flex flex-col items-center gap-2" : "flex items-center justify-between gap-3"
+        }
+      >
         <Link
           href={APP_HOME_HREF}
           // Named: its only child is a picture. Not shrunk: in the folded

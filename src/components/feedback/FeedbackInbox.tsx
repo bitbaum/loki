@@ -19,6 +19,7 @@ import { rowStory } from "@/lib/feedback/row-story";
 import { projectTitle } from "@/lib/project-display";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageLayout } from "@/components/ui/page-layout";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { ListDetail } from "@/components/ui/list-detail";
 import { Section } from "@/components/ui/section-heading";
 import { List, ListRow } from "@/components/ui/list-row";
@@ -108,6 +109,7 @@ export function FeedbackInbox() {
   // reports link to one report this way. The parameter was written by those
   // links and read by nothing, so they opened the list and not the report.
   const [openId, setOpenId] = useState<string | null>(() => searchParams.get("focus"));
+  const wide = useMediaQuery("(min-width: 768px)");
   const [confirmAll, setConfirmAll] = useState(false);
   // Every project named the way a person names it, never its folder key:
   // the route's projectTitle, keyed by the name the filter uses.
@@ -277,7 +279,10 @@ export function FeedbackInbox() {
   const projectOf = (f: InboxItem) =>
     projectFilter || projects.length <= 1 ? null : { id: f.projectId, name: f.projectName };
   const open = summary.total;
-  const opened = openId ? all.find((f) => f.id === openId) : null;
+  // On a computer the first decision stands open beside the list. That is only
+  // shown, never marked: Loki reads a report once a person opens it.
+  const shownId = openId ?? (wide ? (decisions[0]?.f.id ?? null) : null);
+  const opened = shownId ? all.find((f) => f.id === shownId) : null;
   const openedDecision = opened ? decisions.find((d) => d.f.id === opened.id) : null;
 
   // The most consequential tap on the page — 106 agent runs on 2026-11-12 —
@@ -401,6 +406,7 @@ export function FeedbackInbox() {
                 <ListRow
                   key={f.id}
                   onClick={() => setOpenId(f.id)}
+                  current={wide && shownId === f.id}
                   title={reportTitle(f)}
                   // Which project, then how old — the age last. Loki's call is
                   // the button at the end, and is named here only when it is
@@ -487,7 +493,6 @@ export function FeedbackInbox() {
         detailOpen={Boolean(opened)}
         onBack={() => setOpenId(null)}
         backLabel="Reports"
-        emptyDetail={<p>Pick a report to read Loki’s decision.</p>}
         list={body}
         detail={
           opened ? (

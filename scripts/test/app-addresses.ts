@@ -33,7 +33,7 @@ else {
     "/loki",
     "/projects/x/watch",
     "/share/task/t",
-    "/api/v1/none",
+    "/api/v1/brief",
     "/sw.js",
   ])
     assert.equal(isUnknownAddress(known), false, known);

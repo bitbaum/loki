@@ -135,7 +135,7 @@ export function StartToday({ dayLabel }: { dayLabel: string }) {
         <Section
           title="Your projects"
           link={{ href: NAV.projects.href, label: "All projects" }}
-          className="ui-home-projects"
+          className="ui-home-all"
         >
           {!projects ? (
             <p className="ui-home-none" role={progress.loading ? undefined : "alert"}>

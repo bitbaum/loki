@@ -337,7 +337,7 @@ export function InboxList() {
 
   return (
     <ListDetail
-      className="ui-inbox"
+      className="ui-inbox-split"
       detailOpen={Boolean(picked)}
       onBack={closePicked}
       backLabel="Inbox"

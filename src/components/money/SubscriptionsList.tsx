@@ -65,7 +65,7 @@ export function SubscriptionsList({
   const opened = [...subs, ...cancelled].find((s) => s.id === openId) ?? null;
 
   const rows = (list: SubscriptionView[], dim = false) => (
-    <List aria-label="Subscriptions">
+    <List columns aria-label="Subscriptions">
       {list.map((sub) => (
         <ListRow
           key={sub.id}

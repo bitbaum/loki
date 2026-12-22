@@ -66,7 +66,7 @@ export function PackagesList({ rows }: { rows: PackageListRow[] }) {
           }
         />
       ) : (
-        <List aria-label="Packages">
+        <List columns aria-label="Packages">
           {matches.map(({ row, nameRanges }) => (
             <ListRow
               key={row.slug}

@@ -90,7 +90,7 @@ export function CrewWorkspace({
     .join(" ");
 
   const rows = (list: HumanTaskRow[]) => (
-    <List aria-label="Asks">
+    <List columns aria-label="Asks">
       {list.map((task) => (
         <TaskRow key={task.id} task={task} onOpen={() => setOpenId(task.id)} />
       ))}
@@ -165,7 +165,7 @@ export function CrewWorkspace({
             {crew.length === 0 ? (
               <EmptyState>Nobody yet — add the people you actually hand work to.</EmptyState>
             ) : (
-              <List aria-label="Your crew">
+              <List columns aria-label="Your crew">
                 {crew.map((member) => (
                   <MemberRow
                     key={member.id}

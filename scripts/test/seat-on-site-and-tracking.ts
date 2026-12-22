@@ -98,7 +98,7 @@ assert.equal(
 assert.equal(verifyFeedbackClaimToken(link, now + 181 * 86_400_000), null);
 const page = read("src/app/claim-feedback/page.tsx");
 assert.match(page, /getReporterFeedbackById\(id\)/, "the link opens the note itself");
-assert.match(page, /<ReporterFeedbackCard row=\{row\} \/>/, "drawn as on My feedback");
+assert.match(page, /<ReporterFeedbackCard row=\{row\} bare \/>/, "drawn as on My feedback");
 assert.ok(
   page.indexOf("<ReporterFeedbackCard") < page.indexOf("<ClaimFeedback"),
   "an account is offered below the note, never in front of it",
