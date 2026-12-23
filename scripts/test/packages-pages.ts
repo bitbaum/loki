@@ -139,7 +139,7 @@ check(
 
 check("Packages is reached from Compute, not from the sidebar", () => {
   assert.ok(!SIDEBAR_PLACES.some((i) => i.id === "packages"));
-  assert.match(src("src/components/machines/MachinesView.tsx"), /href="\/packages"/);
+  assert.match(src("src/components/redesign/compute/ComputePage.tsx"), /href="\/packages"/);
   assert.equal(NAV.packages.href, "/packages");
 });
 

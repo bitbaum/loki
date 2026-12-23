@@ -74,8 +74,9 @@ export async function loadPicture(userId: string, now = new Date()): Promise<Awa
     now,
     projects: projectFacts,
     // A start that still waits is told under `waiting`, not as a session.
+    // Ended sessions are not live work and never wait for an answer (R74).
     sessions: sessions
-      .filter((s) => s.liveness !== "waiting_start")
+      .filter((s) => s.liveness === "live_pty")
       .map((s) => ({
         id: s.id,
         project: s.projectKey || "No project",
@@ -115,13 +116,20 @@ export async function loadPicture(userId: string, now = new Date()): Promise<Awa
       }),
     ),
     waiting: sessions
-      .filter((s) => s.state === "queued" || s.state === "waiting" || s.activity?.stalled)
-      .map((s) =>
-        s.activity?.stalled
-          ? `${s.projectKey}: stalled${s.activity.lastAction ? ` (${s.activity.lastAction})` : ""}`
+      .filter(
+        (s) =>
+          (s.liveness === "live_pty" || s.liveness === "waiting_start") &&
+          (s.state === "queued" || s.state === "waiting" || s.activity?.stalled),
+      )
+      .map((s) => {
+        const name =
+          s.title?.trim() ||
+          (s.projectKey && !/^[0-9a-f-]{36}$/i.test(s.projectKey) ? s.projectKey : "A session");
+        return s.activity?.stalled
+          ? `${name}: stalled${s.activity.lastAction ? ` (${s.activity.lastAction})` : ""}`
           : s.state === "waiting"
-            ? `${s.projectKey}: waiting for your answer`
-            : `${s.projectKey}: queued`,
-      ),
+            ? `${name}: waiting for your answer`
+            : `${name}: queued`;
+      }),
   });
 }

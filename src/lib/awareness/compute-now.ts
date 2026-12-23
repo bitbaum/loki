@@ -6,6 +6,7 @@
  */
 import type { AwarenessPicture } from "./picture";
 import { PROVIDERS } from "@/lib/agents/provider-specs";
+import { looksLikeId } from "@/lib/compute/session-groups";
 
 const SHORT = ["Out of limit", "Nearly used up"];
 const WAITING_SHOWN = 6;
@@ -26,11 +27,13 @@ export function computeNow(picture: AwarenessPicture): {
   const waiting = new Map<string, WaitingWork>();
   for (const s of picture.sessions) {
     if (s.outside || !["waiting", "queued", "stalled"].includes(s.state)) continue;
-    const row = waiting.get(s.project) ?? { project: s.project, stalled: 0, queued: 0, asking: 0 };
+    const label = s.title?.trim() || s.project;
+    const project = looksLikeId(label) ? "A session" : label;
+    const row = waiting.get(project) ?? { project, stalled: 0, queued: 0, asking: 0 };
     if (s.state === "stalled") row.stalled += 1;
     else if (s.state === "queued") row.queued += 1;
     else row.asking += 1;
-    waiting.set(s.project, row);
+    waiting.set(project, row);
   }
   const total = (w: WaitingWork) => w.stalled + w.queued + w.asking;
   return {

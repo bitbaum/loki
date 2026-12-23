@@ -10,7 +10,13 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { NUMBER_SOURCES } from "@/config/number-sources";
 
-const read = (name: string) => fs.readFileSync(`src/components/machines/${name}.tsx`, "utf8");
+const read = (name: string) =>
+  fs.readFileSync(
+    name === "ComputePage"
+      ? "src/components/redesign/compute/ComputePage.tsx"
+      : `src/components/machines/${name}.tsx`,
+    "utf8",
+  );
 
 const card = read("MachineCardView");
 const facts = [...card.matchAll(/<dt>([\s\S]*?)<\/dt>/g)].map((m) => m[1]!);
@@ -19,14 +25,14 @@ for (const fact of facts) assert.match(fact, /<WhereFrom /, `a fact without its 
 
 /** Blocks that hold links and no figure of their own. */
 const NO_NUMBER = ["What your projects run on"];
-for (const name of ["ComputeNow", "CapacityNow", "MachinesView"]) {
+for (const name of ["ComputeNow", "CapacityNow", "ComputePage"]) {
   for (const m of read(name).matchAll(/<Section\s([\s\S]*?)>\n/g)) {
     const title = /title="([^"]+)"/.exec(m[1]!)?.[1] ?? "?";
     if (NO_NUMBER.includes(title)) continue;
     assert.match(m[1]!, /<WhereFrom /, `${name}: "${title}" does not say where it comes from`);
   }
 }
-for (const m of read("MachinesView").matchAll(/<h2[^>]*ui-mgroup-title[^>]*>([\s\S]*?)<\/h2>/g))
+for (const m of read("ComputePage").matchAll(/<h2[^>]*ui-mgroup-title[^>]*>([\s\S]*?)<\/h2>/g))
   assert.match(m[1]!, /<WhereFrom /, `a group without its source: ${m[1]}`);
 
 const used = new Set(

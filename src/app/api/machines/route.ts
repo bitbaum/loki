@@ -1,4 +1,7 @@
 import { splitUnnamed } from "@/lib/machines/session-rows";
+import { groupSessions } from "@/lib/compute/session-groups";
+import { computePageNow, type ComputePageNow } from "@/lib/compute/page-now";
+import { failedCheckWords } from "@/lib/compute/tool-check";
 import { newModelsLine } from "@/lib/models/known-models";
 import { modelsAsKnown } from "@/lib/models/store-catalog";
 import { NextResponse } from "next/server";
@@ -12,6 +15,7 @@ import {
   ownerClock,
   sessionLine,
   swapLine,
+  swapMeterLine,
   type SessionStatus,
 } from "@/lib/status/model";
 import { diskLevel, topSuggestions, type Suggestion } from "@/lib/machines/suggestions";
@@ -38,7 +42,6 @@ import { toolCommandsLine, toolModelsLine, toolVersionLine } from "@/lib/agents/
 import { limitLines } from "@/lib/agents/tool-limits";
 import { builderSlotWaitLine } from "@/lib/execution-status";
 import { timeAgo } from "@/lib/dates";
-import { workLine } from "@/lib/status/work-line";
 import { WRONG_TOOL, type ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
 import { aiToolName } from "@/lib/prd-build/tool-name";
@@ -46,8 +49,6 @@ import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
 
 import { listMachines } from "@/db/queries/machines";
 import { knownMachines, type KnownMachine } from "@/lib/machines/identity";
-import { workingRunsOf } from "@/lib/status/open-runs";
-import { listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { getGithubToken } from "@/lib/github-token";
 import { githubRepoPath } from "@/lib/register/repo-records";
@@ -203,9 +204,12 @@ export type MachineCard = {
   disk: string | null;
   memory: string | null;
   swap: string | null;
+  /** Swap with its unit, for the labelled meter; null when not reported. */
+  swapMeter?: string | null;
   /** How full, 0 to 1, for the meter under each line; null when not reported. */
   diskUsed: number | null;
   memoryUsed: number | null;
+  swapUsed?: number | null;
   runnerLimits?: import("@/lib/machine-info").RunnerLimits;
   memoryRemedy?: import("@/lib/machine-info").MachineInfo["memoryRemedy"];
   healCheck?: import("@/lib/machine-info").MachineInfo["healCheck"];
@@ -247,6 +251,8 @@ export type MachineSession = {
   state: SessionStatus["state"];
   /** "Working", "Idle since 14:02", "Asking for permission"… */
   line: string;
+  /** How many copies of this same session were grouped. */
+  count?: number;
 };
 
 export type QueueItem = { what: string; since: string };
@@ -313,6 +319,8 @@ export type MachinesResponse = {
   ciError: string | null;
   /** What works, what is out and where the next job goes (R75, R89). */
   capacity: CapacitySummary | null;
+  /** The three answers at the top, from this same reading (R75, R94). */
+  now: ComputePageNow;
 };
 
 const queueItem = (w: WorkItem): QueueItem => ({ what: workLabel(w.label), since: w.since });
@@ -365,7 +373,7 @@ function toolRow(
             : s.state === "quota"
               ? "Out of limit"
               : s.state === "error"
-                ? "Not working"
+                ? failedCheckWords(entry?.probe?.detail).status
                 : s.state === "off"
                   ? "Turned off"
                   : "Not checked yet";
@@ -391,11 +399,13 @@ function toolRow(
           ? "wait for the limit to reset"
           : s.state === "off"
             ? parkedWords(entry?.disabledNote)
-            : s.state === "error" || s.state === "unknown"
-              ? "open the tool on this machine to check"
-              : row.warn && s.state !== "expires"
-                ? (row.note ?? null)
-                : signInHere,
+            : s.state === "error"
+              ? failedCheckWords(entry?.probe?.detail).note
+              : s.state === "unknown"
+                ? "not checked yet"
+                : row.warn && s.state !== "expires"
+                  ? (row.note ?? null)
+                  : signInHere,
     switchable,
     signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,
@@ -590,17 +600,32 @@ export async function GET() {
       disk: seesReadings && status ? diskLine(status) : null,
       memory: seesReadings && status ? memoryLine(status) : null,
       swap: seesReadings && status ? swapLine(status) : null,
+      swapMeter: seesReadings && status ? swapMeterLine(status) : null,
+      swapUsed:
+        seesReadings && status?.swap && status.swap.totalBytes > 0
+          ? status.swap.usedBytes / status.swap.totalBytes
+          : null,
       runnerLimits: seesReadings ? info?.runnerLimits : undefined,
       memoryRemedy: seesReadings ? info?.memoryRemedy : undefined,
       healCheck: seesReadings ? info?.healCheck : undefined,
       unnamedSessions: sessions.unnamed,
-      sessionRows: sessions.named.map((s) => ({
+      sessionRows: groupSessions(
+        sessions.named.map((s) => ({
+          tab: s.tab,
+          name: sessionDisplayName(s.tab, s.label),
+          aiTool: s.aiTool,
+          model: s.model,
+          state: s.state,
+          line: sessionLine(s, s.since ? ownerClock(Date.parse(s.since)) : null),
+        })),
+      ).map((s) => ({
         tab: s.tab,
-        name: sessionDisplayName(s.tab, s.label),
+        name: s.count > 1 ? `${s.name} · ${s.count}` : s.name,
         aiTool: s.aiTool,
         model: s.model,
-        state: s.state,
-        line: sessionLine(s, s.since ? ownerClock(Date.parse(s.since)) : null),
+        state: s.state as SessionStatus["state"],
+        line: s.line,
+        count: s.count,
       })),
       ...(seesReadings && info?.lastCleanup !== undefined ? { lastCleanup: info.lastCleanup } : {}),
       ...(seesReadings && info?.containers
@@ -684,8 +709,7 @@ export async function GET() {
     hidden: operator ? new Set() : new Set(["cloud"]),
     at: ownerClock,
   });
-  const [open, ciRead, capacity] = await Promise.all([
-    listRunsForSessionIndex(userId, 0).catch(() => []),
+  const [ciRead, capacity] = await Promise.all([
     readCiJobs(userId).catch(() => ({
       jobs: [] as CiJob[],
       error: "GitHub could not be read, so CI jobs are not shown.",
@@ -693,18 +717,36 @@ export async function GET() {
     readCapacity(userId).catch(() => null),
   ]);
   const ciJobs = ciRead.jobs;
+  const pageNow = computePageNow({
+    machines: shown.map((m) => ({
+      id: m.id,
+      name: m.name,
+      online: m.online,
+      sessions: m.sessionRows,
+    })),
+    ciJobs,
+    ciRead: !ciRead.error,
+    capacity,
+    outsideCount: shown.reduce((n, m) => n + (m.unnamedSessions?.length ? 1 : 0), 0)
+      ? shown.reduce((n, m) => {
+          const line = m.unnamedSessions ?? [];
+          return (
+            n +
+            line.reduce((sum, text) => {
+              const count = Number.parseInt(text, 10);
+              return sum + (Number.isFinite(count) ? count : 0);
+            }, 0)
+          );
+        }, 0)
+      : 0,
+  });
   const body: MachinesResponse = {
     role,
     loki,
     computer,
     servers,
     toolsOn,
-    building: workLine({
-      machines: statuses,
-      readAt: now.toISOString(),
-      workingRuns: workingRunsOf(open, now.getTime()),
-      viewer: operator ? "owner" : "member",
-    }).sentence,
+    building: pageNow.runningLine,
     cloudPlace,
     nextStep: top
       ? { ...top, machineId: shown.find((c) => c.name === top.machine)?.id ?? "local" }
@@ -718,6 +760,7 @@ export async function GET() {
     ciJobs,
     ciError: ciRead.error,
     capacity,
+    now: pageNow,
     productLimits: [...PRODUCT_LIMITS],
     restartWaiting: snapshots.find((s) => s.channel === "cloud")?.machine?.restartWaiting ?? null,
     productSwap:

@@ -1,0 +1,153 @@
+"use client";
+
+import Link from "next/link";
+import { Cloud, Laptop, Server, SquareTerminal } from "lucide-react";
+import type { MachineCard, MachineServer } from "@/app/api/machines/route";
+import { ComputeMeter } from "./ComputeMeter";
+import { cn } from "@/lib/utils";
+
+export function ComputeMachineCard({
+  machine,
+  onOpen,
+}: {
+  machine: MachineCard;
+  onOpen: () => void;
+}) {
+  const Icon = machine.id === "cloud" ? Cloud : Laptop;
+  const working = machine.sessionRows.filter((s) => s.state === "working").length;
+  const state = !machine.online
+    ? machine.lastSeen
+      ? "Off"
+      : "Never connected"
+    : working
+      ? "Working"
+      : "Online";
+  const diskWarn = (machine.diskUsed ?? 0) >= 0.8;
+  const action = !machine.online
+    ? { label: "Open", onClick: onOpen }
+    : diskWarn
+      ? { label: "Free disk", onClick: onOpen }
+      : { label: "Open", onClick: onOpen };
+
+  return (
+    <section className="ui-mrow" aria-label={machine.name}>
+      <button type="button" className="ui-mrow-head flex-wrap lg:flex-nowrap" onClick={onOpen}>
+        <span className="ui-mrow-icon" aria-hidden="true">
+          <Icon className="h-5 w-5" />
+        </span>
+        <span className="ui-mrow-id">
+          <span className="ui-mrow-name">{machine.name}</span>
+          <span className="ui-mrow-kind">{machine.kind}</span>
+        </span>
+        <span
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1.5 text-sm",
+            machine.online ? "text-status-positive" : "text-text-secondary",
+          )}
+        >
+          <span
+            className={cn("ui-dot", machine.online ? "ui-dot-positive" : "ui-dot-neutral")}
+            aria-hidden="true"
+          />
+          {state}
+        </span>
+      </button>
+      <div className="flex flex-col gap-3 border-t border-border-subtle px-4 py-3 sm:flex-row">
+        <ComputeMeter
+          label="Disk"
+          line={machine.disk}
+          used={machine.diskUsed}
+          of="machine-disk"
+          readAt={machine.lastSeen}
+        />
+        <ComputeMeter
+          label="Memory"
+          line={machine.memory}
+          used={machine.memoryUsed}
+          of="machine-memory"
+          readAt={machine.lastSeen}
+        />
+        <ComputeMeter
+          label="Swap"
+          line={machine.swapMeter ?? machine.swap}
+          used={machine.swapUsed ?? null}
+          of="machine-memory"
+          readAt={machine.lastSeen}
+        />
+      </div>
+      <p className="ui-mrow-line">
+        <span className="ui-mrow-line-label">AI tools</span>
+        <span className="min-w-0 flex-1 truncate">
+          {!machine.online
+            ? "Not checked while the computer is offline"
+            : [machine.toolsLine ?? "Not reported", machine.toolsChecked]
+                .filter(Boolean)
+                .join(" · ")}
+        </span>
+        <button
+          type="button"
+          className="ui-btn-ghost min-h-11 shrink-0 px-2 text-sm"
+          onClick={onOpen}
+        >
+          {action.label}
+        </button>
+      </p>
+      {machine.sessionRows.map((session) => (
+        <Link
+          key={session.tab}
+          href={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}&tab=${encodeURIComponent(session.tab)}`}
+          className="ui-mrow-line ui-mrow-session"
+        >
+          <SquareTerminal className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden="true" />
+          <span className="ui-mrow-session-name">{session.name}</span>
+          <span className="ui-mrow-session-facts">
+            <span className="ui-mrow-session-tool">{session.aiTool ?? "AI tool not reported"}</span>
+            <span className="ui-mrow-session-state">{session.line}</span>
+          </span>
+        </Link>
+      ))}
+      {(machine.unnamedSessions?.length ?? 0) > 0 && (
+        <p className="ui-mrow-line">
+          {machine.unnamedSessions!.join(" · ")}. These are not sessions you can open here.
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function ComputeWatchServer({ server }: { server: MachineServer }) {
+  const on = server.state === "running";
+  return (
+    <section className="ui-mrow" aria-label={server.name}>
+      <div className="ui-mrow-head">
+        <span className="ui-mrow-icon" aria-hidden="true">
+          <Server className="h-5 w-5" />
+        </span>
+        <span className="ui-mrow-id">
+          <span className="ui-mrow-name">{server.name}</span>
+          <span className="ui-mrow-kind">
+            {[
+              server.place,
+              server.size,
+              server.price,
+              server.usedByLoki ? "Loki works here" : "Watch only",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-sm text-text-secondary">
+          <span
+            className={cn("ui-dot", on ? "ui-dot-positive" : "ui-dot-neutral")}
+            aria-hidden="true"
+          />
+          {on ? "On" : server.state === "busy" ? "Changing" : "Off"}
+        </span>
+      </div>
+      <p className="ui-mrow-line">
+        <span className="ui-mrow-line-label">AI tools</span>
+        <span>Not used here</span>
+      </p>
+    </section>
+  );
+}
