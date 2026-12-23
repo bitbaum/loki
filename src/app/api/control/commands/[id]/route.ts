@@ -5,11 +5,7 @@ import {
   markCommandExecuted,
   slotQueuePosition,
 } from "@/db/queries/pending-commands";
-import {
-  classifyExecutionFailure,
-  builderSlotWaitLine,
-  parseLaneHold,
-} from "@/lib/execution-status";
+import { executionLineFor, builderSlotWaitLine, parseLaneHold } from "@/lib/execution-status";
 import { isSessionEndedError } from "@/lib/session-steer";
 import { SESSION_ENDED_CODE } from "@/lib/session-ended";
 import {
@@ -113,7 +109,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       ? {
           rejected: true,
           rejectedReason:
-            (command.result as { error?: string } | null)?.error ?? "The builder refused it.",
+            executionLineFor((command.result as { error?: string } | null)?.error) ??
+            (command.result as { error?: string } | null)?.error ??
+            "The builder refused it.",
           // A resume whose work folder is gone: the same code the route gives
           // when it knows at once (lib/session-ended).
           ...(isSessionEndedError((command.result as { error?: string } | null)?.error)
@@ -169,7 +167,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // when the session never goes idle inside the hold's limit.
   const heldFor = ok
     ? null
-    : laneHold || classifyExecutionFailure(error) === "builder-full"
+    : laneHold
       ? ("builder-full" as const)
       : error?.startsWith("next-idle:")
         ? ("next-idle" as const)
@@ -182,10 +180,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
 
+  // Waited too long for a place: kept as the code, which classifyExecutionFailure
+  // reads back; every surface has its own words for it.
+  const failure = laneHold && !ok ? "builder-full" : error;
   const updated = await markCommandExecuted(id, userId, {
     ok,
     text,
-    error,
+    error: failure,
     warning,
     verified,
     workspaceId,
@@ -202,18 +203,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const runId = (command?.payload as { runId?: string } | null)?.runId;
     // GitHub refused the push token: one loud alert, at most hourly.
     if (!ok)
-      void notePushTokenRefused(userId, error, {
+      void notePushTokenRefused(userId, failure, {
         projectKey: (command?.payload as { projectKey?: string } | null)?.projectKey ?? null,
       });
     if (runId) {
       if (!ok) {
         void emitRunEvent(runId, userId, "blocked", {
-          reason: error ?? "runner error",
+          reason: failure ?? "runner error",
           workspaceId,
         });
         // The prompt never landed — the run can't produce a handoff. Close it
         // now so it doesn't head-of-line block the project's queued dispatches.
-        await closeRunUndelivered(runId, userId, error ?? "runner error").catch(() => {});
+        await closeRunUndelivered(runId, userId, failure ?? "runner error").catch(() => {});
         // A feedback run refused at its last step (usage limit, no
         // generation) gets the second attempt a person would have made —
         // routed around the spent provider. Once; never for a failure that
@@ -224,12 +225,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         void autoReimplementAfterRunnerNack(
           userId,
           runId,
-          error,
+          failure,
           run?.payload ?? null,
           run?.adapter ?? null,
         ).then((r) =>
           r.reason === "not-feedback"
-            ? autoRetryProjectRunAfterNack(userId, runId, error, run?.payload ?? null)
+            ? autoRetryProjectRunAfterNack(userId, runId, failure, run?.payload ?? null)
             : undefined,
         );
       } else {

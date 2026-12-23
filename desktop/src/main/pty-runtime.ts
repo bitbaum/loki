@@ -17,7 +17,7 @@ import fs from "fs";
 import { executor } from "@/lib/agent-execution";
 import { isShellTab } from "@/lib/shell-session";
 import { isHomeTab, isPersonTab } from "@/lib/home-terminal";
-import { agentLimitRefusal, sessionToPark } from "@/lib/agent-session-limit";
+import { BuilderFullError, agentLimitRefusal, sessionToPark } from "@/lib/agent-session-limit";
 import { detectSessionWaiting } from "@/lib/agents/session-steering";
 import { readHeavyLock, readHeavyLockWaiters } from "./session-liveness";
 import { forgetSessionFolderWork, sessionKeep, sessionWatchFile } from "./session-work";
@@ -137,7 +137,7 @@ export async function launchAgentPty(
   // every site down). Checked here because every way in ends here: a launch,
   // a dispatch, a switch, and the tabs brought back after a restart.
   const full = await ensureAgentSlot(tab);
-  if (full) throw new Error(full);
+  if (full) throw new BuilderFullError(full);
   let effectiveDir = dir;
   // Box-runner: the dispatch's dir is the LAPTOP path and won't exist here.
   // Resolve a box-local workspace (clone-on-demand + pre-trust for claude)

@@ -1,5 +1,6 @@
 import type { ActivityEvent } from "@/lib/activity-events";
 import { taskTitle } from "@/lib/task-title";
+import { classifyExecutionFailure } from "@/lib/execution-status";
 import type { ProjectNames } from "./activity-shared";
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 
@@ -49,9 +50,7 @@ export function plainFailure(event: Pick<ActivityEvent, "error" | "outcome">): s
 /** "8 agent sessions are already open on the cloud builder, which is as many
  *  as it runs at once." Running it again only meets the same full builder. */
 export function isCapacityFailure(event: Pick<ActivityEvent, "error">): boolean {
-  return /as many as it runs at once|at capacity|too many (open|concurrent) sessions/i.test(
-    event.error ?? "",
-  );
+  return classifyExecutionFailure(event.error) === "builder-full";
 }
 
 /** A routing note the dispatcher writes ahead of the brief, in capitals:

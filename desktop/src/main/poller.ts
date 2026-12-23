@@ -21,6 +21,7 @@
  * the local Zellij workspace instead of just an inject-only transport.
  */
 
+import { BuilderFullError } from '@/lib/agent-session-limit'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -1257,6 +1258,7 @@ async function handleCommand(
     }
   } catch (e) {
     ok = false
+    if (e instanceof BuilderFullError) laneHold = e.hold
     // The command's failure text goes to the server, the run and the UI:
     // a clone's error carries git's words (docs/security/secret-redaction.md).
     error = redactedErrorText(e)
