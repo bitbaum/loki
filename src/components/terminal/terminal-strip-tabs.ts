@@ -17,7 +17,7 @@ import type { TerminalTab } from "./TerminalTabStrip";
 import { SESSION_STATUS_DOT } from "./session-status-dot";
 import { SESSION_STATUS_WORDS, type SessionStatus } from "@/lib/terminal-session-status";
 import { SESSION_STATE_LABEL, type SessionState } from "@/lib/execution-status";
-import { sessionDisplayTitle } from "@/lib/session-list-display";
+import { sessionPlaceName } from "@/lib/session-list-display";
 
 /** The part of a session-index row the strip draws. */
 export type TabSession = {
@@ -70,10 +70,7 @@ export function buildStripTabs(
     // A session with a title says it: "Heidi · drills and verb forms". The
     // number ("Heidi 2") is what is left when nobody said what it is for.
     const session = sessions[tab.toLowerCase()];
-    const place = sessionDisplayTitle(name, session?.title, null, undefined, {
-      folder: session?.folder,
-      branch: session?.branch,
-    });
+    const place = sessionPlaceName(name, session);
     const titled = session?.title ? `${name} · ${clipTitle(session.title)}` : null;
     const derived =
       titled ??

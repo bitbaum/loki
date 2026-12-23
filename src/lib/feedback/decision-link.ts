@@ -2,8 +2,8 @@
  * One-tap links for a visitor's or client's report: Approve and Decline.
  *
  * The same idea and the same rails as lib/actions/action-link.ts (the token IS
- * the authorisation, so the tap needs no login; one feedback id and one verb;
- * 30 days; a second tap changes nothing), signed under their OWN namespace so
+ * the authorisation, so it needs no login; one feedback id; 30 days; opening
+ * it only asks, a press decides; a second press changes nothing), signed under their OWN namespace so
  * a token for one family can never pass for the other.
  *
  * Approve starts a build (implementFeedback) — reversible: the change opens as

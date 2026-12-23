@@ -1,36 +1,35 @@
 import { StateCard } from "@/components/auth/StateCard";
+import { LinkDecision, type LinkAsk } from "@/components/auth/LinkDecision";
 import { verifyActionLinkToken } from "@/lib/actions/action-link";
-import { approveAction, getActionById, rejectAction } from "@/db/queries/actions";
-import { recordActionAuditEvent } from "@/db/queries/control-audit-events";
-import { finalizeApproved } from "@/lib/actions/finalize-approved";
-import { ACTION_STATUS, ACTION_TYPE } from "@/lib/constants/statuses";
+import { getActionById } from "@/db/queries/actions";
+import { getActiveTimezone, getUserPreferences } from "@/db/queries/user-preferences";
+import { actionAsk } from "@/lib/actions/link-ask";
+import { ACTION_STATUS } from "@/lib/constants/statuses";
+import { decideActionLink } from "./actions";
+import { INBOX_WAY } from "./words";
 
 export const metadata = { title: "Decision" };
-// The whole point is that it acts. Nothing here may be cached or prerendered.
+// What it says is the state right now. Nothing here may be cached or prerendered.
 export const dynamic = "force-dynamic";
 
 /**
- * The other end of a Telegram approval button.
+ * The other end of the Approve / Reject buttons on an approval message.
  *
  * The token carries the authorisation (see lib/actions/action-link.ts), so this
- * page works on a phone that has never signed into Loki — which is the only
- * reason a one-tap approval is one tap. It decides ONE action with ONE verb and
- * shows what happened.
+ * page works on a phone that has never signed into Loki. It shows ONE action
+ * and asks; opening it changes nothing, because the program that carried the
+ * message may open the link by itself. The press is decided in ./actions.ts.
  *
- * Every dead end is a real answer, not an error: a link tapped twice, a draft
- * someone already decided in the app, a link that outlived its draft. All three
- * are states the operator can and will reach, and "that didn't work" would send
- * them to the app to find out which — the trip this page exists to remove.
+ * Every dead end is a real answer, not an error: a link opened twice, a draft
+ * someone already decided in the app, a link that outlived its draft.
  *
  * ON THE PRIVATE-ZONE LOCK, which /approvals honours and this page does not.
  * That page hides the queue behind the PIN because proposals can name private
  * people, and it is reachable by anyone holding a session. This page is
  * reachable only by holding a link that was sent to one chat and names one
- * action — and the message that carried it already stated the title in full.
- * Re-showing that title discloses nothing the holder of the link was not just
- * shown. It deliberately shows NOTHING ELSE: no queue, no other rows, no
- * navigation into the app's data. If this page ever grows a list, it needs the
- * lock.
+ * action, and it shows only what the message already said (lib/actions/
+ * link-ask.ts): no queue, no other rows, no navigation into the app's data. If
+ * this page ever grows a list, it needs the lock.
  */
 export default async function ActionLinkPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -38,9 +37,10 @@ export default async function ActionLinkPage({ params }: { params: Promise<{ tok
 
   if (!claim) {
     return (
-      <Outcome
+      <StateCard
         title="This link is no longer valid"
         body="Approval links expire, and each one works for a single decision. Open the Inbox to decide it there."
+        main={INBOX_WAY}
       />
     );
   }
@@ -48,80 +48,31 @@ export default async function ActionLinkPage({ params }: { params: Promise<{ tok
   const action = await getActionById(claim.userId, claim.actionId);
   if (!action) {
     return (
-      <Outcome
+      <StateCard
         title="That item is gone"
         body="It was expired or removed from the queue. Nothing was changed."
+        main={INBOX_WAY}
       />
     );
   }
 
-  // Already decided — including by an earlier tap on this same link. Report the
-  // state plainly rather than treating a second tap as a failure: the operator
-  // pressed a button and is owed the answer to "what is it now", not a 404.
-  if (action.status !== ACTION_STATUS.DRAFT) {
-    return (
-      <Outcome
-        title={`Already ${action.status}`}
-        body={`“${action.title}” was ${action.status} already — this link changed nothing.`}
-      />
-    );
-  }
-
-  if (claim.verb === "reject") {
-    const [rejected] = await rejectAction(claim.actionId, claim.userId);
-    if (!rejected) return <RaceLost title={action.title} />;
-    await recordActionAuditEvent(claim.userId, rejected, "rejected", {
-      meta: { via: "one-tap-link" },
-    });
-    return (
-      <Outcome
-        title="Rejected"
-        body={`“${action.title}” will not happen. Nothing was sent or booked.`}
-      />
-    );
-  }
-
-  const [approved] = await approveAction(claim.actionId, claim.userId);
-  if (!approved) return <RaceLost title={action.title} />;
-  const execution = await finalizeApproved(claim.userId, approved, { via: "operator" });
-
-  // A calendar event approved in the cloud is handed to the box drain, so it is
-  // not booked yet and must not be reported as if it were. Saying "booked" here
-  // is precisely the over-claim the executor's fail-closed contract exists to
-  // prevent — and the operator would discover the lie by looking at an empty
-  // calendar. The real confirmation arrives on Telegram when gog succeeds.
-  const pendingBooking = action.type === ACTION_TYPE.CREATE_EVENT && !execution.executed;
-
+  const open = action.status === ACTION_STATUS.DRAFT;
+  const ask: LinkAsk | null = open
+    ? actionAsk(action, getActiveTimezone(await getUserPreferences(claim.userId).catch(() => null)))
+    : null;
   return (
-    <Outcome
-      title="Approved"
-      body={
-        pendingBooking
-          ? `“${action.title}” is approved. It goes into your calendar within a minute — you'll get a message here when it's really there.`
-          : execution.executed
-            ? `“${action.title}” is done.`
-            : `“${action.title}” is approved and queued to run.`
+    <LinkDecision
+      decide={decideActionLink.bind(null, token)}
+      ask={ask}
+      outcome={
+        open
+          ? null
+          : {
+              title: `Already ${action.status === ACTION_STATUS.REJECTED ? "declined" : action.status}`,
+              body: `“${action.title}” was decided before. This link changed nothing.`,
+              main: INBOX_WAY,
+            }
       }
-    />
-  );
-}
-
-/** Lost the row between reading it and deciding it — decided elsewhere, or expired. */
-function RaceLost({ title }: { title: string }) {
-  return (
-    <Outcome
-      title="Someone got there first"
-      body={`“${title}” was already decided somewhere else. Nothing was changed here.`}
-    />
-  );
-}
-
-function Outcome({ title, body }: { title: string; body: string }) {
-  return (
-    <StateCard
-      title={title}
-      body={body}
-      main={{ href: "/inbox/approvals", label: "Open the Inbox" }}
     />
   );
 }

@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Lock } from "lucide-react";
+import { notFound } from "next/navigation";
 import { BusinessOverview } from "@/components/admin/BusinessOverview";
 import { FinancialModel } from "@/components/business/FinancialModel";
 import { Writeup } from "@/components/business/Writeup";
@@ -49,7 +48,8 @@ const DAY = 24 * 3_600_000;
 /**
  * Business: the owner's one place for the business side (redesign PRD
  * section 9). Only the owner's account sees it. Anyone else, an invited or a
- * client account included, is told only the owner sees this.
+ * client account included, gets the same answer as an address that does not
+ * exist.
  *
  * It reads, with one exception that was already on /system: granting a plan
  * by hand (PlansCard). Every figure says where it comes from, and what Loki
@@ -58,21 +58,7 @@ const DAY = 24 * 3_600_000;
 export default async function BusinessPage() {
   const userId = await requirePageUserId();
   const viewer = await getUserById(userId).catch(() => null);
-  if (!isOperatorUser(viewer)) {
-    return (
-      <PageLayout title="Business">
-        <EmptyState
-          icon={Lock}
-          title="Only the owner sees this."
-          action={
-            <Link href="/loki" className="ui-btn-secondary min-h-11">
-              Back to Loki
-            </Link>
-          }
-        />
-      </PageLayout>
-    );
-  }
+  if (!isOperatorUser(viewer)) notFound();
 
   const now = new Date();
   const open = signupsOpen();

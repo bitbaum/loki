@@ -84,7 +84,7 @@ export const config = {
      *   share/deck/                – a personal link to a presentation; the page
      *                                itself says when the link does not work,
      *                                and never sends the visitor to sign-in
-     *   a/                         – one-tap approve/reject of ONE queued action
+     *   a/                         – approve or decline ONE queued action
      *                                from the operator's phone. Same rationale as
      *                                share/task/: the signed token IS the
      *                                credential, and requiring a session would

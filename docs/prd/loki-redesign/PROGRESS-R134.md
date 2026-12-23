@@ -43,9 +43,16 @@ pages, so those were compared in their empty state only.
 | Differed and fixed: terminal, project, thoughts, docs-quickstart, sign-in-error, feedback, project-feedback, project-share, share-project, new-github, pricing, pricing-plan, waitlist, waitlist-leave, private overview (ran off the side), robots | fixed in this branch and seen right in the pictures of 23 Dec |
 | Found in those pictures: thought ("Read next" and the email box ran off the page), models (the server and the browser wrote another time) | fixed in this branch; to be seen in the next pictures |
 
-Open question for G: the links in mails (`/a/…`, `/f/…`) act when they are
-opened. Their sheets draw Approve and Decline on the page. One tap is quicker,
-but a mail program that opens links to preview them could answer by itself.
+The links in mails (`/a/…`, `/f/…`) now ask, as their sheets draw it:
+opening one changes nothing, and only pressing Approve or Decline decides
+(`scripts/test/link-decision.ts`). G may still choose one tap instead. The
+visitor card says "Visitor report" without the sender's name the sheet draws,
+because the message itself leaves it out.
+
+The rebuilt sign-in, app and personal pages (`grok/pages-integration`) are
+merged. Kept from before where the PRD says so: 404 on Business for anyone but
+the owner (5.3, 9.2), no counters on the paused landing (6.1.1, D52), the folder
+on every ended session (R132), and no row that is only a project name (R125).
 
 ## Open items built in this branch
 

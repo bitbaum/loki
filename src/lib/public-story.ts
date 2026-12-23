@@ -82,13 +82,13 @@ export function positioningLine(
  * The landing's first screen (PRD 6.1.1, sheets v5-landing-paused-*).
  * Someone with an account, and everyone while sign-ups are open, gets the
  * composer: say what you want. A visitor while sign-ups are paused gets the
- * waitlist's email field there instead. The counts stay: each one says where
- * it comes from (R138.5).
+ * waitlist's email field there instead, and no counters: the sheets draw none
+ * there (6.1.1, D52). Where they do show, they say where they come from.
  */
 export function landingHero(visitor: { signedIn: boolean; signupsAreOpen: boolean }): {
   action: "composer" | "waitlist";
   counters: boolean;
 } {
   const paused = !visitor.signedIn && !visitor.signupsAreOpen;
-  return { action: paused ? "waitlist" : "composer", counters: true };
+  return { action: paused ? "waitlist" : "composer", counters: !paused };
 }

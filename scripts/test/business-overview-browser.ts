@@ -18,9 +18,8 @@ const WALK_DIR = process.env.WALK_DIR;
 // reads anything (PRD 9.2: "a non-owner gets 404 on /admin").
 {
   const page = readFileSync(path.join(__dirname, "../../src/app/(app)/admin/page.tsx"), "utf8");
-  const gate = page.indexOf("Only the owner sees this");
+  const gate = page.indexOf("if (!isOperatorUser(viewer)) notFound();");
   assert.ok(gate > 0, "the page refuses anyone who is not the operator");
-  assert.ok(page.indexOf("if (!isOperatorUser(viewer))") > 0, "the owner is checked");
   for (const read of ["loadAdminMetrics(", "waitlistCounts(", "<RevenueCard", "<PlansCard"]) {
     assert.ok(page.indexOf(read) > gate, `${read} comes after the gate`);
   }

@@ -19,6 +19,7 @@ import {
   earlierNewestFirst,
   earlierSessionStatus,
   fullSessionTitle,
+  sessionPlaceLine,
   sessionDisplayTitle,
   untitledSessionTitle,
 } from "@/lib/session-list-display";
@@ -244,7 +245,7 @@ export function TerminalSessionList({
           <span className="ui-term-session-meta">
             {ended
               ? [
-                  s.branch,
+                  sessionPlaceLine(s),
                   status!.reason,
                   s.providerName ?? s.provider,
                   machineNameFor(names, s.machine),
@@ -279,7 +280,12 @@ export function TerminalSessionList({
               Last action {s.activity.lastAction}
             </span>
           )}
-          {s.branch && !ended && <span className="ui-term-session-folder">{s.branch}</span>}
+          {/* Where it works, as `claude agents` shows: the folder, read from its end. */}
+          {(s.folder || s.branch) && !ended && (
+            <span className="ui-term-session-folder" title={s.folder ?? undefined}>
+              {[s.folder && folderTail(s.folder), s.branch].filter(Boolean).join(" · ")}
+            </span>
+          )}
         </span>
         {!s.tab ? null : s.liveness === "live_pty" ? (
           <button

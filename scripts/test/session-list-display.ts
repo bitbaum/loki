@@ -15,6 +15,7 @@ import {
   humanSessionTitle,
   preferFullerTitle,
   sessionDisplayTitle,
+  sessionPlaceLine,
 } from "../../src/lib/session-list-display";
 import { isBellAlert } from "../../src/lib/alerts/relevance";
 import { alertRestatesListedSource, isSystemAlertType } from "../../src/config/alert-types";
@@ -100,19 +101,17 @@ check("live truncated prompts become a 3-to-6-word summary, never a mid-word cut
   }
 });
 
-check("a row with no task is named by project and branch, never a folder", () => {
+check("a row with no task is told apart by its branch, or its day", () => {
+  const at = "2026-12-19T10:00:00.000Z";
   assert.equal(
-    sessionDisplayTitle("Loki", null, "2026-12-19T10:00:00.000Z", undefined, {
+    sessionDisplayTitle("Loki", null, at, undefined, {
       folder: "/home/ubuntu/dev/loki",
       branch: "main",
     }),
     "Loki · main",
   );
-  assert.equal(sessionDisplayTitle("Loki", "Loki", "2026-12-19T10:00:00.000Z"), "Loki");
-  assert.doesNotMatch(
-    sessionDisplayTitle("Loki", null, "2026-12-19T10:00:00.000Z"),
-    /Untitled session/,
-  );
+  assert.equal(sessionDisplayTitle("Loki", null, at), "Loki · Untitled session, 19 Dec");
+  assert.equal(sessionDisplayTitle("Loki", "Loki", at), "Loki · Untitled session, 19 Dec");
 });
 
 check("a recovered prompt replaces a stored title that was cut short", () => {
@@ -186,16 +185,20 @@ check("today and yesterday follow Zurich across midnight, not the UTC day", () =
   );
 });
 
-check("Earlier rows put the folder line before the time and reason", () => {
-  const board = readFileSync("src/components/terminal/TerminalEarlierBoard.tsx", "utf8");
-  assert.doesNotMatch(board, /earlierFolderLine\(s\.folder\)/);
-  assert.match(board, /s\.branch/);
-  const sidebar = readFileSync("src/components/terminal/TerminalSidebar.tsx", "utf8");
-  assert.doesNotMatch(sidebar, /earlierFolderLine\(s\.folder\)/);
-  assert.match(sidebar, /s\.branch/);
-  const list = readFileSync("src/components/terminal/TerminalSessionList.tsx", "utf8");
-  assert.doesNotMatch(list, /folderTail\(s\.folder\)/);
-  assert.match(list, /s\.branch/);
+check("Earlier rows put the folder and branch before the time and reason", () => {
+  assert.equal(
+    sessionPlaceLine({ folder: "/home/ubuntu/dev/substrata", branch: "main" }),
+    "…/dev/substrata · main",
+  );
+  assert.equal(sessionPlaceLine({ folder: null }), "folder unknown");
+  for (const file of ["TerminalEarlierBoard", "TerminalSidebar", "TerminalSessionList"]) {
+    const src = readFileSync(`src/components/terminal/${file}.tsx`, "utf8");
+    const placeAt = src.indexOf("sessionPlaceLine(s)");
+    const reasonAt = [src.indexOf("status.reason"), src.indexOf("status!.reason")]
+      .filter((i) => i >= 0)
+      .sort((x, y) => x - y)[0];
+    assert.ok(placeAt >= 0 && reasonAt !== undefined && placeAt < reasonAt, file);
+  }
   const tip = readFileSync("src/components/terminal/SessionTitleTip.tsx", "utf8");
   assert.match(tip, /onOpen/);
 });

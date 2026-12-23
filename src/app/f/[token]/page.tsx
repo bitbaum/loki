@@ -1,153 +1,82 @@
-import Link from "next/link";
 import { StateCard } from "@/components/auth/StateCard";
-import {
-  DECLINE_REASONS,
-  feedbackEditUrl,
-  isDeclineReason,
-  verifyFeedbackLinkToken,
-} from "@/lib/feedback/decision-link";
-import {
-  alreadyWords,
-  approveFeedback,
-  declineFeedback,
-  setDeclineReason,
-} from "@/lib/feedback/decide";
-import { createFeedbackLinkToken } from "@/lib/feedback/decision-link";
-import { db } from "@/db";
-import { entities, siteFeedback } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { LinkDecision, type LinkOutcome } from "@/components/auth/LinkDecision";
+import { stripLinks } from "@/lib/feedback/card-words";
+import { alreadyWords, readFeedbackForLink } from "@/lib/feedback/decide";
+import { parseDeclined, verifyFeedbackLinkToken } from "@/lib/feedback/decision-link";
+import { reportTitle } from "@/lib/feedback/report-title";
+import { FEEDBACK_SOURCE } from "@/lib/constants/statuses";
+import { timeAgo } from "@/lib/dates";
+import { projectTitle } from "@/lib/project-display";
+import { decideFeedbackLink } from "./actions";
+import { declinedOutcome, REPORTS_WAY } from "./words";
 
 export const metadata = { title: "Decision" };
-// The whole point is that it acts. Nothing here may be cached or prerendered.
+// What it says is the state right now. Nothing here may be cached or prerendered.
 export const dynamic = "force-dynamic";
 
-const REASON_LABEL: Record<(typeof DECLINE_REASONS)[number], string> = {
-  "not-now": "Not now",
-  "out-of-scope": "Out of scope",
-  "needs-quote": "Needs a quote",
-  duplicate: "Duplicate",
-};
-
 /**
- * The other end of the Approve / Decline buttons on a report's Telegram card
- * and mail. Same model as /a/[token]: the token carries the authorisation, one
- * report and one verb, so the tap needs no login. It shows nothing else — no
- * list, no navigation into the app's data, no sender details.
+ * The other end of the Approve / Decline buttons on a report's message and
+ * mail. Same model as /a/[token]: the token carries the authorisation for one
+ * report, so it needs no login; opening it only asks, and the press is decided
+ * in ./actions.ts. It shows nothing else: no list, no navigation into the
+ * app's data, no sender details (the sheet draws a name; the message says only
+ * "a visitor", and so does this).
  */
-export default async function FeedbackLinkPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ token: string }>;
-  searchParams: Promise<{ reason?: string }>;
-}) {
+export default async function FeedbackLinkPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const { reason } = await searchParams;
   const claim = verifyFeedbackLinkToken(token);
   if (!claim) {
     return (
-      <Outcome
+      <StateCard
         title="This link is no longer valid"
         body="These links expire after 30 days and each one does one thing. Open the Inbox to decide it there."
+        main={REPORTS_WAY}
       />
     );
   }
-  const [row] = await db
-    .select({ id: siteFeedback.id, projectId: siteFeedback.projectId, userId: siteFeedback.userId })
-    .from(siteFeedback)
-    .where(eq(siteFeedback.id, claim.feedbackId))
-    .limit(1);
   // A token minted for another owner never touches this row.
-  if (!row || row.userId !== claim.userId) {
-    return <Outcome title="That report is gone" body="It was removed. Nothing was changed." />;
-  }
-  const [project] = await db
-    .select({ name: entities.name })
-    .from(entities)
-    .where(eq(entities.id, row.projectId))
-    .limit(1);
-
-  if (claim.verb === "approve") {
-    const r = await approveFeedback(claim.userId, claim.feedbackId);
-    if (r.kind === "approved")
-      return (
-        <Outcome
-          title="Approved"
-          body="The build has started. You get a card when there is something to look at; the live site is not touched until you publish."
-        />
-      );
-    if (r.kind === "already")
-      return <Outcome title={alreadyWords(r)} body="This link changed nothing." />;
-    if (r.kind === "refused")
-      return (
-        <Outcome
-          title="It could not be started"
-          body={r.message}
-          editHref={feedbackEditUrl(project?.name ?? "", claim.feedbackId)}
-        />
-      );
-    return <Outcome title="That report is gone" body="Nothing was changed." />;
+  const report = await readFeedbackForLink(claim.userId, claim.feedbackId);
+  if (!report) {
+    return (
+      <StateCard
+        title="That report is gone"
+        body="It was removed. Nothing was changed."
+        main={REPORTS_WAY}
+      />
+    );
   }
 
-  // Decline: one tap, asks nothing. A chip tapped afterwards only labels it.
-  if (isDeclineReason(reason)) await setDeclineReason(claim.userId, claim.feedbackId, reason);
-  const r = await declineFeedback(
-    claim.userId,
-    claim.feedbackId,
-    isDeclineReason(reason) ? reason : null,
-  );
-  if (r.kind === "already" && r.what !== "declined")
-    return <Outcome title={alreadyWords(r)} body="This link changed nothing." />;
-  const chips = DECLINE_REASONS.map((c) => ({
-    code: c,
-    label: REASON_LABEL[c],
-    href: `/f/${createFeedbackLinkToken(claim)}?reason=${c}`,
-  }));
+  const { row, projectName, decided } = report;
+  let outcome: LinkOutcome | null = null;
+  if (decided) {
+    const reason = parseDeclined(row.archiveReason).reason;
+    outcome =
+      decided.what === "declined" && !reason
+        ? declinedOutcome(alreadyWords(decided), null)
+        : { title: alreadyWords(decided), body: "This link changed nothing.", main: REPORTS_WAY };
+  }
+  const from = row.source === FEEDBACK_SOURCE.CLIENT ? "Client report" : "Visitor report";
   return (
-    <Outcome
-      title={r.kind === "already" ? alreadyWords(r) : "Declined"}
-      body="Nothing is built. The sender is told in their own words. Add a reason if you like:"
-      chips={chips}
-      chosen={isDeclineReason(reason) ? reason : null}
+    <LinkDecision
+      decide={decideFeedbackLink.bind(null, token)}
+      ask={
+        decided
+          ? null
+          : {
+              title: stripLinks(reportTitle(row.suggestion)),
+              body: [
+                from,
+                projectName && projectTitle({ name: projectName }),
+                timeAgo(row.createdAt.getTime()),
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              approve: row.read?.size === "large" ? "Approve fix (large)" : "Approve fix",
+              decline: "Decline",
+              note: "Approving starts a build. The live site is not touched until you publish.",
+            }
+      }
+      outcome={outcome}
     />
-  );
-}
-
-function Outcome({
-  title,
-  body,
-  chips,
-  chosen,
-  editHref,
-}: {
-  title: string;
-  body: string;
-  chips?: { code: string; label: string; href: string }[];
-  chosen?: string | null;
-  editHref?: string;
-}) {
-  const inbox = { href: "/inbox/reports", label: "Open the Inbox" };
-  return (
-    <StateCard
-      title={title}
-      body={body}
-      main={editHref ? { href: editHref, label: "Open the report" } : inbox}
-      other={editHref ? inbox : undefined}
-    >
-      {chips && (
-        <div className="ui-auth-choices" role="group" aria-label="Reason">
-          {chips.map((c) => (
-            <Link
-              key={c.code}
-              href={c.href}
-              className="ui-dlist-filter"
-              aria-current={chosen === c.code ? "true" : undefined}
-            >
-              {c.label}
-            </Link>
-          ))}
-        </div>
-      )}
-    </StateCard>
   );
 }

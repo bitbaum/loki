@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import type { SessionIndexRow } from "@/lib/session-index-load";
-import { earlierNewestFirst, earlierSessionStatus } from "@/lib/session-list-display";
+import {
+  earlierNewestFirst,
+  earlierSessionStatus,
+  sessionPlaceLine,
+} from "@/lib/session-list-display";
 import { EarlierAction } from "./EarlierAction";
 import { resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
 import { SessionTitleTip } from "./SessionTitleTip";
@@ -53,13 +57,11 @@ export function TerminalEarlierBoard({
                   className="ui-term-earlier-board-title"
                   onOpen={() => setDetails(details === s.id ? null : s.id)}
                 />
-                <span className="ui-term-sidebar-meta">
-                  {[s.branch, status.reason].filter(Boolean).join(" · ")}
-                </span>
+                <span className="ui-term-sidebar-meta">{sessionPlaceLine(s)}</span>
                 <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
                 {details === s.id ? (
                   <span className="ui-term-sidebar-meta-wrap">
-                    {[full, s.branch, status.reason, s.providerName ?? s.provider]
+                    {[full, sessionPlaceLine(s), status.reason, s.providerName ?? s.provider]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>

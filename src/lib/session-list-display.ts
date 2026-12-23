@@ -231,7 +231,8 @@ export function sessionPlaceName(project: string, facts?: SessionNameFacts): str
 }
 
 /** "Heidi · drills and verb forms" — project, then the short human title.
- *  With no task, the place: project, folder and branch. Never "Untitled session". */
+ *  With no task, its branch says which one it is; with neither, its day does:
+ *  a bare project name on two rows tells nobody them apart (R125). */
 export function sessionDisplayTitle(
   project: string,
   rawTitle: string | null | undefined,
@@ -239,7 +240,6 @@ export function sessionDisplayTitle(
   timeZone = SESSION_DISPLAY_TZ,
   facts?: SessionNameFacts,
 ): string {
-  const place = sessionPlaceName(project, facts);
   const untitled = untitledSessionTitle(at, timeZone);
   const human = humanSessionTitle(rawTitle, untitled);
   if (
@@ -248,7 +248,7 @@ export function sessionDisplayTitle(
     human === project ||
     human.toLowerCase() === project.toLowerCase()
   ) {
-    return place;
+    return facts?.branch?.trim() ? sessionPlaceName(project, facts) : `${project} · ${untitled}`;
   }
   return `${project} · ${human}`;
 }
@@ -313,6 +313,11 @@ export function earlierFolderLine(folder: string | null | undefined): string {
   if (shown) return shown;
   if (folder?.trim()) return folder.trim();
   return SESSION_FOLDER_UNKNOWN;
+}
+
+/** Where an ended session worked: its folder, and its branch when known (R132). */
+export function sessionPlaceLine(s: SessionNameFacts): string {
+  return [earlierFolderLine(s.folder), s.branch?.trim()].filter(Boolean).join(" · ");
 }
 
 /** Newest ended session first, by the end time or the last activity. */

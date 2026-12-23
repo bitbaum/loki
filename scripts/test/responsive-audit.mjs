@@ -271,8 +271,7 @@ const PUBLIC_PAGES = [
 export const NOT_MEASURED = {
   "/sites/[siteId]":
     "a site's build page: needs a site the audited account owns, made by a model call; walked by hand (docs/personas.md, Mara) until the audit seeds one",
-  "/f/[token]":
-    "a signed one-tap Approve/Decline link: acts on a real report when opened, so it is never sampled",
+  "/f/[token]": "needs a live signed Approve/Decline link for a waiting report",
   "/projects/[id]/send-code":
     "a signed one-tap Send the code link: mails a private site's code when opened, so it is never sampled",
   "/blog": "307 to /thoughts, renders nothing",

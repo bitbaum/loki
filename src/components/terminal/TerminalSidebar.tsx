@@ -19,7 +19,11 @@ import { STATE_DOT, STATE_WORD } from "./session-state";
 import { SessionTitleTip } from "./SessionTitleTip";
 import { providerLabel } from "@/lib/agent-labels";
 import { WaitingStartRow, waitingStarts } from "./WaitingStarts";
-import { earlierNewestFirst, earlierSessionStatus } from "@/lib/session-list-display";
+import {
+  earlierNewestFirst,
+  earlierSessionStatus,
+  sessionPlaceLine,
+} from "@/lib/session-list-display";
 
 /** A tab the machine has open that the session index has not read yet. */
 function startingRow(
@@ -301,13 +305,11 @@ export function TerminalSidebar({
                       className="ui-term-sidebar-title"
                       onOpen={() => setDetails(details === s.id ? null : s.id)}
                     />
-                    <span className="ui-term-sidebar-meta">
-                      {[s.branch, status.reason].filter(Boolean).join(" · ")}
-                    </span>
+                    <span className="ui-term-sidebar-meta">{sessionPlaceLine(s)}</span>
                     <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
                     {details === s.id ? (
                       <span className="ui-term-sidebar-meta-wrap">
-                        {[full, s.branch, status.reason].filter(Boolean).join(" · ")}
+                        {[full, sessionPlaceLine(s), status.reason].filter(Boolean).join(" · ")}
                       </span>
                     ) : null}
                   </span>

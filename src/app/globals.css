@@ -5902,6 +5902,21 @@
   .ui-auth-choices {
     @apply mb-1 flex flex-wrap gap-2;
   }
+  .ui-auth-facts {
+    @apply flex flex-col gap-2 text-sm;
+  }
+  .ui-auth-facts > div {
+    @apply grid grid-cols-[6rem_minmax(0,1fr)] gap-3;
+  }
+  .ui-auth-facts dt {
+    @apply text-text-tertiary;
+  }
+  .ui-auth-facts dd {
+    @apply break-words text-text-primary;
+  }
+  .ui-auth-quote {
+    @apply max-h-60 overflow-y-auto whitespace-pre-line break-words text-sm text-text-secondary;
+  }
   .ui-auth-more {
     @apply mt-6 flex flex-col gap-4 border-t border-border-subtle pt-5;
   }

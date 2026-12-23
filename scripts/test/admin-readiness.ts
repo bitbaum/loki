@@ -64,7 +64,6 @@ assert.ok(!all.includes("https://x"), "a checkout address leaked into the checkl
 const page = readFileSync("src/app/(app)/admin/page.tsx", "utf8");
 assert.match(page, /<ReadinessList rails=\{rails\} \/>/);
 assert.match(page, /<PeopleList people=\{people\} \/>/);
-assert.match(page, /isOperatorUser\(viewer\)/, "still operator-only");
-assert.match(page, /Only the owner sees this/, "anyone else is told, not shown a missing page");
+assert.match(page, /isOperatorUser\(viewer\)\) notFound\(\)/, "still operator-only");
 
 console.log("admin-readiness: ok");

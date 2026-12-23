@@ -101,6 +101,10 @@ function FormInner({
   const [demoError, setDemoError] = useState("");
   const [twoFactor, setTwoFactor] = useState(false);
   const [otherWays, setOtherWays] = useState(false);
+  // Without the emailed link the password is already on the card.
+  const otherWaysLabel = [passkeyEnabled && "passkey", magicLinkEnabled && "password"]
+    .filter(Boolean)
+    .join(", ");
   const signedIn = () => goAfterSignIn(router.push, safeCallback);
 
   async function handleEmailPassword(e: React.FormEvent) {
@@ -222,7 +226,12 @@ function FormInner({
           )}
           {hasAnyOAuth(oauthFlags) && <AuthDivider label={L.orEmail} />}
 
-          <form onSubmit={handleEmailPassword} className="space-y-3">
+          <form
+            onSubmit={
+              magicLinkEnabled && !otherWays ? (e) => e.preventDefault() : handleEmailPassword
+            }
+            className="space-y-3"
+          >
             <AuthField label={L.email}>
               <AuthInput
                 id="email"
@@ -235,26 +244,12 @@ function FormInner({
               />
             </AuthField>
             {magicLinkEnabled && !otherWays ? (
-              <>
-                <SignInLinkButton
-                  email={email}
-                  callbackUrl={safeCallback}
-                  label="Email me a sign-in link"
-                />
-                <AuthField label={L.password} htmlFor="password">
-                  <AuthInput
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Your password"
-                    autoComplete="current-password"
-                    className="hidden"
-                    tabIndex={-1}
-                    aria-hidden
-                  />
-                </AuthField>
-              </>
+              <SignInLinkButton
+                email={email}
+                callbackUrl={safeCallback}
+                label="Email me a sign-in link"
+                submits
+              />
             ) : (
               <>
                 <AuthField label={L.password} htmlFor="password">
@@ -280,21 +275,19 @@ function FormInner({
                 </Link>
               </>
             )}
-            {magicLinkEnabled && !otherWays && error && (
-              <p role="alert" className="ui-error">
-                {error}
+            {otherWaysLabel && (
+              <p className="ui-auth-hint">
+                Other ways:{" "}
+                <button
+                  type="button"
+                  className="ui-auth-hint-link"
+                  aria-expanded={otherWays}
+                  onClick={() => setOtherWays((open) => !open)}
+                >
+                  {otherWaysLabel}
+                </button>
               </p>
             )}
-            <p className="ui-auth-hint">
-              Other ways:{" "}
-              <button
-                type="button"
-                className="ui-auth-hint-link"
-                onClick={() => setOtherWays((open) => !open)}
-              >
-                {passkeyEnabled ? "passkey, password" : "password"}
-              </button>
-            </p>
             {otherWays && passkeyEnabled && <PasskeyButton onSignedIn={signedIn} />}
             <p className="ui-auth-hint">
               {signupsPaused ? "New here?" : L.noAccount}{" "}

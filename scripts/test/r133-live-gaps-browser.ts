@@ -130,13 +130,9 @@ async function main() {
     });
     await stage.mount(page, "earlier", { sessions });
     const earlier = await page.locator("body").innerText();
-    assert.match(earlier, /Substrata/);
-    assert.doesNotMatch(earlier, /dev\/substrata/);
+    assert.match(earlier, /dev\/substrata/);
     assert.doesNotMatch(earlier, /folder unknown/);
-    await page
-      .getByRole("button", { name: /Substrata|Loki/ })
-      .first()
-      .click();
+    await page.getByRole("button", { name: /Untitled session/ }).click();
     assert.equal(injected, false, "a title click must not send a prompt");
     await page.screenshot({ path: `${walk}/earlier-${view.name}.png`, fullPage: true });
     await page.close();

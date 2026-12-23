@@ -9,7 +9,7 @@
  * side of a login.
  *
  * So the message becomes the surface. A card carries the decision itself, and
- * the buttons ARE the decision (lib/actions/action-link.ts). Nothing is sent
+ * the buttons open it, ready to press (lib/actions/action-link.ts). Nothing is sent
  * that cannot be acted on from where it lands.
  *
  * TWO MESSAGES, AND ONLY TWO — because the fleet has already learned what
@@ -33,6 +33,7 @@ import { actionEditUrl, actionLinkUrl } from "@/lib/actions/action-link";
 import { type TelegramKeyboard, type SendResult } from "@/lib/actions/telegram-send";
 import { notifyPerson } from "@/lib/notify/person";
 import { resolveEventTimes } from "@/lib/actions/calendar-event";
+import { ACTION_LABEL, describeEventWhen } from "@/lib/actions/describe-action";
 import { conflictsFor, conflictLine } from "@/lib/calendar/busy";
 import { getBusyAround } from "@/db/queries/calendar-busy";
 import { getUserPreferences, getActiveTimezone } from "@/db/queries/user-preferences";
@@ -41,53 +42,6 @@ import { APP_URL } from "@/config/brand";
 
 /** Where a standing approval is switched off. */
 const APPROVALS_URL = `${APP_URL}/inbox/approvals`;
-
-/** Human label per type, for the card's first line. */
-const TYPE_LABEL: Record<string, string> = {
-  [ACTION_TYPE.CREATE_EVENT]: "Calendar event",
-  [ACTION_TYPE.CREATE_COMMITMENT]: "Commitment",
-  [ACTION_TYPE.SEND_MESSAGE]: "Message",
-  [ACTION_TYPE.SEND_EMAIL]: "Email",
-  [ACTION_TYPE.DISPATCH_PROMPT]: "Dispatch",
-  [ACTION_TYPE.FOLLOW_UP]: "Follow-up",
-  [ACTION_TYPE.AUTOPILOT_PLAN]: "Tonight's autopilot plan",
-};
-
-/**
- * "Fri 19 Sep, 14:00–15:00" / "Fri 19 Sep (all day)" in the operator's own
- * timezone.
- *
- * The timezone is not cosmetic here. The payload holds instants, and the whole
- * point of the message is to let someone confirm a time at a glance — rendered
- * in UTC, a 14:00 Zurich appointment reads as 12:00 and looks wrong, so the
- * operator opens the app to check, which is the trip this exists to save.
- */
-export function describeEventWhen(payload: ActionRow["payload"], timeZone: string): string | null {
-  const times = resolveEventTimes(payload);
-  if (!times) return null;
-
-  if (times.allDay) {
-    const day = new Date(`${times.from}T12:00:00Z`).toLocaleDateString("en-GB", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      timeZone: "UTC",
-    });
-    return `${day} (all day)`;
-  }
-
-  const from = new Date(times.from);
-  const to = new Date(times.to);
-  const day = from.toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone,
-  });
-  const hm = (d: Date) =>
-    d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone });
-  return `${day}, ${hm(from)}–${hm(to)}`;
-}
 
 /** The body lines that describe WHAT is being decided, per type. */
 function describeAction(action: ActionRow, timeZone: string): string[] {
@@ -176,7 +130,7 @@ export async function notifyActionNeedsDecision(
 ): Promise<void> {
   try {
     const tz = getActiveTimezone(await getUserPreferences(userId).catch(() => null));
-    const label = TYPE_LABEL[action.type] ?? "Action";
+    const label = ACTION_LABEL[action.type] ?? "Action";
     const lines = [
       `📋 ${label} — needs your yes`,
       `“${action.title}”`,
@@ -244,7 +198,7 @@ export async function notifyActionExecuted(
       // withdraw, and an unwithdrawable permission is not a permission.
       lines.push(
         `\nDone without asking — you have a standing approval for ${
-          TYPE_LABEL[action.type]?.toLowerCase() ?? action.type
+          ACTION_LABEL[action.type]?.toLowerCase() ?? action.type
         }s. Turn it off at ${APPROVALS_URL}.`,
       );
     }
