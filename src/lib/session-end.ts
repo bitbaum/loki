@@ -48,6 +48,8 @@ export type SessionEnd = {
   /** How the process ended by itself: its exit code, or the signal's number. */
   exitCode?: number;
   signal?: number;
+  /** The kernel ended it at the memory limit; not a stop by Loki. */
+  outOfMemory?: boolean;
   model?: string;
   effort?: string;
   folder?: string;
@@ -211,6 +213,7 @@ export function sessionEndReason(
     | "capBytes"
     | "exitCode"
     | "signal"
+    | "outOfMemory"
     | "filesKept"
     | "snapshotDir"
     | "snapshotFailed"
@@ -246,6 +249,7 @@ export function sessionEndReason(
           has(end.heldBytes) && has(end.capBytes)
             ? `, holding ${gb(end.heldBytes)} of ${gb(end.capBytes)}`
             : "";
+        if (end.outOfMemory) return `Stopped: out of memory${when}${held}.`;
         return `The session stopped unexpectedly${when}${held}${how ? ` (${how})` : ""}.`;
       }
       case "quota":
@@ -332,11 +336,14 @@ function recoverWords(
 }
 
 export function resumeAfterEndPrompt(
-  end: Pick<SessionEnd, "why" | "folder" | "task" | "provider" | "filesKept" | "snapshotDir">,
+  end: Pick<
+    SessionEnd,
+    "why" | "folder" | "task" | "provider" | "filesKept" | "snapshotDir" | "outOfMemory"
+  >,
 ): string {
   const where = end.folder ? ` The worktree is still at ${end.folder}.` : "";
   const task = end.task?.trim() ? ` The task was: ${end.task.trim()}` : "";
-  const cause = sessionEndReason({ why: end.why, at: "" });
+  const cause = sessionEndReason({ why: end.why, at: "", outOfMemory: end.outOfMemory });
   return `${cause}${where}${task}${recoverWords(end)} Continue the same work from the files in this folder. First say in two lines where things stand.`;
 }
 
@@ -384,6 +391,7 @@ export function sanitizeSessionEnds(raw: unknown): SessionEnd[] {
       ...(num(s.capBytes) !== undefined ? { capBytes: num(s.capBytes) } : {}),
       ...(num(s.exitCode) !== undefined ? { exitCode: num(s.exitCode) } : {}),
       ...(num(s.signal) !== undefined ? { signal: num(s.signal) } : {}),
+      ...(s.outOfMemory === true ? { outOfMemory: true } : {}),
       ...(text(s.model, 80) ? { model: text(s.model, 80) } : {}),
       ...(text(s.effort, 40) ? { effort: text(s.effort, 40) } : {}),
       ...(text(s.folder, 400) ? { folder: text(s.folder, 400) } : {}),

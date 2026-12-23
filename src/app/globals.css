@@ -5735,6 +5735,19 @@
   .ui-term-stopped {
     @apply text-sm text-text-secondary;
   }
+  /* Where an ended session's work stands: worktree, branch, last commit. */
+  .ui-term-miss-place {
+    @apply flex flex-col gap-1 text-sm;
+  }
+  .ui-term-miss-place > div {
+    @apply flex min-w-0 gap-3;
+  }
+  .ui-term-miss-place dt {
+    @apply w-24 shrink-0 text-text-muted;
+  }
+  .ui-term-miss-place dd {
+    @apply min-w-0 break-words text-text-secondary;
+  }
   .ui-term-miss-actions {
     @apply mt-3 flex flex-wrap items-center justify-center gap-2;
   }

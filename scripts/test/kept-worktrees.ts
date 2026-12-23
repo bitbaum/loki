@@ -43,6 +43,8 @@ async function main() {
     [[folder, "heidi-0a1b2c3d", "fc/drills"]],
   );
 
+  assert.match(found[0]!.commit!, /^[0-9a-f]{7,} init$/, "with its last commit");
+
   const disk = found.map((w) => ({ ...w, machine: "cloud" }));
   const listed = launchWorktrees([], disk, ["Heidi", "loki"]);
   assert.deepEqual(

@@ -23,6 +23,8 @@ import path from "path";
 import { HOME } from "@/lib/constants";
 import { shellEscape } from "@/lib/shell-escape";
 import { findCommandInPath } from "./helpers";
+import { cannotStart } from "./start-failure";
+import { linkedClaudeVersion } from "./claude-versions";
 import { execFileSync } from "node:child_process";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
 
@@ -68,8 +70,19 @@ export const claudeAdapter: AgentAdapter = {
     try {
       execFileSync(binary, ["--version"], { timeout: 3000, stdio: "ignore" });
       return { available: true };
-    } catch {
+    } catch (e) {
+      const why = cannotStart(e);
+      if (why) {
+        const version = linkedClaudeVersion(HOME);
+        const name = version ? `Claude Code ${version}` : "Claude Code";
+        return {
+          available: false,
+          cannotStart: `${name} can't start: ${why}`,
+          availabilityReason: `${name} can't start on this machine: ${why}.`,
+        };
+      }
       return {
+        cannotStart: "Claude Code did not answer its version check",
         available: false,
         availabilityReason:
           "Claude Code did not answer its version check. Open it on this machine to check it.",

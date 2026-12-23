@@ -8,7 +8,7 @@
 import os from 'os'
 import { existsSync, readFileSync, statfsSync } from 'fs'
 import path from 'path'
-import { execFile } from 'child_process'
+import { execFileSync } from 'child_process'
 import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
 import { readMachineMemory, stoppedLanes, warnedLanes } from './box-watch'
 import { isHealCheckTab } from '@/lib/heal-check'
@@ -33,32 +33,26 @@ import { agentDetectTtlMs } from '@/lib/agent-registry'
 import { providerProbeIntervalMs } from '@/lib/agents/provider-inventory'
 import { injectPickupMs } from '@/lib/inject-pickup'
 import { readProductSwap, swapGrowthTracker } from '@/lib/product-swap'
-import { execFileSync } from 'child_process'
+import { quietExec } from '@/lib/quiet-exec'
 
 let gpus: MachineGpu[] | null = null
 
-function readGpus(): Promise<MachineGpu[]> {
-  return new Promise((resolve) => {
-    execFile(
-      'nvidia-smi',
-      ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits'],
-      { timeout: 5_000 },
-      (error, stdout) => {
-        if (error) return resolve([])
-        resolve(
-          String(stdout)
-            .split('\n')
-            .map((l) => l.trim())
-            .filter(Boolean)
-            .map((l) => {
-              const [name, mem] = l.split(',').map((s) => s.trim())
-              const memoryMb = Number(mem)
-              return { name: name ?? 'GPU', memoryMb: Number.isFinite(memoryMb) ? memoryMb : null }
-            }),
-        )
-      },
-    )
-  })
+async function readGpus(): Promise<MachineGpu[]> {
+  const r = await quietExec(
+    'nvidia-smi',
+    ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits'],
+    { timeout: 5_000 },
+  )
+  if (!r.ok) return []
+  return r.stdout
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const [name, mem] = l.split(',').map((s) => s.trim())
+      const memoryMb = Number(mem)
+      return { name: name ?? 'GPU', memoryMb: Number.isFinite(memoryMb) ? memoryMb : null }
+    })
 }
 
 /** MemAvailable on Linux (what can be used without swapping); freemem elsewhere. */
@@ -99,22 +93,29 @@ function readSwap(): { swapTotalMb: number; swapFreeMb: number } | Record<string
 }
 
 /** One command's first line of output, or null when it is not there or does not answer. */
-function ask(command: string, args: string[]): Promise<string | null> {
-  return new Promise((resolve) => {
-    execFile(command, args, { timeout: 4_000 }, (error, stdout, stderr) => {
-      if (error) return resolve(null)
-      resolve((String(stdout) || String(stderr)).split('\n')[0]?.trim() ?? '')
-    })
-  })
+async function ask(command: string, args: string[]): Promise<string | null> {
+  const r = await quietExec(command, args, { timeout: 4_000 })
+  return r.ok ? ((r.stdout || r.stderr).split('\n')[0]?.trim() ?? '') : null
 }
 
 /** Ollama's models; nothing at all when its server does not answer. */
-function localModels(): Promise<{ models?: string[] }> {
-  return new Promise((resolve) => {
-    execFile('ollama', ['list'], { timeout: 4_000 }, (error, stdout) =>
-      resolve(error ? {} : { models: ollamaModels(String(stdout)) }),
-    )
-  })
+async function localModels(): Promise<{ models?: string[] }> {
+  const r = await quietExec('ollama', ['list'], { timeout: 4_000 })
+  return r.ok ? { models: ollamaModels(r.stdout) } : {}
+}
+
+/**
+ * One fact of the heartbeat. One that cannot be read is left out, and the
+ * others still go: a session that ended has to reach its person whatever else
+ * is wrong with the machine (R137.7).
+ */
+async function fact<T>(name: string, read: () => T | Promise<T>): Promise<T | undefined> {
+  try {
+    return await read()
+  } catch (e) {
+    console.warn(`[machine-info] ${name}: ${e instanceof Error ? e.message : String(e)}`)
+    return undefined
+  }
 }
 
 const trackSwapGrowth = swapGrowthTracker()
@@ -146,58 +147,62 @@ async function readSoftware(now: number): Promise<MachineSoftware> {
   return software
 }
 
-export async function readMachineInfo(): Promise<MachineInfo | null> {
+export async function readMachineInfo(): Promise<MachineInfo> {
+  gpus ??= (await fact('graphics cards', readGpus)) ?? null
+  const now = Date.now()
+  const containers = await fact('containers', containerCounts)
+  const healCheck = await fact('heal check', lastHealCheck)
+  const work = await fact('work queue', readWorkQueue)
+  const restartWaiting = await fact('restart', restartWaitingOn)
+  const load = os.loadavg()[0]
+  return {
+    hostname: os.hostname(),
+    platform: process.platform,
+    cpus: os.cpus().length,
+    load1: process.platform === 'win32' ? null : Math.round(load * 100) / 100,
+    memTotalMb: Math.round(os.totalmem() / 1024 / 1024),
+    memAvailableMb: (await fact('memory', availableMb)) ?? Math.round(os.freemem() / 1024 / 1024),
+    gpus: gpus ?? [],
+    runnerLimits: await fact('limits', () => ({
+      ...laneLimits(),
+      minAvailableMb: laneMemoryLimits().minAvailableBytes / 1024 ** 2,
+      boxMemoryMb: boxMemoryCapBytes(process.env, readMachineMemory()) / 1024 ** 2,
+      agentDetectSeconds: agentDetectTtlMs() / 1000,
+      providerProbeSeconds: providerProbeIntervalMs() / 1000,
+      injectPickupSeconds: injectPickupMs() / 1000,
+    })),
+    ...(await fact('disk', readDisk)),
+    ...(await fact('swap', readSwap)),
+    productSwap: await fact('swap per product', () =>
+      trackSwapGrowth(readProductSwap(undefined, productPid), now),
+    ),
+    // Sessions this runner stopped itself in the last day, and why.
+    worktrees: await fact('worktrees', () => keptWorktrees()),
+    stopped: await fact('stopped sessions', () => stoppedLanes()),
+    ...(restartWaiting ? { restartWaiting } : {}),
+    ended: await fact('ended sessions', () =>
+      endedSessions().filter((e) => !isHealCheckTab(e.tab)),
+    ),
+    ...(healCheck ? { healCheck } : {}),
+    warned: await fact('memory warnings', () => warnedLanes()),
+    lastCleanup: await fact('cleanup', lastCleanupRecord),
+    ...(await fact('new sessions', newSessionHold)),
+    ...(await fact('memory remedy', memoryRemedy)),
+    ...(containers ? { containers } : {}),
+    software: await fact('software', () => readSoftware(now)),
+    // Every AI tool session here, Loki's or not (lib/agents/session-census).
+    sessions: await fact('AI tool sessions', () => readSessionCensus(now)),
+    ...(work ? { work } : {}),
+  }
+}
+
+function productPid(unit: string): string | null {
   try {
-    if (gpus === null) gpus = await readGpus()
-    const load = os.loadavg()[0]
-    const work = readWorkQueue()
-    const containers = await containerCounts()
-    const healCheck = lastHealCheck()
-    return {
-      hostname: os.hostname(),
-      platform: process.platform,
-      cpus: os.cpus().length,
-      load1: process.platform === 'win32' ? null : Math.round(load * 100) / 100,
-      memTotalMb: Math.round(os.totalmem() / 1024 / 1024),
-      memAvailableMb: availableMb(),
-      gpus,
-      runnerLimits: {
-        ...laneLimits(),
-        minAvailableMb: laneMemoryLimits().minAvailableBytes / 1024 ** 2,
-        boxMemoryMb: boxMemoryCapBytes(process.env, readMachineMemory()) / 1024 ** 2,
-        agentDetectSeconds: agentDetectTtlMs() / 1000,
-        providerProbeSeconds: providerProbeIntervalMs() / 1000,
-        injectPickupSeconds: injectPickupMs() / 1000,
-      },
-      ...readDisk(),
-      ...readSwap(),
-      productSwap: trackSwapGrowth(readProductSwap(undefined, (unit) => {
-        try {
-          const pid = execFileSync('systemctl', ['show', '-p', 'MainPID', '--value', unit], {
-            timeout: 2000,
-            encoding: 'utf8',
-          }).trim()
-          return pid && pid !== '0' ? pid : null
-        } catch {
-          return null
-        }
-      }), Date.now()),
-      // Sessions this runner stopped itself in the last day, and why.
-      worktrees: await keptWorktrees(),
-      stopped: stoppedLanes(),
-      ...(restartWaitingOn() ? { restartWaiting: restartWaitingOn()! } : {}),
-      ended: endedSessions().filter((e) => !isHealCheckTab(e.tab)),
-      ...(healCheck ? { healCheck } : {}),
-      warned: warnedLanes(),
-      lastCleanup: lastCleanupRecord(),
-      ...(await newSessionHold()),
-      ...memoryRemedy(),
-      ...(containers ? { containers } : {}),
-      software: await readSoftware(Date.now()),
-      // Every AI tool session here, Loki's or not (lib/agents/session-census).
-      sessions: await readSessionCensus(Date.now()),
-      ...(work ? { work } : {}),
-    }
+    const pid = execFileSync('systemctl', ['show', '-p', 'MainPID', '--value', unit], {
+      timeout: 2000,
+      encoding: 'utf8',
+    }).trim()
+    return pid && pid !== '0' ? pid : null
   } catch {
     return null
   }

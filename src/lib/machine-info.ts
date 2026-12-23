@@ -36,6 +36,8 @@ export type KeptWorktree = {
   /** The folder above it: the project, or "<project>-<run>". */
   dir: string;
   branch?: string;
+  /** Its last commit: "a1b2c3d fix: …". */
+  commit?: string;
   changedAt: string;
 };
 
@@ -58,6 +60,7 @@ function sanitizeWorktrees(raw: unknown[]): KeptWorktree[] {
         folder: w.folder,
         dir: w.dir.slice(0, 160),
         ...(typeof w.branch === "string" && w.branch ? { branch: w.branch.slice(0, 200) } : {}),
+        ...(typeof w.commit === "string" && w.commit ? { commit: w.commit.slice(0, 160) } : {}),
         changedAt: w.changedAt,
       },
     ];

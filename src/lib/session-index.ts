@@ -28,6 +28,7 @@ import { isPersonTab } from "@/lib/home-terminal";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isSessionKeepReason, type SessionKeepReason } from "@/lib/session-keep";
 import { recentWarnings, type StoppedLane, type WarnedLane } from "@/lib/agent-execution/box-watch";
+import type { KeptWorktree } from "@/lib/machine-info";
 import type { SessionCensus } from "@/lib/agents/session-census";
 import { sessionEndReason, isWatchdogEnd, recentEnds, type SessionEnd } from "@/lib/session-end";
 
@@ -85,6 +86,8 @@ export type SessionRecord = {
   effort?: string | null;
   /** The branch in its folder, and the access it was started with. */
   branch?: string | null;
+  /** On an ended session: the last commit in its folder, "a1b2c3d fix: …". */
+  lastCommit?: string | null;
   /** What that branch was cut from. */
   baseBranch?: string | null;
   /** What it holds now and may hold, when its machine measures it. */
@@ -141,6 +144,8 @@ export type IndexSnapshot = {
   stopped?: readonly StoppedLane[] | null;
   /** Every session the runner ended, with the reason (machine.ended). */
   ended?: readonly SessionEnd[] | null;
+  /** The project copies on its disk, with branch and last commit. */
+  worktrees?: readonly Pick<KeptWorktree, "folder" | "branch" | "commit">[] | null;
   /** Sessions the runner warned about their memory (machine.warned). */
   warned?: readonly WarnedLane[] | null;
   /** Every AI tool session the machine reports (machine.sessions). */
@@ -412,6 +417,18 @@ export function buildSessionIndex(input: {
         stopped: stoppedByWatchdog(end),
       });
     }
+  }
+
+  // Where the work of an ended session stands: read from its folder, which is
+  // still there (R137.7).
+  for (const row of out) {
+    if (row.liveness === "live_pty" || !row.folder) continue;
+    const copy = input.snapshots
+      .find((snap) => snap.channel === row.machine)
+      ?.worktrees?.find((w) => w.folder === row.folder);
+    if (!copy) continue;
+    row.branch = copy.branch ?? row.branch ?? null;
+    row.lastCommit = copy.commit ?? null;
   }
 
   // CLI sessions the person runs themselves, reported by the CLI's hooks.

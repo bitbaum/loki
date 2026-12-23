@@ -21,6 +21,7 @@ import {
   type HomeMux,
   type HomeTerminalInfo,
 } from '@/lib/home-terminal'
+import { lokiUpdatesTools } from '@/lib/agents/tool-updates'
 import { EXIT_SETTLE_MS, forgetTab, rememberTab } from './tab-memory'
 import { runnerWorkspaceId } from './pty-runtime'
 
@@ -114,6 +115,9 @@ export async function openHomePty(
     // A login shell, so PATH is the person's (~/.local/bin, nvm): the same
     // `claude` and the same multiplexer they get over ssh.
     args: ['-lc', homeLaunchCommand(mux, inner)],
+    // Its Claude Code once updated itself in here and kept the new file open,
+    // so that no new session could start (R137.9). Loki updates it instead.
+    ...(lokiUpdatesTools() ? { env: { DISABLE_AUTOUPDATER: '1' } } : {}),
     cols: opts.cols,
     rows: opts.rows,
   })

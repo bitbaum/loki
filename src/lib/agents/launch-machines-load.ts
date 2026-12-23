@@ -7,7 +7,7 @@ import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { readAiTools } from "@/lib/machines/ai-tools";
 import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
-import { modelNews } from "@/lib/models/known-models";
+import { modelNews, modelTitle } from "@/lib/models/known-models";
 import { modelsAsKnown } from "@/lib/models/store-catalog";
 import { buildLaunchMachine } from "@/lib/agents/launch-options";
 
@@ -63,13 +63,15 @@ export async function loadLaunchMachines(userId: string) {
   // "new" beside a model the labs have only just brought out.
   const known = await modelsAsKnown().catch(() => []);
   for (const machine of machines)
-    for (const tool of machine.tools)
+    for (const tool of machine.tools) {
+      tool.modelNames = Object.fromEntries(tool.models.map((id) => [id, modelTitle(id, known)]));
       tool.modelNews = Object.fromEntries(
         tool.models.flatMap((id) => {
           const news = modelNews(id, known);
           return news ? [[id, news]] : [];
         }),
       );
+    }
 
   return { machines, snapshots };
 }

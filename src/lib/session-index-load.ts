@@ -115,6 +115,7 @@ export async function loadSessionIndex(
       stopped: s.machine?.stopped ?? null,
       ended: s.machine?.ended ?? null,
       warned: s.machine?.warned ?? null,
+      worktrees: s.machine?.worktrees ?? null,
       census: s.machine?.sessions ?? null,
     })),
     runs: indexRuns.filter((r) => r.projectKey),

@@ -66,6 +66,8 @@ export interface AgentRuntimeConfig {
 export interface AgentAvailability {
   available: boolean;
   availabilityReason?: string;
+  /** It is installed and does not start: "not installed" would be untrue. */
+  cannotStart?: string;
 }
 
 /** The contract every agent implements. */

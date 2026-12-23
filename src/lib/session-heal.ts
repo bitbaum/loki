@@ -89,7 +89,7 @@ export function healBrief(
       : "No uncommitted files.",
     handoff?.context?.trim() ?? "",
     "Continue the same work. Check the failing checks of the open pull request if there is one. Keep memory low: run one heavy command at a time.",
-    MEMORY_ENDS.has(end.why) ? LOWER_MEMORY_PLAN : "",
+    MEMORY_ENDS.has(end.why) || end.outOfMemory ? LOWER_MEMORY_PLAN : "",
   ]
     .filter(Boolean)
     .join("\n");

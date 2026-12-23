@@ -1,4 +1,4 @@
-import { execFile } from "child_process";
+import { quietExec } from "@/lib/quiet-exec";
 import os from "os";
 import path from "path";
 
@@ -42,21 +42,14 @@ export function parseCliModelList(output: string): ToolModelCatalog | null {
   };
 }
 
-export function readModelCommand(bin: string, args: string[]): Promise<string | null> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      bin,
-      args,
-      {
-        cwd: os.tmpdir(),
-        env: { ...process.env, PATH: `${path.dirname(bin)}:${process.env.PATH ?? ""}` },
-        timeout: 5000,
-        maxBuffer: 1 << 20,
-      },
-      (error, stdout) => resolve(error ? null : stdout),
-    );
-    child.stdin?.end();
+export async function readModelCommand(bin: string, args: string[]): Promise<string | null> {
+  const r = await quietExec(bin, args, {
+    cwd: os.tmpdir(),
+    env: { ...process.env, PATH: `${path.dirname(bin)}:${process.env.PATH ?? ""}` },
+    timeout: 5000,
+    maxBuffer: 1 << 20,
   });
+  return r.ok ? r.stdout : null;
 }
 
 const cliCatalogs = new Map<

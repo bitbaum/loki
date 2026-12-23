@@ -31,6 +31,8 @@ import { readConnectorApprovals } from "@/lib/agents/codex";
 import { isTemporaryFolder } from "@/lib/agent-execution/folder-storage";
 import { unsentAfter } from "@/lib/unsent-input";
 import type { AgentOption } from "@/lib/agent-registry";
+import { lokiUpdatesTools } from "@/lib/agents/tool-updates";
+import { keepClaudeStarting } from "./claude-start";
 import { missingAgentReason } from "@/lib/agents/launch-check";
 import { ensureGrokWorkspaceTrusted } from "./grok-prep";
 import { fetchWorkspaceSource, repoTokenEnv } from "./workspace-source";
@@ -43,6 +45,7 @@ import {
   recordSessionEnd,
   watchdogStopOf,
 } from "./session-ends";
+import { oomKilledJustNow } from "./oom-watch";
 import { snapshotWorktree, stopKeptLine, type SnapshotResult } from "@/lib/session-snapshot";
 import type { SessionEndWhy } from "@/lib/session-end";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
@@ -133,10 +136,11 @@ export async function launchAgentPty(
   // otherwise the shell says "command not found" and the run reads as an agent
   // that never answered.
   const presence = (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? "local").trim();
-  const missing = missingAgentReason(
-    agent,
-    presence === "cloud" || presence === "local" ? presence : null,
-  );
+  const where = presence === "cloud" || presence === "local" ? presence : null;
+  let missing = missingAgentReason(agent, where);
+  // Its newest version may be the only thing that is wrong (R137.9).
+  if (missing && agent === "claude" && keepClaudeStarting())
+    missing = missingAgentReason(agent, where);
   if (missing) throw new Error(missing);
   // The cloud builder runs a limited number of agents at once (27 open took
   // every site down). Checked here because every way in ends here: a launch,
@@ -226,7 +230,7 @@ export async function launchAgentPty(
     env: {
       ...runEnv,
       LOKI_TAB: tab,
-      ...(process.env.DISABLE_AUTOUPDATER ? { DISABLE_AUTOUPDATER: "1" } : {}),
+      ...(lokiUpdatesTools() ? { DISABLE_AUTOUPDATER: "1" } : {}),
     },
     // And it says what it is running: a verify in the background prints
     // nothing, and only the session itself can see its own processes when it
@@ -299,6 +303,7 @@ export async function launchAgentPty(
           wasWorking: why !== "closed",
           exitCode: e.exitCode ?? undefined,
           signal: e.signal,
+          outOfMemory: why === "crash" && oomKilledJustNow(),
         });
         void import("./pusher").then((m) => m.pushNow()).catch(() => undefined);
       }

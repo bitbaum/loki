@@ -117,6 +117,7 @@ export function recordSessionEnd(input: {
   capBytes?: number;
   exitCode?: number;
   signal?: number;
+  outOfMemory?: boolean;
   model?: string;
   effort?: string;
   folder?: string;
@@ -142,6 +143,7 @@ export function recordSessionEnd(input: {
     ...(capBytes !== undefined ? { capBytes } : {}),
     ...(input.exitCode !== undefined ? { exitCode: input.exitCode } : {}),
     ...(input.signal ? { signal: input.signal } : {}),
+    ...(input.outOfMemory ? { outOfMemory: true } : {}),
     ...(input.model ? { model: input.model } : {}),
     ...(input.effort ? { effort: input.effort } : {}),
     ...(input.folder ? { folder: input.folder } : {}),

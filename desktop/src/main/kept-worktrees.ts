@@ -4,10 +4,10 @@
  * records and was usually empty while the folders sat there.
  */
 import { readdirSync, statSync, existsSync } from 'fs'
-import { execFile } from 'child_process'
 import os from 'os'
 import path from 'path'
 import type { KeptWorktree } from '@/lib/machine-info'
+import { quietExec } from '@/lib/quiet-exec'
 
 const ROOT = process.env.LOKI_WORKTREES_ROOT || path.join(os.homedir(), '.loki', 'worktrees')
 const MAX = 60
@@ -16,11 +16,9 @@ const REREAD_MS = 60_000
 let cache: { at: number; list: KeptWorktree[] } | null = null
 
 function git(dir: string, args: string[]): Promise<string> {
-  return new Promise((resolve) => {
-    execFile('git', ['-C', dir, ...args], { timeout: 5_000 }, (error, stdout) =>
-      resolve(error ? '' : String(stdout).trim()),
-    )
-  })
+  return quietExec('git', ['-C', dir, ...args], { timeout: 5_000 }).then((r) =>
+    r.ok ? r.stdout.trim() : '',
+  )
 }
 
 /** Folders under <root>/<project>[-<run>]/<run> that are git worktrees, newest first. */
@@ -51,13 +49,15 @@ export async function keptWorktrees(now = Date.now(), root = ROOT): Promise<Kept
   for (const w of newest) {
     const [branch, committed] = [
       await git(w.folder, ['rev-parse', '--abbrev-ref', 'HEAD']),
-      await git(w.folder, ['log', '-1', '--format=%cI']),
+      await git(w.folder, ['log', '-1', '--format=%cI %h %s']),
     ]
+    const [at = '', ...commit] = committed.split(' ')
     out.push({
       folder: w.folder,
       dir: w.dir,
       ...(branch ? { branch } : {}),
-      changedAt: new Date(Math.max(w.at, Date.parse(committed) || 0)).toISOString(),
+      ...(commit.length ? { commit: commit.join(' ').slice(0, 160) } : {}),
+      changedAt: new Date(Math.max(w.at, Date.parse(at) || 0)).toISOString(),
     })
   }
   if (root === ROOT) cache = { at: now, list: out }

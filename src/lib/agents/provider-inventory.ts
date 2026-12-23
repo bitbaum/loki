@@ -27,7 +27,7 @@ import { PROVIDERS, type ProviderKind, type ProviderSpec } from "./provider-spec
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { execFile } from "child_process";
+import { quietExec } from "@/lib/quiet-exec";
 import { namesLokiTypes, toolCommandList, unknownCommands } from "./command-lists";
 
 export { PROVIDERS, type ProviderKind, type ProviderSpec } from "./provider-specs";
@@ -274,26 +274,22 @@ async function claudeModels(bin: string, version: string | null): Promise<string
   return models;
 }
 
-function run(
+async function run(
   bin: string,
   args: string[],
   timeoutMs: number,
 ): Promise<{ ok: boolean; out: string }> {
-  return new Promise((resolve) => {
-    // stdin closed: an open pipe made Claude wait, warn and fail the probe.
-    const child = execFile(
-      bin,
-      args,
-      {
-        timeout: timeoutMs,
-        cwd: os.tmpdir(),
-        env: { ...process.env, PATH: `${path.dirname(bin)}:${process.env.PATH ?? ""}` },
-        maxBuffer: 1 << 20,
-      },
-      (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout ?? ""}${stderr ?? ""}` }),
-    );
-    child.stdin?.end();
+  const r = await quietExec(bin, args, {
+    timeout: timeoutMs,
+    cwd: os.tmpdir(),
+    env: { ...process.env, PATH: `${path.dirname(bin)}:${process.env.PATH ?? ""}` },
+    maxBuffer: 1 << 20,
   });
+  // A tool that cannot start says nothing itself: the reason is what is shown.
+  return {
+    ok: r.ok,
+    out: `${r.stdout}${r.stderr}` || (r.cannotStart ? `can't start: ${r.cannotStart}` : ""),
+  };
 }
 
 /** Strip anything token-shaped before it can leave the machine. */

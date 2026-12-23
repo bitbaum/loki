@@ -44,6 +44,7 @@ import { SNAPSHOT_URGENT_MS, snapshotWorktree } from "@/lib/session-snapshot";
 import { startLaneReconcile } from "../desktop/src/main/lane-census";
 import { startBoxWatch } from "../desktop/src/main/box-watch";
 import { startCommandAllowances } from "../desktop/src/main/command-allowance";
+import { startOomWatch } from "../desktop/src/main/oom-watch";
 import { startToolUpdates } from "../desktop/src/main/tool-updates";
 import { probeProviderInventory } from "@/lib/agents/provider-inventory";
 import { startSessionHeal } from "../desktop/src/main/session-heal";
@@ -175,6 +176,7 @@ function main(): void {
       log(`browser-step wrappers: ${redactedErrorText(e)}`);
     }
   }
+  startOomWatch();
   void restoreTabs({
     isLive: isPtyBacked,
     // Codex finds its own newest conversation in the folder (resumeLatest).

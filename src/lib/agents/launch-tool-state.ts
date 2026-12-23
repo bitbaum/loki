@@ -43,6 +43,8 @@ export type LaunchToolView = {
   models: string[];
   /** By id: what is new about it (lib/models/known-models). */
   modelNews?: Record<string, string>;
+  /** By id: the name a person reads, "Opus 5.6 (latest)". */
+  modelNames?: Record<string, string>;
   modelsReadAt: string | null;
   modelsUnavailable: string | null;
   supportsEffort: boolean;

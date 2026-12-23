@@ -542,4 +542,38 @@ check("a row with no folder takes the same project's recorded worktree", () => {
   assert.equal(ended?.folder, byId("cloud:Heidi").folder);
 });
 
+check("a crashed session stays listed, with where its work stands (R137.7)", () => {
+  const folder = "/home/ubuntu/.loki/worktrees/loki-447ddf4d/447ddf4d";
+  const rows = buildSessionIndex({
+    snapshots: [
+      {
+        channel: "cloud",
+        observedAt: fresh,
+        openTabs: [],
+        panes: [],
+        ended: [
+          {
+            tab: "loki~447ddf4d",
+            why: "crash",
+            at: new Date(now - 60_000).toISOString(),
+            folder,
+            provider: "claude",
+            outOfMemory: true,
+          },
+        ],
+        worktrees: [{ folder, branch: "prd-remainder", commit: "fd0f25352 feat: links" }],
+      },
+    ],
+    runs: [],
+    now,
+  } as unknown as Parameters<typeof buildSessionIndex>[0]);
+  const row = rows.find((r) => r.tab === "loki~447ddf4d");
+  assert.ok(row, "it is in the list");
+  assert.notEqual(row.liveness, "live_pty");
+  assert.equal(row.folder, folder);
+  assert.equal(row.branch, "prd-remainder");
+  assert.equal(row.lastCommit, "fd0f25352 feat: links");
+  assert.equal(row.ended?.outOfMemory, true);
+});
+
 console.log(`session-index: ${n} checks ok`);

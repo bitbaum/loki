@@ -64,7 +64,11 @@ type LoadState =
   | { status: "ready"; data: LaunchOptions };
 
 const modelChoices = (tool: LaunchToolView | null | undefined) =>
-  (tool?.models ?? []).map((id) => ({ id, title: id, detail: tool?.modelNews?.[id] }));
+  (tool?.models ?? []).map((id) => ({
+    id,
+    title: tool?.modelNames?.[id] ?? id,
+    detail: tool?.modelNews?.[id],
+  }));
 
 export function TerminalLaunch({
   activeProject,
@@ -490,7 +494,12 @@ export function TerminalLaunch({
                 >
                   {kept.map((w) => (
                     <option key={w.folder} value={w.folder}>
-                      {[w.branch, w.title, w.endedAt ? timeAgo(Date.parse(w.endedAt)) : null]
+                      {[
+                        w.branch,
+                        w.commit,
+                        w.title,
+                        w.endedAt ? timeAgo(Date.parse(w.endedAt)) : null,
+                      ]
                         .filter(Boolean)
                         .join(" · ")}
                     </option>

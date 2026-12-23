@@ -3,7 +3,6 @@
  * under a working session (R137.5). When is lib/agents/tool-updates' to say;
  * this looks, runs the command and remembers what it did for the heartbeat.
  */
-import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -15,6 +14,8 @@ import {
 } from '@/lib/agents/tool-updates'
 import type { ProviderInventoryEntry } from '@/lib/agents/provider-inventory'
 import { isPtyBusy, listPtyTabs, ptyAgentForTab, ptyDirForTab } from './pty-runtime'
+import { claudeSetAside, keepClaudeStarting } from './claude-start'
+import { quietExec } from '@/lib/quiet-exec'
 import { readSessionCensus } from './session-census'
 
 const LOOK_MS = 15 * 60_000
@@ -46,12 +47,10 @@ function save(id: string, update: ToolUpdate): void {
 }
 
 const run = (bin: string, args: string[]): Promise<{ ok: boolean; out: string }> =>
-  new Promise((resolve) => {
-    const child = execFile(bin, args, { timeout: UPDATE_TIMEOUT_MS }, (error, stdout, stderr) =>
-      resolve({ ok: !error, out: `${stdout}${stderr}` }),
-    )
-    child.stdin?.end()
-  })
+  quietExec(bin, args, { timeout: UPDATE_TIMEOUT_MS }).then((r) => ({
+    ok: r.ok,
+    out: r.ok ? `${r.stdout}${r.stderr}` : '',
+  }))
 
 /**
  * Keeps a second name for every version file while the update runs, and puts
@@ -85,6 +84,7 @@ async function sessionsOf(id: string, now: number): Promise<{ state: string }[]>
 }
 
 async function pass(inventory: () => Promise<ProviderInventoryEntry[]>): Promise<void> {
+  keepClaudeStarting()
   for (const tool of await inventory()) {
     const last = load()[tool.id] ?? null
     const now = Date.now()
@@ -110,6 +110,8 @@ async function pass(inventory: () => Promise<ProviderInventoryEntry[]>): Promise
       path.join(os.homedir(), '.local', 'share', 'claude', 'versions'),
       () => run(bin, ['update']),
     )
+    // A new version that cannot start is not the one sessions get.
+    if (tool.id === 'claude') keepClaudeStarting()
     const after = await version()
     const changed = after !== before
     save(tool.id, {
@@ -125,7 +127,19 @@ async function pass(inventory: () => Promise<ProviderInventoryEntry[]>): Promise
 /** The inventory with what Loki last did about each tool's version. */
 export function withToolUpdates(inventory: ProviderInventoryEntry[]): ProviderInventoryEntry[] {
   if (!started) return inventory
-  return inventory.map((e) => (load()[e.id] ? { ...e, update: load()[e.id] } : e))
+  const aside = claudeSetAside()
+  return inventory.map((e) => {
+    const update = load()[e.id]
+    if (e.id === 'claude' && aside)
+      return {
+        ...e,
+        update: {
+          ...(update ?? { at: null, from: null, ok: true, waits: null }),
+          setAside: { version: aside.broken, why: aside.why },
+        },
+      }
+    return update ? { ...e, update } : e
+  })
 }
 
 export function startToolUpdates(
@@ -141,12 +155,13 @@ export function startToolUpdates(
   const look = async () => {
     if (running) return
     running = true
-    const before = JSON.stringify(load())
+    const said = () => JSON.stringify([load(), claudeSetAside()])
+    const before = said()
     await pass(inventory).catch((e: unknown) =>
       console.warn(`[tool-updates] ${e instanceof Error ? e.message : String(e)}`),
     )
     running = false
-    if (JSON.stringify(load()) !== before) onChanged()
+    if (said() !== before) onChanged()
   }
   // Not in the first minutes: reopened sessions are still starting then.
   setInterval(() => void look(), LOOK_MS).unref?.()

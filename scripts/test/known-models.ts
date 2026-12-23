@@ -8,6 +8,7 @@ import {
   catalogModel,
   catalogRate,
   modelNews,
+  modelTitle,
   newModelsLine,
   newestOfFamily,
 } from "@/lib/models/known-models";
@@ -38,6 +39,12 @@ assert.equal(newestOfFamily("fable", models), null);
 for (const id of ["claude-opus-5-6", "claude-opus-5-6-20261201", "claude-opus-5.6[1m]"])
   assert.equal(catalogModel(id, models)?.id, "anthropic/claude-opus-5.6", id);
 assert.equal(catalogModel("claude-opus-5", models), null, "a family's start is not a model");
+
+assert.equal(modelTitle("opus", models), "Opus 5.6 (latest)");
+assert.equal(modelTitle("claude-opus-5-5", models), "Opus 5.5");
+assert.equal(modelTitle("fable", models), "Fable (latest)", "not in the catalogue");
+assert.equal(modelTitle("gpt-6.3-astra", models), "GPT-6.3-Astra");
+assert.equal(modelTitle("my-local-model", models), "my-local-model");
 
 assert.equal(modelNews("gpt-6.3-astra", models), "New since 22 Dec");
 assert.equal(modelNews("gpt-6.2-sol", models), null, "ten weeks old");

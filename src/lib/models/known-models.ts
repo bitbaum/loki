@@ -3,6 +3,7 @@
  * (lib/models/store-catalog), so a new model is named, marked new and priced
  * without a change to the code. Pure.
  */
+import { modelLabel } from "@/lib/claude-transcript";
 import type { StoreModel } from "@/lib/models/store-catalog";
 
 type Known = Pick<
@@ -41,6 +42,19 @@ export function newestOfFamily<M extends Known>(family: string, models: readonly
 export function catalogModel<M extends Known>(id: string, models: readonly M[]): M | null {
   const want = key(id);
   return models.find((m) => !m.model.includes(":") && key(m.model) === want) ?? null;
+}
+
+/** "Opus 5.6 (latest)" for the alias "opus", "Opus 5.5" for a full id. */
+export function modelTitle(id: string, models: readonly Known[]): string {
+  if (FAMILIES.test(id)) {
+    const m = newestOfFamily(id, models);
+    const name = m
+      ? modelLabel(m.model.replace(/\./g, "-"))
+      : `${id[0]!.toUpperCase()}${id.slice(1).toLowerCase()}`;
+    return `${name} (latest)`;
+  }
+  const label = modelLabel(id);
+  return label === id ? (catalogModel(id, models)?.name ?? id) : label;
 }
 
 const day = (ms: number) =>

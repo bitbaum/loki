@@ -74,11 +74,15 @@ export function PrdToolChoice({
             onChange={(e) => onChange({ ...value, model: e.target.value || null })}
           >
             <option value="">{copy.modelAuto}</option>
-            {(picked?.tool.models ?? []).map((id) => (
-              <option key={id} value={id}>
-                {picked?.tool.modelNews?.[id] ? `${id} (${picked.tool.modelNews[id]})` : id}
-              </option>
-            ))}
+            {(picked?.tool.models ?? []).map((id) => {
+              const name = picked?.tool.modelNames?.[id] ?? id;
+              const news = picked?.tool.modelNews?.[id];
+              return (
+                <option key={id} value={id}>
+                  {news ? `${name} · ${news}` : name}
+                </option>
+              );
+            })}
           </select>
         </label>
       )}

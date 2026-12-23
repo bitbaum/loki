@@ -11,6 +11,7 @@
 import { TOOL_KNOWLEDGE } from "@/config/agent-commands";
 import { formatCalendarDate } from "@/lib/dates";
 import type { AdapterId } from "@/lib/orchestration/contract";
+import { sealedSessions } from "@/lib/command-guard";
 import { modelLabel } from "@/lib/claude-transcript";
 
 export type ToolUpdate = {
@@ -21,6 +22,8 @@ export type ToolUpdate = {
   ok: boolean;
   /** Why it has not run now, in words; null when nothing holds it. */
   waits: string | null;
+  /** A newer version that is there and cannot start, and why (R137.9). */
+  setAside?: { version: string; why: string } | null;
 };
 
 export const TOOL_UPDATE_EVERY_MS = 24 * 60 * 60_000;
@@ -36,6 +39,12 @@ const UPDATABLE: Record<string, { sideBySide: boolean }> = {
 
 export function toolUpdatesOn(env: Record<string, string | undefined> = process.env): boolean {
   return (env.LOKI_TOOL_UPDATES ?? "").trim().toLowerCase() !== "off";
+}
+
+/** Loki updates the tools itself, so their own updaters stay off inside its
+ *  sessions: one that ran there left a file no other session could start. */
+export function lokiUpdatesTools(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(env.DISABLE_AUTOUPDATER) || (sealedSessions(env) && toolUpdatesOn(env));
 }
 
 export type ToolUpdatePlan = { kind: "run" } | { kind: "leave" } | { kind: "wait"; why: string };
@@ -68,7 +77,11 @@ export function sanitizeToolUpdate(raw: unknown): ToolUpdate | null {
   const r = raw as Record<string, unknown> | null;
   if (!r || typeof r !== "object") return null;
   const at = typeof r.at === "string" && Number.isFinite(Date.parse(r.at)) ? r.at : null;
+  const aside = r.setAside as Record<string, unknown> | null | undefined;
   return {
+    ...(typeof aside?.version === "string" && typeof aside.why === "string"
+      ? { setAside: { version: aside.version.slice(0, 40), why: aside.why.slice(0, 120) } }
+      : {}),
     at: at ? new Date(at).toISOString() : null,
     from: typeof r.from === "string" ? r.from.slice(0, 80) : null,
     ok: r.ok === true,
@@ -122,7 +135,10 @@ export function toolVersionLine(
           : from
             ? `updated from ${from} ${when(u.at)}`
             : `newest when looked at ${when(u.at)}`;
-  return [`Version ${version}`, said].filter(Boolean).join(", ");
+  const line = [`Version ${version}`, said].filter(Boolean).join(", ");
+  return u?.setAside
+    ? `${line}. ${u.setAside.version} can't start: ${u.setAside.why}; Loki uses ${version} until it does`
+    : line;
 }
 
 const SHOWN = 6;

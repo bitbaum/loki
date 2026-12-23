@@ -49,6 +49,8 @@ export type LaunchWorktreeView = {
   title: string;
   endedAt: string | null;
   branch?: string | null;
+  /** Its last commit: "a1b2c3d fix: …". */
+  commit?: string | null;
 };
 
 export type LaunchOptions = {
@@ -240,6 +242,7 @@ export function launchWorktrees(
         title: known?.title ?? "",
         endedAt: known?.endedAt ?? w.changedAt,
         branch: w.branch ?? null,
+        commit: w.commit ?? null,
       },
     ];
   });
