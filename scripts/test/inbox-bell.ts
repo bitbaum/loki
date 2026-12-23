@@ -59,8 +59,8 @@ const byId = Object.fromEntries(bellLines(inbox, 10).lines.map((l) => [l.id, l])
 // One line each: who and what; then what kind and how long ago.
 assert.equal(byId.f1!.title, "Botsmann · 6 runs ran out of time");
 assert.match(byId.f1!.secondary, /^Failed run · /);
-assert.match(byId.a1!.secondary, /^Approval · 19 d$/);
-assert.equal(byId.s1!.secondary, "Suggested fix · 1 h");
+assert.match(byId.a1!.secondary, /^Approval · 19d ago$/);
+assert.equal(byId.s1!.secondary, "Suggested fix · 1h ago");
 // Red only for what is wrong now; the rest wait.
 assert.deepEqual(Object.fromEntries(Object.values(byId).map((l) => [l.id, l.tone])), {
   r1: "warning",
