@@ -315,6 +315,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         readScreenRef={readScreenRef}
         explainer={explainer}
         setDraft={setSessionDraft}
+        indexed={activeSession}
         agent={activeAgentId}
         onKey={activeTab ? sendKey : undefined}
       />

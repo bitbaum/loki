@@ -23,6 +23,7 @@ import {
   sessionDisplayTitle,
   untitledSessionTitle,
 } from "@/lib/session-list-display";
+import { SessionNowLine } from "./SessionNowLine";
 import { SessionTitleTip } from "./SessionTitleTip";
 import { sourceOfMachine } from "@/config/terminal-modes";
 import type { OpenNames } from "./use-session-index";
@@ -291,11 +292,7 @@ export function TerminalSessionList({
                   .filter(Boolean)
                   .join(" · ")}
           </span>
-          {s.activity?.stalled && s.activity.lastAction && (
-            <span className="block truncate text-xs text-text-tertiary">
-              Last action {s.activity.lastAction}
-            </span>
-          )}
+          {s.tab && s.liveness === "live_pty" && <SessionNowLine session={s} />}
           {/* Where it works, as `claude agents` shows: the folder, read from its end. */}
           {(s.folder || s.branch) && !ended && (
             <span className="ui-term-session-folder" title={s.folder ?? undefined}>

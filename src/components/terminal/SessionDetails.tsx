@@ -14,6 +14,7 @@ import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sessionPlace } from "@/lib/session-place";
 import { sourceOfMachine } from "@/config/terminal-modes";
 import { SessionBudgetAdvice } from "./SessionBudgetAdvice";
+import { SessionNowLine } from "./SessionNowLine";
 import { STATE_DOT, STATE_WORD } from "./session-state";
 import { sessionHref } from "./use-session-link";
 
@@ -100,10 +101,14 @@ export function SessionDetails({
       <header className="ui-session-details-head">
         <h2 className="ui-dpanel-title">{tool ?? session.providerName ?? "Session"}</h2>
         <span className="ui-session-details-state">
-          <span className={STATE_DOT[session.state]} aria-hidden="true" />
-          {STATE_WORD[session.state]}
+          <span
+            className={session.activity?.stalled ? "ui-dot-warning" : STATE_DOT[session.state]}
+            aria-hidden="true"
+          />
+          {session.activity?.stalled ? "Stalled" : STATE_WORD[session.state]}
         </span>
       </header>
+      <SessionNowLine session={session} />
       <dl className="ui-pane-facts">
         {facts
           .filter(([, value]) => value)

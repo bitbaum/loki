@@ -30,6 +30,8 @@ import {
 import { useLiveStatus } from "@/hooks/use-live-status";
 import { commandIn } from "@/lib/terminal-commands";
 import { typeCommand } from "@/lib/session-keystrokes";
+import type { SessionIndexRow } from "@/lib/session-index-load";
+import { SessionNowLine } from "./SessionNowLine";
 import { TerminalComposer } from "./TerminalComposer";
 
 type RunPayload = { ok?: boolean; view: TerminalRunView | null; error?: string };
@@ -53,6 +55,7 @@ export function TerminalLokiRail({
   explain,
   initialDraft = null,
   onStep,
+  indexed = null,
   agent = null,
   onKey,
   presentation = "rail",
@@ -92,6 +95,9 @@ export function TerminalLokiRail({
   onSwitchAgent: (agentId: string) => void;
   /** Reads the session's rendered screen; empty when no session is mounted. */
   readScreenRef?: MutableRefObject<((rows: number) => string[]) | null>;
+  /** The open session as the index knows it: what is going on, before and
+   *  without an answer from Loki. */
+  indexed?: SessionIndexRow | null;
   /** Words to start the composer with (`?q=`), in Inject, unsent. */
   initialDraft?: string | null;
   /** Where a summary's step goes to be checked and sent — the session box,
@@ -225,7 +231,7 @@ export function TerminalLokiRail({
   // The sheet says nothing about the run unless there is something to say:
   // a tracked run's status, a stall, or a dead provider. "Checking this
   // run…" and "Nothing running…" are the rail's, where there is room.
-  const filler = !sheet && ((loading && !view) || (!loading && !view && !error));
+  const filler = !sheet && !indexed && ((loading && !view) || (!loading && !view && !error));
   const hasStatusBody = Boolean(filler || error || lines.summary || lines.next || diagnostic);
   const hasBody = hasStatusBody || Boolean(view?.quotaDeath && canSwitchAgent);
   const quiet = sheet && !hasBody && session.messages.length === 0 && !session.live;
@@ -263,7 +269,13 @@ export function TerminalLokiRail({
         </div>
       </header>
 
-      {quiet && (
+      {indexed && (
+        <div className="px-3 py-2">
+          <SessionNowLine session={indexed} />
+        </div>
+      )}
+
+      {quiet && !indexed && (
         <p className="px-3 py-3 text-sm text-text-secondary">
           Loki reads the session&apos;s screen and says what the agent is doing, in plain words,
           with what you can tell it next.
@@ -272,13 +284,13 @@ export function TerminalLokiRail({
 
       {hasBody && (
         <div className="ui-term-loki-body">
-          {loading && !view && !sheet && (
+          {loading && !view && !sheet && !indexed && (
             <p className="flex items-center gap-1 text-xs text-text-muted">
               <Loader2 className="ui-spinner-xs" /> Checking this run…
             </p>
           )}
           {error && <p className="text-xs text-status-warning">{error}</p>}
-          {!loading && !view && !error && !sheet && (
+          {!loading && !view && !error && !sheet && !indexed && (
             <p className="text-xs text-text-muted">
               Nothing running on {project}. Send a task below and its progress shows here.
             </p>

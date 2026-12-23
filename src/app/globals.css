@@ -3984,6 +3984,9 @@
   .ui-session-details {
     @apply flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2;
   }
+  .ui-session-now {
+    @apply block text-pretty text-sm text-text-secondary;
+  }
   .ui-session-details-head {
     @apply flex min-h-9 items-center justify-between gap-3;
   }
