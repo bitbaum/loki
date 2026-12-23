@@ -490,11 +490,7 @@ export function ProjectWorkspaceView({
                           : (runId) => `/projects/${project.id}/watch?run=${runId}`
                       }
                     />
-                    {handoffs.length > 0 && (
-                      <div className="mt-7">
-                        <ProjectHandoffs entries={handoffs} />
-                      </div>
-                    )}
+                    <ProjectHandoffs entries={handoffs} />
                   </div>
                 </>
               ),

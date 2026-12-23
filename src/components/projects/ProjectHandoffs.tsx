@@ -18,7 +18,7 @@ function author(entry: SessionHandoffEntry): string {
 export function ProjectHandoffs({ entries }: { entries: SessionHandoffEntry[] }) {
   if (entries.length === 0) return null;
   return (
-    <details className="ui-card-shell p-4">
+    <details className="ui-card-shell mt-7 p-4">
       <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">
         What agents left for the next one ({entries.length})
       </summary>
