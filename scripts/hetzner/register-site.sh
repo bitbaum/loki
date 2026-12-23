@@ -461,6 +461,10 @@ else
     if ! workflow_on_remote "$f"; then
       put_workflow "$f" "ci: $f (seeded by Loki register from the fleet starter)" \
         || say "⚠ $f is not on $GH_REPO — agent PRs on this site will wait for a human merge"
+    elif [ "$f" = live-check.yml ]; then
+      # The pages it asks for are the product's own; the starter's list is only
+      # a beginning (klangy's was overwritten at its registration, 2026-12-23).
+      say "live-check.yml already on the remote — it names this product's pages, kept"
     elif [ "$f" = ci.yml ] && ! is_starter_repo; then
       say "ci.yml already on the remote — a non-starter repo keeps its own"
     elif ! remote_workflow_body "$f" | cmp -s - "$WF_TMP/$f"; then
