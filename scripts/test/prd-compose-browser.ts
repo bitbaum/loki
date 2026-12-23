@@ -230,7 +230,7 @@ async function main() {
       await shot(change, `change-${view.name}.png`);
       // Auto, or a tool that can start now with the models it reported (R47); one
       // that is out of its limit is not offered, and that is said.
-      const tool = sheet.getByLabel("AI tool");
+      const tool = sheet.getByRole("combobox", { name: "AI tool", exact: true });
       assert.deepEqual(await tool.locator("option").allInnerTexts(), [
         "Auto",
         "Codex · Loki Cloud",
@@ -258,8 +258,12 @@ async function main() {
         mode: { kind: "change", slug: "corner-shop", version: "1.2", section: null },
       });
       await chosen.getByLabel("What should change, in your own words").fill("Cards from spring.");
-      await chosen.getByLabel("AI tool").selectOption("cloud:codex");
-      await chosen.getByLabel("Model", { exact: true }).selectOption("example-model");
+      await chosen
+        .getByRole("combobox", { name: "AI tool", exact: true })
+        .selectOption("cloud:codex");
+      await chosen
+        .getByRole("combobox", { name: "Model", exact: true })
+        .selectOption("example-model");
       await chosen.getByRole("button", { name: "Start the change" }).click();
       await chosen.getByText("A session is making the change.").waitFor();
       const picked = JSON.parse(injected[0]!) as Record<string, string>;
