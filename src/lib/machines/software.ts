@@ -46,7 +46,13 @@ export const SOFTWARE_PROBES: readonly SoftwareProbe[] = [
 /** The list is read again after this long; software does not change by the minute. */
 export const SOFTWARE_REREAD_MS = 30 * 60_000;
 
-export type SoftwareTool = { id: string; installed: boolean; version: string | null };
+export type SoftwareTool = {
+  id: string;
+  installed: boolean;
+  version: string | null;
+  /** Ollama's own models; absent when it did not say. */
+  models?: string[];
+};
 export type MachineSoftware = {
   /** When the machine looked, epoch ms. */
   readAt: number;
@@ -56,6 +62,18 @@ export type MachineSoftware = {
 /** "git version 2.43.0" → "2.43.0"; "v22.11.0" → "22.11.0"; null when it has none. */
 export function versionIn(text: string): string | null {
   return text.match(/\d+(?:\.\d+)+/)?.[0] ?? null;
+}
+
+const MODEL_NAME = /^[\w./-]{1,80}(?::[\w.-]{1,40})?$/;
+
+/** The names in `ollama list`, whose first line is a heading. */
+export function ollamaModels(text: string): string[] {
+  return text
+    .split("\n")
+    .slice(1)
+    .map((line) => line.trim().split(/\s+/)[0] ?? "")
+    .filter((name) => MODEL_NAME.test(name))
+    .slice(0, 20);
 }
 
 /** What a runner sent, kept only where it is well-formed; null when unusable. */
@@ -71,7 +89,16 @@ export function sanitizeSoftware(raw: unknown): MachineSoftware | null {
       continue;
     if (tools.some((seen) => seen.id === t.id)) continue;
     const version = typeof t.version === "string" ? versionIn(t.version.slice(0, 40)) : null;
-    tools.push({ id: t.id, installed: t.installed, version: t.installed ? version : null });
+    const models =
+      t.installed && Array.isArray(t.models)
+        ? t.models.filter((m): m is string => typeof m === "string" && MODEL_NAME.test(m))
+        : null;
+    tools.push({
+      id: t.id,
+      installed: t.installed,
+      version: t.installed ? version : null,
+      ...(models ? { models: models.slice(0, 20) } : {}),
+    });
   }
   return { readAt: r.readAt, tools };
 }

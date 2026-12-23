@@ -10,6 +10,7 @@ import {
   type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
 import { sanitizeSessionEnds, type SessionEnd } from "@/lib/session-end";
+import { parseLaneHold, type LaneHold } from "@/lib/execution-status";
 import { sanitizeSoftware, type MachineSoftware } from "@/lib/machines/software";
 import { sanitizeCleanupRecord, type CleanupRecord } from "@/lib/machines/cleanup-record";
 import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census";
@@ -122,6 +123,9 @@ export type MachineInfo = {
   lastCleanup?: CleanupRecord | null;
   /** Loki's session containers there; absent where it uses none. */
   containers?: { running: number; stopped: number };
+  /** Why a new session would wait here now; null: it would start. Absent from
+   *  a machine that holds none back, or does not say. */
+  newSessionHold?: LaneHold | null;
   /** Swap held by each product on this machine (R111). Absent: not reported. */
   productSwap?: Array<{ unit: string; swapMb: number | null; source: string }>;
 };
@@ -257,6 +261,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
       : {}),
     ...(r.lastCleanup !== undefined ? { lastCleanup: sanitizeCleanupRecord(r.lastCleanup) } : {}),
     ...(sanitizeContainers(r.containers) ? { containers: sanitizeContainers(r.containers) } : {}),
+    ...(r.newSessionHold !== undefined ? { newSessionHold: parseLaneHold(r.newSessionHold) } : {}),
     ...(Array.isArray(r.productSwap)
       ? {
           productSwap: r.productSwap

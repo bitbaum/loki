@@ -16,6 +16,8 @@ import { busyLine } from "@/lib/machine-info";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { liveCiCount } from "@/lib/ci-jobs";
 import { CiJobs, LiveProducts, NowOnCompute } from "./ComputeNow";
+import { serverCount } from "@/lib/compute/server-count";
+import { CapacityNow } from "./CapacityNow";
 import { MachineRow } from "./MachineRow";
 import { ServersSection } from "./ServersSection";
 
@@ -129,16 +131,13 @@ export function MachinesView() {
               )}
             </p>
           )}
+          {data.capacity && <CapacityNow capacity={data.capacity} />}
           <div className="ui-compute">
             <div className="ui-compute-main">
               <Computers data={data} onChange={refetch} />
               <section className="ui-mgroup" aria-labelledby="machines-servers">
                 <h2 id="machines-servers" className="ui-mgroup-title">
-                  {C.groups.servers}{" "}
-                  <span>
-                    {(data.loki ? 1 : 0) +
-                      (data.servers.connected && data.servers.ok ? data.servers.list.length : 0)}
-                  </span>
+                  {C.groups.servers} <span>{serverCount(data)}</span>
                 </h2>
                 {data.loki ? (
                   <MachineRow m={data.loki} icon={Cloud} onChange={refetch} />

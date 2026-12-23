@@ -52,6 +52,9 @@ export function InferencePanel({
                   {data?.role === "operator" ? cloudOwnerCopy(data.cloudPlace) : C.tools.cloudGuest}
                 </p>
               )}
+              {machine.toolsChecked && (
+                <p className="mt-1 text-sm text-status-warning">{machine.toolsChecked}</p>
+              )}
               {machine.tools.length === 0 ? (
                 <p className="mt-3 text-sm text-text-secondary">{C.facts.notReported}</p>
               ) : (
@@ -77,7 +80,7 @@ export function InferencePanel({
                   href={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}`}
                   className="ui-btn-secondary min-h-11"
                 >
-                  {C.tools.openTerminal}
+                  Open the terminal on {machine.name}
                 </Link>
               </div>
             </section>

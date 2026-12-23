@@ -133,7 +133,9 @@ export function MachineRow({
       {m.toolsLine !== undefined && m.tools.length > 0 && (
         <p className="ui-mrow-line">
           <span className="ui-mrow-line-label">{C.tools.short}</span>
-          <span className="min-w-0 truncate">{m.toolsLine ?? C.facts.readingMissing}</span>
+          <span className="min-w-0 truncate">
+            {[m.toolsLine ?? C.facts.readingMissing, m.toolsChecked].filter(Boolean).join(" · ")}
+          </span>
         </p>
       )}
 

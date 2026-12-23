@@ -28,6 +28,10 @@ import { softwareWords } from "@/lib/machines/software";
 import { computeProvider } from "@/lib/machines/provider-registry";
 import { serverPrice, serverSize } from "@/lib/machines/providers";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS, AI_TOOLS_OFF_UNTIL_CHOSEN } from "@/config/machines";
+import { capacitySummary, type CapacityExtras, type CapacitySummary } from "@/lib/compute/capacity";
+import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
+import { builderSlotWaitLine } from "@/lib/execution-status";
+import { timeAgo } from "@/lib/dates";
 import { workLine } from "@/lib/status/work-line";
 import { WRONG_TOOL, type ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
@@ -43,6 +47,23 @@ import { getGithubToken } from "@/lib/github-token";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { ciJobFromRun, shownCiJobs, withCiParts, type CiJob } from "@/lib/ci-jobs";
 import { PRODUCT_LIMITS } from "@/config/product-limits";
+
+async function readCapacity(userId: string): Promise<CapacitySummary> {
+  const { machines, snapshots } = await loadLaunchMachines(userId);
+  return capacitySummary({
+    machines,
+    extras: snapshots.map((s): CapacityExtras => {
+      const ollama = s.machine?.software?.tools.find((t) => t.id === "ollama" && t.installed);
+      const hold = s.machine?.newSessionHold;
+      return {
+        id: s.channel,
+        gpus: s.machine?.gpus.map((g) => g.name) ?? [],
+        ollama: ollama ? { models: ollama.models ?? null } : null,
+        hold: hold ? builderSlotWaitLine(hold) : null,
+      };
+    }),
+  });
+}
 
 async function readCiJobs(userId: string): Promise<{ jobs: CiJob[]; error: string | null }> {
   const token = await getGithubToken(userId).catch(() => null);
@@ -178,6 +199,8 @@ export type MachineCard = {
   reported?: { line: string; read: string; rows: string[][] } | null;
   /** The AI tools in one line: "Claude Code ready · 2 not signed in". */
   toolsLine: string | null;
+  /** "checked 5h ago", once the last check is over an hour old; else null. */
+  toolsChecked?: string | null;
   /** Each session there: what it is, which AI tool runs it, and its state. */
   sessionRows: MachineSession[];
   /** The last cleanup, or null for none yet; absent where Loki cannot clean
@@ -259,6 +282,8 @@ export type MachinesResponse = {
   }>;
   productLimits: Array<{ unit: string; memoryMax: string; cpuQuota: string }>;
   ciError: string | null;
+  /** What works, what is out and where the next job goes (R75, R89). */
+  capacity: CapacitySummary | null;
 };
 
 const queueItem = (w: WorkItem): QueueItem => ({ what: workLabel(w.label), since: w.since });
@@ -367,6 +392,18 @@ export function toolsSummary(
     ...[...rest].map(([why, n]) => `${n} ${why}`),
   ];
   return parts.join(" · ");
+}
+
+/** The newest check of any AI tool there, said once it is old (R75). */
+function staleCheck(
+  inventory: readonly ProviderInventoryEntry[] | null,
+  now: number,
+): string | null {
+  const newest = Math.max(
+    0,
+    ...(inventory ?? []).map((e) => (e.probe ? Date.parse(e.probe.at) || 0 : 0)),
+  );
+  return newest && now - newest > 60 * 60_000 ? `checked ${timeAgo(newest)}` : null;
 }
 
 /**
@@ -499,6 +536,7 @@ export async function GET() {
             }
           : null,
       toolsLine: reported ? toolsSummary(tools) : null,
+      toolsChecked: staleCheck(snap?.providerInventory ?? null, Date.now()),
       disk: seesReadings && status ? diskLine(status) : null,
       memory: seesReadings && status ? memoryLine(status) : null,
       swap: seesReadings && status ? swapLine(status) : null,
@@ -595,12 +633,13 @@ export async function GET() {
     hidden: operator ? new Set() : new Set(["cloud"]),
     at: ownerClock,
   });
-  const [open, ciRead] = await Promise.all([
+  const [open, ciRead, capacity] = await Promise.all([
     listRunsForSessionIndex(userId, 0).catch(() => []),
     readCiJobs(userId).catch(() => ({
       jobs: [] as CiJob[],
       error: "GitHub could not be read, so CI jobs are not shown.",
     })),
+    readCapacity(userId).catch(() => null),
   ]);
   const ciJobs = ciRead.jobs;
   const body: MachinesResponse = {
@@ -626,6 +665,7 @@ export async function GET() {
     ),
     ciJobs,
     ciError: ciRead.error,
+    capacity,
     productLimits: [...PRODUCT_LIMITS],
     restartWaiting: snapshots.find((s) => s.channel === "cloud")?.machine?.restartWaiting ?? null,
     productSwap:

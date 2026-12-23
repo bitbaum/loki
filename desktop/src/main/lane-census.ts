@@ -66,7 +66,7 @@ export async function laneCensus(now = Date.now()): Promise<LaneContainer[] | nu
  * holds the command on. A tab that already has a running container is not a
  * new lane.
  */
-export async function laneAdmission(tab: string): Promise<import("@/lib/execution-status").LaneHold | null> {
+export async function laneAdmission(tab: string, quiet = false): Promise<import("@/lib/execution-status").LaneHold | null> {
   if (!laneGateEnabled()) return null;
   const now = Date.now();
   const lanes = await laneCensus(now);
@@ -97,9 +97,22 @@ export async function laneAdmission(tab: string): Promise<import("@/lib/executio
     now,
   });
   if (verdict.admit) return null;
-  console.log(`[lane-admission] ${tab} waits: ${verdict.reason} (${verdict.detail})`);
+  if (!quiet) console.log(`[lane-admission] ${tab} waits: ${verdict.reason} (${verdict.detail})`);
   const holder = verdict.reason === "low-memory" ? largestHolder(lastReadings) : undefined;
   return { reason: verdict.reason, detail: verdict.detail, ...(holder ? { holder } : {}) };
+}
+
+let lastHold: { at: number; hold: import("@/lib/execution-status").LaneHold | null } | null = null;
+/** Would a new session start here now? Counted at most once a minute, for the
+ *  heartbeat; absent where nothing holds sessions back. */
+export async function newSessionHold(
+  now = Date.now(),
+): Promise<{ newSessionHold?: import("@/lib/execution-status").LaneHold | null }> {
+  if (!laneGateEnabled()) return {};
+  if (!lastHold || now - lastHold.at > 55_000) {
+    lastHold = { at: now, hold: await laneAdmission("a new session", true) };
+  }
+  return { newSessionHold: lastHold.hold };
 }
 
 /**

@@ -13,6 +13,7 @@ import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
 import { readMachineMemory, stoppedLanes, warnedLanes } from './box-watch'
 import { endedSessions } from './session-ends'
 import { restartWaitingOn } from './restart-waiting'
+import { newSessionHold } from './lane-census'
 import { keptWorktrees } from './kept-worktrees'
 import { containerCounts, lastCleanupRecord } from './machine-cleanup'
 import {
@@ -20,6 +21,7 @@ import {
   SOFTWARE_REREAD_MS,
   versionIn,
   type MachineSoftware,
+  ollamaModels,
 } from '@/lib/machines/software'
 import { readSessionCensus } from './session-census'
 import { readWorkQueue } from './work-queue'
@@ -104,6 +106,15 @@ function ask(command: string, args: string[]): Promise<string | null> {
   })
 }
 
+/** Ollama's models; nothing at all when its server does not answer. */
+function localModels(): Promise<{ models?: string[] }> {
+  return new Promise((resolve) => {
+    execFile('ollama', ['list'], { timeout: 4_000 }, (error, stdout) =>
+      resolve(error ? {} : { models: ollamaModels(String(stdout)) }),
+    )
+  })
+}
+
 let software: MachineSoftware | null = null
 
 /**
@@ -125,6 +136,7 @@ async function readSoftware(now: number): Promise<MachineSoftware> {
       id: probe.id,
       installed: answer !== null || kept,
       version: answer !== null ? versionIn(answer) : null,
+      ...(probe.id === 'ollama' && answer !== null ? await localModels() : {}),
     })
   }
   software = { readAt: now, tools }
@@ -174,6 +186,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       ended: endedSessions(),
       warned: warnedLanes(),
       lastCleanup: lastCleanupRecord(),
+      ...(await newSessionHold()),
       ...(containers ? { containers } : {}),
       software: await readSoftware(Date.now()),
       // Every AI tool session here, Loki's or not (lib/agents/session-census).

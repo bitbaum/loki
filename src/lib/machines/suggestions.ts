@@ -196,7 +196,10 @@ export function suggestionsFor(
       text:
         idle.length > 0
           ? `${reading} · read ${at(f.readAt)} · ${idle.length === 1 ? "1 session has" : `${idle.length} sessions have`} printed nothing for ${hours(Math.min(...idle.map((s) => s.idleMs)))} or more and could be closed`
-          : `${reading} · read ${at(f.readAt)} · new sessions wait until it drops`,
+          : f.memAvailableBytes !== null && f.memAvailableBytes < T.memory.heavyStepAvailableBytes
+            ? `${reading} · read ${at(f.readAt)} · new sessions wait until more is free`
+            : // Swap alone holds nothing back (lane-admission): it only slows.
+              `${reading} · read ${at(f.readAt)} · work here may be slow; new sessions still start`,
       action: idle.length > 0 ? "close-idle" : null,
     });
   }
