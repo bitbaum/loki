@@ -108,8 +108,7 @@ export function InFlightBoard() {
   if (!data) {
     return error ? (
       <FetchErrorState
-        message="Couldn't read what is in flight"
-        detail={error}
+        message="Could not read what is on its way live."
         onRetry={() => load(true)}
       />
     ) : (
