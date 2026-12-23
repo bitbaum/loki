@@ -15,6 +15,7 @@ process.env.DATABASE_URL = target;
 
 async function main(): Promise<number> {
   const { randomUUID } = await import("node:crypto");
+  const { readFileSync } = await import("node:fs");
   const { eq, sql } = await import("drizzle-orm");
   const { db } = await import("@/db");
   const { users } = await import("@/db/schema");
@@ -27,6 +28,22 @@ async function main(): Promise<number> {
     if (!ok) failed++;
   };
   const rows = (actor: string) => db.select().from(users).where(eq(users.orangecatActorId, actor));
+
+  // Production runs on AccountKit since the switch (docs/architecture/
+  // accountkit-migration.md), where this trigger gives every new user the
+  // account the website signs in to. The CI schema has neither it nor its
+  // functions, so take both from the files that install them.
+  const migration = readFileSync("drizzle/0130_accountkit_staging.sql", "utf8");
+  for (const part of migration.split("--> statement-breakpoint")) {
+    if (part.includes("CREATE OR REPLACE FUNCTION")) await db.execute(sql.raw(part));
+  }
+  const trigger = /CREATE TRIGGER loki_accountkit_from_users[^;]+;/.exec(
+    readFileSync("scripts/db/accountkit-import.sql", "utf8"),
+  )?.[0];
+  if (!trigger) throw new Error("accountkit-import.sql no longer creates the trigger");
+  const dropTrigger = sql`DROP TRIGGER IF EXISTS loki_accountkit_from_users ON users`;
+  await db.execute(dropTrigger);
+  await db.execute(sql.raw(trigger));
 
   process.env.LOKI_SIGNUPS_OPEN = "false";
   const closed = randomUUID();
@@ -54,6 +71,7 @@ async function main(): Promise<number> {
   check("an id that is not an actor makes nothing", (await lokiUserForActor("nobody")) === null);
 
   await db.delete(users).where(eq(users.id, made[0].id));
+  await db.execute(dropTrigger);
   return failed;
 }
 
