@@ -37,6 +37,9 @@
 #   hex32            64 hex characters (openssl rand)
 #   vapid            VAR is the prefix: VAR_PUBLIC_KEY + VAR_PRIVATE_KEY, P-256
 #   literal:<value>  a constant (a mailto: subject, say)
+#   owner            the owner's address (LOKI_OWNER_EMAIL in _box-env.sh). For
+#                    OWNER_EMAILS: AccountKit's back office makes whoever signs
+#                    in with it, confirmed, the first admin while there is none.
 #   pair:<app2>:<VAR2>  hex32, the same value as <VAR2> in <app2>'s env
 #                       (<app2> is the box name, /opt/<app2>)
 #   oc-client:<id>   "Sign in with OrangeCat" for this app: VAR is the prefix,
@@ -140,6 +143,8 @@ morulia|SIGNIN_CLIENT_SECRET_SKIF|pair:skif:SIGNIN_CLIENT_SECRET
 morulia|SIGNIN_CLIENT_SECRET_VITAREBA|pair:vitareba:SIGNIN_CLIENT_SECRET
 # libhaven: the daily reminder timer (install-app-crons.sh row).
 libhaven|CRON_SECRET|hex32
+# libhaven: who opens its back office first (/manage).
+libhaven|OWNER_EMAILS|owner
 # "Sign in with OrangeCat" for the apps that had no OrangeCat client
 # (orangecat scripts/oauth/client-specs.ts holds the rows). The hirnli client
 # is served by revamp-info, as above; AOZ's box name is aoz-wohnen.
@@ -370,6 +375,9 @@ while IFS='|' read -r app var kind; do
       PLAN+="${var}|vapid"$'\n' ;;
     literal:*)
       ASSIGN+="WANT_${var}=$(printf %q "${kind#literal:}")"$'\n'
+      PLAN+="${var}|literal"$'\n' ;;
+    owner)
+      ASSIGN+="WANT_${var}=$(printf %q "$LOKI_OWNER_EMAIL")"$'\n'
       PLAN+="${var}|literal"$'\n' ;;
     pair:*)
       IFS=: read -r _ peer pvar <<< "$kind"
