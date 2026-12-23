@@ -46,6 +46,14 @@ for (const id of ["claude", "codex", "cursor", "grok"] as const)
     if (id !== "codex") assert.ok(command.includes(model), `${id}: ${command}`);
   }
 
+// Whatever a start, a resume or a switch sends, another tool's model never
+// reaches the command (R34): the tool then starts on its own.
+const FOREIGN = { claude: "gpt-6.2-sol", codex: "opus", grok: "claude-opus-5-6" };
+for (const id of ["claude", "codex", "grok"] as const) {
+  const command = findAdapter(id)!.buildLaunchCommand({ dir: "/tmp/x", model: FOREIGN[id] });
+  assert.doesNotMatch(command, /--model/, `${id} never gets ${FOREIGN[id]}`);
+}
+
 // 21 Dec: /approvals was sent to a Codex that calls it /permissions.
 assert.equal(commandOfKind("codex", "access")?.text, "/permissions");
 assert.equal(commandOfKind("claude", "access"), null);
