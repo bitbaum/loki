@@ -16,10 +16,14 @@ import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { serverCount } from "@/lib/compute/server-count";
 import { ciForCompute, computePageNow } from "@/lib/compute/page-now";
-import { AddMachineDialog } from "@/components/machines/AddMachineDialog";
 import { DisconnectHetzner } from "@/components/machines/HetznerAccount";
+import { AddMachineDrawer } from "./AddMachineDrawer";
 import { ComputeMachineCard, ComputeWatchServer } from "./ComputeMachineCard";
 import { ComputeOpen } from "./ComputeOpen";
+import { GpuMachineCard, GpuOpen, type GpuCardModel } from "./GpuMachineCard";
+import { PerksSection } from "@/components/redesign/marketplace/PerksSection";
+import { loadPriceList } from "@/lib/compute/price-list";
+import type { Perk } from "@/lib/compute/perks";
 import { elapsedLabel } from "@/lib/dispatch-status";
 import type { CronJob } from "@/lib/crons-shared";
 import type { RobotWithAttributes } from "@/db/queries/robots";
@@ -35,19 +39,24 @@ export function ComputePage() {
   );
   const { data: cron } = useFetch<{ jobs?: CronJob[] }>("/api/crons");
   const { data: robots } = useFetch<{ robots?: RobotWithAttributes[] }>("/api/robots?limit=20");
+  const { data: perkData, refetch: refetchPerks } = useFetch<{
+    perks?: Perk[];
+    emailOptIn?: boolean;
+    advice?: string | null;
+  }>(preview === "loading" || preview === "error" ? null : "/api/compute/perks");
   const [adding, setAdding] = useState<"any" | "key" | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [rent, setRent] = useState(false);
+  const [openGpu, setOpenGpu] = useState<string | null>(null);
 
   const raw = preview === "offline" && data ? forceOffline(data) : data;
   const view = raw ? withNow(raw) : null;
   const openMachine = openId === "cloud" ? view?.loki : openId === "local" ? view?.computer : null;
 
   const addDialog = adding && (
-    <AddMachineDialog
+    <AddMachineDrawer
       servers={view?.servers}
       keyFirst={adding === "key"}
-      onChange={refetch}
+      onServersChange={refetch}
       onClose={() => setAdding(null)}
     />
   );
@@ -100,12 +109,6 @@ export function ComputePage() {
   const empty = preview === "empty" || (!view.computer && !view.loki && view.known.length === 0);
   const offlineComputer = view.computer && !view.computer.online ? view.computer : null;
   const ci = ciForCompute(view.ciJobs ?? []);
-  const gpus = [
-    ...(view.computer?.gpus ?? []),
-    ...(view.loki?.gpus ?? []),
-    ...view.known.flatMap((m) => m.gpus ?? []),
-  ];
-
   return (
     <PageLayout
       title={C.title}
@@ -116,13 +119,18 @@ export function ComputePage() {
         <EmptyState
           title="No machines of your own yet"
           action={
-            <button
-              type="button"
-              className="ui-btn-primary min-h-11"
-              onClick={() => setAdding("any")}
-            >
-              Add a machine
-            </button>
+            <span className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                className="ui-btn-primary min-h-11"
+                onClick={() => setAdding("any")}
+              >
+                Add a machine
+              </button>
+              <Link href="/compute/more" className="ui-btn-secondary min-h-11">
+                Get more power
+              </Link>
+            </span>
           }
         >
           Add your own computer to work with your files and your own AI tool subscriptions.
@@ -130,6 +138,15 @@ export function ComputePage() {
       ) : (
         <>
           <Answers data={view} />
+          <p className="ui-mnext" role="status">
+            <span className="min-w-0 flex-1">
+              <strong>Need more power?</strong> Rent a server or GPU, ask for Loki Cloud room, or
+              offer a machine you already have.
+            </span>
+            <Link href="/compute/more" className="ui-btn-secondary min-h-11 shrink-0 px-3 text-sm">
+              Get more power
+            </Link>
+          </p>
           {offlineComputer && (
             <p className="ui-mnext" role="status">
               <span className="min-w-0 flex-1">
@@ -237,28 +254,14 @@ export function ComputePage() {
                 )}
               </section>
 
-              <section className="ui-mgroup">
-                <h2 className="ui-mgroup-title">
-                  GPUs <span>{gpus.length ? gpus.length : "none yet"}</span> <WhereFrom of="gpus" />
-                </h2>
-                {gpus.length ? (
-                  <p className="text-sm text-text-secondary">{[...new Set(gpus)].join(", ")}</p>
-                ) : (
-                  <div className="ui-mrow p-4">
-                    <p className="font-medium text-text-primary">Could add a GPU</p>
-                    <p className="text-sm text-text-secondary">
-                      For running open models yourself. Price not checked.
-                    </p>
-                    <button
-                      type="button"
-                      className="ui-btn-secondary mt-3 min-h-11 self-start"
-                      onClick={() => setRent(true)}
-                    >
-                      See GPUs
-                    </button>
-                  </div>
-                )}
-              </section>
+              <GpuSection view={view} onOpen={setOpenGpu} />
+
+              <PerksSection
+                perks={perkData?.perks ?? []}
+                emailOptIn={perkData?.emailOptIn ?? false}
+                advice={perkData?.advice ?? null}
+                onChange={refetchPerks}
+              />
 
               {(robots?.robots?.length ?? 0) > 0 && (
                 <section className="ui-mgroup">
@@ -283,7 +286,14 @@ export function ComputePage() {
             </div>
 
             <div className="ui-compute-side">
-              {openMachine ? (
+              {openGpu ? (
+                <GpuOpen
+                  card={
+                    gpuCardsFor(view).find((card) => card.id === openGpu) ?? gpuCardsFor(view)[0]!
+                  }
+                  onClose={() => setOpenGpu(null)}
+                />
+              ) : openMachine ? (
                 <ComputeOpen
                   machine={openMachine}
                   jobs={(cron?.jobs ?? []).map((j) => ({
@@ -338,7 +348,6 @@ export function ComputePage() {
       )}
 
       {addDialog}
-      {rent && <RentPower onClose={() => setRent(false)} />}
     </PageLayout>
   );
 }
@@ -445,41 +454,76 @@ function CiRow({ job }: { job: MachinesResponse["ciJobs"][number] }) {
   );
 }
 
-function RentPower({ onClose }: { onClose: () => void }) {
+function gpuCardsFor(view: MachinesResponse): GpuCardModel[] {
+  const cards: GpuCardModel[] = [];
+  const pushMachine = (machine: NonNullable<MachinesResponse["computer"]>) => {
+    const reported =
+      machine.gpuCards ??
+      (machine.gpus ?? []).map((name) => ({ name, memoryMb: null, memoryUsedMb: null }));
+    for (const gpu of reported) {
+      const session = machine.sessionRows[0] ?? null;
+      cards.push({
+        id: `${machine.id}:${gpu.name}`,
+        name: machine.name,
+        model: gpu.name,
+        provider: null,
+        online: machine.online,
+        memoryMb: gpu.memoryMb,
+        memoryUsedMb: gpu.memoryUsedMb,
+        sessionName: session?.name ?? null,
+        sessionHref: session
+          ? `/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}&tab=${encodeURIComponent(session.tab)}`
+          : null,
+        priceUsdPerHour: null,
+        priceNote: null,
+        paidBy: "This GPU is on a machine you already have",
+        lastSeen: machine.lastSeen,
+      });
+    }
+  };
+  if (view.computer) pushMachine(view.computer);
+  if (view.loki) pushMachine(view.loki);
+  return cards;
+}
+
+function GpuSection({ view, onOpen }: { view: MachinesResponse; onOpen: (id: string) => void }) {
+  const cards = gpuCardsFor(view);
+  const prices = loadPriceList();
+  const cheapest = prices.lambda_1x
+    .slice()
+    .sort((a, b) => a.usd_per_gpu_hour - b.usd_per_gpu_hour)[0];
   return (
-    <div className="ui-card-shell mt-4 flex flex-col gap-3 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-medium text-text-primary">Rent or buy more power</h2>
+    <section className="ui-mgroup">
+      <h2 className="ui-mgroup-title">
+        GPUs <span>{cards.length ? cards.length : "none yet"}</span> <WhereFrom of="gpus" />
+      </h2>
+      {cards.length ? (
+        cards.map((card) => (
+          <GpuMachineCard key={card.id} card={card} onOpen={() => onOpen(card.id)} />
+        ))
+      ) : (
+        <div className="ui-mrow p-4">
+          <p className="font-medium text-text-primary">Could add a GPU</p>
           <p className="text-sm text-text-secondary">
-            A suggestion with its price. You rent it yourself. Loki never pays.
+            For running open models yourself, making images or video, and training or fine-tuning a
+            model.
           </p>
+          {cheapest && (
+            <p className="mt-2 text-sm text-text-secondary">
+              {cheapest.name.replace(/^NVIDIA\s+/, "")}: from{" "}
+              {`$${cheapest.usd_per_gpu_hour.toFixed(2)}`} per GPU hour
+              <span className="block text-text-tertiary">
+                Lambda, read {prices.read_at}
+                {prices.staleLabel ? ` · ${prices.staleLabel}` : ""}, plus tax
+              </span>
+            </p>
+          )}
+          <Link href="/compute/more?tab=rent" className="ui-btn-secondary mt-3 min-h-11 self-start">
+            Get more power
+          </Link>
         </div>
-        <button type="button" className="ui-btn-ghost min-h-11 px-3" onClick={onClose}>
-          Close
-        </button>
-      </div>
-      <p className="text-sm text-text-secondary">
-        Cleaning up and moving work come first. Prices from Hetzner and Lambda were not read for
-        this page, so each row says Price not checked.
-      </p>
-      <a
-        className="ui-btn-secondary min-h-11 self-start"
-        href="https://www.hetzner.com/cloud"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Open Hetzner
-      </a>
-      <a
-        className="ui-btn-secondary min-h-11 self-start"
-        href="https://lambda.ai"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Open Lambda
-      </a>
-    </div>
+      )}
+    </section>
   );
 }
 

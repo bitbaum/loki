@@ -237,7 +237,7 @@ export const FLAGS = [
     owner: "Billing",
     default: "off",
     changes:
-      "Opens the sale of machine time to other people. Today it only lets the price rules quote money (lib/compute/pricing); nothing is sold or charged by any code yet. Free sharing and compute credit do not need it.",
+      "Opens the sale of machine time to other people. Today it only lets the price rules quote money (lib/compute/pricing) and lets More power show Loki Cloud as on sale. Choose never charges: it files an Inbox item for the owner. Free sharing and compute credit do not need it.",
     turnedOnBy: "owner",
     guarded: true,
     onWhen: { is: "1" },
@@ -419,10 +419,9 @@ export const FLAGS = [
     owner: "Billing",
     default: "off",
     changes:
-      "Planned: opens the marketplace, where other people buy and sell work that runs on the owner's machines. No code reads it yet.",
+      "Opens the marketplace, where other people buy and sell work that runs on the owner's machines. While it is off, listing a server or GPU saves a draft and nothing goes live.",
     turnedOnBy: "owner",
     guarded: true,
-    plannedOnly: true,
     onWhen: { is: "1" },
   },
   {

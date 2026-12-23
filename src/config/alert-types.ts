@@ -259,6 +259,13 @@ export const ALERT_TYPES = {
     freshForDays: 2,
     producer: "src/lib/handoff/run.ts",
   },
+  compute_wanted: {
+    label: "Someone wants more compute",
+    audience: "operator",
+    action: "Open More power",
+    freshForDays: 7,
+    producer: "src/app/api/compute/choose/route.ts",
+  },
 } as const satisfies Record<string, AlertTypeSpec>;
 
 export type AlertType = keyof typeof ALERT_TYPES;
@@ -298,6 +305,7 @@ const ALERT_DESTINATION_ACTIONS: Record<string, string> = {
   "/projects": "Open Projects",
   "/inbox": "Open Inbox",
   "/compute/health": "Open Health",
+  "/compute/more": "Open More power",
   "/system": "Open Health",
   "/settings": "Open Settings",
   "/download": "Get the update",

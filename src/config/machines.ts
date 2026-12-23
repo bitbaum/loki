@@ -59,9 +59,7 @@ export const MACHINES_COPY = {
       action: "Make an agent token",
     },
     server: {
-      title: "Connect a server you rent",
       why: "Paste a read-only Hetzner key. Loki lists your servers, their size and monthly price. It never starts, stops or changes them.",
-      goodFor: "To let Loki work on one, connect it with the command above.",
       readOnly: "Read-only key",
     },
     notYet: {

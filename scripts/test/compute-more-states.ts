@@ -1,0 +1,48 @@
+// More power and Compute marketplace entry: routes, copy, flags, no charge path.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { loadPriceList, matchLambdaPrice } from "../../src/lib/compute/price-list";
+
+const compute = readFileSync("src/components/redesign/compute/ComputePage.tsx", "utf8");
+const more = readFileSync("src/components/redesign/marketplace/MorePowerPage.tsx", "utf8");
+const drawer = readFileSync("src/components/redesign/compute/AddMachineDrawer.tsx", "utf8");
+const choose = readFileSync("src/app/api/compute/choose/route.ts", "utf8");
+const offers = readFileSync("src/app/api/compute/offers/route.ts", "utf8");
+const page = readFileSync("src/app/(app)/compute/more/page.tsx", "utf8");
+
+assert.match(compute, /Get more power/);
+assert.match(compute, /AddMachineDrawer/);
+assert.match(compute, /Could add a GPU/);
+assert.match(compute, /PerksSection/);
+assert.match(drawer, /Connect a computer you own/);
+assert.match(drawer, /Connect a server you rent/);
+assert.match(drawer, /More power/);
+assert.match(drawer, /Add a robot/);
+assert.match(more, /Rent elsewhere/);
+assert.match(more, /From Loki Cloud/);
+assert.match(more, /Offer your machine/);
+assert.match(more, /Loki earns nothing|sourceLine/);
+assert.match(more, /Price not set yet/);
+assert.match(more, /payments, identity checks and terms/);
+assert.match(more, /state=loading|preview === "loading"/);
+assert.match(more, /preview === "error"/);
+assert.match(more, /preview === "empty"/);
+assert.match(choose, /charged: outcome.charge/);
+assert.match(choose, /Someone wants this/);
+assert.doesNotMatch(choose, /stripe|chargeCard|paymentIntent/i);
+assert.match(offers, /listingStateAfterSave/);
+assert.match(offers, /live: false/);
+assert.match(page, /MorePowerPage/);
+
+const prices = loadPriceList();
+assert.equal(
+  matchLambdaPrice("NVIDIA A10", prices)?.usd_per_gpu_hour,
+  prices.lambda_1x.find((r) => r.name === "NVIDIA A10")?.usd_per_gpu_hour,
+);
+assert.notEqual(
+  matchLambdaPrice("NVIDIA A10", prices)?.name,
+  "NVIDIA A100 PCIe",
+  "A10 must not match A100",
+);
+
+console.log("compute-more-states: ok");

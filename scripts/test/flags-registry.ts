@@ -270,8 +270,12 @@ assert.deepEqual(GUARDED_FLAGS.map((flag) => flag.name).sort(), [...GUARDED].sor
 // LOKI_COMPUTE_SALES_OPEN left this list when the price rules began to read
 // it (lib/compute/pricing, redesign PRD R12.9); it stays guarded and off.
 assert.equal(flagByName("LOKI_COMPUTE_SALES_OPEN")?.plannedOnly, undefined);
-for (const name of ["LOKI_MARKETPLACE_OPEN", "LOKI_CONTEXT_PACKET"])
-  assert.equal(flagByName(name)?.plannedOnly, true, `${name} is planned`);
+assert.equal(flagByName("LOKI_MARKETPLACE_OPEN")?.plannedOnly, undefined);
+assert.equal(
+  flagByName("LOKI_CONTEXT_PACKET")?.plannedOnly,
+  true,
+  "LOKI_CONTEXT_PACKET is planned",
+);
 assert.equal(flagByName("LOKI_CONTEXT_PACKET")?.default, "off");
 assert.ok(flagByName("LOKI_AGENT_ENV"), "LOKI_AGENT_ENV is registered");
 
