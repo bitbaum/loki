@@ -95,7 +95,8 @@ for (const [path, body] of Object.entries(seed)) {
 }
 const site = renderStarterFile(seed["lib/site.ts"]!, values);
 ok(
-  site.includes(`slug: "${values.slug}"`) && site.includes(`title: "${values.title}"`),
+  // The template names the product once, in `brand`; SITE.title reads it from there.
+  site.includes(`slug: "${values.slug}"`) && site.includes(`name: "${values.title}"`),
   "lib/site.ts names the project",
 );
 const pkg = JSON.parse(renderStarterFile(seed["package.json"]!, values)) as {

@@ -1,14 +1,11 @@
 name: CodeQL
 
-# Static analysis (injection, unsafe flows, XSS) on every PR, on main and
-# weekly, so new queries meet unchanged code. Results land in the Security tab.
+# Static analysis (injection, unsafe flows, XSS) on every PR (called by
+# ci.yml) and weekly on main, so new queries meet unchanged code. Results land in the Security tab.
 # GitHub offers code scanning free on PUBLIC repositories only; on a private
 # one the job is skipped rather than failing red forever.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_call: {}
   schedule:
     - cron: "17 3 * * 1"
 
@@ -16,10 +13,6 @@ permissions:
   contents: read
   security-events: write
   actions: read
-
-concurrency:
-  group: codeql-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   analyze:
