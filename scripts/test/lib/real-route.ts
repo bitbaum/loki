@@ -23,14 +23,18 @@ function pagePatterns(): RegExp[] {
         new RegExp(
           `^${path
             .split("/")
+            .slice(1)
             .map((segment) =>
-              /^\[\.\.\..+\]$/.test(segment)
-                ? ".+"
-                : /^\[.+\]$/.test(segment)
-                  ? "[^/]+"
-                  : segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+              // An optional catch-all answers its own address too: /admin.
+              /^\[\[\.\.\..+\]\]$/.test(segment)
+                ? "(?:/.+)?"
+                : /^\[\.\.\..+\]$/.test(segment)
+                  ? "/.+"
+                  : /^\[.+\]$/.test(segment)
+                    ? "/[^/]+"
+                    : `/${segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
             )
-            .join("/")}/?$`,
+            .join("")}/?$`,
         ),
     );
   return pages;

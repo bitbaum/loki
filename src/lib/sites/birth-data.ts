@@ -5,10 +5,12 @@
  */
 import { FIRST_SITE_COPY } from "@/config/first-site";
 import { finishSiteBuild, latestSiteBuild } from "@/db/queries/site-builds";
-import { listSiteVersions } from "@/db/queries/sites";
+import { getSiteVersionBody, listSiteVersions } from "@/db/queries/sites";
 import { getUserProject } from "@/db/queries/user-projects";
 import type { Site } from "@/db/schema";
 import type { SiteBirthData } from "@/components/sites/SiteBirth";
+import type { SiteSpec } from "@bitbaum/sitekit";
+import { contactOf, missingContact } from "@/lib/sites/contact";
 import { buildIsStale } from "@/lib/sites/build-run";
 import { changesLeft } from "@/lib/sites/first-site";
 import { previewSitePath, publicSiteUrl } from "@/lib/sites/served";
@@ -23,10 +25,11 @@ export async function loadBirthData(site: Site, userId: string): Promise<SiteBir
     );
     build = { ...build, status: "failed", error: FIRST_SITE_COPY.stale };
   }
-  const [versions, left, project] = await Promise.all([
+  const [versions, left, project, body] = await Promise.all([
     listSiteVersions(site.id),
     changesLeft(userId, site.id),
     getUserProject(site.projectId, userId),
+    build?.status === "running" ? null : getSiteVersionBody(site.id),
   ]);
   return {
     site: {
@@ -53,5 +56,11 @@ export async function loadBirthData(site: Site, userId: string): Promise<SiteBir
     versions: versions.map((v) => ({ n: v.n, note: v.note, createdAt: v.createdAt.toISOString() })),
     changesLeft: left,
     repo: project?.gitUrl ? { url: project.gitUrl } : null,
+    contact: body
+      ? {
+          has: contactOf(body.spec as SiteSpec),
+          missing: missingContact(body.spec as SiteSpec),
+        }
+      : null,
   };
 }

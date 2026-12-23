@@ -121,6 +121,11 @@ const VIEWPORTS = [
 const PAGES = [
   // Business: the owner's area (the audit runs as the operator).
   "/admin",
+  "/admin/inbox",
+  "/admin/people",
+  "/admin/health",
+  "/admin/money",
+  "/admin/presentations",
   "/admin/presentations/investors",
   "/private",
   "/loki",

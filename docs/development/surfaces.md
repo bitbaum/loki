@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-23
-last_modified_summary: Compute adds Get more power, the four-door Add drawer, GPU cards and perks; More power lives at /compute/more.
+last_modified_summary: Compute adds Get more power, the four-door Add drawer, GPU cards and perks (/compute/more); ProjectHandoffs, closed under a project's Changelog, lists what each session left for the next one.
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules

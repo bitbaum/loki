@@ -10,6 +10,11 @@ import type { AskLokiResult } from "@/lib/loki-core";
 import type { InjectResult } from "@/lib/inject-core";
 import type { DecideActionOutcome } from "@/lib/actions/decide-action";
 import type { EnqueueReport } from "@/lib/actions/enqueue-report";
+import type { AdapterId } from "@/lib/orchestration/contract";
+import type { SessionHandoffEntry } from "@/lib/session-handoff-log";
+import type { WorkEntry, WorkNote } from "@/lib/work-handoff";
+import type { Checkpoint } from "@/lib/handoff-checkpoint";
+import type { ContactField, SiteContact } from "@/lib/sites/contact";
 
 /** Who is calling, and what they were granted. */
 export type McpCaller = {
@@ -84,7 +89,30 @@ export type SiteView = {
   } | null;
   /** Null: no limit. */
   changesLeft: number | null;
+  /** What a visitor cannot find on it (phone, email, address, hours). Empty while it is written. */
+  missingContact: ContactField[];
 };
+
+/** Everything on record for whoever picks a project up next. */
+export type HandoffRead = {
+  project: string;
+  /** What sessions left, newest first. */
+  handoffs: SessionHandoffEntry[];
+  /** What agents and the owner wrote for each other, newest first. */
+  notes: WorkEntry[];
+  /** The newest docs/handoffs file the repository's AGENTS.md links to. */
+  checkpoint: Checkpoint | null;
+};
+
+export type HandoffNote = Pick<WorkNote, "project" | "item" | "kind" | "text" | "model"> & {
+  /** Who is writing, in its own words. A label, never an identity. */
+  agent?: string;
+  target?: string;
+};
+
+export type HandoffWritten =
+  | { ok: true; id: string; project: string; again: boolean }
+  | { ok: false; reason: "no-project" | "refused" };
 
 export type SiteOutcome = { ok: true; siteId: string } | { ok: false; error: string };
 
@@ -110,7 +138,12 @@ export type McpServices = {
     userId: string,
     project: string,
     task: string,
-    opts?: { session?: "shared" | "fresh"; builderChannel?: "cloud" | "local" },
+    opts?: {
+      session?: "shared" | "fresh";
+      builderChannel?: "cloud" | "local";
+      adapter?: AdapterId;
+      model?: string;
+    },
   ): Promise<InjectResult>;
   book(userId: string, request: BookRequest): Promise<EnqueueReport>;
   projects(userId: string): Promise<ProjectSummary[]>;
@@ -118,12 +151,17 @@ export type McpServices = {
   sessions(userId: string): Promise<SessionsOnBuilder[]>;
   /** One capture of a session's terminal output, raw, from a builder. */
   readSession(userId: string, tab: string, channel?: "cloud" | "local"): Promise<SessionRead>;
+  /** Null: the caller has no project of that name. */
+  readHandoffs(userId: string, project: string, item?: string): Promise<HandoffRead | null>;
+  writeHandoff(userId: string, note: HandoffNote): Promise<HandoffWritten>;
   /** The websites Loki wrote for this account, newest first. */
   sites(userId: string): Promise<SiteView[]>;
   /** One of them, after waiting a little for a running build. Null: not theirs. */
   watchSite(userId: string, siteId: string): Promise<SiteView | null>;
   startSite(userId: string, input: { name: string; words: string }): Promise<SiteOutcome>;
   changeSite(userId: string, siteId: string, words: string): Promise<SiteOutcome>;
+  /** Contact details onto the site, exactly as given; those not named stay. */
+  siteContact(userId: string, siteId: string, contact: SiteContact): Promise<SiteOutcome>;
   publishSite(userId: string, siteId: string): Promise<SiteOutcome>;
   /** The /fill link for a known form. Null when the recipe or its parameters
    *  are refused. */

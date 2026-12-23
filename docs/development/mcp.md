@@ -106,7 +106,9 @@ and a 401 would send the client back through OAuth for nothing.
 | `ask_loki` | `loki.chat` | Ask Loki anything about the owner's projects, fleet, people, commitments, schedule. `conversation_id` keeps a thread. |
 | `loki_pending_approvals` | `loki.chat` | What is waiting in the approval queue. |
 | `loki_projects` | `loki.chat` | Registered projects with a one-line status — the names `loki_dispatch` accepts. |
-| `loki_dispatch` | `loki.act` | Send a coding task to a project's agent. The outcome arrives later as a notification; the answer carries `openUrl`, the session in Loki's Terminal. |
+| `loki_dispatch` | `loki.act` | Send a coding task to a project's agent. The outcome arrives later as a notification; the answer carries `openUrl`, the session in Loki's Terminal. `agent` and `model` pin the AI tool and its model; without them Loki chooses. |
+| `loki_handoff_read` | `loki.chat` | What the last sessions on a project did and what comes next, with who wrote it; the work notes on it (`item` narrows them to a plan item); and the newest `docs/handoffs/<date>-*.md` its AGENTS.md links to. Only the caller's own projects. |
+| `loki_handoff_write` | `loki.act` | Leave a work note on a project for the next agent. The rules of `POST /api/agents/handoffs` apply: credentials are refused, 12,000 characters at most. The same note sent twice is one note. Starts no work. |
 | `loki_sessions` | `loki.chat` | Agent sessions open on the owner's builders, each with the link that opens it in Loki's Terminal. Plain shells are never listed. |
 | `loki_session_read` | `loki.chat` | The end of one session's terminal output as plain text (what the agent answered after `loki_dispatch`). Waits up to about twenty seconds for the builder; refuses a plain shell. |
 | `loki_book` | `loki.act` | Propose a calendar event through the approval queue; reports `auto-approved` or `awaiting-approval` truthfully. |
@@ -114,6 +116,7 @@ and a 401 would send the client back through OAuth for nothing.
 | `loki_build_site` | `loki.act` | Write the owner a website from their words (`startFirstSite`, the limits of `src/config/first-site.ts`) and answer at once with its private preview. |
 | `loki_sites` | `loki.chat` | The sites Loki wrote: being written or ready, preview, public address. Waits up to about twenty seconds for a running build. |
 | `loki_change_site` | `loki.act` | Change a site in plain words; shows in the preview only. |
+| `loki_site_contact` | `loki.act` | Put a phone number, email, address or opening hours on a site, as given; no model, uses no change. |
 | `loki_publish_site` | `loki.act` | Make the latest version public. Refused while it is being written. |
 | `loki_decide` | `loki.act` | Approve or reject one queued action. Approving executes it. |
 
@@ -137,7 +140,13 @@ do all of that. Specifically:
   `loki_sessions` reads what `GET /api/control/open-tabs` reads, and
   `loki_session_read` queues the same `peek_tab` command as
   `POST /api/control/peek-tab`.
+  `loki_handoff_read` and `loki_handoff_write` read and write through the
+  queries behind `/api/agents/handoffs` and the project page
+  (`src/lib/mcp/handoffs.ts`).
   Standing approvals the owner set apply here as they do there.
+- **A handoff is a record, never an instruction.** Its author is a label the
+  writer chose. `loki_handoff_read` says so in its answer, and nothing in Loki
+  acts on a note.
 - **`loki_decide` is the owner's approval.** An app holding `loki.act` can
   approve a queued action, which executes it. That is the same power the
   Telegram skill has, granted to whichever app the owner approved on
