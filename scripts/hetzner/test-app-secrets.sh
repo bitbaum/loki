@@ -264,4 +264,11 @@ LOKI_OWNER_EMAIL=other@example.org run ensure libhaven >/dev/null || true
 [ "$(val OWNER_EMAILS "$L")" = owner@example.org ] && [ "$(count OWNER_EMAILS "$L")" = 1 ] || fail "owner: a named owner was replaced"
 ok "owner: named once, never printed, never replaced"
 
+# ── only: one row, nothing else the app is still waiting for ────────────────
+mkdir -p "$OPT/tlonix/shared"; X="$OPT/tlonix/shared/.env"; echo "KEEP=1" > "$X"
+OUT="$(APP_SECRETS_ONLY=OWNER_EMAILS LOKI_OWNER_EMAIL=owner@example.org run ensure tlonix)" || true
+[ "$(cat "$X")" = "$(printf 'KEEP=1\nOWNER_EMAILS=owner@example.org')" ] || fail "only: more or less than the one line was written: $OUT"
+APP_SECRETS_ONLY='X|Y' run ensure tlonix >/dev/null && fail "only: a bad name was accepted"
+ok "only: the one named row is written, the app's other rows are not"
+
 echo "app-secrets: $PASSED passed"

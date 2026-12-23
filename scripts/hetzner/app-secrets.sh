@@ -344,9 +344,14 @@ REMOTE
   exit 0
 fi
 
-rows() { grep -E "^${APP}\|" <<< "$REGISTRY" || true; }
+# APP_SECRETS_ONLY=<VAR> keeps show and ensure to one row: naming an owner must
+# not also switch on a sign-in button whose rows are still waiting (tlonix,
+# 2026-12-23).
+ONLY="${APP_SECRETS_ONLY:-}"
+case "$ONLY" in *[!A-Z0-9_]*) echo "APP_SECRETS_ONLY must be a variable name" >&2; exit 2 ;; esac
+rows() { grep -E "^${APP}\|${ONLY:+${ONLY}\|}" <<< "$REGISTRY" || true; }
 if [ -z "$(rows)" ]; then
-  echo "no generated secrets are registered for $APP (nothing to do)"
+  echo "no generated secrets are registered for $APP${ONLY:+ under $ONLY} (nothing to do)"
   exit 0
 fi
 
