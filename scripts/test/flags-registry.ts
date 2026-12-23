@@ -150,6 +150,14 @@ for (const full of sourceFiles(SRC)) {
         reads.push({ name: `LOKI_${m[2]}`, file });
   }
 
+  // 6b. The limits a person sets on Compute: each names the runner setting it
+  // becomes (lib/machines/limits limitsEnv, applied by runner-limits).
+  if (file === "src/lib/machines/limits.ts")
+    for (const m of all(new RegExp(`\\benv:\\s*(["'])(${NAME})\\1`, "g"), code)) {
+      reads.push({ name: m[2], file });
+      explainedLiterals.add(`${file}:${m[2]}`);
+    }
+
   // 7. The chat chain's derived names.
   if (/\bfreeChain\(\s*["'`]LOKI["'`]\s*\)/.test(code)) chainFiles.push(file);
 
@@ -262,8 +270,12 @@ assert.deepEqual(GUARDED_FLAGS.map((flag) => flag.name).sort(), [...GUARDED].sor
 // LOKI_COMPUTE_SALES_OPEN left this list when the price rules began to read
 // it (lib/compute/pricing, redesign PRD R12.9); it stays guarded and off.
 assert.equal(flagByName("LOKI_COMPUTE_SALES_OPEN")?.plannedOnly, undefined);
-for (const name of ["LOKI_MARKETPLACE_OPEN", "LOKI_CONTEXT_PACKET"])
-  assert.equal(flagByName(name)?.plannedOnly, true, `${name} is planned`);
+assert.equal(flagByName("LOKI_MARKETPLACE_OPEN")?.plannedOnly, undefined);
+assert.equal(
+  flagByName("LOKI_CONTEXT_PACKET")?.plannedOnly,
+  true,
+  "LOKI_CONTEXT_PACKET is planned",
+);
 assert.equal(flagByName("LOKI_CONTEXT_PACKET")?.default, "off");
 assert.ok(flagByName("LOKI_AGENT_ENV"), "LOKI_AGENT_ENV is registered");
 

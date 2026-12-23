@@ -118,7 +118,7 @@ export async function GET(req: NextRequest) {
       severity: "warning",
       title: `${s.pending} ${noun} waiting for your approval`,
       description: `Oldest: "${s.oldestTitle}" — waiting ${waited}. Nothing in the queue runs until you approve it.`,
-      actionUrl: "/approvals",
+      actionUrl: "/inbox/approvals",
       metadata: {
         pending: s.pending,
         oldestTitle: s.oldestTitle,
@@ -156,7 +156,7 @@ export async function GET(req: NextRequest) {
                 ],
                 [{ text: "✏️ Edit", url: actionEditUrl(s.oldestId) }],
               ]
-            : [[{ text: `📋 Review ${s.pending} items`, url: `${APP_URL}/approvals` }]];
+            : [[{ text: `📋 Review ${s.pending} items`, url: `${APP_URL}/inbox/approvals` }]];
 
         const sent = await notifyPerson(s.userId, {
           source: "approvals",

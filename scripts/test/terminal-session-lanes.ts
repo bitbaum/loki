@@ -16,7 +16,11 @@ import {
   runLaneOfTab,
   sessionsOfProject,
 } from "@/lib/run-tab";
-import { laneNumber } from "@/components/terminal/terminal-strip-tabs";
+import {
+  buildStripTabs,
+  laneNumber,
+  openSessionNames,
+} from "@/components/terminal/terminal-strip-tabs";
 import { laneLaunchDir, type LaneDirDeps } from "../../desktop/src/main/lane-workspace";
 
 let failures = 0;
@@ -103,6 +107,32 @@ async function main() {
     const tabs = ["substrata", "substrata~aaaa1111", "orangecat", "substrata~bbbb2222"];
     assert(laneNumber(tabs, "substrata~aaaa1111") === 2, "first lane should be 2");
     assert(laneNumber(tabs, "substrata~bbbb2222") === 3, "second lane should be 3");
+  });
+
+  await check("a session has one name: its tab, the header, the sidebar and the list", () => {
+    const tabs = ["loki", "loki~aaaa1111", "loki~bbbb2222", "loki~cccc3333", "heidi"];
+    const facts = { model: null, state: "working" as const };
+    const known = {
+      "loki~bbbb2222": { ...facts, title: null, branch: "main" },
+      "loki~cccc3333": { ...facts, title: "Fix the terminal reconnect loop", branch: "main" },
+    };
+    const aliases = { heidi: "Drills" };
+    const names = openSessionNames(tabs, null, aliases, known);
+    const want = [
+      "Loki",
+      "Loki 2",
+      "Loki 3 · main",
+      "Loki · Fix the terminal reconnect loop",
+      "Drills",
+    ];
+    assert(
+      JSON.stringify(tabs.map((t) => names[t])) === JSON.stringify(want),
+      JSON.stringify(names),
+    );
+    const layout = { order: [], pinned: [], groupByProject: false };
+    for (const t of buildStripTabs(tabs, null, "loki", aliases, layout, {}, known)) {
+      assert(t.label === names[t.id], `the tab says ${t.label}, the sidebar ${names[t.id]}`);
+    }
   });
 
   const deps = (worktreeResult: (primary: string) => string): LaneDirDeps => ({

@@ -2,20 +2,19 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { getJson, postJson } from "@/lib/api/fetch";
 import { ROUTES } from "@/config/auth";
 import { APP_NAME } from "@/config/brand";
 import {
-  AuthShell,
   AuthCard,
   AuthField,
   AuthInput,
   AuthSubmitButton,
-  AuthIconBadge,
   AuthHeading,
 } from "@/components/auth/AuthShell";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthState } from "@/components/redesign/auth/AuthState";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { VISITOR_VOICE } from "@/components/composer/voice";
 
@@ -92,44 +91,40 @@ export function InviteFlow({ token }: { token: string }) {
     }
   }
 
-  const heading =
-    status === "loading"
-      ? "Checking…"
-      : status === "used"
-        ? "Already used"
-        : status === "expired"
-          ? "Link expired"
-          : "You're invited";
-
+  const heading = status === "loading" ? "Checking…" : "You're invited";
   const subheading =
     status === "loading"
       ? "Verifying your invitation link."
-      : status === "used"
-        ? "This invitation has already been accepted."
-        : status === "expired"
-          ? "This invitation link is invalid or has expired."
-          : prefillEmail
-            ? `Joining as ${prefillEmail}.`
-            : `Create your ${APP_NAME} account.`;
+      : prefillEmail
+        ? `Joining as ${prefillEmail}.`
+        : `Create your ${APP_NAME} account.`;
 
-  const isError = status === "expired" || status === "used";
+  if (status === "used" || status === "expired") {
+    return (
+      <AuthState
+        title={status === "used" ? "This invitation was used" : "This invitation has ended"}
+        body={
+          status === "used"
+            ? "Somebody has already joined with it. If that was you, sign in."
+            : "The link is incomplete, or its time is over. Ask the person who invited you for a new one, or join the waitlist."
+        }
+        main={
+          status === "used"
+            ? { href: ROUTES.SIGN_IN, label: "Sign in" }
+            : { href: "/waitlist", label: "Join the waitlist" }
+        }
+        other={
+          status === "used"
+            ? { href: "/waitlist", label: "Join the waitlist" }
+            : { href: ROUTES.SIGN_IN, label: "I have an account" }
+        }
+      />
+    );
+  }
 
   return (
-    <AuthShell>
-      <AuthHeading
-        badge={<AuthIconBadge>✦</AuthIconBadge>}
-        title={heading}
-        description={subheading}
-      />
-
-      {isError && (
-        <p className="ui-auth-note">
-          <Link href={ROUTES.SIGN_IN} className="ui-auth-inline-link">
-            Sign in
-          </Link>{" "}
-          if you already have an account.
-        </p>
-      )}
+    <AuthPage>
+      <AuthHeading title={heading} description={subheading} />
 
       {status === "valid" && (
         <AuthCard>
@@ -190,6 +185,6 @@ export function InviteFlow({ token }: { token: string }) {
           </form>
         </AuthCard>
       )}
-    </AuthShell>
+    </AuthPage>
   );
 }

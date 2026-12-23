@@ -37,7 +37,9 @@ export function PackagesRefresh({
     setState("reading");
     setMessage(null);
     try {
-      const res = await postJson("/api/packages/sync", projectId ? { projectId } : {});
+      const res = await postJson("/api/packages/sync", projectId ? { projectId } : {}, {
+        signal: AbortSignal.timeout(25_000),
+      });
       const body = (await res.json().catch(() => ({}))) as {
         error?: string;
         failed?: number;

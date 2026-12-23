@@ -112,7 +112,9 @@ export function PromptLibraryClient({
       {query ? (
         libraryMatches.length > 0 ? (
           <Section title="Loki's prompts">
-            <List aria-label="Loki's prompts">{libraryMatches.map(libraryRow)}</List>
+            <List columns aria-label="Loki's prompts">
+              {libraryMatches.map(libraryRow)}
+            </List>
           </Section>
         ) : (
           <EmptyState
@@ -132,7 +134,9 @@ export function PromptLibraryClient({
           if (inGroup.length === 0) return null;
           return (
             <Section key={group} title={GROUP_META[group].label}>
-              <List aria-label={GROUP_META[group].label}>{inGroup.map(libraryRow)}</List>
+              <List columns aria-label={GROUP_META[group].label}>
+                {inGroup.map(libraryRow)}
+              </List>
             </Section>
           );
         })

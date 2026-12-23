@@ -57,6 +57,10 @@ const quote = (words: string) =>
     .map((line) => `> ${line}`)
     .join("\n");
 
+/** What a session does with something new, so the PRD stays one document (R54). */
+const FINDINGS =
+  'A new finding goes into the section of the area it is about, never to the end of the file. The same problem or wish as an existing item is added to that item ("**Also reported <when>:** …"), not filed again. One that goes against an existing item or decision is written over neither: it ends with "**Contradicts <ID>:** <what each side says>" and waits for the owner.';
+
 /**
  * The shape the PRD page reads, said once for both instructions. A PRD that
  * keeps it shows up on the page with its checklist the moment it is merged.
@@ -65,6 +69,7 @@ const SHAPE = [
   "Line 3 is the version line, exactly: **Version 1**, <day month year>, <hh:mm> Europe/Zurich: <what this version is>.",
   'The build plan is a section of phases ("### Phase 0: <name>") whose items are bullets that open with a bold ID ("- **R1** …").',
   'The item index is a table under a heading that starts "Appendix D", with the columns: ID | Phase | Item | Sections it needs | Mockups | Tests and evidence | Stop. One row per item, IDs R1, R2, R2.1 …, unique.',
+  FINDINGS,
   "Decisions for the owner are a table: # | Decision | Recommendation | Why, with IDs D1, D2 …",
 ].join("\n");
 
@@ -86,7 +91,7 @@ export function createPrdPrompt(input: {
     "",
     `Save it as docs/prd/${slug}/PRD.md. Read what exists first (the code, AGENTS.md, the docs, the design system, the live site if there is one) and ask the owner only what that does not answer. Do not wait for answers: whatever you assume, mark "proposed", and put each open question in the decisions table with your recommended answer.`,
     "",
-    "It holds: the owner's words; the project's context (what it is, who it is for, its stack, its state today); ground rules from the project's own standing files; requirements per area and page with acceptance criteria; decisions for the owner; stop points; known gaps, said honestly; the build plan; the item index.",
+    "It reads as one document, in this order: the vision (the owner's words, what it is, who it is for, its stack and its state today); the approach and its reasoning (what is done, in what order and why; ground rules from the project's own standing files; decisions for the owner; stop points; known gaps, said honestly); the requirements per area and page with acceptance criteria; the open queue in build order (the build plan and the item index); then Done, empty in version 1.",
     "",
     "Keep this shape, which the PRD page reads:",
     SHAPE,

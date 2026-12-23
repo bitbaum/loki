@@ -148,7 +148,7 @@ export function PackageUpdateCard({
             {result.text}
           </p>
           {result.error && result.text === CANNOT_WRITE_MESSAGE && (
-            <LinkGithubButton callbackUrl="/approvals" size="sm" />
+            <LinkGithubButton callbackUrl="/inbox/approvals" size="sm" />
           )}
         </div>
       )}

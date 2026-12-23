@@ -8,14 +8,14 @@
  * in full. In practice the answer arrived hours later or not at all, which is
  * the same as no queue.
  *
- * A signed link collapses that to one tap. The token IS the authorisation —
+ * A signed link opens that one question, ready to press. The token IS the authorisation —
  * exactly like the password-reset and feedback-claim links this app already
  * issues — so the decision needs no session and works on a phone that has
  * never logged into Loki.
  *
  * WHY THAT IS NOT A HOLE
- *  - It is scoped to ONE action id and ONE verb. A leaked approve-link for
- *    "Dentist, Friday 14:00" approves that event and nothing else — it is not
+ *  - It is scoped to ONE action id. A leaked link for "Dentist, Friday 14:00"
+ *    can decide that event and nothing else — it is not
  *    a credential, it cannot be replayed against another row, and it cannot
  *    read anything.
  *  - It expires (LINK_TTL_MS), so an old chat backlog is inert.
@@ -24,11 +24,12 @@
  *  - It only ever travels to the self-only Telegram chat (telegram-send.ts
  *    refuses every other recipient).
  *
- * WHY GET EXECUTES. A tap in a chat client is a GET; putting a confirm button
- * behind it would restore the extra step this exists to delete. The rails above
- * are what make that acceptable, plus the fact that every verb here is either
- * reversible (approve → an event you can delete) or itself a refusal (reject).
- * Do not add a destructive verb to this file without changing that reasoning.
+ * WHY OPENING IT DOES NOT DECIDE. It used to: a tap in a chat is a GET, and
+ * the page acted on it. But mail programs, chat apps and scanners open links
+ * to preview them, so a message could be answered by the program that carried
+ * it. The page now asks and a press (a POST) decides
+ * (components/auth/LinkDecision.tsx). It offers both answers whichever button
+ * opened it; `verb` is which button that was.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { APP_URL } from "@/config/brand";
@@ -98,5 +99,5 @@ export function actionLinkUrl(claim: ActionLinkClaim, now = Date.now()): string 
  * this row expanded rather than pretending a chat button can do it.
  */
 export function actionEditUrl(actionId: string): string {
-  return `${APP_URL}/approvals?focus=${encodeURIComponent(actionId)}`;
+  return `${APP_URL}/inbox/approvals?focus=${encodeURIComponent(actionId)}`;
 }

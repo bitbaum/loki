@@ -37,11 +37,12 @@ function ok(cond: boolean, label: string) {
 // The surfaces a signed-in operator actually works on. Each of these is a
 // place someone can hit a bug, so each must be able to report one.
 const APP_SURFACES = [
-  "/today",
+  "/private",
+  "/inbox",
   "/control",
   "/projects",
   "/projects/5c0ea00f-d098-49a0-aae5-c83b8f4be79c",
-  "/feedback",
+  "/inbox/reports",
   "/activity",
   "/goals",
   "/people",
@@ -49,9 +50,9 @@ const APP_SURFACES = [
   "/money",
   "/habits",
   "/prompts",
-  "/system",
+  "/compute/health",
   "/settings",
-  "/approvals",
+  "/inbox/approvals",
 ];
 for (const path of APP_SURFACES) {
   ok(isFeedbackWidgetRoute(path), `widget reaches ${path}`);

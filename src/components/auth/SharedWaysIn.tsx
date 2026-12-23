@@ -55,12 +55,15 @@ export function SignInLinkButton({
   callbackUrl,
   name,
   label = L.withLink,
+  submits = false,
 }: {
   email: string;
   callbackUrl: string;
   /** On sign-up: the name the new account starts with. */
   name?: string;
   label?: string;
+  /** The form's one way in: Enter in the email field presses it. */
+  submits?: boolean;
 }) {
   const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
   const [error, setError] = useState("");
@@ -78,7 +81,7 @@ export function SignInLinkButton({
   return (
     <div className="space-y-1">
       <button
-        type="button"
+        type={submits ? "submit" : "button"}
         disabled={state === "busy"}
         className="ui-tap inline-flex w-full items-center justify-center text-sm text-text-secondary underline underline-offset-2 hover:text-text-primary disabled:opacity-60"
         onClick={async () => {

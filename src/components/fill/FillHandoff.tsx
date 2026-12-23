@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Section } from "@/components/ui/section-heading";
 import {
   BROWSER_EXTENSION,
   BROWSER_EXTENSION_LISTING_URL,
@@ -99,10 +99,14 @@ export function FillHandoff({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card>
-        <div className="ui-kicker">Loki fills in</div>
+    <div className="ui-pcols">
+      <Section title="What Loki fills in">
         <FilledValues task={task} />
+      </Section>
+      <Section title={`Your turn: press ${button}`}>
+        <p className="text-sm text-text-secondary">
+          Loki never presses the final button. Check the fields first, then press it yourself.
+        </p>
         <div className="flex flex-wrap gap-2 mt-4">
           {filler === "extension" && (
             <button
@@ -152,29 +156,29 @@ export function FillHandoff({
             {status.text}
           </p>
         )}
-      </Card>
-      {filler === "none" && (
-        <Card>
-          <p className="text-sm md:text-base font-medium">Want Loki to fill it right here?</p>
-          <p className="text-xs md:text-sm text-text-secondary mt-1">
-            A web page can&apos;t type into another site — browsers forbid it, so no site can fill
-            your bank&apos;s forms. The Loki extension for Firefox (Android and desktop) can, and
-            stops at the final button the same way.
-            {BROWSER_EXTENSION_LISTING_URL
-              ? ""
-              : " It is on its way to the Firefox add-ons store; until then, send it to your computer or copy the values above one by one."}
-          </p>
-          {BROWSER_EXTENSION_LISTING_URL && (
-            <a
-              href={BROWSER_EXTENSION_LISTING_URL}
-              className="ui-btn-secondary min-h-11 inline-flex items-center gap-2 mt-3"
-            >
-              Get Loki for Firefox
-              <ExternalLink className="h-4 w-4" />
-            </a>
-          )}
-        </Card>
-      )}
+        {filler === "none" && (
+          <div className="mt-6 border-t border-border-subtle pt-4">
+            <p className="text-sm md:text-base font-medium">Want Loki to fill it right here?</p>
+            <p className="text-xs md:text-sm text-text-secondary mt-1">
+              A web page can&apos;t type into another site — browsers forbid it, so no site can fill
+              your bank&apos;s forms. The Loki extension for Firefox (Android and desktop) can, and
+              stops at the final button the same way.
+              {BROWSER_EXTENSION_LISTING_URL
+                ? ""
+                : " It is on its way to the Firefox add-ons store; until then, send it to your computer or copy the values above one by one."}
+            </p>
+            {BROWSER_EXTENSION_LISTING_URL && (
+              <a
+                href={BROWSER_EXTENSION_LISTING_URL}
+                className="ui-btn-secondary min-h-11 inline-flex items-center gap-2 mt-3"
+              >
+                Get Loki for Firefox
+                <ExternalLink className="h-4 w-4" />
+              </a>
+            )}
+          </div>
+        )}
+      </Section>
     </div>
   );
 }

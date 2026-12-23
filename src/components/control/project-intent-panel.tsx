@@ -94,6 +94,7 @@ export function IntentButtonPanel({
   onToggleAutoContinue,
   onSendIntent,
   onSendCustom,
+  draftWrittenAt,
   onEnqueueCustom,
   onSendFromQueue,
   onRemoveFromQueue,
@@ -129,7 +130,8 @@ export function IntentButtonPanel({
   merging?: boolean;
   onToggleAutoContinue?: () => void;
   onSendIntent: (intent: OrchestrationTaskIntentId) => void;
-  onSendCustom: (attachments?: Attachment[]) => void;
+  onSendCustom: (attachments?: Attachment[]) => Promise<boolean>;
+  draftWrittenAt?: number | null;
   onEnqueueCustom?: (prompt: string) => void;
   onSendFromQueue?: (index: number) => void;
   onRemoveFromQueue?: (index: number) => void;
@@ -166,7 +168,7 @@ export function IntentButtonPanel({
   const handleSendCustom = useCallback(
     (attachments: Attachment[]) => {
       haptic();
-      onSendCustom(attachments.length ? attachments : undefined);
+      return onSendCustom(attachments.length ? attachments : undefined);
     },
     [onSendCustom],
   );
@@ -195,6 +197,7 @@ export function IntentButtonPanel({
     onCustomFocusChange,
     showQueue: !!onEnqueueCustom,
     onSendCustom: handleSendCustom,
+    draftWrittenAt,
     onEnqueue: handleEnqueue,
     autoContinueEnabled,
     onToggleAutoContinue,

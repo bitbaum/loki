@@ -190,7 +190,9 @@ function ConnectedAccountsSection({
 
 /** The server's GitHub token: what coding sessions push with. State only, never the value. */
 function ServerGithubTokenRow({ health }: { health: OrgTokenHealth }) {
-  const words = orgTokenHealthWords(health, (iso) => new Date(iso).toLocaleString());
+  const words = orgTokenHealthWords(health, (iso) =>
+    new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }),
+  );
   const tone =
     health.state === "works"
       ? "text-status-positive"

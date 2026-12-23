@@ -24,7 +24,7 @@ export function SidebarMachines({ collapsed }: { collapsed: boolean }) {
           <li key={m.channel}>
             <Link
               href="/compute"
-              className="ui-sidebar-machine"
+              className={cn("ui-sidebar-machine", collapsed && "ui-sidebar-machine-folded")}
               title={`${name}: ${line}`}
               aria-label={`${name}: ${line}`}
             >
@@ -35,12 +35,8 @@ export function SidebarMachines({ collapsed }: { collapsed: boolean }) {
                 )}
                 aria-hidden="true"
               />
-              {!collapsed && (
-                <>
-                  <span className="min-w-0 flex-1 truncate">{name}</span>
-                  <span className="shrink-0 text-text-tertiary">{line}</span>
-                </>
-              )}
+              <span className="min-w-0 flex-1 truncate">{name}</span>
+              {!collapsed && <span className="shrink-0 text-text-tertiary">{line}</span>}
             </Link>
           </li>
         );

@@ -10,11 +10,12 @@ import { geminiSteering } from "./session-steering";
 import path from "path";
 import { existsSync } from "fs";
 import { HOME } from "@/lib/constants";
-import { shellEscape } from "@/lib/shell-escape";
+import { resumeOr, shellEscape } from "@/lib/shell-escape";
 import { commandExistsInPath, findCommandInPath } from "./helpers";
 import { execFileSync } from "node:child_process";
 import {
   isModelId,
+  modelForTool,
   readCliModelCatalog,
   readModelCommand,
   type ToolModelCatalog,
@@ -78,7 +79,7 @@ export const geminiAdapter: AgentAdapter = {
     return help ? parseGeminiHelpModels(help) : null;
   },
 
-  buildLaunchCommand({ dir, model, sessionId }: AgentRuntimeConfig): string {
+  buildLaunchCommand({ dir, model, sessionId, permission }: AgentRuntimeConfig): string {
     // Implement is unattended, like cursor --trust --yolo: without auto-approve
     // Gemini 0.65 stops at "Allow execution of [Shell]?" while the run reads
     // Working (Substrata, 2026-10-21). --approval-mode=yolo is 0.65's flag.
@@ -93,7 +94,7 @@ export const geminiAdapter: AgentAdapter = {
       );
     }
     const approvalFlag = /--approval-mode\b/.test(help)
-      ? " --approval-mode=yolo"
+      ? ` --approval-mode=${permission === "ask" ? "default" : permission === "auto" ? "auto_edit" : "yolo"}`
       : /--yolo\b/.test(help)
         ? " --yolo"
         : "";
@@ -102,13 +103,12 @@ export const geminiAdapter: AgentAdapter = {
         "This Gemini CLI does not offer an unattended approval mode. Update the CLI and try again.",
       );
     const trustFlag = /--skip-trust\b/.test(help) ? " --skip-trust" : "";
-    const m = (model ?? "").trim();
+    const m = modelForTool(model, null, /^(?:gemini|gemma)-|^auto/i);
     const modelFlag = m ? ` -m ${shellEscape(m)}` : "";
     // A restart continues the conversation by id (`gemini --resume <uuid>`).
     // It used to come back as a fresh session with the conversation gone.
     // A conversation that is no longer there: the plain launch runs instead.
     const base = `gemini${trustFlag}${approvalFlag}${modelFlag}`;
-    const run = sessionId ? `${base} --resume ${shellEscape(sessionId)} || ${base}` : base;
-    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${run}`;
+    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${resumeOr(base, sessionId)}`;
   },
 };

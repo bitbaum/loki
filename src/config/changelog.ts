@@ -29,6 +29,22 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.93",
+    tag: "fleet-runner-v0.8.93",
+    date: "2026-12-22T18:00:00Z",
+    highlights: [
+      "A site review starts its own browser on the machine, without an AI session.",
+      "A new session starts at the permission level you pick, and can continue in a worktree an ended session left behind.",
+      "Starting a session never replaces one that is already open.",
+      "A launch waits only when the machine is short of memory, not when old pages sit in swap.",
+      "A session that crashes or is stopped for memory is resumed by itself in its own folder and conversation, up to three times an hour.",
+      "Resume on an ended session returns to the folder it ran in, not the main checkout.",
+      "Existing worktree lists the project copies on the machine, with their branch.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.92",
     tag: "fleet-runner-v0.8.92",
     date: "2026-12-22T17:00:00Z",

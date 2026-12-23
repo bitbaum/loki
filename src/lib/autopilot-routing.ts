@@ -15,8 +15,7 @@ import {
   type WorkClass,
 } from "@/lib/auto-mode/router";
 import { NEVER_AUTOMATIC, maySwitchAutomatically, type SwitchPolicy } from "@/lib/switch-policy";
-import { quotaFromText } from "@/lib/quota-reading";
-import { summarizeOutcomes } from "@/lib/routing-outcomes";
+import { toolQuotaOf, type ToolLimits } from "@/lib/agents/tool-limits";
 
 export type JobProfile = {
   workClass: WorkClass;
@@ -98,7 +97,9 @@ export type RouteInput = {
   policy: SwitchPolicy;
   now: number;
   contextTokens?: number;
-  userId?: string;
+  /** The model whose attempt at this job failed: only a stronger one of the
+   *  same tool, or the same one thinking harder, is an answer to that. */
+  failedOn?: { model: string; effort?: string | null } | null;
 };
 
 export type RouteDecision = RouterDecision & {
@@ -109,6 +110,7 @@ export type RouteDecision = RouterDecision & {
 
 export function routeJob(input: RouteInput): RouteDecision {
   const profile = profileJob(input.text, input.weight);
+  const escalated = input.failedOn ? strongerThan(input.candidates, input.failedOn) : null;
   const rules: OwnerRules = {
     neverTools: [],
     // Grok stays a candidate so it can be offered. Approval is decided after
@@ -122,20 +124,9 @@ export function routeJob(input: RouteInput): RouteDecision {
   const decision = chooseForItem({
     itemId: input.itemId,
     workClass: profile.workClass,
-    candidates: input.candidates,
+    candidates: escalated ?? input.candidates,
     rules,
-    evidence:
-      input.evidence ??
-      (input.userId
-        ? summarizeOutcomes(input.userId).map((row) => ({
-            aiTool: row.aiTool,
-            model: row.model,
-            effort: row.effort,
-            workClass: row.workClass as JobProfile["workClass"],
-            results: row.results,
-            passed: row.results ? row.passed / row.results : 0,
-          }))
-        : []),
+    evidence: input.evidence ?? [],
     contextTokens: input.contextTokens ?? 0,
     current: null,
     writtenBy: null,
@@ -154,8 +145,9 @@ export function routeJob(input: RouteInput): RouteDecision {
   const quotaBit = chosen
     ? decision.considered.find((c) => c.candidate === chosen)?.quotaSays
     : null;
+  const after = escalated ? `, after ${input.failedOn!.model} failed at it` : "";
   const reason = chosen
-    ? `${chosen.model} ${chosen.effort}: ${profile.taskType}${quotaBit ? `, ${quotaBit}` : ""}`
+    ? `${chosen.model} ${chosen.effort}: ${profile.taskType}${quotaBit ? `, ${quotaBit}` : ""}${after}`
     : decision.reason;
   return {
     ...decision,
@@ -167,6 +159,66 @@ export function routeJob(input: RouteInput): RouteDecision {
         ? "Grok is never chosen automatically. Approve the switch to use it."
         : "Your switching policy asks before this change."
       : null,
+  };
+}
+
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+
+/** What could do better than the attempt that failed, or null when nothing
+ *  could: the choice is then made as for any job. */
+function strongerThan(
+  candidates: readonly Candidate[],
+  failed: { model: string; effort?: string | null },
+): Candidate[] | null {
+  const was = candidates.find((c) => c.model === failed.model);
+  if (!was) return null;
+  const stronger = candidates.filter((c) => c.aiTool === was.aiTool && c.strength > was.strength);
+  if (stronger.length) return stronger;
+  const level = EFFORTS.indexOf(failed.effort ?? "medium");
+  const harder = candidates.filter(
+    (c) => c.model === failed.model && EFFORTS.indexOf(c.effort) > level,
+  );
+  return harder.length ? harder : null;
+}
+
+/** What the session shows when the reason is opened (R93): the job as Loki
+ *  read it, and the best try of every other model with why it lost. */
+export type RouteNotes = {
+  job: string;
+  others: Array<{ model: string; why: string }>;
+};
+
+const RISK = { low: "little can break", medium: "some risk", high: "much can break" } as const;
+
+export function routeNotes(decision: RouteDecision): RouteNotes | null {
+  const best = decision.considered.find((c) => c.candidate === decision.chosen);
+  if (!best?.parts) return null;
+  const won = best.parts;
+  const others = new Map<string, { score: number; why: string }>();
+  for (const c of decision.considered) {
+    const { model } = c.candidate;
+    if (model === best.candidate.model) continue;
+    const score = c.score ?? -1;
+    if ((others.get(model)?.score ?? -2) >= score) continue;
+    const less = c.parts
+      ? (
+          [
+            ["not as fitting for this kind of work", won.fit - c.parts.fit],
+            ["passed less often before", (won.quality ?? 0.5) - (c.parts.quality ?? 0.5)],
+            ["less of its limit left", won.quota - c.parts.quota],
+            ["it would cost extra", won.cost - c.parts.cost],
+          ] as const
+        ).reduce((a, b) => (b[1] > a[1] ? b : a))
+      : null;
+    others.set(model, {
+      score,
+      why: c.excluded ?? (less && less[1] > 0 ? less[0] : "about as good; the first by name won"),
+    });
+  }
+  const { taskType, risk, latency } = decision.profile;
+  return {
+    job: `${taskType}, ${RISK[risk]}, ${latency === "waiting" ? "you are waiting for it" : "runs in the background"}`,
+    others: [...others].slice(0, 5).map(([model, { why }]) => ({ model, why })),
   };
 }
 
@@ -184,6 +236,7 @@ export function candidatesFromInventory(
     models?: string[];
     disabled?: boolean;
     probe?: { detail?: string | null } | null;
+    limits?: ToolLimits | null;
   }>,
   machine: string,
   now: number,
@@ -206,16 +259,7 @@ export function candidatesFromInventory(
           installed: true,
           signedIn: tool.auth !== "none" || tool.healthy,
           paidBy: "subscription",
-          quota: (() => {
-            const read = quotaFromText(tool.probe?.detail, `${tool.id} probe`, now);
-            return {
-              remaining: read.remaining,
-              resetsAt: read.resetsAt,
-              out: read.out,
-              source: read.source,
-              readAt: read.readAt,
-            };
-          })(),
+          quota: toolQuotaOf(tool, now),
           contextWindow: null,
           strength,
         });

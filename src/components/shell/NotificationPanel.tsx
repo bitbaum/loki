@@ -21,7 +21,7 @@ import { useT } from "@/components/i18n/Messages";
 type BellRow = Alert & { earlier?: boolean };
 
 /** Where a row with no link of its own opens: the list every operator alert is on. */
-const FALLBACK_HREF = "/today";
+const FALLBACK_HREF = "/inbox";
 
 /** The row as the person reads it: plain title, one line, folded with its repeats. */
 function words(a: BellRow) {
@@ -187,7 +187,7 @@ export function NotificationPanel({ onClose, titleId }: { onClose: () => void; t
         {onSystem > 0 && (
           <List aria-label={t("bell.onSystem")}>
             <ListRow
-              href="/system#system-alerts"
+              href="/compute/health#system-alerts"
               title={systemLine(onSystem)}
               trailing={t("bell.system")}
             />

@@ -40,9 +40,7 @@ export function BuildEngineToggle({
         className={on ? "ui-switch ui-switch-on" : "ui-switch"}
         disabled={busy}
         onClick={() => onChange(!on)}
-      >
-        <span className="ui-switch-knob" />
-      </button>
+      />
     </div>
   );
 }

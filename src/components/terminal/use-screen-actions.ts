@@ -21,12 +21,13 @@ const POLL_MS = 3_000;
 export function useScreenActions(
   readScreenRef: MutableRefObject<((rows: number) => string[]) | null>,
   agent: string | null,
+  model: string | null = null,
 ): TerminalAction[] {
   const [actions, setActions] = useState<TerminalAction[]>([]);
   useEffect(() => {
     const read = () => {
       const lines = readScreenRef.current?.(COMMAND_WINDOW_ROWS) ?? [];
-      const next = screenActions(lines, agent);
+      const next = screenActions(lines, agent, { model });
       setActions((prev) => (sameActions(prev, next) ? prev : next));
     };
     const first = window.setTimeout(read, 0);
@@ -35,6 +36,6 @@ export function useScreenActions(
       window.clearTimeout(first);
       window.clearInterval(t);
     };
-  }, [readScreenRef, agent]);
+  }, [readScreenRef, agent, model]);
   return actions;
 }

@@ -37,6 +37,8 @@ export type ActivityOutcome =
   | "waiting"
   /** Unfinished, reported once, then nothing for a while. */
   | "silent"
+  /** Still in the queue: no computer has taken it (R73). */
+  | "queued"
   /** Unfinished, sent long ago and never picked up. */
   | "not_started"
   | "replaced"
@@ -54,6 +56,7 @@ export const ACTIVITY_OUTCOME_LABEL: Record<ActivityOutcome, string> = {
   partial: "Partial",
   waiting: "Waiting for you",
   silent: "Gone quiet",
+  queued: "Queued",
   not_started: "Not started",
   running: "Running",
   success: "Done",
@@ -96,6 +99,7 @@ export type RunSource = {
   } | null;
   payload: {
     error?: string | null;
+    followUp?: { line: string } | null;
     resultText?: string | null;
     /** Liveness the runner writes on an open run (lib/open-run-state). */
     lastProgressAt?: unknown;
@@ -145,6 +149,8 @@ export type ActivityEvent = {
   intentId: string;
   status: StatusTone;
   outcome: ActivityOutcome;
+  /** Why a queued run waits, as its builder said it. */
+  waitingFor?: string | null;
   outcomeLabel: string;
   /** Wall-clock the run took, when it finished. */
   durationLabel: string | null;
@@ -157,6 +163,8 @@ export type ActivityEvent = {
   next: string | null;
   /** Why it failed, when it did. Never truncated here: the UI decides. */
   error: string | null;
+  /** What Loki did about the failure, in one sentence (lib/runs/follow-up). */
+  followUp?: string | null;
   verification: RunVerification | null;
   /** True for a locally-typed Claude Code prompt (captured, never dispatched). */
   isLocalChat: boolean;
@@ -226,6 +234,8 @@ export function buildActivityEvents(input: {
   /** Real failure causes keyed by run id — beats the reaper's circular
    *  "timed out: exceeded max duration". */
   blockedReasons?: Map<string, string>;
+  /** Runs no computer has taken yet, with the reason when one is known. */
+  queuedRuns?: Map<string, string | null>;
   /** "Now", for telling a running run from one that went quiet. */
   nowMs?: number;
 }): ActivityEvent[] {
@@ -261,7 +271,8 @@ export function buildActivityEvents(input: {
   for (const run of runs) {
     const prompt = claimPromptFor(run);
     const rawError = (blockedReasons.get(run.id) || run.payload?.error || "").trim();
-    const outcome = runOutcome(run, rawError, nowMs);
+    const waits = !run.finishedAt && Boolean(input.queuedRuns?.has(run.id));
+    const outcome = waits ? "queued" : runOutcome(run, rawError, nowMs);
     const done = run.summary?.done?.trim() || null;
     const next = run.summary?.next?.trim() || null;
     const resultText = run.payload?.resultText?.trim() || null;
@@ -291,6 +302,8 @@ export function buildActivityEvents(input: {
       done: done ?? (next ? null : resultText),
       next,
       error: rawError || null,
+      followUp: run.payload?.followUp?.line ?? null,
+      waitingFor: waits ? (input.queuedRuns?.get(run.id) ?? null) : null,
       verification: run.summary?.verification ?? null,
       isLocalChat: false,
       runId: run.id,
@@ -399,7 +412,9 @@ export function eventNeedsAttention(event: ActivityEvent): boolean {
 export function eventIsQueued(event: ActivityEvent): boolean {
   return (
     !eventNeedsAttention(event) &&
-    (event.outcome === "dispatched" || event.outcome === "not_started") &&
+    (event.outcome === "dispatched" ||
+      event.outcome === "queued" ||
+      event.outcome === "not_started") &&
     !event.isLocalChat
   );
 }
@@ -504,11 +519,10 @@ export function eventWhere(
   names: { cloud: string; local: string },
 ): string {
   if (event.isLocalChat) return event.agentLabel;
-  const machine = event.machine
-    ? event.machine.channel === "cloud"
-      ? names.cloud
-      : (event.machine.hostname ?? names.local)
-    : "machine not recorded";
+  // A missing machine is not filled in, and it is not repeated on every row.
+  if (!event.machine) return event.agentLabel;
+  const machine =
+    event.machine.channel === "cloud" ? names.cloud : (event.machine.hostname ?? names.local);
   return `${event.agentLabel} · ${machine}`;
 }
 

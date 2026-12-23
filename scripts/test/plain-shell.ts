@@ -3,6 +3,7 @@
  * a real bash round-trips through the runner's owned PTY.
  * Run: npx tsx scripts/test/plain-shell.ts
  */
+import "./lib/state-dir";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";

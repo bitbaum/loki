@@ -12,6 +12,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, GitBranch, Check, Copy } from "lucide-react";
+import { NewProjectPage } from "@/components/projects/NewProjectPage";
 import { PageLayout } from "@/components/ui/page-layout";
 // The light half only: the starters' file bodies (the fleet starter is ~0.5 MB)
 // must never reach a client bundle.
@@ -156,8 +157,8 @@ function NewFromScratchForm() {
     const infra = result.infra ?? [];
     const firstTask = result.firstTask ?? "";
     return (
-      <PageLayout title="Project ready" back={{ href: "/inbox", label: "Back to Inbox" }}>
-        <div className="max-w-2xl space-y-6">
+      <PageLayout title="Project ready" back={{ href: "/projects", label: "Projects" }}>
+        <div className="space-y-6">
           <div className="ui-card-shell space-y-5 p-5 sm:p-6">
             {/* What Loki already did, automatically */}
             <div>
@@ -193,14 +194,13 @@ function NewFromScratchForm() {
                 {result.template && result.template !== "bare" && !result.templateSeeded && (
                   <li className="flex items-start gap-2 text-sm text-status-warning">
                     <span>
-                      ⚠ Starter seeding failed — there is just a README so far; the agent will
-                      scaffold the stack instead.
+                      The starter could not be added, so the agent builds from an empty project.
                     </span>
                   </li>
                 )}
                 <li className="flex items-start gap-2 text-sm text-text-secondary">
                   <Check className="h-4 w-4 mt-0.5 shrink-0 text-status-positive" />
-                  <span>Registered as a Loki project (it&apos;s on Home now)</span>
+                  <span>Registered as a Loki project (it&apos;s in your Inbox now)</span>
                 </li>
               </ul>
             </div>
@@ -275,7 +275,7 @@ function NewFromScratchForm() {
                   onClick={() => startBuilding(firstTask, result.project!.name)}
                   className="ui-btn-primary"
                 >
-                  Open in Control →
+                  Open in Inbox
                 </button>
               </div>
             </div>
@@ -342,155 +342,150 @@ function NewFromScratchForm() {
   // ── Form view ───────────────────────────────────────────────────────────
 
   return (
-    <PageLayout
-      title="Start a new project"
-      subtitle="Name it and say what you want to build. Loki makes a private place for the code and sets it up."
-      back={{ href: "/inbox", label: "Back to Inbox" }}
+    <NewProjectPage
+      way="scratch"
+      subtitle="Name it and say what you want to build"
+      next={[
+        "Loki makes a private place for the code and sets the project up.",
+        "It writes the first task from your words. You read it before anything runs.",
+        "The first version is built, and you change it by saying so.",
+      ]}
     >
-      <div className="max-w-2xl space-y-6">
-        {/* The card carried an h2 reading "Start a new project" directly under
-            the h1 of the same words, then repeated the intro paragraph. Both
-            now live in the page header, where they are said once. */}
-        <div className="ui-card-shell space-y-5 p-5 sm:p-6">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-text-primary mb-1">
-                Project name
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="catsitting-marketplace"
-                autoFocus
-                required
-                maxLength={80}
-                className="ui-input w-full"
-              />
-            </div>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium text-text-primary mb-1">Project name</label>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="catsitting-marketplace"
+            autoFocus
+            required
+            maxLength={80}
+            className="ui-input w-full"
+          />
+        </div>
 
-            <div>
-              <label className="block text-sm font-medium text-text-primary mb-1">
-                What do you want to build?
-              </label>
-              <DictationField
-                value={description}
-                onValueChange={setDescription}
-                ariaLabel="What do you want to build?"
-                placeholder="A peer-to-peer marketplace where cat owners find trusted sitters nearby."
-                maxLength={PROJECT_BRIEF_MAX}
-                rows={3}
-                className="w-full"
-                voice={LOKI_VOICE}
-              />
-              <p className="text-xs text-text-tertiary mt-1">
-                In your own words. Loki uses this to choose how to build it and to make the first
-                version.
-              </p>
-            </div>
+        <div>
+          <label className="block text-sm font-medium text-text-primary mb-1">
+            What do you want to build?
+          </label>
+          <DictationField
+            value={description}
+            onValueChange={setDescription}
+            ariaLabel="What do you want to build?"
+            placeholder="A peer-to-peer marketplace where cat owners find trusted sitters nearby."
+            maxLength={PROJECT_BRIEF_MAX}
+            rows={6}
+            className="w-full"
+            voice={LOKI_VOICE}
+          />
+          <p className="text-xs text-text-tertiary mt-1">
+            In your own words. Loki uses this to choose how to build it and to make the first
+            version.
+          </p>
+        </div>
 
-            {/* Advanced — collapsed by default so a non-technical user never has to
+        {/* Advanced — collapsed by default so a non-technical user never has to
                 choose a stack. Defaults: private repo + agent picks the stack. */}
-            <details className="ui-card-shell px-3 py-2">
-              <summary className="cursor-pointer text-sm font-medium text-text-secondary">
-                Advanced — choose the starter and who can see the code
-              </summary>
-              <div className="mt-4 space-y-4">
-                <div>
-                  <div className="text-sm font-medium text-text-primary mb-1">Visibility</div>
-                  <div className="flex gap-2">
-                    <label className="flex items-center gap-2 cursor-pointer flex-1 ui-card-shell p-3">
-                      <input
-                        type="radio"
-                        name="visibility"
-                        value="private"
-                        checked={visibility === "private"}
-                        onChange={() => setVisibility("private")}
-                      />
-                      <div>
-                        <div className="text-sm font-medium">Private</div>
-                        <div className="text-xs text-text-muted">Only you can see the code.</div>
-                      </div>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer flex-1 ui-card-shell p-3">
-                      <input
-                        type="radio"
-                        name="visibility"
-                        value="public"
-                        checked={visibility === "public"}
-                        onChange={() => setVisibility("public")}
-                      />
-                      <div>
-                        <div className="text-sm font-medium">Public</div>
-                        <div className="text-xs text-text-muted">Anyone can find and read it.</div>
-                      </div>
-                    </label>
+        <details className="ui-card-shell px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium text-text-secondary">
+            Advanced — choose the starter and who can see the code
+          </summary>
+          <div className="mt-4 space-y-4">
+            <div>
+              <div className="text-sm font-medium text-text-primary mb-1">Visibility</div>
+              <div className="flex gap-2">
+                <label className="flex items-center gap-2 cursor-pointer flex-1 ui-card-shell p-3">
+                  <input
+                    type="radio"
+                    name="visibility"
+                    value="private"
+                    checked={visibility === "private"}
+                    onChange={() => setVisibility("private")}
+                  />
+                  <div>
+                    <div className="text-sm font-medium">Private</div>
+                    <div className="text-xs text-text-muted">Only you can see the code.</div>
                   </div>
-                </div>
-
-                <div>
-                  <div className="text-sm font-medium text-text-primary mb-1">Starter</div>
-                  <p className="text-xs text-text-tertiary mb-2">
-                    Leave on <strong>Let Loki choose</strong> (recommended) and Loki picks what fits
-                    your idea.
-                  </p>
-                  <div className="space-y-2">
-                    {PROVISION_TEMPLATES.map((t) => (
-                      <label
-                        key={t.id}
-                        className="flex items-start gap-2 cursor-pointer ui-card-shell p-3"
-                      >
-                        <input
-                          type="radio"
-                          name="template"
-                          value={t.id}
-                          checked={template === t.id}
-                          onChange={() => setTemplate(t.id)}
-                          className="mt-1"
-                        />
-                        <div>
-                          <div className="text-sm font-medium">{t.label}</div>
-                          <div className="text-xs text-text-muted">{t.description}</div>
-                        </div>
-                      </label>
-                    ))}
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer flex-1 ui-card-shell p-3">
+                  <input
+                    type="radio"
+                    name="visibility"
+                    value="public"
+                    checked={visibility === "public"}
+                    onChange={() => setVisibility("public")}
+                  />
+                  <div>
+                    <div className="text-sm font-medium">Public</div>
+                    <div className="text-xs text-text-muted">Anyone can find and read it.</div>
                   </div>
-                </div>
+                </label>
               </div>
-            </details>
+            </div>
 
-            {/* The refusal is said HERE, beside the button that was pressed. It
+            <div>
+              <div className="text-sm font-medium text-text-primary mb-1">Starter</div>
+              <p className="text-xs text-text-tertiary mb-2">
+                Leave on <strong>Let Loki choose</strong> (recommended) and Loki picks what fits
+                your idea.
+              </p>
+              <div className="space-y-2">
+                {PROVISION_TEMPLATES.map((t) => (
+                  <label
+                    key={t.id}
+                    className="flex items-start gap-2 cursor-pointer ui-card-shell p-3"
+                  >
+                    <input
+                      type="radio"
+                      name="template"
+                      value={t.id}
+                      checked={template === t.id}
+                      onChange={() => setTemplate(t.id)}
+                      className="mt-1"
+                    />
+                    <div>
+                      <div className="text-sm font-medium">{t.label}</div>
+                      <div className="text-xs text-text-muted">{t.description}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        </details>
+
+        {/* The refusal is said HERE, beside the button that was pressed. It
                 used to be drawn at the top of the card, 611px above the button
                 on a phone: the tap looked like it did nothing. */}
-            {error && (
-              <div role="alert" className="ui-error rounded-md p-3 text-sm">
-                {error}
-              </div>
+        {error && (
+          <div role="alert" className="ui-error rounded-md p-3 text-sm">
+            {error}
+          </div>
+        )}
+        {needsGithub && <LinkGithubButton callbackUrl="/control/new-from-scratch" />}
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
+          <Link href="/inbox" className="ui-btn-ghost">
+            Cancel
+          </Link>
+          <button
+            type="submit"
+            disabled={submitting || !name.trim()}
+            className="ui-btn-primary inline-flex items-center gap-2 disabled:opacity-50"
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Creating…
+              </>
+            ) : (
+              <>Create project →</>
             )}
-            {needsGithub && <LinkGithubButton callbackUrl="/control/new-from-scratch" />}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
-              <Link href="/inbox" className="ui-btn-ghost">
-                Cancel
-              </Link>
-              <button
-                type="submit"
-                disabled={submitting || !name.trim()}
-                className="ui-btn-primary inline-flex items-center gap-2 disabled:opacity-50"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Creating…
-                  </>
-                ) : (
-                  <>Create project →</>
-                )}
-              </button>
-            </div>
-          </form>
+          </button>
         </div>
-      </div>
-    </PageLayout>
+      </form>
+    </NewProjectPage>
   );
 }
 

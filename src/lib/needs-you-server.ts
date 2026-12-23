@@ -5,6 +5,7 @@ import { alertRestatesListedSource, isSystemAlertType } from "@/config/alert-typ
 import { CHECKIN_TITLE_PREFIX } from "@/lib/actions/checkin-proposal";
 import { ALERT_SEVERITY } from "@/lib/constants/statuses";
 import { splitAlertsByRelevance } from "@/lib/alerts/relevance";
+import { stalledSessionOf } from "@/lib/session-stall";
 import type { NeedsYouAlert, NeedsYouApprovals } from "@/lib/needs-you";
 
 /**
@@ -59,6 +60,7 @@ export async function loadNeedsYouExtras(userId: string): Promise<{
         description: a.description,
         href: a.actionUrl,
         urgent: a.severity === ALERT_SEVERITY.URGENT,
+        stall: stalledSessionOf(a.metadata) ?? undefined,
       })),
     systemAlertCount,
   };

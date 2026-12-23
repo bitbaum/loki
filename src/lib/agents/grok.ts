@@ -12,8 +12,8 @@
 import path from "path";
 import { existsSync } from "fs";
 import { HOME } from "@/lib/constants";
-import { shellEscape } from "@/lib/shell-escape";
-import { readCliModelCatalog } from "./model-catalog";
+import { resumeOr, shellEscape } from "@/lib/shell-escape";
+import { lastCliModelCatalog, modelForTool, readCliModelCatalog } from "./model-catalog";
 import { commandExistsInPath, findCommandInPath } from "./helpers";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
 
@@ -59,12 +59,12 @@ export const grokAdapter: AgentAdapter = {
     return bin ? readCliModelCatalog(bin) : null;
   },
 
-  buildLaunchCommand({ dir, model }: AgentRuntimeConfig): string {
+  buildLaunchCommand({ dir, model, permission, sessionId }: AgentRuntimeConfig): string {
     // Keep the PTY in browser scrollback and let an Implement run use tools
     // without waiting for an invisible approval prompt. Workspace trust is
     // prepared by Loki Desktop before this command starts.
-    const selected = model?.trim();
+    const selected = modelForTool(model, lastCliModelCatalog(findCommandInPath("grok")), /^grok/i);
     const modelFlag = selected && selected !== "auto" ? ` --model ${shellEscape(selected)}` : "";
-    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && grok --always-approve --no-alt-screen${modelFlag}`;
+    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${resumeOr(`grok${permission === "ask" ? "" : " --always-approve"} --no-alt-screen${modelFlag}`, sessionId)}`;
   },
 };

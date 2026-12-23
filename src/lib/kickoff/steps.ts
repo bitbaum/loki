@@ -55,8 +55,9 @@ import { injectPrompt } from "@/lib/inject-core";
 import { HEALTH_SIGNAL_BASE } from "@/components/projects/project-detail-types";
 import { PROJECT_DISPATCH_KINDS, SAFE_BRANCH } from "@/lib/project-dispatch";
 import { composeDispatchPrompt } from "@/lib/project-dispatch-prompt";
-import { providerChoiceFor } from "@/lib/provider-choice";
-import { routeAroundSpent, type RerouteWhy } from "@/lib/provider-switch";
+import type { RerouteWhy } from "@/lib/provider-switch";
+import { agentAvoidingSpent } from "@/lib/dispatch-agent-route";
+import { holdForTool } from "@/lib/runs/tool-choice";
 import { resolveImplementAdapter } from "@/lib/feedback/implement";
 import { mergeRunPayload } from "@/db/queries/orchestration-runs";
 import { getBriefKind } from "@/db/queries/brief-projects";
@@ -598,18 +599,24 @@ export async function dispatchStep(
   let adapter = preferred;
   let rerouted: { from: string; because: string; why: RerouteWhy } | null = null;
   if (up) {
-    const choice = await providerChoiceFor(owner, up, { current: preferred }).catch(() => null);
-    if (choice) {
-      const decided = routeAroundSpent({
-        preferred,
-        spent: choice.spent,
-        options: choice.options,
-        notInstalled: choice.currentMissing,
+    const routed = await agentAvoidingSpent(owner, up, preferred);
+    if (routed.hold) {
+      const held = await holdForTool(owner, routed.hold, {
+        type: "prompt",
+        params: {
+          tab: dossier.detail.project.name,
+          projectId: id,
+          allowHostedFallback: false,
+          customPrompt: composed.prompt,
+        },
       });
-      if (decided.rerouted) {
-        adapter = resolveImplementAdapter(decided.agent);
-        rerouted = { ...decided.rerouted, from: preferred };
-      }
+      if (kit?.applies)
+        await recordKitPlan({ ownerId: owner, userProjectId: up.id, runId: null, kit });
+      return json({ ok: true, held: true, message: held.sentence });
+    }
+    if (routed.rerouted) {
+      adapter = resolveImplementAdapter(routed.agent);
+      rerouted = routed.rerouted;
     }
   }
 

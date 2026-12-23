@@ -16,6 +16,9 @@ export type AwarenessPicture = {
     key: string;
     done: AwarenessFact<string[]>;
     left: AwarenessFact<string[]>;
+    /** Its PRD page, and the next item nothing has started. */
+    href?: string | null;
+    next?: { id: string; title: string } | null;
   }>;
   sessions: Array<{
     id: string;
@@ -29,6 +32,8 @@ export type AwarenessPicture = {
     title?: string | null;
     folder?: string | null;
     outside?: boolean;
+    /** Where it opens in Loki. */
+    href?: string | null;
   }>;
   tools: Array<{
     id: string;
@@ -64,6 +69,22 @@ export function idleLine(running: number, waiting: readonly string[]): string {
   } waiting.`;
 }
 
+/**
+ * Whether a session is live work. One Loki runs is live while its terminal is
+ * open. One started outside Loki has no terminal here, so the index files it
+ * with the ended ones even while it runs: its own state says which it is.
+ */
+export function isLiveWork(s: {
+  tab: string | null;
+  liveness: string;
+  state: string;
+  origin: string;
+}): boolean {
+  if (s.liveness === "live_pty") return true;
+  const reported = s.origin === "hook_reported" || s.origin === "machine_reported";
+  return !s.tab && reported && s.state !== "done" && s.state !== "failed";
+}
+
 export function pictureOf(input: {
   now: Date;
   projects: AwarenessPicture["projects"];
@@ -71,9 +92,9 @@ export function pictureOf(input: {
   tools: AwarenessPicture["tools"];
   waiting: string[];
 }): AwarenessPicture {
-  const running = input.sessions.filter(
-    (s) => s.state === "working" || s.state === "waiting",
-  ).length;
+  // One that waits for the person's answer is not running: it is the reason
+  // nothing is.
+  const running = input.sessions.filter((s) => s.state === "working").length;
   return {
     readAt: input.now.toISOString(),
     projects: input.projects,

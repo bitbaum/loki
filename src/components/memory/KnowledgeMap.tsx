@@ -124,14 +124,6 @@ export function KnowledgeMap({ map }: { map: MapData }) {
       data-testid="knowledge-map"
       aria-label="Connected workspace"
     >
-      <div className="ui-memory-intro">
-        <div>
-          <p className="ui-memory-kicker">Your connected workspace</p>
-          <h2>Your ecosystem, explained.</h2>
-          <p>Projects, their purpose and the context to keep moving.</p>
-        </div>
-        <span className="ui-memory-private">Private</span>
-      </div>
       <WorkspaceReading />
       <div className="ui-memory-tools">
         <Segmented

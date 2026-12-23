@@ -375,6 +375,20 @@ const CACHE_TTL_MS = HOUR_MS;
 let cached: StoreCatalog | null = null;
 let inflight: Promise<StoreCatalog | null> | null = null;
 
+/** What a page or a report waits at most for a catalogue nobody has read yet. */
+const FIRST_READ_MS = 3_000;
+
+/**
+ * The models as last read, without making the caller wait for a new read:
+ * for a mark or a price beside something else. Empty when nothing was read.
+ */
+export async function modelsAsKnown(): Promise<StoreModel[]> {
+  const read = fetchStoreCatalog();
+  if (cached) return cached.models;
+  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), FIRST_READ_MS));
+  return (await Promise.race([read, late]))?.models ?? [];
+}
+
 /**
  * The catalogue, from cache when fresh. `refresh` re-reads now (the button).
  * Null only when nothing has ever been read and the read fails; a failed

@@ -17,6 +17,17 @@ import { EMPTY_LAYOUT, parseTabLayout, type TabLayout } from "./terminal-tab-ord
  * one. A failed action used to vanish (`catch {}`), which made a dead control
  * and a working one look identical; the error is held here so it can be shown.
  */
+/** The names a person gave this builder's tabs. */
+export function useTabAliases(channel: BuilderChannel): TabAliases {
+  return useLocalStorageState<TabAliases>(
+    `loki:terminal-tab-names:${channel}`,
+    NO_ALIASES,
+    (v) => JSON.stringify(v),
+    parseTabAliases,
+  )[0];
+}
+const NO_ALIASES: TabAliases = {};
+
 export function useTerminalTabActions(
   channel: BuilderChannel,
   tabCount: number,

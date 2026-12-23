@@ -6,6 +6,7 @@ import { patchJson } from "@/lib/api/fetch";
 import type { UserPreferencesData } from "@/db/queries/user-preferences";
 import { TOAST_SHORT_MS } from "@/lib/constants/timings";
 import { DateInput } from "@/components/ui/date-input";
+import { ChoiceMenu } from "@/components/ui/choice-menu";
 
 /**
  * The time zones this browser knows, and this device's own.
@@ -188,7 +189,7 @@ export function LocationSettings({ initialPrefs }: Props) {
           <MapPin className="h-4 w-4 text-text-muted shrink-0" />
           <h3 className="text-sm font-medium text-text-primary">Home base</h3>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label className="ui-kicker">City</label>
             <input
@@ -199,20 +200,22 @@ export function LocationSettings({ initialPrefs }: Props) {
             />
           </div>
           <div className="space-y-1.5">
-            <label className="ui-kicker">Timezone</label>
-            <select
+            <p className="ui-kicker">Time zone</p>
+            <ChoiceMenu
+              label="Time zone"
+              bare
+              align="start"
               value={homeTimezone}
-              onChange={(e) => setHomeTimezone(e.target.value)}
-              className="ui-input"
-            >
-              <option value="">Select timezone</option>
-              {zoneOptions(zones, homeTimezone).map((tz) => (
-                <option key={tz} value={tz}>
-                  {tz.replace(/_/g, " ")}
-                  {tz === deviceTz ? " (this device's)" : ""}
-                </option>
-              ))}
-            </select>
+              onChange={setHomeTimezone}
+              options={[
+                { value: "", label: "Choose a time zone" },
+                ...zoneOptions(zones, homeTimezone).map((tz) => ({
+                  value: tz,
+                  label: tz.replace(/_/g, " "),
+                  hint: tz === deviceTz ? "This device's" : undefined,
+                })),
+              ]}
+            />
           </div>
         </div>
         {homeDirty && !savedPrefs.homeTimezone && homeTimezone === deviceTz && deviceTz && (
@@ -255,16 +258,15 @@ export function LocationSettings({ initialPrefs }: Props) {
         {isCurrentExpired && (
           <p className="flex items-center gap-1.5 text-xs text-status-warning">
             <span className="h-1.5 w-1.5 rounded-full bg-status-warning shrink-0" />
-            Location override expired — back to home base
+            That stay is over: home base is used again
           </p>
         )}
 
         <p className="text-xs text-text-muted">
-          Override your home location while traveling. Set an &ldquo;until&rdquo; date and it
-          reverts automatically.
+          Used instead of home while you travel. With an end date it goes back by itself.
         </p>
 
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label className="ui-kicker">City</label>
             <input
@@ -275,19 +277,22 @@ export function LocationSettings({ initialPrefs }: Props) {
             />
           </div>
           <div className="space-y-1.5">
-            <label className="ui-kicker">Timezone</label>
-            <select
+            <p className="ui-kicker">Time zone</p>
+            <ChoiceMenu
+              label="Time zone"
+              bare
+              align="start"
               value={currentTimezone}
-              onChange={(e) => setCurrentTimezone(e.target.value)}
-              className="ui-input"
-            >
-              <option value="">Same as home</option>
-              {zoneOptions(zones, currentTimezone).map((tz) => (
-                <option key={tz} value={tz}>
-                  {tz.replace(/_/g, " ")}
-                </option>
-              ))}
-            </select>
+              onChange={setCurrentTimezone}
+              options={[
+                { value: "", label: "Same as home" },
+                ...zoneOptions(zones, currentTimezone).map((tz) => ({
+                  value: tz,
+                  label: tz.replace(/_/g, " "),
+                  hint: tz === deviceTz ? "This device's" : undefined,
+                })),
+              ]}
+            />
           </div>
         </div>
         <div className="space-y-1.5 sm:max-w-xs">

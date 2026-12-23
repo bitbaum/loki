@@ -1,5 +1,6 @@
 "use client";
 
+import { formatViewerDate } from "@/lib/dates";
 import { useState } from "react";
 import type { Plan } from "@/db/schema/users";
 
@@ -56,8 +57,8 @@ export function ReservePlanButton({
       {here ? (
         <>
           <p className="text-sm font-medium text-text-primary">
-            {planName} is reserved for you, since {new Date(reserved.at).toLocaleDateString()}.
-            Nothing is charged; you hear from us the day checkout opens for your account.
+            {planName} is reserved for you, since {formatViewerDate(reserved.at)}. Nothing is
+            charged; you hear from us the day checkout opens for your account.
           </p>
           <button
             type="button"

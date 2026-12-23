@@ -17,6 +17,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { execFileSync } from "child_process";
+import { PROJECT_DEFAULT_BASE } from "@/lib/project-default-base";
 
 // SAFETY: when git runs hooks (husky pre-push), it exports GIT_DIR — absolute
 // when pushing from a linked worktree. Our git child processes inherit it, and
@@ -78,6 +79,7 @@ const TAB = "TestProj";
 
 async function main(): Promise<void> {
   const {
+    chosenBaseRef,
     ensureWorktreeWorkspace,
     removeWorktreeIfClean,
     pruneWorktrees,
@@ -251,6 +253,45 @@ async function main(): Promise<void> {
     assert(!isProjectWorktreeDir(path.join(root, "testproj-2ba3ac6", "x"), TAB), "7 hex chars");
     assert(!isProjectWorktreeDir(path.join(SANDBOX, "elsewhere", "testproj"), TAB), "outside root");
     assert(!isProjectWorktreeDir(root, TAB), "the root itself");
+  });
+
+  check("a chosen branch is the remote's copy, never an old local one", () => {
+    const from = path.join(SANDBOX, "origin-master");
+    const clone = path.join(SANDBOX, "clone-master");
+    const commit = (dir: string, message: string) =>
+      git(dir, [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        message,
+      ]);
+    fs.mkdirSync(from);
+    // A project whose default branch is not called main.
+    git(from, ["init", "-q", "-b", "master"]);
+    commit(from, "one");
+    git(from, ["branch", "side"]);
+    execFileSync("git", ["clone", "-q", from, clone]);
+    git(clone, ["branch", "side", "origin/side"]);
+    commit(from, "two");
+    git(clone, ["fetch", "-q", "origin"]);
+
+    assert(chosenBaseRef(clone, PROJECT_DEFAULT_BASE) === "origin/master", "the project's own");
+    assert(chosenBaseRef(clone, "master") === "origin/master", "local master is one behind");
+    assert(chosenBaseRef(clone, "side") === "origin/side", "nothing unpushed");
+    git(clone, ["checkout", "-q", "side"]);
+    commit(clone, "unpushed");
+    assert(chosenBaseRef(clone, "side") === "side", "unpushed commits are only here");
+    git(clone, ["branch", "local-only"]);
+    assert(chosenBaseRef(clone, "local-only") === "local-only", "not on the remote");
+
+    const dir = ensureWorktreeWorkspace("masterproj", clone, "run-m", PROJECT_DEFAULT_BASE);
+    assert(dir !== clone, "it got a folder of its own");
+    assert(git(dir, ["log", "-1", "--format=%s"]) === "two", "and starts from the newest code");
   });
 
   // ── Done ───────────────────────────────────────────────────────────────────

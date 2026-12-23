@@ -281,9 +281,8 @@ const nextConfig: NextConfig = {
     // fails the build if these files are not in the standalone.
     "/s/*": SITE_RENDER_FILES,
     "/site-preview/*": SITE_RENDER_FILES,
-    // /api/agent/daemon's bash + python bundle entries are gone — Session 4 of
-    // killing-the-bash-daemon (2026-06-11) deleted the source files and the
-    // route now returns 410 Gone pointing at /download for Fleet Runner.
+    // The headless agent, built into public/ by scripts/build-agent-runner.mjs.
+    "/api/agent/daemon": ["./public/loki-agent-runner.mjs"],
   },
 };
 

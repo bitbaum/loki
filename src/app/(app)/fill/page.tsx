@@ -1,6 +1,6 @@
 import { PageLayout } from "@/components/ui/page-layout";
 import Link from "next/link";
-import { EmptyState } from "@/components/ui/empty-state";
+import { Section } from "@/components/ui/section-heading";
 import { requirePageUserId } from "@/lib/session";
 import { resolveBrowserTask, type BrowserRecipeId } from "@/config/browser-tasks";
 import { FillHandoff } from "@/components/fill/FillHandoff";
@@ -34,17 +34,24 @@ export default async function FillPage({
     return (
       <PageLayout title="Fill a form" subtitle="Loki fills it and stops at the final button">
         {/* It said "ask Loki again" with no way to (2026-11-12). */}
-        <EmptyState
-          title="This link doesn't name a form Loki knows"
-          action={
-            <Link href="/loki" className="ui-btn-primary inline-flex min-h-11 items-center px-4">
+        <div className="ui-pcols">
+          <Section title="This link names no form Loki knows">
+            <p className="text-sm text-text-secondary">
+              Tell Loki which form, for example &ldquo;publish my package on npm&rdquo;, and open
+              the new link it gives you.
+            </p>
+            <Link href="/loki" className="ui-btn-primary mt-4 min-h-11 self-start">
               Ask Loki to fill a form
             </Link>
-          }
-        >
-          Tell Loki which form, for example &ldquo;publish my package on npm&rdquo;, and open the
-          new link it gives you.
-        </EmptyState>
+          </Section>
+          <Section title="How it works">
+            <ol className="ui-install-steps">
+              <li>You tell Loki the form in the chat, and it gives you a link.</li>
+              <li>Loki opens the form and fills in what you told it.</li>
+              <li>You check the fields and press the final button yourself.</li>
+            </ol>
+          </Section>
+        </div>
       </PageLayout>
     );
   }

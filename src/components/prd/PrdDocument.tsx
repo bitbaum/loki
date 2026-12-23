@@ -17,18 +17,26 @@ export function PrdDocument({
   projectId,
   slug,
   sections,
+  startAt,
   onClose,
   onChange,
 }: {
   projectId: string;
   slug: string;
   sections: PrdPageData["sections"];
+  /** The section to open on: where an item is written. */
+  startAt?: number;
   onClose: () => void;
   /** Offered to someone who may start work: change the section being read. */
   onChange?: (sectionTitle: string) => void;
 }) {
   const copy = PRD_COPY.document;
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(() =>
+    Math.max(
+      0,
+      sections.findIndex((s) => s.index === startAt),
+    ),
+  );
   const current = sections[at] ?? sections[0];
   const { data, loading, error } = useFetch<{ section: { title: string; text: string } }>(
     current

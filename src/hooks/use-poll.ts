@@ -9,6 +9,8 @@ export type PollState<T> = {
   loading: boolean;
   error: string | null;
   refetch: () => void;
+  /** When the answer now shown was read. Null until the first answer. */
+  readAt: string | null;
 };
 
 /**
@@ -37,6 +39,7 @@ export function usePoll<T>(url: string | null, intervalMs: number): PollState<T>
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const [readAt, setReadAt] = useState<string | null>(null);
   const refetch = useCallback(() => setRevision((v) => v + 1), []);
 
   // Latest url in a ref so the loop reads the current one without restarting
@@ -65,6 +68,7 @@ export function usePoll<T>(url: string | null, intervalMs: number): PollState<T>
         const json = await getJson<T>(asked);
         if (cancelled) return;
         setAnswer({ url: asked, data: json });
+        setReadAt(new Date().toISOString());
         setError(null);
       } catch (e) {
         if (cancelled) return;
@@ -85,5 +89,5 @@ export function usePoll<T>(url: string | null, intervalMs: number): PollState<T>
     };
   }, [url, intervalMs, revision]);
 
-  return { data, loading, error, refetch };
+  return { data, loading, error, refetch, readAt };
 }

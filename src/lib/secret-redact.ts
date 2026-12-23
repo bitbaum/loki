@@ -246,6 +246,7 @@ export const SECRET_SINK_FIELDS = {
   alerts: ["title", "description", "metadata"],
   conversation_messages: ["content", "meta"],
   prompt_history: ["customPrompt", "resolvedPrompt"],
+  work_commits: ["subject"],
   run_escalations: ["lastError"],
   user_projects: ["devLog"],
   orchestration_events: ["detail"],

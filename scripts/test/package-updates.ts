@@ -1096,7 +1096,7 @@ async function main() {
 
   await check("Approvals and the project page carry the new surfaces", () => {
     assert.match(
-      src("src/app/(app)/approvals/page.tsx"),
+      src("src/app/(app)/inbox/approvals/page.tsx"),
       /<PackageUpdateQueue updates=\{updates\} recent=\{recentUpdates\} \/>/,
     );
     assert.match(

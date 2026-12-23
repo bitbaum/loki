@@ -26,11 +26,18 @@ export function agentNotInstalledMessage(label: string, where: BuilderWhere): st
   );
 }
 
+/** It is there and does not start: the cause, not "not installed" (R137.9). */
+export function agentCannotStartMessage(cause: string, where: BuilderWhere): string {
+  return `${cause}. Nothing was started on ${where ? WHERE[where] : "this runner"}. Try again in a minute, or use another AI tool.`;
+}
+
 /** Null when the agent can be launched here; otherwise why not, in words. */
 export function missingAgentReason(agentId: string, where: BuilderWhere): string | null {
   const adapter = findAdapter(agentId);
   if (!adapter) return null; // unknown ids are refused elsewhere, with their own message
-  return adapter.detectAvailable().available
-    ? null
+  const found = adapter.detectAvailable();
+  if (found.available) return null;
+  return found.cannotStart
+    ? agentCannotStartMessage(found.cannotStart, where)
     : agentNotInstalledMessage(adapter.label, where);
 }

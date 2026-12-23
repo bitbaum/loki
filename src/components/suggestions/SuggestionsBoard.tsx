@@ -196,7 +196,7 @@ export function SuggestionsBoard() {
             link={a.locked ? undefined : { href: meta.source.href, label: meta.source.label }}
           >
             {a.locked ? (
-              <List aria-label={`${meta.label}, locked`}>
+              <List columns aria-label={`${meta.label}, locked`}>
                 <ListRow
                   href="/unlock?next=/suggestions"
                   icon={Lock}
@@ -208,7 +208,7 @@ export function SuggestionsBoard() {
             ) : a.suggestions.length === 0 ? (
               <EmptyState>Nothing from {meta.label.toLowerCase()} right now.</EmptyState>
             ) : (
-              <List aria-label={meta.label}>
+              <List columns aria-label={meta.label}>
                 {(filter === "all" && !expanded.has(a.id)
                   ? a.suggestions.slice(0, AVENUE_PREVIEW)
                   : a.suggestions

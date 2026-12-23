@@ -3,6 +3,7 @@ import { CreditCard, ExternalLink, Wallet } from "lucide-react";
 import { format } from "date-fns";
 import { PageLayout } from "@/components/ui/page-layout";
 import { EmptyState } from "@/components/ui/empty-state";
+import { WhereFrom } from "@/components/ui/where-from";
 import { List, ListRow } from "@/components/ui/list-row";
 import { Section } from "@/components/ui/section-heading";
 import { NewSubscriptionButton } from "@/components/money/NewSubscriptionButton";
@@ -94,7 +95,11 @@ export default async function MoneyPage() {
         />
       ) : (
         <>
-          {visibleSubs.length > 0 && <p className="ui-life-summary">{summary}</p>}
+          {visibleSubs.length > 0 && (
+            <p className="ui-life-summary">
+              {summary} <WhereFrom of="money" />
+            </p>
+          )}
           <SubscriptionsList subs={visibleSubs.map(toView)} cancelled={cancelledSubs.map(toView)} />
         </>
       )}

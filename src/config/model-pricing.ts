@@ -46,12 +46,19 @@ export type PricedUsage = {
   unpricedModels: string[];
 };
 
-export function priceUsage(models: Record<string, UsageTotals>): PricedUsage {
+/**
+ * `published` is today's list price (lib/models/known-models); the table above
+ * stands in for a model the catalogue does not list, or when it was not read.
+ */
+export function priceUsage(
+  models: Record<string, UsageTotals>,
+  published: (modelId: string) => Pick<ModelRate, "inUsd" | "outUsd"> | null = () => null,
+): PricedUsage {
   let cost = 0;
   let pricedAny = false;
   const unpricedModels: string[] = [];
   for (const [modelId, t] of Object.entries(models)) {
-    const rate = rateForModel(modelId);
+    const rate = published(modelId) ?? rateForModel(modelId);
     if (!rate) {
       // "unknown" appears when a transcript line has usage but no model id —
       // only worth flagging when it actually carried tokens.

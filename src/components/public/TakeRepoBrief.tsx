@@ -3,7 +3,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { ROUTES } from "@/config/auth";
-import { Segmented } from "@/components/ui/segmented";
 import {
   OPEN_SOURCE_STARTERS,
   OPEN_SOURCE_STARTER_IDS,
@@ -123,24 +122,32 @@ export function TakeRepoBrief({
   const starter = OPEN_SOURCE_STARTERS[repo];
 
   return (
-    <div className="space-y-5">
-      <Segmented
-        label="Project to start from"
-        columns={3}
-        options={OPEN_SOURCE_STARTER_IDS.map((id) => ({
-          id,
-          label: OPEN_SOURCE_STARTERS[id].name,
-        }))}
-        value={repo}
-        onChange={(id) => {
-          requestId.current = "";
-          setRepo(id as typeof repo);
-        }}
-      />
+    <div className="ui-take">
+      <fieldset className="ui-take-list">
+        <legend>Start from</legend>
+        {OPEN_SOURCE_STARTER_IDS.map((id) => (
+          <label key={id} className="ui-take-option">
+            <input
+              type="radio"
+              name="take-repo"
+              value={id}
+              checked={repo === id}
+              onChange={() => {
+                requestId.current = "";
+                setRepo(id);
+              }}
+            />
+            <span>
+              <strong>{OPEN_SOURCE_STARTERS[id].name}</strong>
+              <span>{OPEN_SOURCE_STARTERS[id].what}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
 
       <section className="ui-change-brief" aria-label="Your copy">
         <p className="text-sm text-text-secondary">
-          {starter.what} Your copy needs {starter.needs}.{" "}
+          Your {starter.name} needs {starter.needs}.{" "}
           <a
             className="ui-public-link inline-flex items-center gap-1"
             href={openSourceRepoUrl(repo)}

@@ -7,7 +7,7 @@ import type { PromptMeta } from "@/lib/agent-config";
 import type { OrchestrationTaskIntentId } from "@/lib/orchestration";
 import { mapClaudePromptToIntent } from "@/lib/orchestration";
 import type { DispatchResult } from "@/app/api/control/dispatch/route";
-import { clearDraft, getDraft, setDraft } from "@/lib/draft-storage";
+import { clearDraft, draftWrittenAt, getDraft, setDraft } from "@/lib/draft-storage";
 import { FEEDBACK_MEDIUM_MS } from "@/lib/constants/timings";
 import type { DispatchLiveView } from "@/lib/dispatch-status";
 import type { Attachment } from "@/lib/loki/attachments";
@@ -76,6 +76,8 @@ export function useProjectCardActions({
     },
     [project.tab],
   );
+  /** When the words found in the box were written (R37). */
+  const [draftAt] = useState(() => draftWrittenAt(project.tab));
   const [customFocused, setCustomFocused] = useState(false);
   const [merging, setMerging] = useState(false);
   const [preloadedDispatch, setPreloadedDispatch] = useState<DispatchResult | null>(null);
@@ -195,7 +197,7 @@ export function useProjectCardActions({
     return health.includes("critical") || tests.includes("fail");
   };
 
-  const sendCustom = async (attachments?: Attachment[]) => {
+  const sendCustom = async (attachments?: Attachment[]): Promise<boolean> => {
     // A screenshot on its own is a complete instruction. Requiring words as
     // well would make the most natural mobile report — take a picture, send it
     // — the one thing the composer refuses.
@@ -204,7 +206,7 @@ export function useProjectCardActions({
       // box LOOKS filled (dictation/autofill/synthetic input that bypassed
       // React onChange), Send previously did nothing with zero feedback.
       setSendError("Nothing to send — the composer is empty. Retype the prompt.");
-      return;
+      return false;
     }
     const trimmed = custom.trim() || "Look at the attached screenshot and fix what is wrong.";
     setSending("custom");
@@ -217,8 +219,11 @@ export function useProjectCardActions({
       await doInject(project.tab, undefined, trimmed, attachments);
       setCustom("");
       markSent("custom");
+      return true;
     } catch (err) {
       setSendError(err instanceof Error ? err.message : "Send failed");
+      // The box keeps the words only when it is told the send failed.
+      return false;
     } finally {
       setSending(null);
     }
@@ -456,6 +461,7 @@ export function useProjectCardActions({
     dispatchStatus,
     clearDispatchStatus,
     sendCustom,
+    draftAt,
     sendText,
     sessionHealthBlocksQueue,
     sendIntent,

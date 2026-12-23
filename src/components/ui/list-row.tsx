@@ -36,17 +36,21 @@ import { cn } from "@/lib/utils";
 export function List({
   children,
   className,
+  columns = false,
   ...aria
 }: {
   children: React.ReactNode;
   className?: string;
+  /** Two columns from 1280px, for a list whose rows are short: one row the
+   *  width of a big screen leaves its fact a hand's breadth from its name. */
+  columns?: boolean;
   /** A scroll target ("See who is waiting"). */
   id?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
 }) {
   return (
-    <ul className={cn("ui-list", className)} {...aria}>
+    <ul className={cn("ui-list", columns && "ui-list-columns", className)} {...aria}>
       {children}
     </ul>
   );
@@ -69,6 +73,7 @@ export function ListRow({
   control,
   className,
   label,
+  current = false,
 }: {
   /** The row opens this page. */
   href?: string;
@@ -98,6 +103,8 @@ export function ListRow({
   /** The row's accessible name, when the title alone does not say what a tap
    *  does ("Resume loki" for a row titled "loki"). */
   label?: string;
+  /** This row is the one open beside the list. */
+  current?: boolean;
 }) {
   const interactive = !!href || !!onClick;
   const titleNode = <span className="ui-listrow-title">{title}</span>;
@@ -137,7 +144,10 @@ export function ListRow({
   );
 
   return (
-    <li className={cn("ui-listrow", interactive && "ui-listrow-interactive", className)}>
+    <li
+      className={cn("ui-listrow", interactive && "ui-listrow-interactive", className)}
+      aria-current={current ? "true" : undefined}
+    >
       {control ? (
         <span className="ui-listrow-control">{control}</span>
       ) : (

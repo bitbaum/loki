@@ -45,7 +45,7 @@ export default async function AtlasProjectPage({
         </Link>
       }
     >
-      <div className="space-y-6">
+      <div className="ui-pcols">
         <SitePages
           liveUrl={row.liveUrl}
           paths={row.snapshot?.internalPaths ?? []}

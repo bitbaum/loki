@@ -16,7 +16,7 @@ import {
 } from "../../src/lib/i18n/messages";
 import { pickLanguage } from "../../src/lib/i18n/language";
 import { menuLabel, navLabel } from "../../src/lib/i18n/nav";
-import { NAV, SIDEBAR_SECTIONS, moreSheet } from "../../src/config/navigation";
+import { NAV, PAGE_GROUPS, moreSheet } from "../../src/config/navigation";
 import { visibleText } from "./lib/visible-text";
 
 // ── Reading a message ───────────────────────────────────────────────────────
@@ -71,8 +71,8 @@ for (const item of Object.values(NAV)) {
   assert.equal(lookup(ENGLISH, `navDescription.${item.id}`), item.description);
   assert.equal(navLabel(t, item), item.label);
 }
-for (const section of SIDEBAR_SECTIONS)
-  assert.equal(lookup(ENGLISH, `navSection.${section.id}`), section.label);
+for (const group of PAGE_GROUPS)
+  for (const tab of group.tabs) assert.ok(tab.label.trim(), `${tab.href} has a tab name`);
 // Every row of the phone's More sheet has its words in the catalogue.
 for (const viewer of ["owner", "member"] as const)
   for (const entry of moreSheet(viewer)) {
@@ -86,12 +86,12 @@ for (const viewer of ["owner", "member"] as const)
 assert.equal(navLabel(t, { id: "made-from-data", label: "Heidi" }), "Heidi");
 
 // ── A key another language lacks reads as English ───────────────────────────
-assert.equal(translator("de")("nav.today"), "Today");
+assert.equal(translator("de")("nav.goals"), "Goals");
 assert.equal(translator("de")("shell.needCare", { count: 2 }), "2 need care");
 
 // ── The long-text test language ─────────────────────────────────────────────
 const long = translator(PSEUDO_LONG);
-assert.equal(long("nav.today"), "Tödáý one");
+assert.equal(long("nav.goals"), "Göáls one");
 assert.equal(long("shell.needCare", { count: 1 }), "1 ñééds çáré one");
 assert.equal(
   long("shell.signedInOnThisPhone", { role: "Owner" }),

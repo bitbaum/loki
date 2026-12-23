@@ -14,6 +14,7 @@
  * takes by itself when a builder refuses a run.
  */
 
+import type { RerouteWhy } from "@/lib/provider-switch";
 import { useMemo, useEffect, useState } from "react";
 import Link from "next/link";
 import { singleFlight } from "@/lib/single-flight";
@@ -30,6 +31,7 @@ import {
 } from "@/lib/project-watch";
 import { KICKOFF_STEP_LABEL } from "@/lib/project-kickoff";
 import type { KickoffRunState } from "@/lib/kickoff/orchestrate";
+import { CancelRunButton } from "@/components/activity/CancelRunButton";
 import { ProviderSwitch } from "@/components/agents/ProviderSwitch";
 import { FAILURE_REMEDY, remedyForFailure } from "@/lib/failure-remedy";
 import type { AutoInjectMode } from "@/config/beacon";
@@ -68,11 +70,13 @@ type WatchPayload = {
     currentLabel: string;
     reroutedFrom: string | null;
     reroutedFromLabel: string | null;
-    reroutedWhy?: "spent" | "not-installed" | "picked" | null;
+    reroutedWhy?: RerouteWhy | null;
     autoRetriedBecause: string | null;
     quotaDeath: boolean;
   };
   canRetry?: boolean;
+  /** The viewer owns the run, so they may stop it. */
+  canCancel?: boolean;
   userProjectId?: string | null;
   tab?: string;
   terminalHref?: string;
@@ -295,6 +299,17 @@ export function ProjectWatch({
         />
       )}
 
+      {p.run && runLive && p.canCancel && (
+        <CancelRunButton
+          key={`cancel-${p.run.id}`}
+          runId={p.run.id}
+          what="this run"
+          running={status?.terminalReady ?? true}
+          className="ui-btn-secondary"
+          onCancelled={() => void load()}
+        />
+      )}
+
       {!p.run && !p.kickoff?.running && (
         <AssistantMessage who="Loki">
           <p>Nothing is running for this project yet.</p>
@@ -461,6 +476,12 @@ function rerouteSentence(provider: NonNullable<WatchPayload["provider"]>): strin
     return `Sent to ${provider.currentLabel} — ${from} is not installed on the runner this project uses.`;
   if (provider.reroutedWhy === "spent")
     return `Sent to ${provider.currentLabel} — ${from} was out of usage.`;
+  if (provider.reroutedWhy === "signed-out")
+    return `Sent to ${provider.currentLabel} — ${from} was signed out.`;
+  if (provider.reroutedWhy === "failing")
+    return `Sent to ${provider.currentLabel} — ${from} did not answer its last check.`;
+  if (provider.reroutedWhy === "off")
+    return `Sent to ${provider.currentLabel} — ${from} was turned off.`;
   // Older runs did not record why; the only claim on record is the switch.
   return `Sent to ${provider.currentLabel} instead of ${from}.`;
 }

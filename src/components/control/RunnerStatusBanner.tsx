@@ -69,7 +69,7 @@ export function RunnerStatusBanner({
     setPairError(null);
     try {
       const res = await postJson("/api/agent-tokens", {
-        label: `Loki Desktop · ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`,
+        label: `Loki Desktop · ${new Date().toLocaleDateString("en-GB", { month: "short", day: "numeric" })}`,
       });
       const body = (await res.json()) as {
         ok?: boolean;

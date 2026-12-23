@@ -9,6 +9,7 @@ import { registeredProjectDomains } from "@/lib/project-domains";
 import { OrangeCatBuildHandoff } from "@/components/integrations/OrangeCatBuildHandoff";
 import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
 import { PublicSurface } from "@/components/public/PublicSurface";
+import { StateCard } from "@/components/auth/StateCard";
 
 export const metadata = {
   title: "Build from OrangeCat",
@@ -82,7 +83,7 @@ export default async function OrangeCatBuildPage({
 
   return (
     <PublicSurface right={<PublicHeaderActions />}>
-      <main className="mx-auto max-w-5xl px-6 py-16 sm:py-24">
+      <main className="mx-auto w-full max-w-screen-2xl px-4 py-8 sm:px-8 sm:py-12">
         <OrangeCatBuildHandoff
           token={token}
           intent={intent}
@@ -96,15 +97,10 @@ export default async function OrangeCatBuildPage({
 
 function InvalidHandoff({ message }: { message: string }) {
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <main className="mx-auto max-w-2xl px-6 py-24 text-center">
-        <div className="ui-public-eyebrow">Build handoff</div>
-        <h1 className="ui-public-page-title mt-4">This link cannot be used</h1>
-        <p className="ui-public-lede mt-5">{message}</p>
-        <a href="https://orangecat.ch" className="ui-public-primary-action mt-8">
-          Return to OrangeCat
-        </a>
-      </main>
-    </PublicSurface>
+    <StateCard
+      title="This link cannot be used"
+      body={message}
+      main={{ href: "https://orangecat.ch", label: "Return to OrangeCat" }}
+    />
   );
 }

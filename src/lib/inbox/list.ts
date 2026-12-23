@@ -1,3 +1,8 @@
+import { timeAgo } from "@/lib/dates";
+import { explainRunFailure } from "@/lib/feedback/failure-reason";
+import type { StalledSession } from "@/lib/session-stall";
+import type { RunFollowUp } from "@/lib/runs/follow-up";
+
 /**
  * The Inbox's list (redesign PRD 6.3, item R8): every decision that waits for
  * the person, one line each, from wherever it was filed. Groups in a fixed
@@ -40,6 +45,10 @@ export type InboxItem = {
   reason?: string;
   /** An approval's id: the panel can say yes or no to it right there. */
   actionId?: string;
+  /** An open session that waits at its own question: answered in the panel. */
+  session?: { tab: string; channel: string };
+  /** A session that went quiet: Nudge and Cancel are in the panel. */
+  stall?: StalledSession;
   /** Something broken or exposed: the dot says so (a hole, a dead site). */
   urgent?: boolean;
 };
@@ -106,6 +115,61 @@ export function machineCareItems(
   return items;
 }
 
+const SESSION_ASKS: Record<string, string> = {
+  permission: "asks for your permission to go on.",
+  question: "asks you a question.",
+  dialog: "shows a choice it cannot go past alone.",
+  sign_in: "waits for a sign-in.",
+  limit: "has run out of its limit, and the work has stopped.",
+};
+/** Asked with choices on the screen, so a tap can answer it. */
+const ANSWERABLE = new Set(["permission", "question", "dialog"]);
+
+/**
+ * Open sessions stopped at a question on their own screen (R56): they wait for
+ * the person like any approval, and leave when it is answered anywhere. What
+ * the screen says stays on the machine, so the line names the tool, the kind
+ * of question and the session, and opens it to be answered. Pure.
+ */
+export function waitingSessionItems(
+  sessions: ReadonlyArray<{
+    id: string;
+    projectKey: string;
+    title: string | null;
+    providerName?: string | null;
+    state: string;
+    waitingReason: string | null;
+    tab?: string | null;
+    machine?: string;
+    lastOutputAt: string | null;
+    openUrl: string | null;
+  }>,
+  title: (name: string) => string,
+  readAt: string,
+): InboxItem[] {
+  return sessions.flatMap((s): InboxItem[] => {
+    const asks = s.waitingReason ? SESSION_ASKS[s.waitingReason] : undefined;
+    if (s.state !== "waiting" || !asks || !s.openUrl) return [];
+    return [
+      {
+        id: `session:${s.id}`,
+        group: "approvals",
+        who: s.projectKey ? title(s.projectKey) : "Terminal",
+        text: `${s.providerName ?? "The AI tool"} ${asks}`,
+        ...(s.title ? { detail: `Session: ${s.title}` } : {}),
+        // Its screen last changed when it asked.
+        at: s.lastOutputAt ?? readAt,
+        action: "Answer",
+        ...(s.tab && s.machine && ANSWERABLE.has(s.waitingReason!)
+          ? { session: { tab: s.tab, channel: s.machine } }
+          : {}),
+        // A path, like every other line: the session's own address is absolute.
+        href: s.openUrl.replace(/^https?:\/\/[^/]+/, ""),
+      },
+    ];
+  });
+}
+
 /** Older than this, an item is listed apart: it may already be fixed. */
 export const INBOX_RECENT_MS = 14 * 24 * 3_600_000;
 
@@ -121,29 +185,21 @@ export type InboxList = {
 };
 
 /**
- * How long ago, in the fewest words: the time of day for today, "1 h" inside
- * the hour before that reads oddly as a clock time, then days.
+ * How long ago, in the words the bell and every other list use (R45). It used
+ * to be the time of day for some rows and hours for others: "2 h" beside
+ * "00:54" in one list.
  */
-export function inboxAge(at: string, now: number, clock: (ms: number) => string): string {
+export function inboxAge(at: string, now: number): string {
   const t = Date.parse(at);
-  if (!Number.isFinite(t)) return "";
-  const ms = Math.max(0, now - t);
-  if (ms < 60 * 60_000) return ms < 60_000 ? "now" : `${Math.round(ms / 60_000)} min`;
-  if (ms < 6 * 3_600_000) return `${Math.round(ms / 3_600_000)} h`;
-  if (ms < 24 * 3_600_000) return clock(t);
-  return `${Math.floor(ms / (24 * 3_600_000))} d`;
+  return Number.isFinite(t) ? timeAgo(t, now) : "";
 }
 
-export function composeInboxList(input: {
-  items: readonly InboxItem[];
-  now: number;
-  clock: (ms: number) => string;
-}): InboxList {
+export function composeInboxList(input: { items: readonly InboxItem[]; now: number }): InboxList {
   const rows: InboxRow[] = input.items
     .filter((item) => Number.isFinite(Date.parse(item.at)))
     .map((item) => ({
       ...item,
-      age: inboxAge(item.at, input.now, input.clock),
+      age: inboxAge(item.at, input.now),
       old: input.now - Date.parse(item.at) > INBOX_RECENT_MS,
     }))
     // Newest first inside a group.
@@ -181,6 +237,8 @@ export function failedRunItems(
     outcome: string | null;
     startedAt: Date;
     finishedAt: Date | null;
+    error?: string | null;
+    followUp?: RunFollowUp | null;
   }>,
   projectTitle: (key: string) => string,
 ): InboxItem[] {
@@ -212,13 +270,18 @@ export function failedRunItems(
     ];
     for (const cause of causes) {
       const failed = sinceSuccess.filter((r) => r.outcome && cause.outcomes.includes(r.outcome));
-      if (failed.length === 0) continue;
-      const latest = failed[0]!;
+      const latest = failed[0];
+      // Gone again by itself, or already an approval: that line says it.
+      if (!latest || (latest.followUp && latest.followUp.kind !== "stopped")) continue;
       items.push({
         id: `runs:${key}:${cause.outcomes[0]}`,
         group: "failed-runs",
         who: projectTitle(key),
         text: `${failed.length} ${failed.length === 1 ? cause.one : cause.many}. Retry or hand the job on.`,
+        // Why the latest one failed, and what it needs when Loki could not go on.
+        detail: [explainRunFailure(latest.error ?? latest.outcome), latest.followUp?.line]
+          .filter(Boolean)
+          .join(" "),
         reason: "The last automated run did not finish.",
         at: (latest.finishedAt ?? latest.startedAt).toISOString(),
         action: cause.action,

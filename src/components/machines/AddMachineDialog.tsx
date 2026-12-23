@@ -33,12 +33,17 @@ export function AddMachineDialog({ onClose }: { onClose: () => void }) {
       <div className="ui-madd">
         <Server className="h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <p className="font-medium text-text-primary">{C.add.server.title}</p>
-          <p className="text-sm text-text-secondary">{C.add.server.why}</p>
-          <p className="mt-1 text-sm text-text-secondary">{C.add.server.goodFor}</p>
-          <a href="#servers" className="ui-btn-secondary mt-3 min-h-11" onClick={onClose}>
-            {C.add.server.action}
-          </a>
+          <p className="font-medium text-text-primary">{C.add.ownServer.title}</p>
+          <p className="text-sm text-text-secondary">{C.add.ownServer.why}</p>
+          <p className="mt-1 text-sm text-text-secondary">{C.add.ownServer.goodFor}</p>
+          <ol className="ui-install-steps mt-2">
+            {C.add.ownServer.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <Link href="/settings#agent" className="ui-btn-secondary mt-3 min-h-11">
+            {C.add.ownServer.action}
+          </Link>
         </div>
       </div>
       <details className="mt-3 text-sm text-text-secondary">

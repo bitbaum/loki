@@ -5,6 +5,7 @@ import type { ComponentProps } from "react";
 import type { TerminalContext } from "@/app/api/terminal/context/route";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import type { TerminalLaunch } from "./TerminalLaunch";
+import { noteStartedSession } from "./started-session";
 
 /**
  * What every start-a-session form on the page gets — the desktop strip's "+",
@@ -40,8 +41,14 @@ export function sessionLaunchProps(args: {
     openTabs: args.openTabs,
     reservedTabs: args.reservedTabs ?? args.openTabs,
     currentTab: args.currentTab ?? null,
-    onStarted: args.onStarted,
-    onOpenSession: args.select,
+    onStarted: (tab, commandId) => {
+      noteStartedSession(tab);
+      args.onStarted(tab, commandId);
+    },
+    onOpenSession: (tab) => {
+      noteStartedSession(null);
+      args.select(tab);
+    },
     where: args.where ?? null,
   };
 }

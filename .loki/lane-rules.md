@@ -37,6 +37,12 @@ test run is a heavy step, and only one runs on the box at a time.
   `NODE_OPTIONS=--max-old-space-size=3072`. With 1536 it runs out and dies.
 - `scripts/heavy-step.sh` waits until the box has 1.5 GB free before it starts
   the command. Do not work around that wait.
+- Do not run the production build (`next build`) in a session. Push the branch
+  and let the checks build it. On 23 Dec 2026 one took its whole session down.
+- `free -m` inside a session shows only what the session itself holds, not the
+  limit it shares with others. Loki knows the limit: near it, it writes a line
+  that starts with `[Loki]` into the command's output, and at it, it stops the
+  command, not the session. Do not start the same command again unchanged.
 - Delete your own build output (`.next`, `dist`, coverage) before you finish.
   Disk is tight.
 

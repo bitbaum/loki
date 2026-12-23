@@ -2,6 +2,8 @@ import { sanitizeMachineInfo } from "@/lib/machine-info";
 import { NextRequest, NextResponse } from "next/server";
 import { sanitizeLocalGitState } from "@/lib/in-flight/local-git";
 import { rememberLocalGitState } from "@/lib/in-flight/local-git-store";
+import { recordLevelChanges } from "@/db/queries/control-audit-events";
+import { levelChanges } from "@/lib/session-level-change";
 import { sanitizeInventory } from "@/lib/agents/provider-inventory";
 import {
   getProjectState,
@@ -13,7 +15,8 @@ import { recordSessionHandoffChangelog } from "@/db/queries/user-projects";
 import { keepSessionHandoff } from "@/db/queries/session-handoffs";
 import { getRuntimeSnapshot, upsertRuntimeSnapshotIfNewer } from "@/db/queries/runtime-snapshots";
 import { seeMachine } from "@/db/queries/machines";
-import { machineIdOf } from "@/lib/machines/identity";
+import { isLegacyMachineId, machineIdOf } from "@/lib/machines/identity";
+import { roleOf } from "@/lib/machines/server-role";
 import { getLatestRunForProjectKey } from "@/db/queries/orchestration-runs";
 import { emitRunEvent } from "@/db/queries/run-events";
 import { askingReason, newlyAskingTabs } from "@/lib/session-waiting-events";
@@ -28,7 +31,14 @@ import { isDerivedRunTab } from "@/lib/run-tab";
 import { SESSION_STATUS } from "@/lib/constants/statuses";
 import { closeRunsEndedByRunnerRestart } from "@/db/queries/orchestration-runs";
 import { parseBootedAt } from "@/lib/orchestration/runner-restart";
+import { alertToolLimits } from "@/lib/alerts/tool-limits";
 import { alertUnexpectedSessionEnds } from "@/lib/alerts/session-ended";
+import { alertSessionNotices } from "@/lib/alerts/session-notices";
+import { switchForBudgetSoon } from "@/lib/budget-switch-run";
+import { handOffStoppedWork } from "@/lib/handoff/run";
+import { mayCleanMachine } from "@/lib/machines/cleanup-access";
+import { readMachineLimits } from "@/lib/machines/limits-store";
+import { followUpSoon } from "@/lib/runs/follow-up-run";
 import { sanitizeSessionEnds } from "@/lib/session-end";
 
 function sanitizePanes(raw: unknown[]): PaneRecord[] {
@@ -122,6 +132,7 @@ export async function POST(req: NextRequest) {
     providerInventory?: unknown;
     machine?: unknown;
     machineId?: unknown;
+    role?: unknown;
     observedAt?: unknown;
     panes?: unknown;
     runnerVersion?: unknown;
@@ -142,6 +153,25 @@ export async function POST(req: NextRequest) {
 
   const runnerVersion = typeof body.runnerVersion === "string" ? body.runnerVersion : undefined;
   const channel = isCloudRunnerVersion(runnerVersion) ? "cloud" : "local";
+
+  // A server the person added is its own row and nothing else: it must not
+  // replace the open sessions of the computer they sit at, nor close its runs
+  // (lib/machines/server-role).
+  if (roleOf(body.role)) {
+    const machineId = machineIdOf(body.machineId, channel);
+    if (isLegacyMachineId(machineId))
+      return NextResponse.json({ error: "A server must send its machine id." }, { status: 400 });
+    await seeMachine({
+      userId,
+      machineId,
+      channel: "local",
+      seenAt: observedAt,
+      runnerVersion,
+      info: sanitizeMachineInfo(body.machine) ?? undefined,
+    });
+    emitStateChanged(userId);
+    return NextResponse.json({ ok: true, count: 0 });
+  }
 
   // The runner restarted: every agent PTY it owned died with the old process.
   // Close the runs those sessions were serving now, from the boot time, instead
@@ -183,9 +213,10 @@ export async function POST(req: NextRequest) {
     const powerSource =
       body.powerSource === "ac" || body.powerSource === "battery" ? body.powerSource : undefined;
     // What the last heartbeat said, to tell a session that STARTED asking.
-    const before = panes?.some((p) => p.waiting)
+    const before = panes?.some((p) => p.waiting || p.permission)
       ? await getRuntimeSnapshot(userId, channel).catch(() => null)
       : null;
+    const providerInventory = sanitizeInventory(body.providerInventory);
     await upsertRuntimeSnapshotIfNewer({
       userId,
       channel,
@@ -195,9 +226,15 @@ export async function POST(req: NextRequest) {
       panes,
       runnerVersion,
       powerSource,
-      providerInventory: sanitizeInventory(body.providerInventory),
+      providerInventory,
       machine: sanitizeMachineInfo(body.machine) ?? undefined,
     }).catch((err) => console.error("[runtime-state] runtime snapshot write failed:", err));
+    // A tool that ran out, or will before its reset, is said without asking.
+    if (providerInventory?.length) {
+      void alertToolLimits({ userId, machine: channel, inventory: providerInventory }).catch(
+        (err) => console.error("[runtime-state] tool-limit alert failed:", err),
+      );
+    }
     // The machine by its own identity (R914), beside the per-channel snapshot
     // above. Its own write, so a failure here can never cost the heartbeat.
     await seeMachine({
@@ -220,6 +257,29 @@ export async function POST(req: NextRequest) {
         liveTabs: openTabs,
       }).catch((err) => console.error("[runtime-state] session-end alert failed:", err));
     }
+    // A session gone quiet, or about to be stopped for memory (R92, R137).
+    void alertSessionNotices({
+      userId,
+      warned: sanitizeMachineInfo(body.machine)?.warned ?? [],
+      healCheck: sanitizeMachineInfo(body.machine)?.healCheck,
+      panes: panes ?? [],
+    }).catch((err) => console.error("[runtime-state] session notice failed:", err));
+    // A limit that will not last: a cheaper model, where that is automatic (R86).
+    switchForBudgetSoon(userId);
+    // Automated runs that failed go again, ask, or say what they need (R118).
+    followUpSoon(userId);
+    // Work whose AI tool ran out goes on with the next one, or asks (R89).
+    if (ended.some((e) => e.why === "quota") || panes?.some((p) => p.waiting === "limit")) {
+      void handOffStoppedWork({
+        userId,
+        channel,
+        ends: ended,
+        liveTabs: openTabs,
+        panes: panes ?? [],
+        inventory: providerInventory ?? [],
+      }).catch((err) => console.error("[runtime-state] handoff failed:", err));
+    }
+    void recordLevelChanges(userId, channel, levelChanges(before?.panes, panes));
     // A session that began asking the person something: one `blocked` hop on
     // its run, so every reader of the ledger says so.
     for (const { tab, reason } of newlyAskingTabs(before?.panes, panes)) {
@@ -230,9 +290,14 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // What the person set on Compute for this machine (R76): used at the
+  // runner's next check. Loki Cloud's are its operator's to set.
+  const limits = mayCleanMachine(userId, channel)
+    ? await readMachineLimits(userId, channel).catch(() => null)
+    : null;
   if (body.projects === undefined) {
     emitStateChanged(userId);
-    return NextResponse.json({ ok: true, count: 0 });
+    return NextResponse.json({ ok: true, count: 0, ...(limits ? { limits } : {}) });
   }
 
   if (!Array.isArray(body.projects)) {
@@ -374,5 +439,5 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, count: projects.length });
+  return NextResponse.json({ ok: true, count: projects.length, ...(limits ? { limits } : {}) });
 }

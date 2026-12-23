@@ -153,7 +153,7 @@ Work runs on the cloud builder by default; a project runs on your computer
 when its profile says so ("Runs on" in Control) or when its checkout exists
 only there. Shared cloud building is restricted to eligible accounts, so other
 accounts need a connected Loki Desktop; see `src/lib/execution-access.ts`. To
-connect your machine:
+connect a Linux server without a screen (a computer uses Loki Desktop, /download):
 
 ```bash
 curl -fsSL https://loki.orangecat.ch/api/agent/install | node - init --base-url https://loki.orangecat.ch

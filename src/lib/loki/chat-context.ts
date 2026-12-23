@@ -3,6 +3,8 @@
  * chat turns (same getProjectContext as dispatch, without sending work to the runner).
  */
 import { USER_MESSAGE_MARKER } from "@/lib/loki/chat-scope";
+import { loadPicture } from "@/lib/awareness/load";
+import { asksForPicture, pictureWords } from "@/lib/awareness/next-step";
 import { getProjectContext } from "@/db/queries/project-context";
 import { renderProjectContextBlock } from "@/lib/orchestration";
 import type { CommandResolution } from "@/lib/command-resolve";
@@ -25,13 +27,29 @@ export async function buildLokiChatPrompt(
   userMessage: string,
   projectKey: string | null,
 ): Promise<string> {
-  if (!projectKey) return userMessage;
+  // Asked how things stand, Loki answers from what is read now (R92).
+  const picture = asksForPicture(userMessage)
+    ? await loadPicture(userId).then(
+        (p) => pictureWords(p),
+        () => null,
+      )
+    : null;
+  const live = picture
+    ? `[Facts for this answer. Say a time read where it matters, and say what is unknown.]\n${picture}\n`
+    : null;
+  const bare = live ? [live, USER_MESSAGE_MARKER, userMessage].join("\n") : userMessage;
+  if (!projectKey) return bare;
 
   const ctx = await getProjectContext(userId, projectKey).catch(() => null);
   const block = renderProjectContextBlock(ctx ?? undefined);
-  if (!block) return userMessage;
+  if (!block) return bare;
 
-  return [`[Scoped to project: ${projectKey}]`, block, "", USER_MESSAGE_MARKER, userMessage].join(
-    "\n",
-  );
+  return [
+    `[Scoped to project: ${projectKey}]`,
+    block,
+    ...(live ? [live] : []),
+    "",
+    USER_MESSAGE_MARKER,
+    userMessage,
+  ].join("\n");
 }

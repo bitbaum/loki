@@ -1,16 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
+import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PRD_COPY } from "@/config/prd-copy";
 import { useFetch } from "@/hooks/use-fetch";
+import { planLine, planName, type PrdPlanSummary } from "@/lib/prd/at-a-glance";
 import type { PrdLoadResult } from "@/lib/prd/load";
 import { PrdCompose } from "./PrdCompose";
 import { PrdView } from "./PrdView";
 
 type PrdResponse = { ok: true; prd: PrdLoadResult };
+
+/** How often an open PRD is read again. */
+const REFRESH_MS = 30_000;
 
 type PrdTabProps = {
   projectId: string;
@@ -23,30 +29,60 @@ export function PrdTab(props: PrdTabProps) {
   return <ProjectPrdTab key={props.projectId} {...props} />;
 }
 
+/** Which plan this browser last read in a project; the address wins over it. */
+const planKey = (projectId: string) => `loki:prd-plan:${projectId}`;
+
 function ProjectPrdTab({ projectId, startIn = null }: PrdTabProps) {
-  const [slug, setSlug] = useState("");
+  const inAddress = useSearchParams().get("prd") ?? "";
+  // The plan chosen here: in the address so a link and a reload open the same
+  // one, and remembered per project for the next visit (R48).
+  const [slug, setSlug] = useState(inAddress);
   const { data: catalog } = useFetch<{ slugs: string[] }>(
     `/api/v1/projects/${projectId}/prd?catalog=1`,
     { timeoutMs: 35_000 },
   );
+  const slugs = catalog?.slugs ?? [];
+  const several = slugs.length > 1;
+  const { data: progress } = useFetch<{ plans: PrdPlanSummary[] }>(
+    several ? `/api/v1/projects/${projectId}/prd?catalog=progress` : null,
+    { timeoutMs: 35_000 },
+  );
+  useEffect(() => {
+    if (inAddress || !several) return;
+    const last = localStorage.getItem(planKey(projectId));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (last && slugs.includes(last)) setSlug(last);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [several, inAddress, projectId]);
+  const choose = (next: string) => {
+    setSlug(next);
+    localStorage.setItem(planKey(projectId), next);
+    const url = new URL(window.location.href);
+    url.searchParams.set("prd", next);
+    // replaceState keeps the tab's own #prd and the reader's place.
+    window.history.replaceState(null, "", url);
+  };
+  // With none chosen the page shows the first by name; the picker says so.
+  const shown = slug && slugs.includes(slug) ? slug : (slugs[0] ?? "");
   return (
     <>
-      {(catalog?.slugs?.length ?? 0) > 1 && (
-        <label className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-          Project plan
-          <select
-            className="ui-input min-h-11"
-            value={slug}
-            onChange={(e) => setSlug(e.target.value)}
-          >
-            <option value="">Default plan</option>
-            {catalog?.slugs.map((name) => (
-              <option key={name} value={name}>
-                {name.replaceAll("-", " ").replace(/^./, (letter) => letter.toUpperCase())}
-              </option>
-            ))}
-          </select>
-        </label>
+      {several && (
+        <div className="mb-4">
+          <ChoiceMenu
+            label="Plan"
+            align="start"
+            value={shown}
+            options={slugs.map((name) => {
+              const plan = progress?.plans.find((p) => p.slug === name);
+              return {
+                value: name,
+                label: planName(name, plan?.title),
+                hint: plan ? planLine(plan) : undefined,
+              };
+            })}
+            onChange={choose}
+          />
+        </div>
       )}
       <PrdPanel key={`${projectId}:${slug}`} projectId={projectId} startIn={startIn} slug={slug} />
     </>
@@ -64,7 +100,9 @@ function PrdPanel({
 }) {
   const { data, loading, error, refetch } = useFetch<PrdResponse>(
     `/api/v1/projects/${projectId}/prd${slug ? `?slug=${encodeURIComponent(slug)}` : ""}`,
-    { timeoutMs: 35_000 },
+    // Work moves while the page is open (R50): the sessions are read afresh,
+    // the repository at most once a minute.
+    { timeoutMs: 35_000, intervalMs: REFRESH_MS },
   );
   const copy = PRD_COPY.states;
   const [composing, setComposing] = useState(false);
@@ -78,7 +116,8 @@ function PrdPanel({
     );
   }
   const prd = data?.prd;
-  if (error || !prd || prd.state === "unreadable") {
+  // A refresh that failed keeps what was read; only a first read says so.
+  if ((error && !data) || !prd || prd.state === "unreadable") {
     return (
       <EmptyState
         icon={FileText}

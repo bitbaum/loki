@@ -212,143 +212,145 @@ export function WebsiteChangeBrief({ signedIn }: { signedIn: boolean }) {
     .join("\n");
 
   return (
-    <div className="space-y-4">
+    <div className="ui-change">
       {/* One title and one paragraph, for the way they chose: a newcomer has
           no site for Loki to read. */}
-      <div className="pb-2">
+      <div className="ui-change-intro">
         <h1 className="ui-public-page-title">{copy.title}</h1>
-        <p className="ui-public-body-lg mt-4">{copy.intro}</p>
+        <p className="ui-pp-lede">{copy.intro}</p>
       </div>
-      <Segmented
-        label="What to do with the website"
-        options={WEBSITE_MODE_IDS.map((id) => ({ id, label: WEBSITE_MODES[id].label }))}
-        value={mode}
-        onChange={(id) => {
-          requestId.current = "";
-          setMode(id as WebsiteMode);
-        }}
-      />
-
-      <Composer
-        onSend={(text) => hear(text)}
-        placeholder={hasBrief ? "Anything else? Say it or type it…" : copy.placeholder}
-        ariaLabel="Describe your website and what should change"
-        attach={false}
-        // Signed out, the server's transcriber answers 401: use the browser's.
-        voice={signedIn ? true : "visitor"}
-        disabled={!ready || sending}
-        hint="Type it, or use the mic and say it — in any language."
-      />
-
-      {refresh && (
-        <SiteConsultation
-          state={consultState}
-          selected={selected}
-          onToggle={toggleFix}
-          onRetry={retry}
-          answers={answers}
-          onAnswer={answer}
+      <div className="ui-change-work">
+        <Segmented
+          label="What to do with the website"
+          options={WEBSITE_MODE_IDS.map((id) => ({ id, label: WEBSITE_MODES[id].label }))}
+          value={mode}
+          onChange={(id) => {
+            requestId.current = "";
+            setMode(id as WebsiteMode);
+          }}
         />
-      )}
 
-      {hasBrief && (
-        <section className="ui-change-brief" aria-label="Your brief">
-          <div className="ui-change-brief-row" hidden={fromScratch}>
-            <Globe className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden />
-            {editingSite || needsSite ? (
-              <input
-                className="ui-input-tight min-w-0 flex-1 text-sm"
-                type="text"
-                inputMode="url"
-                autoComplete="url"
-                placeholder="Which website? e.g. my-bakery.ch"
-                aria-label="Website address"
-                autoFocus={editingSite}
-                maxLength={COMMISSION.maxWebsite}
-                value={website}
-                onChange={(e) => changeWebsite(e.target.value)}
-                onBlur={() => setEditingSite(false)}
-              />
-            ) : (
-              <>
-                <span className="ui-change-brief-site">{website}</span>
-                <button
-                  type="button"
-                  onClick={() => setEditingSite(true)}
-                  className="ui-btn-icon"
-                  aria-label="Change the website address"
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden />
-                </button>
-              </>
-            )}
-          </div>
+        <Composer
+          onSend={(text) => hear(text)}
+          placeholder={hasBrief ? "Anything else? Say it or type it…" : copy.placeholder}
+          ariaLabel="Describe your website and what should change"
+          attach={false}
+          // Signed out, the server's transcriber answers 401: use the browser's.
+          voice={signedIn ? true : "visitor"}
+          disabled={!ready || sending}
+          hint="Type it, or use the mic and say it — in any language."
+        />
 
-          <label htmlFor="change-brief-text" className="ui-change-brief-label">
-            {report ? "Anything else you want (optional)" : copy.changesLabel}
-          </label>
-          <DictationField
-            id="change-brief-text"
-            className="w-full"
-            ariaLabel={report ? "Anything else you want (optional)" : copy.changesLabel}
-            voice={VISITOR_VOICE}
-            rows={Math.min(
-              10,
-              Math.max(3, changes.split("\n").length + Math.ceil(changes.length / 40)),
-            )}
-            placeholder={
-              report ? "e.g. “Add online booking” — or leave it to the fixes above." : undefined
-            }
-            maxLength={COMMISSION.maxChanges}
-            value={changes}
-            onValueChange={(next) => {
-              requestId.current = "";
-              setChanges(next);
-            }}
+        {refresh && (
+          <SiteConsultation
+            state={consultState}
+            selected={selected}
+            onToggle={toggleFix}
+            onRetry={retry}
+            answers={answers}
+            onAnswer={answer}
           />
+        )}
 
-          {!needsSite && !fromScratch && showAsk && (
-            <InstantPreview website={website} ask={showAsk} onLook={setLook} />
-          )}
+        {hasBrief && (
+          <section className="ui-change-brief" aria-label="Your brief">
+            <div className="ui-change-brief-row" hidden={fromScratch}>
+              <Globe className="h-4 w-4 shrink-0 text-text-tertiary" aria-hidden />
+              {editingSite || needsSite ? (
+                <input
+                  className="ui-input-tight min-w-0 flex-1 text-sm"
+                  type="text"
+                  inputMode="url"
+                  autoComplete="url"
+                  placeholder="Which website? e.g. my-bakery.ch"
+                  aria-label="Website address"
+                  autoFocus={editingSite}
+                  maxLength={COMMISSION.maxWebsite}
+                  value={website}
+                  onChange={(e) => changeWebsite(e.target.value)}
+                  onBlur={() => setEditingSite(false)}
+                />
+              ) : (
+                <>
+                  <span className="ui-change-brief-site">{website}</span>
+                  <button
+                    type="button"
+                    onClick={() => setEditingSite(true)}
+                    className="ui-btn-icon"
+                    aria-label="Change the website address"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                </>
+              )}
+            </div>
 
-          {error && (
-            <p role="alert" className="ui-error">
-              {error}
-            </p>
-          )}
+            <label htmlFor="change-brief-text" className="ui-change-brief-label">
+              {report ? "Anything else you want (optional)" : copy.changesLabel}
+            </label>
+            <DictationField
+              id="change-brief-text"
+              className="w-full"
+              ariaLabel={report ? "Anything else you want (optional)" : copy.changesLabel}
+              voice={VISITOR_VOICE}
+              rows={Math.min(
+                10,
+                Math.max(3, changes.split("\n").length + Math.ceil(changes.length / 40)),
+              )}
+              placeholder={
+                report ? "e.g. “Add online booking” — or leave it to the fixes above." : undefined
+              }
+              maxLength={COMMISSION.maxChanges}
+              value={changes}
+              onValueChange={(next) => {
+                requestId.current = "";
+                setChanges(next);
+              }}
+            />
 
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => void build()}
-              className="ui-btn-primary min-h-11"
-              disabled={sending || !ready || !canBuild}
-            >
-              {sending ? "Starting the new version…" : action}
-            </button>
-            <span className="text-sm text-text-muted">
-              {needsSite
-                ? "Add the website address first."
-                : !canBuild
-                  ? "Pick a fix above, or say what you want."
-                  : signedIn
-                    ? copy.note
-                    : "You sign in next; this brief stays here."}
-            </span>
-          </div>
-        </section>
-      )}
+            {!needsSite && !fromScratch && showAsk && (
+              <InstantPreview website={website} ask={showAsk} onLook={setLook} />
+            )}
 
-      <p className="text-sm text-text-secondary">
-        Prefer to hand it to people?{" "}
-        <a
-          className="ui-public-link"
-          href={`${COMMISSION.studioHireUrl}#brief=${encodeURIComponent(JSON.stringify({ website, changes: handoff }))}`}
-        >
-          Take this brief to the bitbaum studio
-        </a>
-        .
-      </p>
+            {error && (
+              <p role="alert" className="ui-error">
+                {error}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void build()}
+                className="ui-btn-primary min-h-11"
+                disabled={sending || !ready || !canBuild}
+              >
+                {sending ? "Starting the new version…" : action}
+              </button>
+              <span className="text-sm text-text-muted">
+                {needsSite
+                  ? "Add the website address first."
+                  : !canBuild
+                    ? "Pick a fix above, or say what you want."
+                    : signedIn
+                      ? copy.note
+                      : "You sign in next; this brief stays here."}
+              </span>
+            </div>
+          </section>
+        )}
+
+        <p className="text-sm text-text-secondary">
+          Prefer to hand it to people?{" "}
+          <a
+            className="ui-public-link"
+            href={`${COMMISSION.studioHireUrl}#brief=${encodeURIComponent(JSON.stringify({ website, changes: handoff }))}`}
+          >
+            Take this brief to the bitbaum studio
+          </a>
+          .
+        </p>
+      </div>
     </div>
   );
 }

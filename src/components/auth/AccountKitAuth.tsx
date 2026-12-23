@@ -19,6 +19,7 @@ import {
 import type { SignInMethods } from "@bitbaum/accountkit/auth";
 import { sharedAuthClient } from "@/lib/auth/shared/client";
 import { ROUTES } from "@/config/auth";
+import { WELCOME_BUILDS_RULE } from "@/config/welcome-changes";
 import { SignInCodeField } from "@/components/auth/SignInCodeField";
 import { codeAnnouncingClient } from "@/lib/auth/sign-in-code";
 
@@ -105,6 +106,7 @@ export function LokiSignUp({
           </Link>
         }
       />
+      <p className="ui-auth-hint">{WELCOME_BUILDS_RULE}</p>
       {/* After "email me a link": the code of that email, under AccountKit's
           "we sent a link" (its SignUpForm has no field for it). */}
       {codeFor && <SignInCodeField email={codeFor} next={next} />}

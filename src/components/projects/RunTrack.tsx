@@ -46,7 +46,7 @@ function clock(at: string | null | undefined): string | null {
   if (!at) return null;
   const t = Date.parse(at);
   if (!Number.isFinite(t)) return null;
-  return new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
 /** A one-second tick, only while a stage is live — a finished track is still. */

@@ -32,7 +32,7 @@ const add = (from: string, href: string | null | undefined) => {
 
 // The helper itself: a real page, a page with a parameter, and the address that started this.
 assert.equal(isRealPage("/inbox"), true);
-assert.equal(isRealPage("/feedback?project=loki&focus=abc"), true);
+assert.equal(isRealPage("/inbox/reports?project=loki&focus=abc"), true);
 assert.equal(isRealPage("/projects/11111111-1111-4111-8111-111111111111/watch?run=1"), true);
 assert.equal(isRealPage("/feedback/11111111-1111-4111-8111-111111111111"), false);
 assert.equal(isRealPage("/no-such-page"), false);
@@ -69,8 +69,8 @@ assert.ok(failed.length > 0, "the failed-run line was made");
 // The loader's own links are written in src/lib/inbox/list-load.ts; read them from there.
 const loader = readFileSync(join(__dirname, "../../src/lib/inbox/list-load.ts"), "utf8");
 for (const m of loader.matchAll(/href: "([^"]+)"/g)) add("the Inbox loader", m[1]);
-const feedbackLink = /`(\/feedback\?project=)\$\{[^}]+\}(&focus=)\$\{[^}]+\}`/.exec(loader);
-assert.ok(feedbackLink, "a report opens on the Feedback page with ?project and &focus");
+const feedbackLink = /`(\/inbox\/reports\?project=)\$\{[^}]+\}(&focus=)\$\{[^}]+\}`/.exec(loader);
+assert.ok(feedbackLink, "a report opens on the Reports page with ?project and &focus");
 add("a report in the Inbox", `${feedbackLink[1]}loki${feedbackLink[2]}abc`);
 const composed = composeInboxList({
   now,

@@ -482,7 +482,7 @@ export const ALERTS: [string, string, string, string | null, number, string][] =
     "Loki Desktop needs an update on one computer",
     "The Loki Desktop on 'MacBook' is on 2026.09.28; the app is on 2026.10.20.",
     8,
-    "/system",
+    "/compute/health",
   ],
   [
     "partner_application",
@@ -498,7 +498,7 @@ export const ALERTS: [string, string, string, string | null, number, string][] =
     "82 feedback fixes stopped, and 2 are live for you to check",
     "Open Feedback to start the stopped ones again and confirm the ones that are live.",
     28,
-    "/feedback",
+    "/inbox/reports",
   ],
   [
     "repo_missing",
@@ -524,7 +524,7 @@ export const ALERTS: [string, string, string, string | null, number, string][] =
     3,
     "/projects",
   ],
-  ["new_feedback", "info", "3 new feedback items on Aoz housing", null, 0.3, "/feedback"],
+  ["new_feedback", "info", "3 new feedback items on Aoz housing", null, 0.3, "/inbox/reports"],
 ];
 
 export const NEXT_BEST_BODY =

@@ -5,8 +5,10 @@
  * nothing here is a default: an AI tool or a model that was not recorded
  * says so.
  */
+import { modelLabel } from "@/lib/claude-transcript";
 import { baseProjectKey } from "@/lib/run-tab";
 import { machineNameFor, type MachineNames } from "@/lib/machine-name";
+import type { SessionActivity } from "@/lib/session-activity";
 import type { SessionRecord } from "@/lib/session-index";
 import { stoppedLaneShort } from "@/lib/agent-execution/box-watch";
 
@@ -24,6 +26,8 @@ export const AI_TOOL_NAMES: Readonly<Record<string, string>> = {
 
 export type ProjectSessionRow = {
   id: string;
+  /** The project it works in, as the index records it. */
+  project: string;
   /** What the session was for. Its task's name; never the prompt's first words. */
   name: string;
   /** "Working", "Asking you", "Open", "Finished", "Failed", "Queued", "Ended". */
@@ -65,23 +69,55 @@ function whenWords(iso: string | null, now: number, live: boolean): string {
   }).format(new Date(t));
 }
 
+type SessionInput = Pick<
+  SessionRecord,
+  | "id"
+  | "tab"
+  | "projectKey"
+  | "machine"
+  | "provider"
+  | "model"
+  | "title"
+  | "state"
+  | "liveness"
+  | "lastActivityAt"
+  | "stopped"
+> & { openUrl?: string | null; activity?: SessionActivity | null };
+
+function toRow(
+  s: SessionInput,
+  input: { aiToolNames: Readonly<Record<string, string>>; machineNames: MachineNames; now: number },
+): ProjectSessionRow {
+  const live = s.liveness === "live_pty";
+  const ended = !live && s.state !== "done" && s.state !== "failed" && s.state !== "queued";
+  const aiTool = s.provider
+    ? (input.aiToolNames[s.provider] ?? s.provider)
+    : "AI tool not recorded";
+  return {
+    id: s.id,
+    project: s.projectKey,
+    name: s.title?.trim() || "Session with no name recorded",
+    state: ended ? "Ended" : STATE_WORD[s.state],
+    tone:
+      s.state === "failed"
+        ? "bad"
+        : s.state === "waiting" && live
+          ? "attention"
+          : s.state === "working" && live
+            ? "working"
+            : "quiet",
+    where: [aiTool, s.model && modelLabel(s.model), machineNameFor(input.machineNames, s.machine)]
+      .filter(Boolean)
+      .join(" · "),
+    when: whenWords(s.lastActivityAt, input.now, live),
+    stopped: s.stopped ? stoppedLaneShort(s.stopped) : null,
+    live,
+    href: s.openUrl ?? null,
+  };
+}
+
 export function projectSessionRows(input: {
-  sessions: ReadonlyArray<
-    Pick<
-      SessionRecord,
-      | "id"
-      | "tab"
-      | "projectKey"
-      | "machine"
-      | "provider"
-      | "model"
-      | "title"
-      | "state"
-      | "liveness"
-      | "lastActivityAt"
-      | "stopped"
-    > & { openUrl?: string | null }
-  >;
+  sessions: ReadonlyArray<SessionInput>;
   /** The names this project goes by as a tab (its name, its folder's name). */
   projectKeys: readonly string[];
   /** AI tool names by id; an id with no name is shown as recorded. */
@@ -97,7 +133,7 @@ export function projectSessionRows(input: {
       keys.has(s.projectKey.toLowerCase()) ||
       (s.tab && keys.has(baseProjectKey(s.tab).toLowerCase())),
   );
-  const rank = (s: (typeof mine)[number]) =>
+  const rank = (s: SessionInput) =>
     s.liveness === "live_pty" ? (s.state === "waiting" ? 0 : s.state === "working" ? 1 : 2) : 3;
   return [...mine]
     .sort(
@@ -106,32 +142,32 @@ export function projectSessionRows(input: {
         Date.parse(b.lastActivityAt ?? "") - Date.parse(a.lastActivityAt ?? "") ||
         a.id.localeCompare(b.id),
     )
+    .map((s) => toRow(s, { ...input, now }));
+}
+
+/**
+ * What is running now, in every project: the open sessions that ask you
+ * something, then the ones that have gone quiet in the middle of their work,
+ * then the ones at work. An open session with nothing to do is not running.
+ */
+export function sessionsNow(input: {
+  sessions: ReadonlyArray<SessionInput>;
+  machineNames: MachineNames;
+  now?: number;
+}): ProjectSessionRow[] {
+  const now = input.now ?? Date.now();
+  const rank = (s: SessionInput) => (s.state === "waiting" ? 0 : s.activity?.stalled ? 1 : 2);
+  return input.sessions
+    .filter((s) => s.liveness === "live_pty" && (s.state === "waiting" || s.state === "working"))
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        Date.parse(b.lastActivityAt ?? "") - Date.parse(a.lastActivityAt ?? "") ||
+        a.id.localeCompare(b.id),
+    )
     .map((s) => {
-      const live = s.liveness === "live_pty";
-      const ended = !live && s.state !== "done" && s.state !== "failed" && s.state !== "queued";
-      const aiTool = s.provider
-        ? (input.aiToolNames[s.provider] ?? s.provider)
-        : "AI tool not recorded";
-      return {
-        id: s.id,
-        name: s.title?.trim() || "Session with no name recorded",
-        state: ended ? "Ended" : STATE_WORD[s.state],
-        tone:
-          s.state === "failed"
-            ? "bad"
-            : s.state === "waiting" && live
-              ? "attention"
-              : s.state === "working" && live
-                ? "working"
-                : "quiet",
-        where: [aiTool, s.model, machineNameFor(input.machineNames, s.machine)]
-          .filter(Boolean)
-          .join(" · "),
-        when: whenWords(s.lastActivityAt, now, live),
-        stopped: s.stopped ? stoppedLaneShort(s.stopped) : null,
-        live,
-        href: s.openUrl ?? null,
-      };
+      const row = toRow(s, { aiToolNames: AI_TOOL_NAMES, machineNames: input.machineNames, now });
+      return rank(s) === 1 ? { ...row, state: "Stalled", tone: "attention" as const } : row;
     });
 }
 

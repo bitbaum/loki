@@ -9,6 +9,7 @@
 import type { AgentEvent, AgentLifecycle } from "@/lib/agent-execution/types";
 import type { BuilderChannel } from "@/lib/event-stream-types";
 import { postJson } from "@/lib/api/fetch";
+import { stripTerminalReports } from "@/lib/terminal-reports";
 import {
   TERMINAL_STREAM_FIRST_FRAME_MS,
   TERMINAL_STREAM_RETRY_MS,
@@ -162,8 +163,11 @@ export function workspaceTransport(id: string): TerminalTransport {
 /**
  * Loki Desktop machine PTY, viewed via the peek stream — raw-PTY bytes when the
  * agent runs in a Loki-owned PTY (append frames), snapshots otherwise
- * (reset+repaint frames). Input/resize ride the rawkey fast
- * lane (/api/control/tab-inject-raw → bridge → runner PTY).
+ * (reset+repaint frames). Keys ride the rawkey fast lane
+ * (/api/control/tab-inject-raw → bridge → runner PTY), and only keys: what
+ * the view does by itself (fitting the screen, xterm answering a program's
+ * question or reporting focus) never goes there. The size is told to the
+ * stream being watched (/api/control/peek-stream).
  */
 export function runnerTransport(
   tab: string,
@@ -250,18 +254,20 @@ export function runnerTransport(
         },
       );
     },
-    sendKey: (data) =>
-      guarded(() =>
+    sendKey: async (data) => {
+      const keys = stripTerminalReports(data);
+      if (!keys) return;
+      await guarded(() =>
         post("/api/control/tab-inject-raw", {
           kind: "key",
           tab,
-          data,
+          data: keys,
           ...(ch ? { channel: ch } : {}),
         }),
-      ),
+      );
+    },
     sendResize: (cols, rows) =>
-      void post("/api/control/tab-inject-raw", {
-        kind: "resize",
+      void post("/api/control/peek-stream", {
         tab,
         cols,
         rows,

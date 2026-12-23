@@ -110,3 +110,7 @@ export function nextLaneTab(
   }
   return null;
 }
+
+/** Said when the kept worktree a new session was to work in cannot be used. */
+export const WORKTREE_GONE =
+  "That worktree is no longer on the machine, or another session is using it. Pick another one, or start in a new worktree.";

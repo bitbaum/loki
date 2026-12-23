@@ -65,7 +65,7 @@ const read = (f: string) => readFileSync(join(process.cwd(), "src/components/ter
   ok(read("TerminalMobileHeader.tsx").includes("<TerminalViewSwitch"), "phone header: views");
   ok(read("TerminalModeBar.tsx").includes("<TerminalViewSwitch"), "desktop bar: views");
   ok(
-    (surface.match(/onViewChange=\{[^}]*termView\.setView/g) ?? []).length === 2,
+    (surface.match(/onViewChange=\{[^}]*\bsetView/g) ?? []).length === 2,
     "both switches change the view",
   );
   ok(

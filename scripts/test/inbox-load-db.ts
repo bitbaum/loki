@@ -97,7 +97,7 @@ async function main() {
     inbox.recent.map((g) => [g.id, g.rows.map((r) => r.text)]),
     [
       ["visitor-reports", ["The opening hours are wrong."]],
-      ["failed-runs", ["2 runs ran out of time."]],
+      ["failed-runs", ["2 runs ran out of time. Retry or hand the job on."]],
     ],
   );
   assert.deepEqual(
@@ -107,7 +107,10 @@ async function main() {
   // A report opens on the Feedback page, on its project, with its sheet
   // open. (There is no page per report: the address this asserted before,
   // /feedback/<id>, led nowhere.) And every link of the list is a real page.
-  assert.match(inbox.recent[0]!.rows[0]!.href, /^\/feedback\?project=[^&]+&focus=[0-9a-f-]{36}$/);
+  assert.match(
+    inbox.recent[0]!.rows[0]!.href,
+    /^\/inbox\/reports\?project=[^&]+&focus=[0-9a-f-]{36}$/,
+  );
   for (const row of [...inbox.recent.flatMap((g) => g.rows), ...inbox.older]) {
     assert.ok(isRealPage(row.href), `${row.href} is a page that exists`);
   }
@@ -160,10 +163,29 @@ async function main() {
     assert.equal(machines!.rows.length, 1);
     assert.equal(machines!.rows[0]!.who, "g-latitudee7470");
     assert.match(machines!.rows[0]!.text, /^Disk 97% full, 6\.7 GB free/);
-    assert.equal(machines!.rows[0]!.href, "/machines");
+    assert.equal(machines!.rows[0]!.href, "/compute");
   } finally {
     await db.delete(runtimeSnapshots).where(eq(runtimeSnapshots.userId, owner));
     await db.delete(runnerPresence).where(eq(runnerPresence.userId, owner));
+  }
+
+  // A session stopped at a permission question is a line until it is answered (R56).
+  try {
+    await db.insert(runtimeSnapshots).values({
+      userId: owner,
+      channel: "cloud",
+      openTabs: ["loki"],
+      panes: [{ tab: "loki", paneIndex: 0, agentId: "codex", waiting: "permission" } as never],
+      observedAt: new Date(now - 5_000),
+      runnerVersion: "0.8.93",
+    });
+    const asked = await loadInbox(owner, now);
+    const approvals = asked.recent.find((g) => g.id === "approvals");
+    assert.equal(approvals?.rows.length, 1);
+    assert.match(approvals!.rows[0]!.text, /asks for your permission to go on\.$/);
+    assert.match(approvals!.rows[0]!.href, /^\/terminal\?/);
+  } finally {
+    await db.delete(runtimeSnapshots).where(eq(runtimeSnapshots.userId, owner));
   }
 
   // Nobody else's: the first-time person, on nothing, has an empty Inbox.

@@ -84,7 +84,7 @@ const status = (machines: ReturnType<typeof machine>[]) => ({
     ]),
     clock,
   });
-  assert.equal(lines[0]!.text, "loki on Claude Code, g-latitudee7470, and 1 more session.");
+  assert.equal(lines[0]!.text, "Loki on Claude Code, g-latitudee7470, and 1 more.");
 }
 
 // All four, in their fixed order; a machine in trouble with its reading and time.

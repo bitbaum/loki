@@ -105,7 +105,11 @@ check(
   "an Opus limit does not offer Opus",
   !limitSteps("You've reached your Opus limit.", "claude").includes("/model opus"),
 );
-check("an agent with no such commands gets none", limitSteps(limitReply, "grok").length === 0);
+check(
+  "a tool gets its own command, not another's",
+  limitSteps(limitReply, "grok").join() === "/usage",
+);
+check("an agent with no such commands gets none", limitSteps(limitReply, "openclaw").length === 0);
 check("a command reads as what it does", stepLabel("/model opus", "claude") === "Use Opus");
 check("words stay words", stepLabel("Fix the tests.", "claude") === "Fix the tests.");
 

@@ -12,14 +12,14 @@ import { openStage, stageErrors, type StageView } from "./lib/render-fixture";
 
 const WALK_DIR = process.env.WALK_DIR;
 const ENTRY = `import{HeroWaitlist}from'./src/components/public/HeroWaitlist';
-  import{HomeDisc}from'./src/components/public/HomeDisc';
+  import{ProductPicture}from'./src/components/public/ProductPicture';
   import{MARKETING_HERO_PRIMARY,MARKETING_HERO_SECONDARY,MARKETING_TAGLINE}from'./src/config/brand';
-  window.stage={hero:(p)=><div className="ui-home-hero"><HomeDisc/><div className="ui-public-hero-fold ui-home-hero-fold"><div className="w-full max-w-5xl">
-    <h1 className="ui-public-hero-title"><span className="block">{MARKETING_HERO_PRIMARY}</span><span className="ui-public-hero-title-dim block">{MARKETING_HERO_SECONDARY}</span></h1>
-    <p className="ui-public-hero-lede">{MARKETING_TAGLINE}</p>
+  window.stage={hero:(p)=><div className="ui-hero"><div className="ui-hero-words">
+    <h1 className="ui-hero-title"><span>{MARKETING_HERO_PRIMARY}</span><span className="ui-public-hero-title-dim">{MARKETING_HERO_SECONDARY}</span></h1>
+    <p className="ui-hero-lede">{MARKETING_TAGLINE}</p>
     <HeroWaitlist demo={p.demo} closing={p.closing}/>
-    <p><a href="/change" className="ui-public-text-link">Change a website you have →</a></p>
-  </div></div></div>};`;
+    <p className="ui-hero-other"><a href="/change" className="ui-public-text-link">Change a website you have →</a></p>
+  </div><ProductPicture/></div>};`;
 
 async function main() {
   const ok = await openStage({
@@ -42,7 +42,9 @@ async function main() {
     const views: Array<StageView & { name: string }> = [
       { name: "390-dark", width: 390, height: 844, theme: "dark" },
       { name: "390-light", width: 390, height: 844, theme: "light" },
+      { name: "360-dark", width: 360, height: 800, theme: "dark" },
       { name: "1280-dark", width: 1280, height: 800, theme: "dark" },
+      { name: "1920-light", width: 1920, height: 1080, theme: "light" },
     ];
     for (const view of views) {
       const page = await ok.page(view);
@@ -53,6 +55,46 @@ async function main() {
       await ok.mount(page, "hero", { demo: true });
       const form = page.locator(".ui-hero-waitlist");
       await form.waitFor();
+      // Two sentences, two lines, and the picture of the product starts on
+      // the first screen (R134-13.1).
+      const title = page.locator(".ui-hero-title");
+      const lines = await title.evaluate(
+        (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+      );
+      // The size is made for Loki's own font. A stage without it draws a wider
+      // stand-in, which may wrap; it must still stay inside its column.
+      const ownFont = await title.evaluate(async (el) => {
+        await document.fonts.ready;
+        // Declared is not loaded, and another text's font is not this one's: the
+        // face that counts is the first the headline itself asks for.
+        // No named function in here: tsx wraps one in a helper the page lacks.
+        const [first = ""] = getComputedStyle(el).fontFamily.split(",");
+        const own = first.replace(/["']/g, "").trim().toLowerCase();
+        return [...document.fonts].some(
+          (face) =>
+            face.status === "loaded" &&
+            face.family.replace(/["']/g, "").trim().toLowerCase() === own,
+        );
+      });
+      if (ownFont) {
+        assert.ok(Math.round(lines) === 2, `${view.name}: the headline is ${lines} lines`);
+      }
+      for (const line of await title.locator("span").all()) {
+        const box = await line.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return { words: range.getBoundingClientRect().width, room: el.clientWidth };
+        });
+        assert.ok(box.words <= box.room + 1, `${view.name}: the headline fits its column`);
+      }
+      // The field to type an address in is wide enough to read one.
+      const field = await form.locator("input[type=email]").boundingBox();
+      assert.ok(field && field.width >= 200, `${view.name}: the field is ${field?.width} px wide`);
+      const picture = await page.locator(".ui-hero-pic-window").boundingBox();
+      assert.ok(
+        picture && picture.y < view.height - 120,
+        `${view.name}: the picture starts at ${picture?.y} on a ${view.height} px screen`,
+      );
       const text = (await form.innerText()).replace(/\s+/g, " ");
       // The one action, the reason, and where the email goes.
       await form.getByRole("button", { name: "Join the waitlist" }).waitFor();

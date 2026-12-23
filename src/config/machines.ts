@@ -47,20 +47,45 @@ export const MACHINES_COPY = {
       goodFor:
         "Good for everyday work: writing code, checking it, building it. Costs nothing. Stops when the computer sleeps.",
     },
-    server: {
-      title: "Connect a server you rent",
-      why: "Show your Hetzner servers here, with a read-only key.",
+    ownServer: {
+      title: "Connect a server without a screen",
+      why: "One command on a Linux server gives it its own line here, with its real readings.",
       goodFor:
-        "Good for work that should go on while your computer is off. Costs a monthly rent. Today Loki shows them here and works only on the one it runs on itself.",
-      action: "Go to your servers",
+        "It needs Node 20 or newer. Loki sends it only the projects you set to run on it, and it stays on when your computer is off.",
+      steps: [
+        "Make an agent token in Settings, one for each server.",
+        "Copy the command shown with the token and run it on the server.",
+      ],
+      action: "Make an agent token",
+    },
+    server: {
+      why: "Paste a read-only Hetzner key. Loki lists your servers, their size and monthly price. It never starts, stops or changes them.",
+      readOnly: "Read-only key",
     },
     notYet: {
       title: "Not possible yet",
-      body: "A second computer of your own, a computer with a GPU for running AI models yourself, and a machine someone else shares with you. Loki knows one computer per account today.",
+      body: "Running AI models yourself on a computer with a GPU, and using a machine someone else shares with you.",
     },
     learn: "What a machine is, in plain words",
   },
   nextStep: "See it",
+
+  /** Cleaning up a machine (redesign PRD 7.4). */
+  cleanup: {
+    title: "Clean up",
+    why: "Looking removes nothing. Backups, uncommitted or unpushed work, and anything a session uses always stay.",
+    look: "See what can go",
+    again: "Look again",
+    looking: "Looking… this can take a few minutes",
+    cleaning: "Cleaning up…",
+    confirm: (n: number) => `Remove ${n === 1 ? "this" : `these ${n}`}`,
+    would: (n: number, size: string) =>
+      `${n} ${n === 1 ? "thing" : "things"} can go, about ${size}. Open a line to see each one.`,
+    nothing: "Nothing can go. What was found is in use, recent, or work that is only here.",
+    stays: "What stays, and why",
+    noAnswer: "The machine did not answer. It is off, busy, or runs an older Loki.",
+    waitMs: 10 * 60_000,
+  },
 
   loki: {
     title: "Loki Cloud",
@@ -71,14 +96,19 @@ export const MACHINES_COPY = {
 
   /** Every computer by its own id (R914), under the one card. */
   known: {
-    heading: (n: number) => `${n} computers of yours have reported`,
-    why: "The line above shows the one heard from most recently. Work is not yet sent to one of them by name.",
     on: "On now",
     off: (when: string) => `Last heard from ${when}`,
     unnamed: "A computer that sent no name",
     legacy: "An older Loki Desktop that cannot be told apart. Update it and it gets its own line.",
     size: (cpus: number | null, memMb: number | null) =>
       [cpus ? `${cpus} cores` : null, memMb ? `${Math.round(memMb / 1024)} GB memory` : null]
+        .filter(Boolean)
+        .join(" · "),
+    now: (memFreeMb: number | null, diskFreeMb: number | null) =>
+      [
+        memFreeMb !== null ? `${Math.round(memFreeMb / 1024)} GB memory free` : null,
+        diskFreeMb !== null ? `${Math.round(diskFreeMb / 1024)} GB disk free` : null,
+      ]
         .filter(Boolean)
         .join(" · "),
   },
@@ -98,10 +128,6 @@ export const MACHINES_COPY = {
   },
 
   servers: {
-    title: "Your servers",
-    optional: "Optional",
-    why: "If you rent servers from Hetzner, a company that rents computers in Germany and Finland, Loki can show them here: where they are, how big, whether they are on, and what they cost.",
-    noAccount: "No Hetzner account? You don't need one: Loki Cloud does the work.",
     connect: "Connect Hetzner",
     steps: [
       "Open Hetzner's console and pick the project your servers are in.",
@@ -114,7 +140,11 @@ export const MACHINES_COPY = {
     keyHint: "Read-only: Loki can look at your servers, never change, start or delete them.",
     save: "Connect",
     saving: "Checking the key…",
+    connected: "Hetzner is connected",
+    newKey: "Paste a new key",
     forget: "Disconnect Hetzner",
+    forgetting: "Disconnecting…",
+    forgetFailed: "Hetzner is still connected: Loki could not remove the key. Try again.",
     oneProject:
       "A key sees one Hetzner project. Servers in another project need that project's key.",
     none: "Connected. This Hetzner project has no servers yet.",
@@ -124,13 +154,6 @@ export const MACHINES_COPY = {
       unreachable: "Hetzner did not answer. Try again in a minute.",
       rateLimited: "Too many tries. Wait a few minutes and try again.",
     },
-    status: {
-      running: "On",
-      off: "Off",
-      busy: "Changing",
-    },
-    connectedToLoki: "Loki works here",
-    notConnected: "Not used by Loki",
   },
 
   tools: {
@@ -199,6 +222,7 @@ export const MACHINES_COPY = {
     openSession: "Open",
     aiToolMissing: "AI tool not reported",
     busy: "Busy",
+    containers: "Session containers",
     connected: "Connected",
     lastSeen: "Last seen",
     working: "Working on",

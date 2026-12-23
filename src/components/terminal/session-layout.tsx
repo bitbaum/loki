@@ -31,18 +31,22 @@ export function sessionLayout(
   browserBeside: boolean;
   switchViews: ViewOptions;
   canSwitchView: boolean;
+  setView: (next: TerminalViewMode) => void;
 } {
   const sessionView: TerminalSessionView = forceTerminal ? "terminal" : termView.sessionView;
   const browser = termView.browserAvailable && termView.view === "browser";
   const view: TerminalViewMode = browser ? "browser" : sessionView;
   const browserBeside = browser && wide && !monitor;
+  const ownPlace = browserBeside || (monitor && browser);
   return {
     view,
-    bodyView: browserBeside || (monitor && browser) ? sessionView : view,
+    bodyView: ownPlace ? sessionView : view,
+    setView: (next) => termView.setView(next, ownPlace),
     browserBeside,
     switchViews: {
       chat: chatAvailable,
       browser: termView.browserAvailable && !monitor,
+      beside: browserBeside,
       sessionView: chatAvailable ? sessionView : "terminal",
     },
     canSwitchView: chatAvailable || (termView.browserAvailable && !monitor),

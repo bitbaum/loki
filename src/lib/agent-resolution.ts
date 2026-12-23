@@ -12,17 +12,34 @@ import type { ProjectState } from "@/lib/control-types";
 
 import { sessionToolSpecs } from "@/lib/agents/provider-specs";
 
-const SESSION_FALLBACK_IDS = ["claude", "cursor", "codex", "gemini", "grok"] as const;
+/** Claude, then Codex, then the Gemini CLI; the rest only when none of those
+ *  can start. The person's own order (Settings → Agent) still wins. */
+const SESSION_FALLBACK_IDS = ["claude", "codex", "gemini", "cursor", "grok"] as const;
 const SESSION_TOOL_IDS = new Set(sessionToolSpecs().map((tool) => tool.id));
 export const AGENT_FALLBACK_ORDER: readonly (typeof SESSION_FALLBACK_IDS)[number][] =
   SESSION_FALLBACK_IDS.filter((id) => SESSION_TOOL_IDS.has(id));
 
 const QUOTA_ISSUE_RE =
   /rate.?limit|quota|credit|usage\s*limit|token\s*limit|weekly\s*limit|limit\s+left:\s*0%|limit reached|hit your .{0,20}limit|out\s+of\s+tokens|\b429\b|exhaust/i;
-const CONTEXT_ISSUE_RE = /context\s*(window|length|limit)|maximum\s+context/i;
+/** A full conversation is not a spent account: the same tool answers in a new
+ *  session. Read as a usage wall it moved the work to another tool and said
+ *  "has run out of usage", which was false. */
+const CONTEXT_ISSUE_RE =
+  /context\s*(?:window|length|limit)|maximum\s+context|prompt is too long|exceeds?.{0,40}\btokens?\b/i;
 
 export function looksLikeAgentQuotaIssue(text: string): boolean {
-  return QUOTA_ISSUE_RE.test(text);
+  return QUOTA_ISSUE_RE.test(withoutContextWords(text));
+}
+
+/** The text without its sentences about a full conversation, so "context
+ *  window limit reached" never counts as a usage limit, and a message that
+ *  names both still does. */
+function withoutContextWords(text: string): string {
+  if (!CONTEXT_ISSUE_RE.test(text)) return text;
+  return text
+    .split(/(?<=[.!?\n;])\s*/)
+    .filter((part) => !CONTEXT_ISSUE_RE.test(part))
+    .join(" ");
 }
 
 /** Tab suffix → adapter id: "Loki Cursor" → "cursor". */
@@ -36,8 +53,9 @@ export function inferAdapterFromTabName(tabName: string): AnyAgentId | null {
   return null;
 }
 
+/** The agent's own usage is spent: the only capacity reason to change tools. */
 export function looksLikeAgentCapacityIssue(text: string): boolean {
-  return looksLikeAgentQuotaIssue(text) || CONTEXT_ISSUE_RE.test(text);
+  return looksLikeAgentQuotaIssue(text);
 }
 
 /**

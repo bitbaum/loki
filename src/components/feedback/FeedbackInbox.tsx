@@ -19,6 +19,7 @@ import { rowStory } from "@/lib/feedback/row-story";
 import { projectTitle } from "@/lib/project-display";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageLayout } from "@/components/ui/page-layout";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { ListDetail } from "@/components/ui/list-detail";
 import { Section } from "@/components/ui/section-heading";
 import { List, ListRow } from "@/components/ui/list-row";
@@ -27,7 +28,12 @@ import { Modal } from "@/components/ui/modal";
 import { FeedbackItemRow } from "@/components/feedback/FeedbackItemRow";
 import { AGENT_MAX_OPEN_DEFAULT } from "@/lib/agent-session-limit";
 import { NAV } from "@/config/navigation";
-import { NIGHT_NOT_APPROVED } from "@/config/autopilot-night";
+import {
+  estimateNightCost,
+  estimateText,
+  NIGHT_NOT_APPROVED,
+  type RunCostSample,
+} from "@/config/autopilot-night";
 import { DecisionCard } from "@/components/feedback/DecisionCard";
 import { useFeedbackActions } from "@/components/feedback/use-feedback-actions";
 import {
@@ -45,9 +51,6 @@ type InboxItem = UserFeedbackListItem & {
   /** What a person calls the project (projectTitle), from the inbox route. */
   projectTitle?: string;
 };
-
-/** Reads asked for per page load — a long queue is read as the owner scrolls back. */
-const READS_PER_VISIT = 8;
 
 /**
  * /feedback — a queue of decisions Loki has already made, waiting for a yes.
@@ -90,6 +93,7 @@ export function FeedbackInbox() {
     feedback: InboxItem[];
     metrics: FeedbackLoopMetrics | null;
     night: { night: string; note: string } | null;
+    runCosts?: RunCostSample[];
   }>("/api/feedback/inbox");
   const searchParams = useSearchParams();
   const requestedProject = searchParams.get("project");
@@ -111,7 +115,10 @@ export function FeedbackInbox() {
   // reports link to one report this way. The parameter was written by those
   // links and read by nothing, so they opened the list and not the report.
   const [openId, setOpenId] = useState<string | null>(() => searchParams.get("focus"));
+  const wide = useMediaQuery("(min-width: 768px)");
   const [confirmAll, setConfirmAll] = useState(false);
+  /** Which takeable decisions "Do all" will take. Null until the sheet opens. */
+  const [pickedAll, setPickedAll] = useState<Set<string> | null>(null);
   // Every project named the way a person names it, never its folder key:
   // the route's projectTitle, keyed by the name the filter uses.
   const titleByName = useMemo(() => {
@@ -211,16 +218,14 @@ export function FeedbackInbox() {
 
   /** Take one decision — the same routes the full row uses. */
   const inFlight = useRef<string | null>(null);
+  // Opening the list never marks a report read (R134 item 6). Loki reads a
+  // report only after the person opens it.
   useEffect(() => {
-    if (inFlight.current) return;
-    const next = decisions.find(
-      (d) =>
-        d.rec.kind === RECOMMEND.BUILD && !d.f.read && !(d.f.id in reads) && !isTaken(d.f, d.rec),
-    );
-    if (!next || Object.keys(reads).length >= READS_PER_VISIT) return;
-    const id = next.f.id;
+    if (!openId || inFlight.current) return;
+    const row = all.find((f) => f.id === openId);
+    if (!row || row.read || openId in reads) return;
+    const id = openId;
     inFlight.current = id;
-    // State moves in the request's own callbacks, never in the effect body.
     Promise.resolve()
       .then(() => setReadingId(id))
       .then(() => postJson(`/api/feedback/${id}/read`, {}))
@@ -233,8 +238,7 @@ export function FeedbackInbox() {
         inFlight.current = null;
         setReadingId(null);
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- isTaken reads `taken`
-  }, [decisions, reads, taken]);
+  }, [openId, all, reads]);
 
   const take = async (f: InboxItem, rec: Recommendation, ask?: string) => {
     switch (rec.kind) {
@@ -259,11 +263,16 @@ export function FeedbackInbox() {
     setTaken((s) => new Set(s).add(decisionKey(f, rec)));
   };
 
+  const takeable = decisions.filter(
+    (d) =>
+      d.rec.kind !== RECOMMEND.CONNECT && d.rec.kind !== RECOMMEND.LOOK && !isTaken(d.f, d.rec),
+  );
+  const pickedSummary = summarizeDecisions(
+    takeable.filter((d) => pickedAll?.has(d.f.id)).map((d) => d.rec),
+  );
   const takeAll = async () => {
-    const todo = decisions.filter(
-      (d) =>
-        d.rec.kind !== RECOMMEND.CONNECT && d.rec.kind !== RECOMMEND.LOOK && !isTaken(d.f, d.rec),
-    );
+    const chosen = pickedAll;
+    const todo = takeable.filter((d) => !chosen || chosen.has(d.f.id));
     setBatch({ done: 0, total: todo.length });
     for (const [i, d] of todo.entries()) {
       await take(d.f, d.rec);
@@ -283,7 +292,10 @@ export function FeedbackInbox() {
   const projectOf = (f: InboxItem) =>
     projectFilter || projects.length <= 1 ? null : { id: f.projectId, name: f.projectName };
   const open = summary.total;
-  const opened = openId ? all.find((f) => f.id === openId) : null;
+  // On a computer the first decision stands open beside the list. That is only
+  // shown, never marked: Loki reads a report once a person opens it.
+  const shownId = openId ?? (wide ? (decisions[0]?.f.id ?? null) : null);
+  const opened = shownId ? all.find((f) => f.id === shownId) : null;
   const openedDecision = opened ? decisions.find((d) => d.f.id === opened.id) : null;
 
   // The most consequential tap on the page — 106 agent runs on 2026-11-12 —
@@ -294,7 +306,10 @@ export function FeedbackInbox() {
     open > 0 && summary.takeable > 0 ? (
       <button
         type="button"
-        onClick={() => setConfirmAll(true)}
+        onClick={() => {
+          setPickedAll(new Set(takeable.map((d) => d.f.id)));
+          setConfirmAll(true);
+        }}
         disabled={batch !== null || busyId !== null}
         className="ui-btn-secondary min-h-11 w-full"
       >
@@ -341,7 +356,7 @@ export function FeedbackInbox() {
     }
     return (
       <>
-        <div className="flex flex-col gap-2">
+        <div className="mb-4 flex flex-col gap-2">
           {projects.length > 1 && (
             <ChoiceMenu
               label="Project"
@@ -407,6 +422,7 @@ export function FeedbackInbox() {
                 <ListRow
                   key={f.id}
                   onClick={() => setOpenId(f.id)}
+                  current={wide && shownId === f.id}
                   title={reportTitle(f)}
                   // Which project, then how old — the age last. Loki's call is
                   // the button at the end, and is named here only when it is
@@ -478,11 +494,7 @@ export function FeedbackInbox() {
             {metrics && metrics.total > 0 ? metricsLine(metrics) : null}
           </span>
           <span className="flex items-center gap-4">
-            {/* Reports the owner sent himself, as their reporter sees them. */}
-            <Link href="/my-feedback" className="ui-link-muted min-h-11 whitespace-nowrap">
-              Reports you sent
-            </Link>
-            <Link href="/feedback/studio" className="ui-link-muted min-h-11 whitespace-nowrap">
+            <Link href="/inbox/studio" className="ui-link-muted min-h-11 whitespace-nowrap">
               Studio requests
             </Link>
           </span>
@@ -492,12 +504,11 @@ export function FeedbackInbox() {
   })();
 
   return (
-    <PageLayout title="Feedback" kind="split">
+    <PageLayout title="Inbox" kind="split">
       <ListDetail
         detailOpen={Boolean(opened)}
         onBack={() => setOpenId(null)}
-        backLabel="Feedback"
-        emptyDetail={<p>Pick a report to read Loki’s decision.</p>}
+        backLabel="Reports"
         list={body}
         detail={
           opened ? (
@@ -551,10 +562,45 @@ export function FeedbackInbox() {
             </div>
             <div className="ui-prompt-sheet-body">
               <p className="text-sm text-text-secondary">
-                Loki takes its own advice on every report in the list. Anything filed away comes
-                back with one tap.
+                Loki takes its own advice on the reports you leave ticked. Untick any you want to
+                decide yourself. Anything filed away comes back with one tap.
               </p>
-              {summary.runs > AGENT_MAX_OPEN_DEFAULT && (
+              <ul className="mt-3 flex flex-col gap-2">
+                {takeable.map((d) => {
+                  const id = d.f.id;
+                  const on = pickedAll?.has(id) ?? false;
+                  return (
+                    <li key={id}>
+                      <label className="flex min-h-11 items-start gap-3 text-sm text-text-primary">
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={on}
+                          onChange={() => {
+                            setPickedAll((prev) => {
+                              const next = new Set(prev ?? []);
+                              if (next.has(id)) next.delete(id);
+                              else next.add(id);
+                              return next;
+                            });
+                          }}
+                        />
+                        <span>
+                          {reportTitle(d.f)}
+                          <span className="block text-text-secondary">{kindWord(d.rec)}</span>
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+              {pickedSummary.runs > 0 && (
+                <p className="mt-2 text-sm text-text-primary" data-testid="do-all-cost">
+                  Expected cost of {pickedSummary.runs} {pickedSummary.runs === 1 ? "run" : "runs"}:{" "}
+                  {estimateText(estimateNightCost(data?.runCosts ?? [], pickedSummary.runs))}.
+                </p>
+              )}
+              {pickedSummary.runs > AGENT_MAX_OPEN_DEFAULT && (
                 <p className="mt-2 text-sm text-text-secondary">
                   The cloud builder runs {AGENT_MAX_OPEN_DEFAULT} at a time. Runs past that are
                   turned away and show on Activity, to send again later.
@@ -569,8 +615,13 @@ export function FeedbackInbox() {
                   void takeAll();
                 }}
                 className="ui-btn-primary min-h-12 w-full"
+                disabled={!pickedAll || pickedAll.size === 0}
               >
-                {doAllConfirmWord(summary)}
+                {doAllConfirmWord(
+                  summarizeDecisions(
+                    takeable.filter((d) => pickedAll?.has(d.f.id)).map((d) => d.rec),
+                  ),
+                )}
               </button>
             </div>
           </Modal>,

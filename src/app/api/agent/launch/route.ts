@@ -2,8 +2,11 @@ import fs from "fs";
 import { NextRequest, NextResponse } from "next/server";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { provisionAgentWorkspace, writeInitialPromptWhenReady } from "@/lib/agent-execution/launch";
+import { executor } from "@/lib/agent-execution";
 import { listAgentRegistry } from "@/lib/agent-registry";
 import { isRuntimeAvailable } from "@/lib/runtime";
+import { LAUNCH_PERMISSIONS, resolveLaunchPermission } from "@/lib/permission-level";
+import { WORKTREE_GONE } from "@/lib/run-tab";
 import { getApiUserId } from "@/lib/session";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { enqueueLaunchAgentCommand } from "@/db/queries/pending-commands";
@@ -14,6 +17,7 @@ import {
   executionAccessErrorBody,
   projectChannelLock,
   resolveQueuedExecution,
+  isFleetInfrastructureAllowed,
 } from "@/lib/execution-access";
 import { workspaceIdFor } from "@/lib/agent-execution/ownership";
 import { baseProjectKey, isDerivedRunTab, runLaneOfTab } from "@/lib/run-tab";
@@ -21,6 +25,7 @@ import { getOrgProjects } from "@/db/queries/user-projects";
 import { agentLimitRefusal } from "@/lib/agent-session-limit";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
+import { codexModelWarning } from "@/lib/agents/codex";
 
 const LaunchAgentBody = z.object({
   tab: z.string().trim().min(1).max(120),
@@ -30,7 +35,9 @@ const LaunchAgentBody = z.object({
   name: z.string().trim().max(80).optional(),
   baseBranch: z.string().trim().max(120).optional(),
   effort: z.string().trim().max(20).optional(),
-  worktree: z.enum(["new", "existing"]).optional(),
+  permission: z.enum(LAUNCH_PERMISSIONS).optional(),
+  /** Work in the folder an ended session left behind, instead of a new worktree. */
+  worktreeDir: z.string().trim().max(400).optional(),
   initialPrompt: z.string().trim().max(4000).optional(),
   /** Continue the project's last Claude conversation instead of a new one. */
   resume: z.boolean().optional(),
@@ -110,6 +117,12 @@ export async function POST(req: NextRequest) {
 
   const { tab, dir, agent, model, initialPrompt, channel, resume, name, baseBranch, effort } =
     dataOrResp;
+  const worktreeDir = dataOrResp.worktreeDir || undefined;
+  const permission = resolveLaunchPermission({
+    tool: agent,
+    asked: dataOrResp.permission,
+    isOwner: await isFleetInfrastructureAllowed(userId).catch(() => false),
+  });
   // A second session of a project is a lane tab ("<project>~<id8>", run-tab.ts).
   // Anything else carrying the reserved separator is not a tab Loki minted.
   if (isDerivedRunTab(tab) && !runLaneOfTab(tab)) {
@@ -151,10 +164,19 @@ export async function POST(req: NextRequest) {
     // heartbeat old (lib/agent-session-limit).
     if (execution.channel) {
       const snapshot = await getRuntimeSnapshot(userId, execution.channel).catch(() => null);
+      const openTabs = snapshot?.openTabs ?? [];
+      if (!resume && openTabs.some((open) => open.toLowerCase() === tab.toLowerCase())) {
+        return NextResponse.json(
+          {
+            error: "That session is already open. Start another session instead of replacing it.",
+          },
+          { status: 409 },
+        );
+      }
       const full = agentLimitRefusal({
         channel: execution.channel,
         tab,
-        openTabs: snapshot?.openTabs ?? [],
+        openTabs,
       });
       if (full) return NextResponse.json({ error: full }, { status: 409 });
     }
@@ -176,8 +198,10 @@ export async function POST(req: NextRequest) {
       model,
       initialPrompt,
       ...(name ? { name } : {}),
-      ...(baseBranch ? { baseBranch } : {}),
+      ...(baseBranch && !worktreeDir ? { baseBranch } : {}),
+      ...(worktreeDir ? { worktreeDir } : {}),
       ...(effort ? { effort } : {}),
+      ...(permission ? { permission } : {}),
       ...(resume ? { resume: true } : {}),
     });
     return NextResponse.json({
@@ -189,6 +213,9 @@ export async function POST(req: NextRequest) {
       agent,
       openUrl: sessionOpenUrl(tab, execution.channel ?? null),
       runnerConnected: execution.runnerConnected,
+      ...(agent === "codex" && codexModelWarning(model)
+        ? { warning: codexModelWarning(model) }
+        : {}),
     });
   }
 
@@ -198,8 +225,21 @@ export async function POST(req: NextRequest) {
     // go-to-tab-name puppeting blocked forever. The owned PTY is viewable in the
     // browser terminal and needs no attached human terminal. See
     // docs/architecture/agent-execution-platform.md (step 3).
+    if (!resume && executor.get(workspaceIdFor(userId, tab))) {
+      return NextResponse.json(
+        {
+          error: "That session is already open. Start another session instead of replacing it.",
+        },
+        { status: 409 },
+      );
+    }
     let launchDir = dir;
-    if (baseBranch?.trim()) {
+    if (worktreeDir) {
+      const { existingWorktree } = await import("@/lib/agent-execution/worktree-workspace");
+      const kept = existingWorktree(worktreeDir, tab);
+      if (!kept) return NextResponse.json({ error: WORKTREE_GONE }, { status: 409 });
+      launchDir = kept;
+    } else if (baseBranch?.trim()) {
       const { ensureWorktreeWorkspace } = await import("@/lib/agent-execution/worktree-workspace");
       launchDir = ensureWorktreeWorkspace(tab, dir, `${tab}-local`, baseBranch.trim());
     }
@@ -209,6 +249,8 @@ export async function POST(req: NextRequest) {
       agent: exactEntry.id,
       model,
       effort,
+      permission,
+      name,
     });
     const promptText = initialPrompt?.trim();
     await recordLaunchedState(
@@ -225,6 +267,9 @@ export async function POST(req: NextRequest) {
       tab,
       agent: exactEntry.id,
       openUrl: sessionOpenUrl(tab, null),
+      ...(exactEntry.id === "codex" && codexModelWarning(model)
+        ? { warning: codexModelWarning(model) }
+        : {}),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

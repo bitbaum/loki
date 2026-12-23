@@ -7,7 +7,7 @@
  * A name that is already a name, or an id nobody knows, is returned as given:
  * nothing is invented.
  */
-import { PROVIDERS } from "@/lib/agents/provider-inventory";
+import { PROVIDERS } from "@/lib/agents/provider-specs";
 
 const NAMES: Record<string, string> = Object.fromEntries(
   PROVIDERS.map((p) => [p.id.toLowerCase(), p.label]),

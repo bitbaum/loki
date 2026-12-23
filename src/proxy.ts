@@ -1,10 +1,11 @@
 import NextAuth from "next-auth";
-import type { NextFetchEvent, NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { authConfig } from "@/auth.config";
 import { sharedRuntimeEnabled } from "@bitbaum/accountkit/auth/switch";
 import { siteUrl } from "@/lib/auth/shared/runtime";
 import { compat } from "@/lib/auth/shared/compat";
 import { proxyAnswer } from "@/lib/auth/proxy-answer";
+import { isUnknownAddress } from "@/config/app-addresses";
 
 // Edge-safe auth middleware — uses only the JWT session and the authorized()
 // callback from auth.config.ts. No DB adapter, no Node.js crypto.
@@ -29,6 +30,12 @@ const authJsProxy = NextAuth(authConfig).auth as unknown as (
  * sends it. Otherwise the Auth.js JWT, exactly as before.
  */
 export default async function proxy(req: NextRequest, ev: NextFetchEvent) {
+  // An address of nothing is the page-not-found page, signed in or not. It is
+  // rewritten to an address that has no page rather than let through, so a
+  // page missing from the list is hidden and never opened to a stranger.
+  if (isUnknownAddress(req.nextUrl.pathname)) {
+    return NextResponse.rewrite(new URL("/page-not-found", req.url));
+  }
   if (!sharedRuntimeEnabled()) return authJsProxy(req, ev);
   // Reading the session may clear a stale cookie or re-set a refreshed one;
   // proxyAnswer() keeps every answer writable so those Set-Cookie lines land
@@ -50,6 +57,7 @@ export const config = {
      *   /                          – public landing page (.+ not .*)
      *   f/                         – signed Approve / Decline links for a report (token = the authorisation)
      *   sign-in, sign-up, claim-feedback – public auth and feedback-claim pages
+     *   sign-out                   – signing out: the page ends the session, then /signed-out
      *   signed-out                 – where signing out ends: there is no session left to ask for
      *   studio/connect, studio/partner – an approved partner connecting or
      *                                signing in with OrangeCat (they sign in on the page)
@@ -73,7 +81,10 @@ export const config = {
      *   share/task/                – an assignment handed to a human; the minted
      *                                token IS their credential and they have no
      *                                account by design (see config/crew.ts)
-     *   a/                         – one-tap approve/reject of ONE queued action
+     *   share/deck/                – a personal link to a presentation; the page
+     *                                itself says when the link does not work,
+     *                                and never sends the visitor to sign-in
+     *   a/                         – approve or decline ONE queued action
      *                                from the operator's phone. Same rationale as
      *                                share/task/: the signed token IS the
      *                                credential, and requiring a session would
@@ -92,7 +103,7 @@ export const config = {
      *   api/auth                   – NextAuth internal endpoints
      *   api/agent/install          – serves the @loki/agent CLI for curl|node install
      *                                (public so new customers can run it before they sign in)
-     *   api/agent/daemon           – serves the gzipped daemon-scripts tarball for the
+     *   api/agent/daemon           – serves the headless agent (one file) for the
      *                                CLI's install step (same pre-auth rationale as /install)
      *   api/health, api/setup      – infrastructure endpoints (pre-auth)
      *   api/ops/auth               – Caddy forward_auth for /ops: answers 204/401/403 with no body
@@ -210,6 +221,6 @@ export const config = {
      *                                server for api/mcp. It describes how to GET a credential,
      *                                so it cannot require one.
      */
-    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|manifest\\.json|app-icons/|sw\\.js$|opengraph-image|twitter-image|robots\\.txt|sitemap\\.xml|rss\\.xml|sign-in|sign-up|signed-out(?:/|$)|claim-feedback|studio/connect|studio/partner|studio/left(?:/|$)|forgot-password|reset-password|verify-email|setup|invite|download|whitepaper|thoughts|frontier|mission|philosophy|why|how-it-works|no-screen|compare|investors|roadmap|pricing|releases|privacy|terms|license|docs|blog|changelog|support|commission(?:/|$)|change(?:/|$)|take(?:/|$)|build(?:/|$)|fund(?:/|$)|u/|share/project/|share/task/|agent-setup/|a/|f/|w/|p/|s/|site-preview/|beacon|fleet|import-from-local\\.sh|api/reviews/[^/]+/worker$|inspection-worker\\.mjs$|api/auth|api/agent/install|api/agent/daemon|api/health|api/ops/auth$|api/setup|api/crons|api/system|api/beacon|api/fleet/register|api/fleet/map|api/fleet/private|api/invitations/|api/share/task/|api/orangecat/|api/telegram/webhook$|api/solon/|api/studio-session(?:/|$)|api/studio-intake(?:/|$)|api/studio-partners(?:/|$)|api/studio-recover(?:/|$)|api/studio-portal/|api/commission(?:/|$)|api/site-consult(?:/|$)|api/newsletter|waitlist(?:/|$)|api/waitlist(?:/|$)|api/feedback|api/widget-boot|api/widget/transcribe|api/widget/chat|api/widget/advise|api/widget/understand|api/widget/tour|api/widget/owner|api/widget/continue|api/widget/preview|api/widget/self-report|api/chat/review-export|api/mcp|\\.well-known/fleet-release\\.json$|\\.well-known/oauth-protected-resource|widget\\.js|widget-chat\\.js).+)",
+    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|manifest\\.json|app-icons/|sw\\.js$|opengraph-image|twitter-image|robots\\.txt|sitemap\\.xml|rss\\.xml|sign-in|sign-up|sign-out(?:/|$)|signed-out(?:/|$)|claim-feedback|studio/connect|studio/partner|studio/left(?:/|$)|forgot-password|reset-password|verify-email|setup|invite|download|whitepaper|thoughts|frontier|mission|philosophy|why|how-it-works|no-screen|compare|investors|roadmap|pricing|releases|privacy|terms|license|docs|blog|changelog|support|commission(?:/|$)|change(?:/|$)|take(?:/|$)|build(?:/|$)|fund(?:/|$)|u/|share/project/|share/task/|share/deck/|agent-setup/|a/|f/|w/|p/|s/|site-preview/|beacon|fleet|import-from-local\\.sh|api/reviews/[^/]+/worker$|inspection-worker\\.mjs$|api/auth|api/agent/install|api/agent/daemon|api/health|api/ops/auth$|api/setup|api/crons|api/system|api/beacon|api/fleet/register|api/fleet/map|api/fleet/private|api/invitations/|api/share/task/|api/orangecat/|api/telegram/webhook$|api/solon/|api/studio-session(?:/|$)|api/studio-intake(?:/|$)|api/studio-partners(?:/|$)|api/studio-recover(?:/|$)|api/studio-portal/|api/commission(?:/|$)|api/site-consult(?:/|$)|api/newsletter|waitlist(?:/|$)|api/waitlist(?:/|$)|api/feedback|api/widget-boot|api/widget/transcribe|api/widget/chat|api/widget/advise|api/widget/understand|api/widget/tour|api/widget/owner|api/widget/continue|api/widget/preview|api/widget/self-report|api/chat/review-export|api/mcp|\\.well-known/fleet-release\\.json$|\\.well-known/oauth-protected-resource|widget\\.js|widget-chat\\.js).+)",
   ],
 };

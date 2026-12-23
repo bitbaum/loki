@@ -3,6 +3,7 @@
 import { stageWords } from "@/config/feedback-status";
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { MessageSquare, X } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -34,7 +35,17 @@ export function MyFeedbackList({
   const opened = rows.find((r) => r.id === openId) ?? null;
 
   if (rows.length === 0) {
-    return <EmptyState icon={MessageSquare} title="Reports you send from a site show up here" />;
+    return (
+      <EmptyState
+        icon={MessageSquare}
+        title="Reports you send from a site show up here"
+        action={
+          <Link href="/inbox" className="ui-btn-secondary min-h-11">
+            Open the Inbox
+          </Link>
+        }
+      />
+    );
   }
 
   return (

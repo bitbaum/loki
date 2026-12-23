@@ -1,3 +1,4 @@
+import { CANCELLED_WARNING } from "@/lib/run-cancel";
 import { db } from "@/db";
 import {
   pendingCommands,
@@ -137,6 +138,9 @@ export async function stopWaitingOnStalledCommands(
   const rows = await db
     .update(pendingCommands)
     .set({
+      // Claimed too: the claim query looks at claimed_at, so without it a
+      // computer could still take the row (R73).
+      claimedAt: new Date(),
       executedAt: new Date(),
       result: {
         ok: false,
@@ -333,9 +337,10 @@ async function addressToMachine(
   } as NewPendingCommand["payload"];
 }
 
-export async function enqueuePendingCommand(
-  command: Omit<NewPendingCommand, "id" | "createdAt">,
-): Promise<string> {
+/** What every row that reaches the queue must pass, new or changed. */
+async function assertMayQueue(
+  command: Pick<NewPendingCommand, "userId" | "type" | "payload">,
+): Promise<void> {
   // Layer 2 of the demo sandbox (src/lib/demo-guard.ts). This row is the ONLY
   // way anything reaches the machine — Loki Desktop polls this table and types
   // the payload into a real shell. Guarding here rather than at the routes
@@ -356,6 +361,12 @@ export async function enqueuePendingCommand(
   // person types into it (lib/home-terminal).
   const homeRefusal = homeCommandRefusal(command.type, command.payload);
   if (homeRefusal) throw new Error(homeRefusal);
+}
+
+export async function enqueuePendingCommand(
+  command: Omit<NewPendingCommand, "id" | "createdAt">,
+): Promise<string> {
+  await assertMayQueue(command);
 
   // DB-write guard: a payload carries prompt and reason text (2026-12-13).
   const [row] = await db
@@ -541,11 +552,44 @@ export async function enqueueTabCommand(
   return enqueuePendingCommand({ userId, type, payload });
 }
 
+/**
+ * Start a session. A start of the same session that still waits for a place is
+ * changed to this one instead of queued beside it (R76): on 21 Dec 2026 a
+ * second launch waited next to the held first. It keeps its place in line and
+ * its task, when the new one brings none.
+ */
 export async function enqueueLaunchAgentCommand(
   userId: string,
   payload: LaunchAgentPayload,
 ): Promise<string> {
-  return enqueuePendingCommand({ userId, type: "launch_agent", payload });
+  const command = { userId, type: "launch_agent" as const, payload };
+  await assertMayQueue(command);
+  const next = JSON.stringify(guardSinkRow("pending_commands", command).payload);
+  const old = pendingCommands.payload;
+  const [waiting] = await db
+    .update(pendingCommands)
+    .set({
+      payload: sql`jsonb_strip_nulls(jsonb_build_object(
+          'initialPrompt', ${old}->'initialPrompt',
+          'notBefore', ${old}->'notBefore',
+          'heldFor', ${old}->'heldFor',
+          'heldReason', ${old}->'heldReason',
+          'heldLane', ${old}->'heldLane',
+          'heldSince', ${old}->'heldSince'
+        )) || ${next}::jsonb`,
+    })
+    .where(
+      and(
+        eq(pendingCommands.userId, userId),
+        eq(pendingCommands.type, "launch_agent"),
+        isNull(pendingCommands.claimedAt),
+        isNull(pendingCommands.executedAt),
+        sql`lower(${old}->>'tab') = ${payload.tab.toLowerCase()}`,
+        sql`${old}->>'channel' IS NOT DISTINCT FROM ${payload.channel ?? null}::text`,
+      ),
+    )
+    .returning({ id: pendingCommands.id });
+  return waiting?.id ?? enqueuePendingCommand(command);
 }
 
 /**
@@ -555,6 +599,9 @@ export async function enqueueLaunchAgentCommand(
  * would not show under Open, In flight, Compute or Activity until then.
  * Claimed or finished rows are left alone — the runner already has those.
  */
+/** How the stored result of a cancelled start begins. */
+export const LAUNCH_CANCELLED = "Cancelled:";
+
 export async function cancelUnclaimedLaunch(userId: string, id: string): Promise<boolean> {
   const [row] = await db
     .update(pendingCommands)
@@ -563,7 +610,7 @@ export async function cancelUnclaimedLaunch(userId: string, id: string): Promise
       executedAt: new Date(),
       result: {
         ok: false,
-        error: "Cancelled: no runner picked this session up.",
+        error: `${LAUNCH_CANCELLED} no runner picked this session up.`,
       },
     })
     .where(
@@ -610,6 +657,10 @@ export async function enqueueBrowserTaskCommand(
 /** Re-enqueues a failed (or delivered-but-unverified) command verbatim.
  *  Returns the new command id, or null when the source command doesn't
  *  exist, belongs to another user, or never actually failed. */
+/** Not one the person cancelled (lib/run-cancel): that is no failure. */
+const notCancelled = () =>
+  sql`coalesce(${pendingCommands.result}->>'warning', '') <> ${CANCELLED_WARNING}`;
+
 /**
  * Re-enqueue a failed command. With `agent`, the same command for another
  * agent — the fix for "Grok is not installed on the cloud builder", which a
@@ -630,6 +681,13 @@ export async function retryFailedCommand(
         eq(pendingCommands.userId, userId),
         isNotNull(pendingCommands.executedAt),
         sql`((${pendingCommands.result}->>'ok') = 'false' OR (${pendingCommands.result}->>'verified') = 'false')`,
+        notCancelled(),
+        // Work that finished, or that the person stopped, is not sent again.
+        sql`NOT EXISTS (
+          SELECT 1 FROM orchestration_runs r
+          WHERE r.id::text = ${pendingCommands.payload}->>'runId'
+            AND r.outcome IN ('success', 'user_abort')
+        )`,
       ),
     )
     .limit(1);
@@ -842,7 +900,10 @@ export async function claimNextPendingCommand(
   /** The polling computer's own id (lib/machines/identity). A command that
    *  names a computer is handed to that computer alone (R915). */
   runnerMachine?: string,
+  /** A server the person added (lib/machines/server-role): only rows that name it. */
+  addressedOnly = false,
 ) {
+  if (addressedOnly && !runnerMachine) return null;
   if (userIds.length === 0) return null;
   await purgeStalePendingCommands(userIds);
   await reclaimStalePendingCommands(userIds);
@@ -878,12 +939,14 @@ export async function claimNextPendingCommand(
         OR ${pendingCommands.payload}->>'channel' = ${runnerChannel}
       )`
     : sql`${pendingCommands.payload}->>'channel' IS NULL`;
-  const machineFilter = runnerMachine
-    ? sql`(
+  const machineFilter = addressedOnly
+    ? sql`${pendingCommands.payload}->>'machineId' = ${runnerMachine}`
+    : runnerMachine
+      ? sql`(
         ${pendingCommands.payload}->>'machineId' IS NULL
         OR ${pendingCommands.payload}->>'machineId' = ${runnerMachine}
       )`
-    : sql`${pendingCommands.payload}->>'machineId' IS NULL`;
+      : sql`${pendingCommands.payload}->>'machineId' IS NULL`;
   return db.transaction(async (tx) => {
     const [row] = await tx
       .select()
@@ -895,6 +958,7 @@ export async function claimNextPendingCommand(
           channelFilter,
           machineFilter,
           isNull(pendingCommands.claimedAt),
+          isNull(pendingCommands.executedAt),
           // Held for a place on a full builder: not before its next try.
           sql`(${pendingCommands.payload}->>'notBefore' IS NULL OR (${pendingCommands.payload}->>'notBefore')::timestamptz <= now())`,
           // A busy project's rows are skipped so a different project's row is
@@ -943,7 +1007,11 @@ export async function markCommandExecuted(
       result: sql`COALESCE(${pendingCommands.result}, ${JSON.stringify(redactSecretsDeep(result))}::jsonb)`,
       // An open_shell command carries the tab's key for the sealed key lane.
       // The runner has it now, so it does not stay in the table.
-      payload: sql`CASE WHEN ${pendingCommands.type} = 'open_shell' THEN jsonb_set(${pendingCommands.payload}, '{fk}', 'null'::jsonb) ELSE ${pendingCommands.payload} END`,
+      payload: sql`CASE
+        WHEN ${pendingCommands.type} = 'open_shell' THEN jsonb_set(${pendingCommands.payload}, '{fk}', 'null'::jsonb)
+        WHEN ${pendingCommands.type} = 'review_run' THEN jsonb_set(${pendingCommands.payload}, '{token}', 'null'::jsonb)
+        ELSE ${pendingCommands.payload}
+      END`,
     })
     .where(and(eq(pendingCommands.id, id), eq(pendingCommands.userId, userId)))
     .returning({ id: pendingCommands.id });
@@ -975,6 +1043,7 @@ export async function getRecentFailedCommands(userIds: string[]): Promise<Failed
         userFilter,
         isNotNull(pendingCommands.executedAt),
         sql`((${pendingCommands.result}->>'ok') = 'false' OR ((${pendingCommands.result}->>'ok') = 'true' AND (${pendingCommands.result}->>'verified') = 'false'))`,
+        notCancelled(),
         sql`${pendingCommands.executedAt} > NOW() - INTERVAL '10 minutes'`,
       ),
     )

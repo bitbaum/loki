@@ -75,6 +75,10 @@ export function AiQuotaSettings() {
     };
   }, [reloads]);
 
+  // A counter without a reading is not a row of its own (R75): one line names them.
+  const measured = data?.providers.filter((p) => p.state !== "unknown") ?? [];
+  const empty = data?.providers.filter((p) => p.state === "unknown") ?? [];
+
   const reload = useCallback(() => {
     setLoading(true);
     setReloads((n) => n + 1);
@@ -119,12 +123,19 @@ export function AiQuotaSettings() {
               <summary className="ui-disclosure-summary">
                 <ChevronDown className="ui-disclosure-chevron" aria-hidden="true" />
                 <span>Every AI company, in detail</span>
-                <span className="text-micro text-text-muted">{data.providers.length} counters</span>
+                <span className="text-micro text-text-muted">{measured.length} counters</span>
               </summary>
               <div className="ui-disclosure-body space-y-2">
-                {data.providers.map((p) => (
+                {measured.map((p) => (
                   <QuotaRow key={`${p.provider}:${p.model}`} row={p} />
                 ))}
+                {empty.length > 0 && (
+                  <p className="text-sm text-text-muted">
+                    Nothing is known yet about{" "}
+                    {[...new Set(empty.map((p) => p.provider))].join(", ")}: no request has gone
+                    there today.
+                  </p>
+                )}
                 <p className="pt-2 text-xs text-text-muted">
                   Counters come from three places, never a probe: the rate-limit headers on answers
                   already served, the refusal itself when a vendor states a limit its headers do

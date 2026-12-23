@@ -119,9 +119,9 @@ Loki makes this visible together so operators can reason about their actual situ
 
 ## Subscription Tiers
 
-Loki is a hosted product with four levels: a free tier and three paid tiers. Prices are announced (CHF 15, 40 and 90 a month) and nothing is charged until Loki's company can receive payment; /pricing shows them as such. The product enforces two differences between tiers: how many projects you can have, and how many builds a month run on Loki's own engine. Builds on your own sign-in or key are never counted; every feature is on every plan.
+Loki is a hosted product with four levels: a free tier and three paid tiers. Prices are announced (CHF 15, 40 and 90 a month) and nothing is charged until Loki's company can receive payment; /pricing shows them as such. The product enforces two differences between tiers: how many projects you can have, and how many builds a month run on Loki's paid AI, up to the AI time the plan includes. Builds on your own sign-in or key are never counted; every feature is on every plan.
 
-**Free** — for your first projects. Everything in Loki, with your own agent sign-ins and keys, limited to 3 projects — enough to see the whole loop working. Three welcome builds run on Loki's AI before you bring your own.
+**Free** — for your first projects. Everything in Loki, with your own agent sign-ins and keys, limited to 3 projects — enough to see the whole loop working. Welcome builds use free models or your own key: three on free models, and no limit on your own. They never run on Loki's paid AI, which is for paid plans, and when no free model can take a build Loki says so.
 
 **Personal** — for one builder managing up to 5 projects, with 10 builds a month on Loki's AI.
 

@@ -26,8 +26,7 @@ config({ path: ".env.local", quiet: true });
 const BASE = (process.env.AUDIT_BASE ?? "https://loki.orangecat.ch").replace(/\/$/, "");
 const OUT = ".tmp/mobile-audit";
 const PAGES = [
-  "/today",
-  "/control",
+  "/inbox",
   "/loki",
   "/projects",
   "/people",
@@ -39,8 +38,8 @@ const PAGES = [
   "/activity",
   "/prompts",
   "/settings",
-  "/system",
-  "/approvals",
+  "/compute/health",
+  "/inbox/approvals",
 ];
 
 function cookieName() {
@@ -166,11 +165,11 @@ async function main() {
     return (await sheet().count()) > 0;
   };
   try {
-    await page.goto(`${BASE}/today`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    await page.goto(`${BASE}/inbox`, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await page.waitForTimeout(1200);
 
     if (!(await openSheet())) {
-      findings.push({ route: "/today", kind: "menu-sheet", detail: "Menu did not open" });
+      findings.push({ route: "/inbox", kind: "menu-sheet", detail: "Menu did not open" });
       console.log("  ✗ menu sheet does not open");
     } else {
       await page.screenshot({ path: `${OUT}/menu-sheet.png` });
@@ -179,7 +178,7 @@ async function main() {
       const bodyOverflow = await page.evaluate(() => getComputedStyle(document.body).overflow);
       if (bodyOverflow !== "hidden") {
         findings.push({
-          route: "/today",
+          route: "/inbox",
           kind: "menu-sheet",
           detail: `page scrolls behind the sheet (body overflow: ${bodyOverflow})`,
         });
@@ -200,7 +199,7 @@ async function main() {
           console.log(`  ✓ menu sheet closes on ${name}`);
         } else {
           findings.push({
-            route: "/today",
+            route: "/inbox",
             kind: "menu-sheet",
             detail: `${name} does not close the sheet`,
           });
@@ -209,7 +208,7 @@ async function main() {
       }
     }
   } catch (e) {
-    findings.push({ route: "/today", kind: "menu-sheet", detail: String(e).slice(0, 140) });
+    findings.push({ route: "/inbox", kind: "menu-sheet", detail: String(e).slice(0, 140) });
     console.log(`  ✗ menu sheet — ${String(e).slice(0, 140)}`);
   } finally {
     await page.close();

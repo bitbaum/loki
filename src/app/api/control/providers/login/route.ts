@@ -2,13 +2,15 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/session";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { enqueuePendingCommand } from "@/db/queries/pending-commands";
+import { SWITCHABLE_AI_TOOLS } from "@/config/machines";
+import { readAiTools } from "@/lib/machines/ai-tools";
 import { loginPlan } from "@/lib/agents/provider-auth";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Start a provider sign-in. Owner/admin only. Grok and Cursor are locked: no
- * plan, no start. `dryRun` returns the plan and stops before any vendor call.
+ * Start a provider sign-in. Owner/admin only. Grok is locked: no plan, no
+ * start; Cursor only where the account turned it on. `dryRun` returns the plan and stops before any vendor call.
  * A real start queues `provider_login` for the cloud runner (which runs it as
  * its own user); the answer is read at resultUrl: only a user code and a link.
  */
@@ -27,7 +29,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const id = typeof body.provider === "string" ? body.provider : "";
   const plan = loginPlan(id);
-  if (!plan)
+  // Off until the account turns it on in Compute: no sign-in starts either.
+  const off =
+    (SWITCHABLE_AI_TOOLS as readonly string[]).includes(id) &&
+    !(await readAiTools(userId).catch((): string[] => [])).includes(id as never);
+  if (!plan || off)
     return NextResponse.json({ error: "Needs the owner's yes", code: "locked" }, { status: 403 });
   if (body.dryRun === true)
     return NextResponse.json({

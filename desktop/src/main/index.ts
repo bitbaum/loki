@@ -17,6 +17,7 @@ import {
   getPollerStatus,
   formatTrayTooltip,
 } from './poller'
+import { startPromptReporter } from './prompt-reporter'
 import { startPusher, stopPusher, restartPusher, pushNow } from './pusher'
 import { startCalendarDrain, stopCalendarDrain, restartCalendarDrain } from './calendar-drain'
 import { dispatchAutopilot } from './dispatch'
@@ -1203,6 +1204,7 @@ app.whenReady().then(async () => {
   // so /control showed "Local daemon offline" even when dispatch was
   // working. See pusher.ts for the why.
   startPusher()
+  startPromptReporter()
   // Book cloud-approved calendar events locally via gog. Runs alongside the
   // poller/pusher, sharing their token + base URL. See calendar-drain.ts.
   startCalendarDrain()

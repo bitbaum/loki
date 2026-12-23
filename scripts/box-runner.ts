@@ -24,6 +24,8 @@ import {
   onPollerStatus,
   formatTrayTooltip,
 } from "../desktop/src/main/poller";
+import { startHealCheck } from "../desktop/src/main/heal-check";
+import { startPromptReporter } from "../desktop/src/main/prompt-reporter";
 import { pushNow, startPusher, stopPusher } from "../desktop/src/main/pusher";
 import { loadToken } from "../desktop/src/main/token-store";
 import { APP_URL } from "@/config/brand";
@@ -36,12 +38,24 @@ import {
   launchAgentPty,
   listPtyTabs,
   noteSessionEnd,
+  ptyDirForTab,
 } from "../desktop/src/main/pty-runtime";
+import { SNAPSHOT_URGENT_MS, snapshotWorktree } from "@/lib/session-snapshot";
 import { startLaneReconcile } from "../desktop/src/main/lane-census";
 import { startBoxWatch } from "../desktop/src/main/box-watch";
+import { startCommandAllowances } from "../desktop/src/main/command-allowance";
+import { startOomWatch } from "../desktop/src/main/oom-watch";
+import { startToolUpdates } from "../desktop/src/main/tool-updates";
+import { probeProviderInventory } from "@/lib/agents/provider-inventory";
+import { startSessionHeal } from "../desktop/src/main/session-heal";
+import { isPersonTab } from "@/lib/home-terminal";
 import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
-import { newestGeminiSessionId } from "../desktop/src/main/session-transcript-read";
+import {
+  newestFolderSessionId,
+  newestGeminiSessionId,
+} from "../desktop/src/main/session-transcript-read";
+import { isServerRunner } from "@/lib/machines/server-role";
 import { installConsoleRedaction } from "@/lib/console-redact";
 import { redactedErrorText } from "@/lib/secret-redact";
 
@@ -57,6 +71,10 @@ installConsoleRedaction();
  * not running. Env stays as fallback only for the odd manual invocation.
  */
 function boxRunnerVersion(): string {
+  // The one-file agent a server installs carries its version in the build
+  // (scripts/build-agent-runner.mjs); there is no package.json beside it.
+  const built = process.env.LOKI_RUNNER_BUILT_VERSION;
+  if (built) return `box-${built}`;
   try {
     const pkgPath = join(dirname(fileURLToPath(import.meta.url)), "..", "desktop", "package.json");
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: string };
@@ -70,7 +88,11 @@ function boxRunnerVersion(): string {
 // LOKI_RUNNER_AS=desktop: the same core as a person's own computer (no "box-"
 // version, presence "local"), so "This computer" can be walked for real
 // without the Electron app — the local walk runs one of each.
-const AS_DESKTOP = process.env.LOKI_RUNNER_AS === "desktop";
+// LOKI_RUNNER_AS=server: a server the person added (packages/agent). Their own
+// machine too, but it takes only work addressed to it and never answers for
+// "your computer" (lib/machines/server-role).
+const AS_SERVER = isServerRunner();
+const AS_DESKTOP = process.env.LOKI_RUNNER_AS === "desktop" || AS_SERVER;
 const VERSION = AS_DESKTOP ? boxRunnerVersion().replace(/^box-/, "") : boxRunnerVersion();
 // The pusher reports whatever this env holds (lazily) — publish the derived
 // version so the heartbeat and Settings agree with the log line below.
@@ -131,25 +153,30 @@ function main(): void {
   // pusher publishes runtime state and the watcher pushes completion handoffs.
   startPoller();
   startPusher();
+  startPromptReporter();
   log("poller + pusher started; presence via bridge SSE");
 
   // Reopen the sessions that were open when this process last stopped — a
   // deploy's restart ends them, and Claude Code resumes each conversation.
   enableTabMemory(join(homedir(), ".loki", "open-tabs.json"));
   // Browser tests inside a session run one at a time, with a memory ceiling.
-  try {
-    const bin = join(homedir(), ".loki", "bin");
-    mkdirSync(bin, { recursive: true });
-    const here = dirname(fileURLToPath(import.meta.url));
-    for (const name of ["playwright", "chromium"] as const) {
-      const dest = join(bin, name);
-      copyFileSync(join(here, "loki-bin", name), dest);
-      chmodSync(dest, 0o755);
+  // The one-file agent has no wrappers beside it.
+  if (!AS_SERVER) {
+    try {
+      const bin = join(homedir(), ".loki", "bin");
+      mkdirSync(bin, { recursive: true });
+      const here = dirname(fileURLToPath(import.meta.url));
+      for (const name of ["playwright", "chromium"] as const) {
+        const dest = join(bin, name);
+        copyFileSync(join(here, "loki-bin", name), dest);
+        chmodSync(dest, 0o755);
+      }
+      chmodSync(join(here, "browser-step.sh"), 0o755);
+    } catch (e) {
+      log(`browser-step wrappers: ${redactedErrorText(e)}`);
     }
-    chmodSync(join(here, "browser-step.sh"), 0o755);
-  } catch (e) {
-    log(`browser-step wrappers: ${redactedErrorText(e)}`);
   }
+  startOomWatch();
   void restoreTabs({
     isLive: isPtyBacked,
     // Codex finds its own newest conversation in the folder (resumeLatest).
@@ -163,9 +190,11 @@ function main(): void {
           : launchAgentPty(tab, dir, agent, started?.model, sessionId, agent === "codex", {
               name: started?.name,
               effort: started?.effort,
+              permission: started?.permission,
             }),
     sessionFor: async (dir, agent) => {
       if (agent === "gemini") return newestGeminiSessionId(dir);
+      if (agent === "cursor" || agent === "grok") return newestFolderSessionId(agent, dir);
       const log = await newestLog(dir);
       return log
         ? (log.file
@@ -188,7 +217,18 @@ function main(): void {
     // process is gone, so a session that does not come back still has a
     // reason. One that is reopened is live again and leaves Earlier.
     try {
-      for (const tab of listPtyTabs()) noteSessionEnd(tab, "runner-restart", true);
+      for (const tab of listPtyTabs()) {
+        if (isPersonTab(tab)) {
+          noteSessionEnd(tab, "runner-restart", true);
+          continue;
+        }
+        // Copied before the process is gone, like every other stop (R67).
+        const copied = snapshotWorktree(tab, ptyDirForTab(tab), SNAPSHOT_URGENT_MS);
+        noteSessionEnd(tab, "runner-restart", true, {
+          filesKept: copied.ok,
+          ...(copied.ok ? { snapshotDir: copied.dir } : { snapshotFailed: copied.reason }),
+        });
+      }
     } catch {
       /* best-effort */
     }
@@ -231,7 +271,18 @@ function main(): void {
 
   // A box that has frozen or holds more memory than one box may: stopped,
   // its session ended, and the next heartbeat drops the tab (box-watch).
+  // A session stopped by the watch, a crash or the memory limit comes back by itself.
+  startSessionHeal(() => void pushNow());
+  startHealCheck(() => void pushNow());
   startBoxWatch(() => void pushNow());
+  // One command that takes too much memory is stopped inside its session,
+  // before the limit takes the session (R137.6).
+  startCommandAllowances(() => void pushNow());
+  // The AI tools here stay current, and never change under a working session.
+  startToolUpdates(
+    () => probeProviderInventory("cloud"),
+    () => void pushNow(),
+  );
 
   // Nothing else holds the event loop open (poller/pusher run on timers), so
   // keep the process alive explicitly until a signal arrives.

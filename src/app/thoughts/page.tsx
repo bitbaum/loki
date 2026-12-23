@@ -1,5 +1,4 @@
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { PublicPage } from "@/components/public/PublicPage";
 import { FinalCta } from "@/components/public/FinalCta";
 import { ThoughtsLibrary } from "@/components/thoughts/ThoughtsLibrary";
 import { Rss } from "lucide-react";
@@ -19,25 +18,23 @@ export default function ThoughtsPage() {
   const tags = listThoughtTags();
 
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <div className="ui-public-container-mid pb-14 pt-10 sm:pb-20 sm:pt-16">
-        <div className="flex items-start justify-between gap-4">
-          <h1 className="ui-public-page-title">Thoughts</h1>
-          <a href="/rss.xml" className="ui-public-icon-link" aria-label="RSS feed" title="RSS feed">
-            <Rss className="h-5 w-5" aria-hidden />
-          </a>
-        </div>
-
-        <div className="mt-8">
-          <ThoughtsLibrary articles={articles} tags={tags} />
-        </div>
-
-        <div className="mt-14">
-          <NewsletterSignup source="thoughts-index" />
-        </div>
+    <PublicPage
+      title="Thoughts"
+      lede="Notes from building Loki with Loki, newest first."
+      facts={
+        <a href="/rss.xml">
+          <Rss className="mr-1.5 inline h-4 w-4 align-[-2px]" aria-hidden />
+          Follow by RSS
+        </a>
+      }
+      after={<FinalCta />}
+    >
+      <div data-wide>
+        <ThoughtsLibrary articles={articles} tags={tags} />
       </div>
-
-      <FinalCta />
-    </PublicSurface>
+      <div data-wide className="ui-pp-newsletter">
+        <NewsletterSignup source="thoughts-index" />
+      </div>
+    </PublicPage>
   );
 }

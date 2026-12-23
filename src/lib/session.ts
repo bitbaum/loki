@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { auth } from "@/auth";
-import { DEFAULT_USER_NAME } from "@/lib/constants";
 import { ROUTES } from "@/config/auth";
 import { validateAgentToken } from "@/db/queries/agent-tokens";
 import { getUserById, getUserByEmail } from "@/db/queries/users";
@@ -105,11 +104,6 @@ export async function requirePageUserId(): Promise<string> {
   const userId = await resolveSessionUserId();
   if (!userId) redirect(ROUTES.SIGN_IN);
   return userId;
-}
-
-export async function getCurrentUserName(): Promise<string> {
-  const session = await auth();
-  return session?.user?.name ?? DEFAULT_USER_NAME;
 }
 
 let warnedDeprecatedDaemonToken = false;

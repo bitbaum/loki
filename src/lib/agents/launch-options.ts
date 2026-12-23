@@ -2,6 +2,8 @@
  * What New session needs, built from machine reports. Pure: the route loads
  * the rows; this file never talks to the database.
  */
+import { sanitizeRunKey } from "@/lib/run-branches";
+import type { KeptWorktree } from "@/lib/machine-info";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 import { LOKI_CLOUD_NAME, UNNAMED_COMPUTER } from "@/lib/machine-name";
 import { sessionsOfProject } from "@/lib/run-tab";
@@ -34,12 +36,31 @@ export type LaunchProjectView = {
   title?: string | null;
   dir: string;
   agentPref: string | null;
+  /** People use it at a public address. */
+  live?: boolean;
   openSessions: string[];
+};
+
+/** A worktree an ended session left behind, which a new session can work in. */
+export type LaunchWorktreeView = {
+  project: string;
+  machineId: LaunchMachineId;
+  folder: string;
+  title: string;
+  endedAt: string | null;
+  branch?: string | null;
+  /** Its last commit: "a1b2c3d fix: …". */
+  commit?: string | null;
 };
 
 export type LaunchOptions = {
   machines: LaunchMachineView[];
   projects: LaunchProjectView[];
+  worktrees: LaunchWorktreeView[];
+  /** Whether this account's sessions start at full access (lib/permission-level). */
+  ownerDefaults: boolean;
+  /** Nobody has started a session on this account yet. */
+  firstSession?: boolean;
   recommended: {
     machineId: LaunchMachineId | null;
     toolId: string;
@@ -159,6 +180,78 @@ export function buildLaunchMachine(input: {
   };
 }
 
+/**
+ * The kept worktrees a new session can continue in: folders under Loki's
+ * worktrees that belong to a session that has ended and that no live session
+ * uses, newest first, each folder once.
+ */
+export function launchWorktrees(
+  rows: ReadonlyArray<{
+    projectKey: string;
+    machine: string;
+    folder: string | null;
+    title: string | null;
+    liveness: string;
+    lastActivityAt: string | null;
+  }>,
+  /** What each machine's disk holds, and the projects to match it to. */
+  onDisk: ReadonlyArray<KeptWorktree & { machine: string }> = [],
+  projects: readonly string[] = [],
+): LaunchWorktreeView[] {
+  const inUse = new Set(
+    rows.filter((r) => r.liveness === "live_pty" && r.folder).map((r) => r.folder),
+  );
+  const seen = new Set<string>();
+  const fromRows: LaunchWorktreeView[] = rows
+    .filter(
+      (r) =>
+        r.folder &&
+        /\/\.loki\/worktrees\/[^/]+\/[^/]+$/.test(r.folder) &&
+        r.liveness !== "live_pty" &&
+        !inUse.has(r.folder) &&
+        (r.machine === "cloud" || r.machine === "local"),
+    )
+    .sort((a, b) => (b.lastActivityAt ?? "").localeCompare(a.lastActivityAt ?? ""))
+    .flatMap((r) => {
+      if (seen.has(r.folder!)) return [];
+      seen.add(r.folder!);
+      return [
+        {
+          project: r.projectKey,
+          machineId: r.machine as LaunchMachineId,
+          folder: r.folder!,
+          title: r.title?.trim() || "Session with no name",
+          endedAt: r.lastActivityAt,
+        },
+      ];
+    });
+  // The disk is the truth about which copies exist; a session record only
+  // names one.
+  const titled = new Map(fromRows.map((w) => [w.folder, w]));
+  const byKey = new Map(projects.map((name) => [sanitizeRunKey(name), name]));
+  const live = new Set(rows.filter((r) => r.liveness === "live_pty").map((r) => r.folder));
+  const disk: LaunchWorktreeView[] = onDisk.flatMap((w) => {
+    const project = byKey.get(w.dir) ?? byKey.get(w.dir.replace(/-[0-9a-f]{8}$/, ""));
+    if (!project || live.has(w.folder)) return [];
+    const known = titled.get(w.folder);
+    return [
+      {
+        project,
+        machineId: w.machine as LaunchMachineId,
+        folder: w.folder,
+        title: known?.title ?? "",
+        endedAt: known?.endedAt ?? w.changedAt,
+        branch: w.branch ?? null,
+        commit: w.commit ?? null,
+      },
+    ];
+  });
+  const listed = new Set(disk.map((w) => w.folder));
+  return [...disk, ...fromRows.filter((w) => !listed.has(w.folder))].sort((a, b) =>
+    (b.endedAt ?? "").localeCompare(a.endedAt ?? ""),
+  );
+}
+
 export function recommendLaunch(input: {
   machines: readonly LaunchMachineView[];
   projects: readonly LaunchProjectView[];
@@ -201,6 +294,7 @@ export function projectOpenSessions(
     title?: string | null;
     dir: string;
     agentPref: string | null;
+    live?: boolean;
   }>,
   openTabs: readonly string[],
 ): LaunchProjectView[] {

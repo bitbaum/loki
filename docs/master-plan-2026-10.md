@@ -80,9 +80,9 @@ What follows:
   project's owner with one line on how to get an engine. It never builds on
   anyone else's.
 - **The free pool is a tasting menu, never a plan.** For chat it already is
-  (`lib/ai-budget`). For building, the only free thing is *welcome changes*:
-  a few builds on Loki's own key for a new account, under a monthly cap in
-  CHF that the owner sets and the System page shows.
+  (`lib/ai-budget`). For building, the only free thing is *welcome builds*:
+  a few for a new account, on free models with a key that cannot spend
+  (23 Dec 2026; before that, on Loki's own key under a monthly cap).
 - **A plan is a metered engine, not an unlimited one.** The number of builds
   a plan includes is set *after* two weeks of readings from Track 1 (tokens
   per run per tenant), not guessed now. A plan can never inherit an
@@ -334,7 +334,7 @@ each shows on the System page beside what it cost.
 | 2 | The first customer is a studio-site owner (Manu on Petvity), building on his own engine, as the acceptance test of Track 1 | Yes (2026-10-20) |
 | 3 | Money until the company exists: passes granted by hand after a payment received any way the owner accepts, noted on the grant; Bitcoin rail on when the company can receive | Yes, nothing in the product blocks on the company |
 | 4 | One build in merge order (§3), not phases | Yes (2026-10-20) |
-| 5 | Welcome changes: how many per new account, and the monthly cap in CHF | 3 builds per account; CHF 20 a month site-wide, funded at the vendor with its own cap; `src/config/welcome-changes.ts` |
+| 5 | Welcome builds: how many per new account, and who pays | 3 builds per account on free models, CHF 0 to Loki (owner, 23 Dec 2026; was CHF 20 a month on Loki's key); `src/config/welcome-changes.ts` |
 | 6 | Builds inside a plan: Personal / Pro / Team per month | 10 / 40 / 100 with a per-build token ceiling, in `PLAN_LIMITS.buildsMonthly`, re-read against real cost per build after two weeks of readings |
 
 ## 10. Ninety days from a yes

@@ -17,10 +17,15 @@ export const REDIRECTS: RedirectRow[] = [
   { from: "/home", to: "/inbox", permanent: false },
   { from: "/agents", to: "/inbox", permanent: true },
   { from: "/duet", to: "/inbox", permanent: false },
-  { from: "/today", to: "/inbox", permanent: false, waitsFor: "R8" },
-  { from: "/approvals", to: "/inbox", permanent: false, waitsFor: "R8" },
-  { from: "/suggestions", to: "/inbox", permanent: false, waitsFor: "R8" },
-  { from: "/my-feedback", to: "/inbox", permanent: false, waitsFor: "R8" },
+  { from: "/today", to: "/inbox", permanent: false },
+  { from: "/approvals", to: "/inbox/approvals", permanent: false },
+  { from: "/suggestions", to: "/inbox/suggestions", permanent: false },
+  { from: "/my-feedback", to: "/inbox/sent", permanent: false },
+  // Only these two addresses: /feedback/:id/watch-fix is in sent mail and is
+  // its own route.
+  { from: "/feedback", to: "/inbox/reports", permanent: false },
+  { from: "/feedback/studio", to: "/inbox/studio", permanent: false },
+  { from: "/in-flight", to: "/activity/in-flight", permanent: false },
   { from: "/atlas", to: "/projects", permanent: true },
   // Missions is folded into Projects (PRD section 4). Its two lenses, "Needs a
   // plan" and "Reported done", are filters on the Projects list; a mission's
@@ -34,7 +39,7 @@ export const REDIRECTS: RedirectRow[] = [
   { from: "/digests", to: "/activity", permanent: false },
   { from: "/screen", to: "/terminal?view=browser", permanent: false },
   { from: "/control/workspace", to: "/terminal", permanent: false, waitsFor: "R10" },
-  { from: "/system", to: "/compute", permanent: false, waitsFor: "R12" },
+  { from: "/system", to: "/compute/health", permanent: false },
   // Machines was renamed Compute on 15 Dec 2026 (computers, servers, graphics
   // cards); robots got their own place. The old address is in mail and
   // bookmarks.
@@ -47,6 +52,9 @@ export const REDIRECTS: RedirectRow[] = [
   { from: "/signup", to: "/sign-up", permanent: true },
   { from: "/register", to: "/sign-up", permanent: true },
   { from: "/welcome", to: "/onboarding", permanent: true },
+  // A plan's page carries its own last step: reserve now, pay once payments
+  // open (app/pricing/[plan]). The invoice itself is OrangeCat's.
+  { from: "/checkout/:plan", to: "/pricing/:plan", permanent: false },
   // The fleet map's old name. It had no page, so it answered 404 signed in and
   // /sign-in signed out (the proxy guards unknown paths); the map is /fleet.
   // next.config redirects run before the proxy, so both audiences land there.

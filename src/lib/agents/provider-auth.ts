@@ -185,8 +185,8 @@ export function buildPanel(
     // Codex not yet installed (its sign-in installs it first, user-local).
     // "Claude signed in" beside a Sign in button asked for a sign-in that
     // had already happened.
-    // …and only for a tool whose sign-in Loki can run (Grok and Cursor sign
-    // in on the machine itself, even once a person turns them on).
+    // …and only for a tool whose sign-in Loki can run (Grok signs in
+    // on the machine itself, even once a person turns it on).
     const canSignIn =
       !row.locked &&
       loginPlan(row.id) !== null &&
@@ -260,8 +260,12 @@ export function loginPlan(id: string): LoginPlan | null {
           "GOOGLE_GENAI_USE_VERTEXAI",
         ],
       };
+    case "cursor":
+      // Prints a link to approve anywhere. Asked for only where the account
+      // turned Cursor on (the login route checks).
+      return { argv: ["cursor-agent", "login"], unsetEnv: ["CURSOR_API_KEY"] };
     default:
-      return null; // grok, cursor and everything else: locked
+      return null; // grok and everything else: locked
   }
 }
 
