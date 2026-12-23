@@ -98,7 +98,8 @@ export function ClaudeChatView({
   onUnavailable?: () => void;
 }) {
   const effectiveAgent = agentId || "claude";
-  const effectiveLabel = agentLabel || aiToolName(effectiveAgent);
+  const effectiveLabel =
+    agentLabel || (effectiveAgent === "claude" ? "Claude" : aiToolName(effectiveAgent));
   const claudeTranscript = useClaudeTranscript(effectiveAgent === "claude" ? tab : null, channel);
   const otherTranscript = useSessionTranscript(
     effectiveAgent === "claude" ? null : tab,
