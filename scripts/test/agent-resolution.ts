@@ -103,8 +103,8 @@ function runTests(): void {
 
   check("resolveNextFallbackAgent skips current", () => {
     assert(
-      resolveNextFallbackAgent("codex", ["claude", "cursor", "codex"]) === "claude",
-      "expected claude",
+      resolveNextFallbackAgent("codex", ["claude", "gemini", "codex"]) === "gemini",
+      "expected gemini",
     );
   });
 
@@ -121,11 +121,11 @@ function runTests(): void {
   // stop at "all-tried" after about two hops instead of trying everything.
 
   check("the operator's order changes which agent comes next", () => {
-    const available = ["claude", "cursor", "codex", "grok"];
+    const available = ["claude", "cursor", "codex", "gemini", "grok"];
     // Same inputs, two rankings, two answers — the ranking is load-bearing.
     assert(
-      resolveNextFallbackAgent("codex", available) === "grok",
-      "fleet default: grok follows codex",
+      resolveNextFallbackAgent("codex", available) === "gemini",
+      "fleet default: gemini follows codex",
     );
     assert(
       resolveNextFallbackAgent("codex", available, ["claude", "grok", "codex", "cursor"]) ===
@@ -152,8 +152,33 @@ function runTests(): void {
 
   check("no order given still behaves exactly as before", () => {
     assert(
-      resolveNextFallbackAgent("codex", ["claude", "cursor", "codex"]) === "claude",
+      resolveNextFallbackAgent("codex", ["claude", "gemini", "codex"]) === "gemini",
       "expected the fleet default for a caller with no user context",
+    );
+  });
+
+  check("Claude, then Codex, then Gemini, whatever order the runner lists them in", () => {
+    const installed = ["grok", "gemini", "cursor", "codex", "claude"];
+    assert(resolveNextFallbackAgent("claude", installed) === "codex", "Claude → Codex");
+    assert(resolveNextFallbackAgent("codex", installed) === "gemini", "Codex → Gemini");
+    assert(
+      resolveNextFallbackAgent("claude", ["claude", "cursor", "gemini"]) === "gemini",
+      "no Codex on the runner: Gemini, before Cursor",
+    );
+  });
+
+  check("a full conversation is not a spent account", () => {
+    // It moved the work to another tool and said "has run out of usage".
+    for (const text of [
+      "Context window limit reached. Start a new session.",
+      "prompt is too long: 214000 tokens > 200000 maximum",
+      "This model's maximum context length was exceeded",
+    ]) {
+      assert(!looksLikeAgentCapacityIssue(text), `not usage: ${text}`);
+    }
+    assert(
+      looksLikeAgentCapacityIssue("Context window is full. You hit your weekly limit."),
+      "a message that names both is still a usage wall",
     );
   });
 

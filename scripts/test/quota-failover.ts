@@ -15,10 +15,11 @@ assert.deepEqual(providersTriedAfter({ providersTried: ["claude"] }, "codex"), [
 assert.deepEqual(providersTriedAfter({ providersTried: ["claude"] }, "claude"), ["claude"]);
 assert.deepEqual(providersTriedAfter({ providersTried: "junk" }, null), []);
 
-// Claude and Codex are out → the next is Cursor, then Antigravity, then Grok.
+// Claude, then Codex, then the Gemini CLI; Cursor and Grok only after those.
 const order = [...AGENT_FALLBACK_ORDER];
-assert.equal(nextFailoverProvider(order, ["claude", "codex"]), "cursor");
-assert.equal(nextFailoverProvider(order, ["claude", "codex", "cursor"]), "gemini");
+assert.equal(nextFailoverProvider(order, ["claude"]), "codex");
+assert.equal(nextFailoverProvider(order, ["claude", "codex"]), "gemini");
+assert.equal(nextFailoverProvider(order, ["claude", "codex", "gemini"]), "cursor");
 assert.equal(nextFailoverProvider(order, ["claude", "codex", "cursor", "gemini"]), "grok");
 assert.equal(nextFailoverProvider(order, order), null, "all tried → stop");
 // Only installed / not-spent agents are candidates.
