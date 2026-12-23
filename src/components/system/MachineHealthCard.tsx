@@ -48,7 +48,9 @@ export async function MachineHealthCard({ userId }: { userId: string }) {
             <h3 className="ui-mhealth-name">
               {m.channel === "cloud" ? MACHINES_COPY.loki.title : (m.name ?? "Computer")}
               <span>
-                {m.online ? readAgo(m.lastSeenAt, now) : `Off · last reading ${readAgo(m.lastSeenAt, now)}`}
+                {m.online
+                  ? readAgo(m.lastSeenAt, now)
+                  : `Off · last reading ${readAgo(m.lastSeenAt, now)}`}
               </span>
             </h3>
             <dl className="ui-pane-facts">

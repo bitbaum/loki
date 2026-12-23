@@ -103,7 +103,9 @@ export function PackagesList({ rows }: { rows: PackageListRow[] }) {
       onBack={() => setPicked(null)}
       backLabel="Packages"
       emptyDetail={
-        <p className="ui-home-none">Pick a package to see who uses it and which version is latest.</p>
+        <p className="ui-home-none">
+          Pick a package to see who uses it and which version is latest.
+        </p>
       }
       detail={
         open ? (
