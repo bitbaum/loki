@@ -10,6 +10,7 @@ import { ownerClock as clock } from "@/lib/status/model";
 import { postJson } from "@/lib/api/fetch";
 import { cn } from "@/lib/utils";
 import { CleanupPanel } from "./CleanupPanel";
+import { LimitsPanel } from "./LimitsPanel";
 import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
 
 function ago(iso: string | null): string {
@@ -107,6 +108,16 @@ export function MachineCardView({
                 {m.runnerLimits.providerProbeSeconds}s · input pickup{" "}
                 {m.runnerLimits.injectPickupSeconds}s
               </span>
+              <LimitsPanel machineId={m.id} now={m.runnerLimits} />
+            </dd>
+          </>
+        )}
+        {m.memoryRemedy && (
+          <>
+            <dt>Last freed</dt>
+            <dd>
+              {m.memoryRemedy.line}{" "}
+              <span className="text-text-tertiary">{ago(m.memoryRemedy.at)}</span>
             </dd>
           </>
         )}

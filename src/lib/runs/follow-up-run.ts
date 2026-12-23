@@ -9,6 +9,8 @@ import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
 import { projectTitle } from "@/lib/project-display";
 import { retryProjectRun } from "@/lib/project-retry";
 import { parseProviderOrder, preferredProviderOrder } from "@/lib/provider-switch";
+import { offerHeldStarts } from "@/lib/reroute-queue";
+import { releaseHeldJobs } from "./tool-choice";
 import { planFollowUp, runsToFollowUp, type RunFollowUp, type RunRetryPayload } from "./follow-up";
 
 const LOOK_BACK_MS = 24 * 60 * 60_000;
@@ -75,7 +77,9 @@ const lastLook = new Map<string, number>();
 export function followUpSoon(userId: string, now = Date.now()): void {
   if (now - (lastLook.get(userId) ?? 0) < 3 * 60_000) return;
   lastLook.set(userId, now);
-  void followUpFailedRuns(userId, now).catch((e: unknown) =>
-    console.error("[follow-up]", e instanceof Error ? e.message : e),
-  );
+  void Promise.all([
+    followUpFailedRuns(userId, now),
+    releaseHeldJobs(userId),
+    offerHeldStarts(userId, now),
+  ]).catch((e: unknown) => console.error("[follow-up]", e instanceof Error ? e.message : e));
 }

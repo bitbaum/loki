@@ -16,6 +16,10 @@ import { applyEnrichment, applyImportedContact } from "@/db/queries/people-book"
 import { mergePeoplePair } from "@/db/queries/people-merge";
 import { parseHandoffPayload } from "@/lib/handoff/plan";
 import { startHandoff } from "@/lib/handoff/run";
+import { moveHeldStart } from "@/lib/reroute-queue";
+import { parseMoveStartPayload } from "@/lib/runs/move-start";
+import { startHeld } from "@/lib/runs/tool-choice";
+import { parseToolChoicePayload } from "@/lib/runs/tool-choice-payload";
 import { parseRunRetryPayload } from "@/lib/runs/follow-up";
 import { retryProjectRun } from "@/lib/project-retry";
 import type { ImportedContact } from "@/lib/people-import";
@@ -169,6 +173,22 @@ export async function executeAction(
       agent: retry.tool,
       auto: { because: "it did not finish" },
     });
+    if (sent.ok) return finishExecuted(userId, action);
+    await recordActionAuditEvent(userId, action, "failed", { reason: sent.error });
+    return { executed: false, error: sent.error };
+  }
+
+  const move = action.type === ACTION_TYPE.OTHER ? parseMoveStartPayload(action.payload) : null;
+  if (move) {
+    const sent = await moveHeldStart(userId, move.commandId);
+    if (sent.ok) return finishExecuted(userId, action);
+    await recordActionAuditEvent(userId, action, "failed", { reason: sent.error });
+    return { executed: false, error: sent.error };
+  }
+
+  const held = action.type === ACTION_TYPE.OTHER ? parseToolChoicePayload(action.payload) : null;
+  if (held) {
+    const sent = await startHeld(userId, held, held.tool);
     if (sent.ok) return finishExecuted(userId, action);
     await recordActionAuditEvent(userId, action, "failed", { reason: sent.error });
     return { executed: false, error: sent.error };

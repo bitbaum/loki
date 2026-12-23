@@ -13,7 +13,7 @@ import type { MachineGpu, MachineInfo } from '@/lib/machine-info'
 import { readMachineMemory, stoppedLanes, warnedLanes } from './box-watch'
 import { endedSessions } from './session-ends'
 import { restartWaitingOn } from './restart-waiting'
-import { newSessionHold } from './lane-census'
+import { memoryRemedy, newSessionHold } from './lane-census'
 import { keptWorktrees } from './kept-worktrees'
 import { containerCounts, lastCleanupRecord } from './machine-cleanup'
 import {
@@ -187,6 +187,7 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       warned: warnedLanes(),
       lastCleanup: lastCleanupRecord(),
       ...(await newSessionHold()),
+      ...memoryRemedy(),
       ...(containers ? { containers } : {}),
       software: await readSoftware(Date.now()),
       // Every AI tool session here, Loki's or not (lib/agents/session-census).

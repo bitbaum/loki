@@ -31,6 +31,8 @@ import { parseBootedAt } from "@/lib/orchestration/runner-restart";
 import { alertToolLimits } from "@/lib/alerts/tool-limits";
 import { alertUnexpectedSessionEnds } from "@/lib/alerts/session-ended";
 import { handOffStoppedWork } from "@/lib/handoff/run";
+import { mayCleanMachine } from "@/lib/machines/cleanup-access";
+import { readMachineLimits } from "@/lib/machines/limits-store";
 import { followUpSoon } from "@/lib/runs/follow-up-run";
 import { sanitizeSessionEnds } from "@/lib/session-end";
 
@@ -258,9 +260,14 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // What the person set on Compute for this machine (R76): used at the
+  // runner's next check. Loki Cloud's are its operator's to set.
+  const limits = mayCleanMachine(userId, channel)
+    ? await readMachineLimits(userId, channel).catch(() => null)
+    : null;
   if (body.projects === undefined) {
     emitStateChanged(userId);
-    return NextResponse.json({ ok: true, count: 0 });
+    return NextResponse.json({ ok: true, count: 0, ...(limits ? { limits } : {}) });
   }
 
   if (!Array.isArray(body.projects)) {
@@ -397,5 +404,5 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, count: projects.length });
+  return NextResponse.json({ ok: true, count: projects.length, ...(limits ? { limits } : {}) });
 }

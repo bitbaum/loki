@@ -38,6 +38,11 @@ export function healPlan(
   return { kind: "resume" };
 }
 
+/** Stopped because it, or its machine, held too much memory (R76). */
+const MEMORY_ENDS = new Set<string>(["over-memory", "builder-at-limit"]);
+export const LOWER_MEMORY_PLAN =
+  "It was stopped for memory, so use less this time: export NODE_OPTIONS=--max-old-space-size=2048 before Node commands, run only the tests of the files you changed, open no local browser, and leave full builds and test suites to CI.";
+
 export type HealFacts = {
   /** "a1b2c3d fix: …", when the folder is a repository with a commit. */
   lastCommit: string | null;
@@ -67,6 +72,7 @@ export function healBrief(
       : "No uncommitted files.",
     handoff?.context?.trim() ?? "",
     "Continue the same work. Check the failing checks of the open pull request if there is one. Keep memory low: run one heavy command at a time.",
+    MEMORY_ENDS.has(end.why) ? LOWER_MEMORY_PLAN : "",
   ]
     .filter(Boolean)
     .join("\n");

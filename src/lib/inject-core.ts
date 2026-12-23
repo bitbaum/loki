@@ -70,6 +70,7 @@ import { promptFingerprint, recordControlAuditEvent } from "@/db/queries/control
 import { enqueueHostedDispatchCommand, findQueueBlockers } from "@/db/queries/pending-commands";
 import { isHostedBuilderPref } from "@/lib/constants/statuses";
 import { EXECUTOR_COPY } from "@/config/executor-copy";
+import { holdForTool } from "@/lib/runs/tool-choice";
 import { queuedBehindSentence, rerouteNotice } from "@/lib/dispatch-status";
 import { builderHoldsNewWork } from "@/lib/builder-presence";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
@@ -1087,6 +1088,25 @@ async function injectPromptOnce(
   // one Loki has just watched run out (lib/dispatch-agent-route).
   if (!adapter) {
     const routed = await agentAvoidingSpent(userId, dbMatch, eventAdapter);
+    // Never on another tool without the person's word (R70). A run already
+    // opened by its caller is that caller's to settle.
+    if (routed.hold && !params.runId && !params.freshPrd) {
+      const { adapter: _none, runId: _open, ...rest } = params;
+      const held = await holdForTool(userId, routed.hold, {
+        type: "prompt",
+        params: { ...rest, ...(projectId ? { projectId } : {}) },
+      });
+      return {
+        status: 409,
+        body: {
+          ok: false,
+          code: "tool-choice",
+          error: held.sentence,
+          queuedActionId: held.actionId,
+          queuedActionTitle: held.title,
+        },
+      };
+    }
     if (
       routed.rerouted &&
       (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(routed.agent)

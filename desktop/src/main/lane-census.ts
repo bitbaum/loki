@@ -12,7 +12,7 @@
  * LOKI_LANE_ADMISSION=off turns the gate off without a deploy.
  */
 import fs from "fs";
-import { execFile } from "child_process";
+import { execFile, execFileSync } from "child_process";
 import path from "path";
 import {
   admitLane,
@@ -25,6 +25,13 @@ import {
   type LaneContainer,
 } from "@/lib/agent-execution/lane-admission";
 import { closeLaneContainer, type LaneExec } from "@/lib/agent-execution/lane-close";
+import {
+  helperServices,
+  planRemedy,
+  remedyLine,
+  type MemoryRemedy,
+} from "@/lib/agent-execution/memory-remedy";
+import { readProductSwap } from "@/lib/product-swap";
 import { boxCensus } from "./box-watch";
 import { listPtyTabs, ptyKeepReason, ptyLastOutputAt, terminatePty } from "./pty-runtime";
 
@@ -99,7 +106,74 @@ export async function laneAdmission(tab: string, quiet = false): Promise<import(
   if (verdict.admit) return null;
   if (!quiet) console.log(`[lane-admission] ${tab} waits: ${verdict.reason} (${verdict.detail})`);
   const holder = verdict.reason === "low-memory" ? largestHolder(lastReadings) : undefined;
-  return { reason: verdict.reason, detail: verdict.detail, ...(holder ? { holder } : {}) };
+  const hold = { reason: verdict.reason, detail: verdict.detail, ...(holder ? { holder } : {}) };
+  if (!quiet) void remedyMemory(hold, lanes ?? [], now);
+  return hold;
+}
+
+let lastRemedy: MemoryRemedy | null = null;
+let remedying = false;
+
+/** The last thing the runner did itself to free memory, for the heartbeat. */
+export function memoryRemedy(): { memoryRemedy?: MemoryRemedy } {
+  return lastRemedy ? { memoryRemedy: lastRemedy } : {};
+}
+
+/** A start waits for memory: first free what Loki itself holds (R76). The
+ *  start is tried again within a minute and finds the place. */
+async function remedyMemory(
+  hold: import("@/lib/execution-status").LaneHold,
+  lanes: LaneContainer[],
+  now: number,
+): Promise<void> {
+  if (remedying) return;
+  const mainPid = (unit: string) => {
+    try {
+      const args = ["show", "-p", "MainPID", "--value", unit];
+      const pid = execFileSync("systemctl", args, { timeout: 2000, encoding: "utf8" }).trim();
+      return pid && pid !== "0" ? pid : null;
+    } catch {
+      return null;
+    }
+  };
+  const lastAt = lastRemedy ? Date.parse(lastRemedy.at) : null;
+  // The cheap question first: the helpers are looked at only when it is due.
+  if (!planRemedy({ hold, lastAt, now, helpers: [] })) return;
+  const plan = planRemedy({
+    hold,
+    lastAt,
+    now,
+    helpers: readProductSwap(helperServices(), mainPid),
+  });
+  if (!plan) return;
+  remedying = true;
+  try {
+    const done = { closed: 0, restarted: [] as string[], refused: [] as string[] };
+    for (const a of reconcileLanes({ lanes, sessionTabs: listPtyTabs(), stoppingSince, now })) {
+      if (a.kind === "close" && (await closeLane(a.name)).gone) done.closed++;
+    }
+    for (const unit of plan.restart) {
+      const r = await exec("systemctl", ["restart", "--no-ask-password", unit], 30_000);
+      (r.ok ? done.restarted : done.refused).push(unit);
+    }
+    lastRemedy = { at: new Date(now).toISOString(), line: remedyLine(done) };
+    console.log(`[memory-remedy] ${lastRemedy.line}`);
+  } catch (e) {
+    console.warn(`[memory-remedy] ${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    remedying = false;
+  }
+}
+
+function closeLane(name: string, env: Record<string, string | undefined> = process.env) {
+  const runtimeDir = env.XDG_RUNTIME_DIR;
+  return closeLaneContainer(name, {
+    exec,
+    runscRoot:
+      env.LOKI_SANDBOX_OCI_RUNTIME === "runsc" && runtimeDir
+        ? path.join(runtimeDir, "runsc")
+        : null,
+  });
 }
 
 let lastHold: { at: number; hold: import("@/lib/execution-status").LaneHold | null } | null = null;
@@ -145,14 +219,7 @@ export function startLaneReconcile(env: Record<string, string | undefined> = pro
           continue;
         }
         if (a.kind === "close") {
-          const runtimeDir = env.XDG_RUNTIME_DIR;
-          const r = await closeLaneContainer(a.name, {
-            exec,
-            runscRoot:
-              env.LOKI_SANDBOX_OCI_RUNTIME === "runsc" && runtimeDir
-                ? path.join(runtimeDir, "runsc")
-                : null,
-          });
+          const r = await closeLane(a.name, env);
           console.log(
             `[lane-reaper] ${r.gone ? "closed" : "STUCK"} ${a.name} (${a.why}): ${r.steps.join(" → ")}`,
           );

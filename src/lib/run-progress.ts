@@ -198,6 +198,20 @@ export const RUN_QUESTION_MAX_CHARS = 300;
 
 const PROMPT_ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]/g;
 
+/** Pure: a screen as the lines a person reads: no colours, frames or blanks. */
+export function screenLines(screen: string): string[] {
+  return screen
+    .replace(PROMPT_ANSI_RE, "")
+    .split(/\r?\n|\r/)
+    .map((l) =>
+      l
+        .replace(/[─━│┃╭╮╰╯┌┐└┘├┤┬┴┼═║]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .filter((l) => l.length > 0);
+}
+
 /**
  * Pure: the tool-approval question an agent CLI is waiting on at the bottom of
  * its screen, or null. Covers Gemini ("Allow execution of [Shell]?" with
@@ -209,17 +223,7 @@ const PROMPT_ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b
  * "Allow execution of [Shell]?" while Loki said Working.
  */
 export function detectPermissionPrompt(screen: string, tailLines = 18): string | null {
-  const lines = screen
-    .replace(PROMPT_ANSI_RE, "")
-    .split(/\r?\n|\r/)
-    .map((l) =>
-      l
-        .replace(/[─━│┃╭╮╰╯┌┐└┘├┤┬┴┼═║]+/g, " ")
-        .replace(/\s+/g, " ")
-        .trim(),
-    )
-    .filter((l) => l.length > 0)
-    .slice(-tailLines);
+  const lines = screenLines(screen).slice(-tailLines);
   const tail = lines.join("\n");
   // The choices a CLI lists under its question. These are its own words for
   // an approval and nothing else prints them.

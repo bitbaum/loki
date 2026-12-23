@@ -10,6 +10,8 @@ import { getProjectCore } from "@/db/queries/projects";
 import { getUserProjectByEntityId, updateUserProject } from "@/db/queries/user-projects";
 import { getFeedbackByRunId } from "@/db/queries/site-feedback";
 import { logDebug } from "@/db/queries/debug-logs";
+import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
+import { maySwitchAutomatically } from "@/lib/switch-policy";
 import { injectPrompt } from "@/lib/inject-core";
 import { providerChoiceFor } from "@/lib/provider-choice";
 import { routeAroundSpent, type RerouteWhy } from "@/lib/provider-switch";
@@ -107,8 +109,24 @@ export async function retryProjectRun(
       choice?.currentMissing ??
       (remedyForFailure(error) === FAILURE_REMEDY.SWITCH_AGENT ? error : null);
     const decided = choice
-      ? routeAroundSpent({ preferred: failedOn, spent, options: choice.options, notInstalled })
+      ? routeAroundSpent({
+          preferred: failedOn,
+          spent,
+          options: choice.options,
+          notInstalled,
+          wall: choice.wall,
+        })
       : { agent: failedOn, rerouted: null };
+    // A tool the person did not set to automatic is theirs to pick, on the
+    // chooser beside this message (R70).
+    const to = decided.rerouted ? decided.agent : null;
+    if (to && !maySwitchAutomatically(await readSwitchPolicy(userId), { tool: to })) {
+      return {
+        ok: false,
+        status: 409,
+        error: `${decided.rerouted!.because.replace(/\.?$/, ".")} Pick ${providerLabel(to)} or another AI tool to run it now, or run it again when ${providerLabel(failedOn)} is back.`,
+      };
+    }
     if (!decided.rerouted && (spent[failedOn] || notInstalled)) {
       return {
         ok: false,

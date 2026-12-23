@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { Check, ChevronRight, Loader2, X } from "lucide-react";
 import { usePoll } from "@/hooks/use-poll";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { SessionAnswer } from "./SessionAnswer";
 import { ActionButtons } from "@/components/today/ActionButtons";
 import type { LoadedInbox } from "@/lib/inbox/list-load";
 import { INBOX_GROUPS, type InboxRow } from "@/lib/inbox/list";
@@ -117,6 +118,7 @@ function DecisionPanel({
           <p className="ui-dpanel-text">{row.reason}</p>
         </div>
       )}
+      {row.session && <SessionAnswer key={row.id} session={row.session} onDone={onDone} />}
       <div className="ui-dpanel-actions">
         {row.actionId ? (
           <>
@@ -127,8 +129,8 @@ function DecisionPanel({
             <p className="ui-dpanel-promise">Nothing is done until you approve.</p>
           </>
         ) : (
-          <Link href={row.href} className="ui-dpanel-yes">
-            {row.action}
+          <Link href={row.href} className={row.session ? "ui-dpanel-more" : "ui-dpanel-yes"}>
+            {row.session ? "Open the terminal" : row.action}
           </Link>
         )}
       </div>

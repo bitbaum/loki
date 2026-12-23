@@ -14,6 +14,7 @@
  * takes by itself when a builder refuses a run.
  */
 
+import type { RerouteWhy } from "@/lib/provider-switch";
 import { useMemo, useEffect, useState } from "react";
 import Link from "next/link";
 import { singleFlight } from "@/lib/single-flight";
@@ -69,7 +70,7 @@ type WatchPayload = {
     currentLabel: string;
     reroutedFrom: string | null;
     reroutedFromLabel: string | null;
-    reroutedWhy?: "spent" | "not-installed" | "picked" | null;
+    reroutedWhy?: RerouteWhy | null;
     autoRetriedBecause: string | null;
     quotaDeath: boolean;
   };
@@ -475,6 +476,12 @@ function rerouteSentence(provider: NonNullable<WatchPayload["provider"]>): strin
     return `Sent to ${provider.currentLabel} — ${from} is not installed on the runner this project uses.`;
   if (provider.reroutedWhy === "spent")
     return `Sent to ${provider.currentLabel} — ${from} was out of usage.`;
+  if (provider.reroutedWhy === "signed-out")
+    return `Sent to ${provider.currentLabel} — ${from} was signed out.`;
+  if (provider.reroutedWhy === "failing")
+    return `Sent to ${provider.currentLabel} — ${from} did not answer its last check.`;
+  if (provider.reroutedWhy === "off")
+    return `Sent to ${provider.currentLabel} — ${from} was turned off.`;
   // Older runs did not record why; the only claim on record is the switch.
   return `Sent to ${provider.currentLabel} instead of ${from}.`;
 }

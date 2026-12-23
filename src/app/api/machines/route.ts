@@ -184,6 +184,7 @@ export type MachineCard = {
   diskUsed: number | null;
   memoryUsed: number | null;
   runnerLimits?: import("@/lib/machine-info").RunnerLimits;
+  memoryRemedy?: import("@/lib/machine-info").MachineInfo["memoryRemedy"];
   /** "ok", or how much attention the disk needs (lib/machines/suggestions). */
   diskLevel: "ok" | "warn" | "bad" | "not-reported";
   /**
@@ -541,6 +542,7 @@ export async function GET() {
       memory: seesReadings && status ? memoryLine(status) : null,
       swap: seesReadings && status ? swapLine(status) : null,
       runnerLimits: seesReadings ? info?.runnerLimits : undefined,
+      memoryRemedy: seesReadings ? info?.memoryRemedy : undefined,
       sessionRows: (status?.sessions ?? [])
         .filter((s) => !isPersonTab(s.tab))
         .map((s) => ({

@@ -10,6 +10,7 @@ import {
   type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
 import { sanitizeSessionEnds, type SessionEnd } from "@/lib/session-end";
+import { sanitizeRemedy, type MemoryRemedy } from "@/lib/agent-execution/memory-remedy";
 import { parseLaneHold, type LaneHold } from "@/lib/execution-status";
 import { sanitizeSoftware, type MachineSoftware } from "@/lib/machines/software";
 import { sanitizeCleanupRecord, type CleanupRecord } from "@/lib/machines/cleanup-record";
@@ -126,6 +127,8 @@ export type MachineInfo = {
   /** Why a new session would wait here now; null: it would start. Absent from
    *  a machine that holds none back, or does not say. */
   newSessionHold?: LaneHold | null;
+  /** What the runner last did itself to free memory (R76). */
+  memoryRemedy?: MemoryRemedy;
   /** Swap held by each product on this machine (R111). Absent: not reported. */
   productSwap?: Array<{ unit: string; swapMb: number | null; source: string }>;
 };
@@ -261,6 +264,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
       : {}),
     ...(r.lastCleanup !== undefined ? { lastCleanup: sanitizeCleanupRecord(r.lastCleanup) } : {}),
     ...(sanitizeContainers(r.containers) ? { containers: sanitizeContainers(r.containers) } : {}),
+    ...(sanitizeRemedy(r.memoryRemedy) ? { memoryRemedy: sanitizeRemedy(r.memoryRemedy)! } : {}),
     ...(r.newSessionHold !== undefined ? { newSessionHold: parseLaneHold(r.newSessionHold) } : {}),
     ...(Array.isArray(r.productSwap)
       ? {

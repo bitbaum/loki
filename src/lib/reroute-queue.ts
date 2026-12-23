@@ -7,6 +7,15 @@ import {
   offlineFallbackChannel,
 } from "@/lib/execution-access";
 import { DEFAULT_ADAPTER_ID } from "@/lib/orchestration";
+import { ACTION_TYPE } from "@/lib/constants/statuses";
+import { MACHINE_THRESHOLDS } from "@/config/machine-thresholds";
+import { enqueueAction } from "@/lib/actions/enqueue-action";
+import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
+import { builderSlotWaitLine } from "@/lib/execution-status";
+import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
+import { projectTitle } from "@/lib/project-display";
+import { projectChannelLock } from "@/lib/execution-access";
+import type { MoveStartPayload } from "@/lib/runs/move-start";
 
 export type RerouteResult =
   | { ok: true; rerouted: number; skipped: { projectKey: string; reason: string }[] }
@@ -99,4 +108,91 @@ export async function rerouteQueuedToCloud(
     else skipped.push({ projectKey: key, reason: "the command changed while Loki was moving it" });
   }
   return { ok: true, rerouted, skipped };
+}
+
+type HeldRow = { heldSince?: string; heldLane?: unknown; heldReason?: string; offeredAt?: string };
+
+/**
+ * Starts Loki Cloud has held for ten minutes, with this computer free to take
+ * them (R76): moved when the switching policy says so, else offered once.
+ */
+export async function offerHeldStarts(userId: string, now = Date.now()): Promise<number> {
+  const rows = (await listUnclaimedForChannel(userId, "cloud")).filter((row) => {
+    const p = row.payload as HeldRow;
+    const since = Date.parse(p.heldSince ?? "");
+    return (
+      (row.type === "dispatch" || row.type === "launch_agent") &&
+      !p.offeredAt &&
+      now - since >= MACHINE_THRESHOLDS.queuedWaitMs
+    );
+  });
+  if (rows.length === 0) return 0;
+  const [{ machines }, projects, policy] = await Promise.all([
+    loadLaunchMachines(userId),
+    ensureUserProjectEntityLinks(userId).catch(() => []),
+    readSwitchPolicy(userId),
+  ]);
+  const here = machines.find((m) => m.id === "local" && m.online);
+  if (!here) return 0;
+  let offered = 0;
+  for (const row of rows) {
+    const p = row.payload as DispatchPayload & HeldRow;
+    const key = (p.projectKey ?? p.tab.split("~")[0] ?? "").toLowerCase();
+    const project = projects.find((x) => x.name.toLowerCase() === key);
+    const tool = here.tools.find((t) => t.id === p.agent);
+    // Its files are here, nothing ties it to the cloud, and the tool can start.
+    if (!project?.dirPath || projectChannelLock(project) === "cloud" || !tool?.startable) continue;
+    const mode = policy.machines[here.id] ?? policy.machines[here.name.toLowerCase()] ?? "ask";
+    if (mode === "automatic") {
+      if ((await moveHeldStart(userId, row.id)).ok) offered++;
+      continue;
+    }
+    const payload: MoveStartPayload = { kind: "move_start", commandId: row.id };
+    const minutes = Math.round((now - Date.parse(p.heldSince!)) / 60_000);
+    await enqueueAction(
+      userId,
+      {
+        type: ACTION_TYPE.OTHER,
+        title: `Start ${projectTitle(project)} on ${here.name} instead`,
+        description: `Loki Cloud has held this start for ${minutes} minutes. ${builderSlotWaitLine(
+          p.heldLane ?? p.heldReason,
+        )} ${here.name} is online, has the project's folder and ${tool.label} is ready there.`,
+        reasoning: "Moving it starts the same task now. Leaving it keeps its place in the line.",
+        payload,
+      },
+      { origin: "loki" },
+    );
+    await retargetUnclaimedCommand(userId, row.id, "cloud", {
+      type: row.type,
+      payload: { ...(row.payload as object), offeredAt: new Date(now).toISOString() },
+    });
+    offered++;
+  }
+  return offered;
+}
+
+export async function moveHeldStart(
+  userId: string,
+  commandId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const row = (await listUnclaimedForChannel(userId, "cloud")).find((r) => r.id === commandId);
+  if (!row) return { ok: false, error: "It has already started, or was cancelled." };
+  const p = row.payload as DispatchPayload & HeldRow;
+  const key = (p.projectKey ?? p.tab.split("~")[0] ?? "").toLowerCase();
+  const projects = await ensureUserProjectEntityLinks(userId).catch(() => []);
+  const project = projects.find((x) => x.name.toLowerCase() === key);
+  if (!project?.dirPath) return { ok: false, error: "This computer does not have its folder." };
+  const { heldSince: _since, heldLane: _lane, heldReason: _why, offeredAt: _offered, ...rest } = p;
+  const next = { ...(rest as Record<string, unknown>) };
+  for (const k of ["notBefore", "heldFor", "worktreeDir"]) delete next[k];
+  const moved = await retargetUnclaimedCommand(userId, row.id, "cloud", {
+    type: row.type,
+    payload: {
+      ...next,
+      channel: "local",
+      dir: project.dirPath,
+      reroutedAt: new Date().toISOString(),
+    },
+  });
+  return moved ? { ok: true } : { ok: false, error: "It started while Loki was moving it." };
 }

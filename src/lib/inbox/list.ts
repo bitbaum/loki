@@ -43,6 +43,8 @@ export type InboxItem = {
   reason?: string;
   /** An approval's id: the panel can say yes or no to it right there. */
   actionId?: string;
+  /** An open session that waits at its own question: answered in the panel. */
+  session?: { tab: string; channel: string };
   /** Something broken or exposed: the dot says so (a hole, a dead site). */
   urgent?: boolean;
 };
@@ -116,6 +118,8 @@ const SESSION_ASKS: Record<string, string> = {
   sign_in: "waits for a sign-in.",
   limit: "has run out of its limit, and the work has stopped.",
 };
+/** Asked with choices on the screen, so a tap can answer it. */
+const ANSWERABLE = new Set(["permission", "question", "dialog"]);
 
 /**
  * Open sessions stopped at a question on their own screen (R56): they wait for
@@ -131,6 +135,8 @@ export function waitingSessionItems(
     providerName?: string | null;
     state: string;
     waitingReason: string | null;
+    tab?: string | null;
+    machine?: string;
     lastOutputAt: string | null;
     openUrl: string | null;
   }>,
@@ -150,6 +156,9 @@ export function waitingSessionItems(
         // Its screen last changed when it asked.
         at: s.lastOutputAt ?? readAt,
         action: "Answer",
+        ...(s.tab && s.machine && ANSWERABLE.has(s.waitingReason!)
+          ? { session: { tab: s.tab, channel: s.machine } }
+          : {}),
         // A path, like every other line: the session's own address is absolute.
         href: s.openUrl.replace(/^https?:\/\/[^/]+/, ""),
       },

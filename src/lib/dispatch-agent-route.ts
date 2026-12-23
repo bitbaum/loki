@@ -1,8 +1,10 @@
 import { providerChoiceFor, type ProviderChoiceProject } from "@/lib/provider-choice";
-import { routeAroundSpent } from "@/lib/provider-switch";
-import type { AgentReroute } from "@/lib/agent-reroute";
+import { nextProvider, routeAroundSpent } from "@/lib/provider-switch";
+import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
+import { EMPTY_SWITCH_POLICY, maySwitchAutomatically } from "@/lib/switch-policy";
+import type { AgentReroute, ToolHold } from "@/lib/agent-reroute";
 
-export { agentRerouteSentence, type AgentReroute } from "@/lib/agent-reroute";
+export { agentRerouteSentence, type AgentReroute, type ToolHold } from "@/lib/agent-reroute";
 
 /**
  * The agent a dispatch nobody pinned should start: the project's own, unless
@@ -14,6 +16,10 @@ export { agentRerouteSentence, type AgentReroute } from "@/lib/agent-reroute";
  * usage balance exhausted"), and every chat message to it failed in fifteen
  * seconds while Claude Code, on the same builder, answered.
  *
+ * It switches by itself only to a tool the person set to automatic (R70, R89).
+ * Any other is offered: the work is held until they choose, or until the tool
+ * they chose is back (lib/runs/tool-choice).
+ *
  * Not a preference change: the next dispatch after the balance is topped up
  * goes back to the project's agent. Anything unreadable keeps the preferred
  * agent; a possible run beats a certain none.
@@ -22,16 +28,34 @@ export async function agentAvoidingSpent(
   userId: string,
   project: ProviderChoiceProject,
   preferred: string,
-): Promise<{ agent: string; rerouted: AgentReroute | null }> {
-  const choice = await providerChoiceFor(userId, project, { current: preferred }).catch(() => null);
-  if (!choice) return { agent: preferred, rerouted: null };
+): Promise<{ agent: string; rerouted: AgentReroute | null; hold: ToolHold | null }> {
+  const stay = { agent: preferred, rerouted: null, hold: null };
+  const [choice, policy] = await Promise.all([
+    providerChoiceFor(userId, project, { current: preferred }).catch(() => null),
+    readSwitchPolicy(userId).catch(() => EMPTY_SWITCH_POLICY),
+  ]);
+  if (!choice) return stay;
+  const because = choice.wall?.because ?? choice.currentMissing ?? choice.spent[preferred];
+  if (!because) return stay;
+  const allowed = choice.options.filter((o) => maySwitchAutomatically(policy, { tool: o.id }));
   const decided = routeAroundSpent({
     preferred,
     spent: choice.spent,
-    options: choice.options,
+    options: allowed,
     notInstalled: choice.currentMissing,
+    wall: choice.wall,
   });
-  if (!decided.rerouted || decided.agent === preferred) return { agent: preferred, rerouted: null };
+  if (!decided.rerouted) {
+    return {
+      ...stay,
+      hold: {
+        meant: preferred,
+        because,
+        resetsAt: choice.wall?.resetsAt ?? null,
+        offer: nextProvider(choice.options)?.id ?? null,
+      },
+    };
+  }
   return {
     agent: decided.agent,
     rerouted: {
@@ -40,5 +64,6 @@ export async function agentAvoidingSpent(
       because: decided.rerouted.because,
       why: decided.rerouted.why,
     },
+    hold: null,
   };
 }

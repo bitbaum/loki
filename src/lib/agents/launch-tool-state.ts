@@ -9,7 +9,9 @@ import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 import type { ProviderInventoryEntry } from "./provider-inventory";
 import { SWITCHABLE_AI_TOOLS } from "@/config/machines";
 import { toolBudgetAdvice } from "@/lib/budget-advice";
-import { toolQuotaOf } from "./tool-limits";
+import { limitName, quotaFromText } from "@/lib/quota-reading";
+import { formatReset } from "@/lib/tool-state-label";
+import { tightestWindow, toolQuotaOf } from "./tool-limits";
 import { LAUNCH_TOOLS, type LaunchToolSpec } from "./launch-registry";
 
 const SWITCHABLE = new Set<string>(SWITCHABLE_AI_TOOLS);
@@ -46,18 +48,6 @@ export type LaunchToolView = {
   /** Said before the start, with numbers, when the limit will not last (R86). */
   budget: string | null;
 };
-
-const RESET_RE =
-  /(?:reset(?:s|ting)?|try again|available again|until)\s+(?:at\s+|after\s+|in\s+)?([0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9:.+-Z]+)?|[0-9]{1,2}:[0-9]{2}(?:\s*[A-Z]{2,4})?)/i;
-
-/** A reset time named in the tool's own probe output. Null when none is named. */
-export function resetTimeFromProbe(detail: string | null | undefined): string | null {
-  if (!detail) return null;
-  const iso = detail.match(/\b(20\d{2}-\d{2}-\d{2}T[0-9:.+-Z]+)\b/);
-  if (iso?.[1] && Number.isFinite(Date.parse(iso[1]))) return new Date(iso[1]).toISOString();
-  const named = detail.match(RESET_RE)?.[1]?.trim();
-  return named || null;
-}
 
 function formatWhen(iso: string): string {
   const t = Date.parse(iso);
@@ -110,7 +100,26 @@ function modelsOf(
   };
 }
 
+/** Installed, and out of a limit: which one, and when it is back (R70). */
+function outOfLimit<T extends { resetAt: string | null }>(
+  base: T,
+  limit: string,
+  resetsAt: number | null,
+) {
+  const back = formatReset(resetsAt);
+  return {
+    ...base,
+    state: "out_of_limit" as const,
+    reason: back ? `Out of ${limit}, back ${back}.` : `Out of ${limit}.`,
+    action: "check_again" as const,
+    actionLabel: "Check again",
+    resetAt: back && resetsAt ? new Date(resetsAt).toISOString() : null,
+    startable: false,
+  };
+}
+
 export function launchToolState(input: {
+  now?: number;
   spec: LaunchToolSpec;
   entry: ProviderInventoryEntry | null;
   reported: boolean;
@@ -196,33 +205,37 @@ export function launchToolState(input: {
       startable: false,
     };
   }
-  const quota = entry.limits ? toolQuotaOf(entry, Date.now()) : null;
+  const now = input.now ?? Date.now();
+  const quota = entry.limits ? toolQuotaOf(entry, now) : null;
   // It answered after that reading (extra credits, say): it can be started.
   const answeredSince =
     entry.probe?.ok === true && Date.parse(entry.probe.at) > (quota?.readAt ?? Infinity);
   if (quota?.out && !live && !answeredSince) {
-    const resetAt = quota.resetsAt ? new Date(quota.resetsAt).toISOString() : null;
-    return {
-      ...base,
-      state: "out_of_limit",
-      reason: resetAt ? `Out of limit until ${formatWhen(resetAt)}.` : "Out of limit.",
-      action: "check_again",
-      actionLabel: "Check again",
-      resetAt,
-      startable: false,
-    };
+    return outOfLimit(
+      base,
+      limitName(null, tightestWindow(entry.limits, now)?.minutes),
+      quota.resetsAt,
+    );
   }
   if (entry.probe && !entry.probe.ok && looksLikeAgentQuotaIssue(entry.probe.detail) && !live) {
-    const resetAt = resetTimeFromProbe(entry.probe.detail);
-    return {
-      ...base,
-      state: "out_of_limit",
-      reason: resetAt ? `Out of limit until ${resetAt}.` : "Out of limit.",
-      action: "check_again",
-      actionLabel: "Check again",
-      resetAt,
-      startable: false,
-    };
+    // Read against when it was said: "resets 3am" means the 3am after it.
+    const said = Date.parse(entry.probe.at);
+    const resetAt = quotaFromText(
+      entry.probe.detail,
+      "probe",
+      Number.isFinite(said) ? said : now,
+    ).resetsAt;
+    if (resetAt !== null && resetAt <= now) {
+      return {
+        ...base,
+        state: "ready",
+        reason: "Its limit started again. Not checked since.",
+        action: null,
+        actionLabel: null,
+        startable: true,
+      };
+    }
+    return outOfLimit(base, limitName(entry.probe.detail), resetAt);
   }
   if (entry.probe && !entry.probe.ok) {
     const when = entry.probe.at ? formatWhen(entry.probe.at) : "an unknown time";

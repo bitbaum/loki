@@ -28,6 +28,7 @@
  * the pusher's 30s cadence would slip. Two timers, two responsibilities.
  */
 
+import { applyMachineLimits } from './runner-limits'
 import { readMachineInfo } from './machine-info'
 import { machineId } from './machine-id'
 import { branchOf } from './git-branch'
@@ -211,7 +212,10 @@ async function pushOnce(): Promise<void> {
     if (!resp.ok) {
       // Transient — log once, keep going on next tick.
       console.warn(`[pusher] runtime-state POST ${resp.status}`)
+      return
     }
+    const answer = (await resp.json().catch(() => null)) as { limits?: unknown } | null
+    if (answer?.limits) applyMachineLimits(answer.limits)
   } catch (err) {
     // Network blip, DNS failure, etc. — non-fatal, retry next tick.
     console.warn('[pusher] runtime-state push failed:', (err as Error).message)
