@@ -1,8 +1,8 @@
 # Progress: every page rebuilt (R134), then the rest of the open PRD
 
 created_date: 2026-12-22
-last_modified_date: 2026-12-22
-last_modified_summary: Session restart bugs (R134-14) and self-healing sessions (R136) built.
+last_modified_date: 2026-12-23
+last_modified_summary: Every pictured page compared with its sheet; the gaps found in Appendix D built.
 
 Branch `prd-remainder`, one pull request into `main` with the `hold` label.
 
@@ -27,7 +27,24 @@ Status words: **open** · **built** (in this branch, not photographed) ·
 
 ## Pages
 
-The first run of the job sets the starting point; the table is filled from it.
+Every page with a sheet was photographed at 390 and 1920 px with the showcase
+account and laid beside its sheet on 23 Dec 2026. All are **compared**; none is
+**done** before the live proof. The showcase account has no data for some
+pages, so those were compared in their empty state only.
+
+| Pages | Result |
+|---|---|
+| Public: landing, sign-up, changelog, docs, docs-widget, releases, roadmap, whitepaper, compare, how-it-works, investors, download, privacy, support, why, fund, not-found | follow their sheets |
+| Account and mail: forgot-password, reset-password, verify-email, waitlist-confirm, invite, invite-email, invite-token, signed-out, profile, take, no-screen, link-action, link-report, claim-feedback | follow their sheets |
+| App: loki, inbox, inbox-sent, projects, compute (with health, ai, speed), activity, in-flight, approvals, thought, fleet, fleet-project, fill, voice, unlock, models, packages, package, prompts, suggestions, robot, all settings pages, all new-… pages | follow their sheets |
+| Project: sessions, site, settings, review; PRD | follow their sheets; the PRD in its empty state only |
+| Private: people, person, money, memory, goals, goal, habits, events, crew; admin, admin-deck | follow their sheets |
+| Studio and shares: studio-connect, studio-partner, feedback-studio, share-task, build, change, orangecat-build, checkout | follow their sheets with three differences kept: `change` has its own layout, `share-task` shows more than the sheet, `orangecat-build` hides the brief until sign-in. Payment itself waits for the billing decisions |
+| Differed and fixed: terminal, project, thoughts, docs-quickstart, sign-in-error, feedback, project-feedback, project-share, share-project, new-github, pricing, pricing-plan, waitlist, waitlist-leave, private overview (ran off the side), robots | fixed in this branch; the new pictures are checked after the next run of the job |
+
+Open question for G: the links in mails (`/a/…`, `/f/…`) act when they are
+opened. Their sheets draw Approve and Decline on the page. One tap is quicker,
+but a mail program that opens links to preview them could answer by itself.
 
 ## Open items built in this branch
 
@@ -70,3 +87,13 @@ Status as above; none is **done** until the live proof after the deploy.
 | R118 failed automated runs are followed up | built | within minutes a failed run no person sent goes again on the same tool, or on the next one when the limit ran out, when the switching policy says automatic; else it asks in the Inbox with one tap; a run that failed twice, a signed-out tool or a missing folder says so and names the next step; the Inbox and Activity show the reason and what was done | live proof |
 | R70 true tool states, no silent switch | built | installed, out of which limit and back when (weekday, Zurich time), signed out, failing, turned off and not installed are separate everywhere; Claude's own "resets Dec 24, 6am (UTC)" is read; when the chosen tool cannot start, the job is held: run it on the offered tool, cancel, or leave it and it starts when the tool is back; only a tool set to automatic takes over by itself, and says so | live proof |
 | New models show up by themselves (22 Dec, 22:36) | built, not proven live | AI tools update themselves when idle (R137) and their lists are read on each machine; a model out for less than 30 days is marked new with its date in New session and on Compute; the plan's default is the newest Sonnet; a run is priced at the price published today, for every tool, and the table in the code only stands in | an alias such as "opus" starts the newest version the installed tool knows, so a new one waits for that tool's update; release notes are not read, only the public catalogue; a plan key made earlier keeps its model until the next one |
+| R46 the browser in Loki | built | the page is laid out at the size of the pane and drawn sharp when it stands still; back, forward, reload, copy link, open in a new tab; a connection that does not come says so with Try again | live proof |
+| R45 R48 R50 counts, plans, the PRD at a glance | built | one count for what waits, one for unread; a plan picker with how far each is; every running session with its real state, what is held and why, what is next | counts follow within 15 seconds, not at once; live proof |
+| R47 change the PRD on the page | built | items added, moved, removed and reworded, each with its time and Undo; the AI tool and model that writes the PRD can be chosen | needs migration 0160 (runs with the deploy); live proof |
+| R54 one coherent PRD | built, not proven live | a new item is compared with the PRD first: the same wish can be added to its item as one more report, a contradiction is kept, held and names both sides; the sessions that write the file follow the same rules and the order vision, approach, open queue, Done | meaning is compared by a model; without one only near-equal words are found; live proof |
+| R62 each AI tool's own commands | built, not proven live | Claude Code, Codex, Gemini, Cursor and Grok each have their own, with source, version and day; Gemini, Cursor and Grok are checked against the list their installed version ships; a command a tool refuses is not typed again for that version and its other name is used; Compute says what was checked | Claude Code and Codex ship no list to read, so only a refusal shows a change there; Antigravity and opencode have no entry; live proof |
+| R59 three ways to work | built | chat for Cursor and Grok too, read from their own logs; after a restart both go on with the same conversation; choosing Chat or Terminal leaves the Browser open beside the session | live proof |
+| R39 stalled sessions, memory | built, not proven live | Nudge and Cancel the stuck call in the Inbox and on the notification, after the session is read again; the alert goes when the session works again; each session shows its memory now, and at 80 % it is asked to commit and free memory | the session is asked only where the watch may stop sessions, and today the server's watch only logs; the count of the AI tool's own warnings (defect 9, Later); live proof |
+| R42 R67 the start check, safe folders | built | what runs in a new session (shell, git, pnpm or npm, tests) is kept with it; a folder that can be gone after a restart is said at once; a session resumed after losing files writes them again from its own log and says what it could not | files outside the project folder are not copied before a stop; live proof |
+| R34 only a tool's own model | built | tested for starts, resumes and switches | live proof |
+| R98 R64 R32 R104 | built | swap alone holds nothing; Compute shows what is left and what is off; a selected session that ended is never replaced by another one | live proof |
