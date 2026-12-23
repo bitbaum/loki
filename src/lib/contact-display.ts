@@ -43,7 +43,11 @@ export function shownContact(input: {
   const word = contactChannelWord(channel);
   const name = input.name?.trim() || null;
   const looksLikeAddress = !name || /^(whatsapp|phone|sms|telegram):/i.test(name) || name === raw;
-  const title = looksLikeAddress ? (channel === "whatsapp" ? "WhatsApp contact" : `${word} contact`) : name;
+  const title = looksLikeAddress
+    ? channel === "whatsapp"
+      ? "WhatsApp contact"
+      : `${word} contact`
+    : name;
   if (!address) return { title, line: channel ? word : null };
   if (channel === "email" || address.includes("@")) {
     const [local, domain] = address.split("@");

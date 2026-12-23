@@ -264,7 +264,8 @@ export function FeedbackInbox() {
   };
 
   const takeable = decisions.filter(
-    (d) => d.rec.kind !== RECOMMEND.CONNECT && d.rec.kind !== RECOMMEND.LOOK && !isTaken(d.f, d.rec),
+    (d) =>
+      d.rec.kind !== RECOMMEND.CONNECT && d.rec.kind !== RECOMMEND.LOOK && !isTaken(d.f, d.rec),
   );
   const pickedSummary = summarizeDecisions(
     takeable.filter((d) => pickedAll?.has(d.f.id)).map((d) => d.rec),
@@ -595,8 +596,7 @@ export function FeedbackInbox() {
               </ul>
               {pickedSummary.runs > 0 && (
                 <p className="mt-2 text-sm text-text-primary" data-testid="do-all-cost">
-                  Expected cost of {pickedSummary.runs}{" "}
-                  {pickedSummary.runs === 1 ? "run" : "runs"}:{" "}
+                  Expected cost of {pickedSummary.runs} {pickedSummary.runs === 1 ? "run" : "runs"}:{" "}
                   {estimateText(estimateNightCost(data?.runCosts ?? [], pickedSummary.runs))}.
                 </p>
               )}
