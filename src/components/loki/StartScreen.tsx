@@ -86,7 +86,7 @@ export function StartScreen({
   if (loading && conversations.length === 0) return null;
 
   return (
-    <div className="ui-loki-start">
+    <div className="ui-loki-start pb-28 md:pb-4">
       <header className="ui-loki-start-hello">
         <h1 className="ui-loki-start-title">What are we working on?</h1>
         {/* A non-breaking space holds the line until the clock is known. */}

@@ -142,9 +142,28 @@ export function TerminalSessionBody({
   // Opening /terminal names no session (R134-13.17). Tabs may already be
   // listed; attaching none of them is the list, not a session still opening.
   if (!activeTab) {
+    const placeOf = (tab: string) =>
+      sessions.find(
+        (s) =>
+          s.folder &&
+          (s.tab?.toLowerCase() === tab.toLowerCase() ||
+            s.projectKey.toLowerCase() === tab.toLowerCase()),
+      );
     const open = sessions.filter(
       (s) => s.tab && tabs.some((tab) => tab.toLowerCase() === s.tab!.toLowerCase()),
     );
+    const named = (
+      tab: string,
+      title: string | null,
+      folder: string | null,
+      branch: string | null,
+    ) =>
+      sessionLine({
+        projectKey: tab,
+        title,
+        folder,
+        branch,
+      });
     const pick =
       open.length > 0
         ? open.map((s) => ({
@@ -155,20 +174,26 @@ export function TerminalSessionBody({
               .join(" · "),
             state: s.state,
           }))
-        : (stripTabs.length > 0
-            ? stripTabs.map((t) => ({ id: t.id, label: t.label }))
-            : tabs.map((tab) => ({ id: tab, label: tab }))
-          ).map((t) => ({
-            id: t.id,
-            title: t.label,
-            meta: "",
-            state: "queued" as const,
-          }));
+        : tabs.map((tab) => {
+            const place = placeOf(tab);
+            return {
+              id: tab,
+              title: named(tab, place?.title ?? null, place?.folder ?? null, place?.branch ?? null),
+              meta: [
+                "Starting",
+                place?.folder ? earlierFolderLine(place.folder) : null,
+                place?.branch,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              state: "queued" as const,
+            };
+          });
     return (
-      <div className="ui-empty-page">
+      <div className="flex h-full min-h-0 w-full flex-col items-stretch justify-start gap-3 overflow-y-auto p-4">
         <p className="text-sm text-text-secondary">Pick a session from the list.</p>
         {pick.length > 0 && (
-          <ul className="mt-4 w-full max-w-md">
+          <ul className="w-full max-w-xl">
             {pick.map((row) => (
               <li key={row.id}>
                 <button
@@ -179,7 +204,7 @@ export function TerminalSessionBody({
                   <span className="ui-term-sidebar-mark" aria-hidden="true">
                     <span className={STATE_DOT[row.state]} />
                   </span>
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 text-left">
                     <span className="ui-term-sidebar-title">{row.title}</span>
                     {row.meta ? <span className="ui-term-sidebar-meta">{row.meta}</span> : null}
                   </span>

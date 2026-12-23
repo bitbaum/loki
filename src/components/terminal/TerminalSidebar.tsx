@@ -25,13 +25,18 @@ import {
 } from "@/lib/session-list-display";
 
 /** A tab the machine has open that the session index has not read yet. */
-function startingRow(where: "cloud" | "machine", tab: string): SessionIndexRow {
+function startingRow(
+  where: "cloud" | "machine",
+  tab: string,
+  place?: { folder?: string | null; branch?: string | null },
+): SessionIndexRow {
   return {
     id: `starting:${where}:${tab}`,
     tab,
     projectKey: tab,
     machine: where === "machine" ? "local" : "cloud",
-    folder: null,
+    folder: place?.folder ?? null,
+    branch: place?.branch ?? null,
     provider: null,
     origin: "loki_pty",
     liveness: "live_pty",
@@ -127,8 +132,19 @@ export function TerminalSidebar({
       const over = owned.some(
         (s) => s.liveness !== "live_pty" && s.tab?.toLowerCase() === t.toLowerCase(),
       );
-      if (!over && !known.has(t.toLowerCase()))
-        rows.push({ where: g, row: startingRow(g, t), home: false });
+      if (!over && !known.has(t.toLowerCase())) {
+        const knownPlace = sessions.find(
+          (s) =>
+            s.folder &&
+            (s.projectKey.toLowerCase() === t.toLowerCase() ||
+              s.tab?.toLowerCase() === t.toLowerCase()),
+        );
+        rows.push({
+          where: g,
+          row: startingRow(g, t, { folder: knownPlace?.folder, branch: knownPlace?.branch }),
+          home: false,
+        });
+      }
     }
     for (const s of indexed) rows.push({ where: g, row: s, home: false });
   }
