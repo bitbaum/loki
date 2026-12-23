@@ -33,7 +33,7 @@ import { serverPrice, serverSize } from "@/lib/machines/providers";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS, AI_TOOLS_OFF_UNTIL_CHOSEN } from "@/config/machines";
 import { capacitySummary, type CapacityExtras, type CapacitySummary } from "@/lib/compute/capacity";
 import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
-import { toolModelsLine, toolVersionLine } from "@/lib/agents/tool-updates";
+import { toolCommandsLine, toolModelsLine, toolVersionLine } from "@/lib/agents/tool-updates";
 import { limitLines } from "@/lib/agents/tool-limits";
 import { builderSlotWaitLine } from "@/lib/execution-status";
 import { timeAgo } from "@/lib/dates";
@@ -170,6 +170,8 @@ export type MachineTool = {
   models?: string | null;
   /** The ones the labs have only just brought out. */
   newModels?: string | null;
+  /** Where Loki has its commands from (R62). */
+  commands?: string | null;
   /** "Working in 2 sessions", "Idle, 1 session open", "Idle" (R94); only for one that can work. */
   use?: string;
 };
@@ -510,6 +512,7 @@ export async function GET() {
               ? {
                   version: toolVersionLine(entry, shortWhen),
                   models: toolModelsLine(entry.models),
+                  commands: toolCommandsLine(entry),
                   newModels: newModelsLine(entry.models, known),
                 }
               : {}),

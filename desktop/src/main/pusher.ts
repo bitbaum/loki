@@ -47,6 +47,7 @@ import { DAEMON_HEARTBEAT_MS } from '@/lib/constants/daemon'
 import { parseProjectsConf, resolveEffectiveTab } from '@/lib/agent-config'
 import { getAgentProcesses, readFastState } from '@/lib/control-fast-state'
 import { listAgentRegistry } from '@/lib/agent-registry'
+import { noteRefusals, unknownCommands } from '@/lib/agents/command-lists'
 import { probeProviderInventory, usableAgents, type ProviderInventoryEntry } from '@/lib/agents/provider-inventory'
 import type { PaneRecord } from '@/db/schema/runtime-snapshots'
 import { loadToken, clearToken, isDevBaseOverride } from './token-store'
@@ -133,6 +134,7 @@ async function pushOnce(): Promise<void> {
     try {
       const channel = (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? 'local').trim() === 'cloud' ? 'cloud' : 'local'
       providerInventory = await probeProviderInventory(channel)
+      lastInventory = providerInventory
       const usable = new Set(usableAgents(providerInventory))
       const known = new Set(providerInventory.map((e) => e.id))
       installedAgents = installedAgents.filter((id) => !known.has(id) || usable.has(id))
@@ -326,6 +328,9 @@ function buildPaneTopology(openTabs: string[]): PaneRecord[] {
   return records
 }
 
+/** The tools as last looked at, for what a session's tool can do. */
+let lastInventory: ProviderInventoryEntry[] = []
+
 /**
  * What the runner knows about the session in a tab: what it was started with,
  * why its screen waits, when it last printed and what it still runs. Words
@@ -346,9 +351,15 @@ function sessionFacts(
   const lastOutput = ptyLastOutputAt(tab)
   const branch = branchOf(ptyDirForTab(tab))
   const base = baseOf(ptyDirForTab(tab))
+  const tool = lastInventory.find((e) => e.id === agentId)
+  noteRefusals(agentId, tool?.version ?? null, peekPtyBuffer(tab)?.slice(-3000) ?? '')
+  const unknown = tool?.commands?.listed
+    ? tool.commands.unknown
+    : unknownCommands(agentId, tool?.version ?? null, null)
   return {
     ...(branch ? { branch } : {}),
     ...(base ? { baseBranch: base } : {}),
+    ...(unknown.length ? { unknownCommands: unknown } : {}),
     ...(started?.permission ? { permission: started.permission } : {}),
     ...(started?.model ? { model: started.model } : {}),
     ...(started?.effort ? { effort: started.effort } : {}),

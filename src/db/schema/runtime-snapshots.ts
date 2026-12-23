@@ -37,6 +37,8 @@ export type PaneRecord = {
   branch?: string;
   /** The branch its worktree was cut from, as Loki noted it then. */
   baseBranch?: string;
+  /** Commands Loki knows that this session's tool does not (R62). */
+  unknownCommands?: string[];
   /** What it does without asking (lib/permission-level): as its own log says,
    *  else as it was started. */
   permission?: "ask" | "auto" | "full";
@@ -96,6 +98,12 @@ export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<
   if (heavyLockSince) out.heavyLockSince = heavyLockSince;
   const heavyLockWaitSince = iso(obj.heavyLockWaitSince);
   if (heavyLockWaitSince) out.heavyLockWaitSince = heavyLockWaitSince;
+  if (Array.isArray(obj.unknownCommands)) {
+    const names = obj.unknownCommands.filter(
+      (c): c is string => typeof c === "string" && /^\/[a-z][\w-]{0,40}$/.test(c),
+    );
+    if (names.length) out.unknownCommands = names.slice(0, 30);
+  }
   if (isSessionKeepReason(obj.keptOpen)) out.keptOpen = obj.keptOpen;
   return out;
 }

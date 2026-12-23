@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { noteUnknownCommands } from "@/lib/agents/unknown-commands";
 import { usePoll } from "@/hooks/use-poll";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import type { TerminalContext } from "@/app/api/terminal/context/route";
@@ -80,5 +81,7 @@ export function useSessionStrip(input: {
     [tabs, activeTab, context, aliases, layout, statuses, tabSessions],
   );
   const activeSession = sessionOfTab(sessions, activeTab, source === "machine" ? "local" : source);
+  // Before anything offers a command to it (R62).
+  noteUnknownCommands(activeSession?.provider, activeSession?.unknownCommands);
   return { activeSession, stripTabs };
 }
