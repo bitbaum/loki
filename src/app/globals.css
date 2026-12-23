@@ -7,6 +7,7 @@
 /* The fleet account menu (avatar, identity, sign-out) — behaviour and look;
    colours mapped to ours in :root below, exactly as chatkit's are. */
 @import "@bitbaum/accountkit/styles.css";
+@import "@bitbaum/adminkit/styles.css";
 /* The fleet site chrome (header, phone menu, footer) — the public pages'
    header and footer are sitekit's; colours mapped to ours on
    .ui-public-surface below ("Public chrome: @bitbaum/sitekit"). */
@@ -372,6 +373,20 @@
   /* @bitbaum/accountkit — the fleet's one account menu reads --acct-*. Same
      reason and same shape as --ck-* above: its defaults expect HSL triplets,
      ours are OKLCH, and var() references flip with .dark on their own. */
+  /* @bitbaum/adminkit — the frame of Business (/admin). */
+  --adk-bg: var(--surface-page);
+  --adk-raised: var(--surface-raised);
+  --adk-fg: var(--text-primary);
+  --adk-fg-2: var(--text-secondary);
+  --adk-fg-3: var(--text-tertiary);
+  --adk-line: var(--border-subtle);
+  --adk-line-strong: var(--border-interactive);
+  --adk-action: var(--ck-accent);
+  --adk-on-action: var(--ck-on-accent);
+  --adk-focus: var(--accent-primary);
+  --adk-danger: var(--status-negative);
+  --adk-font: var(--font-sans);
+  --adk-font-mono: var(--font-mono);
   --acct-panel: var(--surface-raised);
   --acct-hover: var(--surface-overlay);
   --acct-trigger-bg: var(--surface-base);

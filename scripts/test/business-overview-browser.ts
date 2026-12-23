@@ -17,7 +17,10 @@ const WALK_DIR = process.env.WALK_DIR;
 // Only the owner: the page answers "not found" to everyone else, before it
 // reads anything (PRD 9.2: "a non-owner gets 404 on /admin").
 {
-  const page = readFileSync(path.join(__dirname, "../../src/app/(app)/admin/page.tsx"), "utf8");
+  const page = readFileSync(
+    path.join(__dirname, "../../src/app/(app)/admin/[[...screen]]/page.tsx"),
+    "utf8",
+  );
   const gate = page.indexOf("if (!isOperatorUser(viewer)) notFound();");
   assert.ok(gate > 0, "the page refuses anyone who is not the operator");
   for (const read of ["loadAdminMetrics(", "waitlistCounts(", "<RevenueCard", "<PlansCard"]) {

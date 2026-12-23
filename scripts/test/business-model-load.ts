@@ -182,7 +182,7 @@ assert.deepEqual(config.replace(/\/\*[\s\S]*?\*\//g, "").match(/\d+(?:\.\d+)?/g)
 // The download and the page are the owner's only.
 const route = fs.readFileSync("src/app/api/admin/business-model/route.ts", "utf8");
 assert.match(route, /if \(!userId \|\| !isOperatorId\(userId\)\) return notFound\(\);/);
-const page = fs.readFileSync("src/app/(app)/admin/page.tsx", "utf8");
+const page = fs.readFileSync("src/app/(app)/admin/[[...screen]]/page.tsx", "utf8");
 assert.ok(
   page.indexOf("if (!isOperatorUser(viewer)) notFound();") < page.indexOf("loadBusinessModel()"),
   "the owner is checked before anything is read",
