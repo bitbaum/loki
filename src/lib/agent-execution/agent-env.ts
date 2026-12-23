@@ -29,6 +29,14 @@ const SHELL_PREFIXES = ["LC_"];
  *  unit's environment (Settings → Your engine writes it there). */
 export const ENGINE_KEY_NAMES = [
   "ANTHROPIC_API_KEY",
+  // A plan key and the free models reach Claude Code through a gateway: the
+  // address, its token and the model names travel with it or not at all.
+  "ANTHROPIC_BASE_URL",
+  "ANTHROPIC_AUTH_TOKEN",
+  "ANTHROPIC_MODEL",
+  "ANTHROPIC_DEFAULT_OPUS_MODEL",
+  "ANTHROPIC_DEFAULT_SONNET_MODEL",
+  "ANTHROPIC_DEFAULT_HAIKU_MODEL",
   "CLAUDE_CODE_OAUTH_TOKEN",
   "OPENAI_API_KEY",
   "XAI_API_KEY",

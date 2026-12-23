@@ -2,30 +2,50 @@
  * GET/PATCH /api/settings/build-engine — what this account's builds run on.
  *
  * "own" (the default): the person's sign-in in their builder, or a key they
- * marked for building. Nothing counted. "loki": Loki's key within the
- * welcome builds and the plan's monthly builds; the box writes Loki's key
- * into their unit while any are left (scripts/write-tenant-engines.ts), and
- * a dispatch past the last one is refused with the way forward.
+ * marked for building. Nothing counted. "loki": what Loki offers: welcome
+ * builds on free models, and a subscriber's monthly builds on their capped
+ * plan key. The box writes the matching key into their unit
+ * (scripts/write-tenant-engines.ts); Loki's paid key is the operator's only.
+ * A dispatch with nothing left is refused with the way forward.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { readJsonBody, jsonOk, jsonError, z } from "@/lib/api/route-helpers";
 import { getApiUserId } from "@/lib/session";
 import { setBuildEngine } from "@/db/queries/users";
 import { BUILD_ENGINE_CHOICES } from "@/db/schema/users";
-import { resolveRunEngine } from "@/lib/build-engine/resolve";
-import { LOKI_BUILD_ENGINE_KEY_VAR, WELCOME_BUILDS } from "@/config/welcome-changes";
+import { hasPlanKey, resolveRunEngine } from "@/lib/build-engine/resolve";
+import { readFreeBuildEngine } from "@/lib/build-engine/free-engine";
+import { isOperatorId } from "@/lib/auth/operator";
+import {
+  LOKI_BUILD_ENGINE_KEY_VAR,
+  WELCOME_BUILDS,
+  WELCOME_BUILDS_RULE,
+} from "@/config/welcome-changes";
 import { PLAN_LIMITS } from "@/lib/plan";
 import { getUserById } from "@/db/queries/users";
 
 export const runtime = "nodejs";
 
+/** Is there anything of Loki's this account could build on, on this server? */
+async function lokiOffers(userId: string): Promise<boolean> {
+  if (isOperatorId(userId) && process.env[LOKI_BUILD_ENGINE_KEY_VAR]?.trim()) return true;
+  const [free, planKey] = await Promise.all([
+    readFreeBuildEngine(),
+    hasPlanKey(userId).catch(() => false),
+  ]);
+  return planKey || free.state !== "none";
+}
+
 async function view(userId: string) {
-  const [user, resolved] = await Promise.all([getUserById(userId), resolveRunEngine(userId)]);
+  const [user, resolved, lokiAvailable] = await Promise.all([
+    getUserById(userId),
+    resolveRunEngine(userId),
+    lokiOffers(userId),
+  ]);
   const plan = user?.plan ?? "free";
   return {
     choice: user?.buildEngine ?? "own",
-    // Whether this server has a Loki engine at all: the key is the app's.
-    lokiAvailable: !!process.env[LOKI_BUILD_ENGINE_KEY_VAR]?.trim(),
+    lokiAvailable,
     welcomeBuilds: WELCOME_BUILDS,
     planBuildsMonthly: PLAN_LIMITS.buildsMonthly[plan],
     welcomeLeft: resolved.allowance?.welcomeLeft ?? null,
@@ -47,8 +67,11 @@ export async function PATCH(req: NextRequest) {
   if (!userId) return jsonError("Unauthorized", 401);
   const body = await readJsonBody(req, Body);
   if (body instanceof NextResponse) return body;
-  if (body.choice === "loki" && !process.env[LOKI_BUILD_ENGINE_KEY_VAR]?.trim())
-    return jsonError("This server has no AI tool of Loki's to build on.", 409);
+  if (body.choice === "loki" && !(await lokiOffers(userId)))
+    return jsonError(
+      `${WELCOME_BUILDS_RULE} No free model can take a build on this server, so build on your own.`,
+      409,
+    );
   await setBuildEngine(userId, body.choice);
   return jsonOk(await view(userId));
 }

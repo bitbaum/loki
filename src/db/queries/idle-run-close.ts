@@ -16,6 +16,7 @@
  */
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
+import { applyDispatchPriority } from "./dispatch-priority";
 import { cleanupStaleOrchestrationRuns, runIdleSql } from "./orchestration-runs";
 
 /** Accounts with an idle open run in a project where a task is waiting. */
@@ -42,7 +43,12 @@ async function accountsWithIdleRunAhead(userIds: string[]): Promise<string[]> {
   return [...rows].map((row) => row.user_id);
 }
 
-/** Returns how many runs were closed. Never throws past its caller's catch. */
+/**
+ * What has to be settled before a claim picks its row: idle runs closed, then
+ * the waiting starts put in order (./dispatch-priority). An order that could
+ * not be applied leaves the queue oldest-first; it never stops the claim.
+ * Returns how many runs were closed.
+ */
 export async function closeIdleRunsAhead(userIds: string[]): Promise<number> {
   if (userIds.length === 0) return 0;
   const accounts = await accountsWithIdleRunAhead(userIds);
@@ -50,5 +56,8 @@ export async function closeIdleRunsAhead(userIds: string[]): Promise<number> {
   for (const userId of accounts) {
     closed += (await cleanupStaleOrchestrationRuns(userId)).length;
   }
+  await applyDispatchPriority(userIds).catch((e) =>
+    console.error("[pending-commands] dispatch priority failed:", e),
+  );
   return closed;
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z, type ZodSchema } from "zod";
 import { isValidUuid } from "@/lib/utils";
+import { tooLongMessage } from "@/lib/message-length";
 
 /**
  * Resolve and validate the `id` route param at a `/[id]` API handler.
@@ -41,7 +42,7 @@ export async function readJsonBody<T>(
   }
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
-    return NextResponse.json({ error: friendlyZodMessage(parsed.error) }, { status: 400 });
+    return NextResponse.json({ error: friendlyZodMessage(parsed.error, raw) }, { status: 400 });
   }
   return parsed.data;
 }
@@ -49,11 +50,21 @@ export async function readJsonBody<T>(
 /** Pick a human-readable message from the first zod issue, with a
  *  special case for "field is missing" (zod's default there reads as
  *  "Invalid input: expected string, received undefined"). */
-function friendlyZodMessage(error: z.ZodError): string {
+function friendlyZodMessage(error: z.ZodError, raw: unknown): string {
   const issue = error.issues[0];
   if (!issue) return "Invalid input";
   if (issue.code === "invalid_type" && issue.path.length > 0) {
     return `${issue.path.join(".")} is required`;
+  }
+  if (issue.code === "too_big" && issue.origin === "string") {
+    const sent = issue.path.reduce<unknown>(
+      (value, key) =>
+        value && typeof value === "object"
+          ? (value as Record<PropertyKey, unknown>)[key as PropertyKey]
+          : undefined,
+      raw,
+    );
+    return tooLongMessage(typeof sent === "string" ? sent.length : null, Number(issue.maximum));
   }
   return issue.message;
 }

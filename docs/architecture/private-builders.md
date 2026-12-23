@@ -59,8 +59,8 @@ builder.** An engine is one of:
 
 A request from someone with no engine is a **suggestion** to the project's
 owner, with one line saying how to get an engine. It never builds on the
-owner's engine. (Welcome changes — a few free builds for a newcomer on Loki's
-key with a monthly cap in CHF — are step C, not this step.)
+owner's engine. (Welcome builds — a few for a newcomer, on free models with a key
+that cannot spend, never on Loki's paid key — are step C, not this step.)
 
 ## What step 1 changes
 

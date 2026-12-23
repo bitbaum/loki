@@ -12,6 +12,8 @@
  * podman (scripts/test/lane-close.ts).
  */
 
+import { containerProcesses, readHostProcesses, type HostProcess } from "./lane-survivors";
+
 export type LaneExec = (
   cmd: string,
   args: string[],
@@ -19,7 +21,8 @@ export type LaneExec = (
 ) => Promise<{ ok: boolean; stdout: string }>;
 
 export type LaneCloseResult = {
-  /** True only when podman no longer knows the container. */
+  /** True only when podman no longer knows the container and none of its
+   *  processes run on the host. */
   gone: boolean;
   /** What was done, in order, for the one log line. */
   steps: string[];
@@ -40,6 +43,18 @@ async function inspect(exec: LaneExec, runtime: string, name: string): Promise<S
 
 const alive = (s: Seen) => s !== null && s.status !== "exited" && s.status !== "stopped";
 
+type CloseOptions = {
+  exec: LaneExec;
+  runtime?: string;
+  /** runsc's state root, when the lane runs under gVisor. */
+  runscRoot?: string | null;
+  sleep?: (ms: number) => Promise<void>;
+  /** Waits between remove attempts (design: 1, 3, 9 s). */
+  backoffMs?: number[];
+  /** The host's processes; a test passes its own. */
+  processes?: () => readonly HostProcess[];
+};
+
 /**
  * Stop, kill, delete, remove: each step only when the one before did not
  * finish the job. `gone: false` is loud in the caller (the lane is stuck:
@@ -47,30 +62,43 @@ const alive = (s: Seen) => s !== null && s.status !== "exited" && s.status !== "
  */
 export async function closeLaneContainer(
   name: string,
-  opts: {
-    exec: LaneExec;
-    runtime?: string;
-    /** runsc's state root, when the lane runs under gVisor. */
-    runscRoot?: string | null;
-    sleep?: (ms: number) => Promise<void>;
-    /** Waits between remove attempts (design: 1, 3, 9 s). */
-    backoffMs?: number[];
-  },
+  opts: CloseOptions,
 ): Promise<LaneCloseResult> {
+  const { id, ...closed } = await removeContainer(name, opts);
+  // podman's word is not the machine's: on 23 Dec it had forgotten the
+  // container while conmon and the podman client lived on, and the census
+  // (which reads processes) counted the lane as working. Whatever still
+  // runs under this container's name or id goes too.
+  const read = opts.processes ?? (() => readHostProcesses());
+  const left = containerProcesses(read(), { name, id });
+  if (left.length === 0) return closed;
+  await opts.exec("kill", ["-9", ...left.map(String)], 5_000);
+  const steps = [...closed.steps, `kill -9 ${left.join(" ")} (left over)`];
+  await (opts.sleep ?? wait)(500);
+  return { gone: closed.gone && containerProcesses(read(), { name, id }).length === 0, steps };
+}
+
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+async function removeContainer(
+  name: string,
+  opts: CloseOptions,
+): Promise<LaneCloseResult & { id: string | null }> {
   const { exec } = opts;
   const runtime = opts.runtime ?? "podman";
-  const sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const sleep = opts.sleep ?? wait;
   const steps: string[] = [];
 
   let seen = await inspect(exec, runtime, name);
-  if (!seen) return { gone: true, steps: ["already gone"] };
+  if (!seen) return { gone: true, steps: ["already gone"], id: null };
+  const id = seen.id;
 
   // 1. Ask it to stop, briefly.
   if (alive(seen)) {
     await exec(runtime, ["stop", "--time", "5", name], 8_000);
     steps.push("stop");
     seen = await inspect(exec, runtime, name);
-    if (!seen) return { gone: true, steps };
+    if (!seen) return { gone: true, steps, id };
   }
 
   // 2. Still there: SIGKILL the sandbox's own processes. It does not depend
@@ -88,12 +116,11 @@ export async function closeLaneContainer(
   //    always clear it (21 Oct: "runsc delete failed" kept a name taken for
   //    two hours). Not before: a container that exited cleanly is podman's
   //    to tidy, and deleting runsc's state under it would get in the way.
-  const id = seen.id;
   const backoff = opts.backoffMs ?? [1_000, 3_000, 9_000];
   for (let attempt = 0; attempt <= backoff.length; attempt++) {
     await exec(runtime, ["rm", "--force", "--time", "0", name], 15_000);
     steps.push(attempt === 0 ? "rm -f" : `rm -f (retry ${attempt})`);
-    if (!(await inspect(exec, runtime, name))) return { gone: true, steps };
+    if (!(await inspect(exec, runtime, name))) return { gone: true, steps, id };
     if (attempt === 0 && opts.runscRoot && id) {
       await exec("runsc", [`--root=${opts.runscRoot}`, "delete", "--force", id], 8_000);
       steps.push("runsc delete --force");
@@ -103,5 +130,5 @@ export async function closeLaneContainer(
   // Last resort: podman's storage still holds it.
   await exec(runtime, ["rm", "--force", "--storage", name], 15_000);
   steps.push("rm --storage");
-  return { gone: !(await inspect(exec, runtime, name)), steps };
+  return { gone: !(await inspect(exec, runtime, name)), steps, id };
 }

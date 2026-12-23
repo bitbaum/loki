@@ -21,6 +21,7 @@ import path from "node:path";
 import type { WorkspaceId, WorkspaceSpec } from "./types";
 import { PtyExecutor, type PtyWorkspaceState } from "./pty-executor";
 import { closeLaneContainer, type LaneExec } from "./lane-close";
+import { laneNamesOnHost, lanesToReap, readHostProcesses, type LaneFacts } from "./lane-survivors";
 import { redactedErrorText } from "@/lib/secret-redact";
 
 export type SandboxNetwork = "none" | "bridge";
@@ -57,6 +58,35 @@ export interface SandboxExecutorConfig {
   ociRuntime: string | null;
   /** podman only: the home bound into the container at the same path. */
   home: string;
+}
+
+/** Every lane container's name starts with this. */
+const LANE_PREFIX = "fc-ws-";
+/** How often lanes that outlived their session are looked for. */
+const SURVIVOR_SWEEP_MS = 60_000;
+/** `podman inspect` of one lane: what the sweep decides on. */
+const SURVIVOR_LOOKUP =
+  '{{.State.Status}}|{{.State.Pid}}|{{.Config.WorkingDir}}|{{index .Config.Labels "loki.tab"}}';
+
+/** Runs a command and says how it ended; `code` is null when it was killed. */
+type LaneRun = (
+  cmd: string,
+  args: string[],
+  timeoutMs: number,
+) => Promise<{ ok: boolean; stdout: string; code: number | null }>;
+
+async function laneRun(): Promise<LaneRun> {
+  const { execFile } = await import("node:child_process");
+  return (cmd, args, timeoutMs) =>
+    new Promise((resolve) => {
+      execFile(cmd, args, { timeout: timeoutMs }, (error, stdout) =>
+        resolve({
+          ok: !error,
+          stdout: String(stdout ?? ""),
+          code: !error ? 0 : typeof error.code === "number" ? error.code : null,
+        }),
+      );
+    });
 }
 
 /** All this backend remembers beyond the shared PTY state. */
@@ -101,7 +131,7 @@ export function resolveSandboxConfig(): SandboxExecutorConfig {
 
 export function sandboxContainerName(id: WorkspaceId): string {
   const hash = createHash("sha256").update(id).digest("hex").slice(0, 24);
-  return `fc-ws-${hash}`;
+  return `${LANE_PREFIX}${hash}`;
 }
 
 export function assertSandboxCwdAllowed(cwd: string, workspaceRoot: string): string {
@@ -178,6 +208,12 @@ export const AGENT_CREDENTIAL_ENV = [
   "GOOGLE_API_KEY",
   "GOOGLE_GENAI_USE_VERTEXAI",
   "ANTHROPIC_API_KEY",
+  "ANTHROPIC_BASE_URL",
+  "ANTHROPIC_AUTH_TOKEN",
+  "ANTHROPIC_MODEL",
+  "ANTHROPIC_DEFAULT_OPUS_MODEL",
+  "ANTHROPIC_DEFAULT_SONNET_MODEL",
+  "ANTHROPIC_DEFAULT_HAIKU_MODEL",
   "CLAUDE_CODE_OAUTH_TOKEN",
   "OPENAI_API_KEY",
   "CURSOR_API_KEY",
@@ -318,8 +354,17 @@ function buildPodmanRunArgs(
 }
 
 export class SandboxExecutor extends PtyExecutor<SandboxMeta> {
+  /** Containers this process started and has not seen gone, by name. */
+  private readonly started = new Map<string, WorkspaceId>();
+  private readonly closing = new Set<string>();
+  private survivorsSeen = new Set<string>();
+  private sweeping = false;
+
   constructor(private readonly config = resolveSandboxConfig()) {
     super();
+    if (config.runtime === "podman") {
+      setInterval(() => void this.reapSurvivors(), SURVIVOR_SWEEP_MS).unref?.();
+    }
   }
 
   protected async launch(spec: WorkspaceSpec): Promise<{ pty: IPty; meta: SandboxMeta }> {
@@ -353,6 +398,7 @@ export class SandboxExecutor extends PtyExecutor<SandboxMeta> {
       },
     });
 
+    this.started.set(containerName, spec.id);
     return { pty, meta: { containerName } };
   }
 
@@ -368,30 +414,99 @@ export class SandboxExecutor extends PtyExecutor<SandboxMeta> {
   protected async afterTerminate(state: PtyWorkspaceState<SandboxMeta>): Promise<void> {
     const name = state.meta.containerName;
     try {
-      const { execFile } = await import("node:child_process");
-      const exec: LaneExec = (cmd, args, timeoutMs) =>
-        new Promise((resolve) => {
-          execFile(cmd, args, { timeout: timeoutMs }, (error, stdout) =>
-            resolve({ ok: !error, stdout: String(stdout ?? "") }),
-          );
-        });
       if (this.config.runtime !== "podman") {
-        await exec(this.config.runtime, ["rm", "-f", name], 5000);
+        await (
+          await laneRun()
+        )(this.config.runtime, ["rm", "-f", name], 5000);
+        this.started.delete(name);
         return;
       }
-      const runtimeDir = process.env.XDG_RUNTIME_DIR;
-      const closing = closeLaneContainer(name, {
-        exec,
-        runscRoot:
-          this.config.ociRuntime === "runsc" && runtimeDir ? path.join(runtimeDir, "runsc") : null,
-      }).then((r) => {
-        if (!r.gone) console.error(`[lane-close] STUCK ${name}: ${r.steps.join(" → ")}`);
-        else if (r.steps.length > 2) console.warn(`[lane-close] ${name}: ${r.steps.join(" → ")}`);
-        return r;
-      });
-      await Promise.race([closing, new Promise((r) => setTimeout(r, 10_000))]);
+      await Promise.race([this.close(name), new Promise((r) => setTimeout(r, 10_000))]);
     } catch (e) {
       console.error(`[lane-close] ${name}: ${redactedErrorText(e)}`);
     }
+  }
+
+  /** Close one lane and remember it until it is really gone. */
+  private async close(name: string, why?: string): Promise<void> {
+    if (this.closing.has(name)) return;
+    this.closing.add(name);
+    try {
+      const exec: LaneExec = await laneRun();
+      const runtimeDir = process.env.XDG_RUNTIME_DIR;
+      const r = await closeLaneContainer(name, {
+        exec,
+        runscRoot:
+          this.config.ociRuntime === "runsc" && runtimeDir ? path.join(runtimeDir, "runsc") : null,
+      });
+      if (r.gone) this.started.delete(name);
+      const line = `${name}${why ? ` (${why})` : ""}: ${r.steps.join(" → ")}`;
+      if (!r.gone) console.error(`[lane-close] STUCK ${line}; tried again in a minute`);
+      else if (why || r.steps.length > 2) console.warn(`[lane-close] ${line}`);
+    } finally {
+      this.closing.delete(name);
+    }
+  }
+
+  /**
+   * Lanes that outlived their session: a close that did not finish, a client
+   * that died with its container still up, or a box from before this process
+   * started. Left alone they hold a working place with nobody in them
+   * (runner:orangecat, 23 Dec 2026). The rules are in ./lane-survivors: two
+   * passes in a row, and never a lane this process holds or one that merely
+   * could not be looked at.
+   */
+  private async reapSurvivors(): Promise<void> {
+    if (this.sweeping) return;
+    this.sweeping = true;
+    try {
+      const names = new Set([
+        ...this.started.keys(),
+        ...laneNamesOnHost(readHostProcesses(), LANE_PREFIX),
+      ]);
+      const run = await laneRun();
+      const facts = await Promise.all([...names].map((name) => this.laneFacts(name, run)));
+      const { reap, seen } = lanesToReap(facts, this.survivorsSeen);
+      this.survivorsSeen = seen;
+      for (const lane of reap) await this.close(lane.name, lane.why);
+    } catch (e) {
+      console.error(`[lane-close] sweep: ${redactedErrorText(e)}`);
+    } finally {
+      this.sweeping = false;
+    }
+  }
+
+  private async laneFacts(name: string, run: LaneRun): Promise<LaneFacts> {
+    const id = this.started.get(name);
+    const session = id === undefined ? undefined : this.workspaces.get(id);
+    const live = session?.meta.containerName === name && session.handle.status !== "exited";
+    const facts: LaneFacts = {
+      name,
+      held: live || this.closing.has(name),
+      ended: id !== undefined && !live,
+      known: true,
+      agentAlive: null,
+      folderExists: null,
+    };
+    if (facts.held || facts.ended) return facts;
+    const looked = await run(
+      "podman",
+      ["inspect", "--type", "container", "--format", SURVIVOR_LOOKUP, name],
+      8_000,
+    );
+    if (!looked.ok) {
+      // Exit 1 is "no such container"; a timeout or any other error says nothing.
+      const exists = await run("podman", ["container", "exists", name], 8_000);
+      return { ...facts, known: exists.code !== 1 };
+    }
+    const [status = "", pid = "", folder = "", tab = ""] = looked.stdout.trim().split("|");
+    // Another program's sandbox on this account is not the runner's to judge.
+    if (!tab.startsWith("runner:")) return facts;
+    const starting = status === "created" || status === "configured" || status === "initialized";
+    return {
+      ...facts,
+      agentAlive: starting ? null : Number(pid) > 0 && fs.existsSync(`/proc/${pid}`),
+      folderExists: folder ? fs.existsSync(folder) : null,
+    };
   }
 }

@@ -38,7 +38,9 @@ A page is not the product — the outcome is. Two mechanisms act before a human:
   dispatch: a `dispatch:<unit>` stamp (6h) shared by both detectors, cleared
   on recovery. The agent is sandboxed (no `/opt`, no service control): it fixes
   repo-shaped causes and PRs them (deploy-on-merge is the repair channel), and
-  reports box-shaped causes as exact commands. Token SSOT: the same `ck_*`
+  reports box-shaped causes as exact commands. In the queue it goes after a
+  hotfix (`POST /api/inject` with `priority: "hotfix"`) and after anything a
+  person started (`src/lib/dispatch-priority.ts`). Token SSOT: the same `ck_*`
   agent token Loki's `fc.sh` uses (`/home/openclaw/.openclaw/calendar-drain.env`).
 
 Covered end-to-end by `scripts/hetzner/test-host-alerts.sh` (`pnpm run test:ops`).

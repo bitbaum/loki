@@ -1,6 +1,6 @@
 /**
  * ONE global monthly cap on Loki's own key (config/welcome-changes.ts
- * LOKI_KEY_MONTHLY_CAP_CHF), across welcome, plan and the operator's runs,
+ * LOKI_KEY_MONTHLY_CAP_CHF), across plan builds and the operator's runs,
  * held by reservation (db/queries/loki-key-spend.ts):
  *
  * - the arithmetic: a run starts only if spent + its reserve fits;
@@ -8,10 +8,11 @@
  *   does not fit, nothing inserted (the real-Postgres race is in
  *   loki-key-cap-db.ts);
  * - the resolver: operator on Loki's key under the cap and on their own engine
- *   at it; anyone else capped; the demo tenant never;
+ *   at it; a subscriber on their plan key, capped; anyone who does not pay on
+ *   free models only; the demo tenant never;
  * - the dispatch reserves before the run opens, attaches or releases after,
  *   and a lost race falls back (operator) or refuses (anyone else);
- * - the box writes Loki's key only for a run still under the cap.
+ * - the box writes Loki's key for the operator's runs only.
  *
  * Run: npx tsx scripts/test/loki-key-cap.ts
  */
@@ -210,16 +211,39 @@ async function main() {
       assert.ok(r.ok && r.choice === "loki" && r.engine === RUN_ENGINE.OWN && "fellBackToOwn" in r);
     },
   );
-  await check("anyone else under the cap: a welcome build", async () => {
-    world(TENANT, 0);
-    const r = await resolveRunEngine(TENANT);
-    assert.ok(r.ok && r.engine === RUN_ENGINE.LOKI_WELCOME);
+  const ready = { state: "ready" as const, key: "sk-or-free", models: ["a/b:free"] };
+  const deps = (over: { free?: "none"; planKey?: boolean } = {}) => ({
+    free: async () => (over.free ? { state: over.free, why: "test" } : ready),
+    hasPlanKey: async () => over.planKey ?? false,
   });
-  await check("anyone else at the cap: no Loki key, the way forward named", async () => {
-    world(TENANT, capUsd);
-    const r = await resolveRunEngine(TENANT);
+  const paying = {
+    plan: "pro",
+    planStatus: "active",
+    planExpiresAt: new Date(Date.now() + 864e5),
+  };
+  await check("not paying: free models under the cap and at it, never Loki's key", async () => {
+    for (const spent of [0, capUsd]) {
+      world(TENANT, spent);
+      const r = await resolveRunEngine(TENANT, new Date(), deps());
+      assert.ok(r.ok && r.engine === RUN_ENGINE.FREE_WELCOME);
+    }
+  });
+  await check("not paying and no free model: refused, the way forward named", async () => {
+    world(TENANT, 0);
+    const r = await resolveRunEngine(TENANT, new Date(), deps({ free: "none" }));
     assert.ok(!r.ok);
-    assert.match(r.message, /own sign-in or key/);
+    assert.match(r.message, /free models or your own key/);
+  });
+  await check("a subscriber: plan builds on their own plan key, stopped at the cap", async () => {
+    world(TENANT, 0, paying);
+    let r = await resolveRunEngine(TENANT, new Date(), deps({ free: "none", planKey: true }));
+    assert.ok(r.ok && r.engine === RUN_ENGINE.LOKI_PLAN);
+    world(TENANT, capUsd, paying);
+    r = await resolveRunEngine(TENANT, new Date(), deps({ free: "none", planKey: true }));
+    assert.ok(!r.ok, "the cap holds for subscribers");
+    world(TENANT, 0, paying);
+    r = await resolveRunEngine(TENANT, new Date(), deps({ free: "none" }));
+    assert.ok(!r.ok, "no plan key: never Loki's instead");
   });
   await check("the demo tenant: never Loki's key", async () => {
     const src = readFileSync("src/lib/build-engine/resolve.ts", "utf8");
@@ -247,12 +271,10 @@ async function main() {
       assert.match(src, /else await releaseLokiKeyReservation\(reservationId\)/);
     },
   );
-  await check("box: Loki's key only for a run still on it under the cap", () => {
+  await check("box: the unit's keys come from the one rule (unit-env), nowhere else", () => {
     const src = readFileSync("scripts/write-tenant-engines.ts", "utf8");
-    assert.match(
-      src,
-      /engine\.choice === "loki" && engine\.ok && isLokiKeyEngine\(engine\.engine\)/,
-    );
+    assert.match(src, /unitEngineEnv\(\{ engine: engine\.engine, planKey, lokiKey, free \}\)/);
+    assert.equal(src.match(/\blokiKey\b/g)?.length, 2, "read once, handed to unitEngineEnv once");
   });
 
   console.log(`\nloki-key-cap: ${passed} passed`);

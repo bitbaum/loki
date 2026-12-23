@@ -9,9 +9,13 @@
  * screenshot (lib/agent-attachments). The words go VERBATIM: this is the next
  * line of a conversation, not a new task, so no project context is assembled
  * (that is tab-inject's job).
+ *
+ * A message for a session that has not started yet is added to what it starts
+ * with, so nothing typed while a run waits in the queue is lost.
  */
+import { MESSAGE_MAX_CHARS } from "@/lib/message-length";
 import { NextRequest, NextResponse } from "next/server";
-import { jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
+import { jsonError, jsonOk, readJsonBody, z } from "@/lib/api/route-helpers";
 import { AttachmentsField, stageAttachmentsForAgent } from "@/lib/composer-attachments";
 import { materializeImages } from "@/lib/agent-attachments-fs";
 import { enqueueInjectCommand } from "@/db/queries/pending-commands";
@@ -21,10 +25,14 @@ import { executor } from "@/lib/agent-execution";
 import { workspaceIdFor } from "@/lib/agent-execution/ownership";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { getApiUserId } from "@/lib/session";
+import { addToWaitingStart } from "@/db/queries/stop-run";
+import { runnerTabsFor } from "@/lib/runner-tabs";
+import { tabAlive } from "@/lib/run-status";
+import { sessionEndedResponse } from "@/lib/session-ended";
 
 const Body = z.object({
   tab: z.string().trim().min(1).max(120),
-  text: z.string().max(4000),
+  text: z.string().max(MESSAGE_MAX_CHARS),
   attachments: AttachmentsField,
   channel: z.enum(BUILDER_CHANNELS).optional(),
 });
@@ -46,6 +54,19 @@ export async function POST(req: NextRequest) {
     executor.write(wsHandle.id, `\x1b[200~${prompt}\x1b[201~`);
     setTimeout(() => executor.write(wsHandle.id, "\r"), 250);
     return jsonOk({ mode: "pty" });
+  }
+
+  const { runner, fresh } = await runnerTabsFor(userId, tab, channel ?? null, Date.now());
+  if (tabAlive(tab, runner, fresh) !== true) {
+    // A picture is written to a file by a running builder; there is none yet.
+    if (staged.images.length === 0) {
+      const waiting = await addToWaitingStart(userId, tab, staged.prompt);
+      if (waiting === "added") return jsonOk({ mode: "added" });
+      if (waiting === "starting") {
+        return jsonError("It is starting right now. Send this again in a moment.", 409);
+      }
+    }
+    if (fresh) return sessionEndedResponse(tab, "send");
   }
 
   const execution = await resolveQueuedExecution(userId, { requestedChannel: channel ?? null });

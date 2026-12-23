@@ -2,6 +2,19 @@ import { jsonError, jsonOk } from "@/lib/api/route-helpers";
 import { getApiUserId } from "@/lib/session";
 import { stopWaitingOnStalledCommands } from "@/db/queries/pending-commands";
 import { closeRunUndelivered } from "@/db/queries/orchestration-runs";
+import { listWaitingStarts } from "@/db/queries/queue-wait";
+
+// GET /api/control/stop-waiting
+// What there is to stop: the sessions and runs asked for that no computer has
+// opened yet, with why each waits and its place in line (lib/queue-wait).
+export async function GET() {
+  const userId = await getApiUserId();
+  if (!userId) return jsonError("Unauthorized", 401);
+  return jsonOk(
+    { starts: await listWaitingStarts(userId) },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
 
 // POST /api/control/stop-waiting
 // The Control hero's "Stop waiting": every dispatch the stall headline counted

@@ -1,22 +1,27 @@
 /**
- * Welcome changes: a few builds on LOKI'S engine for an account that has
- * brought no engine of its own yet, so the first build happens before the
- * first key is pasted — and ONE cap in francs on everything Loki's key
- * spends, so the whole thing can never cost more than the owner decided (docs/master-plan-2026-10.md, decision 5).
+ * Welcome builds: a few builds for an account that has brought no AI tool of
+ * its own yet. They run on FREE MODELS ONLY, on a key that cannot spend
+ * (lib/build-engine/free-engine.ts): a person who does not pay costs CHF 0
+ * (owner, 23 Dec 2026). With no free model available, no welcome build starts
+ * and the person builds on their own key.
  *
- * Both numbers are the owner's and live here only; System → Capacity shows
- * what they cost beside what they brought in. The hard floor is the spending
- * cap set at the vendor on the key itself.
+ * And ONE cap in francs on everything Loki's paid key spends. Since that rule
+ * only the operator's own runs and a subscriber's plan builds count against
+ * it. System → Capacity shows it. The hard floor is the spending cap set at
+ * the vendor on the key itself.
  */
 
-/** Builds a new account may run on Loki's engine before choosing its own. Per account, ever. */
+/** Builds a new account may run on free models before choosing its own tool. Per account, ever. */
 export const WELCOME_BUILDS = 3;
 
+/** The rule in the person's words: pricing, sign-up and settings all say this. */
+export const WELCOME_BUILDS_RULE = "Welcome builds use free models or your own key.";
+
 /**
- * The most Loki's OWN key (LOKI_BUILD_ENGINE_ANTHROPIC_KEY) spends in a
- * calendar month, in total: welcome builds, plan builds and the operator's
- * own runs on it, every account together. The owner's CHF 10 is the whole
- * budget, not a budget per kind (Skif, 2026-12-06).
+ * The most Loki's PAID engine spends in a calendar month, in total: plan
+ * builds and the operator's own runs, every account together. Welcome builds
+ * are not in it: they cannot spend. The owner's CHF 10 is the whole budget,
+ * not a budget per kind (Skif, 2026-12-06).
  *
  * Enforced by reservation (db/queries/loki-key-spend.ts): a run on the key
  * starts only if what is already spent or reserved this month, plus this
@@ -48,7 +53,6 @@ export const LOKI_KEY_RUN_RESERVE_USD = 2;
  */
 export const CHF_PER_USD = 1.0;
 
-/** The variable the box reads Loki's own key from (the app's env), for a
- *  tenant whose engine is "loki" and who still has builds under the cap
- *  (scripts/write-tenant-engines.ts). */
+/** The variable the box reads Loki's own paid key from (the app's env). Only
+ *  the operator's runs get it (lib/build-engine/unit-env.ts). */
 export const LOKI_BUILD_ENGINE_KEY_VAR = "LOKI_BUILD_ENGINE_ANTHROPIC_KEY";
