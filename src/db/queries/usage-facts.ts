@@ -6,6 +6,7 @@
 import { sql } from "drizzle-orm";
 import type { UsageFacts } from "@bitbaum/adminkit/numbers";
 import { db } from "@/db";
+import { accounts } from "@/db/schema/auth";
 import { isOperatorId } from "@/lib/auth/operator";
 
 type PersonRow = {
@@ -49,7 +50,7 @@ export async function loadUsageFacts(): Promise<UsageFacts> {
     db.execute<PersonRow>(sql`
       select u.id::text as id, coalesce(u.name, u.username) as name, u.email, u.created_at as joined,
              coalesce(
-               (select min(a.provider) from accounts a where a.user_id = u.id),
+               (select min(${accounts.provider}) from ${accounts} where ${accounts.userId} = u.id),
                case when u.password_hash is not null then 'password' else 'link' end) as way
         from users u`),
     // What a person did: a prompt an agent or Loki wrote by itself is not theirs.
