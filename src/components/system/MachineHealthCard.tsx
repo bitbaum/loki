@@ -25,8 +25,8 @@ export async function MachineHealthCard({ userId }: { userId: string }) {
   const all = knownMachines(rows, now);
   // Last readings stay on the page when a computer is off: a person still
   // needs memory, swap and disk in plain words (sheet u-machine-health).
-  const on = all.filter((m) => infoOf.get(m.id));
-  const off = all.filter((m) => !m.online).length;
+  // A computer that has never sent a reading is still listed, so Health
+  // names the same machines Compute does.
   return (
     <SystemBlock>
       <SystemBlockHeader
@@ -37,32 +37,44 @@ export async function MachineHealthCard({ userId }: { userId: string }) {
           </Link>
         }
       />
-      {on.length === 0 ? (
+      {all.length === 0 ? (
         <p className="text-sm text-text-muted">
-          No computer has sent a reading yet.
-          {off > 0 ? " Open Loki Desktop on one and its readings show here." : ""}
+          No computer has sent a reading yet. Open Loki Desktop on one and its readings show here.
         </p>
       ) : (
-        on.map((m) => (
-          <div key={m.id} className="ui-mhealth">
-            <h3 className="ui-mhealth-name">
-              {m.channel === "cloud" ? MACHINES_COPY.loki.title : (m.name ?? "Computer")}
-              <span>
-                {m.online
-                  ? readAgo(m.lastSeenAt, now)
-                  : `Off · last reading ${readAgo(m.lastSeenAt, now)}`}
-              </span>
-            </h3>
-            <dl className="ui-pane-facts">
-              {healthLines(infoOf.get(m.id)!).map((line) => (
-                <div key={line.name}>
-                  <dt>{line.name}</dt>
-                  <dd className={cn(line.look && "ui-mhealth-look")}>{line.text}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ))
+        all.map((m) => {
+          const info = infoOf.get(m.id);
+          return (
+            <div key={m.id} className="ui-mhealth">
+              <h3 className="ui-mhealth-name">
+                {m.channel === "cloud" ? MACHINES_COPY.loki.title : (m.name ?? "Computer")}
+                <span>
+                  {info
+                    ? m.online
+                      ? readAgo(m.lastSeenAt, now)
+                      : `Off · last reading ${readAgo(m.lastSeenAt, now)}`
+                    : m.online
+                      ? "On · no reading yet"
+                      : "Off · no reading yet"}
+                </span>
+              </h3>
+              {info ? (
+                <dl className="ui-pane-facts">
+                  {healthLines(info).map((line) => (
+                    <div key={line.name}>
+                      <dt>{line.name}</dt>
+                      <dd className={cn(line.look && "ui-mhealth-look")}>{line.text}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="text-sm text-text-muted">
+                  Memory, disk and load show here after this computer reports them.
+                </p>
+              )}
+            </div>
+          );
+        })
       )}
     </SystemBlock>
   );
