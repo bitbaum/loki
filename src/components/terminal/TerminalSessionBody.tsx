@@ -45,7 +45,6 @@ export function TerminalSessionBody({
     gatedMessage,
     offline,
     presence,
-    resolvedInitialTab,
     context,
     fleetProject,
   } = termSource;
@@ -57,7 +56,7 @@ export function TerminalSessionBody({
     activeTab,
     waitingForLaunch,
     launchStatus,
-    deepLinkMiss,
+    missingTab,
     idleProject,
     transport,
     setUserSelection,
@@ -94,11 +93,11 @@ export function TerminalSessionBody({
   if (idleProject)
     return <TerminalIdleSession project={idleProject} channel={channel} offline={offline} />;
   if (homePending) return <HomeTerminalOpening front={front} src={termSource} />;
-  if (deepLinkMiss && !offline && !gatedMessage) {
+  if (missingTab && !offline && !gatedMessage) {
     return (
       <TerminalSessionMiss
         resume={resume}
-        requestedTab={resolvedInitialTab!}
+        requestedTab={missingTab}
         sessions={sessions}
         openSessions={stripTabs.map((t) => ({
           id: t.id,

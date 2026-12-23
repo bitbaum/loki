@@ -282,7 +282,10 @@ export function TerminalPhoneSheets({
         onClose={closeSessionSheet}
         source={source}
         sources={sources}
-        onSourceChange={setSource}
+        onSourceChange={(next) => {
+          setUserSelection(null);
+          setSource(next);
+        }}
         // The shell substrate owns its own tabs and splits, and runs no agent —
         // so it gets the source section and none of the per-session ones.
         // Passing the agent path's activeTab through would offer to switch the

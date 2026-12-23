@@ -46,7 +46,6 @@ const lane = (name: string, state: LaneContainer["state"]): LaneContainer => ({
 check("memory settings control admission and name the measured limit", () => {
   const memoryLimits = laneMemoryLimits({
     LOKI_LANE_MIN_MEMORY_MB: "4096",
-    LOKI_LANE_MAX_SWAP_PERCENT: "75",
   });
   const verdict = admitLane({
     lanes: [],
@@ -59,7 +58,6 @@ check("memory settings control admission and name the measured limit", () => {
   });
   assert.equal(!verdict.admit && verdict.reason, "low-memory");
   assert.match(!verdict.admit ? verdict.detail : "", /needs 4\.0 GiB/);
-  assert.equal(memoryLimits.maxSwapUsed, 0.75);
 });
 
 // podman 5's `ps -a --format json`, trimmed to what is read.

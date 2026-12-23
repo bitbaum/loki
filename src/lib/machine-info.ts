@@ -24,7 +24,6 @@ export type RunnerLimits = {
   workingMax: number;
   liveMax: number;
   minAvailableMb: number;
-  maxSwapPercent: number;
   boxMemoryMb: number;
   agentDetectSeconds: number;
   providerProbeSeconds: number;
@@ -170,14 +169,12 @@ function sanitizeRunnerLimits(raw: unknown): RunnerLimits | undefined {
     "workingMax",
     "liveMax",
     "minAvailableMb",
-    "maxSwapPercent",
     "boxMemoryMb",
     "agentDetectSeconds",
     "providerProbeSeconds",
     "injectPickupSeconds",
   ];
-  if (keys.some((key) => num(values[key], key === "maxSwapPercent" ? 100 : 1e9) === null))
-    return undefined;
+  if (keys.some((key) => num(values[key], 1e9) === null)) return undefined;
   return Object.fromEntries(keys.map((key) => [key, values[key]])) as RunnerLimits;
 }
 

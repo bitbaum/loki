@@ -196,7 +196,11 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   };
   const scope = {
     source,
-    onSourceChange: setSource,
+    // The other machine's own sessions, not the one picked on this machine.
+    onSourceChange: (next: TerminalSource) => {
+      setUserSelection(null);
+      setSource(next);
+    },
     sources,
     honesty,
     extra: (

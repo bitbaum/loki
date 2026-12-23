@@ -20,8 +20,11 @@ export type CapacityExtras = {
 export type CapacityAdvice = { text: string; href: string; label: string; external?: boolean };
 
 export type CapacitySummary = {
-  works: Array<{ tool: string; where: string[] }>;
+  /** `left`: share of its limit, tightest machine; null when no machine read it. */
+  works: Array<{ tool: string; where: string[]; left: number | null }>;
   out: Array<{ tool: string; where: string; until: string | null }>;
+  /** Off on this account until its owner turns it on: Loki never uses these. */
+  off: string[];
   /** "The next job goes to Codex on Loki Cloud and starts at once." */
   next: string;
   /** Models that run on the account's own machines. */
@@ -41,16 +44,20 @@ export function capacitySummary(input: {
   const online = input.machines.filter((m) => m.online);
   const extra = (id: string) => input.extras.find((e) => e.id === id) ?? null;
 
-  const works = new Map<string, { last: boolean; where: string[] }>();
+  const works = new Map<string, { last: boolean; where: string[]; left: number | null }>();
+  const off = new Set<string>();
   const out: CapacitySummary["out"] = [];
   for (const m of online) {
     for (const t of m.tools) {
       if (t.startable) {
-        const row = works.get(t.label) ?? { last: t.lastResort, where: [] };
+        const row = works.get(t.label) ?? { last: t.lastResort, where: [], left: null };
         row.where.push(m.name);
+        if (t.left != null) row.left = Math.min(row.left ?? 1, t.left);
         works.set(t.label, row);
       } else if (t.state === "out_of_limit") {
         out.push({ tool: t.label, where: m.name, until: formatReset(t.resetAt, input.timeZone) });
+      } else if (t.state === "turned_off") {
+        off.add(t.label);
       }
     }
   }
@@ -78,8 +85,9 @@ export function capacitySummary(input: {
   });
 
   return {
-    works: [...works].map(([name, w]) => ({ tool: name, where: w.where })),
+    works: [...works].map(([name, w]) => ({ tool: name, where: w.where, left: w.left })),
     out,
+    off: [...off].filter((name) => !works.has(name)),
     next,
     local,
     advice: ready.length > 1 && out.length === 0 ? [] : adviceFor(online, extra),

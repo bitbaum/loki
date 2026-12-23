@@ -71,12 +71,10 @@ export function useTerminalAttachment(
   const plainShell = usePlainShell(channel, tabs, setUserSelection);
   // A ?tab= deep link that matched nothing must not quietly attach to whatever
   // else is running — see resolveTabAttachment for the incident this encodes.
-  // But only show the miss UI after we've checked both sources (auto-switch above).
   // Use resolvedInitialTab (already mapped from project to tab) for all matching.
   const selectedLaunch =
     launch && launch.tab === selected && launch.channel === channel ? launch : null;
-  const { activeTab, deepLinkMiss: rawDeepLinkMiss } = resolveTabAttachment({
-    requestedTab: resolvedInitialTab,
+  const { activeTab, deepLinkMiss } = resolveTabAttachment({
     selected,
     tabs,
     loading,
@@ -85,12 +83,6 @@ export function useTerminalAttachment(
   const waitingForLaunch = selectedLaunch && !activeTab ? selectedLaunch : null;
   if (selectedLaunch && activeTab) setLaunch(null);
   const launchStatus = useDispatchLiveStatus(waitingForLaunch?.commandId ?? null, null);
-  // Auto-switching is already reflected in `source` and therefore in `tabs`.
-  // Do not consult the statically named `otherSourceTabs` here: after a manual
-  // source switch that hook can describe the CURRENT source, which suppressed
-  // the miss state and left activeTab/transport null. That was the production
-  // "Cannot read properties of null (reading 'key')" crash.
-  const deepLinkMiss = Boolean(rawDeepLinkMiss && resolvedInitialTab);
   const idleProject = idleProjectFor({
     requested: initialTab,
     activeTab,
@@ -144,6 +136,8 @@ export function useTerminalAttachment(
     waitingForLaunch,
     launchStatus,
     deepLinkMiss,
+    /** The session asked for, when it is not open. */
+    missingTab: deepLinkMiss ? selected : null,
     idleProject,
     isShell,
     isHome,

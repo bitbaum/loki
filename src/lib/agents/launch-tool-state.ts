@@ -49,6 +49,8 @@ export type LaunchToolView = {
   startable: boolean;
   /** Said before the start, with numbers, when the limit will not last (R86). */
   budget: string | null;
+  /** Share of its tightest limit still left, 0 to 1; null when not read. */
+  left?: number | null;
 };
 
 function formatWhen(iso: string): string {
@@ -209,6 +211,7 @@ export function launchToolState(input: {
   }
   const now = input.now ?? Date.now();
   const quota = entry.limits ? toolQuotaOf(entry, now) : null;
+  const left = quota?.remaining ?? null;
   // It answered after that reading (extra credits, say): it can be started.
   const answeredSince =
     entry.probe?.ok === true && Date.parse(entry.probe.at) > (quota?.readAt ?? Infinity);
@@ -256,6 +259,7 @@ export function launchToolState(input: {
   return {
     ...base,
     budget: budget?.kind === "warn" ? budget.line : null,
+    left,
     state: "ready",
     reason: spec.lastResort ? "Ready. Last resort: pick it yourself." : "Ready.",
     action: null,

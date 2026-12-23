@@ -164,7 +164,6 @@ export async function readMachineInfo(): Promise<MachineInfo | null> {
       runnerLimits: {
         ...laneLimits(),
         minAvailableMb: laneMemoryLimits().minAvailableBytes / 1024 ** 2,
-        maxSwapPercent: laneMemoryLimits().maxSwapUsed * 100,
         boxMemoryMb: boxMemoryCapBytes(process.env, readMachineMemory()) / 1024 ** 2,
         agentDetectSeconds: agentDetectTtlMs() / 1000,
         providerProbeSeconds: providerProbeIntervalMs() / 1000,

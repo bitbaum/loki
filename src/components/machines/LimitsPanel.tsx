@@ -11,7 +11,6 @@ function usedNow(now: RunnerLimits): Record<LimitId, number> {
   return {
     sessionMemoryGb: gb(now.boxMemoryMb),
     minFreeGb: gb(now.minAvailableMb),
-    swapPercent: Math.round(now.maxSwapPercent),
     workingMax: now.workingMax,
     liveMax: now.liveMax,
   };

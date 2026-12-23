@@ -84,6 +84,8 @@ export type SessionRecord = {
   effort?: string | null;
   /** The branch in its folder, and the access it was started with. */
   branch?: string | null;
+  /** What that branch was cut from. */
+  baseBranch?: string | null;
   permission?: PaneRecord["permission"] | null;
   startedAt?: string | null;
   runId: string | null;
@@ -258,6 +260,7 @@ export function buildSessionIndex(input: {
         routeNotes: run?.routeNotes ?? null,
         effort: pane?.effort ?? null,
         branch: pane?.branch ?? run?.branch ?? null,
+        baseBranch: pane?.baseBranch ?? null,
         permission: pane?.permission ?? null,
         startedAt: iso(run?.startedAt),
         runId: run?.id ?? null,

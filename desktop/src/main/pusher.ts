@@ -32,7 +32,7 @@ import { applyMachineLimits } from './runner-limits'
 import { withToolUpdates } from './tool-updates'
 import { readMachineInfo } from './machine-info'
 import { machineId } from './machine-id'
-import { branchOf } from './git-branch'
+import { baseOf, branchOf } from '@/lib/agent-execution/git-branch'
 import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
 import { watchWorkQueue } from './work-queue'
 import { watchSessionSettings } from './session-settings-watch'
@@ -345,8 +345,10 @@ function sessionFacts(
     detectSessionWaiting(agentId, peekPtyBuffer(tab)?.slice(-6000)) ?? (ptyAtLimit(tab) ? 'limit' : null)
   const lastOutput = ptyLastOutputAt(tab)
   const branch = branchOf(ptyDirForTab(tab))
+  const base = baseOf(ptyDirForTab(tab))
   return {
     ...(branch ? { branch } : {}),
+    ...(base ? { baseBranch: base } : {}),
     ...(started?.permission ? { permission: started.permission } : {}),
     ...(started?.model ? { model: started.model } : {}),
     ...(started?.effort ? { effort: started.effort } : {}),

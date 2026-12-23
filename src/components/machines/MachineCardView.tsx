@@ -117,8 +117,8 @@ export function MachineCardView({
             </dt>
             <dd>
               {m.runnerLimits.workingMax} working · {m.runnerLimits.liveMax} open ·{" "}
-              {m.runnerLimits.minAvailableMb} MB free required · {m.runnerLimits.maxSwapPercent}%
-              swap limit · {m.runnerLimits.boxMemoryMb} MB per session
+              {m.runnerLimits.minAvailableMb} MB free required · {m.runnerLimits.boxMemoryMb} MB per
+              session
               <span className="block text-xs text-text-tertiary">
                 Tool detection {m.runnerLimits.agentDetectSeconds}s · AI tool check{" "}
                 {m.runnerLimits.providerProbeSeconds}s · input pickup{" "}

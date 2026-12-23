@@ -664,7 +664,6 @@ check("the heartbeat's list is kept only where it is well-formed", () => {
     workingMax: 2,
     liveMax: 3,
     minAvailableMb: 3072,
-    maxSwapPercent: 60,
     boxMemoryMb: 4608,
     agentDetectSeconds: 300,
     providerProbeSeconds: 21600,
@@ -691,7 +690,7 @@ check("the heartbeat's list is kept only where it is well-formed", () => {
       cpus: 4,
       memTotalMb: 1000,
       memAvailableMb: 500,
-      runnerLimits: { ...runnerLimits, maxSwapPercent: 101 },
+      runnerLimits: { ...runnerLimits, workingMax: -1 },
     })?.runnerLimits,
     undefined,
   );

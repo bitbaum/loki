@@ -183,11 +183,11 @@ export function suggestionsFor(
       : null;
   const memoryShort =
     (f.memAvailableBytes !== null && f.memAvailableBytes < T.memory.heavyStepAvailableBytes) ||
-    (swapUsed !== null && swapUsed > T.swap.sessionStartUsed);
+    (swapUsed !== null && swapUsed > T.swap.highUsed);
   const idle = f.idleSessions.filter((s) => s.idleMs >= T.idleSessionMs);
   if (memoryShort) {
     const reading =
-      swapUsed !== null && swapUsed > T.swap.sessionStartUsed
+      swapUsed !== null && swapUsed > T.swap.highUsed
         ? `Swap ${pct(swapUsed)} used`
         : `${gb(f.memAvailableBytes ?? 0)} of memory available`;
     add({

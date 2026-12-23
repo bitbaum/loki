@@ -28,9 +28,9 @@ assert.deepEqual(
 assert.equal(limitsEnv({}).LOKI_BOX_MEMORY_MAX, null);
 
 const env: Record<string, string | undefined> = { LOKI_LANES_WORKING_MAX: "3" };
-applyMachineLimits({ sessionMemoryGb: 6, minFreeGb: 2, swapPercent: 80, workingMax: 1 }, env);
+applyMachineLimits({ sessionMemoryGb: 6, minFreeGb: 2, workingMax: 1 }, env);
 assert.equal(boxMemoryCapBytes(env), 6 * GB);
-assert.deepEqual(laneMemoryLimits(env), { minAvailableBytes: 2 * GB, maxSwapUsed: 0.8 });
+assert.deepEqual(laneMemoryLimits(env), { minAvailableBytes: 2 * GB });
 assert.equal(laneLimits(env).workingMax, 1);
 applyMachineLimits({}, env);
 assert.equal(boxMemoryCapBytes(env), 4.5 * GB, "a limit taken away is the machine's own again");
