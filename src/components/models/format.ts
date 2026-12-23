@@ -27,7 +27,11 @@ export function contextLabel(context: number | null): string {
 /** "Sep 2026" from epoch ms, or "" when the lab gave no date. Pure. */
 export function releasedLabel(released: number | null): string {
   if (!released) return "";
-  return new Date(released).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  return new Date(released).toLocaleDateString("en-GB", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 /** The Artificial Analysis index as a person reads it: "62", or "—" when unrated. */

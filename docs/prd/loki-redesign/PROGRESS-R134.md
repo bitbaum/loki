@@ -36,11 +36,12 @@ pages, so those were compared in their empty state only.
 |---|---|
 | Public: landing, sign-up, changelog, docs, docs-widget, releases, roadmap, whitepaper, compare, how-it-works, investors, download, privacy, support, why, fund, not-found | follow their sheets |
 | Account and mail: forgot-password, reset-password, verify-email, waitlist-confirm, invite, invite-email, invite-token, signed-out, profile, take, no-screen, link-action, link-report, claim-feedback | follow their sheets |
-| App: loki, inbox, inbox-sent, projects, compute (with health, ai, speed), activity, in-flight, approvals, thought, fleet, fleet-project, fill, voice, unlock, models, packages, package, prompts, suggestions, robot, all settings pages, all new-… pages | follow their sheets |
+| App: loki, inbox, inbox-sent, projects, compute (with health, ai, speed), activity, in-flight, approvals, fleet, fleet-project, fill, voice, unlock, packages, package, prompts, suggestions, robot, all settings pages, all new-… pages | follow their sheets |
 | Project: sessions, site, settings, review; PRD | follow their sheets; the PRD in its empty state only |
 | Private: people, person, money, memory, goals, goal, habits, events, crew; admin, admin-deck | follow their sheets |
 | Studio and shares: studio-connect, studio-partner, feedback-studio, share-task, build, change, orangecat-build, checkout | follow their sheets with three differences kept: `change` has its own layout, `share-task` shows more than the sheet, `orangecat-build` hides the brief until sign-in. Payment itself waits for the billing decisions |
-| Differed and fixed: terminal, project, thoughts, docs-quickstart, sign-in-error, feedback, project-feedback, project-share, share-project, new-github, pricing, pricing-plan, waitlist, waitlist-leave, private overview (ran off the side), robots | fixed in this branch; the new pictures are checked after the next run of the job |
+| Differed and fixed: terminal, project, thoughts, docs-quickstart, sign-in-error, feedback, project-feedback, project-share, share-project, new-github, pricing, pricing-plan, waitlist, waitlist-leave, private overview (ran off the side), robots | fixed in this branch and seen right in the pictures of 23 Dec |
+| Found in those pictures: thought ("Read next" and the email box ran off the page), models (the server and the browser wrote another time) | fixed in this branch; to be seen in the next pictures |
 
 Open question for G: the links in mails (`/a/…`, `/f/…`) act when they are
 opened. Their sheets draw Approve and Decline on the page. One tap is quicker,
