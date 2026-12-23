@@ -97,6 +97,9 @@ heidi|4025|*-*-* *:19:00|/api/cron/channels|POST
 # every other day, whatever the cadence here; the sweep calls no model. Needs
 # RESEND_API_KEY (+ RESEND_FROM) in heidi's .env, like account mail.
 heidi|4025|*-*-* *:41:00|/api/cron/reminders|POST
+# libhaven has no vercel.json. Daily: mails whoever has a neighbour's book that
+# its day is near, or has passed, once each (libhaven lib/reminders.ts). No AI.
+libhaven|4047|*-*-* 07:20:00|/api/cron/reminders|POST
 REG
 )"
 
