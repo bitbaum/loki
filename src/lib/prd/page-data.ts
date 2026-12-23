@@ -3,6 +3,8 @@
  * grouped by phase (redesign PRD 9A). Pure; `load.ts` gathers the inputs.
  */
 import { staleNowEntries } from "./now-block";
+import { PRD_WORDS_MAX } from "./create";
+import { changesForFile, ownChanges, type KeptChange, type OwnChange } from "./item-layer";
 import type { PrdSuggestion } from "./suggestions";
 import { buildVersionLine, type PrdChange } from "./changes";
 import { versionWhen } from "./parse";
@@ -65,6 +67,10 @@ export type PrdPageData = {
   buildVersion: { caughtUp: boolean; text: string } | null;
   /** The document's sections, for "Read the full PRD". */
   sections: Array<{ index: number; title: string; level: number }>;
+  /** This account's own changes to the items, newest first (R47). */
+  own?: OwnChange[];
+  /** The words that ask a session to write them into the file, as many as fit. */
+  ownForFile?: { words: string; count: number; of: number };
 };
 
 export type PrdStatusList = {
@@ -99,6 +105,7 @@ export function buildPrdPage(input: {
   sections?: PrdPageData["sections"];
   /** What the file lists under "Now" (now-block). */
   nowList?: string[];
+  own?: KeptChange[];
   now: Date;
 }): PrdPageData {
   const { prd, evidence } = input;
@@ -161,5 +168,8 @@ export function buildPrdPage(input: {
       statusList: input.statusLists?.[0]?.text ?? null,
     }),
     sections: input.sections ?? [],
+    ...(input.own?.length
+      ? { own: ownChanges(input.own), ownForFile: changesForFile(input.own, PRD_WORDS_MAX) }
+      : {}),
   };
 }

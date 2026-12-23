@@ -8,6 +8,9 @@
  * The tool's own updater inside a session is off meanwhile, so nothing
  * changes under a working session. Pure; desktop/src/main/tool-updates acts.
  */
+import { TOOL_KNOWLEDGE } from "@/config/agent-commands";
+import { formatCalendarDate } from "@/lib/dates";
+import type { AdapterId } from "@/lib/orchestration/contract";
 import { modelLabel } from "@/lib/claude-transcript";
 
 export type ToolUpdate = {
@@ -76,6 +79,27 @@ export function sanitizeToolUpdate(raw: unknown): ToolUpdate | null {
 /** "2.1.356 (Claude Code)", "codex-cli 0.98.0" → the number alone. */
 export function plainVersion(version: string | null | undefined): string | null {
   return version?.match(/\d+(?:\.\d+)+(?:-[a-z0-9.]+)?/i)?.[0] ?? null;
+}
+
+/** Where Loki has this tool's commands from, and whether that is this version
+ *  (R62). Null for a tool Loki has no commands for. */
+export function toolCommandsLine(
+  entry: {
+    id: string;
+    version: string | null;
+    commands?: { unknown: string[]; listed: boolean };
+  } | null,
+): string | null {
+  const known = entry ? TOOL_KNOWLEDGE[entry.id as AdapterId] : undefined;
+  const version = plainVersion(entry?.version);
+  if (!entry || !known || !version) return null;
+  const unknown = entry.commands?.unknown ?? [];
+  const checked = entry.commands?.listed
+    ? "Commands checked against this version's own list"
+    : version === known.version
+      ? `Commands checked on ${formatCalendarDate(known.checkedOn)} for this version`
+      : `Commands checked for version ${known.version}; one this version refuses is not used again`;
+  return unknown.length ? `${checked}. Not in it: ${unknown.join(", ")}` : checked;
 }
 
 /** "Version 2.1.356, updated 22 Dec, 18:57". Null when the machine did not say. */

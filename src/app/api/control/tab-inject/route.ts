@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import {
   enqueueInjectCommand,
@@ -48,6 +49,8 @@ import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
 
 const Body = z.object({
   prdAgent: z.enum(ORCHESTRATION_ADAPTER_IDS).optional(),
+  /** The machine that AI tool was chosen on. */
+  prdMachine: z.enum(BUILDER_CHANNELS).optional(),
   tab: z.string().trim().min(1).max(120),
   prompt: z.string().trim().min(1).max(4000),
   /** Screenshots and text files staged in the composer — see
@@ -258,6 +261,7 @@ export async function POST(req: NextRequest) {
         customPrompt: prompt + "\n\n" + prdBuildClosing(),
         title,
         adapter: dataOrResp.prdAgent,
+        builderChannel: dataOrResp.prdMachine,
         model: askedModel,
         session: "fresh",
         freshPrd: prdBuild,

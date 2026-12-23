@@ -49,6 +49,8 @@ export type PrdItem = {
    * first (src/lib/prd/revise-item.ts). Absent when the item is as the file has it.
    */
   yourChanges?: string[];
+  /** Added on the PRD page and not in the file yet (src/lib/prd/item-layer.ts). */
+  added?: true;
   /** Position in the index, from 0. The index order is the build order within a phase. */
   order: number;
   /** Part II items (`S…`) are their own track and are never in the redesign's release. */

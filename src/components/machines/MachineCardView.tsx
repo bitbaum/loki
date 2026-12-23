@@ -477,7 +477,7 @@ export function ToolRow({
               .join(" · ")}
           </span>
         )}
-        {[t.version, t.models, t.newModels, ...(t.limits ?? [])].map(
+        {[t.version, t.models, t.newModels, t.commands, ...(t.limits ?? [])].map(
           (line) =>
             line && (
               <span key={line} className="block text-xs text-text-tertiary">

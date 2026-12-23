@@ -232,6 +232,19 @@ export const PRD_COPY = {
     open: "Open it in the Terminal",
     failed: "The session could not be started. Nothing was changed.",
   },
+  /** Which AI tool and model a session starts on (R47). */
+  tool: {
+    label: "AI tool",
+    auto: "Auto",
+    autoWrites:
+      "Auto uses this project's own AI tool, and another one when that is out of its limit.",
+    model: "Model",
+    modelAuto: "The tool's own default",
+    fresh: "It works in a new session of its own.",
+    unread: "The machines could not be read, so only Auto is offered.",
+    out: (tools: string[]) =>
+      `${tools.join(" and ")} ${tools.length === 1 ? "is" : "are"} out of limit and not offered.`,
+  },
   /** Creating a PRD, and changing one (9A.2; R5.4, R5.7). */
   compose: {
     createButton: "Create a PRD",
@@ -253,7 +266,7 @@ export const PRD_COPY = {
     room: (left: number) =>
       left <= 200 ? `${left} characters left here; say the rest to the session.` : "",
     createMeans: (branch: string) =>
-      `A session in this project writes the PRD on the AI tool you use here: it reads what exists, asks only what that does not answer, and marks what it assumed as proposed. It arrives as a draft pull request into ${branch}; nothing is merged, and nothing is built.`,
+      `A session in this project writes the PRD: it reads what exists, asks only what that does not answer, and marks what it assumed as proposed. It arrives as a draft pull request into ${branch}; nothing is merged, and nothing is built.`,
     changeMeans: (branch: string) =>
       `A session in this project makes it a new version, keeps the earlier one, and adds a line to the change list. It arrives as a draft pull request into ${branch}; nothing is merged.`,
     create: "Start writing it",
@@ -293,4 +306,31 @@ export const PRD_CHANGE_COPY = {
   undo: "Undo",
   yours: (n: number) => (n === 1 ? "1 change of yours" : `${n} changes of yours`),
   failed: "That did not go through. Your words are still here.",
+  /** Adding, removing and moving items (R47). */
+  addButton: "Add an item",
+  addTitle: "Add an item",
+  addMeans: "It is on the list at once, with its own number.",
+  addName: "What it is, in a few words",
+  addWords: "What must be true when it is done",
+  addCheck: "How to check it (optional)",
+  addPhase: "Phase",
+  add: "Add it",
+  adding: "Adding…",
+  up: "Move up",
+  down: "Move down",
+  remove: "Remove from the PRD",
+  arrangeMeans: "You can undo each change under Versions.",
+  listFailed: "That did not go through. Nothing was changed.",
+  ownTitle: (n: number) =>
+    `${n === 1 ? "1 change" : `${n} changes`} you made here. Not in the PRD file yet.`,
+  did: {
+    reword: (id: string, text: string) => `${id} reworded: ${text}`,
+    add: (id: string, text: string) => `${id} added: ${text}`,
+    remove: (id: string, text: string) => `${id} removed: ${text}`,
+    move: (id: string, text: string) => `${id} moved: ${text}`,
+  },
+  showAll: (n: number) => `All ${n}`,
+  fewer: "Fewer",
+  write: (count: number, of: number) =>
+    count === of ? "Write them into the PRD file" : `Write the first ${count} into the PRD file`,
 } as const;

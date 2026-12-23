@@ -86,6 +86,8 @@ export type SessionRecord = {
   branch?: string | null;
   /** What that branch was cut from. */
   baseBranch?: string | null;
+  /** Commands Loki knows that its AI tool does not. */
+  unknownCommands?: string[] | null;
   permission?: PaneRecord["permission"] | null;
   startedAt?: string | null;
   runId: string | null;
@@ -261,6 +263,7 @@ export function buildSessionIndex(input: {
         effort: pane?.effort ?? null,
         branch: pane?.branch ?? run?.branch ?? null,
         baseBranch: pane?.baseBranch ?? null,
+        unknownCommands: pane?.unknownCommands ?? null,
         permission: pane?.permission ?? null,
         startedAt: iso(run?.startedAt),
         runId: run?.id ?? null,

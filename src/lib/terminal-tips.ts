@@ -7,6 +7,7 @@
  * Pure: the screen, the AI tool and what was counted go in, one tip comes out.
  */
 import { AGENT_COMMANDS, commandOfKind } from "@/config/agent-commands";
+import type { AdapterId } from "@/lib/orchestration/contract";
 import {
   LAUNCH_PERMISSION_CHOICES,
   launchPermissionsFor,
@@ -99,6 +100,20 @@ export function terminalTip(input: {
   const unknown = UNKNOWN_COMMAND_RE.exec(text);
   if (unknown) {
     const help = commandOfKind(agent, "help");
+    // One Loki would have offered: say what it uses from now on.
+    const name = unknown[1] ? `/${unknown[1].replace(/^\//, "")}`.toLowerCase() : null;
+    const mine = (AGENT_COMMANDS[agent as AdapterId] ?? []).find((c) =>
+      [c.text, ...(c.also ?? [])].includes(name ?? ""),
+    );
+    const other = mine && [mine.text, ...(mine.also ?? [])].find((t) => t !== name);
+    if (mine)
+      return {
+        id: "unknown-command",
+        title: `${agentName} does not know ${name}`,
+        body: other
+          ? `This version calls it something else. Loki stops using ${name} here and uses ${other} from now on.`
+          : `This version does not have it. Loki stops offering ${name} here. Type / to see what ${agentName} has.`,
+      };
     return {
       id: "unknown-command",
       title: `${agentName} does not know ${unknown[1]?.startsWith("/") ? unknown[1] : "that command"}`,

@@ -28,6 +28,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { execFile } from "child_process";
+import { namesLokiTypes, toolCommandList, unknownCommands } from "./command-lists";
 
 export { PROVIDERS, type ProviderKind, type ProviderSpec } from "./provider-specs";
 
@@ -70,6 +71,9 @@ export type ProviderInventoryEntry = {
   limits?: ToolLimits | null;
   /** What Loki last did about its version there (lib/agents/tool-updates). */
   update?: ToolUpdate | null;
+  /** Commands Loki knows that this version does not (R62), and whether that
+   *  was read in the tool's own list. */
+  commands?: { unknown: string[]; listed: boolean };
 };
 
 export const PROBE_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -538,7 +542,16 @@ export async function probeProviderInventory(
         : spec.id === "claude"
           ? readClaudeLimits(HOME)
           : null;
+    const list = wrongTool ? null : await toolCommandList(spec.id, bin, version);
     const entry = {
+      ...(bin && namesLokiTypes(spec.id).length
+        ? {
+            commands: {
+              unknown: unknownCommands(spec.id, version, list),
+              listed: list !== null,
+            },
+          }
+        : {}),
       ...(limits ? { limits } : {}),
       ...(disabled ? { disabled: true, disabledNote: parkedNote(disabled) } : {}),
       ...(models ? { models, modelsReadAt } : {}),

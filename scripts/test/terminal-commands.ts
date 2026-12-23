@@ -82,7 +82,7 @@ check(
   commandIn("/api/users returns 500 — fix it", "claude") === null,
 );
 check("an unknown command is not typed", commandIn("/deploy now", "claude") === null);
-check("no commands known → never a command", commandIn("/model", "cursor") === null);
+check("no commands known → never a command", commandIn("/model", "openclaw") === null);
 
 const guide = commandGuide("claude") ?? "";
 check(
