@@ -230,6 +230,15 @@ export function sessionPlaceName(project: string, facts?: SessionNameFacts): str
   return [project, branch].filter(Boolean).join(" · ");
 }
 
+/** What the session is for, in a few words; null when nobody has said. */
+export function sessionTask(project: string, rawTitle: string | null | undefined): string | null {
+  const untitled = untitledSessionTitle(null);
+  const human = humanSessionTitle(rawTitle, untitled);
+  return !human || human === untitled || human.toLowerCase() === project.toLowerCase()
+    ? null
+    : human;
+}
+
 /** "Heidi · drills and verb forms" — project, then the short human title.
  *  With no task, its branch says which one it is; with neither, its day does:
  *  a bare project name on two rows tells nobody them apart (R125). */
@@ -240,17 +249,11 @@ export function sessionDisplayTitle(
   timeZone = SESSION_DISPLAY_TZ,
   facts?: SessionNameFacts,
 ): string {
-  const untitled = untitledSessionTitle(at, timeZone);
-  const human = humanSessionTitle(rawTitle, untitled);
-  if (
-    !human ||
-    human === untitled ||
-    human === project ||
-    human.toLowerCase() === project.toLowerCase()
-  ) {
-    return facts?.branch?.trim() ? sessionPlaceName(project, facts) : `${project} · ${untitled}`;
-  }
-  return `${project} · ${human}`;
+  const human = sessionTask(project, rawTitle);
+  if (human) return `${project} · ${human}`;
+  return facts?.branch?.trim()
+    ? sessionPlaceName(project, facts)
+    : `${project} · ${untitledSessionTitle(at, timeZone)}`;
 }
 
 export type EarlierSessionFacts = {

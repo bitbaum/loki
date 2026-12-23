@@ -24,6 +24,8 @@ import {
   untitledSessionTitle,
 } from "@/lib/session-list-display";
 import { SessionTitleTip } from "./SessionTitleTip";
+import { sourceOfMachine } from "@/config/terminal-modes";
+import type { OpenNames } from "./use-session-index";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 
 const STATE_DOT: Record<SessionState, string> = {
@@ -125,6 +127,15 @@ export function sessionLine(
   );
 }
 
+/** An open session under the name its tab and the header show (R112). */
+export function openName(
+  s: SessionIndexRow,
+  names: Readonly<Record<string, string>> | undefined,
+  timeZone?: string,
+): string {
+  return names?.[s.tab?.toLowerCase() ?? ""] ?? sessionLine(s, timeZone);
+}
+
 /** The stored title, including a brief or path the short line hid. */
 export function sessionFullTitle(
   s: Pick<SessionIndexRow, "projectKey" | "title"> & {
@@ -163,10 +174,13 @@ export function sessionFullTitle(
  */
 export function TerminalSessionList({
   sessions,
+  openNames = {},
   onOpen,
   onChanged,
 }: {
   sessions: readonly SessionIndexRow[];
+  /** What each open session is called, as on its tab and in the header. */
+  openNames?: OpenNames;
   /** Show a live session's tab (and switch to its machine). */
   onOpen: (session: SessionIndexRow) => void;
   /** Something was resumed: read the list again. */
@@ -217,8 +231,10 @@ export function TerminalSessionList({
     // still run: they are not Loki's Earlier, and they keep their own state.
     const ended = Boolean(s.tab) && s.liveness === "ended_resumable";
     const status = ended ? earlierSessionStatus(s, undefined, timeZone) : null;
-    const short = sessionLine(s, timeZone);
-    const full = sessionFullTitle(s, timeZone);
+    const where = sourceOfMachine(s.machine);
+    const isOpen = s.liveness === "live_pty" && where;
+    const short = isOpen ? openName(s, openNames[where], timeZone) : sessionLine(s, timeZone);
+    const full = isOpen && !s.title ? short : sessionFullTitle(s, timeZone);
     return (
       <li key={s.id} className="ui-term-session-row">
         <span

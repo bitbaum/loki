@@ -159,7 +159,7 @@ async function main() {
         ),
         phone: (props) => (
           <div className="min-h-screen p-3">
-            <TerminalSessionList sessions={props.sessions} onOpen={()=>{}} onChanged={()=>{}} />
+            <TerminalSessionList sessions={props.sessions} openNames={props.openNames} onOpen={()=>{}} onChanged={()=>{}} />
           </div>
         ),
         wide: (props) => (
@@ -263,6 +263,41 @@ async function main() {
   assert.match((await wide.getByRole("tooltip").innerText()) ?? "", /branch fc\/32ce015b/);
   await sideTitleBtn.focus();
   await wide.getByRole("tooltip").waitFor();
+
+  // An open session under the name its tab and the header show, not "Loki"
+  // (R112), in the sidebar and in the phone's list.
+  const third = {
+    ...untitled,
+    id: "cloud:loki~cccc3333",
+    tab: "loki~cccc3333",
+    projectKey: "loki",
+    title: null,
+    ended: null,
+    liveness: "live_pty",
+    state: "working",
+  };
+  const openProps = {
+    ...props,
+    sessions: [third],
+    tabsBySource: { cloud: ["loki", "loki~aaaa1111", "loki~cccc3333"] },
+    openNames: { cloud: { loki: "Loki", "loki~aaaa1111": "Loki 2", "loki~cccc3333": "Loki 3" } },
+    activeTab: "loki~cccc3333",
+  };
+  await stage.mount(wide, "sidebar", openProps);
+  const current = wide.locator('.ui-term-sidebar-row[aria-current="true"] .ui-term-sidebar-title');
+  assert.equal((await current.innerText()).trim(), "Loki 3");
+  assert.deepEqual(
+    await wide.locator(".ui-term-sidebar-row .ui-term-sidebar-title").allInnerTexts(),
+    ["Loki", "Loki 2", "Loki 3"],
+  );
+  if (walk) await wide.screenshot({ path: path.join(walk, "open-names-1920.png") });
+  const small = await stage.page({ width: 390, height: 844, theme: "dark" });
+  await stage.mount(small, "phone", openProps);
+  await small.getByRole("button", { name: /1 open/ }).click();
+  assert.equal((await small.locator(".ui-term-session-title").innerText()).trim(), "Loki 3");
+  if (walk) await small.screenshot({ path: path.join(walk, "open-names-390.png") });
+  await small.close();
+
   await wide.close();
 
   await stage.close();

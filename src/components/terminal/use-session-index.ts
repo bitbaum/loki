@@ -7,7 +7,8 @@ import type { SessionIndexRow } from "@/lib/session-index-load";
 import type { TerminalContext } from "@/app/api/terminal/context/route";
 import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
 import type { SessionStatus } from "@/lib/terminal-session-status";
-import { buildStripTabs, type TabSession } from "./terminal-strip-tabs";
+import { buildStripTabs, openSessionNames, type TabSession } from "./terminal-strip-tabs";
+import { useTabAliases } from "./use-terminal-tab-actions";
 import type { TabAliases } from "./terminal-agent";
 import type { TabLayout } from "./terminal-tab-order";
 import type { TerminalTab } from "./TerminalTabStrip";
@@ -51,6 +52,49 @@ export function sessionOfTab(
   );
 }
 
+/** Each machine's open sessions by their name, from the tab in lower case. */
+export type OpenNames = Partial<Record<TerminalSource, Readonly<Record<string, string>>>>;
+
+function tabSessionsOn(
+  sessions: readonly SessionIndexRow[],
+  source: TerminalSource,
+): Record<string, TabSession> {
+  const out: Record<string, TabSession> = {};
+  for (const s of sessions) {
+    if (s.tab && sourceOfMachine(s.machine) === source) {
+      out[s.tab.toLowerCase()] = {
+        title: s.title,
+        model: s.model,
+        state: s.state,
+        folder: s.folder,
+        branch: s.branch,
+      };
+    }
+  }
+  return out;
+}
+
+/** What every open session is called, on both machines: the sidebar and the
+ *  session list show the same name as the tab and the header (R112). */
+export function useOpenNames(
+  sessions: readonly SessionIndexRow[],
+  tabsBySource: Partial<Record<TerminalSource, readonly string[]>>,
+  contextBySource: Partial<Record<TerminalSource, TerminalContext | null | undefined>>,
+): OpenNames {
+  const cloud = useTabAliases("cloud");
+  const local = useTabAliases("local");
+  const out: OpenNames = {};
+  for (const where of ["cloud", "machine"] as const) {
+    out[where] = openSessionNames(
+      tabsBySource[where] ?? [],
+      contextBySource[where],
+      where === "cloud" ? cloud : local,
+      tabSessionsOn(sessions, where),
+    );
+  }
+  return out;
+}
+
 /**
  * The tab strip for one machine and the attached session's row, from the
  * session index. The index names machines "cloud" / "local" and the page its
@@ -67,21 +111,7 @@ export function useSessionStrip(input: {
   statuses: Readonly<Record<string, SessionStatus>>;
 }): { activeSession: SessionIndexRow | null; stripTabs: TerminalTab[] } {
   const { sessions, source, tabs, context, activeTab, aliases, layout, statuses } = input;
-  const tabSessions = useMemo(() => {
-    const out: Record<string, TabSession> = {};
-    for (const s of sessions) {
-      if (s.tab && sourceOfMachine(s.machine) === source) {
-        out[s.tab.toLowerCase()] = {
-          title: s.title,
-          model: s.model,
-          state: s.state,
-          folder: s.folder,
-          branch: s.branch,
-        };
-      }
-    }
-    return out;
-  }, [sessions, source]);
+  const tabSessions = useMemo(() => tabSessionsOn(sessions, source), [sessions, source]);
   const stripTabs = useMemo(
     () => buildStripTabs(tabs, context, activeTab, aliases, layout, statuses, tabSessions),
     [tabs, activeTab, context, aliases, layout, statuses, tabSessions],

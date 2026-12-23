@@ -1,6 +1,6 @@
 "use client";
 
-import { useTabAliases } from "./use-terminal-tab-actions";
+import type { OpenNames } from "./use-session-index";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { modelLabel } from "@/lib/claude-transcript";
 import { machineNameFor } from "@/lib/machine-name";
@@ -12,9 +12,10 @@ import { HOME_TAB, isHomeTab } from "@/lib/home-terminal";
 import Link from "next/link";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
+import { baseProjectKey } from "@/lib/run-tab";
 import { cn } from "@/lib/utils";
 import { EarlierAction } from "./EarlierAction";
-import { resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
+import { openName, resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
 import { STATE_DOT, STATE_WORD } from "./session-state";
 import { SessionTitleTip } from "./SessionTitleTip";
 import { providerLabel } from "@/lib/agent-labels";
@@ -89,6 +90,7 @@ const EARLIER_MAX = 8;
 export function TerminalSidebar({
   sessions,
   tabsBySource,
+  openNames = {},
   sources,
   source,
   activeTab,
@@ -100,6 +102,8 @@ export function TerminalSidebar({
   sessions: readonly SessionIndexRow[];
   /** Each machine's open tabs: its home terminal is listed from these. */
   tabsBySource: Partial<Record<TerminalSource, readonly string[]>>;
+  /** What each open session is called, as on its tab and in the header. */
+  openNames?: OpenNames;
   sources: readonly TerminalSource[];
   source: TerminalSource;
   activeTab: string | null;
@@ -159,12 +163,18 @@ export function TerminalSidebar({
   }
   // A stable order: a row never moves under the pointer (sorted by latest
   // activity, the list reshuffled as a session printed, and a click landed
-  // on the neighbour — walk, 7 Dec 2026). Home terminals first, then by name.
+  // on the neighbour — walk, 7 Dec 2026). Home terminals first, then by
+  // project, then as the machine lists its tabs, which is how they are numbered.
+  const projectOf = (r: SessionIndexRow) =>
+    baseProjectKey(r.projectKey || r.tab || "").toLowerCase();
+  const placeOf = (r: (typeof rows)[number]) =>
+    (tabsBySource[r.where] ?? []).findIndex((t) => t.toLowerCase() === r.row.tab?.toLowerCase());
   rows.sort(
     (a, b) =>
       Number(b.home) - Number(a.home) ||
-      (a.row.projectKey ?? "").localeCompare(b.row.projectKey ?? "") ||
-      a.where.localeCompare(b.where),
+      projectOf(a.row).localeCompare(projectOf(b.row)) ||
+      a.where.localeCompare(b.where) ||
+      placeOf(a) - placeOf(b),
   );
   const earlier = earlierNewestFirst(owned.filter((s) => s.liveness === "ended_resumable")).slice(
     0,
@@ -182,7 +192,6 @@ export function TerminalSidebar({
   }
 
   const names = useMachineNames();
-  const aliases = { cloud: useTabAliases("cloud"), machine: useTabAliases("local") };
   const mark = (where: "cloud" | "machine") =>
     where === "cloud" ? (
       <Cloud className="h-3.5 w-3.5" aria-label="Loki Cloud" />
@@ -210,10 +219,9 @@ export function TerminalSidebar({
           <ul>
             {rows.map(({ where, row: s, home }) => {
               const active = where === source && s.tab?.toLowerCase() === activeTab?.toLowerCase();
-              // A name the person gave the tab wins, as on the tab strip (R112).
-              const given = s.tab ? aliases[where][s.tab] : undefined;
-              const title = home ? `Home terminal` : (given ?? sessionLine(s, timeZone));
-              const full = home ? title : sessionFullTitle(s, timeZone);
+              // The same name as its tab and the header (R112).
+              const title = home ? `Home terminal` : openName(s, openNames[where], timeZone);
+              const full = home || !s.title ? title : sessionFullTitle(s, timeZone);
               const meta = home
                 ? `Claude Code on ${machineNameFor(names, where)}`
                 : s.id.startsWith("starting:")

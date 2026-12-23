@@ -31,7 +31,7 @@ import { SessionSignIn } from "./SessionSignIn";
 import { sessionWhereLine } from "@/lib/session-place";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
 import { agentName } from "./terminal-strip-tabs";
-import { useSessionStrip } from "./use-session-index";
+import { useOpenNames, useSessionStrip } from "./use-session-index";
 import { TerminalSessionList } from "./TerminalSessionList";
 import { TerminalAgentTabs } from "./TerminalAgentTabs";
 import { ProviderBanner } from "./ProviderStatus";
@@ -95,6 +95,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     context,
     fleetProject,
     tabsBySource,
+    contextBySource,
     sessions,
     refreshSessions,
   } = termSource;
@@ -186,6 +187,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const stripIn = { sessions, source, tabs, context, activeTab, ...news };
   const { activeSession, stripTabs } = useSessionStrip({ ...stripIn, ...ta });
 
+  const openNames = useOpenNames(sessions, tabsBySource, contextBySource);
   const machineNames = useMachineNames(); // each machine under its own name
 
   // A session on either machine: switch to its machine, then to its tab.
@@ -209,6 +211,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       <>
         <TerminalSessionList
           sessions={sessions}
+          openNames={openNames}
           onOpen={(s) => openSessionAt(sourceOfMachine(s.machine), s.tab)}
           onChanged={refreshSessions}
         />
@@ -573,6 +576,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       sidebar={{
         sessions,
         tabsBySource,
+        openNames,
         sources,
         source,
         activeTab,
