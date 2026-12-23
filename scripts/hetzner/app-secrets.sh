@@ -145,6 +145,9 @@ morulia|SIGNIN_CLIENT_SECRET_VITAREBA|pair:vitareba:SIGNIN_CLIENT_SECRET
 libhaven|CRON_SECRET|hex32
 # libhaven: who opens its back office first (/manage).
 libhaven|OWNER_EMAILS|owner
+# libhaven: its example pages for towns open with the studio's access code,
+# the one that opens Loki's previews.
+libhaven|PREVIEW_CODE|pair:loki:LOKI_PREVIEW_CODE
 # The same for the products that got their back office on 2026-12-23.
 biaslens|OWNER_EMAILS|owner
 orangecat|OWNER_EMAILS|owner
