@@ -41,7 +41,8 @@ export const SHORTER_ON_PURPOSE_DAYS = 7;
 export function shorterOnPurpose(until, now) {
   const value = (until ?? "").trim();
   if (!value) return { accepted: false };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return { accepted: false, why: `"${value}" is not a date (YYYY-MM-DD)` };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return { accepted: false, why: `"${value}" is not a date (YYYY-MM-DD)` };
   const end = Date.parse(`${value}T23:59:59Z`);
   if (Number.isNaN(end)) return { accepted: false, why: `"${value}" is not a date (YYYY-MM-DD)` };
   if (now.getTime() > end) return { accepted: false, why: `the declaration ended on ${value}` };
@@ -148,8 +149,14 @@ export function comparePageChecks(before, after, declared = {}) {
   }
   if (before.textLength > 0 && after.textLength < before.textLength * (1 - TEXT_LOSS_LIMIT)) {
     const lost = `(${before.textLength} → ${after.textLength} characters)`;
-    if (declared.shorterOnPurpose && after.textLength >= SHORTER_ON_PURPOSE_FLOOR && after.headings > 0)
-      notes.push(`the page is much shorter ${lost}: declared on purpose for this deploy, so not rolled back`);
+    if (
+      declared.shorterOnPurpose &&
+      after.textLength >= SHORTER_ON_PURPOSE_FLOOR &&
+      after.headings > 0
+    )
+      notes.push(
+        `the page is much shorter ${lost}: declared on purpose for this deploy, so not rolled back`,
+      );
     else regressions.push(`most of the page's text disappeared ${lost}`);
   }
   if (before.headings > 0 && after.headings === 0) {
@@ -177,7 +184,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const purpose = shorterOnPurpose(process.env.ACCEPT_SHORTER_PAGE_UNTIL, new Date());
   if (purpose.why) console.log(`note: accept-shorter-page-until is ignored: ${purpose.why}`);
-  const { regressions, notes } = comparePageChecks(before, after, { shorterOnPurpose: purpose.accepted });
+  const { regressions, notes } = comparePageChecks(before, after, {
+    shorterOnPurpose: purpose.accepted,
+  });
   for (const n of notes) console.log(`note: ${n}`);
   for (const r of regressions) console.log(`WORSE: ${r}`);
   process.exit(regressions.length ? 2 : 0);
