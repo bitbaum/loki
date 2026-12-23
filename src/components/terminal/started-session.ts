@@ -21,15 +21,15 @@ export function noteStartedSession(tab: string | null): void {
   for (const listener of listeners) listener();
 }
 
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+const current = () => started;
+const none = () => null;
+
 export function useStartedSession(): string | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => started,
-    () => null,
-  );
+  return useSyncExternalStore(subscribe, current, none);
 }
 
 /** The tabs a page may attach to: without home while the started one is missing. */

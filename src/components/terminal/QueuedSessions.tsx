@@ -19,9 +19,13 @@ const POLL_MS = 5_000;
 export function QueuedSessions() {
   const [starts, setStarts] = useState<WaitingStartInfo[]>([]);
   const pull = useCallback(async () => {
-    const res = await fetch("/api/control/stop-waiting", { cache: "no-store" }).catch(() => null);
-    if (!res?.ok) return;
-    setStarts(((await res.json()) as { starts?: WaitingStartInfo[] }).starts ?? []);
+    try {
+      const res = await fetch("/api/control/stop-waiting", { cache: "no-store" });
+      if (!res.ok) return;
+      setStarts(((await res.json()) as { starts?: WaitingStartInfo[] }).starts ?? []);
+    } catch {
+      // Offline, or a sign-in page instead of the list: the next poll asks again.
+    }
   }, []);
   useEffect(() => {
     const first = setTimeout(() => void pull(), 0);
