@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AuthCard, AuthHeading } from "@/components/auth/AuthShell";
+import { AuthHeading } from "@/components/auth/AuthShell";
 import { ROUTES } from "@/config/auth";
 import { APP_NAME } from "@/config/brand";
 
@@ -16,14 +16,14 @@ export function SignedOutCard() {
         title="See you soon"
         description={`You're signed out of ${APP_NAME} on this device.`}
       />
-      <AuthCard>
-        <Link href={ROUTES.SIGN_IN} className="ui-auth-submit-btn flex items-center justify-center">
+      <div className="ui-auth-ways">
+        <Link href={ROUTES.SIGN_IN} className="ui-auth-submit-btn ui-auth-way">
           Sign in again
         </Link>
-        <Link href="/" className="ui-auth-secondary-btn">
+        <Link href="/" className="ui-auth-secondary-btn ui-auth-way">
           Back to the home page
         </Link>
-      </AuthCard>
+      </div>
     </>
   );
 }

@@ -4,13 +4,13 @@ import { useState, use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  AuthShell,
   AuthCard,
   AuthField,
   AuthInput,
   AuthSubmitButton,
   AuthHeading,
 } from "@/components/auth/AuthShell";
+import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
 import { postJson } from "@/lib/api/fetch";
 import { AUTH_COPY, ROUTES } from "@/config/auth";
 
@@ -51,17 +51,25 @@ export default function ResetPasswordPage({ params }: { params: Promise<{ token:
 
   if (done) {
     return (
-      <AuthShell>
+      <AuthPage>
         <AuthHeading
           title={AUTH_COPY.reset.doneTitle}
           description={AUTH_COPY.reset.doneDescription}
         />
-      </AuthShell>
+      </AuthPage>
     );
   }
 
   return (
-    <AuthShell>
+    <AuthPage
+      aside={
+        <AuthAside
+          kicker="Password"
+          title="Choose a new password"
+          body="Save it and sign in with the new password."
+        />
+      }
+    >
       <AuthHeading title={AUTH_COPY.reset.title} />
 
       <AuthCard>
@@ -93,7 +101,7 @@ export default function ResetPasswordPage({ params }: { params: Promise<{ token:
           <AuthSubmitButton
             loading={loading}
             disabled={!password || !confirm}
-            label="Update password →"
+            label="Save and sign in"
             loadingLabel="Updating…"
           />
         </form>
@@ -105,6 +113,6 @@ export default function ResetPasswordPage({ params }: { params: Promise<{ token:
           Request a new one
         </Link>
       </p>
-    </AuthShell>
+    </AuthPage>
   );
 }

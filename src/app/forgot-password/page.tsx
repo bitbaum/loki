@@ -1,7 +1,8 @@
 import { DEFAULT_AUTH_LABELS as L } from "@bitbaum/accountkit/auth/react";
-import { AuthCard, AuthHeading, AuthShell } from "@/components/auth/AuthShell";
+import { AuthCard, AuthHeading } from "@/components/auth/AuthShell";
 import { LokiRecovery } from "@/components/auth/AccountKitAuth";
 import { LegacyForgotPassword } from "@/components/auth/LegacyForgotPassword";
+import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
 import { accountKitMethods } from "@/lib/auth/shared/screens";
 
 /**
@@ -13,11 +14,19 @@ export default function ForgotPasswordPage() {
   const methods = accountKitMethods();
   if (!methods) return <LegacyForgotPassword />;
   return (
-    <AuthShell>
-      <AuthHeading title={L.recovery?.reset ?? "Reset password"} />
+    <AuthPage
+      aside={
+        <AuthAside
+          kicker="Password"
+          title="Reset your password"
+          body="We'll email you a link to choose a new one."
+        />
+      }
+    >
+      <AuthHeading title={L.recovery?.reset ?? "Reset your password"} />
       <AuthCard>
         <LokiRecovery methods={methods} />
       </AuthCard>
-    </AuthShell>
+    </AuthPage>
   );
 }

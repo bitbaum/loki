@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  AuthShell,
   AuthCard,
   AuthField,
   AuthInput,
@@ -11,6 +10,7 @@ import {
   AuthFooterLink,
   AuthHeading,
 } from "@/components/auth/AuthShell";
+import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
 import { postJson } from "@/lib/api/fetch";
 import { AUTH_COPY, ROUTES } from "@/config/auth";
 
@@ -36,19 +36,30 @@ export function LegacyForgotPassword() {
 
   if (submitted) {
     return (
-      <AuthShell>
+      <AuthPage>
         <AuthHeading
           title={AUTH_COPY.forgot.sentTitle}
           description={AUTH_COPY.forgot.sentDescription(email)}
         />
-        <AuthFooterLink href={ROUTES.SIGN_IN}>← Back to sign in</AuthFooterLink>
-      </AuthShell>
+        <AuthFooterLink href={ROUTES.SIGN_IN}>Back to sign in</AuthFooterLink>
+      </AuthPage>
     );
   }
 
   return (
-    <AuthShell>
-      <AuthHeading title={AUTH_COPY.forgot.title} />
+    <AuthPage
+      aside={
+        <AuthAside
+          kicker="Password"
+          title="Reset your password"
+          body="We'll email you a link to choose a new one."
+        />
+      }
+    >
+      <AuthHeading
+        title={AUTH_COPY.forgot.title}
+        description="We'll email you a link to choose a new one."
+      />
 
       <AuthCard>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -66,7 +77,7 @@ export function LegacyForgotPassword() {
 
           {error && <p className="ui-error">{error}</p>}
 
-          <AuthSubmitButton loading={loading} label="Send reset link" loadingLabel="Sending…" />
+          <AuthSubmitButton loading={loading} label="Send the link" loadingLabel="Sending…" />
         </form>
       </AuthCard>
 
@@ -76,6 +87,6 @@ export function LegacyForgotPassword() {
           Sign in
         </Link>
       </p>
-    </AuthShell>
+    </AuthPage>
   );
 }

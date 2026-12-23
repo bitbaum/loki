@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useSession } from "next-auth/react";
 import {
-  AuthShell,
   AuthCard,
   AuthField,
   AuthInput,
@@ -13,6 +12,7 @@ import {
   AuthFooterLink,
   AuthHeading,
 } from "@/components/auth/AuthShell";
+import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
 import { postJson } from "@/lib/api/fetch";
 import { AUTH_COPY, ROUTES } from "@/config/auth";
 import { APP_NAME } from "@/config/brand";
@@ -48,19 +48,19 @@ function VerifyEmailInner() {
 
   if (success) {
     return (
-      <AuthShell>
+      <AuthPage>
         <AuthHeading
           title={AUTH_COPY.verify.successTitle}
           description={AUTH_COPY.verify.successDescription}
         />
         <AuthFooterLink href={ROUTES.APP_HOME}>Go to {APP_NAME} →</AuthFooterLink>
-      </AuthShell>
+      </AuthPage>
     );
   }
 
   if (error === "invalid") {
     return (
-      <AuthShell>
+      <AuthPage>
         <AuthHeading
           title={AUTH_COPY.verify.expiredTitle}
           description={AUTH_COPY.verify.expiredDescription}
@@ -94,12 +94,20 @@ function VerifyEmailInner() {
           </AuthCard>
         )}
         <AuthFooterLink href={ROUTES.SIGN_IN}>← Back to sign in</AuthFooterLink>
-      </AuthShell>
+      </AuthPage>
     );
   }
 
   return (
-    <AuthShell>
+    <AuthPage
+      aside={
+        <AuthAside
+          kicker="Email"
+          title="Check your email"
+          body="We sent a link. Open it on this device to finish."
+        />
+      }
+    >
       <AuthHeading title={AUTH_COPY.verify.title} description={AUTH_COPY.verify.description} />
       {sent ? (
         <p className="ui-auth-hint-emphasis">New link sent — check your inbox (and spam folder).</p>
@@ -124,7 +132,7 @@ function VerifyEmailInner() {
               <AuthSubmitButton
                 loading={loading}
                 disabled={!email}
-                label="Resend link →"
+                label="Send it again"
                 loadingLabel="Sending…"
               />
             </form>
@@ -132,13 +140,19 @@ function VerifyEmailInner() {
         </>
       )}
       <AuthFooterLink href={ROUTES.SIGN_IN}>← Back to sign in</AuthFooterLink>
-    </AuthShell>
+    </AuthPage>
   );
 }
 
 export default function VerifyEmailPage() {
   return (
-    <Suspense>
+    <Suspense
+      fallback={
+        <AuthPage>
+          <AuthHeading title="Check your email" description="This page is opening." />
+        </AuthPage>
+      }
+    >
       <VerifyEmailInner />
     </Suspense>
   );

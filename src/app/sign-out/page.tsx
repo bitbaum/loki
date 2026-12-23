@@ -2,7 +2,8 @@
 
 import { signOut } from "next-auth/react";
 import { useEffect } from "react";
-import { AuthShell, AuthHeading, AuthLoadingCenter } from "@/components/auth/AuthShell";
+import { AuthHeading, AuthLoadingCenter } from "@/components/auth/AuthShell";
+import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
 import { ROUTES } from "@/config/auth";
 
 export default function SignOutPage() {
@@ -15,9 +16,17 @@ export default function SignOutPage() {
   }, []);
 
   return (
-    <AuthShell>
+    <AuthPage
+      aside={
+        <AuthAside
+          kicker="Sign out"
+          title="Signing out"
+          body="This device is being signed out. The next page says when it is done."
+        />
+      }
+    >
       <AuthHeading title="Signing out…" description="One moment." />
       <AuthLoadingCenter />
-    </AuthShell>
+    </AuthPage>
   );
 }
