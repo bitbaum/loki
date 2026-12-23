@@ -49,7 +49,7 @@ importers:
         version: 0.35.1(62c398a9ac0e82ee996bb9fe524ecdbe)
       '@bitbaum/adminkit':
         specifier: ^0.8.0
-        version: 0.8.0(@bitbaum/chartkit@0.10.0(react@19.3.1))(react@19.3.1)
+        version: 0.8.0(@bitbaum/chartkit@0.10.2(react@19.3.1))(react@19.3.1)
       '@bitbaum/ai-kit':
         specifier: ^1.38.0
         version: 1.38.0(react@19.3.1)
@@ -57,8 +57,8 @@ importers:
         specifier: ^0.12.1
         version: 0.12.1(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.5.0)
       '@bitbaum/chartkit':
-        specifier: ^0.10.0
-        version: 0.10.0(react@19.3.1)
+        specifier: ^0.10.2
+        version: 0.10.2(react@19.3.1)
       '@bitbaum/chatkit':
         specifier: ^0.51.0
         version: 0.51.0(react@19.3.1)
@@ -629,8 +629,8 @@ packages:
       shiki:
         optional: true
 
-  '@bitbaum/chartkit@0.10.0':
-    resolution: {integrity: sha512-hwGVVD3c//k2ZaLDl6J+R6CmGi5Y+RewOsMLL0mjuJVvIHqMiQkXVf0/n4RxxKM6/emcr+rH/LeazmHn3KpM+A==}
+  '@bitbaum/chartkit@0.10.2':
+    resolution: {integrity: sha512-7ud9pe9ACtnHrOzTuSjvdpwDSIt/zfiP4PAN9I/7D2BSC2xY7o3MZdluMKoYYHVz6XnBBrnp5HgJ9KEnfAazow==}
     engines: {node: '>=20'}
     peerDependencies:
       react: '>=18'
@@ -6081,11 +6081,11 @@ snapshots:
       drizzle-orm: 0.45.4(@opentelemetry/api@1.9.1)(@types/better-sqlite3@9.6.0)(@types/pg@8.23.1)(better-sqlite3@13.0.3)(kysely@0.29.7)(pg@8.23.1)(postgres@3.4.9)
       next: 16.4.6(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
-  '@bitbaum/adminkit@0.8.0(@bitbaum/chartkit@0.10.0(react@19.3.1))(react@19.3.1)':
+  '@bitbaum/adminkit@0.8.0(@bitbaum/chartkit@0.10.2(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
     optionalDependencies:
-      '@bitbaum/chartkit': 0.10.0(react@19.3.1)
+      '@bitbaum/chartkit': 0.10.2(react@19.3.1)
 
   '@bitbaum/ai-forms@0.1.3(react@19.3.1)':
     optionalDependencies:
@@ -6109,7 +6109,7 @@ snapshots:
       mermaid: 11.17.2
       shiki: 4.5.0
 
-  '@bitbaum/chartkit@0.10.0(react@19.3.1)':
+  '@bitbaum/chartkit@0.10.2(react@19.3.1)':
     dependencies:
       react: 19.3.1
 
