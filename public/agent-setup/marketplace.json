@@ -10,7 +10,7 @@
         "url": "https://github.com/bitbaum/loki.git",
         "path": "public/agent-setup/plugin"
       },
-      "description": "The Loki connection and two short skills: sending work to a project, and bookings and approvals.",
+      "description": "The Loki connection and three short skills: a website from a few sentences, sending work to a project, and bookings and approvals.",
       "homepage": "https://loki.orangecat.ch/agent-setup/prompt.md",
       "license": "MIT"
     }

@@ -1,7 +1,7 @@
 {
   "name": "loki",
-  "version": "1.0.0",
-  "description": "The Loki connection and two short skills: sending work to a project, and bookings and approvals.",
+  "version": "1.1.0",
+  "description": "The Loki connection and three short skills: a website from a few sentences, sending work to a project, and bookings and approvals.",
   "author": { "name": "Loki", "url": "https://loki.orangecat.ch" },
   "homepage": "https://loki.orangecat.ch/agent-setup/prompt.md",
   "repository": "https://github.com/bitbaum/loki",

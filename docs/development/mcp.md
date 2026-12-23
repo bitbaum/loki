@@ -31,7 +31,7 @@ mode*, then *Create* a connector with the same URL and OAuth authentication.
 
 > Fetch and follow https://loki.orangecat.ch/agent-setup/prompt.md
 
-That page, its plugin marketplace and the plugin (the connection plus two short
+That page, its plugin marketplace and the plugin (the connection plus three short
 skills) are the files in `public/agent-setup/`. In Claude Code it comes down to
 `claude plugin marketplace add https://loki.orangecat.ch/agent-setup/marketplace.json`,
 `claude plugin install loki@loki`, and the OrangeCat sign-in from `/mcp`.
@@ -88,10 +88,11 @@ for Loki. A token whose audience is a client id is refused.
 A `Bearer ck_…` agent token skips OAuth and carries both scopes — the same
 access the token already gives the Telegram skill and the Loki Desktop.
 
-A valid OrangeCat token for someone who has never used Loki still connects,
-and every tool answers with the one step that fixes it: sign in to Loki once
-with OrangeCat at `https://loki.orangecat.ch/sign-in`. That sign-in is what
-writes the actor id onto a Loki user.
+A valid OrangeCat token for someone who has never used Loki makes their account
+on the first request (`src/lib/mcp/account.ts`), by the same rules as a first
+"Sign in with OrangeCat" on the website: resolved by actor id, never by email,
+and not while sign-ups are closed. When none may be made, every tool answers with
+where to go instead: `https://loki.orangecat.ch/sign-in`.
 
 A missing or invalid token is a 401 with the challenge above, plus
 `error="invalid_token"` when a token was presented. If OrangeCat's keys cannot
@@ -110,6 +111,10 @@ and a 401 would send the client back through OAuth for nothing.
 | `loki_session_read` | `loki.chat` | The end of one session's terminal output as plain text (what the agent answered after `loki_dispatch`). Waits up to about twenty seconds for the builder; refuses a plain shell. |
 | `loki_book` | `loki.act` | Propose a calendar event through the approval queue; reports `auto-approved` or `awaiting-approval` truthfully. |
 | `loki_browser_task` | `loki.act` | Return the `/fill` link for a known form (a recipe in `src/config/browser-tasks.ts`). The page fills it on the owner's device — the Loki extension in Firefox, or Loki Desktop on a computer — and stops at the final button. Never submits; the owner presses it. |
+| `loki_build_site` | `loki.act` | Write the owner a website from their words (`startFirstSite`, the limits of `src/config/first-site.ts`) and answer at once with its private preview. |
+| `loki_sites` | `loki.chat` | The sites Loki wrote: being written or ready, preview, public address. Waits up to about twenty seconds for a running build. |
+| `loki_change_site` | `loki.act` | Change a site in plain words; shows in the preview only. |
+| `loki_publish_site` | `loki.act` | Make the latest version public. Refused while it is being written. |
 | `loki_decide` | `loki.act` | Approve or reject one queued action. Approving executes it. |
 
 A tool called without its scope answers with an MCP tool error naming the
