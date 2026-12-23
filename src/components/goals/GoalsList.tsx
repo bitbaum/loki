@@ -74,33 +74,30 @@ export function GoalsList({
     <>
       {total > 6 && <ListSearch value={query} onChange={setQuery} placeholder="Search goals" />}
 
-      <Section
-        title="Working on"
-        right={
-          activeGoals.length > 1 ? (
-            <div className="flex items-center gap-3">
-              {projects.length > 1 && (
-                <ChoiceMenu
-                  label="Project"
-                  value={project}
-                  options={[
-                    { value: ALL, label: "All" },
-                    ...projects.map((p) => ({
-                      value: p,
-                      label: projectTitle({
-                        name: p,
-                        title: activeGoals.find((g) => g.entityName === p)?.entityTitle,
-                      }),
-                    })),
-                  ]}
-                  onChange={setProject}
-                />
-              )}
-              <ChoiceMenu label="Sort" value={sort} options={SORT_OPTIONS} onChange={setSort} />
-            </div>
-          ) : undefined
-        }
-      >
+      {activeGoals.length > 1 && (
+        <div className="flex items-center justify-end gap-3">
+          {projects.length > 1 && (
+            <ChoiceMenu
+              label="Project"
+              value={project}
+              options={[
+                { value: ALL, label: "All" },
+                ...projects.map((p) => ({
+                  value: p,
+                  label: projectTitle({
+                    name: p,
+                    title: activeGoals.find((g) => g.entityName === p)?.entityTitle,
+                  }),
+                })),
+              ]}
+              onChange={setProject}
+            />
+          )}
+          <ChoiceMenu label="Sort" value={sort} options={SORT_OPTIONS} onChange={setSort} />
+        </div>
+      )}
+
+      <div>
         {active.length > 0 ? (
           <GoalRows goals={active} />
         ) : q || project !== ALL ? (
@@ -124,7 +121,7 @@ export function GoalsList({
         ) : (
           <EmptyState>Nothing open. Every goal here is finished or set aside.</EmptyState>
         )}
-      </Section>
+      </div>
 
       {closed.length > 0 && (
         <Section

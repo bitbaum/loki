@@ -26,13 +26,42 @@ function dowToRow(dow: number): number {
 export function HabitHeatmap({
   completedDates,
   frequency,
+  compact = false,
 }: {
   completedDates: string[];
   frequency: HabitFrequency;
+  /** One strip of the last 30 days, for the habit list (sheet u-private-habits-desktop). */
+  compact?: boolean;
 }) {
   const done = new Set(completedDates);
   const dates = lastNDates(HABIT_HISTORY_DAYS);
   const today = dates[dates.length - 1];
+
+  if (compact) {
+    return (
+      <div className="flex flex-wrap gap-1" aria-hidden="true">
+        {dates.map((date) => {
+          const dow = new Date(date + "T12:00:00").getDay();
+          const due = isHabitScheduled(frequency, dow);
+          const completed = done.has(date);
+          return (
+            <span
+              key={date}
+              className={[
+                "ui-habit-cell",
+                date === today ? "ui-habit-cell-today" : "",
+                !due
+                  ? "ui-habit-cell-off"
+                  : completed
+                    ? "ui-habit-cell-done"
+                    : "ui-habit-cell-missed",
+              ].join(" ")}
+            />
+          );
+        })}
+      </div>
+    );
+  }
 
   // Row of the first date in the Mon-first grid
   const firstDateRow = dowToRow(new Date(dates[0] + "T12:00:00").getDay());
