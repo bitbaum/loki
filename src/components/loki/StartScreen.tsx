@@ -109,7 +109,9 @@ export function StartScreen({
       {recent.length > 0 && (
         <nav
           aria-labelledby="loki-recent"
-          className={railPinned ? "ui-loki-start-section md:hidden" : "ui-loki-start-section"}
+          className={
+            railPinned ? "ui-loki-start-section md:hidden" : "ui-loki-start-section max-md:hidden"
+          }
         >
           <SectionHeading
             id="loki-recent"
@@ -146,7 +148,9 @@ export function StartScreen({
         </nav>
       )}
 
-      <BuildSuggestions onSend={onBuild} variant="rows" limit={2} />
+      <div className="max-md:hidden">
+        <BuildSuggestions onSend={onBuild} variant="rows" limit={2} />
+      </div>
     </div>
   );
 }

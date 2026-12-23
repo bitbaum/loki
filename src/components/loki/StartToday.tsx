@@ -20,6 +20,7 @@ import { Section } from "@/components/ui/section-heading";
 const RUNNING_SHOWN = 4;
 const DECISIONS_SHOWN = 4;
 const PROJECTS_SHOWN = 5;
+const PROJECTS_SHOWN_PHONE = 3;
 const GROUP_LABEL = Object.fromEntries(INBOX_GROUPS.map((g) => [g.id, g.label]));
 const STATUS = {
   working: "positive",
@@ -79,6 +80,51 @@ export function StartToday({ dayLabel }: { dayLabel: string }) {
       </div>
 
       <div className="ui-home-parts">
+        <Section
+          title="Your projects"
+          link={{ href: NAV.projects.href, label: "All projects" }}
+          className="ui-home-all order-first lg:order-last"
+        >
+          {!projects ? (
+            <p className="ui-home-none" role={progress.loading ? undefined : "alert"}>
+              {progress.loading
+                ? "Reading your PRDs…"
+                : "Your projects could not be read just now."}
+            </p>
+          ) : projects.length === 0 ? (
+            <p className="ui-home-none">
+              No project yet.{" "}
+              <Link href={`${NAV.projects.href}?new=1`} className="ui-section-link">
+                Start one
+              </Link>
+            </p>
+          ) : (
+            <List aria-label="Your projects">
+              {projects.slice(0, PROJECTS_SHOWN).map((p, i) => (
+                <ListRow
+                  key={p.id}
+                  href={`${NAV.projects.href}/${p.id}${p.prd === "unread" ? "" : "#prd"}`}
+                  title={projectTitle({ name: p.name })}
+                  secondary={prdLine(p.prd)}
+                  trailing={
+                    typeof p.prd === "object" ? (
+                      <span className="ui-home-progress">
+                        <ProgressBar value={prdPercent(p.prd)} className="ui-home-progress-bar" />
+                        {prdPercent(p.prd)}%
+                      </span>
+                    ) : undefined
+                  }
+                  chevron
+                  className={i >= PROJECTS_SHOWN_PHONE ? "max-lg:hidden" : undefined}
+                />
+              ))}
+            </List>
+          )}
+          {projects && projects.length > PROJECTS_SHOWN && (
+            <p className="ui-home-none">{projects.length - PROJECTS_SHOWN} more in Projects.</p>
+          )}
+        </Section>
+
         <Section title="Running now" link={{ href: NAV.terminal.href, label: "Terminal" }}>
           {running.length === 0 ? (
             <p className="ui-home-none">
@@ -130,50 +176,6 @@ export function StartToday({ dayLabel }: { dayLabel: string }) {
                 />
               ))}
             </List>
-          )}
-        </Section>
-
-        <Section
-          title="Your projects"
-          link={{ href: NAV.projects.href, label: "All projects" }}
-          className="ui-home-all"
-        >
-          {!projects ? (
-            <p className="ui-home-none" role={progress.loading ? undefined : "alert"}>
-              {progress.loading
-                ? "Reading your PRDs…"
-                : "Your projects could not be read just now."}
-            </p>
-          ) : projects.length === 0 ? (
-            <p className="ui-home-none">
-              No project yet.{" "}
-              <Link href={`${NAV.projects.href}?new=1`} className="ui-section-link">
-                Start one
-              </Link>
-            </p>
-          ) : (
-            <List aria-label="Your projects">
-              {projects.slice(0, PROJECTS_SHOWN).map((p) => (
-                <ListRow
-                  key={p.id}
-                  href={`${NAV.projects.href}/${p.id}${p.prd === "unread" ? "" : "#prd"}`}
-                  title={projectTitle({ name: p.name })}
-                  secondary={prdLine(p.prd)}
-                  trailing={
-                    typeof p.prd === "object" ? (
-                      <span className="ui-home-progress">
-                        <ProgressBar value={prdPercent(p.prd)} className="ui-home-progress-bar" />
-                        {prdPercent(p.prd)}%
-                      </span>
-                    ) : undefined
-                  }
-                  chevron
-                />
-              ))}
-            </List>
-          )}
-          {projects && projects.length > PROJECTS_SHOWN && (
-            <p className="ui-home-none">{projects.length - PROJECTS_SHOWN} more in Projects.</p>
           )}
         </Section>
       </div>
