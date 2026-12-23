@@ -42,6 +42,14 @@ jobs:
           ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
           printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
 
+      - name: Reach the box as ubuntu, through sudo
+        # GitHub holds no root key (#1807): the wrapper, first on PATH as `ssh`,
+        # turns the scripts' root@ connections into ubuntu + sudo, as in deploy.yml.
+        run: |
+          mkdir -p "$HOME/ship-bin"
+          install -m 0755 scripts/hetzner/ssh-as-sudo.sh "$HOME/ship-bin/ssh"
+          echo "$HOME/ship-bin" >> "$GITHUB_PATH"
+
       # Order matters: the security watch and ivy-health use lib-alert.sh from the first.
       - name: Install host alerts (lib-alert, sweep, OnFailure)
         run: BOX="root@$HETZNER_IP" bash scripts/hetzner/install-host-alerts.sh

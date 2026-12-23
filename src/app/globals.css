@@ -7,6 +7,7 @@
 /* The fleet account menu (avatar, identity, sign-out) — behaviour and look;
    colours mapped to ours in :root below, exactly as chatkit's are. */
 @import "@bitbaum/accountkit/styles.css";
+@import "@bitbaum/chartkit/styles.css";
 @import "@bitbaum/adminkit/styles.css";
 /* The fleet site chrome (header, phone menu, footer) — the public pages'
    header and footer are sitekit's; colours mapped to ours on
