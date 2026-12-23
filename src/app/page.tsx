@@ -1,3 +1,4 @@
+import { WhereFrom } from "@/components/ui/where-from";
 import { signupsOpen } from "@/lib/auth/signup-gate";
 import { landingHero, positioningLine } from "@/lib/public-story";
 import { isDemoEnabled } from "@/config/demo";
@@ -155,7 +156,8 @@ export default async function LandingPage({
             <div className="ui-public-container">
               <div className="ui-home-now">
                 <h2 id="now-title" className="ui-public-h2">
-                  {HOME_HERO_CONSOLE.label}
+                  {HOME_HERO_CONSOLE.label}{" "}
+                  {hero.counters && proof.length > 0 && <WhereFrom of="public-figures" />}
                 </h2>
                 {hero.counters && proof.length > 0 && (
                   <dl className="ui-home-readout" aria-label={HOME_HERO_CONSOLE.label}>

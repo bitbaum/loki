@@ -192,6 +192,36 @@ async function main() {
     } as never),
   );
 
+  const trace = await import("../../src/db/queries/prompt-trace");
+  const nerd = { id: null, name: "nerd", dirPath: "/x" };
+  const at = "2026-12-23T03:00:00.000Z";
+  await check("prompt_history", "recordPrompt text", () =>
+    trace.recordPrompt(USER, nerd, "box", {
+      key: "claude:s:1",
+      ref: "aaaaaaaa",
+      at,
+      text: LEAK,
+      sender: "person",
+      how: "typed",
+      tool: "claude",
+      sessionId: "s",
+      folder: "/x",
+      branch: null,
+      items: [],
+    }),
+  );
+  await check("work_commits", "recordCommit subject", () =>
+    trace.recordCommit(USER, nerd, {
+      sha: "a".repeat(40),
+      at,
+      subject: LEAK,
+      folder: "/x",
+      branch: null,
+      prd: "",
+      prompt: "",
+    }),
+  );
+
   const escalations = await import("../../src/db/queries/run-escalations");
   await check("run_escalations", "advanceEscalation last_error", () =>
     escalations.advanceEscalation({

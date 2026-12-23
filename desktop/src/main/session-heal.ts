@@ -15,6 +15,7 @@ import {
   ptyStartedForTab,
   waitForPtyReady,
 } from './pty-runtime'
+import { lastAskedIn } from './prompt-reporter'
 import { onSessionEnd, updateSessionEnd } from './session-ends'
 
 /** Long enough for the stopped session to be torn down, well inside a minute. */
@@ -35,8 +36,9 @@ function gitLines(dir: string, args: string[]): string[] {
   }
 }
 
-export function healFacts(dir: string): HealFacts {
+export async function healFacts(dir: string): Promise<HealFacts> {
   return {
+    lastAsked: await lastAskedIn(dir).catch(() => null),
     lastCommit: gitLines(dir, ['log', '-1', '--format=%h %s'])[0] ?? null,
     uncommitted: gitLines(dir, ['status', '--porcelain']),
   }
@@ -49,7 +51,7 @@ async function bringBack(
   const { tab, folder, provider } = end
   // Somebody already started it again.
   if (isPtyBacked(tab) || !folder || !provider) return
-  const facts = healFacts(folder)
+  const facts = await healFacts(folder)
   await launchAgentPty(tab, folder, provider as AgentOption, end.model, started?.sessionId, true, {
     name: end.task,
     effort: end.effort,

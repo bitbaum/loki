@@ -10,6 +10,7 @@ import { ownerClock as clock } from "@/lib/status/model";
 import { postJson } from "@/lib/api/fetch";
 import { ToolSignInSteps, useToolSignIn } from "./ToolSignIn";
 import { cn } from "@/lib/utils";
+import { WhereFrom } from "@/components/ui/where-from";
 import { CleanupPanel } from "./CleanupPanel";
 import { LimitsPanel } from "./LimitsPanel";
 import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
@@ -64,18 +65,25 @@ export function MachineCardView({
       )}
 
       <dl className="ui-machine-facts">
-        <dt>{C.facts.size}</dt>
+        <dt>
+          {C.facts.size} <WhereFrom of="machine-size" readAt={m.lastSeen} />
+        </dt>
         <dd>{m.size ?? C.facts.notReported}</dd>
         {m.busy && (
           <>
-            <dt>{C.facts.busy}</dt>
+            <dt>
+              {C.facts.busy} <WhereFrom of="machine-busy" readAt={m.lastSeen} />
+            </dt>
             <dd>{m.busy}</dd>
           </>
         )}
         {/* Online is the live connection; the rest is the machine's last
             full report, every 5 minutes. "Online · seen 20 min ago" read
             as a contradiction (G, 7 Dec 2026). */}
-        <dt>{m.takesWork ? C.facts.connected : C.facts.lastSeen}</dt>
+        <dt>
+          {m.takesWork ? C.facts.connected : C.facts.lastSeen}{" "}
+          <WhereFrom of="machine-seen" readAt={m.lastSeen} />
+        </dt>
         <dd>
           {m.takesWork ? C.facts.now : ago(m.lastSeen)}
           {m.version
@@ -88,9 +96,13 @@ export function MachineCardView({
             missing is never shown as zero (redesign PRD 2.1, 7.3.1). */}
         {(m.id !== "cloud" || m.disk || m.memory) && (
           <>
-            <dt>{C.facts.disk}</dt>
+            <dt>
+              {C.facts.disk} <WhereFrom of="machine-disk" readAt={m.lastSeen} />
+            </dt>
             <dd>{m.disk ?? C.facts.readingMissing}</dd>
-            <dt>{C.facts.memory}</dt>
+            <dt>
+              {C.facts.memory} <WhereFrom of="machine-memory" readAt={m.lastSeen} />
+            </dt>
             <dd>
               {m.memory ?? C.facts.readingMissing}
               {m.swap ? ` · ${m.swap}` : ""}
@@ -99,7 +111,9 @@ export function MachineCardView({
         )}
         {m.runnerLimits && (
           <>
-            <dt>Builder limits</dt>
+            <dt>
+              Builder limits <WhereFrom of="machine-limits" readAt={m.lastSeen} />
+            </dt>
             <dd>
               {m.runnerLimits.workingMax} working · {m.runnerLimits.liveMax} open ·{" "}
               {m.runnerLimits.minAvailableMb} MB free required · {m.runnerLimits.maxSwapPercent}%
@@ -115,7 +129,9 @@ export function MachineCardView({
         )}
         {m.memoryRemedy && (
           <>
-            <dt>Last freed</dt>
+            <dt>
+              Last freed <WhereFrom of="machine-freed" readAt={m.memoryRemedy.at} />
+            </dt>
             <dd>
               {m.memoryRemedy.line}{" "}
               <span className="text-text-tertiary">{ago(m.memoryRemedy.at)}</span>
@@ -127,7 +143,9 @@ export function MachineCardView({
             owner's to see, like its other readings. */}
         {(m.id !== "cloud" || m.software) && (
           <>
-            <dt>{C.facts.software}</dt>
+            <dt>
+              {C.facts.software} <WhereFrom of="machine-software" readAt={m.lastSeen} />
+            </dt>
             <dd>
               {m.software ? (
                 <>
@@ -148,7 +166,9 @@ export function MachineCardView({
             the ones Loki did not start are in it too (PRD 6.5.1 point 5). */}
         {m.reported && (
           <>
-            <dt>{C.facts.allSessions}</dt>
+            <dt>
+              {C.facts.allSessions} <WhereFrom of="machine-sessions" readAt={m.lastSeen} />
+            </dt>
             <dd>
               {m.reported.line}
               <span className="block text-xs text-text-tertiary">read {m.reported.read}</span>
@@ -170,11 +190,15 @@ export function MachineCardView({
         )}
         {m.containers && (
           <>
-            <dt>{C.facts.containers}</dt>
+            <dt>
+              {C.facts.containers} <WhereFrom of="machine-containers" readAt={m.lastSeen} />
+            </dt>
             <dd>{m.containers}</dd>
           </>
         )}
-        <dt>{C.facts.working}</dt>
+        <dt>
+          {C.facts.working} <WhereFrom of="machine-sessions" readAt={m.lastSeen} />
+        </dt>
         <dd>
           {m.sessions.length === 0
             ? C.facts.nothing
@@ -223,12 +247,14 @@ export function MachineCardView({
         <CleanupPanel machineId={m.id} last={m.lastCleanup} onDone={onChange} />
       )}
 
-      {m.queue && <QueueView queue={m.queue} />}
+      {m.queue && <QueueView queue={m.queue} readAt={m.lastSeen} />}
 
       {m.tools.length > 0 && (
         <div className="flex flex-col gap-2">
           <div>
-            <h3 className="ui-machine-engines-title">{C.tools.title}</h3>
+            <h3 className="ui-machine-engines-title">
+              {C.tools.title} <WhereFrom of="machine-tools" readAt={m.lastSeen} />
+            </h3>
             <p className="text-xs text-text-tertiary">{C.tools.why}</p>
           </div>
           <ul className="ui-machine-engines" aria-label={C.tools.title}>
@@ -338,12 +364,20 @@ export function CheckAiToolsButton({
 }
 
 /** What runs on this machine now and what waits, oldest first. */
-function QueueView({ queue }: { queue: NonNullable<MachineCard["queue"]> }) {
+function QueueView({
+  queue,
+  readAt,
+}: {
+  queue: NonNullable<MachineCard["queue"]>;
+  readAt: string | null;
+}) {
   const idle = !queue.running && queue.waiting.length === 0;
   return (
     <div className="flex flex-col gap-2">
       <div>
-        <h3 className="ui-machine-engines-title">{C.queue.title}</h3>
+        <h3 className="ui-machine-engines-title">
+          {C.queue.title} <WhereFrom of="machine-queue" readAt={readAt} />
+        </h3>
         <p className="text-xs text-text-tertiary">{C.queue.why}</p>
       </div>
       {idle ? (

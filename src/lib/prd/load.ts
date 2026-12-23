@@ -190,13 +190,28 @@ export async function loadPrdPage(input: {
  * when there is no such section or the file cannot be read. The same file
  * the page was built from: the cache is shared.
  */
-export async function loadPrdSection(input: {
+export async function loadPrdSection(
+  input: PrdFileInput & { index: number },
+): Promise<PrdSection | null> {
+  const ready = await readReadyPrd(input);
+  return ready?.sections.find((section) => section.index === input.index) ?? null;
+}
+
+/** The whole file as written, from the same cache: what an item is based on is read in it. */
+export async function loadPrdText(input: PrdFileInput): Promise<string | null> {
+  return (await readReadyPrd(input))?.chosen.text ?? null;
+}
+
+type PrdFileInput = {
   gitUrl: string | null | undefined;
   slug?: string;
-  index: number;
   fetcher?: typeof fetch;
   privateRoot?: string;
-}): Promise<PrdSection | null> {
+};
+
+async function readReadyPrd(
+  input: PrdFileInput,
+): Promise<Extract<Mirrored, { state: "ready" }> | null> {
   const repoPath = githubRepoPath(input.gitUrl);
   if (!repoPath) return null;
   const cacheKey = `${repoPath}#${input.slug ?? ""}`;
@@ -205,8 +220,7 @@ export async function loadPrdSection(input: {
     hit && Date.now() - hit.at < CACHE_TTL_MS
       ? hit.result
       : await readMirrored(repoPath, input.slug, input.fetcher ?? fetch, input.privateRoot);
-  if (!mirrored || mirrored.state !== "ready") return null;
-  return mirrored.sections.find((section) => section.index === input.index) ?? null;
+  return mirrored?.state === "ready" ? mirrored : null;
 }
 
 /**

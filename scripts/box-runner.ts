@@ -24,6 +24,7 @@ import {
   onPollerStatus,
   formatTrayTooltip,
 } from "../desktop/src/main/poller";
+import { startPromptReporter } from "../desktop/src/main/prompt-reporter";
 import { pushNow, startPusher, stopPusher } from "../desktop/src/main/pusher";
 import { loadToken } from "../desktop/src/main/token-store";
 import { APP_URL } from "@/config/brand";
@@ -143,6 +144,7 @@ function main(): void {
   // pusher publishes runtime state and the watcher pushes completion handoffs.
   startPoller();
   startPusher();
+  startPromptReporter();
   log("poller + pusher started; presence via bridge SSE");
 
   // Reopen the sessions that were open when this process last stopped — a

@@ -18,6 +18,8 @@ import { PrdSessionControls } from "./PrdSessionControls";
 import { matchesFilter, PRD_STATUSES, type PrdChip, type PrdFilter } from "@/lib/prd/status";
 import { cn } from "@/lib/utils";
 import { PrdRotorelief } from "./PrdRotorelief";
+import { WhereFrom } from "@/components/ui/where-from";
+import { ItemTrace } from "@/components/projects/WorkTrace";
 import { PrdDocument } from "./PrdDocument";
 import { postJson } from "@/lib/api/fetch";
 import { WALK_COPY } from "@/config/walkthrough";
@@ -270,12 +272,15 @@ function ItemSheet({
   start,
   screenOf,
   onChanged,
+  onRead,
 }: {
   item: PrdPageItem;
   onClose: () => void;
   start: PrdStart | null;
   /** Reload the PRD after the item was changed by a comment. */
   onChanged?: () => void;
+  /** Read the PRD at the section the item is written in. */
+  onRead: (section: number) => void;
   /** Where the item's screen is read from: the project and the PRD's slug. */
   screenOf: { projectId: string; slug: string } | null;
 }) {
@@ -311,6 +316,14 @@ function ItemSheet({
             <p className="ui-prd-sheet-text">{copy.noEvidence}</p>
           )}
         </section>
+        {screenOf && (
+          <ItemTrace
+            projectId={screenOf.projectId}
+            slug={screenOf.slug}
+            item={item.id}
+            onRead={onRead}
+          />
+        )}
         {screenOf && (
           <ItemScreen projectId={screenOf.projectId} slug={screenOf.slug} item={item.id} />
         )}
@@ -394,7 +407,8 @@ export function PrdView({
   // One AI tool's sessions, or all (9A.1: filter by AI tool).
   const [tool, setTool] = useState<string>("all");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [reading, setReading] = useState(false);
+  // The PRD to read, open at one of its sections; null: closed.
+  const [reading, setReading] = useState<{ section?: number } | null>(null);
   const [ringFull, setRingFull] = useState(false);
   // Changing the PRD: for the whole of it, or the section being read (R5.7).
   const [changing, setChanging] = useState<{ section: string | null } | null>(null);
@@ -445,7 +459,7 @@ export function PrdView({
             <button
               type="button"
               className="ui-btn-secondary min-h-11"
-              onClick={() => setReading(true)}
+              onClick={() => setReading({})}
             >
               {PRD_COPY.document.open}
             </button>
@@ -476,11 +490,12 @@ export function PrdView({
           projectId={projectId}
           slug={data.slug}
           sections={data.sections}
-          onClose={() => setReading(false)}
+          startAt={reading.section}
+          onClose={() => setReading(null)}
           onChange={
             startIn
               ? (section) => {
-                  setReading(false);
+                  setReading(null);
                   setChanging({ section });
                 }
               : undefined
@@ -504,7 +519,9 @@ export function PrdView({
       <div className="ui-prd-grid">
         <section className="ui-prd-card ui-prd-progress" aria-label={PRD_COPY.ringLabel}>
           <div className="ui-prd-vis-head">
-            <p className="ui-prd-kicker">{PRD_COPY.ringQuestion}</p>
+            <p className="ui-prd-kicker">
+              {PRD_COPY.ringQuestion} <WhereFrom of="prd-counts" readAt={data.readAt} />
+            </p>
             <button
               type="button"
               className="ui-prd-vis-open"
@@ -806,6 +823,10 @@ export function PrdView({
         <ItemSheet
           screenOf={projectId ? { projectId, slug: data.slug } : null}
           onChanged={onChanged}
+          onRead={(section) => {
+            setOpenId(null);
+            setReading({ section });
+          }}
           item={open}
           onClose={() => setOpenId(null)}
           start={

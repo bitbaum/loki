@@ -57,6 +57,14 @@ export default function PrivacyPage() {
             your dashboards and route agent dispatch.
           </li>
           <li>
+            <strong>Prompts and commits in your projects</strong> — on a computer that runs Loki,
+            the prompts given to Claude Code and Codex in the folders of your projects, also the
+            ones you typed yourself and earlier ones still in the tools&apos; own logs, with the
+            commits made there. Passwords and keys it recognises are hidden before anything leaves
+            the computer, and what was said in other folders is not sent. Only you see them. Set
+            LOKI_PROMPT_LOG=off on the computer to send none.
+          </li>
+          <li>
             <strong>Agent run metadata</strong> — dispatch timestamps, outcomes, error states. Used
             to render the run history view and to recover from crashes.
           </li>

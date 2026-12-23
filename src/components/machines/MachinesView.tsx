@@ -7,6 +7,7 @@ import { Boxes, Cloud, Laptop, Wrench } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { PageLayout } from "@/components/ui/page-layout";
 import { PageActionButton } from "@/components/ui/page-action";
+import { WhereFrom } from "@/components/ui/where-from";
 import { Section } from "@/components/ui/section-heading";
 import { useFetch } from "@/hooks/use-fetch";
 import { usePoll } from "@/hooks/use-poll";
@@ -131,13 +132,14 @@ export function MachinesView() {
               )}
             </p>
           )}
-          {data.capacity && <CapacityNow capacity={data.capacity} />}
+          {data.capacity && <CapacityNow capacity={data.capacity} readAt={data.readAt} />}
           <div className="ui-compute">
             <div className="ui-compute-main">
               <Computers data={data} onChange={refetch} />
               <section className="ui-mgroup" aria-labelledby="machines-servers">
                 <h2 id="machines-servers" className="ui-mgroup-title">
-                  {C.groups.servers} <span>{serverCount(data)}</span>
+                  {C.groups.servers} <span>{serverCount(data)}</span>{" "}
+                  <WhereFrom of="servers" readAt={data.readAt} />
                 </h2>
                 {data.loki ? (
                   <MachineRow m={data.loki} icon={Cloud} onChange={refetch} />
@@ -169,8 +171,12 @@ export function MachinesView() {
                   }
                 />
               )}
-              <CiJobs jobs={data.ciJobs ?? []} error={data.ciError ?? null} />
-              <LiveProducts swap={data.productSwap ?? []} limits={data.productLimits ?? []} />
+              <CiJobs jobs={data.ciJobs ?? []} error={data.ciError ?? null} readAt={data.readAt} />
+              <LiveProducts
+                swap={data.productSwap ?? []}
+                limits={data.productLimits ?? []}
+                readAt={data.loki?.lastSeen ?? null}
+              />
               <Section title="What your projects run on">
                 <List aria-label="What your projects run on">
                   <ListRow
@@ -202,7 +208,8 @@ function Computers({ data, onChange }: { data: MachinesResponse; onChange: () =>
   return (
     <section className="ui-mgroup" aria-labelledby="machines-computers">
       <h2 id="machines-computers" className="ui-mgroup-title">
-        {C.groups.computers} <span>{(data.computer ? 1 : 0) + others.length}</span>
+        {C.groups.computers} <span>{(data.computer ? 1 : 0) + others.length}</span>{" "}
+        <WhereFrom of="computers" readAt={data.computer?.lastSeen ?? null} />
       </h2>
       {data.computer ? (
         <MachineRow m={data.computer} icon={Laptop} onChange={onChange} />
@@ -263,7 +270,12 @@ function GpuLine({ data }: { data: MachinesResponse }) {
     ...reported.flatMap((machine) => machine?.gpus ?? []),
     ...data.known.filter((machine) => machine.online).flatMap((machine) => machine.gpus ?? []),
   ];
-  if (gpus.length) return <p className="ui-mgroup-title">GPUs · {[...new Set(gpus)].join(", ")}</p>;
+  if (gpus.length)
+    return (
+      <p className="ui-mgroup-title">
+        GPUs · {[...new Set(gpus)].join(", ")} <WhereFrom of="gpus" />
+      </p>
+    );
   return reported.length ? <p className="ui-mgroup-title">{C.gpusNone}</p> : null;
 }
 
@@ -272,7 +284,7 @@ function Placement({ data }: { data: MachinesResponse }) {
   return (
     <section aria-labelledby="placement-title">
       <h2 id="placement-title" className="ui-mgroup-title">
-        {C.placement.title}
+        {C.placement.title} <WhereFrom of="placement" readAt={data.readAt} />
       </h2>
       <p className="max-w-prose text-sm text-text-secondary">{C.placement.why}</p>
       <ul className="ui-compute-placement">

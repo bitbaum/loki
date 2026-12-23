@@ -1114,6 +1114,13 @@
       "when": 1797752169090,
       "tag": "0158_orangecat_monthly_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1797993575111,
+      "tag": "0159_prompt_trace",
+      "breakpoints": true
     }
   ]
 }

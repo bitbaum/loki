@@ -540,6 +540,15 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_PROMPT_LOG",
+    kind: "setting",
+    owner: "Sessions",
+    default: "on",
+    changes:
+      "Whether this machine sends the prompts given to its AI tools in your projects, and the commits made there, to your account. off sends none.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_PROMPT_TOKENS_MAX",
     kind: "setting",
     owner: "Chat",

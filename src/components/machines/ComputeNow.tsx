@@ -1,4 +1,5 @@
 import { List, ListRow } from "@/components/ui/list-row";
+import { WhereFrom } from "@/components/ui/where-from";
 import { Section } from "@/components/ui/section-heading";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import type { AwarenessPicture } from "@/lib/awareness/picture";
@@ -39,13 +40,13 @@ export function NowOnCompute({
   return (
     <>
       {step && (
-        <Section title="Best next step">
+        <Section title="Best next step" right={<WhereFrom of="next-step" />}>
           <List aria-label="Best next step">
             <ListRow href={step.href} title={step.title} secondary={step.why} chevron />
           </List>
         </Section>
       )}
-      <Section title="What is going on">
+      <Section title="What is going on" right={<WhereFrom of="going-on" />}>
         {quiet ? (
           <p className="ui-home-none">
             {picture.runningAnywhere ? "Nothing waits, and no AI tool is short." : idleLine}
@@ -101,7 +102,11 @@ export function NowOnCompute({
         )}
       </Section>
       {now.projects.length > 0 && (
-        <Section title="Your PRDs" link={{ href: "/projects", label: "All projects" }}>
+        <Section
+          title="Your PRDs"
+          link={{ href: "/projects", label: "All projects" }}
+          right={<WhereFrom of="prds" />}
+        >
           <List aria-label="Your PRDs">
             {now.projects.map((p) => (
               <ListRow
@@ -143,10 +148,18 @@ function jobWords(job: Job, words: string): string {
 }
 
 /** Checks on GitHub (R94, R110): the ones running first, then the latest. */
-export function CiJobs({ jobs, error }: { jobs: readonly Job[]; error: string | null }) {
+export function CiJobs({
+  jobs,
+  error,
+  readAt,
+}: {
+  jobs: readonly Job[];
+  error: string | null;
+  readAt: string;
+}) {
   const shown = shownCiJobs(jobs);
   return (
-    <Section title="CI">
+    <Section title="CI" right={<WhereFrom of="ci" readAt={readAt} />}>
       {error && <p className="ui-home-none">{error}</p>}
       {shown.length > 0 ? (
         <List aria-label="CI">
@@ -177,14 +190,17 @@ export function CiJobs({ jobs, error }: { jobs: readonly Job[]; error: string | 
 export function LiveProducts({
   swap,
   limits,
+  readAt,
 }: {
+  /** When the server last reported. */
+  readAt: string | null;
   swap: NonNullable<MachinesResponse["productSwap"]>;
   limits: MachinesResponse["productLimits"];
 }) {
   if (!swap.length && !limits.length) return null;
   const held = [...swap].sort((a, b) => (b.swapMb ?? -1) - (a.swapMb ?? -1));
   return (
-    <Section title="Swap by product">
+    <Section title="Swap by product" right={<WhereFrom of="product-swap" readAt={readAt} />}>
       {held.length > 0 ? (
         <dl className="ui-compute-table">
           {held.map((row) => (
@@ -200,6 +216,9 @@ export function LiveProducts({
       {limits.length > 0 && (
         <details className="ui-compute-limits">
           <summary>The most each may use</summary>
+          <p className="ui-trace-meta">
+            Set for each product <WhereFrom of="product-limits" />
+          </p>
           <dl className="ui-compute-table">
             {limits.map((row) => (
               <div key={row.unit}>

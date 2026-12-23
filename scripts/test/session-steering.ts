@@ -52,7 +52,7 @@ assert.equal(sessionNameArg("  DHE-21\n drills "), "DHE-21 drills");
 /** Without the status line that keeps the limits: whether a machine gets it
  *  depends on its own settings (scripts/test/tool-limits.ts). */
 const claudeLaunch = (opts: Parameters<typeof claudeAdapter.buildLaunchCommand>[0]) =>
-  claudeAdapter.buildLaunchCommand(opts).replace(/ --settings '[^']*'/g, "");
+  claudeAdapter.buildLaunchCommand(opts).replace(/ --settings '(?:[^']|'\\'')*'/g, "");
 const launch = claudeLaunch({
   dir: "/home/ubuntu/dev/heidi",
   model: "opus",

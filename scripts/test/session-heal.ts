@@ -36,6 +36,14 @@ for (const part of ["7.4 GB of 7.5 GB", end.folder!, "abc1234", "M a.ts", "finis
   assert.ok(brief.includes(part), `the brief names ${part}: ${brief}`);
 }
 
+const going = healBrief(end, {
+  lastCommit: null,
+  uncommitted: [],
+  lastAsked: { text: "Finish R74, then R61", at: "2026-12-22T18:00:00.000Z", since: ["feat: R74"] },
+});
+assert.match(going, /last thing you were asked \(2026-12-22 18:00 UTC\): Finish R74, then R61/);
+assert.match(going, /Committed since then: feat: R74\./);
+
 const resumed = { ...end, resumedAt: "2026-12-22T18:58:00Z" };
 assert.match(
   sessionEndReason({ ...resumed, exitCode: 137 }, now, "Europe/Zurich"),

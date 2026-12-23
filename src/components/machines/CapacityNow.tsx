@@ -1,12 +1,19 @@
 import Link from "next/link";
 import type { CapacitySummary } from "@/lib/compute/capacity";
 import { List, ListRow } from "@/components/ui/list-row";
+import { WhereFrom } from "@/components/ui/where-from";
 import { Section } from "@/components/ui/section-heading";
 
 /** The top of Compute: what works, what is out and until when, where work goes. */
-export function CapacityNow({ capacity: c }: { capacity: CapacitySummary }) {
+export function CapacityNow({
+  capacity: c,
+  readAt,
+}: {
+  capacity: CapacitySummary;
+  readAt: string;
+}) {
   return (
-    <Section title="AI capacity now">
+    <Section title="AI capacity now" right={<WhereFrom of="capacity" readAt={readAt} />}>
       <dl className="ui-capacity">
         <div>
           <dt>Works</dt>

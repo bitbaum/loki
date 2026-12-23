@@ -100,6 +100,8 @@ export async function resumeLane(
     intent: "custom",
     customPrompt: input.label,
     resolvedPrompt: input.prompt,
+    sender: "loki",
+    how: "sent",
     runId: run.id,
   }).catch((err) => console.error("[lane-resume] db write failed:", err));
   const commandId = await enqueueDispatchCommand(userId, {

@@ -1,5 +1,6 @@
 import { ProjectRunsOn } from "./ProjectRunsOn";
 import { ProjectWhatHappened } from "./ProjectWhatHappened";
+import { PromptHistory } from "./WorkTrace";
 import { ProjectChangelog } from "./ProjectChangelog";
 import { ProjectSite } from "./ProjectSite";
 import { ProjectSessions } from "@/components/projects/ProjectSessions";
@@ -492,7 +493,7 @@ export function ProjectWorkspaceView({
               label: "Sessions",
               // What happened was a tab of its own ("Activity"); links to
               // #activity open this tab at that place.
-              anchors: ["activity"],
+              anchors: ["activity", "asked"],
               content: (
                 <div className="ui-pcols">
                   <div className="ui-pcol">
@@ -503,6 +504,10 @@ export function ProjectWorkspaceView({
                     />
                   </div>
                   <div className="ui-pcol">
+                    <div id="asked" className="ui-ptab-part">
+                      <h2 className="ui-ptab-heading">What was asked</h2>
+                      <PromptHistory projectId={project.id} />
+                    </div>
                     <div id="activity" className="ui-ptab-part">
                       <h2 className="ui-ptab-heading">What happened</h2>
                       <ProjectWhatHappened

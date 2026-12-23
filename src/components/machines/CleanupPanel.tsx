@@ -1,5 +1,6 @@
 "use client";
 
+import { WhereFrom } from "@/components/ui/where-from";
 import { useState } from "react";
 import { MACHINES_COPY } from "@/config/machines";
 import { postJson } from "@/lib/api/fetch";
@@ -90,7 +91,9 @@ export function CleanupPanel({
   return (
     <section className="flex flex-col gap-2" aria-label={C.title}>
       <div>
-        <h3 className="ui-machine-engines-title">{C.title}</h3>
+        <h3 className="ui-machine-engines-title">
+          {C.title} <WhereFrom of="machine-cleanup" readAt={last?.at ?? null} />
+        </h3>
         <p className="text-xs text-text-tertiary">
           {last && answer?.status !== "done"
             ? `${ownerClock(Date.parse(last.at))}: ${cleanupWords(last)}`

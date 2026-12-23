@@ -3984,6 +3984,26 @@
   .ui-machine-facts > dd {
     @apply min-w-0 text-text-primary;
   }
+  /* "Where does this come from?" beside a number: small to look at, 44 px to
+     press, and it does not push the line it stands on apart. */
+  .ui-where-from {
+    @apply relative inline-flex h-4 w-4 items-center justify-center align-middle text-text-tertiary hover:text-text-primary;
+  }
+  .ui-where-from::after {
+    content: "";
+    position: absolute;
+    inset: -14px;
+  }
+  .ui-where-from-facts {
+    @apply flex flex-col gap-1 text-sm;
+  }
+  .ui-where-from-facts dt {
+    @apply mt-2 text-xs text-text-tertiary;
+  }
+  .ui-where-from-facts dd {
+    @apply text-text-primary;
+    overflow-wrap: anywhere;
+  }
   .ui-machine-engines-title {
     @apply text-xs font-medium text-text-secondary;
   }
@@ -12449,6 +12469,55 @@
   }
   .ui-prd-sheet-text {
     @apply text-sm leading-relaxed text-text-secondary;
+  }
+  /* What was asked, and what came of it (redesign PRD R138). */
+  .ui-trace {
+    @apply flex flex-col gap-3 text-sm text-text-secondary;
+  }
+  .ui-trace-list > li + li {
+    @apply border-t border-border-subtle;
+  }
+  .ui-trace-prompt {
+    @apply flex flex-col gap-1.5 py-3 text-sm;
+  }
+  .ui-trace-meta {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-tertiary;
+  }
+  .ui-trace-text {
+    @apply whitespace-pre-wrap text-text-primary;
+    overflow-wrap: anywhere;
+  }
+  .ui-trace-outcome {
+    @apply flex items-center gap-2 text-text-secondary;
+  }
+  .ui-trace-link {
+    @apply inline-flex min-h-11 items-center text-text-secondary underline underline-offset-4 hover:text-text-primary;
+  }
+  .ui-trace-commits {
+    @apply flex flex-col gap-2 border-l border-border-default;
+    padding-inline-start: 0.75rem;
+  }
+  .ui-trace-commit {
+    @apply flex min-w-0 flex-col text-sm text-text-secondary;
+    overflow-wrap: anywhere;
+  }
+  .ui-trace-commit a {
+    @apply underline-offset-4 hover:underline;
+  }
+  .ui-trace-edit,
+  .ui-trace-failed {
+    @apply flex flex-col items-start gap-2 text-sm;
+  }
+  .ui-trace-edit label {
+    @apply flex w-full flex-col gap-1;
+  }
+  .ui-trace-words {
+    @apply flex flex-col gap-1 border-l-2 border-border-default text-sm leading-relaxed text-text-secondary;
+    padding-inline-start: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+  .ui-trace-words figcaption {
+    @apply text-xs text-text-tertiary;
   }
   .ui-prd-sheet-plan {
     @apply text-sm leading-relaxed text-text-secondary;

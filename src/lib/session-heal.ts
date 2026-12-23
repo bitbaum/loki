@@ -48,7 +48,12 @@ export type HealFacts = {
   lastCommit: string | null;
   /** `git status --porcelain` lines. */
   uncommitted: readonly string[];
+  /** The last thing it was asked, and the commits made since (R138.6). */
+  lastAsked?: { text: string; at: string; since: readonly string[] } | null;
 };
+
+/** Enough to go on from; the whole of it is in the conversation. */
+const ASKED_MAX = 1_500;
 
 export function healBrief(
   end: SessionEnd,
@@ -58,6 +63,8 @@ export function healBrief(
 ): string {
   const files = facts.uncommitted.slice(0, 15).map((l) => l.trim());
   const more = facts.uncommitted.length - files.length;
+  const asked = facts.lastAsked;
+  const since = asked?.since ?? [];
   return [
     `${sessionEndReason({ ...end, resumedAt: undefined, notResumed: undefined })} ${
       handoff
@@ -66,6 +73,16 @@ export function healBrief(
     }`,
     end.folder ? `Folder: ${end.folder}.` : "",
     end.task?.trim() ? `The task was: ${end.task.trim()}` : "",
+    asked
+      ? `The last thing you were asked (${asked.at.slice(0, 16).replace("T", " ")} UTC): ${
+          asked.text.length > ASKED_MAX ? `${asked.text.slice(0, ASKED_MAX)}…` : asked.text
+        }`
+      : "",
+    since.length
+      ? `Committed since then: ${since.slice(0, 10).join("; ")}${since.length > 10 ? `; and ${since.length - 10} more` : ""}.`
+      : asked
+        ? "Nothing was committed since then."
+        : "",
     facts.lastCommit ? `Last commit: ${facts.lastCommit}.` : "",
     files.length
       ? `Uncommitted files: ${files.join("; ")}${more > 0 ? `; and ${more} more` : ""}.`

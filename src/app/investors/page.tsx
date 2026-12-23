@@ -1,3 +1,4 @@
+import { WhereFrom } from "@/components/ui/where-from";
 import { PublicPage } from "@/components/public/PublicPage";
 import { INVESTORS, INVESTOR_DETAILS } from "@/config/marketing-content";
 import { getHeroFleetSnapshot, type HeroFleetSnapshot } from "@/db/queries/public-fleet";
@@ -51,7 +52,7 @@ export default async function InvestorsPage() {
         <p>{INVESTORS.built}</p>
       </section>
       <section id="traction">
-        <h2>Traction</h2>
+        <h2>Traction {fleet.metrics.length > 0 && <WhereFrom of="public-figures" />}</h2>
         {fleet.metrics.length > 0 && (
           <dl className="ui-pp-figures">
             {fleet.metrics.map((metric) => (

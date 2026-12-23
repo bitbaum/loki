@@ -55,7 +55,7 @@ export async function takeOverSession(input: {
     unexpected: true,
     folder,
   }
-  const facts = healFacts(folder)
+  const facts = await healFacts(folder)
   await launchAgentPty(tab, folder, agent, input.model, undefined, false, {
     name: started?.name ?? end.task,
     effort: input.effort,

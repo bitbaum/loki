@@ -252,6 +252,8 @@ export type MachineServer = {
 };
 
 export type MachinesResponse = {
+  /** When this answer was put together, and GitHub and the host were asked. */
+  readAt: string;
   /** operator: owns Loki's computers; invited: may use them directly;
    *  client: the studio builds for them there. */
   role: "operator" | "invited" | "client";
@@ -689,6 +691,7 @@ export async function GET() {
     nextStep: top
       ? { ...top, machineId: shown.find((c) => c.name === top.machine)?.id ?? "local" }
       : null,
+    readAt: now.toISOString(),
     placement,
     known: knownMachines(
       (await listMachines(userId).catch(() => [])).filter((m) => m.channel === "local"),
