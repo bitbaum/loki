@@ -60,7 +60,3 @@ export function isWaitingSession(state: string, liveness?: string | null): boole
   if (liveness && liveness !== "live_pty" && liveness !== "waiting_start") return false;
   return state === "waiting" || state === "queued" || state === "stalled";
 }
-
-export function looksLikeId(value: string): boolean {
-  return UUID.test(value.trim()) || PID.test(value.trim());
-}
