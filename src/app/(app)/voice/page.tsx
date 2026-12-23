@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { NoScreenMode } from "@/components/voice/NoScreenMode";
+import { TalkNeedsYou } from "@/components/redesign/app/talk-needs-you";
+import { PageLayout } from "@/components/ui/page-layout";
 import { isSiteOperator } from "@/db/queries/users";
 import { requirePageUserId } from "@/lib/session";
 
@@ -13,8 +15,9 @@ export default async function VoicePage() {
   // The studio-voice notice is Groq's admin steps: only the operator is shown it.
   const isAdmin = await isSiteOperator(userId).catch(() => false);
   return (
-    <div className="app-page ui-page-shell app-viewport-pane flex flex-col">
+    <PageLayout title="Talk" kind="split">
+      <TalkNeedsYou />
       <NoScreenMode isAdmin={isAdmin} />
-    </div>
+    </PageLayout>
   );
 }
