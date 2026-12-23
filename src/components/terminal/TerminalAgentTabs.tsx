@@ -2,6 +2,7 @@
 
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { QueuedSessions } from "./QueuedSessions";
 import { TerminalLaunchPanel } from "./TerminalLaunchPanel";
 import { TerminalTabStrip, type TerminalTab } from "./TerminalTabStrip";
 import { moveTab, nudgeTab, togglePin, type TabLayout } from "./terminal-tab-order";
@@ -73,6 +74,7 @@ export function TerminalAgentTabs({
             ) : undefined
           }
         />
+        <QueuedSessions />
       </div>
       {launchOpen && launch && (
         <TerminalLaunchPanel {...launch} onCancel={() => setLaunchOpen(false)} />

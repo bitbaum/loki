@@ -17,10 +17,8 @@
  */
 
 import { useProjectAutopilot } from "@/hooks/use-project-autopilot";
-import { useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowUp, ArrowUpRight, Check, Loader2, Sparkles } from "lucide-react";
-import { postJson } from "@/lib/api/fetch";
+import { AlertCircle, ArrowUpRight, Check, Sparkles } from "lucide-react";
 import { timeAgo } from "@/lib/dates";
 import { withTerminalView } from "@/lib/fleet-context";
 import { useWatchNarration } from "@/hooks/use-watch-narration";
@@ -31,6 +29,8 @@ import type { RunFollow } from "@/lib/run-handoff";
 import type { FixNote } from "@/lib/feedback/fix-note";
 import { RunTrack } from "./RunTrack";
 import { RunLook } from "./RunLook";
+import { RunControls } from "./RunControls";
+import { SteerBox } from "./SteerBox";
 import { Walkthrough } from "./Walkthrough";
 
 export type WatchCardPhase =
@@ -177,6 +177,8 @@ export function ProjectWatchLive({
 
       {live && tab && <SteerBox tab={tab} />}
 
+      {live && <RunControls projectId={projectId} startedAt={startedAt} sessionReady={!!tab} />}
+
       {live && autopilot && (
         <div className="flex flex-col items-start gap-3 border-t border-border-subtle pt-3">
           <ProjectAutopilotToggle
@@ -229,71 +231,4 @@ function Dot({ phase }: { phase: WatchCardPhase }) {
           ? "ui-dot-negative"
           : "ui-dot-neutral";
   return <span className={`ui-dot ${tone}`} aria-hidden="true" />;
-}
-
-/** One sentence into the running session — steering without opening Terminal. */
-function SteerBox({ tab }: { tab: string }) {
-  const [text, setText] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
-  const [error, setError] = useState<string | null>(null);
-
-  const send = () => {
-    const prompt = text.trim();
-    if (!prompt || state === "sending") return;
-    setState("sending");
-    setError(null);
-    postJson("/api/control/tab-inject", { tab, prompt })
-      .then(async (res) => {
-        const body = (await res.json().catch(() => ({}))) as { error?: string; blocked?: boolean };
-        if (!res.ok) throw new Error(body.error ?? `Could not send (HTTP ${res.status})`);
-        if (body.blocked)
-          throw new Error("Someone is typing in that session — try again in a moment.");
-        setText("");
-        setState("sent");
-      })
-      .catch((e: unknown) => {
-        setError(e instanceof Error ? e.message : "Could not send");
-        setState("idle");
-      });
-  };
-
-  return (
-    <div className="space-y-1">
-      <form
-        className="ui-watch-steer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
-      >
-        <input
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            if (state === "sent") setState("idle");
-          }}
-          placeholder="Tell it something — “make the header green”"
-          aria-label="Tell the agent something"
-          maxLength={4000}
-          className="ui-watch-steer-input"
-        />
-        <button
-          type="submit"
-          disabled={!text.trim() || state === "sending"}
-          className="ui-btn-primary ui-btn-icon shrink-0"
-          aria-label="Send to the agent"
-        >
-          {state === "sending" ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <ArrowUp className="h-4 w-4" aria-hidden="true" />
-          )}
-        </button>
-      </form>
-      {state === "sent" && (
-        <p className="text-xs text-text-secondary">Sent — it reads it at its next step.</p>
-      )}
-      {error && <p className="ui-error text-xs">{error}</p>}
-    </div>
-  );
 }

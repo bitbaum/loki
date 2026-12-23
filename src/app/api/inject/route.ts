@@ -5,12 +5,15 @@
  * Loki messages route calls in-process, so the two never drift.
  */
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
+import { MESSAGE_MAX_CHARS } from "@/lib/message-length";
 import { NextRequest, NextResponse } from "next/server";
 import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration";
 import { getApiActor } from "@/lib/session";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import { AttachmentsField, foldAttachmentsIntoPrompt } from "@/lib/composer-attachments";
 import { logDebug } from "@/db/queries/debug-logs";
+import { setCommandPriority } from "@/db/queries/dispatch-priority";
+import { DISPATCH_PRIORITY, statedPriority } from "@/lib/dispatch-priority";
 import { injectPrompt } from "@/lib/inject-core";
 import { shouldAnnounceOnClose } from "@/lib/orchestration/notify-close-format";
 
@@ -18,7 +21,7 @@ const InjectBody = z
   .object({
     tab: z.string().min(1).max(80),
     promptKey: z.string().optional(),
-    customPrompt: z.string().max(4000).optional(),
+    customPrompt: z.string().max(MESSAGE_MAX_CHARS).optional(),
     /** Screenshots and text files staged in the composer — see
      *  lib/composer-attachments for why an image becomes text before it ships. */
     attachments: AttachmentsField,
@@ -27,6 +30,10 @@ const InjectBody = z
     // Chat-originated dispatches (Loki's fleet skill) ask for the outcome to be
     // pushed back to chat on close — see lib/orchestration/notify-close.ts.
     notifyOnClose: z.boolean().optional(),
+    // Its place in the queue (lib/dispatch-priority). "hotfix": production is
+    // broken, before everything. "automated": say so when no person asked,
+    // whatever the sign-in. Absent: decided from who is calling.
+    priority: z.enum([DISPATCH_PRIORITY.HOTFIX, DISPATCH_PRIORITY.AUTOMATED]).optional(),
     // "fresh": a new session in its own worktree for this one prompt, closed
     // when it reports; never the project's shared session (inject-core).
     session: z.enum(["shared", "fresh"]).optional(),
@@ -60,7 +67,7 @@ export async function POST(req: NextRequest) {
   if (dataOrResp instanceof NextResponse) return dataOrResp;
   const { tab, promptKey, adapter, runId, notifyOnClose, attachments, session, builderChannel } =
     dataOrResp;
-  const { model, sessionId } = dataOrResp;
+  const { model, sessionId, priority } = dataOrResp;
   const title = dataOrResp.title ?? dataOrResp.name;
   // Screenshots become text before anything downstream sees the prompt, so the
   // agent, prompt history and Activity all record the same instruction.
@@ -117,5 +124,9 @@ export async function POST(req: NextRequest) {
     },
     userId,
   );
+  const rank = statedPriority({ priority, prompt: customPrompt });
+  if (rank && typeof body.commandId === "string") {
+    await setCommandPriority(userId, body.commandId, rank);
+  }
   return NextResponse.json(body, { status });
 }

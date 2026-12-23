@@ -661,6 +661,204 @@ async function main(): Promise<number> {
     assert((await runRow(a.runId)).finished_at === null, "an unknown run was closed");
   });
 
+  // ── who goes first (lib/dispatch-priority, 23 Dec 2026) ─────────────────────
+  // A production fix waited behind automated incident sessions because the
+  // queue knew only "oldest first".
+  const tag = async (runId: string, patch: Record<string, unknown>) => {
+    await db.execute(sql`UPDATE orchestration_runs
+      SET payload = coalesce(payload, '{}') || ${JSON.stringify(patch)}::jsonb WHERE id = ${runId}`);
+  };
+  const tagCommand = async (id: string, patch: Record<string, unknown>) => {
+    await db.execute(sql`UPDATE pending_commands
+      SET payload = payload || ${JSON.stringify(patch)}::jsonb WHERE id = ${id}`);
+  };
+  const commandPayload = async (id: string) => {
+    const [row] = await db.execute<{ payload: Record<string, string | undefined> }>(
+      sql`SELECT payload FROM pending_commands WHERE id = ${id}`,
+    );
+    return row!.payload;
+  };
+
+  await check("a person's run goes before an older automated one", async () => {
+    const user = await newUser("person-first");
+    const auto = await openRun({ user, key: "incident", createdAgo: 15, command: "waiting" });
+    const person = await openRun({ user, key: "shop", createdAgo: 1, command: "waiting" });
+    await tag(person.runId, { notifyOnClose: true });
+    const claimed = await claimNextPendingCommand([user], ["dispatch"], "local");
+    assert(claimed?.id === person.commandId, `claimed ${claimed?.id}, not the person's run`);
+    assert((await commandPayload(person.commandId)).priority === "person", "rank not stored");
+    assert((await commandPayload(auto.commandId)).priority === "automated", "rank not stored");
+  });
+
+  await check("a hotfix goes before a person's older run", async () => {
+    const user = await newUser("hotfix");
+    const person = await openRun({ user, key: "shop", createdAgo: 9, command: "waiting" });
+    await tag(person.runId, { notifyOnClose: true });
+    const hotfix = await openRun({ user, key: "prod", createdAgo: 1, command: "waiting" });
+    const { setCommandPriority } = await import("@/db/queries/dispatch-priority");
+    await setCommandPriority(user, hotfix.commandId, "hotfix");
+    const claimed = await claimNextPendingCommand([user], ["dispatch"], "local");
+    assert(claimed?.id === hotfix.commandId, `claimed ${claimed?.id}, not the hotfix`);
+  });
+
+  await check("a person's run held for a place keeps that place from automated work", async () => {
+    const user = await newUser("held-first");
+    const auto = await openRun({ user, key: "incident", createdAgo: 15, command: "waiting" });
+    const person = await openRun({ user, key: "shop", createdAgo: 1, command: "waiting" });
+    await tag(person.runId, { notifyOnClose: true });
+    const next = new Date(Date.now() + 40_000).toISOString();
+    await tagCommand(person.commandId, { notBefore: next, heldFor: "builder-full" });
+    const claimed = await claimNextPendingCommand([user], ["dispatch"], "local");
+    assert(claimed === null, `automated work took the place (${claimed?.id})`);
+    const until = (await commandPayload(auto.commandId)).notBefore;
+    assert(until && until > next, `the automated run is due at ${until}, before ${next}`);
+  });
+
+  await check(
+    "within one project an unstarted automated run steps behind the person's",
+    async () => {
+      const user = await newUser("same-project");
+      const auto = await openRun({ user, key: "orangecat", createdAgo: 15, command: "waiting" });
+      const person = await openRun({ user, key: "orangecat", createdAgo: 1, command: "waiting" });
+      await tag(person.runId, { notifyOnClose: true });
+      const claimed = await claimNextPendingCommand([user], ["dispatch"], "local");
+      assert(claimed?.id === person.commandId, `claimed ${claimed?.id}, not the person's run`);
+      const blockers = await findQueueBlockers([auto.runId]);
+      assert(
+        blockers.get(auto.runId)?.runId === person.runId,
+        "the automated run is not behind it",
+      );
+    },
+  );
+
+  await check("a run that is already working is never put behind another", async () => {
+    const user = await newUser("no-preempt");
+    const working = await openRun({
+      user,
+      key: "orangecat",
+      createdAgo: 15,
+      deliveredAgo: 14,
+      lastOutputAgo: 1,
+      command: "executed",
+    });
+    const person = await openRun({ user, key: "orangecat", createdAgo: 1, command: "waiting" });
+    await tag(person.runId, { notifyOnClose: true });
+    const claimed = await claimNextPendingCommand([user], ["dispatch"], "local");
+    assert(claimed === null, `typed into the working session (${claimed?.id})`);
+    const blockers = await findQueueBlockers([person.runId]);
+    assert(blockers.get(person.runId)?.runId === working.runId, "the working run lost its lane");
+  });
+
+  await check("a person's run stuck behind its own project does not hold up others", async () => {
+    const user = await newUser("no-starve");
+    await openRun({
+      user,
+      key: "busy",
+      createdAgo: 15,
+      deliveredAgo: 14,
+      lastOutputAgo: 1,
+      command: "executed",
+    });
+    const person = await openRun({ user, key: "busy", createdAgo: 2, command: "waiting" });
+    await tag(person.runId, { notifyOnClose: true });
+    const auto = await openRun({ user, key: "other", createdAgo: 1, command: "waiting" });
+    const claimed = await claimNextPendingCommand([user], ["dispatch"], "local");
+    assert(
+      claimed?.id === auto.commandId,
+      `nothing started while a place was free (${claimed?.id})`,
+    );
+  });
+
+  await check("a message from a session's own box is ranked between the two", async () => {
+    const user = await newUser("session-box");
+    const auto = await openRun({ user, key: "incident", createdAgo: 0, command: "waiting" });
+    const box = await openRun({ user, key: "shop", createdAgo: 0, command: "waiting" });
+    await db.execute(sql`
+      INSERT INTO orchestration_events (user_id, project_key, event_type, source, happened_at)
+      VALUES (${user}, 'shop', 'continue_requested', 'api-tab-inject', NOW())`);
+    const claimed = await claimNextPendingCommand([user], ["dispatch"], "local");
+    assert(claimed?.id === box.commandId, `claimed ${claimed?.id}`);
+    assert((await commandPayload(box.commandId)).priority === "session", "rank not stored");
+    assert((await commandPayload(auto.commandId)).priority === "automated", "rank not stored");
+  });
+
+  // ── stopping, waiting and adding to a run that has not started ─────────────
+  const { addToWaitingStart, closeRunStopped, dequeueRun } = await import("@/db/queries/stop-run");
+  const { listWaitingStarts, waitOfRun } = await import("@/db/queries/queue-wait");
+
+  await check("stopping a queued run takes it out of the queue for good", async () => {
+    const user = await newUser("stop-queued");
+    const run = await openRun({ user, key: "shop", createdAgo: 3, command: "waiting" });
+    const { starting } = await dequeueRun(user, run.runId);
+    assert(!starting, "nothing had claimed it");
+    assert(await closeRunStopped(user, run.runId), "the run was not closed");
+    assert((await runRow(run.runId)).outcome === "user_abort", "not recorded as stopped by you");
+    assert(
+      (await claimNextPendingCommand([user], ["dispatch"], "local")) === null,
+      "a stopped run was started",
+    );
+    assert(!(await closeRunStopped(user, run.runId)), "a second stop closed it again");
+  });
+
+  await check("a run a computer took and never opened can be stopped too", async () => {
+    const user = await newUser("stop-claimed");
+    const run = await openRun({ user, key: "shop", createdAgo: 3, command: "waiting" });
+    await claimNextPendingCommand([user], ["dispatch"], "local");
+    assert((await dequeueRun(user, run.runId)).starting, "it should say a computer had it");
+    assert(await closeRunStopped(user, run.runId), "the run was not closed");
+  });
+
+  await check("one account cannot stop another's run", async () => {
+    const owner = await newUser("stop-owner");
+    const other = await newUser("stop-other");
+    const run = await openRun({ user: owner, key: "shop", createdAgo: 3, command: "waiting" });
+    await dequeueRun(other, run.runId);
+    assert(!(await closeRunStopped(other, run.runId)), "closed by another account");
+    const claimed = await claimNextPendingCommand([owner], ["dispatch"], "local");
+    assert(claimed?.id === run.commandId, "taken out of the queue by another account");
+  });
+
+  await check("a held run says why, and its place in line by rank", async () => {
+    const user = await newUser("why");
+    await db.execute(sql`
+      INSERT INTO runner_presence (user_id, connected, cloud_connected, local_connected)
+      VALUES (${user}, true, true, false)`);
+    await db.execute(sql`
+      INSERT INTO runtime_snapshots (user_id, channel, observed_at) VALUES (${user}, 'cloud', NOW())`);
+    const auto = await openRun({ user, key: "incident", createdAgo: 7, command: "waiting" });
+    const person = await openRun({ user, key: "shop", createdAgo: 1, command: "waiting" });
+    await tagCommand(auto.commandId, {
+      channel: "cloud",
+      priority: "automated",
+      heldFor: "builder-full",
+      heldLane: { reason: "swap-full", detail: "91% of swap used" },
+    });
+    await tagCommand(person.commandId, { channel: "cloud", priority: "person" });
+    const why = await waitOfRun(user, auto.runId);
+    assert(why?.wait.code === "swap_high", `code ${why?.wait.code}: ${why?.wait.line}`);
+    assert(why.wait.position === 2, `place ${why.wait.position}, behind the person's`);
+    assert(why.wait.late, "seven minutes is late");
+    assert((await waitOfRun(user, person.runId))?.wait.position === 1, "the person's is next");
+    assert((await listWaitingStarts(user)).length === 2, "both are listed");
+  });
+
+  await check("a message to a queued run goes in with it, until a computer has it", async () => {
+    const user = await newUser("follow-up");
+    const run = await openRun({ user, key: "Shop", createdAgo: 1, command: "waiting" });
+    assert((await addToWaitingStart(user, "shop", "Also fix the footer")) === "added", "not added");
+    const prompt = (await commandPayload(run.commandId)).prompt;
+    assert(
+      prompt?.startsWith("lane test") && prompt.endsWith("Also fix the footer"),
+      `prompt: ${prompt}`,
+    );
+    await claimNextPendingCommand([user], ["dispatch"], "local");
+    assert(
+      (await addToWaitingStart(user, "shop", "Too late")) === "starting",
+      "claimed: not added",
+    );
+    assert((await addToWaitingStart(user, "other", "Nobody")) === "none", "nothing waits there");
+  });
+
   // ── cleanup ────────────────────────────────────────────────────────────────
   // The reaper fires notifications and ledger updates as fire-and-forget
   // promises; give them a moment before deleting what they reference.
@@ -671,6 +869,7 @@ async function main(): Promise<number> {
       .execute(sql`DELETE FROM run_escalations WHERE user_id = ${user}`)
       .catch(() => undefined);
     await db.execute(sql`DELETE FROM pending_commands WHERE user_id = ${user}`);
+    await db.execute(sql`DELETE FROM orchestration_events WHERE user_id = ${user}`);
     await db.execute(sql`DELETE FROM orchestration_runs WHERE user_id = ${user}`);
     await db
       .execute(sql`DELETE FROM project_states WHERE user_id = ${user}`)
