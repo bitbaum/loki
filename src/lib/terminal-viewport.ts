@@ -149,7 +149,10 @@ export function resolveTabAttachment({
   if (matched) return { activeTab: matched, deepLinkMiss: false };
   if (selected && selected === launchTab) return { activeTab: null, deepLinkMiss: false };
   if (requestedTab && selected === requestedTab) return { activeTab: null, deepLinkMiss: !loading };
-  return { activeTab: tabs[0] ?? null, deepLinkMiss: false };
+  // Opening /terminal with no session named shows the list. Falling through
+  // to the first open tab attached a person to a session they did not pick
+  // (R134-13.17) and rewrote the address as if they had.
+  return { activeTab: null, deepLinkMiss: false };
 }
 
 // ── Fitting a phone to an 80-column screen ───────────────────────────────────
