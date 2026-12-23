@@ -152,6 +152,13 @@ export async function retryProjectRun(
       // A one-off is retried as a one-off. Without this the retry was an
       // ordinary message: typed into the shared session, or queued for it.
       ...(run.payload?.oneOff === true ? { session: "fresh" as const } : {}),
+      // The work itself failed, not the tool's limit: a stronger model or more
+      // effort answers it (R93), never the same attempt again.
+      ...(run.payload?.model &&
+      agent === run.adapter &&
+      !looksLikeAgentCapacityIssue(run.payload.error ?? "")
+        ? { failedOn: { model: run.payload.model, effort: run.payload.effort ?? null } }
+        : {}),
     },
     userId,
   );

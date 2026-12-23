@@ -13,6 +13,19 @@ export type OutcomeCount = {
   passed: number;
 };
 
+/** Fewer accounts than this and a count could tell on one of them. */
+export const FLEET_MIN_ACCOUNTS = 3;
+
+/** This account's own results where it has enough of them, everyone's where
+ *  it has not (R93). The router takes the first that fits. */
+export function evidenceWithFleet(
+  own: readonly OutcomeCount[],
+  fleet: readonly OutcomeCount[],
+): Evidence[] {
+  const mine = evidenceFrom(own).filter((e) => e.results >= AUTO_MODE.minEvidence);
+  return [...mine, ...evidenceFrom(fleet)];
+}
+
 const CLASSES = Object.keys(AUTO_MODE.efforts) as WorkClass[];
 
 /** The effort a run used is not recorded, so its result counts for the model at any effort. */

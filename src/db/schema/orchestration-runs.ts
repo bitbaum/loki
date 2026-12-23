@@ -1,3 +1,4 @@
+import type { RouteNotes } from "@/lib/autopilot-routing";
 import {
   pgTable,
   uuid,
@@ -93,6 +94,10 @@ export type OrchestrationRunPayload = {
   sessionTitle?: string;
   /** Why Loki chose the model, when nobody named one (R93). */
   routeReason?: string;
+  /** The effort Loki started it with, when Loki chose. */
+  effort?: string;
+  /** The job as Loki read it, and why the other models lost (R93). */
+  routeNotes?: RouteNotes;
   /** What kind of work was asked for (lib/autopilot-routing profileJob): how
    *  it ended is then evidence for the next choice of model (R93). */
   workClass?: string;

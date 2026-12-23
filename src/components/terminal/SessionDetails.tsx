@@ -88,6 +88,19 @@ export function SessionDetails({
             </div>
           ))}
       </dl>
+      {session.routeNotes && (
+        <details className="text-sm">
+          <summary className="min-h-11 cursor-pointer py-2">Why this model</summary>
+          <p>Loki read the job as: {session.routeNotes.job}.</p>
+          <ul className="mt-1 flex flex-col gap-1 text-text-secondary">
+            {session.routeNotes.others.map((o) => (
+              <li key={o.model}>
+                {modelLabel(o.model)}: {o.why}.
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {session.tab && session.budget && (
         <SessionBudgetAdvice
           budget={session.budget}

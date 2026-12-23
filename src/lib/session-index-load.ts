@@ -92,6 +92,7 @@ export async function loadSessionIndex(
     lastProgressAt: r.payload?.lastProgressAt ? new Date(r.payload.lastProgressAt) : null,
     prdItem: r.payload?.prdBuild?.item ?? null,
     routeReason: r.payload?.routeReason ?? null,
+    routeNotes: r.payload?.routeNotes ?? null,
     branch: r.payload?.branches?.[0] ?? null,
   }));
   const records = buildSessionIndex({

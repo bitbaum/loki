@@ -11,6 +11,7 @@
  */
 import { classifyExecutionFailure, EXECUTION_STATUS } from "@/lib/execution-status";
 import { profileJob } from "@/lib/autopilot-routing";
+import { routeForJob, type RoutedJob } from "@/lib/route-for-job";
 import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
 import { ensureUserProjectEntityLinks, getOrgProjects } from "@/db/queries/user-projects";
 import type { UserProject } from "@/db/schema";
@@ -106,6 +107,8 @@ export type InjectParams = {
   /** Per-dispatch model override (e.g. Loki's composer model picker). Wins over
    *  the project's stored modelPref; the runner reads it on auto-launch. */
   model?: string;
+  /** The attempt this one answers: what it ran on when it failed (R93). */
+  failedOn?: { model: string; effort?: string | null };
   /** The branch a new worktree is cut from. Absent: the project's default. */
   baseBranch?: string;
   runId?: string;
@@ -348,8 +351,8 @@ async function openTrackedRun(
     eventModel?: string;
     /** The session's title, kept on the run so every list can say it. */
     sessionTitle?: string;
-    /** Why Loki chose this model, when nobody named one (R93). */
-    routeReason?: string;
+    /** The model Loki chose, when nobody named one, and why (R93). */
+    route?: RoutedJob;
     /** What was asked, to file its result under a kind of work (R93). */
     request?: string | null;
     promptLabel: string;
@@ -373,7 +376,13 @@ async function openTrackedRun(
         model: ctx.eventModel,
         ...(ctx.sessionTitle ? { sessionTitle: ctx.sessionTitle } : {}),
         ...(ctx.request ? { workClass: profileJob(ctx.request).workClass } : {}),
-        ...(ctx.routeReason ? { routeReason: ctx.routeReason } : {}),
+        ...(ctx.route
+          ? {
+              routeReason: ctx.route.reason,
+              effort: ctx.route.effort,
+              ...(ctx.route.notes ? { routeNotes: ctx.route.notes } : {}),
+            }
+          : {}),
         ...(ctx.engine ? { engine: ctx.engine } : {}),
         ...(params.notifyOnClose ? { notifyOnClose: true } : {}),
         ...(params.conversationId ? { conversationId: params.conversationId } : {}),
@@ -508,6 +517,7 @@ type OutcomeContext = {
   eventAdapter: ResolvedAdapter;
   eventIntent?: OrchestrationTaskIntentId;
   eventModel?: string;
+  eventEffort?: string;
   /** The session's title: the tab's label and the CLI's `--name`. */
   sessionTitle?: string;
   promptKey?: string;
@@ -791,6 +801,7 @@ async function executeAndReport(
     projectId,
     eventAdapter,
     eventModel,
+    eventEffort,
     sessionTitle,
     promptKey,
     promptLabel,
@@ -808,6 +819,7 @@ async function executeAndReport(
       promptLabel,
       adapter: eventAdapter,
       model: eventModel,
+      ...(eventEffort ? { effort: eventEffort } : {}),
       // Named by the caller: applied to a live session at its next idle point.
       ...(params.model?.trim() && eventModel ? { applyModel: true } : {}),
       name: sessionTitle,
@@ -1125,52 +1137,17 @@ async function injectPromptOnce(
   // own asks default to the strongest model the builder offers (session-model).
   // When nobody named a model, Loki routes from the job and the live inventory
   // (R93). Grok is never chosen automatically.
-  let routedModel = params.model;
-  let routeReason: string | null = null;
-  if (!routedModel?.trim() && customPrompt) {
-    try {
-      const { getRuntimeSnapshot } = await import("@/db/queries/runtime-snapshots");
-      const { candidatesFromInventory, routeJob } = await import("@/lib/autopilot-routing");
-      const { policyFromFleetSettings } = await import("@/lib/switch-policy");
-      const { routingOutcomeCounts } = await import("@/db/queries/routing-evidence");
-      const { evidenceFrom } = await import("@/lib/routing-outcomes");
-      const { db } = await import("@/db");
-      const { users } = await import("@/db/schema");
-      const { eq } = await import("drizzle-orm");
-      const channel = params.builderChannel ?? "cloud";
-      const snap = await getRuntimeSnapshot(userId, channel).catch(() => null);
-      const inventory = snap?.providerInventory ?? [];
-      const candidates = candidatesFromInventory(
-        inventory,
-        channel === "cloud" ? "Loki Cloud" : "Computer",
-        Date.now(),
-      ).filter((c) => c.aiTool === eventAdapter);
-      if (candidates.length) {
-        const row = await db.query.users.findFirst({
-          where: eq(users.id, userId),
-          columns: { fleetSettings: true },
-        });
-        const decision = routeJob({
+  const routed =
+    !params.model?.trim() && customPrompt
+      ? await routeForJob(userId, {
           itemId: canonical,
           text: customPrompt,
-          candidates,
-          policy: policyFromFleetSettings(row?.fleetSettings),
-          now: Date.now(),
-          // Earlier results are a help, never a condition.
-          evidence: evidenceFrom(await routingOutcomeCounts(userId).catch(() => [])),
-        });
-        if (decision.chosen && !decision.needsApproval) {
-          routedModel = decision.chosen.model;
-          routeReason = decision.reason;
-        } else if (decision.chosen) {
-          routeReason = `${decision.reason}. ${decision.approvalReason ?? ""}`.trim();
-        }
-      }
-    } catch {
-      // Routing is advice on top of the existing model choice. A failed read
-      // leaves the previous order: asked, project, owner-strongest, CLI default.
-    }
-  }
+          tool: eventAdapter,
+          channel: params.builderChannel ?? "cloud",
+          failedOn: params.failedOn ?? null,
+        })
+      : null;
+  const routedModel = params.model?.trim() ? params.model : routed?.model;
   const eventModel = (
     await sessionModelFor(userId, {
       adapter: eventAdapter,
@@ -1179,6 +1156,7 @@ async function injectPromptOnce(
       channel: params.builderChannel ?? null,
     })
   ).model;
+  const eventEffort = routed && routed.model === eventModel ? routed.effort : undefined;
   const sessionTitle = sessionTitleFor({ title: params.title, request: customPrompt });
 
   const effectiveTab = canonical;
@@ -1273,7 +1251,7 @@ async function injectPromptOnce(
       sessionTitle,
       request: customPrompt,
       // Only the reason for the model the run actually got.
-      ...(routeReason && routedModel === eventModel ? { routeReason } : {}),
+      ...(routed && routed.model === eventModel ? { route: routed } : {}),
       promptLabel,
     });
   }
@@ -1377,6 +1355,7 @@ async function injectPromptOnce(
       eventAdapter,
       eventIntent,
       eventModel,
+      eventEffort,
       sessionTitle,
       promptKey,
       promptLabel,

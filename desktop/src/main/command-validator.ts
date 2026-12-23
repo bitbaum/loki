@@ -118,6 +118,8 @@ export interface DispatchCommand {
     applyModel?: boolean
     /** The branch the worktree is cut from. */
     baseBranch?: string
+    /** How hard a new session thinks; a live one keeps its own. */
+    effort?: string
   }
 }
 
@@ -413,7 +415,7 @@ function validateDispatch(payload: Record<string, unknown>): ValidationResult {
   if (typeof prompt !== 'string' || prompt.length === 0) {
     return { ok: false, error: "dispatch payload missing required string 'prompt'" }
   }
-  for (const field of ['model', 'promptKey', 'promptLabel', 'projectKey', 'runId', 'sessionId', 'name', 'resumeOf', 'baseBranch'] as const) {
+  for (const field of ['model', 'promptKey', 'promptLabel', 'projectKey', 'runId', 'sessionId', 'name', 'resumeOf', 'baseBranch', 'effort'] as const) {
     const v = payload[field]
     if (v !== undefined && typeof v !== 'string') {
       return { ok: false, error: `dispatch payload field '${field}' must be a string if present` }
@@ -443,6 +445,7 @@ function validateDispatch(payload: Record<string, unknown>): ValidationResult {
         ...(typeof payload.baseBranch === 'string' && payload.baseBranch.trim()
           ? { baseBranch: payload.baseBranch.trim() }
           : {}),
+        ...(typeof payload.effort === 'string' && payload.effort.trim() ? { effort: payload.effort.trim() } : {}),
         ...(dispatchImages.images.length > 0 ? { attachments: dispatchImages.images } : {}),
       },
     },

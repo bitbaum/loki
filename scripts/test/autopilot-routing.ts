@@ -3,7 +3,8 @@
  * Run: npx tsx scripts/test/autopilot-routing.ts
  */
 import assert from "node:assert/strict";
-import { profileJob, routeJob, unknownQuota } from "../../src/lib/autopilot-routing";
+import { evidenceWithFleet } from "../../src/lib/routing-outcomes";
+import { profileJob, routeJob, routeNotes, unknownQuota } from "../../src/lib/autopilot-routing";
 import { budgetAdvice } from "../../src/lib/budget-advice";
 import {
   EMPTY_SWITCH_POLICY,
@@ -62,6 +63,62 @@ check("routing picks a cheaper model for mechanical work when quota is scarce", 
   assert.equal(decision.chosen?.model, "gpt-6.1-terra");
   assert.match(decision.reason, /mechanical/);
   assert.match(decision.reason, /22%/);
+});
+
+check("a job that failed goes to a stronger model, or thinks harder", () => {
+  const sol = (effort: string) =>
+    candidate({ aiTool: "codex", model: "gpt-6.2-sol", effort, strength: 1 });
+  const terra = candidate({
+    aiTool: "codex",
+    model: "gpt-6.1-terra",
+    effort: "medium",
+    strength: 0.3,
+  });
+  const ask = (failedOn: { model: string; effort?: string }) =>
+    routeJob({
+      itemId: "R85",
+      text: "Hunt hardcoded and stale values",
+      candidates: [terra, sol("medium"), sol("high")],
+      policy: { ...EMPTY_SWITCH_POLICY, tools: { codex: "automatic" } },
+      now: NOW,
+      failedOn,
+    });
+  const up = ask({ model: "gpt-6.1-terra" });
+  assert.equal(up.chosen?.model, "gpt-6.2-sol");
+  assert.match(up.reason, /after gpt-6\.1-terra failed at it/);
+  const harder = ask({ model: "gpt-6.2-sol", effort: "medium" });
+  assert.equal(`${harder.chosen?.model} ${harder.chosen?.effort}`, "gpt-6.2-sol high");
+  // Nothing is stronger: an ordinary choice, and no claim that it was raised.
+  assert.doesNotMatch(ask({ model: "gpt-6.2-sol", effort: "max" }).reason, /failed at it/);
+  const notes = routeNotes(up)!;
+  assert.match(notes.job, /^mechanical edit, little can break/);
+  const plain = routeJob({
+    itemId: "x",
+    text: "Fix a typo",
+    candidates: [terra, sol("medium")],
+    policy: { ...EMPTY_SWITCH_POLICY, tools: { codex: "automatic" } },
+    now: NOW,
+  });
+  assert.deepEqual(routeNotes(plain)?.others, [
+    { model: "gpt-6.2-sol", why: "not as fitting for this kind of work" },
+  ]);
+});
+
+check("everyone's results count only where the account has too few of its own", () => {
+  const count = (model: string, results: number, passed: number) => ({
+    workClass: "routine",
+    aiTool: "codex",
+    model,
+    results,
+    passed,
+  });
+  const read = evidenceWithFleet(
+    [count("a", 10, 9), count("b", 2, 0)],
+    [count("a", 100, 10), count("b", 100, 80)],
+  );
+  const first = (model: string) => read.find((e) => e.model === model)?.passed;
+  assert.equal(first("a"), 0.9);
+  assert.equal(first("b"), 0.8);
 });
 
 check("Grok is never chosen automatically", () => {

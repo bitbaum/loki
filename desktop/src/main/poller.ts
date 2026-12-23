@@ -763,7 +763,7 @@ async function handleCommand(
         // The reliable product loop, done where we have ground truth (the
         // local machine): ensure the tab + agent, then inject — and VERIFY,
         // so the cloud/UI learns the real outcome instead of a fake ok.
-        const { tab, dir, agent, model, runId, sessionId, attachments, name, resume, resumeOf, applyModel, baseBranch } = validation.command.payload
+        const { tab, dir, agent, model, runId, sessionId, attachments, name, resume, resumeOf, applyModel, baseBranch, effort } = validation.command.payload
         const prompt = materializeImages(validation.command.payload.prompt, attachments ?? [])
         assertKnownLaunchAgent(agent)
         // Worktree-per-agent (opt-in via LOKI_WORKTREE_DISPATCH): a FRESH
@@ -924,6 +924,7 @@ async function handleCommand(
               // Resuming a conversation keeps its branch; a new run starts fresh.
               runId: sessionId || resume || reopenForModel ? undefined : runId,
               name,
+              effort,
             })
             clearHandoffSentinel(tab)
             launched = true

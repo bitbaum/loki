@@ -14,6 +14,7 @@
  * list, the fleet status and the Terminal's tabs all read this, so a lane can
  * no longer be "online: false" in one answer and open in another.
  */
+import type { RouteNotes } from "@/lib/autopilot-routing";
 import { isHeartbeatFresh } from "@/lib/builder-presence";
 import {
   sessionStateOf,
@@ -100,6 +101,7 @@ export type SessionRecord = {
   keptOpen: SessionKeepReason | null;
   /** Why Loki chose this model, when nobody named one (R93). */
   routeReason?: string | null;
+  routeNotes?: RouteNotes | null;
   /** On a live session Loki brought back by itself: what happened, in words. */
   healed?: string | null;
   /**
@@ -149,6 +151,7 @@ export type IndexRun = {
   /** PRD item this run builds, when the handoff named one. */
   prdItem?: string | null;
   routeReason?: string | null;
+  routeNotes?: RouteNotes | null;
   /** Branches the runner saw, when recorded. */
   branch?: string | null;
 };
@@ -251,6 +254,7 @@ export function buildSessionIndex(input: {
         title: (isDerivedRunTab(tab) ? run?.title : null) ?? pane?.label ?? run?.title ?? null,
         model: pane?.model ?? run?.model ?? null,
         routeReason: run?.routeReason ?? null,
+        routeNotes: run?.routeNotes ?? null,
         effort: pane?.effort ?? null,
         branch: pane?.branch ?? run?.branch ?? null,
         permission: pane?.permission ?? null,
@@ -312,6 +316,7 @@ export function buildSessionIndex(input: {
       title: run.title,
       model: run.model,
       routeReason: run.routeReason ?? null,
+      routeNotes: run.routeNotes ?? null,
       effort: null,
       branch: run.branch ?? null,
       startedAt: iso(run.startedAt),
