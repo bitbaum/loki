@@ -105,7 +105,7 @@ export function RobotsList({
               }
             />
           ) : (
-            <List aria-label="Robots">
+            <List columns aria-label="Robots">
               {robots.map((robot) => (
                 <ListRow
                   key={robot.id}
@@ -124,14 +124,18 @@ export function RobotsList({
   );
 }
 
-/** "Vacuum · iRobot Roomba j7+ · rentable" — what it is, and what it is for. */
+/**
+ * "Vacuum · iRobot Roomba j7+ · rentable · Not connected · status only" — what
+ * it is, what it is for, and that Loki has no link to it yet.
+ */
 function robotLine(robot: RobotWithAttributes): string {
   const kind = robot.robotClass ? ROBOT_CLASS_LABEL[robot.robotClass] : "Robot";
   const spec = [robot.make, robot.model].filter(Boolean).join(" ");
   const offers = MARKET_OFFERS.filter((offer) => robot.market[offer])
     .map((offer) => MARKET_OFFER_LABEL[offer].toLowerCase())
     .join(", ");
-  return [kind, spec, offers].filter(Boolean).join(" · ");
+  // No connector reports a live job yet: the mockup's honest line.
+  return [kind, spec, offers, "Not connected · status only"].filter(Boolean).join(" · ");
 }
 
 function AddTwoVacuumsButton({ onCreated }: { onCreated: () => void }) {

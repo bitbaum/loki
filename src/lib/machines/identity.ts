@@ -1,3 +1,5 @@
+import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
+
 /**
  * A machine's own identity (PRD compute-continuity R914).
  *
@@ -24,8 +26,12 @@ export function machineIdOf(sent: unknown, channel: string): string {
 
 export const isLegacyMachineId = (id: string) => id.startsWith("legacy:");
 
-/** A machine that has not been heard from for this long is shown as off. */
-export const MACHINE_ONLINE_MS = 90_000;
+/**
+ * A machine that has not been heard from for this long is shown as off. The
+ * same limit as everywhere else: a runner with nothing to say speaks every
+ * five minutes, and a shorter limit showed a computer that was on as off.
+ */
+export const MACHINE_ONLINE_MS = RUNNER_OFFLINE_THRESHOLD_MS;
 
 export type KnownMachine = {
   id: string;
@@ -42,6 +48,10 @@ export type KnownMachine = {
   memTotalMb: number | null;
   platform: string | null;
   gpus?: string[];
+  /** What it said about itself at its last heartbeat; null when it said nothing. */
+  load1: number | null;
+  memAvailableMb: number | null;
+  diskFreeMb: number | null;
 };
 
 type Row = {
@@ -51,7 +61,15 @@ type Row = {
   runnerVersion: string | null;
   firstSeenAt: Date;
   lastSeenAt: Date;
-  info: { cpus?: number; memTotalMb?: number; platform?: string; gpus?: { name: string }[] } | null;
+  info: {
+    cpus?: number;
+    memTotalMb?: number;
+    platform?: string;
+    gpus?: { name: string }[];
+    load1?: number | null;
+    memAvailableMb?: number;
+    diskFreeMb?: number;
+  } | null;
 };
 
 /**
@@ -72,6 +90,9 @@ export function knownMachines(rows: readonly Row[], now: number): KnownMachine[]
     cpus: r.info?.cpus ?? null,
     memTotalMb: r.info?.memTotalMb ?? null,
     platform: r.info?.platform ?? null,
+    load1: r.info?.load1 ?? null,
+    memAvailableMb: r.info?.memAvailableMb ?? null,
+    diskFreeMb: r.info?.diskFreeMb ?? null,
     ...(r.info?.gpus ? { gpus: r.info.gpus.map((gpu) => gpu.name) } : {}),
   }));
   const named = new Set(all.filter((m) => !m.legacy).map((m) => m.channel));

@@ -8,6 +8,7 @@ import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { getRuntimeSnapshot } from "@/db/queries/runtime-snapshots";
 import { builderHoldsNewWork } from "@/lib/builder-presence";
 import { isLegacyMachineId, machineIdOf } from "@/lib/machines/identity";
+import { roleOf } from "@/lib/machines/server-role";
 import { claimableTypes, heldTypes, UPDATE_HOLD_MAX_MS } from "@/lib/runner-update-hold";
 
 /**
@@ -66,6 +67,8 @@ export async function GET(request: NextRequest) {
   const sentMachine = request.nextUrl.searchParams.get("machine");
   const machine = sentMachine ? machineIdOf(sentMachine, runnerChannel) : undefined;
   const runnerMachine = machine && !isLegacyMachineId(machine) ? machine : undefined;
+  // A server the person added takes only what names it (lib/machines/server-role).
+  const addressedOnly = roleOf(request.nextUrl.searchParams.get("role")) !== null;
   // …but only for so long: a task that has waited out the hold is handed
   // over on the code the builder has, so an update that cannot land (a
   // session that never goes idle) delays work by minutes, not for ever.
@@ -87,6 +90,7 @@ export async function GET(request: NextRequest) {
         runnerChannel,
         overdue,
         runnerMachine,
+        addressedOnly,
       );
       if (command) return NextResponse.json({ command });
       await new Promise<void>((res) => setTimeout(res, 100));
@@ -100,6 +104,7 @@ export async function GET(request: NextRequest) {
     runnerChannel,
     overdue,
     runnerMachine,
+    addressedOnly,
   );
   return NextResponse.json({ command: command ?? null });
 }

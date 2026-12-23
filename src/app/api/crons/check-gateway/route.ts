@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
         severity: "urgent",
         title: c.downTitle,
         description: c.downBody(probe.detail),
-        actionUrl: "/system",
+        actionUrl: "/compute/health",
         metadata: { detail: probe.detail },
       });
       if (created) raised++;
@@ -103,7 +103,7 @@ export async function GET(req: NextRequest) {
           severity: "urgent",
           title: ci.downTitle,
           description: ci.downBody(verdict.detail),
-          actionUrl: "/system",
+          actionUrl: "/compute/health",
           metadata: { detail: verdict.detail },
         });
         if (created) inboxRaised++;
@@ -135,7 +135,7 @@ export async function GET(req: NextRequest) {
       source: "gateway",
       category: "servers",
       text: COMMS_COPY.telegramInbox.downTelegram(verdict.detail),
-      buttons: [[{ text: "See what Loki sees", url: `${APP_URL}/system` }]],
+      buttons: [[{ text: "See what Loki sees", url: `${APP_URL}/compute/health` }]],
       key: "telegram-inbox-stuck",
     }).catch(() => undefined);
   }

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { PublicPage } from "@/components/public/PublicPage";
 import { BuildPaths } from "@/components/public/BuildPaths";
 import { BUILD_PAGE, fromHost } from "@/config/build-paths";
 import { FUND_LINE } from "@/config/fund-path";
@@ -29,35 +28,44 @@ export default async function BuildPage({
   const { from } = await searchParams;
   const host = fromHost(from);
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <main className="ui-public-container py-10 sm:py-14">
-        <div className="mx-auto max-w-3xl">
-          <div className="text-center">
-            <div className="ui-public-eyebrow">{BUILD_PAGE.eyebrow}</div>
-            <h1 className="ui-public-display-lg mt-3 sm:mt-4">{BUILD_PAGE.title}</h1>
-            <p className="ui-public-section-lede mx-auto mt-4">{BUILD_PAGE.lede}</p>
-            {host && (
-              <p className="ui-public-meta mt-4">
-                You met {APP_NAME} on <span className="text-text-primary">{host}</span> — that site
-                is built and changed this way.
-              </p>
-            )}
-          </div>
-          <BuildPaths className="ui-public-section-gap" />
-          <p className="ui-public-meta mt-8 text-center">
-            {FUND_LINE.question}{" "}
-            <Link href={FUND_LINE.href} className="ui-public-link-standalone">
-              {FUND_LINE.cta} →
-            </Link>
-          </p>
-          <p className="ui-public-meta mt-2 text-center">
-            Not sure which?{" "}
-            <Link href="/change" className="ui-public-link-standalone">
-              Say what should change on a site you have →
-            </Link>
-          </p>
-        </div>
-      </main>
-    </PublicSurface>
+    <PublicPage
+      title={BUILD_PAGE.title}
+      lede={BUILD_PAGE.lede}
+      facts={
+        host ? (
+          <>
+            You came from <span className="text-text-primary">{host}</span>. That site is built and
+            changed this way.
+          </>
+        ) : undefined
+      }
+    >
+      <div data-wide>
+        <BuildPaths cards />
+      </div>
+      <section id="not-sure">
+        <h2>None of these yet?</h2>
+        <ul className="ui-pp-points" data-wide>
+          <li>
+            <h3>{FUND_LINE.question}</h3>
+            <p>
+              Put the idea on OrangeCat and let people chip in.{" "}
+              <Link href={FUND_LINE.href} className="ui-public-link">
+                {FUND_LINE.cta}
+              </Link>
+            </p>
+          </li>
+          <li>
+            <h3>You already have a website?</h3>
+            <p>
+              Name it, and {APP_NAME} says what to fix first.{" "}
+              <Link href="/change" className="ui-public-link">
+                Start from your website
+              </Link>
+            </p>
+          </li>
+        </ul>
+      </section>
+    </PublicPage>
   );
 }

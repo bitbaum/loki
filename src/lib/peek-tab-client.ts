@@ -14,6 +14,8 @@
 export async function peekTabOnce(
   tab: string,
   stillWanted: () => boolean = () => true,
+  /** The builder that holds it, when known: two machines can use one name. */
+  channel?: "cloud" | "local",
 ): Promise<string | null> {
   const bridge = typeof window !== "undefined" ? window.fleetRunner : undefined;
   if (typeof bridge?.peekTab === "function") {
@@ -25,7 +27,7 @@ export async function peekTabOnce(
   const enqueue = await fetch("/api/control/peek-tab", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ tab }),
+    body: JSON.stringify({ tab, ...(channel ? { channel } : {}) }),
   });
   if (!enqueue.ok) {
     const body = await enqueue.json().catch(() => ({}));
@@ -51,5 +53,5 @@ export async function peekTabOnce(
     if (body.status === "error") throw new Error(body.error || "Peek failed");
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  throw new Error("Loki Desktop did not claim the peek request within 45s — is it running?");
+  throw new Error("The machine did not answer within 45 seconds. Is it on?");
 }

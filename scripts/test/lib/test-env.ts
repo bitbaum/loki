@@ -1,4 +1,5 @@
 import { spawnSync } from "child_process";
+import { testStateDir } from "./state-dir";
 
 /**
  * Every test runs with no pointer to a real repository.
@@ -12,6 +13,9 @@ import { spawnSync } from "child_process";
  * /dev/null and user.name test on the real repository. worktree-workspace.ts
  * and the shell fixtures (scripts/test/lib/git-fixture-env.sh) each guarded
  * themselves; a new test did not, so the guard lives here, for every test.
+ *
+ * Nor does a test write into the list of ended sessions of the machine it
+ * runs on (./state-dir).
  *
  * The list is git's own (`git rev-parse --local-env-vars`), so it cannot fall
  * behind a new variable; the fallback is the set those guards strip.
@@ -33,5 +37,6 @@ function gitRepoEnvVars(): string[] {
 export function testEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const clean = { ...env };
   for (const name of gitRepoEnvVars()) delete clean[name];
+  clean.LOKI_STATE_DIR = testStateDir;
   return clean;
 }

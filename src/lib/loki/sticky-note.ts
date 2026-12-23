@@ -62,7 +62,7 @@ export type StickyNoteItem = { body: string };
 
 export function formatStickyAddReply(body: string, openCount: number): string {
   const count = openCount === 1 ? "1 item" : `${openCount} items`;
-  return `On your sticky note: “${body}” — ${count} open. Review on [Today](/today#sticky-note).`;
+  return `On your sticky note: “${body}” — ${count} open. Review on [your Private area](/private#sticky-note).`;
 }
 
 const LIST_REPLY_CAP = 10;
@@ -76,8 +76,8 @@ export function formatStickyListReply(items: StickyNoteItem[], total: number): s
   // back to where the list is reviewed and checked off.
   lines.push(
     hidden > 0
-      ? `…and ${hidden} more on [Today](/today#sticky-note).`
-      : `Review on [Today](/today#sticky-note).`,
+      ? `…and ${hidden} more on [your Private area](/private#sticky-note).`
+      : `Review on [your Private area](/private#sticky-note).`,
   );
   const count = total === 1 ? "1 item" : `${total} items`;
   return [`**Sticky note — ${count} open**`, ...lines].join("\n");

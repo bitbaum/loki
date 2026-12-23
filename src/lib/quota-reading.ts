@@ -14,6 +14,85 @@ export type QuotaRead = {
 const SHARE = /(\d{1,3})\s*%\s*(?:left|remaining|used)/i;
 const RESET =
   /reset(?:s|ting)?\s+(?:on\s+)?([A-Za-z]{3}\s+\d{1,2}(?:\s+\d{1,2}:\d{2})?|\d{4}-\d{2}-\d{2}(?:[T ][0-9:.+-Z]+)?)/i;
+/** "resets Dec 24, 6am (UTC)", "resets 3:30pm (Europe/Zurich)", "reset at 9am". */
+const RESET_CLOCK =
+  /(?:reset(?:s|ting)?|try again|available again|until)\s+(?:on\s+|at\s+)?(?:([A-Za-z]{3})[a-z]*\s+(\d{1,2})(?:,|\s+at)?\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b(?:\s*\(([A-Za-z_]+(?:\/[A-Za-z_]+)*)\))?/i;
+const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+
+/** Minutes a zone is ahead of UTC at a moment; 0 for a zone nobody knows. */
+function zoneAhead(zone: string | undefined, at: number): number {
+  if (!zone || /^(utc|gmt)$/i.test(zone)) return 0;
+  try {
+    const p = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+    }).formatToParts(new Date(at));
+    const n = (type: string) => Number(p.find((x) => x.type === type)?.value);
+    const local = Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"));
+    return Math.round((local - at) / 60_000);
+  } catch {
+    return 0;
+  }
+}
+
+/** When a limit starts again, in the words a CLI writes it. `now` is when it
+ *  was said: a clock time alone is the next one after it. */
+export function resetClockIn(text: string, now: number): number | null {
+  const m = text.match(RESET_CLOCK);
+  if (!m) return null;
+  const hour = (Number(m[3]) % 12) + (m[5]!.toLowerCase() === "pm" ? 12 : 0);
+  const minute = Number(m[4] ?? 0);
+  const day = new Date(now + zoneAhead(m[6], now) * 60_000);
+  const month = m[1] ? MONTHS.indexOf(m[1].toLowerCase()) : day.getUTCMonth();
+  if (month < 0) return null;
+  const at = (year: number, date: number) => {
+    const local = Date.UTC(year, month, date, hour, minute);
+    return local - zoneAhead(m[6], local) * 60_000;
+  };
+  const year = day.getUTCFullYear();
+  if (m[2]) {
+    const named = at(year, Number(m[2]));
+    return named < now - 180 * 24 * 60 * 60_000 ? at(year + 1, Number(m[2])) : named;
+  }
+  const today = at(year, day.getUTCDate());
+  return today > now ? today : at(year, day.getUTCDate() + 1);
+}
+
+/**
+ * What a tool itself writes when a limit is reached, at the start of a line.
+ * A tool that only talks about limits, or a rate limit it waits out, is not
+ * out (R101).
+ */
+const TOOL_SAYS_OUT =
+  /^[^A-Za-z0-9]*(?:(?:API )?Error:\s*)?(?:you(?:'|’)?(?:ve| have) (?:hit|reached|exhausted|used up) your\b.{0,60}(?:limit|quota|capacity|usage)|(?:claude |codex |\w+ )?(?:usage|weekly|daily|session|5-?hour)(?: usage)? limit reached|quota exceeded|you(?:'|’)?re out of (?:extra )?(?:usage|credits))/i;
+
+/** The limit a tool's screen says is reached now; null when it says none. */
+export function limitReachedOn(
+  lines: readonly string[],
+  now: number,
+): { limit: string; resetsAt: number | null } | null {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!TOOL_SAYS_OUT.test(lines[i]!)) continue;
+    // The reset is often on the next line of a narrow screen.
+    const said = lines.slice(i, i + 2).join(" ");
+    const { resetsAt } = quotaFromText(said, "screen", now);
+    return { limit: limitName(said), resetsAt };
+  }
+  return null;
+}
+
+/** Which limit it is, in words: "weekly limit", "5-hour limit", "limit". */
+export function limitName(text: string | null | undefined, minutes?: number | null): string {
+  if (minutes === 10080 || /weekly/i.test(text ?? "")) return "weekly limit";
+  if (minutes === 300 || /5.?hour|session limit/i.test(text ?? "")) return "5-hour limit";
+  if (minutes === 1440 || /daily/i.test(text ?? "")) return "daily limit";
+  return "limit";
+}
 
 export function quotaFromText(
   detail: string | null | undefined,
@@ -34,7 +113,7 @@ export function quotaFromText(
   }
   if (out && remaining === null) remaining = 0;
   const reset = detail.match(RESET)?.[1];
-  const resetsAt = reset ? parseReset(reset, now) : null;
+  const resetsAt = resetClockIn(detail, now) ?? (reset ? parseReset(reset, now) : null);
   return { remaining, resetsAt, out, source, readAt: now };
 }
 
@@ -47,21 +126,7 @@ export function parseReset(text: string, now: number): number | null {
   if (/^\d{4}-\d{2}-\d{2}/.test(text) && Number.isFinite(iso)) return iso;
   const named = text.match(/^([A-Za-z]{3})\s+(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?$/);
   if (!named) return Number.isFinite(iso) && new Date(iso).getUTCFullYear() > 2001 ? iso : null;
-  const months = [
-    "jan",
-    "feb",
-    "mar",
-    "apr",
-    "may",
-    "jun",
-    "jul",
-    "aug",
-    "sep",
-    "oct",
-    "nov",
-    "dec",
-  ];
-  const month = months.indexOf(named[1]!.toLowerCase());
+  const month = MONTHS.indexOf(named[1]!.toLowerCase());
   if (month < 0) return null;
   const day = Number(named[2]);
   const hour = named[3] ? Number(named[3]) : 0;

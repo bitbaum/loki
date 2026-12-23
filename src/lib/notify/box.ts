@@ -82,7 +82,7 @@ export function boxNotice(text: string, appUrl: string): NoticeRequest {
       source: "box",
       title: (intrusionTitle(t) ?? `${BOX_NAME}: ${title}`).slice(0, 140),
       body: intrusionBody(t).slice(0, 600),
-      actions: [{ label: "See what happened", url: `${appUrl}/today` }],
+      actions: [{ label: "See what happened", url: `${appUrl}/inbox` }],
       urgency: "now",
       key: "box:signin",
       class: "signin",
@@ -99,7 +99,7 @@ export function boxNotice(text: string, appUrl: string): NoticeRequest {
       title: (intrusionTitle(t) ?? `${BOX_NAME}: ${title}`).slice(0, 140),
       body: intrusionBody(t).slice(0, 600),
       // The notice is an operator row, so it is listed on /today.
-      actions: [{ label: "See what happened", url: `${appUrl}/today` }],
+      actions: [{ label: "See what happened", url: `${appUrl}/inbox` }],
       urgency: "now",
       key: `box:intrusion:${id}`,
     };

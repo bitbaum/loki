@@ -15,6 +15,9 @@ export type Choice<T extends string> = {
   hint?: string;
 };
 
+/** More options than this get a search box above them. */
+const SEARCH_FROM = 30;
+
 /**
  * "Sort: Priority ▾" — design reset rule 7, fit or menu
  * (docs/development/design-reset-2026-10.md).
@@ -55,6 +58,7 @@ export function ChoiceMenu<T extends string>({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const phone = useMediaQuery(NARROW_QUERY);
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -83,35 +87,60 @@ export function ChoiceMenu<T extends string>({
     if (next !== value) onChange(next);
   };
 
+  // A list too long to read (every time zone) is searched, not scrolled.
+  const long = options.length > SEARCH_FROM;
+  const words = query.trim().toLowerCase();
+  const shown =
+    long && words
+      ? options.filter((o) => `${o.label} ${o.hint ?? ""}`.toLowerCase().includes(words))
+      : options;
+
   const list = (
-    <div role="listbox" aria-labelledby={titleId}>
-      {options.map((o) => {
-        const selected = o.value === value;
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="option"
-            aria-selected={selected}
-            onClick={() => choose(o.value)}
-            className="ui-choice-option"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate">{o.label}</span>
-              {o.hint && <span className="ui-choice-option-hint">{o.hint}</span>}
-            </span>
-            {selected && <Check className="h-4 w-4 shrink-0" aria-hidden />}
-          </button>
-        );
-      })}
-    </div>
+    <>
+      {long && (
+        <input
+          type="search"
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search"
+          aria-label={`Search ${label.toLowerCase()}`}
+          className="ui-input mb-1"
+        />
+      )}
+      <div role="listbox" aria-labelledby={titleId} className={long ? "ui-choice-long" : undefined}>
+        {shown.length === 0 && <p className="ui-choice-option">Nothing matches</p>}
+        {shown.map((o) => {
+          const selected = o.value === value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="option"
+              aria-selected={selected}
+              onClick={() => choose(o.value)}
+              className="ui-choice-option"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{o.label}</span>
+                {o.hint && <span className="ui-choice-option-hint">{o.hint}</span>}
+              </span>
+              {selected && <Check className="h-4 w-4 shrink-0" aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+    </>
   );
 
   return (
     <div ref={ref} className={cn("relative inline-flex", className)}>
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setQuery("");
+          setOpen((v) => !v);
+        }}
         className={cn("ui-choice-trigger", bare && "ui-choice-trigger-bare")}
         aria-haspopup="listbox"
         aria-expanded={open}

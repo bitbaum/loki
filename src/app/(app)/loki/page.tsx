@@ -19,9 +19,7 @@ export default async function LokiPage() {
     // button (config/feedback-widget.ts says why it used to be excluded).
     <div data-fc-place="tab" className="app-page ui-loki-page app-viewport-pane flex flex-col">
       <Suspense
-        fallback={
-          <div className="mx-auto h-full w-full max-w-5xl animate-pulse rounded-lg bg-surface-base" />
-        }
+        fallback={<div className="h-full w-full animate-pulse rounded-lg bg-surface-base" />}
       >
         <LokiWorkspace
           initialProjects={seed?.projects}

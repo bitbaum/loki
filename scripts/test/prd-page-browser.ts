@@ -151,7 +151,10 @@ async function main() {
         `${view.name}: nothing overflows`,
       );
       assert.deepEqual(
-        await smallTapTargets(page, ".ui-prd-row, .ui-prd-now"),
+        await smallTapTargets(
+          page,
+          ".ui-prd-row, .ui-prd-now, .ui-prd-building-item, .ui-prd-building a",
+        ),
         [],
         `${view.name}: rows are at least 44 px`,
       );
@@ -163,9 +166,15 @@ async function main() {
       // The card a phone reads first names the item being built, its AI tool
       // and its machine by name.
       await shot(page, `prd-${view.name}.png`);
-      const now = (await page.locator(".ui-prd-now").innerText()).replace(/\s+/g, " ");
+      const now = (await page.locator(".ui-prd-building").first().innerText()).replace(/\s+/g, " ");
       assert.match(now, /R2/);
       assert.match(now, /Claude Code · Loki Cloud/);
+      // What waits says why, on the same screen (R50).
+      const waits = (await page.locator('.ui-prd-building[data-state="held"]').innerText()).replace(
+        /\s+/g,
+        " ",
+      );
+      assert.match(waits, /R0\.1a.*swap is over the gate/);
       await shot(page, `prd-${view.name}.png`);
 
       if (view.name === "390-dark" || view.name === "1280-dark") {

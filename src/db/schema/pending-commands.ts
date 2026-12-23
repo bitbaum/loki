@@ -56,6 +56,8 @@ export type InjectPayload = {
   model?: string;
   /** The caller named `model`: see DispatchPayload.applyModel. */
   applyModel?: boolean;
+  /** How hard a new session thinks; a live one keeps its own. */
+  effort?: string;
   /** The session's label when this has to start one (`claude --name`). */
   name?: string;
   projectId?: string | null;
@@ -129,6 +131,11 @@ export type LaunchAgentPayload = {
   /** The branch the worktree is cut from. Absent: the project's default. */
   baseBranch?: string;
   effort?: string;
+  permission?: "ask" | "auto" | "full";
+  /** Work in this kept worktree instead of cutting a new one. */
+  worktreeDir?: string;
+  /** Go on with this tab's session, whose AI tool (named here) ran out (R89). */
+  takeOverFrom?: string;
   initialPrompt?: string;
   /** Continue the project's last Claude conversation (`claude --resume`). */
   resume?: boolean;
@@ -182,6 +189,8 @@ export type DispatchPayload = {
    * applies when the dispatch has to start a session.
    */
   applyModel?: boolean;
+  /** How hard a new session thinks; a live one keeps its own. */
+  effort?: string;
   /** When this row was handed to another builder (lib/reroute-queue). The
    *  stall clock starts here, not at created_at: the new builder has had the
    *  row for seconds, not for as long as the old one ignored it. */

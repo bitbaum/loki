@@ -25,9 +25,17 @@ import {
 } from "@/lib/claude-transcript";
 import type { BuilderChannel } from "@/lib/constants/statuses";
 import { typeCommand } from "@/lib/session-keystrokes";
+import { aiToolName } from "@/lib/prd-build/tool-name";
+import { ToolListControl } from "./ToolListControl";
 import { OptionRow } from "./sheet-rows";
 import { useLiveMode } from "./use-live-mode";
-import { permissionBadge, permissionLevelLabel, permissionLevelOf } from "@/lib/permission-level";
+import {
+  LAUNCH_PERMISSION_CHOICES,
+  permissionBadge,
+  permissionLevelLabel,
+  permissionLevelOf,
+  type LaunchPermission,
+} from "@/lib/permission-level";
 
 /**
  * Which model is answering, how hard it thinks, and what it may do without
@@ -85,6 +93,7 @@ export function TerminalSessionInfo({
   onKey,
   model = null,
   effort = null,
+  permission = null,
 }: {
   tab: string;
   channel: BuilderChannel;
@@ -93,16 +102,21 @@ export function TerminalSessionInfo({
   /** The model the session is running, from the session index — never a default. */
   model?: string | null;
   effort?: string | null;
+  permission?: LaunchPermission | null;
 }) {
   if (!agent) return null;
-  if (agent === "claude") return <ClaudeLogInfo tab={tab} channel={channel} onKey={onKey} />;
+  if (agent === "claude")
+    return <ClaudeLogInfo tab={tab} channel={channel} onKey={onKey} permission={permission} />;
   return (
     <SessionInfo
+      tab={tab}
+      channel={channel}
       model={model}
       effort={effort ? { id: effort, label: effort } : null}
       mode={null}
       onKey={onKey}
       agent={agent}
+      permission={permission}
     />
   );
 }
@@ -111,13 +125,23 @@ function ClaudeLogInfo({
   tab,
   channel,
   onKey,
+  permission,
 }: {
   tab: string;
   channel: BuilderChannel;
   onKey: (bytes: string) => void | Promise<void>;
+  permission: LaunchPermission | null;
 }) {
   const { items } = useClaudeTranscript(tab, channel);
-  return <SessionInfo {...sessionInfoFrom(items)} tab={tab} channel={channel} onKey={onKey} />;
+  return (
+    <SessionInfo
+      {...sessionInfoFrom(items)}
+      tab={tab}
+      channel={channel}
+      onKey={onKey}
+      permission={permission}
+    />
+  );
 }
 
 /**
@@ -147,7 +171,10 @@ export function SessionInfo({
   agent = "claude",
   tab = null,
   channel = null,
+  permission = null,
 }: {
+  /** What it was started with, until its own screen or log says. */
+  permission?: LaunchPermission | null;
   /** The session, so the sheet can read its screen while open (the mode). */
   tab?: string | null;
   channel?: BuilderChannel | null;
@@ -189,7 +216,8 @@ export function SessionInfo({
   );
   const modelListCmd = commandOfKind(agent, "model");
   const effortCmd = commandOfKind(agent, "effort");
-  const agentName = agent === "claude" ? "Claude Code" : "The agent";
+  const accessCmd = commandOfKind(agent, "access");
+  const agentName = aiToolName(agent) ?? "The agent";
   const type = (text: string) => void typeCommand(onKey, text);
 
   // The chip names the model and nothing else, like the Claude app's: with
@@ -231,6 +259,10 @@ export function SessionInfo({
     );
   };
 
+  const read = permissionLevelOf(modeWords ?? null);
+  const level =
+    read === "unknown" && permission ? LAUNCH_PERMISSION_CHOICES[permission].level : read;
+
   return (
     <>
       <button
@@ -242,12 +274,11 @@ export function SessionInfo({
       >
         <Cpu className="h-4 w-4 shrink-0" aria-hidden />
         <span className="truncate">{chip}</span>
-        <span
-          className="ui-badge"
-          title={permissionLevelLabel(permissionLevelOf(modeWords ?? null))}
-        >
-          {permissionBadge(permissionLevelOf(modeWords ?? null))}
-        </span>
+        {level !== "unknown" && (
+          <span className="ui-badge" title={permissionLevelLabel(level)}>
+            {permissionBadge(level)}
+          </span>
+        )}
       </button>
       {open &&
         createPortal(
@@ -293,11 +324,13 @@ export function SessionInfo({
                     }}
                   />
                 ) : (
-                  modelListCmd && (
-                    <TerminalOnly
-                      verb="Choose a model"
+                  modelListCmd &&
+                  tab && (
+                    <ToolListControl
+                      session={{ tab, channel: channel ?? "cloud", onKey }}
+                      command={modelListCmd.text}
+                      verb={modelListCmd.label}
                       agentName={agentName}
-                      onClick={() => type(modelListCmd.text)}
                     />
                   )
                 )}
@@ -321,6 +354,23 @@ export function SessionInfo({
                       type(`${effortCmd.text.split(/\s+/)[0]} ${id}`);
                       setAskedEffort({ id, before: effortReply?.id ?? null });
                     }}
+                  />
+                </section>
+              )}
+
+              {accessCmd && tab && (
+                <section className="ui-sheet-section">
+                  <h3 className="ui-sheet-label">Access</h3>
+                  <p className="ui-sheet-hint">
+                    {permission
+                      ? `Now: ${LAUNCH_PERMISSION_CHOICES[permission].label}. ${LAUNCH_PERMISSION_CHOICES[permission].means}`
+                      : "What it may do without asking you first."}
+                  </p>
+                  <ToolListControl
+                    session={{ tab, channel: channel ?? "cloud", onKey }}
+                    command={accessCmd.text}
+                    verb={accessCmd.label}
+                    agentName={agentName}
                   />
                 </section>
               )}
@@ -387,28 +437,6 @@ function AskStatus({
     <p className="ui-sheet-hint" role="status">
       {`Switching to ${cap(pending)} — ${agentName} confirms here in a moment.`}
     </p>
-  );
-}
-
-/** An agent whose list only opens in its own terminal: say so, then open it. */
-function TerminalOnly({
-  verb,
-  agentName,
-  onClick,
-}: {
-  verb: string;
-  agentName: string;
-  onClick: () => void;
-}) {
-  return (
-    <div className="ui-sheet-row mt-2">
-      <p className="ui-sheet-hint min-w-0 flex-1">
-        {agentName} shows its list in the terminal view when you press this.
-      </p>
-      <button type="button" className="ui-btn-secondary ui-btn-sm shrink-0" onClick={onClick}>
-        {verb}
-      </button>
-    </div>
   );
 }
 

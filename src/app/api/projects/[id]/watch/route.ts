@@ -150,6 +150,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       },
       // The one tap: a finished run that did not deliver can be sent again.
       canRetry: ownerView && failed,
+      canCancel: ownerView && !run.finishedAt,
       userProjectId: up?.id ?? null,
       // Steer or let go: Watch offers the project's real autopilot switch
       // beside the box that steers it, not a description of either.

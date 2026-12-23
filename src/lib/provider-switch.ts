@@ -68,7 +68,10 @@ export const PROVIDER_SPENT_WINDOW_MS = 60 * 60 * 1000;
  * would then have read "(not installed)" beside a sentence saying it hit a
  * limit — two different claims about the same agent, one of them false.
  */
-export type ProviderBlock = "not-installed" | "spent";
+export type ProviderBlock = "not-installed" | "spent" | "signed-out" | "failing" | "off";
+
+/** Why a tool cannot start on a machine now, in its own true state (R70). */
+export type ToolWall = { block: ProviderBlock; because: string; resetsAt: string | null };
 
 /**
  * Where the `installed` evidence came from, as a sentence.
@@ -110,6 +113,9 @@ export const PROVIDER_BLOCK_NOTE: Record<ProviderBlock, string> = {
   // Covers both kinds of evidence spentProviders reads: a named limit, and an
   // agent that opened and never answered. The row's own reason says which.
   spent: "not answering",
+  "signed-out": "signed out",
+  failing: "last check failed",
+  off: "turned off",
 };
 
 export type ProviderOption = {
@@ -169,6 +175,8 @@ export type ProviderRankInput = {
    * NOTHING WAS REPORTED, which is unknown, not unavailable — see the header.
    */
   installed?: readonly string[] | null;
+  /** id → its state on the machine this would run on, when it cannot start. */
+  walls?: Readonly<Record<string, ToolWall>>;
   /** id → why it is spent, from `spentProviders`. */
   spent?: Readonly<Record<string, string>>;
 };
@@ -191,6 +199,16 @@ export function rankProviders(input: ProviderRankInput): ProviderOption[] {
   const options = order
     .filter((id) => id !== current)
     .map((id): ProviderOption => {
+      const wall = input.walls?.[id];
+      if (wall) {
+        return {
+          id,
+          label: providerLabel(id),
+          usable: false,
+          reason: wall.because,
+          block: wall.block,
+        };
+      }
       if (reported && !reported.has(id)) {
         return {
           id,
@@ -222,7 +240,7 @@ export function nextProvider(options: readonly ProviderOption[]): ProviderOption
 }
 
 /** Why a run went to another agent than the one it was meant for. */
-export type RerouteWhy = "spent" | "not-installed" | "picked";
+export type RerouteWhy = ProviderBlock | "picked";
 
 export type DispatchAgentChoice =
   | { agent: string; rerouted: null }
@@ -264,9 +282,11 @@ export function routeAroundSpent(input: {
    * "Grok is not installed on the cloud builder, so nothing was started".
    */
   notInstalled?: string | null;
+  /** The preferred agent's own state, when it cannot start (R70). */
+  wall?: ToolWall | null;
 }): DispatchAgentChoice {
   const spentBecause = input.spent[input.preferred];
-  const because = input.notInstalled ?? spentBecause;
+  const because = input.wall?.because ?? input.notInstalled ?? spentBecause;
   if (!because) return { agent: input.preferred, rerouted: null };
   const next = nextProvider(input.options);
   if (!next || next.id === input.preferred) return { agent: input.preferred, rerouted: null };
@@ -275,7 +295,7 @@ export function routeAroundSpent(input: {
     rerouted: {
       from: input.preferred,
       because,
-      why: input.notInstalled ? "not-installed" : "spent",
+      why: input.wall?.block ?? (input.notInstalled ? "not-installed" : "spent"),
     },
   };
 }

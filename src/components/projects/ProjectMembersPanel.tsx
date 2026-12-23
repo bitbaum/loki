@@ -181,7 +181,11 @@ export function ProjectMembersPanel({
       {!link && message && <p className="text-sm text-text-secondary">{message}</p>}
 
       {!byEmail ? (
-        <button type="button" className="ui-link-muted text-sm" onClick={() => setByEmail(true)}>
+        <button
+          type="button"
+          className="ui-link-muted flex text-sm"
+          onClick={() => setByEmail(true)}
+        >
           Know their email? Invite by email instead
         </button>
       ) : (

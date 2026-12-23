@@ -14,8 +14,7 @@ import {
   writeQuery,
   type ListQuery,
 } from "listkit";
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { PublicPage } from "@/components/public/PublicPage";
 import { FinalCta } from "@/components/public/FinalCta";
 import { getSessionUserId } from "@/lib/session";
 import { getSelfImprovementTarget } from "@/db/queries/frontier";
@@ -106,33 +105,25 @@ export default async function FleetRegisterPage({ searchParams }: { searchParams
   const ownerOptions = (spec.facets.find((f) => f.key === "owner")?.options ?? []) as string[];
 
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <div className="ui-public-container-mid pb-6 pt-10 sm:pb-8 sm:pt-16">
-        <h1 className="ui-public-page-title">Every project, and where it lives.</h1>
-        {/* "client work" broke the rule that bitbaum has no clients — its
-            sites are Pilots and Concepts — and "each one is built and shipped
-            by agents" overclaimed: some rows were never built through Loki,
-            they are only registered in it. The how-to-use sentence went: the
-            search box says it. */}
-        <p className="ui-public-lede mt-4 max-w-2xl">
-          Projects their owners chose to show — products, pilots, concepts, demos, and the ones
-          still only named. Each one is registered in Loki.
-        </p>
-        {/* A sentence, not four pills (design reset rule 7). */}
-        {rows.length > 0 && (
-          <p className="ui-public-facts">
+    <PublicPage
+      title="Every project, and where it lives."
+      lede="Projects their owners chose to show: products, pilots, concepts, demos, and the ones still only named. Each one is registered in Loki."
+      facts={
+        rows.length > 0 ? (
+          <>
             {s.projects} {s.projects === 1 ? "project" : "projects"}, {s.sites}{" "}
             {s.sites === 1 ? "site" : "sites"}, {s.orangecat} on OrangeCat,{" "}
             {solon.checked ? `${s.solon} on Solon` : "Solon could not be checked"}
-          </p>
-        )}
-      </div>
-
+          </>
+        ) : undefined
+      }
+      after={<FinalCta />}
+    >
       {/* The toolbar: a GET form and links. Search and filters work with no
           JavaScript, and the address bar is the state. Nothing here sticks.
           With nothing listed there is nothing to search, so there is no
           toolbar either. */}
-      <div className={rows.length > 0 ? "ui-public-container-mid" : "hidden"}>
+      <div data-wide className={rows.length > 0 ? "ui-fleet-toolbar" : "hidden"}>
         <form method="GET" action="/fleet" role="search" className="ui-fleet-searchbar">
           {/* Carry the rest of the query through the submit — without these,
               searching would silently clear every filter the reader had set. */}
@@ -258,100 +249,97 @@ export default async function FleetRegisterPage({ searchParams }: { searchParams
         </div>
       </div>
 
-      <div className="ui-public-container-mid space-y-12 pb-14 sm:space-y-16 sm:pb-24">
-        <section>
-          {result.rows.length === 0 ? (
-            /* Two different empty states, and conflating them was misleading:
+      <div data-wide>
+        {result.rows.length === 0 ? (
+          /* Two different empty states, and conflating them was misleading:
                with nothing listed at all, the page said "Nothing matches that
                — clear the filters" to a visitor who had set none, and offered
                a link that changes nothing. A fresh self-hosted Loki shows this
                on its very first visit, so it is the first thing that instance
                ever says. `rows` is the whole catalogue before the query, so it
                distinguishes "you filtered it away" from "there is none yet". */
-            rows.length === 0 ? (
-              <div className="ui-fleet-empty">
-                <p className="ui-public-body-lg mx-auto max-w-md">
-                  No projects are listed here yet. Owners choose which of their projects appear —
-                  nothing is published without them saying so.
-                </p>
-                <Link href="/" className="ui-public-text-link mt-2">
-                  What Loki does →
-                </Link>
-              </div>
-            ) : (
-              <div className="ui-fleet-empty">
-                <p className="ui-public-body-lg">Nothing matches that.</p>
-                <Link href={href(emptyQuery(spec))} className="ui-public-text-link mt-2">
-                  {narrowed ? "Clear the filters" : "Show every project"} →
-                </Link>
-              </div>
-            )
+          rows.length === 0 ? (
+            <div className="ui-fleet-empty">
+              <p className="ui-public-body-lg mx-auto max-w-md">
+                No projects are listed here yet. Owners choose which of their projects appear —
+                nothing is published without them saying so.
+              </p>
+              <Link href="/" className="ui-public-text-link mt-2">
+                What Loki does →
+              </Link>
+            </div>
           ) : (
-            <ol className="ui-public-fleet-list">
-              {result.rows.map((r) => (
-                <Row
-                  key={r.slug}
-                  r={r}
-                  title={titleOf(r)}
-                  solonChecked={solon.checked}
-                  canOpenProjects={canOpenProjects}
-                  orangecatLive={orangecatLive}
-                />
-              ))}
-            </ol>
-          )}
-        </section>
-
-        {money && (
-          <section id="money" className="border-t border-border-subtle pt-10 sm:pt-16">
-            <h2 className="ui-public-h2">What it earns</h2>
-            <p className="ui-public-section-lede mt-3 sm:mt-4">
-              {money.engagements > 0 && money.paying === 0
-                ? "Work shipped for other people, and what it is charged for. Right now that is nothing: every engagement is on favour terms. The sites are real; the invoices are the missing half."
-                : "Work shipped for other people, and what it is charged for. Terms come from the hosting register, one line per site."}
-            </p>
-            <ul className="ui-public-fleet-stats mt-8">
-              <li className="ui-public-fleet-stat">
-                <span className="ui-public-fleet-stat-num-accent">{money.engagements}</span>
-                <span className="ui-public-fleet-stat-label">
-                  pilots running
-                  {money.clients.length > 0 && <> — {money.clients.join(", ")}</>}
-                </span>
-              </li>
-              <li className="ui-public-fleet-stat">
-                <span className="ui-public-fleet-stat-num-accent">{money.paying}</span>
-                <span className="ui-public-fleet-stat-label">
-                  of them priced above zero. The rest are favours, recorded as such rather than left
-                  blank
-                </span>
-              </li>
-              <li className="ui-public-fleet-stat">
-                <span className="ui-public-fleet-stat-num-accent">{money.pipeline}</span>
-                <span className="ui-public-fleet-stat-label">
-                  sites in the pipeline — prospects and unverified addresses, each one a
-                  conversation that has not happened yet
-                </span>
-              </li>
-            </ul>
-          </section>
+            <div className="ui-fleet-empty">
+              <p className="ui-public-body-lg">Nothing matches that.</p>
+              <Link href={href(emptyQuery(spec))} className="ui-public-text-link mt-2">
+                {narrowed ? "Clear the filters" : "Show every project"} →
+              </Link>
+            </div>
+          )
+        ) : (
+          <ol className="ui-public-fleet-list">
+            {result.rows.map((r) => (
+              <Row
+                key={r.slug}
+                r={r}
+                title={titleOf(r)}
+                solonChecked={solon.checked}
+                canOpenProjects={canOpenProjects}
+                orangecatLive={orangecatLive}
+              />
+            ))}
+          </ol>
         )}
-
-        <section className="border-t border-border-subtle pt-10 sm:pt-16">
-          <h2 className="ui-public-h2">What this page does not know</h2>
-          <p className="ui-public-section-lede mt-3 sm:mt-4">
-            &ldquo;Live&rdquo; here is what the hosting register declares, not a reading taken just
-            now. A host that fell over ten minutes ago still says live on this page. Uptime is
-            watched separately and alerts on its own; it does not feed this join yet. Saying so is
-            cheaper than a status light that lies.
-          </p>
-          <Link href="/api/fleet/register" className="ui-public-link-standalone mt-4 text-sm">
-            The same register, as data → /api/fleet/register
-          </Link>
-        </section>
       </div>
 
-      <FinalCta />
-    </PublicSurface>
+      {money && (
+        <section id="money">
+          <h2>What it earns</h2>
+          <p>
+            {money.engagements > 0 && money.paying === 0
+              ? "Work shipped for other people, and what it is charged for. Right now that is nothing: every engagement is on favour terms. The sites are real; the invoices are the missing half."
+              : "Work shipped for other people, and what it is charged for. Terms come from the hosting register, one line per site."}
+          </p>
+          <ul className="ui-public-fleet-stats" data-wide>
+            <li className="ui-public-fleet-stat">
+              <span className="ui-public-fleet-stat-num-accent">{money.engagements}</span>
+              <span className="ui-public-fleet-stat-label">
+                pilots running
+                {money.clients.length > 0 && <> — {money.clients.join(", ")}</>}
+              </span>
+            </li>
+            <li className="ui-public-fleet-stat">
+              <span className="ui-public-fleet-stat-num-accent">{money.paying}</span>
+              <span className="ui-public-fleet-stat-label">
+                of them priced above zero. The rest are favours, recorded as such rather than left
+                blank
+              </span>
+            </li>
+            <li className="ui-public-fleet-stat">
+              <span className="ui-public-fleet-stat-num-accent">{money.pipeline}</span>
+              <span className="ui-public-fleet-stat-label">
+                sites in the pipeline — prospects and unverified addresses, each one a conversation
+                that has not happened yet
+              </span>
+            </li>
+          </ul>
+        </section>
+      )}
+
+      <section>
+        <h2>What this page does not know</h2>
+        <p>
+          &ldquo;Live&rdquo; here is what the hosting register declares, not a reading taken just
+          now. A host that fell over ten minutes ago still says live on this page. Uptime is watched
+          separately and alerts on its own.
+        </p>
+        <p>
+          <Link href="/api/fleet/register" className="ui-public-link">
+            The same register, as data
+          </Link>
+        </p>
+      </section>
+    </PublicPage>
   );
 }
 
@@ -449,7 +437,7 @@ function Row({
                   of scaffold. Saying so is the difference between a reader
                   trusting this list and concluding a third of it is broken. */}
               {isDayZero(r) ? (
-                <span className="ui-fleet-dayzero">day-zero page</span>
+                <span className="ui-fleet-dayzero">starter page</span>
               ) : (
                 r.site.kind !== "-" && kindLabel(r.site.kind)
               )}

@@ -160,6 +160,7 @@ export async function executeInject(
           agent: payload.adapter ?? DEFAULT_ADAPTER_ID,
           prompt: plan?.prompt ?? payload.prompt,
           model: payload.model,
+          ...(payload.effort ? { effort: payload.effort } : {}),
           ...(payload.name ? { name: payload.name } : {}),
           ...(payload.baseBranch ? { baseBranch: payload.baseBranch } : {}),
           ...(payload.applyModel ? { applyModel: true } : {}),

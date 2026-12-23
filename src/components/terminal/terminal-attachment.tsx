@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { useDispatchLiveStatus } from "@/hooks/use-dispatch-live-status";
 import { launchWaitView } from "@/lib/launch-wait";
+import { projectTitle } from "@/lib/project-display";
+import { sessionHref } from "./use-session-link";
 import { postJson } from "@/lib/api/fetch";
 import { useTerminalInput } from "@/hooks/use-terminal-input";
 import type { DispatchLiveView } from "@/lib/dispatch-status";
@@ -43,7 +46,6 @@ export function useTerminalAttachment(
     context,
   }: ReturnType<typeof useTerminalSource>,
   initialTab: string | null | undefined,
-  quiet: boolean,
 ) {
   // Separate user's manual selection from the deep-linked/resolved initial tab.
   // This way, selected automatically updates when resolvedInitialTab changes
@@ -59,23 +61,20 @@ export function useTerminalAttachment(
     setLaunch({ tab, channel, commandId });
     setUserSelection(tab);
   };
-  // No project named: the page opens on the machine's home terminal (Claude
-  // Code itself, lib/home-terminal). A project's own page (`quiet`) and a link
-  // to a session keep what they name.
-  const homeWanted =
-    !quiet && !initialTab && source !== "shell" && !gatedMessage && !offline && !loading;
+  // Opening /terminal never starts a session (R134 item 6). The home terminal
+  // opens only when the person asks for it, or a link names it.
+  const homeNamed = [initialTab, resolvedInitialTab, userSelection].some((t) => isHomeTab(t));
+  const homeWanted = homeNamed && !gatedMessage && !offline && !loading;
   const front = useHomeFront(channel, homeWanted, tabs, userSelection);
   const { home, homeTab, homePending } = front;
   const selected = userSelection ?? resolvedInitialTab ?? homeTab;
   const plainShell = usePlainShell(channel, tabs, setUserSelection);
   // A ?tab= deep link that matched nothing must not quietly attach to whatever
   // else is running — see resolveTabAttachment for the incident this encodes.
-  // But only show the miss UI after we've checked both sources (auto-switch above).
   // Use resolvedInitialTab (already mapped from project to tab) for all matching.
   const selectedLaunch =
     launch && launch.tab === selected && launch.channel === channel ? launch : null;
-  const { activeTab, deepLinkMiss: rawDeepLinkMiss } = resolveTabAttachment({
-    requestedTab: resolvedInitialTab,
+  const { activeTab, deepLinkMiss } = resolveTabAttachment({
     selected,
     tabs,
     loading,
@@ -84,12 +83,6 @@ export function useTerminalAttachment(
   const waitingForLaunch = selectedLaunch && !activeTab ? selectedLaunch : null;
   if (selectedLaunch && activeTab) setLaunch(null);
   const launchStatus = useDispatchLiveStatus(waitingForLaunch?.commandId ?? null, null);
-  // Auto-switching is already reflected in `source` and therefore in `tabs`.
-  // Do not consult the statically named `otherSourceTabs` here: after a manual
-  // source switch that hook can describe the CURRENT source, which suppressed
-  // the miss state and left activeTab/transport null. That was the production
-  // "Cannot read properties of null (reading 'key')" crash.
-  const deepLinkMiss = Boolean(rawDeepLinkMiss && resolvedInitialTab);
   const idleProject = idleProjectFor({
     requested: initialTab,
     activeTab,
@@ -130,6 +123,8 @@ export function useTerminalAttachment(
     }
   };
   return {
+    /** The person chose what is on screen; a link did not. */
+    picked: userSelection !== null,
     setUserSelection,
     startLaunch,
     cancelLaunch,
@@ -141,6 +136,8 @@ export function useTerminalAttachment(
     waitingForLaunch,
     launchStatus,
     deepLinkMiss,
+    /** The session asked for, when it is not open. */
+    missingTab: deepLinkMiss ? selected : null,
     idleProject,
     isShell,
     isHome,
@@ -174,6 +171,18 @@ export function TerminalLaunchPending({
     tabOpen: false,
   });
   const failed = view.kind === "failed";
+  const held = launchStatus?.held?.code === "builder-full";
+  const holder = launchStatus?.held?.holder ?? null;
+  const [freeing, setFreeing] = useState<"no" | "armed" | "closing" | "failed">("no");
+  // Closing ends somebody's work, so the first tap only asks.
+  const free = async (tab: string) => {
+    if (freeing !== "armed") return setFreeing("armed");
+    setFreeing("closing");
+    const res = await postJson("/api/control/close-tab", { tab, channel: "cloud" }).catch(
+      () => null,
+    );
+    if (!res?.ok) setFreeing("failed");
+  };
   useEffect(() => {
     if (!view.cancelUnclaimed || !commandId) return;
     void postJson(`/api/control/commands/${commandId}/cancel`, {}).catch(() => {
@@ -186,6 +195,47 @@ export function TerminalLaunchPending({
         {!failed && <Loader2 className="ui-spinner h-5 w-5 shrink-0" aria-hidden="true" />}
         <p>{view.line}</p>
       </div>
+      {!failed && holder && (
+        <div className="flex flex-col items-center gap-2 text-center">
+          <p className="text-sm text-text-secondary">
+            {projectTitle({ name: holder.tab })} holds the most: {holder.gb} GB.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Link href={sessionHref(holder.tab, "cloud")} className="ui-btn-secondary">
+              Look at it
+            </Link>
+            <button
+              type="button"
+              className="ui-btn-secondary"
+              disabled={freeing === "closing"}
+              onClick={() => void free(holder.tab)}
+            >
+              {freeing === "armed"
+                ? "Tap again to close it"
+                : freeing === "closing"
+                  ? "Closing it"
+                  : "Close it and free the memory"}
+            </button>
+          </div>
+          {freeing === "failed" && (
+            <p role="alert" className="ui-error-xs">
+              It could not be closed. Try again.
+            </p>
+          )}
+        </div>
+      )}
+      {!failed && commandId && (
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button type="button" className="ui-btn-secondary" onClick={onBack}>
+            Cancel
+          </button>
+          {held && !holder && (
+            <Link href="/compute" className="ui-btn-secondary">
+              See what holds the place
+            </Link>
+          )}
+        </div>
+      )}
       {failed && (
         <div className="flex flex-wrap items-center justify-center gap-2">
           {onRetry ? (

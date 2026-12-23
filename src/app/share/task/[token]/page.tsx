@@ -24,8 +24,10 @@ export default async function SharedTaskPage({ params }: { params: Promise<{ tok
 
   return (
     <PublicSurface right={<PublicHeaderActions />} showNav={false}>
-      <main className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6 sm:py-14">
-        <SharedTaskView token={token} initialTask={task} />
+      <main className="ui-auth-main">
+        <div className="ui-share-card">
+          <SharedTaskView token={token} initialTask={task} />
+        </div>
       </main>
     </PublicSurface>
   );

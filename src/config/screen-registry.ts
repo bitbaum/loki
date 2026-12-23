@@ -59,7 +59,7 @@ export const LOKI_SCREENS: readonly LokiScreenDef[] = [
   {
     id: "approvals",
     label: "Approvals",
-    href: "/approvals",
+    href: "/inbox/approvals",
     whenToUse: "Review and approve pending deployments, actions, or agent escalations",
     keywords: ["approve", "approval", "approvals", "deploy", "permission", "confirm", "release"],
   },
@@ -79,6 +79,13 @@ export const LOKI_SCREENS: readonly LokiScreenDef[] = [
       "offline",
       "compute",
     ],
+  },
+  {
+    id: "compute-more",
+    label: "More power",
+    href: "/compute/more",
+    whenToUse: "Rent a server or GPU, ask for Loki Cloud room, share a machine, or see perks",
+    keywords: ["gpu", "rent", "marketplace", "more power", "perk", "lambda", "hetzner"],
   },
   {
     id: "models",

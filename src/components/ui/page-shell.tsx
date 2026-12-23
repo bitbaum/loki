@@ -3,6 +3,7 @@ import { PageHead, PageTitle } from "./page-title";
 import { PageAction } from "./page-action";
 import { PageBack } from "./page-back";
 import { PushedDetail } from "./pushed-detail";
+import { SectionTabs } from "./section-tabs";
 
 export type PageShellKind = "list" | "split" | "timeline" | "settings" | "focus";
 
@@ -54,6 +55,7 @@ export function PageShell({
           )}
         </div>
       </PageHead>
+      <SectionTabs />
       {children}
     </div>
   );

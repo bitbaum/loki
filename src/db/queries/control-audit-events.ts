@@ -1,8 +1,9 @@
 import { createHash } from "crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { controlAuditEvents, type NewControlAuditEvent } from "@/db/schema/control-audit-events";
 import type { Action } from "@/db/schema/actions";
+import type { LevelChange } from "@/lib/session-level-change";
 
 /** Lifecycle stages of an action, mirrored into the control audit log so the
  *  whole propose → approve → execute path is visible in RecentControlAuditCard. */
@@ -87,4 +88,40 @@ export async function getRecentControlAuditEvents(userId: string, limit = 20) {
     .where(eq(controlAuditEvents.userId, userId))
     .orderBy(desc(controlAuditEvents.createdAt))
     .limit(limit);
+}
+
+/** The permission level's changes per session, newest first (R57 point 5). */
+export async function listLevelChanges(userId: string, since: Date) {
+  return db
+    .select({
+      tab: controlAuditEvents.tabName,
+      meta: controlAuditEvents.meta,
+      at: controlAuditEvents.createdAt,
+    })
+    .from(controlAuditEvents)
+    .where(
+      and(
+        eq(controlAuditEvents.userId, userId),
+        eq(controlAuditEvents.event, "session_level"),
+        gt(controlAuditEvents.createdAt, since),
+      ),
+    )
+    .orderBy(desc(controlAuditEvents.createdAt))
+    .limit(200);
+}
+
+export async function recordLevelChanges(
+  userId: string,
+  channel: string,
+  changes: readonly LevelChange[],
+): Promise<void> {
+  for (const { tab, from, to } of changes)
+    await recordControlAuditEvent({
+      userId,
+      event: "session_level",
+      source: "runtime-state",
+      action: to,
+      tabName: tab,
+      meta: { from, to, channel },
+    });
 }

@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AuthCard, AuthHeading, AuthSubmitButton } from "@/components/auth/AuthShell";
+import { AuthHeading, AuthSubmitButton } from "@/components/auth/AuthShell";
 import { WAITLIST_COPY as COPY } from "@/config/waitlist";
 import { postJson } from "@/lib/api/fetch";
+import { ROUTES } from "@/config/auth";
 
 type Action = "confirm" | "leave";
 
@@ -40,9 +41,17 @@ export function WaitlistTokenAction({ action, token }: { action: Action; token: 
 
   if (!token) {
     return (
-      <AuthCard>
+      <>
         <AuthHeading title={COPY.missingTokenTitle} description={COPY.missingTokenBody} />
-      </AuthCard>
+        <div className="ui-auth-ways">
+          <Link href="/waitlist" className="ui-auth-submit-btn ui-auth-way">
+            Join the waitlist
+          </Link>
+          <Link href={ROUTES.SIGN_IN} className="ui-auth-secondary-btn ui-auth-way">
+            Sign in
+          </Link>
+        </div>
+      </>
     );
   }
 
@@ -63,32 +72,32 @@ export function WaitlistTokenAction({ action, token }: { action: Action; token: 
 
   if (state === "done") {
     return (
-      <AuthCard>
+      <>
         <AuthHeading title={words.doneTitle} description={words.doneBody} />
-        <p className="ui-auth-hint">
-          <Link href="/" className="ui-auth-hint-link">
+        <div className="ui-auth-ways">
+          <Link href="/" className="ui-auth-submit-btn ui-auth-way">
             Back to Loki
           </Link>
-        </p>
-      </AuthCard>
+        </div>
+      </>
     );
   }
 
   if (state === "failed") {
     return (
-      <AuthCard>
+      <>
         <AuthHeading title={COPY.confirmFailedTitle} description={COPY.confirmFailedBody} />
-        <p className="ui-auth-hint">
-          <Link href="/waitlist" className="ui-auth-hint-link">
+        <div className="ui-auth-ways">
+          <Link href="/waitlist" className="ui-auth-submit-btn ui-auth-way">
             {COPY.joinAgain}
           </Link>
-        </p>
-      </AuthCard>
+        </div>
+      </>
     );
   }
 
   return (
-    <AuthCard>
+    <>
       <AuthHeading title={words.title} description={words.body} />
       {error && (
         <p role="alert" className="ui-error">
@@ -101,6 +110,7 @@ export function WaitlistTokenAction({ action, token }: { action: Action; token: 
         label={words.button}
         loadingLabel="One moment…"
       />
-    </AuthCard>
+      {action === "leave" && <p className="ui-auth-hint mt-3 text-center">{COPY.leaveNote}</p>}
+    </>
   );
 }

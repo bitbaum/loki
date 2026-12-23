@@ -57,7 +57,9 @@ export function NoScreenStart({
   return (
     <div className="ui-voice-start">
       <div className="ui-voice-start-head">
-        <Headphones className="h-10 w-10 text-text-tertiary" aria-hidden />
+        <span className="ui-voice-orb" aria-hidden="true">
+          <Headphones className="h-12 w-12" />
+        </span>
         <p className="ui-voice-start-line">
           Loki tells you what your projects are doing, and listens.
         </p>
@@ -68,38 +70,40 @@ export function NoScreenStart({
         </button>
       </div>
 
-      <Section
-        title="Loki's voice"
-        right={
-          <ChoiceMenu
-            bare
-            label="Loki's voice"
-            value={settings.voice}
-            options={NO_SCREEN_VOICES.map((v) => ({ value: v.id, label: v.label }))}
-            onChange={(id) => update({ voice: id as NoScreenSettings["voice"] })}
-          />
-        }
-      >
-        {/* Seven names are a menu, not a grid: 4 + 3 never lines up, and one
+      <div className="ui-voice-start-part">
+        <Section
+          title="Loki's voice"
+          right={
+            <ChoiceMenu
+              bare
+              label="Loki's voice"
+              value={settings.voice}
+              options={NO_SCREEN_VOICES.map((v) => ({ value: v.id, label: v.label }))}
+              onChange={(id) => update({ voice: id as NoScreenSettings["voice"] })}
+            />
+          }
+        >
+          {/* Seven names are a menu, not a grid: 4 + 3 never lines up, and one
             scrolling chip row cut the fifth off at the screen's edge. */}
-        {voiceNote && <p className="ui-settings-lede">{voiceNote}</p>}
-        {studioOff && settings.voice !== "phone" && (
-          <StudioVoiceNotice failure={studioOff} onDismiss={onDismissStudioOff} />
-        )}
-      </Section>
-
-      <Section title="While you listen">
-        <List>
-          {toggle("music", settings.music, () => update({ music: !settings.music }), Music)}
-          {toggle("bargeIn", settings.bargeIn, () => update({ bargeIn: !settings.bargeIn }), Mic)}
-          {toggle(
-            "important",
-            settings.mode === "important",
-            () => update({ mode: settings.mode === "important" ? "everything" : "important" }),
-            BellDot,
+          {voiceNote && <p className="ui-settings-lede">{voiceNote}</p>}
+          {studioOff && settings.voice !== "phone" && (
+            <StudioVoiceNotice failure={studioOff} onDismiss={onDismissStudioOff} />
           )}
-        </List>
-      </Section>
+        </Section>
+
+        <Section title="While you listen">
+          <List>
+            {toggle("music", settings.music, () => update({ music: !settings.music }), Music)}
+            {toggle("bargeIn", settings.bargeIn, () => update({ bargeIn: !settings.bargeIn }), Mic)}
+            {toggle(
+              "important",
+              settings.mode === "important",
+              () => update({ mode: settings.mode === "important" ? "everything" : "important" }),
+              BellDot,
+            )}
+          </List>
+        </Section>
+      </div>
 
       <Section title="What you can say">
         <ul className="ui-voice-commands">

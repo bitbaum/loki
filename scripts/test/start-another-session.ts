@@ -115,6 +115,16 @@ check("a claimed launch that never opens the tab says the tool failed to start",
   assert.equal(hung.kind, "failed");
   assert.match(hung.line, /tool failed to start/);
   assert.equal(hung.cancelUnclaimed, false);
+  // A held start says its place in line (R32), and nothing ahead is not said.
+  const held = (position: number) =>
+    launchWaitView({
+      elapsedMs: 60_000,
+      status: { ...queued, held: { code: "builder-full", line: "No free place.", position } },
+      tabOpen: false,
+    }).line;
+  assert.equal(held(1), "No free place.");
+  assert.equal(held(2), "No free place. 1 start is ahead of it.");
+  assert.equal(held(4), "No free place. 3 starts are ahead of it.");
 });
 
 check("the launch route, opening screen, and cancel path are wired", () => {

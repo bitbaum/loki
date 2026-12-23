@@ -7,11 +7,11 @@ import { getJson } from "@/lib/api/fetch";
  * How many decisions wait in the Inbox: one number, read once for every
  * place that shows it (the sidebar, the phone's bar), so they cannot
  * disagree (redesign PRD 6.2: "one count everywhere"). It is the Inbox
- * list's own total (GET /api/v1/inbox?count=1), asked once a minute while the
- * page is visible. Null until it is known, and after a failed read: a count
+ * list's own total (GET /api/v1/inbox?count=1), asked every few seconds while the
+ * page is visible, and at once after a decision. Null until it is known, and after a failed read: a count
  * that could not be read is not shown as zero.
  */
-const POLL_MS = 60_000;
+const POLL_MS = 15_000;
 let count: number | null = null;
 let timer: number | null = null;
 let started = false;
@@ -49,6 +49,11 @@ function subscribe(listener: () => void) {
     listeners.delete(listener);
     if (listeners.size === 0) schedule();
   };
+}
+
+/** Ask again now: a decision was just made (R45). */
+export function refreshInboxCount(): void {
+  if (listeners.size > 0) void ask();
 }
 
 export function useInboxCount(): number | null {

@@ -164,16 +164,6 @@ function dropReason(
   if (m.diskFreeBytes < needs.diskBytes)
     return `${gb(m.diskFreeBytes)} of disk free, the job needs ${gb(needs.diskBytes)}`;
 
-  if (
-    needs.kind === "coding-session" &&
-    m.cloud &&
-    m.swapTotalBytes !== null &&
-    m.swapUsedBytes !== null &&
-    m.swapTotalBytes > 0 &&
-    m.swapUsedBytes / m.swapTotalBytes >= T.swap.sessionStartUsed
-  )
-    return `its swap is ${pct(m.swapUsedBytes / m.swapTotalBytes)} used`;
-
   if (m.load1 === null) return "it did not report its load";
   if (m.load1 > T.load.perCore * m.cores!) return `load ${num(m.load1)} on ${m.cores} cores`;
 
@@ -211,7 +201,7 @@ function notesFor(needs: JobNeeds, m: MachineProfile): string[] {
     notes.push(`disk ${pct(disk.used)} full, close to the limit`);
   if (m.swapTotalBytes && m.swapUsedBytes !== null) {
     const used = m.swapUsedBytes / m.swapTotalBytes;
-    if (used >= T.swap.sessionStartUsed) notes.push(`swap ${pct(used)} used`);
+    if (used >= T.swap.highUsed) notes.push(`swap ${pct(used)} used`);
   }
   if (needs.longRunning && m.alwaysOn === false)
     notes.push("it can be closed, and the job is a long one");

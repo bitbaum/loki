@@ -23,10 +23,14 @@ import {
   boxMemoryCapBytes,
   boxWatchMode,
   boxesFromProcesses,
+  isStopNotice,
   laneFromLookup,
   laneNamesFromStore,
   recentStops,
   recentWarnings,
+  nearCapPrompt,
+  SAVE_ASK_EVERY_MS,
+  stopNoticePrompt,
   watchBoxes,
   type BoxLookup,
   type BoxProcesses,
@@ -39,6 +43,9 @@ import {
   type StoppedLane,
   type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
+import { noteBoxMemory } from "./session-ends";
+import { SNAPSHOT_URGENT_MS, snapshotWorktree } from "@/lib/session-snapshot";
+import { lokiStateFile } from "@/lib/agent-execution/state-dir";
 import {
   cgroupIsTheBox,
   cgroupWorkingSetBytes,
@@ -49,13 +56,16 @@ import {
   parseStatusRssBytes,
   type BoxMemoryReading,
 } from "@/lib/agent-execution/box-memory";
+import { sealedSessions } from "@/lib/command-guard";
 import type { LaneContainer } from "@/lib/agent-execution/lane-admission";
 import { closeLaneContainer, type LaneExec } from "@/lib/agent-execution/lane-close";
 import { sandboxContainerName } from "@/lib/agent-execution/sandbox";
 import {
   isPtyBacked,
+  tellSession,
   listPtyTabs,
   noteSessionEnd,
+  ptyDirForTab,
   ptyLastOutputAt,
   runnerWorkspaceId,
   terminatePty,
@@ -273,6 +283,33 @@ export function readGroup(): GroupReading | null {
   return { limitBytes: tightest.limit, heldBytes, stalledPercent };
 }
 
+export type LimitLevel = { limitBytes: number; heldBytes: number };
+
+/**
+ * The builder's cgroup and every one above it that has a limit, with what is
+ * held there that cannot be given back. `readGroup` names the smallest limit;
+ * the one that is reached first can be a larger one that others fill too.
+ */
+export function readLimitLevels(): LimitLevel[] {
+  const levels: LimitLevel[] = [];
+  for (let rel = readCgroupPath("self"); rel && rel !== "/"; rel = path.posix.dirname(rel)) {
+    const dir = path.join("/sys/fs/cgroup", rel);
+    const limits = [readNumber(`${dir}/memory.high`), readNumber(`${dir}/memory.max`)].filter(
+      (n): n is number => n !== null && n > 0,
+    );
+    if (limits.length === 0) continue;
+    try {
+      const stat = fs.readFileSync(`${dir}/memory.stat`, "utf8");
+      const of = (key: string) => Number(stat.match(new RegExp(`^${key} (\\d+)`, "m"))?.[1] ?? NaN);
+      const heldBytes = of("anon") + of("shmem");
+      if (Number.isFinite(heldBytes)) levels.push({ limitBytes: Math.min(...limits), heldBytes });
+    } catch {
+      /* unreadable: not a level we can say anything about */
+    }
+  }
+  return levels;
+}
+
 /** One container's own lookup. A timeout is "silent", an error is "unknown". */
 function lookup(name: string): Promise<BoxLookup> {
   return new Promise((resolve) => {
@@ -362,8 +399,8 @@ export async function boxCensus(): Promise<BoxCensus> {
 
 // ── Stops, written down ───────────────────────────────────────────────────
 
-const stopsFile = () => path.join(os.homedir(), ".loki", "box-stops.json");
-const warnsFile = () => path.join(os.homedir(), ".loki", "box-warns.json");
+const stopsFile = () => lokiStateFile("box-stops.json");
+const warnsFile = () => lokiStateFile("box-warns.json");
 let stops: StoppedLane[] | null = null;
 let warns: WarnedLane[] | null = null;
 
@@ -383,13 +420,14 @@ export function stoppedLanes(now = Date.now()): StoppedLane[] {
   return recentStops(loadStops(), now);
 }
 
-function recordStop(tab: string, stop: BoxStop, now: number): void {
+function recordStop(tab: string, stop: BoxStop, now: number, filesKept?: boolean): void {
   const row: StoppedLane = {
     tab,
     why: stop.why,
     at: new Date(now).toISOString(),
     ...(stop.heldBytes ? { heldBytes: stop.heldBytes } : {}),
     ...(stop.capBytes ? { capBytes: stop.capBytes } : {}),
+    ...(filesKept === undefined ? {} : { filesKept }),
   };
   stops = recentStops([row, ...loadStops()], now);
   try {
@@ -417,7 +455,7 @@ export function warnedLanes(now = Date.now()): WarnedLane[] {
   return recentWarnings(loadWarns(), now);
 }
 
-function recordWarn(warn: WarnedLane, now: number): void {
+export function recordWarn(warn: WarnedLane, now: number): void {
   warns = recentWarnings([warn, ...loadWarns()], now);
   try {
     fs.mkdirSync(path.dirname(warnsFile()), { recursive: true });
@@ -439,24 +477,44 @@ const exec: LaneExec = (cmd, args, timeoutMs) =>
 
 const GRACE_MS = 2_000;
 
-async function stopBox(stop: BoxStop, box: BoxProcesses | undefined, now: number): Promise<void> {
+async function stopBox(stop: BoxStop, now: number): Promise<void> {
+  // Looked up again: the census takes seconds, and a box that ended by itself
+  // in them was not stopped for its memory (R137.2).
+  const box = boxesFromProcesses(readProcesses()).find((b) => b.name === stop.name);
+  if (!box) {
+    console.log(`[box-watch] ${stop.name} had already ended; not stopped (${stop.why})`);
+    return;
+  }
   // The reason is written down BEFORE anything is killed. The session's own
   // process exits within the grace below, and that exit used to be recorded
   // first, as a crash; the stop then found no session and was never told.
   const sessionTab = stop.tab && isPtyBacked(stop.tab) ? stop.tab : null;
-  if (sessionTab) {
-    recordStop(sessionTab, stop, now);
+  // Its uncommitted files are copied first too, while nothing has been killed
+  // (R67); briefly, because the machine may be short of memory.
+  const copied = sessionTab
+    ? snapshotWorktree(sessionTab, ptyDirForTab(sessionTab), SNAPSHOT_URGENT_MS)
+    : undefined;
+  if (sessionTab && copied) {
+    recordStop(sessionTab, stop, now, copied.ok);
     noteSessionEnd(sessionTab, stop.why, true, {
       heldBytes: stop.heldBytes,
       capBytes: stop.capBytes,
+      filesKept: copied.ok,
+      ...(copied.ok ? { snapshotDir: copied.dir } : { snapshotFailed: copied.reason }),
     });
+  } else {
+    // A stop that matches no open session is written down too: the 22 Dec
+    // 17:21 stop was in no file at all (R134-14).
+    recordStop(stop.tab ?? stop.name, stop, now);
   }
   // By pid, the monitor last: it is what reports the exit to podman.
   // SIGTERM first so a CLI can write its handoff; SIGKILL after a short wait.
-  const pids = [...(box?.pids ?? [])].reverse();
+  const pids = [...box.pids].reverse();
+  let told = 0;
   for (const pid of pids) {
     try {
       process.kill(pid, "SIGTERM");
+      told += 1;
     } catch {
       /* already gone */
     }
@@ -473,7 +531,7 @@ async function stopBox(stop: BoxStop, box: BoxProcesses | undefined, now: number
   }
   if (sessionTab) {
     // Ends the session like a closed tab: forgotten, its container removed.
-    await terminatePty(sessionTab, stop.why).catch((e) =>
+    await terminatePty(sessionTab, stop.why, copied).catch((e) =>
       console.warn(`[box-watch] ${sessionTab}: ${e instanceof Error ? e.message : String(e)}`),
     );
   } else {
@@ -489,7 +547,7 @@ async function stopBox(stop: BoxStop, box: BoxProcesses | undefined, now: number
     });
   }
   console.warn(
-    `[box-watch] stopped ${stop.name}${stop.tab ? ` (${stop.tab})` : ""}: ${stop.why} (${stop.detail}); ${killed} processes killed`,
+    `[box-watch] stopped ${stop.name}${stop.tab ? ` (${stop.tab})` : ""}: ${stop.why} (${stop.detail}); ${told} processes asked to stop, ${killed} killed`,
   );
 }
 
@@ -502,13 +560,12 @@ export function startBoxWatch(
   onStopped: () => void,
   env: Record<string, string | undefined> = process.env,
 ): void {
-  if (env.LOKI_EXECUTOR !== "sandbox" || (env.LOKI_SANDBOX_RUNTIME ?? "").trim() !== "podman") {
-    return;
-  }
+  if (!sealedSessions(env)) return;
   const mode = boxWatchMode(env);
   if (mode === "off") return;
   let memory: BoxWatchMemory = BOX_WATCH_START;
   let running = false;
+  const savedAt = new Map<string, number>();
   const pass = async () => {
     if (running) return;
     running = true;
@@ -517,6 +574,10 @@ export function startBoxWatch(
       const machine = readMachineMemory();
       const capBytes = boxMemoryCapBytes(env, machine);
       const census = await boxCensus();
+      // What each session holds, so a crash can say how full it was.
+      for (const r of census.readings) {
+        if (r.tab && r.memoryBytes) noteBoxMemory(r.tab, r.memoryBytes, capBytes, now);
+      }
       const verdict = watchBoxes({
         boxes: census.readings,
         group: readGroup(),
@@ -546,7 +607,16 @@ export function startBoxWatch(
             warn.source ? `, ${warn.source}` : ""
           })`,
         );
+        const notice = isStopNotice(warn.why);
+        // Only a watch that stops sessions may announce one.
+        if (notice && mode !== "act") continue;
         if (warn.tab) {
+          if (notice) tellSession(warn.tab, stopNoticePrompt(warn));
+          // Told while there is still time to save, and not over and over by
+          // one that goes up and down around the line (R39).
+          else if (mode === "act" && now - (savedAt.get(warn.tab) ?? 0) > SAVE_ASK_EVERY_MS) {
+            if (tellSession(warn.tab, nearCapPrompt(warn))) savedAt.set(warn.tab, now);
+          }
           recordWarn(
             {
               tab: warn.tab,
@@ -564,11 +634,7 @@ export function startBoxWatch(
           console.log(`[box-watch] would stop ${stop.name}: ${stop.why} (${stop.detail})`);
           continue;
         }
-        await stopBox(
-          stop,
-          census.boxes.find((b) => b.name === stop.name),
-          now,
-        );
+        await stopBox(stop, now);
       }
       if (mode === "act" && (verdict.stops.length > 0 || verdict.warnings.length > 0)) onStopped();
     } catch (e) {

@@ -20,6 +20,7 @@
  *
  * Pure: rows in, status out. The reader is src/lib/status/read.ts.
  */
+import type { CleanupRecord } from "@/lib/machines/cleanup-record";
 import type { PlatformFacts } from "@/lib/machines/platform-facts";
 import { RUNNER_OFFLINE_THRESHOLD_MS } from "@/lib/constants/runner";
 import {
@@ -36,6 +37,7 @@ import {
   sharedWorktrees,
   type SessionCensus,
 } from "@/lib/agents/session-census";
+import { modelLabel } from "@/lib/claude-transcript";
 import { explicitlySignedOut } from "@/lib/agents/provider-words";
 
 /** How recently a session must have printed to count as Working (PRD 2.1). */
@@ -62,6 +64,7 @@ export type StatusSnapshot = {
     gpus?: Array<{ memoryMb: number | null }> | null;
     software?: MachineSoftware | null;
     sessions?: SessionCensus | null;
+    lastCleanup?: CleanupRecord | null;
   } | null;
   powerSource: "ac" | "battery" | null;
   panes: Array<{
@@ -90,7 +93,7 @@ export type SessionStatus = {
   label: string | null;
   state: "working" | "idle" | "waiting" | "unknown";
   /** Why it waits on the person; null unless `state` is "waiting". */
-  waitingFor: "permission" | "dialog" | "question" | "sign_in" | null;
+  waitingFor: "permission" | "dialog" | "question" | "sign_in" | "limit" | null;
   /** Since when it has been in this state, ISO; null when not reported. */
   since: string | null;
   /** From the session itself; null reads "not reported", never a default. */
@@ -148,6 +151,8 @@ export type MachineStatus = {
   stopped: StoppedLane[];
   /** Sessions the machine warned about for memory, without stopping them. */
   warned: WarnedLane[];
+  /** The last cleanup a person confirmed; undefined where Loki cannot clean. */
+  lastCleanup?: CleanupRecord | null;
   /** What the machine needs, most useful first (lib/machines/suggestions). */
   care: Suggestion[];
   sessions: SessionStatus[];
@@ -175,7 +180,7 @@ const OWNER_CLOCK = new Intl.DateTimeFormat("en-GB", {
 });
 export const ownerClock = (t: number): string => OWNER_CLOCK.format(new Date(t));
 
-const WAITS_ON_PERSON = ["permission", "dialog", "question", "sign_in"] as const;
+const WAITS_ON_PERSON = ["permission", "dialog", "question", "sign_in", "limit"] as const;
 
 export function sessionStatusOf(
   pane: StatusSnapshot["panes"][number],
@@ -187,7 +192,7 @@ export function sessionStatusOf(
     tab: pane.tab,
     label: pane.label ?? null,
     aiTool: pane.agentCli ? (names[pane.agentCli] ?? pane.agentCli) : null,
-    model: pane.model ?? null,
+    model: pane.model ? modelLabel(pane.model) : null,
   };
   const lastOutput = ms(pane.lastOutputAt);
   const waitingFor = WAITS_ON_PERSON.find((w) => w === pane.waiting) ?? null;
@@ -349,6 +354,9 @@ export function machineStatusOf(
     // What a machine last said is not true of it once it is off.
     census: on ? (snapshot.machine?.sessions ?? null) : null,
     stopped: recentStops(snapshot.machine?.stopped ?? [], input.now.getTime()),
+    ...(snapshot.machine?.lastCleanup !== undefined
+      ? { lastCleanup: snapshot.machine.lastCleanup }
+      : {}),
     warned: recentWarnings(snapshot.machine?.warned ?? [], input.now.getTime()),
     sessions,
     aiTools: snapshot.aiTools
@@ -388,7 +396,8 @@ export function machineFactsOf(
           sessions: w.sessions.length,
         }))
       : [],
-    canClean: m.channel === "cloud",
+    // A runner that says when it last cleaned up is one that can.
+    canClean: m.lastCleanup !== undefined,
     diskTotalBytes: m.disk?.totalBytes ?? null,
     diskFreeBytes: m.disk?.freeBytes ?? null,
     memAvailableBytes: m.memoryFreeMb === null ? null : m.memoryFreeMb * MB,
@@ -431,6 +440,13 @@ export function swapLine(m: Pick<MachineStatus, "swap">): string | null {
   return `Swap ${Math.round((m.swap.usedBytes / m.swap.totalBytes) * 100)}% used`;
 }
 
+/** "8.0 GB used of 12 GB", with the unit, for a labelled meter. */
+export function swapMeterLine(m: Pick<MachineStatus, "swap">): string | null {
+  if (!m.swap) return null;
+  if (m.swap.totalBytes === 0) return "No swap";
+  return `${gbWords(m.swap.usedBytes)} used of ${gbWords(m.swap.totalBytes)}`;
+}
+
 /** "9.1 GB free of 31 GB", or null when not reported. */
 export function memoryLine(
   m: Pick<MachineStatus, "memoryFreeMb" | "memoryTotalMb">,
@@ -440,9 +456,20 @@ export function memoryLine(
   return `${gbWords(m.memoryFreeMb * MB)} free of ${gbWords(m.memoryTotalMb * MB)}`;
 }
 
+/** A run an AI tool is working on now (lib/status/open-runs.ts). */
+export type WorkingRun = {
+  project: string;
+  /** Its terminal, so a run is never counted beside its own session. */
+  tab: string;
+  aiTool: string | null;
+  machine: string | null;
+};
+
 export type Status = {
   machines: MachineStatus[];
   readAt: string;
+  /** Runs heard from lately. Absent from an answer that predates it. */
+  workingRuns?: WorkingRun[];
   /**
    * Who is looking: the owner sees Business and the Private area, a member
    * does not (redesign PRD 4.2, 5.3). Carried here because every menu already
@@ -505,9 +532,11 @@ export function sessionLine(session: SessionStatus, ago: string | null): string 
       ? "Asking for permission"
       : session.waitingFor === "sign_in"
         ? "Needs a sign-in"
-        : "Waiting for your answer";
+        : session.waitingFor === "limit"
+          ? "Out of its limit"
+          : "Waiting for your answer";
   }
   if (session.state === "working") return "Working";
   if (session.state === "idle") return ago ? `Idle since ${ago}` : "Idle";
-  return "State not reported";
+  return "Open";
 }

@@ -17,6 +17,7 @@ import {
   PR_LOOK_WINDOW_MS,
   type RunTrackInput,
 } from "@/lib/run-track";
+import { waitingStartLine } from "@/lib/execution-status";
 import { FIX_SHIP_STATE } from "@/lib/feedback/fix-shipping";
 
 let passed = 0;
@@ -632,5 +633,36 @@ check("2026-11-12: a pull request with no claim on record is not 'waiting for a 
   assert.equal(t.stages[2].label, "Claude Code made the change");
   assert.equal(t.live, "starting", "a started run is not queued");
 });
+
+check(
+  "22 Dec 2026: taken and put back for want of a place is waiting, with a running clock",
+  () => {
+    const line = waitingStartLine({ reason: "working-full", detail: "2 of 2 working" }, 2);
+    assert.equal(
+      line,
+      "Waiting for a free place: 2 of 2 working. 1 start is ahead of it. It starts by itself.",
+    );
+    const i: RunTrackInput = {
+      ...base,
+      eventKinds: ["dispatched", "claimed"],
+      eventTimes: { dispatched: "2026-12-22T21:30:00Z", claimed: "2026-12-22T21:31:15Z" },
+      run: { startedAt: "2026-12-22T21:30:00Z", finishedAt: null, outcome: null },
+      askedAt: "2026-12-22T21:30:00Z",
+      queueLabel: "Waiting for a free place",
+      queueNote: line,
+      held: true,
+      stalled: true,
+    };
+    const t = buildRunTrack(i);
+    assert.equal(t.live, "queued");
+    assert.equal(t.summary, line);
+    const at = Date.parse("2026-12-22T21:40:00Z");
+    assert.equal(stageTimings(t.stages, at)[1]!.soFar, 600, "the clock did not stop at 1m 15s");
+    assert.equal(
+      buildRunTrack({ ...i, held: false, queueNote: null, stalled: false }).live,
+      "starting",
+    );
+  },
+);
 
 console.log(`\n✓ run-track: ${passed} passed`);

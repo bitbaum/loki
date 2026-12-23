@@ -104,7 +104,7 @@ export function TelegramSettings({ operator }: { operator: boolean }) {
       : view.available
         ? "Get what needs you on Telegram: one tap to open it, nothing to type, and nothing at night."
         : operator
-          ? "Telegram is not set up on this Loki yet: create a bot with @BotFather, then set TELEGRAM_NOTIFY_BOT_TOKEN and TELEGRAM_NOTIFY_BOT_USERNAME on the app. Everyone can then connect in one tap."
+          ? "Telegram is not set up on this Loki yet. It needs a bot of its own, made with @BotFather, and the bot's name and key on the server (docs/telegram-notifications.md). Then everyone connects in one tap."
           : "Telegram is not available on this Loki yet. Your notifications arrive on this phone and in Loki.";
 
   return (
@@ -165,9 +165,7 @@ export function TelegramSettings({ operator }: { operator: boolean }) {
                   className={c.on ? "ui-switch ui-switch-on" : "ui-switch"}
                   disabled={busy !== null}
                   onClick={() => void toggle(c.id, !c.on)}
-                >
-                  <span className="ui-switch-knob" />
-                </button>
+                />
               </SettingRow>
             ))}
           </SettingRows>

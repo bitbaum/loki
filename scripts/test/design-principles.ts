@@ -71,7 +71,7 @@ function walk(dir: string, out: string[] = []): string[] {
  * would mean a sweeping refactor in the same change that introduces the rule,
  * and a gate nobody can pass gets deleted.
  */
-const LAYOUT_ARBITRARY_BASELINE = 16;
+const LAYOUT_ARBITRARY_BASELINE = 13;
 /** Layout only — permitted by the four-layer spec, held at its current count. */
 const LAYOUT_ARBITRARY =
   /\b(?:min-h|max-h|h|w|min-w|max-w|gap|p[xytrbl]?|m[xytrbl]?|top|left|right|bottom|z)-\[[^\]]+\]/g;

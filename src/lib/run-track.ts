@@ -114,6 +114,8 @@ export type RunTrackInput = {
    * Without it a held job read "usually under a minute", then "none is online".
    */
   queueNote?: string | null;
+  /** A computer took it and put it back: no place or memory. Not a start. */
+  held?: boolean;
   /** The stage's own words for that wait; the runner's update when omitted. */
   queueLabel?: string | null;
   /** Repo-side evidence found during or after the run (lib/repo-evidence). */
@@ -267,7 +269,7 @@ function readFacts(input: RunTrackInput): Facts {
     // The same for a change already on GitHub: on 2026-11-12 the watch page
     // said "Waiting for a runner" above a pull request the agent had opened.
     started:
-      [...kinds].some((k) => STARTED.has(k)) ||
+      [...kinds].some((k) => STARTED.has(k) && !(input.held && k === "claimed")) ||
       finishedWell ||
       Boolean(prUrl) ||
       pushed ||

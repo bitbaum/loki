@@ -51,12 +51,15 @@ export function formatReset(
   if (isoOrMs === null || isoOrMs === undefined || isoOrMs === "") return null;
   const at = typeof isoOrMs === "number" ? isoOrMs : Date.parse(isoOrMs);
   if (!Number.isFinite(at) || new Date(at).getUTCFullYear() < 2020) return null;
-  return new Intl.DateTimeFormat(undefined, {
+  // "Thu 24 Dec 07:00", in the owner's zone: the box itself runs on UTC.
+  return new Intl.DateTimeFormat("en-GB", {
     weekday: "short",
     day: "numeric",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: timeZone || undefined,
-  }).format(new Date(at));
+    timeZone: timeZone || "Europe/Zurich",
+  })
+    .format(new Date(at))
+    .replace(/,/g, "");
 }

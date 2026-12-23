@@ -23,7 +23,7 @@ function asChatItems(items: SessionTranscriptItem[]): TranscriptItem[] {
 }
 
 /**
- * Chat for every CLI. Claude uses the live stream. Codex and Gemini read
+ * Chat for every CLI. Claude uses the live stream. The others read
  * the CLI's own log through the session transcript API (R36).
  */
 export function useSessionTranscript(

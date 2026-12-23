@@ -17,11 +17,9 @@ export type AgentEntry = {
   available?: boolean;
   availabilityReason?: string;
   /**
-   * Short suffix for a disabled row. Defaults to "not installed", which is the
-   * only reason this popover knew about when it was the agent switcher alone.
-   * The provider chooser also disables agents that ARE installed and merely out
-   * of quota, and labelling those "(not installed)" was a false claim sitting
-   * directly above a sentence that said otherwise.
+   * Short suffix for a disabled row, from the verified reason. There is no
+   * default: a tool can be out of its limit, signed out or turned off, and
+   * "(not installed)" on those was a false claim (R85).
    */
   unavailableNote?: string;
   modelSuggestions?: string[];

@@ -1,6 +1,6 @@
 import { ShieldAlert, AlertTriangle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { timeAgo } from "@/lib/dates";
+import { formatViewerDate, timeAgo } from "@/lib/dates";
 import {
   PROJECT_STAGE_MEANING,
   PROJECT_STAGE_WORD,
@@ -141,9 +141,7 @@ export function HealthBadge({ signal }: { signal: HealthSignal }) {
      spells the whole thing out. */
   const age = relative?.replace(/\s*ago$/, "") ?? null;
   const written = signal.updatedAt
-    ? `Noted ${relative}${signal.source ? ` by ${signal.source}` : ""} · ${new Date(
-        signal.updatedAt,
-      ).toLocaleDateString()}`
+    ? `Noted ${relative}${signal.source ? ` by ${signal.source}` : ""} · ${formatViewerDate(signal.updatedAt)}`
     : null;
   return (
     <span

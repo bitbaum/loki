@@ -20,7 +20,7 @@ import {
 import { postJson } from "@/lib/api/fetch";
 
 /**
- * "Sign-up is paused, join the waitlist": one heading, one sentence, an email,
+ * "Join the Loki waitlist": one heading, one sentence, an email,
  * two optional fields, one button. Consent is the submit plus the emailed
  * link; nothing is pre-ticked. The honeypot is a field no person sees.
  */
@@ -112,6 +112,7 @@ export function WaitlistForm({
             rows={3}
             maxLength={1000}
             className="ui-auth-input ui-waitlist-textarea"
+            placeholder={COPY.useCasePlaceholder}
             value={useCase}
             onChange={(e) => setUseCase(e.target.value)}
           />

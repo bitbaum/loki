@@ -42,7 +42,7 @@ check(
   "an accepted SSH password login is actionable and urgent",
   validateNotice(intrusion).ok && intrusion.urgency === "now",
 );
-check("its button opens the list it is on (/today)", intrusion.actions[0]?.url === `${APP}/today`);
+check("its button opens the list it is on (/inbox)", intrusion.actions[0]?.url === `${APP}/inbox`);
 check("it names the machine", intrusion.title.includes("bitbaum"));
 check(
   "its title is words, not the server's line",

@@ -14,6 +14,8 @@
  * list, the fleet status and the Terminal's tabs all read this, so a lane can
  * no longer be "online: false" in one answer and open in another.
  */
+import type { SessionMemory } from "@/lib/session-memory";
+import type { RouteNotes } from "@/lib/autopilot-routing";
 import { isHeartbeatFresh } from "@/lib/builder-presence";
 import {
   sessionStateOf,
@@ -25,9 +27,10 @@ import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
 import { isPersonTab } from "@/lib/home-terminal";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isSessionKeepReason, type SessionKeepReason } from "@/lib/session-keep";
-import type { StoppedLane } from "@/lib/agent-execution/box-watch";
+import { recentWarnings, type StoppedLane, type WarnedLane } from "@/lib/agent-execution/box-watch";
+import type { KeptWorktree } from "@/lib/machine-info";
 import type { SessionCensus } from "@/lib/agents/session-census";
-import { isWatchdogEnd, recentEnds, type SessionEnd } from "@/lib/session-end";
+import { sessionEndReason, isWatchdogEnd, recentEnds, type SessionEnd } from "@/lib/session-end";
 
 /**
  * `machine_reported`: a session the machine's own census found (the AI
@@ -44,12 +47,24 @@ function stoppedFacts(stop: SessionStopped): SessionStopped {
     at: stop.at,
     ...(stop.heldBytes ? { heldBytes: stop.heldBytes } : {}),
     ...(stop.capBytes ? { capBytes: stop.capBytes } : {}),
+    ...(stop.filesKept === undefined ? {} : { filesKept: stop.filesKept }),
   };
 }
 
 function stoppedByWatchdog(end: SessionEnd): SessionStopped | null {
   const { why, ...rest } = end;
   return isWatchdogEnd(why) ? stoppedFacts({ why, ...rest }) : null;
+}
+
+/** The live session's memory warning, unless the session was restarted since. */
+function memoryWarningOf(snap: IndexSnapshot, tab: string, now: number) {
+  const found = recentWarnings(snap.warned ?? [], now).find((w) => lower(w.tab) === lower(tab));
+  if (!found) return null;
+  const restarted = (snap.ended ?? []).some(
+    (e) => lower(e.tab) === lower(tab) && Date.parse(e.at) >= Date.parse(found.at),
+  );
+  const { tab: _tab, ...warning } = found;
+  return restarted ? null : warning;
 }
 
 export type SessionRecord = {
@@ -69,6 +84,26 @@ export type SessionRecord = {
   model: string | null;
   /** Effort / reasoning level the session was running with, when known. */
   effort?: string | null;
+  /** The branch in its folder, and the access it was started with. */
+  branch?: string | null;
+  /** On an ended session: the last commit in its folder, "a1b2c3d fix: …". */
+  lastCommit?: string | null;
+  /** What that branch was cut from. */
+  baseBranch?: string | null;
+  /** What it holds now and may hold, when its machine measures it. */
+  memory?: SessionMemory | null;
+  /** What the check of its local commands found at the start. */
+  shellCheck?: string | null;
+  /** When its AI tool asks before a connector acts, in that tool's words. */
+  connectors?: string | null;
+  /** Words typed in its input line and not sent; null when not reported. */
+  unsentInput?: boolean | null;
+  /** Its folder can be gone after a restart. */
+  temporaryFolder?: boolean;
+  /** Commands Loki knows that its AI tool does not. */
+  unknownCommands?: string[] | null;
+  permission?: PaneRecord["permission"] | null;
+  startedAt?: string | null;
   runId: string | null;
   /** The CLI's own conversation id, when known. */
   sessionId: string | null;
@@ -83,6 +118,11 @@ export type SessionRecord = {
   heavyLockWaitSince: string | null;
   /** Why Loki did not close it when it meant to (lib/session-keep), or null. */
   keptOpen: SessionKeepReason | null;
+  /** Why Loki chose this model, when nobody named one (R93). */
+  routeReason?: string | null;
+  routeNotes?: RouteNotes | null;
+  /** On a live session Loki brought back by itself: what happened, in words. */
+  healed?: string | null;
   /**
    * Set on an ended session Loki stopped itself because its box froze or
    * held too much memory (lib/agent-execution/box-watch): why, and when.
@@ -90,6 +130,9 @@ export type SessionRecord = {
   stopped?: SessionStopped | null;
   /** Why the session ended, for any reason, when the runner recorded it. */
   ended?: SessionEnd | null;
+  /** On a live session: its last warning about memory, and when (R72). The
+   *  runner warns once per climb, so this is what it held then, not now. */
+  memoryWarning?: Omit<WarnedLane, "tab"> | null;
 };
 
 export type IndexSnapshot = {
@@ -101,6 +144,10 @@ export type IndexSnapshot = {
   stopped?: readonly StoppedLane[] | null;
   /** Every session the runner ended, with the reason (machine.ended). */
   ended?: readonly SessionEnd[] | null;
+  /** The project copies on its disk, with branch and last commit. */
+  worktrees?: readonly Pick<KeptWorktree, "folder" | "branch" | "commit">[] | null;
+  /** Sessions the runner warned about their memory (machine.warned). */
+  warned?: readonly WarnedLane[] | null;
   /** Every AI tool session the machine reports (machine.sessions). */
   census?: SessionCensus | null;
 };
@@ -124,6 +171,8 @@ export type IndexRun = {
   lastProgressAt: Date | null;
   /** PRD item this run builds, when the handoff named one. */
   prdItem?: string | null;
+  routeReason?: string | null;
+  routeNotes?: RouteNotes | null;
   /** Branches the runner saw, when recorded. */
   branch?: string | null;
 };
@@ -220,11 +269,24 @@ export function buildSessionIndex(input: {
         liveness: "live_pty",
         state,
         waitingReason,
-        // The run holds the title a person may have renamed; the pane holds
-        // what the CLI was started with.
-        title: run?.title ?? pane?.label ?? null,
+        // A lane's own run holds the title a person may have renamed. The
+        // project's shared tab only borrows the project's newest run, so there
+        // the name given at launch comes first (R134 item 12).
+        title: (isDerivedRunTab(tab) ? run?.title : null) ?? pane?.label ?? run?.title ?? null,
         model: pane?.model ?? run?.model ?? null,
+        routeReason: run?.routeReason ?? null,
+        routeNotes: run?.routeNotes ?? null,
         effort: pane?.effort ?? null,
+        branch: pane?.branch ?? run?.branch ?? null,
+        baseBranch: pane?.baseBranch ?? null,
+        unknownCommands: pane?.unknownCommands ?? null,
+        memory: pane?.memory ?? null,
+        shellCheck: pane?.shellCheck ?? null,
+        unsentInput: pane?.unsentInput ?? null,
+        connectors: pane?.connectors ?? null,
+        ...(pane?.temporaryFolder ? { temporaryFolder: true } : {}),
+        permission: pane?.permission ?? null,
+        startedAt: iso(run?.startedAt),
         runId: run?.id ?? null,
         sessionId: pane?.sessionId ?? null,
         lastActivityAt: latest(
@@ -237,6 +299,7 @@ export function buildSessionIndex(input: {
         heavyLockSince: pane?.heavyLockSince ?? null,
         heavyLockWaitSince: pane?.heavyLockWaitSince ?? null,
         keptOpen: isSessionKeepReason(pane?.keptOpen) ? pane.keptOpen : null,
+        memoryWarning: memoryWarningOf(snap, tab, now),
       });
     }
   }
@@ -280,7 +343,11 @@ export function buildSessionIndex(input: {
       waitingReason: null,
       title: run.title,
       model: run.model,
+      routeReason: run.routeReason ?? null,
+      routeNotes: run.routeNotes ?? null,
       effort: null,
+      branch: run.branch ?? null,
+      startedAt: iso(run.startedAt),
       runId: run.id,
       sessionId: null,
       lastActivityAt: iso(ended),
@@ -299,11 +366,21 @@ export function buildSessionIndex(input: {
   const knownTabs = new Set(out.filter((r) => r.tab).map((r) => lower(r.tab!)));
   for (const snap of input.snapshots) {
     for (const end of recentEnds(snap.ended ?? [], now)) {
-      if (liveKeys.has(lower(end.tab))) continue;
+      if (liveKeys.has(lower(end.tab))) {
+        // Running again: the stop stays said on its page for a day.
+        if (end.resumedAt && now - Date.parse(end.resumedAt) < 24 * 60 * 60_000) {
+          const live = out.find((r) => r.tab && lower(r.tab) === lower(end.tab));
+          if (live) live.healed = sessionEndReason(end, now);
+        }
+        continue;
+      }
       const existing = out.find((r) => r.tab && lower(r.tab) === lower(end.tab));
       if (existing) {
         existing.ended = end;
-        existing.folder ??= end.folder ?? null;
+        // Where it ran is what the runner saw; a run row holds the project's
+        // main checkout, and a resume sent there opens another conversation.
+        existing.folder = end.folder ?? existing.folder;
+        existing.provider ??= end.provider ?? null;
         existing.model ??= end.model ?? null;
         existing.effort ??= end.effort ?? null;
         existing.title ??= end.task ?? null;
@@ -340,6 +417,18 @@ export function buildSessionIndex(input: {
         stopped: stoppedByWatchdog(end),
       });
     }
+  }
+
+  // Where the work of an ended session stands: read from its folder, which is
+  // still there (R137.7).
+  for (const row of out) {
+    if (row.liveness === "live_pty" || !row.folder) continue;
+    const copy = input.snapshots
+      .find((snap) => snap.channel === row.machine)
+      ?.worktrees?.find((w) => w.folder === row.folder);
+    if (!copy) continue;
+    row.branch = copy.branch ?? row.branch ?? null;
+    row.lastCommit = copy.commit ?? null;
   }
 
   // CLI sessions the person runs themselves, reported by the CLI's hooks.
@@ -379,6 +468,9 @@ export function buildSessionIndex(input: {
   for (const snap of input.snapshots) {
     if (!freshMachines.has(snap.channel)) continue;
     for (const s of snap.census?.sessions ?? []) {
+      // Over: the tool still lists it, nothing runs. It is not a session a
+      // person can open here, and it waits for nobody (R74).
+      if (s.state === "ended") continue;
       const known = out.find((r) => r.sessionId !== null && r.sessionId === s.id);
       if (known) {
         // The tool's own name and state are better than a hook's guess.

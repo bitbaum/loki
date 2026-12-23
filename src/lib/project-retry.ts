@@ -10,6 +10,8 @@ import { getProjectCore } from "@/db/queries/projects";
 import { getUserProjectByEntityId, updateUserProject } from "@/db/queries/user-projects";
 import { getFeedbackByRunId } from "@/db/queries/site-feedback";
 import { logDebug } from "@/db/queries/debug-logs";
+import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
+import { maySwitchAutomatically } from "@/lib/switch-policy";
 import { injectPrompt } from "@/lib/inject-core";
 import { providerChoiceFor } from "@/lib/provider-choice";
 import { routeAroundSpent, type RerouteWhy } from "@/lib/provider-switch";
@@ -88,7 +90,8 @@ export async function retryProjectRun(
     from = run.adapter !== agent ? run.adapter : null;
     why = from ? "picked" : null;
     // An explicit pick is the operator deciding: remembered for the project.
-    if (up && up.agentPref !== agent) {
+    // Loki's own pick for one run is not.
+    if (up && !opts.auto && up.agentPref !== agent) {
       await updateUserProject(up.id, userId, { agentPref: agent }).catch(() => undefined);
     }
   } else {
@@ -106,8 +109,24 @@ export async function retryProjectRun(
       choice?.currentMissing ??
       (remedyForFailure(error) === FAILURE_REMEDY.SWITCH_AGENT ? error : null);
     const decided = choice
-      ? routeAroundSpent({ preferred: failedOn, spent, options: choice.options, notInstalled })
+      ? routeAroundSpent({
+          preferred: failedOn,
+          spent,
+          options: choice.options,
+          notInstalled,
+          wall: choice.wall,
+        })
       : { agent: failedOn, rerouted: null };
+    // A tool the person did not set to automatic is theirs to pick, on the
+    // chooser beside this message (R70).
+    const to = decided.rerouted ? decided.agent : null;
+    if (to && !maySwitchAutomatically(await readSwitchPolicy(userId), { tool: to })) {
+      return {
+        ok: false,
+        status: 409,
+        error: `${decided.rerouted!.because.replace(/\.?$/, ".")} Pick ${providerLabel(to)} or another AI tool to run it now, or run it again when ${providerLabel(failedOn)} is back.`,
+      };
+    }
     if (!decided.rerouted && (spent[failedOn] || notInstalled)) {
       return {
         ok: false,
@@ -133,6 +152,13 @@ export async function retryProjectRun(
       // A one-off is retried as a one-off. Without this the retry was an
       // ordinary message: typed into the shared session, or queued for it.
       ...(run.payload?.oneOff === true ? { session: "fresh" as const } : {}),
+      // The work itself failed, not the tool's limit: a stronger model or more
+      // effort answers it (R93), never the same attempt again.
+      ...(run.payload?.model &&
+      agent === run.adapter &&
+      !looksLikeAgentCapacityIssue(run.payload.error ?? "")
+        ? { failedOn: { model: run.payload.model, effort: run.payload.effort ?? null } }
+        : {}),
     },
     userId,
   );

@@ -224,13 +224,14 @@ assert.equal(
       "Not g-latitudee7470: its disk is 97% full, 17 GB free. " +
       "Not nuremberg: it is too small for this job (2 cores, 3.0 GB of memory).",
   );
-  // With the example's own readings (disk 95.0%, swap 64%) the 7.3 limits drop
-  // it too, and the session waits with every reason. The PRD's example chose
+  // With the example's own readings (disk 95.0%) the 7.3 limits drop it too, and the session waits with every reason. The PRD's example chose
   // it; the rule is followed, and the difference is recorded for the PRD.
   const q = placeJob(needs, [laptop, nuremberg, falkenstein(15, 5.1)], now);
   assert.equal(q.chosen, null);
   assert.match(q.sentence, /Not Loki Cloud: its disk is 95% full, 15 GB free\./);
+  // Swap alone drops nothing while memory is free (R98); it is noted.
   const r = placeJob(needs, [falkenstein(60, 5.1)], now);
-  assert.equal(r.dropped[0]!.reason, "its swap is 64% used");
+  assert.equal(r.chosen?.name, "Loki Cloud");
+  assert.match(r.sentence, /swap 64% used/);
 }
 console.log("compute-placement: ok");

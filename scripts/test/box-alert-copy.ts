@@ -113,7 +113,7 @@ const rows = [
 const intrusion = {
   id: "x",
   severity: "urgent",
-  actionUrl: "https://loki.orangecat.ch/today",
+  actionUrl: "https://loki.orangecat.ch/inbox",
   metadata: { source: "box" },
   title: "bitbaum: 🚨 SSH PASSWORD LOGIN ACCEPTED for root",
   description: null,

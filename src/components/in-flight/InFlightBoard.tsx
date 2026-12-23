@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Cloud,
@@ -16,8 +16,6 @@ import { DetailSheet } from "@/components/ui/detail-sheet";
 import { FetchErrorState } from "@/components/ui/fetch-error-state";
 import { postJson } from "@/lib/api/fetch";
 import {
-  LANES,
-  LANE_OWNER,
   type FlightItem,
   type InFlight,
   type Insight,
@@ -25,6 +23,8 @@ import {
   type Lane,
   type MachineInput,
 } from "@/lib/in-flight/model";
+import { List, ListRow } from "@/components/ui/list-row";
+import { PullLife } from "./PullLife";
 import { GLOSSARY, LANE_COPY, LANE_STEP, REASON_COPY, STEPS } from "./in-flight-copy";
 
 const POLL_MS = 2 * 60_000;
@@ -33,8 +33,8 @@ const FOLLOW_UP_MS = 12_000;
 
 /**
  * One screen for everything between "written" and "live": the sentence that
- * says where things stand, the one move that unblocks the most, six lanes in
- * the order a change travels, and the machines involved.
+ * says where things stand, the one move that unblocks the most, the changes
+ * by where they are stuck (most urgent first), and the machines beside them.
  *
  * Polls only while the tab is visible — the server caches per person, but a
  * hidden tab asking every two minutes is still a GitHub read nobody sees.
@@ -47,8 +47,6 @@ export function InFlightBoard() {
   const [project, setProject] = useState<string | null>(null);
   const [group, setGroup] = useState<Insight | null>(null);
   const [open, setOpen] = useState<FlightItem | null>(null);
-  const [mobileLane, setMobileLane] = useState<Lane>("failed");
-  const pickedMobileLane = useRef(false);
   const followUps = useRef(0);
   const loadRef = useRef<(() => Promise<void>) | null>(null);
 
@@ -91,16 +89,6 @@ export function InFlightBoard() {
     };
   }, [load]);
 
-  // On a phone, open on the first lane that has something in it — most
-  // urgent first — until the person picks one themselves.
-  useEffect(() => {
-    if (!data || pickedMobileLane.current) return;
-    const first = (["failed", "you", "local", "merged", "ready", "waiting"] as Lane[]).find(
-      (l) => data.counts[l] > 0,
-    );
-    if (first) setMobileLane(first); // eslint-disable-line react-hooks/set-state-in-effect
-  }, [data]);
-
   const projects = useMemo(() => {
     const m = new Map<string, number>();
     for (const i of data?.items ?? []) m.set(i.projectName, (m.get(i.projectName) ?? 0) + 1);
@@ -120,8 +108,7 @@ export function InFlightBoard() {
   if (!data) {
     return error ? (
       <FetchErrorState
-        message="Couldn't read what is in flight"
-        detail={error}
+        message="Could not read what is on its way live."
         onRetry={() => load(true)}
       />
     ) : (
@@ -133,8 +120,6 @@ export function InFlightBoard() {
     if (a.type === "filter") {
       setGroup(insight && insight.itemIds.length ? insight : null);
       setLane(a.lane);
-      setMobileLane(a.lane);
-      pickedMobileLane.current = true;
     }
   };
 
@@ -142,169 +127,151 @@ export function InFlightBoard() {
   const [next, ...more] = data.insights;
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="ui-inflight-summary" aria-live="polite">
-        <Summary data={data} />
-        <button
-          type="button"
-          className="ui-btn-ghost ui-btn-xs inline-flex items-center gap-1.5 self-start"
-          onClick={() => load(true)}
-          disabled={refreshing}
-          aria-label="Read everything again"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          {refreshing ? "Reading" : `As of ${timeOf(data.generatedAt)}`}
-        </button>
-      </section>
-
-      {next && (
-        <section className="flex flex-col gap-2" aria-label="What to do next">
-          <InsightCard insight={next} primary onAct={act} />
-          {more.length > 0 && (
-            <div className="ui-inflight-insights">
-              {more.slice(0, 4).map((i) => (
-                <InsightCard key={i.id} insight={i} onAct={act} />
-              ))}
-            </div>
-          )}
+    <div className="ui-pcols ui-pcols-wide">
+      <div className="flex min-w-0 flex-col gap-6">
+        <section className="ui-inflight-summary" aria-live="polite">
+          <Summary data={data} />
+          <button
+            type="button"
+            className="ui-btn-ghost ui-btn-xs inline-flex items-center gap-1.5 self-start"
+            onClick={() => load(true)}
+            disabled={refreshing}
+            aria-label="Read everything again"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            {refreshing ? "Reading" : `As of ${timeOf(data.generatedAt)}`}
+          </button>
         </section>
-      )}
 
-      {total === 0 && data.gaps.length === 0 && (
-        <p className="text-sm text-text-secondary">
-          Nothing in flight. Everything you wrote is live.
-        </p>
-      )}
-
-      {total > 0 && (
-        <section className="flex flex-col gap-3" aria-label="Changes by where they are">
-          <div
-            className="ui-filter-chip-row ui-scroll-fade-right"
-            role="toolbar"
-            aria-label="Filter by project"
-          >
-            <button
-              type="button"
-              className={!project && !group ? "ui-chip-filter-active" : "ui-chip-filter"}
-              onClick={() => {
-                setProject(null);
-                setGroup(null);
-                setLane(null);
-              }}
-            >
-              All <span className="ui-inflight-count">{total}</span>
-            </button>
-            {group && (
-              <button
-                type="button"
-                className="ui-chip-filter-active"
-                onClick={() => setGroup(null)}
-              >
-                {group.kind === "campaign" ? "One change, many repos" : "Shared cause"} ×
-              </button>
+        {next && (
+          <section className="flex flex-col gap-2" aria-label="What to do next">
+            <InsightCard insight={next} primary onAct={act} />
+            {more.length > 0 && (
+              <div className="ui-inflight-insights">
+                {more.slice(0, 4).map((i) => (
+                  <InsightCard key={i.id} insight={i} onAct={act} />
+                ))}
+              </div>
             )}
-            {projects.map(([name, n]) => (
-              <button
-                key={name}
-                type="button"
-                className={project === name ? "ui-chip-filter-active" : "ui-chip-filter"}
-                onClick={() => setProject(project === name ? null : name)}
-              >
-                {name} <span className="ui-inflight-count">{n}</span>
-              </button>
-            ))}
-          </div>
+          </section>
+        )}
 
-          {/* Phone: one lane at a time, picked from a scrollable row. */}
-          <div
-            className="ui-filter-chip-row ui-scroll-fade-right md:hidden"
-            role="tablist"
-            aria-label="Where the change is"
-          >
-            {LANES.map((l) => (
+        {total === 0 && data.gaps.length === 0 && (
+          <p className="text-sm text-text-secondary">
+            Nothing in flight. Everything you wrote is live.
+          </p>
+        )}
+
+        {total > 0 && (
+          <section className="flex flex-col gap-3" aria-label="Changes by where they are">
+            <div
+              className="ui-filter-chip-row ui-scroll-fade-right"
+              role="toolbar"
+              aria-label="Filter by project"
+            >
               <button
-                key={l}
                 type="button"
-                role="tab"
-                aria-selected={mobileLane === l}
-                className={mobileLane === l ? "ui-chip-filter-active" : "ui-chip-filter"}
+                className={!project && !group && !lane ? "ui-chip-filter-active" : "ui-chip-filter"}
                 onClick={() => {
-                  pickedMobileLane.current = true;
-                  setMobileLane(l);
+                  setProject(null);
+                  setGroup(null);
+                  setLane(null);
                 }}
               >
-                {LANE_COPY[l].name}{" "}
-                <span className="ui-inflight-count">
-                  {visible.filter((i) => i.lane === l).length}
-                </span>
+                All <span className="ui-inflight-count">{total}</span>
               </button>
-            ))}
-          </div>
+              {group && (
+                <button
+                  type="button"
+                  className="ui-chip-filter-active"
+                  onClick={() => setGroup(null)}
+                >
+                  {group.kind === "campaign" ? "One change, many repos" : "Shared cause"} ×
+                </button>
+              )}
+              {lane && (
+                <button
+                  type="button"
+                  className="ui-chip-filter-active"
+                  onClick={() => setLane(null)}
+                >
+                  {LANE_COPY[lane].name} ×
+                </button>
+              )}
+              {projects.map(([name, n]) => (
+                <button
+                  key={name}
+                  type="button"
+                  className={project === name ? "ui-chip-filter-active" : "ui-chip-filter"}
+                  onClick={() => setProject(project === name ? null : name)}
+                >
+                  {name} <span className="ui-inflight-count">{n}</span>
+                </button>
+              ))}
+            </div>
 
-          <div className="ui-inflight-lanes">
-            {LANES.map((l) => (
-              <LaneColumn
+            {ORDER.filter((l) => !lane || l === lane).map((l) => (
+              <LaneList
                 key={l}
                 lane={l}
                 items={visible.filter((i) => i.lane === l)}
-                highlighted={lane === l}
-                hiddenOnPhone={mobileLane !== l}
                 onOpen={setOpen}
               />
             ))}
-          </div>
-        </section>
-      )}
+          </section>
+        )}
+      </div>
+      <aside className="flex min-w-0 flex-col gap-6">
+        <Machines machines={data.machines} />
 
-      <Machines machines={data.machines} />
-
-      {data.live.length > 0 && (
-        <section className="flex flex-col gap-2" aria-label="Live and up to date">
-          <h2 className="ui-section-heading">Live and up to date</h2>
-          <div className="flex flex-wrap gap-1.5">
-            {data.live.map((s) => (
-              <a
-                key={s.repo}
-                className="ui-tag ui-tag-neutral"
-                href={s.url ?? undefined}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span className="ui-dot ui-dot-positive" aria-hidden="true" />
-                {s.projectName}
-              </a>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {data.gaps.length > 0 && (
-        <section className="flex flex-col gap-1.5" aria-label="What could not be seen">
-          <h2 className="ui-section-heading">Not visible yet</h2>
-          <ul className="flex flex-col gap-1">
-            {data.gaps.map((g) => (
-              <li key={g} className="text-sm text-text-tertiary">
-                {g}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <details className="ui-inflight-glossary">
-        <summary className="text-sm text-text-secondary">What the words mean</summary>
-        <dl className="mt-2 grid gap-2 sm:grid-cols-2">
-          {GLOSSARY.map((g) => (
-            <div key={g.term}>
-              <dt className="text-sm font-medium text-text-primary">{g.term}</dt>
-              <dd className="text-sm text-text-tertiary">{g.meaning}</dd>
+        {data.live.length > 0 && (
+          <section className="flex flex-col gap-2" aria-label="Live and up to date">
+            <h2 className="ui-section-heading">Live and up to date</h2>
+            <div className="flex flex-wrap gap-1.5">
+              {data.live.map((s) => (
+                <a
+                  key={s.repo}
+                  className="ui-tag ui-tag-neutral"
+                  href={s.url ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span className="ui-dot ui-dot-positive" aria-hidden="true" />
+                  {s.projectName}
+                </a>
+              ))}
             </div>
-          ))}
-        </dl>
-      </details>
+          </section>
+        )}
+
+        {data.gaps.length > 0 && (
+          <section className="flex flex-col gap-1.5" aria-label="What could not be seen">
+            <h2 className="ui-section-heading">Not visible yet</h2>
+            <ul className="flex flex-col gap-1">
+              {data.gaps.map((g) => (
+                <li key={g} className="text-sm text-text-tertiary">
+                  {g}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <details className="ui-inflight-glossary">
+          <summary className="text-sm text-text-secondary">What the words mean</summary>
+          <dl className="mt-2 grid gap-2">
+            {GLOSSARY.map((g) => (
+              <div key={g.term}>
+                <dt className="text-sm font-medium text-text-primary">{g.term}</dt>
+                <dd className="text-sm text-text-tertiary">{g.meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      </aside>
 
       {open && <ItemSheet item={open} onClose={() => setOpen(null)} />}
     </div>
@@ -457,51 +424,47 @@ function InsightCard({
   );
 }
 
-function LaneColumn({
+/** What needs someone first, then what is moving by itself. */
+const ORDER: readonly Lane[] = ["failed", "you", "local", "ready", "waiting", "merged"];
+const SHOWN = 8;
+
+function LaneList({
   lane,
   items,
-  highlighted,
-  hiddenOnPhone,
   onOpen,
 }: {
   lane: Lane;
   items: FlightItem[];
-  highlighted: boolean;
-  hiddenOnPhone: boolean;
   onOpen: (i: FlightItem) => void;
 }) {
+  const [all, setAll] = useState(false);
+  const titleId = useId();
+  if (items.length === 0) return null;
   const copy = LANE_COPY[lane];
-  const owner = LANE_OWNER[lane];
   return (
-    <section
-      className={`ui-inflight-lane ${highlighted ? "ui-inflight-lane-on" : ""} ${hiddenOnPhone ? "max-md:hidden" : ""}`}
-      aria-label={copy.name}
-    >
-      <header className="ui-inflight-lane-head">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-semibold text-text-primary">{copy.name}</h2>
-          <span className={`ui-inflight-lane-count ui-inflight-tone-${lane}`}>{items.length}</span>
-        </div>
-        <p className="text-xs text-text-tertiary">{copy.what}</p>
-        <span className={`ui-tag ui-inflight-owner-${owner} mt-1 self-start`}>{copy.who}</span>
-      </header>
-      <ul className="ui-inflight-cards">
-        {items.length === 0 && <li className="px-2 py-3 text-xs text-text-muted">Nothing here.</li>}
-        {items.map((i) => (
-          <li key={i.id}>
-            <button type="button" className="ui-inflight-card" onClick={() => onOpen(i)}>
-              <span className="flex items-center justify-between gap-2">
-                <span className="ui-micro-label truncate">
-                  {i.projectName}
-                  {cardReason(i)}
-                </span>
-                <span className="ui-micro-label shrink-0 tabular-nums">{trailing(i)}</span>
-              </span>
-              <span className="ui-inflight-card-title">{i.title}</span>
-            </button>
-          </li>
+    <section aria-labelledby={titleId}>
+      <h2 id={titleId} className="ui-section-heading">
+        {copy.name} <span className="ui-inflight-count">{items.length}</span>
+      </h2>
+      <p className="mt-0.5 mb-1 text-sm text-text-tertiary">
+        {copy.what} {copy.who}.
+      </p>
+      <List aria-labelledby={titleId}>
+        {(all ? items : items.slice(0, SHOWN)).map((i) => (
+          <ListRow
+            key={i.id}
+            onClick={() => onOpen(i)}
+            title={i.title}
+            secondary={`${i.projectName}${cardReason(i)}`}
+            trailing={trailing(i)}
+          />
         ))}
-      </ul>
+      </List>
+      {items.length > SHOWN && (
+        <button type="button" className="ui-btn-ghost mt-1" onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${items.length}`}
+        </button>
+      )}
     </section>
   );
 }
@@ -570,6 +533,8 @@ function ItemSheet({ item, onClose }: { item: FlightItem; onClose: () => void })
           <p className="ui-kicker">Whose move</p>
           <p className="mt-1 text-sm text-text-primary">{LANE_COPY[item.lane].who}</p>
         </div>
+
+        {item.number && item.repo && <PullLife repo={item.repo} pr={item.number} />}
 
         {item.branch && (
           <div>
@@ -715,7 +680,7 @@ async function dispatch(
       message:
         body.mode === "queued"
           ? "Queued — it starts when a builder is free."
-          : "An agent is on it. Its result shows up in Control.",
+          : "An agent is on it. Its result shows up in the Inbox.",
     };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "Could not send it" };
@@ -771,21 +736,12 @@ function BoardSkeleton() {
           Reading your repositories, computers and sites…
         </p>
       </div>
-      <div className="ui-inflight-lanes">
-        {LANES.map((l) => (
-          <div key={l} className="ui-inflight-lane max-md:hidden">
-            <div className="ui-inflight-lane-head">
-              <p className="text-sm font-semibold text-text-tertiary">{LANE_COPY[l].name}</p>
-            </div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
 
 function timeOf(iso: string): string {
-  return new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
 function ago(iso: string): string {

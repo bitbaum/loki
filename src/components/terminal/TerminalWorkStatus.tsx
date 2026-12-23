@@ -3,6 +3,14 @@
 import { useEffect, useState } from "react";
 import { elapsedLabel } from "@/lib/dispatch-status";
 import type { SessionActivity } from "@/lib/session-activity";
+import { typeCommand } from "@/lib/session-keystrokes";
+import {
+  CANCEL_KEY,
+  NUDGE_WORDS,
+  STALL_ACTS,
+  STALL_LABEL,
+  type StallAct,
+} from "@/lib/session-stall";
 import type { TerminalLiveState } from "./TerminalMobileHeader";
 
 export function useSessionActivityLabel(
@@ -51,11 +59,13 @@ export function TerminalWorkStatus({
   if (!activity.stalled)
     return <p className="hidden px-3 text-sm text-text-secondary md:block">{label}</p>;
 
-  const act = async (keys: string) => {
+  const act = async (what: StallAct) => {
     setBusy(true);
     setError(null);
     try {
-      await sendKey(keys);
+      // Typed, then Enter on its own: in one write the Enter is pasted text.
+      if (what === "nudge") await typeCommand(sendKey, NUDGE_WORDS);
+      else await sendKey(CANCEL_KEY);
     } catch (e) {
       setError(e instanceof Error ? e.message : "The session did not receive the action.");
     } finally {
@@ -73,24 +83,17 @@ export function TerminalWorkStatus({
         <p className="text-sm text-text-secondary">Last action {activity.lastAction}</p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          className="ui-btn-secondary"
-          disabled={busy || viewState !== "live"}
-          onClick={() =>
-            void act("Please check the current step and tell me what is blocking it.\r")
-          }
-        >
-          Nudge
-        </button>
-        <button
-          type="button"
-          className="ui-btn-secondary"
-          disabled={busy || viewState !== "live"}
-          onClick={() => void act("\u0003")}
-        >
-          Cancel the stuck call
-        </button>
+        {STALL_ACTS.map((what) => (
+          <button
+            key={what}
+            type="button"
+            className="ui-btn-secondary"
+            disabled={busy || viewState !== "live"}
+            onClick={() => void act(what)}
+          >
+            {STALL_LABEL[what]}
+          </button>
+        ))}
       </div>
       {error && <p className="ui-error">{error}</p>}
     </div>

@@ -136,6 +136,22 @@ check("one row per session: live PTYs, ended lanes, hook sessions; never a shell
   );
 });
 
+check("the project tab keeps the name given at launch, not an older run's title", () => {
+  const [row] = buildSessionIndex({
+    now,
+    snapshots: [
+      {
+        channel: "cloud",
+        observedAt: fresh,
+        openTabs: ["Heidi"],
+        panes: [{ tab: "Heidi", paneIndex: 0, agentCli: "claude", label: "Fix the footer" }],
+      },
+    ],
+    runs: [run({ title: "Review Heidi: Design and usability" })],
+  });
+  assert.equal(row?.title, "Fix the footer");
+});
+
 check("a lane in a fresh heartbeat is live, with its title, model and liveness", () => {
   const r = byId("cloud:Heidi~8ff7d94e");
   assert.equal(r.liveness, "live_pty");
@@ -236,6 +252,12 @@ check(
     assert.equal(gone.kind === "refuse" && gone.body.code, "session-ended");
     assert.equal(planLaneSteer({ tab: "Heidi~cccccccc", session: null }).kind, "refuse");
     assert.equal(planLaneSteer({ tab: "Heidi", session: null }).kind, "not-a-lane");
+    // Opened in the terminal: no run, but its folder is there to go back to.
+    const opened = { ...ended, runId: null, folder: "/w/heidi-b1d5bd70/b1d5bd70" };
+    assert.equal(
+      planLaneSteer({ tab: ended.tab!, session: opened, wantsResume: true }).kind,
+      "resume",
+    );
   },
 );
 
@@ -518,6 +540,40 @@ check("a row with no folder takes the same project's recorded worktree", () => {
   ]);
   const ended = filled.find((r) => r.id === "cloud:heidi-ended");
   assert.equal(ended?.folder, byId("cloud:Heidi").folder);
+});
+
+check("a crashed session stays listed, with where its work stands (R137.7)", () => {
+  const folder = "/home/ubuntu/.loki/worktrees/loki-447ddf4d/447ddf4d";
+  const rows = buildSessionIndex({
+    snapshots: [
+      {
+        channel: "cloud",
+        observedAt: fresh,
+        openTabs: [],
+        panes: [],
+        ended: [
+          {
+            tab: "loki~447ddf4d",
+            why: "crash",
+            at: new Date(now - 60_000).toISOString(),
+            folder,
+            provider: "claude",
+            outOfMemory: true,
+          },
+        ],
+        worktrees: [{ folder, branch: "prd-remainder", commit: "fd0f25352 feat: links" }],
+      },
+    ],
+    runs: [],
+    now,
+  } as unknown as Parameters<typeof buildSessionIndex>[0]);
+  const row = rows.find((r) => r.tab === "loki~447ddf4d");
+  assert.ok(row, "it is in the list");
+  assert.notEqual(row.liveness, "live_pty");
+  assert.equal(row.folder, folder);
+  assert.equal(row.branch, "prd-remainder");
+  assert.equal(row.lastCommit, "fd0f25352 feat: links");
+  assert.equal(row.ended?.outOfMemory, true);
 });
 
 console.log(`session-index: ${n} checks ok`);

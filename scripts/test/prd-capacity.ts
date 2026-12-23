@@ -39,39 +39,26 @@ const laptop = (over: Partial<CapacityReading> = {}): CapacityReading => ({
 });
 
 // ── The gates, against the PRD's 10 Dec readings ────────────────────────────
-// Falkenstein swap 5,888 of 8,191 MB is 72%: a session cannot start.
+// Swap never holds a start while memory is free (R98): 72% used, 6.4 GB free.
+assert.equal(checkGates(cloud({ swapUsedBytes: 5888 * MB }), "session-start").state, "pass");
 {
-  const v = checkGates(cloud({ swapUsedBytes: 5888 * MB }), "session-start");
+  const v = checkGates(cloud({ memAvailableBytes: 2 * GB }), "session-start");
   assert.equal(v.state, "fail");
-  assert.match(v.gates[0].says, /swap under 60%; it is 72%/);
+  assert.match(v.gates[0].says, /Needs 3\.0 GB of memory available; 2\.0 GB is/);
 }
-assert.equal(checkGates(cloud({ swapUsedBytes: 4000 * MB }), "session-start").state, "pass");
-// Exactly 60% is not under 60%.
-assert.equal(
-  checkGates(cloud({ swapTotalBytes: 1000, swapUsedBytes: 600 }), "session-start").state,
-  "fail",
-);
-// A machine with no swap has none in use.
-assert.equal(
-  checkGates(cloud({ swapTotalBytes: 0, swapUsedBytes: 0 }), "session-start").state,
-  "pass",
-);
 // Not reported is neither pass nor fail.
-assert.equal(
-  checkGates(cloud({ swapTotalBytes: null, swapUsedBytes: null }), "session-start").state,
-  "not-reported",
-);
+assert.equal(checkGates(cloud({ memAvailableBytes: null }), "session-start").state, "not-reported");
 // The laptop starts on free disk: 6.7 GB of 233 fails, 15 GB passes.
 assert.equal(checkGates(laptop({ diskFreeBytes: 6.7 * GB }), "session-start").state, "fail");
 assert.equal(checkGates(laptop({ diskFreeBytes: 15 * GB }), "session-start").state, "pass");
-// Swap is not the laptop's start gate, disk is not the cloud's.
+// Memory is not the laptop's start gate, disk is not the cloud's.
 assert.deepEqual(
   checkGates(laptop(), "session-start").gates.map((g) => g.gate),
   ["disk"],
 );
 assert.deepEqual(
   checkGates(cloud(), "session-start").gates.map((g) => g.gate),
-  ["swap"],
+  ["memory"],
 );
 
 // Heavy step: disk under 95%, 3 GB of memory, the lock free.
@@ -125,11 +112,11 @@ assert.deepEqual(decideSelfHelp({ ...base, here: pass }), { type: "proceed", on:
   const a = decideSelfHelp({ ...base, here: fullLaptop, cleanedHere: true });
   assert.deepEqual([a.type, (a as { to?: string }).to], ["move", "Loki Cloud"]);
 }
-// Swap cannot be cleaned away: it moves at once.
+// Memory cannot be cleaned away: it moves at once.
 {
-  const swapped = checkGates(cloud({ swapUsedBytes: 5888 * MB }), "session-start");
+  const short = checkGates(cloud({ memAvailableBytes: 2 * GB }), "session-start");
   const laptopOk = checkGates(laptop(), "session-start");
-  const a = decideSelfHelp({ ...base, step: "session-start", here: swapped, other: laptopOk });
+  const a = decideSelfHelp({ ...base, step: "session-start", here: short, other: laptopOk });
   assert.deepEqual([a.type, (a as { to?: string }).to], ["move", "g-latitudee7470"]);
 }
 // Only the lock is busy: wait your turn; nothing is cleaned or moved.

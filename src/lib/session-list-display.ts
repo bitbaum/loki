@@ -85,7 +85,7 @@ function looksLikeFilePath(value: string): boolean {
   return /^(?:~\/|\/|[A-Za-z]:\\)/.test(t) || /\/(?:home|Users)\//.test(t);
 }
 
-function looksTruncated(raw: string): boolean {
+export function looksTruncated(raw: string): boolean {
   const t = raw.trim();
   return /(?:…|\.\.\.)$/.test(t) || /\([^)]*$/.test(t) || /["“][^"”]*$/.test(t);
 }
@@ -219,22 +219,46 @@ export function untitledSessionTitle(
   return day ? `Untitled session, ${day}` : "Untitled session";
 }
 
-/** "Heidi · drills and verb forms" — project, then the short human title. */
+export type SessionNameFacts = {
+  folder?: string | null;
+  branch?: string | null;
+};
+
+/** Project, then branch. A folder path is not a name a person reads. */
+export function sessionPlaceName(project: string, facts?: SessionNameFacts): string {
+  const branch = facts?.branch?.trim() || null;
+  return [project, branch].filter(Boolean).join(" · ");
+}
+
+/** What the session is for, in a few words; null when nobody has said. */
+export function sessionTask(project: string, rawTitle: string | null | undefined): string | null {
+  const untitled = untitledSessionTitle(null);
+  const human = humanSessionTitle(rawTitle, untitled);
+  return !human || human === untitled || human.toLowerCase() === project.toLowerCase()
+    ? null
+    : human;
+}
+
+/** "Heidi · drills and verb forms" — project, then the short human title.
+ *  With no task, its branch says which one it is; with neither, its day does:
+ *  a bare project name on two rows tells nobody them apart (R125). */
 export function sessionDisplayTitle(
   project: string,
   rawTitle: string | null | undefined,
   at?: string | null,
   timeZone = SESSION_DISPLAY_TZ,
+  facts?: SessionNameFacts,
 ): string {
-  const untitled = untitledSessionTitle(at, timeZone);
-  const human = humanSessionTitle(rawTitle, untitled);
-  if (!human || human === project || human.toLowerCase() === project.toLowerCase()) {
-    return `${project} · ${untitled}`;
-  }
-  return `${project} · ${human}`;
+  const human = sessionTask(project, rawTitle);
+  if (human) return `${project} · ${human}`;
+  return facts?.branch?.trim()
+    ? sessionPlaceName(project, facts)
+    : `${project} · ${untitledSessionTitle(at, timeZone)}`;
 }
 
 export type EarlierSessionFacts = {
+  /** It is being brought back and waits: that is what there is to say. */
+  resuming?: { line: string } | null;
   ended?: SessionEnd | null;
   stopped?: (StoppedWhy & { at: string }) | null;
   lastActivityAt?: string | null;
@@ -251,8 +275,9 @@ export function earlierSessionStatus(
   timeZone = SESSION_DISPLAY_TZ,
 ): {
   reason: string;
-  action: "Resume" | "Relaunch";
+  action: "Resume";
 } {
+  if (s.resuming) return { reason: `Resuming. ${s.resuming.line}`, action: "Resume" };
   if (s.ended) {
     return {
       reason: sessionEndReason(s.ended, now, timeZone),
@@ -291,6 +316,11 @@ export function earlierFolderLine(folder: string | null | undefined): string {
   if (shown) return shown;
   if (folder?.trim()) return folder.trim();
   return SESSION_FOLDER_UNKNOWN;
+}
+
+/** Where an ended session worked: its folder, and its branch when known (R132). */
+export function sessionPlaceLine(s: SessionNameFacts): string {
+  return [earlierFolderLine(s.folder), s.branch?.trim()].filter(Boolean).join(" · ");
 }
 
 /** Newest ended session first, by the end time or the last activity. */

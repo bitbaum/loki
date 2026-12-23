@@ -13,16 +13,22 @@
  * Failover (#1367) reads `usableAgents()` from this instead of "is it on
  * PATH": an agent with no credential at all is not somewhere to fail over to.
  */
+import { sanitizeToolUpdate, type ToolUpdate } from "./tool-updates";
+import { parkedNote } from "./turned-off";
 import { parseClaudeModelAliases } from "./claude-models";
 import { findAdapter } from "./index";
 import { hermesAdapter } from "./hermes";
+import { readClaudeLimits } from "./claude-limits";
+import { readCodexLimits } from "./codex-limits";
 import { isModelId } from "./model-catalog";
+import { sanitizeToolLimits, type ToolLimits } from "./tool-limits";
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 import { PROVIDERS, type ProviderKind, type ProviderSpec } from "./provider-specs";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { execFile } from "child_process";
+import { quietExec } from "@/lib/quiet-exec";
+import { namesLokiTypes, toolCommandList, unknownCommands } from "./command-lists";
 
 export { PROVIDERS, type ProviderKind, type ProviderSpec } from "./provider-specs";
 
@@ -52,12 +58,22 @@ export type ProviderInventoryEntry = {
    * is there, and switching it on is the owner's decision.
    */
   disabled?: boolean;
+  /** What the parked file's name adds: a date, and a word ("2026-12-01-ask-G"). */
+  disabledNote?: string;
   /** The model aliases this CLI can be started with, most capable first,
    *  read from the CLI's own help (Claude: lib/agents/claude-models). */
   models?: string[];
   modelDefault?: string | null;
   /** When the model list was read on the machine (ISO). */
   modelsReadAt?: string | null;
+  /** Its limits as the tool itself reports them. Absent when it reports none:
+   *  that is unknown, never plenty. */
+  limits?: ToolLimits | null;
+  /** What Loki last did about its version there (lib/agents/tool-updates). */
+  update?: ToolUpdate | null;
+  /** Commands Loki knows that this version does not (R62), and whether that
+   *  was read in the tool's own list. */
+  commands?: { unknown: string[]; listed: boolean };
 };
 
 export const PROBE_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -224,12 +240,12 @@ export function findBin(bins: string[]): string | null {
 }
 
 /**
- * True when one of `bins` sits in a bin folder under a "switched off" name:
+ * The parked file's name when one of `bins` sits in a bin folder under a "switched off" name:
  * `<bin>.disabled`, `<bin>.disabled-<anything>`, `<bin>.off`. Only the file's
  * name is read. A CLI parked this way used to read "not installed", which
  * sent the owner looking for an install that was already there.
  */
-export function findDisabledBin(bins: string[], dirs: string[] = binDirs()): boolean {
+export function findDisabledBin(bins: string[], dirs: string[] = binDirs()): string | null {
   for (const d of dirs) {
     let names: string[];
     try {
@@ -237,10 +253,12 @@ export function findDisabledBin(bins: string[], dirs: string[] = binDirs()): boo
     } catch {
       continue;
     }
-    if (names.some((n) => bins.some((b) => n.startsWith(`${b}.disabled`) || n === `${b}.off`)))
-      return true;
+    const parked = names.find((n) =>
+      bins.some((b) => n.startsWith(`${b}.disabled`) || n === `${b}.off`),
+    );
+    if (parked) return parked;
   }
-  return false;
+  return null;
 }
 
 /** `claude --help`, read once per CLI version, for the model list. */
@@ -256,26 +274,22 @@ async function claudeModels(bin: string, version: string | null): Promise<string
   return models;
 }
 
-function run(
+async function run(
   bin: string,
   args: string[],
   timeoutMs: number,
 ): Promise<{ ok: boolean; out: string }> {
-  return new Promise((resolve) => {
-    // stdin closed: an open pipe made Claude wait, warn and fail the probe.
-    const child = execFile(
-      bin,
-      args,
-      {
-        timeout: timeoutMs,
-        cwd: os.tmpdir(),
-        env: { ...process.env, PATH: `${path.dirname(bin)}:${process.env.PATH ?? ""}` },
-        maxBuffer: 1 << 20,
-      },
-      (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout ?? ""}${stderr ?? ""}` }),
-    );
-    child.stdin?.end();
+  const r = await quietExec(bin, args, {
+    timeout: timeoutMs,
+    cwd: os.tmpdir(),
+    env: { ...process.env, PATH: `${path.dirname(bin)}:${process.env.PATH ?? ""}` },
+    maxBuffer: 1 << 20,
   });
+  // A tool that cannot start says nothing itself: the reason is what is shown.
+  return {
+    ok: r.ok,
+    out: `${r.stdout}${r.stderr}` || (r.cannotStart ? `can't start: ${r.cannotStart}` : ""),
+  };
 }
 
 /** Strip anything token-shaped before it can leave the machine. */
@@ -466,7 +480,7 @@ export async function probeProviderInventory(
     wrongTool: boolean;
     auth: AuthState;
     via: string | null;
-    disabled: boolean;
+    disabled: string | null;
   }> = [];
   for (const spec of PROVIDERS) {
     const bin = spec.kind === "cli" ? findBin(spec.bins) : null;
@@ -482,7 +496,7 @@ export async function probeProviderInventory(
     const { auth, via } = wrongTool
       ? { auth: "none" as const, via: null }
       : await resolveAuth(spec, bin);
-    const disabled = spec.kind === "cli" && !bin && findDisabledBin(spec.bins);
+    const disabled = spec.kind === "cli" && !bin ? findDisabledBin(spec.bins) : null;
     measured.push({ spec, bin, installed, version, wrongTool, auth, via, disabled });
     const probe = cache[spec.id] ?? null;
     if (wrongTool) {
@@ -517,8 +531,25 @@ export async function probeProviderInventory(
         ? await claudeModels(bin, version)
         : catalog?.models;
     const modelsReadAt = models ? new Date(now).toISOString() : null;
+    const limits = !installed
+      ? null
+      : spec.id === "codex"
+        ? readCodexLimits(HOME)
+        : spec.id === "claude"
+          ? readClaudeLimits(HOME)
+          : null;
+    const list = wrongTool ? null : await toolCommandList(spec.id, bin, version);
     const entry = {
-      ...(disabled ? { disabled: true } : {}),
+      ...(bin && namesLokiTypes(spec.id).length
+        ? {
+            commands: {
+              unknown: unknownCommands(spec.id, version, list),
+              listed: list !== null,
+            },
+          }
+        : {}),
+      ...(limits ? { limits } : {}),
+      ...(disabled ? { disabled: true, disabledNote: parkedNote(disabled) } : {}),
       ...(models ? { models, modelsReadAt } : {}),
       ...(catalog ? { modelDefault: catalog.defaultModel } : {}),
       id: spec.id,
@@ -568,6 +599,8 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
     )
     .slice(0, PROVIDERS.length)
     .map((e) => ({
+      ...(e.limits ? { limits: sanitizeToolLimits(e.limits) } : {}),
+      ...(e.update ? { update: sanitizeToolUpdate(e.update) } : {}),
       id: e.id,
       label: String(e.label).slice(0, 40),
       kind: e.kind === "gateway" ? "gateway" : "cli",
@@ -593,6 +626,9 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
       healthy: e.healthy === true,
       nextAction: typeof e.nextAction === "string" ? e.nextAction.slice(0, 200) : null,
       ...(e.disabled === true ? { disabled: true } : {}),
+      ...(e.disabled === true && typeof e.disabledNote === "string"
+        ? { disabledNote: parkedNote(`x.disabled-${e.disabledNote}`) }
+        : {}),
       ...(Array.isArray(e.models)
         ? {
             models: e.models.filter(isModelId).slice(0, 200),

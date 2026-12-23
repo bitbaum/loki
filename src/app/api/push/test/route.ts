@@ -19,7 +19,7 @@ export async function POST() {
   const result = await pushToUser(userId, {
     title: "Loki · notifications work",
     body: "This is the test you asked for. A new report or a fix that needs you will arrive like this.",
-    url: "/feedback",
+    url: "/inbox/reports",
     tag: `${PUSH_TAG_PREFIX}test`,
   });
   return NextResponse.json({ ok: result.sent > 0, ...result });

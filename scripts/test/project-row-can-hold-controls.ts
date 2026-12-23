@@ -90,6 +90,20 @@ check("the line: broken, then busy, then waiting on you, then how it is", () => 
     { runNow: "building", newNotes: 3 },
   );
   assert(down.text === "Site is down" && down.tone === "negative", `down said ${down.text}`);
+  const checked = projectListLine(
+    {
+      ...base,
+      liveUrl: "https://a.ch",
+      siteOk: false,
+      siteCheck: { url: "https://a.ch/", status: 502, error: null, at: "2026-12-22T09:50:00Z" },
+    },
+    {},
+  );
+  // The address, the result and the time (R123).
+  assert(
+    /^Site is down: a\.ch answered 502, .*10:50$/.test(checked.text),
+    `down said ${checked.text}`,
+  );
   const busy = projectListLine(base, { runNow: "building", newNotes: 3 });
   assert(busy.text === "Building now", `busy said ${busy.text}`);
   const waiting = projectListLine(base, { runNow: "needs_you", newNotes: 3 });

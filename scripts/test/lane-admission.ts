@@ -9,11 +9,13 @@ import {
   LANE_LIVE_QUIET_MS,
   LANE_MIN_AVAILABLE_BYTES,
   admitLane,
+  largestHolder,
   laneLimits,
   laneMemoryLimits,
   laneRefusal,
   reconcileLanes,
   parseMeminfo,
+  parseMemoryPressure,
   parsePodmanPs,
   trackStopping,
   type LaneContainer,
@@ -44,7 +46,6 @@ const lane = (name: string, state: LaneContainer["state"]): LaneContainer => ({
 check("memory settings control admission and name the measured limit", () => {
   const memoryLimits = laneMemoryLimits({
     LOKI_LANE_MIN_MEMORY_MB: "4096",
-    LOKI_LANE_MAX_SWAP_PERCENT: "75",
   });
   const verdict = admitLane({
     lanes: [],
@@ -57,7 +58,6 @@ check("memory settings control admission and name the measured limit", () => {
   });
   assert.equal(!verdict.admit && verdict.reason, "low-memory");
   assert.match(!verdict.admit ? verdict.detail : "", /needs 4\.0 GiB/);
-  assert.equal(memoryLimits.maxSwapUsed, 0.75);
 });
 
 // podman 5's `ps -a --format json`, trimmed to what is read.
@@ -206,35 +206,43 @@ check("a container stopping for over a minute holds new starts until it is reape
   assert.equal(trackStopping(since, [lane("fc-ws-a", "exited")], NOW).size, 0);
 });
 
-check("under 3 GiB free or swap over 60%: nothing new starts, whatever the count", () => {
-  const low = admitLane({
-    lanes: [],
-    stoppingSince: new Map(),
-    session: unknownSessions,
-    memory: { availableBytes: LANE_MIN_AVAILABLE_BYTES - 1, swapUsed: 0 },
-    now: NOW,
-    limits,
-  });
-  assert.equal(!low.admit && low.reason, "low-memory");
-  const swapWithRam = admitLane({
-    lanes: [],
-    stoppingSince: new Map(),
-    session: unknownSessions,
-    memory: { availableBytes: 8 * GiB, swapUsed: 0.61 },
-    now: NOW,
-    limits,
-  });
-  assert.equal(swapWithRam.admit, true);
-  const swap = admitLane({
-    lanes: [],
-    stoppingSince: new Map(),
-    session: unknownSessions,
-    memory: { availableBytes: 4 * GiB, swapUsed: 0.61 },
-    now: NOW,
-    limits,
-  });
-  assert.equal(!swap.admit && swap.reason, "swap-full");
-});
+check(
+  "under 3 GiB free or real memory pressure: nothing new starts; swap used does not hold",
+  () => {
+    const low = admitLane({
+      lanes: [],
+      stoppingSince: new Map(),
+      session: unknownSessions,
+      memory: { availableBytes: LANE_MIN_AVAILABLE_BYTES - 1, swapUsed: 0 },
+      now: NOW,
+      limits,
+    });
+    assert.equal(!low.admit && low.reason, "low-memory");
+    const swapWithRam = admitLane({
+      lanes: [],
+      stoppingSince: new Map(),
+      session: unknownSessions,
+      memory: { availableBytes: 6.3 * GiB, swapUsed: 0.69, psiSomeAvg10: 0.07 },
+      now: NOW,
+      limits,
+    });
+    assert.equal(swapWithRam.admit, true, "cold swap with free RAM is not pressure");
+    const pressure = admitLane({
+      lanes: [],
+      stoppingSince: new Map(),
+      session: unknownSessions,
+      memory: { availableBytes: 4 * GiB, swapUsed: 0.2, psiSomeAvg10: 12 },
+      now: NOW,
+      limits,
+    });
+    assert.equal(!pressure.admit && pressure.reason, "low-memory");
+    assert.match(
+      !pressure.admit ? pressure.detail : "",
+      /4\.0 GiB free, and running work is waiting/,
+    );
+    assert.equal(parseMemoryPressure("some avg10=0.07 avg60=0.05 avg300=0.01 total=1\n"), 0.07);
+  },
+);
 
 check("limits: 2 working and 3 live by default; live never below working", () => {
   assert.deepEqual(laneLimits({}), { workingMax: 2, liveMax: 3 });
@@ -283,6 +291,18 @@ check("the structured hold preserves the reason and presents plain words", () =>
   assert.equal(builderSlotWaitLine(stuck), "Waiting for another session to finish closing.");
   assert.match(builderSlotWaitLine({ reason: "swap-full", detail: "swap 75% used" }), /75%/);
   assert.equal(parseLaneHold({ reason: "other", detail: "x" }), null);
+  // A hold for memory carries who holds the most of it, and nothing malformed.
+  const holder = largestHolder([
+    { tab: "shop", memoryBytes: 2 * GiB },
+    { tab: "loki", memoryBytes: 5 * GiB },
+    { tab: null, memoryBytes: 9 * GiB },
+    { tab: "quiet", memoryBytes: null },
+  ]);
+  assert.deepEqual(holder, { tab: "loki", bytes: 5 * GiB });
+  assert.equal(largestHolder([]), undefined);
+  const hold = { reason: "low-memory", detail: "0.8 GiB available", holder };
+  assert.deepEqual(parseLaneHold(hold), hold);
+  assert.equal(parseLaneHold({ ...hold, holder: { tab: 7, bytes: 1 } })?.holder, undefined);
 });
 
 check(

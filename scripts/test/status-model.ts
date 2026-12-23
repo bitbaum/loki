@@ -134,7 +134,7 @@ assert.equal(machineStatusOf(snapshot({ machine: null }), { connected: true, now
   // No output time is unknown, never Working by default.
   const unknown = sessionStatusOf({ tab: "a", agentCli: "claude" }, now);
   assert.equal(unknown.state, "unknown");
-  assert.equal(sessionLine(unknown, null), "State not reported");
+  assert.equal(sessionLine(unknown, null), "Open");
 
   // Asking outranks a recent print; only a real permission prompt says so.
   const asking = sessionStatusOf(

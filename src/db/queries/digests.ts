@@ -1,3 +1,4 @@
+import { queuedRunReasons } from "./run-cancel";
 import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { promptHistory, orchestrationRuns, userProjects, claudeCodeHistory } from "@/db/schema";
@@ -459,6 +460,11 @@ export async function getProjectDigest(
   const timelineRunIds = rows.runs.slice(0, MAX_RUN_SAMPLES_FOR_EVENTS).map((r) => r.id);
   const blockedReasons = await getBlockedReasonsForRuns(timelineRunIds);
 
+  const queuedRuns = await queuedRunReasons(
+    userId,
+    rows.runs.filter((r) => !r.finishedAt).map((r) => r.id),
+  ).catch(() => new Map<string, string | null>());
+
   // The reader-facing shape: a dispatch and the run it produced are ONE event.
   // Built from the same capped samples the timeline uses so both agree.
   const events = buildActivityEvents({
@@ -466,6 +472,7 @@ export async function getProjectDigest(
     runs: rows.runs.slice(0, MAX_RUN_SAMPLES_FOR_EVENTS),
     localChats: rows.localChats.slice(0, MAX_LOCAL_CHAT_SAMPLES_FOR_EVENTS),
     blockedReasons,
+    queuedRuns,
     nowMs: until.getTime(),
   }).slice(0, MAX_EVENTS);
   // The headline and agent time count every row fetched, so a week is not
@@ -474,6 +481,7 @@ export async function getProjectDigest(
     prompts: rows.prompts,
     runs: rows.runs,
     localChats: rows.localChats,
+    queuedRuns,
     nowMs: until.getTime(),
   });
   const currentCount = Math.max(stats.promptsSent, stats.runsStarted);

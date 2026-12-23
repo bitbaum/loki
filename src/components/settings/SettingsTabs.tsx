@@ -14,9 +14,8 @@ import {
 } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { cn } from "@/lib/utils";
-import { ProfileSettings } from "./ProfileSettings";
-import { AccountSettings, type AccountSecurity } from "./AccountSettings";
-import { AppearanceSettings } from "./AppearanceSettings";
+import { YouSettings } from "./YouSettings";
+import { type AccountSecurity } from "./AccountSettings";
 import { PrivacySettings } from "./PrivacySettings";
 import { LocationSettings } from "./LocationSettings";
 import { VoiceSettings } from "./VoiceSettings";
@@ -30,6 +29,11 @@ import { SwitchPolicySettings } from "./SwitchPolicySettings";
 import { AgentTokenSettings } from "./AgentTokenSettings";
 import { ProviderInventorySettings } from "./ProviderInventorySettings";
 import { BeaconSettings } from "./BeaconSettings";
+import { StandingApprovals } from "@/components/today/StandingApprovals";
+import {
+  STANDING_APPROVAL_OPTIONS,
+  sanitizeStandingApprovals,
+} from "@/lib/actions/standing-approval-options";
 import { BillingSettings, type BillingView } from "./BillingSettings";
 import { ProjectsSettings } from "./ProjectsSettings";
 import { TeamSettings } from "./TeamSettings";
@@ -277,68 +281,72 @@ export function SettingsTabs({
         </h2>
         <div>
           {shown === "you" && (
-            <div className="space-y-10">
-              <Part id="profile" title="Profile">
-                <ProfileSettings
+            <div className="ui-pcols">
+              <div className="ui-pcol">
+                <YouSettings
                   user={{
                     id: user.id,
                     name: user.name,
                     username: user.username,
                     image: user.image,
+                    email: user.email,
+                    hasPassword: user.hasPassword,
                   }}
-                />
-              </Part>
-              <Part id="account" title="Sign-in">
-                <AccountSettings
-                  user={{ email: user.email, hasPassword: user.hasPassword, name: user.name }}
                   orangecatEnabled={orangecatEnabled}
                   security={security}
                 />
-              </Part>
-              <Part id="appearance" title="Look">
-                <AppearanceSettings />
-              </Part>
-              <Part id="voice" title="Voice">
-                <VoiceSettings initialPrefs={userPrefs} />
-              </Part>
-              <Part id="location" title="Location">
-                <LocationSettings initialPrefs={userPrefs} />
-              </Part>
-              <Part id="privacy" title="Your PIN and your data">
-                <PrivacySettings />
-              </Part>
-              <Part id="install" title="Put Loki on your home screen">
-                <InstallHelpCard />
-              </Part>
+              </div>
+              <div className="ui-pcol">
+                <Part id="voice" title="Voice">
+                  <VoiceSettings initialPrefs={userPrefs} />
+                </Part>
+                <Part id="location" title="Location">
+                  <LocationSettings initialPrefs={userPrefs} />
+                </Part>
+                <Part id="privacy" title="Your PIN and your data">
+                  <PrivacySettings />
+                </Part>
+                <Part id="install" title="Put Loki on your home screen">
+                  <InstallHelpCard />
+                </Part>
+              </div>
             </div>
           )}
           {shown === "notifications" && (
-            <div className="space-y-6">
-              <InstallHelpCard />
-              <PhonePushCard />
-              <TelegramSettings operator={user.operator} />
-              <NotificationSettings />
+            <div className="ui-pcols">
+              <div className="ui-pcol">
+                <InstallHelpCard />
+                <PhonePushCard />
+                <TelegramSettings operator={user.operator} />
+              </div>
+              <div className="ui-pcol">
+                <NotificationSettings />
+              </div>
             </div>
           )}
           {shown === "ai" && (
-            <div className="space-y-10">
-              {/* What is left on every source, then the levers in the order a
+            <div className="ui-pcols">
+              <div className="ui-pcol">
+                {/* What is left on every source, then the levers in the order a
                   person reaches for them: the keys (and what Auto picks from
                   them), the AI tool builds run on. */}
-              <div className="space-y-6">
-                <AiBudgetSettings />
-                <OwnModelSettings cloudBuilder={user.cloudBuilder} />
-                {user.cloudBuilder && <BuildEngineChoice />}
-              </div>
-              {/* The AI tools on each machine, and the order they are tried
-                  in. It was the "Agent" section. */}
-              <Part id="agent" title="AI tools on your machines">
                 <div className="space-y-6">
-                  <ProviderInventorySettings />
-                  <ProviderOrderSettings initialPrefs={userPrefs} />
-                  <SwitchPolicySettings />
+                  <AiBudgetSettings />
+                  <OwnModelSettings cloudBuilder={user.cloudBuilder} />
+                  {user.cloudBuilder && <BuildEngineChoice />}
                 </div>
-              </Part>
+              </div>
+              <div className="ui-pcol">
+                {/* The AI tools on each machine, and the order they are tried
+                  in. It was the "Agent" section. */}
+                <Part id="agent" title="AI tools on your machines">
+                  <div className="space-y-6">
+                    <ProviderInventorySettings />
+                    <ProviderOrderSettings initialPrefs={userPrefs} />
+                    <SwitchPolicySettings />
+                  </div>
+                </Part>
+              </div>
             </div>
           )}
           {shown === "projects" && (
@@ -348,19 +356,37 @@ export function SettingsTabs({
                 teamProjects={teamProjects}
                 projectLimit={projectLimit}
               />
-              <Part id="autopilot" title="What runs by itself">
-                <BeaconSettings />
-              </Part>
+              <div className="ui-pcols">
+                <div className="ui-pcol">
+                  <Part id="autopilot" title="What runs by itself">
+                    <BeaconSettings />
+                  </Part>
+                </div>
+                <div className="ui-pcol">
+                  <Part id="standing-approvals" title="Standing approvals">
+                    <StandingApprovals
+                      options={STANDING_APPROVAL_OPTIONS.map((o) => ({ ...o }))}
+                      initial={sanitizeStandingApprovals(userPrefs.standingApprovals)}
+                    />
+                  </Part>
+                </div>
+              </div>
             </div>
           )}
           {shown === "team" && (
-            <div className="space-y-10">
-              <TeamSettings invitations={invitations} canInvite={user.operator} />
-              <Part id="billing" title="Plan and payments">
-                <Suspense>
-                  <BillingSettings {...billing} operator={user.operator} />
-                </Suspense>
-              </Part>
+            <div className="ui-pcols">
+              <div className="ui-pcol">
+                <Part id="billing" title="Plan and payments">
+                  <Suspense>
+                    <BillingSettings {...billing} operator={user.operator} />
+                  </Suspense>
+                </Part>
+              </div>
+              <div className="ui-pcol">
+                <Part id="people" title="People">
+                  <TeamSettings invitations={invitations} canInvite={user.operator} />
+                </Part>
+              </div>
             </div>
           )}
           {shown === "developer" && (

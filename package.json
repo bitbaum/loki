@@ -8,7 +8,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
-    "prebuild": "npx tsx scripts/generate-bash-state-vocab.ts && npx tsx scripts/generate-widget-theme.ts && pnpm run build:widget && pnpm run build:inspection",
+    "prebuild": "npx tsx scripts/generate-bash-state-vocab.ts && npx tsx scripts/generate-widget-theme.ts && pnpm run build:widget && pnpm run build:inspection && pnpm run build:agent",
     "build:extension": "npx tsx scripts/build-extension.ts",
     "build:widget": "esbuild widget/main.ts --bundle --minify --format=iife --outfile=public/widget.js --log-level=warning && esbuild widget/instant-page.ts --bundle --minify --format=iife --outfile=public/instant-page.js --log-level=warning && npx tsx scripts/build-widget-chat.ts",
     "build": "next build",
@@ -65,7 +65,7 @@
     "test:tab-match": "npx tsx scripts/test/tab-match.ts",
     "test:agent-comms": "npx tsx scripts/test/agent-comms.ts",
     "test:unit": "npx tsx scripts/test-unit.ts",
-    "test:db": "npx tsx scripts/test/lane-and-reaper.ts && npx tsx scripts/test/token-scope.ts && npx tsx scripts/test/token-session-db.ts && npx tsx scripts/test/sites-db.ts && npx tsx scripts/test/mcp-account-db.ts && npx tsx scripts/test/mcp-handoffs-db.ts && npx tsx scripts/test/signup-invites-db.ts && npx tsx scripts/test/loki-key-cap-db.ts && npx tsx scripts/test/accountkit-journeys.ts && npx tsx scripts/test/account-deletion-db.ts",
+    "test:db": "npx tsx scripts/test/lane-and-reaper.ts && npx tsx scripts/test/token-scope.ts && npx tsx scripts/test/token-session-db.ts && npx tsx scripts/test/sites-db.ts && npx tsx scripts/test/mcp-account-db.ts && npx tsx scripts/test/mcp-handoffs-db.ts && npx tsx scripts/test/signup-invites-db.ts && npx tsx scripts/test/loki-key-cap-db.ts && npx tsx scripts/test/accountkit-journeys.ts && npx tsx scripts/test/account-deletion-db.ts && npx tsx scripts/test/prd-order-db.ts",
     "test:sites-e2e": "npx tsx scripts/test/sites-engine-e2e.ts",
     "test:ai-forms": "tsx scripts/verify-ai-forms.ts",
     "test:activity-ssot": "node scripts/activity-ssot-check.mjs",
@@ -120,6 +120,7 @@
     "format:check": "prettier --check .",
     "check:no-experiment-litter": "bash scripts/ci/check-no-experiment-litter.sh",
     "test:experiment-litter-gate": "bash scripts/test/experiment-litter-gate.sh",
+    "build:agent": "node scripts/build-agent-runner.mjs",
     "build:inspection": "esbuild scripts/inspection-worker.ts --bundle --platform=node --format=esm --external:playwright --outfile=public/inspection-worker.mjs --log-level=warning",
     "db:rehearse-import": "accountkit-rehearse-import scripts/db/accountkit-import.sql"
   },

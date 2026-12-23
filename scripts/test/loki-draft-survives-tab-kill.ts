@@ -6,6 +6,7 @@
  * The thread was in the URL; the words were React state. The draft is now
  * mirrored to localStorage per thread (lib/loki/draft.ts).
  */
+import { isOldDraft } from "@/lib/old-draft";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -13,6 +14,8 @@ import {
   lokiDraftKey,
   readLokiDraft,
   writeLokiDraft,
+  isLeftoverAgentBrief,
+  lokiDraftWrittenAt,
 } from "../../src/lib/loki/draft";
 
 // One key per thread; the start page has its own.
@@ -33,6 +36,13 @@ const store = new Map<string, string>();
 const key = lokiDraftKey("t1");
 writeLokiDraft(key, "use it to improve it. Ultimate dogfood");
 assert.equal(readLokiDraft(key), "use it to improve it. Ultimate dogfood");
+
+// It knows when it was written, and one from yesterday asks before it is sent (R37).
+const writtenAt = lokiDraftWrittenAt(key)!;
+assert.ok(Math.abs(Date.now() - writtenAt) < 5_000);
+assert.equal(isOldDraft(writtenAt, writtenAt + 60 * 60_000), false);
+assert.equal(isOldDraft(writtenAt, writtenAt + 13 * 60 * 60_000), true);
+assert.equal(isOldDraft(null, writtenAt), true);
 
 // Whitespace is not a draft: a cleared box must not come back as one space.
 writeLokiDraft(key, "   ");
@@ -73,6 +83,15 @@ assert.match(
   workspace,
   /clearLokiDraft\(lokiDraftKey\(activeId\)\)/,
   "send must clear the draft under the key it was written in",
+);
+
+assert.equal(isLeftoverAgentBrief("use it to improve it. Ultimate dogfood"), false);
+assert.equal(
+  isLeftoverAgentBrief(
+    "You are building Loki. Read /home/ubuntu/dev/loki/docs/prd/loki-redesign/LOKI-REDESIGN-PRD.md and then implement every remaining item on the list until nothing is open. " +
+      "PRIORITY: keep going. ".repeat(8),
+  ),
+  true,
 );
 
 console.log("loki-draft-survives-tab-kill: ok");

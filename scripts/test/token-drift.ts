@@ -119,7 +119,8 @@ const DIVERGENCES: Record<string, string> = {
   "status-neutral": "OKLCH.",
 
   // ── Layout ────────────────────────────────────────────────────────────────
-  "shell-max": "90rem. Loki's shell carries a sidebar the marketing sites do not.",
+  "shell-max":
+    "112rem. Loki's shell carries a sidebar the marketing sites do not, and fills a 1920 screen beside it.",
 };
 
 /**

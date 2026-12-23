@@ -15,6 +15,7 @@ import {
   humanSessionTitle,
   preferFullerTitle,
   sessionDisplayTitle,
+  sessionPlaceLine,
 } from "../../src/lib/session-list-display";
 import { isBellAlert } from "../../src/lib/alerts/relevance";
 import { alertRestatesListedSource, isSystemAlertType } from "../../src/config/alert-types";
@@ -100,16 +101,17 @@ check("live truncated prompts become a 3-to-6-word summary, never a mid-word cut
   }
 });
 
-check("a row with no task never shows a bare project name", () => {
+check("a row with no task is told apart by its branch, or its day", () => {
+  const at = "2026-12-19T10:00:00.000Z";
   assert.equal(
-    sessionDisplayTitle("Loki", null, "2026-12-19T10:00:00.000Z"),
-    "Loki · Untitled session, 19 Dec",
+    sessionDisplayTitle("Loki", null, at, undefined, {
+      folder: "/home/ubuntu/dev/loki",
+      branch: "main",
+    }),
+    "Loki · main",
   );
-  assert.equal(
-    sessionDisplayTitle("Loki", "Loki", "2026-12-19T10:00:00.000Z"),
-    "Loki · Untitled session, 19 Dec",
-  );
-  assert.doesNotMatch(sessionDisplayTitle("Loki", null, "2026-12-19T10:00:00.000Z"), /^Loki$/);
+  assert.equal(sessionDisplayTitle("Loki", null, at), "Loki · Untitled session, 19 Dec");
+  assert.equal(sessionDisplayTitle("Loki", "Loki", at), "Loki · Untitled session, 19 Dec");
 });
 
 check("a recovered prompt replaces a stored title that was cut short", () => {
@@ -136,8 +138,16 @@ check("a recorded end names when and why", () => {
     },
     NOW,
   );
-  assert.equal(status.reason, "Stopped: used 10.8 GB of 7.0 GB, yesterday 15:35.");
+  assert.equal(status.reason, "Stopped by Loki: memory 10.8 GB of 7.0 GB, yesterday 15:35.");
   assert.equal(status.action, "Resume");
+});
+
+check("a session being brought back says so until it is open", () => {
+  const { reason } = earlierSessionStatus(
+    { resuming: { line: "Waiting for a free place: 2 of 2 working. It starts by itself." } },
+    NOW,
+  );
+  assert.equal(reason, "Resuming. Waiting for a free place: 2 of 2 working. It starts by itself.");
 });
 
 check("a legacy entry says the reason was not recorded and shows last activity", () => {
@@ -175,17 +185,19 @@ check("today and yesterday follow Zurich across midnight, not the UTC day", () =
   );
 });
 
-check("Earlier rows put the folder line before the time and reason", () => {
-  const board = readFileSync("src/components/terminal/TerminalEarlierBoard.tsx", "utf8");
-  const sidebar = readFileSync("src/components/terminal/TerminalSidebar.tsx", "utf8");
-  const list = readFileSync("src/components/terminal/TerminalSessionList.tsx", "utf8");
-  for (const src of [board, sidebar, list]) {
-    const folderAt = src.indexOf("earlierFolderLine");
-    const reasonAt =
-      src.indexOf("status.reason") >= 0
-        ? src.indexOf("status.reason")
-        : src.indexOf("status!.reason");
-    assert.ok(folderAt >= 0 && reasonAt >= 0 && folderAt < reasonAt);
+check("Earlier rows put the folder and branch before the time and reason", () => {
+  assert.equal(
+    sessionPlaceLine({ folder: "/home/ubuntu/dev/substrata", branch: "main" }),
+    "…/dev/substrata · main",
+  );
+  assert.equal(sessionPlaceLine({ folder: null }), "folder unknown");
+  for (const file of ["TerminalEarlierBoard", "TerminalSidebar", "TerminalSessionList"]) {
+    const src = readFileSync(`src/components/terminal/${file}.tsx`, "utf8");
+    const placeAt = src.indexOf("sessionPlaceLine(s)");
+    const reasonAt = [src.indexOf("status.reason"), src.indexOf("status!.reason")]
+      .filter((i) => i >= 0)
+      .sort((x, y) => x - y)[0];
+    assert.ok(placeAt >= 0 && reasonAt !== undefined && placeAt < reasonAt, file);
   }
   const tip = readFileSync("src/components/terminal/SessionTitleTip.tsx", "utf8");
   assert.match(tip, /onOpen/);

@@ -45,7 +45,7 @@ assert.ok(
 );
 const page = readFileSync("src/app/fund/page.tsx", "utf8");
 assert.match(page, /FUND_STEPS\.map/, "the page draws the config's steps, not its own");
-assert.equal((page.match(/className="ui-public-cta /g) ?? []).length, 1, "one orange action");
+assert.equal((page.match(/className="ui-public-cta["\s]/g) ?? []).length, 1, "one orange action");
 
 // ---- only what is true ----
 const facts = FUND_FACTS.map((f) => `${f.title} ${f.body}`).join("\n");

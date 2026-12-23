@@ -163,7 +163,7 @@ export function ProjectsSettings({ projects: initial, teamProjects, projectLimit
         {projects.length === 0 ? (
           <p className="ui-settings-lede">No projects yet.</p>
         ) : (
-          <List aria-label="Your projects">
+          <List columns aria-label="Your projects">
             {projects.map((p, i) => (
               <ListRow
                 key={p.id}
@@ -214,7 +214,7 @@ export function ProjectsSettings({ projects: initial, teamProjects, projectLimit
 
       {othersProjects.length > 0 && (
         <Section title="Team projects">
-          <List aria-label="Team projects">
+          <List columns aria-label="Team projects">
             {othersProjects.map((p) => (
               <ListRow
                 key={p.id}

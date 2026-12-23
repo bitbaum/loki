@@ -94,7 +94,7 @@ export function NotificationSettings() {
           {/* The reader's own locale, no seconds — "11/10/2026, 7:00:04 AM" was
               US order with seconds, for a reader in Switzerland. */}
           The last one went out{" "}
-          {new Date(lastSentAt).toLocaleString(undefined, {
+          {new Date(lastSentAt).toLocaleString("en-GB", {
             weekday: "long",
             day: "numeric",
             month: "long",

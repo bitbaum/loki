@@ -37,7 +37,7 @@ async function main() {
       for (const from of [null, "sign-in"] as const) {
         const page = await stage.page(view);
         await stage.mount(page, "card", { from });
-        await page.getByRole("heading", { name: "Sign-up is paused" }).waitFor();
+        await page.getByRole("heading", { name: "Join the Loki waitlist" }).waitFor();
         const text = (await page.locator("body").innerText()).replace(/\s+/g, " ");
         if (from === "sign-in") {
           // It answers what just happened, then offers the way in.
@@ -46,10 +46,7 @@ async function main() {
             /That sign-in has no Loki account yet\. Loki isn't taking new accounts/,
           );
         } else {
-          assert.match(
-            text,
-            /Loki isn't taking new accounts for a little while\. Leave your email/,
-          );
+          assert.match(text, /Sign-up is paused for now\. Leave your email/);
           assert.doesNotMatch(text, /That sign-in has no/);
         }
         // One filled button, and the way back for someone who has an account.

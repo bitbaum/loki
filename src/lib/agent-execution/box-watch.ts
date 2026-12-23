@@ -13,11 +13,15 @@
  * Three rules, each a function of what the runner measured:
  *   - a box whose processes are alive, whose own lookup has not answered for
  *     three minutes and whose screen printed nothing in that time is frozen;
- *   - a box that holds more memory than one box may have is warned at 85% of
+ *   - a box that holds more memory than one box may have is warned at 80% of
  *     the cap, and stopped only when the machine itself is under pressure, so
  *     a heavy step on a machine with free memory is not killed (21 Dec 2026);
  *   - when the runner's whole group sits at its limit and is stalled, the
  *     largest box is stopped.
+ *
+ * A stop for memory is announced first (R137): the session and its owner are
+ * told a minute ahead, and it happens only when every reading in that minute
+ * was believable and still said the same.
  *
  * A memory reading larger than the machine, or than the builder's whole
  * cgroup, is wrong and nothing is done about it: on 22 Dec 2026 a healthy
@@ -31,8 +35,10 @@ import { LANE_CONTAINER_PREFIX, type LaneContainer, type LaneState } from "./lan
 
 /** A lookup that has not answered for this long, on a silent box, is frozen. */
 export const BOX_UNANSWERED_MS = 3 * 60_000;
-/** A box over its memory cap for this long is stopped. */
-export const BOX_OVER_CAP_MS = 30_000;
+/** A session is told this long before it is stopped for memory. */
+export const BOX_NOTICE_MS = 60_000;
+/** Believable readings in a row, the first one included, before that stop. */
+export const BOX_NOTICE_READINGS = 4;
 /** The runner's group at its limit and stalled for this long: the largest box goes. */
 export const BOX_GROUP_PINNED_MS = 60_000;
 /** Memory that cannot be given back, as a share of the limit, that counts as "at it". */
@@ -48,7 +54,7 @@ export const BOX_GROUP_PINNED_SHARE_UNMEASURED = 0.97;
  */
 export const BOX_MEMORY_MAX_DEFAULT_BYTES = 4.5 * 1024 ** 3;
 /** Warn in Activity once a box holds this share of its cap. */
-export const BOX_MEMORY_WARN_SHARE = 0.85;
+export const BOX_MEMORY_WARN_SHARE = 0.8;
 /**
  * Adaptive cap: at least the configured size, and this share of MemAvailable
  * when the machine has more to spare. Never above total minus the reserve.
@@ -326,7 +332,15 @@ export type BoxStop = {
   capBytes?: number;
 };
 
-export type BoxWarnWhy = "near-cap" | "over-cap-free";
+export type BoxWarnWhy =
+  | "near-cap"
+  | "over-cap-free"
+  | "will-stop"
+  | "will-stop-builder"
+  // Told by the guard inside the session (lib/command-guard): one command is
+  // near the limit, or was stopped there while its session went on.
+  | "command-near-limit"
+  | "command-stopped";
 
 export type BoxWarn = {
   name: string;
@@ -346,11 +360,14 @@ export type BoxRefusedReading = {
   source: string | null;
 };
 
+/** A stop that was announced and has not happened. */
+export type StopNotice = { since: number; readings: number };
+
 export type BoxWatchMemory = {
   /** When each box was first seen not answering. */
   unansweredSince: ReadonlyMap<string, number>;
-  /** When each box was first seen over its cap. */
-  overCapSince: ReadonlyMap<string, number>;
+  /** Boxes told they will be stopped: since when, and how many readings agreed. */
+  notice: ReadonlyMap<string, StopNotice>;
   /** When the group was first seen pinned at its limit, or null. */
   groupPinnedSince: number | null;
   /** Boxes already warned this climb, so Activity is not filled every pass. */
@@ -361,7 +378,7 @@ export type BoxWatchMemory = {
 
 export const BOX_WATCH_START: BoxWatchMemory = {
   unansweredSince: new Map(),
-  overCapSince: new Map(),
+  notice: new Map(),
   groupPinnedSince: null,
   warned: new Set(),
   refused: new Set(),
@@ -424,13 +441,34 @@ export function watchBoxes(input: {
     return { ...b, memoryBytes: null };
   });
   const unansweredSince = new Map<string, number>();
-  const overCapSince = new Map<string, number>();
+  const notice = new Map<string, StopNotice>();
   const warned = new Set<string>();
   const stops: BoxStop[] = [];
   const warnings: BoxWarn[] = [];
   const stopped = new Set<string>();
   const pressure = machineUnderPressure(input.machine ?? null);
   const warnAt = capBytes * BOX_MEMORY_WARN_SHARE;
+  /**
+   * One more reading that says this box should go. The first one announces
+   * the stop; true once the minute is over and every reading agreed. A pass
+   * that does not call this forgets the notice, so the count starts again.
+   */
+  const noticeIsUp = (b: BoxReading, why: BoxWarnWhy): boolean => {
+    const before = input.memory.notice.get(b.name);
+    const n = { since: before?.since ?? now, readings: (before?.readings ?? 0) + 1 };
+    notice.set(b.name, n);
+    if (!before) {
+      warnings.push({
+        name: b.name,
+        tab: b.tab,
+        why,
+        heldBytes: b.memoryBytes!,
+        capBytes,
+        source: b.memorySource ?? null,
+      });
+    }
+    return now - n.since >= BOX_NOTICE_MS && n.readings >= BOX_NOTICE_READINGS;
+  };
 
   for (const b of boxes) {
     if (!b.alive) continue;
@@ -453,10 +491,8 @@ export function watchBoxes(input: {
     }
     if (b.memoryBytes !== null && b.memoryBytes >= warnAt) {
       const over = b.memoryBytes >= capBytes;
-      if (over) {
-        const since = input.memory.overCapSince.get(b.name) ?? now;
-        overCapSince.set(b.name, since);
-        if (now - since >= BOX_OVER_CAP_MS && pressure) {
+      if (over && pressure) {
+        if (noticeIsUp(b, "will-stop")) {
           stops.push({
             name: b.name,
             tab: b.tab,
@@ -468,8 +504,9 @@ export function watchBoxes(input: {
             capBytes,
           });
           stopped.add(b.name);
-          continue;
         }
+        warned.add(b.name);
+        continue;
       }
       const already = input.memory.warned.has(b.name);
       warned.add(b.name);
@@ -489,11 +526,15 @@ export function watchBoxes(input: {
   let groupPinnedSince: number | null = null;
   if (groupPinned(input.group)) {
     groupPinnedSince = input.memory.groupPinnedSince ?? now;
-    if (now - groupPinnedSince >= BOX_GROUP_PINNED_MS && stops.length === 0) {
-      const largest = boxes
-        .filter((b) => b.alive && b.memoryBytes !== null && !stopped.has(b.name))
-        .sort((a, b) => b.memoryBytes! - a.memoryBytes!)[0];
-      if (largest) {
+    const largest = boxes
+      .filter((b) => b.alive && b.memoryBytes !== null && !stopped.has(b.name))
+      .sort((a, b) => b.memoryBytes! - a.memoryBytes!)[0];
+    if (largest && stops.length === 0) {
+      // Over its own cap as well: this pass counted and told it above.
+      const up = notice.has(largest.name)
+        ? now - notice.get(largest.name)!.since >= BOX_NOTICE_MS
+        : noticeIsUp(largest, "will-stop-builder");
+      if (up && now - groupPinnedSince >= BOX_GROUP_PINNED_MS) {
         stops.push({
           name: largest.name,
           tab: largest.tab,
@@ -517,7 +558,7 @@ export function watchBoxes(input: {
     refused,
     memory: {
       unansweredSince,
-      overCapSince,
+      notice,
       groupPinnedSince,
       warned,
       refused: refusedNames,
@@ -535,10 +576,13 @@ export type StoppedLane = {
   /** What it held and what it may hold, when the stop measured them. */
   heldBytes?: number;
   capBytes?: number;
+  /** Whether its uncommitted files were copied before the stop (R67). Absent
+   *  when the runner did not say. */
+  filesKept?: boolean;
 };
 
 /** A stop as the words need it: the reason, and the sizes where known. */
-export type StoppedWhy = Pick<StoppedLane, "why" | "heldBytes" | "capBytes">;
+export type StoppedWhy = Pick<StoppedLane, "why" | "heldBytes" | "capBytes" | "filesKept">;
 
 export type WarnedLane = {
   tab: string;
@@ -546,6 +590,8 @@ export type WarnedLane = {
   heldBytes: number;
   capBytes: number;
   at: string;
+  /** The command it is about, in one or two words (lib/command-guard). */
+  command?: string;
 };
 
 /** How long a stop is still told (a day: after that it is history). */
@@ -569,7 +615,14 @@ export function recentStops(stops: readonly StoppedLane[], now: number): Stopped
 }
 
 const WHYS: readonly BoxStopWhy[] = ["not-answering", "over-memory", "builder-at-limit"];
-const WARN_WHYS: readonly BoxWarnWhy[] = ["near-cap", "over-cap-free"];
+const WARN_WHYS: readonly BoxWarnWhy[] = [
+  "near-cap",
+  "over-cap-free",
+  "will-stop",
+  "will-stop-builder",
+  "command-near-limit",
+  "command-stopped",
+];
 
 export function sanitizeWarnedLanes(raw: unknown): WarnedLane[] {
   if (!Array.isArray(raw)) return [];
@@ -595,6 +648,7 @@ export function sanitizeWarnedLanes(raw: unknown): WarnedLane[] {
         heldBytes: s.heldBytes,
         capBytes: s.capBytes,
         at: new Date(s.at).toISOString(),
+        ...(typeof s.command === "string" && s.command ? { command: s.command.slice(0, 80) } : {}),
       });
     }
   }
@@ -641,16 +695,17 @@ export function sanitizeStoppedLanes(raw: unknown): StoppedLane[] {
         at: new Date(s.at).toISOString(),
         ...(heldBytes !== undefined ? { heldBytes } : {}),
         ...(capBytes !== undefined ? { capBytes } : {}),
+        ...(typeof s.filesKept === "boolean" ? { filesKept: s.filesKept } : {}),
       });
     }
   }
   return out;
 }
 
-/** "used 10.8 GB of 7.0 GB", or null when the stop did not measure both. */
+/** "memory 10.8 GB of 7.0 GB", or null when the stop did not measure both. */
 export function stopUsedWords(stop: { heldBytes?: number; capBytes?: number }): string | null {
   return stop.heldBytes && stop.capBytes
-    ? `used ${gb(stop.heldBytes)} of ${gb(stop.capBytes)}`
+    ? `memory ${gb(stop.heldBytes)} of ${gb(stop.capBytes)}`
     : null;
 }
 
@@ -660,15 +715,20 @@ export function stopUsedWords(stop: { heldBytes?: number; capBytes?: number }): 
  */
 export function stoppedLaneSentence(stop: StoppedWhy): string {
   const used = stopUsedWords(stop);
+  // "Its files are kept" only when nothing says otherwise (R67).
+  const kept =
+    stop.filesKept === false
+      ? "Its conversation is kept, but Loki could not copy its uncommitted files before the stop, so check them first; Resume starts it again."
+      : "Its files and its conversation are kept; Resume starts it again in the same folder.";
   switch (stop.why) {
     case "not-answering":
-      return "Loki stopped this session because it had stopped answering. Its files and its conversation are kept; Resume starts it again in the same folder.";
+      return `Loki stopped this session because it had stopped answering. ${kept}`;
     case "over-memory":
       if (used)
-        return `Stopped: ${used}. Loki stops a session that needs more memory than it may have when the machine runs short. Its files and its conversation are kept; Resume starts it again in the same folder.`;
-      return "Loki stopped this session because one step used more memory than a session may have. Its files and its conversation are kept; Resume starts it again in the same folder.";
+        return `Stopped by Loki: ${used}. Loki stops a session that needs more memory than it may have when the machine runs short. ${kept}`;
+      return `Loki stopped this session because one step used more memory than a session may have. ${kept}`;
     case "builder-at-limit":
-      return "Loki stopped this session because the machine ran out of memory and this session held the most. Its files and its conversation are kept; Resume starts it again in the same folder.";
+      return `Loki stopped this session because the machine ran out of memory and this session held the most. ${kept}`;
   }
 }
 
@@ -687,14 +747,59 @@ export function resumeAfterStopPrompt(why: BoxStopWhy | null, folder: string | n
 }
 
 export function warnedLaneSentence(
-  warn: Pick<WarnedLane, "why" | "heldBytes" | "capBytes">,
+  warn: Pick<WarnedLane, "why" | "heldBytes" | "capBytes" | "command">,
 ): string {
   const held = gb(warn.heldBytes);
   const cap = gb(warn.capBytes);
+  if (warn.why === "command-stopped") {
+    return `${warn.command ?? "A command"} took the session to ${held} of the ${cap} it may have, so Loki stopped that command. The session is still open and its AI tool was told why.`;
+  }
+  if (warn.why === "command-near-limit") {
+    return `${warn.command ?? "A command"} has taken the session to ${held} of the ${cap} it may have. If it needs more, the command is stopped, not the session.`;
+  }
   if (warn.why === "over-cap-free") {
     return `This session holds ${held}, over the ${cap} a session may have. The machine still has free memory, so it was not stopped.`;
   }
+  if (warn.why === "will-stop") {
+    return `This session holds ${held}, over the ${cap} a session may have, and the machine is short of memory. Loki stops it in about a minute unless it lets go of some. Its files are kept.`;
+  }
+  if (warn.why === "will-stop-builder") {
+    return `The machine is out of memory and this session holds the most, ${held}. Loki stops it in about a minute unless memory is freed. Its files are kept.`;
+  }
   return `This session holds ${held} of the ${cap} a session may have. It is still running.`;
+}
+
+export function isStopNotice(why: BoxWarnWhy): boolean {
+  return why === "will-stop" || why === "will-stop-builder";
+}
+
+/** What the session's own AI tool is told a minute before it is stopped. */
+export function stopNoticePrompt(warn: Pick<WarnedLane, "why" | "heldBytes" | "capBytes">): string {
+  return `Message from Loki, not from the person: ${warnedLaneSentence(warn)} End the heaviest command you started, and commit what you have now.`;
+}
+
+/** Asked again at most this often. */
+export const SAVE_ASK_EVERY_MS = 30 * 60_000;
+
+/** What it is told near its limit, before anything is stopped (R39). */
+export function nearCapPrompt(warn: Pick<WarnedLane, "why" | "heldBytes" | "capBytes">): string {
+  return `Message from Loki, not from the person: ${warnedLaneSentence(warn)} Commit what you have now, end the heavy commands you no longer need, then go on.`;
+}
+
+/** The same on the session itself, read later: what it held then, and the rule. */
+export function memoryWarningWords(
+  warn: Pick<WarnedLane, "heldBytes" | "capBytes"> & { why?: BoxWarnWhy },
+): {
+  held: string;
+  rule: string;
+} {
+  return {
+    held: `Held ${gb(warn.heldBytes)} of the ${gb(warn.capBytes)} it may have`,
+    rule:
+      warn.why && isStopNotice(warn.why)
+        ? "The computer was short of memory, and Loki said it would stop this session unless memory was freed. Its files are kept."
+        : "Loki on this computer stops a session that goes over when the computer runs short. Its files are kept.",
+  };
 }
 
 /** The same, for one line of a session list. */
@@ -704,7 +809,7 @@ export function stoppedLaneShort(stop: StoppedWhy): string {
     case "not-answering":
       return "Stopped by Loki: it had stopped answering";
     case "over-memory":
-      return used ? `Stopped: ${used}` : "Stopped by Loki: one step used too much memory";
+      return used ? `Stopped by Loki: ${used}` : "Stopped by Loki: one step used too much memory";
     case "builder-at-limit":
       return "Stopped by Loki: the machine ran out of memory";
   }

@@ -1,14 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { refreshInboxCount } from "@/hooks/use-inbox-count";
 import { useCallback, useState } from "react";
-import { Check, Loader2 } from "lucide-react";
+import { Check, ChevronRight, Loader2, X } from "lucide-react";
 import { usePoll } from "@/hooks/use-poll";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { SessionAnswer } from "./SessionAnswer";
+import { StallAnswer } from "./StallAnswer";
 import { ActionButtons } from "@/components/today/ActionButtons";
 import type { LoadedInbox } from "@/lib/inbox/list-load";
 import { INBOX_GROUPS, type InboxRow } from "@/lib/inbox/list";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/ui/empty-state";
+import { WhereFrom } from "@/components/ui/where-from";
 import { ListDetail } from "@/components/ui/list-detail";
 
 const GROUP_LABEL = Object.fromEntries(INBOX_GROUPS.map((g) => [g.id, g.label]));
@@ -50,18 +55,33 @@ function Row({
         <span className="ui-dlist-who">{row.who}</span>
         <span className="ui-dlist-text">{row.text}</span>
         <span className={cn("ui-dlist-age", row.old && "ui-dlist-age-old")}>{row.age}</span>
-        <span className="ui-dlist-action">{row.action}</span>
+        <span className="ui-dlist-action">
+          {row.action}
+          <ChevronRight className="h-4 w-4 md:hidden" aria-hidden="true" />
+        </span>
       </Link>
     </li>
   );
 }
 
 /**
- * The decision panel (redesign PRD 6.3, "Inbox list and decision panel"): the
- * whole of the selected line, why Loki asks, and the one thing to do. An
- * approval is answered right here; anything else opens where it is decided.
+ * The decision panel (redesign PRD 6.3, "Inbox list and decision panel"): what
+ * kind of decision it is, the whole of the selected line, why Loki asks, and
+ * the one thing to do at the foot. An approval is answered right here;
+ * anything else opens where it is decided.
  */
-function DecisionPanel({ row, onClose }: { row: InboxRow; onClose: () => void }) {
+function DecisionPanel({
+  row,
+  position,
+  onClose,
+  onDone,
+}: {
+  row: InboxRow;
+  /** "3 of 12": where this line sits in the list. */
+  position: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   return (
     <aside
       className="ui-dpanel"
@@ -69,34 +89,69 @@ function DecisionPanel({ row, onClose }: { row: InboxRow; onClose: () => void })
       data-testid="decision-panel"
     >
       <div className="ui-dpanel-head">
-        <div>
-          <p className="ui-dpanel-who">{row.who}</p>
+        <div className="min-w-0">
+          <p className="ui-dpanel-kind">
+            {GROUP_LABEL[row.group]} · {position}
+          </p>
+          <h2 className="ui-dpanel-title">{row.text}</h2>
           <p className="ui-dpanel-age">
-            {GROUP_LABEL[row.group]} · {row.age === "now" ? "just now" : `${row.age} ago`}
+            {row.who} · {row.age}
             {row.old ? " · may already be fixed" : ""}
           </p>
         </div>
         <button
           type="button"
-          className="ui-btn-secondary hidden min-h-11 md:inline-flex"
+          className="ui-icon-btn hidden min-h-11 min-w-11 md:inline-flex"
+          aria-label="Close"
           onClick={onClose}
         >
-          Close
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
-      <p className="ui-dpanel-text">{row.detail ?? row.text}</p>
-      {row.reason && (
-        <p className="ui-dpanel-reason">
-          <strong>Why Loki asks:</strong> {row.reason}
-        </p>
+      {row.detail && row.detail !== row.text && (
+        <div className="ui-dpanel-part">
+          <h3 className="ui-dpanel-label">{row.actionId ? "What Loki would do" : "In full"}</h3>
+          <p className="ui-dpanel-text">{row.detail}</p>
+        </div>
       )}
+      {row.reason && (
+        <div className="ui-dpanel-part">
+          <h3 className="ui-dpanel-label">Why Loki asks</h3>
+          <p className="ui-dpanel-text">{row.reason}</p>
+        </div>
+      )}
+      {row.stall && <StallAnswer key={row.id} session={row.stall} onDone={onDone} />}
+      {row.session && <SessionAnswer key={row.id} session={row.session} onDone={onDone} />}
       <div className="ui-dpanel-actions">
-        {row.actionId && <ActionButtons key={row.actionId} actionId={row.actionId} compact />}
-        <Link href={row.href} className="ui-btn-secondary min-h-11">
-          {row.actionId ? "Open in Approvals" : row.action}
-        </Link>
+        {row.actionId ? (
+          <>
+            <ActionButtons key={row.actionId} actionId={row.actionId} panel onDone={onDone} />
+            <Link href={row.href} className="ui-dpanel-more">
+              Open in Approvals
+            </Link>
+            <p className="ui-dpanel-promise">Nothing is done until you approve.</p>
+          </>
+        ) : (
+          <Link href={row.href} className={row.session ? "ui-dpanel-more" : "ui-dpanel-yes"}>
+            {row.session ? "Open the terminal" : row.action}
+          </Link>
+        )}
       </div>
     </aside>
+  );
+}
+
+type Span = "all" | "recent" | "older";
+
+/** What you reported yourself is not a decision that waits for you; it has its
+ *  own list (redesign PRD section 4: "Sent by you"). */
+function SentByYou() {
+  return (
+    <p className="ui-dlist-foot">
+      <Link href="/inbox/sent" className="ui-dlist-foot-link">
+        Sent by you
+      </Link>
+    </p>
   );
 }
 
@@ -109,7 +164,7 @@ function DecisionPanel({ row, onClose }: { row: InboxRow; onClose: () => void })
  * true.
  */
 export function InboxList() {
-  const { data, loading, error, refetch } = usePoll<{ inbox: LoadedInbox }>(
+  const { data, loading, error, refetch, readAt } = usePoll<{ inbox: LoadedInbox }>(
     "/api/v1/inbox",
     30_000,
   );
@@ -121,6 +176,8 @@ export function InboxList() {
   const [pickedId, setPickedId] = useState<string | null | undefined>(undefined);
   const closePicked = useCallback(() => setPickedId(null), []);
   const wide = useMediaQuery("(min-width: 768px)");
+  const [span, setSpan] = useState<Span>("all");
+  const [testsShown, setTestsShown] = useState(false);
 
   if (loading && !inbox) {
     return (
@@ -150,20 +207,39 @@ export function InboxList() {
       </p>
     ) : null;
 
-  if (inbox.total === 0) {
+  const tests = inbox.tests ?? [];
+  if (inbox.total === 0 && tests.length === 0) {
     return (
       <section className="ui-dlist" aria-label="What needs you">
-        <p className="ui-dlist-clear">
-          <Check className="h-5 w-5 text-status-positive" aria-hidden="true" />
-          {inbox.unread.length > 0 ? "Nothing that could be read needs you." : "Nothing needs you."}
-        </p>
+        <EmptyState
+          icon={Check}
+          size="lg"
+          title={
+            inbox.unread.length > 0 ? "Nothing that could be read needs you." : "Nothing needs you."
+          }
+          action={
+            <Link href="/loki" className="ui-btn-primary min-h-11">
+              Ask Loki what to do next
+            </Link>
+          }
+        />
         {unread}
+        <SentByYou />
       </section>
     );
   }
 
+  // The choice of a stretch of time is offered only while both have lines.
+  const both = inbox.recent.length > 0 && inbox.older.length > 0;
+  const showRecent = !both || span !== "older";
+  const showOlder = !both || span !== "recent";
+
   // A line that was decided leaves the list, and the panel goes with it.
-  const all = [...inbox.recent.flatMap((g) => g.rows), ...inbox.older];
+  const all = [
+    ...(showRecent ? inbox.recent.flatMap((g) => g.rows) : []),
+    ...(showOlder ? inbox.older : []),
+    ...(testsShown ? tests : []),
+  ];
   // On a computer the first line opens beside the list, so the pane is never
   // an empty "Pick a line". A phone still starts on the list.
   const picked =
@@ -176,9 +252,45 @@ export function InboxList() {
 
   const list = (
     <section className="ui-dlist" aria-label="What needs you">
-      <p className="ui-dlist-headline">{inbox.headline}</p>
+      <div className="ui-dlist-top">
+        <p className="ui-dlist-headline">
+          {inbox.headline} <WhereFrom of="needs-you" readAt={readAt} />
+        </p>
+        {(both || tests.length > 0) && (
+          <div className="ui-dlist-filters" role="group" aria-label="Which lines to show">
+            {both &&
+              (
+                [
+                  ["all", `All ${inbox.total}`],
+                  ["recent", `Last 2 weeks ${inbox.recentCount}`],
+                  ["older", `Older ${inbox.older.length}`],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={span === id}
+                  className="ui-dlist-filter"
+                  onClick={() => setSpan(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            {tests.length > 0 && (
+              <button
+                type="button"
+                aria-pressed={testsShown}
+                className="ui-dlist-filter"
+                onClick={() => setTestsShown(!testsShown)}
+              >
+                {testsShown ? "Hide" : "Show"} test items · {tests.length}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
       {unread}
-      {inbox.recent.length > 0 && (
+      {showRecent && inbox.recent.length > 0 && (
         <div className="ui-dlist-span">
           <h2 className="ui-dlist-span-title">
             Last 2 weeks <span>{inbox.recentCount}</span>
@@ -202,7 +314,7 @@ export function InboxList() {
           ))}
         </div>
       )}
-      {inbox.older.length > 0 && (
+      {showOlder && inbox.older.length > 0 && (
         <div className="ui-dlist-span">
           <p className="ui-dlist-older">
             <strong>Older than 2 weeks · {inbox.older.length}</strong> These may already be fixed.
@@ -215,24 +327,43 @@ export function InboxList() {
           </ul>
         </div>
       )}
-      {/* What you reported yourself is not a decision that waits for you; it
-            has its own list (redesign PRD section 4: "Sent by you"). */}
-      <p className="ui-dlist-foot">
-        <Link href="/my-feedback" className="ui-dlist-foot-link">
-          Sent by you
-        </Link>
-      </p>
+      {testsShown && tests.length > 0 && (
+        <div className="ui-dlist-span">
+          <h2 className="ui-dlist-span-title">
+            Test items <span>{tests.length}</span>
+          </h2>
+          <ul className="ui-dlist-rows">
+            {tests.map((row) => (
+              <Row key={row.id} row={row} selected={row.id === picked?.id} onSelect={onSelect} />
+            ))}
+          </ul>
+        </div>
+      )}
+      <SentByYou />
     </section>
   );
 
   return (
     <ListDetail
+      className="ui-inbox-split"
       detailOpen={Boolean(picked)}
       onBack={closePicked}
       backLabel="Inbox"
       emptyDetail={<p>Pick a line to see the decision.</p>}
       list={list}
-      detail={picked ? <DecisionPanel row={picked} onClose={closePicked} /> : null}
+      detail={
+        picked ? (
+          <DecisionPanel
+            row={picked}
+            position={`${all.indexOf(picked) + 1} of ${all.length}`}
+            onClose={closePicked}
+            onDone={() => {
+              refetch();
+              refreshInboxCount();
+            }}
+          />
+        ) : null
+      }
     />
   );
 }

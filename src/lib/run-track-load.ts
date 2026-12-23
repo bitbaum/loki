@@ -19,6 +19,7 @@
  * own view (`ownerView`), and only while a card is open — never from a timer
  * (scripts/test/no-free-background-ai.ts).
  */
+import { listWaitingStarts } from "@/db/queries/waiting-starts";
 import { getFeedbackByRunId } from "@/db/queries/site-feedback";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -253,6 +254,12 @@ export async function loadRunTrack(
   const blocker = waitingBehind
     ? ((await findQueueBlockers([run.id]).catch(() => new Map())).get(run.id) ?? null)
     : null;
+  // Taken and put back for want of a place: it waits, it did not start.
+  const held = finished
+    ? null
+    : ((await listWaitingStarts(userId).catch(() => [])).find(
+        (w) => w.runId === run.id && w.held,
+      ) ?? null);
   // Is an agent still there for this open run? The runner's own list of what
   // it runs is the answer (lib/run-status); unknown when it cannot tell.
   const runTab = run.payload?.sessionTab ?? run.projectKey;
@@ -271,12 +278,17 @@ export async function loadRunTrack(
       });
   const agentGone = agentAlive === false;
   const track = buildRunTrack({
-    queueLabel: waitingBehind ? queuedBehindLabel(blocker, new Date(now)) : null,
+    queueLabel: waitingBehind
+      ? queuedBehindLabel(blocker, new Date(now))
+      : held && !waitingOnUpdate
+        ? "Waiting for a free place"
+        : null,
     queueNote: waitingBehind
       ? queuedBehindSentence(blocker, new Date(now))
       : waitingOnUpdate
         ? BUILDER_UPDATING_SENTENCE
-        : null,
+        : (held?.line ?? null),
+    held: Boolean(held),
     eventKinds,
     eventTimes,
     run: {

@@ -27,8 +27,11 @@ import { DAY_MS } from "@/lib/constants/time";
 export type ElapsedUnit = "now" | "m" | "h" | "d" | "mo" | "y";
 export type Elapsed = { value: number; unit: ElapsedUnit };
 
-export function elapsedSince(ms: number): Elapsed {
-  const seconds = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+export function elapsedSince(ms: number, now = Date.now()): Elapsed {
+  // A missing timestamp is not 1970. Projects showed "57y" on 22 Dec 2026
+  // when the date was 0 (R134 item 9).
+  if (!Number.isFinite(ms) || ms < Date.UTC(2000, 0, 1)) return { value: 0, unit: "now" };
+  const seconds = Math.max(0, Math.floor((now - ms) / 1000));
   if (seconds < 60) return { value: 0, unit: "now" };
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return { value: minutes, unit: "m" };
@@ -46,8 +49,9 @@ export function elapsedSince(ms: number): Elapsed {
  * fragment. THE ONLY place the word "ago" is appended: a caller that writes
  * `${shortTimeAgo(t)} ago` is reintroducing the "now ago" bug.
  */
-export function timeAgo(ms: number): string {
-  const { value, unit } = elapsedSince(ms);
+export function timeAgo(ms: number, now = Date.now()): string {
+  if (!Number.isFinite(ms) || ms < Date.UTC(2000, 0, 1)) return "unknown";
+  const { value, unit } = elapsedSince(ms, now);
   return unit === "now" ? "just now" : `${value}${unit} ago`;
 }
 
@@ -88,6 +92,7 @@ export function toLocalDateStr(d: Date): string {
  */
 export function compactRelativeDate(date: Date | string): string {
   const d = date instanceof Date ? date : new Date(date);
+  if (!Number.isFinite(d.getTime()) || d.getTime() < Date.UTC(2000, 0, 1)) return "unknown";
   const diffDays = Math.floor((Date.now() - d.getTime()) / DAY_MS);
   if (diffDays <= 0) return "today";
   if (diffDays === 1) return "yesterday";
@@ -206,17 +211,38 @@ export function compactDurationHours(hours: number): string {
  * the previous day for every reader west of Greenwich — the date column says
  * one day and the page says another.
  */
-/** A calendar date in the viewer's locale. de-CH stays day-first. */
-export function formatViewerDate(value: string | Date, locale?: string): string {
+/** "22 Dec, 18:14", in the zone the person reads times in. */
+export function formatViewerDateTime(value: string | Date, timeZone?: string): string {
+  return new Date(value).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  });
+}
+
+/** A calendar date with its month in letters, "22 Dec 2026". A number for the
+ *  month reads as another day to half the world. */
+export function formatViewerDate(value: string | Date): string {
   const date = value instanceof Date ? value : new Date(value);
-  const wanted = locale || (typeof navigator !== "undefined" ? navigator.language : "") || "en-CH";
-  const tag = wanted.toLowerCase().startsWith("de-ch") ? "de-CH" : wanted;
-  return date.toLocaleDateString(tag, { day: "numeric", month: "numeric", year: "numeric" });
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** A day somebody wrote down (a conversation, a birthday): the same words on
+ *  the server and in every browser, whatever their time zones. */
+export function formatCalendarDate(value: string): string {
+  return new Date(`${value.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 export function longDate(value: string, opts: { weekday?: boolean } = {}): string {
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  return new Date(dateOnly ? `${value}T12:00:00Z` : value).toLocaleDateString("en-US", {
+  return new Date(dateOnly ? `${value}T12:00:00Z` : value).toLocaleDateString("en-CH", {
     ...(opts.weekday ? { weekday: "long" as const } : {}),
     year: "numeric",
     month: "long",

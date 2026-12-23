@@ -173,10 +173,16 @@ export function useTerminalSource({
     ...(otherSource ? { [otherSource]: otherTabs } : {}),
   };
 
+  const contextBySource: Partial<Record<TerminalSource, TerminalContext | null | undefined>> = {
+    [primarySource]: primaryContext,
+    ...(otherSource ? { [otherSource]: otherContext } : {}),
+  };
+
   const sessions: SessionIndexRow[] = status.data?.sessions ?? [];
 
   return {
     tabsBySource,
+    contextBySource,
     sources,
     source,
     setSource,

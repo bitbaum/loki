@@ -104,8 +104,47 @@ async function main() {
         mode: "queued",
         openUrl: "/terminal?source=cloud&tab=corner-shop",
       },
+      "/api/terminal/launch-options?project=corner-shop": {
+        machines: [
+          {
+            id: "cloud",
+            name: "Loki Cloud",
+            disabledReason: null,
+            tools: [
+              {
+                id: "codex",
+                label: "Codex",
+                state: "ready",
+                startable: true,
+                models: ["example-model"],
+              },
+              {
+                id: "claude",
+                label: "Claude Code",
+                state: "out_of_limit",
+                startable: false,
+                models: [],
+              },
+            ],
+          },
+        ],
+      },
       "/api/control/prd-build": { ok: true, paused: true, item: "R2" },
       "/api/v1/projects/ready/prd?catalog=1": { ok: true, slugs: ["corner-shop", "shipping"] },
+      "/api/v1/projects/ready/prd?catalog=progress": {
+        ok: true,
+        plans: [
+          {
+            slug: "shipping",
+            title: "Shipping plan",
+            version: "2",
+            verified: 1,
+            total: 4,
+            inProgress: 1,
+            held: 0,
+          },
+        ],
+      },
       "/api/v1/projects/ready/prd": { ok: true, prd: { state: "ready", data } },
       "/api/v1/projects/ready/prd?slug=shipping": {
         ok: true,
@@ -215,8 +254,12 @@ async function main() {
       const notStarted = page.locator(".ui-prd-row", { hasText: "No linked evidence" }).first();
       await notStarted.click();
       await page.getByRole("button", { name: "Use in build" }).click();
-      await page.getByLabel("Build with").selectOption("codex");
-      await page.getByLabel("Model ID").fill("example-model");
+      await page
+        .getByRole("combobox", { name: "AI tool", exact: true })
+        .selectOption("cloud:codex");
+      await page
+        .getByRole("combobox", { name: "Model", exact: true })
+        .selectOption("example-model");
       await page.getByRole("button", { name: "Start a session for this item" }).click();
       await page.getByText("A session was started for this item.").waitFor();
       const sentBody = JSON.parse(requests[0]!) as {
@@ -229,6 +272,7 @@ async function main() {
       assert.match(sentBody.prompt, /Check historical evidence/);
       assert.equal(JSON.parse(requests[0]!).prdAgent, "codex");
       assert.equal(JSON.parse(requests[0]!).model, "example-model");
+      assert.equal(JSON.parse(requests[0]!).prdMachine, "cloud");
       assert.equal(sentBody.prd.slug, "corner-shop");
       assert.match(
         sentBody.prompt,
@@ -273,7 +317,7 @@ async function main() {
         .getByRole("textbox", { name: "Note to the session" })
         .fill("Do the shelves next.");
       await send.click();
-      await controls.getByText("Sent. The session reads it before its next step.").waitFor();
+      await controls.getByText("The session reads it before its next step.").waitFor();
       const note = JSON.parse(requests[sentBefore]!) as {
         tab: string;
         prompt: string;
@@ -284,7 +328,7 @@ async function main() {
       assert.match(note.prompt, /Do the shelves next\.$/);
       assert.equal(note.prd, undefined, "a note steers the session; it does not start a build");
       await controls.getByRole("button", { name: "Ask it to stop" }).click();
-      await controls.getByText(/^Asked\. It finishes the step it is on/).waitFor();
+      await controls.getByText(/^It finishes the step it is on/).waitFor();
       assert.match(
         (JSON.parse(requests[sentBefore + 1]!) as { prompt: string }).prompt,
         /^The owner asks you to stop this build\. Finish the step you are on, commit it, write your handoff/,
@@ -331,8 +375,14 @@ async function main() {
       await page.keyboard.press("Escape");
 
       await stage.mount(page, "tab", { id: "ready" });
-      await page.getByLabel("Project plan").selectOption("shipping");
+      // A list of plans, each with how far it is, and the choice in the address
+      // so a link opens the same one (R48).
+      await page.getByRole("button", { name: /^Plan:/ }).click();
+      await page
+        .getByRole("option", { name: /Shipping plan.*v2 · 1 of 4 verified · 1 in progress/ })
+        .click();
       await page.getByRole("heading", { name: "Shipping plan" }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("prd"), "shipping");
       assert.equal(
         new URL(
           (await page.getByText("See it as screens").getAttribute("href")) ?? "",

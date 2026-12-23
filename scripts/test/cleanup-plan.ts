@@ -45,6 +45,15 @@ const cache = (over: Partial<CleanupCandidate> = {}): CleanupCandidate => ({
   boundToSession: false,
   ...over,
 });
+const podman: CleanupCandidate = {
+  id: "box-1",
+  kind: "container",
+  path: "fc-ws-0123456789abcdef01234567-0a1b2c",
+  realPath: "fc-ws-0123456789abcdef01234567-0a1b2c",
+  bytes: null,
+  lastUsedAt: hoursAgo(30),
+  usedByLane: false,
+};
 const kept = (c: CleanupCandidate, r = rules) => {
   const v = cleanupVerdict(c, r, now);
   assert.equal(v.remove, false, `${c.path} must be kept`);
@@ -54,6 +63,15 @@ const kept = (c: CleanupCandidate, r = rules) => {
 // What may go: a finished worktree idle for a day, and a cache.
 assert.deepEqual(cleanupVerdict(worktree(), rules, now), { remove: true });
 assert.deepEqual(cleanupVerdict(cache(), rules, now), { remove: true });
+// A stopped lane container and an image no lane uses; never someone else's.
+assert.deepEqual(cleanupVerdict(podman, rules, now), { remove: true });
+const image = `sha256:${"a".repeat(64)}`;
+assert.deepEqual(
+  cleanupVerdict({ ...podman, kind: "lane-image", path: image, realPath: image }, rules, now),
+  { remove: true },
+);
+assert.match(kept({ ...podman, path: "postgres", realPath: "postgres" }), /not one of Loki's/);
+assert.match(kept({ ...podman, lastUsedAt: hoursAgo(0.2) }), /too recently/);
 
 // --- The four the PRD names: each is skipped even if the server asks.
 // 1. Unpushed work: uncommitted changes, or a tip on no remote branch.
@@ -89,10 +107,7 @@ assert.equal(looksKept("/home/runner/.cache/pnpm/store"), false);
 assert.match(kept(worktree({ primaryCheckout: true })), /primary checkout/);
 assert.match(kept(cache({ lastUsedAt: hoursAgo(0.2) })), /too recently/);
 assert.match(kept(worktree({ lastUsedAt: hoursAgo(10) })), /in the last day/);
-assert.match(
-  kept({ ...cache(), id: "img", kind: "lane-image", usedByLane: true }),
-  /a lane still uses it/,
-);
+assert.match(kept({ ...podman, usedByLane: true }), /a lane still uses it/);
 // On a person's own computer: only Loki's own folders, whatever the roots allow.
 assert.match(kept(cache(), { ...rules, personalComputer: true }), /only Loki's own folders/);
 assert.deepEqual(cleanupVerdict(worktree(), { ...rules, personalComputer: true }, now), {
@@ -106,10 +121,7 @@ assert.match(kept(worktree({ primaryCheckout: undefined })), /not known/);
 assert.match(kept(cache({ boundToSession: undefined })), /not known/);
 assert.match(kept(cache({ lastUsedAt: "sometime" })), /not known/);
 assert.match(kept(cache({ bytes: Number.NaN })), /size is not known/);
-assert.match(
-  kept({ ...cache(), id: "img", kind: "lane-image", usedByLane: undefined }),
-  /not known/,
-);
+assert.match(kept({ ...podman, usedByLane: undefined }), /not known/);
 
 // --- The plan: what goes, what stays and why, and the space it frees.
 const plan = buildCleanupPlan(

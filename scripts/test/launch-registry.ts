@@ -7,14 +7,11 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { PROVIDERS, sessionToolSpecs } from "@/lib/agents/provider-specs";
 import { LAUNCH_TOOLS, pickLaunchTool, AUTO_MODEL_LABEL } from "@/lib/agents/launch-registry";
-import {
-  launchToolState,
-  launchToolsForMachine,
-  resetTimeFromProbe,
-} from "@/lib/agents/launch-tool-state";
+import { launchToolState, launchToolsForMachine } from "@/lib/agents/launch-tool-state";
 import { recommendLaunch, buildLaunchMachine } from "@/lib/agents/launch-options";
 import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
+import { parkedNote, parkedWords } from "@/lib/agents/turned-off";
 
 const DEFAULT_ON = aiToolsFromSettings({});
 
@@ -171,8 +168,6 @@ check("every known session tool appears with a state", () => {
 });
 
 check("quota uses the reset time from the probe", () => {
-  const reset = resetTimeFromProbe("hit your usage limit; reset at 2026-12-21T18:00:00.000Z");
-  assert(reset === "2026-12-21T18:00:00.000Z", `reset ${reset}`);
   const spec = LAUNCH_TOOLS.find((t) => t.id === "claude")!;
   const view = launchToolState({
     spec,
@@ -181,16 +176,38 @@ check("quota uses the reset time from the probe", () => {
       probe: {
         ok: false,
         at: "2026-12-21T12:00:00.000Z",
-        detail: "rate limit reached, reset at 2026-12-21T18:00:00.000Z",
+        detail: "You've hit your weekly limit · resets Dec 24, 6am (UTC)",
       },
       healthy: false,
     }),
     reported: true,
     turnedOn: DEFAULT_ON,
     machineOnline: true,
+    now: Date.parse("2026-12-21T12:10:00.000Z"),
   });
   assert(view.state === "out_of_limit", view.state);
-  assert(view.reason.includes("2026-12-21T18:00:00.000Z"), view.reason);
+  assert(view.resetAt === "2026-12-24T06:00:00.000Z", `reset ${view.resetAt}`);
+  assert(view.reason === "Out of weekly limit, back Thu 24 Dec 07:00.", view.reason);
+});
+
+check("a tool that is off says who turned it off, and when", () => {
+  const view = (id: string, over: Partial<ProviderInventoryEntry>, turnedOn: string[]) =>
+    launchToolState({
+      spec: LAUNCH_TOOLS.find((t) => t.id === id)!,
+      entry: entry({ id, ...over }),
+      reported: true,
+      turnedOn,
+      machineOnline: true,
+    }).reason;
+  assert(view("cursor", {}, []) === "Off until you turn it on.", "never chosen");
+  assert(view("claude", {}, []) === "You turned it off on Compute.", "turned off by the person");
+  const note = parkedNote("gemini.disabled-2026-12-01-ask-G");
+  const parked = { installed: false, disabled: true, disabledNote: note };
+  const said = view("gemini", parked, ["gemini"]);
+  assert(said === "Turned off on this machine on 1 Dec 2026: ask G.", said);
+  assert(parkedWords(parkedNote("gemini.off")) === "Turned off on this machine.", "no date");
+  assert(parkedWords("later") === "Turned off on this machine: later.", "a word, no date");
+  assert(!/[<>]/.test(parkedNote("x.disabled-<b>hi")), "only letters and digits are shown");
 });
 
 check("recommended pick never auto-selects Grok", () => {

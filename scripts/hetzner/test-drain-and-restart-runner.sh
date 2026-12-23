@@ -243,3 +243,21 @@ grep -q 'for p in $(unit_procs "$CGROUP"); do' "$SCRIPT" && ! grep -q 'cat "$CGR
 
 printf 'drain-and-restart-runner: %d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
+# The home terminal is left open for days and never holds a restart.
+fake="$(mktemp -d)"
+mkdir -p "$fake/10" "$fake/11" "$fake/home/u" "$fake/work"
+printf 'HOME=%s\0' "$fake/home/u" > "$fake/10/environ"
+printf 'HOME=%s\0LOKI_TAB=heidi\0' "$fake/home/u" > "$fake/11/environ"
+ln -s "$fake/home/u" "$fake/10/cwd"
+ln -s "$fake/work" "$fake/11/cwd"
+PROC_ROOT="$fake" home_terminal 10 \
+  && ok "the home terminal is recognised" \
+  || no "the home terminal would hold every restart"
+PROC_ROOT="$fake" home_terminal 11 \
+  && no "a project's session was taken for the home terminal" \
+  || ok "a project's session is not the home terminal"
+[ "$(PROC_ROOT="$fake" session_name 11)" = heidi ] \
+  && ok "a waiting session is named by its tab" \
+  || no "a waiting session has no name"
+rm -rf "$fake"
+

@@ -2,20 +2,27 @@
 
 import { useEffect, useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
+import { PROVIDERS } from "@/lib/agents/provider-specs";
+import type { LaunchOptions } from "@/lib/agents/launch-options";
+import { NEVER_AUTOMATIC } from "@/lib/switch-policy";
+import { modelLabel } from "@/lib/claude-transcript";
 import type { SwitchMode, SwitchPolicy } from "@/lib/switch-policy";
 
-const TOOLS = ["claude", "codex", "gemini", "cursor", "grok"] as const;
+/** Every AI tool a session can run on, by the name a person reads. */
+const TOOLS = PROVIDERS.filter((p) => p.session).map((p) => ({ id: p.id, label: p.label }));
 const MACHINES = ["cloud", "local"] as const;
 
 const EMPTY: SwitchPolicy = { tools: {}, machines: {}, models: {} };
 
 /**
  * Per-model and per-machine switching policy (R89). Grok is always ask:
- * the control is shown, and Automatic is refused.
+ * it has no Automatic to choose.
  */
 export function SwitchPolicySettings() {
   const [policy, setPolicy] = useState<SwitchPolicy>(EMPTY);
   const [note, setNote] = useState<string | null>(null);
+  /** The models each tool reported on this account's machines. */
+  const [models, setModels] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
     void fetch("/api/settings/switch-policy", { cache: "no-store" })
@@ -24,6 +31,16 @@ export function SwitchPolicySettings() {
         if (body.policy) setPolicy(body.policy);
       })
       .catch(() => setNote("The switching policy could not be read."));
+    void fetch("/api/terminal/launch-options", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body: LaunchOptions | null) => {
+        const found: Record<string, string[]> = {};
+        for (const t of body?.machines.flatMap((m) => m.tools) ?? [])
+          found[t.id] = [...new Set([...(found[t.id] ?? []), ...t.models])];
+        setModels(found);
+      })
+      // Without the list the tools can still be set; only the models are missing.
+      .catch(() => undefined);
   }, []);
 
   async function save(next: SwitchPolicy) {
@@ -47,26 +64,56 @@ export function SwitchPolicySettings() {
         Automatic switches happen without asking. Ask waits for your yes. Grok is never switched to
         automatically.
       </p>
-      {TOOLS.map((tool) => (
-        <div key={tool} className="flex flex-col gap-1">
-          <span className="text-sm text-text-primary">{tool}</span>
-          <Segmented
-            label={`${tool} switch`}
-            options={[
-              { id: "ask", label: "Ask first" },
-              { id: "automatic", label: tool === "grok" ? "Never automatic" : "Automatic" },
-            ]}
-            value={tool === "grok" ? "ask" : modeOf("tools", tool)}
-            onChange={(id) => {
-              if (tool === "grok") return;
-              void save({
-                ...policy,
-                tools: { ...policy.tools, [tool]: id as SwitchMode },
-              });
-            }}
-          />
-        </div>
-      ))}
+      {TOOLS.map(({ id: tool, label }) => {
+        const never = NEVER_AUTOMATIC.has(tool);
+        return (
+          <div key={tool} className="flex flex-col gap-1">
+            <span className="text-sm text-text-primary">{label}</span>
+            {never ? (
+              <p className="text-sm text-text-secondary">Always asks first.</p>
+            ) : (
+              <Segmented
+                label={`Switch to ${label}`}
+                options={[
+                  { id: "ask", label: "Ask first" },
+                  { id: "automatic", label: "Automatic" },
+                ]}
+                value={modeOf("tools", tool)}
+                onChange={(id) =>
+                  void save({ ...policy, tools: { ...policy.tools, [tool]: id as SwitchMode } })
+                }
+              />
+            )}
+            {!never && (models[tool]?.length ?? 0) > 0 && (
+              <details>
+                <summary className="ui-tap text-sm text-text-secondary">By model</summary>
+                <div className="space-y-3 pt-2">
+                  {models[tool]!.map((model) => (
+                    <div key={model} className="flex flex-col gap-1">
+                      <span className="text-sm text-text-secondary">{modelLabel(model)}</span>
+                      <Segmented
+                        label={`Switch to ${modelLabel(model)}`}
+                        options={[
+                          { id: "tool", label: `As ${label}` },
+                          { id: "ask", label: "Ask first" },
+                          { id: "automatic", label: "Automatic" },
+                        ]}
+                        value={policy.models[model.toLowerCase()] ?? "tool"}
+                        onChange={(id) => {
+                          const next = { ...policy.models };
+                          if (id === "tool") delete next[model.toLowerCase()];
+                          else next[model.toLowerCase()] = id as SwitchMode;
+                          void save({ ...policy, models: next });
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+          </div>
+        );
+      })}
       {MACHINES.map((machine) => (
         <div key={machine} className="flex flex-col gap-1">
           <span className="text-sm text-text-primary">

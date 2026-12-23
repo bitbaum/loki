@@ -232,6 +232,19 @@ async function persistDispatch(opts: DispatchOpts): Promise<ConversationMessage>
   // sentence every surface uses (lib/execution-status) — never "Could not
   // dispatch… Injection failed…" to a person who did nothing wrong.
   const injectError = typeof inject.body.error === "string" ? inject.body.error : null;
+  // The AI tool cannot start now: held, with the choice under the answer (R70).
+  if (inject.body.code === "tool-choice" && injectError) {
+    return addMessage(opts.conversationId, {
+      role: "assistant",
+      kind: "chat",
+      content: injectError,
+      meta: {
+        projectKey: opts.projectKey,
+        queuedActionId: inject.body.queuedActionId,
+        queuedActionTitle: inject.body.queuedActionTitle,
+      },
+    });
+  }
   const queuedCode = ok
     ? null
     : (classifyExecutionFailure(injectError) ??

@@ -48,7 +48,7 @@ export const BUILD_REQUESTS = {
   /** The visitor's page for one request. */
   pagePath: (id: string) => `/change/requests/${id}`,
   /** Where the operator decides. */
-  reviewPath: "/approvals#build-requests",
+  reviewPath: "/inbox/approvals#build-requests",
   /** Where the operator watches an approved build's agent work. */
   watchPath: (projectId: string) => `/projects/${projectId}/watch`,
   /** The project an approved build became. */

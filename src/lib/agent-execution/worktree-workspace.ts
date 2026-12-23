@@ -27,8 +27,10 @@
  * uncommitted changes AND no unpushed commits — an agent's unfinished work is
  * never destroyed. `pruneWorktrees` sweeps stale clean ones (crashed runs).
  */
+import { branchOf, recordBase } from "@/lib/agent-execution/git-branch";
+import { PROJECT_DEFAULT_BASE } from "@/lib/project-default-base";
 import { sanitizeRunKey, worktreeBranchName } from "@/lib/run-branches";
-import { isDerivedRunTab } from "@/lib/run-tab";
+import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -93,6 +95,22 @@ export function isProjectWorktreeDir(
   );
 }
 
+/**
+ * A worktree an ended session left behind, checked before a new session works
+ * in it: it is one of Loki's own worktrees, of this tab's project, and still a
+ * checkout. Null otherwise; the caller refuses rather than falling back to a
+ * folder nobody picked.
+ */
+export function existingWorktree(
+  dir: string,
+  tab: string,
+  root: string = WORKTREES_ROOT,
+): string | null {
+  const wanted = path.resolve(dir);
+  if (!isProjectWorktreeDir(wanted, baseProjectKey(tab), root)) return null;
+  return fs.existsSync(path.join(wanted, ".git")) ? wanted : null;
+}
+
 /** True when the dir is inside a git repository (worktrees only make sense there). */
 function isGitRepo(dir: string): boolean {
   try {
@@ -116,6 +134,33 @@ function linkArtifacts(primaryDir: string, wtDir: string): void {
       /* best-effort — agent falls back to installing / missing env surfaces in-run */
     }
   }
+}
+
+/**
+ * The commit a chosen base branch means. "main" on a builder is its checkout's
+ * own copy, which can be weeks old, so the branch as it is on the remote comes
+ * first. Only a side branch with commits that were never pushed is taken as it
+ * is here: those commits exist nowhere else. PROJECT_DEFAULT_BASE is whatever
+ * the repository's own default branch is, `main` or not.
+ */
+export function chosenBaseRef(primaryDir: string, name: string): string {
+  const onDefault = laneBaseRef(primaryDir);
+  if (name === PROJECT_DEFAULT_BASE) return onDefault;
+  const remote = `origin/${name}`;
+  const holds = (args: string[]) => {
+    try {
+      git(primaryDir, args);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (!holds(["rev-parse", "--verify", "--quiet", `refs/remotes/${remote}`])) return name;
+  if (remote === onDefault) return remote;
+  if (!holds(["rev-parse", "--verify", "--quiet", `refs/heads/${name}`])) return remote;
+  return holds(["merge-base", "--is-ancestor", `refs/heads/${name}`, `refs/remotes/${remote}`])
+    ? remote
+    : name;
 }
 
 /**
@@ -151,8 +196,13 @@ export function ensureWorktreeWorkspace(
     // -B: a crashed earlier attempt may have left the branch without a
     // worktree; reuse it rather than failing the launch.
     const named = chosenBase?.trim();
-    const base = named ? named : isDerivedRunTab(tab) ? laneBaseRef(primaryDir) : "HEAD";
+    const base = named
+      ? chosenBaseRef(primaryDir, named)
+      : isDerivedRunTab(tab)
+        ? laneBaseRef(primaryDir)
+        : "HEAD";
     git(primaryDir, ["worktree", "add", "-B", branch, wtDir, base], 120_000);
+    recordBase(wtDir, base === "HEAD" ? branchOf(primaryDir) : base);
     linkArtifacts(primaryDir, wtDir);
     console.log(`[worktree] ${tab}: dispatch runs in ${wtDir} (branch ${branch} from ${base})`);
     return wtDir;

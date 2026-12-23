@@ -102,7 +102,7 @@ export async function askInLoki(input: {
       ok: true,
       building: false,
       say: "You asked for this already. Your requests show where it is.",
-      followPath: "/my-feedback",
+      followPath: "/inbox/sent",
     };
 
   if (!owns) {
@@ -115,7 +115,7 @@ export async function askInLoki(input: {
       // Their own list, not the fix's watch page: until the change is live
       // that page forwards to the owner's inbox, which a member cannot see,
       // so "See where it is" opened an empty Feedback page (2026-10-19).
-      followPath: "/my-feedback",
+      followPath: "/inbox/sent",
     };
   }
   const build = await startOwnerBuild(ownerUserId, input.projectId, id);

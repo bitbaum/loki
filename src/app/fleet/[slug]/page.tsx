@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, Check } from "lucide-react";
 import { loadFleetMap, publiclyListedSlugs } from "@/lib/register/load-map";
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { PublicPage } from "@/components/public/PublicPage";
 import { fleetSurfaceHref } from "@/lib/fleet-context";
 import { humanizeAttrKey } from "@/config/project-attrs";
 import { longDate } from "@/lib/dates";
@@ -48,12 +47,17 @@ export default async function PublicProjectProfile({
   const [map, listed] = await Promise.all([loadFleetMap(), publiclyListedSlugs()]);
   if (!map)
     return (
-      <PublicSurface right={<PublicHeaderActions />}>
-        <div className="ui-public-container-mid py-12">
-          <h1 className="ui-public-page-title">Profiles temporarily unavailable</h1>
-          <p className="ui-public-section-lede mt-4">Please retry shortly.</p>
-        </div>
-      </PublicSurface>
+      <PublicPage
+        back={<Link href="/fleet">All projects</Link>}
+        title="This page could not be loaded"
+        lede="Loki could not read the project records just now. Try again in a minute."
+      >
+        <p>
+          <Link href="/fleet" className="ui-public-cta-ghost">
+            See all projects
+          </Link>
+        </p>
+      </PublicPage>
     );
   const project = map.projects.find((p) => p.slug === slug);
   // Consent, not ownership — and an unknown slug and an unconsented one take
@@ -61,151 +65,127 @@ export default async function PublicProjectProfile({
   if (!project || !listed.has(project.slug)) notFound();
 
   const sections = visibleSections(project);
+  const purpose = identityEntries(project);
+  const site = project.urls.live;
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <div className="ui-public-container-mid py-12 sm:py-20">
-        <Link href="/fleet" className="ui-public-link">
-          All projects
-        </Link>
-        <h1 className="ui-public-page-title mt-6">{projectTitle(project)}</h1>
-        <p className="ui-public-lede mt-4">
-          {project.what ?? "Purpose has not been recorded yet."}
-        </p>
-        <p className="ui-public-meta mt-4">{statusLine(project)}</p>
-
-        {/* The two links a reader wants first: the thing itself, and its code. */}
-        <div className="mt-6 flex flex-wrap gap-3">
-          {externalLinks(project).map(({ label, url }) => (
-            <a key={label} className="ui-btn-chip" href={url}>
-              {label}
-              <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" aria-hidden />
-            </a>
-          ))}
-        </div>
-
-        {sections.length > 1 && (
-          <nav aria-label="Project context" className="ui-public-jumpbar">
-            {sections.map((s) => (
-              <a key={s.id} className="ui-public-jumpbar-link" href={`#${s.id}`}>
-                {s.label}
-              </a>
-            ))}
-          </nav>
-        )}
-
-        {sections.some((s) => s.id === "purpose") && (
-          <section id="purpose" className="mt-12 space-y-8">
-            {identityEntries(project).map(([key, value]) => (
+    <PublicPage
+      back={<Link href="/fleet">All projects</Link>}
+      title={projectTitle(project)}
+      lede={project.what ?? "Nobody has written down yet what this project is for."}
+      facts={
+        <>
+          {statusLine(project)}
+          {site ? ` · ${new URL(site).hostname}` : ""}
+        </>
+      }
+      actions={externalLinks(project).map(({ label, url }, i) => (
+        <a key={label} className={i === 0 ? "ui-public-cta" : "ui-public-cta-ghost"} href={url}>
+          {label}
+          <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden />
+        </a>
+      ))}
+      contents={sections}
+    >
+      {purpose.length > 0 && (
+        <section id="purpose">
+          <h2>What it is</h2>
+          <dl className="ui-pp-terms">
+            {purpose.map(([key, value]) => (
               <div key={key}>
-                <h2 className="ui-public-display-md">{humanizeAttrKey(key)}</h2>
-                <p className="ui-public-section-lede mt-3">{value}</p>
+                <dt>{humanizeAttrKey(key)}</dt>
+                <dd>{value}</dd>
               </div>
             ))}
-          </section>
-        )}
-
-        <section id="technical" className="mt-12">
-          <h2 className="ui-public-display-md">Technical context</h2>
-          <p className="ui-public-section-lede mt-3">
-            {project.stack ?? "The stack has not been written down yet."}
-          </p>
-          <Link href={fleetSurfaceHref("chat", project.slug)} className="ui-btn-chip mt-6">
-            Investigate this project with Loki →
-          </Link>
-          <p className="ui-public-meta mt-3">
-            Sign in to ask about architecture, evidence, delivery risks and next steps in your
-            workspace.
-          </p>
+          </dl>
         </section>
+      )}
 
-        {sections.some((s) => s.id === "roadmap") && (
-          <section id="roadmap" className="mt-12">
-            <h2 className="ui-public-display-md">Roadmap</h2>
-            <ol className="mt-6 space-y-8">
-              {project.roadmap.map((item, i) => (
-                <li key={`${item.title}-${i}`}>
-                  <h3 className="ui-public-prose-strong">{recordText(item.title)}</h3>
-                  <p className="ui-public-meta mt-1">{roadmapMeta(item)}</p>
-                  {item.milestones.length > 0 && (
-                    <ul className="mt-3 space-y-2">
-                      {item.milestones.map((m) => (
-                        <li className="flex gap-2.5" key={m.title}>
-                          <span
-                            className="ui-public-milestone-mark"
-                            data-done={m.done ? "true" : "false"}
-                            aria-hidden
-                          >
-                            {m.done ? <Check className="h-3 w-3" /> : null}
-                          </span>
-                          <span className="ui-public-prose-muted min-w-0">
-                            {recordText(m.title)}
-                            <span className="sr-only">{m.done ? " — done" : " — not done"}</span>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {item.source && (
-                    <a className="ui-public-link mt-3 inline-block text-sm" href={item.source}>
+      {project.roadmap.length > 0 && (
+        <section id="roadmap">
+          <h2>Roadmap</h2>
+          <ol className="ui-pp-entries">
+            {project.roadmap.map((item, i) => (
+              <li key={`${item.title}-${i}`}>
+                <h3>{recordText(item.title)}</h3>
+                <p className="ui-public-meta">{roadmapMeta(item)}</p>
+                {item.milestones.length > 0 && (
+                  <ul data-plain>
+                    {item.milestones.map((m) => (
+                      <li className="flex gap-2.5" key={m.title}>
+                        <span
+                          className="ui-public-milestone-mark"
+                          data-done={m.done ? "true" : "false"}
+                          aria-hidden
+                        >
+                          {m.done ? <Check className="h-3 w-3" /> : null}
+                        </span>
+                        <span className="min-w-0">
+                          {recordText(m.title)}
+                          <span className="sr-only">{m.done ? " — done" : " — not done"}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {item.source && (
+                  <p>
+                    <a className="ui-public-link" href={item.source}>
                       Where this comes from
                     </a>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
-
-        {sections.some((s) => s.id === "changelog") && (
-          <section id="changelog" className="mt-12">
-            <h2 className="ui-public-display-md">Changelog</h2>
-            <ol className="mt-6 space-y-6">
-              {project.changelog.map((item, i) => (
-                <li key={`${item.date}-${i}`}>
-                  <h3 className="ui-public-meta">{longDate(item.date)}</h3>
-                  <p className="ui-public-prose-muted mt-1 whitespace-pre-wrap">
-                    {recordText(item.done)}
                   </p>
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
-        {sections.length === 0 && (
-          <section className="mt-12">
-            <h2 className="ui-public-display-md">Nothing published yet</h2>
-            <p className="ui-public-section-lede mt-3">
-              This project is running, but its purpose, roadmap and changelog have not been written
-              down yet. They are published from the project&apos;s own record in Loki — whoever
-              builds it can fill them in from their workspace, and this page follows.
-            </p>
-          </section>
-        )}
+      {project.changelog.length > 0 && (
+        <section id="changelog">
+          <h2>What changed</h2>
+          <ol className="ui-pp-entries">
+            {project.changelog.map((item, i) => (
+              <li key={`${item.date}-${i}`}>
+                <time dateTime={item.date}>{longDate(item.date)}</time>
+                <p className="whitespace-pre-wrap">{recordText(item.done)}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
-        <p className="ui-public-meta mt-12">
-          Roadmap and changelog come from this project&apos;s canonical development record, read{" "}
-          {longDate(map.generatedAt)}.
+      <section id="technical">
+        <h2>How it is built</h2>
+        <p>{project.stack ?? "Nobody has written down yet what it is built with."}</p>
+        <p>
+          <Link href={fleetSurfaceHref("chat", project.slug)} className="ui-public-link">
+            Ask Loki about this project
+          </Link>{" "}
+          in your workspace, after signing in.
         </p>
-      </div>
-    </PublicSurface>
+      </section>
+
+      <section id="unknown">
+        <h2>What this page does not know</h2>
+        <p>
+          Anything the owner did not choose to show, and whether the site answers right now. What is
+          here comes from the project&apos;s own record, read {longDate(map.generatedAt)}.
+        </p>
+      </section>
+    </PublicPage>
   );
 }
 
 type Section = { id: string; label: string };
 
-/**
- * The sections this project actually has. An anchor bar that jumps to three
- * empty headings is worse than no anchor bar: at 390px it is also the one row
- * on the page that scrolls sideways, so every entry in it has to be worth the
- * horizontal room it takes.
- */
+/** The sections this project actually has, for the list beside the text. */
 function visibleSections(project: FleetMapEntry): Section[] {
   const out: Section[] = [];
-  if (identityEntries(project).length > 0) out.push({ id: "purpose", label: "Purpose" });
-  out.push({ id: "technical", label: "Technical context" });
+  if (identityEntries(project).length > 0) out.push({ id: "purpose", label: "What it is" });
   if (project.roadmap.length > 0) out.push({ id: "roadmap", label: "Roadmap" });
-  if (project.changelog.length > 0) out.push({ id: "changelog", label: "Changelog" });
+  if (project.changelog.length > 0) out.push({ id: "changelog", label: "What changed" });
+  out.push({ id: "technical", label: "How it is built" });
+  out.push({ id: "unknown", label: "What this page does not know" });
   return out;
 }
 

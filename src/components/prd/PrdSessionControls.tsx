@@ -4,6 +4,8 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { postJson } from "@/lib/api/fetch";
 import { PRD_COPY } from "@/config/prd-copy";
+import { useDispatchLiveStatus } from "@/hooks/use-dispatch-live-status";
+import { noteDelivery } from "@/lib/message-delivery";
 import { GO_ON_NOTE, PAUSE_NOTE, PRD_NOTE_MAX, STOP_NOTE, ownerNote } from "@/lib/prd/controls";
 
 /**
@@ -26,17 +28,25 @@ export function PrdSessionControls({
   const [state, setState] = useState<
     | { kind: "idle" }
     | { kind: "sending" }
-    | { kind: "sent"; what: string }
+    | { kind: "sent"; what: string; words: string; commandId: string | null }
     | { kind: "failed"; why: string }
   >({ kind: "idle" });
+
+  // Loki's yes is "sent" and no more; the machine's record says the rest (R43).
+  const sent = state.kind === "sent" ? state : null;
+  const delivery = noteDelivery(useDispatchLiveStatus(sent?.commandId ?? null, null));
+  const lost = delivery.state === "not-delivered" || delivery.state === "unconfirmed";
 
   const send = async (words: string, what: string) => {
     setState({ kind: "sending" });
     try {
       const res = await postJson("/api/control/tab-inject", { tab, prompt: words });
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      const body = (await res.json().catch(() => null)) as {
+        error?: string;
+        commandId?: string;
+      } | null;
       if (!res.ok) return setState({ kind: "failed", why: body?.error ?? copy.failed });
-      setState({ kind: "sent", what });
+      setState({ kind: "sent", what, words, commandId: body?.commandId ?? null });
       setNote("");
     } catch {
       setState({ kind: "failed", why: copy.failed });
@@ -121,10 +131,20 @@ export function PrdSessionControls({
           {busy ? copy.sending : copy.sendNote}
         </button>
       </form>
-      {state.kind === "sent" && (
-        <p className="ui-prd-note" role="status">
-          {state.what}
-        </p>
+      {sent && (
+        <div className="ui-prd-note flex flex-wrap items-center gap-2" role="status">
+          <span>{sent.commandId ? delivery.words : "Sent."}</span>
+          {!lost && <span>{sent.what}</span>}
+          {lost && (
+            <button
+              type="button"
+              className="ui-btn-secondary min-h-11"
+              onClick={() => void send(sent.words, sent.what)}
+            >
+              Send again
+            </button>
+          )}
+        </div>
       )}
       {state.kind === "failed" && (
         <p className="ui-prd-note text-status-negative" role="alert">

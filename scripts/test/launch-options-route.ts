@@ -7,6 +7,7 @@ import { join } from "path";
 
 const ROOT = join(import.meta.dirname, "../..");
 const route = readFileSync(join(ROOT, "src/app/api/terminal/launch-options/route.ts"), "utf8");
+const loader = readFileSync(join(ROOT, "src/lib/agents/launch-machines-load.ts"), "utf8");
 const dialog = readFileSync(join(ROOT, "src/components/terminal/TerminalLaunch.tsx"), "utf8");
 
 let failures = 0;
@@ -28,9 +29,10 @@ console.log("launch-options-route:");
 
 check("the route authenticates and reads snapshots", () => {
   assert(route.includes("getApiUserId"), "no auth");
-  assert(route.includes("getRuntimeSnapshots"), "does not read machine reports");
-  assert(route.includes("providerInventory"), "does not read the AI-tool inventory");
-  assert(route.includes("readAiTools"), "does not read account tool switches");
+  assert(route.includes("loadLaunchMachines"), "does not load the machines");
+  assert(loader.includes("getRuntimeSnapshots"), "does not read machine reports");
+  assert(loader.includes("providerInventory"), "does not read the AI-tool inventory");
+  assert(loader.includes("readAiTools"), "does not read account tool switches");
 });
 
 check("the dialog loads that route and the check route from #1886", () => {

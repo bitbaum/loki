@@ -1,6 +1,6 @@
 /**
- * Approve or decline one report — the ONE place, for the signed one-tap link
- * (app/f/[token]), the buttons on Home and the Telegram card.
+ * Approve or decline one report — the ONE place, for the page behind the
+ * signed link (app/f/[token]), the buttons on Home and the Telegram card.
  *
  * Approve calls implementFeedback (so every rule — who may start a build,
  * which runner, no duplicate run — stays where it is). Decline archives the
@@ -10,7 +10,7 @@
  */
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { siteFeedback, users } from "@/db/schema";
+import { entities, siteFeedback, users } from "@/db/schema";
 import type { SiteFeedback } from "@/db/schema";
 import { FEEDBACK_STATUS } from "@/lib/constants/statuses";
 import { getOrchestrationRunById } from "@/db/queries/orchestration-runs";
@@ -54,7 +54,9 @@ async function ownerFirstName(userId: string): Promise<string> {
   return u?.name?.trim().split(/\s+/)[0] || "the owner";
 }
 
-async function alreadyOutcome(row: SiteFeedback): Promise<DecideOutcome> {
+async function alreadyOutcome(
+  row: SiteFeedback,
+): Promise<Extract<DecideOutcome, { kind: "already" }>> {
   const by = await ownerFirstName(row.userId);
   const declined = parseDeclined(row.archiveReason);
   if (declined.declined) return { kind: "already", what: "declined", by, at: null };
@@ -92,6 +94,30 @@ async function loadFor(ownerUserId: string, feedbackId: string): Promise<SiteFee
     .where(and(eq(siteFeedback.id, feedbackId), eq(siteFeedback.userId, ownerUserId)))
     .limit(1);
   return row ?? null;
+}
+
+/** The report a link names, for its page to ask about. Reads only. */
+export async function readFeedbackForLink(
+  ownerUserId: string,
+  feedbackId: string,
+): Promise<{
+  row: SiteFeedback;
+  projectName: string;
+  /** What was decided before, or null while it still waits. */
+  decided: Extract<DecideOutcome, { kind: "already" }> | null;
+} | null> {
+  const row = await loadFor(ownerUserId, feedbackId);
+  if (!row) return null;
+  const [project] = await db
+    .select({ name: entities.name })
+    .from(entities)
+    .where(eq(entities.id, row.projectId))
+    .limit(1);
+  return {
+    row,
+    projectName: project?.name ?? "",
+    decided: row.status === FEEDBACK_STATUS.NEW ? null : await alreadyOutcome(row),
+  };
 }
 
 export async function approveFeedback(
@@ -144,7 +170,7 @@ export async function declineFeedback(
   return { kind: "declined" };
 }
 
-/** The optional reason chip, tapped after a one-tap decline. Only a row declined without one. */
+/** The optional reason chip, tapped after a decline. Only a row declined without one. */
 export async function setDeclineReason(
   ownerUserId: string,
   feedbackId: string,

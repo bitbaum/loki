@@ -3,6 +3,7 @@ import { Section } from "@/components/ui/section-heading";
 import { List, ListRow } from "@/components/ui/list-row";
 import { titleFor, type ProjectNames } from "./activity-shared";
 import { plainLine, watchHref } from "./activity-words";
+import { CancelRunButton } from "./CancelRunButton";
 
 /** "4 min" / "1h 5m" — minutes only: a seconds count reads as jitter. */
 export function runningFor(sinceIso: string, now: Date): string {
@@ -34,10 +35,26 @@ export function RunningNowCard({
 }) {
   const running = events.filter((e) => e.outcome === "running");
   const quiet = events.filter((e) => e.outcome === "silent");
-  if (running.length === 0 && quiet.length === 0) return null;
+  const queued = events.filter((e) => e.outcome === "queued");
+  if (running.length === 0 && quiet.length === 0 && queued.length === 0) return null;
+  // A run no computer has started is never under "Running" (R73).
+  const title =
+    queued.length === 0
+      ? "Running now"
+      : running.length + quiet.length === 0
+        ? "Waiting to start"
+        : "Running and waiting to start";
+  const cancel = (event: ActivityEvent) =>
+    event.runId ? (
+      <CancelRunButton
+        runId={event.runId}
+        what={`the run on ${titleFor(names, event.projectKey)}`}
+        running={event.outcome !== "queued"}
+      />
+    ) : undefined;
   return (
-    <Section title="Running now">
-      <List aria-label="Running now">
+    <Section title={title}>
+      <List aria-label={title}>
         {running.map((event) => {
           const what = plainLine(event.ask?.preview ?? "") || event.intentLabel;
           return (
@@ -47,7 +64,7 @@ export function RunningNowCard({
               status="positive"
               title={titleFor(names, event.projectKey)}
               secondary={`Working for ${runningFor(event.occurredAt, now)} · ${what}`}
-              chevron
+              menu={cancel(event)}
             />
           );
         })}
@@ -60,7 +77,19 @@ export function RunningNowCard({
               status="warning"
               title={titleFor(names, event.projectKey)}
               secondary={`Stopped answering · ${what}`}
-              chevron
+              menu={cancel(event)}
+            />
+          );
+        })}
+        {queued.map((event) => {
+          const what = plainLine(event.ask?.preview ?? "") || event.intentLabel;
+          return (
+            <ListRow
+              key={event.id}
+              href={watchHref(event, names)}
+              title={titleFor(names, event.projectKey)}
+              secondary={`Queued · ${event.waitingFor ?? "Waiting for a computer."} ${what}`}
+              menu={cancel(event)}
             />
           );
         })}

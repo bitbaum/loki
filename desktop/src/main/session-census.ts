@@ -9,7 +9,7 @@
  * takes too long gives no list for that tool, and its processes are then
  * what is reported: never an error in the heartbeat, never a made-up session.
  */
-import { execFile } from 'child_process'
+import { quietExec } from '@/lib/quiet-exec'
 import { listAgentRegistry } from '@/lib/agent-registry'
 import { mergeCensus, parseClaudeAgents, type SessionCensus } from '@/lib/agents/session-census'
 import { getAgentProcesses } from '@/lib/control-fast-state'
@@ -18,11 +18,9 @@ const REREAD_MS = 60_000
 const COMMAND_TIMEOUT_MS = 8_000
 
 const run = (command: string, args: string[], cwd?: string): Promise<string | null> =>
-  new Promise((resolve) => {
-    execFile(command, args, { timeout: COMMAND_TIMEOUT_MS, cwd, maxBuffer: 4_000_000 }, (error, stdout) =>
-      resolve(error ? null : String(stdout)),
-    )
-  })
+  quietExec(command, args, { timeout: COMMAND_TIMEOUT_MS, cwd, maxBuffer: 4_000_000 }).then((r) =>
+    r.ok ? r.stdout : null,
+  )
 
 // A folder's top does not move: asked once per folder.
 const tops = new Map<string, string | null>()

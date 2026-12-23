@@ -1,13 +1,8 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { ROUTES } from "@/config/auth";
-import {
-  AuthCard,
-  AuthHeading,
-  AuthIconBadge,
-  AuthShell,
-  AuthSubmitButton,
-} from "@/components/auth/AuthShell";
+import { AuthCard, AuthHeading, AuthShell, AuthSubmitButton } from "@/components/auth/AuthShell";
+import { StateCard } from "@/components/auth/StateCard";
 import { INVITE_COOKIE, pendingInviteRebind } from "@/lib/auth/signup-invites";
 
 export const dynamic = "force-dynamic";
@@ -27,26 +22,18 @@ export default async function ConfirmInviteEmailPage() {
 
   if (!offer) {
     return (
-      <AuthShell>
-        <AuthHeading
-          badge={<AuthIconBadge>✦</AuthIconBadge>}
-          title="Open your invitation link again"
-          description="Open the link in your invitation mail in this browser, then sign in."
-        />
-        <p className="ui-auth-note">
-          <Link href={ROUTES.SIGN_IN} className="ui-auth-inline-link">
-            Sign in
-          </Link>{" "}
-          if you already have an account.
-        </p>
-      </AuthShell>
+      <StateCard
+        title="Open your invitation link again"
+        body="Open the link in your invitation mail in this browser, then sign in."
+        main={{ href: ROUTES.SIGN_IN, label: "Sign in" }}
+        other={{ href: "/waitlist", label: "I have no invitation" }}
+      />
     );
   }
 
   return (
     <AuthShell>
       <AuthHeading
-        badge={<AuthIconBadge>✦</AuthIconBadge>}
         title="Use your invitation for this account?"
         description={`Your invitation was sent to ${offer.email}. The account you signed in with uses ${offer.pendingEmail}.`}
       />

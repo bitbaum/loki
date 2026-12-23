@@ -1,5 +1,6 @@
 "use client";
 
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { useEffect, useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
 import { Loader2, Sparkles } from "lucide-react";
@@ -28,6 +29,7 @@ export function AutoRouting({
   /** False when the card around it already carries the title and the line. */
   heading?: boolean;
 }) {
+  const timeZone = useSessionTimeZone();
   const [view, setView] = useState<RoutingView | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -205,7 +207,7 @@ export function AutoRouting({
           Analysis&apos; as OpenRouter relays it, read from its public catalogue
           {view.catalogReadAt === null
             ? " — not read yet"
-            : ` at ${new Date(view.catalogReadAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
+            : ` at ${new Date(view.catalogReadAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone })}`}
           . The AI company&apos;s own page has the price you are billed.
         </p>
       )}

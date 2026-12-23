@@ -6,6 +6,8 @@ import {
   type PlanKeyConfig,
   type PlanKeyOutcome,
 } from "@bitbaum/ai-kit/plan-keys";
+import { newestOfFamily } from "@/lib/models/known-models";
+import { modelsAsKnown } from "@/lib/models/store-catalog";
 import { PLAN_DEFAULT_MODEL, PLAN_VENDOR_ID } from "@/config/model-vendors";
 import type { Plan } from "@/db/schema/users";
 import { planEngineUsd } from "@/lib/plan";
@@ -125,7 +127,8 @@ async function warnIfUnderfunded(): Promise<void> {
 
 async function storePlanKey(userId: string, key: string): Promise<void> {
   const { saveOwnModel } = await import("@/db/queries/user-model-keys");
-  await saveOwnModel(userId, { vendor: PLAN_VENDOR_ID, apiKey: key, model: PLAN_DEFAULT_MODEL });
+  const model = newestOfFamily("sonnet", await modelsAsKnown())?.id ?? PLAN_DEFAULT_MODEL;
+  await saveOwnModel(userId, { vendor: PLAN_VENDOR_ID, apiKey: key, model });
 }
 
 async function leftoverOnPlanKey(userId: string): Promise<number> {

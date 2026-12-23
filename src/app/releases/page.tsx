@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { FLEET_RUNNER_RELEASES } from "@/config/changelog";
 import { publishedDesktopVersion } from "@/lib/desktop-releases";
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { PublicPage } from "@/components/public/PublicPage";
 import { longDate } from "@/lib/dates";
 
 // The desktop app's release history, and only that. The product changelog is
@@ -25,55 +25,33 @@ function minorOf(version: string): string {
   return version.split(".").slice(0, 2).join(".");
 }
 
-function ReleaseArticle({ release, isLatest }: { release: FleetRunnerRelease; isLatest: boolean }) {
+function ReleaseEntry({ release, isLatest }: { release: FleetRunnerRelease; isLatest: boolean }) {
   return (
-    <article id={release.tag} className="ui-changelog-entry scroll-mt-24">
-      <div className="ui-changelog-meta">
-        <time className="ui-changelog-date" dateTime={release.date}>
-          {longDate(release.date)}
-        </time>
-        <span className="ui-changelog-version">v{release.version}</span>
-        {isLatest && <span className="ui-changelog-current">Latest</span>}
-      </div>
-
-      <h3 className="ui-changelog-entry-title">Loki Desktop {release.version}</h3>
-
-      {release.notes && <p className="ui-changelog-notes">{release.notes}</p>}
-
+    <li id={release.tag}>
+      <time dateTime={release.date}>{longDate(release.date)}</time>
+      <h3>
+        Loki Desktop {release.version}
+        {isLatest && <span className="ui-pp-tag">Latest</span>}
+      </h3>
+      {release.notes && <p>{release.notes}</p>}
       {release.highlights.length > 0 && (
-        <ul className="ui-changelog-list">
+        <ul>
           {release.highlights.map((line) => (
-            <li key={line} className="ui-changelog-item">
-              <span className="ui-changelog-bullet" aria-hidden />
-              <span>{line}</span>
-            </li>
+            <li key={line}>{line}</li>
           ))}
         </ul>
       )}
-
       {release.breaking.length > 0 && (
-        <div className="ui-changelog-breaking">
-          <div className="ui-changelog-breaking-label">Breaking</div>
-          <ul className="ui-changelog-list">
+        <div>
+          <h4>Needs something from you</h4>
+          <ul>
             {release.breaking.map((line) => (
-              <li key={line} className="ui-changelog-item">
-                <span className="ui-changelog-bullet" aria-hidden />
-                <span>{line}</span>
-              </li>
+              <li key={line}>{line}</li>
             ))}
           </ul>
         </div>
       )}
-
-      <div className="ui-changelog-foot">
-        {/* The installers live on Loki itself now (lib/desktop-releases); the
-            GitHub pages these linked to answer 404 to anyone signed out. */}
-        <Link href="/download" className="ui-changelog-link">
-          Download →
-        </Link>
-        <span className="ui-changelog-tag">{release.tag}</span>
-      </div>
-    </article>
+    </li>
   );
 }
 
@@ -94,96 +72,88 @@ export default function ReleasesPage() {
     else olderLines.push({ minor, releases: [release] });
   }
 
+  const earlier = currentLine.slice(CURRENT_LINE_SHOWN);
+
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <div className="ui-changelog-root">
-        <div className="ui-changelog-page">
-          <header>
-            <div className="ui-changelog-eyebrow">Releases</div>
-            <h1 className="ui-changelog-title">Loki Desktop releases</h1>
-            <p className="ui-changelog-lede">
-              Each version of Loki Desktop, the desktop app that runs agents on your own computer.
-              The latest is{" "}
-              <span className="ui-changelog-code">v{published ?? latest.version}</span>
-              {published ? `, published ${longDate(latest.date)}` : ""}. What changed in Loki itself
-              is on the{" "}
-              <Link href="/changelog" className="ui-changelog-link">
-                changelog
-              </Link>
-              .
-            </p>
-            <div className="ui-changelog-foot">
-              <Link href="/download" className="ui-changelog-link">
-                Download latest →
-              </Link>
-            </div>
-            {/* Compact version index — current-line versions jump to their entry;
-              archived versions jump to their collapsed minor-line group. */}
-            <nav className="ui-changelog-index" aria-label="Version index">
-              {FLEET_RUNNER_RELEASES.map((release) => {
-                const minor = minorOf(release.version);
-                const target = minor === latestMinor ? release.tag : `line-${minor}`;
-                return (
-                  <a key={release.tag} href={`#${target}`} className="ui-changelog-index-link">
-                    v{release.version}
-                  </a>
-                );
-              })}
-            </nav>
-          </header>
+    <PublicPage
+      title="Loki Desktop releases"
+      lede="Each version of Loki Desktop, the app that runs agents on your own computer."
+      facts={
+        <>
+          Latest: {published ?? latest.version}
+          {published ? `, ${longDate(latest.date)}` : ""} ·{" "}
+          <Link href="/changelog">What changed in Loki itself</Link>
+        </>
+      }
+      actions={
+        <Link href="/download" className="ui-public-cta">
+          Download
+        </Link>
+      }
+      contents={[
+        { id: `line-${latestMinor}`, label: `Version ${latestMinor}` },
+        ...olderLines.map(({ minor }) => ({ id: `line-${minor}`, label: `Version ${minor}` })),
+      ]}
+    >
+      <section id={`line-${latestMinor}`}>
+        <h2>Version {latestMinor}</h2>
+        <ol className="ui-pp-entries">
+          {currentLine.slice(0, CURRENT_LINE_SHOWN).map((release) => (
+            <ReleaseEntry
+              key={release.tag}
+              release={release}
+              isLatest={release.version === (published ?? latest.version)}
+            />
+          ))}
+        </ol>
+        {/* The current line folds too, after its newest few: v0.8 alone had
+            36 patch releases, all open, and made this page 21,000px on a
+            phone (2026-10-01) — the same burial the older lines were folded
+            to fix. */}
+        {earlier.length > 0 && (
+          <Fold
+            label={`${earlier.length} earlier`}
+            range={`${longDate(earlier[earlier.length - 1].date)} – ${longDate(earlier[0].date)}`}
+            releases={earlier}
+          />
+        )}
+      </section>
+      {olderLines.map(({ minor, releases }) => (
+        <section key={minor} id={`line-${minor}`}>
+          <h2>Version {minor}</h2>
+          <Fold
+            label={`${releases.length} ${releases.length === 1 ? "release" : "releases"}`}
+            range={`${longDate(releases[releases.length - 1].date)} – ${longDate(releases[0].date)}`}
+            releases={releases}
+          />
+        </section>
+      ))}
+    </PublicPage>
+  );
+}
 
-          <div className="ui-changelog-feed">
-            <h2 className="ui-changelog-title">Every version</h2>
-            {currentLine.slice(0, CURRENT_LINE_SHOWN).map((release) => (
-              <ReleaseArticle
-                key={release.tag}
-                release={release}
-                isLatest={release.version === (published ?? latest.version)}
-              />
-            ))}
-            {/* The current line folds too, after its newest few: v0.8 alone had
-                36 patch releases, all open, and made this page 21,000px on a
-                phone (2026-10-01) — the same burial the older lines were
-                folded to fix. */}
-            {currentLine.length > CURRENT_LINE_SHOWN && (
-              <details className="ui-changelog-archive scroll-mt-24">
-                <summary className="ui-changelog-archive-summary">
-                  {currentLine.length - CURRENT_LINE_SHOWN} earlier v
-                  {minorOf(currentLine[0].version)}.x releases
-                  <span className="ui-changelog-archive-range">
-                    {longDate(currentLine[currentLine.length - 1].date)} –{" "}
-                    {longDate(currentLine[CURRENT_LINE_SHOWN].date)}
-                  </span>
-                </summary>
-                {currentLine.slice(CURRENT_LINE_SHOWN).map((release) => (
-                  <ReleaseArticle key={release.tag} release={release} isLatest={false} />
-                ))}
-              </details>
-            )}
-
-            {/* Everything below the current minor line collapses — 20+ expanded
-              patch entries buried the page; the archive stays one click (and
-              zero JS) away, links intact for crawlers. */}
-            {olderLines.map(({ minor, releases }) => (
-              <details
-                key={minor}
-                id={`line-${minor}`}
-                className="ui-changelog-archive scroll-mt-24"
-              >
-                <summary className="ui-changelog-archive-summary">
-                  v{minor}.x — {releases.length} {releases.length === 1 ? "release" : "releases"}
-                  <span className="ui-changelog-archive-range">
-                    {longDate(releases[releases.length - 1].date)} – {longDate(releases[0].date)}
-                  </span>
-                </summary>
-                {releases.map((release) => (
-                  <ReleaseArticle key={release.tag} release={release} isLatest={false} />
-                ))}
-              </details>
-            ))}
-          </div>
-        </div>
-      </div>
-    </PublicSurface>
+/** Older versions behind one line: a tap away, and still in the page. */
+function Fold({
+  label,
+  range,
+  releases,
+}: {
+  label: string;
+  range: string;
+  releases: FleetRunnerRelease[];
+}) {
+  return (
+    <details className="ui-pp-fold">
+      <summary>
+        {label}
+        <span className="ui-pp-fold-note">{range}</span>
+        <ChevronDown className="ui-disclosure-chevron" aria-hidden />
+      </summary>
+      <ol className="ui-pp-entries">
+        {releases.map((release) => (
+          <ReleaseEntry key={release.tag} release={release} isLatest={false} />
+        ))}
+      </ol>
+    </details>
   );
 }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Loader2, Pause, Pencil, Play } from "lucide-react";
-import { List, ListRow } from "@/components/ui/list-row";
+import { ListRow } from "@/components/ui/list-row";
 import { Section } from "@/components/ui/section-heading";
 import { Segmented } from "@/components/ui/segmented";
 import { DeleteButton } from "@/components/ui/delete-button";
@@ -61,7 +61,7 @@ export function HabitsList({
   const paused = habits.filter((h) => !h.active);
 
   const rows = (list: HabitRowData[]) => (
-    <List aria-label="Habits">
+    <ul className="ui-list" aria-label="Habits">
       {list.map((h) => (
         <HabitRow
           key={h.id}
@@ -73,7 +73,7 @@ export function HabitsList({
           onClose={() => setOpenId(null)}
         />
       ))}
-    </List>
+    </ul>
   );
 
   return (
@@ -212,34 +212,39 @@ function HabitRow({
     .join("\n");
 
   return (
-    <>
-      <ListRow
-        onClick={onOpen}
-        control={
-          <button
-            type="button"
-            onClick={toggleDone}
-            disabled={toggling || !active}
-            aria-pressed={doneToday}
-            aria-label={doneToday ? `${title}: done today. Undo` : `Mark ${title} done today`}
-            className="ui-habit-check"
-          >
-            {toggling ? (
-              <Loader2 className="ui-spinner-sm" />
-            ) : doneToday ? (
-              <span className="ui-habit-check-done">
-                <Check className="h-4 w-4" />
-              </span>
-            ) : (
-              <span className="ui-habit-check-ring" />
-            )}
-          </button>
-        }
-        title={title}
-        secondary={error || secondary}
-        trailing={`${pct}%`}
-        chevron
-      />
+    <li className="list-none">
+      <ul className="ui-list">
+        <ListRow
+          onClick={onOpen}
+          control={
+            <button
+              type="button"
+              onClick={toggleDone}
+              disabled={toggling || !active}
+              aria-pressed={doneToday}
+              aria-label={doneToday ? `${title}: done today. Undo` : `Mark ${title} done today`}
+              className="ui-habit-check"
+            >
+              {toggling ? (
+                <Loader2 className="ui-spinner-sm" />
+              ) : doneToday ? (
+                <span className="ui-habit-check-done">
+                  <Check className="h-4 w-4" />
+                </span>
+              ) : (
+                <span className="ui-habit-check-ring" />
+              )}
+            </button>
+          }
+          title={title}
+          secondary={error || secondary}
+          trailing={`${pct}%`}
+          chevron
+        />
+      </ul>
+      <div className="px-3 pb-3">
+        <HabitHeatmap completedDates={completed} frequency={frequency} compact />
+      </div>
       {open && (
         <DetailSheet
           title={title}
@@ -312,6 +317,6 @@ function HabitRow({
           </SheetActions>
         </DetailSheet>
       )}
-    </>
+    </li>
   );
 }

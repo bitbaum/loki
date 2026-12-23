@@ -11,22 +11,63 @@ export function laneNumber(tabs: readonly string[], tab: string): number {
   const lanes = tabs.filter((t) => isDerivedRunTab(t) && baseProjectKey(t) === base);
   return lanes.indexOf(tab) + 2;
 }
+
+/**
+ * What an open session is called, on its tab, in the header, in the sidebar
+ * and in the session list alike (R112: the sidebar said "Loki" for "Loki 3").
+ * What it is for, when somebody said: "Heidi · drills and verb forms". Else
+ * its number among the project's sessions, and its branch.
+ */
+export function openSessionName(
+  tab: string,
+  tabs: readonly string[],
+  projectName: string | null | undefined,
+  session?: Pick<TabSession, "title" | "branch">,
+): string {
+  const project = readableTabName(projectName ?? baseProjectKey(tab));
+  const task = sessionTask(project, session?.title);
+  if (task) return `${project} · ${task}`;
+  const numbered = isDerivedRunTab(tab) && tabs.includes(tab);
+  return sessionPlaceName(numbered ? `${project} ${laneNumber(tabs, tab)}` : project, session);
+}
+
+/** Every open tab's name on one machine, by the tab in lower case. A name the
+ *  person gave it wins. */
+export function openSessionNames(
+  tabs: readonly string[],
+  context: TerminalContext | null | undefined,
+  aliases: TabAliases,
+  sessions: Readonly<Record<string, TabSession>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    tabs.map((tab) => [
+      tab.toLowerCase(),
+      aliases[tab] ??
+        openSessionName(
+          tab,
+          tabs,
+          context?.tabs.find((t) => t.tab === tab)?.projectName,
+          sessions[tab.toLowerCase()],
+        ),
+    ]),
+  );
+}
 import type { TabAliases } from "./terminal-agent";
 import { arrangeTabs, readableTabName, type TabLayout } from "./terminal-tab-order";
 import type { TerminalTab } from "./TerminalTabStrip";
 import { SESSION_STATUS_DOT } from "./session-status-dot";
 import { SESSION_STATUS_WORDS, type SessionStatus } from "@/lib/terminal-session-status";
 import { SESSION_STATE_LABEL, type SessionState } from "@/lib/execution-status";
+import { sessionPlaceName, sessionTask } from "@/lib/session-list-display";
 
 /** The part of a session-index row the strip draws. */
-export type TabSession = { title: string | null; model: string | null; state: SessionState };
-
-/** Tabs are narrow: a title is cut at a word, with the whole of it in the tooltip. */
-function clipTitle(title: string, max = 28): string {
-  if (title.length <= max) return title;
-  const cut = title.slice(0, max);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 10)).trimEnd()}…`;
-}
+export type TabSession = {
+  title: string | null;
+  model: string | null;
+  state: SessionState;
+  folder?: string | null;
+  branch?: string | null;
+};
 
 /**
  * The strip tells the truth about each tab: the project it resolves to (by
@@ -55,16 +96,11 @@ export function buildStripTabs(
     const ctx = context?.tabs.find((t) => t.tab === tab);
     const badge = ctx?.liveAgents.length ? ctx.liveAgents.join("+") : undefined;
     const project = projectOf(tab);
-    // A second session of a project — a parallel run, or one started with "+"
-    // — is `<project>~<id8>`. It reads as its project and a number, "substrata
-    // 2", the way a terminal names a second tab: a run-id fragment told nobody
-    // anything. The full alias stays in the tooltip.
-    const name = readableTabName(project);
-    // A session with a title says it: "Heidi · drills and verb forms". The
-    // number ("Heidi 2") is what is left when nobody said what it is for.
+    // A second session of a project is `<project>~<id8>`: a run-id fragment
+    // tells nobody anything, so its name says what it is for or its number.
+    // The full alias stays in the tooltip.
     const session = sessions[tab.toLowerCase()];
-    const titled = session?.title ? `${name} · ${clipTitle(session.title)}` : null;
-    const derived = titled ?? (isDerivedRunTab(tab) ? `${name} ${laneNumber(tabs, tab)}` : name);
+    const derived = openSessionName(tab, tabs, project, session);
     const shellLabel = shells.length > 1 ? `Shell ${shells.indexOf(tab) + 1}` : "Shell";
     const label = isHomeTab(tab)
       ? HOME_TAB_LABEL

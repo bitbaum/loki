@@ -23,8 +23,8 @@ export function ClaimFeedback({ token, signedIn }: { token: string; signedIn: bo
         // Build is one tap. Opening a link never starts one.
         router.replace(
           body?.owner && body.projectId
-            ? `/feedback?project=${encodeURIComponent(body.projectId)}`
-            : "/my-feedback",
+            ? `/inbox/reports?project=${encodeURIComponent(body.projectId)}`
+            : "/inbox/sent",
         );
         return;
       }

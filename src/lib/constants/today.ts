@@ -26,13 +26,6 @@ export const WEATHER_CITY = "Zurich";
 /** Local hour from which Today offers "wrap up" instead of "plan". */
 export const EVENING_FROM_HOUR = 17;
 
-/** Zero-project Today: one action, no empty-card wall. */
-export const FIRST_RUN = {
-  title: "Add a project.",
-  body: "Then you can tell the fleet what to do.",
-  cta: "Open Inbox",
-} as const;
-
 export const PLAN_DAY_PROMPT = `Plan my day.
 
 Check in ${APP_NAME} and the codebase:

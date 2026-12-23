@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { PublicSurface } from "@/components/public/PublicSurface";
+import { AuthCard, AuthHeading, AuthShell } from "@/components/auth/AuthShell";
 import { COMMISSION } from "@/config/commission";
 import { getUserById } from "@/db/queries/users";
 import { connectStudioOrangecat } from "@/db/queries/studio-requests";
@@ -46,36 +46,34 @@ export default async function StudioConnectPage({
   const orangecat = getEnabledAuthProviders().orangecat;
   const here = `/studio/connect?token=${encodeURIComponent(token ?? "")}`;
   return (
-    <PublicSurface>
-      <main className="mx-auto max-w-xl px-4 py-10">
-        <h1 className="ui-page-title">Connect your OrangeCat account</h1>
-        <div className="ui-card mt-6 space-y-4 p-5">
-          {problem ? (
-            <p className="ui-error">{problem}</p>
+    <AuthShell>
+      <AuthHeading title="Connect your OrangeCat account" />
+      <AuthCard>
+        {problem ? (
+          <p className="ui-error">{problem}</p>
+        ) : (
+          <p className="text-sm text-text-secondary">
+            Your partner profile will belong to your OrangeCat account. If you lose your private
+            link, signing in with OrangeCat opens your application again. Nothing else about your
+            application changes.
+          </p>
+        )}
+        {signInNeeded &&
+          (orangecat ? (
+            <form action={continueWithOrangecat.bind(null, here)}>
+              <button type="submit" className="ui-auth-submit-btn">
+                Continue with OrangeCat
+              </button>
+            </form>
           ) : (
-            <p className="text-sm text-text-secondary">
-              Your partner profile will belong to your OrangeCat account. If you lose your private
-              link, signing in with OrangeCat opens your application again. Nothing else about your
-              application changes.
+            <p className="ui-error">
+              OrangeCat sign-in is not available right now. Your application is unaffected.
             </p>
-          )}
-          {signInNeeded &&
-            (orangecat ? (
-              <form action={continueWithOrangecat.bind(null, here)}>
-                <button type="submit" className="ui-btn-primary">
-                  Continue with OrangeCat
-                </button>
-              </form>
-            ) : (
-              <p className="ui-error">
-                OrangeCat sign-in is not available right now. Your application is unaffected.
-              </p>
-            ))}
-          <a className="ui-btn-secondary inline-flex" href={portal}>
-            Back to your application
-          </a>
-        </div>
-      </main>
-    </PublicSurface>
+          ))}
+        <a className="ui-auth-secondary-btn" href={portal}>
+          Back to your application
+        </a>
+      </AuthCard>
+    </AuthShell>
   );
 }

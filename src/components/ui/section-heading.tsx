@@ -34,12 +34,11 @@ export function SectionHeading({
       <Tag id={id} className="ui-section-heading">
         {title}
       </Tag>
-      {link ? (
+      {right}
+      {link && (
         <Link href={link.href} className="ui-section-link">
           {link.label}
         </Link>
-      ) : (
-        right
       )}
     </div>
   );

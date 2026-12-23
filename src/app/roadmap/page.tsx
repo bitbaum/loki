@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { PublicPage } from "@/components/public/PublicPage";
 import { FinalCta } from "@/components/public/FinalCta";
 import { ROADMAP } from "@/config/marketing-content";
 import { ownRecord } from "@/lib/register/own-record";
@@ -32,18 +31,14 @@ export default async function RoadmapPage() {
       )
     : undefined;
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <div className="ui-public-container-mid pb-6 pt-10 sm:pb-10 sm:pt-16">
-        <h1 className="ui-public-page-title">{ROADMAP.title}</h1>
-      </div>
-
-      <div className="ui-public-container-mid pb-14 sm:pb-24">
+    <PublicPage title={ROADMAP.title} lede={ROADMAP.lede} after={<FinalCta />}>
+      <div data-wide>
         {!record ? (
-          <p className="ui-public-section-lede" role="status">
+          <p role="status">
             The development record is temporarily unavailable. Please retry shortly.
           </p>
         ) : record.entry.roadmap.length === 0 ? (
-          <p className="ui-public-section-lede">No roadmap items have been recorded yet.</p>
+          <p>No roadmap items have been recorded yet.</p>
         ) : (
           // Drawn as a road — behind us, you are here, ahead — instead of four
           // stacked lists of equal weight (see RoadmapJourney).
@@ -51,54 +46,38 @@ export default async function RoadmapPage() {
         )}
       </div>
 
-      <section className="ui-public-band ui-public-section" aria-labelledby="constant">
-        <div className="ui-public-container-mid">
-          <h2 id="constant" className="ui-public-h2">
-            {ROADMAP.throughlines.title}
-          </h2>
-          <ol className="ui-public-section-gap ui-public-rows ui-public-rows-2">
-            {ROADMAP.throughlines.items.map((item, i) => (
-              <li key={i} className="ui-public-howto-step">
-                <span className="ui-public-howto-num" aria-hidden="true">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <h3 className="ui-public-howto-title">{item.title}</h3>
-                <p className="ui-public-howto-body">{item.body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <div className="ui-public-container-mid pb-14 sm:pb-24">
-        <p className="ui-public-meta max-w-2xl border-t border-border-subtle pt-8 sm:pt-12">
+      <section id="constant" data-stack>
+        <h2>{ROADMAP.throughlines.title}</h2>
+        <ol className="ui-pp-points" data-wide>
+          {ROADMAP.throughlines.items.map((item) => (
+            <li key={item.title}>
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="ui-public-meta">
           {ROADMAP.closer}
-          {source && record && (
+          {source && (
             <>
               {" "}
               This page renders{" "}
               <a href={source} className="ui-public-link">
                 ROADMAP.md
               </a>{" "}
-              from the repository, through the same fleet record every site uses
-              {record
-                ? `, read ${longDate(record ? new Date().toISOString().slice(0, 10) : "")}`
-                : ""}
-              .
+              from the repository, read {longDate(new Date().toISOString().slice(0, 10))}.
             </>
           )}
         </p>
-        <p className="mt-4 flex gap-6">
+        <p className="flex gap-6">
           <Link href="/changelog" className="ui-public-text-link">
-            Changelog →
+            Changelog
           </Link>
           <Link href="/thoughts" className="ui-public-text-link">
-            Thoughts →
+            Thoughts
           </Link>
         </p>
-      </div>
-
-      <FinalCta />
-    </PublicSurface>
+      </section>
+    </PublicPage>
   );
 }

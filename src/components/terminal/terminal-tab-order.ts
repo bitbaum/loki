@@ -101,7 +101,7 @@ export function togglePin(layout: TabLayout, id: string): TabLayout {
  *  ("xhiva-art-refresh-300d…") hides the part that tells tabs apart. The full
  *  name stays in the tooltip. */
 export function readableTabName(name: string): string {
-  // The same words every other surface uses for this project ("Murphys bar",
+  // The same words every other surface uses for this project ("Murphys-Bar",
   // a retired refresh copy as its site's name), not its folder.
   if (/-refresh-[0-9a-f]{32}$/i.test(name)) return projectTitle({ name });
   return projectTitle({ name: name.replace(/-[0-9a-f]{32}$/i, "") || name });

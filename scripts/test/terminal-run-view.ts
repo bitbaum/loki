@@ -5,6 +5,7 @@
  *
  * Run: npx tsx scripts/test/terminal-run-view.ts
  */
+import "./lib/state-dir";
 import assert from "node:assert/strict";
 import {
   AWAITING_YOU_LABEL,
