@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { STUDIO, STUDIO_REVIEW, STUDIO_STATUS } from "@/config/studio";
-import { timeAgo } from "@/lib/dates";
+import { formatViewerDate, timeAgo } from "@/lib/dates";
 import type { listStudioRequests, StudioReviewView } from "@/db/queries/studio-requests";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { LOKI_VOICE } from "@/components/composer/voice";
@@ -111,7 +111,7 @@ export function StudioRequests({
   );
   const selected = requests.find((r) => r.id === id);
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="min-w-0 space-y-3">
         {requests.length === 0 && (
           <p className="ui-page-subtitle">
@@ -210,7 +210,7 @@ export function StudioRequests({
                   <p className="text-sm text-text-secondary">
                     Fee {view.fee.amount} {view.fee.currency}
                     {view.fee.paidAt
-                      ? ` · paid on ${new Date(view.fee.paidAt).toLocaleDateString()}`
+                      ? ` · paid on ${formatViewerDate(view.fee.paidAt)}`
                       : view.fee.url
                         ? " · listed in the builder's name on OrangeCat"
                         : " · not listed yet: the builder signs in to Loki with OrangeCat first"}

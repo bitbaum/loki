@@ -232,6 +232,40 @@ export const ALERT_TYPES = {
     freshForDays: 1,
     producer: "src/lib/alerts/session-ended.ts",
   },
+  ai_tool_limit: {
+    label: "An AI tool ran out of its limit, or will before it starts again",
+    audience: "operator",
+    action: "See AI tools",
+    producer: "src/lib/alerts/tool-limits.ts",
+  },
+  session_model_changed: {
+    label: "Loki moved a session to a cheaper model so its limit lasts",
+    audience: "operator",
+    action: "Open the session",
+    freshForDays: 2,
+    producer: "src/lib/budget-switch-run.ts",
+  },
+  session_needs_a_look: {
+    label: "A working session went quiet, or is about to be stopped for memory",
+    audience: "operator",
+    action: "Open the session",
+    freshForDays: 1,
+    producer: "src/lib/alerts/session-notices.ts",
+  },
+  session_handoff: {
+    label: "Work whose AI tool ran out went on with another, or could not",
+    audience: "operator",
+    action: "Open the session",
+    freshForDays: 2,
+    producer: "src/lib/handoff/run.ts",
+  },
+  compute_wanted: {
+    label: "Someone wants more compute",
+    audience: "operator",
+    action: "Open More power",
+    freshForDays: 7,
+    producer: "src/app/api/compute/choose/route.ts",
+  },
 } as const satisfies Record<string, AlertTypeSpec>;
 
 export type AlertType = keyof typeof ALERT_TYPES;
@@ -263,11 +297,16 @@ export function isRegisteredAlertType(type: string): type is AlertType {
 
 /** A button named for where it goes, by the page's path. */
 const ALERT_DESTINATION_ACTIONS: Record<string, string> = {
+  "/inbox/approvals": "Review",
+  "/inbox/reports": "Open Reports",
+  // Alerts written before 22 Dec 2026 carry the old addresses, which redirect.
   "/approvals": "Review",
-  "/feedback": "Open Feedback",
+  "/feedback": "Open Reports",
   "/projects": "Open Projects",
   "/inbox": "Open Inbox",
-  "/system": "Open System",
+  "/compute/health": "Open Health",
+  "/compute/more": "Open More power",
+  "/system": "Open Health",
   "/settings": "Open Settings",
   "/download": "Get the update",
 };

@@ -1,4 +1,4 @@
-import { execFile } from "child_process";
+import { quietExec } from "@/lib/quiet-exec";
 import os from "os";
 import path from "path";
 
@@ -42,21 +42,14 @@ export function parseCliModelList(output: string): ToolModelCatalog | null {
   };
 }
 
-export function readModelCommand(bin: string, args: string[]): Promise<string | null> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      bin,
-      args,
-      {
-        cwd: os.tmpdir(),
-        env: { ...process.env, PATH: `${path.dirname(bin)}:${process.env.PATH ?? ""}` },
-        timeout: 5000,
-        maxBuffer: 1 << 20,
-      },
-      (error, stdout) => resolve(error ? null : stdout),
-    );
-    child.stdin?.end();
+export async function readModelCommand(bin: string, args: string[]): Promise<string | null> {
+  const r = await quietExec(bin, args, {
+    cwd: os.tmpdir(),
+    env: { ...process.env, PATH: `${path.dirname(bin)}:${process.env.PATH ?? ""}` },
+    timeout: 5000,
+    maxBuffer: 1 << 20,
   });
+  return r.ok ? r.stdout : null;
 }
 
 const cliCatalogs = new Map<
@@ -64,14 +57,40 @@ const cliCatalogs = new Map<
   { expiresAt: number; read: Promise<ToolModelCatalog | null> }
 >();
 
+/** The last list each CLI answered, for a launch, which cannot wait for one. */
+const lastCatalogs = new Map<string, ToolModelCatalog>();
+
+export function lastCliModelCatalog(bin: string | null | undefined): ToolModelCatalog | null {
+  return bin ? (lastCatalogs.get(bin) ?? null) : null;
+}
+
+/**
+ * The model to hand this AI tool, or undefined for its own default (R34). A
+ * project keeps one stored model, so another tool's name can arrive here and
+ * the tool then fails at launch. The tool's own list decides; without one,
+ * the names its family uses.
+ */
+export function modelForTool(
+  model: string | null | undefined,
+  catalog: ToolModelCatalog | null,
+  family?: RegExp,
+): string | undefined {
+  const m = model?.trim();
+  if (!m || !isModelId(m)) return undefined;
+  if (catalog) return catalog.models.includes(m) ? m : undefined;
+  return !family || family.test(m) ? m : undefined;
+}
+
 /** Coalesce reads from heartbeats and pickers. A CLI outage returns no catalog. */
 export function readCliModelCatalog(bin: string): Promise<ToolModelCatalog | null> {
   const now = Date.now();
   const cached = cliCatalogs.get(bin);
   if (cached && cached.expiresAt > now) return cached.read;
-  const read = readModelCommand(bin, ["models"]).then((output) =>
-    output ? parseCliModelList(output) : null,
-  );
+  const read = readModelCommand(bin, ["models"]).then((output) => {
+    const catalog = output ? parseCliModelList(output) : null;
+    if (catalog) lastCatalogs.set(bin, catalog);
+    return catalog;
+  });
   cliCatalogs.set(bin, { expiresAt: now + 60_000, read });
   return read;
 }

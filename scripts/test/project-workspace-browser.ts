@@ -150,6 +150,7 @@ async function main() {
               reports: [],
               events: [],
               goals: [],
+              prompts: [],
               linked: false,
             }),
           });

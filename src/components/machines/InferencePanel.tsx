@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { cloudOwnerCopy, MACHINES_COPY as C } from "@/config/machines";
 import { AiQuotaSettings } from "@/components/settings/AiQuotaSettings";
+import { WhereFrom } from "@/components/ui/where-from";
 import { CheckAiToolsButton, ToolRow } from "./MachineCardView";
 
 /**
@@ -45,12 +46,16 @@ export function InferencePanel({
           machine && (
             <section key={machine.id} className="ui-card-shell p-4" data-inference={machine.id}>
               <h2 className="font-medium">
-                {machine.name} · {machine.online ? "Online" : "Offline"}
+                {machine.name} · {machine.online ? "Online" : "Offline"}{" "}
+                <WhereFrom of="machine-tools" readAt={machine.lastSeen} />
               </h2>
               {machine.id === "cloud" && (
                 <p className="mt-1 text-sm text-text-secondary">
                   {data?.role === "operator" ? cloudOwnerCopy(data.cloudPlace) : C.tools.cloudGuest}
                 </p>
+              )}
+              {machine.toolsChecked && (
+                <p className="mt-1 text-sm text-status-warning">{machine.toolsChecked}</p>
               )}
               {machine.tools.length === 0 ? (
                 <p className="mt-3 text-sm text-text-secondary">{C.facts.notReported}</p>
@@ -77,7 +82,7 @@ export function InferencePanel({
                   href={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}`}
                   className="ui-btn-secondary min-h-11"
                 >
-                  {C.tools.openTerminal}
+                  Open the terminal on {machine.name}
                 </Link>
               </div>
             </section>

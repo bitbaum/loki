@@ -2,6 +2,10 @@ import { getUserPreferences } from "@/db/queries/user-preferences";
 import { getRuntimeSnapshot, getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { listRecentRuns } from "@/db/queries/orchestration-runs";
 import { pickDispatchChannel } from "@/lib/execution-access";
+import { launchToolsForMachine } from "@/lib/agents/launch-tool-state";
+import { toolWall } from "@/lib/agents/tool-wall";
+import { readAiTools } from "@/lib/machines/ai-tools";
+import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
 import { DEFAULT_ADAPTER_ID } from "@/lib/orchestration";
 import { isQuotaAlternativeId, providerLabel } from "@/config/quota-alternatives";
 import {
@@ -12,6 +16,7 @@ import {
   rankProviders,
   spentProviders,
   type ProviderOption,
+  type ToolWall,
 } from "@/lib/provider-switch";
 
 /**
@@ -50,6 +55,8 @@ export type ProviderChoice = {
    * it is there, or when nothing was reported (unknown is not missing).
    */
   currentMissing: string | null;
+  /** Why `current` cannot start there now, whatever the reason (R70). */
+  wall: ToolWall | null;
 };
 
 export async function providerChoiceFor(
@@ -80,13 +87,14 @@ export async function providerChoiceFor(
       })
     : null;
 
-  const [prefs, snapshot, allSnapshots, runs] = await Promise.all([
+  const [prefs, snapshot, allSnapshots, runs, turnedOn] = await Promise.all([
     getUserPreferences(userId).catch(() => null),
     channel ? getRuntimeSnapshot(userId, channel).catch(() => null) : Promise.resolve(null),
     channel ? Promise.resolve([]) : getRuntimeSnapshots(userId).catch(() => []),
     // Enough runs to see one capacity wall per agent inside the window; the
     // query is capped at 50 and the window does the rest of the filtering.
     listRecentRuns(userId, { limit: 50, sinceMs: PROVIDER_SPENT_WINDOW_MS }).catch(() => []),
+    readAiTools(userId).catch(() => aiToolsFromSettings({})),
   ]);
 
   // What this project would run on right now — see currentProviderFor. A
@@ -109,8 +117,28 @@ export async function providerChoiceFor(
   // null, not [] — absent is not empty. No row for this channel means no
   // builder there has ever reported, which is UNKNOWN; rendering it as "none
   // installed" would disable every alternative on the strength of silence.
+  //
+  // The machine's own report of each tool says which of installed, signed in
+  // and within its limit is missing; `installedAgents` leaves out a tool whose
+  // last check failed, which is not the same as not installed (R70).
+  const tools = snapshot?.providerInventory?.length
+    ? launchToolsForMachine({
+        inventory: snapshot.providerInventory,
+        turnedOn,
+        machineOnline: true,
+        liveTools: (snapshot.panes ?? []).flatMap((p) => (p.agentCli ? [p.agentCli] : [])),
+      })
+    : null;
+  const where = channel === "local" ? "this computer" : "Loki Cloud";
+  const walls: Record<string, ToolWall> = {};
+  for (const tool of tools ?? []) {
+    const wall = toolWall(tool, where);
+    if (wall) walls[tool.id] = wall;
+  }
   const installed = channel
-    ? (snapshot?.installedAgents ?? null)
+    ? tools
+      ? tools.filter((t) => t.state !== "not_installed").map((t) => t.id)
+      : (snapshot?.installedAgents ?? null)
     : allSnapshots.length
       ? [...new Set(allSnapshots.flatMap((row) => row.installedAgents ?? []))]
       : null;
@@ -124,6 +152,7 @@ export async function providerChoiceFor(
     current,
     order: parseProviderOrder(prefs?.agentOrder ?? null),
     installed,
+    walls,
     spent,
   });
 
@@ -133,12 +162,13 @@ export async function providerChoiceFor(
     channel &&
     installed?.length &&
     !installed.includes(current)
-      ? `${providerLabel(current)} is not installed on ${channel === "local" ? "this computer" : "the cloud runner"}`
+      ? `${providerLabel(current)} is not installed on ${channel === "local" ? "this computer" : "Loki Cloud"}`
       : null;
 
   return {
     current,
     currentMissing,
+    wall: (current && walls[current]) || null,
     options,
     next: nextProvider(options),
     spent,

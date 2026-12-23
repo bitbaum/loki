@@ -6,3 +6,10 @@
 export function shellEscape(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
+
+/** An AI tool continuing one conversation by its id; when that conversation is
+ *  no longer there, the plain start. Grouped, so a folder that is gone starts
+ *  nothing. */
+export function resumeOr(start: string, sessionId: string | null | undefined): string {
+  return sessionId ? `{ ${start} --resume ${shellEscape(sessionId)} || ${start}; }` : start;
+}

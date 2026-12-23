@@ -1,4 +1,5 @@
 import { withReportedBranch } from "@/lib/run-branches";
+import type { FailedRun, RunFollowUp } from "@/lib/runs/follow-up";
 import type { FixShipping } from "@/lib/feedback/fix-shipping";
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -1308,6 +1309,7 @@ export type RecentRunRow = {
   finishedAt: Date | null;
   error: string | null;
   note: string | null;
+  followUp?: RunFollowUp | null;
   summaryStatus: string | null;
   summaryDone: string | null;
   summaryNext: string | null;
@@ -1360,10 +1362,42 @@ export async function listRecentRuns(
     finishedAt: r.finishedAt ?? null,
     error: r.payload?.error ?? null,
     note: r.payload?.note ?? null,
+    followUp: r.payload?.followUp ?? null,
     summaryStatus: r.summary?.status ?? null,
     summaryDone: r.summary?.done ?? null,
     summaryNext: r.summary?.next ?? null,
     commit: r.summary?.commit ?? null,
+  }));
+}
+
+/** Every recent run as the follow-up of failed ones reads it (R118). */
+export async function listFailedRunFacts(userId: string, sinceMs: number): Promise<FailedRun[]> {
+  const rows = await db
+    .select({
+      id: orchestrationRuns.id,
+      projectKey: orchestrationRuns.projectKey,
+      adapter: orchestrationRuns.adapter,
+      outcome: orchestrationRuns.outcome,
+      startedAt: orchestrationRuns.startedAt,
+      finishedAt: orchestrationRuns.finishedAt,
+      payload: orchestrationRuns.payload,
+    })
+    .from(orchestrationRuns)
+    .where(
+      and(
+        eq(orchestrationRuns.userId, userId),
+        gt(orchestrationRuns.startedAt, new Date(Date.now() - sinceMs)),
+      ),
+    )
+    .orderBy(desc(orchestrationRuns.startedAt))
+    .limit(200);
+  return rows.map(({ payload, ...r }) => ({
+    ...r,
+    outcome: r.outcome ?? null,
+    error: payload?.error ?? null,
+    priorRunId: payload?.priorRunId ?? null,
+    followUp: payload?.followUp ?? null,
+    sentByPerson: payload?.notifyOnClose === true,
   }));
 }
 

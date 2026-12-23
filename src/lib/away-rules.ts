@@ -61,13 +61,13 @@ export function awayLines(s: AwaySummary): AwayLine[] {
   if (s.needsYou > 0) {
     lines.push({
       text: `${s.needsYou} ${s.needsYou === 1 ? "thing needs" : "things need"} you`,
-      href: "/feedback",
+      href: "/inbox/reports",
     });
   }
   if (s.reports.live > 0) {
     lines.push({
       text: `${s.reports.live} ${s.reports.live === 1 ? "fix is" : "fixes are"} live — check ${s.reports.live === 1 ? "it" : "them"}`,
-      href: "/feedback",
+      href: "/inbox/reports",
     });
   }
   if (s.runs.finished > 0) {
@@ -90,7 +90,7 @@ export function awayLines(s: AwaySummary): AwayLine[] {
   if (s.reports.arrived > 0) {
     lines.push({
       text: `${s.reports.arrived} new ${s.reports.arrived === 1 ? "report" : "reports"} arrived`,
-      href: "/feedback",
+      href: "/inbox/reports",
     });
   }
   if (lines.length === 0) lines.push({ text: "Nothing moved. Nothing needs you.", href: "/inbox" });

@@ -15,7 +15,11 @@ import {
   updateUserProject,
 } from "@/db/queries/user-projects";
 import { providerChoiceFor } from "@/lib/provider-choice";
-import { routeAroundSpent, type RerouteWhy } from "@/lib/provider-switch";
+import type { RerouteWhy } from "@/lib/provider-switch";
+import { agentAvoidingSpent } from "@/lib/dispatch-agent-route";
+import { readSwitchPolicy } from "@/lib/machines/switch-policy-store";
+import { holdForTool } from "@/lib/runs/tool-choice";
+import { EMPTY_SWITCH_POLICY, maySwitchAutomatically } from "@/lib/switch-policy";
 import { AGENT_FALLBACK_ORDER } from "@/lib/agent-resolution";
 import { nextFailoverProvider } from "@/lib/feedback/auto-reimplement-policy";
 import { livePageHref } from "@/lib/feedback/fix-shipping";
@@ -62,6 +66,8 @@ export async function implementFeedback(
     note?: string;
     agent?: string;
     ask?: string;
+    /** `agent` is for this run only: the project keeps its own (R70). */
+    once?: boolean;
     /**
      * Quota failover (auto-reimplement.ts): agents that already ran out on
      * this item. The run goes to the next provider in the operator's order
@@ -158,7 +164,7 @@ export async function implementFeedback(
   if (requestedAgent && !isQuotaAlternativeId(requestedAgent)) {
     return { status: 400, body: { error: `Unknown AI tool: ${requestedAgent}` } };
   }
-  if (requestedAgent && requestedAgent !== row.agentPref) {
+  if (requestedAgent && !opts.once && requestedAgent !== row.agentPref) {
     await updateUserProject(row.userProjectId, executionUserId, { agentPref: requestedAgent });
   }
 
@@ -173,25 +179,21 @@ export async function implementFeedback(
   let rerouted: { from: string; to: string; because: string; why: RerouteWhy } | null = null;
   if (!requestedAgent) {
     const project = await getUserProject(row.userProjectId, executionUserId).catch(() => null);
-    const choice = project
-      ? await providerChoiceFor(executionUserId, project, { current: preferred }).catch(() => null)
-      : null;
-    if (choice) {
-      const decided = routeAroundSpent({
-        preferred,
-        spent: choice.spent,
-        options: choice.options,
-        notInstalled: choice.currentMissing,
+    const routed = project ? await agentAvoidingSpent(executionUserId, project, preferred) : null;
+    if (routed?.hold && !opts.exclude?.length) {
+      const held = await holdForTool(executionUserId, routed.hold, {
+        type: "feedback",
+        feedbackId,
+        project: row.projectName,
       });
-      if (decided.rerouted) {
-        adapter = resolveImplementAdapter(decided.agent);
-        rerouted = {
-          from: preferred,
-          to: adapter,
-          because: decided.rerouted.because,
-          why: decided.rerouted.why,
-        };
-      }
+      return {
+        status: 409,
+        body: { error: held.sentence, code: "tool-choice", queuedActionId: held.actionId },
+      };
+    }
+    if (routed?.rerouted) {
+      adapter = resolveImplementAdapter(routed.agent);
+      rerouted = { ...routed.rerouted, to: adapter };
     }
   }
   const exclude = opts.exclude ?? [];
@@ -200,8 +202,11 @@ export async function implementFeedback(
     const choice = project
       ? await providerChoiceFor(executionUserId, project, { current: preferred }).catch(() => null)
       : null;
+    // By itself only to a tool the person set to automatic (R70).
+    const policy = await readSwitchPolicy(executionUserId).catch(() => EMPTY_SWITCH_POLICY);
     const usable = (id: string) =>
-      choice ? choice.options.some((o) => o.id === id && o.usable) : true;
+      maySwitchAutomatically(policy, { tool: id }) &&
+      (choice ? choice.options.some((o) => o.id === id && o.usable) : true);
     const order = choice ? choice.options.map((o) => o.id) : [...AGENT_FALLBACK_ORDER];
     const next = nextFailoverProvider(order, exclude, usable);
     if (!next) {

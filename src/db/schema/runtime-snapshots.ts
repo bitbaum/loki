@@ -1,3 +1,4 @@
+import { sessionMemoryOf, type SessionMemory } from "@/lib/session-memory";
 import type { MachineInfo } from "@/lib/machine-info";
 import { pgTable, uuid, text, timestamp, jsonb, primaryKey } from "drizzle-orm/pg-core";
 import { users } from "./users";
@@ -33,6 +34,25 @@ export type PaneRecord = {
   model?: string;
   /** The effort / reasoning level the session was started with, when known. */
   effort?: string;
+  /** The branch checked out in the session's folder. */
+  branch?: string;
+  /** The branch its worktree was cut from, as Loki noted it then. */
+  baseBranch?: string;
+  /** What it holds now and may hold (R39), as its container measures it. */
+  memory?: SessionMemory;
+  /** What the check of its local commands found at the start (R42). */
+  shellCheck?: string;
+  /** When its tool asks before a connector acts, as it was loaded (R58). */
+  connectors?: string;
+  /** Words typed in its input line and not sent; absent on an older runner. */
+  unsentInput?: boolean;
+  /** Its folder can be gone after a restart (R67). */
+  temporaryFolder?: boolean;
+  /** Commands Loki knows that this session's tool does not (R62). */
+  unknownCommands?: string[];
+  /** What it does without asking (lib/permission-level): as its own log says,
+   *  else as it was started. */
+  permission?: "ask" | "auto" | "full";
   /** The session's label (`claude --name`): what its tab is called. */
   label?: string;
   /** The CLI's own conversation id, when the runner resumed or found one. */
@@ -66,13 +86,19 @@ export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<
   if (model && /^[a-z0-9.[\]-]+$/i.test(model)) out.model = model;
   const effort = text(obj.effort, 40);
   if (effort && /^[a-z0-9._-]+$/i.test(effort)) out.effort = effort;
+  const branch = text(obj.branch, 120);
+  if (branch && /^[\w./@+#-]+$/.test(branch)) out.branch = branch;
+  const base = text(obj.baseBranch, 120);
+  if (base && /^[\w./@+#-]+$/.test(base)) out.baseBranch = base;
+  if (obj.permission === "ask" || obj.permission === "auto" || obj.permission === "full")
+    out.permission = obj.permission;
   const label = text(obj.label, 80);
   if (label) out.label = label;
   const sessionId = text(obj.sessionId, 80);
   if (sessionId && /^[0-9a-z-]+$/i.test(sessionId)) out.sessionId = sessionId;
   if (
     typeof obj.waiting === "string" &&
-    ["permission", "dialog", "question", "ci", "sign_in"].includes(obj.waiting)
+    ["permission", "dialog", "question", "ci", "sign_in", "limit"].includes(obj.waiting)
   )
     out.waiting = obj.waiting;
   const lastOutputAt = iso(obj.lastOutputAt);
@@ -83,6 +109,20 @@ export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<
   if (heavyLockSince) out.heavyLockSince = heavyLockSince;
   const heavyLockWaitSince = iso(obj.heavyLockWaitSince);
   if (heavyLockWaitSince) out.heavyLockWaitSince = heavyLockWaitSince;
+  const shellCheck = text(obj.shellCheck, 240);
+  if (shellCheck) out.shellCheck = shellCheck;
+  if (obj.temporaryFolder === true) out.temporaryFolder = true;
+  const connectors = text(obj.connectors, 200);
+  if (connectors) out.connectors = connectors;
+  if (typeof obj.unsentInput === "boolean") out.unsentInput = obj.unsentInput;
+  const memory = sessionMemoryOf(obj.memory);
+  if (memory) out.memory = memory;
+  if (Array.isArray(obj.unknownCommands)) {
+    const names = obj.unknownCommands.filter(
+      (c): c is string => typeof c === "string" && /^\/[a-z][\w-]{0,40}$/.test(c),
+    );
+    if (names.length) out.unknownCommands = names.slice(0, 30);
+  }
   if (isSessionKeepReason(obj.keptOpen)) out.keptOpen = obj.keptOpen;
   return out;
 }

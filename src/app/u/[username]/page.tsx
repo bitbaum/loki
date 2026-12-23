@@ -3,7 +3,7 @@ import { publicRunsOnly, shippingStats, shippingWords } from "@/lib/profile-ship
 import { cache } from "react";
 import { getUserByUsername } from "@/db/queries/users";
 import Link from "next/link";
-import { ExternalLink, BookOpen, Folder, ArrowRight, Activity } from "lucide-react";
+import { ExternalLink, ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/shared/Avatar";
@@ -93,177 +93,186 @@ export default async function PublicProfilePage({
 
   return (
     <PublicSurface right={<PublicHeaderActions />}>
-      <main className="mx-auto w-full max-w-2xl px-6 py-10 pb-20">
+      <main className="ui-profile">
         {/* Profile header */}
-        <div className="flex items-center gap-4">
+        <header className="ui-profile-head">
           <Avatar src={user.image} name={user.name ?? username} size="lg" />
-          <div>
-            <h1 className="text-2xl font-semibold">{user.name ?? username}</h1>
-            <p className="text-sm text-text-secondary">@{username}</p>
-          </div>
-        </div>
+          <h1>{user.name ?? username}</h1>
+          <p>
+            @{username} · builds with {APP_NAME}
+          </p>
+        </header>
 
-        {/* Shipping: counted, with where the count comes from. Absent when
-            there is no public project to count for. */}
         {projects.length > 0 && (
-          <section className="mt-10" aria-labelledby="shipping-title">
-            <h2 id="shipping-title" className="sr-only">
-              Shipping
-            </h2>
-            <dl className="ui-profile-figures">
-              <div>
-                <dt>Public projects</dt>
-                <dd>{projects.length}</dd>
-              </div>
-              <div>
-                <dt>Shipped in 30 days</dt>
-                <dd>{shipping.shipped30}</dd>
-              </div>
-            </dl>
-            {/* Twelve weeks, oldest first. The words say the same for someone
-                who cannot see the bars. */}
-            <div className="ui-profile-weeks" role="img" aria-label={shippingWords(shipping)}>
-              {shipping.weeks.map((count, i) => (
-                <span
-                  key={i}
-                  className={count > 0 ? "ui-profile-week ui-profile-week-on" : "ui-profile-week"}
-                  style={{
-                    height: `${shipping.peak > 0 ? Math.max(8, (count / shipping.peak) * 100) : 8}%`,
-                  }}
-                />
-              ))}
+          <dl className="ui-profile-figures">
+            <div>
+              <dt>Public projects</dt>
+              <dd>{projects.length}</dd>
             </div>
-            <p className="mt-2 text-xs text-text-tertiary">
-              {shippingWords(shipping)} Counted by {APP_NAME} from work that finished on these
-              public projects.
-            </p>
-          </section>
+            <div>
+              <dt>Shipped in 30 days</dt>
+              <dd>{shipping.shipped30}</dd>
+            </div>
+          </dl>
         )}
 
-        {/* Building */}
-        <section className="mt-12">
-          <div className="flex items-center gap-2 mb-4">
-            <Folder className="h-4 w-4 text-text-tertiary" />
-            <span className="ui-kicker">Building</span>
-          </div>
-          {projects.length === 0 ? (
-            <p className="text-sm text-text-tertiary">No public projects yet.</p>
-          ) : (
-            <div className="space-y-3">
-              {projects.map((project) => {
-                const log = project.devLog as DevLogEntry[];
-                const latest = log.length > 0 ? log[log.length - 1] : null;
-                const healthKey = (latest?.health ?? "").toLowerCase();
-                const healthCls = HEALTH_TAG_STYLE[healthKey];
-                const desc = projectHeadline(project.description);
-                return (
-                  <a
-                    key={project.id}
-                    href={project.gitUrl!}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="ui-card-shell block p-4 transition-colors hover:bg-surface-raised"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-text-primary">
-                            {projectTitle(project)}
-                          </span>
-                          <ExternalLink className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+        <div className="ui-pcols ui-pcols-wide">
+          <div className="flex min-w-0 flex-col gap-10">
+            {/* Building */}
+            <section>
+              <h2 className="ui-profile-title">Building</h2>
+              {projects.length === 0 ? (
+                <p className="text-sm text-text-tertiary">No public projects yet.</p>
+              ) : (
+                <div className="ui-profile-projects">
+                  {projects.map((project) => {
+                    const log = project.devLog as DevLogEntry[];
+                    const latest = log.length > 0 ? log[log.length - 1] : null;
+                    const healthKey = (latest?.health ?? "").toLowerCase();
+                    const healthCls = HEALTH_TAG_STYLE[healthKey];
+                    const desc = projectHeadline(project.description);
+                    return (
+                      <a
+                        key={project.id}
+                        href={project.gitUrl!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ui-card-shell block p-4 transition-colors hover:bg-surface-raised"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-text-primary">
+                                {projectTitle(project)}
+                              </span>
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+                            </div>
+                            {desc && (
+                              <p className="mt-1 text-sm text-text-secondary line-clamp-2">
+                                {desc}
+                              </p>
+                            )}
+                          </div>
+                          {healthCls && (
+                            <span className={`${healthCls} shrink-0`}>{latest!.health}</span>
+                          )}
                         </div>
-                        {desc && (
-                          <p className="mt-1 text-sm text-text-secondary line-clamp-2">{desc}</p>
+                        {project.stack && (
+                          <div className="mt-3 flex flex-wrap gap-1.5">
+                            {project.stack
+                              .split(/[,·\s]+/)
+                              .filter(Boolean)
+                              .map((tech) => (
+                                <span key={tech} className="ui-tag ui-tag-neutral">
+                                  {tech}
+                                </span>
+                              ))}
+                          </div>
                         )}
-                      </div>
-                      {healthCls && (
-                        <span className={`${healthCls} shrink-0`}>{latest!.health}</span>
-                      )}
-                    </div>
-                    {project.stack && (
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {project.stack
-                          .split(/[,·\s]+/)
-                          .filter(Boolean)
-                          .map((tech) => (
-                            <span key={tech} className="ui-tag ui-tag-neutral">
-                              {tech}
-                            </span>
-                          ))}
-                      </div>
-                    )}
-                  </a>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
 
-        {/* Fleet activity — recent agent runs. The differentiator: a builder
+            {/* Writing */}
+            {recentThoughts.length > 0 && (
+              <section>
+                <h2 className="ui-profile-title">Writing</h2>
+                <div className="ui-profile-projects">
+                  {recentThoughts.map((article) => (
+                    <Link
+                      key={article.slug}
+                      href={`/thoughts/${article.slug}`}
+                      className="ui-card-shell block p-4 transition-colors hover:bg-surface-raised"
+                    >
+                      <p className="text-xs text-text-muted mb-1">{article.publishedAt}</p>
+                      <p className="font-medium text-text-primary">{article.title}</p>
+                      {article.summary && (
+                        <p className="mt-1 text-sm text-text-secondary line-clamp-2">
+                          {article.summary}
+                        </p>
+                      )}
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {article.tags.map((tag) => (
+                          <span key={tag} className="ui-tag ui-tag-neutral">
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+                {allThoughts.length > 4 && (
+                  <Link
+                    href="/thoughts"
+                    className="mt-3 inline-block text-sm text-accent-text hover:text-accent-hover transition-colors"
+                  >
+                    View all {allThoughts.length} essays →
+                  </Link>
+                )}
+              </section>
+            )}
+          </div>
+          <aside className="flex min-w-0 flex-col gap-4">
+            {/* Shipping: counted, with where the count comes from. Absent when
+            there is no public project to count for. */}
+            {projects.length > 0 && (
+              <section className="ui-profile-card" aria-labelledby="shipping-title">
+                <h2 id="shipping-title">Shipped, last 12 weeks</h2>
+                {/* Twelve weeks, oldest first. The words say the same for someone
+                who cannot see the bars. */}
+                <div className="ui-profile-weeks" role="img" aria-label={shippingWords(shipping)}>
+                  {shipping.weeks.map((count, i) => (
+                    <span
+                      key={i}
+                      className={
+                        count > 0 ? "ui-profile-week ui-profile-week-on" : "ui-profile-week"
+                      }
+                      style={{
+                        height: `${shipping.peak > 0 ? Math.max(8, (count / shipping.peak) * 100) : 8}%`,
+                      }}
+                    />
+                  ))}
+                </div>
+                <p className="ui-profile-span" aria-hidden="true">
+                  <span>12 weeks ago</span>
+                  <span>This week</span>
+                </p>
+                <p className="mt-3 text-xs text-text-tertiary">
+                  {shippingWords(shipping)} Counted by {APP_NAME} from work that finished on these
+                  public projects.
+                </p>
+              </section>
+            )}
+
+            {/* Fleet activity — recent agent runs. The differentiator: a builder
             profile that shows the fleet is actually alive, not just a repo list.
             Public-safe: project + coarse state + time, never the run summary. */}
-        {recentRuns.length > 0 && (
-          <section className="mt-12">
-            <div className="flex items-center gap-2 mb-4">
-              <Activity className="h-4 w-4 text-text-tertiary" />
-              <span className="ui-kicker">Fleet activity</span>
-            </div>
-            <div className="ui-card-shell divide-y divide-border-subtle">
-              {recentRuns.map((run) => (
-                <div key={run.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="ui-dot-positive shrink-0" />
-                  <span className="font-mono text-sm text-text-secondary">{run.projectKey}</span>
-                  <span className="text-sm text-text-tertiary">agent run · {run.state}</span>
-                  <span className="ml-auto text-xs text-text-muted">
-                    {run.finishedAt ? compactRelativeDate(run.finishedAt) : ""}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Writing */}
-        {recentThoughts.length > 0 && (
-          <section className="mt-12">
-            <div className="flex items-center gap-2 mb-4">
-              <BookOpen className="h-4 w-4 text-text-tertiary" />
-              <span className="ui-kicker">Writing</span>
-            </div>
-            <div className="space-y-3">
-              {recentThoughts.map((article) => (
-                <Link
-                  key={article.slug}
-                  href={`/thoughts/${article.slug}`}
-                  className="ui-card-shell block p-4 transition-colors hover:bg-surface-raised"
-                >
-                  <p className="text-xs text-text-muted mb-1">{article.publishedAt}</p>
-                  <p className="font-medium text-text-primary">{article.title}</p>
-                  {article.summary && (
-                    <p className="mt-1 text-sm text-text-secondary line-clamp-2">
-                      {article.summary}
-                    </p>
-                  )}
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {article.tags.map((tag) => (
-                      <span key={tag} className="ui-tag ui-tag-neutral">
-                        {tag}
+            {recentRuns.length > 0 && (
+              <section className="ui-profile-card">
+                <h2>Work updates</h2>
+                <div className="divide-y divide-border-subtle">
+                  {recentRuns.map((run) => (
+                    <div key={run.id} className="flex items-center gap-3 py-3">
+                      <span className="ui-dot-positive shrink-0" />
+                      <span className="min-w-0 truncate text-sm text-text-primary">
+                        {projectTitle({ name: run.projectKey })}
                       </span>
-                    ))}
-                  </div>
-                </Link>
-              ))}
-            </div>
-            {allThoughts.length > 4 && (
-              <Link
-                href="/thoughts"
-                className="mt-3 inline-block text-sm text-accent-text hover:text-accent-hover transition-colors"
-              >
-                View all {allThoughts.length} essays →
-              </Link>
+                      <span className="shrink-0 text-xs text-text-tertiary">
+                        {run.state.replace(/[_-]/g, " ")}
+                      </span>
+                      <span className="ml-auto shrink-0 text-xs text-text-muted">
+                        {run.finishedAt ? compactRelativeDate(run.finishedAt) : ""}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
             )}
-          </section>
-        )}
+          </aside>
+        </div>
 
         {/* Branded footer CTA — always visible so empty-state profiles still
             offer the share-target visitor a path forward. */}

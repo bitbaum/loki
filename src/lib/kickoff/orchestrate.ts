@@ -229,6 +229,10 @@ export async function runKickoffPlan(
     mark("dispatch", "done", "Saved.");
     return finish("queued-for-loki");
   }
+  if (dispatched.held) {
+    mark("dispatch", "done", typeof dispatched.message === "string" ? dispatched.message : "Held.");
+    return finish("queued-offline");
+  }
   if (dispatched.warning === "runner-offline") {
     mark("dispatch", "done", "Saved — it starts as soon as a builder is free.");
     return finish("queued-offline");

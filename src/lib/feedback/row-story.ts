@@ -83,6 +83,15 @@ export function rowStory(input: RowStoryInput, now = Date.now()): RowStory {
           next: "Nothing to do; it starts by itself.",
           tone: "machine",
         };
+      const sinceMs = work.since ? Date.parse(work.since) : NaN;
+      const waitedTooLong =
+        Number.isFinite(sinceMs) && now - sinceMs > 24 * 3_600_000 && work.label !== "Starting";
+      if (waitedTooLong)
+        return {
+          headline: "This never started. A runner did not pick it up.",
+          next: "Try again, or file it away.",
+          tone: "you",
+        };
       return {
         headline:
           work.label === "Starting"

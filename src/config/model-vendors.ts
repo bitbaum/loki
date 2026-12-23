@@ -50,7 +50,8 @@ export type VendorId = ByokVendorId | ExtraVendorId;
 export const CUSTOM_VENDOR_ID = "custom" satisfies VendorId;
 /** The paid plan's own engine key: created by Loki, capped by OpenRouter, never typed by a person. */
 export const PLAN_VENDOR_ID = "plan" satisfies VendorId;
-/** What a plan key answers on when nothing else is chosen: the everyday frontier model. */
+/** What a plan key answers on when nothing else is chosen: the newest Sonnet
+ *  (lib/plan-engine/grant), or this one when the catalogue cannot be read. */
 export const PLAN_DEFAULT_MODEL = "anthropic/claude-sonnet-5.5";
 
 export type Vendor = {

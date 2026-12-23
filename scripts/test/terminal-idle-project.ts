@@ -28,7 +28,6 @@ for (const patch of [
 // An idle project attaches to nothing, then to its own newly reported session.
 assert.deepEqual(
   resolveTabAttachment({
-    requestedTab: project.name,
     selected: project.name,
     tabs: ["unrelated"],
     loading: false,
@@ -37,7 +36,6 @@ assert.deepEqual(
 );
 assert.deepEqual(
   resolveTabAttachment({
-    requestedTab: project.name,
     selected: project.name,
     tabs: ["unrelated", project.name],
     loading: false,

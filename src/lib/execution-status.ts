@@ -23,7 +23,12 @@ export const LANE_HOLD_REASONS = [
   "swap-full",
   "stuck",
 ] as const;
-export type LaneHold = { reason: (typeof LANE_HOLD_REASONS)[number]; detail: string };
+export type LaneHold = {
+  reason: (typeof LANE_HOLD_REASONS)[number];
+  detail: string;
+  /** Held for memory: the session that holds the most of it. */
+  holder?: { tab: string; bytes: number };
+};
 
 export function parseLaneHold(value: unknown): LaneHold | null {
   if (!value || typeof value !== "object") return null;
@@ -35,7 +40,17 @@ export function parseLaneHold(value: unknown): LaneHold | null {
     hold.detail.length > 200
   )
     return null;
-  return { reason: hold.reason as LaneHold["reason"], detail: hold.detail };
+  const holder = (value as { holder?: { tab?: unknown; bytes?: unknown } | null }).holder;
+  return {
+    reason: hold.reason as LaneHold["reason"],
+    detail: hold.detail,
+    ...(typeof holder?.tab === "string" &&
+    holder.tab.length <= 200 &&
+    typeof holder.bytes === "number" &&
+    holder.bytes > 0
+      ? { holder: { tab: holder.tab, bytes: holder.bytes } }
+      : {}),
+  };
 }
 
 export type ExecutionStatus = {
@@ -168,6 +183,19 @@ export function builderSlotWaitLine(reason: unknown): string {
   return EXECUTION_STATUS["builder-full"].line;
 }
 
+/** Why a start waits, its place in line, and that nobody has to do anything (R134-15). */
+export function waitingStartLine(reason: unknown, position: number): string {
+  return [
+    reason ? builderSlotWaitLine(reason) : "Waiting for a computer to take it.",
+    position > 1
+      ? `${position - 1} ${position === 2 ? "start is" : "starts are"} ahead of it.`
+      : "",
+    "It starts by itself.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** The code a stored failure text means, or null when it is a real failure. */
 export function classifyExecutionFailure(
   text: string | null | undefined,
@@ -211,8 +239,21 @@ export function executionLineFor(text: string | null | undefined): string | null
 // ── What a session is doing ─────────────────────────────────────────────────
 
 export type SessionState = "working" | "idle" | "waiting" | "done" | "failed" | "queued";
-export type SessionWaitingReason = "permission" | "dialog" | "question" | "ci" | "sign_in" | null;
-export type SessionLiveness = "live_pty" | "ended_resumable" | "ended";
+export type SessionWaitingReason =
+  | "permission"
+  | "dialog"
+  | "question"
+  | "ci"
+  | "sign_in"
+  /** Its AI tool has no usage left (lib/handoff). */
+  | "limit"
+  | null;
+export type SessionLiveness =
+  | "live_pty"
+  | "ended_resumable"
+  | "ended"
+  /** Asked for and not on a computer yet: it waits its turn (R33). */
+  | "waiting_start";
 
 export const SESSION_STATE_LABEL: Record<SessionState, string> = {
   working: "Working",

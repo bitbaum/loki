@@ -28,7 +28,7 @@ export function OwnerFeedbackActions({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inboxHref = `/feedback?project=${encodeURIComponent(projectId)}`;
+  const inboxHref = `/inbox/reports?project=${encodeURIComponent(projectId)}`;
 
   const implement = async () => {
     setBusy(true);

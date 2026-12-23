@@ -37,7 +37,7 @@ export type CapacityReading = {
 export type GateStep = "session-start" | "heavy-step" | "fallback-verify";
 export type GateState = "pass" | "fail" | "not-reported";
 export type GateResult = {
-  gate: "swap" | "disk" | "memory" | "load" | "heavy-lock";
+  gate: "disk" | "memory" | "load" | "heavy-lock";
   state: GateState;
   /** The rule and the reading, in words. */
   says: string;
@@ -46,20 +46,6 @@ export type GateResult = {
 const GB = 1024 ** 3;
 const gb = (bytes: number) => `${(bytes / GB).toFixed(1)} GB`;
 const pct = (share: number) => `${Math.round(share * 100)}%`;
-
-function swapGate(r: CapacityReading): GateResult {
-  const rule = `swap under ${pct(T.swap.sessionStartUsed)}`;
-  if (r.swapTotalBytes === null || r.swapUsedBytes === null) {
-    return { gate: "swap", state: "not-reported", says: `Needs ${rule}; swap was not reported.` };
-  }
-  // A machine with no swap at all has none in use.
-  const used = r.swapTotalBytes === 0 ? 0 : r.swapUsedBytes / r.swapTotalBytes;
-  return {
-    gate: "swap",
-    state: used < T.swap.sessionStartUsed ? "pass" : "fail",
-    says: `Needs ${rule}; it is ${pct(used)}.`,
-  };
-}
 
 function diskGate(r: CapacityReading, step: GateStep): GateResult {
   if (r.diskTotalBytes === null || r.diskFreeBytes === null || r.diskTotalBytes <= 0) {
@@ -138,8 +124,9 @@ function lockGate(r: CapacityReading): GateResult {
 /** The gates that apply to a step on a machine (PRD 3.2). */
 export function gatesFor(reading: CapacityReading, step: GateStep): GateResult[] {
   if (step === "session-start") {
-    // Loki Cloud starts a session on swap; a person's computer on free disk.
-    return reading.kind === "loki-cloud" ? [swapGate(reading)] : [diskGate(reading, step)];
+    // Loki Cloud starts a session on free memory, the rule its own admission
+    // uses, never on swap (R98); a person's computer on free disk.
+    return [reading.kind === "loki-cloud" ? memoryGate(reading, step) : diskGate(reading, step)];
   }
   const gates = [diskGate(reading, step), memoryGate(reading, step), lockGate(reading)];
   if (step === "fallback-verify") gates.push(loadGate(reading));
@@ -195,7 +182,7 @@ const failing = (v: GateVerdict) =>
 
 /**
  * What to do about a step's gates, in the PRD's order: clean, move, wait.
- * Cleanup can only help a disk gate; it is not tried for swap or memory.
+ * Cleanup can only help a disk gate; it is not tried for memory.
  */
 export function decideSelfHelp(input: SelfHelpInput): SelfHelpAction {
   const { here, other } = input;

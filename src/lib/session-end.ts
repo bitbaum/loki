@@ -11,6 +11,7 @@
  * Pure: no clock of its own, no disk. The runner records; the session index
  * and the terminal read.
  */
+import { isTranscriptProvider, transcriptLocation } from "@/lib/transcript-providers";
 
 export const SESSION_END_WHYS = [
   "over-memory",
@@ -44,6 +45,11 @@ export type SessionEnd = {
   heldBytes?: number;
   /** The cap that applied at the stop, from the live configuration. */
   capBytes?: number;
+  /** How the process ended by itself: its exit code, or the signal's number. */
+  exitCode?: number;
+  signal?: number;
+  /** The kernel ended it at the memory limit; not a stop by Loki. */
+  outOfMemory?: boolean;
   model?: string;
   effort?: string;
   folder?: string;
@@ -58,6 +64,12 @@ export type SessionEnd = {
   filesKept?: boolean;
   /** Why a snapshot could not be made. */
   snapshotFailed?: string;
+  /** ISO time Loki brought the session back by itself (lib/session-heal). */
+  resumedAt?: string;
+  /** The AI tool that went on with it, when it was not the same one (R89). */
+  handedTo?: string;
+  /** Why Loki did not bring it back. */
+  notResumed?: string;
 };
 
 /** How long an end is still listed (two weeks, matching a resumable lane). */
@@ -195,8 +207,18 @@ export function sessionEndUnexpected(why: SessionEndWhy, wasWorking: boolean): b
 export function sessionEndReason(
   end: Pick<
     SessionEnd,
-    "why" | "at" | "heldBytes" | "capBytes" | "filesKept" | "snapshotDir" | "snapshotFailed"
-  >,
+    | "why"
+    | "at"
+    | "heldBytes"
+    | "capBytes"
+    | "exitCode"
+    | "signal"
+    | "outOfMemory"
+    | "filesKept"
+    | "snapshotDir"
+    | "snapshotFailed"
+  > &
+    Pick<SessionEnd, "resumedAt" | "notResumed" | "handedTo">,
   now?: number,
   timeZone = SESSION_DISPLAY_TZ,
 ): string {
@@ -207,7 +229,7 @@ export function sessionEndReason(
     switch (end.why) {
       case "over-memory": {
         if (has(end.heldBytes) && has(end.capBytes)) {
-          return `Stopped: used ${gb(end.heldBytes)} of ${gb(end.capBytes)}${at ? `, ${at}` : ""}.`;
+          return `Stopped by Loki: memory ${gb(end.heldBytes)} of ${gb(end.capBytes)}${at ? `, ${at}` : ""}.`;
         }
         return `Stopped by Loki${when}: the session used more memory than one session may have.`;
       }
@@ -221,8 +243,15 @@ export function sessionEndReason(
         return `Stopped by Loki${when}: the session's container was gone.`;
       case "idle":
         return `Closed by Loki${when}: nobody had used the session for hours.`;
-      case "crash":
-        return `The session stopped unexpectedly${when}.`;
+      case "crash": {
+        const how = exitWords(end);
+        const held =
+          has(end.heldBytes) && has(end.capBytes)
+            ? `, holding ${gb(end.heldBytes)} of ${gb(end.capBytes)}`
+            : "";
+        if (end.outOfMemory) return `Stopped: out of memory${when}${held}.`;
+        return `The session stopped unexpectedly${when}${held}${how ? ` (${how})` : ""}.`;
+      }
       case "quota":
         return `The session stopped${when}: the AI tool ran out of usage.`;
       case "exit":
@@ -233,7 +262,34 @@ export function sessionEndReason(
         return `The session was closed${when}.`;
     }
   })();
-  return withKept(line, end);
+  const resumed = earlierWhen(end.resumedAt, now, timeZone);
+  const after = resumed
+    ? end.handedTo
+      ? ` ${end.handedTo} went on with it ${resumed}.`
+      : ` Loki resumed it ${resumed}.`
+    : end.notResumed
+      ? ` Not resumed by itself: ${end.notResumed}`
+      : "";
+  return `${withKept(line, end)}${after}`;
+}
+
+/** Signals a person may meet, by number; a container adds 128 to the code. */
+const SIGNALS: Record<number, string> = {
+  1: "its terminal closed",
+  2: "interrupted",
+  6: "it aborted",
+  9: "killed",
+  11: "a memory fault",
+  15: "told to stop",
+};
+
+/** "exit code 137: killed", or null when the process did not say. */
+export function exitWords(end: Pick<SessionEnd, "exitCode" | "signal">): string | null {
+  if (end.signal)
+    return `signal ${end.signal}${SIGNALS[end.signal] ? `: ${SIGNALS[end.signal]}` : ""}`;
+  if (end.exitCode === undefined) return null;
+  const by = end.exitCode > 128 ? SIGNALS[end.exitCode - 128] : undefined;
+  return `exit code ${end.exitCode}${by ? `: ${by}` : ""}`;
 }
 
 function withKept(
@@ -251,16 +307,44 @@ function withKept(
   return line;
 }
 
-/** Resume continues the same conversation; Relaunch starts the same task again. */
-export function sessionEndAction(why: SessionEndWhy): "Resume" | "Relaunch" {
-  return why === "crash" || why === "quota" || why === "runner-restart" ? "Relaunch" : "Resume";
+/**
+ * Every ended session resumes: the same AI tool, conversation and folder. A
+ * crash used to offer "Relaunch", which started over elsewhere (R134-14).
+ */
+export function sessionEndAction(_why: SessionEndWhy): "Resume" {
+  return "Resume";
 }
 
-export function resumeAfterEndPrompt(end: Pick<SessionEnd, "why" | "folder" | "task">): string {
+/**
+ * What a resumed session does about files that were not safe (R67): take them
+ * from the copy, or write them again from its own log, which has the text of
+ * every file it wrote. A way back, not a substitute for the copy.
+ */
+function recoverWords(
+  end: Pick<SessionEnd, "folder" | "provider" | "filesKept" | "snapshotDir">,
+): string {
+  if (end.filesKept === false) {
+    const log =
+      isTranscriptProvider(end.provider) && end.folder
+        ? ` (~/${transcriptLocation(end.provider, { cwd: end.folder })})`
+        : "";
+    return ` Its uncommitted files could not be copied before the stop. Compare the folder with your own log${log}: write again what is missing from the text there, commit it, and say which files you could not bring back.`;
+  }
+  return end.snapshotDir
+    ? ` A copy of its uncommitted files is in ${end.snapshotDir}: if any is missing from the folder, take it from there.`
+    : "";
+}
+
+export function resumeAfterEndPrompt(
+  end: Pick<
+    SessionEnd,
+    "why" | "folder" | "task" | "provider" | "filesKept" | "snapshotDir" | "outOfMemory"
+  >,
+): string {
   const where = end.folder ? ` The worktree is still at ${end.folder}.` : "";
   const task = end.task?.trim() ? ` The task was: ${end.task.trim()}` : "";
-  const cause = sessionEndReason({ why: end.why, at: "" });
-  return `${cause}${where}${task} Continue the same work from the files in this folder. First say in two lines where things stand.`;
+  const cause = sessionEndReason({ why: end.why, at: "", outOfMemory: end.outOfMemory });
+  return `${cause}${where}${task}${recoverWords(end)} Continue the same work from the files in this folder. First say in two lines where things stand.`;
 }
 
 export function recentEnds(ends: readonly SessionEnd[], now: number): SessionEnd[] {
@@ -305,6 +389,9 @@ export function sanitizeSessionEnds(raw: unknown): SessionEnd[] {
       unexpected: s.unexpected === true,
       ...(num(s.heldBytes) !== undefined ? { heldBytes: num(s.heldBytes) } : {}),
       ...(num(s.capBytes) !== undefined ? { capBytes: num(s.capBytes) } : {}),
+      ...(num(s.exitCode) !== undefined ? { exitCode: num(s.exitCode) } : {}),
+      ...(num(s.signal) !== undefined ? { signal: num(s.signal) } : {}),
+      ...(s.outOfMemory === true ? { outOfMemory: true } : {}),
       ...(text(s.model, 80) ? { model: text(s.model, 80) } : {}),
       ...(text(s.effort, 40) ? { effort: text(s.effort, 40) } : {}),
       ...(text(s.folder, 400) ? { folder: text(s.folder, 400) } : {}),
@@ -314,6 +401,11 @@ export function sanitizeSessionEnds(raw: unknown): SessionEnd[] {
       ...(text(s.snapshotDir, 400) ? { snapshotDir: text(s.snapshotDir, 400) } : {}),
       ...(s.filesKept === true || s.filesKept === false ? { filesKept: s.filesKept } : {}),
       ...(text(s.snapshotFailed, 200) ? { snapshotFailed: text(s.snapshotFailed, 200) } : {}),
+      ...(typeof s.resumedAt === "string" && Number.isFinite(Date.parse(s.resumedAt))
+        ? { resumedAt: new Date(s.resumedAt).toISOString() }
+        : {}),
+      ...(text(s.handedTo, 40) ? { handedTo: text(s.handedTo, 40) } : {}),
+      ...(text(s.notResumed, 200) ? { notResumed: text(s.notResumed, 200) } : {}),
     });
   }
   return out;
@@ -336,5 +428,6 @@ export function endsToAnnounce(
   now: number,
 ): SessionEnd[] {
   const live = new Set(liveTabs.map((t) => t.toLowerCase()));
-  return recentEnds(ends, now).filter((e) => !live.has(e.tab.toLowerCase()));
+  // A session Loki already brought back is live again, and still worth saying.
+  return recentEnds(ends, now).filter((e) => e.resumedAt || !live.has(e.tab.toLowerCase()));
 }

@@ -1,5 +1,4 @@
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { PublicPage } from "@/components/public/PublicPage";
 import { FinalCta } from "@/components/public/FinalCta";
 import {
   COMPARE_CHECKED_ON,
@@ -26,33 +25,29 @@ const COLUMNS = [
 
 export default function ComparePage() {
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <div className="ui-public-container-mid py-12 sm:py-20">
-        <div className="ui-public-eyebrow">COMPARE</div>
-        <h1 className="ui-public-page-title mt-3 sm:mt-4">
-          Loki runs the agents. It isn&rsquo;t one.
-        </h1>
-        <p className="ui-public-lede mt-4 max-w-2xl sm:mt-6">
-          Most tools on this page are a single company&rsquo;s AI that writes code, or a website
-          builder with its own hosting. Loki is the place where those agents do your work — from a
-          description to a site that is online and keeps improving.
-        </p>
-
-        <div className="ui-public-section-gap grid gap-3 sm:grid-cols-2 sm:gap-4">
+    <PublicPage
+      title={<>Loki runs the agents. It isn&rsquo;t one.</>}
+      lede="Most tools on this page are a single company’s AI that writes code, or a website builder with its own hosting. Loki is the place where those agents do your work — from a description to a site that is online and keeps improving."
+      after={<FinalCta />}
+    >
+      <section id="difference" data-stack>
+        <h2>What is different</h2>
+        <ul className="ui-pp-points" data-wide>
           {COMPARE_DIFFERENCES.map((d) => (
-            <section key={d.title} className="ui-public-feature-card">
-              <h2 className="ui-public-feature-title">{d.title}</h2>
-              <p className="ui-public-feature-body">{d.body}</p>
-            </section>
+            <li key={d.title}>
+              <h3>{d.title}</h3>
+              <p>{d.body}</p>
+            </li>
           ))}
-        </div>
-
-        <h2 className="ui-public-display-md mt-16 sm:mt-24">Side by side</h2>
-        <p className="ui-public-meta mt-3">
+        </ul>
+      </section>
+      <section id="side-by-side" data-stack>
+        <h2>Side by side</h2>
+        <p className="ui-public-meta">
           As of {longDate(COMPARE_CHECKED_ON)}, from each company&rsquo;s own pages (linked). “—”
           means their page does not say. Prices change too often to list.
         </p>
-        <div className="ui-public-compare-wrap mt-6">
+        <div className="ui-public-compare-wrap" data-wide>
           <table className="ui-public-compare">
             <thead>
               <tr>
@@ -97,26 +92,25 @@ export default function ComparePage() {
             </tbody>
           </table>
         </div>
-
-        <div className="mt-10 space-y-3">
+        <ul className="ui-pp-points" data-wide>
           {COMPARE_GROUPS.map((group) => (
-            <p key={group.title} className="ui-public-meta">
-              <span className="font-medium text-text-secondary">{group.title}:</span> {group.lede}
-            </p>
-          ))}
-        </div>
-
-        <h2 className="ui-public-display-md mt-16 sm:mt-24">Where the others are better</h2>
-        <ul className="mt-6 max-w-2xl space-y-4">
-          {COMPARE_HONEST.map((line) => (
-            <li key={line} className="ui-public-body-lg">
-              {line}
+            <li key={group.title}>
+              <h3>{group.title}</h3>
+              <p>{group.lede}</p>
             </li>
           ))}
         </ul>
-      </div>
-
-      <FinalCta />
-    </PublicSurface>
+      </section>
+      <section id="others-better" data-stack>
+        <h2>Where the others are better</h2>
+        <ul className="ui-pp-points" data-wide>
+          {COMPARE_HONEST.map((line) => (
+            <li key={line}>
+              <p>{line}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </PublicPage>
   );
 }

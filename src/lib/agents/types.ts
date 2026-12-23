@@ -56,6 +56,8 @@ export interface AgentRuntimeConfig {
   resumeLatest?: boolean;
   /** Effort / reasoning level, for a CLI that takes one at spawn. */
   effort?: string;
+  /** Ask first, automatic, or full access (`claude --permission-mode`). */
+  permission?: "ask" | "auto" | "full";
 }
 
 /** Availability detection result. Both fields exist so the UI can show
@@ -64,6 +66,8 @@ export interface AgentRuntimeConfig {
 export interface AgentAvailability {
   available: boolean;
   availabilityReason?: string;
+  /** It is installed and does not start: "not installed" would be untrue. */
+  cannotStart?: string;
 }
 
 /** The contract every agent implements. */

@@ -8,7 +8,8 @@ import {
   BOX_GROUP_PINNED_MS,
   BOX_MEMORY_MAX_DEFAULT_BYTES,
   BOX_MEMORY_WARN_SHARE,
-  BOX_OVER_CAP_MS,
+  BOX_NOTICE_MS,
+  BOX_NOTICE_READINGS,
   BOX_UNANSWERED_MS,
   BOX_WATCH_START,
   boxMemoryCapBytes,
@@ -310,7 +311,7 @@ check("one missed lookup, then an answer: the count starts again", () => {
 });
 
 check(
-  "a box over its own cap for half a minute is stopped when the machine is under pressure; a spike is not",
+  "a box over its own cap is stopped a minute after it was told, when the machine is under pressure; a spike is not",
   () => {
     const over = watchFor(2 * 60_000, () => ({
       boxes: [box({ name: FROZEN, memoryBytes: 7.5 * GiB }), box({ name: OTHER })],
@@ -318,7 +319,8 @@ check(
       machine: PRESSURE,
     }));
     assert.equal(over.stops[0]!.why, "over-memory");
-    assert.equal(over.stops[0]!.at, BOX_OVER_CAP_MS);
+    assert.equal(over.stops[0]!.at, BOX_NOTICE_MS);
+    assert.deepEqual(over.warnings[0], { at: 0, name: FROZEN, why: "will-stop" });
     assert.ok(over.stops.every((s) => s.name === FROZEN));
 
     const spike = watchFor(2 * 60_000, (now) => ({
@@ -327,6 +329,16 @@ check(
       machine: PRESSURE,
     }));
     assert.deepEqual(spike.stops, []);
+
+    // One reading in between that cannot be true: the count starts again.
+    const doubtful = watchFor(2 * 60_000, (now) => ({
+      boxes: [box({ name: FROZEN, memoryBytes: (now === NOW + 45_000 ? 30 : 7.5) * GiB })],
+      group: null,
+      machine: PRESSURE,
+    }));
+    assert.equal(doubtful.stops[0]!.at, 60_000 + BOX_NOTICE_MS, "and it is told again first");
+    assert.equal(doubtful.warnings.filter((w) => w.why === "will-stop").length, 2);
+    assert.ok(BOX_NOTICE_MS / 15_000 >= BOX_NOTICE_READINGS);
   },
 );
 
@@ -352,7 +364,7 @@ check("21 Dec: 13.9 GB summed across 167 processes, 6.4 GB still free: warn, do 
   assert.equal(pass.warnings.length, 1, "warned once, not every 15 s");
 });
 
-check("85% of the cap warns and leaves the session running", () => {
+check("80% of the cap warns and leaves the session running", () => {
   const held = Math.ceil(CAP * BOX_MEMORY_WARN_SHARE);
   const pass = watchFor(60_000, () => ({
     boxes: [box({ name: OTHER, memoryBytes: held, memorySource: "pss" })],
@@ -569,7 +581,7 @@ check("the builder pinned at its limit and stalled: the largest box goes, once a
   // The unit's numbers on 10 Dec: MemoryHigh 5 GiB, everything waiting.
   const pinned: GroupReading = { limitBytes: 5 * GiB, heldBytes: 4.9 * GiB, stalledPercent: 85 };
   assert.equal(groupPinned(pinned), true);
-  const { stops } = watchFor(90_000, () => ({
+  const { stops, warnings } = watchFor(90_000, () => ({
     boxes: [
       box({ name: FROZEN, memoryBytes: 3.9 * GiB }),
       box({ name: OTHER, memoryBytes: 0.6 * GiB }),
@@ -577,6 +589,10 @@ check("the builder pinned at its limit and stalled: the largest box goes, once a
     group: pinned,
   }));
   assert.deepEqual(stops, [{ at: BOX_GROUP_PINNED_MS, name: FROZEN, why: "builder-at-limit" }]);
+  assert.deepEqual(
+    warnings.find((w) => w.why === "will-stop-builder"),
+    { at: 0, name: FROZEN, why: "will-stop-builder" },
+  );
 });
 
 check("a full page cache is not a pinned builder", () => {
@@ -648,7 +664,6 @@ check("the heartbeat's list is kept only where it is well-formed", () => {
     workingMax: 2,
     liveMax: 3,
     minAvailableMb: 3072,
-    maxSwapPercent: 60,
     boxMemoryMb: 4608,
     agentDetectSeconds: 300,
     providerProbeSeconds: 21600,
@@ -675,7 +690,7 @@ check("the heartbeat's list is kept only where it is well-formed", () => {
       cpus: 4,
       memTotalMb: 1000,
       memAvailableMb: 500,
-      runnerLimits: { ...runnerLimits, maxSwapPercent: 101 },
+      runnerLimits: { ...runnerLimits, workingMax: -1 },
     })?.runnerLimits,
     undefined,
   );
@@ -746,9 +761,12 @@ check("the words say what Loki did and that nothing is lost; no inside names", (
 
 check("a memory stop says what was used and what is allowed, on every surface", () => {
   const stop = { why: "over-memory" as const, heldBytes: 10.8 * GiB, capBytes: 7 * GiB };
-  assert.equal(stopUsedWords(stop), "used 10.8 GB of 7.0 GB");
-  assert.equal(stoppedLaneShort(stop), "Stopped: used 10.8 GB of 7.0 GB");
-  assert.match(stoppedLaneSentence(stop), /^Stopped: used 10\.8 GB of 7\.0 GB\. .*kept.*Resume/);
+  assert.equal(stopUsedWords(stop), "memory 10.8 GB of 7.0 GB");
+  assert.equal(stoppedLaneShort(stop), "Stopped by Loki: memory 10.8 GB of 7.0 GB");
+  assert.match(
+    stoppedLaneSentence(stop),
+    /^Stopped by Loki: memory 10\.8 GB of 7\.0 GB\. .*kept.*Resume/,
+  );
   // Older runners send no sizes; the words fall back and claim none.
   assert.doesNotMatch(stoppedLaneSentence({ why: "over-memory" }), /\d/);
   // The sizes survive the heartbeat; nonsense ones are dropped, not the stop.

@@ -1,5 +1,8 @@
 "use client";
 
+import { useShownTerminal } from "./use-shown-terminal";
+import { isWorkLink } from "@/lib/terminal-links";
+import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { stripTerminalReports } from "@/lib/terminal-reports";
 import { keystrokeWrites } from "@/lib/session-keystrokes";
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
@@ -27,6 +30,7 @@ import { createPtySizeSync, watchTerminalHost } from "@/lib/terminal-size-sync";
 import { logicalLines } from "@/lib/terminal-screen";
 import { attachTouchScroll } from "@/lib/terminal-touch-scroll";
 import { usePressVerb } from "@/hooks/use-press-verb";
+import { useOldLine } from "./use-old-line";
 import type { TerminalTransport } from "./terminal-transport";
 
 /**
@@ -70,14 +74,31 @@ function extractUrlsFromBuffer(term: import("@xterm/xterm").Terminal): string[] 
 /** Real-DOM bar listing URLs detected in the terminal output — clickable + a
  *  one-click Copy each. Renders nothing until a URL appears, so it never steals
  *  terminal height. */
-function LinkBar({ links, onDismiss }: { links: string[]; onDismiss: () => void }) {
+function LinkBar({ links }: { links: string[] }) {
   const [copied, setCopied] = useState<string | null>(null);
   // Collapsed by default on phones. Four detected URLs render as four rows of
   // url + Copy + Open — ~190px measured, taken from a terminal that only had
   // ~300px to begin with. A link you might want later must not outrank the
   // session you are watching now.
   const [open, setOpen] = useState(false);
+  // Hidden once, hidden for good on this device, until shown again (R44).
+  const [hidden, setHidden] = useLocalStorageState<boolean>(
+    "loki:terminal-links-hidden",
+    false,
+    (v) => (v ? "1" : "0"),
+    (raw) => raw === "1",
+  );
   if (links.length === 0) return null;
+  // More than three take one line, on a wide screen too (R44).
+  const many = links.length > 3;
+  if (hidden) {
+    return (
+      <button type="button" className="ui-term-linkbar-toggle" onClick={() => setHidden(false)}>
+        <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+        {links.length} link{links.length === 1 ? "" : "s"}
+      </button>
+    );
+  }
   const copy = (url: string) => {
     navigator.clipboard
       ?.writeText(url)
@@ -91,19 +112,21 @@ function LinkBar({ links, onDismiss }: { links: string[]; onDismiss: () => void 
     <>
       <button
         type="button"
-        className="ui-term-linkbar-toggle md:hidden"
+        className={many ? "ui-term-linkbar-toggle" : "ui-term-linkbar-toggle md:hidden"}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
         <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-        {links.length} link{links.length === 1 ? "" : "s"}
+        Links ({links.length})
         {open ? (
           <ChevronDown className="ml-auto h-3.5 w-3.5" aria-hidden="true" />
         ) : (
           <ChevronUp className="ml-auto h-3.5 w-3.5" aria-hidden="true" />
         )}
       </button>
-      <div className={open ? "ui-term-linkbar" : "ui-term-linkbar hidden md:flex"}>
+      <div
+        className={open ? "ui-term-linkbar" : many ? "hidden" : "ui-term-linkbar hidden md:flex"}
+      >
         <span className="ui-term-linkbar-label">Links</span>
         <div className="ui-term-linkbar-list">
           {links.map((url) => (
@@ -134,8 +157,8 @@ function LinkBar({ links, onDismiss }: { links: string[]; onDismiss: () => void 
         <button
           type="button"
           className="ui-term-linkbar-dismiss"
-          onClick={onDismiss}
-          aria-label="Dismiss links"
+          onClick={() => setHidden(true)}
+          aria-label="Hide links"
         >
           ✕
         </button>
@@ -258,7 +281,9 @@ function PaneOverlay({
   jumpToLive,
   atOldest,
   onShowChat,
+  oldLineNote,
 }: {
+  oldLineNote: ReactNode;
   stalled: boolean;
   stalledHint?: string;
   opened: OpenState;
@@ -279,6 +304,7 @@ function PaneOverlay({
   return (
     <>
       {opened !== "live" && <TerminalOpening state={opened} />}
+      {oldLineNote}
       {atOldest && <OldestKept onShowChat={onShowChat} />}
       {scrolledBack && <JumpToLive onClick={jumpToLive} />}
     </>
@@ -414,7 +440,11 @@ export function TerminalView({
   onActivate,
   autoFocus = false,
   onShowChat,
+  shown = true,
 }: {
+  /** False while another view covers it: it stays attached, says nothing
+   *  about being live, and takes the keyboard back when it is shown again. */
+  shown?: boolean;
   transport: TerminalTransport;
   /** Where the whole conversation is, offered when a swipe runs out of
    *  terminal (the session's Chat view). */
@@ -526,15 +556,9 @@ export function TerminalView({
   const reconnectingLine = reconnecting
     ? lastScreenAt === null
       ? "The connection dropped. Reattaching; the session continued."
-      : `The connection dropped. Reattaching; the session continued. Last output at ${new Date(lastScreenAt).toLocaleTimeString()}.`
+      : `The connection dropped. Reattaching; the session continued. Last output at ${new Date(lastScreenAt).toLocaleTimeString("en-GB")}.`
     : undefined;
-  const onLiveRef = useRef(onLive);
-  useEffect(() => {
-    onLiveRef.current = onLive;
-  });
-  useEffect(() => {
-    onLiveRef.current?.(liveState);
-  }, [liveState]);
+  useShownTerminal({ shown, liveState, onLive, termRef, takesKeys: interactive && autoFocus });
   const onGeometryRef = useRef(onGeometry);
   useEffect(() => {
     onGeometryRef.current = onGeometry;
@@ -548,6 +572,7 @@ export function TerminalView({
   useEffect(() => {
     transportRef.current = transport;
   });
+  const { holdRef: oldLineRef, note: oldLineNote } = useOldLine(termRef, transportRef);
   const onStatusRef = useRef(onStatus);
   useEffect(() => {
     onStatusRef.current = onStatus;
@@ -780,7 +805,9 @@ export function TerminalView({
       };
       const inputDisposable = interactive
         ? term.onData((data) => {
-            inputBuffer += stripTerminalReports(data); // query answers are not keys
+            const keys = stripTerminalReports(data); // query answers are not keys
+            if (!keys || oldLineRef.current(keys)) return;
+            inputBuffer += keys;
             void flushInput();
           })
         : null;
@@ -855,12 +882,12 @@ export function TerminalView({
         if (scanTimer) return;
         scanTimer = window.setTimeout(() => {
           scanTimer = 0;
-          const urls = extractUrlsFromBuffer(term);
+          const urls = extractUrlsFromBuffer(term).filter(isWorkLink);
           if (urls.length) {
             setLinks((prev) => {
               const next = [...prev];
               for (const u of urls) if (!next.includes(u)) next.unshift(u);
-              return next.length === prev.length ? prev : next.slice(0, 4);
+              return next.length === prev.length ? prev : next.slice(0, 12);
             });
           }
         }, 150);
@@ -903,7 +930,7 @@ export function TerminalView({
     };
     // Re-run only when the substrate identity or interactivity changes; the
     // transport object itself is read through transportRef inside the effect.
-  }, [transport.key, interactive]);
+  }, [transport.key, interactive, oldLineRef]);
 
   // Apply an operator-chosen size to the live terminal without tearing down the
   // stream, then re-fit and publish: a font step changes the column count, and
@@ -931,7 +958,7 @@ export function TerminalView({
     <PaneOverlay
       stalled={stalled || reconnecting}
       stalledHint={reconnectingLine ?? stalledHint}
-      {...{ opened, scrolledBack, jumpToLive, atOldest, onShowChat }}
+      {...{ opened, scrolledBack, jumpToLive, atOldest, onShowChat, oldLineNote }}
     />
   );
 
@@ -942,7 +969,7 @@ export function TerminalView({
           <div ref={hostRef} className="ui-term-host" />
           {paneOverlay}
         </div>
-        <LinkBar links={links} onDismiss={() => setLinks([])} />
+        <LinkBar links={links} />
       </div>
     );
   }
@@ -1040,7 +1067,7 @@ export function TerminalView({
         <div ref={hostRef} className="ui-term-host" />
         {paneOverlay}
       </div>
-      <LinkBar links={links} onDismiss={() => setLinks([])} />
+      <LinkBar links={links} />
       {onSend && !interactive && sendOpen && (
         <div className="flex items-center gap-2">
           <input

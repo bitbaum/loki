@@ -50,7 +50,7 @@ assert(
 
 // The tabs that were folded keep their links.
 const sessions = src.slice(src.indexOf('id: "sessions"'), src.indexOf('id: "site"'));
-assert(/anchors: \["activity"\]/.test(sessions), "#activity opens Sessions");
+assert(/anchors: \[[^\]]*"activity"[^\]]*\]/.test(sessions), "#activity opens Sessions");
 const share = src.slice(src.indexOf('id: "share"'), src.indexOf('id: "settings"'));
 assert(/anchors: \["people"\]/.test(share), "#people opens Share");
 assert(/anchors: \[[^\]]*"plan"[^\]]*\]/.test(overview), "#plan opens the Overview");

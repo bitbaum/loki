@@ -1,3 +1,4 @@
+import type { RouteNotes } from "@/lib/autopilot-routing";
 import {
   pgTable,
   uuid,
@@ -20,6 +21,8 @@ import type {
 } from "@/lib/orchestration";
 import type { KitRunRecord } from "@/lib/kit-plan/types";
 
+import type { RerouteWhy } from "@/lib/provider-switch";
+import type { RunFollowUp } from "@/lib/runs/follow-up";
 import type { FixShipping } from "@/lib/feedback/fix-shipping";
 
 /**
@@ -89,6 +92,15 @@ export type OrchestrationRunPayload = {
    *  line (lib/session-model sessionTitleFor). Shown on its tab and in every
    *  session list instead of the tab's id. */
   sessionTitle?: string;
+  /** Why Loki chose the model, when nobody named one (R93). */
+  routeReason?: string;
+  /** The effort Loki started it with, when Loki chose. */
+  effort?: string;
+  /** The job as Loki read it, and why the other models lost (R93). */
+  routeNotes?: RouteNotes;
+  /** What kind of work was asked for (lib/autopilot-routing profileJob): how
+   *  it ended is then evidence for the next choice of model (R93). */
+  workClass?: string;
   /** The run whose lane this one continues in place (`session: "resume"`). */
   resumeOf?: string;
   /** A fresh one-off session (inject `session: "fresh"`): its lane tab is
@@ -105,11 +117,13 @@ export type OrchestrationRunPayload = {
   /** Which kind of reroute (lib/provider-switch RerouteWhy): the meant agent
    *  was out of usage, not installed on the builder, or the person picked
    *  another. Watch words its line from this; absent on older runs. */
-  reroutedWhy?: "spent" | "not-installed" | "picked";
+  reroutedWhy?: RerouteWhy;
   /** This run is Loki's own second attempt at a feedback item, after the run
    *  named here was refused by the runner (feedback/auto-reimplement.ts). A
    *  run carrying this is never retried again — that is the loop guard. */
   priorRunId?: string;
+  /** What Loki did about this run's failure (lib/runs/follow-up, R118). */
+  followUp?: RunFollowUp;
   /** Why the first attempt failed, in the words the row shows. */
   autoRetriedBecause?: string;
   /** Adapter ids a quota failover chain has tried, this run included, in order. */

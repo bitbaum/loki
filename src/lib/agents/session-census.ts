@@ -17,7 +17,8 @@
  * arrives on the server (`sanitizeCensus`), so nothing unbounded is stored.
  */
 
-export type CensusState = "working" | "waiting" | "idle" | "unknown";
+/** `ended`: the tool still lists it, and nothing of it runs any more (R74). */
+export type CensusState = "working" | "waiting" | "idle" | "ended" | "unknown";
 
 export type ReportedSession = {
   /** The AI tool's id ("claude", "codex", "grok"). */
@@ -97,7 +98,21 @@ export function mergeCensus(
   processes: ReadonlyArray<{ agentId: string; cwd: string; pid: number }>,
   worktreeOf: (cwd: string) => string | null = () => null,
 ): ReportedSession[] {
-  const out = listed.map((s) => ({ ...s, worktree: s.worktree ?? worktreeOf(s.cwd) }));
+  // Claude keeps a finished background session in its list as "blocked" for
+  // weeks (21 Dec 2026: 35 of them read "Waiting for you"). An entry with no
+  // pid, and no process of that tool in its folder that another entry does
+  // not account for, is over.
+  const claimed = new Set(listed.map((s) => s.pid).filter((p): p is number => p !== null));
+  const runsIn = new Set(
+    processes.filter((p) => !claimed.has(p.pid)).map((p) => `${p.agentId}\n${p.cwd}`),
+  );
+  const over = (s: ReportedSession) =>
+    s.from === "cli" && s.pid === null && !runsIn.has(`${s.tool}\n${s.cwd}`);
+  const out = listed.map((s) => ({
+    ...s,
+    worktree: s.worktree ?? worktreeOf(s.cwd),
+    state: over(s) ? ("ended" as const) : s.state,
+  }));
   const pids = new Set(out.map((s) => s.pid).filter((p): p is number => p !== null));
   const folders = new Set(out.map((s) => `${s.tool}\n${s.cwd}`));
   for (const p of processes) {
@@ -136,7 +151,7 @@ export function worktreeHolder(
 ): ReportedSession | null {
   const key = (s: { worktree: string | null; cwd: string }) => s.worktree ?? s.cwd;
   const wanted = key(target);
-  return sessions.find((s) => s.id !== selfId && key(s) === wanted) ?? null;
+  return sessions.find((s) => s.id !== selfId && s.state !== "ended" && key(s) === wanted) ?? null;
 }
 
 /** "Heidi's checkout (Claude Code, working) is already working in that folder." */
@@ -150,7 +165,10 @@ export function holderSentence(holder: ReportedSession, toolName: string): strin
  * or one the tool reports as working or waiting. Used to list sessions, not
  * to decide whether they are writing files.
  */
-export function liveCensusSession(s: ReportedSession): boolean {
+export function liveCensusSession(
+  s: ReportedSession,
+): s is ReportedSession & { state: Exclude<CensusState, "ended"> } {
+  if (s.state === "ended") return false;
   if (s.from === "process" || s.pid !== null) return true;
   return s.state === "working" || s.state === "waiting";
 }
@@ -180,7 +198,7 @@ export function sharedWorktrees(
 }
 
 const CENSUS_MAX = 100;
-const STATES: readonly CensusState[] = ["working", "waiting", "idle", "unknown"];
+const STATES: readonly CensusState[] = ["working", "waiting", "idle", "ended", "unknown"];
 
 /** What a machine sent, made safe to store: bounded, typed, or null. */
 export function sanitizeCensus(raw: unknown): SessionCensus | null {
@@ -216,14 +234,17 @@ export function sanitizeCensus(raw: unknown): SessionCensus | null {
  * gives a tool's name; a tool it does not know keeps its id.
  */
 export function censusLine(census: SessionCensus, nameOf: (tool: string) => string | null): string {
-  const n = census.sessions.length;
-  if (n === 0) return "No AI tool session";
+  const open = census.sessions.filter((s) => s.state !== "ended");
+  const ended = census.sessions.length - open.length;
+  const tail = ended > 0 ? ` · ${ended} ended` : "";
+  const n = open.length;
+  if (n === 0) return `No AI tool session${tail}`;
   const by = new Map<string, number>();
-  for (const s of census.sessions) by.set(s.tool, (by.get(s.tool) ?? 0) + 1);
+  for (const s of open) by.set(s.tool, (by.get(s.tool) ?? 0) + 1);
   const parts = [...by.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([tool, count]) => `${count} ${nameOf(tool) ?? tool}`);
-  return `${n} ${n === 1 ? "session" : "sessions"}: ${parts.join(", ")}`;
+  return `${n} ${n === 1 ? "session" : "sessions"}: ${parts.join(", ")}${tail}`;
 }
 
 /** A reported state in words. "Unknown" is said, never dressed up as idle. */
@@ -231,5 +252,6 @@ export const CENSUS_STATE: Record<CensusState, string> = {
   working: "Working",
   waiting: "Waiting for you",
   idle: "Idle",
-  unknown: "State not reported",
+  ended: "Ended",
+  unknown: "Open",
 };

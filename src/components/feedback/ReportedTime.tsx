@@ -29,7 +29,7 @@ function reportedLabel(at: string, mounted: boolean): string {
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return at;
   if (!mounted) return at.slice(0, 10);
-  return d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return d.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function ReportedTime({ at }: { at: string }) {

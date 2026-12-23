@@ -26,7 +26,7 @@ export default async function NewFromScratchLayout({ children }: { children: Rea
     );
   }
   return (
-    <PageLayout title="Start a new project" back={{ href: "/inbox", label: "Back to Inbox" }}>
+    <PageLayout title="New project" back={{ href: "/projects", label: "Projects" }}>
       <p className="text-sm text-text-secondary">{OPERATOR_ONLY_MESSAGE}</p>
     </PageLayout>
   );

@@ -1,8 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { NAV_ITEMS } from "@/config/navigation";
-import { isCurrentPath } from "@/lib/navigation";
+import { navItemForPath } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 
 /**
@@ -23,7 +22,7 @@ export function PageTitle({ title }: { title: string }) {
 
 function useDuplicatesTopBar(title: string): boolean {
   const pathname = usePathname();
-  return NAV_ITEMS.find((item) => isCurrentPath(pathname, item.href))?.label === title;
+  return navItemForPath(pathname)?.label === title;
 }
 
 /**

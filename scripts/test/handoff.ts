@@ -1,0 +1,168 @@
+/**
+ * Work whose AI tool ran out goes on with the next one (R89).
+ *
+ * Run: npx tsx scripts/test/handoff.ts
+ */
+import assert from "node:assert/strict";
+import { atUsageLimit, LIMIT_QUIET_MS } from "@/lib/handoff/limit-screen";
+import {
+  handoffContext,
+  handoffKey,
+  parseHandoffPayload,
+  planHandoff,
+  type HandoffMachine,
+} from "@/lib/handoff/plan";
+import type { LaunchToolView } from "@/lib/agents/launch-tool-state";
+import { healBrief } from "@/lib/session-heal";
+import { sessionEndReason, type SessionEnd } from "@/lib/session-end";
+import { EMPTY_SWITCH_POLICY, type SwitchPolicy } from "@/lib/switch-policy";
+
+// ── The wall on the screen ──────────────────────────────────────────────────
+const still = LIMIT_QUIET_MS;
+for (const screen of [
+  "● Working\n  You've hit your weekly limit · resets Thu 7am\n> ",
+  "\x1b[1mYou\x1b[1C've\x1b[1Creached\x1b[1Cyour\x1b[1Cusage\x1b[1Climit\x1b[0m",
+  "■ You've hit your usage limit. Try again at 23:20.",
+  "Usage limit reached for gemini-3-pro.",
+]) {
+  assert.ok(atUsageLimit(screen, still), screen);
+  assert.ok(!atUsageLimit(screen, 5_000), "a screen that still prints is not at the wall");
+}
+assert.ok(!atUsageLimit("Context left until auto-compact: 8%", still));
+assert.ok(!atUsageLimit("reading src/lib/tool-limits.ts", still));
+assert.ok(!atUsageLimit("You've hit your usage limit", null), "no output time is not quiet");
+
+// ── Who goes on ─────────────────────────────────────────────────────────────
+const tool = (id: string, startable = true): LaunchToolView =>
+  ({ id, label: id, startable, lastResort: id === "grok" }) as LaunchToolView;
+const machine = (
+  id: "cloud" | "local",
+  tools: LaunchToolView[],
+  online = true,
+): HandoffMachine => ({ id, name: id, online, tools });
+const policy = (over: Partial<SwitchPolicy>): SwitchPolicy => ({ ...EMPTY_SWITCH_POLICY, ...over });
+const base = {
+  fromTool: "codex",
+  fromMachine: "cloud" as const,
+  order: ["claude", "cursor", "codex"],
+};
+const cloud = machine("cloud", [tool("codex"), tool("cursor"), tool("claude"), tool("grok")]);
+
+const auto = planHandoff({
+  ...base,
+  machines: [cloud],
+  policy: policy({ tools: { claude: "automatic" } }),
+});
+assert.equal(auto.kind, "automatic");
+assert.ok(auto.kind === "automatic" && auto.target.tool === "claude" && !auto.target.moves);
+
+const ask = planHandoff({ ...base, machines: [cloud], policy: policy({}) });
+assert.ok(ask.kind === "ask" && ask.target.tool === "claude", "asks, with the first in the order");
+
+const second = planHandoff({
+  ...base,
+  machines: [cloud],
+  policy: policy({ tools: { cursor: "automatic" } }),
+});
+assert.ok(second.kind === "automatic" && second.target.tool === "cursor");
+
+const onlyGrok = planHandoff({
+  ...base,
+  machines: [machine("cloud", [tool("codex"), tool("claude", false), tool("grok")])],
+  policy: policy({ tools: { grok: "automatic" }, machines: { cloud: "automatic" } }),
+});
+assert.ok(
+  onlyGrok.kind === "ask" && onlyGrok.target.tool === "grok",
+  "Grok always waits for a yes",
+);
+
+const elsewhere = [
+  machine("cloud", [tool("codex"), tool("grok")]),
+  machine("local", [tool("claude"), tool("codex")]),
+];
+const moved = planHandoff({
+  ...base,
+  machines: elsewhere,
+  policy: policy({ tools: { claude: "automatic" } }),
+});
+assert.ok(
+  moved.kind === "ask" && moved.target.moves && moved.target.tool === "claude",
+  "a tool elsewhere before Grok; the machine is a second switch",
+);
+const movedAuto = planHandoff({
+  ...base,
+  machines: elsewhere,
+  policy: policy({ tools: { claude: "automatic" }, machines: { local: "automatic" } }),
+});
+assert.equal(movedAuto.kind, "automatic");
+
+assert.equal(
+  planHandoff({
+    ...base,
+    machines: [machine("cloud", [tool("codex")]), machine("local", [tool("claude")], false)],
+    policy: policy({}),
+  }).kind,
+  "none",
+  "an offline machine takes nothing",
+);
+
+// ── Once per wall ───────────────────────────────────────────────────────────
+const reset = Date.parse("2026-12-26T22:20:00Z");
+assert.equal(
+  handoffKey("Loki~1", "codex", reset, 1),
+  handoffKey("loki~1", "codex", reset + 20_000, 9e12),
+);
+assert.notEqual(handoffKey("loki~1", "codex", reset, 1), handoffKey("loki~2", "codex", reset, 1));
+
+const payload = {
+  kind: "session_handoff",
+  tab: "loki",
+  fromTool: "codex",
+  fromChannel: "cloud",
+  toTool: "claude",
+  toChannel: "cloud",
+};
+assert.deepEqual(parseHandoffPayload(payload), payload);
+assert.equal(parseHandoffPayload({ ...payload, toChannel: "elsewhere" }), null);
+
+// ── What the next tool is told, and what the person reads ───────────────────
+const end: SessionEnd = {
+  tab: "loki~1",
+  why: "quota",
+  at: "2026-12-22T18:57:00Z",
+  unexpected: true,
+  folder: "/w/loki-1/0a",
+  provider: "codex",
+};
+const brief = healBrief(
+  end,
+  { lastCommit: "abc1234 feat: x", uncommitted: [" M a.ts"] },
+  {
+    by: "Claude Code",
+    context: handoffContext({
+      request: "Build R74 and R61",
+      itemIds: ["R74", "R61"],
+      moves: false,
+      fromMachineName: "x",
+    }),
+  },
+);
+for (const part of [
+  "Claude Code",
+  "/w/loki-1/0a",
+  "abc1234",
+  "M a.ts",
+  "PRD items: R74, R61.",
+  "Build R74",
+]) {
+  assert.ok(brief.includes(part), `the brief names ${part}`);
+}
+assert.ok(!brief.includes("resumed this session by itself"));
+assert.match(
+  sessionEndReason(
+    { ...end, resumedAt: "2026-12-22T18:58:00Z", handedTo: "Claude Code" },
+    Date.parse("2026-12-22T19:00:00Z"),
+  ),
+  /ran out of usage\. Claude Code went on with it today 19:58\./,
+);
+console.log("handoff: ok");

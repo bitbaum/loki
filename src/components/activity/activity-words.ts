@@ -1,5 +1,6 @@
 import type { ActivityEvent } from "@/lib/activity-events";
 import { taskTitle } from "@/lib/task-title";
+import { classifyExecutionFailure } from "@/lib/execution-status";
 import type { ProjectNames } from "./activity-shared";
 import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
 
@@ -49,9 +50,7 @@ export function plainFailure(event: Pick<ActivityEvent, "error" | "outcome">): s
 /** "8 agent sessions are already open on the cloud builder, which is as many
  *  as it runs at once." Running it again only meets the same full builder. */
 export function isCapacityFailure(event: Pick<ActivityEvent, "error">): boolean {
-  return /as many as it runs at once|at capacity|too many (open|concurrent) sessions/i.test(
-    event.error ?? "",
-  );
+  return classifyExecutionFailure(event.error) === "builder-full";
 }
 
 /** A routing note the dispatcher writes ahead of the brief, in capitals:
@@ -85,7 +84,8 @@ export function plainLine(text: string, max = 140): string {
 /** One line for a row in the feed: how it went, then what came of it. */
 export function eventLine(event: ActivityEvent): string {
   const outcome = event.outcomeLabel;
-  if (event.status === "negative") return `${outcome} · ${plainFailure(event)}`;
+  if (event.status === "negative")
+    return [`${outcome} · ${plainFailure(event)}`, event.followUp].filter(Boolean).join(" ");
   // What it is, the way Home titles it (lib/task-title) — never the raw
   // instructions sent to the agent, flags and URLs included (2026-11-12).
   const what = event.done

@@ -52,7 +52,7 @@ export default async function MemoryPage() {
         };
 
   return (
-    <PageLayout title="Memory" maxWidth="max-w-7xl">
+    <PageLayout title="Memory">
       <KnowledgeMap map={map} />
       <details className="ui-memory-controls">
         <summary>Memory activity and data controls</summary>

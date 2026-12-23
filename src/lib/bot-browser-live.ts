@@ -38,6 +38,7 @@ import {
   describePersonAction,
   plainBrowserError,
   type BrowserLiveFrame,
+  type PaneSize,
   type PersonBrowserAction,
 } from "@/lib/bot-browser-live-rules";
 
@@ -48,11 +49,18 @@ type Watcher = (frame: BrowserLiveFrame) => void;
 type Cast = {
   page: Page;
   cdp: CDPSession;
+  /** What a watcher is shown: the last moving picture, or the sharp still. */
   image: string;
-  pending: boolean;
+  /** The last moving picture, to tell a new one from the same page again. */
+  moving: string;
+  /** Takes the sharp still once the page stands still. */
+  still: ReturnType<typeof setTimeout> | null;
   lastSentAt: number;
   timer: ReturnType<typeof setTimeout> | null;
 };
+
+/** Quiet this long, the page stands still and gets its sharp picture. */
+const STILL_AFTER_MS = 300;
 
 const store = globalThis as unknown as {
   __lokiBrowserWatchers?: Map<string, Set<Watcher>>;
@@ -69,8 +77,9 @@ function frameOf(s: Session, image: string): BrowserLiveFrame {
     key: s.key,
     bot: botLabel(s.botId),
     image,
-    width: BOT_BROWSER_VIEWPORT.width,
-    height: BOT_BROWSER_VIEWPORT.height,
+    width: s.viewport.width,
+    height: s.viewport.height,
+    sharp: s.sharp,
     url: s.page.url(),
     title: "",
     control: s.control,
@@ -105,17 +114,52 @@ function paint(s: Session): void {
   }, wait);
 }
 
-async function startCast(s: Session): Promise<void> {
+/** The page as it stands, at the screen's own density. The live pictures are
+ *  small so they move; text read from a page that stands still must be sharp. */
+function stillSoon(key: string): void {
+  const c = casts.get(key);
+  if (!c) return;
+  if (c.still) clearTimeout(c.still);
+  c.still = setTimeout(() => {
+    c.still = null;
+    const s = botBrowserByKey(key);
+    if (!s?.sharp || casts.get(key) !== c) return;
+    const from = c.moving;
+    void s.page
+      .screenshot({ type: "jpeg", quality: 70, timeout: 5_000 })
+      .then((bytes) => {
+        // Something moved meanwhile: that picture is newer, and it asks again.
+        if (casts.get(key) !== c || c.moving !== from) return;
+        c.image = Buffer.from(bytes).toString("base64");
+        paint(s);
+      })
+      .catch(() => undefined);
+  }, STILL_AFTER_MS);
+}
+
+async function startCast(s: Session, again = false): Promise<void> {
   const existing = casts.get(s.key);
-  if (existing && existing.page === s.page) return;
+  if (existing && existing.page === s.page && !again) return;
   if (existing) await stopCast(s.key);
   const cdp = await s.context.newCDPSession(s.page).catch(() => null);
   if (!cdp) return;
-  const c: Cast = { page: s.page, cdp, image: "", pending: false, lastSentAt: 0, timer: null };
+  const c: Cast = {
+    page: s.page,
+    cdp,
+    image: "",
+    moving: "",
+    still: null,
+    lastSentAt: 0,
+    timer: null,
+  };
   casts.set(s.key, c);
   cdp.on("Page.screencastFrame", (e: { data: string; sessionId: number }) => {
     void cdp.send("Page.screencastFrameAck", { sessionId: e.sessionId }).catch(() => undefined);
-    c.image = e.data;
+    // Taking the still can make the browser send the same page once more; that
+    // must not replace the sharp picture.
+    if (e.data === c.moving) return;
+    c.moving = c.image = e.data;
+    stillSoon(s.key);
     const live = botBrowserByKey(s.key);
     if (live) paint(live);
   });
@@ -123,8 +167,8 @@ async function startCast(s: Session): Promise<void> {
     .send("Page.startScreencast", {
       format: "jpeg",
       quality: 55,
-      maxWidth: BOT_BROWSER_VIEWPORT.width,
-      maxHeight: BOT_BROWSER_VIEWPORT.height,
+      maxWidth: s.viewport.width,
+      maxHeight: s.viewport.height,
     })
     .catch(() => undefined);
   // The screencast sends only when the page changes: paint the page as it is.
@@ -137,11 +181,22 @@ async function startCast(s: Session): Promise<void> {
   }
 }
 
+/** Lays the page out at a size and starts the pictures again at it. */
+async function resizePage(s: Session, size: PaneSize): Promise<void> {
+  s.viewport = { width: size.width, height: size.height };
+  s.sharp = size.sharp;
+  // Where the last press was is measured on the old layout.
+  if (s.last?.target) s.last = { ...s.last, target: undefined };
+  await s.page.setViewportSize(s.viewport);
+  if (watchers.get(s.key)?.size) await startCast(s, true);
+}
+
 async function stopCast(key: string): Promise<void> {
   const c = casts.get(key);
   if (!c) return;
   casts.delete(key);
   if (c.timer) clearTimeout(c.timer);
+  if (c.still) clearTimeout(c.still);
   await c.cdp.send("Page.stopScreencast").catch(() => undefined);
   await c.cdp.detach().catch(() => undefined);
 }
@@ -191,6 +246,12 @@ export async function watchBotBrowser(
       if (set.size === 0) {
         watchers.delete(s.key);
         void stopCast(s.key);
+        // Nobody watches: the agent gets its own size of page back.
+        if (s.viewport.width !== BOT_BROWSER_VIEWPORT.width)
+          s.queue = s.queue.then(async () => {
+            if (watchers.get(s.key)?.size || !botBrowserByKey(s.key)) return;
+            await resizePage(s, { ...BOT_BROWSER_VIEWPORT, sharp: false }).catch(() => undefined);
+          });
       }
     },
   };
@@ -272,6 +333,11 @@ async function personPerform(s: Session, action: PersonBrowserAction): Promise<s
     await closeSession(s, "closed");
     return null;
   }
+  // Fitting the page to the pane is looking, not driving.
+  if (action.do === "resize") {
+    await resizePage(s, action.size);
+    return null;
+  }
   if (s.control !== "person") {
     s.control = "person";
     s.tookOverAt = page.url();
@@ -296,6 +362,12 @@ async function personPerform(s: Session, action: PersonBrowserAction): Promise<s
       break;
     case "back":
       await page.goBack({ waitUntil: "domcontentloaded" }).catch(() => null);
+      break;
+    case "forward":
+      await page.goForward({ waitUntil: "domcontentloaded" }).catch(() => null);
+      break;
+    case "reload":
+      await page.reload({ waitUntil: "domcontentloaded" });
       break;
     case "open": {
       const url = openableUrl(
@@ -323,7 +395,11 @@ async function personPerform(s: Session, action: PersonBrowserAction): Promise<s
   }
   s.last = {
     by: "person",
-    caption: describePersonAction(action),
+    // How long a page took is said where it is asked: "Opened example.com (1.4 s)".
+    caption:
+      action.do === "open"
+        ? `${describePersonAction(action)} (${((Date.now() - now) / 1000).toFixed(1)} s)`
+        : describePersonAction(action),
     at: now,
     ...(target ? { target } : {}),
   };

@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { ROUTES } from "@/config/auth";
-import { AuthHeading, AuthIconBadge, AuthShell } from "@/components/auth/AuthShell";
+import { StateCard } from "@/components/auth/StateCard";
 import { INVITE_COOKIE, looksLikeInviteToken } from "@/lib/auth/signup-invites";
 import { InviteFlow } from "./invite-flow";
 
@@ -16,18 +15,11 @@ export default async function InviteFromCookiePage() {
   const token = (await cookies()).get(INVITE_COOKIE)?.value ?? null;
   if (looksLikeInviteToken(token)) return <InviteFlow token={token.trim()} />;
   return (
-    <AuthShell>
-      <AuthHeading
-        badge={<AuthIconBadge>✦</AuthIconBadge>}
-        title="Open your invitation link again"
-        description="Open the link in your invitation mail in this browser."
-      />
-      <p className="ui-auth-note">
-        <Link href={ROUTES.SIGN_IN} className="ui-auth-inline-link">
-          Sign in
-        </Link>{" "}
-        if you already have an account.
-      </p>
-    </AuthShell>
+    <StateCard
+      title="Open your invitation link again"
+      body="Loki knows your invitation by its link. Open the one in your invitation mail in this browser."
+      main={{ href: ROUTES.SIGN_IN, label: "Sign in" }}
+      other={{ href: "/waitlist", label: "I have no invitation" }}
+    />
   );
 }

@@ -28,7 +28,7 @@ export function ClosedBanner({
       </div>
 
       {session && (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {session.done && (
             <div className="ui-control-summary-card bg-status-positive/[0.06]">
               <p className="ui-kicker">Agent-reported completed</p>

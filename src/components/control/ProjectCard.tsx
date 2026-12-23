@@ -305,6 +305,7 @@ export function ProjectCard({
     dispatchStatus,
     clearDispatchStatus,
     sendCustom,
+    draftAt,
     sendText,
     sessionHealthBlocksQueue,
     sendIntent,
@@ -589,6 +590,7 @@ export function ProjectCard({
             onToggleAutoContinue={effectiveMode === "off" ? undefined : toggleAutoContinue}
             onSendIntent={sendIntent}
             onSendCustom={sendCustom}
+            draftWrittenAt={draftAt}
             onEnqueueCustom={smartEnqueue}
             onSendFromQueue={handleSendFromQueue}
             onRemoveFromQueue={removeFromQueue}

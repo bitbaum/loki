@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, Link2, Loader2, Send, Trash2, Wallet, X } from "lucide-react";
 import { DetailSheet, SheetAction, SheetActions } from "@/components/ui/detail-sheet";
 import { deleteJson, getJson, patchJson, postJson } from "@/lib/api/fetch";
-import { deadlineLabel } from "@/lib/dates";
+import { formatViewerDate, deadlineLabel } from "@/lib/dates";
 import { projectTitle } from "@/lib/project-display";
 import {
   HUMAN_TASK_STATUS,
@@ -260,7 +260,7 @@ export function AssignmentSheet({
                   {entry.note ? ` — ${entry.note}` : ""}
                 </span>
                 <span className="shrink-0 text-meta text-text-tertiary">
-                  {new Date(entry.createdAt).toLocaleDateString()}
+                  {formatViewerDate(entry.createdAt)}
                 </span>
               </li>
             ))}

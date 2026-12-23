@@ -105,7 +105,7 @@ export function lifeCandidates(inputs: LifeInputs, now: Date = new Date()): Sugg
         : "Scheduled for today, not checked off yet.",
       prompt: null,
       project: null,
-      href: "/today#habits",
+      href: "/habits",
       // A live streak is worth more the longer it is — and worth most today,
       // because tomorrow it is gone.
       score: 40 + Math.min(h.streak, 30),

@@ -1,15 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Section } from "@/components/ui/section-heading";
 import { OptionRow } from "@/components/terminal/sheet-rows";
 
 /**
  * The opt-out, where the thing it opts out of lives.
  *
- * Deliberately on /approvals rather than in a settings page: this control only
- * makes sense next to the queue it shortens, and someone annoyed by the queue
- * is looking at the queue, not hunting through settings for the word "standing".
+ * It sits in Settings, Projects, beside what else runs by itself (redesign PRD
+ * 6.3). It was on the Approvals page, where a rule for the future sat among
+ * today's decisions.
  *
  * The eligible list is supplied by the server from the hard-coded set in
  * lib/actions/standing-approval.ts — it is never assembled here. A client that
@@ -61,7 +60,8 @@ export function StandingApprovals({
   // Rows you switch, under a plain heading — no card, no paragraph over them
   // (design reset rules 2 and 3). Each row's own line says what it allows.
   return (
-    <Section title="Standing approvals" className="ui-approvals-standing">
+    <>
+      <p className="ui-setting-hint">Loki does these when you ask, without asking again first.</p>
       <div className="flex flex-col">
         {options.map((option) => (
           <OptionRow
@@ -81,6 +81,6 @@ export function StandingApprovals({
           {error}
         </p>
       )}
-    </Section>
+    </>
   );
 }

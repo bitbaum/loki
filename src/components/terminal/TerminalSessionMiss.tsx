@@ -11,8 +11,11 @@ import { fleetSurfaceHref } from "@/lib/fleet-context";
 import { useKickoffRunForTab, type KickoffRun } from "@/lib/kickoff-run";
 import { KICKOFF_STEP_LABEL } from "@/lib/project-kickoff";
 import { stoppedLaneSentence, type StoppedWhy } from "@/lib/agent-execution/box-watch";
-import { resumeSession } from "./TerminalSessionList";
+import { sessionEndReason, type SessionEnd } from "@/lib/session-end";
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
+import { folderTail, resumeSession } from "./TerminalSessionList";
 import { baseProjectKey } from "@/lib/run-tab";
+import { isShellTab } from "@/lib/shell-session";
 import { useState } from "react";
 
 /**
@@ -47,7 +50,14 @@ export function TerminalSessionMiss({
     title?: string | null;
     folder?: string | null;
     liveness?: string;
+    runId?: string | null;
+    provider?: string | null;
     stopped?: StoppedWhy | null;
+    /** How it ended, when the runner wrote that down (a crash too). */
+    ended?: SessionEnd | null;
+    branch?: string | null;
+    /** "a1b2c3d fix: …", read from its folder. */
+    lastCommit?: string | null;
   }[];
   /** What a Resume row needs (TerminalResume's props): this project's row is
    *  drawn when it can start here. The Sessions drawer sends a project that
@@ -65,11 +75,25 @@ export function TerminalSessionMiss({
   const kickoff = useKickoffRunForTab(requestedTab);
   const [resumeBusy, setResumeBusy] = useState(false);
   const [resumeNote, setResumeNote] = useState<string | null>(null);
+  const timeZone = useSessionTimeZone();
   if (kickoff && kickoff.dispatch !== "running") {
     return <KickoffInProgress run={kickoff} tab={requestedTab} />;
   }
   const match = sessions.find((r) => r.tab?.toLowerCase() === requestedTab.toLowerCase());
   const stopped = match?.stopped ?? null;
+  // What Loki did itself says more than the end it caused.
+  const reason = stopped
+    ? stoppedLaneSentence(stopped)
+    : match?.ended
+      ? sessionEndReason(match.ended, undefined, timeZone)
+      : null;
+  const place: [string, string][] = match?.folder
+    ? [
+        ["Worktree", folderTail(match.folder)],
+        ...(match.branch ? [["Branch", match.branch] as [string, string]] : []),
+        ...(match.lastCommit ? [["Last commit", match.lastCommit] as [string, string]] : []),
+      ]
+    : [];
   const projectKey = baseProjectKey(requestedTab);
   const own = (resume?.projects ?? []).filter(
     (p) =>
@@ -80,7 +104,8 @@ export function TerminalSessionMiss({
     Boolean(match?.tab) &&
     (match?.liveness === "ended_resumable" || Boolean(stopped) || Boolean(match?.folder));
   const canResume = laneResume || (Boolean(resume) && own.length > 0);
-  const name = projectTitle({ name: requestedTab });
+  const shell = isShellTab(requestedTab);
+  const name = shell ? "This shell" : match?.title?.trim() || projectTitle({ name: requestedTab });
   const others =
     openSessions.length > 0 && onOpenSession ? (
       <Section title="Open now" className="md:hidden">
@@ -108,10 +133,20 @@ export function TerminalSessionMiss({
   return (
     <div className="ui-term-miss">
       <p className="ui-term-miss-title">{name} isn’t open</p>
-      {stopped ? (
+      {reason ? (
         <p className="ui-term-stopped" role="status">
-          {stoppedLaneSentence(stopped)}
+          {reason}
         </p>
+      ) : null}
+      {place.length > 0 ? (
+        <dl className="ui-term-miss-place">
+          {place.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd title={label === "Worktree" ? (match?.folder ?? undefined) : value}>{value}</dd>
+            </div>
+          ))}
+        </dl>
       ) : null}
       {laneResume && match?.tab ? (
         <button
@@ -126,16 +161,19 @@ export function TerminalSessionMiss({
               projectKey: match.projectKey ?? projectKey,
               title: match.title ?? null,
               folder: match.folder ?? null,
+              runId: match.runId ?? null,
+              provider: match.provider ?? null,
               stopped: match.stopped ?? null,
+              ended: match.ended ?? null,
             }).then((r) => {
               setResumeNote(r.note);
               setResumeBusy(false);
             });
           }}
         >
-          {resumeBusy ? "Resuming…" : "Resume"}
+          {resumeBusy ? "Resuming…" : "Continue here"}
         </button>
-      ) : canResume && resume ? (
+      ) : shell ? null : canResume && resume ? (
         <TerminalResume {...resume} projects={own} />
       ) : (
         <Link

@@ -21,8 +21,8 @@
  */
 
 import { execSync } from "child_process";
-import { shellEscape } from "@/lib/shell-escape";
-import { readCliModelCatalog } from "./model-catalog";
+import { resumeOr, shellEscape } from "@/lib/shell-escape";
+import { lastCliModelCatalog, modelForTool, readCliModelCatalog } from "./model-catalog";
 import { commandExistsInPath, findCommandInPath } from "./helpers";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
 
@@ -94,12 +94,15 @@ export const cursorAdapter: AgentAdapter = {
     return bin ? readCliModelCatalog(bin) : null;
   },
 
-  buildLaunchCommand({ dir, model }: AgentRuntimeConfig): string {
+  buildLaunchCommand({ dir, model, permission, sessionId }: AgentRuntimeConfig): string {
     // Implement is unattended. `--trust` prevents the first paste from being
     // consumed by Cursor's workspace-trust screen; `--yolo` prevents a later
     // tool approval from turning a visible Working run into a silent stall.
-    const selected = model?.trim();
+    const selected = modelForTool(
+      model,
+      lastCliModelCatalog(findCommandInPath("cursor-agent") ?? findCommandInPath("agent")),
+    );
     const modelFlag = selected ? ` --model ${shellEscape(selected)}` : "";
-    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && cursor-agent --trust --yolo${modelFlag}`;
+    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${resumeOr(`cursor-agent --trust${permission === "ask" ? "" : " --yolo"}${modelFlag}`, sessionId)}`;
   },
 };

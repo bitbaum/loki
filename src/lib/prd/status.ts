@@ -64,6 +64,8 @@ export type PrdSession = {
   /** The machine's own name. */
   machine: string | null;
   lastProgressAt: string | null;
+  /** The machine it runs on is not connected to Loki now. */
+  disconnected?: boolean;
   /** The session's own word that the item is finished. Shown, never counted. */
   claimedDone: boolean;
 };
@@ -167,7 +169,7 @@ export function walkIsSaved(item: Pick<PrdItem, "mockups">, walk: PrdWalk | unde
   const images = walk.files.filter((f) => IMAGE.test(f));
   return (
     images.some((f) => /(^|[^0-9])390([^0-9]|$)/.test(f)) &&
-    images.some((f) => /(^|[^0-9])1280([^0-9]|$)/.test(f))
+    images.some((f) => /(^|[^0-9])(?:1280|1920)([^0-9]|$)/.test(f))
   );
 }
 
@@ -343,20 +345,4 @@ export function matchesFilter(status: PrdStatus, filter: PrdFilter): boolean {
   if (filter === "held") return status === "held";
   if (filter === "needs-proof") return status === "built";
   return status !== "verified" && status !== "live";
-}
-
-/**
- * The next item to start: the first in index order that nothing links to yet,
- * among the items of this build (not the sign-up track, not an item that runs
- * before or after the build).
- */
-export function nextItem(items: PrdItem[], statuses: Map<string, PrdItemStatus>): PrdItem | null {
-  return (
-    items.find(
-      (item) =>
-        item.track === "build" &&
-        /^\d+$/.test(item.phase) &&
-        statuses.get(item.id)?.status === "not-started",
-    ) ?? null
-  );
 }

@@ -111,15 +111,15 @@ export function OAuthButtons({
   return (
     <div className="space-y-2">
       {flags.orangecatEnabled && (
-        <AuthSecondaryButton
+        <button
           type="button"
           onClick={() => handleOAuth("orangecat")}
           disabled={oauthLoading !== null}
-          className="ui-auth-oauth-primary gap-2.5"
+          className="ui-auth-submit-btn inline-flex items-center justify-center gap-2.5"
         >
           <OrangeCatIcon />
           {oauthLoading === "orangecat" ? "Redirecting…" : orangecatButtonLabel(intent)}
-        </AuthSecondaryButton>
+        </button>
       )}
       {flags.signinLabel && (
         <AuthSecondaryButton

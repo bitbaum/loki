@@ -17,6 +17,7 @@ import { existsSync } from "fs";
 import { HOME } from "@/lib/constants";
 import { shellEscape } from "@/lib/shell-escape";
 import { commandExistsInPath, parseTomlStringField } from "./helpers";
+import { connectorApprovals } from "./connector-approvals";
 import { isModelId, type ToolModelCatalog } from "./model-catalog";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
 
@@ -29,6 +30,15 @@ function readConfiguredModel(): string | null {
     const raw = fs.readFileSync(path.join(codexHome(), "config.toml"), "utf-8");
     const model = parseTomlStringField(raw, "model");
     return isModelId(model) ? model : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What a session started now loads for its connectors (R58). */
+export function readConnectorApprovals(): string | null {
+  try {
+    return connectorApprovals(fs.readFileSync(path.join(codexHome(), "config.toml"), "utf-8"));
   } catch {
     return null;
   }
@@ -50,13 +60,31 @@ function readModelCatalog(): ToolModelCatalog | null {
   }
 }
 
-/** Keep an explicit override only when this account's config or list names it. */
+/** Names Codex itself uses. Another tool's model never reaches the command (R34). */
+const CODEX_FAMILY = /^(?:gpt-|o[0-9]|codex)/i;
+
+/**
+ * The model the person chose for Codex. A Codex model stays even when this
+ * computer's list does not name it: dropping it would start a different model
+ * with no word said. Another tool's model is left off, and Codex starts on
+ * its own.
+ */
 export function codexModelOverride(model?: string | null): string | undefined {
   const requested = model?.trim();
   if (!isModelId(requested)) return undefined;
-  return requested === readConfiguredModel() || readModelCatalog()?.models.includes(requested)
-    ? requested
-    : undefined;
+  const catalog = readModelCatalog();
+  if (requested === readConfiguredModel() || catalog?.models.includes(requested)) return requested;
+  return CODEX_FAMILY.test(requested) ? requested : undefined;
+}
+
+/** Said when the chosen Codex model is not the one this computer's Codex lists. */
+export function codexModelWarning(model?: string | null): string | null {
+  const requested = codexModelOverride(model);
+  if (!requested) return null;
+  const catalog = readModelCatalog();
+  if (!catalog) return null;
+  if (requested === readConfiguredModel() || catalog.models.includes(requested)) return null;
+  return `Codex on this computer does not list ${requested}. The session still starts with that model.`;
 }
 
 export const codexAdapter: AgentAdapter = {
@@ -92,7 +120,7 @@ export const codexAdapter: AgentAdapter = {
     };
   },
 
-  buildLaunchCommand({ dir, model, resumeLatest, effort }: AgentRuntimeConfig): string {
+  buildLaunchCommand({ dir, model, resumeLatest, effort, permission }: AgentRuntimeConfig): string {
     const override = codexModelOverride(model);
     const modelFlag = override ? ` --model ${shellEscape(override)}` : "";
     const effortId = effort?.trim().toLowerCase();
@@ -105,7 +133,18 @@ export const codexAdapter: AgentAdapter = {
     // The launch options go before the subcommand, where the root command
     // reads them. A folder with no session yet: the resume fails and the
     // plain launch runs — a fresh session, as Claude's Resume does.
-    const base = `codex${modelFlag}${effortFlag} --no-alt-screen`;
+    // The level picked for this session (lib/permission-level). Omitted leaves
+    // Codex on the machine's own config.toml.
+    const permissionFlag = permission
+      ? {
+          ask: " --sandbox read-only --ask-for-approval on-request",
+          auto: ` --sandbox workspace-write --ask-for-approval on-request -c ${shellEscape(
+            "sandbox_workspace_write.network_access=true",
+          )}`,
+          full: " --dangerously-bypass-approvals-and-sandbox",
+        }[permission]
+      : "";
+    const base = `codex${modelFlag}${effortFlag}${permissionFlag} --no-alt-screen`;
     const run = resumeLatest ? `${base} resume --last || ${base}` : base;
     return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${run}`;
   },

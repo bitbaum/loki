@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { ChoiceMenu } from "@/components/ui/choice-menu";
+import { projectTitle } from "@/lib/project-display";
 import { usePoll } from "@/hooks/use-poll";
 import { span } from "@/lib/analyzer/findings";
 import type { AnalysisResponse } from "@/app/api/compute/analysis/route";
+import { WhereFrom } from "@/components/ui/where-from";
 import { SPEED_COPY as C } from "@/config/speed";
 import { LinkGithubButton } from "@/components/onboarding/LinkGithubButton";
 
@@ -45,20 +48,13 @@ export function SpeedPanel() {
         </a>
       </p>
       {data.projects.length > 1 && (
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-text-secondary">{C.project}</span>
-          <select
-            className="ui-input w-full sm:max-w-xs"
-            value={data.selected ?? ""}
-            onChange={(e) => setProject(e.target.value)}
-          >
-            {data.projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ChoiceMenu
+          label={C.project}
+          align="start"
+          value={data.selected ?? data.projects[0]!.id}
+          onChange={setProject}
+          options={data.projects.map((p) => ({ value: p.id, label: projectTitle(p) }))}
+        />
       )}
 
       {!r || !n ? (
@@ -67,7 +63,7 @@ export function SpeedPanel() {
           data-speed-blocked
         >
           <p>{data.reason ?? C.failed}</p>
-          {data.action === "connect-github" && <LinkGithubButton callbackUrl="/compute" />}
+          {data.action === "connect-github" && <LinkGithubButton callbackUrl="/compute/speed" />}
         </div>
       ) : n.runs === 0 ? (
         <p className="text-sm text-text-secondary">{C.quiet(r.repo)}</p>
@@ -75,7 +71,7 @@ export function SpeedPanel() {
         <>
           <section aria-labelledby="speed-title" className="ui-card-shell p-5">
             <h2 id="speed-title" className="text-sm text-text-secondary">
-              {C.window(r.repo)}
+              {C.window(r.repo)} <WhereFrom of="speed" />
             </h2>
             <p className="mt-2 text-3xl font-semibold tracking-tight" data-speed-share>
               {share === null ? C.noShare : C.share(share)}
@@ -95,7 +91,7 @@ export function SpeedPanel() {
 
           <section aria-labelledby="speed-findings">
             <h2 id="speed-findings" className="ui-mgroup-title">
-              {C.findings}
+              {C.findings} <WhereFrom of="speed-finding" />
             </h2>
             <ol className="mt-3 flex flex-col gap-2">
               {r.findings.map((f) => (

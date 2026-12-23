@@ -1,79 +1,105 @@
 #!/usr/bin/env node
 /**
- * @loki/agent — CLI to enroll a local machine with the Loki cloud control plane.
+ * @loki/agent: add a Linux server without a screen to a Loki account.
  *
- * Usage while the npm package is unpublished:
- *   curl -fsSL https://loki.orangecat.ch/api/agent/install | node - init
  *   curl -fsSL https://loki.orangecat.ch/api/agent/install | node - init --token ck_...
- *   curl -fsSL https://loki.orangecat.ch/api/agent/install | node - init --base-url https://loki.orangecat.ch
+ *
+ * init checks the token, downloads the agent (one file, /api/agent/daemon) and
+ * keeps it running as a systemd service. The server then has its own line
+ * under Compute with its real readings, and takes only work sent to it by name.
+ * A computer with a screen uses Loki Desktop instead (/download).
+ *
+ * Plain Node, no dependencies: it is read from a pipe on a bare server.
  */
 
 const fs = require("fs");
-const path = require("path");
 const os = require("os");
-const readline = require("readline");
+const path = require("path");
+const { spawnSync } = require("child_process");
 
 const DEFAULT_BASE_URL = "https://loki.orangecat.ch";
-const CONFIG_DIR = path.join(os.homedir(), ".config", "loki");
-const ENV_FILE = path.join(CONFIG_DIR, "daemon.env");
-const DAEMON_DIR = path.join(os.homedir(), ".local", "share", "loki");
+const SERVICE = "loki-agent";
+const NODE_PTY = "node-pty@1.1.0";
+const NODE_MIN = 20;
+
+function paths(home = os.homedir()) {
+  const dir = path.join(home, ".local", "share", "loki-agent");
+  return {
+    dir,
+    runner: path.join(dir, "runner.mjs"),
+    // The one place the runner reads its token (desktop/src/main/token-store).
+    token: path.join(home, ".config", "loki", "fleet-runner-token"),
+    systemUnit: `/etc/systemd/system/${SERVICE}.service`,
+    userUnit: path.join(home, ".config", "systemd", "user", `${SERVICE}.service`),
+  };
+}
 
 function parseArgs(argv) {
-  const args = { command: argv[2], token: "", baseUrl: DEFAULT_BASE_URL, install: true };
-  if (!args.command || args.command === "help" || args.command === "--help") {
-    args.command = "help";
-    return args;
-  }
+  const args = {
+    command: argv[2] || "help",
+    token: "",
+    baseUrl: DEFAULT_BASE_URL,
+    install: true,
+    replace: false,
+  };
+  if (args.command === "--help") args.command = "help";
   for (let i = 3; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--token" && argv[i + 1]) {
-      args.token = argv[++i];
-      continue;
-    }
-    if (a === "--base-url" && argv[i + 1]) {
-      args.baseUrl = argv[++i].replace(/\/$/, "");
-      continue;
-    }
-    if (a === "--install") {
-      args.install = true;
-      continue;
-    }
-    if (a === "--no-install") {
-      args.install = false;
-      continue;
-    }
+    if (a === "--token" && argv[i + 1]) args.token = argv[++i];
+    else if (a === "--base-url" && argv[i + 1]) args.baseUrl = argv[++i].replace(/\/+$/, "");
+    else if (a === "--no-install") args.install = false;
+    else if (a === "--replace") args.replace = true;
+    else if (a !== "--install") throw new Error(`Unknown option: ${a}`);
   }
+  // Written into a systemd unit: an address and nothing else.
+  if (!/^https?:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(args.baseUrl))
+    throw new Error("--base-url must be an address such as https://loki.orangecat.ch");
   return args;
 }
 
-function prompt(question) {
-  // CRITICAL for the curl|node install path: process.stdin is already EOF'd
-  // because node received the script body through it. Reading from
-  // process.stdin would close readline immediately with no answer and the
-  // user would see only "Paste your ck_* agent token:" with no chance to
-  // type. Open /dev/tty directly so interactive input still works under a
-  // pipe. Standard installer pattern (rustup, brew, nvm). Falls back to
-  // process.stdin on platforms without /dev/tty (Windows) — in that case
-  // --token is the only viable path and the CLI exits cleanly below.
-  let input = process.stdin;
-  let openedTty = null;
-  if (!process.stdin.isTTY) {
-    try {
-      openedTty = fs.createReadStream("/dev/tty");
-      input = openedTty;
-    } catch {
-      /* fall through to process.stdin (likely Windows) */
-    }
-  }
+/** The systemd unit. As root it is a system service, else the person's own. */
+function unitText({ node, runner, baseUrl, home, asRoot }) {
+  const quoted = (s) => `"${s.replace(/(["\\])/g, "\\$1").replace(/%/g, "%%")}"`;
+  return `[Unit]
+Description=Loki agent (this server, on your Loki account)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=${quoted(node)} ${quoted(runner)}
+Environment=${quoted(`HOME=${home}`)}
+Environment=${quoted(`PATH=${path.dirname(node)}:${home}/.local/bin:/usr/local/bin:/usr/bin:/bin`)}
+Environment="LOKI_RUNNER_AS=server"
+Environment="LOKI_BOX_PREPARE=true"
+Environment="LOKI_WEB_URL=${baseUrl}"
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=${asRoot ? "multi-user.target" : "default.target"}
+`;
+}
+
+const isRoot = () => typeof process.getuid === "function" && process.getuid() === 0;
+const systemctl = (args, options = {}) =>
+  spawnSync("systemctl", [...(isRoot() ? [] : ["--user"]), ...args], {
+    encoding: "utf8",
+    ...options,
+  });
+
+function ask(question) {
+  // Under "curl | node" stdin is the script itself, so the answer is read from
+  // the terminal directly.
+  const readline = require("readline");
+  const input = process.stdin.isTTY ? process.stdin : fs.createReadStream("/dev/tty");
   const rl = readline.createInterface({ input, output: process.stdout });
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    input.on("error", () =>
+      reject(new Error("There is no terminal to ask in. Pass the token with --token ck_…")),
+    );
     rl.question(question, (answer) => {
       rl.close();
-      if (openedTty) {
-        try {
-          openedTty.destroy();
-        } catch {}
-      }
+      if (input !== process.stdin) input.destroy();
       resolve(answer.trim());
     });
   });
@@ -83,172 +109,175 @@ async function verifyToken(baseUrl, token) {
   const res = await fetch(`${baseUrl}/api/agent/register`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.error ?? `Token verification failed (${res.status})`);
-  }
+  if (res.status === 401)
+    throw new Error("Loki does not know this token. Make a new one in Settings → Agent tokens.");
+  if (!res.ok) throw new Error(`Loki did not answer the token check (HTTP ${res.status}).`);
   return res.json();
 }
 
-function writeEnvFile(token, baseUrl) {
-  fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
-  const content = [
-    `# Written by @loki/agent init`,
-    `LOKI_DAEMON_TOKEN=${token}`,
-    `LOKI_BASE_URL=${baseUrl}`,
-    `APP_DAEMON_TOKEN=${token}`,
-    `APP_BASE_URL=${baseUrl}`,
-    "",
-  ].join("\n");
-  fs.writeFileSync(ENV_FILE, content, { mode: 0o600 });
-}
-
-/**
- * Download the daemon scripts tarball from the cloud and extract into
- * ~/.local/share/cockpit/. Uses the system `tar` binary (universal on
- * Linux/macOS; on Windows requires WSL/git-bash). Idempotent — overwrites
- * existing files on re-run. Returns the install dir on success, or null
- * on soft failure so init can still complete with just the env file.
- */
-async function downloadDaemon(baseUrl) {
-  console.log(`Downloading daemon scripts from ${baseUrl}/api/agent/daemon…`);
+async function downloadRunner(baseUrl, file) {
   const res = await fetch(`${baseUrl}/api/agent/daemon`);
-  if (!res.ok) throw new Error(`Daemon download failed (HTTP ${res.status})`);
-  const tarball = Buffer.from(await res.arrayBuffer());
-
-  fs.mkdirSync(DAEMON_DIR, { recursive: true });
-
-  const { spawn } = require("child_process");
-  await new Promise((resolve, reject) => {
-    const child = spawn("tar", ["-xz", "-C", DAEMON_DIR], {
-      stdio: ["pipe", "inherit", "inherit"],
-    });
-    child.on("error", reject);
-    child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`tar exited ${code}`))));
-    child.stdin.end(tarball);
-  });
-
-  // chmod +x the executables so the user can run them directly without
-  // having to remember `bash ...`.
-  for (const name of [
-    "loki-daemon.sh",
-    "fleet",
-    "agent-hook-bridge.sh",
-    "install-loki-daemon.sh",
-  ]) {
-    try {
-      fs.chmodSync(path.join(DAEMON_DIR, name), 0o755);
-    } catch {}
-  }
-
-  return DAEMON_DIR;
+  if (!res.ok) throw new Error(`The agent could not be downloaded (HTTP ${res.status}).`);
+  const body = await res.text();
+  if (!body.startsWith("// Loki agent "))
+    throw new Error("The download is not the Loki agent. Nothing was installed.");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(`${file}.new`, body);
+  fs.renameSync(`${file}.new`, file);
+  return body.slice("// Loki agent ".length, body.indexOf("\n")).trim();
 }
 
-function printHelp() {
-  console.log(`@loki/agent — connect your machine to Loki
+/** Terminals need node-pty, which is compiled on Linux. Without it the server
+ *  still reports; it only cannot open a session. */
+function installTerminalSupport(dir) {
+  fs.writeFileSync(
+    path.join(dir, "package.json"),
+    `${JSON.stringify({ name: "loki-agent-runtime", private: true }, null, 2)}\n`,
+  );
+  const r = spawnSync("npm", ["install", "--no-audit", "--no-fund", "--omit=dev", NODE_PTY], {
+    cwd: dir,
+    stdio: ["ignore", "ignore", "pipe"],
+    encoding: "utf8",
+  });
+  return !r.error && r.status === 0;
+}
 
-Commands:
-  init    Verify token, save config, and install daemon scripts to
-          ${DAEMON_DIR}
+function saveToken(file, token) {
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(file, token, { mode: 0o600 });
+  fs.chmodSync(file, 0o600);
+}
 
-Options:
-  --token <ck_* token>     Agent token from Settings → Agent tokens
-  --base-url <url>         Loki URL (default: ${DEFAULT_BASE_URL})
-  --no-install             Download files only; do not install/start the
-                           persistent background helper service
+function startService(p, baseUrl) {
+  const asRoot = isRoot();
+  const file = asRoot ? p.systemUnit : p.userUnit;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(
+    file,
+    unitText({ node: process.execPath, runner: p.runner, baseUrl, home: os.homedir(), asRoot }),
+  );
+  if (!asRoot) {
+    // Without this a person's own service stops when they log out.
+    const linger = spawnSync("loginctl", ["enable-linger", os.userInfo().username]);
+    if (linger.error || linger.status !== 0)
+      console.warn(
+        "! The agent will stop when you log out. To keep it on: sudo loginctl enable-linger $USER",
+      );
+  }
+  for (const args of [["daemon-reload"], ["enable", SERVICE], ["restart", SERVICE]]) {
+    const r = systemctl(args);
+    if (r.error || r.status !== 0)
+      throw new Error(
+        `systemd refused "${args.join(" ")}": ${(r.stderr || String(r.error || "")).trim()}`,
+      );
+  }
+}
 
-Install or upgrade this CLI:
-  curl -fsSL ${DEFAULT_BASE_URL}/api/agent/install | node - init --token ck_…
+const installedUnit = (p) => [p.systemUnit, p.userUnit].find((f) => fs.existsSync(f)) || null;
 
-By default, init installs and starts the persistent background helper.
-`);
+async function init(args) {
+  if (process.platform !== "linux")
+    throw new Error(`This is for Linux servers. For this computer: ${args.baseUrl}/download`);
+  if (Number(process.versions.node.split(".")[0]) < NODE_MIN)
+    throw new Error(`Node ${NODE_MIN} or newer is needed; this is ${process.versions.node}.`);
+  const p = paths();
+  const token = args.token || (await ask("Paste your agent token (Settings → Agent tokens): "));
+  if (!token.startsWith("ck_")) throw new Error("An agent token starts with ck_.");
+
+  // A computer that already runs Loki keeps its connection unless asked.
+  const kept = fs.existsSync(p.token) ? fs.readFileSync(p.token, "utf8").trim() : "";
+  if (kept && kept !== token && !installedUnit(p) && !args.replace)
+    throw new Error(
+      `This computer is already connected to Loki (${p.token}). Add --replace to connect it with this token instead.`,
+    );
+
+  const profile = await verifyToken(args.baseUrl, token);
+  console.log(`✓ Token accepted for ${(profile.user && profile.user.name) || "your account"}`);
+  const version = await downloadRunner(args.baseUrl, p.runner);
+  console.log(`✓ Agent ${version} saved in ${p.dir}`);
+  saveToken(p.token, token);
+  if (installTerminalSupport(p.dir)) console.log("✓ Terminal sessions can be opened here");
+  else
+    console.warn(
+      "! This server will report, but cannot open terminal sessions yet: they need build tools.\n" +
+        "  Install them (sudo apt install -y build-essential python3) and run this command again.",
+    );
+
+  if (!args.install) {
+    console.log(
+      `\nNot started (--no-install). To run it: LOKI_RUNNER_AS=server LOKI_WEB_URL=${args.baseUrl} node ${p.runner}`,
+    );
+    return;
+  }
+  startService(p, args.baseUrl);
+  await new Promise((r) => setTimeout(r, 3000));
+  if (systemctl(["is-active", SERVICE]).stdout.trim() !== "active")
+    throw new Error(`The agent stopped right after it started. Its log: ${logCommand()}`);
+  console.log(`✓ Running, and it starts with the server`);
+  console.log(`\n${os.hostname()} is now under Compute: ${args.baseUrl}/compute`);
+  console.log("Run the same command again to update it.");
+}
+
+const logCommand = () => `journalctl ${isRoot() ? "" : "--user "}-u ${SERVICE} -n 50`;
+
+function status() {
+  if (!installedUnit(paths())) {
+    console.log("The Loki agent is not installed on this server.");
+    process.exitCode = 1;
+    return;
+  }
+  const state = (systemctl(["is-active", SERVICE]).stdout || "").trim() || "unknown";
+  console.log(state === "active" ? "The Loki agent is running." : `The Loki agent is ${state}.`);
+  console.log(`Its log: ${logCommand()}`);
+  if (state !== "active") process.exitCode = 1;
+}
+
+function uninstall() {
+  const p = paths();
+  const unit = isRoot() ? p.systemUnit : p.userUnit;
+  if (!fs.existsSync(unit)) {
+    console.log("The Loki agent is not installed for this user. Nothing was changed.");
+    return;
+  }
+  systemctl(["disable", "--now", SERVICE]);
+  fs.rmSync(unit);
+  systemctl(["daemon-reload"]);
+  fs.rmSync(p.dir, { recursive: true, force: true });
+  fs.rmSync(p.token, { force: true });
+  console.log("The Loki agent is removed. Revoke its token in Settings → Agent tokens.");
+}
+
+function help() {
+  console.log(`Add a Linux server to your Loki account.
+
+  init        Check the token, install the agent and keep it running
+  status      Say whether it runs
+  uninstall   Stop it and remove its files
+
+  --token <ck_…>     Agent token, from Settings → Agent tokens
+  --base-url <url>   Your Loki (default ${DEFAULT_BASE_URL})
+  --no-install       Download only, start nothing
+  --replace          Replace the token of a computer that is already connected
+
+  curl -fsSL ${DEFAULT_BASE_URL}/api/agent/install | node - init --token ck_…`);
 }
 
 async function main() {
   const args = parseArgs(process.argv);
-
-  if (args.command === "help") {
-    printHelp();
-    process.exit(0);
+  const run = { init: () => init(args), status, uninstall, help }[args.command];
+  if (!run) {
+    help();
+    throw new Error(`Unknown command: ${args.command}`);
   }
-
-  if (args.command !== "init") {
-    console.error(`Unknown command: ${args.command}`);
-    printHelp();
-    process.exit(1);
-  }
-
-  let token = args.token;
-  if (!token) {
-    // Fail clean in non-interactive contexts (CI, sandboxes, daemons) instead
-    // of printing a hint nobody can act on and then hanging on a prompt that
-    // has no TTY to read from.
-    if (!process.stdin.isTTY && !process.stdout.isTTY) {
-      console.error("Non-interactive environment: pass --token ck_… as an argument.");
-      process.exit(2);
-    }
-    console.log("Mint a token in Loki → Settings → Agent tokens");
-    token = await prompt("Paste your ck_* agent token: ");
-  }
-  if (!token.startsWith("ck_")) {
-    console.error("Expected a ck_* agent token from Settings → Agent tokens.");
-    process.exit(1);
-  }
-
-  console.log(`Verifying token against ${args.baseUrl}…`);
-  const profile = await verifyToken(args.baseUrl, token);
-  writeEnvFile(token, args.baseUrl);
-
-  let daemonInstalledAt = null;
-  try {
-    daemonInstalledAt = await downloadDaemon(args.baseUrl);
-  } catch (err) {
-    console.warn(`\n⚠️  Daemon install failed: ${err.message}`);
-    console.warn(
-      `   Token is saved (${ENV_FILE}). Re-run this command to retry the daemon download.`,
-    );
-  }
-
-  console.log(`\n✓ Connected as ${profile.user?.name ?? profile.user?.email ?? profile.user?.id}`);
-  console.log(`✓ Config saved to ${ENV_FILE}`);
-  if (daemonInstalledAt) {
-    console.log(`✓ Daemon scripts installed to ${daemonInstalledAt}`);
-  }
-  console.log("\nNext steps:");
-  console.log("  1. Install Zellij + at least one agent CLI (claude, codex, gemini, or openclaw)");
-  console.log("  2. Register projects in Loki with local directory paths");
-  if (!daemonInstalledAt) {
-    console.log(`  3. Re-run the install command once you're online to fetch the daemon scripts:`);
-    console.log(`     curl -fsSL ${args.baseUrl}/api/agent/install | node - init --token ${token}`);
-  } else if (args.install) {
-    console.log("  3. The background helper will start now and reconnect automatically.");
-  } else {
-    console.log("  3. Background service installation was skipped (--no-install).");
-  }
-
-  if (args.install) {
-    const { spawnSync } = require("child_process");
-    // Prefer the just-downloaded copy in DAEMON_DIR; fall back to the
-    // repo-clone location for developers running from inside the tree.
-    const candidates = [
-      path.join(DAEMON_DIR, "install-loki-daemon.sh"),
-      path.join(process.cwd(), "scripts", "install-loki-daemon.sh"),
-    ];
-    const installScript = candidates.find(fs.existsSync);
-    if (installScript) {
-      console.log(`\nRunning install-loki-daemon.sh (${installScript})…`);
-      const r = spawnSync("bash", [installScript], {
-        stdio: "inherit",
-        env: { ...process.env, LOKI_DAEMON_TOKEN: token, LOKI_BASE_URL: args.baseUrl },
-      });
-      process.exit(r.status ?? 1);
-    } else {
-      console.warn("\nBackground helper setup skipped: install-loki-daemon.sh not found.");
-    }
-  }
+  await run();
 }
 
-main().catch((err) => {
-  console.error(`\n✗ ${err.message ?? err}`);
-  process.exit(1);
-});
+// Read from a pipe there is no main module; loaded by a test there is one.
+if (!require.main || require.main === module) {
+  main().catch((err) => {
+    console.error(`✗ ${err.message || err}`);
+    process.exit(1);
+  });
+}
+
+if (typeof module !== "undefined") module.exports = { parseArgs, unitText, paths };

@@ -1,32 +1,47 @@
-import Link from "next/link";
-import { NAV } from "@/config/navigation";
+"use client";
 
-const ENV_LABEL = process.env.NODE_ENV === "production" ? "prod" : "local";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { MessageSquare } from "lucide-react";
+import { NAV } from "@/config/navigation";
+import { LOKI_OPEN_EVENT } from "@/lib/client-events";
+import { isProjectWorkspacePath } from "@/lib/navigation";
 
 /**
- * Micro footer — desktop only (mobile uses MobileNav). Ambient signal: the
- * runtime environment, then where to get help. Counterweight to the sidebar
- * so the app surface has a defined top and bottom; not a content slot.
- *
- * It printed the deployed commit hash until 2026-10-20 — a string that means
- * nothing to anyone reading the page (owner: "replace the footer hash with a
- * link to the help page"). The build stays one hover away on the sidebar's
- * version stamp (BrandVersion), which is where "which build is this" lives.
+ * Micro footer, desktop only (mobile uses MobileNav): where to get help, and
+ * Loki beside the page you are on. Asking Loki was a round button floating
+ * over the bottom right corner, where it covered the last row's own button on
+ * every list. A copy that is not the live one says so; "prod" said nothing to
+ * anybody, so the live one says nothing.
  */
 export function AppFooter() {
+  const pathname = usePathname();
   return (
     <footer className="ui-app-footer">
-      <span className="ui-app-footer-cell">
-        <span className="ui-app-footer-dot" aria-hidden="true" />
-        <span>{ENV_LABEL}</span>
-      </span>
-      <span className="ml-auto flex items-center gap-4">
+      {process.env.NODE_ENV !== "production" && (
+        <span className="ui-app-footer-cell">
+          <span className="ui-app-footer-dot" aria-hidden="true" />
+          Local copy
+        </span>
+      )}
+      <span className="ml-auto flex items-center gap-5">
         <Link href="/support" className="ui-app-footer-cell">
           Help
         </Link>
         <Link href={NAV.system.href} className="ui-app-footer-cell">
-          System
+          Health
         </Link>
+        {!isProjectWorkspacePath(pathname) && (
+          <button
+            type="button"
+            className="ui-app-footer-cell"
+            title="Ask Loki about this page (press ?)"
+            onClick={() => window.dispatchEvent(new CustomEvent(LOKI_OPEN_EVENT, { detail: {} }))}
+          >
+            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+            Ask Loki here
+          </button>
+        )}
       </span>
     </footer>
   );

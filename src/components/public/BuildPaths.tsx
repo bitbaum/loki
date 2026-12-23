@@ -12,8 +12,11 @@ import { storyLink } from "@/lib/public-story";
 export function BuildPaths({
   className = "",
   signedIn = false,
+  cards = false,
 }: {
   className?: string;
+  /** Boxed, for /build, where the doors are the page and not a part of it. */
+  cards?: boolean;
   /** Signed in, "Start a project" leads into Loki instead of to sign-up. */
   signedIn?: boolean;
 }) {
@@ -21,7 +24,7 @@ export function BuildPaths({
   // to sign-up leads to the waitlist (lib/public-story).
   const signupsAreOpen = signupsOpen();
   return (
-    <ul className={`ui-public-rows ${className}`.trim()}>
+    <ul className={`${cards ? "ui-pp-cards" : "ui-public-rows"} ${className}`.trim()}>
       {BUILD_PATHS.map((entry) => {
         const { label: cta, href } = storyLink(
           { label: entry.cta, href: entry.href },
@@ -33,7 +36,7 @@ export function BuildPaths({
           <li key={path.id} className="flex">
             <Link
               href={path.href}
-              className="ui-public-start-card w-full"
+              className={cards ? "ui-pp-card w-full" : "ui-public-start-card w-full"}
               {...(external ? { target: "_blank", rel: "noopener" } : {})}
             >
               <span className="ui-public-start-card-title">{path.title}</span>

@@ -14,45 +14,63 @@
  * cold start instead. There is no zellij path to fall back to.
  */
 import fs from "fs";
+import os from "os";
 import { executor } from "@/lib/agent-execution";
 import { isShellTab } from "@/lib/shell-session";
 import { isHomeTab, isPersonTab } from "@/lib/home-terminal";
-import { agentLimitRefusal, sessionToPark } from "@/lib/agent-session-limit";
+import { BuilderFullError, agentLimitRefusal, sessionToPark } from "@/lib/agent-session-limit";
 import { detectSessionWaiting } from "@/lib/agents/session-steering";
 import { readHeavyLock, readHeavyLockWaiters } from "./session-liveness";
 import { forgetSessionFolderWork, sessionKeep, sessionWatchFile } from "./session-work";
 import { deferredClosesDue, type SessionKeepReason } from "@/lib/session-keep";
 import { agentIdleCloseMs, idleSessionsToClose } from "@/lib/idle-sessions";
 import { provisionAgentWorkspace } from "@/lib/agent-execution/launch";
-import { shellPreflightFailure } from "@/lib/agent-execution/shell-preflight";
+import { commandGuardFiles, sealedSessions } from "@/lib/command-guard";
+import { shellCheckLine, shellPreflightFailure } from "@/lib/agent-execution/shell-preflight";
+import { readConnectorApprovals } from "@/lib/agents/codex";
+import { isTemporaryFolder } from "@/lib/agent-execution/folder-storage";
+import { unsentAfter } from "@/lib/unsent-input";
 import type { AgentOption } from "@/lib/agent-registry";
+import { lokiUpdatesTools } from "@/lib/agents/tool-updates";
+import { keepClaudeStarting } from "./claude-start";
 import { missingAgentReason } from "@/lib/agents/launch-check";
 import { ensureGrokWorkspaceTrusted } from "./grok-prep";
 import { fetchWorkspaceSource, repoTokenEnv } from "./workspace-source";
 import { baseProjectKey } from "@/lib/run-tab";
 import { looksLikeAgentCapacityIssue } from "@/lib/agent-resolution";
-import { EXIT_SETTLE_MS, forgetTab, rememberTab } from "./tab-memory";
+import { EXIT_SETTLE_MS, forgetTab, rememberTab, updateRememberedTab } from "./tab-memory";
 import {
   forgetWatchdogStop,
   recentlyRecorded,
   recordSessionEnd,
   watchdogStopOf,
 } from "./session-ends";
-import { snapshotWorktree, stopKeptLine } from "@/lib/session-snapshot";
+import { oomKilledJustNow } from "./oom-watch";
+import { snapshotWorktree, stopKeptLine, type SnapshotResult } from "@/lib/session-snapshot";
 import type { SessionEndWhy } from "@/lib/session-end";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
 import { containerStartFailure, promptAcceptedEvidence, WORKING_MARKERS } from "@/lib/prompt-evidence";
+import { atUsageLimit } from "@/lib/handoff/limit-screen";
 import { redactedErrorText } from "@/lib/secret-redact";
+import type { SessionSettings } from "@/lib/session-settings";
 import { saysRepoMissing } from "@/lib/git-repo-missing";
 
 const agentByTab = new Map<string, AgentOption>();
 /** The directory each tab's agent was actually launched in (after box
  *  workspace resolution) — where Claude Code writes its session log. */
 const dirByTab = new Map<string, string>();
-/** What each tab's agent was started with (model, effort, label, resumed id). */
+/** What each tab's agent was started with (label, resumed id), and the model
+ *  and effort it is on: changed inside the session, they change here. */
 const startedByTab = new Map<
   string,
-  { model?: string; effort?: string; name?: string; sessionId?: string }
+  {
+    model?: string;
+    effort?: string;
+    name?: string;
+    sessionId?: string;
+    permission?: "ask" | "auto" | "full";
+    startedAt: number;
+  }
 >();
 /** Tabs Loki closed on purpose, so an exit is not recorded as a crash. */
 const closedOnPurpose = new Set<string>();
@@ -112,22 +130,23 @@ export async function launchAgentPty(
   /** Continue the newest Claude conversation in the folder (Resume). */
   resumeLatest = false,
   /** A new run: start the box checkout on a fresh branch off the default. */
-  opts: { runId?: string; name?: string; effort?: string } = {},
+  opts: { runId?: string; name?: string; effort?: string; permission?: "ask" | "auto" | "full" } = {},
 ): Promise<void> {
   // Refuse a CLI this builder does not have before opening a terminal for it:
   // otherwise the shell says "command not found" and the run reads as an agent
   // that never answered.
   const presence = (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? "local").trim();
-  const missing = missingAgentReason(
-    agent,
-    presence === "cloud" || presence === "local" ? presence : null,
-  );
+  const where = presence === "cloud" || presence === "local" ? presence : null;
+  let missing = missingAgentReason(agent, where);
+  // Its newest version may be the only thing that is wrong (R137.9).
+  if (missing && agent === "claude" && keepClaudeStarting())
+    missing = missingAgentReason(agent, where);
   if (missing) throw new Error(missing);
   // The cloud builder runs a limited number of agents at once (27 open took
   // every site down). Checked here because every way in ends here: a launch,
   // a dispatch, a switch, and the tabs brought back after a restart.
   const full = await ensureAgentSlot(tab);
-  if (full) throw new Error(full);
+  if (full) throw new BuilderFullError(full);
   let effectiveDir = dir;
   // Box-runner: the dispatch's dir is the LAPTOP path and won't exist here.
   // Resolve a box-local workspace (clone-on-demand + pre-trust for claude)
@@ -200,6 +219,7 @@ export async function launchAgentPty(
     agent,
     model,
     effort: opts.effort,
+    permission: opts.permission,
     name: opts.name,
     sessionId,
     // Agents that find their own newest conversation (Codex).
@@ -207,14 +227,25 @@ export async function launchAgentPty(
     // The session knows its own tab: scripts/heavy-step.sh writes it into the
     // lock's owner and waiter records, which is how the builder knows this
     // session is at a heavy step and not idle (lib/session-keep).
-    env: { ...runEnv, LOKI_TAB: tab },
+    env: {
+      ...runEnv,
+      LOKI_TAB: tab,
+      ...(lokiUpdatesTools() ? { DISABLE_AUTOUPDATER: "1" } : {}),
+    },
     // And it says what it is running: a verify in the background prints
     // nothing, and only the session itself can see its own processes when it
     // is sealed (lib/session-watch).
     watchRecord: sessionWatchFile(tab),
+    // In a sealed session one command that takes too much memory is stopped
+    // alone, before it takes the session with it (R137.6).
+    ...(sealedSessions() ? { guardFiles: commandGuardFiles(os.homedir(), tab) } : {}),
     workspaceId: runnerWorkspaceId(tab),
   });
   forgetWatchdogStop(tab);
+  startChecks.set(tab.toLowerCase(), {
+    temporaryFolder: isTemporaryFolder(effectiveDir),
+    connectors: agent === "codex" ? readConnectorApprovals() : null,
+  });
   agentByTab.set(tab.toLowerCase(), agent);
   dirByTab.set(tab.toLowerCase(), effectiveDir);
   // Written down so a builder restart reopens it (tab-memory). Crossed off
@@ -225,6 +256,8 @@ export async function launchAgentPty(
     effort: opts.effort?.trim() || undefined,
     name: opts.name?.trim() || undefined,
     sessionId: sessionId || undefined,
+    permission: opts.permission,
+    startedAt: Date.now(),
   });
   const gen = rememberTab({
     tab,
@@ -233,12 +266,16 @@ export async function launchAgentPty(
     ...(model?.trim() ? { model: model.trim() } : {}),
     ...(opts.effort?.trim() ? { effort: opts.effort.trim() } : {}),
     ...(opts.name?.trim() ? { name: opts.name.trim() } : {}),
+    ...(opts.permission ? { permission: opts.permission } : {}),
   });
   exitWatch.get(tab.toLowerCase())?.();
   exitWatch.set(
     tab.toLowerCase(),
     executor.subscribe(runnerWorkspaceId(tab), 0, (e) => {
-      if (e.kind === "output") lastOutputByTab.set(tab.toLowerCase(), Date.now());
+      if (e.kind === "output") {
+        lastOutputByTab.set(tab.toLowerCase(), Date.now());
+        noteShellCheck(tab);
+      }
       if (e.kind !== "exit") return;
       const key = tab.toLowerCase();
       const started = startedByTab.get(key);
@@ -264,6 +301,9 @@ export async function launchAgentPty(
           projectKey: baseProjectKey(tab),
           task: started?.name,
           wasWorking: why !== "closed",
+          exitCode: e.exitCode ?? undefined,
+          signal: e.signal,
+          outOfMemory: why === "crash" && oomKilledJustNow(),
         });
         void import("./pusher").then((m) => m.pushNow()).catch(() => undefined);
       }
@@ -273,12 +313,82 @@ export async function launchAgentPty(
   );
 }
 
+/** What the start found out (R42, R67): whether local commands run, and
+ *  whether the folder is one that can be gone after a restart. */
+const startChecks = new Map<string, { shell?: string; temporaryFolder: boolean; connectors: string | null }>();
+
+/** Read off the first lines, once: the AI tool draws over them. */
+function noteShellCheck(tab: string): void {
+  const checks = startChecks.get(tab.toLowerCase());
+  if (!checks || checks.shell) return;
+  const line = shellCheckLine(peekPtyBuffer(tab) ?? "");
+  if (line) checks.shell = line;
+}
+
+export const startChecksOf = (tab: string) => startChecks.get(tab.toLowerCase()) ?? null;
+
 /** What a session was started with: its model, label and resumed
  *  conversation. Reported in the heartbeat so the session list can say them. */
 export function ptyStartedForTab(
   tab: string,
-): { model?: string; effort?: string; name?: string; sessionId?: string } | null {
+): {
+  model?: string;
+  effort?: string;
+  name?: string;
+  sessionId?: string;
+  permission?: "ask" | "auto" | "full";
+} | null {
   return startedByTab.get(tab.toLowerCase()) ?? null;
+}
+
+/**
+ * The session's own log says which model and effort it is on (R35): the list,
+ * the record of its end and a restart then all use that, not what it was
+ * started with. True when something changed.
+ */
+export function adoptPtySettings(
+  tab: string,
+  now: SessionSettings,
+): boolean {
+  const started = startedByTab.get(tab.toLowerCase());
+  if (!started) return false;
+  const { model = started.model, effort = started.effort, permission = started.permission } = now;
+  if (
+    model === started.model &&
+    effort === started.effort &&
+    permission === started.permission
+  )
+    return false;
+  Object.assign(started, { model, effort, permission });
+  updateRememberedTab(tab, {
+    ...(model ? { model } : {}),
+    ...(effort ? { effort } : {}),
+    ...(permission ? { permission } : {}),
+  });
+  return true;
+}
+
+/** The AI tool in this tab is stopped at its usage limit (lib/handoff). */
+export function ptyAtLimit(tab: string, now = Date.now()): boolean {
+  const last = ptyLastOutputAt(tab);
+  return atUsageLimit(peekPtyBuffer(tab)?.slice(-6000), last ? now - last : null);
+}
+
+/** Every open session with an AI tool in it, for the watch on its log. */
+export function openAgentSessions(): Array<{
+  tab: string;
+  dir: string;
+  agent: AgentOption;
+  startedAt: number;
+  sessionId?: string;
+}> {
+  return [...startedByTab].flatMap(([tab, started]) => {
+    const dir = dirByTab.get(tab);
+    const agent = agentByTab.get(tab);
+    if (!dir || !agent || !isPtyBacked(tab)) return [];
+    const { startedAt, sessionId } = started;
+    return [{ tab, dir, agent, startedAt, ...(sessionId ? { sessionId } : {}) }];
+  });
 }
 
 export function ptyAgentForTab(tab: string): AgentOption | null {
@@ -322,8 +432,21 @@ export function injectPty(tab: string, text: string): void {
   // dispatches). Modern TUIs (Claude Code/Ink, readline ≥ bash 5.1) treat a
   // CR AFTER the end marker as a real keypress: submit.
   executor.write(id, `\x1b[200~${body}\x1b[201~`);
+  unsentByTab.delete(tab.toLowerCase());
   setTimeout(() => executor.write(id, "\r"), 250);
   setTimeout(() => executor.write(id, "\r"), 800);
+}
+
+/**
+ * A message from Loki itself. Not typed into a shell, nor over a question the
+ * session is asking: the Enter after it would answer that question.
+ */
+export function tellSession(tab: string, text: string): boolean {
+  if (!isPtyBacked(tab) || isShellTab(tab) || isHomeTab(tab)) return false;
+  const agent = agentByTab.get(tab.toLowerCase());
+  if (agent && detectSessionWaiting(agent, peekPtyBuffer(tab)?.slice(-6000))) return false;
+  injectPty(tab, text);
+  return true;
 }
 
 /**
@@ -534,8 +657,16 @@ export function writeRawKey(tab: string, bytes: string): void {
   if (!isPtyBacked(tab)) return;
   // A viewer's answer to a terminal query is not a key (terminal-reports.ts).
   const keys = stripTerminalReports(bytes);
-  if (keys) executor.write(runnerWorkspaceId(tab), keys);
+  if (!keys) return;
+  const key = tab.toLowerCase();
+  unsentByTab.set(key, unsentAfter(unsentByTab.get(key) ?? false, keys));
+  executor.write(runnerWorkspaceId(tab), keys);
 }
+
+/** Tabs with words typed and not sent (lib/unsent-input). */
+const unsentByTab = new Map<string, boolean>();
+export const ptyHasUnsentInput = (tab: string): boolean =>
+  unsentByTab.get(tab.toLowerCase()) ?? false;
 
 /** Resize the agent's PTY (interactive terminal fit). No-ops without a live PTY. */
 export function resizePty(tab: string, cols: number, rows: number): void {
@@ -582,11 +713,16 @@ export function noteSessionEnd(
 }
 
 /** Kill the agent's PTY and release the workspace. */
-export async function terminatePty(tab: string, why: SessionEndWhy = "closed"): Promise<void> {
+export async function terminatePty(
+  tab: string,
+  why: SessionEndWhy = "closed",
+  /** The copy already made, when the caller had to stop the processes first. */
+  copied?: SnapshotResult,
+): Promise<void> {
   // Snapshot uncommitted work before the stop (R67). A failed snapshot is
   // recorded in the log; the stop message must not claim the files were kept
   // unless this check succeeded.
-  const snap = snapshotWorktree(tab, ptyDirForTab(tab));
+  const snap = copied?.ok ? copied : snapshotWorktree(tab, ptyDirForTab(tab));
   if (!snap.ok) console.warn(`[snapshot] ${tab}: ${stopKeptLine(snap)}`);
   // Closed on purpose: it must not come back after the next restart.
   // The end is still written down, so Earlier can say when and why, and
@@ -601,6 +737,8 @@ export async function terminatePty(tab: string, why: SessionEndWhy = "closed"): 
   await executor.terminate(runnerWorkspaceId(tab));
   agentByTab.delete(tab.toLowerCase());
   startedByTab.delete(tab.toLowerCase());
+  startChecks.delete(tab.toLowerCase());
+  unsentByTab.delete(tab.toLowerCase());
   lastOutputByTab.delete(tab.toLowerCase());
   deferredClose.delete(tab.toLowerCase());
 }

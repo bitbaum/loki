@@ -90,7 +90,7 @@ export default async function SettingsPage() {
   const engine = planKey?.apiKey ? await planKeyRemaining(planKey.apiKey).catch(() => null) : null;
 
   return (
-    <PageLayout title="Settings" maxWidth="max-w-4xl">
+    <PageLayout title="Settings" kind="settings">
       <SettingsTabs
         user={{
           id: user.id,

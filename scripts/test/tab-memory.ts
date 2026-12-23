@@ -11,6 +11,7 @@
  *
  * Run: pnpm exec tsx scripts/test/tab-memory.ts
  */
+import "./lib/state-dir";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

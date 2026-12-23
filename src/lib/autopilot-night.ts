@@ -530,7 +530,7 @@ export async function runNightFor(userId: string, night: string, now = Date.now(
   // 4. Note — silence when the night did nothing.
   const note = nightNoteText(summary);
   if (note) {
-    const url = `${APP_URL}/feedback`;
+    const url = `${APP_URL}/inbox/reports`;
     await Promise.all([
       pushToUser(userId, { title: "While you were away", body: note, url, tag: "autopilot-night" }),
       (async () => {

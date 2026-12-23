@@ -8,13 +8,12 @@ import { postJson } from "@/lib/api/fetch";
 import { ROUTES } from "@/config/auth";
 import { APP_NAME } from "@/config/brand";
 import {
-  AuthShell,
   AuthCard,
   CreateAccountFields,
   AuthSubmitButton,
-  AuthIconBadge,
   AuthHeading,
 } from "@/components/auth/AuthShell";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 
 export function SetupForm() {
   const router = useRouter();
@@ -60,9 +59,8 @@ export function SetupForm() {
   }
 
   return (
-    <AuthShell>
+    <AuthPage>
       <AuthHeading
-        badge={<AuthIconBadge>✦</AuthIconBadge>}
         title={`Set up ${APP_NAME}`}
         description="Create your admin account to get started."
       />
@@ -96,6 +94,6 @@ export function SetupForm() {
           Sign in
         </Link>
       </p>
-    </AuthShell>
+    </AuthPage>
   );
 }

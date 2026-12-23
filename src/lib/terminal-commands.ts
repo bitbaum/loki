@@ -15,7 +15,8 @@
 import { commandOfKind, commandsFor, type AgentCommand } from "@/config/agent-commands";
 import { TERMINAL_KEYS } from "@/config/terminal-keys";
 import { typeCommand } from "@/lib/session-keystrokes";
-import { looksLikeAgentQuotaIssue } from "@/lib/agent-resolution";
+import { SESSION_DISPLAY_TZ } from "@/lib/session-end";
+import { limitReachedOn } from "@/lib/quota-reading";
 
 /** Rows from the bottom of the screen worth reading — the live part. */
 export const COMMAND_WINDOW_ROWS = 40;
@@ -46,6 +47,16 @@ const CONTEXT_LOW_PERCENT = 10;
 const MENU_CURSOR_RE = /^\s*[❯›▶>]\s*\d+\.\s+\S/;
 const MENU_ROW_RE = /^\s*\d+\.\s+\S/;
 
+const resetWords = (ms: number) =>
+  new Date(ms).toLocaleString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: SESSION_DISPLAY_TZ,
+  });
+
 /** A command written as an action: typed, then Enter. */
 export function commandAction(command: AgentCommand, why: string): TerminalAction {
   return {
@@ -74,6 +85,8 @@ export function runAction(
 export function screenActions(
   screen: readonly string[],
   agent: string | null | undefined,
+  /** The model the session is on, as a person reads it, and the time. */
+  at: { model?: string | null; now?: number } = {},
 ): TerminalAction[] {
   const lines = screen
     .slice(-COMMAND_WINDOW_ROWS)
@@ -126,11 +139,16 @@ export function screenActions(
   }
 
   const model = commandOfKind(agent, "model");
-  if (model && looksLikeAgentQuotaIssue(text)) {
+  const now = at.now ?? Date.now();
+  const reached = model ? limitReachedOn(recent, now) : null;
+  if (model && reached) {
+    const until = reached.resetsAt
+      ? `It resets ${resetWords(reached.resetsAt)}.`
+      : "The tool does not say when it resets.";
     add(
       commandAction(
         model,
-        "This model has used up its limit for now. Pick another one and the agent can carry on.",
+        `The ${reached.limit} is reached on ${at.model ?? "the model this session uses"}. ${until} Another model may still have some left.`,
       ),
     );
   }

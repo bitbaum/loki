@@ -12,17 +12,26 @@
  * LOKI_LANE_ADMISSION=off turns the gate off without a deploy.
  */
 import fs from "fs";
-import { execFile } from "child_process";
+import { execFile, execFileSync } from "child_process";
 import path from "path";
 import {
   admitLane,
   laneIsLive,
+  largestHolder,
   parseMeminfo,
+  parseMemoryPressure,
   reconcileLanes,
   trackStopping,
   type LaneContainer,
 } from "@/lib/agent-execution/lane-admission";
 import { closeLaneContainer, type LaneExec } from "@/lib/agent-execution/lane-close";
+import {
+  helperServices,
+  planRemedy,
+  remedyLine,
+  type MemoryRemedy,
+} from "@/lib/agent-execution/memory-remedy";
+import { readProductSwap } from "@/lib/product-swap";
 import { boxCensus } from "./box-watch";
 import { listPtyTabs, ptyKeepReason, ptyLastOutputAt, terminatePty } from "./pty-runtime";
 
@@ -42,12 +51,16 @@ const exec: LaneExec = (cmd, args, timeoutMs) =>
   });
 
 let stoppingSince = new Map<string, number>();
+/** What each box held at the last count: who to name when a launch waits for memory. */
+let lastReadings: Awaited<ReturnType<typeof boxCensus>>["readings"] = [];
 
 /** The lane containers, for the gate and the reconcile. Null when it could not be read. */
 export async function laneCensus(now = Date.now()): Promise<LaneContainer[] | null> {
   let lanes: LaneContainer[] | null = null;
   try {
-    lanes = (await boxCensus()).lanes;
+    const census = await boxCensus();
+    lanes = census.lanes;
+    lastReadings = census.readings;
   } catch (e) {
     console.warn(`[lane-census] failed: ${e instanceof Error ? e.message : String(e)}`);
   }
@@ -60,7 +73,7 @@ export async function laneCensus(now = Date.now()): Promise<LaneContainer[] | nu
  * holds the command on. A tab that already has a running container is not a
  * new lane.
  */
-export async function laneAdmission(tab: string): Promise<import("@/lib/execution-status").LaneHold | null> {
+export async function laneAdmission(tab: string, quiet = false): Promise<import("@/lib/execution-status").LaneHold | null> {
   if (!laneGateEnabled()) return null;
   const now = Date.now();
   const lanes = await laneCensus(now);
@@ -70,19 +83,115 @@ export async function laneAdmission(tab: string): Promise<import("@/lib/executio
   let memory = null;
   try {
     memory = parseMeminfo(fs.readFileSync("/proc/meminfo", "utf8"));
+    if (memory) {
+      try {
+        memory = {
+          ...memory,
+          psiSomeAvg10: parseMemoryPressure(fs.readFileSync("/proc/pressure/memory", "utf8")),
+        };
+      } catch {
+        /* no PSI on this kernel */
+      }
+    }
   } catch {
     /* not Linux: no memory guard */
   }
   const verdict = admitLane({
     lanes,
     stoppingSince,
-    session: { lastOutputAt: ptyLastOutputAt, kept: (t) => Boolean(ptyKeepReason(t)) },
+    // Changed files keep a session open but do not make an idle one busy: it
+    // held its place for as long as it had anything uncommitted (R31).
+    session: {
+      lastOutputAt: ptyLastOutputAt,
+      kept: (t) => Boolean(ptyKeepReason(t, { withWork: false })),
+    },
     memory,
     now,
   });
   if (verdict.admit) return null;
-  console.log(`[lane-admission] ${tab} waits: ${verdict.reason} (${verdict.detail})`);
-  return { reason: verdict.reason, detail: verdict.detail };
+  if (!quiet) console.log(`[lane-admission] ${tab} waits: ${verdict.reason} (${verdict.detail})`);
+  const holder = verdict.reason === "low-memory" ? largestHolder(lastReadings) : undefined;
+  const hold = { reason: verdict.reason, detail: verdict.detail, ...(holder ? { holder } : {}) };
+  if (!quiet) void remedyMemory(hold, lanes ?? [], now);
+  return hold;
+}
+
+let lastRemedy: MemoryRemedy | null = null;
+let remedying = false;
+
+/** The last thing the runner did itself to free memory, for the heartbeat. */
+export function memoryRemedy(): { memoryRemedy?: MemoryRemedy } {
+  return lastRemedy ? { memoryRemedy: lastRemedy } : {};
+}
+
+/** A start waits for memory: first free what Loki itself holds (R76). The
+ *  start is tried again within a minute and finds the place. */
+async function remedyMemory(
+  hold: import("@/lib/execution-status").LaneHold,
+  lanes: LaneContainer[],
+  now: number,
+): Promise<void> {
+  if (remedying) return;
+  const mainPid = (unit: string) => {
+    try {
+      const args = ["show", "-p", "MainPID", "--value", unit];
+      const pid = execFileSync("systemctl", args, { timeout: 2000, encoding: "utf8" }).trim();
+      return pid && pid !== "0" ? pid : null;
+    } catch {
+      return null;
+    }
+  };
+  const lastAt = lastRemedy ? Date.parse(lastRemedy.at) : null;
+  // The cheap question first: the helpers are looked at only when it is due.
+  if (!planRemedy({ hold, lastAt, now, helpers: [] })) return;
+  const plan = planRemedy({
+    hold,
+    lastAt,
+    now,
+    helpers: readProductSwap(helperServices(), mainPid),
+  });
+  if (!plan) return;
+  remedying = true;
+  try {
+    const done = { closed: 0, restarted: [] as string[], refused: [] as string[] };
+    for (const a of reconcileLanes({ lanes, sessionTabs: listPtyTabs(), stoppingSince, now })) {
+      if (a.kind === "close" && (await closeLane(a.name)).gone) done.closed++;
+    }
+    for (const unit of plan.restart) {
+      const r = await exec("systemctl", ["restart", "--no-ask-password", unit], 30_000);
+      (r.ok ? done.restarted : done.refused).push(unit);
+    }
+    lastRemedy = { at: new Date(now).toISOString(), line: remedyLine(done) };
+    console.log(`[memory-remedy] ${lastRemedy.line}`);
+  } catch (e) {
+    console.warn(`[memory-remedy] ${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    remedying = false;
+  }
+}
+
+function closeLane(name: string, env: Record<string, string | undefined> = process.env) {
+  const runtimeDir = env.XDG_RUNTIME_DIR;
+  return closeLaneContainer(name, {
+    exec,
+    runscRoot:
+      env.LOKI_SANDBOX_OCI_RUNTIME === "runsc" && runtimeDir
+        ? path.join(runtimeDir, "runsc")
+        : null,
+  });
+}
+
+let lastHold: { at: number; hold: import("@/lib/execution-status").LaneHold | null } | null = null;
+/** Would a new session start here now? Counted at most once a minute, for the
+ *  heartbeat; absent where nothing holds sessions back. */
+export async function newSessionHold(
+  now = Date.now(),
+): Promise<{ newSessionHold?: import("@/lib/execution-status").LaneHold | null }> {
+  if (!laneGateEnabled()) return {};
+  if (!lastHold || now - lastHold.at > 55_000) {
+    lastHold = { at: now, hold: await laneAdmission("a new session", true) };
+  }
+  return { newSessionHold: lastHold.hold };
 }
 
 /**
@@ -115,14 +224,7 @@ export function startLaneReconcile(env: Record<string, string | undefined> = pro
           continue;
         }
         if (a.kind === "close") {
-          const runtimeDir = env.XDG_RUNTIME_DIR;
-          const r = await closeLaneContainer(a.name, {
-            exec,
-            runscRoot:
-              env.LOKI_SANDBOX_OCI_RUNTIME === "runsc" && runtimeDir
-                ? path.join(runtimeDir, "runsc")
-                : null,
-          });
+          const r = await closeLane(a.name, env);
           console.log(
             `[lane-reaper] ${r.gone ? "closed" : "STUCK"} ${a.name} (${a.why}): ${r.steps.join(" → ")}`,
           );

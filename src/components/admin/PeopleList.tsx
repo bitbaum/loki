@@ -14,7 +14,7 @@ export type PersonRow = {
 };
 
 const day = (d: Date) =>
-  d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /**
  * Every account, for the operator: who, which plan, since when, and what they

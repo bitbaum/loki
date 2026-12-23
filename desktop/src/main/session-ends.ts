@@ -4,8 +4,8 @@
  * the watchdog's own list for older readers.
  */
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
+import { lokiStateFile } from "@/lib/agent-execution/state-dir";
 import {
   isWatchdogEnd,
   recentEnds,
@@ -16,7 +16,7 @@ import {
   type SessionEndWhy,
 } from "@/lib/session-end";
 
-const endsFile = () => path.join(os.homedir(), ".loki", "session-ends.json");
+const endsFile = () => lokiStateFile("session-ends.json");
 let ends: SessionEnd[] | null = null;
 
 /**
@@ -70,12 +70,54 @@ export function recentlyRecorded(tab: string, now = Date.now(), withinMs = 5_000
   );
 }
 
+/** What each session's box last held, so a crash can say how full it was. */
+const lastMemory = new Map<string, { heldBytes: number; capBytes: number; at: number }>()
+/** A reading older than this says nothing about how the session ended. */
+const MEMORY_FRESH_MS = 2 * 60_000
+
+export function noteBoxMemory(tab: string, heldBytes: number, capBytes: number, now = Date.now()): void {
+  lastMemory.set(tab.toLowerCase(), { heldBytes, capBytes, at: now })
+}
+
+/** What a session holds now, for its gauge; null when nothing fresh is known. */
+export function boxMemory(tab: string, now = Date.now()): { heldBytes: number; capBytes: number } | null {
+  const seen = lastMemory.get(tab.toLowerCase())
+  return seen && now - seen.at <= MEMORY_FRESH_MS
+    ? { heldBytes: seen.heldBytes, capBytes: seen.capBytes }
+    : null
+}
+
+let endListener: ((end: SessionEnd) => void) | null = null
+
+/** The runner's heal (session-heal.ts) is told about every end written down. */
+export function onSessionEnd(fn: (end: SessionEnd) => void): void {
+  endListener = fn
+}
+
+/** Add what happened after an end: Loki brought it back, or why not. */
+export function updateSessionEnd(
+  tab: string,
+  patch: Pick<SessionEnd, 'resumedAt' | 'notResumed' | 'handedTo'>,
+): void {
+  const key = tab.toLowerCase()
+  saveEnds(loadEnds().map((e) => (e.tab.toLowerCase() === key ? { ...e, ...patch } : e)))
+}
+
+/** Loki's own test session leaves no trace in the list of ended work. */
+export function forgetSessionEnd(tab: string): void {
+  const key = tab.toLowerCase()
+  saveEnds(loadEnds().filter((e) => e.tab.toLowerCase() !== key))
+}
+
 export function recordSessionEnd(input: {
   tab: string;
   why: SessionEndWhy;
   now?: number;
   heldBytes?: number;
   capBytes?: number;
+  exitCode?: number;
+  signal?: number;
+  outOfMemory?: boolean;
   model?: string;
   effort?: string;
   folder?: string;
@@ -88,13 +130,20 @@ export function recordSessionEnd(input: {
   snapshotFailed?: string;
 }): SessionEnd {
   const now = input.now ?? Date.now();
+  const seen = lastMemory.get(input.tab.toLowerCase());
+  const measured = input.why === "crash" && seen && now - seen.at < MEMORY_FRESH_MS ? seen : null;
+  const heldBytes = input.heldBytes ?? measured?.heldBytes;
+  const capBytes = input.capBytes ?? measured?.capBytes;
   const written: SessionEnd = {
     tab: input.tab,
     why: input.why,
     at: new Date(now).toISOString(),
     unexpected: sessionEndUnexpected(input.why, input.wasWorking ?? true),
-    ...(input.heldBytes !== undefined ? { heldBytes: input.heldBytes } : {}),
-    ...(input.capBytes !== undefined ? { capBytes: input.capBytes } : {}),
+    ...(heldBytes !== undefined ? { heldBytes } : {}),
+    ...(capBytes !== undefined ? { capBytes } : {}),
+    ...(input.exitCode !== undefined ? { exitCode: input.exitCode } : {}),
+    ...(input.signal ? { signal: input.signal } : {}),
+    ...(input.outOfMemory ? { outOfMemory: true } : {}),
     ...(input.model ? { model: input.model } : {}),
     ...(input.effort ? { effort: input.effort } : {}),
     ...(input.folder ? { folder: input.folder } : {}),
@@ -109,6 +158,7 @@ export function recordSessionEnd(input: {
   if (isWatchdogEnd(row.why)) watchdogStops.set(input.tab.toLowerCase(), row);
   const key = input.tab.toLowerCase();
   saveEnds(recentEnds([row, ...loadEnds().filter((e) => e.tab.toLowerCase() !== key)], now));
+  endListener?.(row);
   return row;
 }
 

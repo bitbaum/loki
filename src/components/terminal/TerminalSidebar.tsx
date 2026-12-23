@@ -1,42 +1,44 @@
 "use client";
 
+import type { OpenNames } from "./use-session-index";
 import { useMachineNames } from "@/hooks/use-machine-names";
+import { modelLabel } from "@/lib/claude-transcript";
 import { machineNameFor } from "@/lib/machine-name";
 import { useState } from "react";
+import { useFetch } from "@/hooks/use-fetch";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { Cloud, Laptop, Plus, SquareTerminal } from "lucide-react";
 import { HOME_TAB, isHomeTab } from "@/lib/home-terminal";
 import Link from "next/link";
-import type { SessionState } from "@/lib/execution-status";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sourceOfMachine, type TerminalSource } from "@/config/terminal-modes";
+import { baseProjectKey } from "@/lib/run-tab";
 import { cn } from "@/lib/utils";
-import { resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
+import { EarlierAction } from "./EarlierAction";
+import { openName, resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
+import { STATE_DOT, STATE_WORD } from "./session-state";
 import { SessionTitleTip } from "./SessionTitleTip";
 import { providerLabel } from "@/lib/agent-labels";
+import { WaitingStartRow, waitingStarts } from "./WaitingStarts";
 import {
-  earlierFolderLine,
   earlierNewestFirst,
   earlierSessionStatus,
+  sessionPlaceLine,
 } from "@/lib/session-list-display";
 
-const STATE_DOT: Record<SessionState, string> = {
-  working: "ui-dot ui-dot-positive",
-  waiting: "ui-dot ui-dot-warning",
-  failed: "ui-dot ui-dot-negative",
-  queued: "ui-dot ui-dot-neutral",
-  idle: "ui-dot ui-dot-neutral",
-  done: "ui-dot ui-dot-neutral",
-};
-
 /** A tab the machine has open that the session index has not read yet. */
-function startingRow(where: "cloud" | "machine", tab: string): SessionIndexRow {
+function startingRow(
+  where: "cloud" | "machine",
+  tab: string,
+  place?: { folder?: string | null; branch?: string | null },
+): SessionIndexRow {
   return {
     id: `starting:${where}:${tab}`,
     tab,
     projectKey: tab,
     machine: where === "machine" ? "local" : "cloud",
-    folder: null,
+    folder: place?.folder ?? null,
+    branch: place?.branch ?? null,
     provider: null,
     origin: "loki_pty",
     liveness: "live_pty",
@@ -65,16 +67,6 @@ function agentOf(provider: string | null): string | null {
   return providerLabel(provider.toLowerCase());
 }
 
-/** A session's second line: what it is doing, and on which model. */
-const STATE_WORD: Record<SessionState, string> = {
-  working: "Working",
-  waiting: "Asking you",
-  failed: "Stopped with an error",
-  queued: "Waiting for a place",
-  idle: "Ready",
-  done: "Finished",
-};
-
 /** Where a group's sessions run, and whether anything can run there now. */
 export type MachineStatus = "online" | "offline" | "private" | "unknown";
 
@@ -98,6 +90,7 @@ const EARLIER_MAX = 8;
 export function TerminalSidebar({
   sessions,
   tabsBySource,
+  openNames = {},
   sources,
   source,
   activeTab,
@@ -109,6 +102,8 @@ export function TerminalSidebar({
   sessions: readonly SessionIndexRow[];
   /** Each machine's open tabs: its home terminal is listed from these. */
   tabsBySource: Partial<Record<TerminalSource, readonly string[]>>;
+  /** What each open session is called, as on its tab and in the header. */
+  openNames?: OpenNames;
   sources: readonly TerminalSource[];
   source: TerminalSource;
   activeTab: string | null;
@@ -125,6 +120,20 @@ export function TerminalSidebar({
   const machines = sources.filter(
     (s): s is "cloud" | "machine" => s === "cloud" || s === "machine",
   );
+  const { data: projectDirs } = useFetch<{
+    projects?: { name: string; dirPath: string | null }[];
+  }>("/api/agent/projects");
+  const folderOf = (tab: string) => {
+    const fromSession = sessions.find(
+      (s) =>
+        s.folder &&
+        (s.projectKey.toLowerCase() === tab.toLowerCase() ||
+          s.tab?.toLowerCase() === tab.toLowerCase()),
+    );
+    if (fromSession?.folder) return { folder: fromSession.folder, branch: fromSession.branch };
+    const project = projectDirs?.projects?.find((p) => p.name.toLowerCase() === tab.toLowerCase());
+    return { folder: project?.dirPath ?? null, branch: null };
+  };
   const owned = sessions.filter((s) => s.tab && sourceOfMachine(s.machine));
 
   // One list, newest first, the way a coding agent's own app lists its
@@ -138,23 +147,40 @@ export function TerminalSidebar({
     const known = new Set(indexed.map((s) => s.tab?.toLowerCase()));
     for (const t of tabsBySource[g] ?? []) {
       if (isHomeTab(t)) continue; // the machine's own terminal: its footer line
-      if (!known.has(t.toLowerCase())) rows.push({ where: g, row: startingRow(g, t), home: false });
+      // Listed under Earlier already: it ended, and this list is a beat behind.
+      const over = owned.some(
+        (s) => s.liveness !== "live_pty" && s.tab?.toLowerCase() === t.toLowerCase(),
+      );
+      if (!over && !known.has(t.toLowerCase())) {
+        rows.push({
+          where: g,
+          row: startingRow(g, t, folderOf(t)),
+          home: false,
+        });
+      }
     }
     for (const s of indexed) rows.push({ where: g, row: s, home: false });
   }
   // A stable order: a row never moves under the pointer (sorted by latest
   // activity, the list reshuffled as a session printed, and a click landed
-  // on the neighbour — walk, 7 Dec 2026). Home terminals first, then by name.
+  // on the neighbour — walk, 7 Dec 2026). Home terminals first, then by
+  // project, then as the machine lists its tabs, which is how they are numbered.
+  const projectOf = (r: SessionIndexRow) =>
+    baseProjectKey(r.projectKey || r.tab || "").toLowerCase();
+  const placeOf = (r: (typeof rows)[number]) =>
+    (tabsBySource[r.where] ?? []).findIndex((t) => t.toLowerCase() === r.row.tab?.toLowerCase());
   rows.sort(
     (a, b) =>
       Number(b.home) - Number(a.home) ||
-      (a.row.projectKey ?? "").localeCompare(b.row.projectKey ?? "") ||
-      a.where.localeCompare(b.where),
+      projectOf(a.row).localeCompare(projectOf(b.row)) ||
+      a.where.localeCompare(b.where) ||
+      placeOf(a) - placeOf(b),
   );
   const earlier = earlierNewestFirst(owned.filter((s) => s.liveness === "ended_resumable")).slice(
     0,
     EARLIER_MAX,
   );
+  const waiting = waitingStarts(sessions);
   const unexpectedEarlier = earlier.filter((s) => s.ended?.unexpected || s.stopped);
 
   async function resume(s: SessionIndexRow) {
@@ -193,13 +219,21 @@ export function TerminalSidebar({
           <ul>
             {rows.map(({ where, row: s, home }) => {
               const active = where === source && s.tab?.toLowerCase() === activeTab?.toLowerCase();
-              const title = home ? `Home terminal` : sessionLine(s, timeZone);
-              const full = home ? title : sessionFullTitle(s, timeZone);
+              // The same name as its tab and the header (R112).
+              const title = home ? `Home terminal` : openName(s, openNames[where], timeZone);
+              const full = home || !s.title ? title : sessionFullTitle(s, timeZone);
               const meta = home
                 ? `Claude Code on ${machineNameFor(names, where)}`
                 : s.id.startsWith("starting:")
-                  ? "Open"
-                  : [agentOf(s.provider), s.model, STATE_WORD[s.state]].filter(Boolean).join(" · ");
+                  ? "Starting"
+                  : [
+                      agentOf(s.provider),
+                      s.model && modelLabel(s.model),
+                      STATE_WORD[s.state],
+                      s.branch,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
               return (
                 <li key={`${where}:${s.id}`}>
                   <button
@@ -232,6 +266,27 @@ export function TerminalSidebar({
           </ul>
         )}
       </section>
+      {waiting.length > 0 && (
+        <section className="ui-term-sidebar-group">
+          <h2 className="ui-term-sidebar-head">Waiting to start</h2>
+          <ul>
+            {waiting.map((s) => (
+              <WaitingStartRow
+                key={s.id}
+                session={s}
+                name={sessionLine(s, timeZone)}
+                classes={{
+                  row: "ui-term-sidebar-earlier",
+                  title: "ui-term-sidebar-title",
+                  meta: "ui-term-sidebar-meta-wrap",
+                  action: "ui-btn-secondary ui-term-sidebar-resume",
+                }}
+                onChanged={onResumed}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
       {earlier.length > 0 && (
         <section className="ui-term-sidebar-group">
           <h2 className="ui-term-sidebar-head">Earlier</h2>
@@ -258,13 +313,11 @@ export function TerminalSidebar({
                       className="ui-term-sidebar-title"
                       onOpen={() => setDetails(details === s.id ? null : s.id)}
                     />
-                    <span className="ui-term-sidebar-meta">{earlierFolderLine(s.folder)}</span>
+                    <span className="ui-term-sidebar-meta">{sessionPlaceLine(s)}</span>
                     <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
                     {details === s.id ? (
                       <span className="ui-term-sidebar-meta-wrap">
-                        {[full, earlierFolderLine(s.folder), status.reason]
-                          .filter(Boolean)
-                          .join(" · ")}
+                        {[full, sessionPlaceLine(s), status.reason].filter(Boolean).join(" · ")}
                       </span>
                     ) : null}
                   </span>
@@ -272,14 +325,15 @@ export function TerminalSidebar({
                     <span className="ui-term-sidebar-where">
                       {mark(sourceOfMachine(s.machine) === "machine" ? "machine" : "cloud")}
                     </span>
-                    <button
-                      type="button"
+                    <EarlierAction
+                      session={s}
+                      busy={busy === s.id}
+                      action={status.action}
+                      name={short}
                       className="ui-btn-secondary ui-term-sidebar-resume"
-                      disabled={busy === s.id}
-                      onClick={() => void resume(s)}
-                    >
-                      {busy === s.id ? "Reopening…" : status.action}
-                    </button>
+                      onResume={() => void resume(s)}
+                      onChanged={onResumed}
+                    />
                   </span>
                 </li>
               );

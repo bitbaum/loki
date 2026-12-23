@@ -26,7 +26,7 @@ import { homeCommandRefusal } from '@/lib/home-terminal'
 import { isFleetRunnerCommandType } from '@/lib/pending-command-contract'
 import { parseAgentImages, type AgentImage } from '@/lib/agent-attachments'
 import { resolveBrowserTask, type BrowserTask } from '@/config/browser-tasks'
-import { isTranscriptProvider, type TranscriptProvider } from '@/lib/session-transcript'
+import { isTranscriptProvider, type TranscriptProvider } from '@/lib/transcript-providers'
 import { parseScreenInput, type ScreenInput } from '@/lib/computer-screen'
 
 export interface InjectCommand {
@@ -78,6 +78,11 @@ export interface LaunchAgentCommand {
     /** The branch the worktree is cut from. */
     baseBranch?: string
     effort?: string
+    permission?: 'ask' | 'auto' | 'full'
+    /** Work in this kept worktree instead of cutting a new one. */
+    worktreeDir?: string
+    /** Go on with this tab's session, whose AI tool (named here) ran out. */
+    takeOverFrom?: string
   }
 }
 
@@ -113,6 +118,8 @@ export interface DispatchCommand {
     applyModel?: boolean
     /** The branch the worktree is cut from. */
     baseBranch?: string
+    /** How hard a new session thinks; a live one keeps its own. */
+    effort?: string
   }
 }
 
@@ -152,6 +159,22 @@ export interface ProviderLoginCommand {
 export interface ProviderCheckCommand {
   type: 'provider_check'
   payload: Record<string, never>
+}
+
+export interface MachineCleanupCommand {
+  type: 'machine_cleanup'
+  /** No plan id: make a plan. With one: do that plan, which a person confirmed. */
+  payload: { planId?: string }
+}
+
+export interface ReviewRunCommand {
+  type: 'review_run'
+  payload: {
+    reviewId: string
+    endpoint: string
+    token: string
+    source: string
+  }
 }
 
 export interface PeekTabCommand {
@@ -196,6 +219,8 @@ export type ValidatedCommand =
   | InstallCliCommand
   | ProviderLoginCommand
   | ProviderCheckCommand
+  | MachineCleanupCommand
+  | ReviewRunCommand
   | PeekTabCommand
   | PeekStreamCommand
   | BrowserTaskCommand
@@ -262,6 +287,15 @@ export function validateCommand(raw: unknown): ValidationResult {
       return validateProviderLogin(payload)
     case 'provider_check':
       return { ok: true, command: { type: 'provider_check', payload: {} } }
+    case 'machine_cleanup': {
+      const { planId } = payload
+      if (planId !== undefined && (typeof planId !== 'string' || !/^[0-9a-f]{8}$/.test(planId))) {
+        return { ok: false, error: 'machine_cleanup: not a plan id' }
+      }
+      return { ok: true, command: { type, payload: planId ? { planId } : {} } }
+    }
+    case 'review_run':
+      return validateReviewRun(payload)
     case 'peek_tab':
       return validatePeekTab(payload)
     case 'peek_start':
@@ -381,7 +415,7 @@ function validateDispatch(payload: Record<string, unknown>): ValidationResult {
   if (typeof prompt !== 'string' || prompt.length === 0) {
     return { ok: false, error: "dispatch payload missing required string 'prompt'" }
   }
-  for (const field of ['model', 'promptKey', 'promptLabel', 'projectKey', 'runId', 'sessionId', 'name', 'resumeOf', 'baseBranch'] as const) {
+  for (const field of ['model', 'promptKey', 'promptLabel', 'projectKey', 'runId', 'sessionId', 'name', 'resumeOf', 'baseBranch', 'effort'] as const) {
     const v = payload[field]
     if (v !== undefined && typeof v !== 'string') {
       return { ok: false, error: `dispatch payload field '${field}' must be a string if present` }
@@ -411,6 +445,7 @@ function validateDispatch(payload: Record<string, unknown>): ValidationResult {
         ...(typeof payload.baseBranch === 'string' && payload.baseBranch.trim()
           ? { baseBranch: payload.baseBranch.trim() }
           : {}),
+        ...(typeof payload.effort === 'string' && payload.effort.trim() ? { effort: payload.effort.trim() } : {}),
         ...(dispatchImages.images.length > 0 ? { attachments: dispatchImages.images } : {}),
       },
     },
@@ -448,7 +483,7 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
   if (typeof agent !== 'string' || agent.trim().length === 0) {
     return { ok: false, error: "launch_agent payload missing required string 'agent'" }
   }
-  for (const field of ['model', 'initialPrompt', 'name', 'baseBranch', 'effort'] as const) {
+  for (const field of ['model', 'initialPrompt', 'name', 'baseBranch', 'effort', 'permission', 'worktreeDir', 'takeOverFrom'] as const) {
     const v = payload[field]
     if (v !== undefined && typeof v !== 'string') {
       return { ok: false, error: `launch_agent payload field '${field}' must be a string if present` }
@@ -472,6 +507,15 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
           : {}),
         ...(typeof payload.effort === 'string' && payload.effort.trim()
           ? { effort: payload.effort.trim() }
+          : {}),
+        ...(typeof payload.worktreeDir === 'string' && payload.worktreeDir.trim()
+          ? { worktreeDir: payload.worktreeDir.trim() }
+          : {}),
+        ...(typeof payload.takeOverFrom === 'string' && payload.takeOverFrom.trim()
+          ? { takeOverFrom: payload.takeOverFrom.trim() }
+          : {}),
+        ...(payload.permission === 'ask' || payload.permission === 'auto' || payload.permission === 'full'
+          ? { permission: payload.permission }
           : {}),
       },
     },
@@ -524,13 +568,14 @@ function validateAutoContinue(payload: Record<string, unknown>): ValidationResul
   return { ok: true, command: { type: 'auto_continue', payload: { tab, enabled } } }
 }
 
-// Only the three providers whose sign-in may start from the panel. Grok and
-// Cursor are locked: the runner refuses them even if a row names one.
-const LOGIN_PROVIDERS = ['claude', 'codex', 'gemini']
+// Only the tools whose sign-in may start from Loki. Grok is locked: the runner
+// refuses it even if a row names it. Cursor is asked for only where the
+// account turned it on (the login route).
+const LOGIN_PROVIDERS = ['claude', 'codex', 'gemini', 'cursor']
 function validateProviderLogin(payload: Record<string, unknown>): ValidationResult {
   const provider = payload.provider
   if (typeof provider !== 'string' || !LOGIN_PROVIDERS.includes(provider)) {
-    return { ok: false, error: "provider_login payload 'provider' must be claude, codex or gemini" }
+    return { ok: false, error: "provider_login payload 'provider' must be claude, codex, gemini or cursor" }
   }
   return { ok: true, command: { type: 'provider_login', payload: { provider } } }
 }
@@ -541,6 +586,41 @@ function validateInstallCli(payload: Record<string, unknown>): ValidationResult 
     return { ok: false, error: "install_cli payload missing required string 'agent'" }
   }
   return { ok: true, command: { type: 'install_cli', payload: { agent } } }
+}
+
+const REVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function validateReviewRun(payload: Record<string, unknown>): ValidationResult {
+  const reviewId = payload.reviewId
+  const endpoint = payload.endpoint
+  const token = payload.token
+  const source = payload.source
+  if (typeof reviewId !== 'string' || !REVIEW_ID.test(reviewId)) {
+    return { ok: false, error: "review_run payload missing required review id" }
+  }
+  for (const [field, value] of [
+    ['endpoint', endpoint],
+    ['source', source],
+  ] as const) {
+    if (typeof value !== 'string' || !/^https?:\/\//.test(value)) {
+      return { ok: false, error: `review_run payload '${field}' must be an http(s) address` }
+    }
+  }
+  if (typeof token !== 'string' || token.trim().length < 16) {
+    return { ok: false, error: "review_run payload missing required token" }
+  }
+  return {
+    ok: true,
+    command: {
+      type: 'review_run',
+      payload: {
+        reviewId,
+        endpoint: endpoint as string,
+        token,
+        source: source as string,
+      },
+    },
+  }
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {

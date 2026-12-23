@@ -58,7 +58,7 @@ export function RepoMultiPicker({ onSelectionChange, filter = "" }: Props) {
 
   if (hasGithub === false) {
     return (
-      <div className="ui-empty-page space-y-4">
+      <div className="flex flex-col items-start gap-4 py-6">
         <div>
           <p className="ui-page-subtitle">No GitHub account linked yet.</p>
           <p className="ui-text-muted">

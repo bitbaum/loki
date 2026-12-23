@@ -65,7 +65,7 @@ export async function notifyFixShipped(input: {
     const projectName = project?.name ?? "a project";
     const live = input.announcement === "live";
     const byFleet = input.fix.shippedByFleet === true;
-    const inboxPath = `/feedback?project=${encodeURIComponent(projectName)}`;
+    const inboxPath = `/inbox/reports?project=${encodeURIComponent(projectName)}`;
     // A live fix opens on its walkthrough, not the bare page: the cursor goes
     // to each part that changed and a caption says why. Needs a live page.
     const watchFix =

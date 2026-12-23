@@ -5,12 +5,14 @@ import { useMemo, useState } from "react";
 import { Check, ChevronRight, Maximize2 } from "lucide-react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
 import { MarkdownText } from "@/components/ui/markdown-text";
-import { PRD_COPY, PRD_FILTER_LABEL, PRD_STATUS_LABEL } from "@/config/prd-copy";
+import { PRD_CHANGE_COPY, PRD_COPY, PRD_FILTER_LABEL, PRD_STATUS_LABEL } from "@/config/prd-copy";
 import { agoLabel } from "@/lib/agent/fact-utils";
 import type { PrdPageData, PrdPageItem } from "@/lib/prd/page-data";
 import { PAUSED_BY_OWNER, type PrdSessionReport } from "@/lib/prd/sessions";
 import { aiToolsOnPage } from "@/lib/prd/visuals";
 import { handoverPlan } from "@/lib/prd/handover";
+import { buildingNow, heldNow } from "@/lib/prd/at-a-glance";
+import { PrdAtAGlance } from "./PrdAtAGlance";
 import { PrdVisuals } from "./PrdVisuals";
 import { PrdCompose } from "./PrdCompose";
 import { canControl } from "@/lib/prd/controls";
@@ -18,6 +20,8 @@ import { PrdSessionControls } from "./PrdSessionControls";
 import { matchesFilter, PRD_STATUSES, type PrdChip, type PrdFilter } from "@/lib/prd/status";
 import { cn } from "@/lib/utils";
 import { PrdRotorelief } from "./PrdRotorelief";
+import { WhereFrom } from "@/components/ui/where-from";
+import { ItemTrace } from "@/components/projects/WorkTrace";
 import { PrdDocument } from "./PrdDocument";
 import { postJson } from "@/lib/api/fetch";
 import { WALK_COPY } from "@/config/walkthrough";
@@ -31,10 +35,12 @@ const ItemScreen = dynamic(
   () => import("@/components/walkthrough/ItemScreen").then((m) => m.ItemScreen),
   { ssr: false },
 );
-import { ORCHESTRATION_ADAPTER_IDS } from "@/lib/orchestration/contract";
 import { WorkNotes } from "@/components/machines/WorkNotes";
 import { prdItemCanStart, prdItemPrompt, prdItemSessionTitle } from "@/lib/prd/start";
-import { CHANGED_ITEM_BRIEF } from "@/lib/prd/item-brief";
+import { ADDED_ITEM_BRIEF, CHANGED_ITEM_BRIEF } from "@/lib/prd/item-brief";
+import { PrdToolChoice, type PrdTool } from "./PrdToolChoice";
+import type { QueueEntry } from "@/lib/prd/queue";
+import { AddItem, ItemArrange, ItemOrder, PrdOwnChanges } from "./PrdOwnChanges";
 
 /** What "Start a session for this item" needs to know about the PRD and the project. */
 type PrdStart = {
@@ -152,8 +158,7 @@ function VersionLine({ change }: { change: PrdPageData["changes"][number] }) {
 function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
   const copy = PRD_COPY.start;
   const [brief, setBrief] = useState("");
-  const [agent, setAgent] = useState("");
-  const [model, setModel] = useState("");
+  const [tool, setTool] = useState<PrdTool>(null);
   const [state, setState] = useState<
     | { kind: "idle" }
     | { kind: "starting" }
@@ -165,14 +170,21 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
     try {
       const res = await postJson("/api/control/tab-inject", {
         tab: start.projectName,
-        ...(agent ? { prdAgent: agent, model: model.trim() || undefined } : {}),
+        ...(tool
+          ? { prdAgent: tool.agent, prdMachine: tool.channel, model: tool.model ?? undefined }
+          : {}),
         prompt: prdItemPrompt({
           slug: start.slug,
           version: start.version,
           versionWhen: start.versionWhen,
           item,
           walkSet: start.walkSet,
-          brief: item.yourChanges?.length ? `${brief}\n\n${CHANGED_ITEM_BRIEF}`.trim() : brief,
+          brief: [
+            brief,
+            item.added ? ADDED_ITEM_BRIEF : item.yourChanges?.length ? CHANGED_ITEM_BRIEF : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
         }),
         title: prdItemSessionTitle(item),
         prd: { slug: start.slug, item: item.id },
@@ -211,41 +223,13 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
           </button>
         </section>
       )}
-      <label className="text-sm">
-        Build with
-        <select
-          className="ui-input w-full"
-          disabled={state.kind === "starting"}
-          value={agent}
-          onChange={(e) => {
-            setAgent(e.target.value);
-            setModel("");
-          }}
-        >
-          <option value="">Project session</option>
-          {ORCHESTRATION_ADAPTER_IDS.map((id) => (
-            <option key={id} value={id}>
-              {id === "gemini" ? "Antigravity (gemini CLI)" : id} · new session
-            </option>
-          ))}
-        </select>
-      </label>
-      {agent && (
-        <label className="text-sm">
-          Model ID (optional)
-          <input
-            disabled={state.kind === "starting"}
-            className="ui-input w-full"
-            value={model}
-            maxLength={80}
-            onChange={(e) => setModel(e.target.value)}
-          />
-          <span className="ui-prd-note">
-            Requires a configured tool on the builder. A queued request does not confirm model
-            access.
-          </span>
-        </label>
-      )}
+      <PrdToolChoice
+        project={start.projectName}
+        value={tool}
+        onChange={setTool}
+        auto={PRD_COPY.tool.autoWrites}
+        disabled={state.kind === "starting"}
+      />
       <button
         type="button"
         className="ui-btn-primary min-h-11 self-start"
@@ -266,16 +250,25 @@ function StartItem({ item, start }: { item: PrdPageItem; start: PrdStart }) {
 
 function ItemSheet({
   item,
+  at,
+  queued,
   onClose,
   start,
   screenOf,
   onChanged,
+  onRead,
 }: {
   item: PrdPageItem;
+  /** Where it stands in its phase, for Move up and Move down. */
+  at: "first" | "last" | "only" | "between";
+  /** Its place in the order; null once work is linked to it. */
+  queued: QueueEntry | null;
   onClose: () => void;
   start: PrdStart | null;
   /** Reload the PRD after the item was changed by a comment. */
   onChanged?: () => void;
+  /** Read the PRD at the section the item is written in. */
+  onRead: (section: number) => void;
   /** Where the item's screen is read from: the project and the PRD's slug. */
   screenOf: { projectId: string; slug: string } | null;
 }) {
@@ -312,7 +305,18 @@ function ItemSheet({
           )}
         </section>
         {screenOf && (
+          <ItemTrace
+            projectId={screenOf.projectId}
+            slug={screenOf.slug}
+            item={item.id}
+            onRead={onRead}
+          />
+        )}
+        {screenOf && (
           <ItemScreen projectId={screenOf.projectId} slug={screenOf.slug} item={item.id} />
+        )}
+        {screenOf && start && onChanged && queued && (
+          <ItemOrder key={item.id} {...screenOf} entry={queued} onChanged={onChanged} />
         )}
         {screenOf && start && onChanged && (
           <section>
@@ -323,6 +327,18 @@ function ItemSheet({
               item={item.id}
               yourChanges={item.yourChanges ?? []}
               onChanged={onChanged}
+            />
+            <ItemArrange
+              projectId={screenOf.projectId}
+              slug={screenOf.slug}
+              item={item.id}
+              first={at === "only" || at === "first"}
+              last={at === "only" || at === "last"}
+              onChanged={onChanged}
+              onRemoved={() => {
+                onChanged();
+                onClose();
+              }}
             />
           </section>
         )}
@@ -369,6 +385,13 @@ function ItemSheet({
   );
 }
 
+/** Where an item stands among the items of its phase. */
+function standsAt(phases: PrdPageData["phases"], id: string) {
+  const items = phases.find((p) => p.items.some((i) => i.id === id))?.items ?? [];
+  if (items.length < 2) return "only";
+  return items[0]!.id === id ? "first" : items.at(-1)!.id === id ? "last" : "between";
+}
+
 /**
  * A project's PRD as a checklist whose every status comes from evidence
  * (redesign PRD 9A). Presentational: it is given the data and holds only what
@@ -394,10 +417,13 @@ export function PrdView({
   // One AI tool's sessions, or all (9A.1: filter by AI tool).
   const [tool, setTool] = useState<string>("all");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [reading, setReading] = useState(false);
+  // The PRD to read, open at one of its sections; null: closed.
+  const [reading, setReading] = useState<{ section?: number } | null>(null);
   const [ringFull, setRingFull] = useState(false);
   // Changing the PRD: for the whole of it, or the section being read (R5.7).
-  const [changing, setChanging] = useState<{ section: string | null } | null>(null);
+  const [changing, setChanging] = useState<{ section: string | null; words?: string } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const canEdit = Boolean(projectId && startIn && onChanged);
 
   const items = useMemo(() => data.phases.flatMap((p) => p.items), [data.phases]);
   const open = openId ? (items.find((i) => i.id === openId) ?? null) : null;
@@ -413,9 +439,10 @@ export function PrdView({
       ),
     [items],
   );
-  const next = data.nextItemId ? (items.find((i) => i.id === data.nextItemId) ?? null) : null;
+  const next = data.queue.find((q) => q.id === data.nextItemId) ?? null;
   const build = items.filter((i) => i.track === "build").length;
-  const working = items.find((i) => i.session && i.status === "in-progress") ?? null;
+  const building = useMemo(() => buildingNow(items, Date.parse(data.readAt)), [items, data.readAt]);
+  const held = useMemo(() => heldNow(items), [items]);
   const nothingBuilt = data.counts["not-started"] === data.counts.total;
 
   return (
@@ -445,7 +472,7 @@ export function PrdView({
             <button
               type="button"
               className="ui-btn-secondary min-h-11"
-              onClick={() => setReading(true)}
+              onClick={() => setReading({})}
             >
               {PRD_COPY.document.open}
             </button>
@@ -476,11 +503,12 @@ export function PrdView({
           projectId={projectId}
           slug={data.slug}
           sections={data.sections}
-          onClose={() => setReading(false)}
+          startAt={reading.section}
+          onClose={() => setReading(null)}
           onChange={
             startIn
               ? (section) => {
-                  setReading(false);
+                  setReading(null);
                   setChanging({ section });
                 }
               : undefined
@@ -497,6 +525,7 @@ export function PrdView({
           }}
           tab={startIn}
           batchBranch={data.batchBranch}
+          startWords={changing.words}
           onClose={() => setChanging(null)}
         />
       )}
@@ -504,7 +533,9 @@ export function PrdView({
       <div className="ui-prd-grid">
         <section className="ui-prd-card ui-prd-progress" aria-label={PRD_COPY.ringLabel}>
           <div className="ui-prd-vis-head">
-            <p className="ui-prd-kicker">{PRD_COPY.ringQuestion}</p>
+            <p className="ui-prd-kicker">
+              {PRD_COPY.ringQuestion} <WhereFrom of="prd-counts" readAt={data.readAt} />
+            </p>
             <button
               type="button"
               className="ui-prd-vis-open"
@@ -550,32 +581,18 @@ export function PrdView({
         </section>
 
         <div className="ui-prd-side">
-          {(working || next) && (
-            <button
-              type="button"
-              className="ui-prd-card ui-prd-now"
-              onClick={() => setOpenId((working ?? next)?.id ?? null)}
-            >
-              <span className="ui-prd-kicker">
-                {working ? PRD_STATUS_LABEL["in-progress"] : PRD_COPY.next}
-              </span>
-              <span className="ui-prd-now-title">
-                <span className="ui-prd-id">{(working ?? next)?.id}</span>
-                {(working ?? next)?.title}
-              </span>
-              {working?.session && (
-                <span className="ui-prd-now-meta">
-                  {[working.session.aiTool, working.session.machine].filter(Boolean).join(" · ")}
-                  {working.session.lastProgressAt &&
-                  Date.parse(data.readAt) - Date.parse(working.session.lastProgressAt) > 5 * 60_000
-                    ? " · stale: no progress in the last five minutes"
-                    : ""}
-                </span>
-              )}
-              <ChevronRight className="ui-prd-now-chevron" aria-hidden="true" />
-            </button>
+          <PrdAtAGlance
+            building={building}
+            held={held}
+            next={next}
+            queue={data.queue}
+            onOpen={setOpenId}
+          />
+          {building.length === 0 && held.length === 0 && !next && (
+            <p className="ui-prd-card ui-prd-note">
+              {data.queue.length > 0 ? PRD_COPY.allWait : PRD_COPY.nothingNext}
+            </p>
           )}
-          {!working && !next && <p className="ui-prd-card ui-prd-note">{PRD_COPY.nothingNext}</p>}
           {/* What is set aside for the owner, and what waits on it (0A.2
               step 5): a held item does not stop the build. */}
           {plan.aside && (
@@ -609,7 +626,7 @@ export function PrdView({
             </section>
           )}
 
-          {(data.changes.length > 0 || data.buildVersion) && (
+          {(data.changes.length > 0 || data.buildVersion || data.own?.length) && (
             <section className="ui-prd-card ui-prd-reports" aria-label={PRD_COPY.versions.title}>
               <h3 className="ui-prd-kicker">{PRD_COPY.versions.title}</h3>
               {/* Whether the build has read the PRD as it is now. A PRD may
@@ -626,6 +643,16 @@ export function PrdView({
                   {data.buildVersion.text}
                 </p>
               )}
+              {data.own?.length && projectId && onChanged ? (
+                <PrdOwnChanges
+                  projectId={projectId}
+                  slug={data.slug}
+                  changes={data.own}
+                  forFile={startIn ? (data.ownForFile ?? null) : null}
+                  onChanged={onChanged}
+                  onWrite={() => setChanging({ section: null, words: data.ownForFile?.words })}
+                />
+              ) : null}
               {data.changes.length > 0 && (
                 <>
                   <VersionLine change={data.changes[0]} />
@@ -694,6 +721,15 @@ export function PrdView({
             <div className="ui-prd-list-head">
               <h3 className="ui-prd-list-title">{PRD_COPY.checklist}</h3>
               <span className="ui-prd-list-count">{PRD_COPY.count.items(data.counts.total)}</span>
+              {canEdit && data.phases.length > 0 && (
+                <button
+                  type="button"
+                  className="ui-btn-ghost min-h-11"
+                  onClick={() => setAdding(true)}
+                >
+                  {PRD_CHANGE_COPY.addButton}
+                </button>
+              )}
               <div className="ui-prd-filters" role="group" aria-label={PRD_COPY.checklist}>
                 {FILTERS.map((f) => (
                   <button
@@ -802,11 +838,27 @@ export function PrdView({
         </section>
       )}
 
+      {adding && projectId && onChanged && (
+        <AddItem
+          projectId={projectId}
+          slug={data.slug}
+          phases={data.phases}
+          onClose={() => setAdding(false)}
+          onChanged={onChanged}
+        />
+      )}
+
       {open && (
         <ItemSheet
           screenOf={projectId ? { projectId, slug: data.slug } : null}
           onChanged={onChanged}
+          onRead={(section) => {
+            setOpenId(null);
+            setReading({ section });
+          }}
           item={open}
+          at={standsAt(data.phases, open.id)}
+          queued={data.queue.find((q) => q.id === open.id) ?? null}
           onClose={() => setOpenId(null)}
           start={
             startIn

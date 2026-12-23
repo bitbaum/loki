@@ -111,16 +111,6 @@ export type MachineInput = {
 export const LANES = ["local", "waiting", "failed", "you", "ready", "merged"] as const;
 export type Lane = (typeof LANES)[number];
 
-/** Whose move a lane is. The question the screen exists to answer. */
-export const LANE_OWNER: Record<Lane, "agent" | "robot" | "you"> = {
-  local: "agent",
-  waiting: "robot",
-  failed: "agent",
-  you: "you",
-  ready: "robot",
-  merged: "robot",
-};
-
 export type ItemKind = "branch" | "pr" | "undeployed";
 
 export type Reason =

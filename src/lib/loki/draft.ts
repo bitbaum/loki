@@ -25,9 +25,24 @@ export function lokiDraftKey(conversationId: string | null): string {
   return `${PREFIX}${conversationId ?? "new"}`;
 }
 
+/** An agent brief left in the composer is not a person's draft (R134 item 9). */
+export function isLeftoverAgentBrief(text: string): boolean {
+  const t = text.trim();
+  if (t.length < 280) return false;
+  return (
+    /^(You are |Read \/home\/|PRIORITY:|EVERY_TURN:)/.test(t) ||
+    /LOKI-REDESIGN-PRD|box-runner|pending_commands/.test(t)
+  );
+}
+
 export function readLokiDraft(key: string): string {
   try {
-    return window.localStorage.getItem(key) ?? "";
+    const saved = window.localStorage.getItem(key) ?? "";
+    if (isLeftoverAgentBrief(saved)) {
+      window.localStorage.removeItem(key);
+      return "";
+    }
+    return saved;
   } catch {
     return "";
   }
@@ -37,10 +52,27 @@ export function readLokiDraft(key: string): string {
  *  cleared composer must not come back as a one-space draft. */
 export function writeLokiDraft(key: string, text: string): void {
   try {
-    if (text.trim()) window.localStorage.setItem(key, text);
-    else window.localStorage.removeItem(key);
+    if (text.trim()) {
+      window.localStorage.setItem(key, text);
+      window.localStorage.setItem(writtenKey(key), String(Date.now()));
+    } else {
+      window.localStorage.removeItem(key);
+      window.localStorage.removeItem(writtenKey(key));
+    }
   } catch {
     /* storage unavailable — the in-memory draft still works */
+  }
+}
+
+const writtenKey = (key: string) => `${key}:at`;
+
+/** When the draft was last written; null when that was never recorded. */
+export function lokiDraftWrittenAt(key: string): number | null {
+  try {
+    const at = Number(window.localStorage.getItem(writtenKey(key)));
+    return Number.isFinite(at) && at > 0 ? at : null;
+  } catch {
+    return null;
   }
 }
 

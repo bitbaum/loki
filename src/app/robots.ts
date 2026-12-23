@@ -14,9 +14,9 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           "/api/",
           "/inbox",
-          "/today",
           "/projects",
-          "/system",
+          "/compute",
+          "/private",
           "/admin",
           "/signed-out",
           "/memory",

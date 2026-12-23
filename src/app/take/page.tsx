@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { auth } from "@/auth";
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { PublicPage } from "@/components/public/PublicPage";
 import { TakeRepoBrief } from "@/components/public/TakeRepoBrief";
 
 export const metadata: Metadata = {
@@ -22,22 +21,14 @@ export default async function TakePage({
 }) {
   const [{ repo }, session] = await Promise.all([searchParams, auth()]);
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <main className="ui-public-container py-10 sm:py-14">
-        <div className="mx-auto max-w-2xl space-y-6">
-          <div>
-            <div className="ui-public-eyebrow">Open source · MIT</div>
-            <h1 className="ui-public-display-md mt-3">Make it yours.</h1>
-            <p className="mt-3 text-base text-text-secondary">
-              Pick a project and say what your copy should be. Loki&apos;s agents copy the code into
-              a project of your own, give it your name and look, and show you the result before
-              anything runs. You can also take the code straight from GitHub, with no account at
-              all.
-            </p>
-          </div>
-          <TakeRepoBrief signedIn={Boolean(session?.user)} initialRepo={repo} />
-        </div>
-      </main>
-    </PublicSurface>
+    <PublicPage
+      title="Make it yours."
+      lede="Pick a project and say what your copy should be. Loki’s agents copy the code into a project of your own, give it your name and look, and show you the result before anything runs."
+      facts="Open source under the MIT licence. You can also take the code straight from GitHub, with no account."
+    >
+      <div data-wide>
+        <TakeRepoBrief signedIn={Boolean(session?.user)} initialRepo={repo} />
+      </div>
+    </PublicPage>
   );
 }

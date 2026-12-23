@@ -68,7 +68,7 @@ function ProjectContextSummary({ project }: { project: ProjectState }) {
         </div>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className="space-y-2">
           <div>
             <p className="ui-kicker">Mission</p>

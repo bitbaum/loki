@@ -5,6 +5,8 @@ import { Lightbulb, SquareTerminal } from "lucide-react";
 import { commandsFor } from "@/config/agent-commands";
 import { runAction, type TerminalAction } from "@/lib/terminal-commands";
 import { typeCommand } from "@/lib/session-keystrokes";
+import type { LaunchPermission } from "@/lib/permission-level";
+import { TerminalTip, TipsSwitch } from "./TerminalTip";
 import { useScreenActions } from "./use-screen-actions";
 
 /**
@@ -51,17 +53,32 @@ function ActionButton({
  * themselves next time.
  */
 export function TerminalActions({
+  permission,
+  ...props
+}: Parameters<typeof NeededActions>[0] & { permission: LaunchPermission | null }) {
+  return (
+    <>
+      <TerminalTip {...props} permission={permission} />
+      <NeededActions {...props} />
+    </>
+  );
+}
+
+function NeededActions({
   readScreenRef,
   agent,
+  model = null,
   onKey,
 }: {
+  /** The model the session is on, as a person reads it. */
+  model?: string | null;
   /** The attached session's rendered screen (TerminalView). */
   readScreenRef: MutableRefObject<((rows: number) => string[]) | null>;
   /** The CLI in the tab — whose commands may be offered. */
   agent: string | null;
   onKey: (bytes: string) => void;
 }) {
-  const actions = useScreenActions(readScreenRef, agent);
+  const actions = useScreenActions(readScreenRef, agent, model);
   const [typed, setTyped] = useTypedNotice();
   if (actions.length === 0 && !typed) return null;
   const run = (a: TerminalAction) => {
@@ -148,6 +165,7 @@ export function TerminalCommandList({
           ? `Typed ${typed} into the terminal.`
           : "Each one is typed into the terminal for you, then Enter."}
       </p>
+      <TipsSwitch />
     </details>
   );
 }

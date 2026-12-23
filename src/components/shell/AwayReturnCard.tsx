@@ -38,7 +38,7 @@ export function AwayReturnCard() {
   };
 
   if (status.state === "away") {
-    const until = new Date(status.until).toLocaleTimeString(undefined, {
+    const until = new Date(status.until).toLocaleTimeString("en-GB", {
       hour: "2-digit",
       minute: "2-digit",
     });

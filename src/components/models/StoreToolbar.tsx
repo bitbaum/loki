@@ -1,6 +1,7 @@
 "use client";
 
 import { Search, X } from "lucide-react";
+import { ChoiceMenu } from "@/components/ui/choice-menu";
 import type { StoreLab } from "@/lib/models/store-catalog";
 import {
   DEFAULT_FILTERS,
@@ -75,44 +76,35 @@ export function StoreToolbar({
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
-        <select
-          className="ui-input ui-input-compact"
+        <ChoiceMenu
+          label="Lab"
+          align="start"
+          bare
           value={filters.lab ?? ""}
-          onChange={(e) => set("lab", e.target.value || null)}
-          aria-label="Lab"
-        >
-          <option value="">All labs</option>
-          {labs.map((lab) => (
-            <option key={lab.id} value={lab.id}>
-              {lab.label} · {lab.count}
-            </option>
-          ))}
-        </select>
-        <select
-          className="ui-input ui-input-compact"
-          value={filters.max ?? ""}
-          onChange={(e) => set("max", e.target.value ? Number(e.target.value) : null)}
-          aria-label="Price ceiling"
-        >
-          <option value="">Any price</option>
-          {PRICE_CEILINGS.map((p) => (
-            <option key={p.value} value={p.value}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-        <select
-          className="ui-input ui-input-compact"
+          options={[
+            { value: "", label: "All labs" },
+            ...labs.map((lab) => ({ value: lab.id, label: `${lab.label} · ${lab.count}` })),
+          ]}
+          onChange={(id) => set("lab", id || null)}
+        />
+        <ChoiceMenu
+          label="Price"
+          align="start"
+          bare
+          value={String(filters.max ?? "")}
+          options={[
+            { value: "", label: "Any price" },
+            ...PRICE_CEILINGS.map((p) => ({ value: String(p.value), label: p.label })),
+          ]}
+          onChange={(v) => set("max", v ? Number(v) : null)}
+        />
+        <ChoiceMenu
+          label="Sort"
+          align="start"
           value={filters.sort}
-          onChange={(e) => set("sort", e.target.value as StoreSort)}
-          aria-label="Sort"
-        >
-          {STORE_SORTS.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+          options={STORE_SORTS.map((s) => ({ value: s.id, label: s.label }))}
+          onChange={(id) => set("sort", id as StoreSort)}
+        />
         {active && (
           <button
             type="button"

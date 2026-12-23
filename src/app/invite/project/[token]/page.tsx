@@ -3,6 +3,7 @@
 import { use, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn, signOut } from "next-auth/react";
+import { StateCard } from "@/components/auth/StateCard";
 import { postJson, throwApiError } from "@/lib/api/fetch";
 import { APP_NAME } from "@/config/brand";
 import { ROLE_LABELS, roleGuide } from "@/lib/project-capabilities";
@@ -10,7 +11,6 @@ import type { ProjectRole } from "@/db/schema/project-memberships";
 import {
   AuthCard,
   AuthHeading,
-  AuthIconBadge,
   AuthLoadingCenter,
   AuthSecondaryButton,
   AuthShell,
@@ -97,13 +97,12 @@ export default function ProjectInvitePage({ params }: { params: Promise<{ token:
 
   if (loadError) {
     return (
-      <AuthShell>
-        <AuthHeading
-          badge={<AuthIconBadge>✦</AuthIconBadge>}
-          title="This link does not work"
-          description={`${loadError} Ask the person who sent it for a new one.`}
-        />
-      </AuthShell>
+      <StateCard
+        title="This invitation link does not work"
+        body={`${loadError} Ask the person who sent it for a new one.`}
+        main={{ href: "/sign-in", label: "Sign in" }}
+        other={{ href: "/", label: "See what Loki is" }}
+      />
     );
   }
   if (!view) {
@@ -124,7 +123,6 @@ export default function ProjectInvitePage({ params }: { params: Promise<{ token:
   return (
     <AuthShell>
       <AuthHeading
-        badge={<AuthIconBadge>✦</AuthIconBadge>}
         title={own ? "Your invite link" : `Join ${view.projectName}`}
         description={
           own

@@ -102,12 +102,12 @@ assert.deepEqual(
   assert.match(s[0].text, /^No word from Loki Cloud since 12:36/);
   assert.equal(suggestionsFor(facts({ lastHeartbeatAt: now - 3 * 60_000 }), now).length, 0);
 }
-// Swap above 60%: sessions wait; idle sessions are offered for closing.
+// Swap above 60% holds nothing back (lane-admission); idle sessions are offered for closing.
 {
   const swap = { swapUsedBytes: 5.9 * GB };
   assert.match(
     suggestionsFor(facts(swap), now)[0].text,
-    /^Swap 74% used · read 12:40 · new sessions wait/,
+    /^Swap 74% used · read 12:40 · work here may be slow; new sessions still start/,
   );
   const withIdle = suggestionsFor(
     facts({

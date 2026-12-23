@@ -20,7 +20,7 @@ import {
 // ── The bars ────────────────────────────────────────────────────────────────
 assert.deepEqual(
   SIDEBAR_PLACES.map((i) => i.label),
-  ["Loki", "Inbox", "Projects", "Terminal", "Compute", "Robots", "Activity"],
+  ["Loki", "Inbox", "Projects", "Terminal", "Compute", "Activity"],
 );
 assert.deepEqual(
   MOBILE_NAV_ITEMS.map((i) => i.label),
@@ -33,7 +33,6 @@ assert.deepEqual(
   moreSheet("owner").map((e) => e.label),
   [
     "Compute",
-    "Robots",
     "Activity",
     "Business",
     "Private area",
@@ -57,14 +56,14 @@ for (const viewer of ["owner", "member"] as NavViewer[]) {
   );
   assert.deepEqual(
     more.filter((id) => !avatar.includes(id)),
-    ["compute", "robots", "activity"],
+    ["compute", "activity"],
   );
   assert.equal(more.at(-1), "sign-out", "Sign out is last");
 }
 // A member sees the same menus without Business and without the Private area.
 assert.deepEqual(
   moreSheet("member").map((e) => e.id),
-  ["compute", "robots", "activity", "settings", "look", "help", "sign-out"],
+  ["compute", "activity", "settings", "look", "help", "sign-out"],
 );
 // Business exists since R16's first page (/admin): it is drawn for the owner,
 // in both menus, and for nobody else. A row that opens nothing is still never

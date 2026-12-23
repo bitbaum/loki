@@ -26,7 +26,6 @@ export default async function ModelsPage() {
       // back is drawn, not left to the bottom bar's "More" (2026-11-12).
       back={{ href: OWN_MODEL_SETTINGS_PATH, label: "AI settings" }}
       subtitle="Every model worth knowing, what it costs, and who you pay. Loki takes no cut."
-      maxWidth="max-w-6xl"
     >
       <Suspense
         fallback={

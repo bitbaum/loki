@@ -10,21 +10,67 @@ import {
   type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
 import { sanitizeSessionEnds, type SessionEnd } from "@/lib/session-end";
+import type { ProductSwap } from "@/lib/product-swap";
+import { sanitizeHealCheck, type HealCheck } from "@/lib/heal-check";
+import { sanitizeRemedy, type MemoryRemedy } from "@/lib/agent-execution/memory-remedy";
+import { parseLaneHold, type LaneHold } from "@/lib/execution-status";
 import { sanitizeSoftware, type MachineSoftware } from "@/lib/machines/software";
+import { sanitizeCleanupRecord, type CleanupRecord } from "@/lib/machines/cleanup-record";
 import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census";
 
-export type MachineGpu = { name: string; memoryMb: number | null };
+export type MachineGpu = {
+  name: string;
+  memoryMb: number | null;
+  /** Used video memory; absent when the runner did not report it. Never treated as zero. */
+  memoryUsedMb?: number | null;
+};
 
 export type RunnerLimits = {
   workingMax: number;
   liveMax: number;
   minAvailableMb: number;
-  maxSwapPercent: number;
   boxMemoryMb: number;
   agentDetectSeconds: number;
   providerProbeSeconds: number;
   injectPickupSeconds: number;
 };
+
+/** One project copy on a machine's disk, as its runner read it. */
+export type KeptWorktree = {
+  folder: string;
+  /** The folder above it: the project, or "<project>-<run>". */
+  dir: string;
+  branch?: string;
+  /** Its last commit: "a1b2c3d fix: …". */
+  commit?: string;
+  changedAt: string;
+};
+
+function sanitizeWorktrees(raw: unknown[]): KeptWorktree[] {
+  return raw.slice(0, 60).flatMap((entry) => {
+    const w = entry as Record<string, unknown> | null;
+    if (
+      !w ||
+      typeof w.folder !== "string" ||
+      typeof w.dir !== "string" ||
+      !w.folder.startsWith("/") ||
+      w.folder.length > 400 ||
+      typeof w.changedAt !== "string" ||
+      !Number.isFinite(Date.parse(w.changedAt))
+    ) {
+      return [];
+    }
+    return [
+      {
+        folder: w.folder,
+        dir: w.dir.slice(0, 160),
+        ...(typeof w.branch === "string" && w.branch ? { branch: w.branch.slice(0, 200) } : {}),
+        ...(typeof w.commit === "string" && w.commit ? { commit: w.commit.slice(0, 160) } : {}),
+        changedAt: w.changedAt,
+      },
+    ];
+  });
+}
 
 export type MachineInfo = {
   /** The machine's own name, as the person knows it ("g-latitudee7470"). */
@@ -51,6 +97,10 @@ export type MachineInfo = {
    * from a runner that does not watch its boxes.
    */
   stopped?: StoppedLane[];
+  /** The project copies on its disk, newest first. */
+  worktrees?: KeptWorktree[];
+  /** Sessions a pending runner update is waiting for (the drain names them). */
+  restartWaiting?: string[];
   /**
    * Every session this runner ended in the last two weeks, with the reason
    * (lib/session-end). Absent from a runner that does not record ends.
@@ -78,8 +128,20 @@ export type MachineInfo = {
    *  where the machine has no such queue. */
   work?: MachineWork;
   runnerLimits?: RunnerLimits;
+  /** The last cleanup a person asked for (R74); null: none yet. Absent from a
+   *  runner that cannot clean up. */
+  lastCleanup?: CleanupRecord | null;
+  /** Loki's session containers there; absent where it uses none. */
+  containers?: { running: number; stopped: number };
+  /** Why a new session would wait here now; null: it would start. Absent from
+   *  a machine that holds none back, or does not say. */
+  newSessionHold?: LaneHold | null;
+  /** What the runner last did itself to free memory (R76). */
+  memoryRemedy?: MemoryRemedy;
+  /** Whether a stopped test session came back, after the last deploy (R136). */
+  healCheck?: HealCheck;
   /** Swap held by each product on this machine (R111). Absent: not reported. */
-  productSwap?: Array<{ unit: string; swapMb: number | null; source: string }>;
+  productSwap?: ProductSwap[];
 };
 
 /** One job in a machine's queue: its label as the queue wrote it
@@ -115,14 +177,12 @@ function sanitizeRunnerLimits(raw: unknown): RunnerLimits | undefined {
     "workingMax",
     "liveMax",
     "minAvailableMb",
-    "maxSwapPercent",
     "boxMemoryMb",
     "agentDetectSeconds",
     "providerProbeSeconds",
     "injectPickupSeconds",
   ];
-  if (keys.some((key) => num(values[key], key === "maxSwapPercent" ? 100 : 1e9) === null))
-    return undefined;
+  if (keys.some((key) => num(values[key], 1e9) === null)) return undefined;
   return Object.fromEntries(keys.map((key) => [key, values[key]])) as RunnerLimits;
 }
 
@@ -133,6 +193,13 @@ export function workLabel(label: string): string {
   if (what.startsWith("record:")) return `A session checking ${what.slice(7)}`;
   const [repo, pr] = what.split("#");
   return pr ? `Check before merging ${repo} #${pr}` : `Checking ${repo}`;
+}
+
+function sanitizeContainers(raw: unknown): { running: number; stopped: number } | undefined {
+  const r = raw as Record<string, unknown> | null | undefined;
+  const running = num(r?.running, 1e5);
+  const stopped = num(r?.stopped, 1e5);
+  return running === null || stopped === null ? undefined : { running, stopped };
 }
 
 /** How busy a machine is, from its load against its cores: one word and the
@@ -174,7 +241,11 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
         .slice(0, 16)
         .map((g) => g as Record<string, unknown>)
         .filter((g) => typeof g?.name === "string")
-        .map((g) => ({ name: String(g.name).slice(0, 80), memoryMb: num(g.memoryMb, 1e7) }))
+        .map((g) => ({
+          name: String(g.name).slice(0, 80),
+          memoryMb: num(g.memoryMb, 1e7),
+          memoryUsedMb: num(g.memoryUsedMb, 1e7),
+        }))
     : [];
   return {
     hostname,
@@ -187,6 +258,15 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...pair(num(r.diskTotalMb, 1e10), num(r.diskFreeMb, 1e10), "diskTotalMb", "diskFreeMb"),
     ...pair(num(r.swapTotalMb, 1e8), num(r.swapFreeMb, 1e8), "swapTotalMb", "swapFreeMb"),
     ...(Array.isArray(r.stopped) ? { stopped: sanitizeStoppedLanes(r.stopped) } : {}),
+    ...(Array.isArray(r.worktrees) ? { worktrees: sanitizeWorktrees(r.worktrees) } : {}),
+    ...(Array.isArray(r.restartWaiting)
+      ? {
+          restartWaiting: r.restartWaiting
+            .filter((n): n is string => typeof n === "string" && n.length > 0)
+            .slice(0, 12)
+            .map((n) => n.slice(0, 120)),
+        }
+      : {}),
     ...(Array.isArray(r.ended) ? { ended: sanitizeSessionEnds(r.ended) } : {}),
     ...(Array.isArray(r.warned) ? { warned: sanitizeWarnedLanes(r.warned) } : {}),
     ...(software ? { software } : {}),
@@ -195,10 +275,15 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...(sanitizeRunnerLimits(r.runnerLimits)
       ? { runnerLimits: sanitizeRunnerLimits(r.runnerLimits) }
       : {}),
+    ...(r.lastCleanup !== undefined ? { lastCleanup: sanitizeCleanupRecord(r.lastCleanup) } : {}),
+    ...(sanitizeContainers(r.containers) ? { containers: sanitizeContainers(r.containers) } : {}),
+    ...(sanitizeHealCheck(r.healCheck) ? { healCheck: sanitizeHealCheck(r.healCheck)! } : {}),
+    ...(sanitizeRemedy(r.memoryRemedy) ? { memoryRemedy: sanitizeRemedy(r.memoryRemedy)! } : {}),
+    ...(r.newSessionHold !== undefined ? { newSessionHold: parseLaneHold(r.newSessionHold) } : {}),
     ...(Array.isArray(r.productSwap)
       ? {
           productSwap: r.productSwap
-            .filter((row): row is { unit: string; swapMb: number | null; source: string } => {
+            .filter((row): row is ProductSwap => {
               const s = row as { unit?: unknown };
               return typeof s?.unit === "string";
             })
@@ -207,6 +292,9 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
               swapMb:
                 typeof row.swapMb === "number" && Number.isFinite(row.swapMb) ? row.swapMb : null,
               source: typeof row.source === "string" ? row.source.slice(0, 120) : "not read",
+              ...(typeof row.grewMb === "number" && Number.isFinite(row.grewMb) && row.grewMb > 0
+                ? { grewMb: row.grewMb }
+                : {}),
             })),
         }
       : {}),

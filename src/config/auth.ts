@@ -1,5 +1,5 @@
 // Single source of truth for all auth and app route strings.
-// Import from here — never hardcode "/sign-in" or "/today" in components.
+// Import from here — never hardcode "/sign-in" or "/inbox" in components.
 export const ROUTES = {
   // Public app
   HOME: "/",

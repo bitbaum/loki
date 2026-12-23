@@ -21,6 +21,7 @@
  * the local Zellij workspace instead of just an inject-only transport.
  */
 
+import { BuilderFullError } from '@/lib/agent-session-limit'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -58,12 +59,15 @@ import {
   peekPtyBuffer,
   writeRawKey,
   resizePty,
+  listPtyTabs,
   ptyDirForTab,
 } from './pty-runtime'
+import { handoffFolder, takeOverSession } from './session-handoff'
 import { laneAdmission } from './lane-census'
 import { injectPickupMs } from '@/lib/inject-pickup'
 import { pushNow } from './pusher'
 import { machineId } from './machine-id'
+import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
 import { openHomePty } from './home-terminal'
 import { trackRunUsage } from './usage-reporter'
 import { resolveRunnerPresenceChannel, startBridgeSubscriber } from './bridge-subscriber'
@@ -71,6 +75,7 @@ import { deliverRawKey, dropShellKey, keepShellKey, shellTabSealed } from './she
 import {
   WORKTREE_DISPATCH_ENABLED,
   ensureWorktreeWorkspace,
+  existingWorktree,
   existingWorktreeWorkspace,
   pruneWorktrees,
   primaryCheckoutOf,
@@ -85,7 +90,7 @@ export const NEXT_IDLE_MARK = 'next-idle'
  *  it as the 409 `session-ended` (lib/session-ended SESSION_ENDED_CODE). */
 const SESSION_ENDED_MARK = 'session-ended'
 import { dispatchLaunchDir, laneLaunchDir } from './lane-workspace'
-import { isDerivedRunTab } from '@/lib/run-tab'
+import { isDerivedRunTab, runLaneOfTab, WORKTREE_GONE } from '@/lib/run-tab'
 import { materializeImages } from '@/lib/agent-attachments-fs'
 import { newestLog, readRange } from './transcript-streamer'
 import { newTranscriptState, reduceTranscriptLine, type TranscriptItem } from '@/lib/claude-transcript'
@@ -101,6 +106,7 @@ import { fetchWorkspaceSource } from './workspace-source'
 import { fleetSessionsDir } from '@/lib/session-paths'
 import { FLEET_RUNNER_COMMAND_TYPES_PARAM } from '@/lib/pending-command-contract'
 import { redactSecrets, redactedErrorText } from '@/lib/secret-redact'
+import { isSameModel } from '@/lib/session-settings'
 
 /** Where Claude (and our handoff parser) writes the per-tab session file.
  *  Used by post-flight verification: if the file's mtime advances within a
@@ -145,6 +151,14 @@ async function builderCheckoutDir(
  */
 function liveLaunchDir(tab: string, dispatchDir: string): string {
   return worktreeByTab.get(tab)?.launchDir ?? ptyDirForTab(tab) ?? dispatchDir
+}
+
+/** Another open AI session that works in this very folder, or null. */
+function sessionInFolder(dir: string, notTab: string): string | null {
+  const other = listPtyTabs().find(
+    (t) => t.toLowerCase() !== notTab.toLowerCase() && ptyDirForTab(t) === dir && ptyAgentForTab(t),
+  )
+  return other ?? null
 }
 
 const COMMAND_DEDUP_DIR = path.join(os.tmpdir())
@@ -252,7 +266,9 @@ export function startPoller(): void {
   // bridge is the fast path (<500ms after INSERT); the long-poll is the
   // safety net. Both drain the same /api/control/commands endpoint with
   // FOR UPDATE SKIP LOCKED, so commands go to exactly one consumer.
-  bridgeHandle = startBridgeSubscriber(token, {
+  // A server keeps to the poll: a connection there would say "your computer is
+  // online" for a machine nobody sits at (lib/machines/server-role).
+  if (!isServerRunner()) bridgeHandle = startBridgeSubscriber(token, {
     onCommandPending: () => {
         // Wake the polling loop by aborting the in-flight request/sleep. The
         // loop always drains with wait=0; this just removes up to 2s of idle
@@ -321,6 +337,7 @@ async function runLoop(token: string, lifetimeSignal: AbortSignal): Promise<void
       const channel = runnerPresenceChannel()
       if (channel) params.set('channel', channel)
       params.set('machine', machineId())
+      if (isServerRunner()) params.set('role', SERVER_ROLE)
       const resp = await fetch(`${base}/api/control/commands?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.any([currentFetchCtrl.signal, AbortSignal.timeout(POLL_FETCH_TIMEOUT_MS)]),
@@ -661,7 +678,7 @@ async function handleCommand(
         break
       }
       case 'launch_agent': {
-        const { tab, dir, agent, model, initialPrompt, resume, name, home, baseBranch, effort } = validation.command.payload
+        const { tab, dir, agent, model, initialPrompt, resume, name, home, baseBranch, effort, permission, worktreeDir, takeOverFrom } = validation.command.payload
         if (home) {
           // The home terminal: Claude Code that belongs to no project, in the
           // machine's multiplexer session. The answer says which one it got
@@ -671,6 +688,26 @@ async function handleCommand(
           break
         }
         assertKnownLaunchAgent(agent)
+        const takeOver = takeOverFrom ? handoffFolder(tab) : null
+        if (takeOver) {
+          // A session that is still open gives its own place to the next tool.
+          const wait = isPtyBacked(tab) ? null : await laneAdmission(tab)
+          if (wait) {
+            laneHold = wait
+            error = 'Waiting for the builder to admit this work.'
+            break
+          }
+          await takeOverSession({ tab, agent: agent as AgentOption, folder: takeOver, context: initialPrompt, model, effort, permission })
+          clearHandoffSentinel(tab)
+          ok = true
+          break
+        }
+        // A launch never takes over a live session on the same tab (R134
+        // item 12). Resume is a different command.
+        if (isPtyBacked(tab) && !resume) {
+          error = 'That session is already open. Start another session instead of replacing it.'
+          break
+        }
         // Admission first, before any checkout or worktree: a request that has
         // to wait for a free place costs the shared checkout nothing
         // (lane-census.ts; held and retried as builder-full).
@@ -683,7 +720,14 @@ async function handleCommand(
         const prompt = initialPrompt?.trim()
         // A second session of a project (the terminal's "+") is a lane tab and
         // gets its own worktree — see lane-workspace.ts.
-        const lane = await laneLaunchDir(tab, dir, {
+        // A kept worktree the person picked is used as it is, or the launch is
+        // refused in words: never a different folder than the one they chose.
+        const kept = worktreeDir ? existingWorktree(worktreeDir, tab) : null
+        if (worktreeDir && (!kept || [...worktreeByTab].some(([t, w]) => w.launchDir === kept && isPtyBacked(t)))) {
+          error = WORKTREE_GONE
+          break
+        }
+        const lane = kept ? { kind: 'plain' as const, dir: kept } : await laneLaunchDir(tab, dir, {
           // Only ever called for a lane tab.
           baseDir: (project, requested) => builderCheckoutDir(project, requested, { forLane: true }),
           worktree: (laneTab, primaryDir, runKey, chosenBase) => {
@@ -696,12 +740,13 @@ async function handleCommand(
           break
         }
         if (lane.kind === 'lane') worktreeByTab.set(tab, { primaryDir: lane.primaryDir, launchDir: lane.dir })
-        let launchDir = lane.kind === 'plain' && workspaceReferenceKey(lane.dir)
+        let launchDir = lane.kind === 'plain' && !kept && workspaceReferenceKey(lane.dir)
           ? await builderCheckoutDir(tab, lane.dir)
           : lane.dir
         // A chosen base branch is a worktree of its own, even for the first
         // session: the primary checkout stays on whatever it was on (R99).
-        if (lane.kind === 'plain' && baseBranch?.trim()) {
+        if (kept) worktreeByTab.set(tab, { primaryDir: dir, launchDir: kept })
+        else if (lane.kind === 'plain' && baseBranch?.trim()) {
           const runKey = `${tab}-${Date.now().toString(36)}`
           pruneWorktrees(tab, launchDir)
           const cut = ensureWorktreeWorkspace(tab, launchDir, runKey, baseBranch.trim())
@@ -712,7 +757,7 @@ async function handleCommand(
         }
         // Own the agent's PTY. A failed spawn is a failed launch, reported as
         // such — there is no other place for the agent to run.
-        await launchAgentPty(tab, launchDir, agent as AgentOption, model, undefined, resume, { name, effort })
+        await launchAgentPty(tab, launchDir, agent as AgentOption, model, undefined, resume, { name, effort, permission })
         clearHandoffSentinel(tab)
         // Inject the initial prompt once the agent is actually up, not on a blind timer.
         if (prompt) {
@@ -727,7 +772,7 @@ async function handleCommand(
         // The reliable product loop, done where we have ground truth (the
         // local machine): ensure the tab + agent, then inject — and VERIFY,
         // so the cloud/UI learns the real outcome instead of a fake ok.
-        const { tab, dir, agent, model, runId, sessionId, attachments, name, resume, resumeOf, applyModel, baseBranch } = validation.command.payload
+        const { tab, dir, agent, model, runId, sessionId, attachments, name, resume, resumeOf, applyModel, baseBranch, effort } = validation.command.payload
         const prompt = materializeImages(validation.command.payload.prompt, attachments ?? [])
         assertKnownLaunchAgent(agent)
         // Worktree-per-agent (opt-in via LOKI_WORKTREE_DISPATCH): a FRESH
@@ -760,7 +805,7 @@ async function handleCommand(
           applyModel &&
           model &&
           agent === 'claude' &&
-          ptyStartedForTab(tab)?.model !== model
+          !isSameModel(ptyStartedForTab(tab)?.model, model)
         ) {
           if (isPtyBusy(tab)) {
             error = `${NEXT_IDLE_MARK}: "${tab}" is mid-task; it is reopened on ${model} at its next idle point`
@@ -810,12 +855,19 @@ async function handleCommand(
             worktree: (laneTab, base, runKey) => {
               // Resume in place: the SAME worktree on the same branch, never a
               // fresh one (and never the sweep, which removes a clean one).
-              if (resume) return existingWorktreeWorkspace(laneTab, base, runKey) ?? base
+              if (resume) {
+                const prefix = runLaneOfTab(laneTab)?.runPrefix ?? ''
+                return (
+                  existingWorktreeWorkspace(laneTab, base, runKey) ??
+                  existingWorktreeWorkspace(laneTab, base, prefix) ??
+                  base
+                )
+              }
               pruneWorktrees(laneTab, base) // sweep clean leftovers before adding one
               return ensureWorktreeWorkspace(laneTab, base, runKey, baseBranch)
             },
             worktreeEveryRun: WORKTREE_DISPATCH_ENABLED,
-          })
+          }, resume ? dir : null)
           if (resume && placed.kind === 'refused' && isDerivedRunTab(tab)) {
             // The words the cloud turns into a 409 "session-ended".
             error = `${SESSION_ENDED_MARK}: the work folder of "${tab}" is no longer on this builder, so there is nothing to resume`
@@ -823,6 +875,13 @@ async function handleCommand(
           }
           if (placed.kind === 'refused') {
             error = placed.error
+            break
+          }
+          // Somebody went on with this work in another session meanwhile: two
+          // sessions on one branch would undo each other (R134-15).
+          const already = resume && placed.dir !== placed.primaryDir ? sessionInFolder(placed.dir, tab) : null
+          if (already) {
+            error = `Not resumed: the session "${already}" already works in this folder.`
             break
           }
           effDir = placed.dir
@@ -881,6 +940,7 @@ async function handleCommand(
               // Resuming a conversation keeps its branch; a new run starts fresh.
               runId: sessionId || resume || reopenForModel ? undefined : runId,
               name,
+              effort,
             })
             clearHandoffSentinel(tab)
             launched = true
@@ -1063,6 +1123,22 @@ async function handleCommand(
         ok = true
         break
       }
+      case 'review_run': {
+        // The review browser is a process of this runner, never an AI session.
+        const { startReviewWorker } = await import('./review-run')
+        try {
+          await startReviewWorker(validation.command.payload)
+          await ackCommand(base, token, command, { ok: true })
+        } catch (e) {
+          await ackCommand(base, token, command, {
+            ok: false,
+            error: redactedErrorText(e) || 'The review browser did not start',
+          })
+        }
+        console.log(`[poller] handled ${command.type} command ${command.id}`)
+        updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
+        return
+      }
       case 'provider_check': {
         // Compute asked for a fresh report: re-probe every tool now (identity,
         // sign-in, subscription prompt), then push so the page is not waiting
@@ -1081,6 +1157,21 @@ async function handleCommand(
           })
         }
         console.log(`[poller] handled ${command.type} command ${command.id}`)
+        updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
+        return
+      }
+      case 'machine_cleanup': {
+        // Reading every worktree takes minutes, so the command loop goes on
+        // meanwhile. A row served again while it runs is the same job.
+        if (cleaning.has(command.id)) return
+        cleaning.add(command.id)
+        const { planId } = validation.command.payload
+        void cleanMachine(planId)
+          .then((text) => ackCommand(base, token, command, { ok: true, text }))
+          .catch((e: unknown) =>
+            ackCommand(base, token, command, { ok: false, error: redactedErrorText(e) || 'The cleanup failed' }),
+          )
+          .finally(() => cleaning.delete(command.id))
         updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
         return
       }
@@ -1184,6 +1275,7 @@ async function handleCommand(
     }
   } catch (e) {
     ok = false
+    if (e instanceof BuilderFullError) laneHold = e.hold
     // The command's failure text goes to the server, the run and the UI:
     // a clone's error carries git's words (docs/security/secret-redaction.md).
     error = redactedErrorText(e)
@@ -1212,6 +1304,17 @@ async function handleCommand(
     console.warn(`[poller] rejected ${command.type} command ${command.id}: ${error ?? 'unknown error'}`)
     updateStatus({ commandsRejected: currentStatus.commandsRejected + 1 })
   }
+}
+
+const cleaning = new Set<string>()
+
+/** Compute's cleanup: a plan, or what became of the plan a person confirmed. */
+async function cleanMachine(planId: string | undefined): Promise<string> {
+  const { cleanupPlaces, machineInUse, planCleanup, runCleanup } = await import('./machine-cleanup')
+  if (!planId) return JSON.stringify({ plan: await planCleanup(cleanupPlaces(), await machineInUse()) })
+  const done = await runCleanup(planId, cleanupPlaces(), machineInUse)
+  if (done.ok) await pushNow()
+  return JSON.stringify({ done })
 }
 
 function assertKnownLaunchAgent(agent: string): void {

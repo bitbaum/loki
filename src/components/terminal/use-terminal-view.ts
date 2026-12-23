@@ -49,13 +49,15 @@ export function useTerminalView(agentId: string | null, browserAvailable = false
   const sessionView: TerminalSessionView = chatAvailable ? sessionPick : "terminal";
   const browserOpen = browserAvailable && (linked ? linked === "browser" : browserPref);
   const view: TerminalViewMode = browserOpen ? "browser" : sessionView;
-  const choose = (next: TerminalViewMode) => {
+  /** `keepBrowser`: it is shown beside the session, so choosing how the
+   *  session is shown leaves it open (R59). */
+  const choose = (next: TerminalViewMode, keepBrowser = false) => {
     setLinked(null);
     if (next === "browser") {
       setBrowserPref(true);
       return;
     }
-    setBrowserPref(false);
+    setBrowserPref(keepBrowser);
     setPref(next);
   };
   return {
@@ -65,7 +67,6 @@ export function useTerminalView(agentId: string | null, browserAvailable = false
     chatAvailable,
     browserAvailable,
     setView: choose,
-    showTerminal: () => choose("terminal"),
     closeBrowser: () => choose(sessionView),
   };
 }

@@ -50,6 +50,25 @@ async function main() {
         fs.mkdirSync(WALK_DIR, { recursive: true });
         await page.screenshot({ path: path.join(WALK_DIR, `stopped-${view.name}.png`) });
       }
+      // A crash is said too, in the viewer's own time zone, with where its work stands (R137.7).
+      await stage.mount(page, "miss", {
+        sessions: [
+          {
+            tab: "loki",
+            liveness: "ended_resumable",
+            folder: "/home/ubuntu/.loki/worktrees/loki-447ddf4d/447ddf4d",
+            branch: "prd-remainder",
+            lastCommit: "fd0f25352 feat(r134): a link in a message asks before it decides",
+            ended: { why: "crash", at: "2026-12-23T07:04:57Z", outOfMemory: true },
+          },
+        ],
+      });
+      await page.getByText(/Stopped: out of memory .*\d\d:04/).waitFor();
+      await page.getByText("prd-remainder", { exact: true }).waitFor();
+      await page.getByText(/^fd0f25352 feat/).waitFor();
+      await page.getByRole("button", { name: "Continue here" }).waitFor();
+      if (WALK_DIR)
+        await page.screenshot({ path: path.join(WALK_DIR, `crashed-${view.name}.png`) });
       // A session that simply is not open says nothing about a stop.
       await stage.mount(page, "miss", { sessions: [{ tab: "loki", stopped: null }] });
       await page.locator(".ui-term-stopped").waitFor({ state: "detached" });

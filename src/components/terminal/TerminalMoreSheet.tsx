@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Cloud, Keyboard, Maximize2, Minimize2, Minus, Plus, Sparkles, Type } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { List, ListRow } from "@/components/ui/list-row";
@@ -28,7 +29,10 @@ export function TerminalMoreSheet({
   liveKeys,
   onLiveKeysChange,
   liveKeysFixed = false,
+  details,
 }: {
+  /** The open session's own facts (SessionDetails). */
+  details?: ReactNode;
   onClose: () => void;
   /** Loki explains the session; omitted without a project. */
   onExplain?: () => void;
@@ -63,6 +67,7 @@ export function TerminalMoreSheet({
         <h2 id="more-sheet-title" className="sr-only">
           More
         </h2>
+        {details}
         <List>
           {onExplain && (
             // The supervisor, as distinct from the agent in the session.

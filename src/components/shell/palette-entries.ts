@@ -1,4 +1,4 @@
-import { NAV_ITEMS, SIDEBAR_SECTIONS, type NavItem } from "@/config/navigation";
+import { NAV_ITEMS, PRIVATE_NAV_ITEMS, SIDEBAR_PLACES, type NavItem } from "@/config/navigation";
 import { CATEGORY_META, PROMPT_TEMPLATES, type PromptTemplate } from "@/config/prompt-library";
 import type { AgentPrompt } from "@/app/api/prompts/agent/route";
 import { projectTitle } from "@/lib/project-display";
@@ -51,7 +51,7 @@ export const PALETTE_RESULT_LIMIT = 60;
 function navInSidebarOrder(): NavItem[] {
   const seen = new Set<string>();
   const ordered: NavItem[] = [];
-  for (const item of [...SIDEBAR_SECTIONS.flatMap((s) => s.items), ...NAV_ITEMS]) {
+  for (const item of [...SIDEBAR_PLACES, ...PRIVATE_NAV_ITEMS, ...NAV_ITEMS]) {
     if (!item.active || seen.has(item.id)) continue;
     seen.add(item.id);
     ordered.push(item);
@@ -190,7 +190,7 @@ const SESSION_STATE: Record<PaletteMachine["sessions"][number]["state"], string>
   working: "Working",
   waiting: "Waiting for you",
   idle: "Idle",
-  unknown: "State not reported",
+  unknown: "Open",
 };
 
 /**

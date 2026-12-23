@@ -1,7 +1,9 @@
 import { auth } from "@/auth";
 import { ClaimFeedback } from "@/components/feedback/ClaimFeedback";
 import { ReporterFeedbackCard } from "@/components/feedback/ReporterFeedbackCard";
-import { PageLayout } from "@/components/ui/page-layout";
+import { AuthHeading, AuthShell } from "@/components/auth/AuthShell";
+import { StateCard } from "@/components/auth/StateCard";
+import { projectTitle } from "@/lib/project-display";
 import { getReporterFeedbackById } from "@/db/queries/site-feedback";
 import { attachReporterView } from "@/lib/feedback/attach-reporter-view";
 import { AutoRefresh } from "@/components/feedback/AutoRefresh";
@@ -33,29 +35,32 @@ export default async function ClaimFeedbackPage({
   const item = id ? await getReporterFeedbackById(id).catch(() => null) : null;
   const [row] = item ? await attachReporterView([item]).catch(() => []) : [];
 
+  if (!row) {
+    return (
+      <StateCard
+        title="This link no longer opens your note"
+        body="It may be incomplete or older than six months. Your note is still with the people who build the site; nothing more is needed from you."
+        main={{ href: "/", label: "Go to Loki" }}
+        other={{ href: "/support", label: "Ask about your note" }}
+      />
+    );
+  }
+
   return (
-    <PageLayout title="Your note" maxWidth="max-w-xl">
-      {row ? (
-        <div className="space-y-4">
-          <AutoRefresh active={!isFinalStage(row.stage)} />
-          <ReporterFeedbackCard row={row} />
-          <section className="ui-card space-y-3 p-5" aria-label="Keep your notes together">
-            <p className="text-sm text-text-secondary">
-              This page shows where your note is, any time — keep the link. If you want all your
-              notes in one place, you can also keep them in a free account.
-            </p>
-            {token && <ClaimFeedback token={token} signedIn={Boolean(session?.user)} />}
-          </section>
-        </div>
-      ) : (
-        <div className="ui-card space-y-2 p-5">
-          <p className="font-medium text-text-primary">This link no longer opens your note.</p>
-          <p className="text-sm text-text-secondary">
-            It may be incomplete or older than six months. Your note is still with the people who
-            build the site — nothing more is needed from you.
-          </p>
-        </div>
-      )}
-    </PageLayout>
+    <AuthShell>
+      <AuthHeading
+        title="Your note"
+        description={`You left this on ${projectTitle({ name: row.projectName })}. You don’t need an account to follow it.`}
+      />
+      <AutoRefresh active={!isFinalStage(row.stage)} />
+      <ReporterFeedbackCard row={row} bare />
+      <section className="ui-auth-more" aria-label="Keep your notes together">
+        <p className="ui-auth-body">
+          Keep the link: this page always shows where your note is. An account, if you want one,
+          keeps all your notes in one place.
+        </p>
+        {token && <ClaimFeedback token={token} signedIn={Boolean(session?.user)} />}
+      </section>
+    </AuthShell>
   );
 }

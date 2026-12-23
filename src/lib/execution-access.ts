@@ -94,7 +94,28 @@ export async function resolveQueuedExecution(
   } = {},
 ): Promise<QueuedExecutionDecision> {
   const access = await getExecutionAccess(userId);
+  const named = options.project?.machinePref;
+  if (named && !access.presence.local && (await machineIsOn(userId, named)))
+    return decideQueuedExecution(withNamedComputer(access), options);
   return decideQueuedExecution(access, options);
+}
+
+/**
+ * The project names one computer and that one is on: work for "local" has
+ * somewhere to go, whatever the account's other computers do. A server the
+ * person added is never part of `presence` itself (lib/machines/server-role).
+ */
+export function withNamedComputer(access: ExecutionAccess): ExecutionAccess {
+  return { ...access, presence: { ...access.presence, local: true, any: true } };
+}
+
+async function machineIsOn(userId: string, machineId: string): Promise<boolean> {
+  const [{ listMachines }, { knownMachines }] = await Promise.all([
+    import("@/db/queries/machines"),
+    import("@/lib/machines/identity"),
+  ]);
+  const machines = knownMachines(await listMachines(userId).catch(() => []), Date.now());
+  return machines.some((m) => m.id === machineId && m.online);
 }
 
 export function decideQueuedExecution(
@@ -197,6 +218,8 @@ export type ProjectLocus =
       gitUrl?: string | null;
       /** `user_projects.builder_pref`: the operator's stored tier. Null = cloud. */
       builderPref?: string | null;
+      /** `user_projects.machine_pref`: the one computer it runs on, or null. */
+      machinePref?: string | null;
     }
   | null
   | undefined;

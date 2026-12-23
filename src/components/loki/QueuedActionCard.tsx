@@ -166,7 +166,7 @@ export function QueuedActionCard({ meta }: { meta: Record<string, unknown> | nul
             Not now
           </button>
           {view.reviewLabel && (
-            <Link href="/approvals" className="ui-loki-queued-review">
+            <Link href="/inbox/approvals" className="ui-loki-queued-review">
               {view.reviewLabel}
             </Link>
           )}
@@ -210,7 +210,7 @@ export function QueuedActionCard({ meta }: { meta: Record<string, unknown> | nul
       )}
 
       {!view.canDecide && view.reviewLabel && (
-        <Link href="/approvals" className="ui-loki-queued-review">
+        <Link href="/inbox/approvals" className="ui-loki-queued-review">
           {view.reviewLabel}
         </Link>
       )}

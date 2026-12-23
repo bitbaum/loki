@@ -4,13 +4,20 @@ import { promptHistory, type NewPromptHistoryRow } from "@/db/schema/prompt-hist
 import { excludeSmokeDispatchesSql } from "./smoke-filter";
 import { toPromptDisplayFields, type PromptDisplayFields } from "@/lib/activity-status";
 import { HOUR_MS } from "@/lib/constants/time";
+import { itemIdsIn } from "@/lib/prompts/item-ids";
 import { guardSinkRow } from "@/lib/secret-redact";
 
 export async function insertPromptHistory(
   userId: string,
   row: Omit<NewPromptHistoryRow, "id" | "userId" | "dispatchedAt">,
 ) {
-  await db.insert(promptHistory).values(guardSinkRow("prompt_history", { ...row, userId }));
+  await db.insert(promptHistory).values(
+    guardSinkRow("prompt_history", {
+      items: itemIdsIn(row.customPrompt ?? row.resolvedPrompt),
+      ...row,
+      userId,
+    }),
+  );
 }
 
 /**

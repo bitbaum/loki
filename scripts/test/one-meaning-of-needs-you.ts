@@ -45,25 +45,17 @@ const presenter = strip(
 );
 // The rule that decides which projects need you moved out of the page into one
 // module (lib/needs-you-projects) so the Inbox reads it too; it is checked here
-// where it lives, and the page and the Inbox must both CALL it, not copy it.
-const todayPage = strip(readFileSync(join(ROOT, "src/app/(app)/today/page.tsx"), "utf8"));
+// where it lives, and the Inbox must CALL it, not copy it. (Today, the other
+// page that read it, was folded into the Inbox on 22 Dec 2026.)
 const projectsRule = strip(readFileSync(join(ROOT, "src/lib/needs-you-projects.ts"), "utf8"));
 const inboxLoader = strip(readFileSync(join(ROOT, "src/lib/inbox/list-load.ts"), "utf8"));
 const page = projectsRule;
 assert(
-  /computeNeedsYouProjects\(/.test(todayPage),
-  "/today takes its projects from the one shared rule",
-);
-assert(
   /loadNeedsYouProjects\(/.test(inboxLoader),
   "the Inbox takes its projects from the same rule, so the two cannot disagree",
 );
-// The verdict renders what lib/needs-you composes, so its rules live in both.
-const verdict = strip(
-  ["src/components/today/NeedsYouVerdict.tsx", "src/lib/needs-you.ts"]
-    .map((f) => readFileSync(join(ROOT, f), "utf8"))
-    .join("\n"),
-);
+// The list itself is composed here.
+const verdict = strip(readFileSync(join(ROOT, "src/lib/needs-you.ts"), "utf8"));
 const hero = strip(
   readFileSync(join(ROOT, "src/components/control/ControlFleetStatus.tsx"), "utf8"),
 );
@@ -150,8 +142,8 @@ check("a project that is BOTH flagged and blocked is listed once", () => {
 check("RULE 3: a row with no destination is named, never linked to a 404", () => {
   assert(/href:\s*string\s*\|\s*null/.test(verdict), "the verdict row cannot express 'no link'");
   assert(
-    /(p|item)\.href\s*(\?|&&)/.test(verdict),
-    "the verdict links unconditionally — a project with no entity row gets a 404",
+    /p\.href \?\? "\/projects"/.test(inboxLoader),
+    "the Inbox links unconditionally — a project with no entity row gets a 404",
   );
   assert(
     /entityProjectId\s*\?/.test(page),

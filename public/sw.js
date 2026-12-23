@@ -78,7 +78,8 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(data.title, {
       body: data.body,
       tag: data.tag,
-      data: { url: data.url },
+      data: { url: data.url, stall: data.stall },
+      actions: data.actions || [],
       // Coalesce same-tag notifications instead of stacking; the user only
       // needs to see the latest state for a given tab.
       renotify: false,
@@ -89,6 +90,33 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   const url = event.notification.data?.url || "/inbox";
   event.notification.close();
+  const stall = event.notification.data?.stall;
+  if (stall && event.action) {
+    // Nudge or cancel a quiet session from the notification (R39). The server
+    // looks at the session again first; what came of it is said here.
+    event.waitUntil(
+      (async () => {
+        let said = "It was not sent. Open Loki to try again.";
+        try {
+          const res = await fetch("/api/control/session-stall", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ tab: stall.tab, channel: stall.channel, act: event.action }),
+          });
+          const body = await res.json();
+          said = body.message || body.error || said;
+        } catch {
+          /* said above */
+        }
+        await self.registration.showNotification(event.notification.title, {
+          body: said,
+          tag: event.notification.tag,
+          data: { url },
+        });
+      })(),
+    );
+    return;
+  }
   event.waitUntil(
     (async () => {
       const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

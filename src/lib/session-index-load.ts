@@ -3,6 +3,7 @@
  * merge). One loader for the API route, the Terminal's session list, the cap
  * and anything else that asks "which sessions exist".
  */
+import { toolBudgetAdvice, type SessionBudget } from "@/lib/budget-advice";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
 import { listRecentAgentSessions } from "@/db/queries/agent-sessions";
@@ -20,8 +21,13 @@ import {
 import { providerAuth, providerAuthLabel } from "@/lib/agents/provider-auth";
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { sessionActivity, type SessionActivity } from "@/lib/session-activity";
+import { isSameModel } from "@/lib/session-settings";
 import { sessionTitleFor } from "@/lib/session-model";
-import { preferFullerTitle } from "@/lib/session-list-display";
+import { looksTruncated, preferFullerTitle } from "@/lib/session-list-display";
+import { baseProjectKey } from "@/lib/run-tab";
+import { listLevelChanges } from "@/db/queries/control-audit-events";
+import type { LaunchPermission } from "@/lib/permission-level";
+import { listWaitingStarts, type WaitingStart } from "@/db/queries/waiting-starts";
 import os from "node:os";
 import { BOX_DEV_ROOT } from "@/lib/agent-execution/box-workspace-path";
 import path from "path";
@@ -31,6 +37,8 @@ const HOOK_WINDOW_MS = 24 * 60 * 60 * 1000;
 export type SessionIndexRow = SessionRecord & {
   /** signed in | signed out | expires <date> | not installed | off | unknown. */
   providerAuth: string;
+  /** The limit will not last until its reset: how much is left and what to do. */
+  budget?: SessionBudget | null;
   /**
    * The AI tool by the name a person reads ("Claude Code"). Worked out here,
    * on the server: the list of AI tools reads the machine's files and cannot
@@ -40,17 +48,23 @@ export type SessionIndexRow = SessionRecord & {
   /** Where a person opens this session in Loki; null for a session Loki does not own. */
   openUrl: string | null;
   activity?: SessionActivity | null;
+  /** Its permission level changed while it ran, newest first. */
+  levelChanges?: { from: LaunchPermission; to: LaunchPermission; at: string }[];
+  /** It is being brought back: why it waits, and the run to cancel. */
+  resuming?: { line: string; runId: string | null; commandId?: string | null } | null;
 };
 
 export async function loadSessionIndex(
   userId: string,
   now = Date.now(),
 ): Promise<SessionIndexRow[]> {
-  const [snapshots, runs, hooks, projects] = await Promise.all([
+  const [snapshots, runs, hooks, projects, starts, levels] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     listRunsForSessionIndex(userId, RESUMABLE_FOR_MS).catch(() => []),
     listRecentAgentSessions(userId, HOOK_WINDOW_MS).catch(() => []),
     getUserProjects(userId).catch(() => []),
+    listWaitingStarts(userId, now).catch(() => []),
+    listLevelChanges(userId, new Date(now - RESUMABLE_FOR_MS)).catch(() => []),
   ]);
   const projectFolders: Record<string, string> = {};
   for (const p of projects) {
@@ -88,6 +102,8 @@ export async function loadSessionIndex(
     folder: r.projectPath || r.payload?.projectPath || null,
     lastProgressAt: r.payload?.lastProgressAt ? new Date(r.payload.lastProgressAt) : null,
     prdItem: r.payload?.prdBuild?.item ?? null,
+    routeReason: r.payload?.routeReason ?? null,
+    routeNotes: r.payload?.routeNotes ?? null,
     branch: r.payload?.branches?.[0] ?? null,
   }));
   const records = buildSessionIndex({
@@ -98,6 +114,8 @@ export async function loadSessionIndex(
       panes: s.panes,
       stopped: s.machine?.stopped ?? null,
       ended: s.machine?.ended ?? null,
+      warned: s.machine?.warned ?? null,
+      worktrees: s.machine?.worktrees ?? null,
       census: s.machine?.sessions ?? null,
     })),
     runs: indexRuns.filter((r) => r.projectKey),
@@ -118,6 +136,27 @@ export async function loadSessionIndex(
     const entry = inventory?.find((p) => p.id === provider);
     return entry ? providerAuthLabel(providerAuth(entry)) : "unknown";
   };
+  /** Whether this session's limit will last until it resets, with numbers (R86). */
+  const budgetOf = (r: SessionRecord): SessionBudget | null => {
+    if (!r.provider || !r.liveness.startsWith("live")) return null;
+    const entry = snapshots
+      .find((s) => s.channel === r.machine)
+      ?.providerInventory?.find((p) => p.id === r.provider);
+    if (!entry?.limits) return null;
+    const advice = toolBudgetAdvice(entry, aiToolName(r.provider), r.model, now);
+    if (advice.kind !== "warn") return null;
+    const run = r.runId ? runsById.get(r.runId) : undefined;
+    return {
+      line: advice.line,
+      model: advice.suggestModel,
+      effort: advice.suggestEffort,
+      lokiChose: Boolean(
+        run?.payload?.routeReason &&
+        run.payload.model &&
+        isSameModel(r.model ?? undefined, run.payload.model),
+      ),
+    };
+  };
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const runFor = (r: SessionRecord) => {
     if (r.runId && runsById.has(r.runId)) return runsById.get(r.runId)!;
@@ -126,7 +165,9 @@ export async function loadSessionIndex(
       ? runs.find((run) => run.payload?.sessionTab?.toLowerCase() === tab)
       : undefined;
     if (byTab) return byTab;
-    return runs.find((run) => run.projectKey.toLowerCase() === r.projectKey.toLowerCase()) ?? null;
+    // A launch with no run of its own must not inherit another session's
+    // title from the same project (R134 item 12).
+    return null;
   };
   const runIds = [
     ...new Set(
@@ -144,11 +185,16 @@ export async function loadSessionIndex(
       const fromRun = run?.payload?.sessionTitle ?? null;
       const fromPrd = run?.payload?.prdBuild?.item ? `PRD ${run.payload.prdBuild.item}` : null;
       const fromBranch = run?.payload?.branches?.[0] ?? null;
+      // A name the person typed stays. A stored prompt that was cut short
+      // may still be recovered; a recovered prompt never replaces a typed name.
+      const stored = r.title?.trim() || null;
       const title =
-        preferFullerTitle(r.title, fromPrompt ?? null) ??
-        preferFullerTitle(r.title, fromRun) ??
-        preferFullerTitle(r.title, fromPrd) ??
-        preferFullerTitle(r.title, fromBranch);
+        stored && !looksTruncated(stored)
+          ? stored
+          : (preferFullerTitle(stored, fromPrompt ?? null) ??
+            preferFullerTitle(stored, fromRun) ??
+            preferFullerTitle(stored, fromPrd) ??
+            preferFullerTitle(stored, fromBranch));
       return {
         ...r,
         runId: r.runId ?? run?.id ?? null,
@@ -165,11 +211,28 @@ export async function loadSessionIndex(
     }),
     projectFolders,
   );
-  return recovered.map((r) => ({
+  // A start whose session is not in the list yet gets its own row, so it is
+  // never invisible while it waits (R33).
+  const known = new Set(recovered.map((r) => r.tab?.toLowerCase()));
+  const waiting = starts
+    .filter((s) => !known.has(s.tab.toLowerCase()))
+    .map((s) => waitingStartRow(s));
+  return [...recovered, ...waiting].map((r) => ({
     ...r,
     activity: sessionActivity(r, r.runId ? (runsById.get(r.runId) ?? null) : null, now),
     providerAuth: authOf(r.machine, r.provider),
+    budget: budgetOf(r),
     providerName: r.provider ? aiToolName(r.provider) : null,
+    resuming: resumingOf(r, starts),
+    levelChanges: levels
+      .filter(
+        (l) => r.tab && l.tab === r.tab && l.at >= (r.startedAt ? new Date(r.startedAt) : l.at),
+      )
+      .slice(0, 5)
+      .map((l) => ({
+        ...(l.meta as { from: LaunchPermission; to: LaunchPermission }),
+        at: l.at.toISOString(),
+      })),
     openUrl: r.tab
       ? sessionOpenUrl(
           r.tab,
@@ -178,6 +241,49 @@ export async function loadSessionIndex(
         )
       : null,
   }));
+}
+
+function waitingStartRow(s: WaitingStart): SessionRecord {
+  return {
+    id: `waiting:${s.id}`,
+    tab: s.tab,
+    projectKey: baseProjectKey(s.tab),
+    machine: s.channel ?? "cloud",
+    folder: null,
+    provider: s.agent,
+    origin: "loki_pty",
+    liveness: "waiting_start",
+    state: "queued",
+    waitingReason: null,
+    title: s.title,
+    model: s.model,
+    effort: s.effort,
+    startedAt: s.askedAt,
+    runId: s.runId,
+    sessionId: null,
+    lastActivityAt: s.askedAt,
+    lastOutputAt: null,
+    children: null,
+    heavyLockSince: null,
+    heavyLockWaitSince: null,
+    keptOpen: null,
+  };
+}
+
+/** An open session has nothing to wait for, whatever is still in the queue. */
+function resumingOf(
+  r: SessionRecord,
+  starts: readonly WaitingStart[],
+): SessionIndexRow["resuming"] {
+  if (!r.tab || (r.liveness !== "ended_resumable" && r.liveness !== "waiting_start")) return null;
+  const tab = r.tab.toLowerCase();
+  const start = starts.find((s) => s.tab.toLowerCase() === tab);
+  if (!start) return null;
+  return {
+    line: start.line,
+    runId: start.starting ? null : start.runId,
+    commandId: start.starting ? null : start.id,
+  };
 }
 
 /** One session by its index id, or by its tab. */

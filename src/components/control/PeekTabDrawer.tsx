@@ -119,7 +119,7 @@ export function PeekTabDrawer({
       : view === "live"
         ? "Live terminal"
         : lastFetchedAt
-          ? `Snapshot captured ${new Date(lastFetchedAt).toLocaleTimeString()}${autoRefresh ? " · auto-refresh on" : ""}`
+          ? `Snapshot captured ${new Date(lastFetchedAt).toLocaleTimeString("en-GB")}${autoRefresh ? " · auto-refresh on" : ""}`
           : "Capturing screen…";
 
   const VIEWS: { id: View; label: string }[] = [
