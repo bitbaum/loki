@@ -56,6 +56,8 @@ import { gateAndCloseRun, closingRuns } from "@/lib/orchestration/gate-and-close
 // events table should be preferred for new code. This route is being thinned to
 // delegate more to lib/orchestration (deriveLifecycleState etc already used).
 import { getSessionUserId } from "@/lib/session";
+import { keepSessionHandoff } from "@/db/queries/session-handoffs";
+import { SESSION_STATUS } from "@/lib/constants/statuses";
 import { isRuntimeAvailable } from "@/lib/runtime";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { taskTitle } from "@/lib/task-title";
@@ -444,6 +446,15 @@ function persistSessionHandoff(
 ) {
   const { tab, projectId, ownerUserId } = entry;
   const sessionMtimeMs = session.mtime;
+  if (session.status?.toLowerCase() === SESSION_STATUS.READY) {
+    // The same record the runner's push keeps (runtime-state route).
+    keepSessionHandoff(ownerUserId, {
+      ...session,
+      tab,
+      at: new Date(sessionMtimeMs),
+      activeAgents: dbState?.activeAgents,
+    }).catch((err) => console.error("[control] keeping the handoff failed:", err));
+  }
   persistProjectSessionIfNewer({
     projectKey: tab,
     projectId,
