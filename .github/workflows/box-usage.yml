@@ -24,9 +24,11 @@ on:
         required: false
         default: all
 
+# The same run asked for twice: a read is cancelled and started again, a write is
+# never cut off halfway (the repeat waits). The job holds the lock on the box.
 concurrency:
-  group: box-usage
-  cancel-in-progress: false
+  group: once-box-usage-${{ inputs.mode }}-${{ inputs.idle_min }}-${{ inputs.what }}
+  cancel-in-progress: ${{ inputs.mode != 'reap' }}
 
 permissions:
   contents: read
@@ -34,6 +36,9 @@ permissions:
 jobs:
   usage:
     runs-on: ubuntu-latest
+    concurrency:
+      group: box-usage
+      cancel-in-progress: false
     timeout-minutes: 20
     env:
       HETZNER_IP: ${{ vars.HETZNER_IP }}

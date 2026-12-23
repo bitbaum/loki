@@ -77,4 +77,5 @@ public repository.
 
 To keep it from recurring, `scripts/test/actions-promises.ts` fails when a workflow lacks a
 timeout or a concurrency group, and `scripts/ci/actions-run-guard.sh` (hourly, on the laptop)
-switches Actions off for the organisation above 500 runs in a day.
+warns at 300 and at 400 runs that did work in a day, and names the busiest repositories. Since
+23 Dec it changes no setting: it used to switch Actions off for the whole organisation.
