@@ -2,8 +2,8 @@ import Link from "next/link";
 import { formatDistanceToNowStrict } from "date-fns";
 import { LokiDispatchButton } from "@/components/shared/LokiDispatchButton";
 import { HEALTH_LABEL } from "@/lib/constants/people";
-import { BOOK_ATTR_LABEL } from "@/config/book";
-import { projectTitle } from "@/lib/project-display";
+import { BOOK_ATTR, BOOK_ATTR_LABEL } from "@/config/book";
+import { answer, hasAnswer, projectTitle } from "@/lib/project-display";
 import type { PersonWithAttributes } from "@/db/queries/people";
 
 /** How many facts stand beside the list; the person's own page has them all. */
@@ -54,34 +54,51 @@ export function PersonPane({ person }: { person: PersonWithAttributes }) {
         </div>
       </div>
       <div className="ui-dpanel-part">
-        <h3 className="ui-dpanel-label">On record</h3>
+        <h3 className="ui-dpanel-label">Details</h3>
         <dl className="ui-pane-facts">
           <div>
-            <dt>Last talked</dt>
+            <dt>Email</dt>
+            <dd>
+              {hasAnswer(person.attrs[BOOK_ATTR.EMAIL])
+                ? answer(person.attrs[BOOK_ATTR.EMAIL])
+                : "Not on record"}
+            </dd>
+          </div>
+          <div>
+            <dt>Connections</dt>
+            <dd>
+              {person.relationCount > 0 ? `${person.relationCount} on record` : "None on record"}
+            </dd>
+          </div>
+          <div>
+            <dt>Last contact</dt>
             <dd>{last}</dd>
           </div>
-          {facts.slice(0, FACTS_SHOWN).map(([key, value]) => (
-            <div key={key}>
-              <dt>{factLabel(key)}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
+          {facts
+            .filter(([key]) => key !== BOOK_ATTR.EMAIL)
+            .slice(0, FACTS_SHOWN)
+            .map(([key, value]) => (
+              <div key={key}>
+                <dt>{factLabel(key)}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
         </dl>
       </div>
-      {person.description && (
-        <div className="ui-dpanel-part">
-          <h3 className="ui-dpanel-label">Notes</h3>
-          <p className="ui-dpanel-text line-clamp-6">{person.description}</p>
-        </div>
-      )}
+      <div className="ui-dpanel-part">
+        <h3 className="ui-dpanel-label">What Loki remembers</h3>
+        <p className="ui-dpanel-text line-clamp-6">
+          {person.description?.trim() || "Nothing on record yet."}
+        </p>
+      </div>
       <div className="ui-dpanel-actions">
         <Link href={`/people/${person.id}`} className="ui-dpanel-yes">
           Open {person.name}
         </Link>
         <LokiDispatchButton
           prompt={personPrompt(person)}
-          title="Ask Loki about this person"
-          label="Ask Loki about them"
+          title={`Ask Loki about ${person.name}`}
+          label={`Ask Loki about ${person.name}`}
           className="ui-btn-ghost min-h-11"
         />
       </div>
