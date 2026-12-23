@@ -25,6 +25,8 @@ import {
 } from "@/lib/claude-transcript";
 import type { BuilderChannel } from "@/lib/constants/statuses";
 import { typeCommand } from "@/lib/session-keystrokes";
+import { aiToolName } from "@/lib/prd-build/tool-name";
+import { ToolListControl } from "./ToolListControl";
 import { OptionRow } from "./sheet-rows";
 import { useLiveMode } from "./use-live-mode";
 import {
@@ -107,6 +109,8 @@ export function TerminalSessionInfo({
     return <ClaudeLogInfo tab={tab} channel={channel} onKey={onKey} permission={permission} />;
   return (
     <SessionInfo
+      tab={tab}
+      channel={channel}
       model={model}
       effort={effort ? { id: effort, label: effort } : null}
       mode={null}
@@ -212,7 +216,8 @@ export function SessionInfo({
   );
   const modelListCmd = commandOfKind(agent, "model");
   const effortCmd = commandOfKind(agent, "effort");
-  const agentName = agent === "claude" ? "Claude Code" : "The agent";
+  const accessCmd = commandOfKind(agent, "access");
+  const agentName = aiToolName(agent) ?? "The agent";
   const type = (text: string) => void typeCommand(onKey, text);
 
   // The chip names the model and nothing else, like the Claude app's: with
@@ -319,11 +324,13 @@ export function SessionInfo({
                     }}
                   />
                 ) : (
-                  modelListCmd && (
-                    <TerminalOnly
-                      verb="Choose a model"
+                  modelListCmd &&
+                  tab && (
+                    <ToolListControl
+                      session={{ tab, channel: channel ?? "cloud", onKey }}
+                      command={modelListCmd.text}
+                      verb={modelListCmd.label}
                       agentName={agentName}
-                      onClick={() => type(modelListCmd.text)}
                     />
                   )
                 )}
@@ -347,6 +354,23 @@ export function SessionInfo({
                       type(`${effortCmd.text.split(/\s+/)[0]} ${id}`);
                       setAskedEffort({ id, before: effortReply?.id ?? null });
                     }}
+                  />
+                </section>
+              )}
+
+              {accessCmd && tab && (
+                <section className="ui-sheet-section">
+                  <h3 className="ui-sheet-label">Access</h3>
+                  <p className="ui-sheet-hint">
+                    {permission
+                      ? `Now: ${LAUNCH_PERMISSION_CHOICES[permission].label}. ${LAUNCH_PERMISSION_CHOICES[permission].means}`
+                      : "What it may do without asking you first."}
+                  </p>
+                  <ToolListControl
+                    session={{ tab, channel: channel ?? "cloud", onKey }}
+                    command={accessCmd.text}
+                    verb={accessCmd.label}
+                    agentName={agentName}
                   />
                 </section>
               )}
@@ -413,28 +437,6 @@ function AskStatus({
     <p className="ui-sheet-hint" role="status">
       {`Switching to ${cap(pending)} — ${agentName} confirms here in a moment.`}
     </p>
-  );
-}
-
-/** An agent whose list only opens in its own terminal: say so, then open it. */
-function TerminalOnly({
-  verb,
-  agentName,
-  onClick,
-}: {
-  verb: string;
-  agentName: string;
-  onClick: () => void;
-}) {
-  return (
-    <div className="ui-sheet-row mt-2">
-      <p className="ui-sheet-hint min-w-0 flex-1">
-        {agentName} shows its list in the terminal view when you press this.
-      </p>
-      <button type="button" className="ui-btn-secondary ui-btn-sm shrink-0" onClick={onClick}>
-        {verb}
-      </button>
-    </div>
   );
 }
 

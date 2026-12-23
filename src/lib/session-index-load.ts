@@ -23,6 +23,8 @@ import { aiToolName } from "@/lib/prd-build/tool-name";
 import { sessionActivity, type SessionActivity } from "@/lib/session-activity";
 import { sessionTitleFor } from "@/lib/session-model";
 import { looksTruncated, preferFullerTitle } from "@/lib/session-list-display";
+import { listLevelChanges } from "@/db/queries/control-audit-events";
+import type { LaunchPermission } from "@/lib/permission-level";
 import { listWaitingStarts, type WaitingStart } from "@/db/queries/waiting-starts";
 import os from "node:os";
 import { BOX_DEV_ROOT } from "@/lib/agent-execution/box-workspace-path";
@@ -44,6 +46,8 @@ export type SessionIndexRow = SessionRecord & {
   /** Where a person opens this session in Loki; null for a session Loki does not own. */
   openUrl: string | null;
   activity?: SessionActivity | null;
+  /** Its permission level changed while it ran, newest first. */
+  levelChanges?: { from: LaunchPermission; to: LaunchPermission; at: string }[];
   /** It is being brought back: why it waits, and the run to cancel. */
   resuming?: { line: string; runId: string | null } | null;
 };
@@ -52,12 +56,13 @@ export async function loadSessionIndex(
   userId: string,
   now = Date.now(),
 ): Promise<SessionIndexRow[]> {
-  const [snapshots, runs, hooks, projects, starts] = await Promise.all([
+  const [snapshots, runs, hooks, projects, starts, levels] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     listRunsForSessionIndex(userId, RESUMABLE_FOR_MS).catch(() => []),
     listRecentAgentSessions(userId, HOOK_WINDOW_MS).catch(() => []),
     getUserProjects(userId).catch(() => []),
     listWaitingStarts(userId, now).catch(() => []),
+    listLevelChanges(userId, new Date(now - RESUMABLE_FOR_MS)).catch(() => []),
   ]);
   const projectFolders: Record<string, string> = {};
   for (const p of projects) {
@@ -201,6 +206,15 @@ export async function loadSessionIndex(
     budget: budgetOf(r),
     providerName: r.provider ? aiToolName(r.provider) : null,
     resuming: resumingOf(r, starts),
+    levelChanges: levels
+      .filter(
+        (l) => r.tab && l.tab === r.tab && l.at >= (r.startedAt ? new Date(r.startedAt) : l.at),
+      )
+      .slice(0, 5)
+      .map((l) => ({
+        ...(l.meta as { from: LaunchPermission; to: LaunchPermission }),
+        at: l.at.toISOString(),
+      })),
     openUrl: r.tab
       ? sessionOpenUrl(
           r.tab,

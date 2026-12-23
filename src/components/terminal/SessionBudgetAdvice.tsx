@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { commandOfKind } from "@/config/agent-commands";
-import { peekTabOnce } from "@/lib/peek-tab-client";
 import { modelLabel } from "@/lib/claude-transcript";
-import { ESC, typeCommand } from "@/lib/session-keystrokes";
-import { menuChoice } from "@/lib/session-question";
+import { typeCommand } from "@/lib/session-keystrokes";
+import { menuEntry } from "@/lib/tool-menu";
+import { chooseEntry, closeMenu, openMenu } from "@/lib/tool-menu-client";
 import type { SessionBudget } from "@/lib/budget-advice";
 
 /**
@@ -31,19 +31,6 @@ export function SessionBudgetAdvice({
   const { model, effort } = budget;
   const command = commandOfKind(agent ?? "", "model")?.text.split(/\s+/)[0];
 
-  /** Waits for the tool's list, then presses the entry's number. */
-  async function pick(wanted: string): Promise<boolean> {
-    for (let look = 0; look < 3; look++) {
-      const screen = await peekTabOnce(tab, undefined, channel);
-      const entry = screen ? menuChoice(screen, wanted) : null;
-      if (entry) {
-        await onKey(entry.keys);
-        return true;
-      }
-    }
-    return false;
-  }
-
   async function change() {
     if (!model || !command) return;
     setBusy(true);
@@ -53,14 +40,25 @@ export function SessionBudgetAdvice({
         setNote("Asked. The model shown above changes with its next answer.");
         return;
       }
-      await typeCommand(onKey, command);
-      if (!(await pick(model))) {
-        await onKey(ESC);
+      const session = { tab, channel, onKey };
+      let menu = await openMenu(session, command);
+      if (!menu) {
+        setNote("It did not open its list. Try again when it waits for you.");
+        return;
+      }
+      const entry = menuEntry(menu, model);
+      if (entry < 0) {
+        await closeMenu(session);
         setNote(`Its list did not show ${modelLabel(model)}. Nothing was changed.`);
         return;
       }
-      if (effort) await pick(effort);
-      setNote("Asked. The model shown above changes with its next answer.");
+      // The second list is the effort: the one advised, else the tool's own.
+      menu = await chooseEntry(session, menu, entry);
+      if (menu) {
+        const wanted = effort ? menuEntry(menu, effort) : -1;
+        await chooseEntry(session, menu, wanted < 0 ? menu.marked : wanted);
+      }
+      setNote("Asked, for this session only. The model above changes with its next answer.");
     } catch (e) {
       setNote(e instanceof Error ? e.message : "It was not changed.");
     } finally {

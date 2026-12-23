@@ -133,9 +133,8 @@ export function PrdSessionControls({
       </form>
       {sent && (
         <div className="ui-prd-note flex flex-wrap items-center gap-2" role="status">
-          <span>
-            {sent.commandId ? delivery.words : "Sent."} {!lost && sent.what}
-          </span>
+          <span>{sent.commandId ? delivery.words : "Sent."}</span>
+          {!lost && <span>{sent.what}</span>}
           {lost && (
             <button
               type="button"

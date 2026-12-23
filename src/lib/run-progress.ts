@@ -196,7 +196,8 @@ export function shouldBeat(
 /** The longest permission question a beat may carry. */
 export const RUN_QUESTION_MAX_CHARS = 300;
 
-const PROMPT_ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]/g;
+export const PROMPT_ANSI_RE =
+  /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]/g;
 
 /** Pure: a screen as the lines a person reads: no colours, frames or blanks. */
 export function screenLines(screen: string): string[] {

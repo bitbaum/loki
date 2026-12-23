@@ -2,6 +2,8 @@ import { sanitizeMachineInfo } from "@/lib/machine-info";
 import { NextRequest, NextResponse } from "next/server";
 import { sanitizeLocalGitState } from "@/lib/in-flight/local-git";
 import { rememberLocalGitState } from "@/lib/in-flight/local-git-store";
+import { recordLevelChanges } from "@/db/queries/control-audit-events";
+import { levelChanges } from "@/lib/session-level-change";
 import { sanitizeInventory } from "@/lib/agents/provider-inventory";
 import {
   getProjectState,
@@ -194,7 +196,7 @@ export async function POST(req: NextRequest) {
     const powerSource =
       body.powerSource === "ac" || body.powerSource === "battery" ? body.powerSource : undefined;
     // What the last heartbeat said, to tell a session that STARTED asking.
-    const before = panes?.some((p) => p.waiting)
+    const before = panes?.some((p) => p.waiting || p.permission)
       ? await getRuntimeSnapshot(userId, channel).catch(() => null)
       : null;
     const providerInventory = sanitizeInventory(body.providerInventory);
@@ -258,6 +260,7 @@ export async function POST(req: NextRequest) {
         inventory: providerInventory ?? [],
       }).catch((err) => console.error("[runtime-state] handoff failed:", err));
     }
+    void recordLevelChanges(userId, channel, levelChanges(before?.panes, panes));
     // A session that began asking the person something: one `blocked` hop on
     // its run, so every reader of the ledger says so.
     for (const { tab, reason } of newlyAskingTabs(before?.panes, panes)) {

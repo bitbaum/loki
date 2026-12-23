@@ -273,7 +273,7 @@ async function main() {
         .getByRole("textbox", { name: "Note to the session" })
         .fill("Do the shelves next.");
       await send.click();
-      await controls.getByText("Sent. The session reads it before its next step.").waitFor();
+      await controls.getByText("The session reads it before its next step.").waitFor();
       const note = JSON.parse(requests[sentBefore]!) as {
         tab: string;
         prompt: string;
@@ -284,7 +284,7 @@ async function main() {
       assert.match(note.prompt, /Do the shelves next\.$/);
       assert.equal(note.prd, undefined, "a note steers the session; it does not start a build");
       await controls.getByRole("button", { name: "Ask it to stop" }).click();
-      await controls.getByText(/^Asked\. It finishes the step it is on/).waitFor();
+      await controls.getByText(/^It finishes the step it is on/).waitFor();
       assert.match(
         (JSON.parse(requests[sentBefore + 1]!) as { prompt: string }).prompt,
         /^The owner asks you to stop this build\. Finish the step you are on, commit it, write your handoff/,

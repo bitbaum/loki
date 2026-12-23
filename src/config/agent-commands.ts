@@ -21,7 +21,7 @@
 import type { AdapterId } from "@/lib/orchestration/contract";
 
 export type AgentCommandKind =
-  "login" | "model" | "effort" | "usage" | "compact" | "clear" | "status" | "help";
+  "login" | "model" | "effort" | "usage" | "compact" | "clear" | "status" | "access" | "help";
 
 export type AgentCommand = {
   /** What it does, for the situations the screen detectors recognise. */
@@ -122,8 +122,8 @@ const CODEX: readonly AgentCommand[] = [
   {
     kind: "model",
     text: "/model",
-    label: "Choose a model",
-    hint: "Opens the list of models. Move with the arrow keys, then Enter.",
+    label: "Choose a model and effort",
+    hint: "Opens the list of models, then how long it thinks. Press s to change this session only; Enter also changes the default.",
   },
   {
     kind: "compact",
@@ -138,22 +138,16 @@ const CODEX: readonly AgentCommand[] = [
     hint: "The agent forgets this conversation. The code stays exactly as it is.",
   },
   {
-    kind: "effort",
-    text: "/effort",
-    label: "Choose effort",
-    hint: "How long Codex thinks before it acts.",
-  },
-  {
     kind: "status",
     text: "/status",
     label: "Show account and model",
     hint: "Which account and model this session is using.",
   },
   {
-    kind: "status",
+    kind: "access",
     text: "/permissions",
-    label: "Show access",
-    hint: "The permission level this Codex session is running with.",
+    label: "Choose access",
+    hint: "What Codex may do without asking you.",
   },
 ];
 

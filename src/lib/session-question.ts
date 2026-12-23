@@ -27,18 +27,6 @@ export function sessionQuestion(screen: string): SessionQuestion | null {
   return found;
 }
 
-/** The entry of a tool's own list that is `wanted` ("gpt-6-terra", "medium"). */
-export function menuChoice(screen: string, wanted: string): SessionChoice | null {
-  const word = (s: string) => s.toLowerCase().replace(/[^a-z0-9.]+/g, "-");
-  const want = word(wanted);
-  return (
-    lastMenu(screen)?.choices.find((c) => {
-      const label = word(c.label);
-      return label === want || label.startsWith(`${want}-`);
-    }) ?? null
-  );
-}
-
 const ASKS = /\?\s*$|^(?:allow|approve|do you|would you|run|permission)/i;
 
 /** The numbered list at the bottom of the screen, with the lines above it. */

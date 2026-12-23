@@ -4,7 +4,7 @@
  * Run: npx tsx scripts/test/session-question.ts
  */
 import assert from "node:assert/strict";
-import { menuChoice, sameQuestion, sessionQuestion } from "@/lib/session-question";
+import { sameQuestion, sessionQuestion } from "@/lib/session-question";
 import { waitingSessionItems } from "@/lib/inbox/list";
 
 const codex = sessionQuestion(`• Working on the fix
@@ -50,14 +50,10 @@ assert.equal(
   "a question the session got past is not asked again",
 );
 
-// One tap to a cheaper model picks it from the tool's own list (R86).
 const list = `Select Model and Effort
 › 1. gpt-6.2-sol (current)  Strongest
   2. gpt-6.2-terra          Cheaper, fast
-  3. gpt-6.2-terra-mini     Cheapest
   Press enter to confirm or esc to go back`;
-assert.equal(menuChoice(list, "gpt-6.2-terra")?.keys, "2");
-assert.equal(menuChoice(list, "gpt-7"), null);
 assert.equal(sessionQuestion(list), null, "a list the person opened is not a question");
 
 const session = (waitingReason: string) => ({
