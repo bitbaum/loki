@@ -93,7 +93,7 @@ header .font-mono {
 main section > .flex.items-baseline > span[aria-hidden] {
   display: none;
 }
-main section > .sm\:pl-10 {
+main section > div:not(.flex) {
   padding-inline-start: 0;
 }
 /* A menu with one entry leads nowhere. */
