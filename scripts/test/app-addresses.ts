@@ -40,11 +40,18 @@ else {
     assert.equal(isUnknownAddress(known), false, known);
   for (const gone of ["/this-page-does-not-exist", "/share", "/projectsx"])
     assert.equal(isUnknownAddress(gone), true, gone);
-  // The answer is a rewrite to an address with no page, never a pass-through.
+  // The proxy marks it and next.config sends what is marked to an address with
+  // no page, before any page is looked for: never a pass-through, and never a
+  // rewrite in the proxy, which is a 500 behind Caddy's https.
   const proxy = fs.readFileSync("src/proxy.ts", "utf8");
   assert.match(
     proxy,
-    /isUnknownAddress\(req\.nextUrl\.pathname\)\)\s*\{?\s*return NextResponse\.rewrite/,
+    /isUnknownAddress\(req\.nextUrl\.pathname\)\)\s*\{[^}]*set\(UNKNOWN_ADDRESS_HEADER/,
+  );
+  assert.doesNotMatch(proxy, /NextResponse\.rewrite/);
+  assert.match(
+    fs.readFileSync("next.config.ts", "utf8"),
+    /beforeFiles: \[\s*\{\s*source: "\/:path\*",\s*has: \[\{ type: "header", key: UNKNOWN_ADDRESS_HEADER \}\],\s*destination: "\/page-not-found"/,
   );
   assert.equal(isUnknownAddress("/page-not-found"), true);
   console.log("app-addresses: ok");
