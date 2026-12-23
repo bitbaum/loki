@@ -94,7 +94,7 @@ main section > .flex.items-baseline > span[aria-hidden] {
   display: none;
 }
 main section > .sm\:pl-10 {
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 /* A menu with one entry leads nowhere. */
 header nav:not(:has(a ~ a, li ~ li)) {
@@ -144,14 +144,14 @@ main section:first-child:has(> h1)::after {
 main section:first-child:has(> h1)::before {
   width: 17rem;
   height: 17rem;
-  right: -3rem;
+  inset-inline-end: -3rem;
   bottom: -6.5rem;
   background: var(--color-accent);
 }
 main section:first-child:has(> h1)::after {
   width: 11rem;
   height: 11rem;
-  right: 11rem;
+  inset-inline-end: 11rem;
   bottom: -5.5rem;
   border: 1.5rem solid var(--color-border-strong);
 }
@@ -162,18 +162,18 @@ main section:first-child:has(> h1)::after {
     justify-content: center;
     min-height: min(40rem, 82svh);
     padding-block: 5rem;
-    padding-right: calc(var(--band) + 27rem);
+    padding-inline-end: calc(var(--band) + 27rem);
   }
   main section:first-child:has(> h1)::before {
     width: 34rem;
     height: 34rem;
-    right: calc(var(--band) - 12rem);
+    inset-inline-end: calc(var(--band) - 12rem);
     bottom: -7rem;
   }
   main section:first-child:has(> h1)::after {
     width: 15rem;
     height: 15rem;
-    right: calc(var(--band) + 15rem);
+    inset-inline-end: calc(var(--band) + 15rem);
     bottom: auto;
     top: -4rem;
     border-width: 2.25rem;
@@ -272,8 +272,8 @@ main td {
   font-size: 1.0625rem;
 }
 main table:not(:has(col:nth-child(3))) :is(td, th):last-child {
-  padding-right: 0;
-  text-align: right;
+  padding-inline-end: 0;
+  text-align: end;
 }
 main dl :is(dt, dd) {
   font-size: 1.0625rem;
