@@ -14,7 +14,6 @@ import { loadNeedsYouExtras } from "@/lib/needs-you-server";
 import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
 import { isPrivateZoneLocked } from "@/lib/private-zone";
 import { projectTitle } from "@/lib/project-display";
-import { ownerClock } from "@/lib/status/model";
 import { isTestFixtureText } from "@/lib/test-fixture";
 import { loadSessionIndex } from "@/lib/session-index-load";
 import { readStatus } from "@/lib/status/read";
@@ -75,7 +74,6 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
   ]);
 
   const items: InboxItem[] = [];
-  const tests: InboxItem[] = [];
 
   // Approvals. Behind the PIN only their number may be said.
   if (locked && pending.length > 0) {
@@ -90,8 +88,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
     });
   } else {
     for (const action of pending) {
-      const test = isTestFixtureText(action.title) || isTestFixtureText(action.description);
-      (test ? tests : items).push({
+      items.push({
         id: `approval:${action.id}`,
         group: "approvals",
         who: "Loki",
@@ -110,8 +107,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
   items.push(...waitingSessionItems(sessions, title, new Date(now).toISOString()));
 
   for (const report of reports) {
-    const test = isTestFixtureText(report.text) || isTestFixtureText(report.projectName);
-    (test ? tests : items).push({
+    items.push({
       id: `report:${report.id}`,
       group: "visitor-reports",
       who: title(report.projectName),
@@ -129,8 +125,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
   // so is not a decision.
   for (const row of feedback) {
     if (row.status !== FEEDBACK_STATUS.NEW || row.source !== FEEDBACK_SOURCE.AGENT) continue;
-    const test = isTestFixtureText(row.suggestion) || isTestFixtureText(row.projectName);
-    (test ? tests : items).push({
+    items.push({
       id: `fix:${row.id}`,
       group: "suggested-fixes",
       who: title(row.projectName),
@@ -192,9 +187,12 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
   const status = await read("machines", () => readStatus(userId, new Date(now)), null);
   if (status) items.push(...machineCareItems(status.machines, status.readAt));
 
-  const hidden = composeInboxList({ items: tests, now, clock: ownerClock });
+  // A test item is never a decision, whichever group it came in (R45): the one
+  // rule for all of them, so a new group cannot forget it.
+  const isTest = (i: InboxItem) => [i.text, i.who, i.detail].some(isTestFixtureText);
+  const hidden = composeInboxList({ items: items.filter(isTest), now });
   return {
-    ...composeInboxList({ items, now, clock: ownerClock }),
+    ...composeInboxList({ items: items.filter((i) => !isTest(i)), now }),
     unread,
     tests: [...hidden.recent.flatMap((g) => g.rows), ...hidden.older],
   };

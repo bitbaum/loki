@@ -27,11 +27,11 @@ import { DAY_MS } from "@/lib/constants/time";
 export type ElapsedUnit = "now" | "m" | "h" | "d" | "mo" | "y";
 export type Elapsed = { value: number; unit: ElapsedUnit };
 
-export function elapsedSince(ms: number): Elapsed {
+export function elapsedSince(ms: number, now = Date.now()): Elapsed {
   // A missing timestamp is not 1970. Projects showed "57y" on 22 Dec 2026
   // when the date was 0 (R134 item 9).
   if (!Number.isFinite(ms) || ms < Date.UTC(2000, 0, 1)) return { value: 0, unit: "now" };
-  const seconds = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  const seconds = Math.max(0, Math.floor((now - ms) / 1000));
   if (seconds < 60) return { value: 0, unit: "now" };
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return { value: minutes, unit: "m" };
@@ -49,9 +49,9 @@ export function elapsedSince(ms: number): Elapsed {
  * fragment. THE ONLY place the word "ago" is appended: a caller that writes
  * `${shortTimeAgo(t)} ago` is reintroducing the "now ago" bug.
  */
-export function timeAgo(ms: number): string {
+export function timeAgo(ms: number, now = Date.now()): string {
   if (!Number.isFinite(ms) || ms < Date.UTC(2000, 0, 1)) return "unknown";
-  const { value, unit } = elapsedSince(ms);
+  const { value, unit } = elapsedSince(ms, now);
   return unit === "now" ? "just now" : `${value}${unit} ago`;
 }
 
