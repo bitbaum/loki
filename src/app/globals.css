@@ -12293,6 +12293,23 @@
     text-align: start;
     padding-inline-end: 2.5rem;
   }
+  .ui-prd-building {
+    @apply flex items-center gap-3 border-t border-border-subtle px-4 first:border-t-0;
+  }
+  .ui-prd-building-item {
+    @apply flex min-h-11 min-w-0 flex-1 flex-col gap-1 py-3 hover:text-text-primary;
+    text-align: start;
+  }
+  .ui-prd-building-state {
+    @apply font-medium text-text-secondary;
+  }
+  .ui-prd-building-working {
+    @apply text-status-positive;
+  }
+  .ui-prd-building-stalled,
+  .ui-prd-building-disconnected {
+    @apply text-status-warning;
+  }
   .ui-prd-now-title {
     @apply flex min-w-0 items-baseline gap-2 text-sm font-medium text-text-primary;
   }

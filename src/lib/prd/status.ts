@@ -64,6 +64,8 @@ export type PrdSession = {
   /** The machine's own name. */
   machine: string | null;
   lastProgressAt: string | null;
+  /** The machine it runs on is not connected to Loki now. */
+  disconnected?: boolean;
   /** The session's own word that the item is finished. Shown, never counted. */
   claimedDone: boolean;
 };
