@@ -17,9 +17,16 @@ import type { TerminalTab } from "./TerminalTabStrip";
 import { SESSION_STATUS_DOT } from "./session-status-dot";
 import { SESSION_STATUS_WORDS, type SessionStatus } from "@/lib/terminal-session-status";
 import { SESSION_STATE_LABEL, type SessionState } from "@/lib/execution-status";
+import { sessionDisplayTitle } from "@/lib/session-list-display";
 
 /** The part of a session-index row the strip draws. */
-export type TabSession = { title: string | null; model: string | null; state: SessionState };
+export type TabSession = {
+  title: string | null;
+  model: string | null;
+  state: SessionState;
+  folder?: string | null;
+  branch?: string | null;
+};
 
 /** Tabs are narrow: a title is cut at a word, with the whole of it in the tooltip. */
 function clipTitle(title: string, max = 28): string {
@@ -63,8 +70,14 @@ export function buildStripTabs(
     // A session with a title says it: "Heidi · drills and verb forms". The
     // number ("Heidi 2") is what is left when nobody said what it is for.
     const session = sessions[tab.toLowerCase()];
+    const place = sessionDisplayTitle(name, session?.title, null, undefined, {
+      folder: session?.folder,
+      branch: session?.branch,
+    });
     const titled = session?.title ? `${name} · ${clipTitle(session.title)}` : null;
-    const derived = titled ?? (isDerivedRunTab(tab) ? `${name} ${laneNumber(tabs, tab)}` : name);
+    const derived =
+      titled ??
+      (place !== name ? place : isDerivedRunTab(tab) ? `${name} ${laneNumber(tabs, tab)}` : name);
     const shellLabel = shells.length > 1 ? `Shell ${shells.indexOf(tab) + 1}` : "Shell";
     const label = isHomeTab(tab)
       ? HOME_TAB_LABEL

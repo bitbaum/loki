@@ -14,9 +14,8 @@ import {
 } from "lucide-react";
 import { List, ListRow } from "@/components/ui/list-row";
 import { cn } from "@/lib/utils";
-import { ProfileSettings } from "./ProfileSettings";
-import { AccountSettings, type AccountSecurity } from "./AccountSettings";
-import { AppearanceSettings } from "./AppearanceSettings";
+import { YouSettings } from "./YouSettings";
+import { type AccountSecurity } from "./AccountSettings";
 import { PrivacySettings } from "./PrivacySettings";
 import { LocationSettings } from "./LocationSettings";
 import { VoiceSettings } from "./VoiceSettings";
@@ -284,28 +283,20 @@ export function SettingsTabs({
           {shown === "you" && (
             <div className="ui-pcols">
               <div className="ui-pcol">
-                <Part id="profile" title="Profile">
-                  <ProfileSettings
-                    user={{
-                      id: user.id,
-                      name: user.name,
-                      username: user.username,
-                      image: user.image,
-                    }}
-                  />
-                </Part>
-                <Part id="account" title="Sign-in">
-                  <AccountSettings
-                    user={{ email: user.email, hasPassword: user.hasPassword, name: user.name }}
-                    orangecatEnabled={orangecatEnabled}
-                    security={security}
-                  />
-                </Part>
+                <YouSettings
+                  user={{
+                    id: user.id,
+                    name: user.name,
+                    username: user.username,
+                    image: user.image,
+                    email: user.email,
+                    hasPassword: user.hasPassword,
+                  }}
+                  orangecatEnabled={orangecatEnabled}
+                  security={security}
+                />
               </div>
               <div className="ui-pcol">
-                <Part id="appearance" title="Look">
-                  <AppearanceSettings />
-                </Part>
                 <Part id="voice" title="Voice">
                   <VoiceSettings initialPrefs={userPrefs} />
                 </Part>

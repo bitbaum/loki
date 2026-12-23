@@ -23,7 +23,7 @@ export function permissionLevelLabel(level: PermissionLevel): string {
     case "red":
       return "Red, full access: no approval prompts. Guardrails stay as instructions.";
     default:
-      return "Access level unknown.";
+      return "Access level not read yet.";
   }
 }
 
@@ -36,7 +36,7 @@ export function permissionBadge(level: PermissionLevel): string {
     case "red":
       return "Red · full access";
     default:
-      return "Access unknown";
+      return "Access not read yet";
   }
 }
 

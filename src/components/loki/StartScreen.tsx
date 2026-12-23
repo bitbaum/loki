@@ -86,7 +86,7 @@ export function StartScreen({
   if (loading && conversations.length === 0) return null;
 
   return (
-    <div className="ui-loki-start">
+    <div className="ui-loki-start pb-40 md:pb-4">
       <header className="ui-loki-start-hello">
         <h1 className="ui-loki-start-title">What are we working on?</h1>
         {/* A non-breaking space holds the line until the clock is known. */}
@@ -109,7 +109,9 @@ export function StartScreen({
       {recent.length > 0 && (
         <nav
           aria-labelledby="loki-recent"
-          className={railPinned ? "ui-loki-start-section md:hidden" : "ui-loki-start-section"}
+          className={
+            railPinned ? "ui-loki-start-section md:hidden" : "ui-loki-start-section max-md:hidden"
+          }
         >
           <SectionHeading
             id="loki-recent"
@@ -146,7 +148,9 @@ export function StartScreen({
         </nav>
       )}
 
-      <BuildSuggestions onSend={onBuild} variant="rows" limit={2} />
+      <div className="max-md:hidden">
+        <BuildSuggestions onSend={onBuild} variant="rows" limit={2} />
+      </div>
     </div>
   );
 }
