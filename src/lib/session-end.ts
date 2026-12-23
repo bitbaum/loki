@@ -44,6 +44,9 @@ export type SessionEnd = {
   heldBytes?: number;
   /** The cap that applied at the stop, from the live configuration. */
   capBytes?: number;
+  /** How the process ended by itself: its exit code, or the signal's number. */
+  exitCode?: number;
+  signal?: number;
   model?: string;
   effort?: string;
   folder?: string;
@@ -201,7 +204,15 @@ export function sessionEndUnexpected(why: SessionEndWhy, wasWorking: boolean): b
 export function sessionEndReason(
   end: Pick<
     SessionEnd,
-    "why" | "at" | "heldBytes" | "capBytes" | "filesKept" | "snapshotDir" | "snapshotFailed"
+    | "why"
+    | "at"
+    | "heldBytes"
+    | "capBytes"
+    | "exitCode"
+    | "signal"
+    | "filesKept"
+    | "snapshotDir"
+    | "snapshotFailed"
   > &
     Pick<SessionEnd, "resumedAt" | "notResumed" | "handedTo">,
   now?: number,
@@ -214,7 +225,7 @@ export function sessionEndReason(
     switch (end.why) {
       case "over-memory": {
         if (has(end.heldBytes) && has(end.capBytes)) {
-          return `Stopped: used ${gb(end.heldBytes)} of ${gb(end.capBytes)}${at ? `, ${at}` : ""}.`;
+          return `Stopped by Loki: memory ${gb(end.heldBytes)} of ${gb(end.capBytes)}${at ? `, ${at}` : ""}.`;
         }
         return `Stopped by Loki${when}: the session used more memory than one session may have.`;
       }
@@ -228,14 +239,14 @@ export function sessionEndReason(
         return `Stopped by Loki${when}: the session's container was gone.`;
       case "idle":
         return `Closed by Loki${when}: nobody had used the session for hours.`;
-      case "crash":
-        // Close to the cap it was memory, whatever the process said.
-        if (has(end.heldBytes) && has(end.capBytes)) {
-          return end.heldBytes >= end.capBytes * 0.9
-            ? `Stopped: used ${gb(end.heldBytes)} of ${gb(end.capBytes)}${at ? `, ${at}` : ""}.`
-            : `The session stopped unexpectedly${when}, holding ${gb(end.heldBytes)} of ${gb(end.capBytes)}.`;
-        }
-        return `The session stopped unexpectedly${when}.`;
+      case "crash": {
+        const how = exitWords(end);
+        const held =
+          has(end.heldBytes) && has(end.capBytes)
+            ? `, holding ${gb(end.heldBytes)} of ${gb(end.capBytes)}`
+            : "";
+        return `The session stopped unexpectedly${when}${held}${how ? ` (${how})` : ""}.`;
+      }
       case "quota":
         return `The session stopped${when}: the AI tool ran out of usage.`;
       case "exit":
@@ -255,6 +266,25 @@ export function sessionEndReason(
       ? ` Not resumed by itself: ${end.notResumed}`
       : "";
   return `${withKept(line, end)}${after}`;
+}
+
+/** Signals a person may meet, by number; a container adds 128 to the code. */
+const SIGNALS: Record<number, string> = {
+  1: "its terminal closed",
+  2: "interrupted",
+  6: "it aborted",
+  9: "killed",
+  11: "a memory fault",
+  15: "told to stop",
+};
+
+/** "exit code 137: killed", or null when the process did not say. */
+export function exitWords(end: Pick<SessionEnd, "exitCode" | "signal">): string | null {
+  if (end.signal)
+    return `signal ${end.signal}${SIGNALS[end.signal] ? `: ${SIGNALS[end.signal]}` : ""}`;
+  if (end.exitCode === undefined) return null;
+  const by = end.exitCode > 128 ? SIGNALS[end.exitCode - 128] : undefined;
+  return `exit code ${end.exitCode}${by ? `: ${by}` : ""}`;
 }
 
 function withKept(
@@ -329,6 +359,8 @@ export function sanitizeSessionEnds(raw: unknown): SessionEnd[] {
       unexpected: s.unexpected === true,
       ...(num(s.heldBytes) !== undefined ? { heldBytes: num(s.heldBytes) } : {}),
       ...(num(s.capBytes) !== undefined ? { capBytes: num(s.capBytes) } : {}),
+      ...(num(s.exitCode) !== undefined ? { exitCode: num(s.exitCode) } : {}),
+      ...(num(s.signal) !== undefined ? { signal: num(s.signal) } : {}),
       ...(text(s.model, 80) ? { model: text(s.model, 80) } : {}),
       ...(text(s.effort, 40) ? { effort: text(s.effort, 40) } : {}),
       ...(text(s.folder, 400) ? { folder: text(s.folder, 400) } : {}),

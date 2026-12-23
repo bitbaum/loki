@@ -3,6 +3,7 @@
  * read from the AI tool's own log, kept through a restart, and never taken
  * from another session's log.
  */
+import "./lib/state-dir";
 import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";

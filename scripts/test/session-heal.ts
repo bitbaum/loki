@@ -38,8 +38,8 @@ for (const part of ["7.4 GB of 7.5 GB", end.folder!, "abc1234", "M a.ts", "finis
 
 const resumed = { ...end, resumedAt: "2026-12-22T18:58:00Z" };
 assert.match(
-  sessionEndReason(resumed, now, "Europe/Zurich"),
-  /Stopped: used 7\.4 GB of 7\.5 GB, today 19:57\. Loki resumed it today 19:58\./,
+  sessionEndReason({ ...resumed, exitCode: 137 }, now, "Europe/Zurich"),
+  /The session stopped unexpectedly today 19:57, holding 7\.4 GB of 7\.5 GB \(exit code 137: killed\)\. Loki resumed it today 19:58\./,
 );
 assert.equal(endsToAnnounce([resumed], [end.tab], now).length, 1, "a resumed stop is still told");
 assert.equal(endsToAnnounce([end], [end.tab], now).length, 0);

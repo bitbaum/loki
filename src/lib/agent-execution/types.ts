@@ -53,6 +53,8 @@ export interface AgentEvent {
   status?: AgentLifecycle;
   /** kind="exit": process exit code (null if killed by signal). */
   exitCode?: number | null;
+  /** kind="exit": the signal's number, when one ended it. */
+  signal?: number;
 }
 
 export interface WorkspaceHandle {

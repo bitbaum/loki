@@ -29,6 +29,7 @@
  */
 
 import { applyMachineLimits } from './runner-limits'
+import { withToolUpdates } from './tool-updates'
 import { readMachineInfo } from './machine-info'
 import { machineId } from './machine-id'
 import { branchOf } from './git-branch'
@@ -170,7 +171,7 @@ async function pushOnce(): Promise<void> {
       body: JSON.stringify({
         openTabs,
         installedAgents,
-        providerInventory,
+        providerInventory: providerInventory && withToolUpdates(providerInventory),
         projects,
         panes,
         runnerVersion: runnerVersion(),

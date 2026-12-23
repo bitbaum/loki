@@ -136,7 +136,7 @@ check("a recorded end names when and why", () => {
     },
     NOW,
   );
-  assert.equal(status.reason, "Stopped: used 10.8 GB of 7.0 GB, yesterday 15:35.");
+  assert.equal(status.reason, "Stopped by Loki: memory 10.8 GB of 7.0 GB, yesterday 15:35.");
   assert.equal(status.action, "Resume");
 });
 

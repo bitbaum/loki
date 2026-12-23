@@ -23,10 +23,12 @@ import {
   boxMemoryCapBytes,
   boxWatchMode,
   boxesFromProcesses,
+  isStopNotice,
   laneFromLookup,
   laneNamesFromStore,
   recentStops,
   recentWarnings,
+  stopNoticePrompt,
   watchBoxes,
   type BoxLookup,
   type BoxProcesses,
@@ -40,6 +42,7 @@ import {
   type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
 import { noteBoxMemory } from "./session-ends";
+import { lokiStateFile } from "@/lib/agent-execution/state-dir";
 import {
   cgroupIsTheBox,
   cgroupWorkingSetBytes,
@@ -55,6 +58,7 @@ import { closeLaneContainer, type LaneExec } from "@/lib/agent-execution/lane-cl
 import { sandboxContainerName } from "@/lib/agent-execution/sandbox";
 import {
   isPtyBacked,
+  tellSession,
   listPtyTabs,
   noteSessionEnd,
   ptyLastOutputAt,
@@ -363,8 +367,8 @@ export async function boxCensus(): Promise<BoxCensus> {
 
 // ── Stops, written down ───────────────────────────────────────────────────
 
-const stopsFile = () => path.join(os.homedir(), ".loki", "box-stops.json");
-const warnsFile = () => path.join(os.homedir(), ".loki", "box-warns.json");
+const stopsFile = () => lokiStateFile("box-stops.json");
+const warnsFile = () => lokiStateFile("box-warns.json");
 let stops: StoppedLane[] | null = null;
 let warns: WarnedLane[] | null = null;
 
@@ -440,7 +444,14 @@ const exec: LaneExec = (cmd, args, timeoutMs) =>
 
 const GRACE_MS = 2_000;
 
-async function stopBox(stop: BoxStop, box: BoxProcesses | undefined, now: number): Promise<void> {
+async function stopBox(stop: BoxStop, now: number): Promise<void> {
+  // Looked up again: the census takes seconds, and a box that ended by itself
+  // in them was not stopped for its memory (R137.2).
+  const box = boxesFromProcesses(readProcesses()).find((b) => b.name === stop.name);
+  if (!box) {
+    console.log(`[box-watch] ${stop.name} had already ended; not stopped (${stop.why})`);
+    return;
+  }
   // The reason is written down BEFORE anything is killed. The session's own
   // process exits within the grace below, and that exit used to be recorded
   // first, as a crash; the stop then found no session and was never told.
@@ -458,10 +469,12 @@ async function stopBox(stop: BoxStop, box: BoxProcesses | undefined, now: number
   }
   // By pid, the monitor last: it is what reports the exit to podman.
   // SIGTERM first so a CLI can write its handoff; SIGKILL after a short wait.
-  const pids = [...(box?.pids ?? [])].reverse();
+  const pids = [...box.pids].reverse();
+  let told = 0;
   for (const pid of pids) {
     try {
       process.kill(pid, "SIGTERM");
+      told += 1;
     } catch {
       /* already gone */
     }
@@ -494,7 +507,7 @@ async function stopBox(stop: BoxStop, box: BoxProcesses | undefined, now: number
     });
   }
   console.warn(
-    `[box-watch] stopped ${stop.name}${stop.tab ? ` (${stop.tab})` : ""}: ${stop.why} (${stop.detail}); ${killed} processes killed`,
+    `[box-watch] stopped ${stop.name}${stop.tab ? ` (${stop.tab})` : ""}: ${stop.why} (${stop.detail}); ${told} processes asked to stop, ${killed} killed`,
   );
 }
 
@@ -555,7 +568,11 @@ export function startBoxWatch(
             warn.source ? `, ${warn.source}` : ""
           })`,
         );
+        const notice = isStopNotice(warn.why);
+        // Only a watch that stops sessions may announce one.
+        if (notice && mode !== "act") continue;
         if (warn.tab) {
+          if (notice) tellSession(warn.tab, stopNoticePrompt(warn));
           recordWarn(
             {
               tab: warn.tab,
@@ -573,11 +590,7 @@ export function startBoxWatch(
           console.log(`[box-watch] would stop ${stop.name}: ${stop.why} (${stop.detail})`);
           continue;
         }
-        await stopBox(
-          stop,
-          census.boxes.find((b) => b.name === stop.name),
-          now,
-        );
+        await stopBox(stop, now);
       }
       if (mode === "act" && (verdict.stops.length > 0 || verdict.warnings.length > 0)) onStopped();
     } catch (e) {

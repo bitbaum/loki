@@ -4,8 +4,8 @@
  * the watchdog's own list for older readers.
  */
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
+import { lokiStateFile } from "@/lib/agent-execution/state-dir";
 import {
   isWatchdogEnd,
   recentEnds,
@@ -16,7 +16,7 @@ import {
   type SessionEndWhy,
 } from "@/lib/session-end";
 
-const endsFile = () => path.join(os.homedir(), ".loki", "session-ends.json");
+const endsFile = () => lokiStateFile("session-ends.json");
 let ends: SessionEnd[] | null = null;
 
 /**
@@ -101,6 +101,8 @@ export function recordSessionEnd(input: {
   now?: number;
   heldBytes?: number;
   capBytes?: number;
+  exitCode?: number;
+  signal?: number;
   model?: string;
   effort?: string;
   folder?: string;
@@ -124,6 +126,8 @@ export function recordSessionEnd(input: {
     unexpected: sessionEndUnexpected(input.why, input.wasWorking ?? true),
     ...(heldBytes !== undefined ? { heldBytes } : {}),
     ...(capBytes !== undefined ? { capBytes } : {}),
+    ...(input.exitCode !== undefined ? { exitCode: input.exitCode } : {}),
+    ...(input.signal ? { signal: input.signal } : {}),
     ...(input.model ? { model: input.model } : {}),
     ...(input.effort ? { effort: input.effort } : {}),
     ...(input.folder ? { folder: input.folder } : {}),

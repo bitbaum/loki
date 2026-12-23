@@ -9,6 +9,11 @@ export type SessionActivity = {
 
 const DEFAULT_STALL_MINUTES = 5;
 
+/** Quiet for this long in the middle of its work is a stall. */
+export function stallAfterMs(minutes = Number(process.env.LOKI_SESSION_STALL_MINUTES)): number {
+  return (Number.isFinite(minutes) && minutes > 0 ? minutes : DEFAULT_STALL_MINUTES) * 60_000;
+}
+
 /** A browser disconnect cannot change this reading. Only runner observations can. */
 export function sessionActivity(
   session: Pick<
@@ -41,11 +46,9 @@ export function sessionActivity(
     Date.parse(session.lastOutputAt ?? "") || 0,
     Date.parse(run?.payload?.lastLogAt ?? "") || 0,
   );
-  const threshold =
-    Number.isFinite(quietMinutes) && quietMinutes > 0 ? quietMinutes : DEFAULT_STALL_MINUTES;
   const stalled = Boolean(
     latest &&
-    now - latest >= threshold * 60_000 &&
+    now - latest >= stallAfterMs(quietMinutes) &&
     !session.heavyLockSince &&
     !session.heavyLockWaitSince &&
     !session.waitingReason,

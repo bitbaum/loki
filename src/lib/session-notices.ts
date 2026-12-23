@@ -1,0 +1,67 @@
+/**
+ * What a running session's owner is told without looking (R92, R137.1): it
+ * went quiet in the middle of its work, or Loki is about to stop it because
+ * the machine ran out of memory. Pure; lib/alerts/session-notices sends them.
+ */
+import type { PaneRecord } from "@/db/schema/runtime-snapshots";
+import { isStopNotice, warnedLaneSentence, type WarnedLane } from "@/lib/agent-execution/box-watch";
+import { stallAfterMs } from "@/lib/session-activity";
+import { baseProjectKey } from "@/lib/run-tab";
+
+/** A stop comes a minute after its notice; later the notice says nothing. */
+const NOTICE_FRESH_MS = 3 * 60_000;
+
+export type SessionNotice = {
+  tab: string;
+  /** What makes this one episode: the same one is told once. */
+  episode: string;
+  title: string;
+  line: string;
+};
+
+export function stopNotices(warned: readonly WarnedLane[], now: number): SessionNotice[] {
+  return warned
+    .filter((w) => isStopNotice(w.why) && now - Date.parse(w.at) < NOTICE_FRESH_MS)
+    .map((w) => ({
+      tab: w.tab,
+      episode: `memory:${w.at}`,
+      title: `${baseProjectKey(w.tab)} is about to be stopped for memory`,
+      line: warnedLaneSentence(w),
+    }));
+}
+
+/**
+ * Whether any open session has printed nothing for so long that it may have
+ * stalled. Cheap, so the session list is only read when one has.
+ */
+export function anyQuietPane(panes: readonly PaneRecord[], now: number): boolean {
+  return panes.some(
+    (p) =>
+      Boolean(p.agentCli) &&
+      !p.waiting &&
+      !p.heavyLockSince &&
+      !p.heavyLockWaitSince &&
+      Boolean(p.lastOutputAt) &&
+      now - Date.parse(p.lastOutputAt!) >= stallAfterMs(),
+  );
+}
+
+export function stallNotice(
+  session: {
+    tab: string | null;
+    projectKey: string;
+    title: string | null;
+    activity?: { stalled: boolean; lastActivityAt: number | null } | null;
+  },
+  now: number,
+): SessionNotice | null {
+  const quietSince = session.activity?.lastActivityAt;
+  if (!session.tab || !session.activity?.stalled || !quietSince) return null;
+  const minutes = Math.floor((now - quietSince) / 60_000);
+  return {
+    tab: session.tab,
+    episode: `stall:${new Date(quietSince).toISOString()}`,
+    title: `${session.projectKey} has gone quiet`,
+    line: `${session.title ? `"${session.title}": ` : ""}nothing has happened for ${minutes} minutes, though the work is not finished. Open the session to see where it is.`,
+  };
+}

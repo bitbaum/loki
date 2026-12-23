@@ -39,6 +39,8 @@ import {
 } from "../desktop/src/main/pty-runtime";
 import { startLaneReconcile } from "../desktop/src/main/lane-census";
 import { startBoxWatch } from "../desktop/src/main/box-watch";
+import { startToolUpdates } from "../desktop/src/main/tool-updates";
+import { probeProviderInventory } from "@/lib/agents/provider-inventory";
 import { startSessionHeal } from "../desktop/src/main/session-heal";
 import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
@@ -248,6 +250,11 @@ function main(): void {
   // A session stopped by the watch, a crash or the memory limit comes back by itself.
   startSessionHeal(() => void pushNow());
   startBoxWatch(() => void pushNow());
+  // The AI tools here stay current, and never change under a working session.
+  startToolUpdates(
+    () => probeProviderInventory("cloud"),
+    () => void pushNow(),
+  );
 
   // Nothing else holds the event loop open (poller/pusher run on timers), so
   // keep the process alive explicitly until a signal arrives.

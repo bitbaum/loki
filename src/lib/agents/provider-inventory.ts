@@ -13,6 +13,7 @@
  * Failover (#1367) reads `usableAgents()` from this instead of "is it on
  * PATH": an agent with no credential at all is not somewhere to fail over to.
  */
+import { sanitizeToolUpdate, type ToolUpdate } from "./tool-updates";
 import { parkedNote } from "./turned-off";
 import { parseClaudeModelAliases } from "./claude-models";
 import { findAdapter } from "./index";
@@ -67,6 +68,8 @@ export type ProviderInventoryEntry = {
   /** Its limits as the tool itself reports them. Absent when it reports none:
    *  that is unknown, never plenty. */
   limits?: ToolLimits | null;
+  /** What Loki last did about its version there (lib/agents/tool-updates). */
+  update?: ToolUpdate | null;
 };
 
 export const PROBE_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -588,6 +591,7 @@ export function sanitizeInventory(raw: unknown): ProviderInventoryEntry[] | unde
     .slice(0, PROVIDERS.length)
     .map((e) => ({
       ...(e.limits ? { limits: sanitizeToolLimits(e.limits) } : {}),
+      ...(e.update ? { update: sanitizeToolUpdate(e.update) } : {}),
       id: e.id,
       label: String(e.label).slice(0, 40),
       kind: e.kind === "gateway" ? "gateway" : "cli",

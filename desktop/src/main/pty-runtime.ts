@@ -218,7 +218,11 @@ export async function launchAgentPty(
     // The session knows its own tab: scripts/heavy-step.sh writes it into the
     // lock's owner and waiter records, which is how the builder knows this
     // session is at a heavy step and not idle (lib/session-keep).
-    env: { ...runEnv, LOKI_TAB: tab },
+    env: {
+      ...runEnv,
+      LOKI_TAB: tab,
+      ...(process.env.DISABLE_AUTOUPDATER ? { DISABLE_AUTOUPDATER: "1" } : {}),
+    },
     // And it says what it is running: a verify in the background prints
     // nothing, and only the session itself can see its own processes when it
     // is sealed (lib/session-watch).
@@ -278,6 +282,8 @@ export async function launchAgentPty(
           projectKey: baseProjectKey(tab),
           task: started?.name,
           wasWorking: why !== "closed",
+          exitCode: e.exitCode ?? undefined,
+          signal: e.signal,
         });
         void import("./pusher").then((m) => m.pushNow()).catch(() => undefined);
       }
@@ -394,6 +400,18 @@ export function injectPty(tab: string, text: string): void {
   executor.write(id, `\x1b[200~${body}\x1b[201~`);
   setTimeout(() => executor.write(id, "\r"), 250);
   setTimeout(() => executor.write(id, "\r"), 800);
+}
+
+/**
+ * A message from Loki itself. Not typed into a shell, nor over a question the
+ * session is asking: the Enter after it would answer that question.
+ */
+export function tellSession(tab: string, text: string): boolean {
+  if (!isPtyBacked(tab) || isShellTab(tab) || isHomeTab(tab)) return false;
+  const agent = agentByTab.get(tab.toLowerCase());
+  if (agent && detectSessionWaiting(agent, peekPtyBuffer(tab)?.slice(-6000))) return false;
+  injectPty(tab, text);
+  return true;
 }
 
 /**

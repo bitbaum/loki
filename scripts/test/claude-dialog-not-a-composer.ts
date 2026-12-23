@@ -5,6 +5,7 @@
  * the run was NACKed 33s later. Claude reports the dialog itself in
  * ~/.claude/sessions/<pid>.json — {"status":"waiting","waitingFor":"dialog open"}.
  */
+import "./lib/state-dir";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";

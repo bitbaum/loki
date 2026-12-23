@@ -30,6 +30,7 @@ import { serverPrice, serverSize } from "@/lib/machines/providers";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS, AI_TOOLS_OFF_UNTIL_CHOSEN } from "@/config/machines";
 import { capacitySummary, type CapacityExtras, type CapacitySummary } from "@/lib/compute/capacity";
 import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
+import { toolModelsLine, toolVersionLine } from "@/lib/agents/tool-updates";
 import { limitLines } from "@/lib/agents/tool-limits";
 import { builderSlotWaitLine } from "@/lib/execution-status";
 import { timeAgo } from "@/lib/dates";
@@ -161,6 +162,9 @@ export type MachineTool = {
   facts?: string | null;
   /** The subscription's limits: each window, plan, credits, when read (R71). */
   limits?: string[];
+  /** Its version there and what Loki last did about it, and its models (R137.5). */
+  version?: string | null;
+  models?: string | null;
   /** "Working in 2 sessions", "Idle, 1 session open", "Idle" (R94); only for one that can work. */
   use?: string;
 };
@@ -490,7 +494,14 @@ export async function GET() {
           ? { use: toolUseLine(aiToolName(row.id) ?? row.label, status.sessions) }
           : {};
       return reported || tool.status === "Off"
-        ? { ...tool, ...use, facts: plain ?? (reported ? toolFactsLine(entry, shortWhen) : null) }
+        ? {
+            ...tool,
+            ...use,
+            ...(entry?.installed
+              ? { version: toolVersionLine(entry, shortWhen), models: toolModelsLine(entry.models) }
+              : {}),
+            facts: plain ?? (reported ? toolFactsLine(entry, shortWhen) : null),
+          }
         : {
             ...tool,
             status: "Not reported",

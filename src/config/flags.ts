@@ -182,7 +182,7 @@ export const FLAGS = [
     owner: "Sandbox",
     default: "act",
     changes:
-      "What the runner does with an agent container that has frozen or holds too much memory: act warns at 85% of the cap and stops it only when the machine is under pressure, log only says so, off stops the watch.",
+      "What the runner does with an agent container that has frozen or holds too much memory: act warns at 80% of the cap and stops it only when the machine is under pressure, a minute after telling the session, log only says so, off stops the watch.",
     turnedOnBy: "operator",
   },
   {
@@ -798,6 +798,15 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_STATE_DIR",
+    kind: "setting",
+    owner: "Sessions",
+    default: "~/.loki",
+    changes:
+      "Where the runner writes which sessions ended, were stopped or were warned. The tests point it at a folder of their own.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_TELEGRAM_CHAT_ID",
     kind: "setting",
     owner: "Notifications",
@@ -815,6 +824,15 @@ export const FLAGS = [
       "When set to 0, Loki's chat answers without its tool loop, even for a signed-in person with a usable model.",
     turnedOnBy: "operator",
     onWhen: { isNot: "0" },
+  },
+  {
+    name: "LOKI_TOOL_UPDATES",
+    kind: "setting",
+    owner: "Machines",
+    default: "on",
+    changes:
+      "Whether the cloud builder runs its AI tools' own updates once a day, when no session needs the tool. off leaves the versions as they are.",
+    turnedOnBy: "operator",
   },
   {
     name: "LOKI_WORKFLOW_OWNER",

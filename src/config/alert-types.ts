@@ -238,6 +238,13 @@ export const ALERT_TYPES = {
     action: "See AI tools",
     producer: "src/lib/alerts/tool-limits.ts",
   },
+  session_needs_a_look: {
+    label: "A working session went quiet, or is about to be stopped for memory",
+    audience: "operator",
+    action: "Open the session",
+    freshForDays: 1,
+    producer: "src/lib/alerts/session-notices.ts",
+  },
   session_handoff: {
     label: "Work whose AI tool ran out went on with another, or could not",
     audience: "operator",
