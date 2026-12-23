@@ -19,6 +19,37 @@ import fs from "node:fs";
 /** Content lost beyond this share of the visible text reads as a broken page. */
 export const TEXT_LOSS_LIMIT = 0.5;
 
+/** A page shortened on purpose must still be a page: below this it is treated as empty. */
+export const SHORTER_ON_PURPOSE_FLOOR = 200;
+
+/** How far ahead a product may declare a shorter page. Longer than this is a standing switch-off, and is refused. */
+export const SHORTER_ON_PURPOSE_DAYS = 7;
+
+/**
+ * A REDESIGN IS NOT A WIPE. The text rule cannot tell them apart: Heidi's
+ * phone home page went from eleven screens to two on purpose (heidi#573,
+ * 2026-12-23), read as "most of the page's text disappeared", and was rolled
+ * back. A product can now say so, with an end date: the deploy workflow's
+ * `accept-shorter-page-until` (YYYY-MM-DD, UTC). Until that day the text rule
+ * alone is a note; every other rule still rolls back. The date ends by itself,
+ * so the declaration cannot stay behind and hide the next real wipe, and a
+ * date more than `SHORTER_ON_PURPOSE_DAYS` ahead is not accepted at all.
+ * @param {string | undefined} until
+ * @param {Date} now
+ * @returns {{ accepted: boolean, why?: string }}
+ */
+export function shorterOnPurpose(until, now) {
+  const value = (until ?? "").trim();
+  if (!value) return { accepted: false };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return { accepted: false, why: `"${value}" is not a date (YYYY-MM-DD)` };
+  const end = Date.parse(`${value}T23:59:59Z`);
+  if (Number.isNaN(end)) return { accepted: false, why: `"${value}" is not a date (YYYY-MM-DD)` };
+  if (now.getTime() > end) return { accepted: false, why: `the declaration ended on ${value}` };
+  if (end - now.getTime() > (SHORTER_ON_PURPOSE_DAYS + 1) * 86_400_000)
+    return { accepted: false, why: `${value} is more than ${SHORTER_ON_PURPOSE_DAYS} days ahead` };
+  return { accepted: true };
+}
+
 /**
  * Is this image another site's content rather than the page's own? Either it
  * comes from another origin, or it is the site's proxy of another site's
@@ -61,9 +92,10 @@ export function isOutsideImage(src, pageUrl) {
 /**
  * @param {PageCheck | null} before
  * @param {PageCheck} after
+ * @param {{ shorterOnPurpose?: boolean }} [declared] what the product said about this deploy (`shorterOnPurpose`)
  * @returns {{ regressions: string[], notes: string[] }}
  */
-export function comparePageChecks(before, after) {
+export function comparePageChecks(before, after, declared = {}) {
   const regressions = [];
   const notes = [];
   if (!after.ok) {
@@ -115,9 +147,10 @@ export function comparePageChecks(before, after) {
     );
   }
   if (before.textLength > 0 && after.textLength < before.textLength * (1 - TEXT_LOSS_LIMIT)) {
-    regressions.push(
-      `most of the page's text disappeared (${before.textLength} → ${after.textLength} characters)`,
-    );
+    const lost = `(${before.textLength} → ${after.textLength} characters)`;
+    if (declared.shorterOnPurpose && after.textLength >= SHORTER_ON_PURPOSE_FLOOR && after.headings > 0)
+      notes.push(`the page is much shorter ${lost}: declared on purpose for this deploy, so not rolled back`);
+    else regressions.push(`most of the page's text disappeared ${lost}`);
   }
   if (before.headings > 0 && after.headings === 0) {
     regressions.push("every heading disappeared");
@@ -126,6 +159,7 @@ export function comparePageChecks(before, after) {
 }
 
 // CLI: node page-check-compare.mjs before.json after.json
+// ACCEPT_SHORTER_PAGE_UNTIL=YYYY-MM-DD: see `shorterOnPurpose`.
 // Exit 0 = not worse, 2 = worse (the reasons are printed), 1 = unusable input.
 if (import.meta.url === `file://${process.argv[1]}`) {
   const read = (p) => {
@@ -141,7 +175,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error("page-check: no reading of the page after the deploy");
     process.exit(1);
   }
-  const { regressions, notes } = comparePageChecks(before, after);
+  const purpose = shorterOnPurpose(process.env.ACCEPT_SHORTER_PAGE_UNTIL, new Date());
+  if (purpose.why) console.log(`note: accept-shorter-page-until is ignored: ${purpose.why}`);
+  const { regressions, notes } = comparePageChecks(before, after, { shorterOnPurpose: purpose.accepted });
   for (const n of notes) console.log(`note: ${n}`);
   for (const r of regressions) console.log(`WORSE: ${r}`);
   process.exit(regressions.length ? 2 : 0);
