@@ -181,14 +181,15 @@ const sources = {
   },
   "compute-prices": {
     label: "Rent prices",
-    means: "What a server or GPU costs to rent from the provider, in the provider's own currency.",
-    from: "The price list Loki keeps from the providers' public pages. Euros and dollars are not converted.",
+    means:
+      "What a server or GPU costs to rent from the company that rents it, in that company's own currency.",
+    from: "The price list Loki keeps from Hetzner's and Lambda's public pages. Euros and dollars are not converted.",
     age: "Read when the list was last refreshed. A price older than seven days is labelled with its date.",
   },
   "compute-perks": {
     label: "Perks",
-    means: "Limit resets, provider offers and promo credits this account holds.",
-    from: "What you added by hand, or a provider email after you opted in. One account never sees another's.",
+    means: "Limit resets, offers and promo credits this account holds.",
+    from: "What you added by hand, or mail after you opted in. One account never sees another's.",
   },
   speed: {
     label: "Shipping time",

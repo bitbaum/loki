@@ -61,7 +61,7 @@ export function PerksSection({
       {advice && <p className="text-sm text-text-secondary">{advice}</p>}
       {perks.length === 0 ? (
         <EmptyState title="No perks added yet">
-          Add a limit reset, a provider offer or promo credits, with the date it expires.
+          Add a limit reset, an offer or promo credits, with the date it expires.
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -74,7 +74,7 @@ export function PerksSection({
               </p>
               <p className="text-sm text-text-tertiary">
                 {perk.source === "email"
-                  ? `From a provider email${perk.sourceDetail ? ` · ${perk.sourceDetail}` : ""}`
+                  ? `From mail${perk.sourceDetail ? ` · ${perk.sourceDetail}` : ""}`
                   : "Added by hand"}
                 {perk.state === "expired" ? " · not counted as capacity" : ""}
               </p>
@@ -153,8 +153,8 @@ export function PerksSection({
       )}
       <label className="flex min-h-11 items-center gap-2 text-sm text-text-secondary">
         <input type="checkbox" checked={emailOptIn} onChange={() => void toggleOptIn()} />
-        Look in provider emails for perks. Off until you turn it on. Loki never redeems a perk
-        without your yes.
+        Look in mail from Anthropic, OpenAI and the others for perks. Off until you turn it on. Loki
+        never redeems a perk without your yes.
       </label>
     </section>
   );

@@ -1,6 +1,7 @@
 // More power and Compute marketplace entry: routes, copy, flags, no charge path.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { loadPriceList, matchLambdaPrice } from "../../src/lib/compute/price-list";
 
 const compute = readFileSync("src/components/redesign/compute/ComputePage.tsx", "utf8");
 const more = readFileSync("src/components/redesign/marketplace/MorePowerPage.tsx", "utf8");
@@ -32,5 +33,16 @@ assert.doesNotMatch(choose, /stripe|chargeCard|paymentIntent/i);
 assert.match(offers, /listingStateAfterSave/);
 assert.match(offers, /live: false/);
 assert.match(page, /MorePowerPage/);
+
+const prices = loadPriceList();
+assert.equal(
+  matchLambdaPrice("NVIDIA A10", prices)?.usd_per_gpu_hour,
+  prices.lambda_1x.find((r) => r.name === "NVIDIA A10")?.usd_per_gpu_hour,
+);
+assert.notEqual(
+  matchLambdaPrice("NVIDIA A10", prices)?.name,
+  "NVIDIA A100 PCIe",
+  "A10 must not match A100",
+);
 
 console.log("compute-more-states: ok");

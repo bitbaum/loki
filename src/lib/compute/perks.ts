@@ -55,7 +55,7 @@ export function parsePerkDraft(raw: unknown): PerkDraft | { error: string } {
   const gives = typeof row.gives === "string" ? row.gives.trim().slice(0, 240) : "";
   const expiresAt = typeof row.expiresAt === "string" ? row.expiresAt.trim() : "";
   const cost = typeof row.cost === "string" ? row.cost.trim().slice(0, 80) : "";
-  if (!provider) return { error: "Name the provider." };
+  if (!provider) return { error: "Name the company." };
   if (!gives) return { error: "Say what the perk gives." };
   if (!expiresAt || !Number.isFinite(Date.parse(expiresAt))) {
     return { error: "Give the expiry date." };

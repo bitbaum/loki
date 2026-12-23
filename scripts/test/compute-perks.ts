@@ -17,6 +17,11 @@ const draft = parsePerkDraft({
 });
 assert.ok(!("error" in draft));
 assert.equal("error" in parsePerkDraft({ provider: "x" }), true);
+assert.equal(
+  (parsePerkDraft({ gives: "x", expiresAt: "2027-01-01", cost: "Free" }) as { error: string })
+    .error,
+  "Name the company.",
+);
 
 assert.equal(perkExpired("2026-12-01T00:00:00Z", new Date("2026-12-23T00:00:00Z")), true);
 assert.equal(perkExpired("2027-03-31T00:00:00Z", new Date("2026-12-23T00:00:00Z")), false);

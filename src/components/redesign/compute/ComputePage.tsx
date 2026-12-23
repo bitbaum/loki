@@ -19,7 +19,7 @@ import { ciForCompute, computePageNow } from "@/lib/compute/page-now";
 import { AddMachineDrawer } from "./AddMachineDrawer";
 import { ComputeMachineCard, ComputeWatchServer } from "./ComputeMachineCard";
 import { ComputeOpen } from "./ComputeOpen";
-import { GpuMachineCard, GpuOpen, matchLambdaPrice, type GpuCardModel } from "./GpuMachineCard";
+import { GpuMachineCard, GpuOpen, type GpuCardModel } from "./GpuMachineCard";
 import { PerksSection } from "@/components/redesign/marketplace/PerksSection";
 import { loadPriceList } from "@/lib/compute/price-list";
 import type { Perk } from "@/lib/compute/perks";
@@ -428,20 +428,18 @@ function CiRow({ job }: { job: MachinesResponse["ciJobs"][number] }) {
 }
 
 function gpuCardsFor(view: MachinesResponse): GpuCardModel[] {
-  const prices = loadPriceList();
   const cards: GpuCardModel[] = [];
   const pushMachine = (machine: NonNullable<MachinesResponse["computer"]>) => {
     const reported =
       machine.gpuCards ??
       (machine.gpus ?? []).map((name) => ({ name, memoryMb: null, memoryUsedMb: null }));
     for (const gpu of reported) {
-      const lambda = matchLambdaPrice(gpu.name, prices);
       const session = machine.sessionRows[0] ?? null;
       cards.push({
         id: `${machine.id}:${gpu.name}`,
         name: machine.name,
         model: gpu.name,
-        provider: lambda ? "Lambda" : null,
+        provider: null,
         online: machine.online,
         memoryMb: gpu.memoryMb,
         memoryUsedMb: gpu.memoryUsedMb,
@@ -449,11 +447,9 @@ function gpuCardsFor(view: MachinesResponse): GpuCardModel[] {
         sessionHref: session
           ? `/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}&tab=${encodeURIComponent(session.tab)}`
           : null,
-        priceUsdPerHour: lambda?.usd_per_gpu_hour ?? null,
-        priceNote: lambda
-          ? `Lambda list price, read ${prices.read_at}${prices.staleLabel ? `, ${prices.staleLabel}` : ""}, plus tax`
-          : null,
-        paidBy: lambda ? "Your Lambda account pays" : "This GPU is on a machine you already have",
+        priceUsdPerHour: null,
+        priceNote: null,
+        paidBy: "This GPU is on a machine you already have",
         lastSeen: machine.lastSeen,
       });
     }

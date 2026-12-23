@@ -4,7 +4,7 @@ import { Cpu } from "lucide-react";
 import { ComputeMeter } from "./ComputeMeter";
 import { WhereFrom } from "@/components/ui/where-from";
 import { cn } from "@/lib/utils";
-import { formatUsd, type LoadedPrices } from "@/lib/compute/price-list";
+import { formatUsd } from "@/lib/compute/price-list";
 
 export type GpuCardModel = {
   id: string;
@@ -165,17 +165,5 @@ export function GpuOpen({ card, onClose }: { card: GpuCardModel; onClose: () => 
         <p className="text-sm text-text-secondary">Paid by: {card.paidBy}</p>
       </div>
     </aside>
-  );
-}
-
-export function matchLambdaPrice(model: string, prices: LoadedPrices | null) {
-  if (!prices) return null;
-  const needle = model.replace(/^NVIDIA\s+/i, "").toLowerCase();
-  return (
-    prices.lambda_1x.find(
-      (row) =>
-        row.name.toLowerCase().includes(needle) ||
-        needle.includes(row.name.replace(/^NVIDIA\s+/i, "").toLowerCase()),
-    ) ?? null
   );
 }

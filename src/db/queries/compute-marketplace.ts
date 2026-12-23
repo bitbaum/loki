@@ -179,7 +179,7 @@ export async function setPerkEmailOptIn(userId: string, optIn: boolean): Promise
       await db.insert(computePerks).values({
         userId,
         provider: SETTINGS_PROVIDER,
-        gives: "Look in provider emails for perks",
+        gives: "Look in mail for perks",
         expiresAt: new Date("2099-01-01T00:00:00Z"),
         cost: "Free",
         source: "manual",

@@ -252,6 +252,23 @@ export function cheapestLambdaGpu(list: PriceList): LambdaPrice | null {
   return rows[0] ?? null;
 }
 
+export function matchLambdaPrice(model: string, list: PriceList | null): LambdaPrice | null {
+  if (!list) return null;
+  const needle = model
+    .replace(/^NVIDIA\s+/i, "")
+    .trim()
+    .toLowerCase();
+  return (
+    list.lambda_1x.find(
+      (row) =>
+        row.name
+          .replace(/^NVIDIA\s+/i, "")
+          .trim()
+          .toLowerCase() === needle,
+    ) ?? null
+  );
+}
+
 export function formatEur(amount: number): string {
   return `€ ${amount.toLocaleString("en-GB", { minimumFractionDigits: amount % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 }
@@ -261,7 +278,7 @@ export function formatUsd(amount: number): string {
 }
 
 export function sourceLine(list: LoadedPrices): string {
-  const names = list.sources.map((s) => s.name).join(" and ") || "the providers' public pages";
+  const names = list.sources.map((s) => s.name).join(" and ") || "Hetzner and Lambda";
   const when = list.read_at || "a time that was not recorded";
   const stale = list.staleLabel ? ` ${list.staleLabel}.` : "";
   return `Prices read from ${names} on ${when}, not live.${stale} Loki earns nothing from these links.`;

@@ -60,6 +60,7 @@ assert.equal(
 
 const line = sourceLine(list);
 assert.match(line, /Loki earns nothing from these links/);
+assert.doesNotMatch(line, /provider/i);
 assert.match(line, /not live/);
 
 const empty = parsePriceList({});

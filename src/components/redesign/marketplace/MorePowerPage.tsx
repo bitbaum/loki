@@ -154,7 +154,7 @@ export function MorePowerPage() {
 
       {tab === "rent" && (
         <RentTab
-          prices={prices}
+          prices={empty ? { ...prices, hetzner_cloud: [], hetzner_gex: [], lambda_1x: [] } : prices}
           empty={empty}
           staleLabel={data.prices.staleLabel}
           readAt={data.prices.readAt}
@@ -296,7 +296,7 @@ function RentTab({
         </>
       )}
       <p className="text-sm text-text-tertiary">
-        Other providers and buying hardware: Price not checked. Euro and dollar prices are not
+        Other companies and buying hardware: Price not checked. Euro and dollar prices are not
         converted, so each section is sorted on its own.
       </p>
       <p className="text-sm text-text-secondary">{sourceLine(prices)}</p>
