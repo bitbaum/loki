@@ -25,6 +25,7 @@ import { deferredClosesDue, type SessionKeepReason } from "@/lib/session-keep";
 import { agentIdleCloseMs, idleSessionsToClose } from "@/lib/idle-sessions";
 import { provisionAgentWorkspace } from "@/lib/agent-execution/launch";
 import { shellCheckLine, shellPreflightFailure } from "@/lib/agent-execution/shell-preflight";
+import { readConnectorApprovals } from "@/lib/agents/codex";
 import { isTemporaryFolder } from "@/lib/agent-execution/folder-storage";
 import { unsentAfter } from "@/lib/unsent-input";
 import type { AgentOption } from "@/lib/agent-registry";
@@ -232,7 +233,10 @@ export async function launchAgentPty(
     workspaceId: runnerWorkspaceId(tab),
   });
   forgetWatchdogStop(tab);
-  startChecks.set(tab.toLowerCase(), { temporaryFolder: isTemporaryFolder(effectiveDir) });
+  startChecks.set(tab.toLowerCase(), {
+    temporaryFolder: isTemporaryFolder(effectiveDir),
+    connectors: agent === "codex" ? readConnectorApprovals() : null,
+  });
   agentByTab.set(tab.toLowerCase(), agent);
   dirByTab.set(tab.toLowerCase(), effectiveDir);
   // Written down so a builder restart reopens it (tab-memory). Crossed off
@@ -301,7 +305,7 @@ export async function launchAgentPty(
 
 /** What the start found out (R42, R67): whether local commands run, and
  *  whether the folder is one that can be gone after a restart. */
-const startChecks = new Map<string, { shell?: string; temporaryFolder: boolean }>();
+const startChecks = new Map<string, { shell?: string; temporaryFolder: boolean; connectors: string | null }>();
 
 /** Read off the first lines, once: the AI tool draws over them. */
 function noteShellCheck(tab: string): void {

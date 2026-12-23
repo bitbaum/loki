@@ -4,6 +4,7 @@
  * words: Codex 0.174.0, Claude Code 2.1.357, Cursor 2026.12.15.
  */
 import "./lib/state-dir";
+import { connectorApprovals } from "@/lib/agents/connector-approvals";
 import assert from "node:assert/strict";
 import { commandOfKind, commandsFor, TOOL_KNOWLEDGE } from "@/config/agent-commands";
 import {
@@ -45,6 +46,16 @@ for (const id of ["claude", "codex", "cursor", "grok"] as const)
     // Codex takes only a model its own installed list has, and CI has no Codex.
     if (id !== "codex") assert.ok(command.includes(model), `${id}: ${command}`);
   }
+
+// Connector approvals in Codex's own words, the exceptions named (R58).
+assert.equal(
+  connectorApprovals(
+    '[apps._default]\ndefault_tools_approval_mode = "approve"\n[apps.github]\ndefault_tools_approval_mode = "prompt"\n',
+  ),
+  "approve; github: prompt",
+);
+assert.equal(connectorApprovals('approval_policy = "never"\n'), null);
+assert.equal(connectorApprovals('[apps.x]\ndefault_tools_approval_mode = "odd"'), null);
 
 // Whatever a start, a resume or a switch sends, another tool's model never
 // reaches the command (R34): the tool then starts on its own.

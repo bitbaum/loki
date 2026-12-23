@@ -79,6 +79,11 @@ export function SessionDetails({
     ["Started from", session.baseBranch],
     ["Access", access?.label, access ? `${access.means} ${access.risk}` : undefined],
     [
+      "Connectors",
+      session.connectors ?? (session.provider === "codex" ? "Not set or not reported" : null),
+      "When Codex asks before a connected app acts for you, in Codex's own word, from its settings file when this session started.",
+    ],
+    [
       "Access changed",
       session.levelChanges
         ?.map(

@@ -42,6 +42,8 @@ export type PaneRecord = {
   memory?: SessionMemory;
   /** What the check of its local commands found at the start (R42). */
   shellCheck?: string;
+  /** When its tool asks before a connector acts, as it was loaded (R58). */
+  connectors?: string;
   /** Words typed in its input line and not sent; absent on an older runner. */
   unsentInput?: boolean;
   /** Its folder can be gone after a restart (R67). */
@@ -110,6 +112,8 @@ export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<
   const shellCheck = text(obj.shellCheck, 240);
   if (shellCheck) out.shellCheck = shellCheck;
   if (obj.temporaryFolder === true) out.temporaryFolder = true;
+  const connectors = text(obj.connectors, 200);
+  if (connectors) out.connectors = connectors;
   if (typeof obj.unsentInput === "boolean") out.unsentInput = obj.unsentInput;
   const memory = sessionMemoryOf(obj.memory);
   if (memory) out.memory = memory;

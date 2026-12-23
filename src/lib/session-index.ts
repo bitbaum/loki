@@ -91,6 +91,8 @@ export type SessionRecord = {
   memory?: SessionMemory | null;
   /** What the check of its local commands found at the start. */
   shellCheck?: string | null;
+  /** When its AI tool asks before a connector acts, in that tool's words. */
+  connectors?: string | null;
   /** Words typed in its input line and not sent; null when not reported. */
   unsentInput?: boolean | null;
   /** Its folder can be gone after a restart. */
@@ -276,6 +278,7 @@ export function buildSessionIndex(input: {
         memory: pane?.memory ?? null,
         shellCheck: pane?.shellCheck ?? null,
         unsentInput: pane?.unsentInput ?? null,
+        connectors: pane?.connectors ?? null,
         ...(pane?.temporaryFolder ? { temporaryFolder: true } : {}),
         permission: pane?.permission ?? null,
         startedAt: iso(run?.startedAt),

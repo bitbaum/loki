@@ -367,6 +367,7 @@ function sessionFacts(
     ...(unknown.length ? { unknownCommands: unknown } : {}),
     ...(checks?.shell ? { shellCheck: checks.shell } : {}),
     ...(checks?.temporaryFolder ? { temporaryFolder: true } : {}),
+    ...(checks?.connectors ? { connectors: checks.connectors } : {}),
     unsentInput: ptyHasUnsentInput(tab),
     ...(started?.permission ? { permission: started.permission } : {}),
     ...(started?.model ? { model: started.model } : {}),
