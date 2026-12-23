@@ -9,6 +9,8 @@ import { HabitsList } from "@/components/habits/HabitsList";
 import { NewHabitButton } from "@/components/habits/NewHabitButton";
 import { HABIT_HISTORY_DAYS } from "@/lib/constants";
 import { toLocalDateStr } from "@/lib/dates";
+import { PrivateAreaNote } from "@/components/redesign/personal/PrivateAreaNote";
+import { Section } from "@/components/ui/section-heading";
 
 export const metadata = { title: "Habits" };
 
@@ -37,9 +39,10 @@ export default async function HabitsPage() {
   return (
     <PageLayout
       title="Habits"
-      maxWidth="max-w-2xl"
+      subtitle="Daily streaks."
       action={<NewHabitButton trigger="page-action" />}
     >
+      <PrivateAreaNote />
       {habits.length === 0 ? (
         <EmptyState
           icon={Repeat2}
@@ -49,11 +52,13 @@ export default async function HabitsPage() {
       ) : (
         <>
           <p className="ui-life-summary">{summary}</p>
-          <HabitsList
-            habits={habits.map((h) => ({ ...h, completedDates: [...h.completedDates] }))}
-            linkedGoals={Object.fromEntries(linkedGoalsByHabit)}
-            activeGoals={activeGoals.map((g) => ({ id: g.id, title: g.title }))}
-          />
+          <Section title={`Daily streaks · last ${HABIT_HISTORY_DAYS} days`}>
+            <HabitsList
+              habits={habits.map((h) => ({ ...h, completedDates: [...h.completedDates] }))}
+              linkedGoals={Object.fromEntries(linkedGoalsByHabit)}
+              activeGoals={activeGoals.map((g) => ({ id: g.id, title: g.title }))}
+            />
+          </Section>
         </>
       )}
     </PageLayout>

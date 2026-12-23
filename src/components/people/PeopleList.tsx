@@ -29,6 +29,8 @@ import { PersonPane, personPrompt } from "./PersonPane";
 import { PeopleBookPanel } from "./PeopleBookPanel";
 import { ListDetail } from "@/components/ui/list-detail";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { Segmented } from "@/components/ui/segmented";
+import { PrivateAreaNote } from "@/components/redesign/personal/PrivateAreaNote";
 
 const LIMIT = 50;
 const EVERYONE = "everyone";
@@ -36,7 +38,7 @@ type Show = RelationshipHealth | typeof EVERYONE;
 
 /** What each kept-in-touch state means, said as a person would. */
 const SHOW_OPTIONS: { value: Show; label: string; hint?: string }[] = [
-  { value: EVERYONE, label: "Everyone" },
+  { value: EVERYONE, label: "All" },
   ...RELATIONSHIP_HEALTH_VALUES.map((h) => ({
     value: h,
     label: HEALTH_LABEL[h],
@@ -200,9 +202,11 @@ export function PeopleList({
   return (
     <PageLayout
       title="People"
-      kind="list"
+      subtitle="Your private address book. Other people have their own."
+      kind="split"
       action={<NewPersonButton trigger="page-action" onCreated={reload} />}
     >
+      <PrivateAreaNote />
       {fetchError && (
         <div className="ui-callout-negative items-center justify-between text-status-negative">
           <span>Could not load your people.</span>
@@ -225,13 +229,17 @@ export function PeopleList({
       ) : (
         <div>
           <ListSearch value={query} onChange={setQuery} placeholder="Search people" />
+          <Segmented
+            label="Show"
+            columns={wide ? undefined : 3}
+            value={show}
+            options={SHOW_OPTIONS.map((o) => ({ id: o.value, label: o.label, means: o.hint }))}
+            onChange={(id) => setShow(id as Show)}
+          />
           <SectionHeading
             title={`${total} ${total === 1 ? "person" : "people"}`}
             right={
-              <div className="flex items-center gap-4">
-                <ChoiceMenu label="Show" value={show} options={SHOW_OPTIONS} onChange={setShow} />
-                <ChoiceMenu label="Sort" value={sort} options={SORT_OPTIONS} onChange={setSort} />
-              </div>
+              <ChoiceMenu label="Sort" value={sort} options={SORT_OPTIONS} onChange={setSort} />
             }
           />
           {people.length === 0 && !fetchError ? (
