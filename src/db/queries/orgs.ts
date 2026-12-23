@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { orgs, orgMemberships } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { normalizeUsername } from "@/lib/username";
 
 export async function getOrgMembershipCount(userId: string): Promise<number> {
@@ -11,11 +11,27 @@ export async function getOrgMembershipCount(userId: string): Promise<number> {
   return rows.length;
 }
 
-/** Creates a personal org for a new user and adds them as owner. */
-export async function createPersonalOrg(userId: string, displayName: string): Promise<void> {
-  const slug = await uniqueOrgSlug(normalizeUsername(displayName) || "user");
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/**
+ * A new user's own org, with them as owner; nothing if they already own one.
+ *
+ * A client's first requests arrive together and each one asks. The lock makes
+ * them take turns, so the second finds the first one's org instead of making
+ * another. It is one lock for everybody because the slug is chosen here too,
+ * and two people called the same must not pick the same one at once.
+ */
+export async function createPersonalOrg(userId: string, displayName: string): Promise<void> {
   await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('loki:personal-org'))`);
+    const [own] = await tx
+      .select({ id: orgs.id })
+      .from(orgs)
+      .where(eq(orgs.ownerId, userId))
+      .limit(1);
+    if (own) return;
+
+    const slug = await uniqueOrgSlug(tx, normalizeUsername(displayName) || "user");
     const [org] = await tx
       .insert(orgs)
       .values({ name: displayName, slug, ownerId: userId })
@@ -29,11 +45,11 @@ export async function createPersonalOrg(userId: string, displayName: string): Pr
   });
 }
 
-async function uniqueOrgSlug(base: string): Promise<string> {
+async function uniqueOrgSlug(tx: Tx, base: string): Promise<string> {
   let candidate = base;
   let suffix = 0;
   for (;;) {
-    const existing = await db.select({ id: orgs.id }).from(orgs).where(eq(orgs.slug, candidate));
+    const existing = await tx.select({ id: orgs.id }).from(orgs).where(eq(orgs.slug, candidate));
     if (existing.length === 0) return candidate;
     suffix += 1;
     candidate = `${base}-${suffix}`;

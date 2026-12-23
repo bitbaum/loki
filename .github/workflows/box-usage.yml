@@ -20,7 +20,7 @@ on:
         required: false
         default: "10"
       what:
-        description: "all, or memory (skips the disk walks: a minute instead of twenty on a box that is swapping)"
+        description: "all, memory (skips the disk walks: a minute instead of twenty on a box that is swapping), or backups (only the age of the newest copies, here and off the box)"
         required: false
         default: all
 
@@ -53,7 +53,7 @@ jobs:
         env:
           WHAT: ${{ inputs.what }}
         run: |
-          case "$WHAT" in all|memory) ;; *) WHAT=all ;; esac
+          case "$WHAT" in all|memory|backups) ;; *) WHAT=all ;; esac
           ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 \
             "ubuntu@$HETZNER_IP" sudo bash -s -- "$WHAT" < scripts/hetzner/box-usage.sh
 
