@@ -95,6 +95,8 @@ export async function openStage(input: {
     jsx: "automatic",
     format: "iife",
     tsconfig: "tsconfig.json",
+    // The page has the app's stylesheet; one a component imports is not a module.
+    loader: { ".css": "empty" },
     define: { "process.env.NODE_ENV": '"production"' },
     plugins: [
       {

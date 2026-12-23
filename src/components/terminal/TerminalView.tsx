@@ -1,5 +1,6 @@
 "use client";
 
+import { useShownTerminal } from "./use-shown-terminal";
 import { isWorkLink } from "@/lib/terminal-links";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { stripTerminalReports } from "@/lib/terminal-reports";
@@ -439,7 +440,11 @@ export function TerminalView({
   onActivate,
   autoFocus = false,
   onShowChat,
+  shown = true,
 }: {
+  /** False while another view covers it: it stays attached, says nothing
+   *  about being live, and takes the keyboard back when it is shown again. */
+  shown?: boolean;
   transport: TerminalTransport;
   /** Where the whole conversation is, offered when a swipe runs out of
    *  terminal (the session's Chat view). */
@@ -553,13 +558,7 @@ export function TerminalView({
       ? "The connection dropped. Reattaching; the session continued."
       : `The connection dropped. Reattaching; the session continued. Last output at ${new Date(lastScreenAt).toLocaleTimeString("en-GB")}.`
     : undefined;
-  const onLiveRef = useRef(onLive);
-  useEffect(() => {
-    onLiveRef.current = onLive;
-  });
-  useEffect(() => {
-    onLiveRef.current?.(liveState);
-  }, [liveState]);
+  useShownTerminal({ shown, liveState, onLive, termRef, takesKeys: interactive && autoFocus });
   const onGeometryRef = useRef(onGeometry);
   useEffect(() => {
     onGeometryRef.current = onGeometry;
