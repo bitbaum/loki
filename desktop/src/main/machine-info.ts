@@ -29,6 +29,7 @@ import { readSessionCensus } from './session-census'
 import { readWorkQueue } from './work-queue'
 import { laneLimits, laneMemoryLimits } from '@/lib/agent-execution/lane-admission'
 import { boxMemoryCapBytes } from '@/lib/agent-execution/box-watch'
+import { withFileLimits } from '@/lib/capacity/limits-file'
 import { agentDetectTtlMs } from '@/lib/agent-registry'
 import { providerProbeIntervalMs } from '@/lib/agents/provider-inventory'
 import { injectPickupMs } from '@/lib/inject-pickup'
@@ -149,6 +150,7 @@ async function readSoftware(now: number): Promise<MachineSoftware> {
 
 export async function readMachineInfo(): Promise<MachineInfo> {
   gpus ??= (await fact('graphics cards', readGpus)) ?? null
+  const env = withFileLimits()
   const now = Date.now()
   const containers = await fact('containers', containerCounts)
   const healCheck = await fact('heal check', lastHealCheck)
@@ -164,9 +166,9 @@ export async function readMachineInfo(): Promise<MachineInfo> {
     memAvailableMb: (await fact('memory', availableMb)) ?? Math.round(os.freemem() / 1024 / 1024),
     gpus: gpus ?? [],
     runnerLimits: await fact('limits', () => ({
-      ...laneLimits(),
-      minAvailableMb: laneMemoryLimits().minAvailableBytes / 1024 ** 2,
-      boxMemoryMb: boxMemoryCapBytes(process.env, readMachineMemory()) / 1024 ** 2,
+      ...laneLimits(env),
+      minAvailableMb: laneMemoryLimits(env).minAvailableBytes / 1024 ** 2,
+      boxMemoryMb: boxMemoryCapBytes(env, readMachineMemory()) / 1024 ** 2,
       agentDetectSeconds: agentDetectTtlMs() / 1000,
       providerProbeSeconds: providerProbeIntervalMs() / 1000,
       injectPickupSeconds: injectPickupMs() / 1000,
