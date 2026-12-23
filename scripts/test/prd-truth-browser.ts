@@ -106,6 +106,20 @@ async function main() {
       },
       "/api/control/prd-build": { ok: true, paused: true, item: "R2" },
       "/api/v1/projects/ready/prd?catalog=1": { ok: true, slugs: ["corner-shop", "shipping"] },
+      "/api/v1/projects/ready/prd?catalog=progress": {
+        ok: true,
+        plans: [
+          {
+            slug: "shipping",
+            title: "Shipping plan",
+            version: "2",
+            verified: 1,
+            total: 4,
+            inProgress: 1,
+            held: 0,
+          },
+        ],
+      },
       "/api/v1/projects/ready/prd": { ok: true, prd: { state: "ready", data } },
       "/api/v1/projects/ready/prd?slug=shipping": {
         ok: true,
@@ -331,8 +345,14 @@ async function main() {
       await page.keyboard.press("Escape");
 
       await stage.mount(page, "tab", { id: "ready" });
-      await page.getByLabel("Project plan").selectOption("shipping");
+      // A list of plans, each with how far it is, and the choice in the address
+      // so a link opens the same one (R48).
+      await page.getByRole("button", { name: /^Plan:/ }).click();
+      await page
+        .getByRole("option", { name: /Shipping plan.*v2 · 1 of 4 verified · 1 in progress/ })
+        .click();
       await page.getByRole("heading", { name: "Shipping plan" }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("prd"), "shipping");
       assert.equal(
         new URL(
           (await page.getByText("See it as screens").getAttribute("href")) ?? "",

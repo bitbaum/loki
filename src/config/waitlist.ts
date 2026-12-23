@@ -57,9 +57,8 @@ export const WAITLIST_PRIVACY_SECTION = {
 
 /** The page's own words. One heading, one sentence, one button. */
 export const WAITLIST_COPY = {
-  title: "Sign-up is paused",
-  description:
-    "Loki isn't taking new accounts for a little while. Leave your email and we'll invite you as soon as it reopens.",
+  title: "Join the Loki waitlist",
+  description: "Sign-up is paused for now. Leave your email, and we'll invite you when it reopens.",
   /**
    * For someone who tried to sign in and has no account (redesign PRD 6.1.1
    * "Found live" item 5): said in place of the general sentence, so the page
@@ -76,7 +75,8 @@ export const WAITLIST_COPY = {
   /** On the landing, beside "Already have an account? Sign in". */
   exploreDemo: "Explore the demo",
   nameLabel: "Name (optional)",
-  useCaseLabel: "What would you use Loki for? (optional)",
+  useCaseLabel: "What would you like Loki to build? (optional)",
+  useCasePlaceholder: "A website for my bakery…",
   submit: "Join the waitlist",
   submitting: "Joining…",
   haveAccount: "Already have an account?",
@@ -97,6 +97,7 @@ export const WAITLIST_COPY = {
   leaveTitle: "Delete your address?",
   leaveBody: "This removes your email, and anything you told us, from the waitlist right away.",
   leaveButton: "Delete my address",
+  leaveNote: "Changed your mind? Close this page, and you'll stay on the list.",
   leftTitle: "Your address is deleted",
   leftBody: "It's no longer on the Loki waitlist. You won't hear from us again.",
   missingTokenTitle: "This link is incomplete",

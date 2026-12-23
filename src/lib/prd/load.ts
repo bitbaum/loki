@@ -36,6 +36,7 @@ import { buildPrdPage, type PrdPageData, type PrdStatusList } from "./page-data"
 import { splitSections, type PrdSection } from "./sections";
 import { PRD_CHANGES_FILE, parsePrdChanges } from "./changes";
 import { nowEntries } from "./now-block";
+import type { PrdPlanSummary } from "./at-a-glance";
 import { parsePrd, type ParsedPrd } from "./parse";
 import { readSessions, type SessionStateRow } from "./sessions";
 import { itemIdsOf, type PrdEvidence, type PrdSession, type PrdTestResult } from "./status";
@@ -107,6 +108,38 @@ export async function listProjectPrds(
   const branches = [...new Set([batch, published].filter((ref): ref is string => !!ref))];
   const publicLists = await Promise.all(branches.map((ref) => listPrds(repoPath, ref, fetcher)));
   return [...new Set([...privateSlugs, ...publicLists.flat().map((prd) => prd.slug)])].sort();
+}
+
+/** Plans whose progress is read for the picker; past this only names are shown. */
+const PLANS_READ = 8;
+
+/**
+ * Each plan with its version and progress (R48). One after another: every
+ * plan reads the same branches from the mirror, and the page itself is waiting
+ * for that mirror too. A plan that cannot be read is left out, and the picker
+ * keeps its name.
+ */
+export async function loadPrdPlans(
+  input: Omit<PrdFileInput, "slug"> & { now?: Date },
+): Promise<PrdPlanSummary[]> {
+  const slugs = await listProjectPrds(input.gitUrl, input.fetcher, input.privateRoot);
+  if (slugs.length < 2) return [];
+  const plans: PrdPlanSummary[] = [];
+  for (const slug of slugs.slice(0, PLANS_READ)) {
+    const page = await loadPrdPage({ ...input, slug }).catch(() => null);
+    if (page?.state !== "ready") continue;
+    const { title, version, verified, counts } = page.data;
+    plans.push({
+      slug,
+      title,
+      version,
+      verified,
+      total: counts.total,
+      inProgress: counts["in-progress"],
+      held: counts.held,
+    });
+  }
+  return plans;
 }
 
 const CACHE_TTL_MS = 60_000;

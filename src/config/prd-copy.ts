@@ -34,6 +34,20 @@ export const PRD_COPY = {
   verifiedMeans:
     "Verified means the change is merged, its tests pass on that commit and the walk is saved. A session saying “done” never counts.",
   ringMeans: "Every ring is a phase, every arc one item, read from the centre outwards.",
+  /** The cards at the top: what runs, what waits, what comes next (R50). */
+  glance: {
+    building: (n: number) => (n === 1 ? "Being built now" : `Being built now · ${n} sessions`),
+    held: (n: number) => (n === 1 ? "Waiting" : `Waiting · ${n}`),
+    state: {
+      working: "Working",
+      stalled: "Stalled",
+      disconnected: "Disconnected",
+      open: "Open, not working",
+    },
+    last: (ago: string) => `last did something ${ago}`,
+    never: "has not reported yet",
+    openSession: "Open the session",
+  },
   next: "Next",
   nothingNext: "Every item of this build has work linked to it.",
   problems: "What this page could not read",

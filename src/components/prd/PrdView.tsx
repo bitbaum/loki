@@ -11,6 +11,8 @@ import type { PrdPageData, PrdPageItem } from "@/lib/prd/page-data";
 import { PAUSED_BY_OWNER, type PrdSessionReport } from "@/lib/prd/sessions";
 import { aiToolsOnPage } from "@/lib/prd/visuals";
 import { handoverPlan } from "@/lib/prd/handover";
+import { buildingNow, heldNow } from "@/lib/prd/at-a-glance";
+import { PrdAtAGlance } from "./PrdAtAGlance";
 import { PrdVisuals } from "./PrdVisuals";
 import { PrdCompose } from "./PrdCompose";
 import { canControl } from "@/lib/prd/controls";
@@ -429,7 +431,8 @@ export function PrdView({
   );
   const next = data.nextItemId ? (items.find((i) => i.id === data.nextItemId) ?? null) : null;
   const build = items.filter((i) => i.track === "build").length;
-  const working = items.find((i) => i.session && i.status === "in-progress") ?? null;
+  const building = useMemo(() => buildingNow(items, Date.parse(data.readAt)), [items, data.readAt]);
+  const held = useMemo(() => heldNow(items), [items]);
   const nothingBuilt = data.counts["not-started"] === data.counts.total;
 
   return (
@@ -567,32 +570,10 @@ export function PrdView({
         </section>
 
         <div className="ui-prd-side">
-          {(working || next) && (
-            <button
-              type="button"
-              className="ui-prd-card ui-prd-now"
-              onClick={() => setOpenId((working ?? next)?.id ?? null)}
-            >
-              <span className="ui-prd-kicker">
-                {working ? PRD_STATUS_LABEL["in-progress"] : PRD_COPY.next}
-              </span>
-              <span className="ui-prd-now-title">
-                <span className="ui-prd-id">{(working ?? next)?.id}</span>
-                {(working ?? next)?.title}
-              </span>
-              {working?.session && (
-                <span className="ui-prd-now-meta">
-                  {[working.session.aiTool, working.session.machine].filter(Boolean).join(" · ")}
-                  {working.session.lastProgressAt &&
-                  Date.parse(data.readAt) - Date.parse(working.session.lastProgressAt) > 5 * 60_000
-                    ? " · stale: no progress in the last five minutes"
-                    : ""}
-                </span>
-              )}
-              <ChevronRight className="ui-prd-now-chevron" aria-hidden="true" />
-            </button>
+          <PrdAtAGlance building={building} held={held} next={next} onOpen={setOpenId} />
+          {building.length === 0 && held.length === 0 && !next && (
+            <p className="ui-prd-card ui-prd-note">{PRD_COPY.nothingNext}</p>
           )}
-          {!working && !next && <p className="ui-prd-card ui-prd-note">{PRD_COPY.nothingNext}</p>}
           {/* What is set aside for the owner, and what waits on it (0A.2
               step 5): a held item does not stop the build. */}
           {plan.aside && (

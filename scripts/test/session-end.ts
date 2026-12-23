@@ -274,7 +274,7 @@ check("the runner writes the reason down before it kills anything", () => {
   };
   assert.ok(at("noteSessionEnd(sessionTab, stop.why") < at("process.kill("));
   assert.ok(at("recordStop(sessionTab, stop") < at("process.kill("));
-  assert.ok(at("terminatePty(sessionTab, stop.why)") > at('"SIGKILL"'));
+  assert.ok(at("terminatePty(sessionTab, stop.why, copied)") > at('"SIGKILL"'));
 });
 
 check("a runner restart does not close a run whose session was reopened", () => {

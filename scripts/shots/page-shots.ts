@@ -236,6 +236,8 @@ type Row = {
   width: number;
   landedOn?: string;
   sideways?: number;
+  /** Words cut off at the right edge, with where they end. */
+  cutOff?: string[];
   scrollers?: string[];
   smallTargets?: string[];
   raw?: string[];
@@ -370,6 +372,23 @@ async function photograph() {
               );
             }
           }
+          // Text past the right edge that nothing scrolls to. `sideways` misses it:
+          // the page's own box clips it, so the document is never wider.
+          const cutOff: string[] = [];
+          for (const el of document.querySelectorAll<HTMLElement>("main *, body > div *")) {
+            const own = [...el.childNodes].some(
+              (n) => n.nodeType === 3 && (n.textContent ?? "").trim() !== "",
+            );
+            const r = el.getBoundingClientRect();
+            if (!own || r.width === 0 || r.height === 0 || r.right <= innerWidth + 1) continue;
+            if (r.left >= innerWidth || el.closest("[aria-hidden=true]")) continue;
+            let scrolls = false;
+            for (let up = el.parentElement; up && !scrolls; up = up.parentElement) {
+              const o = getComputedStyle(up).overflowX;
+              scrolls = (o === "auto" || o === "scroll") && up.scrollWidth > up.clientWidth + 1;
+            }
+            if (!scrolls) cutOff.push(`${el.innerText.trim().slice(0, 40)} ${Math.round(r.right)}`);
+          }
           const small: string[] = [];
           for (const el of document.querySelectorAll<HTMLElement>(
             "a,button,select,[role=button]",
@@ -383,6 +402,7 @@ async function photograph() {
             }
           }
           return {
+            cutOff: [...new Set(cutOff)].slice(0, 8),
             sideways: document.documentElement.scrollWidth - innerWidth,
             scrollers: scrollers.slice(0, 8),
             small: [...new Set(small)].slice(0, 25),
@@ -392,6 +412,7 @@ async function photograph() {
         });
         row.landedOn = seen.at.split("?token=")[0];
         row.sideways = seen.sideways;
+        row.cutOff = seen.cutOff;
         row.scrollers = seen.scrollers;
         if (phone) row.smallTargets = seen.small;
         row.raw = RAW.flatMap(([kind, re]) =>
@@ -418,6 +439,7 @@ async function photograph() {
     const notes = [
       r.failed && `FAILED ${r.failed}`,
       r.sideways && r.sideways > 1 && `sideways by ${r.sideways}px`,
+      r.cutOff?.length && `cut off at the right: ${r.cutOff.join(" | ")}`,
       r.scrollers?.length && `scrolls sideways: ${r.scrollers.join(" | ")}`,
       r.raw?.length && `raw: ${r.raw.join(" · ")}`,
       r.changesOnOpen?.length && `changes on open: ${r.changesOnOpen.join(", ")}`,

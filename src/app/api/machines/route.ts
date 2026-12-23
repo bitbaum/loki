@@ -20,6 +20,7 @@ import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
 import { buildPanel, type PanelRowView } from "@/lib/agents/provider-auth";
 import { isPersonTab } from "@/lib/home-terminal";
+import type { ProductSwap } from "@/lib/product-swap";
 import { busyLine, capacityLine, workLabel, type WorkItem } from "@/lib/machine-info";
 import { openSecret } from "@/lib/secret-box";
 import { readAiTools } from "@/lib/machines/ai-tools";
@@ -288,7 +289,7 @@ export type MachinesResponse = {
    * list that tells two laptops apart. Loki's own computers are not in it.
    */
   known: KnownMachine[];
-  productSwap?: Array<{ unit: string; swapMb: number | null; source: string }>;
+  productSwap?: ProductSwap[];
   /** Sessions Loki Cloud's pending update is waiting for. */
   restartWaiting?: string[] | null;
   ciJobs: Array<{

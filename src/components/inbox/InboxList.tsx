@@ -93,7 +93,7 @@ function DecisionPanel({
           </p>
           <h2 className="ui-dpanel-title">{row.text}</h2>
           <p className="ui-dpanel-age">
-            {row.who} · {row.age === "now" ? "just now" : row.age}
+            {row.who} · {row.age}
             {row.old ? " · may already be fixed" : ""}
           </p>
         </div>

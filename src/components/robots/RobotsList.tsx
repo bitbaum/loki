@@ -124,7 +124,10 @@ export function RobotsList({
   );
 }
 
-/** "Vacuum · iRobot Roomba j7+ · rentable" — what it is, and what it is for. */
+/**
+ * "Vacuum · iRobot Roomba j7+ · rentable · not connected" — what it is, what it
+ * is for, and that Loki has no link to it yet (no robot has a connector).
+ */
 function robotLine(robot: RobotWithAttributes): string {
   const kind = robot.robotClass ? ROBOT_CLASS_LABEL[robot.robotClass] : "Robot";
   const spec = [robot.make, robot.model].filter(Boolean).join(" ");

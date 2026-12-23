@@ -1,3 +1,4 @@
+import { timeAgo } from "@/lib/dates";
 import { explainRunFailure } from "@/lib/feedback/failure-reason";
 import type { RunFollowUp } from "@/lib/runs/follow-up";
 
@@ -181,29 +182,21 @@ export type InboxList = {
 };
 
 /**
- * How long ago, in the fewest words: the time of day for today, "1 h" inside
- * the hour before that reads oddly as a clock time, then days.
+ * How long ago, in the words the bell and every other list use (R45). It used
+ * to be the time of day for some rows and hours for others: "2 h" beside
+ * "00:54" in one list.
  */
-export function inboxAge(at: string, now: number, clock: (ms: number) => string): string {
+export function inboxAge(at: string, now: number): string {
   const t = Date.parse(at);
-  if (!Number.isFinite(t)) return "";
-  const ms = Math.max(0, now - t);
-  if (ms < 60 * 60_000) return ms < 60_000 ? "now" : `${Math.round(ms / 60_000)} min`;
-  if (ms < 6 * 3_600_000) return `${Math.round(ms / 3_600_000)} h`;
-  if (ms < 24 * 3_600_000) return clock(t);
-  return `${Math.floor(ms / (24 * 3_600_000))} d`;
+  return Number.isFinite(t) ? timeAgo(t, now) : "";
 }
 
-export function composeInboxList(input: {
-  items: readonly InboxItem[];
-  now: number;
-  clock: (ms: number) => string;
-}): InboxList {
+export function composeInboxList(input: { items: readonly InboxItem[]; now: number }): InboxList {
   const rows: InboxRow[] = input.items
     .filter((item) => Number.isFinite(Date.parse(item.at)))
     .map((item) => ({
       ...item,
-      age: inboxAge(item.at, input.now, input.clock),
+      age: inboxAge(item.at, input.now),
       old: input.now - Date.parse(item.at) > INBOX_RECENT_MS,
     }))
     // Newest first inside a group.

@@ -172,7 +172,7 @@ async function main() {
       assert.equal(await first.getAttribute("href"), "/approvals");
       assert.match(
         (await first.innerText()).replace(/\s+/g, " "),
-        /Loki Send the weekly summary to the team\. 40 min Review/,
+        /Loki Send the weekly summary to the team\. 40m ago Review/,
       );
       assert.deepEqual(await smallTapTargets(page, ".ui-dlist-row"), []);
       assert.ok(

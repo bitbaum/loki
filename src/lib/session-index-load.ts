@@ -23,6 +23,7 @@ import { aiToolName } from "@/lib/prd-build/tool-name";
 import { sessionActivity, type SessionActivity } from "@/lib/session-activity";
 import { sessionTitleFor } from "@/lib/session-model";
 import { looksTruncated, preferFullerTitle } from "@/lib/session-list-display";
+import { baseProjectKey } from "@/lib/run-tab";
 import { listLevelChanges } from "@/db/queries/control-audit-events";
 import type { LaunchPermission } from "@/lib/permission-level";
 import { listWaitingStarts, type WaitingStart } from "@/db/queries/waiting-starts";
@@ -49,7 +50,7 @@ export type SessionIndexRow = SessionRecord & {
   /** Its permission level changed while it ran, newest first. */
   levelChanges?: { from: LaunchPermission; to: LaunchPermission; at: string }[];
   /** It is being brought back: why it waits, and the run to cancel. */
-  resuming?: { line: string; runId: string | null } | null;
+  resuming?: { line: string; runId: string | null; commandId?: string | null } | null;
 };
 
 export async function loadSessionIndex(
@@ -199,7 +200,13 @@ export async function loadSessionIndex(
     }),
     projectFolders,
   );
-  return recovered.map((r) => ({
+  // A start whose session is not in the list yet gets its own row, so it is
+  // never invisible while it waits (R33).
+  const known = new Set(recovered.map((r) => r.tab?.toLowerCase()));
+  const waiting = starts
+    .filter((s) => !known.has(s.tab.toLowerCase()))
+    .map((s) => waitingStartRow(s));
+  return [...recovered, ...waiting].map((r) => ({
     ...r,
     activity: sessionActivity(r, r.runId ? (runsById.get(r.runId) ?? null) : null, now),
     providerAuth: authOf(r.machine, r.provider),
@@ -225,15 +232,47 @@ export async function loadSessionIndex(
   }));
 }
 
+function waitingStartRow(s: WaitingStart): SessionRecord {
+  return {
+    id: `waiting:${s.id}`,
+    tab: s.tab,
+    projectKey: baseProjectKey(s.tab),
+    machine: s.channel ?? "cloud",
+    folder: null,
+    provider: s.agent,
+    origin: "loki_pty",
+    liveness: "waiting_start",
+    state: "queued",
+    waitingReason: null,
+    title: s.title,
+    model: s.model,
+    effort: s.effort,
+    startedAt: s.askedAt,
+    runId: s.runId,
+    sessionId: null,
+    lastActivityAt: s.askedAt,
+    lastOutputAt: null,
+    children: null,
+    heavyLockSince: null,
+    heavyLockWaitSince: null,
+    keptOpen: null,
+  };
+}
+
 /** An open session has nothing to wait for, whatever is still in the queue. */
 function resumingOf(
   r: SessionRecord,
   starts: readonly WaitingStart[],
 ): SessionIndexRow["resuming"] {
-  if (!r.tab || r.liveness !== "ended_resumable") return null;
+  if (!r.tab || (r.liveness !== "ended_resumable" && r.liveness !== "waiting_start")) return null;
   const tab = r.tab.toLowerCase();
   const start = starts.find((s) => s.tab.toLowerCase() === tab);
-  return start ? { line: start.line, runId: start.starting ? null : start.runId } : null;
+  if (!start) return null;
+  return {
+    line: start.line,
+    runId: start.starting ? null : start.runId,
+    commandId: start.starting ? null : start.id,
+  };
 }
 
 /** One session by its index id, or by its tab. */

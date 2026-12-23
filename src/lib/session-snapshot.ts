@@ -14,7 +14,15 @@ export function snapshotRoot(): string {
 export type SnapshotResult =
   { ok: true; dir: string; files: string[] } | { ok: false; reason: string };
 
-export function snapshotWorktree(tab: string, folder: string | null | undefined): SnapshotResult {
+/** The time git may take when the machine cannot wait: before a watchdog
+ *  stop, and while the runner itself is being stopped. */
+export const SNAPSHOT_URGENT_MS = 3_000;
+
+export function snapshotWorktree(
+  tab: string,
+  folder: string | null | undefined,
+  gitTimeoutMs = 15_000,
+): SnapshotResult {
   if (!folder || !fs.existsSync(folder)) {
     return { ok: false, reason: "working folder is not on disk" };
   }
@@ -28,7 +36,7 @@ export function snapshotWorktree(tab: string, folder: string | null | undefined)
       listed = execFileSync(
         "git",
         ["-C", folder, "status", "--porcelain", "-z", "--untracked-files=all"],
-        { encoding: "utf8", timeout: 15_000, maxBuffer: 16 * 1024 * 1024 },
+        { encoding: "utf8", timeout: gitTimeoutMs, maxBuffer: 16 * 1024 * 1024 },
       );
     } catch {
       return { ok: false, reason: "git status did not answer" };

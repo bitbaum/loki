@@ -1,4 +1,5 @@
 import { listWatchdogEvents } from "@/db/queries/run-events";
+import { listLaunches } from "@/db/queries/waiting-starts";
 import { systemLines } from "@/lib/activity-system-lines";
 import { readStatus } from "@/lib/status/read";
 import { List, ListRow } from "@/components/ui/list-row";
@@ -73,11 +74,17 @@ export async function ActivityView({
   );
   const attentionEvents = digest.summaryEvents.filter(eventNeedsAttention);
   const sinceMs = Date.parse(digest.since);
-  const [watchdog, machineStatus] = await Promise.all([
+  const [watchdog, machineStatus, launches] = await Promise.all([
     listWatchdogEvents(userId, new Date(sinceMs)).catch(() => []),
     readStatus(userId).catch(() => null),
+    listLaunches(userId, new Date(sinceMs)).catch(() => []),
   ]);
-  const selfLines = systemLines({ watchdog, machines: machineStatus?.machines ?? [], sinceMs });
+  const selfLines = systemLines({
+    watchdog,
+    machines: machineStatus?.machines ?? [],
+    launches,
+    sinceMs,
+  });
   const context = [
     summary.agentLabel ? `${summary.agentLabel} of agent time` : null,
     momentum.label,

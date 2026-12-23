@@ -19,7 +19,12 @@ export function CapacityNow({
           <dt>Works</dt>
           <dd>
             {c.works.length
-              ? c.works.map((w) => `${w.tool} (${w.where.join(", ")})`).join(" · ")
+              ? c.works
+                  .map(
+                    (w) =>
+                      `${w.tool} (${w.where.join(", ")}, ${w.left === null ? "share left not read" : `${Math.round(w.left * 100)}% left`})`,
+                  )
+                  .join(" · ")
               : "No AI tool can start now"}
           </dd>
         </div>
@@ -36,6 +41,15 @@ export function CapacityNow({
               : "None"}
           </dd>
         </div>
+        {c.off.length > 0 && (
+          <div>
+            <dt>Turned off</dt>
+            <dd>
+              {c.off.join(" · ")}. Loki uses {c.off.length === 1 ? "it" : "them"} only after you
+              turn {c.off.length === 1 ? "it" : "them"} on under AI tools.
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Next job</dt>
           <dd>{c.next}</dd>

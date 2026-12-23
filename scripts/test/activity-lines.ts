@@ -78,6 +78,39 @@ assert.deepEqual(
   ],
 );
 
+// New session starts: held, started, cancelled and refused each get a line (R33).
+{
+  const start = {
+    tab: "loki~1a2b3c4d",
+    title: "Loki · Fix the bell",
+    askedAt: new Date(now - 600_000),
+    heldAt: null,
+    heldLine: null,
+    endedAt: new Date(now - 60_000),
+    ok: true,
+    cancelled: false,
+    error: null,
+  };
+  const texts = systemLines({
+    sinceMs: now - 3_600_000,
+    watchdog: [],
+    machines: [],
+    launches: [
+      { ...start, id: "1", heldAt: new Date(now - 500_000), heldLine: "No memory is free." },
+      { ...start, id: "2", ok: false, cancelled: true, error: "Cancelled: x" },
+      { ...start, id: "3", ok: false, error: "The folder is gone." },
+      { ...start, id: "4", endedAt: null },
+      { ...start, id: "5", endedAt: new Date(now - 7_200_000) },
+    ],
+  }).map((l) => l.text);
+  assert.deepEqual(texts.sort(), [
+    "“Loki · Fix the bell” could not start: The folder is gone.",
+    "“Loki · Fix the bell” had to wait. No memory is free.",
+    "“Loki · Fix the bell” started.",
+    "“Loki · Fix the bell” was cancelled before it started.",
+  ]);
+}
+
 // What Loki did by itself: the watchdog's actions and a machine stopping a session.
 {
   const at = (minAgo: number) => new Date(now - minAgo * 60_000);

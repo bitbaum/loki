@@ -843,9 +843,7 @@ function BuildGrantsToggles({ projectId }: { projectId: string }) {
               onClick={() => void set(row.grant, !on)}
               disabled={saving}
               className={on ? "ui-switch ui-switch-on" : "ui-switch"}
-            >
-              <span className="ui-switch-knob" />
-            </button>
+            />
           </div>
         );
       })}
@@ -896,9 +894,7 @@ function AutoShipToggle({ projectId }: { projectId: string }) {
         onClick={() => void set(!on)}
         disabled={saving}
         className={on ? "ui-switch ui-switch-on" : "ui-switch"}
-      >
-        <span className="ui-switch-knob" />
-      </button>
+      />
     </div>
   );
 }

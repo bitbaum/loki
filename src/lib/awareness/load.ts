@@ -73,20 +73,23 @@ export async function loadPicture(userId: string, now = new Date()): Promise<Awa
   return pictureOf({
     now,
     projects: projectFacts,
-    sessions: sessions.map((s) => ({
-      id: s.id,
-      project: s.projectKey || "No project",
-      tool: s.provider,
-      model: s.model,
-      effort: s.effort ?? null,
-      machine: s.machine,
-      href: s.openUrl,
-      state: s.activity?.stalled ? "stalled" : s.state,
-      readAt: s.lastActivityAt ?? null,
-      title: s.title,
-      folder: s.folder,
-      outside: !s.tab,
-    })),
+    // A start that still waits is told under `waiting`, not as a session.
+    sessions: sessions
+      .filter((s) => s.liveness !== "waiting_start")
+      .map((s) => ({
+        id: s.id,
+        project: s.projectKey || "No project",
+        tool: s.provider,
+        model: s.model,
+        effort: s.effort ?? null,
+        machine: s.machine,
+        href: s.openUrl,
+        state: s.activity?.stalled ? "stalled" : s.state,
+        readAt: s.lastActivityAt ?? null,
+        title: s.title,
+        folder: s.folder,
+        outside: !s.tab,
+      })),
     tools: snapshots.flatMap((snap) =>
       (snap.providerInventory ?? []).map((tool) => {
         const status = aiToolStatusOf({

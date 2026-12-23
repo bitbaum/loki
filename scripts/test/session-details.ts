@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { branchOf } from "../../desktop/src/main/git-branch";
+import { baseOf, branchOf, recordBase } from "../../src/lib/agent-execution/git-branch";
 import { sanitizePaneSessionFacts } from "@/db/schema/runtime-snapshots";
 import { memoryWarningWords } from "@/lib/agent-execution/box-watch";
 import { buildSessionIndex } from "@/lib/session-index";
@@ -48,6 +48,15 @@ try {
   git("worktree", "add", "-b", "feat/side", join(tmp, "side"));
   assert.equal(branchOf(repo), "main");
   assert.equal(branchOf(join(tmp, "side")), "feat/side", "a worktree has its own branch");
+  assert.equal(baseOf(join(tmp, "side")), null, "nothing noted is not guessed");
+  recordBase(join(tmp, "side"), "origin/release");
+  assert.equal(baseOf(join(tmp, "side")), "origin/release");
+  assert.equal(baseOf(repo), null, "the note belongs to the worktree alone");
+  assert.equal(
+    execFileSync("git", ["status", "--porcelain"], { cwd: join(tmp, "side") }).toString(),
+    "",
+    "the note is no change in the folder",
+  );
   assert.equal(branchOf(tmp), null);
   assert.equal(branchOf(null), null);
 } finally {

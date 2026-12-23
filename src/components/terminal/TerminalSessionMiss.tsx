@@ -13,6 +13,7 @@ import { KICKOFF_STEP_LABEL } from "@/lib/project-kickoff";
 import { stoppedLaneSentence, type StoppedWhy } from "@/lib/agent-execution/box-watch";
 import { resumeSession } from "./TerminalSessionList";
 import { baseProjectKey } from "@/lib/run-tab";
+import { isShellTab } from "@/lib/shell-session";
 import { useState } from "react";
 
 /**
@@ -82,7 +83,8 @@ export function TerminalSessionMiss({
     Boolean(match?.tab) &&
     (match?.liveness === "ended_resumable" || Boolean(stopped) || Boolean(match?.folder));
   const canResume = laneResume || (Boolean(resume) && own.length > 0);
-  const name = projectTitle({ name: requestedTab });
+  const shell = isShellTab(requestedTab);
+  const name = shell ? "This shell" : match?.title?.trim() || projectTitle({ name: requestedTab });
   const others =
     openSessions.length > 0 && onOpenSession ? (
       <Section title="Open now" className="md:hidden">
@@ -139,7 +141,7 @@ export function TerminalSessionMiss({
         >
           {resumeBusy ? "Resuming…" : "Resume"}
         </button>
-      ) : canResume && resume ? (
+      ) : shell ? null : canResume && resume ? (
         <TerminalResume {...resume} projects={own} />
       ) : (
         <Link

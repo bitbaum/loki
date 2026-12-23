@@ -10,6 +10,7 @@ import {
   type WarnedLane,
 } from "@/lib/agent-execution/box-watch";
 import { sanitizeSessionEnds, type SessionEnd } from "@/lib/session-end";
+import type { ProductSwap } from "@/lib/product-swap";
 import { sanitizeHealCheck, type HealCheck } from "@/lib/heal-check";
 import { sanitizeRemedy, type MemoryRemedy } from "@/lib/agent-execution/memory-remedy";
 import { parseLaneHold, type LaneHold } from "@/lib/execution-status";
@@ -23,7 +24,6 @@ export type RunnerLimits = {
   workingMax: number;
   liveMax: number;
   minAvailableMb: number;
-  maxSwapPercent: number;
   boxMemoryMb: number;
   agentDetectSeconds: number;
   providerProbeSeconds: number;
@@ -133,7 +133,7 @@ export type MachineInfo = {
   /** Whether a stopped test session came back, after the last deploy (R136). */
   healCheck?: HealCheck;
   /** Swap held by each product on this machine (R111). Absent: not reported. */
-  productSwap?: Array<{ unit: string; swapMb: number | null; source: string }>;
+  productSwap?: ProductSwap[];
 };
 
 /** One job in a machine's queue: its label as the queue wrote it
@@ -169,14 +169,12 @@ function sanitizeRunnerLimits(raw: unknown): RunnerLimits | undefined {
     "workingMax",
     "liveMax",
     "minAvailableMb",
-    "maxSwapPercent",
     "boxMemoryMb",
     "agentDetectSeconds",
     "providerProbeSeconds",
     "injectPickupSeconds",
   ];
-  if (keys.some((key) => num(values[key], key === "maxSwapPercent" ? 100 : 1e9) === null))
-    return undefined;
+  if (keys.some((key) => num(values[key], 1e9) === null)) return undefined;
   return Object.fromEntries(keys.map((key) => [key, values[key]])) as RunnerLimits;
 }
 
@@ -273,7 +271,7 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
     ...(Array.isArray(r.productSwap)
       ? {
           productSwap: r.productSwap
-            .filter((row): row is { unit: string; swapMb: number | null; source: string } => {
+            .filter((row): row is ProductSwap => {
               const s = row as { unit?: unknown };
               return typeof s?.unit === "string";
             })
@@ -282,6 +280,9 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
               swapMb:
                 typeof row.swapMb === "number" && Number.isFinite(row.swapMb) ? row.swapMb : null,
               source: typeof row.source === "string" ? row.source.slice(0, 120) : "not read",
+              ...(typeof row.grewMb === "number" && Number.isFinite(row.grewMb) && row.grewMb > 0
+                ? { grewMb: row.grewMb }
+                : {}),
             })),
         }
       : {}),

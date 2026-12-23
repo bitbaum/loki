@@ -196,6 +196,8 @@ export function sessionsFromRuns(
     /** AI tool and machine names, as a person reads them. */
     aiToolNames: Readonly<Record<string, string>>;
     machineName: (channel: string) => string;
+    /** Is that builder connected now? Absent when the caller did not look. */
+    machineOnline?: (channel: string) => boolean;
     now: number;
     /** How recently a run must have reported to count as working. */
     workingWindowMs: number;
@@ -229,6 +231,7 @@ export function sessionsFromRuns(
       machine: channel !== "cloud" && ranOn?.hostname ? ranOn.hostname : input.machineName(channel),
       lastProgressAt: Number.isFinite(lastMs) ? new Date(lastMs).toISOString() : null,
       claimedDone: false,
+      ...(input.machineOnline && !input.machineOnline(channel) ? { disconnected: true } : {}),
     });
   }
   return out;

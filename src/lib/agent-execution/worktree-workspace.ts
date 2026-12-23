@@ -27,6 +27,7 @@
  * uncommitted changes AND no unpushed commits — an agent's unfinished work is
  * never destroyed. `pruneWorktrees` sweeps stale clean ones (crashed runs).
  */
+import { branchOf, recordBase } from "@/lib/agent-execution/git-branch";
 import { PROJECT_DEFAULT_BASE } from "@/lib/project-default-base";
 import { sanitizeRunKey, worktreeBranchName } from "@/lib/run-branches";
 import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
@@ -201,6 +202,7 @@ export function ensureWorktreeWorkspace(
         ? laneBaseRef(primaryDir)
         : "HEAD";
     git(primaryDir, ["worktree", "add", "-B", branch, wtDir, base], 120_000);
+    recordBase(wtDir, base === "HEAD" ? branchOf(primaryDir) : base);
     linkArtifacts(primaryDir, wtDir);
     console.log(`[worktree] ${tab}: dispatch runs in ${wtDir} (branch ${branch} from ${base})`);
     return wtDir;

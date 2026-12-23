@@ -32,8 +32,8 @@ const USER = "00000000-0000-4000-8000-000000000001";
 
 const SITE = `<!doctype html><html><head><title>Murmel Bakery</title>
 <style>body{font:22px system-ui;margin:0;padding:32px;background:#fdf6ec;color:#3b2a1a}
-h1{font-size:44px;margin:0 0 8px}p{margin:0}.f{position:absolute;left:32px;width:520px;height:56px;box-sizing:border-box;font-size:22px}
-#name{top:160px}#q{top:240px}#pw{top:320px}#loaf{top:400px}#echo{position:absolute;top:480px;left:32px}</style></head>
+h1{font-size:44px;margin:0 0 8px}p{margin:0}.f{position:absolute;left:32px;width:520px;height:44px;box-sizing:border-box;font-size:22px}
+#name{top:116px}#q{top:164px}#pw{top:212px}#loaf{top:260px}#echo{position:absolute;top:308px;left:32px}</style></head>
 <body><h1>Murmel Bakery</h1><p>Fresh bread every morning, Langstrasse 12.</p>
 <input class="f" id="name" aria-label="Your name">
 <input class="f" id="q" aria-label="Question" oninput="document.getElementById('echo').textContent='You wrote: '+this.value">
@@ -172,6 +172,7 @@ async function main() {
   try {
     const page = await viewerBrowser.newPage({
       viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 2,
       isMobile: true,
       hasTouch: true,
     });
@@ -197,11 +198,35 @@ async function main() {
     const img = page.getByRole("img", { name: /browser on/ });
     await img.waitFor({ timeout: 20_000 });
 
+    // The page is laid out for the pane it is watched in: no band beside or
+    // above it (R46), and the agent keeps the wheel.
+    const fills = async () => {
+      const stage = (await page.locator(".ui-screen-live").boundingBox())!;
+      const drawn = (await img.boundingBox())!;
+      return Math.max(Math.abs(stage.width - drawn.width), Math.abs(stage.height - drawn.height));
+    };
+    for (let i = 0; i < 50 && (await fills()) > 8; i++) await page.waitForTimeout(100);
+    assert.ok((await fills()) <= 8, `the page fills the pane (${await fills()} px off)`);
+    assert.ok(engine.botBrowsersOf(USER)[0]!.viewport.width < 400, "a phone gets the phone's page");
+    assert.equal(engine.botBrowsersOf(USER)[0]!.control, "bot", "watching takes no wheel");
+
     // It is a view of the session: a second tap on Browser returns to Chat.
     await page.getByRole("button", { name: "Browser", exact: true }).click();
     await page.getByText("The session as chat").waitFor();
     await page.getByRole("button", { name: "Browser", exact: true }).click();
     await img.waitFor({ timeout: 10_000 });
+
+    // Standing still, the picture has the screen's own density: two pixels for
+    // each of the page's, so its text is not blurred.
+    const density = () =>
+      img.evaluate(async (el: HTMLImageElement) => {
+        const p = new Image();
+        p.src = el.src;
+        await p.decode();
+        return p.naturalWidth / Number(el.getAttribute("width"));
+      });
+    for (let i = 0; i < 50 && (await density()) < 1.9; i++) await page.waitForTimeout(100);
+    assert.ok((await density()) >= 1.9, `sharp when still (${await density()} per point)`);
 
     // The agent types by number; the caption says so (never what it typed).
     const look = await engine.botBrowserStep(USER, "loki", { do: "look" });
@@ -237,9 +262,13 @@ async function main() {
     await page.waitForTimeout(900);
     const at = async (x: number, y: number) => {
       const box = (await img.boundingBox())!;
-      return { x: box.x + (x / 1280) * box.width, y: box.y + (y / 800) * box.height };
+      const page = engine.botBrowsersOf(USER)[0]!.viewport;
+      return {
+        x: box.x + (x / page.width) * box.width,
+        y: box.y + (y / page.height) * box.height,
+      };
     };
-    const q = await at(200, 268);
+    const q = await at(200, 186);
     await page.mouse.click(q.x, q.y);
     await page.waitForTimeout(300);
     // Typed on the keyboard, straight onto the page: the tap put the keys there
@@ -249,7 +278,7 @@ async function main() {
     await page.waitForTimeout(800);
 
     // A native select has no picture: the viewer offers its options.
-    const sel = await at(200, 428);
+    const sel = await at(200, 282);
     await page.mouse.click(sel.x, sel.y);
     const picker = page.getByLabel("Choose an option");
     await picker.waitFor({ timeout: 10_000 });
@@ -270,6 +299,14 @@ async function main() {
     );
     const again = await engine.botBrowserStep(USER, "loki", { do: "look" });
     assert.ok(again.ok && !again.view?.handedBack, "only once");
+
+    // Back, forward and reload are the browser's own, in the address row.
+    for (const name of ["Back", "Forward", "Reload", "Copy link"])
+      assert.equal(await page.getByRole("button", { name, exact: true }).count(), 1, name);
+    assert.equal(
+      await page.getByRole("link", { name: "Open in a new tab" }).getAttribute("href"),
+      `${base}/site`,
+    );
 
     // Phone-sized: nothing sideways, every control a thumb's size.
     const layout = await page.evaluate(() => {

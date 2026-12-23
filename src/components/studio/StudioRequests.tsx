@@ -111,7 +111,7 @@ export function StudioRequests({
   );
   const selected = requests.find((r) => r.id === id);
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="min-w-0 space-y-3">
         {requests.length === 0 && (
           <p className="ui-page-subtitle">

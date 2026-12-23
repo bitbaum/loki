@@ -26,16 +26,6 @@ export const LIMIT_FIELDS = [
     toEnv: (n: number) => String(Math.round(n * 1024)),
   },
   {
-    id: "swapPercent",
-    label: "Swap used before memory pressure counts",
-    unit: "%",
-    min: 10,
-    max: 100,
-    step: 5,
-    env: "LOKI_LANE_MAX_SWAP_PERCENT",
-    toEnv: String,
-  },
-  {
     id: "workingMax",
     label: "Sessions working at once",
     unit: "",

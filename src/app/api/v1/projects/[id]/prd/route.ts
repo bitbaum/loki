@@ -1,4 +1,5 @@
 import { listOpenRuns } from "@/db/queries/orchestration-runs";
+import { getBuilderPresence } from "@/db/queries/runner-presence";
 import { LOKI_CLOUD_NAME, UNNAMED_COMPUTER } from "@/lib/machine-name";
 import { sessionsFromRuns } from "@/lib/prd/sessions";
 import { AI_TOOL_NAMES } from "@/lib/project-sessions";
@@ -7,7 +8,7 @@ import { NextResponse } from "next/server";
 import { getProjectDossier } from "@/db/queries/project-dossier";
 import { listProjectSessionStates } from "@/db/queries/project-states";
 import { jsonError, jsonOk, readIdParam } from "@/lib/api/route-helpers";
-import { listProjectPrds, loadPrdPage, loadPrdSection } from "@/lib/prd/load";
+import { listProjectPrds, loadPrdPage, loadPrdPlans, loadPrdSection } from "@/lib/prd/load";
 import { withItemChanges } from "@/lib/prd/revise-item";
 import { githubRepoPath } from "@/lib/register/repo-records";
 import { listPrdItemRevisions } from "@/db/queries/prd-item-revisions";
@@ -45,6 +46,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const slug = query.get("slug") ?? undefined;
   if (slug !== undefined && !/^[\w.-]{1,150}$/.test(slug))
     return jsonError("Invalid plan", 400, { code: "invalid-plan" });
+  // `?catalog=progress`: the same list with each plan's version and progress.
+  if (query.get("catalog") === "progress") return jsonOk({ plans: await loadPrdPlans({ gitUrl }) });
   if (query.get("catalog") === "1") return jsonOk({ slugs: await listProjectPrds(gitUrl) });
   const wanted = query.get("section");
   if (wanted !== null) {
@@ -74,12 +77,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const marked = (await listOpenRuns(0).catch(() => [])).filter(
     (run) => run.userId === ownerId && run.payload?.prdBuild,
   );
+  const presence = await getBuilderPresence(ownerId).catch(() => null);
   const now = Date.now();
   const sessionsFor = (slug: string) =>
     sessionsFromRuns(marked, {
       slug,
       aiToolNames: AI_TOOL_NAMES,
       machineName: (channel) => (channel === "cloud" ? LOKI_CLOUD_NAME : UNNAMED_COMPUTER),
+      machineOnline: presence
+        ? (channel) => (channel === "cloud" ? presence.cloud : presence.local)
+        : undefined,
       now,
       workingWindowMs: WORKING_WINDOW_MS,
     });

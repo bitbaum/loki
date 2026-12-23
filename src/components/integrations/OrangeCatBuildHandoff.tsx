@@ -162,7 +162,7 @@ export function OrangeCatBuildHandoff({
         </ul>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <section className="min-w-0 rounded-2xl border border-border-subtle bg-surface-base p-6">
           <div className="flex items-center gap-3">
             <Bot className="h-5 w-5 text-accent-text" aria-hidden />

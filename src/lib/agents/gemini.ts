@@ -15,6 +15,7 @@ import { commandExistsInPath, findCommandInPath } from "./helpers";
 import { execFileSync } from "node:child_process";
 import {
   isModelId,
+  modelForTool,
   readCliModelCatalog,
   readModelCommand,
   type ToolModelCatalog,
@@ -102,7 +103,7 @@ export const geminiAdapter: AgentAdapter = {
         "This Gemini CLI does not offer an unattended approval mode. Update the CLI and try again.",
       );
     const trustFlag = /--skip-trust\b/.test(help) ? " --skip-trust" : "";
-    const m = (model ?? "").trim();
+    const m = modelForTool(model, null, /^(?:gemini|gemma)-|^auto/i);
     const modelFlag = m ? ` -m ${shellEscape(m)}` : "";
     // A restart continues the conversation by id (`gemini --resume <uuid>`).
     // It used to come back as a fresh session with the conversation gone.

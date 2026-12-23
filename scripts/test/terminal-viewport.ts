@@ -150,7 +150,6 @@ const RUNNING = ["sbb-lost-found", "loki"];
 
 eq(
   resolveTabAttachment({
-    requestedTab: "orangecat",
     selected: "orangecat",
     tabs: RUNNING,
     loading: false,
@@ -160,7 +159,6 @@ eq(
 );
 eq(
   resolveTabAttachment({
-    requestedTab: "orangecat",
     selected: "orangecat",
     tabs: RUNNING,
     loading: true,
@@ -170,7 +168,6 @@ eq(
 );
 eq(
   resolveTabAttachment({
-    requestedTab: "orangecat",
     selected: "loki",
     tabs: RUNNING,
     loading: false,
@@ -180,7 +177,6 @@ eq(
 );
 eq(
   resolveTabAttachment({
-    requestedTab: "loki",
     selected: "loki",
     tabs: RUNNING,
     loading: false,
@@ -189,13 +185,12 @@ eq(
   "a deep link that hits attaches to what was asked for",
 );
 eq(
-  resolveTabAttachment({ requestedTab: null, selected: null, tabs: RUNNING, loading: false }),
+  resolveTabAttachment({ selected: null, tabs: RUNNING, loading: false }),
   { activeTab: null, deepLinkMiss: false },
   "with no deep link, the list is shown and no session is attached",
 );
 eq(
   resolveTabAttachment({
-    requestedTab: "orangecat",
     selected: "orangecat",
     tabs: [],
     loading: false,
@@ -206,7 +201,6 @@ eq(
 
 const launchedTab = "project~aabbccdd";
 const launching = {
-  requestedTab: null,
   selected: launchedTab,
   launchTab: launchedTab,
   loading: false,
@@ -217,7 +211,7 @@ eq(
   "a held launch stays selected and never attaches to the home terminal",
 );
 eq(
-  resolveTabAttachment({ ...launching, requestedTab: launchedTab, tabs: [] }),
+  resolveTabAttachment({ ...launching, tabs: [] }),
   { activeTab: null, deepLinkMiss: false },
   "a held launch takes precedence over a missing deep link",
 );
@@ -225,6 +219,12 @@ eq(
   resolveTabAttachment({ ...launching, tabs: ["loki-home", launchedTab] }),
   { activeTab: launchedTab, deepLinkMiss: false },
   "the waiting view attaches when the runner reports the new session",
+);
+
+eq(
+  resolveTabAttachment({ selected: "loki~aabbccdd", tabs: RUNNING, loading: false }),
+  { activeTab: null, deepLinkMiss: true },
+  "a picked session that ended hands the keyboard to nobody else's session",
 );
 
 // ── Fitting a phone to an 80-column screen ───────────────────────────────────

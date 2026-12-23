@@ -35,6 +35,8 @@ export type PaneRecord = {
   effort?: string;
   /** The branch checked out in the session's folder. */
   branch?: string;
+  /** The branch its worktree was cut from, as Loki noted it then. */
+  baseBranch?: string;
   /** What it does without asking (lib/permission-level): as its own log says,
    *  else as it was started. */
   permission?: "ask" | "auto" | "full";
@@ -73,6 +75,8 @@ export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<
   if (effort && /^[a-z0-9._-]+$/i.test(effort)) out.effort = effort;
   const branch = text(obj.branch, 120);
   if (branch && /^[\w./@+#-]+$/.test(branch)) out.branch = branch;
+  const base = text(obj.baseBranch, 120);
+  if (base && /^[\w./@+#-]+$/.test(base)) out.baseBranch = base;
   if (obj.permission === "ask" || obj.permission === "auto" || obj.permission === "full")
     out.permission = obj.permission;
   const label = text(obj.label, 80);

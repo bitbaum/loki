@@ -15,7 +15,7 @@
  * No DOM and no browser: the server, the viewer and the tests import it.
  */
 import { z } from "zod";
-import { BOT_BROWSER_KEYS, BOT_BROWSER_VIEWPORT, type BotBrowserAction } from "./bot-browser-rules";
+import { BOT_BROWSER_KEYS, type BotBrowserAction } from "./bot-browser-rules";
 
 /** The bot id a person's own agents (Terminal sessions, an agent token) use
  *  when they name none. OrangeCat's bots use their own ids. */
@@ -40,20 +40,60 @@ export function browserMemCapMb(env: Record<string, string | undefined>): number
 export const TAKEN_OVER =
   "The owner has taken over this browser. Wait until they hand it back, then look again.";
 
+/** The pane a page is laid out for: the watcher's own, within these bounds
+ *  (R46). Below, a page is unusable; above, a picture is slow to send. */
+export const PANE_MIN = { width: 320, height: 240 } as const;
+export const PANE_MAX = { width: 2560, height: 1600 } as const;
+
+const PaneSize = z
+  .object({
+    width: z.number().int().min(PANE_MIN.width).max(PANE_MAX.width),
+    height: z.number().int().min(PANE_MIN.height).max(PANE_MAX.height),
+    /** The screen shows more than one pixel per point: send a sharp picture. */
+    sharp: z.boolean(),
+  })
+  .strict();
+export type PaneSize = z.infer<typeof PaneSize>;
+
+/** The size to lay the page out at for a pane, or null when it already fits.
+ *  A few pixels either way (a scrollbar, a rounding) are not a resize. */
+export function paneResize(
+  pane: { width: number; height: number; density: number },
+  page: { width: number; height: number; sharp: boolean },
+): PaneSize | null {
+  if (pane.width < 1 || pane.height < 1) return null;
+  const fit = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n)));
+  const next = {
+    width: fit(pane.width, PANE_MIN.width, PANE_MAX.width),
+    height: fit(pane.height, PANE_MIN.height, PANE_MAX.height),
+    sharp: pane.density > 1,
+  };
+  const same =
+    Math.abs(next.width - page.width) <= 4 &&
+    Math.abs(next.height - page.height) <= 4 &&
+    next.sharp === page.sharp;
+  return same ? null : next;
+}
+
 /** One thing a person watching does. Coordinates are page pixels of the
  *  bot's viewport; `n` is an element's number from the bot's last look. */
 export const PersonBrowserAction = z.discriminatedUnion("do", [
   z
     .object({
       do: z.literal("tap"),
-      x: z.number().min(0).max(BOT_BROWSER_VIEWPORT.width),
-      y: z.number().min(0).max(BOT_BROWSER_VIEWPORT.height),
+      x: z.number().min(0).max(PANE_MAX.width),
+      y: z.number().min(0).max(PANE_MAX.height),
     })
     .strict(),
   z.object({ do: z.literal("type"), text: z.string().min(1).max(2000) }).strict(),
   z.object({ do: z.literal("press"), key: z.enum(BOT_BROWSER_KEYS) }).strict(),
   z.object({ do: z.literal("scroll"), by: z.enum(["down", "up"]) }).strict(),
   z.object({ do: z.literal("back") }).strict(),
+  z.object({ do: z.literal("forward") }).strict(),
+  z.object({ do: z.literal("reload") }).strict(),
+  // Lays the page out for the pane it is watched in. Takes no wheel: looking
+  // at the agent's browser never stops the agent.
+  z.object({ do: z.literal("resize"), size: PaneSize }).strict(),
   z.object({ do: z.literal("open"), url: z.string().trim().min(1).max(2000) }).strict(),
   z
     .object({
@@ -178,8 +218,11 @@ export type BrowserLiveFrame =
       bot: string;
       /** JPEG, base64. */
       image: string;
+      /** The page's own size, in its pixels: what a tap is measured in. */
       width: number;
       height: number;
+      /** Its still pictures come at two pixels per point. */
+      sharp: boolean;
       url: string;
       title: string;
       control: BrowserControl;
@@ -240,6 +283,12 @@ export function describePersonAction(a: PersonBrowserAction): string {
       return a.by === "down" ? "Scrolled down" : "Scrolled up";
     case "back":
       return "Went back";
+    case "forward":
+      return "Went forward";
+    case "reload":
+      return "Loaded the page again";
+    case "resize":
+      return "Fitted the page to the pane";
     case "open":
       return `Opened ${host(a.url)}`;
     case "choose":

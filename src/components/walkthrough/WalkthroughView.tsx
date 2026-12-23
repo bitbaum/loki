@@ -349,7 +349,7 @@ function Piece({
         )}
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         {/* The drawing and the box to change it stay together and in view. */}
         <div
           ref={stage}

@@ -46,7 +46,15 @@ export function launchWaitView(input: {
     };
   }
   if (status?.held?.line) {
-    return { kind: "waiting", line: status.held.line, cancelUnclaimed: false };
+    const ahead = (status.held.position ?? 1) - 1;
+    return {
+      kind: "waiting",
+      line:
+        ahead > 0
+          ? `${status.held.line} ${ahead === 1 ? "1 start is" : `${ahead} starts are`} ahead of it.`
+          : status.held.line,
+      cancelUnclaimed: false,
+    };
   }
 
   const claimed =

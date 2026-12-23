@@ -101,6 +101,7 @@ export function WaitlistTokenAction({ action, token }: { action: Action; token: 
         label={words.button}
         loadingLabel="One moment…"
       />
+      {action === "leave" && <p className="ui-auth-hint mt-3 text-center">{COPY.leaveNote}</p>}
     </AuthCard>
   );
 }

@@ -99,7 +99,12 @@ export async function laneAdmission(tab: string, quiet = false): Promise<import(
   const verdict = admitLane({
     lanes,
     stoppingSince,
-    session: { lastOutputAt: ptyLastOutputAt, kept: (t) => Boolean(ptyKeepReason(t)) },
+    // Changed files keep a session open but do not make an idle one busy: it
+    // held its place for as long as it had anything uncommitted (R31).
+    session: {
+      lastOutputAt: ptyLastOutputAt,
+      kept: (t) => Boolean(ptyKeepReason(t, { withWork: false })),
+    },
     memory,
     now,
   });

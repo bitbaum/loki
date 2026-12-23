@@ -397,14 +397,6 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
-    name: "LOKI_LANE_MAX_SWAP_PERCENT",
-    kind: "setting",
-    owner: "Sandbox",
-    default: "60",
-    changes: "Swap usage percentage above which new sessions wait.",
-    turnedOnBy: "operator",
-  },
-  {
     name: "LOKI_LANE_MIN_MEMORY_MB",
     kind: "setting",
     owner: "Sandbox",

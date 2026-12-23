@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { quotaFromText } from "../../src/lib/quota-reading";
 import { evidenceFrom } from "../../src/lib/routing-outcomes";
 import { sessionEndReason } from "../../src/lib/session-end";
-import { swapGrowthFlag } from "../../src/lib/product-swap";
+import { swapGrowthTracker } from "../../src/lib/product-swap";
 import { statusOf } from "../../src/lib/prd/status";
 import { budgetAdvice } from "../../src/lib/budget-advice";
 import { routeJob } from "../../src/lib/autopilot-routing";
@@ -76,11 +76,22 @@ check("a stop names the snapshot only when the files were kept", () => {
 });
 
 check("Substrata swap growth is flagged from two readings", () => {
-  const flag = swapGrowthFlag(
-    [{ unit: "substrata-app", swapMb: 900, source: "proc" }],
-    [{ unit: "substrata-app", swapMb: 100, source: "proc" }],
-  );
-  assert.match(flag ?? "", /substrata-app/);
+  const reading = (swapMb: number, source = "the whole service") => [
+    { unit: "substrata-app", swapMb, source },
+    { unit: "solon-app", swapMb: 50, source },
+  ];
+  const track = swapGrowthTracker();
+  const hour = 60 * 60_000;
+  assert.equal(track(reading(100), 0)[0]!.grewMb, undefined);
+  const later = track(reading(900), 5 * hour);
+  assert.equal(later[0]!.grewMb, 800);
+  assert.equal(later[1]!.grewMb, undefined, "only the product that grew is named");
+  // Steady at the new size: once the old reading leaves the window, no flag.
+  assert.equal(track(reading(900), 12 * hour)[0]!.grewMb, undefined);
+  // A whole service is not growth over one process of it.
+  const mixed = swapGrowthTracker();
+  mixed(reading(100, "/proc/1/status"), 0);
+  assert.equal(mixed(reading(900), hour)[0]!.grewMb, undefined);
 });
 
 check("a PR against next is flagged with its base", () => {

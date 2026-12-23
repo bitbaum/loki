@@ -16,7 +16,6 @@ const now = Date.parse("2026-12-10T20:00:00Z");
 const ago = (ms: number) => new Date(now - ms).toISOString();
 const H = 3_600_000;
 const D = 24 * H;
-const clock = (t: number) => new Date(t).toISOString().slice(11, 16);
 const item = (over: Partial<InboxItem> & Pick<InboxItem, "id" | "group">): InboxItem => ({
   who: "Loki",
   text: "Something to decide.",
@@ -27,16 +26,15 @@ const item = (over: Partial<InboxItem> & Pick<InboxItem, "id" | "group">): Inbox
 });
 
 // Ages, in the fewest words.
-assert.equal(inboxAge(ago(20_000), now, clock), "now");
-assert.equal(inboxAge(ago(25 * 60_000), now, clock), "25 min");
-assert.equal(inboxAge(ago(H), now, clock), "1 h");
-assert.equal(inboxAge(ago(9 * H), now, clock), "11:00");
-assert.equal(inboxAge(ago(3 * D), now, clock), "3 d");
-assert.equal(inboxAge("nonsense", now, clock), "");
+assert.equal(inboxAge(ago(20_000), now), "just now");
+assert.equal(inboxAge(ago(25 * 60_000), now), "25m ago");
+assert.equal(inboxAge(ago(H), now), "1h ago");
+assert.equal(inboxAge(ago(9 * H), now), "9h ago");
+assert.equal(inboxAge(ago(3 * D), now), "3d ago");
+assert.equal(inboxAge("nonsense", now), "");
 
 const list = composeInboxList({
   now,
-  clock,
   items: [
     item({ id: "fix:1", group: "suggested-fixes", at: ago(H) }),
     item({ id: "run:1", group: "failed-runs", at: ago(2 * H) }),
@@ -67,25 +65,25 @@ assert.deepEqual(
 assert.deepEqual(
   list.recent[1]!.rows.map((r) => [r.id, r.age]),
   [
-    ["report:2", "3 d"],
-    ["report:1", "5 d"],
+    ["report:2", "3d ago"],
+    ["report:1", "5d ago"],
   ],
 );
 // Older than two weeks: apart, and said to be old.
 assert.deepEqual(
   list.older.map((r) => [r.id, r.age, r.old]),
-  [["old:1", "19 d", true]],
+  [["old:1", "19d ago", true]],
 );
 assert.equal(INBOX_RECENT_MS, 14 * D);
 
 // Headlines at the edges.
-assert.equal(composeInboxList({ items: [], now, clock }).headline, "Nothing needs you.");
+assert.equal(composeInboxList({ items: [], now }).headline, "Nothing needs you.");
 assert.equal(
-  composeInboxList({ items: [item({ id: "a", group: "approvals" })], now, clock }).headline,
+  composeInboxList({ items: [item({ id: "a", group: "approvals" })], now }).headline,
   "1 decision waits for you. Each line is one.",
 );
 assert.match(
-  composeInboxList({ items: [item({ id: "a", group: "approvals", at: ago(20 * D) })], now, clock })
+  composeInboxList({ items: [item({ id: "a", group: "approvals", at: ago(20 * D) })], now })
     .headline,
   /^1 decision waits for you, all older than 2 weeks/,
 );
@@ -161,7 +159,7 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
     },
   ]);
   // It is listed last, under its own heading.
-  const withMachine = composeInboxList({ items, now, clock });
+  const withMachine = composeInboxList({ items, now });
   assert.equal(withMachine.total, 1);
   assert.deepEqual(
     [...withMachine.recent.map((g) => g.label), ...(withMachine.older.length ? ["Older"] : [])].at(
@@ -177,7 +175,6 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
 {
   const withPanel = composeInboxList({
     now,
-    clock,
     items: [
       item({
         id: "approval:a1",
@@ -200,7 +197,6 @@ assert.equal(failed[0]!.href, "/terminal?tab=botsmann");
 {
   const withBoth = composeInboxList({
     now,
-    clock,
     items: [
       item({ id: "approval:a", group: "approvals" }),
       item({ id: "project:p1", group: "projects", who: "Corner shop", urgent: true }),

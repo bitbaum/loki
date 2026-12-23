@@ -17,6 +17,7 @@ import { resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionL
 import { STATE_DOT, STATE_WORD } from "./session-state";
 import { SessionTitleTip } from "./SessionTitleTip";
 import { providerLabel } from "@/lib/agent-labels";
+import { WaitingStartRow, waitingStarts } from "./WaitingStarts";
 import {
   earlierFolderLine,
   earlierNewestFirst,
@@ -144,6 +145,7 @@ export function TerminalSidebar({
     0,
     EARLIER_MAX,
   );
+  const waiting = waitingStarts(sessions);
   const unexpectedEarlier = earlier.filter((s) => s.ended?.unexpected || s.stopped);
 
   async function resume(s: SessionIndexRow) {
@@ -232,6 +234,27 @@ export function TerminalSidebar({
           </ul>
         )}
       </section>
+      {waiting.length > 0 && (
+        <section className="ui-term-sidebar-group">
+          <h2 className="ui-term-sidebar-head">Waiting to start</h2>
+          <ul>
+            {waiting.map((s) => (
+              <WaitingStartRow
+                key={s.id}
+                session={s}
+                name={sessionLine(s, timeZone)}
+                classes={{
+                  row: "ui-term-sidebar-earlier",
+                  title: "ui-term-sidebar-title",
+                  meta: "ui-term-sidebar-meta-wrap",
+                  action: "ui-btn-secondary ui-term-sidebar-resume",
+                }}
+                onChanged={onResumed}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
       {earlier.length > 0 && (
         <section className="ui-term-sidebar-group">
           <h2 className="ui-term-sidebar-head">Earlier</h2>

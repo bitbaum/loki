@@ -124,20 +124,16 @@ export type TabAttachment = {
  * so every keystroke, Ctrl-C included, was aimed at an unrelated agent by a
  * page that looked like it had done what was asked.
  *
- * A miss therefore attaches to NOTHING until the operator chooses. Note the
- * `selected === requestedTab` guard: once they pick, `selected` moves off the
- * requested name and normal resolution resumes, so the miss state cannot trap
- * them. And while `loading` is true the miss is not yet reported — an empty tab
+ * A miss therefore attaches to NOTHING until the operator chooses. Once they
+ * pick, `selected` moves off the missing name, so the miss cannot trap them. And while `loading` is true the miss is not yet reported — an empty tab
  * list mid-fetch is not evidence the session is gone.
  */
 export function resolveTabAttachment({
-  requestedTab,
   selected,
   tabs,
   loading,
   launchTab,
 }: {
-  requestedTab: string | null | undefined;
   selected: string | null;
   tabs: string[];
   loading: boolean;
@@ -148,7 +144,10 @@ export function resolveTabAttachment({
     : null;
   if (matched) return { activeTab: matched, deepLinkMiss: false };
   if (selected && selected === launchTab) return { activeTab: null, deepLinkMiss: false };
-  if (requestedTab && selected === requestedTab) return { activeTab: null, deepLinkMiss: !loading };
+  // Named by a link or picked by hand, and not open (any more): nothing is
+  // attached. A session that ended under somebody's hands used to hand the
+  // keyboard to whichever tab was first (R32).
+  if (selected) return { activeTab: null, deepLinkMiss: !loading };
   // Opening /terminal with no session named shows the list. Falling through
   // to the first open tab attached a person to a session they did not pick
   // (R134-13.17) and rewrote the address as if they had.

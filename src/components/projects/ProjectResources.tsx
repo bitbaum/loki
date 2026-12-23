@@ -173,7 +173,7 @@ export function ProjectResources({
 
         {adding ? (
           <div className="space-y-2 rounded-lg border border-border-subtle bg-surface-raised p-3">
-            <div className="grid gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
               <select
                 value={kind}
                 onChange={(e) => setKind(e.target.value as ProjectResource["kind"])}
@@ -192,7 +192,7 @@ export function ProjectResources({
                 className="ui-input min-h-11 w-full"
               />
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <select
                 value={visibility}
                 onChange={(e) =>

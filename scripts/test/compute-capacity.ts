@@ -10,7 +10,12 @@ import { ollamaModels, sanitizeSoftware } from "@/lib/machines/software";
 import type { LaunchMachineView } from "@/lib/agents/launch-options";
 import type { LaunchToolState, LaunchToolView } from "@/lib/agents/launch-tool-state";
 
-const tool = (id: string, state: LaunchToolState, resetAt: string | null = null) =>
+const tool = (
+  id: string,
+  state: LaunchToolState,
+  resetAt: string | null = null,
+  left: number | null = null,
+) =>
   ({
     id,
     label: id,
@@ -18,6 +23,7 @@ const tool = (id: string, state: LaunchToolState, resetAt: string | null = null)
     startable: state === "ready",
     lastResort: id === "grok",
     resetAt,
+    left,
   }) as LaunchToolView;
 const machine = (id: "cloud" | "local", name: string, tools: LaunchToolView[], online = true) =>
   ({
@@ -39,7 +45,11 @@ const extras = (id: "cloud" | "local", over: Partial<CapacityExtras> = {}): Capa
 const back = "2026-12-24T06:00:00Z";
 const low = capacitySummary({
   machines: [
-    machine("cloud", "Loki Cloud", [tool("codex", "ready"), tool("claude", "out_of_limit", back)]),
+    machine("cloud", "Loki Cloud", [
+      tool("codex", "ready", null, 0.12),
+      tool("claude", "out_of_limit", back),
+      tool("grok", "turned_off"),
+    ]),
     machine("local", "laptop", [tool("codex", "ready"), tool("cursor", "not_signed_in")]),
   ],
   extras: [
@@ -48,7 +58,8 @@ const low = capacitySummary({
   ],
   timeZone: "Europe/Zurich",
 });
-assert.deepEqual(low.works, [{ tool: "codex", where: ["Loki Cloud", "laptop"] }]);
+assert.deepEqual(low.works, [{ tool: "codex", where: ["Loki Cloud", "laptop"], left: 0.12 }]);
+assert.deepEqual(low.off, ["grok"], "a tool the person did not allow is shown as off");
 assert.equal(low.out[0]?.tool, "claude");
 assert.match(low.out[0]!.until ?? "", /24 Dec.*07:00/);
 assert.match(low.next, /codex on Loki Cloud\. Waiting for a free place: 2 of 2 working\./);

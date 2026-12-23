@@ -599,6 +599,9 @@ export async function enqueueLaunchAgentCommand(
  * would not show under Open, In flight, Compute or Activity until then.
  * Claimed or finished rows are left alone — the runner already has those.
  */
+/** How the stored result of a cancelled start begins. */
+export const LAUNCH_CANCELLED = "Cancelled:";
+
 export async function cancelUnclaimedLaunch(userId: string, id: string): Promise<boolean> {
   const [row] = await db
     .update(pendingCommands)
@@ -607,7 +610,7 @@ export async function cancelUnclaimedLaunch(userId: string, id: string): Promise
       executedAt: new Date(),
       result: {
         ok: false,
-        error: "Cancelled: no runner picked this session up.",
+        error: `${LAUNCH_CANCELLED} no runner picked this session up.`,
       },
     })
     .where(

@@ -2,19 +2,25 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePageKeys } from "./use-page-keys";
+import { usePaneFit } from "./use-pane-fit";
 import { OwnBrowserView, useOwnPage } from "./OwnBrowserView";
 import { FIX_WHAT_MAX, fixRequest, type FixTarget } from "@/lib/browser-fix";
 import Link from "next/link";
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Bot,
+  Check,
+  Copy,
   CornerDownLeft,
   Delete,
+  ExternalLink,
   Globe,
   Hand,
   Loader2,
+  RotateCw,
   X,
 } from "lucide-react";
 import { postJson } from "@/lib/api/fetch";
@@ -133,6 +139,7 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
     setText("");
   }
 
+  const stageRef = usePaneFit(act, live);
   const { ref: pageRef, onKeyDown, onPaste, onWheel } = usePageKeys(act, youDrive);
   const last = live?.last ?? null;
   // Google refuses automated browsers by design; say so instead of letting
@@ -158,12 +165,21 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
     <div className="ui-screen">
       {canType && (
         <form onSubmit={go} className="ui-screen-chrome">
-          <span
-            aria-hidden="true"
-            className={
-              live ? (youDrive ? "ui-screen-dot-you" : "ui-screen-dot-agent") : "ui-screen-dot"
-            }
-          />
+          {live && (
+            <span className="ui-screen-nav" role="group" aria-label="This page">
+              <ChromeButton label="Back" onClick={() => void act({ do: "back" })}>
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </ChromeButton>
+              <ChromeButton label="Forward" onClick={() => void act({ do: "forward" })}>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </ChromeButton>
+              <ChromeButton label="Reload" onClick={() => void act({ do: "reload" })}>
+                <RotateCw className="h-4 w-4" aria-hidden="true" />
+              </ChromeButton>
+              <PageLinks url={live.url} />
+            </span>
+          )}
+          <WhoDrives live={Boolean(live)} youDrive={youDrive} />
           <input
             type="text"
             inputMode="url"
@@ -223,7 +239,7 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
         </div>
       )}
 
-      <div className="ui-screen-stage">
+      <div className="ui-screen-stage" ref={stageRef}>
         {live ? (
           <div
             className="ui-screen-live"
@@ -335,9 +351,6 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
             </button>
           </form>
           <div className="flex flex-wrap gap-1" role="group" aria-label="Keys">
-            <KeyButton label="Back" onClick={() => void act({ do: "back" })}>
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            </KeyButton>
             <KeyButton label="Enter" onClick={() => void act({ do: "press", key: "Enter" })}>
               <CornerDownLeft className="h-4 w-4" aria-hidden="true" />
             </KeyButton>
@@ -364,7 +377,9 @@ function BotBrowserPane({ fix }: { fix?: FixTarget }) {
         <details className="ui-screen-steps">
           <summary>
             What happened
-            {live?.mb ? <span className="ui-screen-meta">{live.mb} MB</span> : null}
+            {live?.mb ? (
+              <span className="ui-screen-meta">The browser uses {live.mb} MB of memory</span>
+            ) : null}
           </summary>
           <ol className="flex flex-col gap-1 pb-2">
             {steps.map((st) => (
@@ -414,11 +429,7 @@ function ScreenIdle({
     );
   }
   if (!connected || !reason) {
-    return (
-      <div className="ui-screen-center" role="status">
-        <p className="text-sm text-text-secondary">Connecting to the browser…</p>
-      </div>
-    );
+    return <Connecting />;
   }
   // An open that failed says why, in the server's words, with the retry.
   const line = error ?? BROWSER_CLOSED_WORDS[reason];
@@ -461,6 +472,119 @@ function ScreenIdle({
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** Said after this long without an answer, and offered to try again after that. */
+const SLOW_MS = 5_000;
+const STUCK_MS = 15_000;
+
+/** Connecting, with something that moves and an end: a bare "Connecting…" that
+ *  never changed read as broken (R46). */
+function Connecting() {
+  const [waited, setWaited] = useState(0);
+  useEffect(() => {
+    const slow = setTimeout(() => setWaited(SLOW_MS), SLOW_MS);
+    const stuck = setTimeout(() => setWaited(STUCK_MS), STUCK_MS);
+    return () => {
+      clearTimeout(slow);
+      clearTimeout(stuck);
+    };
+  }, []);
+  return (
+    <div className="ui-screen-center" role="status">
+      <Loader2 className="ui-spinner h-5 w-5" aria-hidden="true" />
+      <p className="text-sm text-text-secondary">
+        {waited === 0
+          ? "Connecting to the browser…"
+          : waited < STUCK_MS
+            ? "Still connecting. It usually takes a few seconds."
+            : "Loki has not answered yet. Your connection may be slow, or Loki is restarting."}
+      </p>
+      {waited >= STUCK_MS && (
+        <button
+          type="button"
+          className="ui-btn-primary ui-screen-cta"
+          onClick={() => window.location.reload()}
+        >
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The dot beside the address, with what it means in words. */
+function WhoDrives({ live, youDrive }: { live: boolean; youDrive: boolean }) {
+  const words = !live
+    ? "No page is open"
+    : youDrive
+      ? "You have control of this page"
+      : "The agent has control of this page";
+  return (
+    <span
+      role="img"
+      aria-label={words}
+      title={words}
+      className={live ? (youDrive ? "ui-screen-dot-you" : "ui-screen-dot-agent") : "ui-screen-dot"}
+    />
+  );
+}
+
+/** The page's own address: copied, or opened in the person's own browser. */
+function PageLinks({ url }: { url: string }) {
+  const [copied, setCopied] = useState(false);
+  if (!/^https?:/.test(url)) return null;
+  const copy = async () => {
+    const ok = await navigator.clipboard.writeText(url).then(
+      () => true,
+      () => false,
+    );
+    setCopied(ok);
+    if (ok) setTimeout(() => setCopied(false), 2_000);
+  };
+  return (
+    <>
+      <ChromeButton label={copied ? "Link copied" : "Copy link"} onClick={() => void copy()}>
+        {copied ? (
+          <Check className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Copy className="h-4 w-4" aria-hidden="true" />
+        )}
+      </ChromeButton>
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        className="ui-screen-chrome-btn"
+        aria-label="Open in a new tab"
+        title="Open in a new tab"
+      >
+        <ExternalLink className="h-4 w-4" aria-hidden="true" />
+      </a>
+    </>
+  );
+}
+
+function ChromeButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="ui-screen-chrome-btn"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      {children}
+    </button>
   );
 }
 
