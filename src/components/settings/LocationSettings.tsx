@@ -189,7 +189,7 @@ export function LocationSettings({ initialPrefs }: Props) {
           <MapPin className="h-4 w-4 text-text-muted shrink-0" />
           <h3 className="text-sm font-medium text-text-primary">Home base</h3>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label className="ui-kicker">City</label>
             <input
@@ -266,7 +266,7 @@ export function LocationSettings({ initialPrefs }: Props) {
           Used instead of home while you travel. With an end date it goes back by itself.
         </p>
 
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label className="ui-kicker">City</label>
             <input

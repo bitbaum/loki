@@ -175,7 +175,7 @@ export function InspectionWorkspace({
           <h2 id="review-scope-title" className="text-lg font-semibold">
             What should we check?
           </h2>
-          <fieldset className="mt-5 grid gap-3 sm:grid-cols-2">
+          <fieldset className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <legend className="sr-only">Review scope</legend>
             {(
               Object.entries(REVIEW_MODES) as [ReviewMode, (typeof REVIEW_MODES)[ReviewMode]][]

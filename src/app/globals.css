@@ -1290,7 +1290,7 @@
     @apply rotate-180;
   }
   .ui-public-doc-toc-list {
-    @apply mt-3 grid gap-x-8 gap-y-1 sm:mt-0 sm:gap-y-2.5 sm:grid-cols-2;
+    @apply mt-3 grid grid-cols-1 gap-x-8 gap-y-1 sm:mt-0 sm:gap-y-2.5 sm:grid-cols-2;
   }
   .ui-public-doc-toc-link {
     @apply flex items-center gap-2.5 py-2 text-sm text-text-secondary transition-colors hover:text-text-primary sm:items-baseline sm:py-0;
@@ -2326,7 +2326,7 @@
     @apply text-sm leading-snug text-text-secondary;
   }
   .ui-home-projects {
-    @apply mt-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-3;
+    @apply mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3;
   }
   .ui-home-project {
     @apply flex min-w-0 flex-col gap-1.5 rounded-xl border border-border-subtle bg-surface-base p-4;
@@ -2461,7 +2461,7 @@
     @apply text-sm leading-relaxed text-text-primary sm:text-base;
   }
   .ui-public-howto {
-    @apply grid md:grid-cols-3 md:gap-x-10;
+    @apply grid grid-cols-1 md:grid-cols-3 md:gap-x-10;
   }
   .ui-public-howto-step {
     @apply flex flex-col border-t border-border-subtle py-5 text-left;
@@ -2528,7 +2528,7 @@
   /* Rows with a hairline above each, one column on a phone. The rows carry
      their own top border, so the list needs no box around it. */
   .ui-public-rows {
-    @apply grid md:grid-cols-2 md:gap-x-10 lg:grid-cols-3;
+    @apply grid grid-cols-1 md:grid-cols-2 md:gap-x-10 lg:grid-cols-3;
   }
   .ui-public-rows-2 {
     @apply lg:grid-cols-2;
@@ -2636,7 +2636,7 @@
   }
   /* Short points side by side, each under its own hairline. */
   .ui-pp-points {
-    @apply grid gap-x-10 sm:grid-cols-2;
+    @apply grid grid-cols-1 gap-x-10 sm:grid-cols-2;
   }
   .ui-pp-points > li {
     @apply border-t border-border-subtle py-5;
@@ -2670,7 +2670,7 @@
     overflow-wrap: anywhere;
   }
   .ui-pp-cards {
-    @apply grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3;
+    @apply grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3;
   }
   .ui-pp-card {
     @apply flex flex-col rounded-2xl border border-border-subtle bg-surface-base p-5 transition-colors hover:border-border-default hover:bg-surface-raised sm:p-6;
@@ -2810,7 +2810,7 @@
   }
   /* /pricing: the plans across the page. */
   .ui-price-grid {
-    @apply grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4;
+    @apply grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4;
   }
   .ui-plan {
     @apply grid gap-8;
@@ -2819,7 +2819,7 @@
     @apply order-last divide-y divide-border-subtle border-y border-border-subtle;
   }
   .ui-plan-facts > div {
-    @apply grid gap-1 py-4 sm:grid-cols-2 sm:gap-6;
+    @apply grid grid-cols-1 gap-1 py-4 sm:grid-cols-2 sm:gap-6;
   }
   .ui-plan-facts dt {
     @apply text-text-tertiary;
@@ -2869,7 +2869,7 @@
     @apply min-w-0 space-y-4;
   }
   .ui-dl-systems {
-    @apply grid gap-2 sm:grid-cols-3;
+    @apply grid grid-cols-1 gap-2 sm:grid-cols-3;
   }
   @media (min-width: 64rem) {
     .ui-take {
@@ -3103,7 +3103,7 @@
     @apply mt-1 text-sm leading-relaxed text-text-secondary;
   }
   .ui-consult-passed {
-    @apply grid gap-x-4 gap-y-1.5 pt-2 text-sm text-text-secondary sm:grid-cols-2;
+    @apply grid grid-cols-1 gap-x-4 gap-y-1.5 pt-2 text-sm text-text-secondary sm:grid-cols-2;
   }
   .ui-consult-scope {
     @apply text-xs leading-relaxed text-text-muted;
@@ -4453,13 +4453,13 @@
   }
   /* Two sections beside each other where there is room. */
   .ui-biz-pair {
-    @apply grid gap-x-8 lg:grid-cols-2;
+    @apply grid grid-cols-1 gap-x-8 lg:grid-cols-2;
   }
   .ui-biz-heading {
     @apply text-lg font-semibold text-text-primary;
   }
   .ui-biz-cards {
-    @apply grid gap-3 md:grid-cols-2 xl:grid-cols-3;
+    @apply grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3;
   }
   .ui-biz-card {
     @apply flex flex-col gap-2 rounded-xl border border-border-subtle bg-surface-base p-4;
@@ -4474,7 +4474,7 @@
     @apply border-transparent bg-accent-muted text-status-warning;
   }
   .ui-biz-figures {
-    @apply grid gap-3 sm:grid-cols-2 xl:grid-cols-4;
+    @apply grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4;
   }
   .ui-biz-figure {
     @apply flex flex-col gap-1 rounded-xl border border-border-subtle bg-surface-base p-4;
@@ -4581,7 +4581,7 @@
     @apply mb-4 text-xl font-semibold text-text-primary;
   }
   .ui-profile-projects {
-    @apply grid gap-3 xl:grid-cols-2;
+    @apply grid grid-cols-1 gap-3 xl:grid-cols-2;
   }
   .ui-profile-card {
     @apply rounded-2xl border border-border-subtle bg-surface-base p-5;
@@ -4629,7 +4629,7 @@
   }
   /* A project's Site tab: the live address, pages and findings of the last walk. */
   .ui-psite {
-    @apply grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3;
+    @apply grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3;
   }
   .ui-psite-card {
     @apply flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface-base p-4;
@@ -4765,7 +4765,7 @@
   }
   /* Two columns of equal standing on a wide screen, one on a phone. */
   .ui-two-up {
-    @apply grid gap-8 lg:grid-cols-2 lg:gap-10;
+    @apply grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-10;
   }
   .ui-brief-foot {
     @apply flex justify-end border-t border-border-subtle px-2;
@@ -4944,7 +4944,7 @@
     @apply flex min-w-0 flex-col gap-8;
   }
   .ui-compute-placement {
-    @apply mt-3 grid gap-2 lg:grid-cols-2;
+    @apply mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2;
   }
   .ui-compute-table {
     @apply flex flex-col text-sm;
@@ -7341,7 +7341,7 @@
     );
   }
   .ui-birth {
-    @apply grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-10;
+    @apply grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-10;
   }
   .ui-birth-title {
     @apply text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl;
@@ -8716,7 +8716,7 @@
   }
 
   .ui-control-workspace {
-    @apply grid items-start gap-4 lg:grid-cols-[17.5rem_minmax(0,1fr)];
+    @apply grid grid-cols-1 items-start gap-4 lg:grid-cols-[17.5rem_minmax(0,1fr)];
   }
   /* Mobile: the selected project card is the primary object — it renders
      FIRST, with the full project rail below it. Pre-fix the rail's 20+ rows
@@ -9737,7 +9737,7 @@
     @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-accent-primary px-5 text-sm font-semibold text-text-inverted transition-colors hover:bg-accent-hover;
   }
   .ui-home-parts {
-    @apply grid gap-6 lg:grid-cols-2 lg:gap-x-10;
+    @apply grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-x-10;
   }
   .ui-home-parts > section {
     @apply min-w-0;
@@ -10439,7 +10439,7 @@
     @apply space-y-3 rounded-2xl border border-border-subtle bg-surface-base p-4 sm:p-5;
   }
   .ui-auto-picks {
-    @apply grid gap-3 sm:grid-cols-3;
+    @apply grid grid-cols-1 gap-3 sm:grid-cols-3;
   }
   .ui-auto-pick {
     @apply flex flex-col gap-2 rounded-xl border border-border-subtle bg-surface-overlay/40 p-3;
@@ -12737,7 +12737,7 @@
     background-color: var(--accent-muted);
   }
   .ui-inflight-insights {
-    @apply grid gap-2 sm:grid-cols-2;
+    @apply grid grid-cols-1 gap-2 sm:grid-cols-2;
   }
   .ui-inflight-insight {
     @apply flex flex-col gap-1 rounded-xl border border-border-subtle bg-surface-base px-4 py-3;
@@ -12746,7 +12746,7 @@
     @apply ms-1 tabular-nums text-text-muted;
   }
   .ui-inflight-machines {
-    @apply grid gap-2 sm:grid-cols-2 lg:grid-cols-1;
+    @apply grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1;
   }
   .ui-inflight-machine {
     @apply flex min-w-0 flex-col gap-1 rounded-xl border border-border-subtle bg-surface-base px-3 py-3;

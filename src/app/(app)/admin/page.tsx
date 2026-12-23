@@ -91,7 +91,7 @@ export default async function BusinessPage() {
         <h2 id="plans-title" className="ui-biz-heading">
           Plans and revenue
         </h2>
-        <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           <Suspense fallback={<CardSkeleton />}>
             <RevenueCard />
           </Suspense>

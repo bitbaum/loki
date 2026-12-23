@@ -188,7 +188,7 @@ export function ReviewStep({
   return (
     <>
       <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <BriefField
             label="Project name"
             value={brief.name}
@@ -203,7 +203,7 @@ export function ReviewStep({
             placeholder="One sentence description"
           />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <BriefField
             label="For"
             value={brief.targetUser}
@@ -246,7 +246,7 @@ export function ReviewStep({
         </div>
         <div className="space-y-1.5">
           <p className="ui-kicker">Stack</p>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {(["frontend", "backend", "db"] as const).map((key) => (
               <input
                 key={key}
@@ -260,7 +260,7 @@ export function ReviewStep({
             ))}
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <BriefField
             label="Monetization"
             value={brief.monetization}
@@ -274,7 +274,7 @@ export function ReviewStep({
             placeholder="First channel or approach"
           />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <p className="ui-kicker">Database</p>
             <ToggleGroup

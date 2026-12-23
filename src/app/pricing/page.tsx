@@ -192,7 +192,7 @@ export default async function PricingPage() {
           faked as per-tier gates the product doesn't enforce. */}
       <section id="every-plan">
         <h2>Every plan includes</h2>
-        <ul className="grid gap-3 sm:grid-cols-2" data-wide>
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-wide>
           {PRICING_INCLUDED.map((item) => (
             <li key={item} className="ui-public-price-feature">
               <Check className="ui-public-price-check" aria-hidden />

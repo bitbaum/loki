@@ -152,7 +152,7 @@ export function ProjectDossierView({
                 <FileText className="h-4 w-4 text-accent-text" />
                 <h2 className="font-medium text-text-primary">Resources</h2>
               </div>
-              <div className="grid gap-2 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                 {resources.map((resource) => (
                   <div
                     key={resource.id}
