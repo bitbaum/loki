@@ -9,14 +9,16 @@
  *   projects          → getUserProjects    (the list inject resolves names against)
  *   sessions          → getRuntimeSnapshots (what GET /api/control/open-tabs reads)
  *   readSession       → a peek_tab command  (POST /api/control/peek-tab, then its result)
+ *   readHandoffs, writeHandoff → lib/mcp/handoffs (project_states, the kept
+ *                       handoffs, and the notes of /api/agents/handoffs)
  *   sites, watchSite  → loadBirthData     (what the website's watch page polls)
  *   startSite         → startFirstSite    (POST /api/first-site)
  *   changeSite        → startSiteChange   (POST /api/sites/[id]/change)
  *   publishSite       → publishSiteVersion (POST /api/sites/[id]/publish)
  *   browserTask       → browserTaskPath   (the /fill link the chat's fill_web_form gives too)
  *
- * The only module under lib/mcp that touches the database; the route is its
- * only importer, so the dispatcher and tools stay loadable without one.
+ * With handoffs.ts, the only modules under lib/mcp that touch the database; the
+ * route is the only importer, so the dispatcher and tools stay loadable without one.
  */
 import { askLoki } from "@/lib/loki-core";
 import { injectPrompt } from "@/lib/inject-core";
@@ -37,6 +39,7 @@ import { getSiteWithOwner, publishSiteVersion } from "@/db/queries/sites";
 import type { Site } from "@/db/schema";
 import { loadBirthData } from "@/lib/sites/birth-data";
 import { hourlyRefusal, startFirstSite, startSiteChange } from "@/lib/sites/first-site";
+import { readHandoffs, writeHandoff } from "@/lib/mcp/handoffs";
 import type { BookRequest, McpServices, SiteView } from "@/lib/mcp/types";
 
 /** How long a read waits for a builder to answer, and how often it looks. */
@@ -90,6 +93,9 @@ async function siteView(userId: string, site: Site): Promise<SiteView> {
 const NOT_YOURS = { ok: false, error: "There is no such site on this account." } as const;
 
 export const lokiMcpServices: McpServices = {
+  readHandoffs,
+  writeHandoff,
+
   sites: async (userId) => {
     const wrote = await sitesLokiWroteFor(userId);
     wrote.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
@@ -168,6 +174,8 @@ export const lokiMcpServices: McpServices = {
         notifyOnClose: true,
         session: opts?.session,
         ...(opts?.builderChannel ? { builderChannel: opts.builderChannel } : {}),
+        ...(opts?.adapter ? { adapter: opts.adapter } : {}),
+        ...(opts?.model ? { model: opts.model } : {}),
       },
       userId,
     ),

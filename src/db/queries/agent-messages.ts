@@ -1,7 +1,8 @@
 import { db } from "@/db";
 import { agentMessages, type NewAgentMessageRow } from "@/db/schema/agent-messages";
-import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, isNull, notInArray, or } from "drizzle-orm";
 import type { AgentMessage } from "@/lib/agent-comms";
+import { HANDOFF_MESSAGE_TYPE } from "@/lib/session-handoff-log";
 
 /**
  * Ingest a batch of parsed messages for a user, idempotently. The runner
@@ -41,7 +42,11 @@ export async function listAgentMessages(userId: string, limit = 100): Promise<Ag
     .where(
       and(
         eq(agentMessages.userId, userId),
-        or(isNull(agentMessages.type), ne(agentMessages.type, "work")),
+        // Work notes and session handoffs have their own readers.
+        or(
+          isNull(agentMessages.type),
+          notInArray(agentMessages.type, ["work", HANDOFF_MESSAGE_TYPE]),
+        ),
       ),
     )
     .orderBy(desc(agentMessages.createdAt))

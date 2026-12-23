@@ -11,6 +11,8 @@ import { mayHoldPass } from "@/lib/feedback/pass-rule";
 import { createMemberPass } from "@/lib/feedback/member-pass";
 import { createOwnerPass } from "@/lib/feedback/owner-pass";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
+import { listSessionHandoffs } from "@/db/queries/session-handoffs";
+import { projectStateKeys } from "@/lib/project-build-status";
 import { reconcileSiteLiveUrl } from "@/lib/site-live-reconcile";
 import { isFleetInfrastructureAllowed } from "@/lib/execution-access";
 import { getGithubToken } from "@/lib/github-token";
@@ -71,6 +73,19 @@ export default async function ProjectPage({
     }
   }
 
+  // What each session left for the next one: the owner's only.
+  const handoffs = dossier.readonly
+    ? []
+    : await listSessionHandoffs(
+        dossier.ownerId,
+        projectStateKeys({
+          name: dossier.detail.project.name,
+          userProjectName: dossier.userProject?.name,
+          dirPath: dossier.userProject?.dirPath,
+          gitUrl: dossier.userProject?.gitUrl ?? dossier.detail.project.gitUrl,
+        }),
+      ).catch(() => []);
+
   const share =
     dossier.ownerId === session.user.id
       ? await getActiveProjectShare(session.user.id, id).catch(() => null)
@@ -102,6 +117,7 @@ export default async function ProjectPage({
         viewerMayOpenOrgRepo={viewerMayOpenOrgRepo}
         viewerHasGithub={viewerHasGithub}
         siteShare={siteShare}
+        handoffs={handoffs}
         // The owner and every Builder get a pass: it is what makes a note on
         // the site build at once (lib/feedback/pass-rule.ts, mayHoldPass).
         ownerPass={mayHoldPass(dossier.viewerRole) ? createOwnerPass(id, session.user.id) : null}

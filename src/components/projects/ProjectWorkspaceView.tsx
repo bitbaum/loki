@@ -20,6 +20,8 @@ import { PRD_COPY } from "@/config/prd-copy";
 import { ProjectContextEditor } from "./ProjectContextEditor";
 import { ProjectFlags } from "./ProjectFlags";
 import { ProjectPlanSection } from "./ProjectPlanSection";
+import { ProjectHandoffs } from "./ProjectHandoffs";
+import type { SessionHandoffEntry } from "@/lib/session-handoff-log";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { ProjectFeedbackSection } from "./ProjectFeedbackSection";
 import { ProjectMembersPanel } from "./ProjectMembersPanel";
@@ -68,6 +70,7 @@ export function ProjectWorkspaceView({
   viewerHasGithub = false,
   joined = false,
   siteShare = null,
+  handoffs = [],
 }: {
   dossier: ProjectDossier;
   shareAction?: React.ReactNode;
@@ -91,6 +94,8 @@ export function ProjectWorkspaceView({
   joined?: boolean;
   /** A private site, for its owner: the address and the code its gate asks for. */
   siteShare?: { url: string; code: string | null } | null;
+  /** What each session left for the next one, newest first. Owner only. */
+  handoffs?: SessionHandoffEntry[];
 }) {
   const { detail, userProject } = dossier;
   const project = detail.project;
@@ -485,6 +490,11 @@ export function ProjectWorkspaceView({
                           : (runId) => `/projects/${project.id}/watch?run=${runId}`
                       }
                     />
+                    {handoffs.length > 0 && (
+                      <div className="mt-7">
+                        <ProjectHandoffs entries={handoffs} />
+                      </div>
+                    )}
                   </div>
                 </>
               ),

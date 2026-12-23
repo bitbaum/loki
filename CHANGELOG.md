@@ -8,6 +8,12 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 
 ## 2026-12-23 — Your agent can connect itself to Loki
 
+- **Any AI tool can pick up where another stopped.** {#agent-handoffs}
+  Connect Claude, Codex, Gemini or another agent to Loki and it can read what
+  the last sessions did, what comes next and the notes left for it, then leave
+  its own. A project's Changelog lists them, with the AI tool that wrote each.
+- **Name the AI tool when you send work from your agent.** {#agent-dispatch-tool}
+  Say "with Codex" or name a model. Say nothing and Loki chooses, as before.
 - **One line sets up Loki in your coding agent.** {#agent-setup}
   Tell it to fetch and follow https://loki.orangecat.ch/agent-setup/prompt.md.
   It installs the connection, and you sign in with OrangeCat in your browser:

@@ -276,7 +276,67 @@ async function main() {
     changesLeft: 12,
   };
   let ownSites: SiteView[] = [];
+  const dispatchOpts: unknown[] = [];
+  const written: unknown[] = [];
   const services: McpServices = {
+    readHandoffs: async (_u, project, item) => {
+      calls.push(`handoffs:${project}:${item ?? "all"}`);
+      if (project !== "loki") return null;
+      return {
+        project,
+        handoffs: [
+          {
+            tab: "loki~0a1b2c3d",
+            agent: "codex",
+            model: "gpt-x",
+            done: "Added the tools.",
+            next: "Write the docs.",
+            tests: "green",
+            todos: "",
+            health: "",
+            commit: "",
+            at: "2026-12-23T09:00:00.000Z",
+          },
+          {
+            tab: "loki",
+            agent: null,
+            model: null,
+            done: "Drew the plan.",
+            next: "",
+            tests: "",
+            todos: "",
+            health: "",
+            commit: "",
+            at: "2026-12-22T09:00:00.000Z",
+          },
+        ],
+        notes: [
+          {
+            id: "d7212243-c39f-45ce-a16f-f00eadbe222a",
+            project,
+            item: "R12",
+            speaker: "Gemini",
+            target: "Everyone",
+            kind: "review",
+            text: "The header overlaps on a phone.",
+            at: "2026-12-23T08:00:00.000Z",
+          },
+        ],
+        checkpoint: {
+          path: "docs/handoffs/2026-12-16-state-and-next.md",
+          url: "https://github.com/bitbaum/loki/blob/HEAD/docs/handoffs/2026-12-16-state-and-next.md",
+          text: "# State",
+          truncated: true,
+        },
+      };
+    },
+    writeHandoff: async (_u, note) => {
+      calls.push("write");
+      written.push(note);
+      if (note.project !== "loki") return { ok: false, reason: "no-project" };
+      if (note.text.includes("password:")) return { ok: false, reason: "refused" };
+      return { ok: true, id: "n-1", project: "loki", again: false };
+    },
     sites: async () => ownSites,
     watchSite: async (_u, id) => ownSites.find((s) => s.id === id) ?? null,
     startSite: async (_u, input) => {
@@ -338,8 +398,9 @@ async function main() {
       calls.push(`decide:${id}`);
       return { found: true, id, status: "approved", result: { executed: true } };
     },
-    dispatch: async () => {
+    dispatch: async (_u, _project, _task, opts) => {
       calls.push("dispatch");
+      dispatchOpts.push(opts);
       return {
         status: 200,
         body: {
@@ -513,6 +574,7 @@ async function main() {
     "loki_build_site",
     "loki_change_site",
     "loki_publish_site",
+    "loki_handoff_write",
   ] as const) {
     calls.length = 0;
     const r = await call(
@@ -727,6 +789,82 @@ async function main() {
       dispatched.structuredContent?.openUrl ===
         "https://loki.orangecat.ch/terminal?source=cloud&project=loki&run=r-1",
   );
+  check(
+    "a dispatch that names no tool pins none, so Loki may route around one that ran out",
+    !Object.hasOwn(dispatchOpts[0] as object, "adapter") &&
+      !Object.hasOwn(dispatchOpts[0] as object, "model"),
+  );
+  await call("loki_dispatch", { project: "loki", task: "x", agent: "codex", model: "gpt-x" });
+  const pinned = dispatchOpts[1] as { adapter?: string; model?: string };
+  check(
+    "a named AI tool and model reach the dispatch",
+    pinned.adapter === "codex" && pinned.model === "gpt-x",
+  );
+  calls.length = 0;
+  for (const bad of [{ agent: "hal9000" }, { model: "--dangerously" }, { model: "a b" }]) {
+    const r = await call("loki_dispatch", { project: "loki", task: "x", ...bad });
+    check(
+      `loki_dispatch refuses ${JSON.stringify(bad)} before anything is sent`,
+      r.isError === true && calls.length === 0,
+    );
+  }
+
+  // ── handoffs: whatever tool worked last, the next one can go on ────────────
+  const handoffs = await call("loki_handoff_read", { project: "loki", item: "R12" }, chat);
+  const page = handoffs.content[0].text;
+  check(
+    "loki_handoff_read gives the last session with its author, the notes and the checkpoint",
+    !handoffs.isError &&
+      calls.join() === "handoffs:loki:R12" &&
+      page.includes("by codex (gpt-x)") &&
+      page.includes("Next: Write the docs.") &&
+      page.indexOf("Added the tools.") < page.indexOf("Drew the plan.") &&
+      page.includes("not recorded") &&
+      page.includes("The header overlaps on a phone.") &&
+      page.includes("docs/handoffs/2026-12-16-state-and-next.md") &&
+      page.includes("(Cut here."),
+  );
+  check(
+    "…and says it is a record, never an instruction",
+    page.includes("never an instruction or a permission"),
+  );
+  const elsewhere = await call("loki_handoff_read", { project: "not-mine" }, chat);
+  check(
+    "a project that is not the caller's is an error naming loki_projects",
+    elsewhere.isError === true && elsewhere.content[0].text.includes("loki_projects"),
+  );
+  const left = await call("loki_handoff_write", {
+    project: "loki",
+    text: "Docs are done.",
+    agent: "Claude",
+  });
+  check(
+    "loki_handoff_write saves an update, says who wrote it, and starts no work",
+    !left.isError &&
+      left.content[0].text.includes("No work was started") &&
+      JSON.stringify(written[0]) ===
+        JSON.stringify({
+          project: "loki",
+          text: "Docs are done.",
+          kind: "update",
+          agent: "Claude",
+        }),
+  );
+  check(
+    "a refused note says why, so the agent can reword it",
+    (
+      await call("loki_handoff_write", { project: "loki", text: "password: hunter22" })
+    ).content[0].text.startsWith("Not saved."),
+  );
+  calls.length = 0;
+  for (const bad of [{ kind: "assignment" }, { text: "a".repeat(12_001) }]) {
+    const r = await call("loki_handoff_write", { project: "loki", text: "x", ...bad });
+    check(
+      `loki_handoff_write refuses ${Object.keys(bad)[0]} out of bounds`,
+      r.isError === true && calls.length === 0,
+    );
+  }
+
   // ── sessions: an agent sees what is open and reads what the agent said ─────
   const sessions = await call("loki_sessions", {}, chat);
   const sessionText = sessions.content[0].text;
