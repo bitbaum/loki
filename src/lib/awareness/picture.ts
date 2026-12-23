@@ -16,6 +16,9 @@ export type AwarenessPicture = {
     key: string;
     done: AwarenessFact<string[]>;
     left: AwarenessFact<string[]>;
+    /** Its PRD page, and the next item nothing has started. */
+    href?: string | null;
+    next?: { id: string; title: string } | null;
   }>;
   sessions: Array<{
     id: string;
@@ -29,6 +32,8 @@ export type AwarenessPicture = {
     title?: string | null;
     folder?: string | null;
     outside?: boolean;
+    /** Where it opens in Loki. */
+    href?: string | null;
   }>;
   tools: Array<{
     id: string;

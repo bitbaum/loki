@@ -3,6 +3,7 @@ import { Section } from "@/components/ui/section-heading";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import type { AwarenessPicture } from "@/lib/awareness/picture";
 import { aiToolLabel, computeNow, idleWords, waitingWords } from "@/lib/awareness/compute-now";
+import { bestNextStep } from "@/lib/awareness/next-step";
 import { shownCiJobs } from "@/lib/ci-jobs";
 import { elapsedLabel } from "@/lib/dispatch-status";
 import { projectTitle } from "@/lib/project-display";
@@ -19,7 +20,10 @@ export function NowOnCompute({
   machineName,
   restartWaiting = null,
   checks,
+  whereNext = null,
 }: {
+  /** Where a new job would run, in the capacity summary's words. */
+  whereNext?: string | null;
   picture: AwarenessPicture;
   machineName: (channel: string) => string;
   /** Sessions a runner update is waiting for; null when none is pending. */
@@ -30,9 +34,17 @@ export function NowOnCompute({
   const now = computeNow(picture);
   const idleLine = idleWords(picture, checks);
   const quiet = !now.tools.length && !now.waiting.length && !now.outside && !restartWaiting?.length;
-  if (quiet && !now.projects.length && picture.runningAnywhere) return null;
+  const step = bestNextStep(picture, whereNext);
+  if (quiet && !step && !now.projects.length && picture.runningAnywhere) return null;
   return (
     <>
+      {step && (
+        <Section title="Best next step">
+          <List aria-label="Best next step">
+            <ListRow href={step.href} title={step.title} secondary={step.why} chevron />
+          </List>
+        </Section>
+      )}
       <Section title="What is going on">
         {quiet ? (
           <p className="ui-home-none">

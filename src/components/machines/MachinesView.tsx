@@ -159,6 +159,7 @@ export function MachinesView() {
               {awareness?.picture && (
                 <NowOnCompute
                   picture={awareness.picture}
+                  whereNext={data.capacity?.next ?? null}
                   restartWaiting={data.restartWaiting}
                   checks={{ live: liveCiCount(data.ciJobs ?? []), read: !data.ciError }}
                   machineName={(channel) =>

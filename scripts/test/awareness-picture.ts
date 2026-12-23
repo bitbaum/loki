@@ -14,6 +14,7 @@ import {
 } from "../../src/lib/ci-jobs";
 import { failedTestsIn, failedWords } from "../../src/lib/ci-failed-tests";
 import { toolUseLine } from "../../src/lib/machines/tool-use";
+import { asksForPicture, bestNextStep, pictureWords } from "../../src/lib/awareness/next-step";
 import { snapshotWorktree } from "../../src/lib/session-snapshot";
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -163,6 +164,54 @@ check("each AI tool works, waits or is idle", () => {
   assert.equal(toolUseLine("Claude Code", all), "Waiting for you in 1 session");
   assert.equal(toolUseLine("Codex", [s("Codex", "idle")]), "Idle, 1 session open");
   assert.equal(toolUseLine("Gemini", all), "Idle");
+});
+
+check("the best next step: an answer, then a quiet session, then new work", () => {
+  const at = "2026-12-23T10:00:00Z";
+  const session = (project: string, state: string) => ({
+    id: project,
+    project,
+    tool: "codex",
+    model: null,
+    effort: null,
+    machine: "cloud",
+    state,
+    readAt: at,
+    title: "Fix the form",
+    href: `/terminal?tab=${project}`,
+  });
+  const project = (key: string, left: number) => ({
+    key,
+    done: fact(["R1"], "PRD", at, ""),
+    left: fact(
+      Array.from({ length: left }, (_, i) => `R${i + 2}`),
+      "PRD",
+      at,
+      "",
+    ),
+    href: `/projects/${key}#prd`,
+    next: { id: "R2", title: "Dark mode" },
+  });
+  const picture = (sessions: ReturnType<typeof session>[]) =>
+    pictureOf({
+      now: new Date(at),
+      projects: [project("a", 9), project("b", 2)],
+      sessions,
+      tools: [],
+      waiting: [],
+    });
+  assert.equal(
+    bestNextStep(picture([session("a", "stalled"), session("b", "waiting")]))?.href,
+    "/terminal?tab=b",
+  );
+  assert.match(bestNextStep(picture([session("a", "stalled")]))!.title, /^Look at/);
+  // Closest to done first, but not where somebody works already.
+  assert.equal(bestNextStep(picture([]))?.href, "/projects/b#prd");
+  assert.equal(bestNextStep(picture([session("b", "working")]))?.href, "/projects/a#prd");
+  const words = pictureWords(picture([session("a", "working")]));
+  assert.match(words, /Project b: 1 item built, 2 left, next is R2 Dark mode/);
+  assert.ok(asksForPicture("What's going on?") && asksForPicture("how much quota is left"));
+  assert.ok(!asksForPicture("Write a poem about winter"));
 });
 
 console.log(`awareness-picture: ${n} checks ok`);
