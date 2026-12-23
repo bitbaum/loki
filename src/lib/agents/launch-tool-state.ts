@@ -41,6 +41,8 @@ export type LaunchToolView = {
   checkedAt: string | null;
   resetAt: string | null;
   models: string[];
+  /** By id: what is new about it (lib/models/known-models). */
+  modelNews?: Record<string, string>;
   modelsReadAt: string | null;
   modelsUnavailable: string | null;
   supportsEffort: boolean;

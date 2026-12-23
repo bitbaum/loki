@@ -1,5 +1,6 @@
 "use client";
 
+import type { LaunchToolView } from "@/lib/agents/launch-tool-state";
 import { PROJECT_DEFAULT_BASE } from "@/lib/project-default-base";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -61,6 +62,9 @@ type LoadState =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready"; data: LaunchOptions };
+
+const modelChoices = (tool: LaunchToolView | null | undefined) =>
+  (tool?.models ?? []).map((id) => ({ id, title: id, detail: tool?.modelNews?.[id] }));
 
 export function TerminalLaunch({
   activeProject,
@@ -412,9 +416,7 @@ export function TerminalLaunch({
             onPick={setModelId}
             choices={[
               { id: AUTO_CHOICE, title: AUTO_MODEL_LABEL },
-              ...(tool?.modelsUnavailable
-                ? []
-                : (tool?.models ?? []).map((id) => ({ id, title: id }))),
+              ...(tool?.modelsUnavailable ? [] : modelChoices(tool)),
             ]}
             unavailable={tool?.modelsUnavailable ?? null}
             hint={

@@ -1,3 +1,5 @@
+import { newModelsLine } from "@/lib/models/known-models";
+import { modelsAsKnown } from "@/lib/models/store-catalog";
 import { NextResponse } from "next/server";
 import { getApiUserId } from "@/lib/session";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
@@ -165,6 +167,8 @@ export type MachineTool = {
   /** Its version there and what Loki last did about it, and its models (R137.5). */
   version?: string | null;
   models?: string | null;
+  /** The ones the labs have only just brought out. */
+  newModels?: string | null;
   /** "Working in 2 sessions", "Idle, 1 session open", "Idle" (R94); only for one that can work. */
   use?: string;
 };
@@ -436,12 +440,13 @@ function staleCheck(
 export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const [snapshots, presence, access, key, toolsOn] = await Promise.all([
+  const [snapshots, presence, access, key, toolsOn, known] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     getExecutionAccess(userId).catch(() => null),
     getHetznerKey(userId).catch(() => null),
     readAiTools(userId).catch(() => aiToolsFromSettings({})),
+    modelsAsKnown().catch(() => []),
   ]);
   const operator = isOperatorId(userId);
   const role: MachinesResponse["role"] = operator
@@ -501,7 +506,11 @@ export async function GET() {
             ...tool,
             ...use,
             ...(entry?.installed
-              ? { version: toolVersionLine(entry, shortWhen), models: toolModelsLine(entry.models) }
+              ? {
+                  version: toolVersionLine(entry, shortWhen),
+                  models: toolModelsLine(entry.models),
+                  newModels: newModelsLine(entry.models, known),
+                }
               : {}),
             facts: plain ?? (reported ? toolFactsLine(entry, shortWhen) : null),
           }
