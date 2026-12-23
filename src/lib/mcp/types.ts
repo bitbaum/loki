@@ -10,6 +10,7 @@ import type { AskLokiResult } from "@/lib/loki-core";
 import type { InjectResult } from "@/lib/inject-core";
 import type { DecideActionOutcome } from "@/lib/actions/decide-action";
 import type { EnqueueReport } from "@/lib/actions/enqueue-report";
+import type { ContactField, SiteContact } from "@/lib/sites/contact";
 
 /** Who is calling, and what they were granted. */
 export type McpCaller = {
@@ -84,6 +85,8 @@ export type SiteView = {
   } | null;
   /** Null: no limit. */
   changesLeft: number | null;
+  /** What a visitor cannot find on it (phone, email, address, hours). Empty while it is written. */
+  missingContact: ContactField[];
 };
 
 export type SiteOutcome = { ok: true; siteId: string } | { ok: false; error: string };
@@ -124,6 +127,8 @@ export type McpServices = {
   watchSite(userId: string, siteId: string): Promise<SiteView | null>;
   startSite(userId: string, input: { name: string; words: string }): Promise<SiteOutcome>;
   changeSite(userId: string, siteId: string, words: string): Promise<SiteOutcome>;
+  /** Contact details onto the site, exactly as given; those not named stay. */
+  siteContact(userId: string, siteId: string, contact: SiteContact): Promise<SiteOutcome>;
   publishSite(userId: string, siteId: string): Promise<SiteOutcome>;
   /** The /fill link for a known form. Null when the recipe or its parameters
    *  are refused. */

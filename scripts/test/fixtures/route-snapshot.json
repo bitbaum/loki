@@ -366,6 +366,7 @@
     "/api/sites/[siteId] handler",
     "/api/sites/[siteId]/build handler",
     "/api/sites/[siteId]/change handler",
+    "/api/sites/[siteId]/contact handler",
     "/api/sites/[siteId]/domains handler",
     "/api/sites/[siteId]/graduate handler",
     "/api/sites/[siteId]/publish handler",

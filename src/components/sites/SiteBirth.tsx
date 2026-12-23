@@ -13,6 +13,8 @@ import Link from "next/link";
 import { Check, Copy, ExternalLink, Laptop, Loader2, Smartphone, Sparkles } from "lucide-react";
 import { FIRST_SITE, FIRST_SITE_COPY as C } from "@/config/first-site";
 import type { SiteBuildStep } from "@/db/schema/sites";
+import type { ContactField, SiteContact } from "@/lib/sites/contact";
+import { SiteContactForm } from "@/components/sites/SiteContactForm";
 import { SiteGraduate } from "@/components/sites/SiteGraduate";
 
 export type SiteBirthData = {
@@ -38,6 +40,8 @@ export type SiteBirthData = {
   versions: Array<{ n: number; note: string | null; createdAt: string }>;
   changesLeft: number | null;
   repo: { url: string } | null;
+  /** Null while Loki writes: it is asked for once there is a site to put it on. */
+  contact: { has: SiteContact; missing: ContactField[] } | null;
 };
 
 const SPARK_COLOURS = [
@@ -144,6 +148,7 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
   const [busy, setBusy] = useState<null | "change" | "publish">(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [contactSaved, setContactSaved] = useState(false);
   const wasRunning = useRef(initial.build?.status === "running");
 
   const running = data.build?.status === "running";
@@ -176,6 +181,7 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
 
   const change = async (text: string) => {
     if (text.trim().length < 3) return;
+    setContactSaved(false);
     setBusy("change");
     setProblem(null);
     const res = await fetch(`/api/sites/${siteId}/change`, {
@@ -316,6 +322,22 @@ export function SiteBirth({ siteId, initial }: { siteId: string; initial: SiteBi
                   </button>
                 </div>
               )}
+              {data.contact && (
+                <SiteContactForm
+                  key={site.previewN}
+                  siteId={siteId}
+                  contact={data.contact.has}
+                  missing={data.contact.missing}
+                  disabled={busy !== null}
+                  onSaved={async () => {
+                    await refresh();
+                    setContactSaved(true);
+                  }}
+                />
+              )}
+              <p role="status" className="text-text-secondary text-sm empty:hidden">
+                {contactSaved ? C.contactSaved : ""}
+              </p>
               {!latestIsOnline && site.previewN && (
                 <button
                   type="button"

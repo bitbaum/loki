@@ -36,9 +36,19 @@ import {
   type AskModel,
   type BuildSink,
 } from "../../src/lib/sites/build-run";
+import {
+  applyContact,
+  contactFacts,
+  contactOf,
+  missingContact,
+  siteContactSchema,
+  telHref,
+} from "../../src/lib/sites/contact";
+import { checkSiteSpec } from "../../src/lib/sites/version";
 import { siteCard } from "../../src/lib/sites/render/card";
 import {
   addressLinks,
+  contactLinks,
   mountLinks,
   priceColumns,
   renderSitePage,
@@ -439,6 +449,112 @@ async function main() {
     assert.ok(!/<script/.test(quoted) && !/query=[^"]*[<>]/.test(quoted), quoted);
     const vague = "<address>Zurich Wiedikon</address>";
     assert.equal(addressLinks(vague), vague, "no number, nowhere to send anyone");
+  });
+
+  const bare = (): SiteSpec => ({
+    chrome: { name: "Flux", tagline: "Cocktails", footerNote: "Flux" },
+    pages: [
+      {
+        path: "",
+        title: "Home",
+        sections: [
+          {
+            kind: "hero",
+            statement: "Cocktails",
+            lead: ["A small bar.", "Opening hours: coming soon."],
+            actions: [{ label: "See the menu", href: "/menu" }],
+          },
+          {
+            kind: "faq",
+            items: [
+              { question: "When are you open?", answer: "Coming soon" },
+              { question: "Do you take cards?", answer: "Coming soon" },
+            ],
+          },
+        ],
+      },
+      { path: "menu", title: "Menu", sections: [{ kind: "prose", paragraphs: ["Beer CHF 7."] }] },
+    ],
+  });
+  const full = {
+    phone: "+41 (0)44 123 45 67",
+    email: "hello@flux.example",
+    address: "Langstrasse 120, 8004 Zürich",
+    hours: ["Wed–Sat 18:00–02:00", "Sun closed"],
+  };
+
+  await test("contact details go on as written, and come off again", () => {
+    assert.deepEqual(missingContact(bare()), ["phone", "email", "address", "hours"]);
+    const on = applyContact(bare(), full, "en");
+    assert.ok(checkSiteSpec(on).ok, "sitekit accepts it");
+    assert.deepEqual(contactOf(on), full, "every detail reads back exactly");
+    assert.deepEqual(missingContact(on), []);
+    const hero = on.pages[0].sections[0];
+    assert.ok(hero.kind === "hero");
+    assert.deepEqual(
+      hero.actions?.map((a) => a.href),
+      ["tel:+41441234567", "mailto:hello@flux.example", "/menu"],
+      "call, write, then what was there",
+    );
+    assert.deepEqual(hero.lead, ["A small bar."], "the line that only said 'coming soon' went");
+    const faq = on.pages[0].sections[1];
+    assert.ok(faq.kind === "faq");
+    assert.deepEqual(
+      faq.items.map((i) => i.answer),
+      ["Wed–Sat 18:00–02:00; Sun closed", "Coming soon"],
+      "only the question the hours answer is answered",
+    );
+    assert.deepEqual(applyContact(on, full, "en"), on, "twice is the same as once");
+    const off = applyContact(on, {}, "en");
+    assert.deepEqual(contactOf(off), {}, "emptied fields are taken off");
+    assert.ok(checkSiteSpec(off).ok);
+  });
+
+  await test("without an address the details still have a place, in the site's language", () => {
+    const { address: _none, ...rest } = full;
+    const on = applyContact(bare(), rest, "de");
+    const last = on.pages[0].sections.at(-1);
+    assert.ok(last?.kind === "definitions" && last.heading === "Kontakt");
+    assert.deepEqual(contactOf(on), rest);
+    assert.ok(checkSiteSpec(on).ok);
+  });
+
+  await test("a location the site already has is changed where it stands", () => {
+    const spec = bare();
+    spec.pages[1].sections.push({
+      kind: "contact",
+      heading: "Visit",
+      locations: [{ name: "The bar", address: "Coming soon" }],
+    });
+    assert.ok(missingContact(spec).includes("address"), "'coming soon' is no address");
+    const on = applyContact(spec, full, "en");
+    const there = on.pages[1].sections[1];
+    assert.ok(there.kind === "contact" && there.locations[0].address === full.address);
+    assert.equal(on.pages[0].sections.filter((s) => s.kind === "contact").length, 0);
+  });
+
+  await test("a number or a time in a sentence is not asked for again", () => {
+    const spec = bare();
+    spec.pages[1].sections.push({
+      kind: "prose",
+      paragraphs: ["Call 044 123 45 67. Open 18:00 to 02:00. Write to a@b.example."],
+    });
+    assert.deepEqual(missingContact(spec), ["address"]);
+  });
+
+  await test("what a person types is checked, and an empty field is allowed", () => {
+    assert.ok(siteContactSchema.safeParse({ ...full, phone: "" }).success);
+    assert.ok(!siteContactSchema.safeParse({ phone: "javascript:alert(1)" }).success);
+    assert.ok(!siteContactSchema.safeParse({ email: "hello@" }).success);
+    assert.equal(telHref("044 123 45 67"), "tel:0441234567");
+    assert.match(contactFacts(full), /Phone: \+41 \(0\)44 123 45 67/);
+  });
+
+  await test("a phone number or an email in a list can be tapped, nothing else", () => {
+    assert.ok(contactLinks("<dd>044 123 45 67</dd>").includes('href="tel:0441234567"'));
+    assert.ok(contactLinks("<dd>a@b.example</dd>").includes('href="mailto:a@b.example"'));
+    for (const plain of ["<dd>2020-2026</dd>", "<dd>CHF 16</dd>", "<dd>Wed 18:00–02:00</dd>"])
+      assert.equal(contactLinks(plain), plain);
   });
 
   await test("prices line up at the edge, sentences do not", () => {

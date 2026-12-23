@@ -274,6 +274,7 @@ async function main() {
       error: null,
     },
     changesLeft: 12,
+    missingContact: [],
   };
   let ownSites: SiteView[] = [];
   const services: McpServices = {
@@ -287,6 +288,10 @@ async function main() {
     },
     changeSite: async (_u, id, words) => {
       calls.push(`change:${id}:${words}`);
+      return { ok: true, siteId: id };
+    },
+    siteContact: async (_u, id, contact) => {
+      calls.push(`contact:${id}:${JSON.stringify(contact)}`);
       return { ok: true, siteId: id };
     },
     publishSite: async (_u, id) => {
@@ -512,6 +517,7 @@ async function main() {
     "loki_browser_task",
     "loki_build_site",
     "loki_change_site",
+    "loki_site_contact",
     "loki_publish_site",
   ] as const) {
     calls.length = 0;
@@ -657,7 +663,27 @@ async function main() {
       calls.includes(`publish:${bar.id}`) &&
       live.content[0].text.includes(bar.publicUrl),
   );
+  ownSites = [{ ...bar, missingContact: ["phone", "hours"] }];
+  const lacking = await call("loki_sites", {});
+  check(
+    "a site nobody can call says so, and names the tool that fixes it",
+    lacking.content[0].text.includes("a phone number, opening hours") &&
+      lacking.content[0].text.includes("loki_site_contact"),
+  );
   calls.length = 0;
+  await call("loki_site_contact", { phone: " 044  123 45 67 " });
+  check(
+    "contact details pass through as given, and only those given",
+    calls.length === 1 && calls[0] === `contact:${bar.id}:{"phone":"044 123 45 67"}`,
+  );
+  calls.length = 0;
+  const badPhone = await call("loki_site_contact", { phone: "ring the bell" });
+  const nothing = await call("loki_site_contact", {});
+  check(
+    "a phone number that is none, or no detail at all, saves nothing",
+    badPhone.isError === true && nothing.isError === true && calls.length === 0,
+  );
+  ownSites = [bar];
   const foreign = await call("loki_change_site", {
     site: "00000000-0000-4000-8000-000000000000",
     words: "Make it darker",

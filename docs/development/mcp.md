@@ -114,6 +114,7 @@ and a 401 would send the client back through OAuth for nothing.
 | `loki_build_site` | `loki.act` | Write the owner a website from their words (`startFirstSite`, the limits of `src/config/first-site.ts`) and answer at once with its private preview. |
 | `loki_sites` | `loki.chat` | The sites Loki wrote: being written or ready, preview, public address. Waits up to about twenty seconds for a running build. |
 | `loki_change_site` | `loki.act` | Change a site in plain words; shows in the preview only. |
+| `loki_site_contact` | `loki.act` | Put a phone number, email, address or opening hours on a site, as given; no model, uses no change. |
 | `loki_publish_site` | `loki.act` | Make the latest version public. Refused while it is being written. |
 | `loki_decide` | `loki.act` | Approve or reject one queued action. Approving executes it. |
 
