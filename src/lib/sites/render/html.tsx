@@ -16,6 +16,7 @@ import {
   siteThemeSchema,
   type SiteSpec,
 } from "@bitbaum/sitekit";
+import { longestWordCss, lookShapeCss } from "@/lib/sites/looks";
 import { SITE_CSS } from "@/lib/sites/render/site-css.generated";
 
 export type RenderInput = {
@@ -29,6 +30,8 @@ export type RenderInput = {
   /** A line above the site, e.g. "Preview — only you can see this". */
   banner?: string;
   noindex: boolean;
+  /** Absolute address of the site's share picture (lib/sites/render/card.tsx). */
+  cardUrl?: string;
 };
 
 const esc = (s: string) =>
@@ -46,6 +49,33 @@ export function mountLinks(html: string, basePath: string): string {
     /\shref="\/(?!\/)([^"]*)"/g,
     (_m, rest: string) => ` href="${basePath}/${rest}"`,
   );
+}
+
+/** The tab icon: the site's first letter on its own colour, where Loki's icon would show. */
+export function tabIcon(name: string, accent: string, onAccent: string): string {
+  const letter = esc([...name.trim()][0]?.toUpperCase() ?? "");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${accent}"/><text x="32" y="45" font-family="system-ui,sans-serif" font-size="38" font-weight="700" text-anchor="middle" fill="${onAccent}">${letter}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+/**
+ * An address a visitor can tap for directions. Only a link: nothing is loaded
+ * from the map until they follow it. An address with no number in it ("coming
+ * soon", a district) is no place to be sent to and stays text. The text is
+ * React's, already escaped.
+ */
+export function addressLinks(html: string): string {
+  return html.replace(/(<address[^>]*>)([^<]+)(<\/address>)/g, (whole, open, text, close) => {
+    if (!/\d/.test(text)) return whole;
+    const plain = text
+      .replace(/&#x27;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
+    const to = `https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(plain).replace(/'/g, "%27")}`;
+    return `${open}<a href="${to}" target="_blank" rel="noopener noreferrer">${text}</a>${close}`;
+  });
 }
 
 /**
@@ -97,7 +127,11 @@ export async function renderSitePage(
   const theme = input.theme == null ? null : siteThemeSchema.safeParse(input.theme);
   const settings = siteSettingsSchema.safeParse(input.settings ?? {});
   const lang = settings.success ? settings.data.lang : "en";
-  const themeCss = theme?.success ? siteThemeCss(theme.data) : "";
+  const themeCss =
+    (theme?.success ? siteThemeCss(theme.data) + lookShapeCss(theme.data) : "") +
+    longestWordCss(page);
+  const accent = theme?.success ? theme.data.palette.accent : "#111111";
+  const onAccent = theme?.success ? theme.data.palette.surfacePage : "#ffffff";
   const s: SiteSpec = spec.data;
 
   renderers ??= loadRenderers().catch((e) => {
@@ -122,7 +156,7 @@ export async function renderSitePage(
   const { name, tagline } = s.chrome;
   const title = page.path ? `${page.title} · ${name}` : `${name} — ${tagline}`;
   const description = page.intro ?? tagline;
-  const html = `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${input.noindex ? '<meta name="robots" content="noindex, nofollow">' : ""}<meta property="og:title" content="${esc(page.title)}"><meta property="og:site_name" content="${esc(name)}"><style>${SITE_CSS}</style>${themeCss ? `<style>${themeCss}</style>` : ""}</head><body class="flex min-h-screen flex-col">${mountLinks(body, input.basePath)}</body></html>`;
+  const html = `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${input.noindex ? '<meta name="robots" content="noindex, nofollow">' : ""}<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website">${input.cardUrl ? `<meta property="og:image" content="${esc(input.cardUrl)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : ""}<link rel="icon" href="${tabIcon(name, accent, onAccent)}"><meta property="og:site_name" content="${esc(name)}"><style>${SITE_CSS}</style>${themeCss ? `<style>${themeCss}</style>` : ""}</head><body class="flex min-h-screen flex-col">${addressLinks(mountLinks(body, input.basePath))}</body></html>`;
   return { ok: true, html };
 }
 

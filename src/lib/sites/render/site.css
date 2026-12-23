@@ -28,6 +28,11 @@
   --color-fg-muted: #595959;
   --color-border-subtle: #e5e5e5;
   --color-border-strong: #bdbdbd;
+  /* sitekit's classes are border-subtle, border-strong and divide-subtle.
+     Without these names Tailwind makes no such class, and every line falls
+     back to the text colour at full strength. */
+  --border-color-subtle: var(--color-border-subtle);
+  --border-color-strong: var(--color-border-strong);
   --color-accent: #111111;
   --color-status-positive: #2e7d32;
   --color-status-warning: #8a6d00;
@@ -58,4 +63,232 @@ body {
   font-size: 0.875rem;
   background: var(--color-fg-primary);
   color: var(--color-surface-page);
+}
+
+/* ---------------------------------------------------------------------------
+ * A business's page, not a document.
+ *
+ * sitekit's sections are drawn as a publication: numbered headings, hairlines,
+ * monospaced labels. Right for a dossier, wrong for a bar or a hairdresser.
+ * These rules restyle the same markup from the same theme values, so every
+ * look, the export included, gets them. Text only ever sits on a surface the
+ * theme's contrast check covers: the page, the raised surface, or the accent
+ * with the page colour on it (sitekit theme.ts).
+ * ------------------------------------------------------------------------ */
+body {
+  overflow-x: clip;
+  --band: max(1rem, calc(50vw - var(--spacing-shell) / 2 + 2rem));
+  --corner: var(--sk-radius, 0.5rem);
+}
+main .font-heading {
+  font-weight: var(--sk-display-weight, 600);
+  text-wrap: balance;
+}
+main .font-mono,
+footer .font-mono,
+header .font-mono {
+  font-family: var(--font-sans);
+}
+/* The section numbers, and the indent that made room for them. */
+main section > .flex.items-baseline > span[aria-hidden] {
+  display: none;
+}
+main section > .sm\:pl-10 {
+  padding-left: 0;
+}
+/* A menu with one entry leads nowhere. */
+header nav:not(:has(a ~ a, li ~ li)) {
+  display: none;
+}
+
+/* The opening: a full-width band that fills most of a first screen. */
+main > div:has(> div > section:first-child > h1) {
+  padding-top: 0;
+}
+main section:first-child:has(> h1) {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  margin-inline: calc(50% - 50vw);
+  padding: 4.5rem var(--band) 15rem;
+  border-bottom: 0;
+  background: var(--color-surface-raised);
+}
+main section:first-child > h1 {
+  /* --longest is the letters in the headline's longest word (looks.ts
+     longestWordCss): "Physiotherapiepraxis" gets a size it fits a phone at,
+     instead of being cut in two. */
+  font-size: min(
+    clamp(2.4rem, 10.5vw, 4.75rem),
+    calc((min(100vw, 48rem) - 2rem) / (var(--longest, 12) * 0.66))
+  );
+  line-height: 1.04;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+main section:first-child:has(> h1) > p:first-child {
+  color: var(--color-fg-secondary);
+  font-weight: 600;
+}
+/* Two shapes in the site's own colour, cropped by the band. */
+main section:first-child:has(> h1)::before,
+main section:first-child:has(> h1)::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  /* Each look has its own shape (lib/sites/looks.ts lookShapeCss), so two
+     businesses in one street do not look like one. */
+  border-radius: var(--shape, 999px);
+  transform: rotate(var(--tilt, 0deg));
+}
+main section:first-child:has(> h1)::before {
+  width: 17rem;
+  height: 17rem;
+  right: -3rem;
+  bottom: -6.5rem;
+  background: var(--color-accent);
+}
+main section:first-child:has(> h1)::after {
+  width: 11rem;
+  height: 11rem;
+  right: 11rem;
+  bottom: -5.5rem;
+  border: 1.5rem solid var(--color-border-strong);
+}
+@media (min-width: 64rem) {
+  main section:first-child:has(> h1) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: min(40rem, 82svh);
+    padding-block: 5rem;
+    padding-right: calc(var(--band) + 27rem);
+  }
+  main section:first-child:has(> h1)::before {
+    width: 34rem;
+    height: 34rem;
+    right: calc(var(--band) - 12rem);
+    bottom: -7rem;
+  }
+  main section:first-child:has(> h1)::after {
+    width: 15rem;
+    height: 15rem;
+    right: calc(var(--band) + 15rem);
+    bottom: auto;
+    top: -4rem;
+    border-width: 2.25rem;
+  }
+}
+
+/* Buttons a thumb finds. */
+main a.rounded-full {
+  min-height: 3.25rem;
+  padding-inline: 1.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  border-radius: calc(var(--corner) * 2);
+}
+
+/* Cards are cards; what a thing costs is read first. */
+main article {
+  padding: 1.5rem;
+  border-top: 0;
+  border-radius: var(--corner);
+  background: var(--color-surface-raised);
+}
+main .grid:has(> article) {
+  gap: 1rem;
+}
+main article h3 {
+  font-size: 1.25rem;
+}
+main article h3 ~ p {
+  font-size: 1rem;
+}
+main article p.font-mono {
+  font-family: var(--font-heading);
+  font-size: 1.5rem;
+  font-weight: var(--sk-display-weight, 600);
+  color: var(--color-fg-primary);
+}
+main .rounded-2xl,
+main .rounded-xl {
+  border-radius: var(--corner);
+}
+
+/* The one story on the page gets the site's colour, edge to edge. */
+main section:has(> div > .max-w-prose > div > .space-y-4) {
+  margin-inline: calc(50% - 50vw);
+  padding: 4rem var(--band);
+  background: var(--color-accent);
+}
+main section:has(> div > .max-w-prose > div > .space-y-4) :is(h2, p, blockquote) {
+  color: var(--color-surface-page);
+}
+main section:has(> div > .max-w-prose > div > .space-y-4) p {
+  font-size: 1.25rem;
+}
+main section:has(> div > .max-w-prose > div > .space-y-4) blockquote {
+  border-color: var(--color-surface-page);
+}
+main section:has(> div > .max-w-prose > div > .space-y-4) a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3.25rem;
+  padding-inline: 1.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: calc(var(--corner) * 2);
+  color: var(--color-fg-primary);
+  background: var(--color-surface-page);
+}
+
+/* Where it is and when it is open, large enough to act on. */
+main address {
+  font-size: 1.25rem;
+}
+main address a {
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+main address ~ ul {
+  font-size: 1.0625rem;
+  color: var(--color-fg-secondary);
+}
+main address ~ p a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 600;
+}
+
+/* A price list of two or three columns fits a phone; only a wider table scrolls. */
+main table:not(:has(col:nth-child(4))) {
+  min-width: 0 !important;
+}
+main td {
+  font-size: 1.0625rem;
+}
+main table:not(:has(col:nth-child(3))) :is(td, th):last-child {
+  padding-right: 0;
+  text-align: right;
+}
+main dl :is(dt, dd) {
+  font-size: 1.0625rem;
+}
+
+main > div {
+  padding-bottom: 4rem;
+}
+footer {
+  margin-top: 0;
+}
+
+/* A long business name takes a second line, not the page's width. */
+header a:has(> .font-heading) {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
