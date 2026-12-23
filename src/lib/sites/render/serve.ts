@@ -5,9 +5,11 @@
  */
 import { getSiteBySlug, getSiteVersionBody, getSiteWithOwner } from "@/db/queries/sites";
 import { isValidUuid } from "@/lib/utils";
+import { SITE_CARD, siteCard } from "@/lib/sites/render/card";
 import { renderSitePage, sitePageHeaders } from "@/lib/sites/render/html";
 import {
   engineSiteUrl,
+  lokiOrigin,
   previewSitePath,
   publishedSitePath,
   sitesEngineLive,
@@ -34,7 +36,8 @@ export async function servePublishedSite(
   slug: string,
   path: string[] | undefined,
 ): Promise<Response> {
-  const p = pagePath(path);
+  const card = path?.length === 1 && path[0] === SITE_CARD;
+  const p = card ? "" : pagePath(path);
   if (p === null || !/^[a-z0-9-]{1,63}$/.test(slug)) return notFound();
   const site = await getSiteBySlug(slug);
   if (!site || site.state !== "published" || !site.publishedVersionId) return notFound();
@@ -43,12 +46,14 @@ export async function servePublishedSite(
   }
   const version = await getSiteVersionBody(site.id, { id: site.publishedVersionId });
   if (!version) return notFound();
+  if (card) return (await siteCard(version)) ?? notFound();
   const page = await renderSitePage({
     spec: version.spec,
     theme: version.theme,
     settings: version.settings,
     path: p,
     basePath: publishedSitePath(slug),
+    cardUrl: `${lokiOrigin()}${publishedSitePath(slug)}/${SITE_CARD}`,
     noindex: site.noindex,
   });
   if (!page.ok) return notFound();
@@ -69,13 +74,15 @@ export async function serveSitePreview(
   path: string[] | undefined,
   search: URLSearchParams,
 ): Promise<Response> {
-  const p = pagePath(path);
+  const card = path?.length === 1 && path[0] === SITE_CARD;
+  const p = card ? "" : pagePath(path);
   if (p === null || !isValidUuid(siteId)) return notFound();
   const found = await getSiteWithOwner(siteId);
   if (!found || found.site.state === "deleted") return notFound();
   const n = Number(search.get("v"));
   const version = await getSiteVersionBody(siteId, Number.isInteger(n) && n > 0 ? { n } : {});
   if (!version) return notFound();
+  if (card) return (await siteCard(version)) ?? notFound();
   const published =
     found.site.state === "published" && found.site.publishedVersionId === version.id;
   const page = await renderSitePage({
@@ -84,6 +91,7 @@ export async function serveSitePreview(
     settings: version.settings,
     path: p,
     basePath: previewSitePath(siteId),
+    cardUrl: `${lokiOrigin()}${previewSitePath(siteId)}/${SITE_CARD}`,
     banner:
       search.get("bare") === "1"
         ? undefined

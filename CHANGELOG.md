@@ -15,6 +15,11 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
 - **Your agent can build you a website.** {#agent-first-site}
   Say in a few sentences what you do. You get a link to open on your phone at
   once, change it by saying so, and put it online when you are happy.
+- **Websites Loki writes look like a business, not a document.** {#site-look}
+  Each look has its own opening in colour, real cards, prices you can read and
+  buttons a thumb finds. An address opens the map. A shared link shows a
+  picture with the name and colours of the site. Sites you already have get it
+  too.
 
 ## 2026-12-21 — New session reads the machine
 

@@ -36,7 +36,13 @@ import {
   type AskModel,
   type BuildSink,
 } from "../../src/lib/sites/build-run";
-import { mountLinks, renderSitePage } from "../../src/lib/sites/render/html";
+import { siteCard } from "../../src/lib/sites/render/card";
+import {
+  addressLinks,
+  mountLinks,
+  priceColumns,
+  renderSitePage,
+} from "../../src/lib/sites/render/html";
 import { exportCommits } from "../../src/lib/sites/export-files";
 import type { SiteBuildStep } from "../../src/db/schema";
 
@@ -421,6 +427,44 @@ async function main() {
     assert.ok(!/<script/i.test(html), "no script in a served site");
     assert.ok(html.includes('href="/s/flux/visit"'), "links point where the site is served");
     assert.ok(html.includes('lang="en"'));
+    assert.ok(html.includes('rel="icon" href="data:image/svg+xml,'), "its own tab icon");
+    assert.ok(!html.includes("og:image"), "no share picture unless its address is given");
+  });
+
+  await test("an address opens a map, and only an address does", () => {
+    const linked = addressLinks('<address class="a">Rue de l&#x27;Or 5 &amp; 7, Bern</address>');
+    assert.ok(linked.includes("query=Rue%20de%20l%27Or%205%20%26%207%2C%20Bern"), linked);
+    assert.ok(linked.includes(">Rue de l&#x27;Or 5 &amp; 7, Bern</a>"), "the text stays escaped");
+    const quoted = addressLinks("<address>1 &quot;&gt;&lt;script&gt;</address>");
+    assert.ok(!/<script/.test(quoted) && !/query=[^"]*[<>]/.test(quoted), quoted);
+    const vague = "<address>Zurich Wiedikon</address>";
+    assert.equal(addressLinks(vague), vague, "no number, nowhere to send anyone");
+  });
+
+  await test("prices line up at the edge, sentences do not", () => {
+    const table = (cell: string) =>
+      priceColumns({
+        path: "",
+        title: "Menu",
+        sections: [{ kind: "table", columns: ["What", "Value"], rows: [["Beer", cell]] }],
+      }).sections[0];
+    assert.deepEqual((table("CHF 7") as { monoColumns?: number[] }).monoColumns, [1]);
+    const menu = table("Rindshackfleisch mit Hörnli, Apfelmus und Reibkäse");
+    assert.equal((menu as { monoColumns?: number[] }).monoColumns, undefined);
+  });
+
+  await test("a shared link has a picture in the site's own look", async () => {
+    const card = await siteCard({
+      spec: {
+        chrome: { name: "Flux", tagline: "Cocktails", footerNote: "Flux" },
+        pages: [{ path: "", title: "Home", sections: [{ kind: "prose", paragraphs: ["A bar."] }] }],
+      },
+      theme: null,
+    });
+    assert.ok(card, "a readable site has a picture");
+    const bytes = new Uint8Array(await card.arrayBuffer());
+    assert.deepEqual([...bytes.slice(1, 4)], [0x50, 0x4e, 0x47], "it is a PNG");
+    assert.equal(await siteCard({ spec: { nonsense: true }, theme: null }), null);
   });
 
   await test("an export is one commit per version, the first carrying the app", () => {
