@@ -191,10 +191,7 @@ export function inboxAge(at: string, now: number): string {
   return Number.isFinite(t) ? timeAgo(t, now) : "";
 }
 
-export function composeInboxList(input: {
-  items: readonly InboxItem[];
-  now: number;
-}): InboxList {
+export function composeInboxList(input: { items: readonly InboxItem[]; now: number }): InboxList {
   const rows: InboxRow[] = input.items
     .filter((item) => Number.isFinite(Date.parse(item.at)))
     .map((item) => ({
