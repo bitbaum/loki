@@ -23,8 +23,10 @@ export async function MachineHealthCard({ userId }: { userId: string }) {
   const now = new Date().getTime();
   const infoOf = new Map(rows.map((r) => [r.machineId, r.info]));
   const all = knownMachines(rows, now);
-  const on = all.filter((m) => m.online && infoOf.get(m.id));
-  const off = all.length - on.length;
+  // Last readings stay on the page when a computer is off: a person still
+  // needs memory, swap and disk in plain words (sheet u-machine-health).
+  const on = all.filter((m) => infoOf.get(m.id));
+  const off = all.filter((m) => !m.online).length;
   return (
     <SystemBlock>
       <SystemBlockHeader
@@ -37,7 +39,7 @@ export async function MachineHealthCard({ userId }: { userId: string }) {
       />
       {on.length === 0 ? (
         <p className="text-sm text-text-muted">
-          No computer is reporting right now.
+          No computer has sent a reading yet.
           {off > 0 ? " Open Loki Desktop on one and its readings show here." : ""}
         </p>
       ) : (
@@ -45,7 +47,9 @@ export async function MachineHealthCard({ userId }: { userId: string }) {
           <div key={m.id} className="ui-mhealth">
             <h3 className="ui-mhealth-name">
               {m.channel === "cloud" ? MACHINES_COPY.loki.title : (m.name ?? "Computer")}
-              <span>{readAgo(m.lastSeenAt, now)}</span>
+              <span>
+                {m.online ? readAgo(m.lastSeenAt, now) : `Off · last reading ${readAgo(m.lastSeenAt, now)}`}
+              </span>
             </h3>
             <dl className="ui-pane-facts">
               {healthLines(infoOf.get(m.id)!).map((line) => (
