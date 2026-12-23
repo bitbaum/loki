@@ -39,7 +39,7 @@ export function HabitHeatmap({
 
   if (compact) {
     return (
-      <div className="flex flex-nowrap gap-1 overflow-x-auto" aria-hidden="true">
+      <div className="flex flex-nowrap gap-1 overflow-x-auto md:justify-between" aria-hidden="true">
         {dates.map((date) => {
           const dow = new Date(date + "T12:00:00").getDay();
           const due = isHabitScheduled(frequency, dow);
