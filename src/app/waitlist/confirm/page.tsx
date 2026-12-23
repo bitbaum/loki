@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AuthShell } from "@/components/auth/AuthShell";
+import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
 import { WaitlistTokenAction } from "@/components/waitlist/WaitlistTokenAction";
 
 export const metadata: Metadata = {
@@ -15,11 +15,19 @@ export default async function WaitlistConfirmPage({
 }) {
   const { token } = await searchParams;
   return (
-    <AuthShell>
+    <AuthPage
+      aside={
+        <AuthAside
+          kicker="Waitlist"
+          title="Confirm your address"
+          body="One click and you're on the waitlist. If the link is incomplete, open it again from the email."
+        />
+      }
+    >
       <WaitlistTokenAction
         action="confirm"
         token={typeof token === "string" && token ? token : null}
       />
-    </AuthShell>
+    </AuthPage>
   );
 }

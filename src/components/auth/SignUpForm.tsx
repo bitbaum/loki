@@ -5,13 +5,13 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import {
-  AuthShell,
   AuthCard,
   CreateAccountFields,
   AuthSubmitButton,
   AuthHeading,
   AuthDivider,
 } from "@/components/auth/AuthShell";
+import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
 import { FirstWordsNote } from "@/components/auth/FirstWordsNote";
 import { OAuthButtons, hasAnyOAuth, type OAuthEnabledFlags } from "@/components/auth/OAuthButtons";
 import { SignInLinkButton } from "@/components/auth/SharedWaysIn";
@@ -87,7 +87,15 @@ export function SignUpForm({
   }
 
   return (
-    <AuthShell>
+    <AuthPage
+      aside={
+        <AuthAside
+          kicker="Create an account"
+          title="Create an account"
+          body="OrangeCat opens on its own create-account screen and brings you back."
+        />
+      }
+    >
       <AuthHeading title={DEFAULT_AUTH_LABELS.createAccount} />
       <FirstWordsNote />
       {fromSiteWidget(safeCallback) && <p className="ui-auth-hint">{AUTH_COPY.fromSite.signUp}</p>}
@@ -169,6 +177,6 @@ export function SignUpForm({
           </Link>
         </p>
       )}
-    </AuthShell>
+    </AuthPage>
   );
 }
