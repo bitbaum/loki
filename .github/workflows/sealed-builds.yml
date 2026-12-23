@@ -43,13 +43,18 @@ on:
         required: false
         default: ""
 
+# The same run asked for twice: a read is cancelled and started again, a write is
+# never cut off halfway (the repeat waits). The job holds the lock on the box.
 concurrency:
-  group: sealed-builds
-  cancel-in-progress: false
+  group: once-sealed-builds-${{ inputs.mode }}-${{ inputs.unit }}-${{ inputs.runs }}
+  cancel-in-progress: ${{ inputs.mode == 'read' }}
 
 jobs:
   ctl:
     runs-on: ubuntu-latest
+    concurrency:
+      group: sealed-builds
+      cancel-in-progress: false
     timeout-minutes: 15
     env:
       HETZNER_IP: ${{ vars.HETZNER_IP }}
