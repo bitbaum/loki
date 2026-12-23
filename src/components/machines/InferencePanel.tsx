@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { MachinesResponse } from "@/app/api/machines/route";
 import { MACHINES_COPY as C } from "@/config/machines";
 import { AiQuotaSettings } from "@/components/settings/AiQuotaSettings";
-import { ToolRow } from "./MachineCardView";
+import { CheckAiToolsButton, ToolRow } from "./MachineCardView";
 
 /**
  * Compute → Inference: the AI tools each machine has, each with its state,
@@ -68,9 +68,11 @@ export function InferencePanel({
                 </ul>
               )}
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button type="button" className="ui-btn-secondary min-h-11" onClick={refetch}>
-                  {C.tools.checkNow}
-                </button>
+                <CheckAiToolsButton
+                  machineId={machine.id}
+                  lastSeen={machine.lastSeen}
+                  onChange={refetch}
+                />
                 <Link
                   href={`/terminal?source=${machine.id === "cloud" ? "cloud" : "machine"}`}
                   className="ui-btn-secondary min-h-11"

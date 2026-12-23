@@ -25,6 +25,19 @@ assert.equal(
   toolChecked(entry({ probe: { ok: false, at: "2026-12-10T06:34:00Z", detail: "401" } }), when),
   "Did not answer at 06:34",
 );
+assert.equal(
+  toolChecked(
+    entry({
+      probe: {
+        ok: false,
+        at: "2026-12-10T06:34:00Z",
+        detail: "command now runs a different tool",
+      },
+    }),
+    when,
+  ),
+  "Did not answer at 06:34 · command now runs a different tool",
+);
 // Never checked, or a time that cannot be read: said as that, never as an answer.
 assert.equal(toolChecked(entry({ probe: null }), when), "Not checked yet");
 assert.equal(

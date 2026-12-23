@@ -434,7 +434,7 @@ async function main() {
         .waitFor();
       assert.match(
         detail,
-        /Read from this machine's report of \d\d:\d\d\. Reads each tool's sign-in; changes nothing\./,
+        /Read from this machine's report of \d\d:\d\d\. Asks this machine to check each tool now\./,
       );
       if (walk12)
         await page.screenshot({

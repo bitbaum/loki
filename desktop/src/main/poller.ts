@@ -62,7 +62,7 @@ import {
 } from './pty-runtime'
 import { laneAdmission } from './lane-census'
 import { injectPickupMs } from '@/lib/inject-pickup'
-import { pushNow } from './pusher'
+import { pushNow, pushNowWait } from './pusher'
 import { machineId } from './machine-id'
 import { openHomePty } from './home-terminal'
 import { trackRunUsage } from './usage-reporter'
@@ -93,7 +93,7 @@ import { transcriptShowsPrompt } from '@/lib/prompt-evidence'
 
 /** Commands that change the open-tab / agent set → trigger an immediate
  *  runtime-state push so the UI reflects them in ~1s, not at the next heartbeat. */
-const PUSH_AFTER = new Set(['launch_agent', 'dispatch', 'switch_agent', 'close_tab', 'open_shell'])
+const PUSH_AFTER = new Set(['launch_agent', 'dispatch', 'switch_agent', 'close_tab', 'open_shell', 'provider_check'])
 import { validateCommand } from './command-validator'
 import { openShellPty } from './shell-runtime'
 import { loadToken, clearToken, isDevBaseOverride } from './token-store'
@@ -1066,6 +1066,19 @@ async function handleCommand(
             ? { ok: true, text: JSON.stringify({ code: started.code, url: started.url }) }
             : { ok: false, error: started.error },
         )
+        console.log(`[poller] handled ${command.type} command ${command.id}`)
+        updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
+        return
+      }
+      case 'provider_check': {
+        // Compute asked for a fresh reading: re-probe every tool now, then
+        // push the report before acknowledging so the page can show it.
+        const { probeProviderInventory } = await import('@/lib/agents/provider-inventory')
+        const channel =
+          (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? 'local').trim() === 'cloud' ? 'cloud' : 'local'
+        await probeProviderInventory(channel, Date.now(), { force: true })
+        await pushNowWait()
+        await ackCommand(base, token, command, { ok: true, text: JSON.stringify({ checked: true }) })
         console.log(`[poller] handled ${command.type} command ${command.id}`)
         updateStatus({ commandsHandled: currentStatus.commandsHandled + 1 })
         return

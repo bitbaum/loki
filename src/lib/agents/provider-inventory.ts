@@ -3,9 +3,13 @@
  *
  * ONE table. Adding a coding CLI or a model gateway is one entry here: the
  * runner probes every entry on its heartbeat and reports, per provider,
- *   installed (path + version) · auth (key/env or login file present — never
- *   the value) · last probe (a real one-line prompt, at most every 6h) ·
+ *   installed (path + version, and that the binary is still this tool) ·
+ *   auth (the CLI's own status command, else key/env or a login file —
+ *   never the value) · last probe (a real one-line prompt, at most every
+ *   6h when it answered; a failure is retried in minutes) ·
  *   healthy (true ONLY after a real probe answered) · the exact next action.
+ * "Check AI tools now" asks for a forced re-probe of every tool on that
+ * machine, including sign-in, and waits for the report.
  *
  * Failover (#1367) reads `usableAgents()` from this instead of "is it on
  * PATH": an agent with no credential at all is not somewhere to fail over to.
@@ -30,9 +34,12 @@ export type ProviderSpec = {
   /** Binaries to look for, first found wins. Gateways have none. */
   bins: string[];
   versionArgs?: string[];
+  /** The CLI's own sign-in question, when it has one (`status`, `auth status`). */
+  statusArgs?: string[];
   /** Env vars that each authenticate it on their own (any one is enough). */
   keyEnvs: string[];
-  /** Files under $HOME whose presence means a logged-in CLI. */
+  /** Files under $HOME whose presence means a logged-in CLI. Fallback when
+   *  the CLI has no status command, or that command did not answer. */
   loginFiles: string[];
   /** A one-line non-interactive prompt that must print PONG. */
   probe?: (bin: string) => string[];
@@ -50,6 +57,7 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     kind: "cli",
     bins: ["claude"],
     versionArgs: ["--version"],
+    statusArgs: ["auth", "status"],
     keyEnvs: ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"],
     loginFiles: [".claude/.credentials.json"],
     probe: () => ["-p", PONG],
@@ -61,6 +69,7 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     kind: "cli",
     bins: ["codex"],
     versionArgs: ["--version"],
+    statusArgs: ["login", "status"],
     keyEnvs: ["OPENAI_API_KEY", "CODEX_API_KEY"],
     loginFiles: [".codex/auth.json"],
     probe: () => ["exec", "--skip-git-repo-check", PONG],
@@ -72,6 +81,7 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     kind: "cli",
     bins: ["cursor-agent", "agent"],
     versionArgs: ["--version"],
+    statusArgs: ["status"],
     keyEnvs: ["CURSOR_API_KEY"],
     loginFiles: [".config/cursor/auth.json", ".cursor/cli-config.json"],
     probe: () => ["-p", "--trust", "--output-format", "text", PONG],
@@ -204,6 +214,34 @@ export function providerProbeIntervalMs(
   return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : PROBE_EVERY_MS;
 }
 export const PROBE_FRESH_MS = 24 * 60 * 60 * 1000;
+/** First retry after a failed or unanswered probe. Doubles up to the cap. */
+export const PROBE_RETRY_MS = 2 * 60 * 1000;
+export const PROBE_RETRY_MAX_MS = 30 * 60 * 1000;
+/** How long Compute waits for the runner to finish "Check AI tools now". */
+export const CHECK_AI_TOOLS_WAIT_MS = 150_000;
+/** Shown when PATH still has the name but `--version`/`--help` is another tool. */
+export const DIFFERENT_TOOL = "command now runs a different tool";
+
+export function probeRetryMs(fails: number): number {
+  const n = Math.max(1, Math.floor(fails));
+  return Math.min(PROBE_RETRY_MAX_MS, PROBE_RETRY_MS * 2 ** (n - 1));
+}
+
+type ProbeRecord = { ok: boolean; at: string; detail: string; fails?: number };
+
+/** Whether a cached probe should run again. A failure is due in minutes. */
+export function probeIsDue(
+  probe: ProbeRecord | null,
+  now: number,
+  opts: { force?: boolean; intervalMs: number },
+): boolean {
+  if (opts.force) return true;
+  if (!probe) return true;
+  const at = Date.parse(probe.at);
+  if (!Number.isFinite(at)) return true;
+  if (probe.ok) return now - at > opts.intervalMs;
+  return now - at > probeRetryMs(probe.fails ?? 1);
+}
 
 const HOME = os.homedir();
 
@@ -322,6 +360,68 @@ export function authOf(
   return { auth: "none", via: null };
 }
 
+/** Words that name each CLI in `--version` or the first lines of `--help`. */
+const TOOL_IDENTITY: Record<string, RegExp> = {
+  claude: /claude/i,
+  codex: /codex/i,
+  cursor: /cursor/i,
+  grok: /\bgrok\b/i,
+  gemini: /gemini/i,
+  opencode: /opencode/i,
+  "qwen-code": /qwen/i,
+  kimi: /\bkimi\b/i,
+  hermes: /hermes/i,
+};
+
+function helpHead(help: string): string {
+  return help.split("\n").slice(0, 20).join("\n");
+}
+
+function namesOtherTool(id: string, text: string): boolean {
+  if (!text.trim()) return false;
+  for (const [other, re] of Object.entries(TOOL_IDENTITY)) {
+    if (other !== id && re.test(text) && !TOOL_IDENTITY[id]?.test(text)) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether `--version` / `--help` still belong to this tool. `unknown` means
+ * the output did not name anyone (Cursor's version is a date stamp): help
+ * is then required. A named foreign tool is `different`.
+ */
+export function binaryIdentity(
+  id: string,
+  version: string,
+  help: string | null,
+): "ok" | "different" | "unknown" {
+  const own = TOOL_IDENTITY[id];
+  if (!own) return "ok";
+  if (namesOtherTool(id, version)) return "different";
+  if (own.test(version)) return "ok";
+  if (help) {
+    const head = helpHead(help);
+    if (namesOtherTool(id, head) && !own.test(head)) return "different";
+    if (own.test(head)) return "ok";
+    return "different";
+  }
+  return "unknown";
+}
+
+/**
+ * Sign-in from a CLI status command's output. Null = the output did not say,
+ * so the caller falls back to login files. Never returns an email or a token.
+ */
+export function parseCliSignIn(out: string): "login" | "none" | null {
+  const text = out.replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  if (/"loggedIn"\s*:\s*false/.test(out) || /"loggedIn"\s*:\s*false/.test(text)) return "none";
+  if (/"loggedIn"\s*:\s*true/.test(out) || /"loggedIn"\s*:\s*true/.test(text)) return "login";
+  if (/not logged in|logged out|not authenticated|no (?:active )?login/i.test(text)) return "none";
+  if (/logged in/i.test(text)) return "login";
+  return null;
+}
+
 /**
  * Expiry of a login, from the credential's metadata field only. Reads the
  * file, returns one ISO date or null; the content never leaves this function.
@@ -369,6 +469,7 @@ export function nextActionFor(
   if (spec.kind === "cli" && !e.installed) return `install: ${spec.install}`;
   if (e.probe && !e.probe.ok && looksLikeAgentQuotaIssue(e.probe.detail))
     return "out of quota — wait for the reset or fail over";
+  if (e.probe && !e.probe.ok && e.probe.detail.includes(DIFFERENT_TOOL)) return DIFFERENT_TOOL;
   if (e.probe && !e.probe.ok) return `fix: ${e.probe.detail}`;
   if (e.auth === "none") {
     const k = spec.keyEnvs[0];
@@ -382,7 +483,7 @@ export function nextActionFor(
   return null;
 }
 
-type ProbeCache = Record<string, { ok: boolean; at: string; detail: string }>;
+type ProbeCache = Record<string, ProbeRecord>;
 const CACHE = path.join(HOME, ".loki", "provider-probes.json");
 function readCache(): ProbeCache {
   try {
@@ -401,15 +502,74 @@ function writeCache(c: ProbeCache) {
 }
 let probing = false;
 
+async function resolveAuth(
+  spec: ProviderSpec,
+  bin: string | null,
+): Promise<{ auth: AuthState; via: string | null }> {
+  const keyed = authOf(spec);
+  if (keyed.auth === "key") return keyed;
+  if (bin && spec.statusArgs) {
+    const st = await run(bin, spec.statusArgs, 12_000);
+    const signed = parseCliSignIn(st.out);
+    if (signed === "login")
+      return { auth: "login", via: `${spec.bins[0] ?? spec.id} ${spec.statusArgs.join(" ")}` };
+    if (signed === "none") return { auth: "none", via: null };
+  }
+  return keyed;
+}
+
+async function readIdentity(
+  spec: ProviderSpec,
+  bin: string,
+  version: string | null,
+): Promise<"ok" | "different" | "unknown"> {
+  const first = binaryIdentity(spec.id, version ?? "", null);
+  if (first !== "unknown") return first;
+  const help = await run(bin, ["--help"], 8000);
+  return binaryIdentity(spec.id, version ?? "", help.out);
+}
+
+async function runDueProbes(
+  due: Array<{ spec: ProviderSpec; bin: string }>,
+  parallel: boolean,
+): Promise<void> {
+  const c = readCache();
+  const one = async ({ spec, bin }: { spec: ProviderSpec; bin: string }) => {
+    const r = await run(bin, spec.probe!(bin), parallel ? 90_000 : 120_000);
+    const prev = c[spec.id];
+    const ok = r.ok && /PONG/.test(r.out);
+    const last = r.out.split("\n").filter(Boolean).slice(-1)[0] ?? "";
+    c[spec.id] = {
+      ok,
+      at: new Date().toISOString(),
+      detail: maskSecrets(last) || (ok ? "PONG" : "did not answer"),
+      fails: ok ? 0 : (prev?.fails ?? 0) + 1,
+    };
+    writeCache(c);
+  };
+  if (parallel) await Promise.all(due.map(one));
+  else for (const item of due) await one(item);
+}
+
 /**
- * Inventory for this runner. Cheap: PATH lookup, `--version`, env/file
- * checks. Real prompts run in the background at most every PROBE_EVERY_MS per
- * provider and land in ~/.loki/provider-probes.json for the next heartbeat.
+ * Inventory for this runner. Cheap: PATH lookup, `--version`, identity,
+ * the CLI's status command. Real prompts run in the background at most
+ * every PROBE_EVERY_MS per provider when the last one answered, sooner
+ * after a failure, and land in ~/.loki/provider-probes.json.
+ * `{ force: true }` waits and re-probes every installed tool now.
  */
 export async function probeProviderInventory(
   channel: "cloud" | "local",
   now = Date.now(),
+  opts: { force?: boolean } = {},
 ): Promise<ProviderInventoryEntry[]> {
+  const force = opts.force === true;
+  if (force) {
+    const waitUntil = Date.now() + CHECK_AI_TOOLS_WAIT_MS;
+    while (probing && Date.now() < waitUntil) {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
   const cache = readCache();
   const out: ProviderInventoryEntry[] = [];
   const due: Array<{ spec: ProviderSpec; bin: string }> = [];
@@ -421,14 +581,44 @@ export async function probeProviderInventory(
       const v = await run(bin, spec.versionArgs, 8000);
       version = v.ok ? maskSecrets(v.out.split("\n")[0] ?? "") || null : null;
     }
-    const { auth, via } = authOf(spec);
-    const probe = cache[spec.id] ?? null;
+    const identity = bin ? await readIdentity(spec, bin, version) : "ok";
+    const { auth, via } =
+      identity === "different"
+        ? { auth: "none" as const, via: null }
+        : await resolveAuth(spec, bin);
+    let probe = cache[spec.id] ?? null;
+    if (force && installed && identity !== "different" && auth === "none") {
+      probe = {
+        ok: false,
+        at: new Date(now).toISOString(),
+        detail: "not logged in",
+        fails: 0,
+      };
+      cache[spec.id] = probe;
+      writeCache(cache);
+    }
+    if (identity === "different") {
+      const prev = cache[spec.id];
+      probe = {
+        ok: false,
+        at: new Date(now).toISOString(),
+        detail: DIFFERENT_TOOL,
+        fails: (prev?.fails ?? 0) + (force || !prev || prev.detail !== DIFFERENT_TOOL ? 1 : 0),
+      };
+      cache[spec.id] = probe;
+      writeCache(cache);
+    }
     const fresh = probe ? now - Date.parse(probe.at) < PROBE_FRESH_MS : false;
-    const healthy = Boolean(probe?.ok && fresh && installed && auth !== "none");
+    const healthy = Boolean(
+      probe?.ok && fresh && installed && auth !== "none" && identity !== "different",
+    );
     const disabled = spec.kind === "cli" && !bin && findDisabledBin(spec.bins);
     const adapter = spec.id === "hermes" ? hermesAdapter : findAdapter(spec.id);
-    const catalog = bin ? await adapter?.readModelCatalog?.(bin) : null;
-    const models = spec.id === "claude" && bin ? await claudeModels(bin, version) : catalog?.models;
+    const catalog = bin && identity !== "different" ? await adapter?.readModelCatalog?.(bin) : null;
+    const models =
+      spec.id === "claude" && bin && identity !== "different"
+        ? await claudeModels(bin, version)
+        : catalog?.models;
     const entry = {
       ...(disabled ? { disabled: true } : {}),
       ...(models ? { models } : {}),
@@ -443,7 +633,7 @@ export async function probeProviderInventory(
       authVia: via,
       expiresAt: auth === "login" ? readLoginExpiry(spec.id) : null,
       authMode: spec.id === "gemini" ? readGeminiAuthMode() : null,
-      probe,
+      probe: probe ? { ok: probe.ok, at: probe.at, detail: probe.detail } : null,
       healthy,
       nextAction: null as string | null,
     };
@@ -452,27 +642,33 @@ export async function probeProviderInventory(
     if (
       bin &&
       spec.probe &&
+      identity !== "different" &&
       auth !== "none" &&
-      (!probe || now - Date.parse(probe.at) > providerProbeIntervalMs())
+      probeIsDue(probe, now, { force, intervalMs: providerProbeIntervalMs() })
     )
       due.push({ spec, bin });
   }
-  if (due.length && !probing && process.env.LOKI_PROVIDER_PROBES !== "off") {
+  const probesOn = process.env.LOKI_PROVIDER_PROBES !== "off" || force;
+  if (due.length && probesOn && (force || !probing)) {
     probing = true;
-    void (async () => {
-      const c = readCache();
-      for (const { spec, bin } of due) {
-        const r = await run(bin, spec.probe!(bin), 120_000);
-        c[spec.id] = {
-          ok: r.ok && /PONG/.test(r.out),
-          at: new Date().toISOString(),
-          detail: maskSecrets(r.out.split("\n").filter(Boolean).slice(-1)[0] ?? ""),
-        };
-        writeCache(c);
-      }
-    })().finally(() => {
+    const job = runDueProbes(due, force).finally(() => {
       probing = false;
     });
+    if (force) {
+      await job;
+      const freshCache = readCache();
+      for (const entry of out) {
+        const p = freshCache[entry.id];
+        if (!p) continue;
+        entry.probe = { ok: p.ok, at: p.at, detail: p.detail };
+        const stillFresh = now - Date.parse(p.at) < PROBE_FRESH_MS || force;
+        entry.healthy = Boolean(p.ok && stillFresh && entry.installed && entry.auth !== "none");
+        const spec = PROVIDERS.find((s) => s.id === entry.id)!;
+        entry.nextAction = nextActionFor(spec, entry, channel);
+      }
+    } else {
+      void job;
+    }
   }
   return out;
 }

@@ -1,5 +1,9 @@
 # R12 — Machines
 
+created_date: 2026-12-10
+last_modified_date: 2026-12-21
+last_modified_summary: Check AI tools now asks the machine to re-probe every tool, including sign-in, and shows Checking… or that the machine did not answer.
+
 State: **partly**. The list is built to its sheet (`n-machines-sessions-*`);
 the opened machine, cleanup, moving work, More power and robots are not.
 
@@ -23,8 +27,10 @@ the opened machine, cleanup, moving work, More power and robots are not.
   last really answered** (the time of the last real call the machine made;
   a failed call says "Did not answer"). A tool the machine never checked
   says "not checked yet". Under the list: what "paid by" means, a link to
-  Models and prices, and **Check AI tools now**, which asks for the machine's
-  newest report and says its time. It makes no call to any AI tool.
+  Models and prices, and **Check AI tools now**, which asks the machine to
+  re-probe every AI tool (sign-in and a real call), then shows the new report
+  and its time. While it waits the button says "Checking…"; if the machine
+  does not answer, the page says so.
 - **Cleanup: the safety rules, written and tested first** (PRD 7.4;
   `src/lib/machines/cleanup-plan.ts`). They say what may be removed (a
   finished worktree idle for a day, caches, old build output, a lane image

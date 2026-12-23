@@ -28,7 +28,10 @@ export function toolChecked(entry: ToolFactsInput, when: (iso: string) => string
   if (!entry || !entry.installed || !entry.probe) return "Not checked yet";
   const at = Date.parse(entry.probe.at);
   if (!Number.isFinite(at)) return "Not checked yet";
-  return `${entry.probe.ok ? "Answered" : "Did not answer"} ${when(entry.probe.at)}`;
+  const line = `${entry.probe.ok ? "Answered" : "Did not answer"} ${when(entry.probe.at)}`;
+  if (!entry.probe.ok && /command now runs a different tool/i.test(entry.probe.detail))
+    return `${line} · command now runs a different tool`;
+  return line;
 }
 
 /** The line under a tool's name: "Subscription · Answered 10 Dec, 07:20". */

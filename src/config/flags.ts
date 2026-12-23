@@ -554,7 +554,8 @@ export const FLAGS = [
     kind: "setting",
     owner: "AI tools",
     default: "21600",
-    changes: "Time between AI tool checks, in seconds.",
+    changes:
+      "Time between successful AI tool checks, in seconds. A failed or unanswered check is retried in minutes.",
     turnedOnBy: "operator",
   },
   {

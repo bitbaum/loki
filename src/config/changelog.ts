@@ -29,6 +29,18 @@ export interface ReleaseEntry {
 /** Newest first. */
 export const FLEET_RUNNER_RELEASES: ReleaseEntry[] = [
   {
+    version: "0.8.90",
+    tag: "fleet-runner-v0.8.90",
+    date: "2026-12-21T19:53:30Z",
+    highlights: [
+      "Check AI tools now asks this machine to try each tool again, including sign-in.",
+      "A tool check that did not answer is tried again in a few minutes.",
+      "If a command now runs a different tool, Compute says so.",
+    ],
+    breaking: [],
+    notes: "",
+  },
+  {
     version: "0.8.89",
     tag: "fleet-runner-v0.8.89",
     date: "2026-12-21T16:32:23Z",

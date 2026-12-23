@@ -25,6 +25,7 @@ const validCases = [
   { type: "auto_continue", payload: { tab: "truthseeker", enabled: true } },
   { type: "install_cli", payload: { agent: "gemini" } },
   { type: "peek_tab", payload: { tab: "truthseeker" } },
+  { type: "provider_check", payload: { channel: "cloud" } },
 ] as const;
 
 for (const command of validCases) {
@@ -49,6 +50,10 @@ const invalidCases = [
   },
   { command: { type: "install_cli", payload: {} }, error: "agent" },
   { command: { type: "peek_tab", payload: {} }, error: "tab" },
+  {
+    command: { type: "provider_check", payload: { channel: "elsewhere" } },
+    error: "channel",
+  },
   { command: { type: "transcribe", payload: {} }, error: "does not handle" },
   { command: { type: "repair_helper", payload: {} }, error: "does not handle" },
   // A row can only name a recipe — never a raw url or free-form steps.

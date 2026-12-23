@@ -507,6 +507,25 @@ export async function pushNow(): Promise<void> {
   }
 }
 
+/**
+ * Push and wait until a report that started after this call has been sent.
+ * Compute's "Check AI tools now" acks only after this, so the page cannot
+ * reload the previous snapshot while a heartbeat push is still in flight.
+ */
+export async function pushNowWait(): Promise<void> {
+  const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+  while (!stopped) {
+    while (pushNowInFlight && !stopped) await pause(40)
+    if (stopped) return
+    const idle = !pushNowInFlight
+    await pushNow()
+    if (idle) {
+      while (pushNowInFlight && !stopped) await pause(40)
+      if (!pushNowInFlight) return
+    }
+  }
+}
+
 /** Called when a new token is saved (paste flow, deep-link auth). */
 export function restartPusher(): void {
   stopPusher()

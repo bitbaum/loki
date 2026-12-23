@@ -26,7 +26,7 @@ import { softwareWords } from "@/lib/machines/software";
 import { computeProvider } from "@/lib/machines/provider-registry";
 import { serverPrice, serverSize } from "@/lib/machines/providers";
 import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
-import type { ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
+import { DIFFERENT_TOOL, type ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
@@ -231,11 +231,13 @@ function toolRow(
     note:
       s.state === "quota"
         ? "wait for the limit to reset"
-        : s.state === "error" || s.state === "unknown"
-          ? "open the tool on this machine to check"
-          : row.warn && s.state !== "expires"
-            ? (row.note ?? null)
-            : signInHere,
+        : s.state === "error" && entry?.probe?.detail?.includes(DIFFERENT_TOOL)
+          ? DIFFERENT_TOOL
+          : s.state === "error" || s.state === "unknown"
+            ? "open the tool on this machine to check"
+            : row.warn && s.state !== "expires"
+              ? (row.note ?? null)
+              : signInHere,
     switchable,
     signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,

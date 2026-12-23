@@ -237,18 +237,90 @@ export function MachineCardView({
         >
           Open its terminal
         </Link>
-        {/* The machine re-reads each tool's sign-in with every report; this
-            asks for its newest one. It makes no call to any AI tool. */}
-        <button type="button" className="ui-btn-secondary min-h-11" onClick={onChange}>
-          {C.tools.checkNow}
-        </button>
-        {m.lastSeen && (
-          <span className="text-xs text-text-tertiary" role="status">
-            {C.tools.readAt(clock(Date.parse(m.lastSeen)))}
-          </span>
-        )}
+        <CheckAiToolsButton machineId={m.id} lastSeen={m.lastSeen} onChange={onChange} />
       </div>
     </section>
+  );
+}
+
+/** Asks this machine to re-probe every AI tool, then reloads the report. */
+export function CheckAiToolsButton({
+  machineId,
+  lastSeen,
+  onChange,
+}: {
+  machineId: "cloud" | "local";
+  lastSeen: string | null;
+  onChange: () => void;
+}) {
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const check = async () => {
+    setChecking(true);
+    setError(null);
+    const started = Date.now();
+    try {
+      const r = await fetch("/api/machines/check-tools", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ channel: machineId }),
+      });
+      const j = (await r.json().catch(() => null)) as {
+        error?: string;
+        resultUrl?: string;
+        waitMs?: number;
+      } | null;
+      if (!r.ok || !j?.resultUrl) {
+        setError(j?.error ?? C.tools.checkFailed);
+        return;
+      }
+      const waitMs = typeof j.waitMs === "number" && j.waitMs > 0 ? j.waitMs : 150_000;
+      while (Date.now() - started < waitMs) {
+        await pause(1500);
+        const a = (await fetch(j.resultUrl)
+          .then((x) => (x.ok ? x.json() : null))
+          .catch(() => null)) as { status?: string; error?: string } | null;
+        if (a?.status === "ready") {
+          onChange();
+          return;
+        }
+        if (a?.status === "error") {
+          setError(a.error ?? C.tools.checkFailed);
+          return;
+        }
+      }
+      setError(C.tools.checkNoAnswer);
+    } finally {
+      setChecking(false);
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="ui-btn-secondary min-h-11"
+        onClick={() => void check()}
+        disabled={checking}
+      >
+        {checking ? C.tools.checking : C.tools.checkNow}
+      </button>
+      {lastSeen && !checking && (
+        <span className="text-xs text-text-tertiary" role="status">
+          {C.tools.readAt(clock(Date.parse(lastSeen)))}
+        </span>
+      )}
+      {checking && (
+        <span className="text-xs text-text-tertiary" role="status">
+          {C.tools.checking}
+        </span>
+      )}
+      {error && (
+        <span className="text-xs text-status-warning" role="status">
+          {error}
+        </span>
+      )}
+    </>
   );
 }
 

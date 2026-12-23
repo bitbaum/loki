@@ -144,6 +144,13 @@ export interface ProviderLoginCommand {
   }
 }
 
+export interface ProviderCheckCommand {
+  type: 'provider_check'
+  payload: {
+    channel?: string
+  }
+}
+
 export interface PeekTabCommand {
   type: 'peek_tab'
   payload: {
@@ -185,6 +192,7 @@ export type ValidatedCommand =
   | AutoContinueCommand
   | InstallCliCommand
   | ProviderLoginCommand
+  | ProviderCheckCommand
   | PeekTabCommand
   | PeekStreamCommand
   | BrowserTaskCommand
@@ -249,6 +257,8 @@ export function validateCommand(raw: unknown): ValidationResult {
       return validateInstallCli(payload)
     case 'provider_login':
       return validateProviderLogin(payload)
+    case 'provider_check':
+      return validateProviderCheck(payload)
     case 'peek_tab':
       return validatePeekTab(payload)
     case 'peek_start':
@@ -511,6 +521,20 @@ function validateProviderLogin(payload: Record<string, unknown>): ValidationResu
     return { ok: false, error: "provider_login payload 'provider' must be claude, codex or gemini" }
   }
   return { ok: true, command: { type: 'provider_login', payload: { provider } } }
+}
+
+function validateProviderCheck(payload: Record<string, unknown>): ValidationResult {
+  const channel = payload.channel
+  if (channel !== undefined && channel !== 'cloud' && channel !== 'local') {
+    return { ok: false, error: "provider_check payload 'channel' must be cloud or local" }
+  }
+  return {
+    ok: true,
+    command: {
+      type: 'provider_check',
+      payload: typeof channel === 'string' ? { channel } : {},
+    },
+  }
 }
 
 function validateInstallCli(payload: Record<string, unknown>): ValidationResult {
