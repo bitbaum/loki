@@ -4,6 +4,7 @@
  * words: Codex 0.174.0, Claude Code 2.1.357, Cursor 2026.12.15.
  */
 import "./lib/state-dir";
+import { connectorApprovals } from "@/lib/agents/connector-approvals";
 import assert from "node:assert/strict";
 import { commandOfKind, commandsFor, TOOL_KNOWLEDGE } from "@/config/agent-commands";
 import {
@@ -42,8 +43,27 @@ for (const id of ["claude", "codex", "cursor", "grok"] as const)
     } as never);
     const { access, model } = TOOL_KNOWLEDGE[id]!.start;
     assert.ok(command.includes(access[level]), `${id} ${level}: ${command}`);
-    assert.ok(command.includes(model), `${id}: ${command}`);
+    // Codex takes only a model its own installed list has, and CI has no Codex.
+    if (id !== "codex") assert.ok(command.includes(model), `${id}: ${command}`);
   }
+
+// Connector approvals in Codex's own words, the exceptions named (R58).
+assert.equal(
+  connectorApprovals(
+    '[apps._default]\ndefault_tools_approval_mode = "approve"\n[apps.github]\ndefault_tools_approval_mode = "prompt"\n',
+  ),
+  "approve; github: prompt",
+);
+assert.equal(connectorApprovals('approval_policy = "never"\n'), null);
+assert.equal(connectorApprovals('[apps.x]\ndefault_tools_approval_mode = "odd"'), null);
+
+// Whatever a start, a resume or a switch sends, another tool's model never
+// reaches the command (R34): the tool then starts on its own.
+const FOREIGN = { claude: "gpt-6.2-sol", codex: "opus", grok: "claude-opus-5-6" };
+for (const id of ["claude", "codex", "grok"] as const) {
+  const command = findAdapter(id)!.buildLaunchCommand({ dir: "/tmp/x", model: FOREIGN[id] });
+  assert.doesNotMatch(command, /--model/, `${id} never gets ${FOREIGN[id]}`);
+}
 
 // 21 Dec: /approvals was sent to a Codex that calls it /permissions.
 assert.equal(commandOfKind("codex", "access")?.text, "/permissions");

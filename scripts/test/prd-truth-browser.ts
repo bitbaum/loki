@@ -254,8 +254,12 @@ async function main() {
       const notStarted = page.locator(".ui-prd-row", { hasText: "No linked evidence" }).first();
       await notStarted.click();
       await page.getByRole("button", { name: "Use in build" }).click();
-      await page.getByLabel("AI tool", { exact: true }).selectOption("cloud:codex");
-      await page.getByLabel("Model", { exact: true }).selectOption("example-model");
+      await page
+        .getByRole("combobox", { name: "AI tool", exact: true })
+        .selectOption("cloud:codex");
+      await page
+        .getByRole("combobox", { name: "Model", exact: true })
+        .selectOption("example-model");
       await page.getByRole("button", { name: "Start a session for this item" }).click();
       await page.getByText("A session was started for this item.").waitFor();
       const sentBody = JSON.parse(requests[0]!) as {

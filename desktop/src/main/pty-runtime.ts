@@ -24,7 +24,10 @@ import { forgetSessionFolderWork, sessionKeep, sessionWatchFile } from "./sessio
 import { deferredClosesDue, type SessionKeepReason } from "@/lib/session-keep";
 import { agentIdleCloseMs, idleSessionsToClose } from "@/lib/idle-sessions";
 import { provisionAgentWorkspace } from "@/lib/agent-execution/launch";
-import { shellPreflightFailure } from "@/lib/agent-execution/shell-preflight";
+import { shellCheckLine, shellPreflightFailure } from "@/lib/agent-execution/shell-preflight";
+import { readConnectorApprovals } from "@/lib/agents/codex";
+import { isTemporaryFolder } from "@/lib/agent-execution/folder-storage";
+import { unsentAfter } from "@/lib/unsent-input";
 import type { AgentOption } from "@/lib/agent-registry";
 import { missingAgentReason } from "@/lib/agents/launch-check";
 import { ensureGrokWorkspaceTrusted } from "./grok-prep";
@@ -230,6 +233,10 @@ export async function launchAgentPty(
     workspaceId: runnerWorkspaceId(tab),
   });
   forgetWatchdogStop(tab);
+  startChecks.set(tab.toLowerCase(), {
+    temporaryFolder: isTemporaryFolder(effectiveDir),
+    connectors: agent === "codex" ? readConnectorApprovals() : null,
+  });
   agentByTab.set(tab.toLowerCase(), agent);
   dirByTab.set(tab.toLowerCase(), effectiveDir);
   // Written down so a builder restart reopens it (tab-memory). Crossed off
@@ -256,7 +263,10 @@ export async function launchAgentPty(
   exitWatch.set(
     tab.toLowerCase(),
     executor.subscribe(runnerWorkspaceId(tab), 0, (e) => {
-      if (e.kind === "output") lastOutputByTab.set(tab.toLowerCase(), Date.now());
+      if (e.kind === "output") {
+        lastOutputByTab.set(tab.toLowerCase(), Date.now());
+        noteShellCheck(tab);
+      }
       if (e.kind !== "exit") return;
       const key = tab.toLowerCase();
       const started = startedByTab.get(key);
@@ -292,6 +302,20 @@ export async function launchAgentPty(
     }),
   );
 }
+
+/** What the start found out (R42, R67): whether local commands run, and
+ *  whether the folder is one that can be gone after a restart. */
+const startChecks = new Map<string, { shell?: string; temporaryFolder: boolean; connectors: string | null }>();
+
+/** Read off the first lines, once: the AI tool draws over them. */
+function noteShellCheck(tab: string): void {
+  const checks = startChecks.get(tab.toLowerCase());
+  if (!checks || checks.shell) return;
+  const line = shellCheckLine(peekPtyBuffer(tab) ?? "");
+  if (line) checks.shell = line;
+}
+
+export const startChecksOf = (tab: string) => startChecks.get(tab.toLowerCase()) ?? null;
 
 /** What a session was started with: its model, label and resumed
  *  conversation. Reported in the heartbeat so the session list can say them. */
@@ -398,6 +422,7 @@ export function injectPty(tab: string, text: string): void {
   // dispatches). Modern TUIs (Claude Code/Ink, readline ≥ bash 5.1) treat a
   // CR AFTER the end marker as a real keypress: submit.
   executor.write(id, `\x1b[200~${body}\x1b[201~`);
+  unsentByTab.delete(tab.toLowerCase());
   setTimeout(() => executor.write(id, "\r"), 250);
   setTimeout(() => executor.write(id, "\r"), 800);
 }
@@ -622,8 +647,16 @@ export function writeRawKey(tab: string, bytes: string): void {
   if (!isPtyBacked(tab)) return;
   // A viewer's answer to a terminal query is not a key (terminal-reports.ts).
   const keys = stripTerminalReports(bytes);
-  if (keys) executor.write(runnerWorkspaceId(tab), keys);
+  if (!keys) return;
+  const key = tab.toLowerCase();
+  unsentByTab.set(key, unsentAfter(unsentByTab.get(key) ?? false, keys));
+  executor.write(runnerWorkspaceId(tab), keys);
 }
+
+/** Tabs with words typed and not sent (lib/unsent-input). */
+const unsentByTab = new Map<string, boolean>();
+export const ptyHasUnsentInput = (tab: string): boolean =>
+  unsentByTab.get(tab.toLowerCase()) ?? false;
 
 /** Resize the agent's PTY (interactive terminal fit). No-ops without a live PTY. */
 export function resizePty(tab: string, cols: number, rows: number): void {
@@ -694,6 +727,8 @@ export async function terminatePty(
   await executor.terminate(runnerWorkspaceId(tab));
   agentByTab.delete(tab.toLowerCase());
   startedByTab.delete(tab.toLowerCase());
+  startChecks.delete(tab.toLowerCase());
+  unsentByTab.delete(tab.toLowerCase());
   lastOutputByTab.delete(tab.toLowerCase());
   deferredClose.delete(tab.toLowerCase());
 }

@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { agentNotInstalledMessage, missingAgentReason } from "@/lib/agents/launch-check";
 import { findAdapter } from "@/lib/agents";
-import { AGENT_SHELL_PREFLIGHT } from "@/lib/agent-execution/shell-preflight";
+import { AGENT_SHELL_PREFLIGHT, shellCheckLine } from "@/lib/agent-execution/shell-preflight";
 
 const cloud = agentNotInstalledMessage("Codex", "cloud");
 assert.match(cloud, /^Codex is not installed on the cloud runner, so nothing was started\./);
@@ -38,10 +38,14 @@ const shell = (path: string) =>
   });
 const success = shell(process.env.PATH ?? "");
 assert.equal(success.status, 0, success.stderr);
-assert.match(success.stdout, /Local shell check passed\.\nlaunched/);
+assert.match(success.stdout, /Local shell check passed: shell, git, pnpm\. Tests .*\nlaunched/);
+// What it found is kept with the session, not only printed (R42).
+assert.match(shellCheckLine(success.stdout)!, /^Works: shell, git, pnpm\. Tests (?:can run|need)/);
+assert.equal(shellCheckLine("› Ask Codex to do anything"), null);
 const failure = shell("/missing/loki/test-path");
 assert.equal(failure.status, 126);
 assert.match(failure.stderr, /Check that Git is installed/);
 assert.doesNotMatch(failure.stdout, /launched/);
+assert.match(shellCheckLine(failure.stderr)!, /Check that Git is installed/);
 
 console.log("✓ agent-launch-check: passed");

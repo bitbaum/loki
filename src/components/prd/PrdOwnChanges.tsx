@@ -6,13 +6,16 @@ import { PRD_CHANGE_COPY as C } from "@/config/prd-copy";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { postJson } from "@/lib/api/fetch";
 import { formatViewerDateTime } from "@/lib/dates";
+import type { FindingMatch } from "@/lib/prd/finding";
 import type { OwnChange } from "@/lib/prd/item-layer";
 
 type Where = { projectId: string; slug: string };
 const urlOf = (projectId: string) => `/api/v1/projects/${projectId}/prd/item`;
 
-/** Sends one change to the list; null when it went through, else why not. */
-async function send(projectId: string, body: object, method = "POST"): Promise<string | null> {
+type Sent = { why: string | null; match?: FindingMatch };
+
+/** Sends one change to the list; `why` is null when it went through. */
+async function sendForAnswer(projectId: string, body: object, method = "POST"): Promise<Sent> {
   try {
     const res =
       method === "POST"
@@ -22,13 +25,19 @@ async function send(projectId: string, body: object, method = "POST"): Promise<s
             headers: { "content-type": "application/json" },
             body: JSON.stringify(body),
           });
-    if (res.ok) return null;
-    const answer = (await res.json().catch(() => null)) as { error?: string } | null;
-    return answer?.error ?? C.listFailed;
+    const answer = (await res.json().catch(() => null)) as {
+      error?: string;
+      match?: FindingMatch;
+    } | null;
+    if (res.ok) return { why: null, match: answer?.match };
+    return { why: answer?.error ?? C.listFailed };
   } catch {
-    return C.listFailed;
+    return { why: C.listFailed };
   }
 }
+
+const send = async (projectId: string, body: object, method = "POST") =>
+  (await sendForAnswer(projectId, body, method)).why;
 
 /** Move an item one step in its phase, or take it off the list (R47). */
 export function ItemArrange({
@@ -112,14 +121,19 @@ export function AddItem({
   const [phase, setPhase] = useState(phases[0]?.key ?? "");
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
+  const [match, setMatch] = useState<FindingMatch | null>(null);
   const ready = title.trim().length >= 3 && words.trim().length >= 2 && !busy;
-  const add = async () => {
+  const add = async (use?: "report" | "contradiction" | "separate") => {
     setBusy(true);
     const body = check.trim() ? `${words.trim()}\n\n**Acceptance:** ${check.trim()}` : words.trim();
-    const failed = await send(projectId, { op: "add", slug, phase, title: title.trim(), body });
+    const sent = await sendForAnswer(projectId, {
+      ...{ op: "add", slug, phase, title: title.trim(), body },
+      ...(use && match ? { match: { use, id: match.id } } : {}),
+    });
     setBusy(false);
-    setWhy(failed);
-    if (failed) return;
+    setWhy(sent.why);
+    if (sent.match) setMatch(sent.match);
+    if (sent.why || sent.match) return;
     onChanged();
     onClose();
   };
@@ -129,7 +143,7 @@ export function AddItem({
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (ready) void add();
+          if (ready && !match) void add();
         }}
       >
         <label htmlFor={`${ids}-t`} className="flex flex-col gap-1">
@@ -176,9 +190,18 @@ export function AddItem({
             ))}
           </select>
         </label>
-        <button type="submit" className="ui-btn-primary min-h-11 self-start" disabled={!ready}>
-          {busy ? C.adding : C.add}
-        </button>
+        {match ? (
+          <MatchChoice
+            match={match}
+            busy={busy}
+            onUse={(use) => void add(use)}
+            onBack={() => setMatch(null)}
+          />
+        ) : (
+          <button type="submit" className="ui-btn-primary min-h-11 self-start" disabled={!ready}>
+            {busy ? C.adding : C.add}
+          </button>
+        )}
         {why && (
           <p role="alert" className="ui-prd-note text-status-negative">
             {why}
@@ -186,6 +209,55 @@ export function AddItem({
         )}
       </form>
     </DetailSheet>
+  );
+}
+
+/** The PRD has this already, or says otherwise: the person chooses (R54). */
+function MatchChoice({
+  match,
+  busy,
+  onUse,
+  onBack,
+}: {
+  match: FindingMatch;
+  busy: boolean;
+  onUse: (use: "report" | "contradiction" | "separate") => void;
+  onBack: () => void;
+}) {
+  const same = match.kind === "same";
+  return (
+    <div className="flex flex-col gap-2" role="status" data-finding-match={match.kind}>
+      <p className="ui-prd-sheet-text">
+        <strong className="font-medium text-text-primary">
+          {(same ? C.match.same : C.match.against)(match.id, match.title)}
+        </strong>
+        {match.why ? ` ${match.why}` : ""}
+      </p>
+      <p className="ui-prd-note">{same ? C.match.sameMeans : C.match.againstMeans}</p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="ui-btn-primary min-h-11"
+          disabled={busy}
+          onClick={() => onUse(same ? "report" : "contradiction")}
+        >
+          {busy ? C.adding : same ? C.match.report(match.id) : C.match.contradiction}
+        </button>
+        {same && (
+          <button
+            type="button"
+            className="ui-btn-secondary min-h-11"
+            disabled={busy}
+            onClick={() => onUse("separate")}
+          >
+            {C.match.separate}
+          </button>
+        )}
+        <button type="button" className="ui-btn-ghost min-h-11" disabled={busy} onClick={onBack}>
+          {C.match.back}
+        </button>
+      </div>
+    </div>
   );
 }
 

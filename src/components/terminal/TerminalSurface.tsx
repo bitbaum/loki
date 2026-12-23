@@ -26,6 +26,7 @@ import { TerminalMobileHeader } from "./TerminalMobileHeader";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
 import { SessionDetails } from "./SessionDetails";
+import { SessionMemoryNotice } from "./SessionMemory";
 import { SessionSignIn } from "./SessionSignIn";
 import { sessionWhereLine } from "@/lib/session-place";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
@@ -162,7 +163,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const terminalOnly = transcriptMissing || rawTab;
   const layout = sessionLayout(termView, terminalOnly, chatAvailable, railFits, wide);
   // `pane` is what the main column draws; `view` is what the switch says.
-  const { view, bodyView: pane, browserBeside, switchViews, canSwitchView } = layout;
+  const { view, bodyView: pane, browserBeside, switchViews, canSwitchView, setView } = layout;
   const [liveState, setLiveState] = useTerminalLiveState(`${channel}:${activeTab}:${pane}`);
   // A shell has no project: no Loki rail, no fleet context, no screen read by a model.
   const projectKey = rawTab ? null : (tabContext?.projectName ?? activeTab ?? initialTab ?? null);
@@ -288,7 +289,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       onOpenMore={() => setMoreOpen(true)}
       moreHasExplain={explainInMore}
       view={view}
-      onViewChange={activeTab && canSwitchView ? termView.setView : undefined}
+      onViewChange={activeTab && canSwitchView ? setView : undefined}
       viewOptions={switchViews}
       extra={toolbarExtra}
     />
@@ -375,10 +376,11 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         switchingAgent={ta.switchingAgent}
         agentSwitchDisabledReason={agentSwitchDisabledReason}
         view={view}
-        onViewChange={canSwitchView ? termView.setView : undefined}
+        onViewChange={canSwitchView ? setView : undefined}
         viewOptions={switchViews}
         agentSwitch={!quiet}
         model={activeSession?.model ?? null}
+        memory={activeSession?.memory}
       />
     ) : undefined;
   const column = (
@@ -420,6 +422,11 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
           sendKey={sendReported}
         />
       )}
+      <SessionMemoryNotice
+        memory={activeSession?.memory}
+        live={headerState === "live"}
+        sendKey={sendReported}
+      />
       <SessionSignIn session={activeSession} channel={channel} />
       <ContinueInCloudBar move={moveToCloud} />
       {isShell && <ShellBanner channel={channel} shell={plainShell} />}
@@ -468,7 +475,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
                 focusTerminal={focusTerminal}
                 waitingReason={activeSession?.waitingReason ?? null}
                 permission={activeSession?.permission ?? null}
-                showTerminal={termView.showTerminal}
+                showTerminal={() => setView("terminal")}
                 onExplain={projectKey ? explainer.ask : undefined}
                 sessionDraft={sessionDraft}
                 projectKey={projectKey}
@@ -482,7 +489,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
                     ? EXECUTOR_COPY.terminal.thisComputerStalledHint
                     : EXECUTOR_COPY.terminal.cloudStalledHint
                 }
-                showChat={chatAvailable ? () => termView.setView("chat") : undefined}
+                showChat={chatAvailable ? () => setView("chat") : undefined}
               />
             )}
           </TerminalSessionBody>

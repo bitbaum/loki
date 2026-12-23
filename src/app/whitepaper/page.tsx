@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { WhereFrom } from "@/components/ui/where-from";
 import { PublicPage } from "@/components/public/PublicPage";
 import { extractToc, normalizeMarkdown, parseFrontmatter } from "@bitbaum/bip-kit";
 import "@bitbaum/bip-kit/styles.css";
@@ -47,7 +48,8 @@ export default function WhitepaperPage() {
       facts={
         <>
           Whitepaper {version}
-          {publishedAt ? ` · ${longDate(publishedAt)}` : ""} · {minutes} min read
+          {publishedAt ? ` · ${longDate(publishedAt)}` : ""} · {minutes} min read{" "}
+          <WhereFrom of="whitepaper-figures" />
         </>
       }
       contents={[

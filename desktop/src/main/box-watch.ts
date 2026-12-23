@@ -28,6 +28,8 @@ import {
   laneNamesFromStore,
   recentStops,
   recentWarnings,
+  nearCapPrompt,
+  SAVE_ASK_EVERY_MS,
   stopNoticePrompt,
   watchBoxes,
   type BoxLookup,
@@ -537,6 +539,7 @@ export function startBoxWatch(
   if (mode === "off") return;
   let memory: BoxWatchMemory = BOX_WATCH_START;
   let running = false;
+  const savedAt = new Map<string, number>();
   const pass = async () => {
     if (running) return;
     running = true;
@@ -583,6 +586,11 @@ export function startBoxWatch(
         if (notice && mode !== "act") continue;
         if (warn.tab) {
           if (notice) tellSession(warn.tab, stopNoticePrompt(warn));
+          // Told while there is still time to save, and not over and over by
+          // one that goes up and down around the line (R39).
+          else if (mode === "act" && now - (savedAt.get(warn.tab) ?? 0) > SAVE_ASK_EVERY_MS) {
+            if (tellSession(warn.tab, nearCapPrompt(warn))) savedAt.set(warn.tab, now);
+          }
           recordWarn(
             {
               tab: warn.tab,

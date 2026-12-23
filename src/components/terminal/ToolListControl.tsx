@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { LAUNCH_PERMISSION_CHOICES } from "@/lib/permission-level";
 import { profileLevel, type ToolMenu } from "@/lib/tool-menu";
-import { chooseEntry, closeMenu, openMenu, type MenuSession } from "@/lib/tool-menu-client";
+import { menuDriver, type MenuSession } from "@/lib/tool-menu-client";
+import { chooseEntry, closeMenu, openMenu } from "@/lib/tool-menu-drive";
 import { OptionRow } from "./sheet-rows";
 
 /**
@@ -32,7 +33,7 @@ export function ToolListControl({
   const left = useRef<() => void>(() => {});
   useEffect(() => {
     left.current = () => {
-      if (menu) void Promise.resolve(closeMenu(session)).catch(() => {});
+      if (menu) void Promise.resolve(closeMenu(menuDriver(session))).catch(() => {});
     };
   });
   useEffect(() => () => left.current(), []);
@@ -51,7 +52,7 @@ export function ToolListControl({
 
   const open = () =>
     run("open", async () => {
-      const list = await openMenu(session, command);
+      const list = await openMenu(menuDriver(session), command);
       setMenu(list);
       if (!list)
         setNote(
@@ -62,14 +63,14 @@ export function ToolListControl({
   const choose = (index: number) =>
     run(index, async () => {
       const chosen = menu!.entries[index]!.title;
-      const next = await chooseEntry(session, menu!, index);
+      const next = await chooseEntry(menuDriver(session), menu!, index);
       setMenu(next);
       if (!next) setNote(`Asked for ${chosen}. The session shows it with its next answer.`);
     });
 
   const cancel = () =>
     run("open", async () => {
-      await closeMenu(session);
+      await closeMenu(menuDriver(session));
       setMenu(null);
     });
 

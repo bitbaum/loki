@@ -179,6 +179,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       at: a.at ?? new Date(now).toISOString(),
       action: "Open",
       href: a.href ?? "/compute/health",
+      ...(a.stall ? { stall: a.stall } : {}),
       ...(a.urgent ? { urgent: true } : {}),
     });
   }

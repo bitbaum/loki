@@ -76,12 +76,17 @@ async function main() {
     entry: `import{PrdTab}from'./src/components/prd/PrdTab';
             import{PrdCompose}from'./src/components/prd/PrdCompose';
             import{PrdView}from'./src/components/prd/PrdView';
-            window.stage={items:(p)=><PrdView data={p.data} projectId="shop" startIn="corner-shop" onChanged={()=>{document.body.dataset.reads=String(Number(document.body.dataset.reads??0)+1)}}/>,
+            window.stage={items:(p)=><PrdView data={p.data} projectId={p.project??"shop"} startIn="corner-shop" onChanged={()=>{document.body.dataset.reads=String(Number(document.body.dataset.reads??0)+1)}}/>,
               tab:(p)=><PrdTab projectId={p.id} startIn={p.startIn}/>,
               change:(p)=><PrdCompose mode={p.mode} tab="corner-shop" batchBranch="next" onClose={()=>{}}/>};`,
     routes: {
       "/api/v1/projects/none/prd": { ok: true, prd: { state: "no-prd", batchBranch: "next" } },
       "/api/v1/projects/shop/prd/item": { ok: true, item: "R3", kept: true },
+      "/api/v1/projects/known/prd/item": {
+        ok: true,
+        kept: false,
+        match: { kind: "same", id: "R1", title: "Open the till", why: "Both open the till." },
+      },
       "/api/inject": { ok: true, openUrl: "/terminal?source=cloud&tab=corner-shop~aabbccdd" },
       "/api/terminal/launch-options?project=corner-shop": {
         machines: [
@@ -230,7 +235,7 @@ async function main() {
       await shot(change, `change-${view.name}.png`);
       // Auto, or a tool that can start now with the models it reported (R47); one
       // that is out of its limit is not offered, and that is said.
-      const tool = sheet.getByLabel("AI tool");
+      const tool = sheet.getByRole("combobox", { name: "AI tool", exact: true });
       assert.deepEqual(await tool.locator("option").allInnerTexts(), [
         "Auto",
         "Codex · Loki Cloud",
@@ -258,8 +263,12 @@ async function main() {
         mode: { kind: "change", slug: "corner-shop", version: "1.2", section: null },
       });
       await chosen.getByLabel("What should change, in your own words").fill("Cards from spring.");
-      await chosen.getByLabel("AI tool", { exact: true }).selectOption("cloud:codex");
-      await chosen.getByLabel("Model", { exact: true }).selectOption("example-model");
+      await chosen
+        .getByRole("combobox", { name: "AI tool", exact: true })
+        .selectOption("cloud:codex");
+      await chosen
+        .getByRole("combobox", { name: "Model", exact: true })
+        .selectOption("example-model");
       await chosen.getByRole("button", { name: "Start the change" }).click();
       await chosen.getByText("A session is making the change.").waitFor();
       const picked = JSON.parse(injected[0]!) as Record<string, string>;
@@ -279,7 +288,7 @@ async function main() {
       await stage.mount(items, "items", { data: PRD });
       const own = items.locator("[data-own-changes]");
       await own.getByText(/R2 added: One tap/).waitFor();
-      assert.match(await own.innerText(), /23 Dec/, "each change has its time");
+      assert.match(await own.innerText(), /23 Dec, \d\d:\d\d/, "each change has its time");
       await own.getByRole("button", { name: /^Undo: R2 added/ }).click();
       await items.getByRole("button", { name: "Add an item" }).click();
       await items.getByLabel("What it is, in a few words").fill("Pay with cash");
@@ -309,6 +318,29 @@ async function main() {
         "4",
         "the list is read again after each",
       );
+      // The PRD has it already (R54): said before anything is added, and the
+      // person chooses.
+      const twice = await stage.page(view);
+      const asked: Array<Record<string, unknown>> = [];
+      twice.on("request", (r) => {
+        if (r.url().endsWith("/prd/item")) asked.push(JSON.parse(r.postData() ?? "{}"));
+      });
+      await stage.mount(twice, "items", { data: PRD, project: "known" });
+      await twice.getByRole("button", { name: "Add an item" }).click();
+      await twice.getByLabel("What it is, in a few words").fill("Open up the till");
+      await twice.getByLabel("What must be true when it is done").fill("The till opens.");
+      await twice.getByRole("button", { name: "Add it" }).click();
+      await twice.getByText("R1 already asks for this: Open the till").waitFor();
+      await shot(twice, `item-known-${view.name}.png`);
+      await twice.getByRole("button", { name: "Add it to R1" }).click();
+      await twice.waitForTimeout(200);
+      assert.deepEqual(
+        asked.map((b) => b.match ?? null),
+        [null, { use: "report", id: "R1" }],
+      );
+      assert.deepEqual(stageErrors(twice), []);
+      await twice.close();
+
       // And into the file: the form opens with the changes in words.
       await items.getByRole("button", { name: "Write them into the PRD file" }).click();
       assert.match(

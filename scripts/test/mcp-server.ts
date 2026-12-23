@@ -37,7 +37,7 @@ import {
 } from "@/lib/mcp/auth";
 import { handleMcpPost, isAcceptableProtocolHeader, JSONRPC } from "@/lib/mcp/server";
 import { resolveActionId } from "@/lib/mcp/tools";
-import type { McpCaller, McpServices } from "@/lib/mcp/types";
+import type { McpCaller, McpServices, SiteView } from "@/lib/mcp/types";
 import { defineTool, readOnlyRegistry } from "@/lib/agent/tools/registry";
 
 let pass = 0;
@@ -261,7 +261,38 @@ async function main() {
   // ── JSON-RPC ──────────────────────────────────────────────────────────────
   const calls: string[] = [];
   const asked: Array<{ sessionKey: string; readOnly: boolean }> = [];
+  const bar: SiteView = {
+    id: "5b0f9a52-6f0e-4c1c-9d6e-0a3a4f1f7a01",
+    name: "Flux Bar",
+    previewUrl: "https://loki.orangecat.ch/site-preview/5b0f9a52",
+    publicUrl: "https://loki.orangecat.ch/s/flux-bar",
+    online: false,
+    unpublishedChanges: false,
+    build: {
+      status: "running",
+      steps: [{ label: "Choosing the pages and the look", state: "doing" }],
+      error: null,
+    },
+    changesLeft: 12,
+  };
+  let ownSites: SiteView[] = [];
   const services: McpServices = {
+    sites: async () => ownSites,
+    watchSite: async (_u, id) => ownSites.find((s) => s.id === id) ?? null,
+    startSite: async (_u, input) => {
+      if (ownSites.length) return { ok: false, error: "This account already has its free site." };
+      calls.push(`start:${input.name}`);
+      ownSites = [bar];
+      return { ok: true, siteId: bar.id };
+    },
+    changeSite: async (_u, id, words) => {
+      calls.push(`change:${id}:${words}`);
+      return { ok: true, siteId: id };
+    },
+    publishSite: async (_u, id) => {
+      calls.push(`publish:${id}`);
+      return { ok: true, siteId: id };
+    },
     ask: async (_u, message, opts) => {
       calls.push("ask");
       asked.push(opts);
@@ -474,7 +505,15 @@ async function main() {
 
   // ── scope gating: the consent screen must not lie ─────────────────────────
   const chat = caller([MCP_SCOPE.chat]);
-  for (const name of ["loki_dispatch", "loki_book", "loki_decide", "loki_browser_task"] as const) {
+  for (const name of [
+    "loki_dispatch",
+    "loki_book",
+    "loki_decide",
+    "loki_browser_task",
+    "loki_build_site",
+    "loki_change_site",
+    "loki_publish_site",
+  ] as const) {
     calls.length = 0;
     const r = await call(
       name,
@@ -578,6 +617,57 @@ async function main() {
     "loki_browser_task refuses a recipe that is not in config",
     (await call("loki_browser_task", { recipe: "open-anything", params: { url: "https://x" } }))
       .isError === true,
+  );
+
+  // ── Websites ──────────────────────────────────────────────────────────────
+  const words = "Flux is a small cocktail bar on Langstrasse 120 in Zurich.";
+  const noSite = await call("loki_change_site", { words: "Make it darker" });
+  check(
+    "with no site, changing one names the tool that writes one",
+    noSite.isError === true && noSite.content[0].text.includes("loki_build_site"),
+  );
+  const started = await call("loki_build_site", { name: "Flux Bar", words });
+  check(
+    "loki_build_site gives the preview link at once and does not claim it is finished or online",
+    !started.isError &&
+      calls.includes("start:Flux Bar") &&
+      started.content[0].text.includes(bar.previewUrl) &&
+      started.content[0].text.includes("Not finished yet") &&
+      started.content[0].text.includes("Not online yet") &&
+      !started.content[0].text.includes(bar.publicUrl),
+  );
+  calls.length = 0;
+  const early = await call("loki_publish_site", {});
+  check(
+    "a site still being written is not put online",
+    early.isError === true && !calls.some((c) => c.startsWith("publish:")),
+  );
+  const again = await call("loki_build_site", { name: "Flux Bar", words });
+  check(
+    "a second free site is refused, with the first one's link",
+    again.isError === true && again.content[0].text.includes(bar.previewUrl),
+  );
+  ownSites = [{ ...bar, build: { status: "done", steps: [], error: null } }];
+  const ready = await call("loki_sites", {});
+  check("loki_sites says when it is ready", ready.content[0].text.includes("ready to look at"));
+  const live = await call("loki_publish_site", {});
+  check(
+    "loki_publish_site puts the only site online and gives its public address",
+    !live.isError &&
+      calls.includes(`publish:${bar.id}`) &&
+      live.content[0].text.includes(bar.publicUrl),
+  );
+  calls.length = 0;
+  const foreign = await call("loki_change_site", {
+    site: "00000000-0000-4000-8000-000000000000",
+    words: "Make it darker",
+  });
+  check("a site that is not theirs is refused", foreign.isError === true && calls.length === 0);
+  ownSites = [bar, { ...bar, id: "5b0f9a52-6f0e-4c1c-9d6e-0a3a4f1f7a02", name: "Other" }];
+  const which = await call("loki_change_site", { words: "Make it darker" });
+  check(
+    "with two sites it asks which, never picks one",
+    which.isError === true && which.content[0].text.includes("Other") && calls.length === 0,
   );
 
   const booked = await call("loki_book", {

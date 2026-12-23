@@ -759,6 +759,14 @@ export function stopNoticePrompt(warn: Pick<WarnedLane, "why" | "heldBytes" | "c
   return `Message from Loki, not from the person: ${warnedLaneSentence(warn)} End the heaviest command you started, and commit what you have now.`;
 }
 
+/** Asked again at most this often. */
+export const SAVE_ASK_EVERY_MS = 30 * 60_000;
+
+/** What it is told near its limit, before anything is stopped (R39). */
+export function nearCapPrompt(warn: Pick<WarnedLane, "why" | "heldBytes" | "capBytes">): string {
+  return `Message from Loki, not from the person: ${warnedLaneSentence(warn)} Commit what you have now, end the heavy commands you no longer need, then go on.`;
+}
+
 /** The same on the session itself, read later: what it held then, and the rule. */
 export function memoryWarningWords(
   warn: Pick<WarnedLane, "heldBytes" | "capBytes"> & { why?: BoxWarnWhy },

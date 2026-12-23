@@ -8,6 +8,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { stoppedLaneSentence } from "@/lib/agent-execution/box-watch";
+import { isTemporaryFolder } from "@/lib/agent-execution/folder-storage";
+import { resumeAfterEndPrompt } from "@/lib/session-end";
 import { snapshotWorktree } from "@/lib/session-snapshot";
 
 for (const k of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) {
@@ -48,5 +50,22 @@ assert.ok(stopBox.indexOf("snapshotWorktree(") < stopBox.indexOf("process.kill("
 const runner = fs.readFileSync("scripts/box-runner.ts", "utf8");
 const drain = runner.slice(runner.indexOf("const shutdown ="));
 assert.ok(drain.indexOf("snapshotWorktree(") < drain.indexOf("process.exit("));
+// The folder itself: one that can be gone after a restart is said at the start.
+const look = { real: (p: string) => p, type: () => 0xef53 };
+assert.equal(isTemporaryFolder("/tmp/work", look), true);
+assert.equal(isTemporaryFolder("/tmpfiles/work", look), false);
+assert.equal(isTemporaryFolder("/home/box/.loki/worktrees/a", look), false);
+assert.equal(isTemporaryFolder("/home/box/x", { ...look, type: () => 0x01021994 }), true, "tmpfs");
+
+// Resumed after a stop that lost files: from its own log, and it says what
+// it could not bring back. With a copy: from the copy.
+const stopped = { why: "over-memory", folder: "/home/box/w/1", provider: "codex" } as const;
+const lost = resumeAfterEndPrompt({ ...stopped, filesKept: false });
+assert.match(lost, /own log \(~\/\.codex\/sessions\/.*rollout-.*\): write again what is missing/);
+assert.match(lost, /say which files you could not bring back/);
+const copied = resumeAfterEndPrompt({ ...stopped, filesKept: true, snapshotDir: "/s/1" });
+assert.match(copied, /copy of its uncommitted files is in \/s\/1/);
+assert.doesNotMatch(copied, /own log/);
+
 fs.rmSync(root, { recursive: true, force: true });
 console.log("session-snapshot: ok");

@@ -1,9 +1,19 @@
 /** A running session that needs a look: one alert, and one push per episode. */
-import { refreshOrInsertActiveAlert } from "@/db/queries/alerts";
+import {
+  dismissAlertsById,
+  getActiveAlerts,
+  refreshOrInsertActiveAlert,
+} from "@/db/queries/alerts";
 import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import type { WarnedLane } from "@/lib/agent-execution/box-watch";
 import { pushToUser } from "@/lib/push-fanout";
 import { loadSessionIndex } from "@/lib/session-index-load";
+import {
+  STALL_ACTS,
+  STALL_LABEL,
+  stalledSessionOf,
+  type StalledSession,
+} from "@/lib/session-stall";
 import type { HealCheck } from "@/lib/heal-check";
 import {
   anyQuietPane,
@@ -28,7 +38,11 @@ async function tell(userId: string, notice: SessionNotice): Promise<void> {
       title: notice.title,
       description: notice.line,
       actionUrl: url,
-      metadata: { tab: notice.tab, episode: notice.episode },
+      metadata: {
+        tab: notice.tab,
+        episode: notice.episode,
+        ...(notice.stall ? { stall: notice.stall } : {}),
+      },
     },
     { renew: (prev) => (renewed = prev?.episode !== notice.episode) },
   );
@@ -38,7 +52,34 @@ async function tell(userId: string, notice: SessionNotice): Promise<void> {
     body: notice.line,
     url,
     tag: `session-look:${notice.tab}`,
+    ...(notice.stall
+      ? {
+          stall: notice.stall,
+          actions: STALL_ACTS.map((act) => ({ action: act, title: STALL_LABEL[act] })),
+        }
+      : {}),
   });
+}
+
+const isStalledIn = (stall: StalledSession, s: { tab: string | null; machine: string }) =>
+  s.tab?.toLowerCase() === stall.tab.toLowerCase() && s.machine === stall.channel;
+
+async function openStallAlerts(userId: string) {
+  return (await getActiveAlerts(userId)).flatMap((a) => {
+    const stall = a.type === "session_needs_a_look" ? stalledSessionOf(a.metadata) : null;
+    return stall ? [{ id: a.id, stall }] : [];
+  });
+}
+
+/** Its person dealt with it: the alert goes, wherever that was. */
+export async function settleStall(userId: string, session: StalledSession): Promise<void> {
+  const mine = (await openStallAlerts(userId)).filter((a) =>
+    isStalledIn(session, { tab: a.stall.tab, machine: a.stall.channel }),
+  );
+  await dismissAlertsById(
+    userId,
+    mine.map((a) => a.id),
+  );
 }
 
 export async function alertSessionNotices(input: {
@@ -51,11 +92,21 @@ export async function alertSessionNotices(input: {
   const now = input.now ?? Date.now();
   for (const n of [...stopNotices(input.warned, now), ...healCheckNotice(input.healCheck, now)])
     await tell(input.userId, n);
-  if (!anyQuietPane(input.panes, now)) return;
   if (now - (lastLook.get(input.userId) ?? 0) < STALL_LOOK_MS) return;
   lastLook.set(input.userId, now);
-  for (const session of await loadSessionIndex(input.userId)) {
+  const told = await openStallAlerts(input.userId);
+  if (!told.length && !anyQuietPane(input.panes, now)) return;
+  const sessions = await loadSessionIndex(input.userId);
+  for (const session of sessions) {
     const n = stallNotice(session, now);
     if (n) await tell(input.userId, n);
   }
+  // One that works again, or has ended, needs no look any more.
+  const over = told.filter(
+    (a) => !sessions.some((s) => s.activity?.stalled && isStalledIn(a.stall, s)),
+  );
+  await dismissAlertsById(
+    input.userId,
+    over.map((a) => a.id),
+  );
 }

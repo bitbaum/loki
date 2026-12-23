@@ -14,6 +14,7 @@
  * list, the fleet status and the Terminal's tabs all read this, so a lane can
  * no longer be "online: false" in one answer and open in another.
  */
+import type { SessionMemory } from "@/lib/session-memory";
 import type { RouteNotes } from "@/lib/autopilot-routing";
 import { isHeartbeatFresh } from "@/lib/builder-presence";
 import {
@@ -86,6 +87,16 @@ export type SessionRecord = {
   branch?: string | null;
   /** What that branch was cut from. */
   baseBranch?: string | null;
+  /** What it holds now and may hold, when its machine measures it. */
+  memory?: SessionMemory | null;
+  /** What the check of its local commands found at the start. */
+  shellCheck?: string | null;
+  /** When its AI tool asks before a connector acts, in that tool's words. */
+  connectors?: string | null;
+  /** Words typed in its input line and not sent; null when not reported. */
+  unsentInput?: boolean | null;
+  /** Its folder can be gone after a restart. */
+  temporaryFolder?: boolean;
   /** Commands Loki knows that its AI tool does not. */
   unknownCommands?: string[] | null;
   permission?: PaneRecord["permission"] | null;
@@ -264,6 +275,11 @@ export function buildSessionIndex(input: {
         branch: pane?.branch ?? run?.branch ?? null,
         baseBranch: pane?.baseBranch ?? null,
         unknownCommands: pane?.unknownCommands ?? null,
+        memory: pane?.memory ?? null,
+        shellCheck: pane?.shellCheck ?? null,
+        unsentInput: pane?.unsentInput ?? null,
+        connectors: pane?.connectors ?? null,
+        ...(pane?.temporaryFolder ? { temporaryFolder: true } : {}),
         permission: pane?.permission ?? null,
         startedAt: iso(run?.startedAt),
         runId: run?.id ?? null,

@@ -15,8 +15,9 @@ import type { EnqueueReport } from "@/lib/actions/enqueue-report";
 export type McpCaller = {
   /**
    * The Loki user the credential resolves to. Null when an OrangeCat token is
-   * valid but no Loki account carries that actor yet — the caller may still
-   * initialize and list tools, and every tool answers with how to link.
+   * valid but there is no Loki account and none may be made (sign-ups are
+   * closed) — the caller may still initialize and list tools, and every tool
+   * answers with the way forward.
    */
   userId: string | null;
   scopes: ReadonlySet<McpScope>;
@@ -65,6 +66,28 @@ export type BookRequest = {
   location?: string;
 };
 
+/** A website Loki wrote for the owner, as an agent needs to talk about it. */
+export type SiteView = {
+  id: string;
+  name: string;
+  /** Private link to the latest version: opens for whoever has it. */
+  previewUrl: string;
+  /** Where the published version is. Answers only when `online`. */
+  publicUrl: string;
+  online: boolean;
+  /** The preview is newer than what the public sees. */
+  unpublishedChanges: boolean;
+  build: {
+    status: "running" | "done" | "failed";
+    steps: Array<{ label: string; state: string }>;
+    error: string | null;
+  } | null;
+  /** Null: no limit. */
+  changesLeft: number | null;
+};
+
+export type SiteOutcome = { ok: true; siteId: string } | { ok: false; error: string };
+
 /**
  * Everything a tool may do to Loki — each one a call into the SAME function
  * the HTTP route for that action calls, never a re-implementation and never a
@@ -95,6 +118,13 @@ export type McpServices = {
   sessions(userId: string): Promise<SessionsOnBuilder[]>;
   /** One capture of a session's terminal output, raw, from a builder. */
   readSession(userId: string, tab: string, channel?: "cloud" | "local"): Promise<SessionRead>;
+  /** The websites Loki wrote for this account, newest first. */
+  sites(userId: string): Promise<SiteView[]>;
+  /** One of them, after waiting a little for a running build. Null: not theirs. */
+  watchSite(userId: string, siteId: string): Promise<SiteView | null>;
+  startSite(userId: string, input: { name: string; words: string }): Promise<SiteOutcome>;
+  changeSite(userId: string, siteId: string, words: string): Promise<SiteOutcome>;
+  publishSite(userId: string, siteId: string): Promise<SiteOutcome>;
   /** The /fill link for a known form. Null when the recipe or its parameters
    *  are refused. */
   browserTask(

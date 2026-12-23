@@ -116,6 +116,13 @@ const sources = {
     from: "Servers, sizes and prices are read from Hetzner with the key you gave.",
     link: { href: "https://console.hetzner.cloud", label: "Hetzner's console" },
   },
+  "whitepaper-figures": {
+    label: "Prices and limits in this paper",
+    means: "What a plan costs a month and how much of Loki it includes.",
+    from: "Written in the paper on the date shown above it, from Loki's own plan list. The pricing page always shows that list as it is now.",
+    age: "As old as the paper.",
+    link: { href: "/pricing", label: "Pricing" },
+  },
   capacity: {
     label: "AI capacity",
     means:

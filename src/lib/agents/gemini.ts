@@ -10,7 +10,7 @@ import { geminiSteering } from "./session-steering";
 import path from "path";
 import { existsSync } from "fs";
 import { HOME } from "@/lib/constants";
-import { shellEscape } from "@/lib/shell-escape";
+import { resumeOr, shellEscape } from "@/lib/shell-escape";
 import { commandExistsInPath, findCommandInPath } from "./helpers";
 import { execFileSync } from "node:child_process";
 import {
@@ -109,7 +109,6 @@ export const geminiAdapter: AgentAdapter = {
     // It used to come back as a fresh session with the conversation gone.
     // A conversation that is no longer there: the plain launch runs instead.
     const base = `gemini${trustFlag}${approvalFlag}${modelFlag}`;
-    const run = sessionId ? `${base} --resume ${shellEscape(sessionId)} || ${base}` : base;
-    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${run}`;
+    return `source ~/.bashrc >/dev/null 2>&1 || true; cd ${shellEscape(dir)} && ${resumeOr(base, sessionId)}`;
   },
 };

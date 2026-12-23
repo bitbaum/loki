@@ -5,6 +5,7 @@
  * model, and Loki's own copy would be stale. Pure.
  */
 import { PROMPT_ANSI_RE } from "@/lib/run-progress";
+import { modelLabel } from "@/lib/claude-transcript";
 import type { LaunchPermission } from "@/lib/permission-level";
 
 export type ToolMenuEntry = {
@@ -25,6 +26,8 @@ export type ToolMenu = {
    * the default of every other session on the machine.
    */
   sessionOnly: boolean;
+  /** Choosing here opens a further list (Codex: "Select Model and Effort"). */
+  leadsOn: boolean;
   /** Entries below the last one shown. */
   more: boolean;
 };
@@ -64,8 +67,10 @@ export function toolMenu(screen: string): ToolMenu | null {
   if (entries.length < 2 || below.length > 4) return null;
   // A list in an answer has no line of keys under it.
   if (!below.some((l) => /\besc\b|\benter\b/i.test(l))) return null;
+  const title = lines[first - 1]?.trim() ?? null;
   return {
-    title: lines[first - 1]?.trim() ?? null,
+    title,
+    leadsOn: /\band effort\b/i.test(title ?? ""),
     entries,
     marked,
     sessionOnly: below.some((l) => /\bs\b[^·]*\bsession\b/i.test(l)),
@@ -90,6 +95,18 @@ export function menuEntry(menu: ToolMenu, wanted: string): number {
   const word = (s: string) => s.toLowerCase().replace(/[^a-z0-9.]+/g, "-");
   return menu.entries.findIndex(
     (e) => word(e.title.replace(/\s*\(default\)$/i, "")) === word(wanted),
+  );
+}
+
+/** The same for a model, also when the list names it its own way: Claude Code
+ *  writes "Sonnet 5.6" for `sonnet` and `claude-sonnet-5-6`. */
+export function modelEntry(menu: ToolMenu, model: string): number {
+  const exact = menuEntry(menu, model);
+  if (exact >= 0) return exact;
+  const named = menuEntry(menu, modelLabel(model));
+  if (named >= 0 || !/^[a-z]+$/i.test(model)) return named;
+  return menu.entries.findIndex(
+    (e) => e.title.split(" ")[0]!.toLowerCase() === model.toLowerCase(),
   );
 }
 

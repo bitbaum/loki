@@ -2556,8 +2556,9 @@
     @apply mx-auto w-full px-4 pb-14 pt-8 sm:px-6 sm:pb-24 sm:pt-14 lg:px-10;
     max-width: var(--public-max);
   }
+  /* One column no wider than the page: a row's one-line summary is long. */
   .ui-pp-after {
-    @apply grid gap-10 border-t border-border-subtle pt-10;
+    @apply grid grid-cols-1 gap-10 border-t border-border-subtle pt-10;
   }
   .ui-pp-head {
     @apply grid gap-5 pb-8 sm:pb-12;
@@ -3801,6 +3802,13 @@
   .ui-term-session-meta {
     @apply block text-xs text-text-secondary;
   }
+  /* A session's memory: the words, and a bar no wider than they are. */
+  .ui-session-memory {
+    @apply inline-flex w-40 shrink-0 flex-col gap-1;
+  }
+  .ui-session-memory-words {
+    @apply truncate text-xs text-text-secondary;
+  }
   .ui-term-session-resume {
     @apply inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm;
   }
@@ -3972,6 +3980,10 @@
   }
   .ui-session-details-foot {
     @apply mt-auto flex flex-col gap-2 pt-3 text-xs text-text-tertiary;
+  }
+  /* Two of them stand together at the bottom, not one halfway up. */
+  .ui-session-details-foot + .ui-session-details-foot {
+    @apply mt-0;
   }
   .ui-term-pane-icon {
     @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary;

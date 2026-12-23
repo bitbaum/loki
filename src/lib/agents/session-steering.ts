@@ -198,7 +198,7 @@ export const geminiSteering: SessionSteering = {
   ]),
 };
 
-const BY_PROVIDER: Record<TranscriptProvider, SessionSteering> = {
+const BY_PROVIDER: Partial<Record<TranscriptProvider, SessionSteering>> = {
   claude: claudeSteering,
   codex: codexSteering,
   gemini: geminiSteering,
@@ -206,7 +206,7 @@ const BY_PROVIDER: Record<TranscriptProvider, SessionSteering> = {
 
 /** The steering spec for an agent id, or null for a CLI Loki cannot steer. */
 export function steeringFor(agent: string | null | undefined): SessionSteering | null {
-  return agent && agent in BY_PROVIDER ? BY_PROVIDER[agent as TranscriptProvider] : null;
+  return BY_PROVIDER[agent as TranscriptProvider] ?? null;
 }
 
 /** Tools Loki cannot steer still say when they are signed out (R105). */

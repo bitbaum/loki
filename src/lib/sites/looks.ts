@@ -9,7 +9,14 @@
  */
 import type { SiteThemeInput } from "@bitbaum/sitekit";
 
-type Look = { label: string; mood: string; theme: SiteThemeInput };
+type Look = {
+  label: string;
+  mood: string;
+  theme: SiteThemeInput;
+  /** The shape its opening is drawn with (a CSS border-radius), and its tilt in degrees. */
+  shape: string;
+  tilt?: number;
+};
 
 const status = { statusPositive: "#2e7d32", statusWarning: "#8a6d00", statusNegative: "#b3261e" };
 const statusDark = {
@@ -21,6 +28,7 @@ const statusDark = {
 export const SITE_LOOKS = {
   paper: {
     label: "Paper",
+    shape: "100% 0 0 0",
     mood: "warm off-white, ink text, terracotta accent; calm, crafted (bakeries, studios, makers)",
     theme: {
       palette: {
@@ -41,6 +49,7 @@ export const SITE_LOOKS = {
   },
   night: {
     label: "Night",
+    shape: "999px",
     mood: "near-black, warm light text, amber accent; bars, music, nightlife, events",
     theme: {
       palette: {
@@ -66,6 +75,7 @@ export const SITE_LOOKS = {
   },
   studio: {
     label: "Studio",
+    shape: "0",
     mood: "pure white, black type, no colour but one blue; precise, modern (consultants, tech, architects)",
     theme: {
       palette: {
@@ -91,6 +101,7 @@ export const SITE_LOOKS = {
   },
   garden: {
     label: "Garden",
+    shape: "100% 0 100% 0",
     mood: "soft green-white, deep green accent; fresh, natural (food, health, gardening, wellbeing)",
     theme: {
       palette: {
@@ -111,6 +122,7 @@ export const SITE_LOOKS = {
   },
   harbour: {
     label: "Harbour",
+    shape: "0 100% 0 0",
     mood: "cool white, navy text, sea-blue accent; trustworthy, clear (services, clinics, schools)",
     theme: {
       palette: {
@@ -131,6 +143,7 @@ export const SITE_LOOKS = {
   },
   rose: {
     label: "Rose",
+    shape: "62% 38% 54% 46% / 48% 58% 42% 52%",
     mood: "blush white, plum text, rose accent; gentle, personal (salons, beauty, weddings, florists)",
     theme: {
       palette: {
@@ -151,6 +164,7 @@ export const SITE_LOOKS = {
   },
   bistro: {
     label: "Bistro",
+    shape: "999px 999px 0 0",
     mood: "cream, near-black serif type, wine-red accent; classic, hospitable (restaurants, wine, hotels)",
     theme: {
       palette: {
@@ -171,6 +185,8 @@ export const SITE_LOOKS = {
   },
   slate: {
     label: "Slate",
+    shape: "2.5rem",
+    tilt: 24,
     mood: "dark blue-grey, light text, mint accent; technical, focused (software, games, creators)",
     theme: {
       palette: {
@@ -219,4 +235,22 @@ export function lookOfTheme(theme: unknown): SiteLookName | null {
   return (
     SITE_LOOK_NAMES.find((n) => SITE_LOOKS[n].theme.palette.accent.toLowerCase() === accent) ?? null
   );
+}
+
+/** The shape of a theme's look as CSS for site.css; nothing for a theme that is no look. */
+export function lookShapeCss(theme: unknown): string {
+  const name = lookOfTheme(theme);
+  if (!name) return "";
+  const { shape, tilt = 0 }: Look = SITE_LOOKS[name];
+  return `:root{--shape:${shape};--tilt:${tilt}deg}`;
+}
+
+/** The longest word of a page's opening headline, for its size in site.css. */
+export function longestWordCss(page: {
+  sections: readonly { kind: string; statement?: string }[];
+}): string {
+  const first = page.sections[0];
+  if (first?.kind !== "hero" || !first.statement) return "";
+  const longest = Math.max(...first.statement.split(/[\s\u00ad-]+/).map((w) => [...w].length), 8);
+  return `:root{--longest:${longest}}`;
 }

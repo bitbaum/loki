@@ -346,7 +346,7 @@ export function FeedbackInbox() {
     }
     return (
       <>
-        <div className="flex flex-col gap-2">
+        <div className="mb-4 flex flex-col gap-2">
           {projects.length > 1 && (
             <ChoiceMenu
               label="Project"

@@ -71,5 +71,6 @@ assert.deepEqual(sanitizeHealCheck(JSON.parse(JSON.stringify(bad))), bad);
 assert.equal(sanitizeHealCheck({ at: "x", ok: true }), null);
 
 forgetSessionEnd(tab);
-assert.equal(endedSessions(now).length, 0, "it leaves nothing under Earlier");
+// Its own only: in a run of the whole suite the tests share one folder.
+assert.equal(read(), undefined, "it leaves nothing under Earlier");
 console.log("heal-check: ok");

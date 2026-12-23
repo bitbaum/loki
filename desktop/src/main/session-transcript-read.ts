@@ -17,9 +17,11 @@ import path from 'node:path'
 import {
   codexRolloutCwd,
   transcriptItemsFor,
+  transcriptLocation,
   type TranscriptProvider,
   type TranscriptReadResult,
 } from '@/lib/session-transcript'
+import { isTranscriptProvider } from '@/lib/transcript-providers'
 import { newestWorktreeOf } from '@/lib/agent-execution/worktree-workspace'
 import { newestLog } from './transcript-streamer'
 import { ptyAgentForTab, ptyDirForTab } from './pty-runtime'
@@ -129,6 +131,33 @@ export async function newestGeminiSessionId(
   return path.basename(file).match(/[0-9a-f]{8}-[0-9a-f-]{27}/i)?.[0] ?? null
 }
 
+/** Cursor and Grok keep a folder per session under the project's: the newest. */
+async function folderPerSessionLog(
+  provider: 'cursor' | 'grok',
+  cwd: string,
+  home: string,
+): Promise<string | null> {
+  const [root, file] = path.join(home, transcriptLocation(provider, { cwd })).split(`${path.sep}*${path.sep}`)
+  let best: { file: string; mtime: number } | null = null
+  for (const id of await fs.readdir(root!).catch(() => [] as string[])) {
+    const full = path.join(root!, id, file!.replace('*', id))
+    const st = await fs.stat(full).catch(() => null)
+    if (st?.isFile() && (!best || st.mtimeMs > best.mtime)) best = { file: full, mtime: st.mtimeMs }
+  }
+  return best?.file ?? null
+}
+
+/** Its id, for `cursor-agent --resume <id>` and `grok --resume <id>`. */
+export async function newestFolderSessionId(
+  provider: 'cursor' | 'grok',
+  cwd: string,
+  home: string = os.homedir(),
+): Promise<string | null> {
+  const file = await folderPerSessionLog(provider, cwd, home)
+  const id = file ? path.basename(path.dirname(file)) : ''
+  return /^[0-9a-f-]{8,64}$/i.test(id) ? id : null
+}
+
 /**
  * The folder a tab's session ran in: where its live agent was launched, else
  * the tab's newest worktree (an ended lane's is still on disk), else the
@@ -153,7 +182,7 @@ export async function readSessionTranscript(input: {
   const home = input.home ?? os.homedir()
   const liveAgent = ptyAgentForTab(input.tab)
   const provider: TranscriptProvider =
-    input.provider ?? (liveAgent === 'codex' || liveAgent === 'gemini' ? liveAgent : 'claude')
+    input.provider ?? (isTranscriptProvider(liveAgent) ? liveAgent : 'claude')
   const folder = await transcriptFolderFor(input.tab, input.dir)
   const empty: TranscriptReadResult = { kind: 'transcript', provider, sessionId: null, folder, items: [] }
   if (!folder) return empty
@@ -162,10 +191,13 @@ export async function readSessionTranscript(input: {
       ? await codexLog(folder, home)
       : provider === 'gemini'
         ? await geminiLog(folder, home)
+        : provider === 'cursor' || provider === 'grok'
+          ? await folderPerSessionLog(provider, folder, home)
         : ((await newestLog(folder))?.file ?? null)
   if (!file) return empty
   const text = await tail(file)
-  const name = path.basename(file).replace(/\.jsonl?$/, '')
+  // Grok names the folder after the session, not the file.
+  const name = path.basename(provider === 'grok' ? path.dirname(file) : file).replace(/\.jsonl?$/, '')
   const sessionId = provider === 'claude' ? name : (name.match(/[0-9a-f]{8}-[0-9a-f-]{27}/i)?.[0] ?? null)
   return { ...empty, sessionId, items: transcriptItemsFor(provider, text, input.last) }
 }

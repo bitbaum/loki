@@ -18,6 +18,7 @@ import { isRuntimeAvailable } from "@/lib/runtime";
 import { executor } from "@/lib/agent-execution";
 import { workspaceIdFor } from "@/lib/agent-execution/ownership";
 import { publishFastLaneEvent } from "@/lib/bridge-publish";
+import { sendSessionKeys } from "@/lib/session-keys";
 import { getExecutionAccess } from "@/lib/execution-access";
 import { clampPtyGeometry } from "@/lib/terminal-viewport";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
@@ -153,13 +154,7 @@ export async function POST(req: NextRequest) {
     }
   }
   if (body.kind === "key") {
-    await publishFastLaneEvent({
-      kind: "rawkey",
-      u: userId,
-      tab: body.tab,
-      b: stripTerminalReports(body.data),
-      ...(ch ? { ch } : {}),
-    });
+    await sendSessionKeys(userId, { tab: body.tab, channel: ch }, stripTerminalReports(body.data));
   } else if (geometry) {
     await publishFastLaneEvent({
       kind: "resize",

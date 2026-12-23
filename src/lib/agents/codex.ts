@@ -17,6 +17,7 @@ import { existsSync } from "fs";
 import { HOME } from "@/lib/constants";
 import { shellEscape } from "@/lib/shell-escape";
 import { commandExistsInPath, parseTomlStringField } from "./helpers";
+import { connectorApprovals } from "./connector-approvals";
 import { isModelId, type ToolModelCatalog } from "./model-catalog";
 import type { AgentAdapter, AgentAvailability, AgentRuntimeConfig } from "./types";
 
@@ -29,6 +30,15 @@ function readConfiguredModel(): string | null {
     const raw = fs.readFileSync(path.join(codexHome(), "config.toml"), "utf-8");
     const model = parseTomlStringField(raw, "model");
     return isModelId(model) ? model : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What a session started now loads for its connectors (R58). */
+export function readConnectorApprovals(): string | null {
+  try {
+    return connectorApprovals(fs.readFileSync(path.join(codexHome(), "config.toml"), "utf-8"));
   } catch {
     return null;
   }

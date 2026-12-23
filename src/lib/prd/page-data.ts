@@ -4,6 +4,7 @@
  */
 import { staleNowEntries } from "./now-block";
 import { PRD_WORDS_MAX } from "./create";
+import { openContradiction } from "./finding";
 import { changesForFile, ownChanges, type KeptChange, type OwnChange } from "./item-layer";
 import type { PrdSuggestion } from "./suggestions";
 import { buildVersionLine, type PrdChange } from "./changes";
@@ -115,7 +116,10 @@ export function buildPrdPage(input: {
   const byKey = new Map<string, PrdPagePhase>();
 
   for (const item of prd.items) {
-    const status = statusOf(item, evidence);
+    const read = statusOf(item, evidence);
+    // Two requirements that disagree wait for a decision, not for a session.
+    const clash = read.status === "not-started" ? openContradiction(item.body) : null;
+    const status: PrdItemStatus = clash ? { ...read, status: "held", reason: clash } : read;
     statuses.set(item.id, status);
     let phase = byKey.get(item.phase);
     if (!phase) {

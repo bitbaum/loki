@@ -7,6 +7,7 @@ import { Check, ChevronRight, Loader2, X } from "lucide-react";
 import { usePoll } from "@/hooks/use-poll";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { SessionAnswer } from "./SessionAnswer";
+import { StallAnswer } from "./StallAnswer";
 import { ActionButtons } from "@/components/today/ActionButtons";
 import type { LoadedInbox } from "@/lib/inbox/list-load";
 import { INBOX_GROUPS, type InboxRow } from "@/lib/inbox/list";
@@ -118,6 +119,7 @@ function DecisionPanel({
           <p className="ui-dpanel-text">{row.reason}</p>
         </div>
       )}
+      {row.stall && <StallAnswer key={row.id} session={row.stall} onDone={onDone} />}
       {row.session && <SessionAnswer key={row.id} session={row.session} onDone={onDone} />}
       <div className="ui-dpanel-actions">
         {row.actionId ? (

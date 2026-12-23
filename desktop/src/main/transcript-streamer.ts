@@ -21,6 +21,7 @@ import {
   type TranscriptItem,
 } from '@/lib/claude-transcript'
 import type { SessionTranscriptItem, TranscriptProvider } from '@/lib/session-transcript'
+import { isTranscriptProvider } from '@/lib/transcript-providers'
 import { ptyAgentForTab, ptyDirForTab } from './pty-runtime'
 
 const POLL_MS = 1000
@@ -152,7 +153,7 @@ export function startTranscript(base: string, token: string, tab: string): void 
     busy = true
     try {
       const liveAgent = ptyAgentForTab(tab)
-      if (liveAgent === 'codex' || liveAgent === 'gemini') {
+      if (isTranscriptProvider(liveAgent) && liveAgent !== 'claude') {
         const { readSessionTranscript } = await import('./session-transcript-read')
         const res = await readSessionTranscript({ tab, last: SNAPSHOT_ITEMS, provider: liveAgent })
         const items = toTranscriptItems(liveAgent, res.items)

@@ -79,6 +79,14 @@ export function noteBoxMemory(tab: string, heldBytes: number, capBytes: number, 
   lastMemory.set(tab.toLowerCase(), { heldBytes, capBytes, at: now })
 }
 
+/** What a session holds now, for its gauge; null when nothing fresh is known. */
+export function boxMemory(tab: string, now = Date.now()): { heldBytes: number; capBytes: number } | null {
+  const seen = lastMemory.get(tab.toLowerCase())
+  return seen && now - seen.at <= MEMORY_FRESH_MS
+    ? { heldBytes: seen.heldBytes, capBytes: seen.capBytes }
+    : null
+}
+
 let endListener: ((end: SessionEnd) => void) | null = null
 
 /** The runner's heal (session-heal.ts) is told about every end written down. */

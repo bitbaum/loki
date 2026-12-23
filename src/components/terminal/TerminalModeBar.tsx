@@ -1,5 +1,7 @@
 "use client";
 
+import type { SessionMemory } from "@/lib/session-memory";
+import { MemoryGaugeBar } from "./SessionMemory";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
@@ -123,6 +125,7 @@ export function TerminalSessionBar({
   viewOptions,
   agentSwitch = true,
   model = null,
+  memory,
 }: {
   agents: AgentEntry[];
   activeAgentId: string | null;
@@ -141,6 +144,8 @@ export function TerminalSessionBar({
   /** The model this session was started on, when known. Shown, not a
    *  control: it is set when a session starts, never by typing `/model`. */
   model?: string | null;
+  /** What the session holds now, when its machine measures it. */
+  memory?: SessionMemory | null;
 }) {
   const [agentOpen, setAgentOpen] = useState(false);
   const activeAgent = agents.find((a) => a.id === activeAgentId);
@@ -156,6 +161,7 @@ export function TerminalSessionBar({
           {model}
         </span>
       )}
+      <MemoryGaugeBar memory={memory} className="hidden lg:inline-flex" />
       {onViewChange && (
         <TerminalViewSwitch
           view={view}

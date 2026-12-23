@@ -59,6 +59,10 @@ export const MCP_TOOL_SCOPES = {
   loki_dispatch: MCP_SCOPE.act,
   loki_book: MCP_SCOPE.act,
   loki_browser_task: MCP_SCOPE.act,
+  loki_sites: MCP_SCOPE.chat,
+  loki_build_site: MCP_SCOPE.act,
+  loki_change_site: MCP_SCOPE.act,
+  loki_publish_site: MCP_SCOPE.act,
 } as const satisfies Record<string, McpScope>;
 
 export type McpToolName = keyof typeof MCP_TOOL_SCOPES;
@@ -108,6 +112,7 @@ export const MCP_MESSAGE_MAX_CHARS = 4000;
 export const MCP_SERVER_INSTRUCTIONS = [
   `${APP_NAME} is the owner's execution layer: it holds their registered software projects, the AI agent fleet that works on them, their calendar, and an approval queue for anything done in their name.`,
   "Use ask_loki for questions about their projects, fleet activity, people, commitments or schedule — it answers from their own records.",
+  "Use loki_build_site to write the owner a website from their own words: no repository, builder or approval needed, and there is a private link to open at once. Follow it with loki_sites, change it with loki_change_site, and put it online with loki_publish_site only when they say so.",
   "Use loki_projects to find the exact project name before loki_dispatch, which sends a coding task to that project's agent; the outcome arrives later as a notification, so do not poll for it.",
   "Use loki_sessions to see which agent sessions are open on the owner's builders, and loki_session_read to read what a session's terminal shows now: that is how to read an agent's answer after loki_dispatch. Give the owner the session's link when they want to look or type themselves.",
   "Use loki_book to put an appointment in their calendar, with absolute ISO 8601 times that include the offset. Report the returned status literally: 'awaiting-approval' is not booked.",

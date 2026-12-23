@@ -107,6 +107,7 @@
     "/api/control/session-index handler",
     "/api/control/session-index/[id] handler",
     "/api/control/session-index/[id]/transcript handler",
+    "/api/control/session-stall handler",
     "/api/control/sessions handler",
     "/api/control/start-my-day handler",
     "/api/control/stop-waiting handler",
