@@ -26,6 +26,7 @@ import { TerminalMobileHeader } from "./TerminalMobileHeader";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
 import { SessionDetails } from "./SessionDetails";
+import { SessionMemoryNotice } from "./SessionMemory";
 import { SessionSignIn } from "./SessionSignIn";
 import { sessionWhereLine } from "@/lib/session-place";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
@@ -379,6 +380,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         viewOptions={switchViews}
         agentSwitch={!quiet}
         model={activeSession?.model ?? null}
+        memory={activeSession?.memory}
       />
     ) : undefined;
   const column = (
@@ -420,6 +422,11 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
           sendKey={sendReported}
         />
       )}
+      <SessionMemoryNotice
+        memory={activeSession?.memory}
+        live={headerState === "live"}
+        sendKey={sendReported}
+      />
       <SessionSignIn session={activeSession} channel={channel} />
       <ContinueInCloudBar move={moveToCloud} />
       {isShell && <ShellBanner channel={channel} shell={plainShell} />}

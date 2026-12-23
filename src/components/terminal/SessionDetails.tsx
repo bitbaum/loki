@@ -9,6 +9,7 @@ import { modelLabel } from "@/lib/claude-transcript";
 import { formatViewerDateTime } from "@/lib/dates";
 import { machineNameFor } from "@/lib/machine-name";
 import { LAUNCH_PERMISSION_CHOICES } from "@/lib/permission-level";
+import { memoryGauge } from "@/lib/session-memory";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import { sessionPlace } from "@/lib/session-place";
 import { sourceOfMachine } from "@/config/terminal-modes";
@@ -54,11 +55,17 @@ export function SessionDetails({
     iso ? formatViewerDateTime(iso, timeZone) : null;
   const access = session.permission ? LAUNCH_PERMISSION_CHOICES[session.permission] : null;
   const memory = session.memoryWarning ? memoryWarningWords(session.memoryWarning) : null;
+  const gauge = memoryGauge(session.memory);
   const facts: [string, string | null | undefined, string?][] = [
     ["Stopped", session.healed],
     ["Model", session.model && modelLabel(session.model), session.routeReason ?? undefined],
     ["Effort", session.effort],
-    ["Memory", memory && `${memory.held}, ${when(session.memoryWarning?.at)}`, memory?.rule],
+    ["Memory", gauge?.words, gauge?.note ?? undefined],
+    [
+      gauge ? "Memory warning" : "Memory",
+      memory && `${memory.held}, ${when(session.memoryWarning?.at)}`,
+      memory?.rule,
+    ],
     ["Computer", machineNameFor(names, sourceOfMachine(session.machine) ?? "cloud")],
     ["Folder", sessionPlace(session.folder)],
     ["Branch", session.branch],

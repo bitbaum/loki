@@ -3801,6 +3801,13 @@
   .ui-term-session-meta {
     @apply block text-xs text-text-secondary;
   }
+  /* A session's memory: the words, and a bar no wider than they are. */
+  .ui-session-memory {
+    @apply inline-flex w-40 shrink-0 flex-col gap-1;
+  }
+  .ui-session-memory-words {
+    @apply truncate text-xs text-text-secondary;
+  }
   .ui-term-session-resume {
     @apply inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm;
   }

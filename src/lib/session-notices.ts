@@ -7,6 +7,7 @@ import type { PaneRecord } from "@/db/schema/runtime-snapshots";
 import { isStopNotice, warnedLaneSentence, type WarnedLane } from "@/lib/agent-execution/box-watch";
 import { stallAfterMs } from "@/lib/session-activity";
 import { healCheckWords, type HealCheck } from "@/lib/heal-check";
+import type { StalledSession } from "@/lib/session-stall";
 import { baseProjectKey } from "@/lib/run-tab";
 
 /** A stop comes a minute after its notice; later the notice says nothing. */
@@ -21,6 +22,8 @@ export type SessionNotice = {
   episode: string;
   title: string;
   line: string;
+  /** The quiet session itself, for Nudge and Cancel in the alert (R39). */
+  stall?: StalledSession;
 };
 
 /** A deploy after which sessions no longer come back is told once. */
@@ -67,6 +70,7 @@ export function stallNotice(
   session: {
     tab: string | null;
     projectKey: string;
+    machine?: string;
     title: string | null;
     activity?: { stalled: boolean; lastActivityAt: number | null } | null;
   },
@@ -77,8 +81,11 @@ export function stallNotice(
   const minutes = Math.floor((now - quietSince) / 60_000);
   return {
     tab: session.tab,
+    ...(session.machine === "cloud" || session.machine === "local"
+      ? { stall: { tab: session.tab, channel: session.machine } }
+      : {}),
     episode: `stall:${new Date(quietSince).toISOString()}`,
     title: `${session.projectKey} has gone quiet`,
-    line: `${session.title ? `"${session.title}": ` : ""}nothing has happened for ${minutes} minutes, though the work is not finished. Open the session to see where it is.`,
+    line: `${session.title ? `"${session.title}": ` : ""}nothing has happened for ${minutes} minutes, though the work is not finished.`,
   };
 }

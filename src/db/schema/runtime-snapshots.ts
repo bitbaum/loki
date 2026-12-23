@@ -1,3 +1,4 @@
+import { sessionMemoryOf, type SessionMemory } from "@/lib/session-memory";
 import type { MachineInfo } from "@/lib/machine-info";
 import { pgTable, uuid, text, timestamp, jsonb, primaryKey } from "drizzle-orm/pg-core";
 import { users } from "./users";
@@ -37,6 +38,8 @@ export type PaneRecord = {
   branch?: string;
   /** The branch its worktree was cut from, as Loki noted it then. */
   baseBranch?: string;
+  /** What it holds now and may hold (R39), as its container measures it. */
+  memory?: SessionMemory;
   /** Commands Loki knows that this session's tool does not (R62). */
   unknownCommands?: string[];
   /** What it does without asking (lib/permission-level): as its own log says,
@@ -98,6 +101,8 @@ export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<
   if (heavyLockSince) out.heavyLockSince = heavyLockSince;
   const heavyLockWaitSince = iso(obj.heavyLockWaitSince);
   if (heavyLockWaitSince) out.heavyLockWaitSince = heavyLockWaitSince;
+  const memory = sessionMemoryOf(obj.memory);
+  if (memory) out.memory = memory;
   if (Array.isArray(obj.unknownCommands)) {
     const names = obj.unknownCommands.filter(
       (c): c is string => typeof c === "string" && /^\/[a-z][\w-]{0,40}$/.test(c),

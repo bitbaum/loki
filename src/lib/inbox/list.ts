@@ -1,5 +1,6 @@
 import { timeAgo } from "@/lib/dates";
 import { explainRunFailure } from "@/lib/feedback/failure-reason";
+import type { StalledSession } from "@/lib/session-stall";
 import type { RunFollowUp } from "@/lib/runs/follow-up";
 
 /**
@@ -46,6 +47,8 @@ export type InboxItem = {
   actionId?: string;
   /** An open session that waits at its own question: answered in the panel. */
   session?: { tab: string; channel: string };
+  /** A session that went quiet: Nudge and Cancel are in the panel. */
+  stall?: StalledSession;
   /** Something broken or exposed: the dot says so (a hole, a dead site). */
   urgent?: boolean;
 };

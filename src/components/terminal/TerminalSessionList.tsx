@@ -1,5 +1,6 @@
 "use client";
 
+import { memoryGauge } from "@/lib/session-memory";
 import { resumeAfterStopPrompt, type BoxStopWhy } from "@/lib/agent-execution/box-watch";
 import { resumeAfterEndPrompt, type SessionEnd } from "@/lib/session-end";
 import { useMachineNames } from "@/hooks/use-machine-names";
@@ -250,7 +251,11 @@ export function TerminalSessionList({
                       : s.keptOpen
                         ? SESSION_KEEP_LINE[s.keptOpen]
                         : null,
-                  s.memoryWarning ? "Came near its memory limit" : null,
+                  s.memory
+                    ? `Memory ${memoryGauge(s.memory)!.words}`
+                    : s.memoryWarning
+                      ? "Came near its memory limit"
+                      : null,
                   s.effort,
                 ]
                   .filter(Boolean)

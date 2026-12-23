@@ -18,6 +18,7 @@
  * 2. Every other surface names exactly what IT counts, with the words below,
  *    so a smaller number elsewhere reads as a part, not a contradiction.
  */
+import type { StalledSession } from "@/lib/session-stall";
 
 export const NEEDS_YOU_LABELS = {
   /** Control's inbox panel: a PART of the front door's list. */
@@ -81,6 +82,8 @@ export type NeedsYouAlert = {
   description: string | null;
   href: string | null;
   urgent: boolean;
+  /** A session that went quiet, which the Inbox can nudge or unstick. */
+  stall?: StalledSession;
 };
 
 export type NeedsYouInputs = {

@@ -14,6 +14,7 @@
  * list, the fleet status and the Terminal's tabs all read this, so a lane can
  * no longer be "online: false" in one answer and open in another.
  */
+import type { SessionMemory } from "@/lib/session-memory";
 import type { RouteNotes } from "@/lib/autopilot-routing";
 import { isHeartbeatFresh } from "@/lib/builder-presence";
 import {
@@ -86,6 +87,8 @@ export type SessionRecord = {
   branch?: string | null;
   /** What that branch was cut from. */
   baseBranch?: string | null;
+  /** What it holds now and may hold, when its machine measures it. */
+  memory?: SessionMemory | null;
   /** Commands Loki knows that its AI tool does not. */
   unknownCommands?: string[] | null;
   permission?: PaneRecord["permission"] | null;
@@ -264,6 +267,7 @@ export function buildSessionIndex(input: {
         branch: pane?.branch ?? run?.branch ?? null,
         baseBranch: pane?.baseBranch ?? null,
         unknownCommands: pane?.unknownCommands ?? null,
+        memory: pane?.memory ?? null,
         permission: pane?.permission ?? null,
         startedAt: iso(run?.startedAt),
         runId: run?.id ?? null,

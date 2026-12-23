@@ -32,6 +32,7 @@ import { applyMachineLimits } from './runner-limits'
 import { withToolUpdates } from './tool-updates'
 import { readMachineInfo } from './machine-info'
 import { machineId } from './machine-id'
+import { boxMemory } from './session-ends'
 import { baseOf, branchOf } from '@/lib/agent-execution/git-branch'
 import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
 import { watchWorkQueue } from './work-queue'
@@ -359,6 +360,7 @@ function sessionFacts(
   return {
     ...(branch ? { branch } : {}),
     ...(base ? { baseBranch: base } : {}),
+    ...(boxMemory(tab) ? { memory: boxMemory(tab)! } : {}),
     ...(unknown.length ? { unknownCommands: unknown } : {}),
     ...(started?.permission ? { permission: started.permission } : {}),
     ...(started?.model ? { model: started.model } : {}),
