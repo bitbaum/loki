@@ -5118,16 +5118,27 @@
   /* The Screen (components/screen/ScreenPane): browser chrome on top, the page
      filling what is left, the wheel floating on the page. */
   .ui-screen {
+    container: ui-screen / inline-size;
     @apply flex h-full min-h-0 w-full flex-col gap-2;
   }
   .ui-screen-center {
     @apply flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center;
   }
   .ui-screen-chrome {
-    @apply flex h-12 shrink-0 items-center gap-1 rounded-xl border border-border-subtle bg-surface-raised pl-3 pr-0.5;
+    @apply flex min-h-12 shrink-0 flex-wrap items-center gap-1 rounded-xl border border-border-subtle bg-surface-raised pl-3 pr-0.5;
+  }
+  /* Back, forward, reload and the page's link: on the address row where there
+     is room, on a row of their own under it in a narrow pane or on a phone. */
+  .ui-screen-nav {
+    @apply -ml-2 flex shrink-0 items-center;
+  }
+  @container ui-screen (max-width: 34rem) {
+    .ui-screen-nav {
+      @apply order-last w-full border-t border-border-subtle;
+    }
   }
   .ui-screen-address {
-    @apply h-full min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-secondary;
+    @apply h-11 min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-secondary;
   }
   /* "Open" in the address row: the filled button while no page is open (the
      way in), a quiet one once a page is (Enter does the same). */

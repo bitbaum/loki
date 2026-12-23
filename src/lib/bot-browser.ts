@@ -79,6 +79,10 @@ export type Session = {
   agentUsed: boolean;
   mb: number | null;
   peakMb: number | null;
+  /** The size the page is laid out at: the default, or the watcher's pane. */
+  viewport: { width: number; height: number };
+  /** The watcher's screen shows two pixels per point. */
+  sharp: boolean;
 };
 
 export type PageElement = { n: number; kind: string; name: string };
@@ -271,7 +275,9 @@ export async function openSession(
   try {
     const context = await browser.newContext({
       viewport: { ...BOT_BROWSER_VIEWPORT },
-      deviceScaleFactor: 1,
+      // Two pixels per point, so a still picture is sharp on a phone or a new
+      // laptop (R46). Moving pictures and the bot's own are sent at one.
+      deviceScaleFactor: 2,
       userAgent: AGENT,
       ...(existsSync(stateFile) ? { storageState: stateFile } : {}),
     });
@@ -312,6 +318,8 @@ export async function openSession(
       agentUsed: false,
       mb: null,
       peakMb: null,
+      viewport: { ...BOT_BROWSER_VIEWPORT },
+      sharp: false,
       browser,
       context,
       page,
@@ -413,6 +421,7 @@ async function look(page: Page, withPicture: boolean): Promise<BotBrowserView> {
   if (withPicture) {
     const bytes = await page
       .screenshot({
+        scale: "css",
         type: "jpeg",
         quality: JPEG_QUALITY,
         animations: "disabled",
