@@ -10,7 +10,7 @@ import {
   AuthSubmitButton,
   AuthHeading,
 } from "@/components/auth/AuthShell";
-import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { postJson } from "@/lib/api/fetch";
 import { AUTH_COPY, ROUTES } from "@/config/auth";
 
@@ -61,15 +61,7 @@ export default function ResetPasswordPage({ params }: { params: Promise<{ token:
   }
 
   return (
-    <AuthPage
-      aside={
-        <AuthAside
-          kicker="Password"
-          title="Choose a new password"
-          body="Save it and sign in with the new password."
-        />
-      }
-    >
+    <AuthPage>
       <AuthHeading title={AUTH_COPY.reset.title} />
 
       <AuthCard>

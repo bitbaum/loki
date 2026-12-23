@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { SignedOutCard } from "@/components/auth/SignedOutCard";
-import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { ROUTES } from "@/config/auth";
 
 export const metadata: Metadata = {
@@ -22,15 +22,7 @@ export default async function SignedOutPage() {
   const session = await auth();
   if (session?.user) redirect(ROUTES.APP_HOME);
   return (
-    <AuthPage
-      aside={
-        <AuthAside
-          kicker="Signed out"
-          title="See you soon"
-          body="You're signed out of Loki on this device. Sign in again when you want to continue, or go back to the home page."
-        />
-      }
-    >
+    <AuthPage>
       <SignedOutCard />
     </AuthPage>
   );

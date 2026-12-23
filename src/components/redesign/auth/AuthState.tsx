@@ -15,7 +15,6 @@ export function AuthState({
   main,
   other,
   children,
-  aside,
   showSiteNav = false,
 }: {
   title: string;
@@ -23,11 +22,10 @@ export function AuthState({
   main?: AuthWay;
   other?: AuthWay;
   children?: ReactNode;
-  aside?: ReactNode;
   showSiteNav?: boolean;
 }) {
   return (
-    <AuthPage aside={aside} showSiteNav={showSiteNav}>
+    <AuthPage showSiteNav={showSiteNav}>
       <AuthHeading title={title} description={body} />
       <div className="ui-auth-ways">
         {children}

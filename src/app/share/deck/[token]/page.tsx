@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { AuthAside } from "@/components/redesign/auth/AuthPage";
 import { AuthState } from "@/components/redesign/auth/AuthState";
 
 export const metadata: Metadata = {
@@ -22,13 +21,6 @@ export default async function SharedDeckPage({ params }: { params: Promise<{ tok
       body="The link is incomplete, or it is no longer shared. Ask the person who sent it for a new one."
       main={{ href: "/", label: "Go home" }}
       other={{ href: "/support", label: "Tell us where it was" }}
-      aside={
-        <AuthAside
-          kicker="Shared deck"
-          title="A presentation opened by a personal link"
-          body="When a link works, the deck opens here, one slide at a time, with no account needed. This address does not open a deck."
-        />
-      }
     />
   );
 }

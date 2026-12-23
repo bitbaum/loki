@@ -12,7 +12,7 @@ import {
   AuthFooterLink,
   AuthHeading,
 } from "@/components/auth/AuthShell";
-import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { postJson } from "@/lib/api/fetch";
 import { AUTH_COPY, ROUTES } from "@/config/auth";
 import { APP_NAME } from "@/config/brand";
@@ -99,15 +99,7 @@ function VerifyEmailInner() {
   }
 
   return (
-    <AuthPage
-      aside={
-        <AuthAside
-          kicker="Email"
-          title="Check your email"
-          body="We sent a link. Open it on this device to finish."
-        />
-      }
-    >
+    <AuthPage>
       <AuthHeading title={AUTH_COPY.verify.title} description={AUTH_COPY.verify.description} />
       {sent ? (
         <p className="ui-auth-hint-emphasis">New link sent — check your inbox (and spam folder).</p>

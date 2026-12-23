@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { WaitlistForm } from "@/components/waitlist/WaitlistForm";
 import { ROUTES } from "@/config/auth";
 import { waitlistLocale } from "@/config/waitlist";
@@ -27,15 +27,7 @@ export default async function WaitlistPage({
   const from = [(await searchParams).from].flat()[0] ?? null;
   const locale = waitlistLocale((await headers()).get("accept-language"));
   return (
-    <AuthPage
-      aside={
-        <AuthAside
-          kicker="Waitlist"
-          title="Sign-up is paused"
-          body="Leave your email and we'll invite you as soon as sign-up reopens. Already have an account? Sign in."
-        />
-      }
-    >
+    <AuthPage>
       <WaitlistForm locale={locale} from={from === "sign-in" ? from : null} />
     </AuthPage>
   );

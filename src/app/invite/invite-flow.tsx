@@ -13,7 +13,7 @@ import {
   AuthSubmitButton,
   AuthHeading,
 } from "@/components/auth/AuthShell";
-import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { AuthState } from "@/components/redesign/auth/AuthState";
 import { DictationField } from "@bitbaum/chatkit/react";
 import { VISITOR_VOICE } from "@/components/composer/voice";
@@ -118,32 +118,12 @@ export function InviteFlow({ token }: { token: string }) {
             ? { href: "/waitlist", label: "Join the waitlist" }
             : { href: ROUTES.SIGN_IN, label: "I have an account" }
         }
-        aside={
-          <AuthAside
-            kicker="Invitation"
-            title="This invitation cannot be used"
-            body="Ask for a new invitation, join the waitlist, or sign in if you already have an account."
-          />
-        }
       />
     );
   }
 
   return (
-    <AuthPage
-      aside={
-        <AuthAside
-          kicker="Invitation"
-          title="You're invited to Loki"
-          body="Sign in to accept. The invitation works once, for the address it was sent to."
-          points={[
-            "The invitation is the way in while sign-up is paused.",
-            "It is tied to one email address.",
-            "If it has ended, ask for a new one or join the waitlist.",
-          ]}
-        />
-      }
-    >
+    <AuthPage>
       <AuthHeading title={heading} description={subheading} />
 
       {status === "valid" && (

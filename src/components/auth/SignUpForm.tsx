@@ -11,7 +11,7 @@ import {
   AuthHeading,
   AuthDivider,
 } from "@/components/auth/AuthShell";
-import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { FirstWordsNote } from "@/components/auth/FirstWordsNote";
 import { OAuthButtons, hasAnyOAuth, type OAuthEnabledFlags } from "@/components/auth/OAuthButtons";
 import { SignInLinkButton } from "@/components/auth/SharedWaysIn";
@@ -87,15 +87,7 @@ export function SignUpForm({
   }
 
   return (
-    <AuthPage
-      aside={
-        <AuthAside
-          kicker="Create an account"
-          title="Create an account"
-          body="OrangeCat opens on its own create-account screen and brings you back."
-        />
-      }
-    >
+    <AuthPage>
       <AuthHeading title={DEFAULT_AUTH_LABELS.createAccount} />
       <FirstWordsNote />
       {fromSiteWidget(safeCallback) && <p className="ui-auth-hint">{AUTH_COPY.fromSite.signUp}</p>}

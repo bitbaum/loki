@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { WaitlistTokenAction } from "@/components/waitlist/WaitlistTokenAction";
 
 export const metadata: Metadata = {
@@ -15,15 +15,7 @@ export default async function WaitlistLeavePage({
 }) {
   const { token } = await searchParams;
   return (
-    <AuthPage
-      aside={
-        <AuthAside
-          kicker="Waitlist"
-          title="Delete your address"
-          body="This removes your email from the waitlist. If the link is incomplete, open it again from the email."
-        />
-      }
-    >
+    <AuthPage>
       <WaitlistTokenAction
         action="leave"
         token={typeof token === "string" && token ? token : null}

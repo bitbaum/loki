@@ -13,7 +13,7 @@ import {
   AuthSubmitButton,
   AuthHeading,
 } from "@/components/auth/AuthShell";
-import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 
 export function SetupForm() {
   const router = useRouter();
@@ -59,15 +59,7 @@ export function SetupForm() {
   }
 
   return (
-    <AuthPage
-      aside={
-        <AuthAside
-          kicker="Setup"
-          title={`Set up ${APP_NAME}`}
-          body="Create the first account on this install. After that, everyone else signs in."
-        />
-      }
-    >
+    <AuthPage>
       <AuthHeading
         title={`Set up ${APP_NAME}`}
         description="Create your admin account to get started."

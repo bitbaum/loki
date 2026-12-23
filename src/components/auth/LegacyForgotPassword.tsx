@@ -10,7 +10,7 @@ import {
   AuthFooterLink,
   AuthHeading,
 } from "@/components/auth/AuthShell";
-import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { postJson } from "@/lib/api/fetch";
 import { AUTH_COPY, ROUTES } from "@/config/auth";
 
@@ -47,15 +47,7 @@ export function LegacyForgotPassword() {
   }
 
   return (
-    <AuthPage
-      aside={
-        <AuthAside
-          kicker="Password"
-          title="Reset your password"
-          body="We'll email you a link to choose a new one."
-        />
-      }
-    >
+    <AuthPage>
       <AuthHeading
         title={AUTH_COPY.forgot.title}
         description="We'll email you a link to choose a new one."

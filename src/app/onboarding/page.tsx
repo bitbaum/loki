@@ -22,7 +22,7 @@ import {
   AuthPrefixField,
   AuthLoadingCenter,
 } from "@/components/auth/AuthShell";
-import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { ConnectMachineStep } from "@/components/onboarding/ConnectMachineStep";
 import { RepoPicker } from "@/components/onboarding/RepoPicker";
 import type { GitHubRepo } from "@/app/api/github/repos/route";
@@ -314,15 +314,7 @@ export default function OnboardingPage() {
   const onWelcome = step === "username" && !welcomed && !error;
 
   return (
-    <AuthPage
-      aside={
-        <AuthAside
-          kicker="Get started"
-          title="Two quick things, then you can say what you want built"
-          body="Choose a handle, add a first project if you want, then start. Nothing here is final."
-        />
-      }
-    >
+    <AuthPage>
       {/* The welcome is not a step: the steps start after it. */}
       {!onWelcome && (
         <AuthProgressBar activeStep={stepIndex(step, site !== null)} steps={site ? 4 : 3} />

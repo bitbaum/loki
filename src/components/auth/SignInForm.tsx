@@ -18,7 +18,7 @@ import {
   AuthModeTabs,
   AuthSecondaryButton,
 } from "@/components/auth/AuthShell";
-import { AuthAside, AuthPage } from "@/components/redesign/auth/AuthPage";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { OAuthButtons, hasAnyOAuth } from "@/components/auth/OAuthButtons";
 import {
   PasskeyButton,
@@ -170,20 +170,7 @@ function FormInner({
   };
 
   return (
-    <AuthPage
-      aside={
-        <AuthAside
-          kicker="Sign in"
-          title="One account for Loki, OrangeCat and Solon"
-          body="Continue with OrangeCat first. GitHub, Google and email stay on this card."
-          points={[
-            "OrangeCat is the first choice: one account across the stack.",
-            "GitHub, Google and email stay on the same card.",
-            "New here? Join the waitlist while sign-up is paused.",
-          ]}
-        />
-      }
-    >
+    <AuthPage>
       <AuthHeading title={L.signIn} description="One account for Loki, OrangeCat and Solon." />
       {fromSiteWidget(safeCallback) && <p className="ui-auth-hint">{AUTH_COPY.fromSite.signIn}</p>}
       {urlErrorMsg && mode === "email" && !accountKit ? (
