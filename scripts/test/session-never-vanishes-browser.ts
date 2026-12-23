@@ -14,6 +14,13 @@ const HELD = 10.8 * 1024 ** 3;
 const CAP = 7 * 1024 ** 3;
 const NOW = Date.now();
 const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
+// By the calendar, not by hours: "26 hours ago" is the day before yesterday
+// until two in the morning, and "20 minutes ago" is yesterday just after midnight.
+const midnight = new Date(NOW).setHours(0, 0, 0, 0);
+const yesterdayNoon = new Date(new Date(midnight).setDate(new Date(midnight).getDate() - 1));
+yesterdayNoon.setHours(12);
+const YESTERDAY = yesterdayNoon.toISOString();
+const TODAY = new Date(Math.max(NOW - 20 * 60_000, midnight)).toISOString();
 
 const base = {
   machine: "cloud",
@@ -41,12 +48,12 @@ const recorded = {
   folder: "/home/ubuntu/.loki/worktrees/loki",
   provider: "codex",
   title: "PR 1884",
-  lastActivityAt: iso(26 * 60 * 60_000),
+  lastActivityAt: YESTERDAY,
   openUrl: "/terminal?tab=loki",
   ended: {
     tab: "loki",
     why: "over-memory",
-    at: iso(26 * 60 * 60_000),
+    at: YESTERDAY,
     heldBytes: HELD,
     capBytes: CAP,
     unexpected: true,
@@ -113,7 +120,7 @@ const lokiPlace = {
   folder: "/home/ubuntu/dev/loki",
   provider: "claude",
   title: "Make Loki the place where any person can build",
-  lastActivityAt: iso(20 * 60_000),
+  lastActivityAt: TODAY,
   openUrl: "/terminal?tab=loki~place",
 };
 
