@@ -138,6 +138,8 @@ morulia|SIGNIN_CLIENT_SECRET_PRINTCRAFT|pair:printcraft:SIGNIN_CLIENT_SECRET
 morulia|SIGNIN_CLIENT_SECRET_REPARATURBONUS_ZH|pair:reparaturbonus-zh:SIGNIN_CLIENT_SECRET
 morulia|SIGNIN_CLIENT_SECRET_SKIF|pair:skif:SIGNIN_CLIENT_SECRET
 morulia|SIGNIN_CLIENT_SECRET_VITAREBA|pair:vitareba:SIGNIN_CLIENT_SECRET
+# libhaven: the daily reminder timer (install-app-crons.sh row).
+libhaven|CRON_SECRET|hex32
 # "Sign in with OrangeCat" for the apps that had no OrangeCat client
 # (orangecat scripts/oauth/client-specs.ts holds the rows). The hirnli client
 # is served by revamp-info, as above; AOZ's box name is aoz-wohnen.
