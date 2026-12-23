@@ -32,13 +32,18 @@ on:
 permissions:
   contents: read
 
+# The same run asked for twice: a read is cancelled and started again, a write is
+# never cut off halfway (the repeat waits). The job holds the lock on the box.
 concurrency:
-  group: accountkit-supabase-${{ inputs.app }}
-  cancel-in-progress: false
+  group: once-accountkit-supabase-${{ inputs.app }}-${{ inputs.action }}
+  cancel-in-progress: ${{ inputs.action == 'survey' }}
 
 jobs:
   accountkit-supabase:
     runs-on: ubuntu-latest
+    concurrency:
+      group: accountkit-supabase-${{ inputs.app }}
+      cancel-in-progress: false
     timeout-minutes: 15
     env:
       HETZNER_IP: ${{ vars.HETZNER_IP }}

@@ -29,6 +29,7 @@ async function main() {
   const { conversationMessages, conversations } = await import("@/db/schema/conversations");
   const { promptHistory } = await import("@/db/schema/prompt-history");
   const { loadAdminMetrics } = await import("@/lib/admin-metrics/load");
+  const { loadUsageFacts } = await import("@/db/queries/usage-facts");
   const { validateExport } = await import("@/lib/admin-metrics/export");
 
   const world = await ensureFixtureWorld("fixture-password-for-tests");
@@ -135,6 +136,13 @@ async function main() {
       delta((e) => e.reliability.by_provider?.groq?.calls),
       7,
     );
+    // The Numbers screen: the same acts, with who did them and never what they wrote.
+    const facts = await loadUsageFacts();
+    const did = (actor: string) => facts.use.filter((u) => u.actor === actor).map((u) => u.what);
+    assert.ok(did(owner).includes("Gave a project a task"));
+    assert.ok(did(member).includes("Wrote to Loki"));
+    assert.equal(facts.people.find((p) => p.email === emails[0])?.via, "Email link");
+    assert.doesNotMatch(JSON.stringify(facts.use), /hello/);
     // What is not recorded stays null with data in the tables too.
     assert.equal(after.revenue.mrr_net, null);
     assert.equal(after.ai_cost.total, null);
