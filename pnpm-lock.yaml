@@ -47,6 +47,9 @@ importers:
       '@bitbaum/accountkit':
         specifier: ^0.35.1
         version: 0.35.1(62c398a9ac0e82ee996bb9fe524ecdbe)
+      '@bitbaum/adminkit':
+        specifier: ^0.6.0
+        version: 0.6.0(react@19.3.1)
       '@bitbaum/ai-kit':
         specifier: ^1.38.0
         version: 1.38.0(react@19.3.1)
@@ -577,6 +580,12 @@ packages:
         optional: true
       next:
         optional: true
+
+  '@bitbaum/adminkit@0.6.0':
+    resolution: {integrity: sha512-nGzMKOXu898Yqh042FyAHvoJbQEA2yuqb/+tJdC5uhYyfwt5n0y1Oon2dxH00T1pSf6Aml0QZmJ27O6tm8wesw==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      react: '>=18'
 
   '@bitbaum/ai-forms@0.1.3':
     resolution: {integrity: sha512-cdhYT/qqPf9vRZeq3LMC2C0gl8zkRaNZd6tpsZvUYYugoiUyHgJEZcK0G91TEfXLtyp9k7qEjR5Oh3S/icSF2w==}
@@ -6058,6 +6067,10 @@ snapshots:
       better-auth: 1.7.14(@opentelemetry/api@1.9.1)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.1)(@types/better-sqlite3@9.6.0)(@types/pg@8.23.1)(better-sqlite3@13.0.3)(kysely@0.29.7)(pg@8.23.1)(postgres@3.4.9))(next@16.4.6(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       drizzle-orm: 0.45.4(@opentelemetry/api@1.9.1)(@types/better-sqlite3@9.6.0)(@types/pg@8.23.1)(better-sqlite3@13.0.3)(kysely@0.29.7)(pg@8.23.1)(postgres@3.4.9)
       next: 16.4.6(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+
+  '@bitbaum/adminkit@0.6.0(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
 
   '@bitbaum/ai-forms@0.1.3(react@19.3.1)':
     optionalDependencies:

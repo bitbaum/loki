@@ -24,6 +24,9 @@ CHANGELOG.md. Format: `docs/architecture/building-in-public-records.md`.
   Under the preview, fill in your phone number, email, address and opening
   hours. They go on the site at once, as you write them, with buttons to call
   and write. It uses none of your changes, and your agent can do it too.
+- **The owner's admin area has a screen for each job.** {#admin-screens}
+  Overview, Inbox, People, Health, Money and Presentations, each at its own
+  address, in the same frame as our other products. It was one long page.
 
 ## 2026-12-21 — New session reads the machine
 
@@ -495,7 +498,6 @@ how Ask Loki works, agreed on three changes; this is them.
   proposals for the approval queue. The capability list said as much, but only
   on fallback turns and never as part of who Loki is.
 
-
 ## 2026-10-23 — One widget, not two pieces
 
 The owner's launcher and its microphone are now one thing.
@@ -876,7 +878,6 @@ look on a phone.
   it. Signed builds need an Apple Developer account (USD 99 a year); the
   pipeline is ready for the certificate.
 
-
 - **A Suggestions page.** The "Build next" row on the Loki start screen only
   knew about code. The new page under Now reads every front Loki keeps records
   on — Build, Business, Goals, People, Money, Habits — and offers one thing to
@@ -894,6 +895,7 @@ look on a phone.
 - **Private fronts stay private.** People, Money and Habits are read only
   while your PIN zone is unlocked; locked, the page says so and offers the
   unlock.
+
 ## 2026-10-11 — Shipped means you can see it, and Loki watches whether it gets used
 
 - **A finished change comes with proof.** Agents now report shipped work as
@@ -906,6 +908,7 @@ look on a phone.
   using Build next?" and it says what gets tapped and what it keeps offering
   for nothing — and it uses the same record when you ask what to build, so
   it leads with the kind of suggestion you actually take.
+
 ## 2026-10-11 — Nothing waits on a command someone has to remember
 
 - **The evening plan now actually arrives.** The 19:00 proposal for the
@@ -932,6 +935,7 @@ look on a phone.
   every row's details.
 - A server with no browser says so on the card, in words, instead of a
   silent "cannot tell".
+
 ## 2026-10-11 — Loki suggests what to build next, from your own work
 
 - **"Build next" on the Loki start screen.** Under "What are we working on?"
@@ -1022,6 +1026,7 @@ look on a phone.
 - **Each lens says what it means** in one line under the strip: Needs you
   waits for one decision from you per row; Under way is agents and deploys
   at work; Done is fixes you confirmed.
+
 ## 2026-10-10 — Loki remembers what it noticed
 
 - **A finding being fixed is not noticed again.** Until now Loki's watch
@@ -1111,6 +1116,7 @@ look on a phone.
 - The late-night "go to sleep, autopilot has it" strip on Control is
   replaced by the Tonight card, which shows the plan instead of offering a
   switch.
+
 ## 2026-10-10 — A store for models: who thinks for you, and who you pay
 
 - **Models, compared.** `/models` lists every provider you can bring —
@@ -1157,6 +1163,7 @@ look on a phone.
   replaced by its words when they land. The checkmark still ends the take.
   Where the phone's recogniser cannot run, the wave stays and the recording
   is untouched. (chatkit 0.7.0.)
+
 ## 2026-10-10 — The night works from what you said, and no further than you allow
 
 - **Autopilot overnight, with a budget.** While you sleep, Loki builds from
@@ -1401,18 +1408,21 @@ look on a phone.
 ## 2026-09-30
 
 ### Added
+
 - **Change a website from its address.** Enter an existing website and say,
   in plain words, what should change. Your brief survives signing in, becomes
   one project, and the build starts; the brief tells the agent to keep what
   already works, test on phone and desktop, and show you a preview (#987).
 
 ### Fixed
+
 - **Every essay's reading time is its own.** Five essays in Thoughts showed
   "6 min" whatever their length; they now show the time their text takes.
 
 ## 2026-09-29
 
 ### Added
+
 - **Sign up with OrangeCat.** Creating a Loki account now creates an
   OrangeCat account, the one account that also opens OrangeCat and Solon. A
   Loki-only password is still there if you prefer one, and an existing account
@@ -1427,6 +1437,7 @@ look on a phone.
   (#965, #982–#986).
 
 ### Changed
+
 - **Nothing runs on your quota unasked.** Every agent run Loki used to start
   on its own — a refused feedback run retried, a refused project run retried
   on another provider, a queued Implement re-sent by the cron — is now off
@@ -1435,6 +1446,7 @@ look on a phone.
   is yours each time. Runs you start yourself are unchanged.
 
 ### Fixed
+
 - **The feedback button no longer parks on a line of words.** On Loki's own
   sign-in page at phone width the bottom band is all buttons, and the first
   slot up the edge without a control was the "or sign in" divider, so the
@@ -1449,6 +1461,7 @@ look on a phone.
 ## 2026-09-28
 
 ### Added
+
 - **An owner's own report starts the fix.** Tracking a report you left on your
   own site tells Loki who you are — the one thing the anonymous widget could
   not — and the fix starts on the spot, landing you in the Feedback inbox
@@ -1473,8 +1486,8 @@ look on a phone.
   person would have made, routed around the spent provider, once. The row
   says "Retried automatically" while the second run moves. Failures that need
   a person (dead credentials, a workspace missing on the builder) still stop
-  and say so. *Superseded the next day: automatic retries are off by default
-  since 2026-09-29, so a failed run waits for you to press Retry (#978).*
+  and say so. _Superseded the next day: automatic retries are off by default
+  since 2026-09-29, so a failed run waits for you to press Retry (#978)._
 - **Watch the fix.** A shipped feedback item's button opens the live page and
   walks you through the change: a cursor moves to each part, a caption says
   why it is there, and links that stay on the page are really clicked. A step
@@ -1509,6 +1522,7 @@ look on a phone.
   online (#957).
 
 ### Fixed
+
 - **A working Claude is no longer reported as silent.** Loki decides whether
   a dispatched Claude started by reading Claude's own status file for the
   project folder. When the runner and Claude spelled that folder differently
@@ -1536,7 +1550,7 @@ look on a phone.
 - **Any refused feedback run gets one automatic second attempt** — not only
   the usage-limit and no-generation cases. Only commands the runner could not
   read, dead credentials and a missing workspace still stop and say so.
-  *Superseded on 2026-09-29: automatic retries are now off by default (#978).*
+  _Superseded on 2026-09-29: automatic retries are now off by default (#978)._
 - **A green "Live" chip no longer opens the website.** It read as "watch it
   live" and landed on a homepage with no idea where to look. The chip is now a
   status ("Shipped · confirm") and the button beside it is the walkthrough
@@ -1552,6 +1566,7 @@ look on a phone.
 ## 2026-09-26
 
 ### Added
+
 - **Say what to change on your own site, and it gets built.** Loki's "Open
   your site" link carries an owner pass; a note left through the widget on
   your own site starts the fix instead of waiting in the inbox (#937).
@@ -1559,6 +1574,7 @@ look on a phone.
   rolls back if it got worse (#943).
 
 ### Fixed
+
 - **New sites skip ports something already listens on;** a private site's
   deploy is actually gated on its CI instead of passing open (#946, #948).
 - **Quiet runs stop claiming "working".** A run shows Working only with
@@ -1573,6 +1589,7 @@ look on a phone.
 ## 2026-09-25
 
 ### Added
+
 - **Power Loki with your own model:** paste a key in Settings and Loki uses your
   best model for its own chat (#921).
 - **Implement starts in its own lane** instead of waiting behind the project's
@@ -1583,6 +1600,7 @@ look on a phone.
 - **The composer is one component** across chat, terminal and Control (#899).
 
 ### Fixed
+
 - **A deploy never kills a working agent:** the drain waits up to six hours,
   then leaves the old code running (#902). One OOM-killed child no longer
   stops the runner and every agent in it (#908). A runner restart closes the
@@ -1598,6 +1616,7 @@ look on a phone.
   projects yet (#925).
 
 ### Removed
+
 - **Nothing in the background spends the shared free AI allowance.** The
   daily Frontier digest, the daily feedback digest, the weekly events scout
   and the second-model check on finished runs are gone; the daily email is
@@ -1607,12 +1626,14 @@ look on a phone.
 ## 2026-09-24
 
 ### Added
+
 - **Chat mode in the widget:** a chat the Cat and Loki both live in, on any
   site that opts in (#879).
 - **Invite anyone into a project by email,** account or not (#872).
 - **Signed actor-status read for Cat** on OrangeCat (#886).
 
 ### Fixed
+
 - **Terminal panes follow the grid,** with an expandable full-width pane and one
   composer (#887).
 - **Public pages show who is signed in** and let them sign out (#870).
@@ -1620,6 +1641,7 @@ look on a phone.
 ## 2026-09-23
 
 ### Changed
+
 - **The terminal says where an agent will run** — "Cloud builder" or "Your
   computer" — and starting one there no longer changes the project's default.
   The download, quickstart and handoff pages now describe the same two choices
@@ -1628,6 +1650,7 @@ look on a phone.
 ## 2026-09-22
 
 ### Added
+
 - **Loki can look further before it answers.** A question that needs several
   lookups gets up to five rounds of them instead of two, and Loki stops early
   rather than repeating the same lookup or proposing the same action twice
@@ -1642,6 +1665,7 @@ look on a phone.
   (#843).
 
 ### Fixed
+
 - **A project page leads with what is wrong,** not with what the machine is
   doing; the health panel is readable and shows the problem it was opened for
   (#836, #837, #861).
@@ -1653,6 +1677,7 @@ look on a phone.
 ## 2026-09-20
 
 ### Added
+
 - **Loki asks before it builds from one sentence.** A project that arrives
   from OrangeCat's "Build it with Loki" button gets five short questions — who
   it is for, what they do today, what it does for them, what it must use, what
@@ -1660,6 +1685,7 @@ look on a phone.
   your answers are stored in your own words (#799).
 
 ### Changed
+
 - **The menu follows the work.** Three sections, each answering one
   question: Now (what needs me?), Fleet (what is my fleet doing?) and Command
   (how do I act on it?); private pages stay behind the PIN, and the catch-all
@@ -1668,6 +1694,7 @@ look on a phone.
 ## 2026-09-18
 
 ### Changed
+
 - **Loki is open source again, under the MIT licence.** It had been under a
   restrictive licence since June; the Terms now say the same thing. The name
   and logo are not covered by the licence (#791).
@@ -1678,6 +1705,7 @@ look on a phone.
 ## 2026-09-17
 
 ### Added
+
 - **Found a Solon organization from a project.** Loki prepares the link with
   the project filled in; you sign with your own wallet on Solon, and the
   project is attributed to that organization only with your consent (#759).
@@ -1690,6 +1718,7 @@ look on a phone.
 ## 2026-09-15
 
 ### Added
+
 - **A third AI provider for Loki's chat.** Google's Gemini joins Groq and
   OpenRouter, and it is the only one of the three that Loki does not share
   with other apps, so it is less likely to run out when they do (#714).
@@ -1701,6 +1730,7 @@ look on a phone.
 ## 2026-09-14
 
 ### Added
+
 - **A public map of every project** the studio runs: what it is for, whether
   it is up, and what last moved. Loki reads the same map when you ask about
   the fleet (#698).
@@ -1708,12 +1738,14 @@ look on a phone.
 ## 2026-09-13
 
 ### Changed
+
 - **The product takes the name Loki,** everywhere it used to carry its old
   name (#695).
 
 ## 2026-09-11
 
 ### Added
+
 - **A site can be taken down.** Take it offline, put it behind a password, or
   remove it, and take its OrangeCat listing back down. The plan
   shows exactly what will happen before the button appears, and the permanent
@@ -1731,6 +1763,7 @@ look on a phone.
   at a second form (#618).
 
 ### Changed
+
 - **Where a project runs is a setting you choose,** not a guess. Cloud is the
   default, "This computer" is a per-project choice, and when your computer is
   offline its work waits in a visible queue instead of going elsewhere (#615).
@@ -1740,12 +1773,14 @@ look on a phone.
 ## 2026-09-02
 
 ### Added
+
 - **Speak your feedback.** Visitors can now talk to the feedback button
   instead of typing (#462).
 
 ## 2026-08-26
 
 ### Added
+
 - **Crew: hand work to people, not only agents.** An assignment is a draft
   until you hand it over; the person answers through a link with no account,
   and a fee can be set in bitcoin, payable to their own OrangeCat profile
@@ -1754,6 +1789,7 @@ look on a phone.
 ## 2026-08-23
 
 ### Added
+
 - **Feedback gets its own inbox.** Every project's reports in one place,
   grouped by what needs you, what is in progress and what shipped, with a
   notice when new feedback arrives (#335).
@@ -1761,6 +1797,7 @@ look on a phone.
 ## 2026-08-15
 
 ### Added
+
 - **Try Loki without an account.** A sandboxed demo lets you create projects
   and move around freely, while anything that would leave the demo is refused
   (#290).
@@ -1771,6 +1808,7 @@ look on a phone.
 ## 2026-08-14
 
 ### Added
+
 - **The terminal tab strip names its agents.** Each tab now shows the project it
   belongs to and the agent actually running in it — `surf-your-life CLAUDE`,
   `Tab #3 GROK` — read from the live process rather than guessed from a label.
@@ -1782,10 +1820,11 @@ look on a phone.
   nothing is running.
 
 ### Fixed
+
 - **Deep links that match no tab say so.** `/terminal?tab=X` for a tab that does
   not exist used to silently show a different session. It now states what it
-  could not find and what it fell back to: *No "X" session on This computer —
-  showing "Tab #3" instead.*
+  could not find and what it fell back to: _No "X" session on This computer —
+  showing "Tab #3" instead._
 - **The agent badge had no data to render.** Pane topology was read from a
   legacy `claude-projects.conf` that nothing had written to in months, so the
   runner published an empty pane list on every push — indistinguishable from
@@ -1794,7 +1833,7 @@ look on a phone.
   name is impossible when the tab is called `Tab #3`, which shares no text with
   the project directory — every match fell through silently. The join now uses
   the `ZELLIJ_PANE_ID` that the terminal multiplexer exports into each pane and
-  the agent process inherits. Any failure yields *no* badge rather than a wrong
+  the agent process inherits. Any failure yields _no_ badge rather than a wrong
   one, because a mislabelled tab aims a dispatched prompt at the wrong agent.
 - **The runner version label stopped drifting.** The box reported a version
   pinned at install time, so it claimed `box-0.8.9` across three releases. It
@@ -1802,6 +1841,7 @@ look on a phone.
   0.8.11 and 0.8.12, which had shipped without being recorded.
 
 ### Changed
+
 - **Fleet Runner 0.8.12.** The pane-id join runs on the operator's own machine,
   so local tabs get the same naming the cloud builder already had. A web deploy
   cannot update a desktop app — this needed a release.
@@ -1813,6 +1853,7 @@ look on a phone.
 ## 2026-08-07
 
 ### Added
+
 - **A learning phase on the roadmap.** Loki grades every agent run against
   a definition of done and then forgets the verdict. The new `LEARNING` phase
   commits to closing that loop: storing each dispatch with the prompt that
@@ -1832,6 +1873,7 @@ look on a phone.
   will ever apply itself here.
 
 ### Fixed
+
 - **Agents were never asked for the evidence they were graded on.** The fleet's
   definition of done demands the real output of `npm run verify`
   (`lint:`/`tsc:`/`tests:`) in the handoff, and **64.6% of every rejection was
@@ -1852,6 +1894,7 @@ look on a phone.
   produced this bug can no longer be re-armed by adding a field to one side.
 
 ### Note
+
 - The measurement phase did its job and **cancelled work**: prompt optimisation
   is parked (48 graded runs produced 48 distinct rejection sentences — no
   repeating signal to learn from) and the schema change that would have fed it
@@ -1893,6 +1936,7 @@ look on a phone.
 ## 2026-07-23
 
 ### Added
+
 - **OrangeCat fund-to-build integration.** Loki and its sibling product
   OrangeCat are now one typed, two-way bridge. A project can carry several
   typed edges to the economy side — origin, public profile, funding, offering,
@@ -1905,6 +1949,7 @@ look on a phone.
   Ecosystem / Legal so the marketing site actually leads somewhere.
 
 ### Changed
+
 - **The fleet dispatches on purpose.** Hosted-runner dispatch is now a single
   source of truth with a UI trigger and recent-activity context, so a run
   starts intentionally instead of by side effect.
@@ -1913,6 +1958,7 @@ look on a phone.
 - **Frontier** reads like ranked editorial judgment rather than a raw feed.
 
 ### Fixed
+
 - **The agent install command pointed at a dead host.** `loki-agent`
   still told users to `curl https://loki.vercel.app/...` months after the
   Vercel exit; it now points at `https://loki.orangecat.ch`.
@@ -1922,6 +1968,7 @@ look on a phone.
 ## 2026-07-22
 
 ### Added
+
 - **`/agents` is a fleet coordination cockpit.** The page was a dead two-pane
   view whose inter-agent message feed only ever read the builder's local files —
   so on the hosted app it was permanently empty. It's now one glanceable column:
@@ -1946,6 +1993,7 @@ look on a phone.
   documents, not just its database rows.
 
 ### Changed
+
 - **The feedback widget grew teeth.** It's dogfooded on Loki's own public
   pages, an agent can file page-review findings straight through its API, and a
   project's feedback inbox turns any report into a one-click, scoped agent run.
@@ -1955,6 +2003,7 @@ look on a phone.
   theme-aware and honor `prefers-reduced-motion`.
 
 ### Fixed
+
 - **Deploys stop killing working agents.** The box-runner restart now drains
   in-flight agents first, and a red CI blocks the deploy instead of shipping it —
   atomic releases with automatic rollback if the box schema doesn't match.
@@ -1964,6 +2013,7 @@ look on a phone.
 ## 2026-07-17
 
 ### Changed
+
 - **Every called-out issue is fixable in one click.** Security risks, broken
   features, and deploy issues on a project profile now carry a Fix button that
   dispatches a scoped agent run through the standard channel-routed pipeline;
@@ -2001,6 +2051,7 @@ look on a phone.
 ## 2026-07-16
 
 ### Changed
+
 - **Chat, Control, and Terminal are one project workspace.** Moving between the
   three views preserves the active project, and Loki now leads with a compact,
   chat-first interaction instead of permanent filter and focus-mode panels.
@@ -2015,6 +2066,7 @@ look on a phone.
   Deploys now synchronize the shared `home/` watcher code to the box runner too.
 
 ### Fixed
+
 - **Dispatch status follows the run through completion.** Loki now distinguishes
   queued, picked up, delivered, completed, partial, failed, timed out, and hung
   states instead of freezing at an optimistic acknowledgement. Healthy long
@@ -2026,6 +2078,7 @@ look on a phone.
 ## 2026-07-08
 
 ### Added
+
 - **Public pricing page** at `/pricing`. Four tiers (Free / Personal / Pro / Team)
   built on the one gate the code enforces — project count — with the captain-layer
   capabilities listed once as "included in every plan" rather than faked as per-tier
@@ -2037,6 +2090,7 @@ look on a phone.
   landscape and why the captain sits over every locus, not one.
 
 ### Fixed
+
 - **Share links are now public URLs.** A project's shareable dossier link was built
   from the server's internal address, so every copied/opened link was unreachable.
   It now uses the canonical public domain — the same source email links use.
@@ -2046,6 +2100,7 @@ look on a phone.
 - **Correct web address in the download page** (was a stale, unregistered domain).
 
 ### Changed
+
 - **Deploy reliability.** A slow-to-stop app process can no longer roll back a healthy
   release (bounded stop + readiness polling), and the nightly fleet-knowledge reindex
   now always runs current code, so shared dossiers embed their full text.
@@ -2053,6 +2108,7 @@ look on a phone.
 ## 2026-07-03 (c)
 
 ### Added
+
 - **Workspace addressing begins (Stage 2).** The runner now reports WHICH workspace
   served every dispatch; the id rides the ack into the command record and the run
   ledger. Today it derives from the tab name — the point is the channel: consumers
@@ -2067,6 +2123,7 @@ look on a phone.
 ## 2026-07-03 (b)
 
 ### Fixed
+
 - **Changelog garbage gate.** Failure text can no longer land as `health: good` (the
   retired hosted-Hermes path wrote "API call failed…" four times, rendered verbatim on
   the project page), and repeats of a recent entry no longer stack. Existing garbage
@@ -2087,6 +2144,7 @@ look on a phone.
 ## 2026-07-03 (a)
 
 ### Added
+
 - **Full project pages.** Clicking a project now opens `/projects/[id]` — a real,
   server-rendered dossier instead of the right-side drawer: **Done** (the changelog +
   run history with outcomes, commits, and durations), **Now** (live agent state, latest
@@ -2100,6 +2158,7 @@ look on a phone.
 ## 2026-07-02 (c)
 
 ### Fixed
+
 - **Dispatched prompts no longer vanish into boot dialogs.** On a fresh clone the
   trust-folder dialog ate the injected paste (the Enter accepted the dialog), the
   output-activity check mistook boot redraw for generation, and six agents were acked
@@ -2134,6 +2193,7 @@ look on a phone.
 ## 2026-07-02 (b)
 
 ### Fixed
+
 - **Autopilot scheduler saw zero users.** The nudge-idle cron only counted users with an
   explicit `beacon_settings` row, but a missing row means autopilot ON (the default) —
   so default-mode fleets were never nudged while the hero said "Autopilot on". One SSOT
@@ -2144,6 +2204,7 @@ look on a phone.
   fleet-wide and `finished_at` reflects the actual timeout threshold (60 min).
 
 ### Changed
+
 - **The Control hero tells the truth.** "Building" used to mean "the autopilot toggle is
   on" — it stayed green while zero agents worked and every recent run had failed. The
   headline now derives from reality: Building (agents active) / Waiting to dispatch /
@@ -2157,6 +2218,7 @@ look on a phone.
 ## 2026-07-02 (a)
 
 ### Added
+
 - **Login with OrangeCat** (identity bridge Part A) — OIDC sign-in against orangecat.ch;
   fixed the token exchange (OC requires `client_secret_post`). Existing users can link
   from Settings → Account → Connect OrangeCat.
@@ -2167,6 +2229,7 @@ look on a phone.
 ## 2026-06-29 (t)
 
 ### Added
+
 - **Build / Pause selected** on Control project rail — bulk-select checkboxes kick or pause
   subsets via `fleet-kick` / `fleet-pause`.
 - **Loki multi-dispatch** — multiple projects selected + a command fans out (concurrency cap 3).
@@ -2176,17 +2239,20 @@ look on a phone.
 ## 2026-06-29 (s)
 
 ### Added
+
 - **Fleet kick.** Start building on Control (or "develop all my projects" in Loki) proactively
   dispatches `next_best` on eligible idle projects — capped at 3 concurrent; autopilot
   keeps loops going when agents finish.
 
 ### Fixed
+
 - **nudge-idle cron** now targets users with autopilot on (`!= off`); the legacy `next_best`
   filter had made the scheduled idle nudge a no-op since the 2026-06-11 mode collapse.
 
 ## 2026-06-29 (r)
 
 ### Added
+
 - **Loki business plan fast path.** "Generate/iterate business plan for `<project>`" runs
   `generateBusinessPlan` (same as Projects UI) and links to the Business section.
 - **Loki profile update drafts.** "Set/update mission, stack, DoD, …" queues a Today action;
@@ -2195,6 +2261,7 @@ look on a phone.
 ## 2026-06-29 (q)
 
 ### Added
+
 - **Project-aware Loki chat.** Select a project or name it in your message — chat turns
   inject the same profile + goals block as dispatch (`getProjectContext`), without
   sending work to the runner.
@@ -2202,16 +2269,19 @@ look on a phone.
 ## 2026-06-29 (p)
 
 ### Added
+
 - **Loki screenshot attachments.** Paste or pick PNG/JPEG/WebP/GIF; Groq vision preflight describes
   the image for chat and dispatch prompts (terminal agents get text, not raw pixels).
 - **Composer quick chips** (Next best, Code review, Fix tests, Review UI) and scoped-project pill.
 
 ### Changed
+
 - **Model picker** hidden on small screens (Auto default). **FAB hidden on `/loki`** (Loki tab is enough).
 
 ## 2026-06-27 (o)
 
 ### Changed
+
 - **Single Loki surface.** Shell FAB and `?` shortcut navigate to `/loki` instead of a
   chat-only modal. `loki:open` prefills the composer (`?q=` or in-page event).
 - **Fleet-aware Loki commands.** "List my projects" and "create project …" resolve from
@@ -2220,6 +2290,7 @@ look on a phone.
 ## 2026-06-28 (n)
 
 ### Changed
+
 - **Phase 3 prompt vocabulary.** SSOT in `config/control-labels.ts`: Saved prompts
   (/prompts), Up next (queue), Recent dispatches (activity), Paste from history
   (composer chips). Composer hints say "auto-send" to distinguish from fleet Autopilot.
@@ -2227,17 +2298,20 @@ look on a phone.
 ## 2026-06-28 (m)
 
 ### Added
+
 - **Control play/pause hero.** `/control` uses `ui-control-hero` with a prominent fleet
   autopilot card (Building / Paused status, Start building / Pause fleet). Per-project
   toggles use matching Building/Paused labels; project rail shows override chips.
 
 ### Changed
+
 - **`useAutomationPolicy`** refetches on `LOKI_REFRESH_EVENT` and broadcasts after
   global mode changes so Control stays in sync with Settings.
 
 ## 2026-06-28 (l)
 
 ### Changed
+
 - **Retired `swiss-longevity-hub`.** Merged into `surf-your-life` (renamed product);
   removed from `scripts/hetzner/apps.conf`; dropped orphaned `swiss_longevity_hub`
   Postgres database on the box. Prod fleet: **18** projects.
@@ -2247,6 +2321,7 @@ look on a phone.
 ## 2026-06-27 (k)
 
 ### Fixed
+
 - **`applyProjectProfile` batch writes.** Attribute upserts run in one transaction
   (fixes ETIMEDOUT when enriching prod over a remote DB connection).
 - **Prod backfill complete.** petvity, sbb-lost-found, and bitbaum now have full
@@ -2255,6 +2330,7 @@ look on a phone.
 ## 2026-06-27 (j)
 
 ### Added
+
 - **Memory → Fleet knowledge card.** Shows RAG on/off, indexed chunk counts by
   source type, and last reindex time when `EMBEDDINGS_BASE_URL` is configured.
 - **`scripts/hetzner/install-fleet-rag.sh`** — SSOT for box embed server, env
@@ -2264,6 +2340,7 @@ look on a phone.
 ## 2026-06-27 (i)
 
 ### Fixed
+
 - **Cloud dispatch context.** Phone/Loki/beacon `/api/inject` paths now assemble the
   full prompt (operating principles, project profile, goals, intent template, fleet
   RAG) before queueing for Fleet Runner — same SSOT as Control → orchestration/run.
@@ -2271,6 +2348,7 @@ look on a phone.
   and `definition_of_done` (were extracted but dropped on write).
 
 ### Changed
+
 - **Project context injection.** Dispatch prompts now include `customers` and
   `next_step` alongside mission/stack/DoD. Build-contract fields have dedicated
   rows in the project drawer.
@@ -2278,23 +2356,27 @@ look on a phone.
   project's `knowledge_embeddings` chunk when `EMBEDDINGS_BASE_URL` is set.
 
 ### Added
+
 - **`src/lib/inject-prompt.ts`** — SSOT for inject prompt assembly (cloud + local).
 - **`scripts/test/inject-prompt.ts`** — verifies assembled prompts carry context.
 
 ## 2026-06-27 (h)
 
 ### Fixed
+
 - **Mobile overlays.** Drawers and modals hide the bottom nav and top bar
   (`fc-overlay-open`) so project profiles and Loki slide-overs use the full screen.
 - **Projects mobile.** Drawer close button moved to the title row; tab bar and
   card action links meet 44px tap targets.
 
 ### Added
+
 - **`scripts/mobile-pages-audit.mjs`** — Playwright sweep of main routes at 390px.
 
 ## 2026-06-27 (g)
 
 ### Changed
+
 - **Terminal on mobile.** Expand/collapse full-screen mode hides bottom nav and
   top bar so xterm gets usable height; agent tabs use a dropdown on phones.
   Loki dispatch footers link to `Watch agent →` on `/terminal?source=machine`.
@@ -2304,6 +2386,7 @@ look on a phone.
 ## 2026-06-27 (f)
 
 ### Changed
+
 - **Project profile drawer.** Overview tab follows action-first hierarchy: issues and
   next step up top, filled profile fields only (no empty placeholder spam), business
   plan and developer sections behind progressive disclosure. Activity in the drawer
@@ -2312,17 +2395,20 @@ look on a phone.
 ## 2026-06-27 (e)
 
 ### Fixed
+
 - **Duplicate project entities.** Case-insensitive duplicates (e.g. `botsmann` /
   `Botsmann`) merge in Postgres via `scripts/db/merge-duplicate-projects.ts`.
   `findOrCreateProjectEntity` and `createProject` now resolve names
   case-insensitively so duplicates cannot recur.
 
 ### Changed
+
 - (continues 2026-06-27 (d) Projects UI hierarchy work)
 
 ## 2026-06-27 (d)
 
 ### Changed
+
 - **Projects page hierarchy.** Search and filters in one sticky bar; redundant stat
   cards and freeform status chips removed. Attention projects use rich cards;
   the rest is a compact scannable list with “Show all”. GitHub CI hides on cloud
@@ -2334,6 +2420,7 @@ look on a phone.
 ## 2026-06-27 (c)
 
 ### Changed
+
 - **Projects page redesign.** Summary stats, filter chips, grouped sections (needs
   attention / yours / team), richer project cards with next-step callouts and
   quick actions, collapsible GitHub CI panel scoped to linked repos, and clearer
@@ -2342,6 +2429,7 @@ look on a phone.
 ## 2026-06-27 (b)
 
 ### Changed
+
 - **Theme control.** Light / Dark / Auto is now a single cycle button in the top bar,
   sidebar footer, and mobile menu — not three separate buttons. Settings uses one
   dropdown.
@@ -2352,11 +2440,13 @@ look on a phone.
 ## 2026-06-27
 
 ### Added
+
 - **Responsive design SSOT.** `docs/development/responsive-design.md` documents mobile
   chrome tokens, shell layout, component patterns, audit commands, and a viewport
   testing checklist.
 
 ### Changed
+
 - **Mobile shell and viewport math.** Layer 1 tokens (`--app-topbar-height`,
   `--app-viewport-height`) plus `.app-viewport-pane` / `.app-page-compact` replace
   ad-hoc `100vh` heights on Loki, Terminal, and workspace routes.
@@ -2366,6 +2456,7 @@ look on a phone.
   CTA tuned for narrow viewports.
 
 ### Fixed
+
 - **Mobile usability across the app.** Loki composer stacks on phones (no horizontal
   overflow); modals respect bottom-nav inset; drawers scroll with safe-area padding;
   Terminal "My machine" tabs stack above the xterm pane; Habits/People/Projects detail
@@ -2374,6 +2465,7 @@ look on a phone.
 ## 2026-06-25
 
 ### Added
+
 - **Fleet-knowledge RAG (pgvector).** Captain-layer retrieval-augmented context: a
   `knowledge_embeddings` vector index over project profiles + dev-logs (never repo
   code — the runtime retrieves that itself). Dispatches now carry a "Relevant context
@@ -2392,8 +2484,9 @@ look on a phone.
   references) and the RAG design.
 
 ### Changed
+
 - **Public hero shows the real fleet.** The landing console now renders the owner's
-  *actual* fleet (real project names, real one-line descriptions, real counts, live
+  _actual_ fleet (real project names, real one-line descriptions, real counts, live
   running status) instead of fabricated data — and only says "LIVE" when an agent is
   actually running. No invented metrics ship.
 - **Public profile (`/u/…`) reskinned** onto the always-dark `PublicSurface` (it was the
@@ -2403,6 +2496,7 @@ look on a phone.
   from loki-ui" placeholder is suppressed everywhere (profile, hero, RAG).
 
 ### Fixed
+
 - **Real-name leak.** Loki addressed the operator by their real name (the shared OpenClaw
   agent's persona/memory held it). Scrubbed across the agent's `USER.md`/`SOUL.md`/memory +
   the Loki source; Loki now uses the pseudonym. The internal routing slug is
