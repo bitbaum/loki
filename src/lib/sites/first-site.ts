@@ -30,6 +30,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { slugifyPreviewName } from "@/lib/previews/root";
 import { sitesBaseDomain } from "@/lib/site-cd";
 import { getUserProjectByEntityId } from "@/db/queries/user-projects";
+import { applyContact, contactFacts, contactOf, type SiteContact } from "@/lib/sites/contact";
 import { createDataSite } from "@/lib/sites/data-site";
 import {
   runFirstSiteBuild,
@@ -249,7 +250,10 @@ export async function startSiteChange(
     kind: "change",
     request: request.trim(),
   });
-  const facts = [...earlier, request.trim()].join("\n\n");
+  // The contact details went in without a build, so they are in no request:
+  // the checker must count them as said, or it would take them off again.
+  const contact = contactFacts(contactOf(current.spec as SiteSpec));
+  const facts = [...earlier, contact, request.trim()].filter(Boolean).join("\n\n");
   const ask = deps.ask ?? askSiteModel;
   const sink = dbSink(build.id, site.id, userId);
   return {
@@ -261,4 +265,43 @@ export async function startSiteChange(
         { ask, sink },
       ),
   };
+}
+
+/**
+ * Phone, email, address and hours onto a site this account owns, as one new
+ * version, at once. No model is asked, so it counts as none of its changes.
+ * `keep` leaves the details not named as they are (an agent passing one on);
+ * without it the site has exactly these (the form, which shows them all).
+ */
+export async function saveSiteContact(
+  userId: string,
+  site: Site,
+  contact: SiteContact,
+  { keep = false }: { keep?: boolean } = {},
+): Promise<{ ok: true; n: number } | Refusal> {
+  if (await isDemoUserId(userId))
+    return { ok: false, status: 403, code: "demo", error: FIRST_SITE_COPY.demo };
+  const running = await latestSiteBuild(site.id);
+  // A build saves whole versions of its own: one of them would drop this.
+  if (running?.status === "running")
+    return {
+      ok: false,
+      status: 409,
+      code: "busy",
+      error: "Loki is still working on this site. The details can go in when it is done.",
+    };
+  const current = await getSiteVersionBody(site.id);
+  if (!current) return { ok: false, status: 404, code: "gone", error: "Not found" };
+  const spec = current.spec as SiteSpec;
+  const lang = (current.settings as { lang?: string } | null)?.lang ?? "en";
+  const added = await addSiteVersion({
+    siteId: site.id,
+    spec: applyContact(spec, keep ? { ...contactOf(spec), ...contact } : contact, lang),
+    createdBy: userId,
+    note: "Contact details",
+  });
+  if (added.ok) return { ok: true, n: added.version.n };
+  return added.reason === "gone"
+    ? { ok: false, status: 404, code: "gone", error: "Not found" }
+    : { ok: false, status: 422, code: "invalid", error: FIRST_SITE_COPY.contactFailed };
 }
