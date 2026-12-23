@@ -192,6 +192,11 @@ export type MachineCard = {
   /** "8 cores · 16 GB, 9 GB free · …", or a sentence for a shared machine. */
   size: string | null;
   gpus?: string[];
+  gpuCards?: Array<{
+    name: string;
+    memoryMb: number | null;
+    memoryUsedMb: number | null;
+  }>;
   tools: MachineTool[];
   sessions: string[];
   /** "Very busy · load 20 on 4 cores", from its last report. */
@@ -324,6 +329,23 @@ export type MachinesResponse = {
 };
 
 const queueItem = (w: WorkItem): QueueItem => ({ what: workLabel(w.label), since: w.since });
+
+function gpuFields(
+  seesReadings: boolean,
+  info: {
+    gpus: Array<{ name: string; memoryMb: number | null; memoryUsedMb?: number | null }>;
+  } | null,
+) {
+  if (!seesReadings || !info) return {};
+  return {
+    gpus: info.gpus.map((gpu) => gpu.name),
+    gpuCards: info.gpus.map((gpu) => ({
+      name: gpu.name,
+      memoryMb: gpu.memoryMb,
+      memoryUsedMb: gpu.memoryUsedMb ?? null,
+    })),
+  };
+}
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
@@ -561,7 +583,7 @@ export async function GET() {
         : info
           ? capacityLine(info)
           : null,
-      ...(seesReadings && info ? { gpus: info.gpus.map((gpu) => gpu.name) } : {}),
+      ...gpuFields(seesReadings, info),
       tools,
       sessions: (snap?.openTabs ?? []).filter((t) => !isPersonTab(t)),
       diskUsed:

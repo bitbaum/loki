@@ -91,3 +91,4 @@ export * from "./prd-item-revisions";
 export * from "./left-behind-decisions";
 export * from "./project-plans";
 export * from "./machines";
+export * from "./compute-marketplace";

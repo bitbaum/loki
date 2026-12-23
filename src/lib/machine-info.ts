@@ -18,7 +18,12 @@ import { sanitizeSoftware, type MachineSoftware } from "@/lib/machines/software"
 import { sanitizeCleanupRecord, type CleanupRecord } from "@/lib/machines/cleanup-record";
 import { sanitizeCensus, type SessionCensus } from "@/lib/agents/session-census";
 
-export type MachineGpu = { name: string; memoryMb: number | null };
+export type MachineGpu = {
+  name: string;
+  memoryMb: number | null;
+  /** Used video memory; absent when the runner did not report it. Never treated as zero. */
+  memoryUsedMb?: number | null;
+};
 
 export type RunnerLimits = {
   workingMax: number;
@@ -236,7 +241,11 @@ export function sanitizeMachineInfo(raw: unknown): MachineInfo | null {
         .slice(0, 16)
         .map((g) => g as Record<string, unknown>)
         .filter((g) => typeof g?.name === "string")
-        .map((g) => ({ name: String(g.name).slice(0, 80), memoryMb: num(g.memoryMb, 1e7) }))
+        .map((g) => ({
+          name: String(g.name).slice(0, 80),
+          memoryMb: num(g.memoryMb, 1e7),
+          memoryUsedMb: num(g.memoryUsedMb, 1e7),
+        }))
     : [];
   return {
     hostname,
