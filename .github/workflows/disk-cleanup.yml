@@ -54,5 +54,6 @@ jobs:
           [ "$DRY_RUN" = "true" ] && D=1 || D=0
           case "$TARGET_PCT" in ''|*[!0-9]*) TARGET_PCT=75 ;; esac
           echo "dry_run=$DRY_RUN (script flag $D), target ${TARGET_PCT}%"
+          # GitHub holds no root key (#1807): log in as ubuntu and use sudo.
           ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 \
-            "root@$HETZNER_IP" bash -s -- "$D" "$TARGET_PCT" < scripts/hetzner/disk-cleanup.sh
+            "ubuntu@$HETZNER_IP" sudo bash -s -- "$D" "$TARGET_PCT" < scripts/hetzner/disk-cleanup.sh
