@@ -20,6 +20,8 @@ import { PRD_COPY } from "@/config/prd-copy";
 import { ProjectContextEditor } from "./ProjectContextEditor";
 import { ProjectFlags } from "./ProjectFlags";
 import { ProjectPlanSection } from "./ProjectPlanSection";
+import { ProjectHandoffs } from "./ProjectHandoffs";
+import type { SessionHandoffEntry } from "@/lib/session-handoff-log";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { ProjectFeedbackSection } from "./ProjectFeedbackSection";
 import { ProjectMembersPanel } from "./ProjectMembersPanel";
@@ -56,19 +58,7 @@ import { SiteShareRows } from "./SiteShareRows";
 import { previewUrl as sitePreviewUrl } from "@/lib/sites/kinds";
 import { sitesBaseDomain } from "@/lib/site-cd";
 
-export function ProjectWorkspaceView({
-  dossier,
-  shareAction,
-  autoKickoff = false,
-  autoInterview = false,
-  viewerIsSiteOperator = false,
-  ownerPass = null,
-  memberPass = null,
-  viewerMayOpenOrgRepo = false,
-  viewerHasGithub = false,
-  joined = false,
-  siteShare = null,
-}: {
+type ProjectWorkspaceViewProps = {
   dossier: ProjectDossier;
   shareAction?: React.ReactNode;
   /** Arrived from a one-click build (OrangeCat handoff): start the kickoff without a press. */
@@ -91,7 +81,24 @@ export function ProjectWorkspaceView({
   joined?: boolean;
   /** A private site, for its owner: the address and the code its gate asks for. */
   siteShare?: { url: string; code: string | null } | null;
-}) {
+  /** What each session left for the next one, newest first. Owner only. */
+  handoffs?: SessionHandoffEntry[];
+};
+
+export function ProjectWorkspaceView({
+  dossier,
+  shareAction,
+  autoKickoff = false,
+  autoInterview = false,
+  viewerIsSiteOperator = false,
+  ownerPass = null,
+  memberPass = null,
+  viewerMayOpenOrgRepo = false,
+  viewerHasGithub = false,
+  joined = false,
+  siteShare = null,
+  handoffs = [],
+}: ProjectWorkspaceViewProps) {
   const { detail, userProject } = dossier;
   const project = detail.project;
   const attrs = detail.attrs;
@@ -485,6 +492,7 @@ export function ProjectWorkspaceView({
                           : (runId) => `/projects/${project.id}/watch?run=${runId}`
                       }
                     />
+                    <ProjectHandoffs entries={handoffs} />
                   </div>
                 </>
               ),

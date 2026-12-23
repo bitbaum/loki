@@ -10,6 +10,7 @@ import {
   persistProjectSessionIfNewer,
 } from "@/db/queries/project-states";
 import { recordSessionHandoffChangelog } from "@/db/queries/user-projects";
+import { keepSessionHandoff } from "@/db/queries/session-handoffs";
 import { getRuntimeSnapshot, upsertRuntimeSnapshotIfNewer } from "@/db/queries/runtime-snapshots";
 import { seeMachine } from "@/db/queries/machines";
 import { machineIdOf } from "@/lib/machines/identity";
@@ -85,6 +86,21 @@ interface ProjectRuntimePatch {
 
 function tsOrNull(epochS: number | null | undefined): Date | null {
   return epochS != null ? new Date(epochS * 1000) : null;
+}
+
+/** Kept with its author for the next agent; never a reason to fail the push. */
+function keepHandoff(userId: string, p: ProjectRuntimePatch, updatedAtS: number): Promise<void> {
+  return keepSessionHandoff(userId, {
+    tab: p.tab,
+    done: p.sessionDone,
+    next: p.sessionNext,
+    tests: p.sessionTests,
+    todos: p.sessionTodos,
+    health: p.sessionHealth,
+    commit: p.sessionCommit,
+    at: new Date(updatedAtS * 1000),
+    activeAgents: p.activeAgents,
+  }).catch((err) => console.error("[runtime-state] keeping the handoff failed:", err));
 }
 
 // POST /api/control/runtime-state
@@ -235,6 +251,8 @@ export async function POST(req: NextRequest) {
       // using the pushed session fields directly.
       if (isDerivedRunTab(p.tab)) {
         if (p.sessionUpdatedAt != null && p.sessionStatus?.toLowerCase() === SESSION_STATUS.READY) {
+          // Before the close: the open run is what names the author.
+          await keepHandoff(userId, p, p.sessionUpdatedAt);
           void closeOpenRunBySessionTab(userId, p.tab, {
             status: p.sessionStatus,
             done: p.sessionDone ?? "",
@@ -323,6 +341,9 @@ export async function POST(req: NextRequest) {
             todos: p.sessionTodos,
             health: p.sessionHealth,
           }).catch((err) => console.error("[runtime-state] changelog append failed:", err));
+        }
+        if (p.sessionStatus?.toLowerCase() === SESSION_STATUS.READY) {
+          await keepHandoff(userId, p, p.sessionUpdatedAt);
         }
         // A READY handoff is the run's completion signal. Attempt the close on
         // every heartbeat, even when this exact handoff was already persisted:
