@@ -38,3 +38,8 @@ overrides:
   cross-spawn@7: ^7.1.1
   css-what@8: ^8.1.0
   minimatch@10: ^11.0.8
+  # 2026-12-18: vite >=8.3.0 <8.3.7 (critical: a network-exposed dev server
+  # runs remote code). Reached only through better-auth's published dependency
+  # on vitest (accountkit > @better-auth/passkey > better-auth > vitest > vite),
+  # never served, but `pnpm audit --prod` fails on it.
+  vite@8: ^8.3.7
