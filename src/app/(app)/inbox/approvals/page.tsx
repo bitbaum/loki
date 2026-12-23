@@ -115,7 +115,6 @@ export default async function ApprovalsPage() {
   return (
     <PageLayout title="Inbox" kind="split">
       <ActionQueueCard
-        autoOpenTop
         emptyState={
           otherWaiting ? null : <EmptyState icon={Inbox} title="Nothing waiting for you" />
         }

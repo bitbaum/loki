@@ -19,8 +19,9 @@ export default async function StudioRequestsPage({
   ]);
   return (
     <PageLayout
-      title="Studio requests"
-      subtitle="Review briefs, builder applications and previews for your studio account."
+      title="Inbox"
+      subtitle="Studio requests: briefs, builder applications and previews."
+      kind="split"
       back={{ href: "/inbox/reports", label: "Reports" }}
     >
       <StudioRequests
