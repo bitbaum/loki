@@ -132,6 +132,7 @@ morulia|SIGNIN_CLIENT_SECRET_DATACAT|pair:datacat-web:SIGNIN_CLIENT_SECRET
 morulia|SIGNIN_CLIENT_SECRET_EVIG|pair:evig:SIGNIN_CLIENT_SECRET
 morulia|SIGNIN_CLIENT_SECRET_KELLER|pair:keller:SIGNIN_CLIENT_SECRET
 morulia|SIGNIN_CLIENT_SECRET_KIVVI|pair:kivvi:SIGNIN_CLIENT_SECRET
+morulia|SIGNIN_CLIENT_SECRET_LIBHAVEN|pair:libhaven:SIGNIN_CLIENT_SECRET
 morulia|SIGNIN_CLIENT_SECRET_LOKI|pair:loki:SIGNIN_CLIENT_SECRET
 morulia|SIGNIN_CLIENT_SECRET_PRINTCRAFT|pair:printcraft:SIGNIN_CLIENT_SECRET
 morulia|SIGNIN_CLIENT_SECRET_REPARATURBONUS_ZH|pair:reparaturbonus-zh:SIGNIN_CLIENT_SECRET
@@ -146,6 +147,7 @@ botsmann|ORANGECAT_OAUTH_CLIENT|oc-client:botsmann
 diplodoctor|ORANGECAT_OAUTH_CLIENT|oc-client:diplodoctor
 keller|ORANGECAT_OAUTH_CLIENT|oc-client:keller
 kivvi|ORANGECAT_OAUTH_CLIENT|oc-client:kivvi
+libhaven|ORANGECAT_OAUTH_CLIENT|oc-client:libhaven
 printcraft|ORANGECAT_OAUTH_CLIENT|oc-client:printcraft
 reparaturbonus-zh|ORANGECAT_OAUTH_CLIENT|oc-client:reparaturbonus-zh
 revamp-info|ORANGECAT_OAUTH_CLIENT|oc-client:hirnli

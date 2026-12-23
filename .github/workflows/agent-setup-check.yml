@@ -1,0 +1,26 @@
+name: Agent setup page works
+
+# Follows https://loki.orangecat.ch/agent-setup/prompt.md as a new Claude Code
+# user would, up to the sign-in. Weekly, because what can break it is outside
+# this repository too: the plugin format, the CLI, the site. What the files say
+# about Loki itself is checked on every PR by scripts/test/agent-setup.ts.
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-setup-check
+  cancel-in-progress: true
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: bash scripts/ci/check-agent-setup-live.sh

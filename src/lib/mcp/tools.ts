@@ -19,7 +19,8 @@ import {
   type McpScope,
   type McpToolName,
 } from "@/config/mcp";
-import type { McpCaller, McpServices } from "@/lib/mcp/types";
+import { FIRST_SITE } from "@/config/first-site";
+import type { McpCaller, McpServices, SiteView } from "@/lib/mcp/types";
 import { BROWSER_RECIPES, BROWSER_RECIPE_IDS } from "@/config/browser-tasks";
 import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
@@ -92,7 +93,130 @@ export function resolveActionId(
   };
 }
 
+/** What an agent may truthfully say about a site right now. */
+function describeSite(s: SiteView): string {
+  const building = s.build?.status === "running";
+  const step = s.build?.steps.findLast((x) => x.state === "doing")?.label;
+  return [
+    `${s.name} (site ${s.id})`,
+    building
+      ? `Being written now${step ? `: ${step}` : ""}. Not finished yet; the preview already opens and fills in page by page.`
+      : s.build?.status === "failed"
+        ? `The last build did not finish: ${s.build.error ?? "no reason recorded"}`
+        : "Written and ready to look at.",
+    `Private preview, for whoever has the link: ${s.previewUrl}`,
+    s.online
+      ? `Online for everyone: ${s.publicUrl}${s.unpublishedChanges ? " (the preview has newer changes that are not online yet)" : ""}`
+      : "Not online yet: only the preview link opens it.",
+    ...(s.changesLeft === null ? [] : [`Changes left: ${s.changesLeft}.`]),
+  ].join("\n");
+}
+
+/** The site meant: the one named, or the only one there is. */
+function pickSite(sites: SiteView[], id: string | undefined): SiteView | string {
+  if (id) return sites.find((s) => s.id === id) ?? "There is no such site on this account.";
+  if (sites.length === 1) return sites[0];
+  return sites.length
+    ? `Which site? Pass its id: ${sites.map((s) => `${s.name} (${s.id})`).join(", ")}.`
+    : "This account has no site yet. loki_build_site writes one from the owner's words.";
+}
+
+const SITE_ID = z
+  .uuid()
+  .optional()
+  .describe("The site's id, from loki_sites. Omit it when the owner has one site.");
+
 export const MCP_TOOLS: Record<McpToolName, McpToolDef> = {
+  loki_build_site: define({
+    title: "Build a website",
+    description:
+      "Write the owner a website from their own words and get a private link to it at once; Loki fills it in page by page over the next minute or two. No repository, builder or approval needed. For a small business, a person, an event or a project that needs a site; use loki_dispatch for code in an existing project. Put in `words` only what the owner said or what their own files say: prices, hours, addresses and claims are never to be invented. Give the owner the preview link straight away, then use loki_sites to see when it is finished. It is not public until loki_publish_site.",
+    input: z.object({
+      name: z.string().trim().min(1).max(80).describe("What the site is called."),
+      words: z
+        .string()
+        .trim()
+        .min(FIRST_SITE.wordsMin)
+        .max(FIRST_SITE.wordsMax)
+        .describe("What it is, who it is for, and every fact the site should state."),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(args, { userId, services }) {
+      const started = await services.startSite(userId, args);
+      if (!started.ok) {
+        const [mine] = await services.sites(userId);
+        return toolError(mine ? `${started.error}\n\n${describeSite(mine)}` : started.error);
+      }
+      const site = (await services.sites(userId)).find((s) => s.id === started.siteId);
+      if (!site) return toolError("The site was started but could not be read. Try loki_sites.");
+      return text(`Started. ${describeSite(site)}`, { site });
+    },
+  }),
+
+  loki_sites: define({
+    title: "The owner's websites",
+    description:
+      "The websites Loki wrote for the owner: whether each is still being written, its private preview link, and its public address if it is online. While one is being written this waits up to about twenty seconds for it, so call it again until it says the site is ready. Use it after loki_build_site or loki_change_site, and before saying a site is finished or online.",
+    input: z.object({ site: SITE_ID }),
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    async run(args, { userId, services }) {
+      const sites = await services.sites(userId);
+      if (!args.site && sites.length !== 1) {
+        return sites.length
+          ? text(sites.map(describeSite).join("\n\n"), { sites })
+          : text(pickSite(sites, undefined) as string, { sites });
+      }
+      const picked = pickSite(sites, args.site);
+      if (typeof picked === "string") return toolError(picked);
+      const site = (await services.watchSite(userId, picked.id)) ?? picked;
+      return text(describeSite(site), { sites: [site] });
+    },
+  }),
+
+  loki_change_site: define({
+    title: "Change a website",
+    description:
+      "Change a website Loki wrote, in plain words: new text, a page, opening hours, a darker look. Pass on what the owner asked for and no facts they did not give. The change shows in the preview only; the public site stays as it was until loki_publish_site. Each account has a limited number of changes, so gather small wishes into one.",
+    input: z.object({
+      words: z.string().trim().min(3).max(FIRST_SITE.wordsMax),
+      site: SITE_ID,
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(args, { userId, services }) {
+      const picked = pickSite(await services.sites(userId), args.site);
+      if (typeof picked === "string") return toolError(picked);
+      const started = await services.changeSite(userId, picked.id, args.words);
+      if (!started.ok) return toolError(started.error);
+      return text(
+        `Loki is making the change to ${picked.name}. It will show in the preview, ${picked.previewUrl}. Use loki_sites to see when it is done.`,
+        { siteId: picked.id, previewUrl: picked.previewUrl },
+      );
+    },
+  }),
+
+  loki_publish_site: define({
+    title: "Put a website online",
+    description:
+      "Make the latest version of a website Loki wrote public: anyone can open it. Call only when the owner has said, in this conversation, to put this site online. Refused while it is still being written.",
+    input: z.object({ site: SITE_ID }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    async run(args, { userId, services }) {
+      const picked = pickSite(await services.sites(userId), args.site);
+      if (typeof picked === "string") return toolError(picked);
+      if (picked.build?.status === "running") {
+        return toolError(
+          `${picked.name} is still being written. Use loki_sites until it is ready, then ask again.`,
+        );
+      }
+      const done = await services.publishSite(userId, picked.id);
+      if (!done.ok) return toolError(done.error);
+      return text(`${picked.name} is online. Anyone can open it: ${picked.publicUrl}`, {
+        siteId: picked.id,
+        publicUrl: picked.publicUrl,
+      });
+    },
+  }),
+
   ask_loki: define({
     title: "Ask Loki",
     description:
@@ -494,7 +618,7 @@ export async function callTool(
   }
   if (!caller.userId) {
     return toolError(
-      `This OrangeCat account is not linked to a Loki account yet. Sign in to Loki once with OrangeCat at ${MCP_LINK_ACCOUNT_URL}, then retry.`,
+      `This OrangeCat account has no Loki account yet, and one could not be made here. Sign in to Loki once with OrangeCat at ${MCP_LINK_ACCOUNT_URL}, then retry.`,
     );
   }
 

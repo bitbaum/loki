@@ -12,6 +12,7 @@
  */
 import pkg from "../../../package.json";
 import { SITE_CSS_SOURCE } from "@/lib/sites/render/site-css.generated";
+import { lookShapeCss } from "@/lib/sites/looks";
 import { SITEKIT_VERSION } from "@/lib/sites/version";
 
 export type ExportVersion = {
@@ -43,7 +44,13 @@ function versionFile(v: ExportVersion): string {
 
 function currentFile(v: ExportVersion, noindex: boolean): string {
   return `${JSON.stringify(
-    { spec: v.spec, theme: v.theme ?? null, settings: v.settings ?? {}, noindex },
+    {
+      spec: v.spec,
+      theme: v.theme ?? null,
+      settings: v.settings ?? {},
+      noindex,
+      lookCss: lookShapeCss(v.theme),
+    },
     null,
     2,
   )}\n`;
@@ -138,6 +145,8 @@ export const site = {
   theme: current.theme == null ? null : siteThemeSchema.parse(current.theme),
   settings: siteSettingsSchema.parse(current.settings ?? {}),
   noindex: Boolean(current.noindex),
+  /** The shape the opening is drawn with (globals.css --shape). */
+  lookCss: current.lookCss,
 };
 `,
     "src/app/layout.tsx": `import type { ReactNode } from "react";
@@ -181,7 +190,7 @@ export default async function Page({ params }: Params) {
   const currentPath = (path ?? []).join("/");
   const page = sitePageAt(site.spec.pages, currentPath);
   if (!page) notFound();
-  const css = site.theme ? siteThemeCss(site.theme) : "";
+  const css = (site.theme ? siteThemeCss(site.theme) : "") + site.lookCss;
   return (
     <>
       {css && <style dangerouslySetInnerHTML={{ __html: css }} />}

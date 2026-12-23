@@ -21,7 +21,7 @@ export function sitesEngineLive(env: Record<string, string | undefined> = proces
 }
 
 /** Loki's own address (production, or this server when it is not). */
-function lokiOrigin(env: Record<string, string | undefined> = process.env): string {
+export function lokiOrigin(env: Record<string, string | undefined> = process.env): string {
   return (env.NEXTAUTH_URL ?? env.APP_URL ?? APP_URL).replace(/\/+$/, "");
 }
 

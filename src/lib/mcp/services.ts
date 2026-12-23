@@ -9,6 +9,10 @@
  *   projects          → getUserProjects    (the list inject resolves names against)
  *   sessions          → getRuntimeSnapshots (what GET /api/control/open-tabs reads)
  *   readSession       → a peek_tab command  (POST /api/control/peek-tab, then its result)
+ *   sites, watchSite  → loadBirthData     (what the website's watch page polls)
+ *   startSite         → startFirstSite    (POST /api/first-site)
+ *   changeSite        → startSiteChange   (POST /api/sites/[id]/change)
+ *   publishSite       → publishSiteVersion (POST /api/sites/[id]/publish)
  *   browserTask       → browserTaskPath   (the /fill link the chat's fill_web_form gives too)
  *
  * The only module under lib/mcp that touches the database; the route is its
@@ -27,7 +31,13 @@ import { APP_DOMAIN } from "@/config/brand";
 import { browserTaskPath, resolveBrowserTask, type BrowserRecipeId } from "@/config/browser-tasks";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { enqueuePendingCommand, getCommandById } from "@/db/queries/pending-commands";
-import type { BookRequest, McpServices } from "@/lib/mcp/types";
+import { after } from "next/server";
+import { sitesLokiWroteFor } from "@/db/queries/site-builds";
+import { getSiteWithOwner, publishSiteVersion } from "@/db/queries/sites";
+import type { Site } from "@/db/schema";
+import { loadBirthData } from "@/lib/sites/birth-data";
+import { hourlyRefusal, startFirstSite, startSiteChange } from "@/lib/sites/first-site";
+import type { BookRequest, McpServices, SiteView } from "@/lib/mcp/types";
 
 /** How long a read waits for a builder to answer, and how often it looks. */
 const SESSION_READ_WAIT_MS = 20_000;
@@ -48,7 +58,83 @@ function eventPayload(req: BookRequest): Record<string, unknown> {
   };
 }
 
+/** How long a look at a site waits for its build, and how often it checks. */
+const SITE_WAIT_MS = 20_000;
+const SITE_POLL_MS = 2_000;
+
+/** The site, if this account owns it: the rule requireSiteOwner applies to a session. */
+async function ownedSite(userId: string, siteId: string): Promise<Site | null> {
+  const found = await getSiteWithOwner(siteId);
+  return found && found.ownerId === userId && found.site.state !== "deleted" ? found.site : null;
+}
+
+async function siteView(userId: string, site: Site): Promise<SiteView> {
+  const { site: s, build, changesLeft } = await loadBirthData(site, userId);
+  const online = s.state === "published" && s.publishedN !== null;
+  return {
+    id: s.id,
+    name: s.name,
+    previewUrl: `https://${APP_DOMAIN}${s.previewPath}`,
+    publicUrl: s.publicUrl,
+    online,
+    unpublishedChanges: online && s.previewN !== s.publishedN,
+    build: build && {
+      status: build.status,
+      steps: build.steps.map(({ label, state }) => ({ label, state })),
+      error: build.error,
+    },
+    changesLeft,
+  };
+}
+
+const NOT_YOURS = { ok: false, error: "There is no such site on this account." } as const;
+
 export const lokiMcpServices: McpServices = {
+  sites: async (userId) => {
+    const wrote = await sitesLokiWroteFor(userId);
+    wrote.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const sites = await Promise.all(wrote.map((w) => ownedSite(userId, w.siteId)));
+    return Promise.all(sites.filter((s) => s !== null).map((s) => siteView(userId, s)));
+  },
+
+  watchSite: async (userId, siteId) => {
+    const deadline = Date.now() + SITE_WAIT_MS;
+    for (;;) {
+      const site = await ownedSite(userId, siteId);
+      if (!site) return null;
+      const view = await siteView(userId, site);
+      if (view.build?.status !== "running" || Date.now() >= deadline) return view;
+      await new Promise((resolve) => setTimeout(resolve, SITE_POLL_MS));
+    }
+  },
+
+  startSite: async (userId, input) => {
+    const tooMany = hourlyRefusal("first-site", userId);
+    if (tooMany) return { ok: false, error: tooMany.error };
+    const started = await startFirstSite(userId, input);
+    if (!started.ok) return { ok: false, error: started.error };
+    after(started.run);
+    return { ok: true, siteId: started.siteId };
+  },
+
+  changeSite: async (userId, siteId, words) => {
+    const site = await ownedSite(userId, siteId);
+    if (!site) return NOT_YOURS;
+    const tooMany = hourlyRefusal("site-change", userId);
+    if (tooMany) return { ok: false, error: tooMany.error };
+    const started = await startSiteChange(userId, site, words);
+    if (!started.ok) return { ok: false, error: started.error };
+    after(started.run);
+    return { ok: true, siteId };
+  },
+
+  publishSite: async (userId, siteId) => {
+    const site = await ownedSite(userId, siteId);
+    if (!site) return NOT_YOURS;
+    const published = await publishSiteVersion(siteId);
+    return published.ok ? { ok: true, siteId } : NOT_YOURS;
+  },
+
   browserTask: async (_userId, recipe, params) => {
     const task = resolveBrowserTask(recipe, params);
     if (!task) return null;
