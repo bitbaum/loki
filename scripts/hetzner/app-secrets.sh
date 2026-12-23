@@ -145,6 +145,11 @@ morulia|SIGNIN_CLIENT_SECRET_VITAREBA|pair:vitareba:SIGNIN_CLIENT_SECRET
 libhaven|CRON_SECRET|hex32
 # libhaven: who opens its back office first (/manage).
 libhaven|OWNER_EMAILS|owner
+# The same for the products that got their back office on 2026-12-23.
+biaslens|OWNER_EMAILS|owner
+orangecat|OWNER_EMAILS|owner
+substrata|OWNER_EMAILS|owner
+tlonix|OWNER_EMAILS|owner
 # "Sign in with OrangeCat" for the apps that had no OrangeCat client
 # (orangecat scripts/oauth/client-specs.ts holds the rows). The hirnli client
 # is served by revamp-info, as above; AOZ's box name is aoz-wohnen.
