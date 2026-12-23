@@ -42,6 +42,8 @@ export type PaneRecord = {
   memory?: SessionMemory;
   /** What the check of its local commands found at the start (R42). */
   shellCheck?: string;
+  /** Words typed in its input line and not sent; absent on an older runner. */
+  unsentInput?: boolean;
   /** Its folder can be gone after a restart (R67). */
   temporaryFolder?: boolean;
   /** Commands Loki knows that this session's tool does not (R62). */
@@ -108,6 +110,7 @@ export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<
   const shellCheck = text(obj.shellCheck, 240);
   if (shellCheck) out.shellCheck = shellCheck;
   if (obj.temporaryFolder === true) out.temporaryFolder = true;
+  if (typeof obj.unsentInput === "boolean") out.unsentInput = obj.unsentInput;
   const memory = sessionMemoryOf(obj.memory);
   if (memory) out.memory = memory;
   if (Array.isArray(obj.unknownCommands)) {

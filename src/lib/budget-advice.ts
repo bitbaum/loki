@@ -24,7 +24,14 @@ export type BudgetAdvice = {
 };
 
 /** The advice for an open session: what is said, and what one tap changes to. */
-export type SessionBudget = { line: string; model: string | null; effort: string | null };
+export type SessionBudget = {
+  line: string;
+  model: string | null;
+  effort: string | null;
+  /** Loki picked the model it is on, and nobody changed it since: only then
+   *  may the switching policy change it without a tap. */
+  lokiChose?: boolean;
+};
 
 const DAY = 24 * 60 * 60_000;
 

@@ -26,6 +26,7 @@ import { agentIdleCloseMs, idleSessionsToClose } from "@/lib/idle-sessions";
 import { provisionAgentWorkspace } from "@/lib/agent-execution/launch";
 import { shellCheckLine, shellPreflightFailure } from "@/lib/agent-execution/shell-preflight";
 import { isTemporaryFolder } from "@/lib/agent-execution/folder-storage";
+import { unsentAfter } from "@/lib/unsent-input";
 import type { AgentOption } from "@/lib/agent-registry";
 import { missingAgentReason } from "@/lib/agents/launch-check";
 import { ensureGrokWorkspaceTrusted } from "./grok-prep";
@@ -417,6 +418,7 @@ export function injectPty(tab: string, text: string): void {
   // dispatches). Modern TUIs (Claude Code/Ink, readline ≥ bash 5.1) treat a
   // CR AFTER the end marker as a real keypress: submit.
   executor.write(id, `\x1b[200~${body}\x1b[201~`);
+  unsentByTab.delete(tab.toLowerCase());
   setTimeout(() => executor.write(id, "\r"), 250);
   setTimeout(() => executor.write(id, "\r"), 800);
 }
@@ -641,8 +643,16 @@ export function writeRawKey(tab: string, bytes: string): void {
   if (!isPtyBacked(tab)) return;
   // A viewer's answer to a terminal query is not a key (terminal-reports.ts).
   const keys = stripTerminalReports(bytes);
-  if (keys) executor.write(runnerWorkspaceId(tab), keys);
+  if (!keys) return;
+  const key = tab.toLowerCase();
+  unsentByTab.set(key, unsentAfter(unsentByTab.get(key) ?? false, keys));
+  executor.write(runnerWorkspaceId(tab), keys);
 }
+
+/** Tabs with words typed and not sent (lib/unsent-input). */
+const unsentByTab = new Map<string, boolean>();
+export const ptyHasUnsentInput = (tab: string): boolean =>
+  unsentByTab.get(tab.toLowerCase()) ?? false;
 
 /** Resize the agent's PTY (interactive terminal fit). No-ops without a live PTY. */
 export function resizePty(tab: string, cols: number, rows: number): void {
@@ -714,6 +724,7 @@ export async function terminatePty(
   agentByTab.delete(tab.toLowerCase());
   startedByTab.delete(tab.toLowerCase());
   startChecks.delete(tab.toLowerCase());
+  unsentByTab.delete(tab.toLowerCase());
   lastOutputByTab.delete(tab.toLowerCase());
   deferredClose.delete(tab.toLowerCase());
 }

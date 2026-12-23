@@ -21,6 +21,7 @@ import {
 import { providerAuth, providerAuthLabel } from "@/lib/agents/provider-auth";
 import { aiToolName } from "@/lib/prd-build/tool-name";
 import { sessionActivity, type SessionActivity } from "@/lib/session-activity";
+import { isSameModel } from "@/lib/session-settings";
 import { sessionTitleFor } from "@/lib/session-model";
 import { looksTruncated, preferFullerTitle } from "@/lib/session-list-display";
 import { baseProjectKey } from "@/lib/run-tab";
@@ -142,9 +143,18 @@ export async function loadSessionIndex(
       ?.providerInventory?.find((p) => p.id === r.provider);
     if (!entry?.limits) return null;
     const advice = toolBudgetAdvice(entry, aiToolName(r.provider), r.model, now);
-    return advice.kind === "warn"
-      ? { line: advice.line, model: advice.suggestModel, effort: advice.suggestEffort }
-      : null;
+    if (advice.kind !== "warn") return null;
+    const run = r.runId ? runsById.get(r.runId) : undefined;
+    return {
+      line: advice.line,
+      model: advice.suggestModel,
+      effort: advice.suggestEffort,
+      lokiChose: Boolean(
+        run?.payload?.routeReason &&
+        run.payload.model &&
+        isSameModel(r.model ?? undefined, run.payload.model),
+      ),
+    };
   };
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const runFor = (r: SessionRecord) => {

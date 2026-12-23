@@ -33,6 +33,7 @@ import { parseBootedAt } from "@/lib/orchestration/runner-restart";
 import { alertToolLimits } from "@/lib/alerts/tool-limits";
 import { alertUnexpectedSessionEnds } from "@/lib/alerts/session-ended";
 import { alertSessionNotices } from "@/lib/alerts/session-notices";
+import { switchForBudgetSoon } from "@/lib/budget-switch-run";
 import { handOffStoppedWork } from "@/lib/handoff/run";
 import { mayCleanMachine } from "@/lib/machines/cleanup-access";
 import { readMachineLimits } from "@/lib/machines/limits-store";
@@ -247,6 +248,8 @@ export async function POST(req: NextRequest) {
       healCheck: sanitizeMachineInfo(body.machine)?.healCheck,
       panes: panes ?? [],
     }).catch((err) => console.error("[runtime-state] session notice failed:", err));
+    // A limit that will not last: a cheaper model, where that is automatic (R86).
+    switchForBudgetSoon(userId);
     // Automated runs that failed go again, ask, or say what they need (R118).
     followUpSoon(userId);
     // Work whose AI tool ran out goes on with the next one, or asks (R89).

@@ -91,6 +91,8 @@ export type SessionRecord = {
   memory?: SessionMemory | null;
   /** What the check of its local commands found at the start. */
   shellCheck?: string | null;
+  /** Words typed in its input line and not sent; null when not reported. */
+  unsentInput?: boolean | null;
   /** Its folder can be gone after a restart. */
   temporaryFolder?: boolean;
   /** Commands Loki knows that its AI tool does not. */
@@ -273,6 +275,7 @@ export function buildSessionIndex(input: {
         unknownCommands: pane?.unknownCommands ?? null,
         memory: pane?.memory ?? null,
         shellCheck: pane?.shellCheck ?? null,
+        unsentInput: pane?.unsentInput ?? null,
         ...(pane?.temporaryFolder ? { temporaryFolder: true } : {}),
         permission: pane?.permission ?? null,
         startedAt: iso(run?.startedAt),

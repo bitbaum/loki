@@ -238,6 +238,13 @@ export const ALERT_TYPES = {
     action: "See AI tools",
     producer: "src/lib/alerts/tool-limits.ts",
   },
+  session_model_changed: {
+    label: "Loki moved a session to a cheaper model so its limit lasts",
+    audience: "operator",
+    action: "Open the session",
+    freshForDays: 2,
+    producer: "src/lib/budget-switch-run.ts",
+  },
   session_needs_a_look: {
     label: "A working session went quiet, or is about to be stopped for memory",
     audience: "operator",
