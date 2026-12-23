@@ -69,6 +69,22 @@ export function idleLine(running: number, waiting: readonly string[]): string {
   } waiting.`;
 }
 
+/**
+ * Whether a session is live work. One Loki runs is live while its terminal is
+ * open. One started outside Loki has no terminal here, so the index files it
+ * with the ended ones even while it runs: its own state says which it is.
+ */
+export function isLiveWork(s: {
+  tab: string | null;
+  liveness: string;
+  state: string;
+  origin: string;
+}): boolean {
+  if (s.liveness === "live_pty") return true;
+  const reported = s.origin === "hook_reported" || s.origin === "machine_reported";
+  return !s.tab && reported && s.state !== "done" && s.state !== "failed";
+}
+
 export function pictureOf(input: {
   now: Date;
   projects: AwarenessPicture["projects"];

@@ -4973,9 +4973,6 @@
   .ui-compute-side {
     @apply flex min-w-0 flex-col gap-8;
   }
-  .ui-compute-placement {
-    @apply mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2;
-  }
   .ui-compute-table {
     @apply flex flex-col text-sm;
   }
@@ -5002,9 +4999,6 @@
   }
   .ui-compute-limits > summary {
     @apply flex min-h-11 cursor-pointer items-center text-sm text-text-secondary hover:text-text-primary;
-  }
-  .ui-known-state {
-    @apply inline-flex shrink-0 items-center gap-1.5 text-sm text-text-secondary;
   }
   .ui-mgroup-title {
     @apply text-sm font-medium text-text-secondary;
@@ -8285,22 +8279,6 @@
   }
   .ui-mhealth-look {
     @apply font-medium text-status-warning;
-  }
-  /* "More records": one row that opens the rest. */
-  .ui-sys-more > summary {
-    @apply flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-border-subtle pt-4;
-  }
-  .ui-sys-more > summary::-webkit-details-marker {
-    display: none;
-  }
-  .ui-sys-more-hint {
-    @apply min-w-0 flex-1 truncate text-sm text-text-tertiary;
-  }
-  .ui-sys-more-chevron {
-    @apply h-4 w-4 shrink-0 text-text-muted transition-transform;
-  }
-  .ui-sys-more[open] .ui-sys-more-chevron {
-    @apply rotate-180;
   }
   /* "1 repository could not be read": a line that opens, not a box. */
   .ui-coverage-more > summary {

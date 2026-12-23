@@ -1,7 +1,7 @@
 ---
 created_date: 2026-12-07
-last_modified_date: 2026-12-21
-last_modified_summary: Compute switches every session tool; Loki Cloud's place comes from the machine or Hetzner list; Inbox, Activity and Compute share one work line.
+last_modified_date: 2026-12-23
+last_modified_summary: Compute answers from one reading: what runs (GitHub checks included), which AI tools work, and where the next job goes, then a machines list with labelled meters.
 ---
 
 # Asks, projects, engines, machines

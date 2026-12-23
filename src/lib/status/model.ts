@@ -440,6 +440,13 @@ export function swapLine(m: Pick<MachineStatus, "swap">): string | null {
   return `Swap ${Math.round((m.swap.usedBytes / m.swap.totalBytes) * 100)}% used`;
 }
 
+/** "8.0 GB used of 12 GB", with the unit, for a labelled meter. */
+export function swapMeterLine(m: Pick<MachineStatus, "swap">): string | null {
+  if (!m.swap) return null;
+  if (m.swap.totalBytes === 0) return "No swap";
+  return `${gbWords(m.swap.usedBytes)} used of ${gbWords(m.swap.totalBytes)}`;
+}
+
 /** "9.1 GB free of 31 GB", or null when not reported. */
 export function memoryLine(
   m: Pick<MachineStatus, "memoryFreeMb" | "memoryTotalMb">,

@@ -3,7 +3,7 @@
  * Run: npx tsx scripts/test/awareness-picture.ts
  */
 import assert from "node:assert/strict";
-import { idleLine, pictureOf, fact } from "../../src/lib/awareness/picture";
+import { idleLine, isLiveWork, pictureOf, fact } from "../../src/lib/awareness/picture";
 import { idleWords } from "../../src/lib/awareness/compute-now";
 import {
   ciJobFromRun,
@@ -212,6 +212,18 @@ check("the best next step: an answer, then a quiet session, then new work", () =
   assert.match(words, /Project b: 1 item built, 2 left, next is R2 Dark mode/);
   assert.ok(asksForPicture("What's going on?") && asksForPicture("how much quota is left"));
   assert.ok(!asksForPicture("Write a poem about winter"));
+});
+
+check("an ended session is not live work; one that runs outside Loki is", () => {
+  const row = { tab: "loki", liveness: "live_pty", state: "working", origin: "loki_pty" };
+  assert.equal(isLiveWork(row), true);
+  assert.equal(isLiveWork({ ...row, liveness: "ended_resumable", state: "waiting" }), false);
+  assert.equal(isLiveWork({ ...row, liveness: "waiting_start", state: "queued" }), false);
+  // Started in a person's own terminal: no tab here, filed with the ended.
+  const own = { tab: null, liveness: "ended_resumable", origin: "hook_reported" };
+  assert.equal(isLiveWork({ ...own, state: "working" }), true);
+  assert.equal(isLiveWork({ ...own, state: "done" }), false);
+  assert.equal(isLiveWork({ ...own, origin: "loki_pty", state: "working" }), false);
 });
 
 console.log(`awareness-picture: ${n} checks ok`);

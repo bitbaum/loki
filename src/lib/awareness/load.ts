@@ -3,7 +3,7 @@ import { loadSessionIndex } from "@/lib/session-index-load";
 import { keptChangesOf } from "@/db/queries/prd-item-revisions";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
-import { fact, pictureOf, type AwarenessPicture } from "@/lib/awareness/picture";
+import { fact, isLiveWork, pictureOf, type AwarenessPicture } from "@/lib/awareness/picture";
 import { aiToolStatusOf } from "@/lib/status/model";
 import { loadPrdPage } from "@/lib/prd/load";
 import { toolQuotaOf } from "@/lib/agents/tool-limits";
@@ -78,22 +78,21 @@ export async function loadPicture(userId: string, now = new Date()): Promise<Awa
     now,
     projects: projectFacts,
     // A start that still waits is told under `waiting`, not as a session.
-    sessions: sessions
-      .filter((s) => s.liveness !== "waiting_start")
-      .map((s) => ({
-        id: s.id,
-        project: s.projectKey || "No project",
-        tool: s.provider,
-        model: s.model,
-        effort: s.effort ?? null,
-        machine: s.machine,
-        href: s.openUrl,
-        state: s.activity?.stalled ? "stalled" : s.state,
-        readAt: s.lastActivityAt ?? null,
-        title: s.title,
-        folder: s.folder,
-        outside: !s.tab,
-      })),
+    // Ended sessions are not live work and never wait for an answer (R74).
+    sessions: sessions.filter(isLiveWork).map((s) => ({
+      id: s.id,
+      project: s.projectKey || "No project",
+      tool: s.provider,
+      model: s.model,
+      effort: s.effort ?? null,
+      machine: s.machine,
+      href: s.openUrl,
+      state: s.activity?.stalled ? "stalled" : s.state,
+      readAt: s.lastActivityAt ?? null,
+      title: s.title,
+      folder: s.folder,
+      outside: !s.tab,
+    })),
     tools: snapshots.flatMap((snap) =>
       (snap.providerInventory ?? []).map((tool) => {
         const status = aiToolStatusOf({
@@ -119,13 +118,20 @@ export async function loadPicture(userId: string, now = new Date()): Promise<Awa
       }),
     ),
     waiting: sessions
-      .filter((s) => s.state === "queued" || s.state === "waiting" || s.activity?.stalled)
-      .map((s) =>
-        s.activity?.stalled
-          ? `${s.projectKey}: stalled${s.activity.lastAction ? ` (${s.activity.lastAction})` : ""}`
+      .filter(
+        (s) =>
+          (s.liveness === "live_pty" || s.liveness === "waiting_start") &&
+          (s.state === "queued" || s.state === "waiting" || s.activity?.stalled),
+      )
+      .map((s) => {
+        const name =
+          s.title?.trim() ||
+          (s.projectKey && !/^[0-9a-f-]{36}$/i.test(s.projectKey) ? s.projectKey : "A session");
+        return s.activity?.stalled
+          ? `${name}: stalled${s.activity.lastAction ? ` (${s.activity.lastAction})` : ""}`
           : s.state === "waiting"
-            ? `${s.projectKey}: waiting for your answer`
-            : `${s.projectKey}: queued`,
-      ),
+            ? `${name}: waiting for your answer`
+            : `${name}: queued`;
+      }),
   });
 }

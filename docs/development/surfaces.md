@@ -2,7 +2,7 @@
 
 created_date: 2026-04-05
 last_modified_date: 2026-12-23
-last_modified_summary: Phone tabs wrap, terminal rows name the project and branch, counts say where they come from, and a finished account leaves onboarding at once.
+last_modified_summary: Compute is rebuilt as one picture: what runs, which AI tools work, where the next job goes, then a machines list with labelled disk, memory and swap.
 
 The map of where each surface's code lives and what each view is for. Moved
 here from `CLAUDE.md` when that file became a pointer to `AGENTS.md`; the rules
@@ -77,6 +77,7 @@ src/
 │   ├── loki/      → LokiWorkspace, Thread, LokiComposer (Composer.tsx), ThreadRail (conversation list) (chat assistant)
 │   │                 StartToday on /loki: one next action, what runs now and where, what needs you, projects with PRD progress.
 │   ├── redesign/app/ → loading and error shells for the signed-in work pages rebuilt 23 Dec 2026.
+│   ├── redesign/compute/ → ComputePage (/compute): one reading of what runs, AI tools, next job, then machine cards. ComputeHealthPage (/compute/health) says disk, memory and swap in plain words.
 │   ├── terminal/  → TerminalSurface (the ONE shell: tab strip + session bar +
 │   │                 session + session box), TerminalTabStrip, TerminalModeBar,
 │   │                 ProviderStatus (who is signed in: ONE chip in the
