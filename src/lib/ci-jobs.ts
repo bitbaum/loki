@@ -36,10 +36,6 @@ export function shownCiJobs<T extends Pick<CiJob, "conclusion" | "startedAt">>(
     .slice(0, CI_SHOWN);
 }
 
-/** How many runs GitHub is working on or about to. */
-export const liveCiCount = (jobs: readonly Pick<CiJob, "conclusion">[]) =>
-  jobs.filter(isLive).length;
-
 const isFailed = (p: { conclusion?: string | null }) =>
   p.conclusion === "failure" || p.conclusion === "timed_out";
 

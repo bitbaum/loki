@@ -17,6 +17,7 @@ import { MACHINES_COPY as C } from "@/config/machines";
 import { serverCount } from "@/lib/compute/server-count";
 import { ciForCompute, computePageNow } from "@/lib/compute/page-now";
 import { AddMachineDialog } from "@/components/machines/AddMachineDialog";
+import { DisconnectHetzner } from "@/components/machines/HetznerAccount";
 import { ComputeMachineCard, ComputeWatchServer } from "./ComputeMachineCard";
 import { ComputeOpen } from "./ComputeOpen";
 import { elapsedLabel } from "@/lib/dispatch-status";
@@ -34,13 +35,22 @@ export function ComputePage() {
   );
   const { data: cron } = useFetch<{ jobs?: CronJob[] }>("/api/crons");
   const { data: robots } = useFetch<{ robots?: RobotWithAttributes[] }>("/api/robots?limit=20");
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"any" | "key" | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [rent, setRent] = useState(false);
 
   const raw = preview === "offline" && data ? forceOffline(data) : data;
   const view = raw ? withNow(raw) : null;
   const openMachine = openId === "cloud" ? view?.loki : openId === "local" ? view?.computer : null;
+
+  const addDialog = adding && (
+    <AddMachineDialog
+      servers={view?.servers}
+      keyFirst={adding === "key"}
+      onChange={refetch}
+      onClose={() => setAdding(null)}
+    />
+  );
 
   if (preview === "loading" || (loading && !data && preview !== "error")) {
     return (
@@ -61,7 +71,7 @@ export function ComputePage() {
     return (
       <PageLayout
         title={C.title}
-        action={<PageActionButton label={C.add.button} onClick={() => setAdding(true)} />}
+        action={<PageActionButton label={C.add.button} onClick={() => setAdding("any")} />}
       >
         <EmptyState
           title="Machines unavailable"
@@ -79,7 +89,7 @@ export function ComputePage() {
           Loki could not read your machines just now. Nothing was stopped or changed. Work that is
           running keeps running.
         </EmptyState>
-        {adding && <AddMachineDialog onClose={() => setAdding(false)} />}
+        {addDialog}
       </PageLayout>
     );
   }
@@ -100,7 +110,7 @@ export function ComputePage() {
     <PageLayout
       title={C.title}
       subtitle={empty ? "The computers your work runs on." : view.now.runningLine}
-      action={<PageActionButton label={C.add.button} onClick={() => setAdding(true)} />}
+      action={<PageActionButton label={C.add.button} onClick={() => setAdding("any")} />}
     >
       {empty ? (
         <EmptyState
@@ -109,7 +119,7 @@ export function ComputePage() {
             <button
               type="button"
               className="ui-btn-primary min-h-11"
-              onClick={() => setAdding(true)}
+              onClick={() => setAdding("any")}
             >
               Add a machine
             </button>
@@ -191,15 +201,39 @@ export function ComputePage() {
                   <WhereFrom of="servers" readAt={view.readAt} />
                 </h2>
                 {view.loki && (
-                  <ComputeMachineCard machine={view.loki} onOpen={() => setOpenId("cloud")} />
+                  <ComputeMachineCard
+                    machine={view.loki}
+                    restartWaiting={view.restartWaiting}
+                    onOpen={() => setOpenId("cloud")}
+                  />
                 )}
                 {view.servers.connected &&
                   view.servers.ok &&
                   view.servers.list
                     .filter((s) => !s.usedByLoki)
                     .map((s) => <ComputeWatchServer key={s.id} server={s} />)}
-                {view.servers.connected && !view.servers.ok && (
-                  <p className="text-sm text-text-secondary">{view.servers.error}</p>
+                {view.servers.connected && (
+                  <div className="ui-mrow">
+                    <div className="flex flex-wrap items-center gap-x-3 px-4 py-1 text-sm">
+                      <p className="min-w-0 flex-1 basis-56 py-2 text-text-secondary">
+                        {!view.servers.ok
+                          ? view.servers.error
+                          : view.servers.list.length
+                            ? `${C.servers.connected}.`
+                            : C.servers.none}
+                      </p>
+                      {!view.servers.ok && (
+                        <button
+                          type="button"
+                          className="ui-btn-secondary min-h-11"
+                          onClick={() => setAdding("key")}
+                        >
+                          {C.servers.newKey}
+                        </button>
+                      )}
+                      <DisconnectHetzner onChange={refetch} />
+                    </div>
+                  </div>
                 )}
               </section>
 
@@ -303,7 +337,7 @@ export function ComputePage() {
         </>
       )}
 
-      {adding && <AddMachineDialog onClose={() => setAdding(false)} />}
+      {addDialog}
       {rent && <RentPower onClose={() => setRent(false)} />}
     </PageLayout>
   );

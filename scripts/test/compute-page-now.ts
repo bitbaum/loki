@@ -79,6 +79,18 @@ assert.match(busy.runningLine, /Redesign/);
 assert.match(busy.runningLine, /1 check runs on GitHub/);
 assert.doesNotMatch(busy.runningLine, /Nothing is running/);
 
+// GitHub's machines are compute too: a run there is named, and "nothing
+// anywhere" is only said when GitHub could be read.
+const github = (live: boolean, ciRead: boolean) =>
+  computePageNow({
+    machines: [],
+    ciJobs: live ? [{ conclusion: null, status: "in_progress" }] : [],
+    ciRead,
+    capacity,
+  }).runningLine;
+assert.equal(github(true, true), "No AI tool is working. 1 check runs on GitHub.");
+assert.doesNotMatch(github(false, false), /Nothing is running anywhere/);
+
 const grouped = groupSessions([
   {
     tab: "a",

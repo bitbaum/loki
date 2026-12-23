@@ -59,11 +59,10 @@ export const MACHINES_COPY = {
       action: "Make an agent token",
     },
     server: {
-      title: "See the servers you rent",
-      why: "Show your Hetzner servers here, with a read-only key.",
-      goodFor:
-        "This only shows them, with their size and price. To let Loki work on one, connect it with the command above.",
-      action: "Go to your servers",
+      title: "Connect a server you rent",
+      why: "Paste a read-only Hetzner key. Loki lists your servers, their size and monthly price. It never starts, stops or changes them.",
+      goodFor: "To let Loki work on one, connect it with the command above.",
+      readOnly: "Read-only key",
     },
     notYet: {
       title: "Not possible yet",
@@ -131,10 +130,6 @@ export const MACHINES_COPY = {
   },
 
   servers: {
-    title: "Your servers",
-    optional: "Optional",
-    why: "If you rent servers from Hetzner, a company that rents computers in Germany and Finland, Loki can show them here: where they are, how big, whether they are on, and what they cost.",
-    noAccount: "No Hetzner account? You don't need one: Loki Cloud does the work.",
     connect: "Connect Hetzner",
     steps: [
       "Open Hetzner's console and pick the project your servers are in.",
@@ -147,7 +142,11 @@ export const MACHINES_COPY = {
     keyHint: "Read-only: Loki can look at your servers, never change, start or delete them.",
     save: "Connect",
     saving: "Checking the key…",
+    connected: "Hetzner is connected",
+    newKey: "Paste a new key",
     forget: "Disconnect Hetzner",
+    forgetting: "Disconnecting…",
+    forgetFailed: "Hetzner is still connected: Loki could not remove the key. Try again.",
     oneProject:
       "A key sees one Hetzner project. Servers in another project need that project's key.",
     none: "Connected. This Hetzner project has no servers yet.",
@@ -157,13 +156,6 @@ export const MACHINES_COPY = {
       unreachable: "Hetzner did not answer. Try again in a minute.",
       rateLimited: "Too many tries. Wait a few minutes and try again.",
     },
-    status: {
-      running: "On",
-      off: "Off",
-      busy: "Changing",
-    },
-    connectedToLoki: "Loki works here",
-    notConnected: "Not used by Loki",
   },
 
   tools: {

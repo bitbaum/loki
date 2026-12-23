@@ -138,17 +138,6 @@ const sources = {
     age: EVERY_REPORT,
     link: { href: "/terminal", label: "The sessions" },
   },
-  "next-step": {
-    label: "Best next step",
-    means: "The one thing that would help most now.",
-    from: "Chosen by fixed rules from the same reading as the rest of this page. No AI guesses it.",
-  },
-  prds: {
-    label: "Your PRDs",
-    means: "How many items of each project's plan are built and how many are left.",
-    from: "Counted from the plan file in the project and the evidence for each item: merged work, tests and what is live.",
-    link: { href: "/projects", label: "Your projects" },
-  },
   ci: {
     label: "CI",
     means:

@@ -5046,31 +5046,6 @@
   .ui-mrow-kind {
     @apply truncate text-sm text-text-secondary;
   }
-  /* Phone only: the state and the disk in words. */
-  .ui-mrow-compact {
-    @apply truncate text-sm text-text-secondary md:hidden;
-  }
-  .ui-mrow-state {
-    @apply hidden shrink-0 items-center gap-1.5 text-sm text-text-secondary md:inline-flex;
-  }
-  .ui-mrow-state-on {
-    @apply text-status-positive;
-  }
-  .ui-mrow-meter {
-    @apply hidden w-56 shrink-0 flex-col gap-1 lg:flex;
-  }
-  .ui-mrow-meter-label {
-    @apply text-xs text-text-tertiary;
-  }
-  .ui-mrow-meter-value {
-    @apply truncate text-sm text-text-secondary;
-  }
-  .ui-mrow-meter-value > strong {
-    @apply font-medium text-text-primary;
-  }
-  .ui-mrow-meter-missing {
-    @apply truncate text-sm text-text-tertiary;
-  }
   .ui-mrow-bar {
     @apply block h-1 w-full overflow-hidden rounded-full bg-border-subtle;
   }
@@ -5089,7 +5064,7 @@
     @apply flex min-h-11 items-center gap-3 border-t border-border-subtle px-4 text-sm text-text-secondary;
   }
   .ui-mrow-line-label {
-    @apply w-16 shrink-0 text-text-tertiary;
+    @apply w-20 shrink-0 text-text-tertiary;
   }
   /* On a phone the title has the row's width, two lines of it, and the AI
      tool and state stay together under it (R122); beside each other above. */
@@ -5107,9 +5082,6 @@
   }
   .ui-mrow-session-state {
     @apply shrink-0 text-text-secondary sm:ml-auto;
-  }
-  .ui-mrow-detail {
-    @apply border-t border-border-subtle p-4;
   }
   .ui-madd {
     @apply flex gap-3 rounded-xl border border-border-subtle p-4;
@@ -5131,17 +5103,6 @@
   }
   .ui-machine-engine-status {
     @apply truncate text-right text-xs text-text-tertiary;
-  }
-  /* "Optional" beside a part nobody needs (your computer, your servers). */
-  .ui-machine-optional {
-    @apply ml-1.5 inline-block rounded-full border border-border-subtle px-2 py-0.5 align-middle text-xs font-normal text-text-tertiary;
-  }
-  /* What to do, numbered, in a person's words. */
-  .ui-machine-steps {
-    @apply list-decimal space-y-1 pl-5 text-sm text-text-secondary;
-  }
-  .ui-machine-server {
-    @apply flex items-start justify-between gap-3 px-3 py-2 text-sm;
   }
 
   /* The Screen (components/screen/ScreenPane): browser chrome on top, the page

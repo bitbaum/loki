@@ -4,13 +4,18 @@ import Link from "next/link";
 import { Cloud, Laptop, Server, SquareTerminal } from "lucide-react";
 import type { MachineCard, MachineServer } from "@/app/api/machines/route";
 import { ComputeMeter } from "./ComputeMeter";
+import { WhereFrom } from "@/components/ui/where-from";
+import { healCheckWords } from "@/lib/heal-check";
 import { cn } from "@/lib/utils";
 
 export function ComputeMachineCard({
   machine,
+  restartWaiting,
   onOpen,
 }: {
   machine: MachineCard;
+  /** The sessions this machine's own update waits for. */
+  restartWaiting?: string[] | null;
   onOpen: () => void;
 }) {
   const Icon = machine.id === "cloud" ? Cloud : Laptop;
@@ -92,6 +97,25 @@ export function ComputeMachineCard({
           {action.label}
         </button>
       </p>
+      {machine.healCheck && (
+        <div className="ui-mrow-line py-2">
+          <span className="ui-mrow-line-label">Self-check</span>
+          <span className={cn("min-w-0 flex-1", !machine.healCheck.ok && "text-status-warning")}>
+            {healCheckWords(machine.healCheck)}
+          </span>
+          <WhereFrom of="machine-heal-check" readAt={machine.healCheck.at} />
+        </div>
+      )}
+      {machine.online && restartWaiting && restartWaiting.length > 0 && (
+        <p className="ui-mrow-line py-2">
+          <span className="ui-mrow-line-label">Update</span>
+          <span className="min-w-0 flex-1 break-words">
+            Waiting to restart because of {restartWaiting.join(", ")}. {machine.name} updates itself
+            when {restartWaiting.length === 1 ? "it finishes" : "they finish"}. Nothing is stopped
+            for it.
+          </span>
+        </p>
+      )}
       {machine.online &&
         machine.sessionRows.map((session) => (
           <Link

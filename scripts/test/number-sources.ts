@@ -25,7 +25,7 @@ for (const fact of facts) assert.match(fact, /<WhereFrom /, `a fact without its 
 
 /** Blocks that hold links and no figure of their own. */
 const NO_NUMBER = ["What your projects run on"];
-for (const name of ["ComputeNow", "CapacityNow", "ComputePage"]) {
+for (const name of ["LiveProducts", "ComputePage"]) {
   for (const m of read(name).matchAll(/<Section\s([\s\S]*?)>\n/g)) {
     const title = /title="([^"]+)"/.exec(m[1]!)?.[1] ?? "?";
     if (NO_NUMBER.includes(title)) continue;

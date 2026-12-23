@@ -4,14 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { idleLine, isLiveWork, pictureOf, fact } from "../../src/lib/awareness/picture";
-import { idleWords } from "../../src/lib/awareness/compute-now";
-import {
-  ciJobFromRun,
-  liveCiCount,
-  shownCiJobs,
-  unexpectedBase,
-  withCiParts,
-} from "../../src/lib/ci-jobs";
+import { ciJobFromRun, shownCiJobs, unexpectedBase, withCiParts } from "../../src/lib/ci-jobs";
 import { failedTestsIn, failedWords } from "../../src/lib/ci-failed-tests";
 import { toolUseLine } from "../../src/lib/machines/tool-use";
 import { asksForPicture, bestNextStep, pictureWords } from "../../src/lib/awareness/next-step";
@@ -104,16 +97,6 @@ check("a session waiting for an answer is not running", () => {
   assert.match(at("waiting").idleLine, /1 session is waiting/);
 });
 
-check("GitHub's checks count as something running", () => {
-  const quiet = { idleLine: idleLine(0, ["x"]) };
-  assert.equal(idleWords(quiet, { live: 0, read: true }), quiet.idleLine);
-  assert.equal(
-    idleWords(quiet, { live: 2, read: true }),
-    "No AI tool is working. 2 checks run on GitHub.",
-  );
-  assert.doesNotMatch(idleWords(quiet, { live: 0, read: false }), /Nothing is running anywhere/);
-});
-
 check("a CI run names the part that failed and a person's own runner", () => {
   const run = { id: 1, name: "CI", status: "completed", conclusion: "failure" };
   const job = ciJobFromRun("a/b", run, "GitHub Actions")!;
@@ -130,7 +113,6 @@ check("a CI run names the part that failed and a person's own runner", () => {
     shownCiJobs([old, live]).map((j) => j.id),
     [3, 2],
   );
-  assert.equal(liveCiCount([old, live]), 1);
 });
 
 check("the tests that failed are read from the job's log, by name", () => {
