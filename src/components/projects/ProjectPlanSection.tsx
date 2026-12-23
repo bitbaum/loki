@@ -117,7 +117,7 @@ export function ProjectPlanSection({
         )}
       </section>
 
-      <div className="mt-7 grid gap-7 lg:grid-cols-2">
+      <div className="mt-7 grid grid-cols-1 gap-7 lg:grid-cols-2">
         <section>
           <h3 className="ui-projects-section-label mb-1">Next action</h3>
           <div className="border-y border-border-subtle">

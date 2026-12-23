@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { DetailSheet } from "@/components/ui/detail-sheet";
 import { postJson } from "@/lib/api/fetch";
 import { PRD_COPY } from "@/config/prd-copy";
+import { PrdToolChoice, type PrdTool } from "./PrdToolChoice";
 import { PRD_WORDS_MAX, changePrdPrompt, createPrdPrompt } from "@/lib/prd/create";
 
 export type PrdComposeMode =
@@ -13,7 +14,7 @@ export type PrdComposeMode =
 /**
  * Create a PRD, or change one, from Loki (redesign PRD 9A.2; items R5.4,
  * R5.7). The person says it in their own words; a session in the project's
- * tab writes it, on whichever AI tool they use there, and it arrives as a
+ * tab writes it, on the AI tool and model they choose or on Auto, and it arrives as a
  * draft pull request. Their words are sent verbatim with the time: the field
  * takes no more than fits, and nothing is cut.
  */
@@ -21,6 +22,7 @@ export function PrdCompose({
   mode,
   tab,
   batchBranch: named,
+  startWords = "",
   onClose,
 }: {
   mode: PrdComposeMode;
@@ -28,6 +30,8 @@ export function PrdCompose({
   tab: string;
   /** The branch pull requests go into; null when the project names none. */
   batchBranch: string | null;
+  /** What the words field opens with. */
+  startWords?: string;
   onClose: () => void;
 }) {
   const copy = PRD_COPY.compose;
@@ -35,7 +39,8 @@ export function PrdCompose({
   const titleId = useId();
   const wordsId = useId();
   const [title, setTitle] = useState("");
-  const [words, setWords] = useState("");
+  const [words, setWords] = useState(startWords);
+  const [tool, setTool] = useState<PrdTool>(null);
   const [state, setState] = useState<
     | { kind: "idle" }
     | { kind: "sending" }
@@ -60,13 +65,22 @@ export function PrdCompose({
             batchBranch,
           });
     try {
-      const res = await postJson("/api/control/tab-inject", {
-        tab,
-        prompt,
-        title: creating
-          ? `PRD: ${title.trim()}`.slice(0, 80)
-          : `PRD change: ${mode.slug}`.slice(0, 80),
-      });
+      const name = creating
+        ? `PRD: ${title.trim()}`.slice(0, 80)
+        : `PRD change: ${mode.slug}`.slice(0, 80);
+      // Auto goes into the project's own session; a chosen tool gets one of
+      // its own, on that tool, model and machine.
+      const res = tool
+        ? await postJson("/api/inject", {
+            tab,
+            customPrompt: prompt,
+            title: name,
+            session: "fresh",
+            adapter: tool.agent,
+            builderChannel: tool.channel,
+            ...(tool.model ? { model: tool.model } : {}),
+          })
+        : await postJson("/api/control/tab-inject", { tab, prompt, title: name });
       const body = (await res.json().catch(() => null)) as {
         openUrl?: string;
         error?: string;
@@ -137,6 +151,13 @@ export function PrdCompose({
           <p className="ui-prd-note">
             {copy.verbatim} {copy.room(PRD_WORDS_MAX - words.length)}
           </p>
+          <PrdToolChoice
+            project={tab}
+            value={tool}
+            onChange={setTool}
+            auto={PRD_COPY.tool.autoWrites}
+            disabled={state.kind === "sending"}
+          />
           <p className="ui-prd-note">
             {creating ? copy.createMeans(batchBranch) : copy.changeMeans(batchBranch)}
           </p>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { postJson } from "@/lib/api/fetch";
-import { deadlineLabel } from "@/lib/dates";
+import { formatViewerDate, deadlineLabel } from "@/lib/dates";
 import {
   ASSIGNEE_ACTION,
   ASSIGNEE_ACTION_LABEL,
@@ -183,9 +183,7 @@ export function SharedTaskView({ token, initialTask }: { token: string; initialT
                 {entry.status ? HUMAN_TASK_STATUS_LABEL[entry.status] : "Sent to you"}
                 {entry.note ? ` — ${entry.note}` : ""}
               </span>
-              <span className="ml-auto tabular-nums">
-                {new Date(entry.createdAt).toLocaleDateString()}
-              </span>
+              <span className="ml-auto tabular-nums">{formatViewerDate(entry.createdAt)}</span>
             </div>
           ))}
         </section>

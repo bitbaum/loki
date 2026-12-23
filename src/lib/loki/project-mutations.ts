@@ -165,13 +165,13 @@ export function formatProfileUpdateReply(
     return [
       `A draft to update **${outcome.fieldLabel}** on **${outcome.projectKey}** is already waiting.`,
       "",
-      "Review it on [Today](/today#actions) or open [Projects](/projects) to edit inline.",
+      "Review it in [Approvals](/inbox/approvals) or open [Projects](/projects) to edit inline.",
     ].join("\n");
   }
 
   return [
     `Queued a draft to update **${outcome.fieldLabel}** on **${outcome.projectKey}**.`,
     "",
-    "Review on [Today](/today#actions) — approve to apply, or edit directly in [Projects](/projects).",
+    "Review in [Approvals](/inbox/approvals) — approve to apply, or edit directly in [Projects](/projects).",
   ].join("\n");
 }

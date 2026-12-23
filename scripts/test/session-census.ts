@@ -131,7 +131,21 @@ assert.equal(
 );
 assert.equal(worktreeHolder(merged, merged[1]!, merged[1]!.id), null);
 // A folder that is no repository is held by its own path.
-assert.equal(worktreeHolder(merged, { worktree: null, cwd: "/home/u" })?.name, "notes");
+assert.equal(
+  worktreeHolder([{ ...merged[0]!, state: "waiting" }], { worktree: null, cwd: "/home/u" })?.name,
+  "notes",
+);
+// "notes" is in Claude's list as blocked with no process left: it ended, it
+// waits for nobody and holds no folder (R74). "checkout" has a process in its
+// folder and is still there.
+assert.equal(merged[0]!.state, "ended");
+assert.equal(merged[1]!.state, "waiting");
+assert.equal(liveCensusSession(merged[0]!), false);
+assert.equal(worktreeHolder(merged, { worktree: null, cwd: "/home/u" }), null);
+assert.match(
+  censusLine({ readAt: 1, sessions: merged }, () => null),
+  /^4 sessions: .* · 1 ended$/,
+);
 // Codex and Grok in one checkout, state not reported: not counted as working.
 assert.deepEqual(sharedWorktrees(merged), []);
 assert.equal(workingCensusSession(merged[3]!), false);
@@ -236,17 +250,17 @@ assert.equal(sanitizeCensus({ sessions: [] }), null, "a census with no read time
 const names: Record<string, string> = { claude: "Claude Code", codex: "Codex" };
 assert.equal(
   censusLine({ readAt: 1, sessions: merged }, (t) => names[t] ?? null),
-  "5 sessions: 3 Claude Code, 1 Codex, 1 grok",
+  "4 sessions: 2 Claude Code, 1 Codex, 1 grok · 1 ended",
 );
 assert.equal(
   censusLine({ readAt: 1, sessions: [] }, () => null),
   "No AI tool session",
 );
 assert.equal(
-  censusLine({ readAt: 1, sessions: [merged[0]!] }, (t) => names[t] ?? null),
+  censusLine({ readAt: 1, sessions: [merged[2]!] }, (t) => names[t] ?? null),
   "1 session: 1 Claude Code",
 );
-assert.equal(CENSUS_STATE.unknown, "State not reported");
+assert.equal(CENSUS_STATE.unknown, "Open");
 
 // ── Through the status model: carried while the machine is on, and a folder
 //    two sessions share is a finding ────────────────────────────────────────

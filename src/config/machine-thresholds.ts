@@ -27,8 +27,9 @@ export const MACHINE_THRESHOLDS = {
     fallbackVerifyMaxLoad: 4,
   },
   swap: {
-    /** A session does not start on Loki Cloud at or above this share used. */
-    sessionStartUsed: 0.6,
+    /** Worth saying. It never holds a start by itself: swap keeps cold pages of
+     *  idle programs while memory is free (R98). */
+    highUsed: 0.6,
   },
   load: {
     /** Above this many times the core count … */

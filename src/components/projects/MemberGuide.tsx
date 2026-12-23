@@ -55,7 +55,7 @@ export function MemberGuide({
       <ProjectAskBox projectId={projectId} projectName={projectName} />
       <p className="mt-3 text-sm text-text-secondary">
         Everything you asked for, and where each one is:{" "}
-        <Link href="/my-feedback" className="underline underline-offset-2">
+        <Link href="/inbox/sent" className="underline underline-offset-2">
           your requests
         </Link>
         .

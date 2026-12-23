@@ -24,6 +24,9 @@ const short = (delta: number) => shortTimeAgo(Date.now() - delta);
 
 // --- the ladder --------------------------------------------------------
 assert.deepEqual(elapsedSince(Date.now()), { value: 0, unit: "now" });
+assert.equal(timeAgo(0), "unknown", "a missing timestamp is not 57 years");
+assert.equal(compactRelativeDate(new Date(0)), "unknown");
+assert.deepEqual(elapsedSince(0), { value: 0, unit: "now" });
 assert.deepEqual(elapsedSince(Date.now() - 5 * MIN), { value: 5, unit: "m" });
 assert.deepEqual(elapsedSince(Date.now() - 288 * HOUR), { value: 12, unit: "d" });
 

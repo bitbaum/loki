@@ -103,7 +103,7 @@ function Row({
   act: (r: WaitingReport, key: string, run: () => Promise<Response>) => Promise<void>;
 }) {
   const large = r.size === "large";
-  const editHref = `/feedback?project=${encodeURIComponent(r.projectName)}&focus=${r.id}&edit=1`;
+  const editHref = `/inbox/reports?project=${encodeURIComponent(r.projectName)}&focus=${r.id}&edit=1`;
   const words = reportWords(r);
   const meta = [
     ageWords(r.createdAt),

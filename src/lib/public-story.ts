@@ -82,8 +82,8 @@ export function positioningLine(
  * The landing's first screen (PRD 6.1.1, sheets v5-landing-paused-*).
  * Someone with an account, and everyone while sign-ups are open, gets the
  * composer: say what you want. A visitor while sign-ups are paused gets the
- * waitlist's email field there instead, and no counters: the strip counts
- * across every account and has no definition on the page (D52).
+ * waitlist's email field there instead, and no counters: the sheets draw none
+ * there (6.1.1, D52). Where they do show, they say where they come from.
  */
 export function landingHero(visitor: { signedIn: boolean; signupsAreOpen: boolean }): {
   action: "composer" | "waitlist";

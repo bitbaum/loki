@@ -1,0 +1,138 @@
+/**
+ * An AI tool ran out while a session worked: who goes on with it (R89).
+ *
+ * The next tool with capacity, on the same machine first because the files
+ * are there. The person's switching policy decides whether it goes by itself
+ * or waits for a yes; Grok is last and always waits. Pure.
+ */
+import type { LaunchToolView } from "@/lib/agents/launch-tool-state";
+import { NEVER_AUTOMATIC, maySwitchAutomatically, type SwitchPolicy } from "@/lib/switch-policy";
+
+export type HandoffMachine = {
+  id: "cloud" | "local";
+  name: string;
+  online: boolean;
+  tools: readonly LaunchToolView[];
+};
+
+export type HandoffTarget = {
+  tool: string;
+  toolName: string;
+  machine: HandoffMachine["id"];
+  machineName: string;
+  /** Another machine than the one the work is on: only pushed work goes along. */
+  moves: boolean;
+};
+
+export type HandoffPlan =
+  | { kind: "automatic"; target: HandoffTarget }
+  | { kind: "ask"; target: HandoffTarget; why: string }
+  | { kind: "none"; why: string };
+
+export function planHandoff(input: {
+  fromTool: string;
+  fromMachine: HandoffMachine["id"];
+  machines: readonly HandoffMachine[];
+  /** The person's order of AI tools, best first. */
+  order: readonly string[];
+  policy: SwitchPolicy;
+}): HandoffPlan {
+  const rank = (tool: string) => {
+    const at = input.order.indexOf(tool);
+    return at < 0 ? input.order.length : at;
+  };
+  const last = (t: LaunchToolView) => t.lastResort || NEVER_AUTOMATIC.has(t.id);
+  const here = [...input.machines].sort(
+    (a, b) => Number(b.id === input.fromMachine) - Number(a.id === input.fromMachine),
+  );
+  const options = here
+    .filter((m) => m.online)
+    .flatMap((m) =>
+      m.tools
+        .filter((t) => t.startable && t.id !== input.fromTool)
+        .sort((a, b) => Number(last(a)) - Number(last(b)) || rank(a.id) - rank(b.id))
+        .map((t) => ({
+          last: last(t),
+          target: {
+            tool: t.id,
+            toolName: t.label,
+            machine: m.id,
+            machineName: m.name,
+            moves: m.id !== input.fromMachine,
+          },
+        })),
+    )
+    // A tool of last resort here comes after any other tool elsewhere.
+    .sort((a, b) => Number(a.last) - Number(b.last));
+
+  const automatic = options.find(
+    ({ last, target }) =>
+      !last &&
+      maySwitchAutomatically(input.policy, { tool: target.tool }) &&
+      // Another machine is a second switch, with its own answer.
+      (!target.moves || maySwitchAutomatically(input.policy, { machine: target.machine })),
+  );
+  if (automatic) return { kind: "automatic", target: automatic.target };
+  const first = options[0];
+  if (!first)
+    return { kind: "none", why: "No other AI tool on your machines is ready to go on with it." };
+  return {
+    kind: "ask",
+    target: first.target,
+    why: first.last
+      ? `${first.target.toolName} is the only one left, and it is never switched to by itself.`
+      : "Your switching policy asks before this change.",
+  };
+}
+
+/** What the work is told to go on from, beside what the machine adds itself. */
+export function handoffContext(input: {
+  request: string | null;
+  itemIds: readonly string[];
+  moves: boolean;
+  fromMachineName: string;
+}): string {
+  const request = input.request?.trim();
+  return [
+    input.itemIds.length ? `PRD items: ${input.itemIds.join(", ")}.` : "",
+    request
+      ? `The request this work came from:\n${request.length > 6000 ? `${request.slice(0, 6000)}…` : request}`
+      : "",
+    input.moves
+      ? `The work was on ${input.fromMachineName}. Only what was pushed is here: find its branch first with git fetch, and say what is missing.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** One handoff per session and stop: the same wall is not acted on twice. */
+export function handoffKey(tab: string, fromTool: string, resetsAt: number | null, at: number) {
+  // Until the same reset it is the same wall; with none named, the same day.
+  const episode = resetsAt ? Math.round(resetsAt / 3_600_000) : Math.floor(at / 86_400_000);
+  return `${tab.toLowerCase()}:${fromTool}:${episode}`;
+}
+
+export type HandoffPayload = {
+  kind: "session_handoff";
+  tab: string;
+  fromTool: string;
+  fromChannel: "cloud" | "local";
+  toTool: string;
+  toChannel: "cloud" | "local";
+};
+
+export function parseHandoffPayload(raw: unknown): HandoffPayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, unknown>;
+  if (p.kind !== "session_handoff") return null;
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const channel = (v: unknown) => (v === "cloud" || v === "local" ? v : null);
+  const tab = text(p.tab);
+  const fromTool = text(p.fromTool);
+  const toTool = text(p.toTool);
+  const fromChannel = channel(p.fromChannel);
+  const toChannel = channel(p.toChannel);
+  if (!tab || !fromTool || !toTool || !fromChannel || !toChannel) return null;
+  return { kind: "session_handoff", tab, fromTool, toTool, fromChannel, toChannel };
+}

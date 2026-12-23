@@ -59,7 +59,7 @@ export async function makeItLive(userId: string, feedbackId: string): Promise<Go
     void pushToUser(owner, {
       title: `${record.projectName} · ${who} said make it live`,
       body: `“${words}” — ${live ? "it is merging now." : "it goes live once its checks pass."}`,
-      url: `/feedback?project=${encodeURIComponent(record.projectName)}`,
+      url: `/inbox/reports?project=${encodeURIComponent(record.projectName)}`,
       tag: `${PUSH_TAG_PREFIX}feedback-${feedback.projectId}`,
     }).catch(() => undefined);
   }

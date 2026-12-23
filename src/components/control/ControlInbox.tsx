@@ -741,7 +741,7 @@ function FeedbackTriage({
           </button>
         )}
         <Link
-          href={`/feedback?project=${encodeURIComponent(projectName)}`}
+          href={`/inbox/reports?project=${encodeURIComponent(projectName)}`}
           className="ui-inbox-more"
         >
           Full inbox →

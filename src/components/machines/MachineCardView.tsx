@@ -8,7 +8,12 @@ import { MACHINES_COPY as C } from "@/config/machines";
 import { NAV } from "@/config/navigation";
 import { ownerClock as clock } from "@/lib/status/model";
 import { postJson } from "@/lib/api/fetch";
+import { ToolSignInSteps, useToolSignIn } from "./ToolSignIn";
+import { healCheckWords } from "@/lib/heal-check";
 import { cn } from "@/lib/utils";
+import { WhereFrom } from "@/components/ui/where-from";
+import { CleanupPanel } from "./CleanupPanel";
+import { LimitsPanel } from "./LimitsPanel";
 import { MACHINE_NOT_CONNECTED } from "@/lib/status/model";
 
 function ago(iso: string | null): string {
@@ -61,18 +66,25 @@ export function MachineCardView({
       )}
 
       <dl className="ui-machine-facts">
-        <dt>{C.facts.size}</dt>
+        <dt>
+          {C.facts.size} <WhereFrom of="machine-size" readAt={m.lastSeen} />
+        </dt>
         <dd>{m.size ?? C.facts.notReported}</dd>
         {m.busy && (
           <>
-            <dt>{C.facts.busy}</dt>
+            <dt>
+              {C.facts.busy} <WhereFrom of="machine-busy" readAt={m.lastSeen} />
+            </dt>
             <dd>{m.busy}</dd>
           </>
         )}
         {/* Online is the live connection; the rest is the machine's last
             full report, every 5 minutes. "Online · seen 20 min ago" read
             as a contradiction (G, 7 Dec 2026). */}
-        <dt>{m.takesWork ? C.facts.connected : C.facts.lastSeen}</dt>
+        <dt>
+          {m.takesWork ? C.facts.connected : C.facts.lastSeen}{" "}
+          <WhereFrom of="machine-seen" readAt={m.lastSeen} />
+        </dt>
         <dd>
           {m.takesWork ? C.facts.now : ago(m.lastSeen)}
           {m.version
@@ -85,9 +97,13 @@ export function MachineCardView({
             missing is never shown as zero (redesign PRD 2.1, 7.3.1). */}
         {(m.id !== "cloud" || m.disk || m.memory) && (
           <>
-            <dt>{C.facts.disk}</dt>
+            <dt>
+              {C.facts.disk} <WhereFrom of="machine-disk" readAt={m.lastSeen} />
+            </dt>
             <dd>{m.disk ?? C.facts.readingMissing}</dd>
-            <dt>{C.facts.memory}</dt>
+            <dt>
+              {C.facts.memory} <WhereFrom of="machine-memory" readAt={m.lastSeen} />
+            </dt>
             <dd>
               {m.memory ?? C.facts.readingMissing}
               {m.swap ? ` · ${m.swap}` : ""}
@@ -96,16 +112,40 @@ export function MachineCardView({
         )}
         {m.runnerLimits && (
           <>
-            <dt>Builder limits</dt>
+            <dt>
+              Builder limits <WhereFrom of="machine-limits" readAt={m.lastSeen} />
+            </dt>
             <dd>
               {m.runnerLimits.workingMax} working · {m.runnerLimits.liveMax} open ·{" "}
-              {m.runnerLimits.minAvailableMb} MB free required · {m.runnerLimits.maxSwapPercent}%
-              swap limit · {m.runnerLimits.boxMemoryMb} MB per session
+              {m.runnerLimits.minAvailableMb} MB free required · {m.runnerLimits.boxMemoryMb} MB per
+              session
               <span className="block text-xs text-text-tertiary">
                 Tool detection {m.runnerLimits.agentDetectSeconds}s · AI tool check{" "}
                 {m.runnerLimits.providerProbeSeconds}s · input pickup{" "}
                 {m.runnerLimits.injectPickupSeconds}s
               </span>
+              <LimitsPanel machineId={m.id} now={m.runnerLimits} />
+            </dd>
+          </>
+        )}
+        {m.healCheck && (
+          <>
+            <dt>
+              Self-check <WhereFrom of="machine-heal-check" readAt={m.healCheck.at} />
+            </dt>
+            <dd className={m.healCheck.ok ? undefined : "text-status-warning"}>
+              {healCheckWords(m.healCheck)}
+            </dd>
+          </>
+        )}
+        {m.memoryRemedy && (
+          <>
+            <dt>
+              Last freed <WhereFrom of="machine-freed" readAt={m.memoryRemedy.at} />
+            </dt>
+            <dd>
+              {m.memoryRemedy.line}{" "}
+              <span className="text-text-tertiary">{ago(m.memoryRemedy.at)}</span>
             </dd>
           </>
         )}
@@ -114,7 +154,9 @@ export function MachineCardView({
             owner's to see, like its other readings. */}
         {(m.id !== "cloud" || m.software) && (
           <>
-            <dt>{C.facts.software}</dt>
+            <dt>
+              {C.facts.software} <WhereFrom of="machine-software" readAt={m.lastSeen} />
+            </dt>
             <dd>
               {m.software ? (
                 <>
@@ -135,7 +177,9 @@ export function MachineCardView({
             the ones Loki did not start are in it too (PRD 6.5.1 point 5). */}
         {m.reported && (
           <>
-            <dt>{C.facts.allSessions}</dt>
+            <dt>
+              {C.facts.allSessions} <WhereFrom of="machine-sessions" readAt={m.lastSeen} />
+            </dt>
             <dd>
               {m.reported.line}
               <span className="block text-xs text-text-tertiary">read {m.reported.read}</span>
@@ -155,7 +199,17 @@ export function MachineCardView({
             </dd>
           </>
         )}
-        <dt>{C.facts.working}</dt>
+        {m.containers && (
+          <>
+            <dt>
+              {C.facts.containers} <WhereFrom of="machine-containers" readAt={m.lastSeen} />
+            </dt>
+            <dd>{m.containers}</dd>
+          </>
+        )}
+        <dt>
+          {C.facts.working} <WhereFrom of="machine-sessions" readAt={m.lastSeen} />
+        </dt>
         <dd>
           {m.sessions.length === 0
             ? C.facts.nothing
@@ -168,11 +222,6 @@ export function MachineCardView({
           {m.care.map((c) => (
             <li key={c.text} className={cn(c.level === "bad" && "ui-machine-care-bad")}>
               {c.text}
-              {c.action === "see-space" || c.action === "clean" ? (
-                <Link href="/compute" className="ui-btn-ghost ml-2">
-                  See what is taking space
-                </Link>
-              ) : null}
             </li>
           ))}
         </ul>
@@ -205,12 +254,25 @@ export function MachineCardView({
         </div>
       )}
 
-      {m.queue && <QueueView queue={m.queue} />}
+      {!bare &&
+        m.unnamedSessions?.map((line) => (
+          <p key={line} className="text-xs text-text-tertiary">
+            {line}
+          </p>
+        ))}
+
+      {m.lastCleanup !== undefined && (
+        <CleanupPanel machineId={m.id} last={m.lastCleanup} onDone={onChange} />
+      )}
+
+      {m.queue && <QueueView queue={m.queue} readAt={m.lastSeen} />}
 
       {m.tools.length > 0 && (
         <div className="flex flex-col gap-2">
           <div>
-            <h3 className="ui-machine-engines-title">{C.tools.title}</h3>
+            <h3 className="ui-machine-engines-title">
+              {C.tools.title} <WhereFrom of="machine-tools" readAt={m.lastSeen} />
+            </h3>
             <p className="text-xs text-text-tertiary">{C.tools.why}</p>
           </div>
           <ul className="ui-machine-engines" aria-label={C.tools.title}>
@@ -320,12 +382,20 @@ export function CheckAiToolsButton({
 }
 
 /** What runs on this machine now and what waits, oldest first. */
-function QueueView({ queue }: { queue: NonNullable<MachineCard["queue"]> }) {
+function QueueView({
+  queue,
+  readAt,
+}: {
+  queue: NonNullable<MachineCard["queue"]>;
+  readAt: string | null;
+}) {
   const idle = !queue.running && queue.waiting.length === 0;
   return (
     <div className="flex flex-col gap-2">
       <div>
-        <h3 className="ui-machine-engines-title">{C.queue.title}</h3>
+        <h3 className="ui-machine-engines-title">
+          {C.queue.title} <WhereFrom of="machine-queue" readAt={readAt} />
+        </h3>
         <p className="text-xs text-text-tertiary">{C.queue.why}</p>
       </div>
       {idle ? (
@@ -352,57 +422,6 @@ function QueueView({ queue }: { queue: NonNullable<MachineCard["queue"]> }) {
       )}
     </div>
   );
-}
-
-/**
- * One press starts a tool's own sign-in on the machine (PRD compute-continuity
- * R931). The machine answers with a code and the company's page; the tool
- * keeps waiting there, and the row turns Ready on the machine's next report.
- */
-function useToolSignIn(tool: string, machineId: "cloud" | "local" | undefined, done: () => void) {
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const [link, setLink] = useState<{ code: string | null; url: string | null } | null>(null);
-  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  const start = async () => {
-    if (!machineId) return;
-    setBusy(true);
-    setNote(null);
-    try {
-      const r = await fetch("/api/control/providers/login", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ provider: tool, channel: machineId }),
-      });
-      const j = (await r.json().catch(() => null)) as { error?: string; resultUrl?: string } | null;
-      if (!r.ok || !j?.resultUrl) return setNote(j?.error ?? C.tools.signInFailed);
-      for (let i = 0; i < 40; i++) {
-        await pause(1500);
-        const a = (await fetch(j.resultUrl)
-          .then((x) => (x.ok ? x.json() : null))
-          .catch(() => null)) as {
-          status?: string;
-          code?: string;
-          url?: string;
-          error?: string;
-        } | null;
-        if (a?.status === "ready") {
-          setLink({ code: a.code ?? null, url: a.url ?? null });
-          // The machine reports on its own beat; look again for a few minutes.
-          for (let k = 0; k < 36; k++) {
-            await pause(5000);
-            done();
-          }
-          return;
-        }
-        if (a?.status === "error") return setNote(a.error ?? C.tools.signInFailed);
-      }
-      setNote(C.tools.signInNoAnswer);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, note, link, start };
 }
 
 export function ToolRow({
@@ -454,6 +473,7 @@ export function ToolRow({
           >
             {t.status}
           </span>
+          {t.use && <span className="text-xs text-text-secondary">{t.use}</span>}
         </span>
         {/* What pays for it and when it last really answered, or what to do
             about it, as this machine reported (redesign PRD 7.2). */}
@@ -464,36 +484,17 @@ export function ToolRow({
               .join(" · ")}
           </span>
         )}
+        {[t.version, t.models, t.newModels, t.commands, ...(t.limits ?? [])].map(
+          (line) =>
+            line && (
+              <span key={line} className="block text-xs text-text-tertiary">
+                {line}
+              </span>
+            ),
+        )}
         {/* The tool's own sign-in, started on the machine: only its code and
             its page come back. The person finishes it at the company's site. */}
-        {signIn.link && (
-          <span className="mt-2 flex flex-col items-start gap-2 text-xs" role="status">
-            {signIn.link.code && (
-              <span>
-                {C.tools.signInCode}{" "}
-                <strong className="select-all text-sm tracking-wider text-text-primary">
-                  {signIn.link.code}
-                </strong>
-              </span>
-            )}
-            {signIn.link.url && (
-              <a
-                className="ui-btn-primary min-h-9 px-3"
-                href={signIn.link.url}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {C.tools.signInOpen(t.label)}
-              </a>
-            )}
-            <span className="text-text-tertiary">{C.tools.signInWait}</span>
-          </span>
-        )}
-        {signIn.note && (
-          <span className="mt-1 block text-xs text-status-warning" role="status">
-            {signIn.note}
-          </span>
-        )}
+        <ToolSignInSteps signIn={signIn} label={t.label} />
       </span>
       <span className="flex shrink-0 items-center gap-1">
         {offersSignIn && !signIn.link && (

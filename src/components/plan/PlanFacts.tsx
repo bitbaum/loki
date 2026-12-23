@@ -14,7 +14,7 @@ const PlanFactsContext = createContext<PlanFacts | null>(null);
 export const PlanFactsProvider = PlanFactsContext.Provider;
 
 const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** The top bar's one-line badge. Nothing for the operator or before the facts arrive. */
 export function TopbarPlanBadge() {

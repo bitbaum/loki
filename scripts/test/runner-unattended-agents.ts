@@ -7,7 +7,7 @@ import { addTrustedGrokFolder } from "../../desktop/src/main/grok-prep";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseCliModelList } from "@/lib/agents/model-catalog";
+import { modelForTool, parseCliModelList } from "@/lib/agents/model-catalog";
 import {
   buildAgentOptionLaunchCommand,
   sanitizeAgentId,
@@ -32,6 +32,20 @@ assert.deepEqual(
   },
 );
 assert.equal(parseCliModelList("You are not authenticated.\nAvailable models:\n  - example"), null);
+
+// A model stored for another AI tool never reaches this one (R34).
+{
+  const list = { models: ["auto", "grok-9"], defaultModel: "auto" };
+  assert.equal(modelForTool("grok-9", list), "grok-9");
+  assert.equal(modelForTool("claude-opus-5-6", list), undefined);
+  assert.equal(modelForTool("grok-9 && rm", null), undefined);
+  assert.equal(modelForTool("grok-9", null, /^grok/i), "grok-9");
+  assert.equal(modelForTool("opus", null, /^grok/i), undefined);
+  assert.doesNotMatch(
+    grokAdapter.buildLaunchCommand({ dir: "/tmp/project", model: "claude-opus-5-6" }),
+    /--model/,
+  );
+}
 
 // Resume: the root options before the subcommand, and a fresh session when
 // the folder has none to continue.

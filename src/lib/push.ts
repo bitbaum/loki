@@ -1,3 +1,4 @@
+import type { StalledSession } from "@/lib/session-stall";
 import webpush from "web-push";
 
 let configured = false;
@@ -35,6 +36,9 @@ export type PushPayload = {
   url?: string;
   /** Tag groups same-topic notifications so the OS stacks/replaces them. */
   tag?: string;
+  /** Buttons on the notification itself; public/sw.js does what they say. */
+  actions?: { action: string; title: string }[];
+  stall?: StalledSession;
 };
 
 export type SendResult = {

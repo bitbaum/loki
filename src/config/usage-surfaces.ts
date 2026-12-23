@@ -43,7 +43,7 @@ export const USAGE_SURFACES = {
   },
   "loki.start-my-day": {
     label: "Start my day",
-    path: "/today",
+    path: "/inbox",
     actions: ["shown", "tap"],
     target: "the owned project id, or selected for a batch",
   },

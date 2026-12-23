@@ -3,17 +3,14 @@
  * the watchdog of a handed-over PRD (lib/prd-build/watch-run). One function,
  * so a resume started by a machine is the same resume a person gets.
  */
+import { loadSessionIndex } from "@/lib/session-index-load";
 import { enqueueDispatchCommand } from "@/db/queries/pending-commands";
+import { listWaitingStarts } from "@/db/queries/waiting-starts";
 import { insertPromptHistory } from "@/db/queries/prompt-history";
 import { createOrchestrationRun } from "@/db/queries/orchestration-runs";
 import { emitRunEvent } from "@/db/queries/run-events";
 import { coldStartWorkspaceDir } from "@/lib/execution-access";
-import {
-  DEFAULT_ADAPTER_ID,
-  ORCHESTRATION_ADAPTER_IDS,
-  ORCH_STATE,
-  type AdapterId,
-} from "@/lib/orchestration";
+import { ORCHESTRATION_ADAPTER_IDS, ORCH_STATE, type AdapterId } from "@/lib/orchestration";
 import { sessionOpenUrl } from "@/lib/dispatch-card";
 import { sessionEndedBody } from "@/lib/session-ended";
 import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
@@ -40,6 +37,8 @@ export async function resumeLane(
     askedModel?: string;
     title: string | null;
     model: string | null;
+    /** The ended session's own folder. Resume never opens a different worktree. */
+    folder?: string | null;
     /** The lane is live: reopen it on the asked model at its next idle point. */
     applyModel?: boolean;
     /** The run builds an item of a handed-over PRD; carried onto the new run. */
@@ -48,13 +47,29 @@ export async function resumeLane(
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const { tab, plan } = input;
   const project = input.projects.find((p) => p.name.toLowerCase() === plan.project.toLowerCase());
-  const dir = project
-    ? (project.dirPath ?? coldStartWorkspaceDir(project.name, project.gitUrl))
-    : null;
+  const dir =
+    input.folder?.trim() ||
+    (project ? (project.dirPath ?? coldStartWorkspaceDir(project.name, project.gitUrl)) : null);
   if (!project || !dir) return { status: 409, body: sessionEndedBody(tab, "send") };
-  const adapter = (ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(plan.provider)
-    ? (plan.provider as AdapterId)
-    : DEFAULT_ADAPTER_ID;
+  // The same AI tool as the ended run, or nothing: another one would open the
+  // folder without its conversation (R134, 15:48).
+  if (!(ORCHESTRATION_ADAPTER_IDS as readonly string[]).includes(plan.provider))
+    return {
+      status: 409,
+      body: {
+        error: `Loki cannot start ${plan.provider || "the AI tool this session ran on"} again. Start a new session in its folder instead.`,
+      },
+    };
+  // Asked twice for the same thing: one start, not two on the same branch.
+  const waiting = (await listWaitingStarts(userId).catch(() => [])).find(
+    (w) => w.resume && w.tab.toLowerCase() === tab.toLowerCase() && w.prompt === input.prompt,
+  );
+  if (waiting)
+    return {
+      status: 409,
+      body: { error: `This session is already being resumed. ${waiting.line}` },
+    };
+  const adapter = plan.provider as AdapterId;
   const channel = (plan.machine === "local" ? "local" : "cloud") as RunnerChannel;
   // A resumed conversation keeps its model unless the caller names another.
   const model =
@@ -76,7 +91,7 @@ export async function resumeLane(
       projectKey: project.name,
       projectPath: dir,
       sessionTab: tab,
-      resumeOf: plan.resumeOf,
+      ...(plan.resumeOf ? { resumeOf: plan.resumeOf } : {}),
       ...(model ? { model } : {}),
       ...(sessionTitle ? { sessionTitle } : {}),
       ...(input.prdBuild ? { prdBuild: input.prdBuild } : {}),
@@ -95,6 +110,8 @@ export async function resumeLane(
     intent: "custom",
     customPrompt: input.label,
     resolvedPrompt: input.prompt,
+    sender: input.prdBuild ? "loki" : "person",
+    how: "sent",
     runId: run.id,
   }).catch((err) => console.error("[lane-resume] db write failed:", err));
   const commandId = await enqueueDispatchCommand(userId, {
@@ -110,7 +127,7 @@ export async function resumeLane(
     projectKey: project.name,
     runId: run.id,
     resume: true,
-    resumeOf: plan.resumeOf,
+    ...(plan.resumeOf ? { resumeOf: plan.resumeOf } : {}),
     ...(input.applyModel ? { applyModel: true } : {}),
   });
   return {
@@ -130,4 +147,45 @@ export async function resumeLane(
       openUrl: sessionOpenUrl(tab, channel, run.id),
     },
   };
+}
+
+/**
+ * "Resume" on a project's own tab (not a lane): back into the folder and
+ * conversation it ended in, with the AI tool it ran on. It used to be an
+ * ordinary send, which started a new conversation in the main checkout
+ * (R134-14). Null when the tab is live: the prompt is then delivered to it.
+ */
+export async function resumeProjectTab(
+  userId: string,
+  input: Omit<Parameters<typeof resumeLane>[1], "plan" | "folder" | "model"> & { project: string },
+): Promise<{ status: number; body: Record<string, unknown> } | null> {
+  const { project, ...rest } = input;
+  const rows = (await loadSessionIndex(userId).catch(() => [])).filter(
+    (row) => row.tab?.toLowerCase() === input.tab.toLowerCase(),
+  );
+  if (rows.some((row) => row.liveness === "live_pty")) return null;
+  const ended = rows.find((row) => row.liveness === "ended_resumable");
+  if (!ended?.provider) {
+    return {
+      status: 409,
+      body: {
+        error: ended
+          ? "Loki does not know which AI tool this session ran on, so it cannot reopen it. Start a new session in its folder."
+          : "That session is gone. Start a new one.",
+      },
+    };
+  }
+  return resumeLane(userId, {
+    ...rest,
+    plan: {
+      kind: "resume",
+      resumeOf: ended.runId ?? "",
+      project,
+      provider: ended.provider,
+      machine: ended.machine,
+    },
+    title: rest.title ?? ended.title ?? null,
+    model: ended.model ?? null,
+    folder: ended.folder,
+  });
 }

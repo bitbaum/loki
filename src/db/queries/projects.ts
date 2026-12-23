@@ -1,3 +1,4 @@
+import type { SiteCheck } from "@/lib/site-down";
 import { ENTITY_TYPE } from "@/lib/constants/statuses";
 import { db } from "@/db";
 import {
@@ -312,6 +313,7 @@ async function fetchRuntimeMetaByEntityIds(entityIds: string[]): Promise<
       userProjectId: string;
       liveUrl: string | null;
       siteOk: boolean | null;
+      siteCheck: SiteCheck | null;
     }
   >
 > {
@@ -324,6 +326,7 @@ async function fetchRuntimeMetaByEntityIds(entityIds: string[]): Promise<
       userProjectId: string;
       liveUrl: string | null;
       siteOk: boolean | null;
+      siteCheck: SiteCheck | null;
     }
   >();
   if (entityIds.length === 0) return out;
@@ -336,6 +339,10 @@ async function fetchRuntimeMetaByEntityIds(entityIds: string[]): Promise<
       builderPref: userProjects.builderPref,
       liveUrl: userProjects.liveUrl,
       siteOk: siteSnapshots.ok,
+      siteUrl: siteSnapshots.requestedUrl,
+      siteStatus: siteSnapshots.statusCode,
+      siteError: siteSnapshots.error,
+      siteCheckedAt: siteSnapshots.checkedAt,
     })
     .from(userProjects)
     .leftJoin(siteSnapshots, eq(siteSnapshots.projectId, userProjects.id))
@@ -349,6 +356,14 @@ async function fetchRuntimeMetaByEntityIds(entityIds: string[]): Promise<
         userProjectId: r.userProjectId,
         liveUrl: r.liveUrl,
         siteOk: r.siteOk,
+        siteCheck: r.siteCheckedAt
+          ? {
+              url: r.siteUrl ?? r.liveUrl ?? "",
+              status: r.siteStatus,
+              error: r.siteError,
+              at: r.siteCheckedAt.toISOString(),
+            }
+          : null,
       });
     }
   }
@@ -386,6 +401,7 @@ export async function getProjects(userId: string) {
       userProjectId: runtime?.userProjectId ?? null,
       liveUrl: runtime?.liveUrl ?? null,
       siteOk: runtime?.siteOk ?? null,
+      siteCheck: runtime?.siteCheck ?? null,
     };
   });
 }
@@ -559,6 +575,7 @@ export async function getOrgEntityProjects(
       userProjectId: runtime?.userProjectId ?? null,
       liveUrl: runtime?.liveUrl ?? null,
       siteOk: runtime?.siteOk ?? null,
+      siteCheck: runtime?.siteCheck ?? null,
       readonly: true as const,
     };
   });

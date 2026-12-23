@@ -86,7 +86,7 @@ export function SitePages({
               />
             </div>
           )}
-          <ul className="mt-3 grid gap-1 sm:grid-cols-2">
+          <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2">
             {filtered.map((path) => (
               <li key={path}>
                 <a

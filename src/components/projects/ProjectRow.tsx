@@ -24,7 +24,6 @@ export function ProjectRow({
   working = null,
   nowMs,
   secondary,
-  onSelect,
 }: {
   project: ProjectGridRow;
   /** Newest agent run for this project, ISO — null = never. */
@@ -37,8 +36,6 @@ export function ProjectRow({
   nowMs?: number;
   /** Say something else under the name (an archived copy says so). */
   secondary?: string;
-  /** Desktop list/detail: open the pane instead of leaving the list. */
-  onSelect?: () => void;
 }) {
   const title = projectTitle(project);
   const line = projectListLine(project, {
@@ -49,8 +46,7 @@ export function ProjectRow({
   });
   return (
     <ListRow
-      href={onSelect ? undefined : `/projects/${project.id}`}
-      onClick={onSelect}
+      href={`/projects/${project.id}`}
       avatar={<RowInitial name={title} />}
       title={title}
       secondary={secondary ?? (project.readonly ? `Shared with you · ${line.text}` : line.text)}

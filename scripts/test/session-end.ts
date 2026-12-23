@@ -5,6 +5,7 @@
  *
  * Run: npx tsx scripts/test/session-end.ts
  */
+import "./lib/state-dir";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -65,7 +66,7 @@ check("memory stop names the real hold and the real cap, with the time", () => {
     },
     NOW,
   );
-  assert.equal(text, "Stopped: used 10.8 GB of 7.0 GB, today 15:35.");
+  assert.equal(text, "Stopped by Loki: memory 10.8 GB of 7.0 GB, today 15:35.");
   assert.doesNotMatch(text, /4\.5/);
 });
 
@@ -102,10 +103,10 @@ check("a working session that crashes is unexpected; an idle close is not", () =
   assert.equal(sessionEndUnexpected("closed", true), false);
 });
 
-check("Resume or Relaunch is offered from the reason", () => {
+check("every ended session offers Resume", () => {
   assert.equal(sessionEndAction("over-memory"), "Resume");
-  assert.equal(sessionEndAction("crash"), "Relaunch");
-  assert.equal(sessionEndAction("quota"), "Relaunch");
+  assert.equal(sessionEndAction("crash"), "Resume");
+  assert.equal(sessionEndAction("quota"), "Resume");
 });
 
 check("resume keeps the same task and the same worktree", () => {
@@ -216,7 +217,7 @@ check("the close and the exit that follow a stop keep the stop's reason", () => 
     assert.equal(kept.unexpected, true);
     assert.equal(
       sessionEndReason(kept, NOW),
-      "Stopped: used 10.8 GB of 7.0 GB, today 15:35. Uncommitted files were copied to /kept.",
+      "Stopped by Loki: memory 10.8 GB of 7.0 GB, today 15:35. Uncommitted files were copied to /kept.",
     );
   }
 });
@@ -233,8 +234,8 @@ check("a later end that is not part of the stop is its own", () => {
 
 check("the runner writes a stop once: closed after it does not replace it", () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "loki-session-ends-"));
-  const before = process.env.HOME;
-  process.env.HOME = home;
+  const before = process.env.LOKI_STATE_DIR;
+  process.env.LOKI_STATE_DIR = home;
   try {
     resetSessionEndsForTest();
     const t = Date.parse(AT);
@@ -245,9 +246,9 @@ check("the runner writes a stop once: closed after it does not replace it", () =
     assert.equal(rows[0]!.why, "over-memory");
     assert.equal(rows[0]!.capBytes, CAP);
     assert.equal(rows[0]!.filesKept, true);
-    const saved = JSON.parse(
-      fs.readFileSync(path.join(home, ".loki", "session-ends.json"), "utf8"),
-    ) as { why: string }[];
+    const saved = JSON.parse(fs.readFileSync(path.join(home, "session-ends.json"), "utf8")) as {
+      why: string;
+    }[];
     assert.deepEqual(
       saved.map((r) => r.why),
       ["over-memory"],
@@ -257,7 +258,7 @@ check("the runner writes a stop once: closed after it does not replace it", () =
     recordSessionEnd({ tab: "loki~a", why: "closed", now: t + 30_000 });
     assert.equal(endedSessions(t + 31_000)[0]!.why, "closed");
   } finally {
-    process.env.HOME = before;
+    process.env.LOKI_STATE_DIR = before;
     resetSessionEndsForTest();
     fs.rmSync(home, { recursive: true, force: true });
   }
@@ -273,7 +274,7 @@ check("the runner writes the reason down before it kills anything", () => {
   };
   assert.ok(at("noteSessionEnd(sessionTab, stop.why") < at("process.kill("));
   assert.ok(at("recordStop(sessionTab, stop") < at("process.kill("));
-  assert.ok(at("terminatePty(sessionTab, stop.why)") > at('"SIGKILL"'));
+  assert.ok(at("terminatePty(sessionTab, stop.why, copied)") > at('"SIGKILL"'));
 });
 
 check("a runner restart does not close a run whose session was reopened", () => {

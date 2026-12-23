@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, Bot, Cat, Mail } from "lucide-react";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
-import { PublicSurface } from "@/components/public/PublicSurface";
+import { PublicPage } from "@/components/public/PublicPage";
 import { ECOSYSTEM_LINKS } from "@/config/ecosystem";
 import { INVESTOR_DETAILS } from "@/config/marketing-content";
 
@@ -19,7 +18,6 @@ const helpChannels = [
     body: "Create an account, choose where your agents run, start a project, and add the feedback button to your site.",
     href: "/docs",
     cta: "Read the docs",
-    external: false,
     icon: BookOpen,
   },
   {
@@ -27,7 +25,6 @@ const helpChannels = [
     body: "Account questions, security reports, a bug, a missing behaviour, anything else. (On any page, “Report a problem” sends what you saw with it.)",
     href: `mailto:${INVESTOR_DETAILS.contact}`,
     cta: INVESTOR_DETAILS.contact,
-    external: true,
     icon: Mail,
   },
 ] as const;
@@ -51,89 +48,69 @@ const supportTargets = [
   // dead end; it comes back when the handle exists.
 ] as const;
 
+const CONTENTS = [
+  { id: "help", label: "Get help" },
+  { id: "fund", label: "Fund the work" },
+  { id: "why-bitcoin", label: "Why Bitcoin only today?" },
+] as const;
+
 export default function SupportPage() {
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <main className="ui-public-container-wide py-12 sm:py-20 lg:py-28">
-        <div className="ui-public-eyebrow">Support</div>
-        <h1 className="ui-public-page-title mt-3 sm:mt-4">Get help</h1>
-        <p className="ui-public-lede mt-4 max-w-2xl sm:mt-6">
-          Stuck on setup, hit a bug, or need a human? Start with the docs, file an issue, or write
-          directly.
-        </p>
-        <div className="ui-public-section-gap grid gap-3 sm:gap-4 md:grid-cols-3">
-          {helpChannels.map(({ title, body, href, cta, external, icon: Icon }) => {
-            const inner = (
-              <>
-                {/* Icon and title share a row on a phone — stacked, the glyph
-                    cost a full line of height on each of six cards. */}
-                <div className="flex items-center gap-3 sm:block">
-                  <Icon className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden />
-                  <h2 className="ui-public-prose-strong text-lg sm:mt-5">{title}</h2>
-                </div>
-                <p className="ui-public-surface-card-body">{body}</p>
-                <span className="ui-public-link mt-4 inline-flex min-h-11 items-center gap-1 break-all sm:mt-5 sm:break-normal">
-                  {cta} <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                </span>
-              </>
-            );
-            return external ? (
-              <a
-                key={title}
-                href={href}
-                target={href.startsWith("mailto:") ? undefined : "_blank"}
-                rel={href.startsWith("mailto:") ? undefined : "noopener noreferrer"}
-                className="ui-public-surface-card !min-h-0"
-              >
-                {inner}
-              </a>
-            ) : (
-              <Link key={title} href={href} className="ui-public-surface-card !min-h-0">
-                {inner}
-              </Link>
-            );
-          })}
+    <PublicPage
+      title="Get help"
+      lede="Stuck on setup, hit a bug, or need a human? Start with the docs, or write to us."
+      contents={CONTENTS}
+    >
+      <section id="help">
+        <h2>Where to ask</h2>
+        <div className="ui-pp-cards" data-wide>
+          {helpChannels.map(({ title, body, href, cta, icon: Icon }) => (
+            <Link key={title} href={href} className="ui-pp-card">
+              <Icon className="ui-pp-card-icon" aria-hidden />
+              <h3>{title}</h3>
+              <p>{body}</p>
+              <span className="ui-pp-card-link">{cta}</span>
+            </Link>
+          ))}
         </div>
+      </section>
 
-        <section className="mt-12 border-t border-border-subtle pt-10 sm:mt-20 sm:pt-12">
-          <h2 className="ui-public-display-md">Fund the work</h2>
-          <p className="ui-public-body-lg mt-3 max-w-2xl sm:mt-4">
-            Loki is one of three parts: OrangeCat handles money, Loki gets the work done, and Solon
-            is where decisions are made. OrangeCat is where Loki and OrangeCat take funding. Choose
-            what you want to support, then pay it directly in Bitcoin. You do not need an OrangeCat
-            account to pay a payment request.
-          </p>
-          <div className="mt-8 grid gap-3 sm:mt-10 sm:gap-4 md:grid-cols-2">
-            {supportTargets.map(({ title, body, href, icon: Icon }) => (
-              <a
-                key={title}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ui-public-surface-card !min-h-0"
-              >
-                <div className="flex items-center gap-3 sm:block">
-                  <Icon className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden />
-                  <h3 className="ui-public-prose-strong text-lg sm:mt-5">{title}</h3>
-                </div>
-                <p className="ui-public-surface-card-body">{body}</p>
-                <span className="ui-public-link mt-4 inline-flex min-h-11 items-center gap-1 sm:mt-5">
-                  Open on OrangeCat <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                </span>
-              </a>
-            ))}
-          </div>
-        </section>
+      <section id="fund">
+        <h2>Fund the work</h2>
+        <p>
+          Loki is one of three parts: OrangeCat handles money, Loki gets the work done, and Solon is
+          where decisions are made. OrangeCat is where Loki and OrangeCat take funding. Choose what
+          you want to support, then pay it directly in Bitcoin. You do not need an OrangeCat account
+          to pay a payment request.
+        </p>
+        <div className="ui-pp-cards" data-wide>
+          {supportTargets.map(({ title, body, href, icon: Icon }) => (
+            <a
+              key={title}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ui-pp-card"
+            >
+              <Icon className="ui-pp-card-icon" aria-hidden />
+              <h3>{title}</h3>
+              <p>{body}</p>
+              <span className="ui-pp-card-link">
+                Open on OrangeCat <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              </span>
+            </a>
+          ))}
+        </div>
+      </section>
 
-        <section className="mt-12 border-t border-border-subtle pt-10 sm:mt-16">
-          <h2 className="ui-public-display-md">Why Bitcoin only today?</h2>
-          <p className="ui-public-body-lg mt-3 max-w-3xl sm:mt-4">
-            Bitcoin gives contributors a public, independently verifiable settlement record while
-            remaining non-custodial. Fiat rails expose activity to banks without giving the public
-            the same audit trail, and privacy coins deliberately hide it. Neither is offered today.
-          </p>
-        </section>
-      </main>
-    </PublicSurface>
+      <section id="why-bitcoin">
+        <h2>Why Bitcoin only today?</h2>
+        <p>
+          Bitcoin gives contributors a public, independently verifiable settlement record while
+          remaining non-custodial. Fiat rails expose activity to banks without giving the public the
+          same audit trail, and privacy coins deliberately hide it. Neither is offered today.
+        </p>
+      </section>
+    </PublicPage>
   );
 }

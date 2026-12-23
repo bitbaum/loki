@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle } from "lucide-react";
-import { EmptyState } from "@/components/ui/empty-state";
+import { AuthHeading } from "@/components/auth/AuthShell";
+import { PublicSurface } from "@/components/public/PublicSurface";
 import { openFeedback } from "@/lib/open-feedback";
 
 /**
@@ -39,23 +39,28 @@ export default function PublicError({
   }, [error]);
 
   return (
-    <main className="ui-auth-main">
-      <div className="ui-auth-container">
-        <h1 className="sr-only">Something went wrong</h1>
-        <EmptyState
-          icon={AlertCircle}
-          title="Something went wrong on our side."
-          size="lg"
-          action={
-            <button type="button" onClick={reset} className="ui-btn-secondary min-h-11">
+    <PublicSurface showNav={false} showMenu={false}>
+      <main className="ui-auth-main">
+        <div className="ui-auth-container">
+          <AuthHeading
+            title="Something went wrong on our side"
+            description="Nothing you did. Try again in a moment."
+          />
+          <div className="ui-auth-ways">
+            <button type="button" onClick={reset} className="ui-auth-submit-btn">
               Try again
             </button>
-          }
-        />
-        <p className="mt-4 flex justify-center text-sm">
+            {/* A full load: the page that failed may have left the app unwell. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/" className="ui-auth-secondary-btn ui-auth-way">
+              Go home
+            </a>
+          </div>
+        </div>
+        <p className="ui-auth-help">
           <a
             href="/support"
-            className="ui-auth-hint-link inline-flex min-h-11 items-center"
+            className="ui-auth-hint-link"
             onClick={(event) => {
               event.preventDefault();
               openFeedback(() => router.push("/support"));
@@ -64,7 +69,7 @@ export default function PublicError({
             Still broken? Tell us
           </a>
         </p>
-      </div>
-    </main>
+      </main>
+    </PublicSurface>
   );
 }

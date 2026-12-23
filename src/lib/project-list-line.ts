@@ -1,3 +1,4 @@
+import { siteDownLine } from "@/lib/site-down";
 import type { ProjectGridRow } from "@/components/projects/project-grid-row";
 import { HEALTH_SIGNAL_BASE } from "@/components/projects/project-detail-types";
 import { PROJECT_STAGE, resolveProjectStage } from "@/lib/constants/statuses";
@@ -41,7 +42,7 @@ const SIGNAL_WORDS: Record<string, string> = {
 };
 
 export function projectListLine(
-  project: Pick<ProjectGridRow, "attrs" | "attrMeta" | "liveUrl" | "siteOk">,
+  project: Pick<ProjectGridRow, "attrs" | "attrMeta" | "liveUrl" | "siteOk" | "siteCheck">,
   {
     lastRunAt,
     newNotes = 0,
@@ -58,7 +59,7 @@ export function projectListLine(
   } = {},
 ): ProjectListLine {
   if (project.liveUrl && project.siteOk === false)
-    return { text: "Site is down", tone: "negative" };
+    return { text: siteDownLine(project.siteCheck), tone: "negative" };
 
   for (const signal of HEALTH_SIGNAL_BASE) {
     if (signalIsLive(project.attrMeta, signal.key, project.attrs[signal.key]))

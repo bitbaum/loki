@@ -24,6 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { AgentOption } from "@/lib/agent-registry";
 import { isShellTab } from "@/lib/shell-session";
+import { isTranscriptProvider } from "@/lib/transcript-providers";
 
 /** `shell` is a plain shell (lib/shell-session.ts): it comes back as a fresh
  *  login shell in the same folder, never as a conversation. */
@@ -37,6 +38,8 @@ export type RememberedTab = {
   model?: string;
   effort?: string;
   name?: string;
+  /** What it may do without asking: a restart must not change it. */
+  permission?: "ask" | "auto" | "full";
 };
 
 /** How long an exit must stand before it counts as the session ending. A
@@ -93,6 +96,18 @@ export function rememberTab(entry: RememberedTab): number {
   return gen;
 }
 
+/** Its model or effort was changed inside it: a restart keeps the change. */
+export function updateRememberedTab(
+  tab: string,
+  patch: Pick<RememberedTab, "model" | "effort" | "permission">,
+): void {
+  if (!file) return;
+  const key = tab.toLowerCase();
+  const tabs = rememberedTabs();
+  if (!tabs.some((t) => t.tab.toLowerCase() === key)) return;
+  save(tabs.map((t) => (t.tab.toLowerCase() === key ? { ...t, ...patch } : t)));
+}
+
 /** A session ended for real. With `gen`, only if no newer one has opened. */
 export function forgetTab(tab: string, gen?: number): void {
   const key = tab.toLowerCase();
@@ -126,7 +141,7 @@ export async function restoreTabs(opts: {
     dir: string,
     agent: RememberedAgent,
     sessionId?: string,
-    started?: { model?: string; name?: string; effort?: string },
+    started?: Pick<RememberedTab, "model" | "name" | "effort" | "permission">,
   ) => Promise<void>;
   /** The conversation to resume in `dir`, for an agent resumed by id. */
   sessionFor: (dir: string, agent: RememberedAgent) => Promise<string | null>;
@@ -143,14 +158,15 @@ export async function restoreTabs(opts: {
     if (opts.isLive(t.tab)) continue;
     try {
       if (!fs.existsSync(t.dir)) throw new Error(`folder ${t.dir} is gone`);
-      // Claude and Gemini are resumed by id; Gemini used to come back as a
-      // fresh session with the conversation gone.
-      const byId = t.agent === "claude" || t.agent === "gemini";
+      // Every tool but Codex (which resumes its folder's last) is resumed by
+      // id, else it comes back as a fresh session with the conversation gone.
+      const byId = isTranscriptProvider(t.agent) && t.agent !== "codex";
       const sessionId = byId ? ((await opts.sessionFor(t.dir, t.agent)) ?? undefined) : undefined;
       await opts.launch(t.tab, t.dir, t.agent, sessionId, {
         model: t.model,
         name: t.name,
         effort: t.effort,
+        permission: t.permission,
       });
       restored.push(t.tab);
       opts.log?.(`reopened ${t.tab} (${t.agent}${sessionId ? `, resumed ${sessionId}` : ""})`);

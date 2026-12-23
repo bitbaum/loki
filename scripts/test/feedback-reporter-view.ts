@@ -189,7 +189,7 @@ for (const tone of ["neutral", "accent", "warning", "positive"] satisfies Report
   // ReporterFeedbackCard, which the no-account tracking page shares — so the
   // pins read the page, its list AND the card.
   const myPage =
-    readFileSync(join(REPO, "src", "app", "(app)", "my-feedback", "page.tsx"), "utf8") +
+    readFileSync(join(REPO, "src", "app", "(app)", "inbox", "sent", "page.tsx"), "utf8") +
     readFileSync(join(REPO, "src", "components", "feedback", "MyFeedbackList.tsx"), "utf8");
   assert.ok(myPage.includes("<MyFeedbackList"), "My feedback draws its list");
   assert.ok(myPage.includes("<ReporterFeedbackCard"), "My feedback draws the shared card");

@@ -7,6 +7,7 @@
  * temporary folder, with a fake launcher. Names and folders are made up.
  * Run: npx tsx scripts/test/shell-tab-restore.ts
  */
+import "./lib/state-dir";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

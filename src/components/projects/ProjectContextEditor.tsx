@@ -83,7 +83,7 @@ export function ProjectContextEditor({
         )}
       </div>
 
-      <div className="mt-6 grid gap-x-8 gap-y-7 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-7 lg:grid-cols-2">
         {CONTEXT_GROUPS.map((group) => (
           <section key={group.id} className={group.id === "build" ? "lg:col-span-2" : undefined}>
             <h3 className="ui-projects-section-label mb-1">{group.title}</h3>

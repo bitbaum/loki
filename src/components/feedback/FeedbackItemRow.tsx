@@ -400,7 +400,7 @@ function WhereLine({
   const rawPage = f.page || (f.url ? f.url.replace(/^https?:\/\/[^/]+/, "") || f.url : null);
   const pageLabel = rawPage === "/" ? "home" : rawPage;
   const who = source ?? contactName(f.contact);
-  const exact = new Date(f.createdAt).toLocaleString(undefined, {
+  const exact = new Date(f.createdAt).toLocaleString("en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
   });

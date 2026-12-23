@@ -11,6 +11,54 @@ import path from "node:path";
 import type { Page } from "playwright";
 import { openStage, stageErrors, type StageView } from "./lib/render-fixture";
 import { PRD_WORDS_MAX } from "../../src/lib/prd/create";
+import { layItemChanges, type KeptChange } from "../../src/lib/prd/item-layer";
+import { buildPrdPage } from "../../src/lib/prd/page-data";
+
+const KEPT: KeptChange[] = [
+  {
+    itemId: "R2",
+    kind: "add",
+    comment: "Pay in one tap.",
+    title: "One tap",
+    body: "Pay in one tap.",
+    place: { phase: "0", after: "R1" },
+    createdAt: new Date("2026-12-23T11:00:00Z"),
+  },
+];
+
+// A PRD with one item from its file and one this account added.
+const PRD = buildPrdPage({
+  slug: "corner-shop",
+  file: "docs/prd/corner-shop/PRD.md",
+  prd: {
+    title: "Corner shop",
+    version: "1.2",
+    versionDate: null,
+    items: layItemChanges(
+      [
+        {
+          ...{ id: "R1", alsoKnownAs: [], phase: "0", title: "Open the till", sections: [] },
+          ...{ mockups: null, tests: null, stop: null, body: null, order: 0, track: "build" },
+        },
+      ],
+      KEPT,
+    ),
+    decisions: [],
+    stopPoints: [],
+    phases: [{ key: "0", title: "the till" }],
+    problems: [],
+  },
+  evidence: {
+    pullRequests: [],
+    sessions: [],
+    walks: {},
+    tests: {},
+    isLive: () => null,
+    batchBranch: "next",
+  },
+  own: KEPT,
+  now: new Date("2026-12-23T12:00:00Z"),
+});
 
 const WALK_DIR = process.env.WALK_DIR;
 const shot = async (page: Page, name: string) => {
@@ -27,10 +75,44 @@ async function main() {
     label: "prd-compose",
     entry: `import{PrdTab}from'./src/components/prd/PrdTab';
             import{PrdCompose}from'./src/components/prd/PrdCompose';
-            window.stage={tab:(p)=><PrdTab projectId={p.id} startIn={p.startIn}/>,
+            import{PrdView}from'./src/components/prd/PrdView';
+            window.stage={items:(p)=><PrdView data={p.data} projectId={p.project??"shop"} startIn="corner-shop" onChanged={()=>{document.body.dataset.reads=String(Number(document.body.dataset.reads??0)+1)}}/>,
+              tab:(p)=><PrdTab projectId={p.id} startIn={p.startIn}/>,
               change:(p)=><PrdCompose mode={p.mode} tab="corner-shop" batchBranch="next" onClose={()=>{}}/>};`,
     routes: {
       "/api/v1/projects/none/prd": { ok: true, prd: { state: "no-prd", batchBranch: "next" } },
+      "/api/v1/projects/shop/prd/item": { ok: true, item: "R3", kept: true },
+      "/api/v1/projects/known/prd/item": {
+        ok: true,
+        kept: false,
+        match: { kind: "same", id: "R1", title: "Open the till", why: "Both open the till." },
+      },
+      "/api/inject": { ok: true, openUrl: "/terminal?source=cloud&tab=corner-shop~aabbccdd" },
+      "/api/terminal/launch-options?project=corner-shop": {
+        machines: [
+          {
+            id: "cloud",
+            name: "Loki Cloud",
+            disabledReason: null,
+            tools: [
+              {
+                id: "codex",
+                label: "Codex",
+                state: "ready",
+                startable: true,
+                models: ["example-model"],
+              },
+              {
+                id: "claude",
+                label: "Claude Code",
+                state: "out_of_limit",
+                startable: false,
+                models: [],
+              },
+            ],
+          },
+        ],
+      },
       "/api/control/tab-inject": {
         ok: true,
         mode: "queued",
@@ -82,7 +164,7 @@ async function main() {
         String(PRD_WORDS_MAX),
       );
       if (view.width < 768)
-        for (const control of await dialog.locator("button, input").all()) {
+        for (const control of await dialog.locator("button, input, select").all()) {
           const box = await control.boundingBox();
           assert.ok(
             box && box.height >= 44,
@@ -151,6 +233,14 @@ async function main() {
         .getByLabel("What should change, in your own words")
         .fill("Cash only until spring.");
       await shot(change, `change-${view.name}.png`);
+      // Auto, or a tool that can start now with the models it reported (R47); one
+      // that is out of its limit is not offered, and that is said.
+      const tool = sheet.getByRole("combobox", { name: "AI tool", exact: true });
+      assert.deepEqual(await tool.locator("option").allInnerTexts(), [
+        "Auto",
+        "Codex · Loki Cloud",
+      ]);
+      await sheet.getByText(/Claude Code is out of limit and not offered\./).waitFor();
       await sheet.getByRole("button", { name: "Start the change" }).click();
       await sheet.getByText("A session is making the change.").waitFor();
       const sentChange = JSON.parse(changed[0]!) as { prompt: string; title: string };
@@ -162,6 +252,110 @@ async function main() {
       assert.ok(sentChange.prompt.includes("> Cash only until spring."));
       assert.deepEqual(stageErrors(change), [], `${view.name}: no errors on the page`);
       await change.close();
+
+      // The same with a chosen tool and model: a session of its own.
+      const chosen = await stage.page(view);
+      const injected: string[] = [];
+      chosen.on("request", (r) => {
+        if (r.url().endsWith("/api/inject")) injected.push(r.postData() ?? "");
+      });
+      await stage.mount(chosen, "change", {
+        mode: { kind: "change", slug: "corner-shop", version: "1.2", section: null },
+      });
+      await chosen.getByLabel("What should change, in your own words").fill("Cards from spring.");
+      await chosen
+        .getByRole("combobox", { name: "AI tool", exact: true })
+        .selectOption("cloud:codex");
+      await chosen
+        .getByRole("combobox", { name: "Model", exact: true })
+        .selectOption("example-model");
+      await chosen.getByRole("button", { name: "Start the change" }).click();
+      await chosen.getByText("A session is making the change.").waitFor();
+      const picked = JSON.parse(injected[0]!) as Record<string, string>;
+      assert.deepEqual(
+        [picked.adapter, picked.model, picked.builderChannel, picked.session],
+        ["codex", "example-model", "cloud", "fresh"],
+      );
+      await chosen.close();
+
+      // ── Items: add, move, remove, undo (R47) ─────────────────────────────
+      const items = await stage.page(view);
+      const edits: Array<{ method: string; body: Record<string, string> }> = [];
+      items.on("request", (r) => {
+        if (r.url().endsWith("/prd/item"))
+          edits.push({ method: r.method(), body: JSON.parse(r.postData() ?? "{}") });
+      });
+      await stage.mount(items, "items", { data: PRD });
+      const own = items.locator("[data-own-changes]");
+      await own.getByText(/R2 added: One tap/).waitFor();
+      assert.match(await own.innerText(), /23 Dec, \d\d:\d\d/, "each change has its time");
+      await own.getByRole("button", { name: /^Undo: R2 added/ }).click();
+      await items.getByRole("button", { name: "Add an item" }).click();
+      await items.getByLabel("What it is, in a few words").fill("Pay with cash");
+      await items.getByLabel("What must be true when it is done").fill("Cash works at the till.");
+      await items.getByLabel("How to check it (optional)").fill("Pay once with cash.");
+      await shot(items, `add-item-${view.name}.png`);
+      await items.getByRole("button", { name: "Add it" }).click();
+      await items.getByRole("dialog").waitFor({ state: "detached" });
+      await items.locator(".ui-prd-row", { hasText: "R1" }).first().click();
+      const itemSheet = items.getByRole("dialog");
+      assert.equal(await itemSheet.getByRole("button", { name: "Move up" }).isDisabled(), true);
+      await itemSheet.getByRole("button", { name: "Move down" }).click();
+      await itemSheet.getByRole("button", { name: "Remove from the PRD" }).click();
+      await itemSheet.waitFor({ state: "detached" });
+      assert.deepEqual(
+        edits.map((e) => [e.method, e.body.op ?? "undo", e.body.item ?? e.body.title]),
+        [
+          ["DELETE", "undo", "R2"],
+          ["POST", "add", "Pay with cash"],
+          ["POST", "move", "R1"],
+          ["POST", "remove", "R1"],
+        ],
+      );
+      assert.match(edits[1]!.body.body!, /\*\*Acceptance:\*\* Pay once with cash\./);
+      assert.equal(
+        await items.evaluate(() => document.body.dataset.reads),
+        "4",
+        "the list is read again after each",
+      );
+      // The PRD has it already (R54): said before anything is added, and the
+      // person chooses.
+      const twice = await stage.page(view);
+      const asked: Array<Record<string, unknown>> = [];
+      twice.on("request", (r) => {
+        if (r.url().endsWith("/prd/item")) asked.push(JSON.parse(r.postData() ?? "{}"));
+      });
+      await stage.mount(twice, "items", { data: PRD, project: "known" });
+      await twice.getByRole("button", { name: "Add an item" }).click();
+      await twice.getByLabel("What it is, in a few words").fill("Open up the till");
+      await twice.getByLabel("What must be true when it is done").fill("The till opens.");
+      await twice.getByRole("button", { name: "Add it" }).click();
+      await twice.getByText("R1 already asks for this: Open the till").waitFor();
+      await shot(twice, `item-known-${view.name}.png`);
+      await twice.getByRole("button", { name: "Add it to R1" }).click();
+      await twice.waitForTimeout(200);
+      assert.deepEqual(
+        asked.map((b) => b.match ?? null),
+        [null, { use: "report", id: "R1" }],
+      );
+      assert.deepEqual(stageErrors(twice), []);
+      await twice.close();
+
+      // And into the file: the form opens with the changes in words.
+      await items.getByRole("button", { name: "Write them into the PRD file" }).click();
+      assert.match(
+        await items.getByLabel("What should change, in your own words").inputValue(),
+        /^- Add R2 to phase 0: "One tap"/,
+      );
+      assert.equal(
+        await items.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+        0,
+        `${view.name}: no sideways scroll`,
+      );
+      assert.deepEqual(stageErrors(items), []);
+      await items.close();
     }
   } finally {
     await stage.close();

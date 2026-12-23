@@ -11,6 +11,12 @@ name: Box disk cleanup
 on:
   workflow_dispatch:
     inputs:
+      what:
+        description: "disk (the tiers), or backups (trim-backups.sh)"
+        required: false
+        default: disk
+        type: choice
+        options: [disk, backups]
       dry_run:
         description: "Inventory and planned deletions only; change nothing"
         required: false
@@ -46,7 +52,17 @@ jobs:
           ssh-keyscan -H "$HETZNER_IP" >> ~/.ssh/known_hosts 2>/dev/null
           printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$HETZNER_IP" >> ~/.ssh/config
 
+      - name: Trim old database copies (or print the plan)
+        if: ${{ inputs.what == 'backups' }}
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          [ "$DRY_RUN" = "false" ] && M=apply || M=plan
+          ssh -o BatchMode=yes -o ConnectTimeout=15 "ubuntu@$HETZNER_IP" \
+            sudo bash -s -- "$M" < scripts/hetzner/trim-backups.sh
+
       - name: Reclaim disk (or print the plan)
+        if: ${{ inputs.what != 'backups' }}
         env:
           DRY_RUN: ${{ inputs.dry_run }}
           TARGET_PCT: ${{ inputs.target_pct }}
@@ -54,5 +70,6 @@ jobs:
           [ "$DRY_RUN" = "true" ] && D=1 || D=0
           case "$TARGET_PCT" in ''|*[!0-9]*) TARGET_PCT=75 ;; esac
           echo "dry_run=$DRY_RUN (script flag $D), target ${TARGET_PCT}%"
+          # GitHub holds no root key (#1807): log in as ubuntu and use sudo.
           ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 \
-            "root@$HETZNER_IP" bash -s -- "$D" "$TARGET_PCT" < scripts/hetzner/disk-cleanup.sh
+            "ubuntu@$HETZNER_IP" sudo bash -s -- "$D" "$TARGET_PCT" < scripts/hetzner/disk-cleanup.sh

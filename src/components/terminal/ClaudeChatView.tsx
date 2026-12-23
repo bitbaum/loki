@@ -25,9 +25,11 @@ import { useAiNextSteps } from "@/hooks/use-ai-next-steps";
 import { useStableSteps } from "@/hooks/use-stable-steps";
 import { runAction, screenActions } from "@/lib/terminal-commands";
 import { LOKI_SENT_COPY, TERMINAL_CHAT_COPY } from "@/config/terminal-copy";
+import { aiToolName } from "@/lib/prd-build/tool-name";
 import { humanToolLine } from "@/lib/tool-line";
 import { SessionComposer } from "./SessionComposer";
 import { ReplySteps } from "./SuggestionChips";
+import type { LaunchPermission } from "@/lib/permission-level";
 import { SessionInfo, sessionInfoFrom } from "./SessionInfo";
 import {
   dispatchMessageDisplay,
@@ -65,14 +67,17 @@ export function ClaudeChatView({
   draft,
   project = null,
   waitingReason = null,
+  permission = null,
   agentId = "claude",
   agentLabel,
 }: {
   /** Why the session's screen is waiting on the person, when it is. */
   waitingReason?: string | null;
+  /** What the session was started to do without asking. */
+  permission?: LaunchPermission | null;
   /** The project's name in Loki — whose records the box can attach. */
   project?: string | null;
-  /** Active CLI agent id ("claude" | "codex" | "gemini"). */
+  /** Active CLI agent id ("claude", "codex", "cursor"…). */
   agentId?: string | null;
   /** Human-readable name for the active CLI agent. */
   agentLabel?: string;
@@ -94,8 +99,7 @@ export function ClaudeChatView({
 }) {
   const effectiveAgent = agentId || "claude";
   const effectiveLabel =
-    agentLabel ||
-    (effectiveAgent === "codex" ? "Codex" : effectiveAgent === "gemini" ? "Gemini" : "Claude");
+    agentLabel || (effectiveAgent === "claude" ? "Claude" : aiToolName(effectiveAgent));
   const claudeTranscript = useClaudeTranscript(effectiveAgent === "claude" ? tab : null, channel);
   const otherTranscript = useSessionTranscript(
     effectiveAgent === "claude" ? null : tab,
@@ -176,6 +180,8 @@ export function ClaudeChatView({
               silent={silent}
               connected={connected}
               started={sessionId !== null}
+              // A name is only passed for a tool the runner reports running.
+              running={agentLabel !== undefined}
               agentLabel={effectiveLabel}
               onShowTerminal={onShowTerminal}
             />
@@ -271,7 +277,13 @@ export function ClaudeChatView({
           onShowTerminal={onShowTerminal}
           onSent={() => setFollowing(true)}
           tools={
-            <SessionInfo {...sessionInfoFrom(items)} tab={tab} channel={channel} onKey={onKey} />
+            <SessionInfo
+              {...sessionInfoFrom(items)}
+              tab={tab}
+              channel={channel}
+              onKey={onKey}
+              permission={permission}
+            />
           }
         />
       </div>
@@ -294,6 +306,7 @@ function ChatEmpty({
   silent,
   connected,
   started,
+  running,
   agentLabel,
   onShowTerminal,
 }: {
@@ -301,6 +314,7 @@ function ChatEmpty({
   silent: boolean;
   connected: boolean;
   started: boolean;
+  running: boolean;
   agentLabel: string;
   onShowTerminal: () => void;
 }) {
@@ -315,10 +329,13 @@ function ChatEmpty({
   const [title, body] = received
     ? started
       ? ["Nothing said yet", `Write the first message below — it goes straight to ${agentLabel}.`]
-      : [
-          `${agentLabel} hasn't started here yet`,
-          "Write below to begin, or open the terminal to view the live session.",
-        ]
+      : running
+        ? // Running, with no conversation Loki can read: never "not started" (R36).
+          [`${agentLabel} is running`, "Its conversation cannot be read here. Open the terminal."]
+        : [
+            `${agentLabel} hasn't started here yet`,
+            "Write below to begin, or open the terminal to view the live session.",
+          ]
     : connected
       ? // Only seen by a caller that does not take onUnavailable; the
         // terminal surface switches to the terminal instead.

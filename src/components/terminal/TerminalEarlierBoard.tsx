@@ -3,10 +3,11 @@
 import { useState } from "react";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import {
-  earlierFolderLine,
   earlierNewestFirst,
   earlierSessionStatus,
+  sessionPlaceLine,
 } from "@/lib/session-list-display";
+import { EarlierAction } from "./EarlierAction";
 import { resumeSession, sessionFullTitle, sessionLine } from "./TerminalSessionList";
 import { SessionTitleTip } from "./SessionTitleTip";
 import { useSessionTimeZone } from "@/hooks/use-session-timezone";
@@ -56,29 +57,25 @@ export function TerminalEarlierBoard({
                   className="ui-term-earlier-board-title"
                   onOpen={() => setDetails(details === s.id ? null : s.id)}
                 />
-                <span className="ui-term-sidebar-meta">{earlierFolderLine(s.folder)}</span>
+                <span className="ui-term-sidebar-meta">{sessionPlaceLine(s)}</span>
                 <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
                 {details === s.id ? (
                   <span className="ui-term-sidebar-meta-wrap">
-                    {[
-                      full,
-                      earlierFolderLine(s.folder),
-                      status.reason,
-                      s.providerName ?? s.provider,
-                    ]
+                    {[full, sessionPlaceLine(s), status.reason, s.providerName ?? s.provider]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
                 ) : null}
               </span>
-              <button
-                type="button"
+              <EarlierAction
+                session={s}
+                busy={busy === s.id}
+                action={status.action}
+                name={short}
                 className="ui-btn-secondary ui-term-sidebar-resume"
-                disabled={busy === s.id}
-                onClick={() => void resume(s)}
-              >
-                {busy === s.id ? "Reopening…" : status.action}
-              </button>
+                onResume={() => void resume(s)}
+                onChanged={onResumed}
+              />
             </li>
           );
         })}

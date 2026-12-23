@@ -2,8 +2,7 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import { auth } from "@/auth";
-import { PublicSurface } from "@/components/public/PublicSurface";
-import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
+import { PublicPage } from "@/components/public/PublicPage";
 import { planCheckout, planCheckoutPath } from "@/lib/plan-reservation";
 import { ROUTES } from "@/config/auth";
 import { APP_NAME } from "@/config/brand";
@@ -18,6 +17,8 @@ import {
   type PricingPlan,
 } from "@/config/plans";
 import { planEngineUsd } from "@/lib/plan";
+import { signupsOpen } from "@/lib/auth/signup-gate";
+import { startAction } from "@/lib/public-story";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -34,12 +35,13 @@ export const metadata: Metadata = {
 export default async function PricingPage() {
   const session = await auth();
   const signedIn = Boolean(session?.user);
+  // While sign-ups are paused nothing can be started, so nothing says "Start free".
+  const open = signupsOpen();
+  const start = (label: string) => (open ? { href: ROUTES.SIGN_UP, label } : startAction(false));
 
   function ctaFor(plan: PricingPlan): { href: string; label: string } {
     if (plan.key === "free") {
-      return signedIn
-        ? { href: ROUTES.APP_HOME, label: `Open ${APP_NAME}` }
-        : { href: ROUTES.SIGN_UP, label: plan.cta };
+      return signedIn ? { href: ROUTES.APP_HOME, label: `Open ${APP_NAME}` } : start(plan.cta);
     }
     const checkout = planCheckout(plan);
     if (checkout.kind === "pay") return { href: checkout.url, label: "Pay in Bitcoin" };
@@ -47,9 +49,7 @@ export default async function PricingPage() {
       return { href: planCheckoutPath(plan.key), label: `Reserve ${plan.name}` };
     }
     // Price to be announced — nothing may sell or reserve this tier yet.
-    return signedIn
-      ? { href: ROUTES.APP_HOME, label: `Open ${APP_NAME}` }
-      : { href: ROUTES.SIGN_UP, label: "Start free" };
+    return signedIn ? { href: ROUTES.APP_HOME, label: `Open ${APP_NAME}` } : start("Start free");
   }
 
   // A plan with a price (Free included) gets a card; one without is
@@ -58,24 +58,12 @@ export default async function PricingPage() {
   const later = PRICING_PLANS.filter((p) => p.priceMonthly === null);
 
   return (
-    <PublicSurface right={<PublicHeaderActions />}>
-      <main className="ui-public-container py-12 sm:py-20">
-        <div className="mx-auto max-w-2xl text-center">
-          <h1 className="ui-public-page-title">Start free. Pay when you need more.</h1>
-          <p className="ui-public-body-lg mx-auto mt-4 sm:mt-5">
-            Free runs on the free models, and on your own key from any AI company at no markup. A
-            paid plan adds frontier AI time in dollars, for chat and builds, capped at exactly what
-            the plan includes.
-          </p>
-        </div>
-
-        {/* What exists today gets a card and the one button; the plans that have
-            no price yet get one line each. Four equal cards, three of them
-            "Price to be announced · Start free", asked the reader to compare
-            options that are not on sale (2026-10-01). */}
-        <div
-          className={`ui-public-section-gap mx-auto grid gap-3 ${available.length > 1 ? "max-w-6xl sm:grid-cols-2 lg:grid-cols-4" : "max-w-md"}`}
-        >
+    <PublicPage
+      title={open ? "Start free. Pay when you need more." : "Free, or pay for more AI time."}
+      lede="Free runs on the free models, and on your own key from any AI company at no markup. A paid plan adds frontier AI time in dollars, for chat and builds, capped at exactly what the plan includes."
+    >
+      <div data-wide>
+        <div className="ui-price-grid">
           {available.map((plan) => {
             const cta = ctaFor(plan);
             return (
@@ -137,144 +125,119 @@ export default async function PricingPage() {
             );
           })}
         </div>
-
-        {later.length > 0 && (
-          <section className="mx-auto mt-8 max-w-2xl sm:mt-12" aria-labelledby="later-plans">
-            <h2 id="later-plans" className="ui-public-h3">
-              Later plans — price to be announced
-            </h2>
-            <ul className="mt-2 divide-y divide-border-subtle border-y border-border-subtle">
-              {later.map((plan) => (
-                <li
-                  key={plan.key}
-                  className="flex flex-col gap-1 py-4 sm:flex-row sm:items-baseline sm:gap-4"
-                >
-                  <span className="shrink-0 font-semibold text-text-primary sm:w-24">
-                    {plan.name}
-                  </span>
-                  <span className="text-sm text-text-secondary">
-                    {plan.tagline}
-                    {plan.highlights[0] && (
-                      <span className="text-text-tertiary"> · {plan.highlights[0]}</span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
         {/* What happens at the limit, said before anyone pays — the promise no
             lab's pricing page makes (read 2026-12-07). */}
-        <p className="mx-auto mt-6 max-w-3xl text-center text-base font-medium text-text-primary sm:mt-8">
-          {PRICING_PROMISE}
-        </p>
-        <p className="mx-auto mt-3 max-w-3xl text-center text-sm text-text-secondary">
-          {PRICING_BILLING_NOTE}
-        </p>
+        <p className="mt-6 text-base font-medium text-text-primary">{PRICING_PROMISE}</p>
+        <p className="mt-2 text-sm text-text-secondary">{PRICING_BILLING_NOTE}</p>
+      </div>
 
-        {/* Every plan includes everything — stated once, honestly, rather
-            than faked as per-tier gates the product doesn't enforce. */}
-        <section className="mx-auto mt-12 max-w-2xl sm:mt-16" aria-labelledby="every-plan">
-          <h2 id="every-plan" className="ui-public-h3">
-            Every plan includes
-          </h2>
-          <ul className="mt-5 grid gap-3 sm:grid-cols-2">
-            {PRICING_INCLUDED.map((item) => (
-              <li key={item} className="ui-public-price-feature">
-                <Check className="ui-public-price-check" aria-hidden />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* Row by row, numbers not adjectives; every cell computed from the plan limits. */}
-        <section className="mx-auto mt-12 max-w-4xl sm:mt-16" aria-labelledby="compare-plans">
-          <h2 id="compare-plans" className="ui-public-h3">
-            The plans, row by row
-          </h2>
-          {/* A region that scrolls sideways on a phone must be reachable with
-              the keyboard too (the baseline's accessibility scan, 10 Dec 2026). */}
-          <div
-            className="mt-5 overflow-x-auto"
-            tabIndex={0}
-            role="region"
-            aria-labelledby="compare-plans"
-          >
-            <table className="w-full min-w-xl text-left text-sm">
-              <thead>
-                <tr className="border-b border-border-subtle text-text-secondary">
-                  <th scope="col" className="py-3 pr-4 font-medium">
-                    <span className="sr-only">What</span>
-                  </th>
-                  {PRICING_PLANS.map((p) => (
-                    <th
-                      key={p.key}
-                      scope="col"
-                      className="py-3 pr-4 font-semibold text-text-primary"
-                    >
-                      {p.name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {PRICING_COMPARISON.map((row) => (
-                  <tr key={row.label} className="border-b border-border-subtle">
-                    <th scope="row" className="py-3 pr-4 font-medium text-text-primary">
-                      {row.label}
-                    </th>
-                    {PRICING_PLANS.map((p) => (
-                      <td key={p.key} className="py-3 pr-4 text-text-secondary">
-                        {row.values[p.key]}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* Not plans, and said so — the way Heidi's page ends (fragheidi.ch/plans). */}
-        <section className="mx-auto mt-12 max-w-4xl sm:mt-16" aria-labelledby="other-ways">
-          <h2 id="other-ways" className="ui-public-h3">
-            Other ways to run Loki
-          </h2>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <div className="ui-public-price-card">
-              <h3 className="text-base font-semibold text-text-primary">Your own key</h3>
-              <p className="mt-1 text-sm font-medium text-accent-text">CHF 0 to Loki</p>
-              <p className="mt-3 text-sm leading-snug text-text-secondary">
-                Anthropic, OpenAI, xAI, Google, OpenRouter, Mistral, DeepSeek and more, on any plan,
-                Free included. The AI company bills you directly; Loki adds nothing on top.
-              </p>
-            </div>
-            <div className="ui-public-price-card">
-              <h3 className="text-base font-semibold text-text-primary">Teams and organisations</h3>
-              <p className="mt-1 text-sm font-medium text-accent-text">Talk to us</p>
-              <p className="mt-3 text-sm leading-snug text-text-secondary">
-                Passes for a whole team, shared AI time, and a pilot for your field.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="mx-auto mt-12 max-w-2xl sm:mt-16" aria-labelledby="pricing-questions">
-          <h2 id="pricing-questions" className="ui-public-h3">
-            Questions
-          </h2>
-          <dl className="mt-5 divide-y divide-border-subtle border-y border-border-subtle">
-            {PRICING_FAQ.map((item) => (
-              <div key={item.q} className="py-4">
-                <dt className="font-medium text-text-primary">{item.q}</dt>
-                <dd className="mt-1 text-sm leading-relaxed text-text-secondary">{item.a}</dd>
+      {later.length > 0 && (
+        <section id="later-plans">
+          <h2>Later plans</h2>
+          <dl className="ui-pp-terms">
+            {later.map((plan) => (
+              <div key={plan.key}>
+                <dt>{plan.name} · price to be announced</dt>
+                <dd>{plan.tagline}</dd>
               </div>
             ))}
           </dl>
         </section>
-      </main>
-    </PublicSurface>
+      )}
+
+      {/* Row by row, numbers not adjectives; every cell computed from the plan limits. */}
+      <section id="compare-plans">
+        <h2 id="compare-plans-title">Plan by plan</h2>
+        {/* A region that scrolls sideways on a phone must be reachable with
+            the keyboard too (the baseline's accessibility scan, 10 Dec 2026). */}
+        <div
+          data-wide
+          className="overflow-x-auto"
+          tabIndex={0}
+          role="region"
+          aria-labelledby="compare-plans-title"
+        >
+          <table className="w-full min-w-xl text-left text-sm">
+            <thead>
+              <tr className="border-b border-border-subtle text-text-secondary">
+                <th scope="col" className="py-3 pr-4 font-medium">
+                  <span className="sr-only">What</span>
+                </th>
+                {PRICING_PLANS.map((p) => (
+                  <th key={p.key} scope="col" className="py-3 pr-4 font-semibold text-text-primary">
+                    {p.name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {PRICING_COMPARISON.map((row) => (
+                <tr key={row.label} className="border-b border-border-subtle">
+                  <th scope="row" className="py-3 pr-4 font-medium text-text-primary">
+                    {row.label}
+                  </th>
+                  {PRICING_PLANS.map((p) => (
+                    <td key={p.key} className="py-3 pr-4 text-text-secondary">
+                      {row.values[p.key]}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Every plan includes everything — stated once, honestly, rather than
+          faked as per-tier gates the product doesn't enforce. */}
+      <section id="every-plan">
+        <h2>Every plan includes</h2>
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-wide>
+          {PRICING_INCLUDED.map((item) => (
+            <li key={item} className="ui-public-price-feature">
+              <Check className="ui-public-price-check" aria-hidden />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Not plans, and said so — the way Heidi's page ends (fragheidi.ch/plans). */}
+      <section id="other-ways">
+        <h2>Other ways to run Loki</h2>
+        <ul className="ui-pp-points" data-wide>
+          <li>
+            <h3>Your own key · CHF 0 to Loki</h3>
+            <p>
+              Anthropic, OpenAI, xAI, Google, OpenRouter, Mistral, DeepSeek and more, on any plan,
+              Free included. The AI company bills you directly; Loki adds nothing on top.
+            </p>
+          </li>
+          <li>
+            <h3>Teams and organisations</h3>
+            <p>
+              Passes for a whole team, shared AI time, and a pilot for your field.{" "}
+              <Link href="/support" className="ui-public-link">
+                Talk to us
+              </Link>
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section id="questions">
+        <h2>Questions</h2>
+        <div className="ui-pp-folds">
+          {PRICING_FAQ.map((item) => (
+            <details key={item.q}>
+              <summary>{item.q}</summary>
+              <div>
+                <p>{item.a}</p>
+              </div>
+            </details>
+          ))}
+        </div>
+      </section>
+    </PublicPage>
   );
 }

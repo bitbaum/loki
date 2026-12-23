@@ -27,14 +27,29 @@ export function getDraft(tab: string): string {
   }
 }
 
+const writtenKey = (tab: string) => `${keys(tab)[0]}:at`;
+
+/** When the kept words were last changed; null when that was not recorded. */
+export function draftWrittenAt(tab: string): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const at = Number(window.localStorage.getItem(writtenKey(tab)));
+    return at > 0 ? at : null;
+  } catch {
+    return null;
+  }
+}
+
 export function setDraft(tab: string, text: string): void {
   if (typeof window === "undefined") return;
   try {
     const [current, legacy] = keys(tab);
     if (text.trim()) {
       window.localStorage.setItem(current, text);
+      window.localStorage.setItem(writtenKey(tab), String(Date.now()));
       window.localStorage.removeItem(legacy);
     } else {
+      window.localStorage.removeItem(writtenKey(tab));
       window.localStorage.removeItem(current);
       window.localStorage.removeItem(legacy);
     }
@@ -47,6 +62,7 @@ export function clearDraft(tab: string): void {
   if (typeof window === "undefined") return;
   try {
     const [current, legacy] = keys(tab);
+    window.localStorage.removeItem(writtenKey(tab));
     window.localStorage.removeItem(current);
     window.localStorage.removeItem(legacy);
   } catch {

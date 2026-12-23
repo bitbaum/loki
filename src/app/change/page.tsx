@@ -27,10 +27,8 @@ export default async function ChangeWebsitePage({
   const session = await auth();
   return (
     <PublicSurface right={<PublicHeaderActions />}>
-      <main className="ui-public-container pb-14 pt-10 sm:pt-16">
-        <div className="mx-auto max-w-2xl space-y-6">
-          <WebsiteChangeBrief signedIn={Boolean(session?.user)} />
-        </div>
+      <main className="ui-pp">
+        <WebsiteChangeBrief signedIn={Boolean(session?.user)} />
       </main>
     </PublicSurface>
   );

@@ -16,7 +16,7 @@ export default async function SitePage({ params }: { params: Promise<{ siteId: s
   if (!found || found.ownerId !== userId || found.site.state === "deleted") notFound();
   const initial = await loadBirthData(found.site, userId);
   return (
-    <div className="app-page mx-auto max-w-7xl">
+    <div className="app-page">
       <SiteBirth siteId={siteId} initial={initial} />
     </div>
   );

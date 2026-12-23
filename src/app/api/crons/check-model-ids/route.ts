@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
           `Fix: a removed id needs a live one in the constant it comes from; a refused id needs the ` +
           `request changed — the AI company's message above names the parameter. Then re-run ` +
           `\`npm run check:models\`.`,
-        actionUrl: "/system",
+        actionUrl: "/compute/health",
         metadata: {
           missing: report.missing.map((m) => ({
             id: m.id,

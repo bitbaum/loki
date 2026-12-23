@@ -28,19 +28,27 @@
  * the pusher's 30s cadence would slip. Two timers, two responsibilities.
  */
 
+import { applyMachineLimits } from './runner-limits'
+import { withToolUpdates } from './tool-updates'
 import { readMachineInfo } from './machine-info'
 import { machineId } from './machine-id'
+import { boxMemory } from './session-ends'
+import { baseOf, branchOf } from '@/lib/agent-execution/git-branch'
+import { isServerRunner, SERVER_ROLE } from '@/lib/machines/server-role'
 import { watchWorkQueue } from './work-queue'
+import { watchSessionSettings } from './session-settings-watch'
 import { readdirSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
 import { APP_URL } from '@/config/brand'
 import { readPowerSource } from './power-source'
 import { readLocalGitState } from './git-state'
+import { isHealCheckTab } from '@/lib/heal-check'
 import { DAEMON_HEARTBEAT_MS } from '@/lib/constants/daemon'
 import { parseProjectsConf, resolveEffectiveTab } from '@/lib/agent-config'
 import { getAgentProcesses, readFastState } from '@/lib/control-fast-state'
 import { listAgentRegistry } from '@/lib/agent-registry'
+import { noteRefusals, unknownCommands } from '@/lib/agents/command-lists'
 import { probeProviderInventory, usableAgents, type ProviderInventoryEntry } from '@/lib/agents/provider-inventory'
 import type { PaneRecord } from '@/db/schema/runtime-snapshots'
 import { loadToken, clearToken, isDevBaseOverride } from './token-store'
@@ -49,14 +57,21 @@ import {
   listPtyTabs,
   peekPtyBuffer,
   ptyAgentForTab,
+  ptyAtLimit,
   ptyDirForTab,
   ptyKeptOpen,
+  startChecksOf,
+  ptyHasUnsentInput,
   ptyLastOutputAt,
   ptyStartedForTab,
   runnerWorkspaceId,
+  adoptPtySettings,
+  openAgentSessions,
 } from './pty-runtime'
 import { detectSessionWaiting } from '@/lib/agents/session-steering'
 import { readHeavyLock, readHeavyLockWaiters, readParentPids, sessionLiveness } from './session-liveness'
+import { tabByFolder, unseenSessions } from '@/lib/pane-tabs'
+import { isPersonTab } from '@/lib/home-terminal'
 import { fleetSessionsDir, legacyClaudeSessionsDir } from '@/lib/session-paths'
 
 // Runner version is reported in the runtime-state heartbeat. The desktop sets
@@ -110,7 +125,7 @@ async function pushOnce(): Promise<void> {
   // "Open tabs" = tabs backed by a live owned PTY. Nothing else hosts an agent
   // on this runner, so nothing else is a tab.
   try {
-    openTabs = listPtyTabs()
+    openTabs = listPtyTabs().filter((tab) => !isHealCheckTab(tab))
   } catch { /* executor not ready — push an empty list so presence still lands */ }
   try {
     installedAgents = listAgentRegistry()
@@ -122,6 +137,7 @@ async function pushOnce(): Promise<void> {
     try {
       const channel = (process.env.LOKI_RUNNER_PRESENCE_CHANNEL ?? 'local').trim() === 'cloud' ? 'cloud' : 'local'
       providerInventory = await probeProviderInventory(channel)
+      lastInventory = providerInventory
       const usable = new Set(usableAgents(providerInventory))
       const known = new Set(providerInventory.map((e) => e.id))
       installedAgents = installedAgents.filter((id) => !known.has(id) || usable.has(id))
@@ -161,7 +177,7 @@ async function pushOnce(): Promise<void> {
       body: JSON.stringify({
         openTabs,
         installedAgents,
-        providerInventory,
+        providerInventory: providerInventory && withToolUpdates(providerInventory),
         projects,
         panes,
         runnerVersion: runnerVersion(),
@@ -174,6 +190,7 @@ async function pushOnce(): Promise<void> {
         ...(machine ? { machine } : {}),
         // Which machine this is (R914). A server that predates it ignores the field.
         machineId: machineId(),
+        ...(isServerRunner() ? { role: SERVER_ROLE } : {}),
         ...(gitState ? { gitState } : {}),
         observedAt: Date.now(),
       }),
@@ -202,7 +219,10 @@ async function pushOnce(): Promise<void> {
     if (!resp.ok) {
       // Transient — log once, keep going on next tick.
       console.warn(`[pusher] runtime-state POST ${resp.status}`)
+      return
     }
+    const answer = (await resp.json().catch(() => null)) as { limits?: unknown } | null
+    if (answer?.limits) applyMachineLimits(answer.limits)
   } catch (err) {
     // Network blip, DNS failure, etc. — non-fatal, retry next tick.
     console.warn('[pusher] runtime-state push failed:', (err as Error).message)
@@ -269,9 +289,12 @@ function buildPaneTopology(openTabs: string[]): PaneRecord[] {
   const lock = readHeavyLock()
   const waiters = readHeavyLockWaiters()
   const byTab = new Map<string, typeof agentProcesses>()
+  // Where Loki started each session: a session in a worktree is found by its
+  // folder, whose name is not the tab's.
+  const tabByDir = tabByFolder(openTabs, ptyDirForTab)
   for (const p of agentProcesses) {
     const confEntry = conf.find(({ dir }) => p.cwd === dir || p.cwd.startsWith(`${dir}/`))
-    const rawTab = confEntry?.tab ?? (p.cwd.split('/').filter(Boolean).pop() ?? p.cwd)
+    const rawTab = tabByDir.get(p.cwd) ?? confEntry?.tab ?? (p.cwd.split('/').filter(Boolean).pop() ?? p.cwd)
     const resolvedTab = resolveEffectiveTab(rawTab, openTabs)
     const openTab = openTabs.find((t) => t.toLowerCase() === resolvedTab.toLowerCase())
     if (!openTab) continue
@@ -298,8 +321,18 @@ function buildPaneTopology(openTabs: string[]): PaneRecord[] {
         })
       })
   }
+  // An open session whose process this machine cannot see (sealed, or just
+  // starting) is still the AI tool Loki started there. Without its record the
+  // list showed a nameless "Loki · Ready" (R103).
+  const seen = (tab: string) => byTab.has(tab) || isPersonTab(tab)
+  for (const s of unseenSessions({ openTabs, seen, folderOf: ptyDirForTab, toolOf: ptyAgentForTab })) {
+    records.push({ ...s, paneIndex: 0, ...sessionFacts(s.tab, s.agentCli, 0, parents, lock, waiters) })
+  }
   return records
 }
+
+/** The tools as last looked at, for what a session's tool can do. */
+let lastInventory: ProviderInventoryEntry[] = []
 
 /**
  * What the runner knows about the session in a tab: what it was started with,
@@ -316,9 +349,27 @@ function sessionFacts(
 ): Partial<PaneRecord> {
   if (!isPtyBacked(tab)) return {}
   const started = ptyStartedForTab(tab)
-  const waiting = detectSessionWaiting(agentId, peekPtyBuffer(tab)?.slice(-6000))
+  const waiting =
+    detectSessionWaiting(agentId, peekPtyBuffer(tab)?.slice(-6000)) ?? (ptyAtLimit(tab) ? 'limit' : null)
   const lastOutput = ptyLastOutputAt(tab)
+  const branch = branchOf(ptyDirForTab(tab))
+  const base = baseOf(ptyDirForTab(tab))
+  const tool = lastInventory.find((e) => e.id === agentId)
+  noteRefusals(agentId, tool?.version ?? null, peekPtyBuffer(tab)?.slice(-3000) ?? '')
+  const checks = startChecksOf(tab)
+  const unknown = tool?.commands?.listed
+    ? tool.commands.unknown
+    : unknownCommands(agentId, tool?.version ?? null, null)
   return {
+    ...(branch ? { branch } : {}),
+    ...(base ? { baseBranch: base } : {}),
+    ...(boxMemory(tab) ? { memory: boxMemory(tab)! } : {}),
+    ...(unknown.length ? { unknownCommands: unknown } : {}),
+    ...(checks?.shell ? { shellCheck: checks.shell } : {}),
+    ...(checks?.temporaryFolder ? { temporaryFolder: true } : {}),
+    ...(checks?.connectors ? { connectors: checks.connectors } : {}),
+    unsentInput: ptyHasUnsentInput(tab),
+    ...(started?.permission ? { permission: started.permission } : {}),
     ...(started?.model ? { model: started.model } : {}),
     ...(started?.effort ? { effort: started.effort } : {}),
     ...(started?.name ? { label: started.name } : {}),
@@ -460,13 +511,19 @@ export function startPusher(): void {
   }, PUSH_INTERVAL_MS)
   // The check queue changes between heartbeats; say so within seconds.
   stopWorkWatch = watchWorkQueue(() => void pushNow())
+  // So does a session whose model was changed in it.
+  stopSettingsWatch = watchSessionSettings(openAgentSessions, (tab, settings) => {
+    if (adoptPtySettings(tab, settings)) void pushNow()
+  })
 }
 
 let stopWorkWatch: () => void = () => {}
+let stopSettingsWatch: () => void = () => {}
 
 export function stopPusher(): void {
   stopped = true
   stopWorkWatch()
+  stopSettingsWatch()
   if (timer) {
     clearInterval(timer)
     timer = null
@@ -524,6 +581,7 @@ function withSealedAgents(found: ReturnType<typeof getAgentProcesses>): ReturnTy
   if (process.env.LOKI_EXECUTOR !== 'sandbox') return found
   const out = [...found]
   for (const tab of listPtyTabs()) {
+    if (isHealCheckTab(tab)) continue
     const dir = ptyDirForTab(tab)
     const agent = ptyAgentForTab(tab)
     if (!dir || !agent) continue

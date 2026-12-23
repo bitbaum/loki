@@ -9,6 +9,7 @@ import {
   decideQueuedExecution,
   offlineFallbackChannel,
   requestedDispatchChannel,
+  withNamedComputer,
   type ExecutionAccess,
 } from "@/lib/execution-access";
 
@@ -209,3 +210,21 @@ console.log("✓ execution-access: one status, owner-only detail");
   if (!/queuedForLoki: true/.test(steps)) throw new Error("kickoff refusal must queue, not fail");
 }
 console.log("✓ execution-access: take-over wiring");
+
+// R109: the project runs on one named computer, a server that is on. The
+// person's laptop is off, and the work still has somewhere to go.
+{
+  const named = decideQueuedExecution(
+    withNamedComputer(access({ cloudBuilderAllowed: true, cloud: true })),
+    { requestedChannel: "local", offlineFallback: "cloud" },
+  );
+  if (!named.ok || named.channel !== "local" || !named.runnerConnected || named.reroutedFrom)
+    throw new Error("work for a named computer that is on stays with it");
+  const member = decideQueuedExecution(
+    withNamedComputer(access({ cloudBuilderAllowed: false })),
+    {},
+  );
+  if (!member.ok || member.channel !== "local")
+    throw new Error("a named server is a builder for an account without the cloud");
+}
+console.log("✓ execution-access: a named computer");

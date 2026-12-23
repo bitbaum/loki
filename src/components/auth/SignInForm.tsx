@@ -9,7 +9,6 @@ import { AUTH_COPY, fromSiteWidget, keepCallback, ROUTES } from "@/config/auth";
 import { goAfterSignIn } from "@/lib/auth/after-sign-in";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "@/config/demo";
 import {
-  AuthShell,
   AuthCard,
   AuthField,
   AuthInput,
@@ -19,6 +18,7 @@ import {
   AuthModeTabs,
   AuthSecondaryButton,
 } from "@/components/auth/AuthShell";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { OAuthButtons, hasAnyOAuth } from "@/components/auth/OAuthButtons";
 import {
   PasskeyButton,
@@ -100,6 +100,11 @@ function FormInner({
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState("");
   const [twoFactor, setTwoFactor] = useState(false);
+  const [otherWays, setOtherWays] = useState(false);
+  // Without the emailed link the password is already on the card.
+  const otherWaysLabel = [passkeyEnabled && "passkey", magicLinkEnabled && "password"]
+    .filter(Boolean)
+    .join(", ");
   const signedIn = () => goAfterSignIn(router.push, safeCallback);
 
   async function handleEmailPassword(e: React.FormEvent) {
@@ -169,9 +174,16 @@ function FormInner({
   };
 
   return (
-    <AuthShell>
-      <AuthHeading title={L.signIn} />
+    <AuthPage>
+      <AuthHeading title={L.signIn} description="One account for Loki, OrangeCat and Solon." />
       {fromSiteWidget(safeCallback) && <p className="ui-auth-hint">{AUTH_COPY.fromSite.signIn}</p>}
+      {urlErrorMsg && mode === "email" && !accountKit ? (
+        <p role="alert" className="ui-error">
+          {urlErrorMsg === "Sign-in failed. Please try again."
+            ? "That did not work. Try again, or choose another way to sign in."
+            : urlErrorMsg}
+        </p>
+      ) : null}
 
       {/* Mode tabs — only show owner key tab when LOCAL_AUTH_PASSWORD is configured */}
       {localAuthEnabled && (
@@ -207,17 +219,19 @@ function FormInner({
         </AuthCard>
       ) : mode === "email" ? (
         <AuthCard>
-          {(hasAnyOAuth(oauthFlags) || passkeyEnabled) && (
-            <>
-              <div className="space-y-2">
-                <OAuthButtons flags={oauthFlags} callbackUrl={safeCallback} />
-                {passkeyEnabled && <PasskeyButton onSignedIn={signedIn} />}
-              </div>
-              <AuthDivider label={L.orEmail} />
-            </>
+          {hasAnyOAuth(oauthFlags) && (
+            <div className="space-y-2">
+              <OAuthButtons flags={oauthFlags} callbackUrl={safeCallback} />
+            </div>
           )}
+          {hasAnyOAuth(oauthFlags) && <AuthDivider label={L.orEmail} />}
 
-          <form onSubmit={handleEmailPassword} className="space-y-3">
+          <form
+            onSubmit={
+              magicLinkEnabled && !otherWays ? (e) => e.preventDefault() : handleEmailPassword
+            }
+            className="space-y-3"
+          >
             <AuthField label={L.email}>
               <AuthInput
                 id="email"
@@ -229,31 +243,54 @@ function FormInner({
                 required
               />
             </AuthField>
-            <AuthField label={L.password} htmlFor="password">
-              <AuthInput
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Your password"
-                autoComplete="current-password"
-                required
+            {magicLinkEnabled && !otherWays ? (
+              <SignInLinkButton
+                email={email}
+                callbackUrl={safeCallback}
+                label="Email me a sign-in link"
+                submits
               />
-            </AuthField>
-            {error && (
-              <p role="alert" className="ui-error">
-                {error}
+            ) : (
+              <>
+                <AuthField label={L.password} htmlFor="password">
+                  <AuthInput
+                    id="password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Your password"
+                    autoComplete="current-password"
+                    required
+                  />
+                </AuthField>
+                {error && (
+                  <p role="alert" className="ui-error">
+                    {error}
+                  </p>
+                )}
+                <AuthSubmitButton loading={loading} label={L.signIn} loadingLabel="Signing in…" />
+                {magicLinkEnabled && <SignInLinkButton email={email} callbackUrl={safeCallback} />}
+                <Link href={ROUTES.FORGOT_PASSWORD} className="ui-auth-secondary-btn">
+                  {L.recovery?.forgot ?? "Forgot your password?"}
+                </Link>
+              </>
+            )}
+            {otherWaysLabel && (
+              <p className="ui-auth-hint">
+                Other ways:{" "}
+                <button
+                  type="button"
+                  className="ui-auth-hint-link"
+                  aria-expanded={otherWays}
+                  onClick={() => setOtherWays((open) => !open)}
+                >
+                  {otherWaysLabel}
+                </button>
               </p>
             )}
-            <AuthSubmitButton loading={loading} label={L.signIn} loadingLabel="Signing in…" />
-            {magicLinkEnabled && <SignInLinkButton email={email} callbackUrl={safeCallback} />}
-            {/* AccountKit's order on every fleet app: password, the sign-in
-                link, then recovery, each a full-width quiet row (44px). */}
-            <Link href={ROUTES.FORGOT_PASSWORD} className="ui-auth-secondary-btn">
-              {L.recovery?.forgot ?? "Forgot your password?"}
-            </Link>
+            {otherWays && passkeyEnabled && <PasskeyButton onSignedIn={signedIn} />}
             <p className="ui-auth-hint">
-              {L.noAccount}{" "}
+              {signupsPaused ? "New here?" : L.noAccount}{" "}
               <Link href={newHere.href} className="ui-auth-hint-link">
                 {newHere.label ?? L.createAccount}
               </Link>
@@ -309,7 +346,7 @@ function FormInner({
           </p>
         </div>
       )}
-    </AuthShell>
+    </AuthPage>
   );
 }
 

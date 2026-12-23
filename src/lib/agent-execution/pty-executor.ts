@@ -85,13 +85,13 @@ export abstract class PtyExecutor<M = undefined> implements Executor {
       this.armIdle(state);
     });
 
-    pty.onExit(({ exitCode }) => {
+    pty.onExit(({ exitCode, signal }) => {
       if (state.idleTimer) clearTimeout(state.idleTimer);
       state.idleTimer = null;
       state.pty = null;
       state.handle = { ...state.handle, status: "exited" };
       this.emit(state, { kind: "status", status: "exited" });
-      this.emit(state, { kind: "exit", exitCode });
+      this.emit(state, { kind: "exit", exitCode, ...(signal ? { signal } : {}) });
     });
 
     return state.handle;

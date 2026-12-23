@@ -3,6 +3,8 @@
  * warning, login plans, no secret in any response. No vendor call is made.
  * Run: npx tsx scripts/test/provider-auth.ts
  */
+import { EventEmitter } from "node:events";
+import { detectSessionWaiting } from "../../src/lib/agents/session-steering";
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -98,8 +100,21 @@ check("rows: every session tool; Grok and Cursor locked until turned on", () => 
     const r = rows.find((x) => x.id === id)!;
     assert(r.locked && !r.canSignIn && r.lockedNote === "turn it on in Compute", id);
     assert(r.status.state === "off" && r.label_status === "off", `${id} reads a plain Off`);
-    assert(loginPlan(id) === null, `${id} has a login plan`);
   }
+  assert(loginPlan("grok") === null, "grok has a login plan");
+  // Cursor signs in by its link once the account turned it on (R105).
+  assert(loginPlan("cursor")!.argv.join(" ") === "cursor-agent login", "cursor");
+  assert(
+    parseLoginOutput(
+      "Open a browser and navigate to this link: https://cursor.com/loginDeepControl?challenge=x&mode=login\n",
+    ).url === "https://cursor.com/loginDeepControl?challenge=x&mode=login",
+    "cursor link",
+  );
+  assert(
+    detectSessionWaiting("cursor", "Waiting for browser authentication...") === "sign_in",
+    "a signed-out Cursor is said",
+  );
+  assert(detectSessionWaiting("cursor", "Editing login.tsx") === null, "work is not a sign-in");
 });
 
 check("expiry warning N days before", () => {
@@ -188,10 +203,9 @@ check("routes are owner-only server side; login never starts a vendor call", () 
 });
 
 const fakeChild = (chunks: string[]) => {
-  const { EventEmitter } = require("events") as typeof import("events");
   const out = new EventEmitter();
   const err = new EventEmitter();
-  const child = new EventEmitter() as any;
+  const child = new EventEmitter() as EventEmitter & Record<string, unknown>;
   child.stdout = out;
   child.stderr = err;
   child.kill = () => {};

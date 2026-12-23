@@ -361,7 +361,7 @@ async function main() {
     // Builder full: a kept session is `busy`, and sessionToPark never takes one.
     assert.match(fn("ensureAgentSlot"), /busy: Boolean\(ptyKeepReason\(open\)\)/);
     // The session is told its tab, so the lock's records name it exactly.
-    assert.match(runtime, /env: \{ \.\.\.runEnv, LOKI_TAB: tab \}/);
+    assert.match(runtime, /env: \{\s+\.\.\.runEnv,\s+LOKI_TAB: tab,/);
     // The server's two own closes (run closed; idle one-off) share one payload.
     const oneOff = readFileSync("src/lib/orchestration/one-off-close.ts", "utf8");
     assert.equal(oneOff.match(/"close_tab"/g)?.length, 1);

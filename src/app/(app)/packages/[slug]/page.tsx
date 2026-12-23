@@ -74,7 +74,7 @@ export default async function PackagePage({ params }: { params: Promise<{ slug: 
         {pkg.description && (
           <p className="text-sm leading-relaxed text-text-secondary">{pkg.description}</p>
         )}
-        <dl className="grid gap-4 sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="min-w-0">
             <dt className="ui-micro-label">Latest version</dt>
             <dd className="mt-1">

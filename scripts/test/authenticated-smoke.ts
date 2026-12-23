@@ -98,7 +98,7 @@ async function signInWithCredentials(email: string, password: string): Promise<s
     csrfToken,
     email,
     password,
-    callbackUrl: `${BASE}/today`,
+    callbackUrl: `${BASE}/inbox`,
     json: "true",
   });
 
@@ -161,7 +161,7 @@ async function resolveSessionFromBrowser(): Promise<string> {
 
     try {
       const page = context.pages()[0] ?? (await context.newPage());
-      await page.goto(`${BASE}/today`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+      await page.goto(`${BASE}/inbox`, { waitUntil: "domcontentloaded", timeout: 120_000 });
 
       const deadline = Date.now() + 120_000;
       while (Date.now() < deadline) {
@@ -1304,7 +1304,7 @@ async function main(): Promise<void> {
   }
 
   const pageRoutes = [
-    "/today",
+    "/private",
     "/loki",
     "/terminal",
     "/control",
@@ -1322,7 +1322,7 @@ async function main(): Promise<void> {
     "/memory",
     "/activity",
     "/prompts",
-    "/system",
+    "/compute/health",
     "/settings",
     "/onboarding",
     "/unlock",

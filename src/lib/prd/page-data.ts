@@ -2,6 +2,11 @@
  * The PRD page's data: a parsed PRD with each item's status from evidence,
  * grouped by phase (redesign PRD 9A). Pure; `load.ts` gathers the inputs.
  */
+import { staleNowEntries } from "./now-block";
+import { PRD_WORDS_MAX } from "./create";
+import { openContradiction } from "./finding";
+import { changesForFile, ownChanges, type KeptChange, type OwnChange } from "./item-layer";
+import { nextInQueue, orderQueue, type QueueEntry } from "./queue";
 import type { PrdSuggestion } from "./suggestions";
 import { buildVersionLine, type PrdChange } from "./changes";
 import { versionWhen } from "./parse";
@@ -9,7 +14,6 @@ import type { ParsedPrd, PrdItem } from "./parse";
 import type { PrdSessionReport } from "./sessions";
 import {
   countStatuses,
-  nextItem,
   statusOf,
   verifiedCount,
   type PrdCounts,
@@ -39,8 +43,10 @@ export type PrdPageData = {
   phases: PrdPagePhase[];
   counts: PrdCounts;
   verified: number;
-  /** The next item nothing links to yet, or null when there is none. */
+  /** The next item to build, the first of the queue that may start. */
   nextItemId: string | null;
+  /** Every item nothing links to yet, in the order they are built (R53). */
+  queue: QueueEntry[];
   decisions: ParsedPrd["decisions"];
   stopPoints: ParsedPrd["stopPoints"];
   /** What is wrong with the file, and which evidence could not be read. */
@@ -64,6 +70,10 @@ export type PrdPageData = {
   buildVersion: { caughtUp: boolean; text: string } | null;
   /** The document's sections, for "Read the full PRD". */
   sections: Array<{ index: number; title: string; level: number }>;
+  /** This account's own changes to the items, newest first (R47). */
+  own?: OwnChange[];
+  /** The words that ask a session to write them into the file, as many as fit. */
+  ownForFile?: { words: string; count: number; of: number };
 };
 
 export type PrdStatusList = {
@@ -96,6 +106,9 @@ export function buildPrdPage(input: {
   statusLists?: PrdStatusList[];
   changes?: PrdChange[];
   sections?: PrdPageData["sections"];
+  /** What the file lists under "Now" (now-block). */
+  nowList?: string[];
+  own?: KeptChange[];
   now: Date;
 }): PrdPageData {
   const { prd, evidence } = input;
@@ -105,7 +118,10 @@ export function buildPrdPage(input: {
   const byKey = new Map<string, PrdPagePhase>();
 
   for (const item of prd.items) {
-    const status = statusOf(item, evidence);
+    const read = statusOf(item, evidence);
+    // Two requirements that disagree wait for a decision, not for a session.
+    const clash = read.status === "not-started" ? openContradiction(item.body) : null;
+    const status: PrdItemStatus = clash ? { ...read, status: "held", reason: clash } : read;
     statuses.set(item.id, status);
     let phase = byKey.get(item.phase);
     if (!phase) {
@@ -128,6 +144,8 @@ export function buildPrdPage(input: {
     /^before/i.test(key) ? -1 : /^\d+$/.test(key) ? Number(key) : /^after/i.test(key) ? 1e6 : 1e7;
   phases.sort((a, b) => rank(a.key) - rank(b.key));
 
+  const pageItems = phases.flatMap((p) => p.items);
+  const queue = orderQueue(pageItems, input.own);
   const counts = countStatuses([...statuses.values()].map((s) => s.status));
   return {
     slug: input.slug,
@@ -139,10 +157,15 @@ export function buildPrdPage(input: {
     phases,
     counts,
     verified: verifiedCount(counts),
-    nextItemId: nextItem(prd.items, statuses)?.id ?? null,
+    nextItemId: nextInQueue(queue)?.id ?? null,
+    queue,
     decisions: prd.decisions,
     stopPoints: prd.stopPoints,
-    problems: [...prd.problems, ...(input.unread ?? [])],
+    problems: [
+      ...prd.problems,
+      ...staleNowEntries(input.nowList ?? [], evidence.pullRequests),
+      ...(input.unread ?? []),
+    ],
     batchBranch: evidence.batchBranch,
     readAt: input.now.toISOString(),
     reports: input.reports ?? [],
@@ -154,5 +177,8 @@ export function buildPrdPage(input: {
       statusList: input.statusLists?.[0]?.text ?? null,
     }),
     sections: input.sections ?? [],
+    ...(input.own?.length
+      ? { own: ownChanges(input.own), ownForFile: changesForFile(input.own, PRD_WORDS_MAX) }
+      : {}),
   };
 }

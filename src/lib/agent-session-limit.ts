@@ -10,6 +10,7 @@
  * Only the cloud builder: a person's own computer is theirs to fill.
  */
 import { isPersonTab } from "@/lib/home-terminal";
+import type { LaneHold } from "@/lib/execution-status";
 
 /**
  * Five sessions. Eight was sized at 0.4 GB a session; a sealed session
@@ -51,6 +52,15 @@ export function agentLimitRefusal(input: {
   // in the queue and starts when a place frees. Nobody is asked to close
   // anything — Loki parks an idle session itself (sessionToPark).
   return `${max} agent sessions are already open on the cloud builder, which is as many as it runs at once, and all of them are working. This starts when one of them finishes.`;
+}
+
+/** The refusal with its reason as a code, so the queue holds the work without
+ *  reading the sentence (R85, finding 4). */
+export class BuilderFullError extends Error {
+  readonly hold: LaneHold = {
+    reason: "live-full",
+    detail: `${agentMaxOpen()} of ${agentMaxOpen()} running`,
+  };
 }
 
 /** A session quiet for this long may be parked to make room for new work. */

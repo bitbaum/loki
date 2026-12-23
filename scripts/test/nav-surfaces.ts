@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MOBILE_NAV_ITEMS, SIDEBAR_SECTIONS } from "../../src/config/navigation";
+import { MOBILE_NAV_ITEMS, SIDEBAR_PLACES, moreSheet } from "../../src/config/navigation";
 import { fleetSurfaceHref } from "../../src/lib/fleet-context";
 import { isCurrentPath, isProjectPagePath, isProjectWorkspacePath } from "../../src/lib/navigation";
 
@@ -57,7 +57,7 @@ assert.equal(
 for (const id of ["profile", "chat", "control", "terminal"] as const) {
   const bare = fleetSurfaceHref(id, null);
   assert.ok(
-    SIDEBAR_SECTIONS.some((s) => s.items.some((i) => i.href === bare)),
+    SIDEBAR_PLACES.some((i) => i.href === bare),
     `fleetSurfaceHref("${id}", null) = ${bare}, which is not a sidebar destination`,
   );
   assert.notEqual(
@@ -101,9 +101,7 @@ for (const tab of MOBILE_NAV_ITEMS) {
 }
 // And it must still speak where the bottom bar cannot: Menu is not a page, so
 // every non-tab destination has no other label on a phone.
-const nonTab = SIDEBAR_SECTIONS.flatMap((s) => s.items).filter(
-  (i) => !MOBILE_NAV_ITEMS.some((t) => t.id === i.id),
-);
+const nonTab = SIDEBAR_PLACES.filter((i) => !MOBILE_NAV_ITEMS.some((t) => t.id === i.id));
 assert.ok(
   nonTab.length > 0,
   "there must be destinations outside the bottom bar, or the label is dead code",
@@ -119,9 +117,14 @@ for (const item of nonTab) {
 // ─── 3. The Menu sheet does not repeat the bottom bar either ─────────────────
 const sheet = src("components/shell/MobileNavSheet.tsx");
 assert.ok(
-  /TAB_IDS|sheetItems/.test(sheet),
-  "the Menu sheet must filter out the items the bottom bar already shows",
+  /moreSheet\(/.test(sheet),
+  "the More sheet draws the one menu config, which leaves out the bottom bar's tabs",
 );
+for (const row of moreSheet("owner"))
+  assert.ok(
+    !MOBILE_NAV_ITEMS.some((tab) => tab.href === row.href),
+    `${row.id} is a tab of the bottom bar and a row of the More sheet`,
+  );
 assert.equal(
   /ui-mobile-nav-sheet-footer/.test(sheet),
   false,

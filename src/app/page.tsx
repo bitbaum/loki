@@ -1,3 +1,4 @@
+import { WhereFrom } from "@/components/ui/where-from";
 import { signupsOpen } from "@/lib/auth/signup-gate";
 import { landingHero, positioningLine } from "@/lib/public-story";
 import { isDemoEnabled } from "@/config/demo";
@@ -17,8 +18,7 @@ import { PublicHeaderActions } from "@/components/public/PublicHeaderActions";
 import { ProblemsSection } from "@/components/public/ProblemsSection";
 import { HOME_PROBLEMS, PROBLEMS_SECTION } from "@/config/problems-we-solve";
 import { HeroComposer } from "@/components/public/HeroComposer";
-import { HomeDisc } from "@/components/public/HomeDisc";
-import { LoopFigure, type LoopFigureKind } from "@/components/public/LoopFigure";
+import { ProductPicture } from "@/components/public/ProductPicture";
 import { FinalCta } from "@/components/public/FinalCta";
 import {
   HOME_HERO_CONSOLE,
@@ -41,9 +41,6 @@ import { landingRedirect } from "@/lib/landing-destination";
 import { COMMISSION } from "@/config/commission";
 import { BUILD_PAGE } from "@/config/build-paths";
 import { BuildPaths } from "@/components/public/BuildPaths";
-
-/** The picture for each of HOME_STEPS, in order. */
-const LOOP_FIGURES: readonly LoopFigureKind[] = ["say", "build", "change"];
 
 export default async function LandingPage({
   searchParams,
@@ -112,105 +109,86 @@ export default async function LandingPage({
     short: MARKETING_POSITIONING_SHORT,
   });
 
-  // One page, read top to bottom on a phone: a first screen that fills the
-  // window (the promise, the one action, the evidence along its foot), then
-  // chapters, each a statement over rows — no eyebrow labels, no
-  // cards inside bands, and orange only on the one action
-  // (docs/development/design-reset-2026-10.md). "Who it is for" was cut: its
-  // three doors (start a project, change a website, already use agents)
-  // repeated the problems list and the build paths word for word.
+  // The first screen holds the promise, the one action and a picture of what
+  // comes out (redesign PRD R134-13.1). It was a centred headline over a disc
+  // turning behind it, and nothing on it showed what Loki builds. Everything
+  // under it is short: a visitor who wants the long version has /how-it-works,
+  // /why and /compare, one tap away.
   return (
     <PublicSurface right={<PublicHeaderActions />}>
-      {/* The first screen fills the window: the promise and the one action
-          over the mark turning at the size of a horizon, and along its foot
-          the fleet's real counts. */}
-      <div className="ui-home-hero">
-        <HomeDisc />
-        <div className="ui-public-hero-fold ui-home-hero-fold">
-          <div className="w-full max-w-5xl">
-            <p className="ui-public-hero-badge">
-              <span className="sm:hidden">{positioning.short}</span>
-              <span className="hidden sm:inline">{positioning.long}</span>
-            </p>
-
-            <h1 className="ui-public-hero-title">
-              <span className="block">{MARKETING_HERO_PRIMARY}</span>
-              <span className="ui-public-hero-title-dim block">{MARKETING_HERO_SECONDARY}</span>
-            </h1>
-
-            <p className="ui-public-hero-lede">{MARKETING_TAGLINE}</p>
-
-            {/* One primary action: say it. The other way in is a plain link
-                under it — two full-width buttons read as two equal choices. */}
-            {hero.action === "waitlist" ? (
-              <HeroWaitlist demo={isDemoEnabled()} />
-            ) : (
-              <HeroComposer signedIn={signedIn} />
-            )}
-            <p className={hero.action === "waitlist" ? "" : "mt-4"}>
-              <Link href={COMMISSION.path} className="ui-public-text-link">
-                {hero.action === "waitlist"
-                  ? "Change a website you have →"
-                  : "Or change a website you have →"}
-              </Link>
-            </p>
-          </div>
+      <div className="ui-hero">
+        <div className="ui-hero-words">
+          <p className="ui-public-hero-badge">
+            <span className="sm:hidden">{positioning.short}</span>
+            <span className="hidden sm:inline">{positioning.long}</span>
+          </p>
+          <h1 className="ui-hero-title">
+            <span>{MARKETING_HERO_PRIMARY}</span>
+            <span className="ui-public-hero-title-dim">{MARKETING_HERO_SECONDARY}</span>
+          </h1>
+          <p className="ui-hero-lede">{MARKETING_TAGLINE}</p>
+          {/* One primary action: say it. The other way in is a plain link
+              under it — two full-width buttons read as two equal choices. */}
+          {hero.action === "waitlist" ? (
+            <HeroWaitlist demo={isDemoEnabled()} />
+          ) : (
+            <HeroComposer signedIn={signedIn} />
+          )}
+          <p className="ui-hero-other">
+            <Link href={COMMISSION.path} className="ui-public-text-link">
+              {hero.action === "waitlist"
+                ? "Change a website you have →"
+                : "Or change a website you have →"}
+            </Link>
+          </p>
+          {hero.counters && proof.length > 0 && (
+            <div className="ui-hero-counts">
+              <p className="ui-home-readout-label">
+                {HOME_HERO_CONSOLE.label} <WhereFrom of="public-figures" />
+              </p>
+              <dl className="ui-home-readout" aria-label={HOME_HERO_CONSOLE.label}>
+                {proof.map((m) => (
+                  <div key={m.label} className="ui-home-readout-cell">
+                    <dt className="ui-home-readout-label">{m.label}</dt>
+                    <dd className="ui-home-readout-figure">{m.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
         </div>
-
-        {/* The evidence: counts that are not zero, read from the fleet at
-            request time. Absent when there is nothing to count, so the foot
-            of the screen never holds a row of noughts. */}
-        {hero.counters && proof.length > 0 && (
-          <div className="ui-home-readout">
-            {/* The heading sits beside the list, not in it: a definition list
-                may hold only terms and their values (found by the baseline's
-                accessibility scan, 10 Dec 2026). */}
-            <div className="ui-home-readout-name">{HOME_HERO_CONSOLE.label}</div>
-            <dl className="contents" aria-label={HOME_HERO_CONSOLE.label}>
-              {proof.map((m) => (
-                <div key={m.label} className="ui-home-readout-cell">
-                  <dt className="ui-home-readout-label">{m.label}</dt>
-                  <dd className="ui-home-readout-figure">{m.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        )}
+        <ProductPicture />
       </div>
 
       <div className="ui-home">
-        {/* Showcased projects — a REAL snapshot of the FLEET, fetched
-          server-side: the showcase tier (owner consented AND operator
+        {/* Real work, under one heading: the fleet's counts that are not
+          zero, then the showcase tier (owner consented AND operator
           featured). Public-safe fields only; "Agent working" shows only when
-          an agent is actually running. Absent when nothing is showcased, so
-          the page never draws an empty or invented box. */}
+          an agent is actually running. Each part is absent when it is empty,
+          so the page never draws a row of noughts or an invented box. */}
         {fleet.projects.length > 0 && (
           <section className="ui-public-band ui-public-section" aria-labelledby="now-title">
             <div className="ui-public-container">
-              <h2 id="now-title" className="ui-public-h2">
-                {HOME_HERO_CONSOLE.label}
-              </h2>
-              <div className="ui-public-hero-console ui-home-console">
-                <div className="ui-public-hero-console-bar">
-                  <span className="ui-public-hero-console-label">{HOME_HERO_CONSOLE.label}</span>
-                  <span
-                    className={`ui-public-hero-console-live${fleet.isLive ? "" : " ui-public-hero-console-live-idle"}`}
-                  >
-                    {fleet.isLive ? HOME_HERO_CONSOLE.busy : HOME_HERO_CONSOLE.idle}
-                  </span>
-                </div>
-                <div className="ui-public-hero-console-rows">
+              <div className="ui-home-now">
+                <h2 id="now-title" className="ui-public-h2">
+                  {HOME_HERO_CONSOLE.label}
+                </h2>
+              </div>
+              {fleet.projects.length > 0 && (
+                <ul className="ui-home-projects">
                   {fleet.projects.map((project) => (
-                    <div key={project.name} className="ui-public-hero-console-row">
-                      <span className="ui-public-hero-console-row-head">
+                    <li key={project.name} className="ui-home-project">
+                      <span className="ui-home-project-name">
                         <span
                           className={`ui-public-hero-console-dot ui-public-hero-console-dot-${project.state}`}
+                          aria-hidden="true"
                         />
-                        <span className="ui-public-hero-console-name">{project.name}</span>
+                        {project.name}
+                        {project.state === "running" && (
+                          <span className="ui-home-project-state">{HOME_HERO_CONSOLE.busy}</span>
+                        )}
                       </span>
-                      {project.note && (
-                        <span className="ui-public-hero-console-note">{project.note}</span>
-                      )}
+                      {project.note && <span className="ui-home-project-note">{project.note}</span>}
                       {/* Whose work this is. A showcased project belongs to a
                         tenant; printing it unattributed would read as "our
                         projects". Linked when they have a handle, so being
@@ -223,10 +201,10 @@ export default async function LandingPage({
                         ) : (
                           <span className="ui-public-hero-console-by">{project.by.label}</span>
                         ))}
-                    </div>
+                    </li>
                   ))}
-                </div>
-              </div>
+                </ul>
+              )}
             </div>
           </section>
         )}
@@ -238,9 +216,8 @@ export default async function LandingPage({
               From a sentence to a working site.
             </h2>
             <ol className="ui-public-section-gap ui-public-howto">
-              {HOME_STEPS.map((step, i) => (
+              {HOME_STEPS.map((step) => (
                 <li key={step.number} className="ui-public-howto-step">
-                  <LoopFigure kind={LOOP_FIGURES[i]} />
                   <span className="ui-public-howto-num" aria-hidden="true">
                     {step.number}
                   </span>
@@ -253,10 +230,11 @@ export default async function LandingPage({
           </div>
         </section>
 
-        {/* What it solves — concrete problems, a person's first, then society's.
-          Right after "how it works" so the mechanism is followed by what it
-          is for. Copy: config/problems-we-solve.ts. */}
-        <ProblemsSection featured={HOME_PROBLEMS} />
+        {/* What it solves stays one tap away, so the first screens stay short. */}
+        <details className="ui-public-band ui-public-section ui-home-fold">
+          <summary className="ui-public-h2">What Loki is for</summary>
+          <ProblemsSection featured={HOME_PROBLEMS} />
+        </details>
 
         {/* 2 — Proof: real fixes that shipped because someone asked. */}
         {shipped.entries.length > 0 && (
@@ -279,7 +257,7 @@ export default async function LandingPage({
                       {/* No raw page path ("/pricing"), and the year: "fixed Jul 31"
                         read as this summer's news in November (2026-11-12). */}
                       {entry.project} · fixed{" "}
-                      {new Date(entry.resolvedAt).toLocaleDateString("en-US", {
+                      {new Date(entry.resolvedAt).toLocaleDateString("en-GB", {
                         month: "short",
                         day: "numeric",
                         year: "numeric",
@@ -293,24 +271,19 @@ export default async function LandingPage({
           </section>
         )}
 
-        {/* 3 — Three ways to get it built: yourself, with a partner, or by the
-          studio. One list (config/build-paths.ts), the same rows /build shows. */}
-        <section className="ui-public-band ui-public-section" aria-labelledby="paths-title">
+        {/* 3 — Three ways to get it built, folded until asked. */}
+        <details className="ui-public-band ui-public-section ui-home-fold">
+          <summary className="ui-public-h2">{BUILD_PAGE.title}</summary>
           <div className="ui-public-container">
-            <h2 id="paths-title" className="ui-public-h2">
-              {BUILD_PAGE.title}
-            </h2>
             <BuildPaths className="ui-public-section-gap" signedIn={signedIn} />
           </div>
-        </section>
+        </details>
 
-        {/* 4 — What is inside, for a visitor who wants a look first. */}
-        <section className="ui-public-band ui-public-section" aria-labelledby="inside-title">
+        {/* 4 — What is inside, folded until asked. */}
+        <details className="ui-public-band ui-public-section ui-home-fold">
+          <summary className="ui-public-h2">You stay in charge.</summary>
           <div className="ui-public-container">
-            <h2 id="inside-title" className="ui-public-h2">
-              You stay in charge.
-            </h2>
-            <p className="ui-public-section-lede mt-3">
+            <p className="ui-public-section-lede">
               {APP_NAME} doesn&rsquo;t write code itself. It runs the AI coding agents that do — and
               shows you what they are doing, what they changed, and what went online.
             </p>
@@ -342,16 +315,10 @@ export default async function LandingPage({
                 ))}
             </p>
           </div>
-        </section>
+        </details>
 
-        {/* The shared closing block, not a hand-copied variant of it, standing
-            on the studio's chevron floor. `dark` scopes the night tokens to
-            this screen: the floor is bone on ink in both themes, so the room
-            it lies in is night in both, and the light page ends on it. */}
-        <div className="ui-home-final dark">
-          <div className="ui-home-floor" aria-hidden="true" />
-          <FinalCta signedIn={signedIn} />
-        </div>
+        {/* The shared closing block, not a hand-copied variant of it. */}
+        <FinalCta signedIn={signedIn} />
       </div>
     </PublicSurface>
   );

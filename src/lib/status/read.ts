@@ -7,7 +7,8 @@
  */
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
 import { getBuilderPresence } from "@/db/queries/runner-presence";
-import { listRecentRuns } from "@/db/queries/orchestration-runs";
+import { listRecentRuns, listRunsForSessionIndex } from "@/db/queries/orchestration-runs";
+import { workingRunsOf } from "./open-runs";
 import { PROVIDERS } from "@/lib/agents/provider-inventory";
 import { PROVIDER_SPENT_WINDOW_MS, spentProviders } from "@/lib/provider-switch";
 import { isOperatorId } from "@/lib/auth/operator";
@@ -23,10 +24,12 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
   // "Connected" is the rule every other reader of presence already uses
   // (connection flags that expire with the heartbeat), not a second one.
   const operator = isOperatorId(userId);
-  const [snapshots, presence, runs, alerts] = await Promise.all([
+  const [snapshots, presence, runs, open, alerts] = await Promise.all([
     getRuntimeSnapshots(userId),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     listRecentRuns(userId, { limit: 50, sinceMs: PROVIDER_SPENT_WINDOW_MS }).catch(() => []),
+    // A window of zero: the open runs and nothing else.
+    listRunsForSessionIndex(userId, 0).catch(() => []),
     // Platform's checks on the server reach Loki as the operator's alerts
     // (POST /api/notify/box). They are facts about Loki Cloud, and only the
     // operator's to see.
@@ -75,6 +78,7 @@ export async function readStatus(userId: string, now: Date = new Date()): Promis
   return {
     machines,
     readAt: now.toISOString(),
+    workingRuns: workingRunsOf(open, now.getTime()),
     viewer: operator ? "owner" : "member",
   };
 }

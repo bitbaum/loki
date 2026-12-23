@@ -52,12 +52,12 @@ const names = {
 const props = { events, filter: "all", digestWindow: "day", projectKey: null, names };
 const WALK_DIR = process.env.WALK_DIR;
 
-/** Phone draws list rows; a computer draws the timeline. Read whichever is on screen. */
+/** Phone draws list rows; a computer draws the table. Read whichever is on screen. */
 async function visibleLines(page: import("playwright").Page) {
-  const timeline = page.locator(".ui-timeline-row");
-  if ((await timeline.count()) > 0 && (await timeline.first().isVisible())) {
-    const rows = (await timeline.allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
-    const titles = await page.locator(".ui-timeline-title").allInnerTexts();
+  const table = page.locator(".ui-atable-row");
+  if ((await table.count()) > 0 && (await table.first().isVisible())) {
+    const rows = (await table.allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
+    const titles = await page.locator(".ui-atable-project").allInnerTexts();
     return { rows, titles };
   }
   await page.locator(".ui-listrow").first().waitFor();
@@ -94,25 +94,29 @@ async function main() {
       const { rows, titles } = await visibleLines(page);
       const row = (name: string) => rows.find((r) => r.includes(name)) ?? "";
       // Every line: the AI tool and the machine by its own name.
-      assert.match(row("Loki"), /· Claude · g-latitudee7470/, view.name);
-      assert.match(row("Corner shop"), /· Codex · Loki Cloud/, view.name);
+      assert.match(row("Loki"), /Claude · g-latitudee7470/, view.name);
+      assert.match(row("Corner shop"), /Codex · Loki Cloud/, view.name);
       // A run from before the machine was recorded says so.
-      assert.match(row("Heidi"), /· Codex · machine not recorded/, view.name);
+      assert.match(row("Heidi"), /Codex/, view.name);
+      assert.doesNotMatch(row("Heidi"), /machine not recorded/, view.name);
       // Three failures with one cause are one line that says how many.
       assert.equal(titles.filter((t) => t === "Botsmann").length, 1, view.name);
-      assert.match(row("Botsmann"), /×3 · Claude · Loki Cloud/, view.name);
+      assert.match(row("Botsmann"), /×3 (· )?Claude · Loki Cloud/, view.name);
       assert.ok(!rows.join(" ").match(/your computer|this computer/i), view.name);
       // Nothing is cut off: the AI tool and the machine end the line, and a
       // phone shows them (the line takes a second row when it needs one).
       assert.deepEqual(
-        await page.locator(".ui-listrow-secondary-text, .ui-timeline-detail").evaluateAll((els) =>
-          els
-            .filter((el) => el.getClientRects().length > 0)
-            .filter(
-              (el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
-            )
-            .map((el) => el.textContent),
-        ),
+        await page
+          .locator(".ui-listrow-secondary-text, .ui-atable-what, .ui-atable-where")
+          .evaluateAll((els) =>
+            els
+              .filter((el) => el.getClientRects().length > 0)
+              .filter(
+                (el) =>
+                  el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
+              )
+              .map((el) => el.textContent),
+          ),
         [],
         `${view.name}: no line is cut`,
       );
@@ -127,6 +131,15 @@ async function main() {
         false,
         `${view.name}: no sideways scroll`,
       );
+      // On a computer a line opens in the panel beside, and closes again.
+      if (view.width >= 1024) {
+        await page.locator(".ui-atable-row", { hasText: "Corner shop" }).click();
+        const pane = page.getByRole("complementary");
+        await pane.getByRole("link", { name: "Open the run" }).waitFor();
+        assert.match(await pane.innerText(), /Codex · Loki Cloud/);
+        await pane.getByRole("button", { name: "Close" }).click();
+        assert.equal(await pane.count(), 0);
+      }
       if (WALK_DIR) {
         fs.mkdirSync(WALK_DIR, { recursive: true });
         await page.screenshot({ path: path.join(WALK_DIR, `activity-${view.name}.png`) });

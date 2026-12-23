@@ -309,13 +309,13 @@ function endCard(
   from: string | null,
 ): { lokiHref: string; lokiLabel: string | null } {
   if (audience === "reporter")
-    return { lokiHref: `${appUrl()}/my-feedback`, lokiLabel: "Back to my feedback" };
+    return { lokiHref: `${appUrl()}/inbox/sent`, lokiLabel: "Back to my feedback" };
   // A stranger who just watched a change land used to be sent to a bare
   // homepage. /build is the invitation: the three ways to get one of their own.
   if (audience === "viewer")
     return { lokiHref: buildPageHref(appUrl(), from), lokiLabel: "Get this for your site" };
   return {
-    lokiHref: `${appUrl()}/feedback?project=${encodeURIComponent(projectId)}`,
+    lokiHref: `${appUrl()}/inbox/reports?project=${encodeURIComponent(projectId)}`,
     lokiLabel: null,
   };
 }

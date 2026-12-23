@@ -197,6 +197,26 @@ async function main() {
     assert(got.kind === "ready" && got.dir === checkout, "identity on the laptop");
   });
 
+  await check("a resume goes back to the folder the session ran in", async () => {
+    // A terminal lane's copy is named after its tab, not after the run.
+    const kept = ensureWorktreeWorkspace("orangecat~0a1b2c3d", checkout, "0a1b2c3d");
+    const got = await dispatchLaunchDir("orangecat~0a1b2c3d", LAPTOP_DIR, RUN, boxDeps(), kept);
+    assert(got.kind === "ready" && got.dir === kept, `resumed in ${JSON.stringify(got)}`);
+    const plain = await dispatchLaunchDir("orangecat", LAPTOP_DIR, "", boxDeps(), kept);
+    assert(plain.kind === "ready" && plain.dir === kept, `plain tab: ${JSON.stringify(plain)}`);
+    const other = await dispatchLaunchDir(
+      "heidi",
+      checkout,
+      "",
+      {
+        ...boxDeps(),
+        baseDir: async () => checkout,
+      },
+      kept,
+    );
+    assert(other.kind === "ready" && other.dir === checkout, "another project's copy was used");
+  });
+
   fs.rmSync(SANDBOX, { recursive: true, force: true });
   if (failures) {
     console.log(`\ndispatch-launch-dir: ${failures} failed`);

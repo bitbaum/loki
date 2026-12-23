@@ -1,3 +1,4 @@
+import { isTranscriptProvider } from "@/lib/transcript-providers";
 import {
   LOKI_CLOUD_NAME,
   UNNAMED_COMPUTER,
@@ -74,9 +75,10 @@ export const TERMINAL_VIEW_STORAGE_KEY = "loki:terminal-view";
  *  beside the conversation on a wide screen, in its place on a phone. */
 export const TERMINAL_BROWSER_STORAGE_KEY = "loki:terminal-browser";
 
-/** Claude Code, Codex, and Gemini all write structured session logs the chat view reads. */
+/** Every AI tool Loki starts writes a log of its conversation the chat view
+ *  reads (lib/session-transcript). A plain shell has none. */
 export function chatViewSupported(agentId: string | null | undefined): boolean {
-  return !agentId || agentId === "claude" || agentId === "codex" || agentId === "gemini";
+  return !agentId || isTranscriptProvider(agentId);
 }
 
 /** Persisted so reopening the terminal restores how you were working. */

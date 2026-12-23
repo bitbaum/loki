@@ -52,6 +52,10 @@ assert.deepEqual(
     "2 new reports arrived",
   ],
 );
-assert.equal(busy[0].href, "/feedback", "what needs you leads, and links to where it is acted on");
+assert.equal(
+  busy[0].href,
+  "/inbox/reports",
+  "what needs you leads, and links to where it is acted on",
+);
 
 console.log("✓ away tests passed");

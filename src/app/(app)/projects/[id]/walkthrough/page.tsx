@@ -24,7 +24,7 @@ export default async function ProjectWalkthroughPage({
   const initialSlug = typeof slug === "string" && /^[\w.-]{1,150}$/.test(slug) ? slug : null;
   const name = dossier.userProject?.name ?? dossier.detail.project.name;
   return (
-    <div className="app-page mx-auto max-w-5xl">
+    <div className="app-page">
       <WalkthroughView
         initialSlug={initialSlug}
         projectId={id}

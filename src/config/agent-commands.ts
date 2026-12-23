@@ -19,15 +19,19 @@
  * command" in front of someone who is already lost is worse than nothing.
  */
 import type { AdapterId } from "@/lib/orchestration/contract";
+import { isUnknownHere } from "@/lib/agents/unknown-commands";
 
 export type AgentCommandKind =
-  "login" | "model" | "effort" | "usage" | "compact" | "clear" | "status" | "help";
+  "login" | "model" | "effort" | "usage" | "compact" | "clear" | "status" | "access" | "help";
 
 export type AgentCommand = {
   /** What it does, for the situations the screen detectors recognise. */
   kind: AgentCommandKind;
   /** Exactly what is typed. Enter is added when it is sent. */
   text: string;
+  /** Other names the tool has had for it, tried in order when it does not know
+   *  `text` (lib/agents/unknown-commands). */
+  also?: readonly string[];
   /** The button's words — what the person gets, not the syntax. */
   label: string;
   /** One line on when to use it. */
@@ -122,8 +126,8 @@ const CODEX: readonly AgentCommand[] = [
   {
     kind: "model",
     text: "/model",
-    label: "Choose a model",
-    hint: "Opens the list of models. Move with the arrow keys, then Enter.",
+    label: "Choose a model and effort",
+    hint: "Opens the list of models, then how long it thinks. Press s to change this session only; Enter also changes the default.",
   },
   {
     kind: "compact",
@@ -138,22 +142,23 @@ const CODEX: readonly AgentCommand[] = [
     hint: "The agent forgets this conversation. The code stays exactly as it is.",
   },
   {
-    kind: "effort",
-    text: "/effort",
-    label: "Choose effort",
-    hint: "How long Codex thinks before it acts.",
-  },
-  {
     kind: "status",
     text: "/status",
     label: "Show account and model",
     hint: "Which account and model this session is using.",
   },
   {
-    kind: "status",
+    kind: "usage",
+    text: "/usage",
+    label: "Show what is left",
+    hint: "How much of your plan's limits is used, and when they start again.",
+  },
+  {
+    kind: "access",
     text: "/permissions",
-    label: "Show access",
-    hint: "The permission level this Codex session is running with.",
+    also: ["/approvals"],
+    label: "Choose access",
+    hint: "What Codex may do without asking you.",
   },
 ];
 
@@ -183,6 +188,12 @@ const GEMINI: readonly AgentCommand[] = [
     hint: "The agent forgets this conversation. The code stays exactly as it is.",
   },
   {
+    kind: "usage",
+    text: "/stats",
+    label: "Show what is used",
+    hint: "Tokens and tool calls of this session.",
+  },
+  {
     kind: "help",
     text: "/help",
     label: "List every command",
@@ -190,16 +201,187 @@ const GEMINI: readonly AgentCommand[] = [
   },
 ];
 
+const CURSOR: readonly AgentCommand[] = [
+  {
+    kind: "model",
+    text: "/model",
+    label: "Choose a model",
+    hint: "Opens the list of models. Move with the arrow keys, then Enter.",
+  },
+  {
+    kind: "compact",
+    text: "/summarize",
+    label: "Free up memory",
+    hint: "Condenses the conversation so far, so a long session can keep going.",
+  },
+  {
+    kind: "clear",
+    text: "/clear",
+    label: "Start a fresh conversation",
+    hint: "The agent forgets this conversation. The code stays exactly as it is.",
+  },
+  {
+    kind: "usage",
+    text: "/usage",
+    label: "Show what is used",
+    hint: "What your plan includes and what is used on demand.",
+  },
+  {
+    kind: "help",
+    text: "/help",
+    label: "List every command",
+    hint: "Everything this agent understands, printed in the terminal.",
+  },
+];
+
+// Grok's /always-approve is a switch: typed while it is on, it turns it off.
+// So access is not offered as a command here; it is chosen at the start.
+const GROK: readonly AgentCommand[] = [
+  {
+    kind: "login",
+    text: "/login",
+    label: "Sign in",
+    hint: "Signs the agent in again without leaving the session.",
+  },
+  {
+    kind: "model",
+    text: "/model",
+    label: "Choose a model",
+    hint: "Opens the list of models, then how long it thinks.",
+  },
+  {
+    kind: "compact",
+    text: "/compact",
+    label: "Free up memory",
+    hint: "Condenses the conversation so far, so a long session can keep going.",
+  },
+  {
+    kind: "clear",
+    text: "/new",
+    also: ["/clear"],
+    label: "Start a fresh conversation",
+    hint: "The agent forgets this conversation. The code stays exactly as it is.",
+  },
+  {
+    kind: "status",
+    text: "/session-info",
+    also: ["/status"],
+    label: "Show account and model",
+    hint: "How it is signed in, which model it uses and how full its memory is.",
+  },
+  {
+    kind: "usage",
+    text: "/usage",
+    label: "Show what is left",
+    hint: "Your allowance and what this session has used.",
+  },
+];
+
 export const AGENT_COMMANDS: Partial<Record<AdapterId, readonly AgentCommand[]>> = {
   claude: CLAUDE,
   codex: CODEX,
   gemini: GEMINI,
+  cursor: CURSOR,
+  grok: GROK,
+};
+
+/**
+ * How each tool is steered besides its commands, and where Loki has all of it
+ * from: the version it was read in and the day (R62). A newer version keeps
+ * using these until it refuses one.
+ */
+export type ToolKnowledge = {
+  version: string;
+  checkedOn: string;
+  source: string;
+  /** How it is started: model, level of thinking, and Loki's three levels. */
+  start: { model: string; effort: string | null; access: Record<"ask" | "auto" | "full", string> };
+  resume: string;
+  /** Its own settings file, under the home folder. */
+  settings: string;
+};
+export const TOOL_KNOWLEDGE: Partial<Record<AdapterId, ToolKnowledge>> = {
+  claude: {
+    version: "2.1.357",
+    checkedOn: "2026-12-23",
+    source: "claude --help",
+    start: {
+      model: "--model",
+      effort: "--effort",
+      access: {
+        ask: "--permission-mode manual",
+        auto: "--permission-mode auto",
+        full: "--permission-mode bypassPermissions",
+      },
+    },
+    resume: "claude --resume <id>",
+    settings: ".claude/settings.json",
+  },
+  codex: {
+    version: "0.174.0",
+    checkedOn: "2026-12-23",
+    source: "codex --help and its own command list",
+    start: {
+      model: "--model",
+      effort: "model_reasoning_effort",
+      access: {
+        ask: "--sandbox read-only --ask-for-approval on-request",
+        auto: "--sandbox workspace-write --ask-for-approval on-request",
+        full: "--dangerously-bypass-approvals-and-sandbox",
+      },
+    },
+    resume: "codex resume <id>",
+    settings: ".codex/config.toml",
+  },
+  gemini: {
+    version: "0.72.0",
+    checkedOn: "2026-12-23",
+    source: "gemini --help and the command reference it ships",
+    start: {
+      model: "-m",
+      effort: null,
+      access: {
+        ask: "--approval-mode=default",
+        auto: "--approval-mode=auto_edit",
+        full: "--approval-mode=yolo",
+      },
+    },
+    resume: "gemini --resume <id>",
+    settings: ".gemini/settings.json",
+  },
+  cursor: {
+    version: "2026.12.15",
+    checkedOn: "2026-12-23",
+    source: "cursor-agent --help and its own command list",
+    start: {
+      model: "--model",
+      effort: null,
+      access: { ask: "--trust", auto: "--yolo", full: "--yolo" },
+    },
+    resume: "cursor-agent --resume <id>",
+    settings: ".cursor/cli-config.json",
+  },
+  grok: {
+    version: "1.0.100",
+    checkedOn: "2026-12-23",
+    source: "grok --help and the user guide it ships",
+    start: {
+      model: "--model",
+      effort: "--effort",
+      access: { ask: "--no-alt-screen", auto: "--always-approve", full: "--always-approve" },
+    },
+    resume: "grok --resume <id>",
+    settings: ".grok/config.toml",
+  },
 };
 
 /** The commands the agent running in a tab understands; empty when unknown. */
 export function commandsFor(agent: string | null | undefined): readonly AgentCommand[] {
   if (!agent) return [];
-  return AGENT_COMMANDS[agent as AdapterId] ?? [];
+  return (AGENT_COMMANDS[agent as AdapterId] ?? []).flatMap((c) => {
+    const text = [c.text, ...(c.also ?? [])].find((name) => !isUnknownHere(agent, name));
+    return text ? [text === c.text ? c : { ...c, text }] : [];
+  });
 }
 
 /** The first command of a kind — the one to offer when the screen calls for it. */

@@ -56,7 +56,8 @@ export type Candidate = {
 export type Evidence = {
   aiTool: string;
   model: string;
-  effort: string;
+  /** Null: the results are the model's at any effort. */
+  effort: string | null;
   workClass: WorkClass;
   results: number;
   /** Share that passed its checks and merged without being reopened, 0 to 1. */
@@ -231,7 +232,7 @@ function score(c: Candidate, input: RouterInput): ScoreParts {
     (e) =>
       e.aiTool === c.aiTool &&
       e.model === c.model &&
-      e.effort === c.effort &&
+      (e.effort === null || e.effort === c.effort) &&
       e.workClass === input.workClass,
   );
   const quality = seen && seen.results >= AUTO_MODE.minEvidence ? seen.passed : null;

@@ -1,7 +1,7 @@
 /**
  * The phone's More sheet in a real browser with the app's stylesheet
  * (redesign PRD 4.1, 4.2; item R7): the account first, then Compute with
- * each machine's line, Robots, Activity, the Private area as one row, Settings, Look,
+ * each machine's line, Activity, the Private area as one row, Settings, Look,
  * Help, and Sign out last and apart. Fixture data.
  *
  *   WALK_DIR=docs/walks/2026-12-redesign/R7 npx tsx scripts/test/shell-menus-browser.ts
@@ -95,7 +95,6 @@ async function main() {
       // The decided order (PRD 4.2), with the old pages between the menu and Sign out.
       const order = [
         "Compute",
-        "Robots",
         "Activity",
         "Private area",
         "Settings",

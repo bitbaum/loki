@@ -7,6 +7,8 @@
  *
  * Server code: it reads the projects, their agent states and their latest runs.
  */
+import { siteDownLine } from "@/lib/site-down";
+import { refreshStaleSites } from "@/lib/atlas/refresh";
 import { getProjects } from "@/db/queries/projects";
 import { getLatestRunsByProjectPaths } from "@/db/queries/orchestration-runs";
 import { getProjectStatesByUserId } from "@/db/queries/project-states";
@@ -92,7 +94,7 @@ export function computeNeedsYouProjects(input: NeedsYouProjectInputs): NeedsYouP
       // operator acts on; a count is a number to go and decode.
       const key = FLAG_KEYS.find((k) => signalIsLive(p.attrMeta, k, p.attrs[k]));
       const siteDown = isSiteDown(p);
-      const raw = key ? p.attrs[key] : siteDown ? "Live site is down" : "";
+      const raw = key ? p.attrs[key] : siteDown ? siteDownLine(p.siteCheck) : "";
       return {
         id: p.id,
         name: projectTitle(p),
@@ -111,6 +113,7 @@ export function computeNeedsYouProjects(input: NeedsYouProjectInputs): NeedsYouP
 
 /** The same list for a caller that has not read the projects yet (the Inbox). */
 export async function loadNeedsYouProjects(userId: string): Promise<NeedsYouProject[]> {
+  refreshStaleSites(userId);
   const [projects, entityProjects, projectStates] = await Promise.all([
     getUserProjects(userId),
     getProjects(userId).catch(() => []),

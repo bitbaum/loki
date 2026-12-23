@@ -1,16 +1,13 @@
 "use client";
 
-import { NAV } from "@/config/navigation";
 import { useLocalNow } from "@/hooks/use-local-now";
 import { APP_LOCALE } from "@/lib/constants/locale";
 import { shortTimeAgo } from "@/lib/dates";
 import { deriveThreadState } from "@/lib/loki/thread-state";
-import { BrandMark } from "@/components/shell/BrandMark";
 import { List, ListRow } from "@/components/ui/list-row";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { BuildSuggestions } from "./BuildSuggestions";
-import { StartNow } from "./StartNow";
-import { ThreadInbox } from "./ThreadInbox";
+import { StartToday } from "./StartToday";
 import { rowProject, stateInputOf } from "./ThreadRail";
 import type { ConversationSummary } from "./types";
 
@@ -20,24 +17,19 @@ import type { ConversationSummary } from "./types";
 const RESUME_LIMIT = 3;
 
 /**
- * What a fresh /loki shows — the empty chat of the apps the owner uses every
- * day (Claude, ChatGPT, Grok): a greeting, a few rows, the box.
- *
- * It had grown a "start my day" card, a "welcome back" card, a recent list
- * with a project column, a horizontally scrolling strip of suggestion chips
- * with its scrollbar showing, and three starter chips over the composer
- * (owner, 2026-10-21: "poorly designed … makes me look bad"). Both cards are
- * Home's and Today's, where they still are; the suggestions are rows; the
- * starters are gone — "Build next" answers "what should I do" from the
- * person's own records, which a generic "What needs me" chip only asked.
+ * What a fresh /loki shows. It is the home after sign-in, so it answers what a
+ * person comes to ask (redesign PRD R134-13.2): the one thing to do next, what
+ * runs now and where, what needs them, how far their projects are. Then the
+ * chats to go on with, and the box to ask or send work.
  */
 /**
- * The row into the day, named for the reader's hour. /loki became the home
+ * The way into the day, named for the reader's hour. /loki became the home
  * after sign-in (2026-11-01), and the day — what needs you, habits,
- * commitments — stayed on Today (2026-10-21), so the page a person lands on
+ * commitments — stayed on its own page (2026-10-21), so the page a person lands on
  * every morning said nothing about the morning (owner, 2026-11-12: "it could
- * tell what time it is and say what's today and let's start my day"). One
- * row, not the card that was removed: the day itself stays Today's.
+ * tell what time it is and say what's today and let's start my day"). It is the
+ * link on "Needs you" and opens the Inbox, which took over what needs you when
+ * Today was folded into it (22 Dec 2026).
  */
 export function dayRowTitle(hour: number): string {
   if (hour >= 5 && hour < 12) return "Start my day";
@@ -94,18 +86,14 @@ export function StartScreen({
   if (loading && conversations.length === 0) return null;
 
   return (
-    <div className="ui-loki-start">
-      {/* One line of truth above the greeting: what needs you, what runs,
-          what came back while you looked elsewhere — each a tap into the
-          first such thread. Nothing at all when there is nothing to say. */}
-      <StartNow />
-      <ThreadInbox conversations={conversations} onOpen={onResume} />
-      <div className="ui-loki-start-hello">
-        <BrandMark showWordmark={false} />
+    <div className="ui-loki-start md:pb-4">
+      <header className="ui-loki-start-hello">
         <h1 className="ui-loki-start-title">What are we working on?</h1>
         {/* A non-breaking space holds the line until the clock is known. */}
         <p className="ui-loki-start-date">{now ? startDateLine(now) : "\u00a0"}</p>
-      </div>
+      </header>
+
+      <StartToday dayLabel={now ? dayRowTitle(now.getHours()) : "Open the Inbox"} />
 
       {error && conversations.length === 0 && (
         <div className="ui-loki-start-section gap-2" role="alert">
@@ -118,22 +106,12 @@ export function StartScreen({
         </div>
       )}
 
-      <nav aria-label="Your day" className="ui-loki-start-section">
-        <List>
-          <ListRow
-            href={NAV.today.href}
-            icon={NAV.today.icon}
-            title={now ? dayRowTitle(now.getHours()) : NAV.today.label}
-            secondary="What needs you today"
-            chevron
-          />
-        </List>
-      </nav>
-
       {recent.length > 0 && (
         <nav
           aria-labelledby="loki-recent"
-          className={railPinned ? "ui-loki-start-section md:hidden" : "ui-loki-start-section"}
+          className={
+            railPinned ? "ui-loki-start-section md:hidden" : "ui-loki-start-section max-md:hidden"
+          }
         >
           <SectionHeading
             id="loki-recent"
@@ -170,7 +148,9 @@ export function StartScreen({
         </nav>
       )}
 
-      <BuildSuggestions onSend={onBuild} variant="rows" limit={2} />
+      <div className="max-md:hidden">
+        <BuildSuggestions onSend={onBuild} variant="rows" limit={2} />
+      </div>
     </div>
   );
 }

@@ -119,7 +119,7 @@ async function main() {
       // Open now: its state, AI tool, machine and folder.
       assert.match(
         text,
-        /Open now .*The checkout.* Asking you · Claude Code · g-laptop …\/corner-shop\/11111111-2222-4333-8444-555555555555 Open/,
+        /Open now .*The checkout.* Asking you · Claude Code · g-laptop Waiting for you\. It stopped to ask you something\. Last active \w+ ago\. …\/corner-shop\/11111111-2222-4333-8444-555555555555 Open/,
       );
       assert.match(text, /Ended, can be resumed .*Receipts by mail.* Resume/);
       // Started outside Loki: listed as reported, and nothing pretends to open them.

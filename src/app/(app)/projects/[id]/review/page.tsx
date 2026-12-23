@@ -20,7 +20,7 @@ export default async function ProjectReviewPage({ params }: { params: Promise<{ 
     latestSiteReview(userId, id),
   ]);
   return (
-    <div className="app-page mx-auto max-w-7xl">
+    <div className="app-page">
       <InspectionWorkspace
         projectId={id}
         projectName={projectTitle(project)}

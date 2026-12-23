@@ -3,10 +3,12 @@
 import assert from "node:assert/strict";
 import {
   AGENT_MAX_OPEN_DEFAULT,
+  BuilderFullError,
   agentLimitRefusal,
   agentMaxOpen,
   openAgentCount,
 } from "../../src/lib/agent-session-limit";
+import { classifyExecutionFailure, parseLaneHold } from "../../src/lib/execution-status";
 import { shellTabFromHex } from "../../src/lib/shell-session";
 
 const shell = shellTabFromHex("deadbeef");
@@ -45,3 +47,7 @@ assert.equal(
 assert.equal(agentLimitRefusal({ channel: "local", tab: "new", openTabs: tabs(30), max: 8 }), null);
 assert.equal(agentLimitRefusal({ channel: null, tab: "new", openTabs: tabs(30), max: 8 }), null);
 console.log("✓ agent-session-limit");
+
+// The queue holds the work by this code, never by the sentence (R85).
+assert.equal(parseLaneHold(new BuilderFullError(refusal!).hold)?.reason, "live-full");
+assert.equal(classifyExecutionFailure("builder-full"), "builder-full");

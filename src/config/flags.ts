@@ -182,7 +182,7 @@ export const FLAGS = [
     owner: "Sandbox",
     default: "act",
     changes:
-      "What the runner does with an agent container that has frozen or holds too much memory: act warns at 85% of the cap and stops it only when the machine is under pressure, log only says so, off stops the watch.",
+      "What the runner does with an agent container that has frozen or holds too much memory: act warns at 80% of the cap and stops it only when the machine is under pressure, a minute after telling the session, log only says so, off stops the watch.",
     turnedOnBy: "operator",
   },
   {
@@ -237,7 +237,7 @@ export const FLAGS = [
     owner: "Billing",
     default: "off",
     changes:
-      "Opens the sale of machine time to other people. Today it only lets the price rules quote money (lib/compute/pricing); nothing is sold or charged by any code yet. Free sharing and compute credit do not need it.",
+      "Opens the sale of machine time to other people. Today it only lets the price rules quote money (lib/compute/pricing) and lets More power show Loki Cloud as on sale. Choose never charges: it files an Inbox item for the owner. Free sharing and compute credit do not need it.",
     turnedOnBy: "owner",
     guarded: true,
     onWhen: { is: "1" },
@@ -363,6 +363,15 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_HELPER_SERVICES",
+    kind: "setting",
+    owner: "Sandbox",
+    default: "loki-embed",
+    changes:
+      "Loki's own helper services on the server, by name: when memory runs short, one of these is named as the first thing to stop.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_INJECT_PICKUP_SECONDS",
     kind: "setting",
     owner: "Sessions",
@@ -388,14 +397,6 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
-    name: "LOKI_LANE_MAX_SWAP_PERCENT",
-    kind: "setting",
-    owner: "Sandbox",
-    default: "60",
-    changes: "Swap usage percentage above which new sessions wait.",
-    turnedOnBy: "operator",
-  },
-  {
     name: "LOKI_LANE_MIN_MEMORY_MB",
     kind: "setting",
     owner: "Sandbox",
@@ -418,10 +419,9 @@ export const FLAGS = [
     owner: "Billing",
     default: "off",
     changes:
-      "Planned: opens the marketplace, where other people buy and sell work that runs on the owner's machines. No code reads it yet.",
+      "Opens the marketplace, where other people buy and sell work that runs on the owner's machines. While it is off, listing a server or GPU saves a draft and nothing goes live.",
     turnedOnBy: "owner",
     guarded: true,
-    plannedOnly: true,
     onWhen: { is: "1" },
   },
   {
@@ -531,6 +531,15 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_PROMPT_LOG",
+    kind: "setting",
+    owner: "Sessions",
+    default: "on",
+    changes:
+      "Whether this machine sends the prompts given to its AI tools in your projects, and the commits made there, to your account. off sends none.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_PROMPT_TOKENS_MAX",
     kind: "setting",
     owner: "Chat",
@@ -582,6 +591,15 @@ export const FLAGS = [
     owner: "Sites",
     default: "loki inside the dev folder",
     changes: "The Loki checkout the site scripts are found in; it is also handed to those scripts.",
+    turnedOnBy: "operator",
+  },
+  {
+    name: "LOKI_RUNNER_AS",
+    kind: "setting",
+    owner: "Compute",
+    default: "empty: Loki Cloud's own runner",
+    changes:
+      "What the runner without a screen is: desktop for a person's own computer, server for a server they added, which takes only work sent to it by name.",
     turnedOnBy: "operator",
   },
   {
@@ -780,6 +798,15 @@ export const FLAGS = [
     turnedOnBy: "operator",
   },
   {
+    name: "LOKI_STATE_DIR",
+    kind: "setting",
+    owner: "Sessions",
+    default: "~/.loki",
+    changes:
+      "Where the runner writes which sessions ended, were stopped or were warned. The tests point it at a folder of their own.",
+    turnedOnBy: "operator",
+  },
+  {
     name: "LOKI_TELEGRAM_CHAT_ID",
     kind: "setting",
     owner: "Notifications",
@@ -797,6 +824,15 @@ export const FLAGS = [
       "When set to 0, Loki's chat answers without its tool loop, even for a signed-in person with a usable model.",
     turnedOnBy: "operator",
     onWhen: { isNot: "0" },
+  },
+  {
+    name: "LOKI_TOOL_UPDATES",
+    kind: "setting",
+    owner: "Machines",
+    default: "on",
+    changes:
+      "Whether the cloud builder runs its AI tools' own updates once a day, when no session needs the tool. off leaves the versions as they are.",
+    turnedOnBy: "operator",
   },
   {
     name: "LOKI_WORKFLOW_OWNER",

@@ -32,9 +32,12 @@ import {
   readStatusLists,
   readWalks,
 } from "./mirror";
+import { layItemChanges, type KeptChange } from "./item-layer";
 import { buildPrdPage, type PrdPageData, type PrdStatusList } from "./page-data";
 import { splitSections, type PrdSection } from "./sections";
 import { PRD_CHANGES_FILE, parsePrdChanges } from "./changes";
+import { nowEntries } from "./now-block";
+import type { PrdPlanSummary } from "./at-a-glance";
 import { parsePrd, type ParsedPrd } from "./parse";
 import { readSessions, type SessionStateRow } from "./sessions";
 import { itemIdsOf, type PrdEvidence, type PrdSession, type PrdTestResult } from "./status";
@@ -108,6 +111,38 @@ export async function listProjectPrds(
   return [...new Set([...privateSlugs, ...publicLists.flat().map((prd) => prd.slug)])].sort();
 }
 
+/** Plans whose progress is read for the picker; past this only names are shown. */
+const PLANS_READ = 8;
+
+/**
+ * Each plan with its version and progress (R48). One after another: every
+ * plan reads the same branches from the mirror, and the page itself is waiting
+ * for that mirror too. A plan that cannot be read is left out, and the picker
+ * keeps its name.
+ */
+export async function loadPrdPlans(
+  input: Omit<PrdFileInput, "slug"> & { now?: Date },
+): Promise<PrdPlanSummary[]> {
+  const slugs = await listProjectPrds(input.gitUrl, input.fetcher, input.privateRoot);
+  if (slugs.length < 2) return [];
+  const plans: PrdPlanSummary[] = [];
+  for (const slug of slugs.slice(0, PLANS_READ)) {
+    const page = await loadPrdPage({ ...input, slug }).catch(() => null);
+    if (page?.state !== "ready") continue;
+    const { title, version, verified, counts } = page.data;
+    plans.push({
+      slug,
+      title,
+      version,
+      verified,
+      total: counts.total,
+      inProgress: counts["in-progress"],
+      held: counts.held,
+    });
+  }
+  return plans;
+}
+
 const CACHE_TTL_MS = 60_000;
 /** The mirror's part of a page: the file and the merged-work evidence. */
 type Mirrored =
@@ -140,6 +175,8 @@ export async function loadPrdPage(input: {
   isLive?: (commit: string) => boolean | null;
   fetcher?: typeof fetch;
   privateRoot?: string;
+  /** The reader's own kept changes to this PRD's items (item-layer). */
+  keptFor?: (slug: string) => Promise<KeptChange[]>;
   now?: Date;
 }): Promise<PrdLoadResult> {
   const repoPath = githubRepoPath(input.gitUrl);
@@ -158,7 +195,11 @@ export async function loadPrdPage(input: {
   }
   if (mirrored.state === "no-prd" || mirrored.state === "file-unreadable") return mirrored;
 
-  const { prd, chosen, unread } = mirrored;
+  const { chosen, unread } = mirrored;
+  // A failed read of the changes shows the file as it is.
+  const kept = (await input.keptFor?.(chosen.slug).catch(() => [])) ?? [];
+  // Laid before the statuses are read, so an added item gets its own.
+  const prd = { ...mirrored.prd, items: layItemChanges(mirrored.prd.items, kept) };
   const known = prd.items.flatMap((i) => [i.id, ...i.alsoKnownAs]);
   const read = readSessions(input.sessionRows ?? [], known);
   const evidence: PrdEvidence = {
@@ -177,6 +218,8 @@ export async function loadPrdPage(input: {
       reports: read.reports,
       statusLists: mirrored.statusLists,
       changes: parsePrdChanges(chosen.changes ?? ""),
+      nowList: nowEntries(chosen.text),
+      own: kept,
       sections: mirrored.sections.map(({ index, title, level }) => ({ index, title, level })),
       now,
     }),
@@ -188,13 +231,28 @@ export async function loadPrdPage(input: {
  * when there is no such section or the file cannot be read. The same file
  * the page was built from: the cache is shared.
  */
-export async function loadPrdSection(input: {
+export async function loadPrdSection(
+  input: PrdFileInput & { index: number },
+): Promise<PrdSection | null> {
+  const ready = await readReadyPrd(input);
+  return ready?.sections.find((section) => section.index === input.index) ?? null;
+}
+
+/** The whole file as written, from the same cache: what an item is based on is read in it. */
+export async function loadPrdText(input: PrdFileInput): Promise<string | null> {
+  return (await readReadyPrd(input))?.chosen.text ?? null;
+}
+
+type PrdFileInput = {
   gitUrl: string | null | undefined;
   slug?: string;
-  index: number;
   fetcher?: typeof fetch;
   privateRoot?: string;
-}): Promise<PrdSection | null> {
+};
+
+async function readReadyPrd(
+  input: PrdFileInput,
+): Promise<Extract<Mirrored, { state: "ready" }> | null> {
   const repoPath = githubRepoPath(input.gitUrl);
   if (!repoPath) return null;
   const cacheKey = `${repoPath}#${input.slug ?? ""}`;
@@ -203,8 +261,7 @@ export async function loadPrdSection(input: {
     hit && Date.now() - hit.at < CACHE_TTL_MS
       ? hit.result
       : await readMirrored(repoPath, input.slug, input.fetcher ?? fetch, input.privateRoot);
-  if (!mirrored || mirrored.state !== "ready") return null;
-  return mirrored.sections.find((section) => section.index === input.index) ?? null;
+  return mirrored?.state === "ready" ? mirrored : null;
 }
 
 /**

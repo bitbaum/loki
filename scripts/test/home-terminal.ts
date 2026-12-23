@@ -307,8 +307,12 @@ check("a sealed builder opens it inside the seal, and the page says what differs
 check("the page opens on it, raw, with one line of chrome", () => {
   const surface = src("src/components/terminal/TerminalSurface.tsx");
   const attachment = src("src/components/terminal/terminal-attachment.tsx");
-  // No project named → the home terminal; a project's page and a link keep theirs.
-  assert.match(attachment, /const homeWanted =\s*!quiet && !initialTab && source !== "shell"/);
+  // Opening /terminal never starts a session (R134 item 6). Home opens only
+  // when the person asks, or a link names it.
+  assert.match(
+    attachment,
+    /const homeNamed = \[initialTab, resolvedInitialTab, userSelection\]\.some\(\(t\) => isHomeTab\(t\)\);/,
+  );
   assert.match(attachment, /const selected = userSelection \?\? resolvedInitialTab \?\? homeTab;/);
   assert.match(
     src("src/components/terminal/use-home-terminal.ts"),

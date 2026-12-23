@@ -17,7 +17,11 @@
  * that resolves outside the allowed roots; on a person's own computer,
  * anything outside Loki's own folders.
  */
-export type CleanupKind = "worktree" | "cache" | "build-output" | "lane-image";
+export type CleanupKind = "worktree" | "cache" | "build-output" | "container" | "lane-image";
+
+/** What podman holds: named, not a folder, so no path rule applies to it. */
+const IN_PODMAN: readonly CleanupKind[] = ["container", "lane-image"];
+const PODMAN_NAME = /^(fc-ws-[0-9a-f]+(-[0-9a-z]+)*|sha256:[0-9a-f]{64})$/;
 
 /** One thing the runner found, with the facts it read about it. */
 export type CleanupCandidate = {
@@ -27,7 +31,8 @@ export type CleanupCandidate = {
   /** Where it is, and where that resolves to after following every link. */
   path: string;
   realPath: string;
-  bytes: number;
+  /** Null: not measured (what stays for another reason is not measured). */
+  bytes: number | null;
   /** When it was last used or changed, ISO. */
   lastUsedAt: string;
   /** For a repository or a worktree. Unknown (undefined) is treated as unsafe. */
@@ -36,7 +41,7 @@ export type CleanupCandidate = {
   primaryCheckout?: boolean;
   /** A running or waiting session uses it. */
   boundToSession?: boolean;
-  /** For a lane image: some lane still uses it. */
+  /** For a container or a lane image: it runs, or some lane still uses it. */
   usedByLane?: boolean;
 };
 
@@ -97,6 +102,18 @@ export function cleanupVerdict(
 ): CleanupVerdict {
   const keep = (why: string): CleanupVerdict => ({ remove: false, why });
 
+  if (IN_PODMAN.includes(c.kind)) {
+    if (!PODMAN_NAME.test(c.path) || c.realPath !== c.path) return keep("it is not one of Loki's");
+    if (c.usedByLane !== false) {
+      return keep(c.usedByLane ? "a lane still uses it" : "whether a lane uses it is not known");
+    }
+    const since = Date.parse(c.lastUsedAt);
+    if (!Number.isFinite(since)) return keep("when it was last used is not known");
+    if (now - since < rules.ageFloorMs) return keep("it was used too recently");
+    return { remove: true };
+  }
+
+  if (looksKept(c.realPath)) return keep("it looks like a backup, a dump, an archive or data");
   // Where it really is. A link that leads out of the allowed folders is
   // judged by where it leads.
   if (!rules.allowedRoots.some((root) => inside(c.realPath, root))) {
@@ -105,7 +122,6 @@ export function cleanupVerdict(
   if (rules.personalComputer && !rules.lokiFolders.some((root) => inside(c.realPath, root))) {
     return keep("on a person's own computer only Loki's own folders are cleaned");
   }
-  if (looksKept(c.realPath)) return keep("it looks like a backup, a dump, an archive or data");
 
   if (c.boundToSession !== false) {
     return keep(
@@ -124,10 +140,9 @@ export function cleanupVerdict(
     if (c.tipOnRemote !== true) return keep("its newest commit is on no remote branch");
     if (now - used < rules.worktreeIdleMs) return keep("it was used in the last day");
   }
-  if (c.kind === "lane-image" && c.usedByLane !== false) {
-    return keep(c.usedByLane ? "a lane still uses it" : "whether a lane uses it is not known");
+  if (c.bytes === null || !Number.isFinite(c.bytes) || c.bytes < 0) {
+    return keep("its size is not known");
   }
-  if (!Number.isFinite(c.bytes) || c.bytes < 0) return keep("its size is not known");
   return { remove: true };
 }
 
@@ -138,7 +153,7 @@ export type CleanupPlan = {
   madeAt: string;
   remove: Array<{ id: string; kind: CleanupKind; path: string; bytes: number }>;
   /** What was found and is left alone, with the reason; shown, never hidden. */
-  kept: Array<{ path: string; bytes: number; why: string }>;
+  kept: Array<{ path: string; bytes: number | null; why: string }>;
   /** What removing everything in `remove` would free. */
   bytes: number;
 };
@@ -155,15 +170,17 @@ function planId(madeAt: string, ids: readonly string[]): string {
 
 export function buildCleanupPlan(
   candidates: readonly CleanupCandidate[],
-  rules: CleanupRules,
+  /** One set of rules, or the rules for each thing: a cache has other roots than a worktree. */
+  rules: CleanupRules | ((c: CleanupCandidate) => CleanupRules),
   now: number,
 ): CleanupPlan {
   const remove: CleanupPlan["remove"] = [];
   const kept: CleanupPlan["kept"] = [];
   for (const c of candidates) {
-    const verdict = cleanupVerdict(c, rules, now);
-    if (verdict.remove) remove.push({ id: c.id, kind: c.kind, path: c.path, bytes: c.bytes });
-    else kept.push({ path: c.path, bytes: Math.max(0, c.bytes || 0), why: verdict.why });
+    const verdict = cleanupVerdict(c, typeof rules === "function" ? rules(c) : rules, now);
+    if (verdict.remove) {
+      remove.push({ id: c.id, kind: c.kind, path: c.path, bytes: c.bytes ?? 0 });
+    } else kept.push({ path: c.path, bytes: c.bytes, why: verdict.why });
   }
   const madeAt = new Date(now).toISOString();
   return {

@@ -1,3 +1,9 @@
+import { splitUnnamed } from "@/lib/machines/session-rows";
+import { groupSessions } from "@/lib/compute/session-groups";
+import { computePageNow, type ComputePageNow } from "@/lib/compute/page-now";
+import { failedCheckWords } from "@/lib/compute/tool-check";
+import { newModelsLine } from "@/lib/models/known-models";
+import { modelsAsKnown } from "@/lib/models/store-catalog";
 import { NextResponse } from "next/server";
 import { getApiUserId } from "@/lib/session";
 import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
@@ -9,6 +15,7 @@ import {
   ownerClock,
   sessionLine,
   swapLine,
+  swapMeterLine,
   type SessionStatus,
 } from "@/lib/status/model";
 import { diskLevel, topSuggestions, type Suggestion } from "@/lib/machines/suggestions";
@@ -18,16 +25,23 @@ import { getExecutionAccess } from "@/lib/execution-access";
 import { isOperatorId } from "@/lib/auth/operator";
 import { buildPanel, type PanelRowView } from "@/lib/agents/provider-auth";
 import { isPersonTab } from "@/lib/home-terminal";
+import type { ProductSwap } from "@/lib/product-swap";
 import { busyLine, capacityLine, workLabel, type WorkItem } from "@/lib/machine-info";
 import { openSecret } from "@/lib/secret-box";
 import { readAiTools } from "@/lib/machines/ai-tools";
 import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
+import { accountOffWords, parkedWords } from "@/lib/agents/turned-off";
 import { toolFactsLine } from "@/lib/machines/tool-facts";
 import { softwareWords } from "@/lib/machines/software";
 import { computeProvider } from "@/lib/machines/provider-registry";
 import { serverPrice, serverSize } from "@/lib/machines/providers";
-import { MACHINES_COPY, SWITCHABLE_AI_TOOLS } from "@/config/machines";
-import { workLine } from "@/lib/status/work-line";
+import { MACHINES_COPY, SWITCHABLE_AI_TOOLS, AI_TOOLS_OFF_UNTIL_CHOSEN } from "@/config/machines";
+import { capacitySummary, type CapacityExtras, type CapacitySummary } from "@/lib/compute/capacity";
+import { loadLaunchMachines } from "@/lib/agents/launch-machines-load";
+import { toolCommandsLine, toolModelsLine, toolVersionLine } from "@/lib/agents/tool-updates";
+import { limitLines } from "@/lib/agents/tool-limits";
+import { builderSlotWaitLine } from "@/lib/execution-status";
+import { timeAgo } from "@/lib/dates";
 import { WRONG_TOOL, type ProviderInventoryEntry } from "@/lib/agents/provider-inventory";
 import { CENSUS_STATE, censusLine } from "@/lib/agents/session-census";
 import { aiToolName } from "@/lib/prd-build/tool-name";
@@ -35,12 +49,31 @@ import { advisePlacement, type PlacementAdvice } from "@/lib/compute/advice";
 
 import { listMachines } from "@/db/queries/machines";
 import { knownMachines, type KnownMachine } from "@/lib/machines/identity";
-import { idleLine } from "@/lib/awareness/picture";
 import { getUserProjects } from "@/db/queries/user-projects";
 import { getGithubToken } from "@/lib/github-token";
 import { githubRepoPath } from "@/lib/register/repo-records";
-import { ciJobFromRun, type CiJob } from "@/lib/ci-jobs";
+import { failedTestsOfJob, githubAsk } from "@/lib/ci-checks-read";
+import { toolUseLine } from "@/lib/machines/tool-use";
+import { failedWords } from "@/lib/ci-failed-tests";
+import { ciJobFromRun, shownCiJobs, withCiParts, type CiJob } from "@/lib/ci-jobs";
 import { PRODUCT_LIMITS } from "@/config/product-limits";
+
+async function readCapacity(userId: string): Promise<CapacitySummary> {
+  const { machines, snapshots } = await loadLaunchMachines(userId);
+  return capacitySummary({
+    machines,
+    extras: snapshots.map((s): CapacityExtras => {
+      const ollama = s.machine?.software?.tools.find((t) => t.id === "ollama" && t.installed);
+      const hold = s.machine?.newSessionHold;
+      return {
+        id: s.channel,
+        gpus: s.machine?.gpus.map((g) => g.name) ?? [],
+        ollama: ollama ? { models: ollama.models ?? null } : null,
+        hold: hold ? builderSlotWaitLine(hold) : null,
+      };
+    }),
+  });
+}
 
 async function readCiJobs(userId: string): Promise<{ jobs: CiJob[]; error: string | null }> {
   const token = await getGithubToken(userId).catch(() => null);
@@ -48,40 +81,67 @@ async function readCiJobs(userId: string): Promise<{ jobs: CiJob[]; error: strin
   const projects = await getUserProjects(userId).catch(() => []);
   const jobs: CiJob[] = [];
   let failed = 0;
-  let tried = 0;
-  for (const project of projects.slice(0, 8)) {
-    const repo = githubRepoPath(project.gitUrl);
-    if (!repo) continue;
-    tried += 1;
-    try {
-      const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=5`, {
-        headers: {
-          authorization: `Bearer ${token}`,
-          accept: "application/vnd.github+json",
-        },
-        signal: AbortSignal.timeout(4000),
-      });
-      if (!res.ok) {
+  const ask = githubAsk(token);
+  // Asked side by side: eight repositories one after another held the whole
+  // page back for as long as GitHub took to answer all of them.
+  const repos = [
+    ...new Set(
+      projects
+        .map((project) => githubRepoPath(project.gitUrl))
+        .filter((repo): repo is string => Boolean(repo)),
+    ),
+  ].slice(0, 8);
+  const tried = repos.length;
+  await Promise.all(
+    repos.map(async (repo) => {
+      try {
+        const res = await ask(`${repo}/actions/runs?per_page=5`);
+        if (!res.ok) {
+          failed += 1;
+          return;
+        }
+        const body = (await res.json()) as { workflow_runs?: Array<Record<string, unknown>> };
+        for (const run of body.workflow_runs ?? []) {
+          const job = ciJobFromRun(
+            repo,
+            run as Parameters<typeof ciJobFromRun>[1],
+            typeof run.runner_name === "string" ? run.runner_name : "GitHub Actions",
+          );
+          if (job) jobs.push(job);
+        }
+      } catch {
         failed += 1;
-        continue;
       }
-      const body = (await res.json()) as { workflow_runs?: Array<Record<string, unknown>> };
-      for (const run of body.workflow_runs ?? []) {
-        const job = ciJobFromRun(
-          repo,
-          run as Parameters<typeof ciJobFromRun>[1],
-          typeof run.runner_name === "string" ? run.runner_name : "GitHub Actions",
-        );
-        if (job) jobs.push(job);
-      }
-    } catch {
-      failed += 1;
-    }
-  }
+    }),
+  );
   if (tried > 0 && failed === tried) {
     return { jobs: [], error: "GitHub could not be read, so CI jobs are not shown." };
   }
-  return { jobs, error: failed > 0 ? "Some repositories' CI jobs could not be read." : null };
+  // Which part failed or runs now, only for the runs that are shown and where
+  // it says something: a run that passed has nothing to name.
+  const shown = await Promise.all(
+    shownCiJobs(jobs).map(async (job) => {
+      if (job.conclusion && job.conclusion !== "failure") return job;
+      try {
+        const res = await ask(`${job.repo}/actions/runs/${job.id}/jobs?per_page=50`);
+        if (!res.ok) return job;
+        const body = (await res.json()) as { jobs?: Parameters<typeof withCiParts>[1] };
+        const told = withCiParts(job, body.jobs ?? []);
+        const tests = await Promise.all(
+          (told.failedIds ?? []).slice(0, 4).map((id) => failedTestsOfJob(ask, job.repo, id)),
+        );
+        return {
+          ...told,
+          failed: told.failed?.map((part, i) => failedWords(part, tests[i])),
+        };
+      } catch {
+        return job;
+      }
+    }),
+  );
+  const read = new Map(shown.map((job) => [job.id, job]));
+  const all = jobs.map((job) => read.get(job.id) ?? job);
+  return { jobs: all, error: failed > 0 ? "Some repositories' CI jobs could not be read." : null };
 }
 
 export const dynamic = "force-dynamic";
@@ -105,6 +165,17 @@ export type MachineTool = {
    * sent no list.
    */
   facts?: string | null;
+  /** The subscription's limits: each window, plan, credits, when read (R71). */
+  limits?: string[];
+  /** Its version there and what Loki last did about it, and its models (R137.5). */
+  version?: string | null;
+  models?: string | null;
+  /** The ones the labs have only just brought out. */
+  newModels?: string | null;
+  /** Where Loki has its commands from (R62). */
+  commands?: string | null;
+  /** "Working in 2 sessions", "Idle, 1 session open", "Idle" (R94); only for one that can work. */
+  use?: string;
 };
 
 export type MachineCard = {
@@ -121,6 +192,11 @@ export type MachineCard = {
   /** "8 cores · 16 GB, 9 GB free · …", or a sentence for a shared machine. */
   size: string | null;
   gpus?: string[];
+  gpuCards?: Array<{
+    name: string;
+    memoryMb: number | null;
+    memoryUsedMb: number | null;
+  }>;
   tools: MachineTool[];
   sessions: string[];
   /** "Very busy · load 20 on 4 cores", from its last report. */
@@ -133,10 +209,15 @@ export type MachineCard = {
   disk: string | null;
   memory: string | null;
   swap: string | null;
+  /** Swap with its unit, for the labelled meter; null when not reported. */
+  swapMeter?: string | null;
   /** How full, 0 to 1, for the meter under each line; null when not reported. */
   diskUsed: number | null;
   memoryUsed: number | null;
+  swapUsed?: number | null;
   runnerLimits?: import("@/lib/machine-info").RunnerLimits;
+  memoryRemedy?: import("@/lib/machine-info").MachineInfo["memoryRemedy"];
+  healCheck?: import("@/lib/machine-info").MachineInfo["healCheck"];
   /** "ok", or how much attention the disk needs (lib/machines/suggestions). */
   diskLevel: "ok" | "warn" | "bad" | "not-reported";
   /**
@@ -152,8 +233,17 @@ export type MachineCard = {
   reported?: { line: string; read: string; rows: string[][] } | null;
   /** The AI tools in one line: "Claude Code ready · 2 not signed in". */
   toolsLine: string | null;
+  /** "checked 5h ago", once the last check is over an hour old; else null. */
+  toolsChecked?: string | null;
   /** Each session there: what it is, which AI tool runs it, and its state. */
   sessionRows: MachineSession[];
+  /** Processes nobody can name: "7 Claude Code processes, state not reported". */
+  unnamedSessions?: string[];
+  /** The last cleanup, or null for none yet; absent where Loki cannot clean
+   *  this machine or it is not this account's to clean. */
+  lastCleanup?: import("@/lib/machines/cleanup-record").CleanupRecord | null;
+  /** "1 running · 95 stopped"; absent where the machine uses none. */
+  containers?: string;
   /** What the machine needs, most useful first; empty when nothing. */
   care: Suggestion[];
 };
@@ -166,6 +256,8 @@ export type MachineSession = {
   state: SessionStatus["state"];
   /** "Working", "Idle since 14:02", "Asking for permission"… */
   line: string;
+  /** How many copies of this same session were grouped. */
+  count?: number;
 };
 
 export type QueueItem = { what: string; since: string };
@@ -182,6 +274,8 @@ export type MachineServer = {
 };
 
 export type MachinesResponse = {
+  /** When this answer was put together, and GitHub and the host were asked. */
+  readAt: string;
   /** operator: owns Loki's computers; invited: may use them directly;
    *  client: the studio builds for them there. */
   role: "operator" | "invited" | "client";
@@ -211,10 +305,9 @@ export type MachinesResponse = {
    * list that tells two laptops apart. Loki's own computers are not in it.
    */
   known: KnownMachine[];
-  /** R94 / R110: what is running, including CI, or that nothing is. */
-  idleLine: string;
-  productSwap?: Array<{ unit: string; swapMb: number | null; source: string }>;
-  awareness?: { idle: string; alerts: string[] };
+  productSwap?: ProductSwap[];
+  /** Sessions Loki Cloud's pending update is waiting for. */
+  restartWaiting?: string[] | null;
   ciJobs: Array<{
     id: number;
     name: string;
@@ -224,12 +317,35 @@ export type MachinesResponse = {
     runner: string | null;
     startedAt: string | null;
     conclusion: string | null;
+    failed?: string[];
+    running?: string[];
   }>;
   productLimits: Array<{ unit: string; memoryMax: string; cpuQuota: string }>;
   ciError: string | null;
+  /** What works, what is out and where the next job goes (R75, R89). */
+  capacity: CapacitySummary | null;
+  /** The three answers at the top, from this same reading (R75, R94). */
+  now: ComputePageNow;
 };
 
 const queueItem = (w: WorkItem): QueueItem => ({ what: workLabel(w.label), since: w.since });
+
+function gpuFields(
+  seesReadings: boolean,
+  info: {
+    gpus: Array<{ name: string; memoryMb: number | null; memoryUsedMb?: number | null }>;
+  } | null,
+) {
+  if (!seesReadings || !info) return {};
+  return {
+    gpus: info.gpus.map((gpu) => gpu.name),
+    gpuCards: info.gpus.map((gpu) => ({
+      name: gpu.name,
+      memoryMb: gpu.memoryMb,
+      memoryUsedMb: gpu.memoryUsedMb ?? null,
+    })),
+  };
+}
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
@@ -262,7 +378,7 @@ function toolRow(
       label: row.label,
       status: "Turned off",
       tone: "neutral",
-      note: null,
+      note: accountOffWords((AI_TOOLS_OFF_UNTIL_CHOSEN as readonly string[]).includes(row.id)),
       switchable,
       signIn: null,
       on,
@@ -279,8 +395,10 @@ function toolRow(
             : s.state === "quota"
               ? "Out of limit"
               : s.state === "error"
-                ? "Not working"
-                : "Not checked yet";
+                ? failedCheckWords(entry?.probe?.detail).status
+                : s.state === "off"
+                  ? "Turned off"
+                  : "Not checked yet";
   // Grok and Cursor sign in on the machine itself: say where.
   const signInHere =
     s.state === "signed_out" && !row.canSignIn ? "sign in from its terminal" : null;
@@ -301,14 +419,21 @@ function toolRow(
         ? WRONG_TOOL
         : s.state === "quota"
           ? "wait for the limit to reset"
-          : s.state === "error" || s.state === "unknown"
-            ? "open the tool on this machine to check"
-            : row.warn && s.state !== "expires"
-              ? (row.note ?? null)
-              : signInHere,
+          : s.state === "off"
+            ? parkedWords(entry?.disabledNote)
+            : s.state === "error"
+              ? failedCheckWords(entry?.probe?.detail).note
+              : s.state === "unknown"
+                ? "not checked yet"
+                : row.warn && s.state !== "expires"
+                  ? (row.note ?? null)
+                  : signInHere,
     switchable,
     signIn: row.canSignIn ? (row.action ?? "Sign in") : null,
     on,
+    ...(entry?.installed && (works || s.state === "quota")
+      ? { limits: limitLines({ id: row.id, label: row.label, limits: entry.limits }, Date.now()) }
+      : {}),
   };
 }
 
@@ -333,6 +458,18 @@ export function toolsSummary(
   return parts.join(" · ");
 }
 
+/** The newest check of any AI tool there, said once it is old (R75). */
+function staleCheck(
+  inventory: readonly ProviderInventoryEntry[] | null,
+  now: number,
+): string | null {
+  const newest = Math.max(
+    0,
+    ...(inventory ?? []).map((e) => (e.probe ? Date.parse(e.probe.at) || 0 : 0)),
+  );
+  return newest && now - newest > 60 * 60_000 ? `checked ${timeAgo(newest)}` : null;
+}
+
 /**
  * GET /api/machines — the computers this account's work runs on, its own
  * servers, and the AI tools on each (docs/architecture/machines-and-engines.md).
@@ -341,12 +478,13 @@ export function toolsSummary(
 export async function GET() {
   const userId = await getApiUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const [snapshots, presence, access, key, toolsOn] = await Promise.all([
+  const [snapshots, presence, access, key, toolsOn, known] = await Promise.all([
     getRuntimeSnapshots(userId).catch(() => []),
     getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
     getExecutionAccess(userId).catch(() => null),
     getHetznerKey(userId).catch(() => null),
     readAiTools(userId).catch(() => aiToolsFromSettings({})),
+    modelsAsKnown().catch(() => []),
   ]);
   const operator = isOperatorId(userId);
   const role: MachinesResponse["role"] = operator
@@ -397,8 +535,24 @@ export async function GET() {
             : tool.status === "Signed out"
               ? MACHINES_COPY.tools.signedOutWhy
               : null;
+      const use =
+        reported && status?.on && tool.tone === "positive"
+          ? { use: toolUseLine(aiToolName(row.id) ?? row.label, status.sessions) }
+          : {};
       return reported || tool.status === "Off"
-        ? { ...tool, facts: plain ?? (reported ? toolFactsLine(entry, shortWhen) : null) }
+        ? {
+            ...tool,
+            ...use,
+            ...(entry?.installed
+              ? {
+                  version: toolVersionLine(entry, shortWhen),
+                  models: toolModelsLine(entry.models),
+                  commands: toolCommandsLine(entry),
+                  newModels: newModelsLine(entry.models, known),
+                }
+              : {}),
+            facts: plain ?? (reported ? toolFactsLine(entry, shortWhen) : null),
+          }
         : {
             ...tool,
             status: "Not reported",
@@ -408,6 +562,7 @@ export async function GET() {
             signIn: null,
           };
     });
+    const sessions = splitUnnamed((status?.sessions ?? []).filter((s) => !isPersonTab(s.tab)));
     return {
       id,
       name: cloud ? MACHINES_COPY.loki.title : (info?.hostname ?? MACHINES_COPY.computer.title),
@@ -428,7 +583,7 @@ export async function GET() {
         : info
           ? capacityLine(info)
           : null,
-      ...(seesReadings && info ? { gpus: info.gpus.map((gpu) => gpu.name) } : {}),
+      ...gpuFields(seesReadings, info),
       tools,
       sessions: (snap?.openTabs ?? []).filter((t) => !isPersonTab(t)),
       diskUsed:
@@ -450,7 +605,9 @@ export async function GET() {
           ? {
               line: censusLine(status.census, aiToolName),
               read: ownerClock(status.census.readAt),
+              // Ended sessions are counted in the line, not listed as open.
               rows: status.census.sessions
+                .filter((s) => s.state !== "ended")
                 .slice(0, 12)
                 .map((s) => [
                   s.name ?? (s.from === "process" ? "A running process" : "No name"),
@@ -461,13 +618,21 @@ export async function GET() {
             }
           : null,
       toolsLine: reported ? toolsSummary(tools) : null,
+      toolsChecked: staleCheck(snap?.providerInventory ?? null, Date.now()),
       disk: seesReadings && status ? diskLine(status) : null,
       memory: seesReadings && status ? memoryLine(status) : null,
       swap: seesReadings && status ? swapLine(status) : null,
+      swapMeter: seesReadings && status ? swapMeterLine(status) : null,
+      swapUsed:
+        seesReadings && status?.swap && status.swap.totalBytes > 0
+          ? status.swap.usedBytes / status.swap.totalBytes
+          : null,
       runnerLimits: seesReadings ? info?.runnerLimits : undefined,
-      sessionRows: (status?.sessions ?? [])
-        .filter((s) => !isPersonTab(s.tab))
-        .map((s) => ({
+      memoryRemedy: seesReadings ? info?.memoryRemedy : undefined,
+      healCheck: seesReadings ? info?.healCheck : undefined,
+      unnamedSessions: sessions.unnamed,
+      sessionRows: groupSessions(
+        sessions.named.map((s) => ({
           tab: s.tab,
           name: sessionDisplayName(s.tab, s.label),
           aiTool: s.aiTool,
@@ -475,6 +640,21 @@ export async function GET() {
           state: s.state,
           line: sessionLine(s, s.since ? ownerClock(Date.parse(s.since)) : null),
         })),
+      ).map((s) => ({
+        tab: s.tab,
+        name: s.count > 1 ? `${s.name} · ${s.count}` : s.name,
+        aiTool: s.aiTool,
+        model: s.model,
+        state: s.state as SessionStatus["state"],
+        line: s.line,
+        count: s.count,
+      })),
+      ...(seesReadings && info?.lastCleanup !== undefined ? { lastCleanup: info.lastCleanup } : {}),
+      ...(seesReadings && info?.containers
+        ? {
+            containers: `${info.containers.running} running · ${info.containers.stopped} stopped`,
+          }
+        : {}),
       care: seesReadings ? (status?.care ?? []) : [],
       // Load is the operator's to see on Loki's shared server.
       busy: info && (!cloud || operator) ? busyLine(info) : null,
@@ -551,45 +731,60 @@ export async function GET() {
     hidden: operator ? new Set() : new Set(["cloud"]),
     at: ownerClock,
   });
-  const ciRead = await readCiJobs(userId).catch(() => ({
-    jobs: [] as CiJob[],
-    error: "GitHub could not be read, so CI jobs are not shown.",
-  }));
+  const [ciRead, capacity] = await Promise.all([
+    readCiJobs(userId).catch(() => ({
+      jobs: [] as CiJob[],
+      error: "GitHub could not be read, so CI jobs are not shown.",
+    })),
+    readCapacity(userId).catch(() => null),
+  ]);
   const ciJobs = ciRead.jobs;
+  const pageNow = computePageNow({
+    machines: shown.map((m) => ({
+      id: m.id,
+      name: m.name,
+      online: m.online,
+      sessions: m.sessionRows,
+    })),
+    ciJobs,
+    ciRead: !ciRead.error,
+    capacity,
+    outsideCount: shown.reduce((n, m) => n + (m.unnamedSessions?.length ? 1 : 0), 0)
+      ? shown.reduce((n, m) => {
+          const line = m.unnamedSessions ?? [];
+          return (
+            n +
+            line.reduce((sum, text) => {
+              const count = Number.parseInt(text, 10);
+              return sum + (Number.isFinite(count) ? count : 0);
+            }, 0)
+          );
+        }, 0)
+      : 0,
+  });
   const body: MachinesResponse = {
     role,
     loki,
     computer,
     servers,
     toolsOn,
-    building: workLine({
-      machines: statuses,
-      readAt: now.toISOString(),
-      viewer: operator ? "owner" : "member",
-    }).text,
+    building: pageNow.runningLine,
     cloudPlace,
     nextStep: top
       ? { ...top, machineId: shown.find((c) => c.name === top.machine)?.id ?? "local" }
       : null,
+    readAt: now.toISOString(),
     placement,
     known: knownMachines(
       (await listMachines(userId).catch(() => [])).filter((m) => m.channel === "local"),
       now.getTime(),
     ),
-    idleLine: idleLine(
-      statuses.reduce(
-        (n, m) => n + (m.sessions?.filter((s) => s.state === "working").length ?? 0),
-        0,
-      ) + ciJobs.filter((j) => j.status === "in_progress" || j.status === "queued").length,
-      statuses.flatMap((m) =>
-        (m.sessions ?? [])
-          .filter((s) => s.state === "waiting")
-          .map((s) => `${s.label ?? s.tab}: waiting${s.waitingFor ? ` (${s.waitingFor})` : ""}`),
-      ),
-    ),
     ciJobs,
     ciError: ciRead.error,
+    capacity,
+    now: pageNow,
     productLimits: [...PRODUCT_LIMITS],
+    restartWaiting: snapshots.find((s) => s.channel === "cloud")?.machine?.restartWaiting ?? null,
     productSwap:
       snapshots.find((s) => s.channel === "cloud")?.machine?.productSwap ??
       snapshots.find((s) => s.channel === "local")?.machine?.productSwap ??

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { TerminalMobileShell } from "@/components/terminal/TerminalMobileShell";
 import { TerminalSurface } from "@/components/terminal/TerminalSurface";
@@ -19,7 +20,21 @@ function parseSource(value: string | null): TerminalSource | undefined {
 
 /** Client boundary for /terminal — owns mobile expand state and URL deep links. */
 export function TerminalPageClient({ local }: { local: boolean }) {
-  const searchParams = useSearchParams();
+  const current = useSearchParams();
+  // The page rewrites its own address as sessions are opened. Only an address
+  // from outside (a link, Back) starts the terminal anew.
+  const [own, setOwn] = useState<string | null>(null);
+  const [opened, setOpened] = useState({ seen: current, from: current, times: 0 });
+  if (current !== opened.seen) {
+    const mine = own === `/terminal?${current}`;
+    const same = current.toString() === opened.seen.toString();
+    setOpened({
+      seen: current,
+      from: mine || same ? opened.from : current,
+      times: mine || same ? opened.times : opened.times + 1,
+    });
+  }
+  const searchParams = opened.from;
   const initialSource = parseSource(searchParams.get("source"));
   const initialTab = searchParams.get("project") ?? searchParams.get("tab");
   const runParam = searchParams.get("run");
@@ -30,7 +45,7 @@ export function TerminalPageClient({ local }: { local: boolean }) {
   // `?q=` — words for the rail's composer, from "Continue in Loki" on the
   // owner's site. Nothing is sent until they press send.
   const initialPrompt = searchParams.get("q")?.trim().slice(0, 4000) || null;
-  const surfaceKey = `${initialSource ?? "default"}:${initialTab ?? ""}:${initialRunId ?? ""}:${initialView ?? ""}:${initialPrompt ? "q" : ""}`;
+  const surfaceKey = `${opened.times}:${initialSource ?? "default"}:${initialTab ?? ""}:${initialRunId ?? ""}:${initialView ?? ""}:${initialPrompt ? "q" : ""}`;
 
   return (
     <TerminalMobileShell>
@@ -45,6 +60,7 @@ export function TerminalPageClient({ local }: { local: boolean }) {
           initialRunId={initialRunId}
           initialExplain={searchParams.get("explain") === "1"}
           initialPrompt={initialPrompt}
+          onAddress={setOwn}
           toolbarExtra={<ProviderChip />}
         />
       )}

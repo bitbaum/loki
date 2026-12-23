@@ -127,11 +127,11 @@ const PAGES = [
   "/admin/money",
   "/admin/presentations",
   "/admin/presentations/investors",
-  "/today",
+  "/private",
   "/loki",
   "/voice",
   "/inbox",
-  "/in-flight",
+  "/activity/in-flight",
   "/projects",
   "/sites/new",
   // Package rows carry a name, a version and up to four tags that wrap; a
@@ -139,20 +139,20 @@ const PAGES = [
   // sample is a package every fleet register lists (it is the AI layer).
   "/packages",
   "/packages/ai-kit",
-  "/approvals",
+  "/inbox/approvals",
   // Where a form hand-off starts, and it is opened on a PHONE more than
   // anywhere — the point of it is filling a form from the device in hand.
   // Measured with a real recipe so the value chips are on the page.
   "/fill?recipe=npm-trusted-publisher&package=%40bitbaum%2Fchatkit&owner=bitbaum&repo=chatkit&workflow=publish.yml",
   // Six avenues of cards plus a filter strip: a page built to be thumbed
   // through on a phone, so it is measured from the day it ships.
-  "/suggestions",
+  "/inbox/suggestions",
   // /feedback and /robots were reachable from the sidebar and audited by
   // neither list — the same hole the paragraph above describes, still open.
   // /feedback is where an operator spends the triage half of their day, and its
   // per-row action cluster is the densest control group in the app.
-  "/feedback",
-  "/feedback/studio",
+  "/inbox/reports",
+  "/inbox/studio",
   "/robots",
   // Authenticated, and both were reachable and unmeasured. /my-feedback is
   // the REPORTER's view — the one feedback surface whose reader may be a
@@ -160,13 +160,16 @@ const PAGES = [
   // been forgotten before ("the three-line clamp shipped to the operator
   // inbox never reached it"). /unlock is the PIN gate, which is a real
   // rendered form, not a redirect.
-  "/my-feedback",
+  "/inbox/sent",
   "/unlock",
   "/terminal",
   "/compute",
   "/prompts",
   "/activity",
-  "/system",
+  "/compute/health",
+  "/compute/more",
+  "/compute/ai",
+  "/compute/speed",
   "/thoughts",
   "/settings",
   "/models",
@@ -256,6 +259,9 @@ const PUBLIC_PAGES = [
   "/fleet/heidi",
   "/thoughts/shipped-is-not-witnessed",
   "/u/cato",
+  // Every address is the "this deck link does not work" card until OrangeCat
+  // can mint a live share; the page itself is what a stranger sees.
+  "/share/deck/audit-token",
 ];
 
 /**
@@ -271,8 +277,7 @@ const PUBLIC_PAGES = [
 export const NOT_MEASURED = {
   "/sites/[siteId]":
     "a site's build page: needs a site the audited account owns, made by a model call; walked by hand (docs/personas.md, Mara) until the audit seeds one",
-  "/f/[token]":
-    "a signed one-tap Approve/Decline link: acts on a real report when opened, so it is never sampled",
+  "/f/[token]": "needs a live signed Approve/Decline link for a waiting report",
   "/projects/[id]/send-code":
     "a signed one-tap Send the code link: mails a private site's code when opened, so it is never sampled",
   "/blog": "307 to /thoughts, renders nothing",

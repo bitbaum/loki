@@ -20,8 +20,8 @@ import {
   STANDING_APPROVAL_ELIGIBLE,
   isStandingApprovalEligible,
   sanitizeStandingApprovals,
-  standingApprovalVerdict,
-} from "@/lib/actions/standing-approval";
+} from "@/lib/actions/standing-approval-options";
+import { standingApprovalVerdict } from "@/lib/actions/standing-approval";
 import { ACTION_TYPE } from "@/lib/constants/statuses";
 
 const NOW = Date.parse("2026-09-17T10:00:00Z");

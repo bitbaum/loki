@@ -112,7 +112,6 @@ export type ActivityMomentum = {
  */
 const MOMENTUM_MIN_BASE = 3;
 const MOMENTUM_MIN_SWING_PCT = 15;
-const MOMENTUM_COUNTS_ABOVE_PCT = 200;
 
 export function computeMomentum(
   current: number,
@@ -132,40 +131,37 @@ export function computeMomentum(
   const delta = current - previous;
 
   // Base too small for a number to mean anything — describe, don't quantify.
+  const runs = (n: number) => `${n} ${n === 1 ? "run" : "runs"}`;
+
   if (previous < MOMENTUM_MIN_BASE) {
     if (Math.abs(delta) < MOMENTUM_MIN_BASE) {
-      return { current, previous, deltaPct, label: "about the same as last window" };
+      return { current, previous, deltaPct, label: `about the same as ${before}` };
     }
     return {
       current,
       previous,
       deltaPct,
-      label: delta > 0 ? "busier than last window" : "quieter than last window",
+      label:
+        delta > 0
+          ? `${runs(current)}, up from ${runs(previous)} ${before}`
+          : `${runs(current)}, down from ${runs(previous)} ${before}`,
     };
   }
 
   if (Math.abs(deltaPct) < MOMENTUM_MIN_SWING_PCT) {
-    return { current, previous, deltaPct, label: "about the same as last window" };
+    return { current, previous, deltaPct, label: `about the same as ${before}` };
   }
-  // Past a tripling, a percentage stops reading as a quantity ("967% busier",
-  // live 2026-10-01) and starts reading as noise. The two counts are the
-  // same fact in words a person can check against the feed below.
-  if (deltaPct > MOMENTUM_COUNTS_ABOVE_PCT) {
-    return {
-      current,
-      previous,
-      deltaPct,
-      label: `up from ${previous} ${previous === 1 ? "run" : "runs"} ${before}`,
-    };
-  }
+  // A percentage does not say what was counted or over which window
+  // ("100% busier than last window"). The two counts are the same fact in
+  // words a person can check against the feed below.
   return {
     current,
     previous,
     deltaPct,
     label:
-      deltaPct > 0
-        ? `${deltaPct}% busier than last window`
-        : `${Math.abs(deltaPct)}% quieter than last window`,
+      delta > 0
+        ? `${runs(current)}, up from ${runs(previous)} ${before}`
+        : `${runs(current)}, down from ${runs(previous)} ${before}`,
   };
 }
 

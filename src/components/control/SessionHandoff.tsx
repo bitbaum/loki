@@ -179,7 +179,7 @@ export function SessionHandoff({
           <p className={cn("ui-kicker text-text-muted", microLabels && "text-micro")}>
             {copy.facts}
           </p>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {data.facts.map((fact) => (
               <div
                 key={fact}

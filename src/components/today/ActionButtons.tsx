@@ -11,7 +11,19 @@ import { NAV } from "@/config/navigation";
 
 type DoneStatus = typeof ACTION_STATUS.APPROVED | typeof ACTION_STATUS.REJECTED;
 
-export function ActionButtons({ actionId, compact }: { actionId: string; compact?: boolean }) {
+export function ActionButtons({
+  actionId,
+  compact,
+  panel,
+  onDone,
+}: {
+  actionId: string;
+  compact?: boolean;
+  /** In the Inbox's decision panel: the yes is the panel's one main button. */
+  panel?: boolean;
+  /** Told once the answer is saved, so a list can drop the line. */
+  onDone?: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<DoneStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,6 +41,7 @@ export function ActionButtons({ actionId, compact }: { actionId: string; compact
       }
       setProjectKey(result.projectKey ?? null);
       setDone(ACTION_STATUS.APPROVED);
+      onDone?.();
     } catch {
       setError("Failed — try again");
     } finally {
@@ -43,6 +56,7 @@ export function ActionButtons({ actionId, compact }: { actionId: string; compact
     try {
       await handleReject(actionId);
       setDone(ACTION_STATUS.REJECTED);
+      onDone?.();
     } catch {
       setError("Failed — try again");
     } finally {
@@ -67,6 +81,24 @@ export function ActionButtons({ actionId, compact }: { actionId: string; compact
       >
         {done === ACTION_STATUS.APPROVED ? ACTION_COPY.checkin.reminded : "Skipped"}
       </span>
+    );
+  }
+
+  if (panel) {
+    return (
+      <>
+        {error && (
+          <p className="ui-error-xs w-full" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="button" onClick={onApprove} disabled={busy} className="ui-dpanel-yes">
+          Approve
+        </button>
+        <button type="button" onClick={onReject} disabled={busy} className="ui-btn-ghost min-h-11">
+          Decline
+        </button>
+      </>
     );
   }
 

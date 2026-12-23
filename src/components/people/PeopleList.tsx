@@ -25,10 +25,12 @@ import {
 } from "@/lib/constants/people";
 import type { PersonWithAttributes } from "@/db/queries/people";
 import { NewPersonButton } from "./NewPersonButton";
+import { PersonPane, personPrompt } from "./PersonPane";
 import { PeopleBookPanel } from "./PeopleBookPanel";
 import { ListDetail } from "@/components/ui/list-detail";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import Link from "next/link";
+import { Segmented } from "@/components/ui/segmented";
+import { PrivateAreaNote } from "@/components/redesign/personal/PrivateAreaNote";
 
 const LIMIT = 50;
 const EVERYONE = "everyone";
@@ -36,7 +38,7 @@ type Show = RelationshipHealth | typeof EVERYONE;
 
 /** What each kept-in-touch state means, said as a person would. */
 const SHOW_OPTIONS: { value: Show; label: string; hint?: string }[] = [
-  { value: EVERYONE, label: "Everyone" },
+  { value: EVERYONE, label: "All" },
   ...RELATIONSHIP_HEALTH_VALUES.map((h) => ({
     value: h,
     label: HEALTH_LABEL[h],
@@ -116,6 +118,8 @@ export function PeopleList({
   const [bookOpen, setBookOpen] = useState(false);
   const wide = useMediaQuery("(min-width: 768px)");
   const [pickedId, setPickedId] = useState<string | null>(null);
+  // Beside the list there is always somebody: the one picked, else the first.
+  const picked = people.find((p) => p.id === pickedId) ?? people[0] ?? null;
   const skipInitialFetch = useRef(true);
 
   // /people?open=<id> was the drawer's deep link; the person has a page now.
@@ -198,9 +202,11 @@ export function PeopleList({
   return (
     <PageLayout
       title="People"
-      kind="list"
+      subtitle="Your private address book. Other people have their own."
+      kind="split"
       action={<NewPersonButton trigger="page-action" onCreated={reload} />}
     >
+      <PrivateAreaNote />
       {fetchError && (
         <div className="ui-callout-negative items-center justify-between text-status-negative">
           <span>Could not load your people.</span>
@@ -223,13 +229,17 @@ export function PeopleList({
       ) : (
         <div>
           <ListSearch value={query} onChange={setQuery} placeholder="Search people" />
+          <Segmented
+            label="Show"
+            columns={wide ? undefined : 3}
+            value={show}
+            options={SHOW_OPTIONS.map((o) => ({ id: o.value, label: o.label, means: o.hint }))}
+            onChange={(id) => setShow(id as Show)}
+          />
           <SectionHeading
             title={`${total} ${total === 1 ? "person" : "people"}`}
             right={
-              <div className="flex items-center gap-4">
-                <ChoiceMenu label="Show" value={show} options={SHOW_OPTIONS} onChange={setShow} />
-                <ChoiceMenu label="Sort" value={sort} options={SORT_OPTIONS} onChange={setSort} />
-              </div>
+              <ChoiceMenu label="Sort" value={sort} options={SORT_OPTIONS} onChange={setSort} />
             }
           />
           {people.length === 0 && !fetchError ? (
@@ -254,10 +264,9 @@ export function PeopleList({
             />
           ) : (
             <ListDetail
-              detailOpen={Boolean(pickedId) && wide}
+              detailOpen={Boolean(picked) && wide}
               onBack={() => setPickedId(null)}
               backLabel="People"
-              emptyDetail={<p>Pick a person to see them.</p>}
               list={
                 <List aria-label="People">
                   {people.map((person) => (
@@ -265,26 +274,13 @@ export function PeopleList({
                       key={person.id}
                       person={person}
                       onLogged={onLogged}
+                      current={wide && picked?.id === person.id}
                       onSelect={wide ? () => setPickedId(person.id) : undefined}
                     />
                   ))}
                 </List>
               }
-              detail={
-                pickedId ? (
-                  <div className="space-y-3">
-                    <h2 className="ui-section-heading">
-                      {people.find((p) => p.id === pickedId)?.name ?? "Person"}
-                    </h2>
-                    <Link
-                      href={`/people/${pickedId}`}
-                      className="ui-btn-primary inline-flex min-h-11"
-                    >
-                      Open person
-                    </Link>
-                  </div>
-                ) : null
-              }
+              detail={picked && wide ? <PersonPane key={picked.id} person={picked} /> : null}
             />
           )}
           {people.length < total && (
@@ -330,10 +326,12 @@ function PersonRow({
   person,
   onLogged,
   onSelect,
+  current = false,
 }: {
   person: PersonWithAttributes;
   onLogged: (id: string, at: Date) => void;
   onSelect?: () => void;
+  current?: boolean;
 }) {
   const [logged, setLogged] = useState(false);
   const profession = person.attrs["profession"] ?? person.attrs["role"] ?? person.attrs["company"];
@@ -352,24 +350,11 @@ function PersonRow({
     onLogged(person.id, at);
   };
 
-  const lokiPrompt = [
-    `Person: ${person.name}`,
-    profession && `Role: ${profession}`,
-    location && `Location: ${location}`,
-    person.description && `Notes: ${person.description}`,
-    person.lastInteraction
-      ? `Last contact: ${formatDistanceToNowStrict(new Date(person.lastInteraction))} ago (${person.interactionCount} conversations)`
-      : "No recorded conversations",
-    "",
-    "What do you know about this person? What would be a good next step with them?",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
   return (
     <ListRow
       href={onSelect ? undefined : `/people/${person.id}`}
       onClick={onSelect}
+      current={current}
       avatar={<RowInitial name={person.name} />}
       title={person.name}
       secondary={
@@ -387,7 +372,7 @@ function PersonRow({
             We talked today
           </button>
           <LokiDispatchButton
-            prompt={lokiPrompt}
+            prompt={personPrompt(person)}
             title="Ask Loki about this person"
             label="Ask Loki about them"
             className="ui-menu-item"

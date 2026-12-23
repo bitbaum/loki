@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { BUILDER_CHANNELS } from "@/lib/constants/statuses";
 import { readJsonBody, z } from "@/lib/api/route-helpers";
 import {
   enqueueInjectCommand,
@@ -39,15 +40,17 @@ import { isShellTab } from "@/lib/shell-session";
 import { isHomeTab } from "@/lib/home-terminal";
 import { sessionEndedResponse } from "@/lib/session-ended";
 import { tabHasEnded } from "@/lib/runner-tabs";
-import { resumeLane } from "@/lib/lane-resume";
+import { resumeLane, resumeProjectTab } from "@/lib/lane-resume";
 import { prdBuildClosing } from "@/lib/project-dispatch-prompt";
 import { baseProjectKey, isDerivedRunTab } from "@/lib/run-tab";
-import { findSession } from "@/lib/session-index-load";
+import { findSession, loadSessionIndex } from "@/lib/session-index-load";
 import { planLaneSteer, type LaneSteerPlan } from "@/lib/session-steer";
 import { sessionModelFor, sessionTitleFor } from "@/lib/session-model";
 
 const Body = z.object({
   prdAgent: z.enum(ORCHESTRATION_ADAPTER_IDS).optional(),
+  /** The machine that AI tool was chosen on. */
+  prdMachine: z.enum(BUILDER_CHANNELS).optional(),
   tab: z.string().trim().min(1).max(120),
   prompt: z.string().trim().min(1).max(4000),
   /** Screenshots and text files staged in the composer — see
@@ -60,6 +63,8 @@ const Body = z.object({
   title: z.string().trim().min(1).max(80).optional(),
   /** "resume": reopen the tab's ended session in its own work folder. */
   session: z.enum(["resume"]).optional(),
+  /** The ended run Resume is reopening, so a reused tab cannot steal it. */
+  runId: z.string().uuid().optional(),
   /**
    * The run builds one item of a handed-over PRD (redesign PRD 0A): it ships
    * as a draft into `next`, never merges, and if it stops it is resumed by
@@ -256,6 +261,7 @@ export async function POST(req: NextRequest) {
         customPrompt: prompt + "\n\n" + prdBuildClosing(),
         title,
         adapter: dataOrResp.prdAgent,
+        builderChannel: dataOrResp.prdMachine,
         model: askedModel,
         session: "fresh",
         freshPrd: prdBuild,
@@ -364,8 +370,52 @@ export async function POST(req: NextRequest) {
   // but its work folder is not, refuse while its agent is asking something,
   // and say `session-ended` only when there is nothing left (session-steer).
   let laneNote: string | null = null;
+  // "Resume" on a project's own tab: back where it ended, not a new session.
+  if (project && dataOrResp.session === "resume") {
+    const resumed = await resumeProjectTab(userId, {
+      tab,
+      project: project.name,
+      projects,
+      prompt: promptWithAttachments,
+      label: prompt,
+      images: staged.images,
+      askedModel,
+      title: title ?? null,
+    });
+    if (resumed) return NextResponse.json(resumed.body, { status: resumed.status });
+  }
   if (!project && isDerivedRunTab(tab)) {
-    const session = await findSession(userId, tab).catch(() => null);
+    const rows = await loadSessionIndex(userId).catch(() => []);
+    const liveOnTab = rows.find(
+      (row) => row.tab?.toLowerCase() === tab.toLowerCase() && row.liveness === "live_pty",
+    );
+    // Resume names the ended run. Falling back to the tab would attach a
+    // different live session that reused the name (R134, 15:48).
+    const session =
+      dataOrResp.session === "resume" && dataOrResp.runId
+        ? (rows.find((row) => row.runId === dataOrResp.runId) ?? null)
+        : ((await findSession(userId, tab).catch(() => null)) ?? liveOnTab ?? null);
+    if (dataOrResp.session === "resume" && dataOrResp.runId && !session) {
+      return NextResponse.json(
+        { error: "That session is gone. Open it from Earlier if it is still listed." },
+        { status: 409 },
+      );
+    }
+    if (
+      dataOrResp.session === "resume" &&
+      liveOnTab &&
+      session?.runId &&
+      liveOnTab.runId &&
+      liveOnTab.runId !== session.runId
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "That tab is now another session. Open the ended session from Earlier after the live one has closed.",
+        },
+        { status: 409 },
+      );
+    }
     const plan = planLaneSteer({
       tab,
       session,
@@ -401,6 +451,7 @@ export async function POST(req: NextRequest) {
         prdBuild,
         title: title ?? session?.title ?? null,
         model: session?.model ?? null,
+        folder: session?.folder ?? null,
       });
       return NextResponse.json(resumed.body, { status: resumed.status });
     }

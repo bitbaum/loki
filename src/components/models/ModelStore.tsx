@@ -1,5 +1,6 @@
 "use client";
 
+import { useSessionTimeZone } from "@/hooks/use-session-timezone";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -49,6 +50,7 @@ export function ModelStore({ initial }: { initial: ModelStoreData }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const timeZone = useSessionTimeZone();
   const [data, setData] = useState(initial);
   const [filters, setFilters] = useState(() =>
     parseFilters(new URLSearchParams(searchParams.toString())),
@@ -144,6 +146,7 @@ export function ModelStore({ initial }: { initial: ModelStoreData }) {
       : new Date(data.fetchedAt).toLocaleTimeString("en-GB", {
           hour: "2-digit",
           minute: "2-digit",
+          timeZone,
         });
 
   return (

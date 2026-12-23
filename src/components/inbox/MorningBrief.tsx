@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { ListenBriefButton } from "@/components/today/ListenBriefButton";
 import { useFetch } from "@/hooks/use-fetch";
 import type { MorningBrief as Brief } from "@/lib/inbox/morning-brief-load";
 import { cn } from "@/lib/utils";
@@ -96,6 +97,7 @@ export function MorningBrief() {
         ))}
       </ul>
       <footer className="ui-brief-foot">
+        <ListenBriefButton nightNote={brief.lines.find((l) => l.id === "overnight")?.text} />
         <button type="button" className="ui-btn-ghost min-h-11 px-2 text-xs" onClick={hide}>
           Hide until tomorrow
         </button>

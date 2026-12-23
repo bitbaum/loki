@@ -49,7 +49,11 @@ assert.equal(claudeModelArg("gpt-5.4"), null, "another provider's model is dropp
 assert.equal(claudeModelArg("opus; rm -rf /"), null);
 assert.equal(sessionNameArg("  DHE-21\n drills "), "DHE-21 drills");
 
-const launch = claudeAdapter.buildLaunchCommand({
+/** Without the status line that keeps the limits: whether a machine gets it
+ *  depends on its own settings (scripts/test/tool-limits.ts). */
+const claudeLaunch = (opts: Parameters<typeof claudeAdapter.buildLaunchCommand>[0]) =>
+  claudeAdapter.buildLaunchCommand(opts).replace(/ --settings '(?:[^']|'\\'')*'/g, "");
+const launch = claudeLaunch({
   dir: "/home/ubuntu/dev/heidi",
   model: "opus",
   name: "DHE-21 drills",
@@ -83,31 +87,41 @@ assert.ok(
 }
 // Resumed under its name, it is a background session again.
 assert.match(
-  claudeAdapter.buildLaunchCommand({ dir: "/d", sessionId: "abc", name: "DHE-21 drills" }),
+  claudeLaunch({ dir: "/d", sessionId: "abc", name: "DHE-21 drills" }),
   /claude --bg --resume 'abc' --name 'DHE-21 drills' <\/dev\/null/,
 );
 assert.doesNotMatch(launch, /\/model/);
 assert.match(
-  claudeAdapter.buildLaunchCommand({ dir: "/d", sessionId: "abc", model: "gpt-5.4" }),
+  claudeLaunch({ dir: "/d", sessionId: "abc", model: "gpt-5.4" }),
   /claude --resume 'abc'$/,
   "a model the CLI does not have is not passed",
 );
-assert.match(claudeAdapter.buildLaunchCommand({ dir: "/d" }), /&& claude$/);
 assert.match(
-  claudeAdapter.buildLaunchCommand({ dir: "/d", effort: "high" }),
+  claudeLaunch({ dir: "/d" }),
+  /&& claude$/,
+  "an omitted permission leaves Claude on the machine's own setting",
+);
+assert.match(
+  claudeLaunch({ dir: "/d", effort: "high" }),
   /claude --effort 'high'$/,
   "a chosen effort is given to Claude at spawn",
 );
 assert.match(
-  claudeAdapter.buildLaunchCommand({ dir: "/d", name: "DHE-21 drills", effort: "max" }),
+  claudeLaunch({ dir: "/d", name: "DHE-21 drills", effort: "max" }),
   /claude --bg --name 'DHE-21 drills' --effort 'max'/,
   "a named Claude session carries the same effort on --bg",
 );
 assert.doesNotMatch(
-  claudeAdapter.buildLaunchCommand({ dir: "/d", effort: "auto" }),
+  claudeLaunch({ dir: "/d", effort: "auto" }),
   /--effort/,
   "Auto leaves Claude on its own default",
 );
+assert.match(
+  claudeLaunch({ dir: "/d", permission: "full" }),
+  /--permission-mode bypassPermissions/,
+  "Full access is given to Claude at spawn",
+);
+assert.match(claudeLaunch({ dir: "/d", permission: "ask" }), /--permission-mode manual/);
 
 // ── list, resume, transcript path ───────────────────────────────────────────
 const claude = steeringFor("claude")!;

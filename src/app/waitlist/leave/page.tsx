@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AuthShell } from "@/components/auth/AuthShell";
+import { AuthPage } from "@/components/redesign/auth/AuthPage";
 import { WaitlistTokenAction } from "@/components/waitlist/WaitlistTokenAction";
 
 export const metadata: Metadata = {
@@ -15,11 +15,11 @@ export default async function WaitlistLeavePage({
 }) {
   const { token } = await searchParams;
   return (
-    <AuthShell>
+    <AuthPage>
       <WaitlistTokenAction
         action="leave"
         token={typeof token === "string" && token ? token : null}
       />
-    </AuthShell>
+    </AuthPage>
   );
 }

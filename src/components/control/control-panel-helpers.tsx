@@ -106,7 +106,7 @@ export function BrainConfigPanel({
         </div>
       )}
 
-      <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="space-y-1.5">
           {selectedDefinition?.modelListUnavailable && (
             <p className="text-sm">

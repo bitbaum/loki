@@ -34,8 +34,23 @@ export const PRD_COPY = {
   verifiedMeans:
     "Verified means the change is merged, its tests pass on that commit and the walk is saved. A session saying “done” never counts.",
   ringMeans: "Every ring is a phase, every arc one item, read from the centre outwards.",
+  /** The cards at the top: what runs, what waits, what comes next (R50). */
+  glance: {
+    building: (n: number) => (n === 1 ? "Being built now" : `Being built now · ${n} sessions`),
+    held: (n: number) => (n === 1 ? "Waiting" : `Waiting · ${n}`),
+    state: {
+      working: "Working",
+      stalled: "Stalled",
+      disconnected: "Disconnected",
+      open: "Open, not working",
+    },
+    last: (ago: string) => `last did something ${ago}`,
+    never: "has not reported yet",
+    openSession: "Open the session",
+  },
   next: "Next",
   nothingNext: "Every item of this build has work linked to it.",
+  allWait: "Nothing can start now: what is left waits for other items, or you put it off.",
   problems: "What this page could not read",
   /** A session's own report. Its words; the page checks none of them. */
   report: {
@@ -69,6 +84,38 @@ export const PRD_COPY = {
     tests: "Tests and evidence",
     stop: "Stops for a decision",
     session: "Session",
+  },
+  trace: {
+    sources: "Where this comes from",
+    noSources: "The PRD does not say who asked for this item or what it was found by.",
+    words: (who: string, when: string | null) => `${who}'s words${when ? ` · ${when}` : ""}`,
+    asked: (who: string, when: string) => `Asked for by ${who} · ${when}`,
+    found: (when: string | null) => `Found${when ? ` · ${when}` : ""}`,
+    named: "Goes with",
+    read: "Read it in the PRD",
+    work: "Prompts and commits",
+    noWork: "No prompt or commit names this item yet.",
+    failed: "Loki could not read the record of prompts.",
+    retry: "Try again",
+    loading: "Reading what was asked and what came of it…",
+    history: "What was asked",
+    historyWhy:
+      "Every prompt sent to this project's sessions on your machines, however it was sent, and what came of it. Only you see your prompts; passwords and keys are hidden.",
+    noHistory:
+      "No prompt is recorded yet. Prompts appear here within ten seconds of being sent to a session on a machine that runs Loki.",
+    older: "Older prompts",
+    items: "PRD items",
+    noItems: "No item named",
+    edit: "Change items",
+    editWhy: "Item IDs, separated by commas. Your list replaces the one Loki read.",
+    save: "Save",
+    cancel: "Cancel",
+    session: "Open the session",
+    run: "See the run",
+    whole: "Show all of it",
+    less: "Show less",
+    byTime: "The commit names no prompt; this was the last one its session had.",
+    loose: "Commits whose prompt is not known",
   },
   states: {
     loading: "Reading the PRD and the build's evidence",
@@ -129,8 +176,8 @@ export const PRD_COPY = {
     notePlaceholder: "Do this item next, or skip that one, or anything it should know",
     sendNote: "Send the note",
     sending: "Sending…",
-    noteSent: "Sent. The session reads it before its next step.",
-    stopSent: "Asked. It finishes the step it is on, commits, writes where it stopped, and stops.",
+    noteSent: "The session reads it before its next step.",
+    stopSent: "It finishes the step it is on, commits, writes where it stopped, and stops.",
     failed: "That could not be sent. Try again.",
   },
   /** The list's phase filter (9A.1). */
@@ -186,6 +233,19 @@ export const PRD_COPY = {
     open: "Open it in the Terminal",
     failed: "The session could not be started. Nothing was changed.",
   },
+  /** Which AI tool and model a session starts on (R47). */
+  tool: {
+    label: "AI tool",
+    auto: "Auto",
+    autoWrites:
+      "Auto uses this project's own AI tool, and another one when that is out of its limit.",
+    model: "Model",
+    modelAuto: "The tool's own default",
+    fresh: "It works in a new session of its own.",
+    unread: "The machines could not be read, so only Auto is offered.",
+    out: (tools: string[]) =>
+      `${tools.join(" and ")} ${tools.length === 1 ? "is" : "are"} out of limit and not offered.`,
+  },
   /** Creating a PRD, and changing one (9A.2; R5.4, R5.7). */
   compose: {
     createButton: "Create a PRD",
@@ -207,7 +267,7 @@ export const PRD_COPY = {
     room: (left: number) =>
       left <= 200 ? `${left} characters left here; say the rest to the session.` : "",
     createMeans: (branch: string) =>
-      `A session in this project writes the PRD on the AI tool you use here: it reads what exists, asks only what that does not answer, and marks what it assumed as proposed. It arrives as a draft pull request into ${branch}; nothing is merged, and nothing is built.`,
+      `A session in this project writes the PRD: it reads what exists, asks only what that does not answer, and marks what it assumed as proposed. It arrives as a draft pull request into ${branch}; nothing is merged, and nothing is built.`,
     changeMeans: (branch: string) =>
       `A session in this project makes it a new version, keeps the earlier one, and adds a line to the change list. It arrives as a draft pull request into ${branch}; nothing is merged.`,
     create: "Start writing it",
@@ -247,4 +307,53 @@ export const PRD_CHANGE_COPY = {
   undo: "Undo",
   yours: (n: number) => (n === 1 ? "1 change of yours" : `${n} changes of yours`),
   failed: "That did not go through. Your words are still here.",
+  /** Adding, removing and moving items (R47). */
+  addButton: "Add an item",
+  addTitle: "Add an item",
+  addMeans: "It is on the list at once, with its own number.",
+  addName: "What it is, in a few words",
+  addWords: "What must be true when it is done",
+  addCheck: "How to check it (optional)",
+  addPhase: "Phase",
+  add: "Add it",
+  adding: "Checking and adding…",
+  /** A new item that the PRD already has, or that goes against it (R54). */
+  match: {
+    same: (id: string, title: string) => `${id} already asks for this: ${title}`,
+    against: (id: string, title: string) => `This goes against ${id}: ${title}`,
+    report: (id: string) => `Add it to ${id}`,
+    separate: "Add it as its own item",
+    contradiction: "Keep both, decide later",
+    sameMeans: "Your words are added to that item as one more report.",
+    againstMeans: "It is added and held until you decide which one is right.",
+    back: "Change my words",
+  },
+  up: "Move up",
+  down: "Move down",
+  remove: "Remove from the PRD",
+  arrangeMeans: "You can undo each change under Versions.",
+  listFailed: "That did not go through. Nothing was changed.",
+  ownTitle: (n: number) =>
+    `${n === 1 ? "1 change" : `${n} changes`} you made here. Not in the PRD file yet.`,
+  did: {
+    reword: (id: string, text: string) => `${id} reworded: ${text}`,
+    add: (id: string, text: string) => `${id} added: ${text}`,
+    remove: (id: string, text: string) => `${id} removed: ${text}`,
+    move: (id: string, text: string) => `${id} moved: ${text}`,
+  },
+  /** When an item is built: the person's choice over Loki's order (R53). */
+  order: {
+    title: "When it is built",
+    pin: "Build it next",
+    defer: "Put it off",
+    skip: "Do not build it",
+    auto: "Leave it to Loki",
+    chosen: (when: string) => `Chosen ${when}.`,
+    means: "Your choice stays until you change it. Loki orders the rest around it.",
+    queue: (n: number) => (n === 1 ? "The order: 1 item" : `The order: ${n} items`),
+  },
+  showAll: (n: number) => `All ${n}`,
+  fewer: "Fewer",
+  write: (count: number, of: number) =>
+    count === of ? "Write them into the PRD file" : `Write the first ${count} into the PRD file`,
 } as const;

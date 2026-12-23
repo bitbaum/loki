@@ -34,6 +34,9 @@ export function ListDetail({
 
   useEffect(() => {
     if (!detailOpen || !onBackRef.current) return;
+    // Beside the list nothing was left behind, so Back must leave the page. An
+    // entry pushed there swallowed the first press of Back on every computer.
+    if (!window.matchMedia("(max-width: 47.99rem)").matches) return;
     window.history.pushState({ lokiListDetail: true }, "");
     const onPop = () => onBackRef.current?.();
     window.addEventListener("popstate", onPop);

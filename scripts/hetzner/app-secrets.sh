@@ -145,6 +145,11 @@ morulia|SIGNIN_CLIENT_SECRET_VITAREBA|pair:vitareba:SIGNIN_CLIENT_SECRET
 libhaven|CRON_SECRET|hex32
 # libhaven: who opens its back office first (/manage).
 libhaven|OWNER_EMAILS|owner
+# The same for the products that got their back office on 2026-12-23.
+biaslens|OWNER_EMAILS|owner
+orangecat|OWNER_EMAILS|owner
+substrata|OWNER_EMAILS|owner
+tlonix|OWNER_EMAILS|owner
 # "Sign in with OrangeCat" for the apps that had no OrangeCat client
 # (orangecat scripts/oauth/client-specs.ts holds the rows). The hirnli client
 # is served by revamp-info, as above; AOZ's box name is aoz-wohnen.
@@ -339,9 +344,14 @@ REMOTE
   exit 0
 fi
 
-rows() { grep -E "^${APP}\|" <<< "$REGISTRY" || true; }
+# APP_SECRETS_ONLY=<VAR> keeps show and ensure to one row: naming an owner must
+# not also switch on a sign-in button whose rows are still waiting (tlonix,
+# 2026-12-23).
+ONLY="${APP_SECRETS_ONLY:-}"
+case "$ONLY" in *[!A-Z0-9_]*) echo "APP_SECRETS_ONLY must be a variable name" >&2; exit 2 ;; esac
+rows() { grep -E "^${APP}\|${ONLY:+${ONLY}\|}" <<< "$REGISTRY" || true; }
 if [ -z "$(rows)" ]; then
-  echo "no generated secrets are registered for $APP (nothing to do)"
+  echo "no generated secrets are registered for $APP${ONLY:+ under $ONLY} (nothing to do)"
   exit 0
 fi
 

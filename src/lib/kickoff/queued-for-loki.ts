@@ -24,7 +24,7 @@ export async function tellOwnerQueuedForLoki(
         severity: "warning",
         title: `${projectName} is waiting for Loki to start it`,
         description: EXECUTION_STATUS["queued-for-loki"].ownerDetail,
-        actionUrl: "/approvals#queued-builds",
+        actionUrl: "/inbox/approvals#queued-builds",
         metadata: { projectId, requesterId },
       },
       { renew: () => true },

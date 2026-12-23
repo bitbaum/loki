@@ -1,7 +1,7 @@
 ---
 created_date: 2026-12-15
-last_modified_date: 2026-12-15
-last_modified_summary: Robots become their own place beside Compute; the plan from two vacuums to a robot market.
+last_modified_date: 2026-12-22
+last_modified_summary: Robots leave the main menu until there is a fleet to run; they are opened from Compute.
 ---
 
 # Robots
@@ -9,6 +9,11 @@ last_modified_summary: Robots become their own place beside Compute; the plan fr
 **Status:** decided with G on 15 Dec 2026. Step 0 (the names and the place)
 ships with this document. Everything after it is the order of work, each step
 usable on its own.
+
+**Changed on 22 Dec 2026 (R134):** with two vacuums in it, Robots does not
+belong in the main menu. `/robots` stays a page of its own with its own data
+and rules, and is opened from Compute. The menu item can return when there is
+a fleet to run.
 
 ## The one sentence
 

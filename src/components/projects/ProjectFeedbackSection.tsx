@@ -222,124 +222,133 @@ export function ProjectFeedbackSection({
         </p>
       )}
 
-      {/* Widget STATE is always on screen; only its controls are behind a
+      <div className="ui-pcols ui-pcols-wide">
+        <div className="ui-pcol">
+          <div className="ui-pfb-list">
+            {reviewOpen && token && (
+              <AiReviewCard
+                projectId={projectId}
+                projectName={projectName}
+                defaultUrl={items.find((f) => f.url)?.url ?? ""}
+                onClose={() => setReviewOpen(false)}
+              />
+            )}
+
+            {synthesized && (
+              <p className="mb-3">
+                <DispatchedNote workspaceKey={projectName} />
+              </p>
+            )}
+
+            {tokenUnknown && (
+              <p className="mb-3 text-xs text-status-negative" role="status">
+                Couldn&apos;t check whether the widget is enabled — showing neither state rather
+                than guessing.{" "}
+                <button
+                  type="button"
+                  onClick={tokenFetch.refetch}
+                  className="text-accent-text underline-offset-2 hover:underline"
+                >
+                  Retry
+                </button>
+              </p>
+            )}
+
+            {error && <p className="mb-3 ui-error">{error}</p>}
+            {notice && <p className="mb-3 ui-callout-warning">{notice}</p>}
+
+            {feedbackFetch.loading ? (
+              <div className="flex items-center gap-2 py-6 text-sm text-text-tertiary">
+                <Loader2 className="ui-spinner-xs" /> Loading feedback…
+              </div>
+            ) : items.length === 0 ? (
+              token && (
+                <p className="py-4 text-sm text-text-muted">
+                  No feedback yet. Once the widget is on your site, visitor submissions land here.
+                </p>
+              )
+            ) : (
+              <div className="divide-y divide-border-subtle">
+                {items.map((f) => (
+                  <FeedbackItemRow
+                    key={f.id}
+                    feedback={f}
+                    projectName={projectName}
+                    busy={busyId === f.id}
+                    onDispatch={(opts) => dispatchFix(f.id, opts ?? {})}
+                    onRunInCloud={
+                      f.work.commandId ? () => runInCloud(f.id, f.work.commandId!) : undefined
+                    }
+                    onResolve={() => setStatus(f.id, FEEDBACK_STATUS.RESOLVED)}
+                    onArchive={() => setStatus(f.id, FEEDBACK_STATUS.ARCHIVED)}
+                    onReopen={() => setStatus(f.id, FEEDBACK_STATUS.NEW)}
+                    onFeature={() => feature(f.id, !f.featuredAt)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="ui-pcol">
+          <div className="ui-pfb-side">
+            {/* Widget STATE is always on screen; only its controls are behind a
           click. This is the fix for a real report: someone came to this page
           to put the widget on a site, saw a thousand words of feedback items
           and an unlabelled "Widget" button, and concluded the project had no
           widget. It had one, and it was live.
           A status line costs one row and answers the question that brought
           them here without requiring a click to find out. */}
-      {token && !showSetup && (
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span
-            className={cn(
-              "h-2 w-2 shrink-0 rounded-full",
-              live ? "bg-status-positive" : "bg-status-warning",
+            {token && !showSetup && (
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <span
+                  className={cn(
+                    "h-2 w-2 shrink-0 rounded-full",
+                    live ? "bg-status-positive" : "bg-status-warning",
+                  )}
+                  aria-hidden="true"
+                />
+                <span className="text-sm font-medium text-text-primary">
+                  {live
+                    ? "Feedback button is on the site"
+                    : paused
+                      ? "Feedback button is paused"
+                      : "Feedback button is on, not seen on the site yet"}
+                </span>
+                {site && (
+                  <span className="truncate text-xs text-text-tertiary">
+                    {site.replace(/^https:\/\//, "")}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSetupOpen(true)}
+                  className="ui-btn-ghost ml-auto text-xs"
+                >
+                  Manage
+                </button>
+              </div>
             )}
-            aria-hidden="true"
-          />
-          <span className="text-sm font-medium text-text-primary">
-            {live
-              ? "Feedback button is on the site"
-              : paused
-                ? "Feedback button is paused"
-                : "Feedback button is on, not seen on the site yet"}
-          </span>
-          {site && (
-            <span className="truncate text-xs text-text-tertiary">
-              {site.replace(/^https:\/\//, "")}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => setSetupOpen(true)}
-            className="ui-btn-ghost ml-auto text-xs"
-          >
-            Manage
-          </button>
+
+            <AutoShipToggle projectId={projectId} />
+            <BuildGrantsToggles projectId={projectId} />
+            {showSetup && (
+              <WidgetSetupCard
+                projectId={projectId}
+                projectName={projectName}
+                token={token}
+                loading={tokenFetch.loading}
+                onChanged={() => {
+                  // Keep the card open across the refetch — right after "Enable
+                  // widget" the whole point is showing the snippet to copy.
+                  setSetupOpen(true);
+                  tokenFetch.refetch();
+                }}
+                onClose={token ? () => setSetupOpen(false) : undefined}
+              />
+            )}
+          </div>
         </div>
-      )}
-
-      <AutoShipToggle projectId={projectId} />
-      <BuildGrantsToggles projectId={projectId} />
-      {reviewOpen && token && (
-        <AiReviewCard
-          projectId={projectId}
-          projectName={projectName}
-          defaultUrl={items.find((f) => f.url)?.url ?? ""}
-          onClose={() => setReviewOpen(false)}
-        />
-      )}
-
-      {synthesized && (
-        <p className="mb-3">
-          <DispatchedNote workspaceKey={projectName} />
-        </p>
-      )}
-
-      {tokenUnknown && (
-        <p className="mb-3 text-xs text-status-negative" role="status">
-          Couldn&apos;t check whether the widget is enabled — showing neither state rather than
-          guessing.{" "}
-          <button
-            type="button"
-            onClick={tokenFetch.refetch}
-            className="text-accent-text underline-offset-2 hover:underline"
-          >
-            Retry
-          </button>
-        </p>
-      )}
-
-      {showSetup && (
-        <WidgetSetupCard
-          projectId={projectId}
-          projectName={projectName}
-          token={token}
-          loading={tokenFetch.loading}
-          onChanged={() => {
-            // Keep the card open across the refetch — right after "Enable
-            // widget" the whole point is showing the snippet to copy.
-            setSetupOpen(true);
-            tokenFetch.refetch();
-          }}
-          onClose={token ? () => setSetupOpen(false) : undefined}
-        />
-      )}
-
-      {error && <p className="mb-3 ui-error">{error}</p>}
-      {notice && <p className="mb-3 ui-callout-warning">{notice}</p>}
-
-      {feedbackFetch.loading ? (
-        <div className="flex items-center gap-2 py-6 text-sm text-text-tertiary">
-          <Loader2 className="ui-spinner-xs" /> Loading feedback…
-        </div>
-      ) : items.length === 0 ? (
-        token && (
-          <p className="py-4 text-sm text-text-muted">
-            No feedback yet. Once the widget is on your site, visitor submissions land here.
-          </p>
-        )
-      ) : (
-        <div className="divide-y divide-border-subtle">
-          {items.map((f) => (
-            <FeedbackItemRow
-              key={f.id}
-              feedback={f}
-              projectName={projectName}
-              busy={busyId === f.id}
-              onDispatch={(opts) => dispatchFix(f.id, opts ?? {})}
-              onRunInCloud={
-                f.work.commandId ? () => runInCloud(f.id, f.work.commandId!) : undefined
-              }
-              onResolve={() => setStatus(f.id, FEEDBACK_STATUS.RESOLVED)}
-              onArchive={() => setStatus(f.id, FEEDBACK_STATUS.ARCHIVED)}
-              onReopen={() => setStatus(f.id, FEEDBACK_STATUS.NEW)}
-              onFeature={() => feature(f.id, !f.featuredAt)}
-            />
-          ))}
-        </div>
-      )}
+      </div>
     </section>
   );
 }
@@ -834,9 +843,7 @@ function BuildGrantsToggles({ projectId }: { projectId: string }) {
               onClick={() => void set(row.grant, !on)}
               disabled={saving}
               className={on ? "ui-switch ui-switch-on" : "ui-switch"}
-            >
-              <span className="ui-switch-knob" />
-            </button>
+            />
           </div>
         );
       })}
@@ -887,9 +894,7 @@ function AutoShipToggle({ projectId }: { projectId: string }) {
         onClick={() => void set(!on)}
         disabled={saving}
         className={on ? "ui-switch ui-switch-on" : "ui-switch"}
-      >
-        <span className="ui-switch-knob" />
-      </button>
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { reportedAgentFor } from "./terminal-agent";
 import { useMachineNames } from "@/hooks/use-machine-names";
 import { machineNameFor } from "@/lib/machine-name";
 import { useEffect, useRef, useState } from "react";
@@ -24,9 +25,13 @@ import { useSessionStatuses } from "./use-session-statuses";
 import { TerminalMobileHeader } from "./TerminalMobileHeader";
 import { useImmersiveChat } from "@/hooks/use-immersive-chat";
 import { TerminalMobileDock } from "./TerminalMobileDock";
+import { SessionDetails } from "./SessionDetails";
+import { SessionMemoryNotice } from "./SessionMemory";
+import { SessionSignIn } from "./SessionSignIn";
+import { sessionWhereLine } from "@/lib/session-place";
 import { TerminalLokiRailSlot } from "./TerminalLokiRailSlot";
 import { agentName } from "./terminal-strip-tabs";
-import { useSessionStrip } from "./use-session-index";
+import { useOpenNames, useSessionStrip } from "./use-session-index";
 import { TerminalSessionList } from "./TerminalSessionList";
 import { TerminalAgentTabs } from "./TerminalAgentTabs";
 import { ProviderBanner } from "./ProviderStatus";
@@ -36,6 +41,7 @@ import { ContinueInCloudBar } from "./ContinueInCloudBar";
 import { useSessionContinue } from "./use-continue-in-cloud";
 import { TerminalPaneActions } from "./TerminalPaneActions";
 import { useScreenSuggestions } from "./use-screen-suggestions";
+import { modelLabel } from "@/lib/claude-transcript";
 import { TerminalActions } from "./TerminalActions";
 import { useTerminalAttachment, useTerminalLiveState } from "./terminal-attachment";
 import { useTerminalSource } from "./use-terminal-source";
@@ -58,6 +64,7 @@ import {
   useRailOpen,
   type TerminalSurfaceProps,
 } from "./TerminalSurfaceChrome";
+import { useSessionLink } from "./use-session-link";
 
 /** Shared terminal layout for cloud, local, and server shell sessions. */
 export function TerminalSurface(props: TerminalSurfaceProps) {
@@ -70,6 +77,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     initialRunId = null,
     initialExplain = false,
     initialPrompt = null,
+    onAddress,
     rail,
     quiet = false,
     toolbarExtra,
@@ -87,11 +95,12 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     context,
     fleetProject,
     tabsBySource,
+    contextBySource,
     sessions,
     refreshSessions,
   } = termSource;
 
-  const attachment = useTerminalAttachment(termSource, initialTab, quiet);
+  const attachment = useTerminalAttachment(termSource, initialTab);
   const {
     setUserSelection,
     startLaunch,
@@ -107,6 +116,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     sendKey,
     sendReported,
   } = attachment;
+  const linked = attachment.picked || !initialTab;
+  useSessionLink(linked && !rawTab ? activeTab : null, source, onAddress);
   const launchStarted = (tab: string, commandId?: string) => {
     startLaunch(tab, commandId);
     ta.setLaunchOpen(false);
@@ -154,7 +165,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const terminalOnly = transcriptMissing || rawTab;
   const layout = sessionLayout(termView, terminalOnly, chatAvailable, railFits, wide);
   // `pane` is what the main column draws; `view` is what the switch says.
-  const { view, bodyView: pane, browserBeside, switchViews, canSwitchView } = layout;
+  const { view, bodyView: pane, browserBeside, switchViews, canSwitchView, setView } = layout;
   const [liveState, setLiveState] = useTerminalLiveState(`${channel}:${activeTab}:${pane}`);
   // A shell has no project: no Loki rail, no fleet context, no screen read by a model.
   const projectKey = rawTab ? null : (tabContext?.projectName ?? activeTab ?? initialTab ?? null);
@@ -176,6 +187,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const stripIn = { sessions, source, tabs, context, activeTab, ...news };
   const { activeSession, stripTabs } = useSessionStrip({ ...stripIn, ...ta });
 
+  const openNames = useOpenNames(sessions, tabsBySource, contextBySource);
   const machineNames = useMachineNames(); // each machine under its own name
 
   // A session on either machine: switch to its machine, then to its tab.
@@ -188,13 +200,18 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   };
   const scope = {
     source,
-    onSourceChange: setSource,
+    // The other machine's own sessions, not the one picked on this machine.
+    onSourceChange: (next: TerminalSource) => {
+      setUserSelection(null);
+      setSource(next);
+    },
     sources,
     honesty,
     extra: (
       <>
         <TerminalSessionList
           sessions={sessions}
+          openNames={openNames}
           onOpen={(s) => openSessionAt(sourceOfMachine(s.machine), s.tab)}
           onChanged={refreshSessions}
         />
@@ -247,6 +264,21 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
   const moveToCloud = useSessionContinue(cont);
   const canLaunch = launchable(launchProps, !gatedMessage && !offline);
   const explainInMore = explainChipHidden(!!(projectKey && activeTab), pane, keysOpen || immersive);
+  const details =
+    activeSession && !rawTab ? (
+      <SessionDetails
+        session={activeSession}
+        tool={headerAgent || null}
+        projectId={tabContext?.projectId ?? null}
+        onKey={sendKey}
+      />
+    ) : null;
+  const where = sessionWhereLine({
+    tool: headerAgent || null,
+    machine: machineNameFor(machineNames, source),
+    folder: activeSession?.folder ?? tabContext?.dir,
+    branch: activeSession?.branch,
+  });
   const mobileHeader = (
     <TerminalMobileHeader
       title={headerTitle}
@@ -261,7 +293,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       onOpenMore={() => setMoreOpen(true)}
       moreHasExplain={explainInMore}
       view={view}
-      onViewChange={activeTab && canSwitchView ? termView.setView : undefined}
+      onViewChange={activeTab && canSwitchView ? setView : undefined}
       viewOptions={switchViews}
       extra={toolbarExtra}
     />
@@ -283,6 +315,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         readScreenRef={readScreenRef}
         explainer={explainer}
         setDraft={setSessionDraft}
+        indexed={activeSession}
         agent={activeAgentId}
         onKey={activeTab ? sendKey : undefined}
       />
@@ -317,6 +350,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       onExplain={explainInMore ? explainer.ask : undefined}
       onContinueInCloud={moveToCloud.start}
       columns={geometry?.cols ?? null}
+      details={details}
     />
   );
 
@@ -341,15 +375,17 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
     activeTab && !rawTab ? (
       <TerminalSessionBar
         agents={agents}
-        activeAgentId={activeAgentId}
+        // The one the runner reports, never the preference (R102).
+        activeAgentId={reportedAgentFor(tabContext?.liveAgents, activeAgentId)}
         onSwitchAgent={(id) => void ta.switchAgent(id)}
         switchingAgent={ta.switchingAgent}
         agentSwitchDisabledReason={agentSwitchDisabledReason}
         view={view}
-        onViewChange={canSwitchView ? termView.setView : undefined}
+        onViewChange={canSwitchView ? setView : undefined}
         viewOptions={switchViews}
         agentSwitch={!quiet}
         model={activeSession?.model ?? null}
+        memory={activeSession?.memory}
       />
     ) : undefined;
   const column = (
@@ -391,6 +427,12 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
           sendKey={sendReported}
         />
       )}
+      <SessionMemoryNotice
+        memory={activeSession?.memory}
+        live={headerState === "live"}
+        sendKey={sendReported}
+      />
+      <SessionSignIn session={activeSession} channel={channel} />
       <ContinueInCloudBar move={moveToCloud} />
       {isShell && <ShellBanner channel={channel} shell={plainShell} />}
       {isHome && <HomeTerminalBar home={home} />}
@@ -437,7 +479,8 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
                 {...{ rawTab, writeToSession, immersive, font, setGeometry, paneActions }}
                 focusTerminal={focusTerminal}
                 waitingReason={activeSession?.waitingReason ?? null}
-                showTerminal={termView.showTerminal}
+                permission={activeSession?.permission ?? null}
+                showTerminal={() => setView("terminal")}
                 onExplain={projectKey ? explainer.ask : undefined}
                 sessionDraft={sessionDraft}
                 projectKey={projectKey}
@@ -451,7 +494,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
                     ? EXECUTOR_COPY.terminal.thisComputerStalledHint
                     : EXECUTOR_COPY.terminal.cloudStalledHint
                 }
-                showChat={chatAvailable ? () => termView.setView("chat") : undefined}
+                showChat={chatAvailable ? () => setView("chat") : undefined}
               />
             )}
           </TerminalSessionBody>
@@ -470,7 +513,12 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       </div>
 
       {activeTab && pane === "terminal" && !rawTab && (
-        <TerminalActions readScreenRef={readScreenRef} agent={activeAgentId} onKey={sendKey} />
+        <TerminalActions
+          readScreenRef={readScreenRef}
+          {...{ agent: activeAgentId, onKey: sendKey }}
+          permission={activeSession?.permission ?? null}
+          model={activeSession?.model ? modelLabel(activeSession.model) : null}
+        />
       )}
 
       {rawTab && !shellLocked && (
@@ -490,6 +538,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
             onKey: sendReported,
             model: activeSession?.model ?? null,
             effort: activeSession?.effort ?? null,
+            permission: activeSession?.permission ?? null,
           }}
           box={(tools) => (
             <SessionComposer
@@ -528,6 +577,7 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
       sidebar={{
         sessions,
         tabsBySource,
+        openNames,
         sources,
         source,
         activeTab,
@@ -536,9 +586,17 @@ export function TerminalSurface(props: TerminalSurfaceProps) {
         onNew: launchProps ? () => setNewSessionOpen(true) : null,
         onResumed: refreshSessions,
       }}
-      session={activeTab ? { title: sessionName, state: headerState, bar: sessionBar } : null}
+      session={
+        activeTab ? { title: sessionName, where, state: headerState, bar: sessionBar } : null
+      }
       column={column}
-      monitor={{ transport, mirror: Boolean(activeTab) && pane === "chat", font, fix: fixTarget }}
+      monitor={{
+        details,
+        transport,
+        mirror: Boolean(activeTab) && pane === "chat",
+        font,
+        fix: fixTarget,
+      }}
     />
   );
 }

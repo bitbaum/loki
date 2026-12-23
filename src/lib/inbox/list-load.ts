@@ -14,15 +14,18 @@ import { loadNeedsYouExtras } from "@/lib/needs-you-server";
 import { FEEDBACK_SOURCE, FEEDBACK_STATUS } from "@/lib/constants/statuses";
 import { isPrivateZoneLocked } from "@/lib/private-zone";
 import { projectTitle } from "@/lib/project-display";
-import { ownerClock } from "@/lib/status/model";
+import { isTestFixtureText } from "@/lib/test-fixture";
+import { loadSessionIndex } from "@/lib/session-index-load";
 import { readStatus } from "@/lib/status/read";
 import {
   composeInboxList,
   failedRunItems,
   machineCareItems,
+  waitingSessionItems,
   type InboxGroupId,
   type InboxItem,
   type InboxList,
+  type InboxRow,
 } from "./list";
 
 const DAY = 24 * 3_600_000;
@@ -33,11 +36,16 @@ const title = (name: string) => projectTitle({ name });
  * one, which this list used at first, led nowhere.)
  */
 const feedbackHref = (projectName: string, id: string) =>
-  `/feedback?project=${encodeURIComponent(projectName)}&focus=${encodeURIComponent(id)}`;
+  `/inbox/reports?project=${encodeURIComponent(projectName)}&focus=${encodeURIComponent(id)}`;
 
 export type LoadedInbox = InboxList & {
   /** Groups whose source could not be read just now. */
   unread: InboxGroupId[];
+  /**
+   * Items that are clearly somebody's test. Never counted and never among the
+   * decisions; the list shows them only behind its "Test items" switch.
+   */
+  tests: InboxRow[];
 };
 
 export async function loadInbox(userId: string, now = Date.now()): Promise<LoadedInbox> {
@@ -87,13 +95,16 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
         text: action.title,
         at: action.createdAt.toISOString(),
         action: "Review",
-        href: "/approvals",
+        href: "/inbox/approvals",
         ...(action.description ? { detail: action.description } : {}),
         ...(action.reasoning ? { reason: action.reasoning } : {}),
         actionId: action.id,
       });
     }
   }
+
+  const sessions = await read("approvals", () => loadSessionIndex(userId, now), []);
+  items.push(...waitingSessionItems(sessions, title, new Date(now).toISOString()));
 
   for (const report of reports) {
     items.push({
@@ -135,7 +146,7 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       text: "A build request waits for your decision.",
       at: request.createdAt.toISOString(),
       action: "Decide",
-      href: "/feedback/studio",
+      href: "/inbox/studio",
     });
   }
 
@@ -167,7 +178,8 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
       ...(a.description ? { detail: a.description.split(/\n\s*\n/)[0]!.trim() } : {}),
       at: a.at ?? new Date(now).toISOString(),
       action: "Open",
-      href: a.href ?? "/system",
+      href: a.href ?? "/compute/health",
+      ...(a.stall ? { stall: a.stall } : {}),
       ...(a.urgent ? { urgent: true } : {}),
     });
   }
@@ -176,5 +188,13 @@ export async function loadInbox(userId: string, now = Date.now()): Promise<Loade
   const status = await read("machines", () => readStatus(userId, new Date(now)), null);
   if (status) items.push(...machineCareItems(status.machines, status.readAt));
 
-  return { ...composeInboxList({ items, now, clock: ownerClock }), unread };
+  // A test item is never a decision, whichever group it came in (R45): the one
+  // rule for all of them, so a new group cannot forget it.
+  const isTest = (i: InboxItem) => [i.text, i.who, i.detail].some(isTestFixtureText);
+  const hidden = composeInboxList({ items: items.filter(isTest), now });
+  return {
+    ...composeInboxList({ items: items.filter((i) => !isTest(i)), now }),
+    unread,
+    tests: [...hidden.recent.flatMap((g) => g.rows), ...hidden.older],
+  };
 }

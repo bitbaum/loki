@@ -10,6 +10,7 @@ import {
   projectStates,
   orchestrationRuns,
   promptHistory,
+  workCommits,
   prompts,
   conversations,
   conversationMessages,
@@ -59,6 +60,7 @@ export async function GET() {
     states,
     runs,
     promptHist,
+    commitRows,
     promptRows,
     convs,
     agentMsgs,
@@ -88,6 +90,7 @@ export async function GET() {
     db.select().from(projectStates).where(eq(projectStates.userId, userId)),
     db.select().from(orchestrationRuns).where(eq(orchestrationRuns.userId, userId)),
     db.select().from(promptHistory).where(eq(promptHistory.userId, userId)),
+    db.select().from(workCommits).where(eq(workCommits.userId, userId)),
     db.select().from(prompts).where(eq(prompts.userId, userId)),
     db
       .select()
@@ -177,6 +180,7 @@ export async function GET() {
     project_states: states,
     orchestration_runs: runs,
     prompt_history: promptHist,
+    work_commits: commitRows,
     prompts: promptRows,
     conversations: convs,
     conversation_messages: convMsgs,

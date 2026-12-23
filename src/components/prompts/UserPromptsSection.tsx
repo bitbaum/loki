@@ -114,7 +114,7 @@ export function UserPromptsSection({
           {copiesError}
         </p>
       )}
-      <List aria-label={SAVED_PROMPTS_TITLE}>
+      <List columns aria-label={SAVED_PROMPTS_TITLE}>
         {visiblePrompts.map((p) => {
           const mine = ownRows.get(dupeKey(p)) ?? [];
           const extraCopies = Math.max(0, mine.length - 1);

@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
         `than things are. The fix is in the code that writes these records.\n\n` +
         `These paths should be receiving rows and are not:\n${detail}\n\n` +
         `A sensor that reports nothing looks exactly like a system with nothing to report.`,
-      actionUrl: "/system",
+      actionUrl: "/compute/health",
       metadata: {
         broken: report.broken.map((r) => ({
           table: r.table,
