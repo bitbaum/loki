@@ -14,6 +14,8 @@ import { injectPrompt } from "@/lib/inject-core";
 import { markFeedbackDispatchedBulk } from "@/db/queries/site-feedback";
 import { applyEnrichment, applyImportedContact } from "@/db/queries/people-book";
 import { mergePeoplePair } from "@/db/queries/people-merge";
+import { parseHandoffPayload } from "@/lib/handoff/plan";
+import { startHandoff } from "@/lib/handoff/run";
 import type { ImportedContact } from "@/lib/people-import";
 import type { ImportSource } from "@/config/book";
 
@@ -146,6 +148,17 @@ export async function executeAction(
     action.type === ACTION_TYPE.OTHER ? parseProfileUpdatePayload(action.payload) : null;
   if (profileUpdate) {
     return executeProfileUpdate(userId, action, profileUpdate);
+  }
+
+  const handoff = action.type === ACTION_TYPE.OTHER ? parseHandoffPayload(action.payload) : null;
+  if (handoff) {
+    const sent = await startHandoff(userId, handoff).catch((err: unknown) => ({
+      ok: false as const,
+      error: err instanceof Error ? err.message : String(err),
+    }));
+    if (sent.ok) return finishExecuted(userId, action);
+    await recordActionAuditEvent(userId, action, "failed", { reason: sent.error });
+    return { executed: false, error: sent.error };
   }
 
   // External/irreversible types: gate passes, execution intentionally not yet enabled.

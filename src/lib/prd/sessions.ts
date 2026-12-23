@@ -75,15 +75,16 @@ const HELD_WORDS: Record<string, string> = {
 const iso = (value: Date | string | null): string | null =>
   value === null ? null : value instanceof Date ? value.toISOString() : value;
 
-/** The item IDs of this PRD that a text names, in the order they appear. */
-export function itemIdsIn(text: string | null, known: ReadonlySet<string>): string[] {
+/** The item IDs of this PRD that a text names, in the order they appear.
+ *  With no PRD at hand (`known` null), whatever is written like one. */
+export function itemIdsIn(text: string | null, known: ReadonlySet<string> | null): string[] {
   if (!text) return [];
   const found: string[] = [];
   for (const match of text.matchAll(
     /(?<![\w.])(R-?\d+(?:\.\d+)?[a-z]?|S\d+[a-z]?)(?![\w]|\.\d)/g,
   )) {
     const id = match[1];
-    if (known.has(id) && !found.includes(id)) found.push(id);
+    if ((!known || known.has(id)) && !found.includes(id)) found.push(id);
   }
   return found;
 }

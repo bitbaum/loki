@@ -22,7 +22,9 @@ export async function alertUnexpectedSessionEnds(input: {
     const reason = sessionEndReason(end);
     const name = end.projectKey ?? end.tab;
     const title = end.resumedAt
-      ? `${name} stopped and was resumed`
+      ? end.handedTo
+        ? `${name} went on with ${end.handedTo}`
+        : `${name} stopped and was resumed`
       : end.unexpected
         ? `${name} stopped before it finished`
         : `${name} ended`;

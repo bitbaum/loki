@@ -81,6 +81,8 @@ export interface LaunchAgentCommand {
     permission?: 'ask' | 'auto' | 'full'
     /** Work in this kept worktree instead of cutting a new one. */
     worktreeDir?: string
+    /** Go on with this tab's session, whose AI tool (named here) ran out. */
+    takeOverFrom?: string
   }
 }
 
@@ -478,7 +480,7 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
   if (typeof agent !== 'string' || agent.trim().length === 0) {
     return { ok: false, error: "launch_agent payload missing required string 'agent'" }
   }
-  for (const field of ['model', 'initialPrompt', 'name', 'baseBranch', 'effort', 'permission', 'worktreeDir'] as const) {
+  for (const field of ['model', 'initialPrompt', 'name', 'baseBranch', 'effort', 'permission', 'worktreeDir', 'takeOverFrom'] as const) {
     const v = payload[field]
     if (v !== undefined && typeof v !== 'string') {
       return { ok: false, error: `launch_agent payload field '${field}' must be a string if present` }
@@ -505,6 +507,9 @@ function validateLaunchAgent(payload: Record<string, unknown>): ValidationResult
           : {}),
         ...(typeof payload.worktreeDir === 'string' && payload.worktreeDir.trim()
           ? { worktreeDir: payload.worktreeDir.trim() }
+          : {}),
+        ...(typeof payload.takeOverFrom === 'string' && payload.takeOverFrom.trim()
+          ? { takeOverFrom: payload.takeOverFrom.trim() }
           : {}),
         ...(payload.permission === 'ask' || payload.permission === 'auto' || payload.permission === 'full'
           ? { permission: payload.permission }

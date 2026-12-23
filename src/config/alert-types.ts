@@ -238,6 +238,13 @@ export const ALERT_TYPES = {
     action: "See AI tools",
     producer: "src/lib/alerts/tool-limits.ts",
   },
+  session_handoff: {
+    label: "Work whose AI tool ran out went on with another, or could not",
+    audience: "operator",
+    action: "Open the session",
+    freshForDays: 2,
+    producer: "src/lib/handoff/run.ts",
+  },
 } as const satisfies Record<string, AlertTypeSpec>;
 
 export type AlertType = keyof typeof ALERT_TYPES;

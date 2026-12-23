@@ -93,7 +93,7 @@ export type SessionStatus = {
   label: string | null;
   state: "working" | "idle" | "waiting" | "unknown";
   /** Why it waits on the person; null unless `state` is "waiting". */
-  waitingFor: "permission" | "dialog" | "question" | "sign_in" | null;
+  waitingFor: "permission" | "dialog" | "question" | "sign_in" | "limit" | null;
   /** Since when it has been in this state, ISO; null when not reported. */
   since: string | null;
   /** From the session itself; null reads "not reported", never a default. */
@@ -180,7 +180,7 @@ const OWNER_CLOCK = new Intl.DateTimeFormat("en-GB", {
 });
 export const ownerClock = (t: number): string => OWNER_CLOCK.format(new Date(t));
 
-const WAITS_ON_PERSON = ["permission", "dialog", "question", "sign_in"] as const;
+const WAITS_ON_PERSON = ["permission", "dialog", "question", "sign_in", "limit"] as const;
 
 export function sessionStatusOf(
   pane: StatusSnapshot["panes"][number],
@@ -525,7 +525,9 @@ export function sessionLine(session: SessionStatus, ago: string | null): string 
       ? "Asking for permission"
       : session.waitingFor === "sign_in"
         ? "Needs a sign-in"
-        : "Waiting for your answer";
+        : session.waitingFor === "limit"
+          ? "Out of its limit"
+          : "Waiting for your answer";
   }
   if (session.state === "working") return "Working";
   if (session.state === "idle") return ago ? `Idle since ${ago}` : "Idle";

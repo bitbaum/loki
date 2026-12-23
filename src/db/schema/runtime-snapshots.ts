@@ -81,7 +81,7 @@ export function sanitizePaneSessionFacts(obj: Record<string, unknown>): Partial<
   if (sessionId && /^[0-9a-z-]+$/i.test(sessionId)) out.sessionId = sessionId;
   if (
     typeof obj.waiting === "string" &&
-    ["permission", "dialog", "question", "ci", "sign_in"].includes(obj.waiting)
+    ["permission", "dialog", "question", "ci", "sign_in", "limit"].includes(obj.waiting)
   )
     out.waiting = obj.waiting;
   const lastOutputAt = iso(obj.lastOutputAt);

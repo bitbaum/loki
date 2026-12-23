@@ -111,6 +111,7 @@ const SESSION_ASKS: Record<string, string> = {
   question: "asks you a question.",
   dialog: "shows a choice it cannot go past alone.",
   sign_in: "waits for a sign-in.",
+  limit: "has run out of its limit, and the work has stopped.",
 };
 
 /**

@@ -60,6 +60,7 @@ import {
   resizePty,
   ptyDirForTab,
 } from './pty-runtime'
+import { handoffFolder, takeOverSession } from './session-handoff'
 import { laneAdmission } from './lane-census'
 import { injectPickupMs } from '@/lib/inject-pickup'
 import { pushNow } from './pusher'
@@ -667,7 +668,7 @@ async function handleCommand(
         break
       }
       case 'launch_agent': {
-        const { tab, dir, agent, model, initialPrompt, resume, name, home, baseBranch, effort, permission, worktreeDir } = validation.command.payload
+        const { tab, dir, agent, model, initialPrompt, resume, name, home, baseBranch, effort, permission, worktreeDir, takeOverFrom } = validation.command.payload
         if (home) {
           // The home terminal: Claude Code that belongs to no project, in the
           // machine's multiplexer session. The answer says which one it got
@@ -677,6 +678,20 @@ async function handleCommand(
           break
         }
         assertKnownLaunchAgent(agent)
+        const takeOver = takeOverFrom ? handoffFolder(tab) : null
+        if (takeOver) {
+          // A session that is still open gives its own place to the next tool.
+          const wait = isPtyBacked(tab) ? null : await laneAdmission(tab)
+          if (wait) {
+            laneHold = wait
+            error = 'Waiting for the builder to admit this work.'
+            break
+          }
+          await takeOverSession({ tab, agent: agent as AgentOption, folder: takeOver, context: initialPrompt, model, effort, permission })
+          clearHandoffSentinel(tab)
+          ok = true
+          break
+        }
         // A launch never takes over a live session on the same tab (R134
         // item 12). Resume is a different command.
         if (isPtyBacked(tab) && !resume) {

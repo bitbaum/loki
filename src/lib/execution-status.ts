@@ -226,7 +226,15 @@ export function executionLineFor(text: string | null | undefined): string | null
 // ── What a session is doing ─────────────────────────────────────────────────
 
 export type SessionState = "working" | "idle" | "waiting" | "done" | "failed" | "queued";
-export type SessionWaitingReason = "permission" | "dialog" | "question" | "ci" | "sign_in" | null;
+export type SessionWaitingReason =
+  | "permission"
+  | "dialog"
+  | "question"
+  | "ci"
+  | "sign_in"
+  /** Its AI tool has no usage left (lib/handoff). */
+  | "limit"
+  | null;
 export type SessionLiveness = "live_pty" | "ended_resumable" | "ended";
 
 export const SESSION_STATE_LABEL: Record<SessionState, string> = {

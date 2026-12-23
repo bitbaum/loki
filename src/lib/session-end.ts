@@ -60,6 +60,8 @@ export type SessionEnd = {
   snapshotFailed?: string;
   /** ISO time Loki brought the session back by itself (lib/session-heal). */
   resumedAt?: string;
+  /** The AI tool that went on with it, when it was not the same one (R89). */
+  handedTo?: string;
   /** Why Loki did not bring it back. */
   notResumed?: string;
 };
@@ -201,7 +203,7 @@ export function sessionEndReason(
     SessionEnd,
     "why" | "at" | "heldBytes" | "capBytes" | "filesKept" | "snapshotDir" | "snapshotFailed"
   > &
-    Pick<SessionEnd, "resumedAt" | "notResumed">,
+    Pick<SessionEnd, "resumedAt" | "notResumed" | "handedTo">,
   now?: number,
   timeZone = SESSION_DISPLAY_TZ,
 ): string {
@@ -246,7 +248,9 @@ export function sessionEndReason(
   })();
   const resumed = earlierWhen(end.resumedAt, now, timeZone);
   const after = resumed
-    ? ` Loki resumed it ${resumed}.`
+    ? end.handedTo
+      ? ` ${end.handedTo} went on with it ${resumed}.`
+      : ` Loki resumed it ${resumed}.`
     : end.notResumed
       ? ` Not resumed by itself: ${end.notResumed}`
       : "";
@@ -337,6 +341,7 @@ export function sanitizeSessionEnds(raw: unknown): SessionEnd[] {
       ...(typeof s.resumedAt === "string" && Number.isFinite(Date.parse(s.resumedAt))
         ? { resumedAt: new Date(s.resumedAt).toISOString() }
         : {}),
+      ...(text(s.handedTo, 40) ? { handedTo: text(s.handedTo, 40) } : {}),
       ...(text(s.notResumed, 200) ? { notResumed: text(s.notResumed, 200) } : {}),
     });
   }

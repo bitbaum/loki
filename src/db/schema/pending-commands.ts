@@ -132,6 +132,8 @@ export type LaunchAgentPayload = {
   permission?: "ask" | "auto" | "full";
   /** Work in this kept worktree instead of cutting a new one. */
   worktreeDir?: string;
+  /** Go on with this tab's session, whose AI tool (named here) ran out (R89). */
+  takeOverFrom?: string;
   initialPrompt?: string;
   /** Continue the project's last Claude conversation (`claude --resume`). */
   resume?: boolean;

@@ -45,17 +45,27 @@ export type HealFacts = {
   uncommitted: readonly string[];
 };
 
-export function healBrief(end: SessionEnd, facts: HealFacts): string {
+export function healBrief(
+  end: SessionEnd,
+  facts: HealFacts,
+  /** Another AI tool goes on with it (R89): its name, and where the work came from. */
+  handoff?: { by: string; context?: string },
+): string {
   const files = facts.uncommitted.slice(0, 15).map((l) => l.trim());
   const more = facts.uncommitted.length - files.length;
   return [
-    `${sessionEndReason({ ...end, resumedAt: undefined, notResumed: undefined })} Loki resumed this session by itself.`,
+    `${sessionEndReason({ ...end, resumedAt: undefined, notResumed: undefined })} ${
+      handoff
+        ? `Loki handed the work to you, ${handoff.by}. You are in the same folder and do not have the earlier conversation.`
+        : "Loki resumed this session by itself."
+    }`,
     end.folder ? `Folder: ${end.folder}.` : "",
     end.task?.trim() ? `The task was: ${end.task.trim()}` : "",
     facts.lastCommit ? `Last commit: ${facts.lastCommit}.` : "",
     files.length
       ? `Uncommitted files: ${files.join("; ")}${more > 0 ? `; and ${more} more` : ""}.`
       : "No uncommitted files.",
+    handoff?.context?.trim() ?? "",
     "Continue the same work. Check the failing checks of the open pull request if there is one. Keep memory low: run one heavy command at a time.",
   ]
     .filter(Boolean)

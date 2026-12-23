@@ -42,6 +42,7 @@ import { snapshotWorktree, stopKeptLine } from "@/lib/session-snapshot";
 import type { SessionEndWhy } from "@/lib/session-end";
 import { stripReportResidue, stripTerminalReports } from "@/lib/terminal-reports";
 import { containerStartFailure, promptAcceptedEvidence, WORKING_MARKERS } from "@/lib/prompt-evidence";
+import { atUsageLimit } from "@/lib/handoff/limit-screen";
 import { redactedErrorText } from "@/lib/secret-redact";
 import type { SessionSettings } from "@/lib/session-settings";
 import { saysRepoMissing } from "@/lib/git-repo-missing";
@@ -325,6 +326,12 @@ export function adoptPtySettings(
     ...(permission ? { permission } : {}),
   });
   return true;
+}
+
+/** The AI tool in this tab is stopped at its usage limit (lib/handoff). */
+export function ptyAtLimit(tab: string, now = Date.now()): boolean {
+  const last = ptyLastOutputAt(tab);
+  return atUsageLimit(peekPtyBuffer(tab)?.slice(-6000), last ? now - last : null);
 }
 
 /** Every open session with an AI tool in it, for the watch on its log. */

@@ -52,6 +52,7 @@ import {
   listPtyTabs,
   peekPtyBuffer,
   ptyAgentForTab,
+  ptyAtLimit,
   ptyDirForTab,
   ptyKeptOpen,
   ptyLastOutputAt,
@@ -334,7 +335,8 @@ function sessionFacts(
 ): Partial<PaneRecord> {
   if (!isPtyBacked(tab)) return {}
   const started = ptyStartedForTab(tab)
-  const waiting = detectSessionWaiting(agentId, peekPtyBuffer(tab)?.slice(-6000))
+  const waiting =
+    detectSessionWaiting(agentId, peekPtyBuffer(tab)?.slice(-6000)) ?? (ptyAtLimit(tab) ? 'limit' : null)
   const lastOutput = ptyLastOutputAt(tab)
   const branch = branchOf(ptyDirForTab(tab))
   return {

@@ -89,7 +89,7 @@ export function onSessionEnd(fn: (end: SessionEnd) => void): void {
 /** Add what happened after an end: Loki brought it back, or why not. */
 export function updateSessionEnd(
   tab: string,
-  patch: Pick<SessionEnd, 'resumedAt' | 'notResumed'>,
+  patch: Pick<SessionEnd, 'resumedAt' | 'notResumed' | 'handedTo'>,
 ): void {
   const key = tab.toLowerCase()
   saveEnds(loadEnds().map((e) => (e.tab.toLowerCase() === key ? { ...e, ...patch } : e)))

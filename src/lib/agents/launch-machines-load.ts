@@ -1,0 +1,62 @@
+/**
+ * An account's machines with every AI tool's true state, from their own
+ * reports: what New session draws, and where a handoff can go (R89).
+ */
+import { getRuntimeSnapshots } from "@/db/queries/runtime-snapshots";
+import { getBuilderPresence } from "@/db/queries/runner-presence";
+import { getExecutionAccess } from "@/lib/execution-access";
+import { readAiTools } from "@/lib/machines/ai-tools";
+import { aiToolsFromSettings } from "@/lib/machines/ai-tools-rules";
+import { buildLaunchMachine } from "@/lib/agents/launch-options";
+
+export async function loadLaunchMachines(userId: string) {
+  const [snapshots, presence, access, turnedOn] = await Promise.all([
+    getRuntimeSnapshots(userId).catch(() => []),
+    getBuilderPresence(userId).catch(() => ({ cloud: false, local: false, any: false })),
+    getExecutionAccess(userId).catch(() => null),
+    readAiTools(userId).catch(() => aiToolsFromSettings({})),
+  ]);
+
+  const cloudAllowed = access?.cloudBuilderAllowed === true;
+  const machines = (["cloud", "local"] as const)
+    .map((id) => {
+      if (id === "cloud" && !cloudAllowed && !snapshots.some((s) => s.channel === "cloud")) {
+        return null;
+      }
+      if (id === "local" && !snapshots.some((s) => s.channel === "local") && !presence.local) {
+        return null;
+      }
+      const snap = snapshots.find((s) => s.channel === id) ?? null;
+      return buildLaunchMachine({
+        id,
+        snapshot: snap
+          ? {
+              channel: id,
+              observedAt: snap.observedAt,
+              providerInventory: snap.providerInventory,
+              openTabs: snap.openTabs,
+              machine: snap.machine,
+              panes: snap.panes,
+            }
+          : null,
+        connected: id === "cloud" ? presence.cloud : presence.local,
+        allowed: id === "cloud" ? cloudAllowed : true,
+        turnedOn,
+      });
+    })
+    .filter((m): m is NonNullable<typeof m> => Boolean(m));
+
+  if (machines.length === 0 && cloudAllowed) {
+    machines.push(
+      buildLaunchMachine({
+        id: "cloud",
+        snapshot: null,
+        connected: presence.cloud,
+        allowed: true,
+        turnedOn,
+      }),
+    );
+  }
+
+  return { machines, snapshots };
+}

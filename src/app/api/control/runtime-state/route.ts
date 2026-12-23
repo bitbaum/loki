@@ -30,6 +30,7 @@ import { closeRunsEndedByRunnerRestart } from "@/db/queries/orchestration-runs";
 import { parseBootedAt } from "@/lib/orchestration/runner-restart";
 import { alertToolLimits } from "@/lib/alerts/tool-limits";
 import { alertUnexpectedSessionEnds } from "@/lib/alerts/session-ended";
+import { handOffStoppedWork } from "@/lib/handoff/run";
 import { sanitizeSessionEnds } from "@/lib/session-end";
 
 function sanitizePanes(raw: unknown[]): PaneRecord[] {
@@ -232,6 +233,17 @@ export async function POST(req: NextRequest) {
         ends: ended,
         liveTabs: openTabs,
       }).catch((err) => console.error("[runtime-state] session-end alert failed:", err));
+    }
+    // Work whose AI tool ran out goes on with the next one, or asks (R89).
+    if (ended.some((e) => e.why === "quota") || panes?.some((p) => p.waiting === "limit")) {
+      void handOffStoppedWork({
+        userId,
+        channel,
+        ends: ended,
+        liveTabs: openTabs,
+        panes: panes ?? [],
+        inventory: providerInventory ?? [],
+      }).catch((err) => console.error("[runtime-state] handoff failed:", err));
     }
     // A session that began asking the person something: one `blocked` hop on
     // its run, so every reader of the ledger says so.

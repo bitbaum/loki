@@ -32,6 +32,7 @@ const WAITING_WORDS: Record<string, string> = {
   dialog: "showing a dialog",
   question: "asking a question",
   sign_in: "waiting for a sign-in",
+  limit: "out of its AI tool's limit",
 };
 
 /** Pure: what a prompt for `tab` should do, given the session index's row. */
