@@ -59,6 +59,22 @@ export function tabIcon(name: string, accent: string, onAccent: string): string 
 }
 
 /**
+ * A price list's last column holds short values, which line up at the edge
+ * (sitekit's monoColumns, styled in site.css). One with sentences in it, such
+ * as a weekly menu, stays as it is written.
+ */
+export function priceColumns(page: SiteSpec["pages"][number]): SiteSpec["pages"][number] {
+  return {
+    ...page,
+    sections: page.sections.map((s) => {
+      if (s.kind !== "table" || s.columns.length !== 2 || s.monoColumns) return s;
+      const short = s.rows.every((r) => (r[1] ?? "").length <= 16);
+      return short ? { ...s, monoColumns: [1] } : s;
+    }),
+  };
+}
+
+/**
  * An address a visitor can tap for directions. Only a link: nothing is loaded
  * from the map until they follow it. An address with no number in it ("coming
  * soon", a district) is no place to be sent to and stays text. The text is
@@ -151,7 +167,13 @@ export async function renderSitePage(
       )
     : undefined;
   const body = renderToStaticMarkup(
-    h(SiteDocument, { spec: s, page, currentPath: input.path, mainId: "main", banner }),
+    h(SiteDocument, {
+      spec: s,
+      page: priceColumns(page),
+      currentPath: input.path,
+      mainId: "main",
+      banner,
+    }),
   );
   const { name, tagline } = s.chrome;
   const title = page.path ? `${page.title} · ${name}` : `${name} — ${tagline}`;

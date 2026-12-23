@@ -37,7 +37,12 @@ import {
   type BuildSink,
 } from "../../src/lib/sites/build-run";
 import { siteCard } from "../../src/lib/sites/render/card";
-import { addressLinks, mountLinks, renderSitePage } from "../../src/lib/sites/render/html";
+import {
+  addressLinks,
+  mountLinks,
+  priceColumns,
+  renderSitePage,
+} from "../../src/lib/sites/render/html";
 import { exportCommits } from "../../src/lib/sites/export-files";
 import type { SiteBuildStep } from "../../src/db/schema";
 
@@ -434,6 +439,18 @@ async function main() {
     assert.ok(!/<script/.test(quoted) && !/query=[^"]*[<>]/.test(quoted), quoted);
     const vague = "<address>Zurich Wiedikon</address>";
     assert.equal(addressLinks(vague), vague, "no number, nowhere to send anyone");
+  });
+
+  await test("prices line up at the edge, sentences do not", () => {
+    const table = (cell: string) =>
+      priceColumns({
+        path: "",
+        title: "Menu",
+        sections: [{ kind: "table", columns: ["What", "Value"], rows: [["Beer", cell]] }],
+      }).sections[0];
+    assert.deepEqual((table("CHF 7") as { monoColumns?: number[] }).monoColumns, [1]);
+    const menu = table("Rindshackfleisch mit Hörnli, Apfelmus und Reibkäse");
+    assert.equal((menu as { monoColumns?: number[] }).monoColumns, undefined);
   });
 
   await test("a shared link has a picture in the site's own look", async () => {

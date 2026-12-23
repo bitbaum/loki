@@ -271,7 +271,10 @@ main table:not(:has(col:nth-child(4))) {
 main td {
   font-size: 1.0625rem;
 }
-main table:not(:has(col:nth-child(3))) :is(td, th):last-child {
+/* Short values only (html.tsx priceColumns): a sentence set to the end edge
+   is hard to read. */
+main td.font-mono:last-child,
+main table:has(td.font-mono:last-child) th:last-child {
   padding-inline-end: 0;
   text-align: end;
 }
