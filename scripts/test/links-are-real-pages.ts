@@ -36,6 +36,10 @@ assert.equal(isRealPage("/feedback?project=loki&focus=abc"), true);
 assert.equal(isRealPage("/projects/11111111-1111-4111-8111-111111111111/watch?run=1"), true);
 assert.equal(isRealPage("/feedback/11111111-1111-4111-8111-111111111111"), false);
 assert.equal(isRealPage("/no-such-page"), false);
+assert.equal(isRealPage("/"), true);
+assert.equal(isRealPage("/admin"), true);
+assert.equal(isRealPage("/admin/people#sign-ups"), true);
+assert.equal(isRealPage("/administrator"), false);
 assert.equal(isRealPage("https://example.com/inbox"), false);
 
 const now = Date.parse("2026-12-11T09:00:00Z");
