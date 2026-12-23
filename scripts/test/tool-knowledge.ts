@@ -43,8 +43,7 @@ for (const id of ["claude", "codex", "cursor", "grok"] as const)
     } as never);
     const { access, model } = TOOL_KNOWLEDGE[id]!.start;
     assert.ok(command.includes(access[level]), `${id} ${level}: ${command}`);
-    // Codex takes only a model its own installed list has, and CI has no Codex.
-    if (id !== "codex") assert.ok(command.includes(model), `${id}: ${command}`);
+    assert.ok(command.includes(model), `${id}: ${command}`);
   }
 
 // Connector approvals in Codex's own words, the exceptions named (R58).

@@ -16,7 +16,6 @@ import { EarlierAction } from "./EarlierAction";
 import { readableTabName } from "./terminal-tab-order";
 import {
   earlierDistinguisher,
-  earlierFolderLine,
   earlierNewestFirst,
   earlierSessionStatus,
   fullSessionTitle,
@@ -245,7 +244,7 @@ export function TerminalSessionList({
           <span className="ui-term-session-meta">
             {ended
               ? [
-                  earlierFolderLine(s.folder),
+                  s.branch,
                   status!.reason,
                   s.providerName ?? s.provider,
                   machineNameFor(names, s.machine),
@@ -280,12 +279,7 @@ export function TerminalSessionList({
               Last action {s.activity.lastAction}
             </span>
           )}
-          {/* Where it works, as `claude agents` shows: the folder, read from its end. */}
-          {s.folder && !ended && (
-            <span className="ui-term-session-folder" title={s.folder}>
-              {folderTail(s.folder)}
-            </span>
-          )}
+          {s.branch && !ended && <span className="ui-term-session-folder">{s.branch}</span>}
         </span>
         {!s.tab ? null : s.liveness === "live_pty" ? (
           <button

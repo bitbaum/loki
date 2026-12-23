@@ -60,13 +60,31 @@ function readModelCatalog(): ToolModelCatalog | null {
   }
 }
 
-/** Keep an explicit override only when this account's config or list names it. */
+/** Names Codex itself uses. Another tool's model never reaches the command (R34). */
+const CODEX_FAMILY = /^(?:gpt-|o[0-9]|codex)/i;
+
+/**
+ * The model the person chose for Codex. A Codex model stays even when this
+ * computer's list does not name it: dropping it would start a different model
+ * with no word said. Another tool's model is left off, and Codex starts on
+ * its own.
+ */
 export function codexModelOverride(model?: string | null): string | undefined {
   const requested = model?.trim();
   if (!isModelId(requested)) return undefined;
-  return requested === readConfiguredModel() || readModelCatalog()?.models.includes(requested)
-    ? requested
-    : undefined;
+  const catalog = readModelCatalog();
+  if (requested === readConfiguredModel() || catalog?.models.includes(requested)) return requested;
+  return CODEX_FAMILY.test(requested) ? requested : undefined;
+}
+
+/** Said when the chosen Codex model is not the one this computer's Codex lists. */
+export function codexModelWarning(model?: string | null): string | null {
+  const requested = codexModelOverride(model);
+  if (!requested) return null;
+  const catalog = readModelCatalog();
+  if (!catalog) return null;
+  if (requested === readConfiguredModel() || catalog.models.includes(requested)) return null;
+  return `Codex on this computer does not list ${requested}. The session still starts with that model.`;
 }
 
 export const codexAdapter: AgentAdapter = {

@@ -205,6 +205,12 @@ const sources = {
       "How many items of the plan have each status. The colours in the ring are the same count.",
     from: "Counted from the plan file and the evidence for each item: merged work, tests, sessions and what is live. Open an item to see its own.",
   },
+  "needs-you": {
+    label: "Needs you",
+    means: "How many decisions are waiting for you. Each line in the Inbox is one.",
+    from: "Counted from the Inbox list: approvals, reports, failed runs, suggested fixes and the other groups that page already shows.",
+    link: { href: "/inbox", label: "The Inbox" },
+  },
   "public-figures": {
     label: "These figures",
     means:

@@ -16,6 +16,7 @@ import { useSessionIndex } from "@/components/terminal/use-session-index";
 import { List, ListRow } from "@/components/ui/list-row";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Section } from "@/components/ui/section-heading";
+import { WhereFrom } from "@/components/ui/where-from";
 
 const RUNNING_SHOWN = 4;
 const DECISIONS_SHOWN = 4;
@@ -153,6 +154,7 @@ export function StartToday({ dayLabel }: { dayLabel: string }) {
         <Section
           title={inbox ? `Needs you · ${inbox.total}` : "Needs you"}
           link={{ href: NAV.control.href, label: dayLabel }}
+          right={inbox ? <WhereFrom of="needs-you" readAt={inboxRead.readAt} /> : undefined}
         >
           {decisions.length === 0 ? (
             <p className="ui-home-none" role={inbox || inboxRead.loading ? undefined : "alert"}>

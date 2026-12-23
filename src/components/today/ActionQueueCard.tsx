@@ -27,6 +27,7 @@ import { CHECKIN_TITLE_PREFIX } from "@/lib/actions/checkin-proposal";
 import { compactRelativeDate } from "@/lib/dates";
 import { LocalWhen } from "@/components/shared/LocalWhen";
 import { ApprovalsSplit, type ApprovalSplitItem } from "@/components/redesign/app/approvals-split";
+import { shownContact } from "@/lib/contact-display";
 
 const TYPE_ICONS: Record<ActionType, typeof Send> = {
   [ACTION_TYPE.SEND_MESSAGE]: MessageCircle,
@@ -192,7 +193,6 @@ export async function ActionQueueCard({
       const person =
         (action.entityId ? people.get(action.entityId) : undefined) ??
         resolvedByAction.get(action.id);
-      const name = person?.name ?? (typeof payload?.to === "string" ? payload.to : action.title);
       const channel = typeof payload?.channel === "string" ? payload.channel : null;
       const address =
         typeof payload?.address === "string"
@@ -202,7 +202,15 @@ export async function ActionQueueCard({
               person.attrs["channel:email"] ??
               person.attrs["channel:phone"] ??
               null)
-            : null;
+            : typeof payload?.to === "string"
+              ? payload.to
+              : null;
+      const shown = shownContact({
+        name: person?.name ?? null,
+        channel,
+        address: address ? String(address) : null,
+      });
+      const name = shown.title;
       items.push({
         id: action.id,
         title: name,
@@ -213,7 +221,7 @@ export async function ActionQueueCard({
             name={name}
             personId={person?.id ?? action.entityId}
             channel={channel}
-            address={address ? String(address).replace(/^e164:/, "") : null}
+            address={shown.line}
             body={typeof payload?.body === "string" ? payload.body : ""}
             profession={person?.attrs["profession"] ?? person?.attrs["role"] ?? null}
           />

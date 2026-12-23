@@ -13,6 +13,7 @@ import type { LoadedInbox } from "@/lib/inbox/list-load";
 import { INBOX_GROUPS, type InboxRow } from "@/lib/inbox/list";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
+import { WhereFrom } from "@/components/ui/where-from";
 import { ListDetail } from "@/components/ui/list-detail";
 
 const GROUP_LABEL = Object.fromEntries(INBOX_GROUPS.map((g) => [g.id, g.label]));
@@ -163,7 +164,7 @@ function SentByYou() {
  * true.
  */
 export function InboxList() {
-  const { data, loading, error, refetch } = usePoll<{ inbox: LoadedInbox }>(
+  const { data, loading, error, refetch, readAt } = usePoll<{ inbox: LoadedInbox }>(
     "/api/v1/inbox",
     30_000,
   );
@@ -252,7 +253,9 @@ export function InboxList() {
   const list = (
     <section className="ui-dlist" aria-label="What needs you">
       <div className="ui-dlist-top">
-        <p className="ui-dlist-headline">{inbox.headline}</p>
+        <p className="ui-dlist-headline">
+          {inbox.headline} <WhereFrom of="needs-you" readAt={readAt} />
+        </p>
         {(both || tests.length > 0) && (
           <div className="ui-dlist-filters" role="group" aria-label="Which lines to show">
             {both &&

@@ -141,6 +141,21 @@ export default async function LandingPage({
                 : "Or change a website you have →"}
             </Link>
           </p>
+          {hero.counters && proof.length > 0 && (
+            <div className="ui-hero-counts">
+              <p className="ui-home-readout-label">
+                {HOME_HERO_CONSOLE.label} <WhereFrom of="public-figures" />
+              </p>
+              <dl className="ui-home-readout" aria-label={HOME_HERO_CONSOLE.label}>
+                {proof.map((m) => (
+                  <div key={m.label} className="ui-home-readout-cell">
+                    <dt className="ui-home-readout-label">{m.label}</dt>
+                    <dd className="ui-home-readout-figure">{m.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
         </div>
         <ProductPicture />
       </div>
@@ -151,24 +166,13 @@ export default async function LandingPage({
           featured). Public-safe fields only; "Agent working" shows only when
           an agent is actually running. Each part is absent when it is empty,
           so the page never draws a row of noughts or an invented box. */}
-        {((hero.counters && proof.length > 0) || fleet.projects.length > 0) && (
+        {fleet.projects.length > 0 && (
           <section className="ui-public-band ui-public-section" aria-labelledby="now-title">
             <div className="ui-public-container">
               <div className="ui-home-now">
                 <h2 id="now-title" className="ui-public-h2">
-                  {HOME_HERO_CONSOLE.label}{" "}
-                  {hero.counters && proof.length > 0 && <WhereFrom of="public-figures" />}
+                  {HOME_HERO_CONSOLE.label}
                 </h2>
-                {hero.counters && proof.length > 0 && (
-                  <dl className="ui-home-readout" aria-label={HOME_HERO_CONSOLE.label}>
-                    {proof.map((m) => (
-                      <div key={m.label} className="ui-home-readout-cell">
-                        <dt className="ui-home-readout-label">{m.label}</dt>
-                        <dd className="ui-home-readout-figure">{m.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
               </div>
               {fleet.projects.length > 0 && (
                 <ul className="ui-home-projects">
@@ -226,10 +230,11 @@ export default async function LandingPage({
           </div>
         </section>
 
-        {/* What it solves — concrete problems, a person's first, then society's.
-          Right after "how it works" so the mechanism is followed by what it
-          is for. Copy: config/problems-we-solve.ts. */}
-        <ProblemsSection featured={HOME_PROBLEMS} />
+        {/* What it solves stays one tap away, so the first screens stay short. */}
+        <details className="ui-public-band ui-public-section ui-home-fold">
+          <summary className="ui-public-h2">What Loki is for</summary>
+          <ProblemsSection featured={HOME_PROBLEMS} />
+        </details>
 
         {/* 2 — Proof: real fixes that shipped because someone asked. */}
         {shipped.entries.length > 0 && (
@@ -266,23 +271,18 @@ export default async function LandingPage({
           </section>
         )}
 
-        {/* 3 — Three ways to get it built: yourself, with a partner, or by the
-          studio. One list (config/build-paths.ts), the same rows /build shows. */}
-        <section className="ui-public-band ui-public-section" aria-labelledby="paths-title">
+        {/* 3 — Three ways to get it built, folded until asked. */}
+        <details className="ui-public-band ui-public-section ui-home-fold">
+          <summary className="ui-public-h2">{BUILD_PAGE.title}</summary>
           <div className="ui-public-container">
-            <h2 id="paths-title" className="ui-public-h2">
-              {BUILD_PAGE.title}
-            </h2>
             <BuildPaths className="ui-public-section-gap" signedIn={signedIn} />
           </div>
-        </section>
+        </details>
 
-        {/* 4 — What is inside, for a visitor who wants a look first. */}
-        <section className="ui-public-band ui-public-section" aria-labelledby="inside-title">
+        {/* 4 — What is inside, folded until asked. */}
+        <details className="ui-public-band ui-public-section ui-home-fold">
+          <summary className="ui-public-h2">You stay in charge.</summary>
           <div className="ui-public-container">
-            <h2 id="inside-title" className="ui-public-h2">
-              You stay in charge.
-            </h2>
             <p className="ui-public-section-lede">
               {APP_NAME} doesn&rsquo;t write code itself. It runs the AI coding agents that do — and
               shows you what they are doing, what they changed, and what went online.
@@ -315,7 +315,7 @@ export default async function LandingPage({
                 ))}
             </p>
           </div>
-        </section>
+        </details>
 
         {/* The shared closing block, not a hand-copied variant of it. */}
         <FinalCta signedIn={signedIn} />

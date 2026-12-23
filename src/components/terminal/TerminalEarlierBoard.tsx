@@ -3,7 +3,6 @@
 import { useState } from "react";
 import type { SessionIndexRow } from "@/lib/session-index-load";
 import {
-  earlierFolderLine,
   earlierNewestFirst,
   earlierSessionStatus,
 } from "@/lib/session-list-display";
@@ -57,13 +56,15 @@ export function TerminalEarlierBoard({
                   className="ui-term-earlier-board-title"
                   onOpen={() => setDetails(details === s.id ? null : s.id)}
                 />
-                <span className="ui-term-sidebar-meta">{earlierFolderLine(s.folder)}</span>
+                <span className="ui-term-sidebar-meta">
+                  {[s.branch, status.reason].filter(Boolean).join(" · ")}
+                </span>
                 <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
                 {details === s.id ? (
                   <span className="ui-term-sidebar-meta-wrap">
                     {[
                       full,
-                      earlierFolderLine(s.folder),
+                      s.branch,
                       status.reason,
                       s.providerName ?? s.provider,
                     ]

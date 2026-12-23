@@ -11,9 +11,8 @@ import { TerminalLaunchPending, type useTerminalAttachment } from "./terminal-at
 import { TerminalEmpty } from "./TerminalEmpty";
 import { TerminalIdleSession } from "./TerminalIdleSession";
 import { TerminalSessionMiss } from "./TerminalSessionMiss";
-import { sessionLine } from "./TerminalSessionList";
 import { STATE_DOT, STATE_WORD } from "./session-state";
-import { earlierFolderLine } from "@/lib/session-list-display";
+import { readableTabName } from "./terminal-tab-order";
 import { cn } from "@/lib/utils";
 import type { useTerminalSource } from "./use-terminal-source";
 import type { useSessionStrip } from "./use-session-index";
@@ -166,40 +165,20 @@ export function TerminalSessionBody({
     const open = sessions.filter(
       (s) => s.tab && tabs.some((tab) => tab.toLowerCase() === s.tab!.toLowerCase()),
     );
-    const named = (
-      tab: string,
-      title: string | null,
-      folder: string | null,
-      branch: string | null,
-    ) =>
-      sessionLine({
-        projectKey: tab,
-        title,
-        folder,
-        branch,
-      });
     const pick =
       open.length > 0
         ? open.map((s) => ({
             id: s.tab!,
-            title: sessionLine(s),
-            meta: [STATE_WORD[s.state], s.folder ? earlierFolderLine(s.folder) : null, s.branch]
-              .filter(Boolean)
-              .join(" · "),
+            title: readableTabName(s.projectKey || s.tab || ""),
+            meta: [STATE_WORD[s.state], s.branch].filter(Boolean).join(" · "),
             state: s.state,
           }))
         : tabs.map((tab) => {
             const place = placeOf(tab);
             return {
               id: tab,
-              title: named(tab, place?.title ?? null, place?.folder ?? null, place?.branch ?? null),
-              meta: [
-                "Starting",
-                place?.folder ? earlierFolderLine(place.folder) : null,
-                place?.branch,
-              ]
-                .filter(Boolean)
-                .join(" · "),
+              title: readableTabName(tab),
+              meta: ["Starting", place?.branch].filter(Boolean).join(" · "),
               state: "queued" as const,
             };
           });

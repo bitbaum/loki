@@ -2,7 +2,7 @@
 
 **Created:** 2026-06-27  
 **Last modified:** 2026-12-23  
-**Last modified summary:** The /loki start list on a phone pads past the floating composer so headings are not left on the box.
+**Last modified summary:** Place tabs wrap on a phone so every label stays whole; Crew secondary lines wrap instead of ending in an ellipsis.
 
 Loki is **mobile-first and dark-first**. Every authenticated route must be usable on a 320px-wide phone without horizontal page scroll, with primary actions reachable above the floating bottom nav.
 

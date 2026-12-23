@@ -2123,6 +2123,15 @@
       font-size: clamp(2rem, 9.1cqi, 4.25rem);
     }
   }
+  .ui-hero-counts {
+    @apply mt-6;
+  }
+  .ui-home-fold > summary {
+    @apply mx-auto w-full max-w-6xl cursor-pointer px-4 sm:px-6 lg:px-10;
+  }
+  .ui-home-fold > .ui-public-section {
+    @apply pt-4;
+  }
   .ui-hero-lede {
     @apply mt-4 max-w-xl text-base leading-snug text-text-secondary sm:text-xl lg:mt-5;
     text-wrap: pretty;
@@ -8636,14 +8645,10 @@
   .ui-project-shared {
     @apply mt-1 text-sm text-text-secondary;
   }
-  /* One row on every screen. On a phone it scrolls sideways; the scrollbar is
-     hidden because the cut-off tab at the edge already says there is more. */
+  /* Every label stays whole. On a phone the row wraps onto a second line
+     rather than cutting a word at the edge. */
   .ui-project-tabs {
-    @apply flex gap-5 overflow-x-auto border-b border-border-subtle;
-    scrollbar-width: none;
-  }
-  .ui-project-tabs::-webkit-scrollbar {
-    display: none;
+    @apply flex flex-wrap gap-x-5 gap-y-0 border-b border-border-subtle;
   }
   .ui-project-tab {
     @apply relative inline-flex min-h-12 min-w-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
@@ -10839,6 +10844,11 @@
   }
   .ui-listrow-secondary-text {
     @apply min-w-0 truncate;
+  }
+  /* Crew names a role, a way of working and a rate. On a phone that line
+     wraps instead of ending in an ellipsis. */
+  .ui-crew-row .ui-listrow-secondary-text {
+    @apply whitespace-normal;
   }
   .ui-listrow-trail {
     font-size: var(--text-meta);

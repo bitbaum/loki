@@ -20,7 +20,6 @@ import { SessionTitleTip } from "./SessionTitleTip";
 import { providerLabel } from "@/lib/agent-labels";
 import { WaitingStartRow, waitingStarts } from "./WaitingStarts";
 import {
-  earlierFolderLine,
   earlierNewestFirst,
   earlierSessionStatus,
 } from "@/lib/session-list-display";
@@ -222,7 +221,6 @@ export function TerminalSidebar({
                       agentOf(s.provider),
                       s.model && modelLabel(s.model),
                       STATE_WORD[s.state],
-                      s.folder ? earlierFolderLine(s.folder) : null,
                       s.branch,
                     ]
                       .filter(Boolean)
@@ -306,11 +304,13 @@ export function TerminalSidebar({
                       className="ui-term-sidebar-title"
                       onOpen={() => setDetails(details === s.id ? null : s.id)}
                     />
-                    <span className="ui-term-sidebar-meta">{earlierFolderLine(s.folder)}</span>
+                    <span className="ui-term-sidebar-meta">
+                      {[s.branch, status.reason].filter(Boolean).join(" · ")}
+                    </span>
                     <span className="ui-term-sidebar-meta-wrap">{status.reason}</span>
                     {details === s.id ? (
                       <span className="ui-term-sidebar-meta-wrap">
-                        {[full, earlierFolderLine(s.folder), status.reason]
+                        {[full, s.branch, status.reason]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>

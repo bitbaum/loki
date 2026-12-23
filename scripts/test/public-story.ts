@@ -102,10 +102,10 @@ assert.match(
 );
 
 // ── The landing's first screen (PRD 6.1.1, sheets v5-landing-paused-*) ──────
-// A visitor while sign-ups are paused: the waitlist's email field, no counters.
+// A visitor while sign-ups are paused: the waitlist's email field, and the counts.
 assert.deepEqual(landingHero({ signedIn: false, signupsAreOpen: false }), {
   action: "waitlist",
-  counters: false,
+  counters: true,
 });
 // Open, or someone with an account: the composer and the counters, as before.
 assert.deepEqual(landingHero({ signedIn: false, signupsAreOpen: true }), {
@@ -123,7 +123,7 @@ assert.match(landing, /landingHero\(\{ signedIn, signupsAreOpen: signupsOpen\(\)
 assert.match(
   landing,
   /hero\.counters && proof\.length > 0/,
-  "no counters on the paused first screen",
+  "the counts stay on the first screen, with where they come from",
 );
 const heroForm = read("components/public/HeroWaitlist.tsx");
 assert.match(heroForm, /\{PAUSED_LINE\}/);

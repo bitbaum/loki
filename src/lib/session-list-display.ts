@@ -224,13 +224,10 @@ export type SessionNameFacts = {
   branch?: string | null;
 };
 
-/** Project, then folder, then branch: the name a person can tell sessions apart by. */
+/** Project, then branch. A folder path is not a name a person reads. */
 export function sessionPlaceName(project: string, facts?: SessionNameFacts): string {
-  const folder = facts?.folder?.trim()
-    ? (earlierDistinguisher(facts.folder) ?? facts.folder.trim())
-    : null;
   const branch = facts?.branch?.trim() || null;
-  return [project, folder, branch].filter(Boolean).join(" · ");
+  return [project, branch].filter(Boolean).join(" · ");
 }
 
 /** "Heidi · drills and verb forms" — project, then the short human title.

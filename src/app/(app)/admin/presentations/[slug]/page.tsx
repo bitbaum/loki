@@ -1,4 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Lock } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageLayout } from "@/components/ui/page-layout";
 import { Deck } from "@/components/business/Deck";
 import { APP_NAME } from "@/config/brand";
 import { INVESTOR_DETAILS } from "@/config/marketing-content";
@@ -17,14 +21,28 @@ const DAY = 24 * 3_600_000;
 
 /**
  * A presentation, as the owner sees it before it is shared (redesign PRD 9.2
- * point 5). Only the owner's account: anyone else gets the answer of an
- * address that does not exist, checked before anything is read. Its figures
- * are read now, from their sources.
+ * point 5). Only the owner's account: anyone else is told only the owner sees
+ * this, checked before anything is read. Its figures are read now, from their
+ * sources.
  */
 export default async function PresentationPage({ params }: { params: Promise<{ slug: string }> }) {
   const userId = await requirePageUserId();
   const viewer = await getUserById(userId).catch(() => null);
-  if (!isOperatorUser(viewer)) notFound();
+  if (!isOperatorUser(viewer)) {
+    return (
+      <PageLayout title="Presentation">
+        <EmptyState
+          icon={Lock}
+          title="Only the owner sees this."
+          action={
+            <Link href="/loki" className="ui-btn-secondary min-h-11">
+              Back to Loki
+            </Link>
+          }
+        />
+      </PageLayout>
+    );
+  }
 
   const { slug } = await params;
   const deck = presentation(slug);

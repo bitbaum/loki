@@ -100,13 +100,13 @@ check("live truncated prompts become a 3-to-6-word summary, never a mid-word cut
   }
 });
 
-check("a row with no task is named by project, folder and branch", () => {
+check("a row with no task is named by project and branch, never a folder", () => {
   assert.equal(
     sessionDisplayTitle("Loki", null, "2026-12-19T10:00:00.000Z", undefined, {
       folder: "/home/ubuntu/dev/loki",
       branch: "main",
     }),
-    "Loki · …/dev/loki · main",
+    "Loki · main",
   );
   assert.equal(sessionDisplayTitle("Loki", "Loki", "2026-12-19T10:00:00.000Z"), "Loki");
   assert.doesNotMatch(
@@ -188,16 +188,14 @@ check("today and yesterday follow Zurich across midnight, not the UTC day", () =
 
 check("Earlier rows put the folder line before the time and reason", () => {
   const board = readFileSync("src/components/terminal/TerminalEarlierBoard.tsx", "utf8");
+  assert.doesNotMatch(board, /earlierFolderLine\(s\.folder\)/);
+  assert.match(board, /s\.branch/);
   const sidebar = readFileSync("src/components/terminal/TerminalSidebar.tsx", "utf8");
+  assert.doesNotMatch(sidebar, /earlierFolderLine\(s\.folder\)/);
+  assert.match(sidebar, /s\.branch/);
   const list = readFileSync("src/components/terminal/TerminalSessionList.tsx", "utf8");
-  for (const src of [board, sidebar, list]) {
-    const folderAt = src.indexOf("earlierFolderLine");
-    const reasonAt =
-      src.indexOf("status.reason") >= 0
-        ? src.indexOf("status.reason")
-        : src.indexOf("status!.reason");
-    assert.ok(folderAt >= 0 && reasonAt >= 0 && folderAt < reasonAt);
-  }
+  assert.doesNotMatch(list, /folderTail\(s\.folder\)/);
+  assert.match(list, /s\.branch/);
   const tip = readFileSync("src/components/terminal/SessionTitleTip.tsx", "utf8");
   assert.match(tip, /onOpen/);
 });

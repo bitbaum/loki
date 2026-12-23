@@ -207,6 +207,7 @@ function TaskRow({ task, onOpen }: { task: HumanTaskRow; onOpen: () => void }) {
   const fee = formatFee(task.feeAmount, task.feeCurrency);
   return (
     <ListRow
+      className="ui-crew-row"
       onClick={onOpen}
       avatar={task.assigneeName ? <RowInitial name={task.assigneeName} /> : undefined}
       icon={task.assigneeName ? undefined : ClipboardList}
@@ -241,6 +242,7 @@ function MemberRow({
   const rate = member.rate ? `${member.currency ? `${member.currency} ` : ""}${member.rate}` : "";
   return (
     <ListRow
+      className="ui-crew-row"
       avatar={<RowInitial name={member.name} />}
       title={member.name}
       secondary={
