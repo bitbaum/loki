@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { listMachines } from "@/db/queries/machines";
-import { healthLines } from "@/lib/machines/health-lines";
-import { knownMachines } from "@/lib/machines/identity";
 import { MACHINES_COPY } from "@/config/machines";
+import { diskLine, memoryLine, swapLine } from "@/lib/status/model";
+import { readStatus } from "@/lib/status/read";
 import { cn } from "@/lib/utils";
 import { SystemBlock, SystemBlockHeader } from "./SystemBlock";
 
@@ -14,19 +13,16 @@ function readAgo(at: string, now: number): string {
 }
 
 /**
- * Each computer that is on, in plain words (redesign sheet u-machine-health):
- * memory, swap, disk and load, as the computer itself last reported them.
+ * Each computer Compute already names, in plain words (sheet u-machine-health):
+ * memory, swap, disk and load from the last reading. A computer that has not
+ * sent those readings is still listed, so Health and Compute name the same
+ * machines.
  */
 export async function MachineHealthCard({ userId }: { userId: string }) {
-  const rows = await listMachines(userId).catch(() => null);
-  if (!rows) return null;
+  const status = await readStatus(userId).catch(() => null);
+  if (!status) return null;
   const now = new Date().getTime();
-  const infoOf = new Map(rows.map((r) => [r.machineId, r.info]));
-  const all = knownMachines(rows, now);
-  // Last readings stay on the page when a computer is off: a person still
-  // needs memory, swap and disk in plain words (sheet u-machine-health).
-  // A computer that has never sent a reading is still listed, so Health
-  // names the same machines Compute does.
+  const all = status.machines;
   return (
     <SystemBlock>
       <SystemBlockHeader
@@ -43,24 +39,37 @@ export async function MachineHealthCard({ userId }: { userId: string }) {
         </p>
       ) : (
         all.map((m) => {
-          const info = infoOf.get(m.id);
+          const memory = memoryLine(m);
+          const swap = swapLine(m);
+          const disk = diskLine(m);
+          const load =
+            m.load1 === null
+              ? null
+              : `Load ${m.load1.toFixed(2)}${m.cores ? ` · ${m.cores} cores` : ""}`;
+          const lines = [
+            memory ? { name: "Memory", text: memory, look: false } : null,
+            swap ? { name: "Swap", text: swap, look: false } : null,
+            disk ? { name: "Disk", text: disk, look: false } : null,
+            load ? { name: "Load", text: load, look: false } : null,
+          ].filter((line): line is { name: string; text: string; look: boolean } => Boolean(line));
+          const seen = m.lastSeen ? readAgo(m.lastSeen, now) : null;
           return (
-            <div key={m.id} className="ui-mhealth">
+            <div key={`${m.channel}:${m.name ?? "computer"}`} className="ui-mhealth">
               <h3 className="ui-mhealth-name">
                 {m.channel === "cloud" ? MACHINES_COPY.loki.title : (m.name ?? "Computer")}
                 <span>
-                  {info
-                    ? m.online
-                      ? readAgo(m.lastSeenAt, now)
-                      : `Off · last reading ${readAgo(m.lastSeenAt, now)}`
-                    : m.online
+                  {lines.length > 0
+                    ? m.on
+                      ? (seen ?? "On")
+                      : `Off · last reading ${seen ?? "not timed"}`
+                    : m.on
                       ? "On · no reading yet"
                       : "Off · no reading yet"}
                 </span>
               </h3>
-              {info ? (
+              {lines.length > 0 ? (
                 <dl className="ui-pane-facts">
-                  {healthLines(info).map((line) => (
+                  {lines.map((line) => (
                     <div key={line.name}>
                       <dt>{line.name}</dt>
                       <dd className={cn(line.look && "ui-mhealth-look")}>{line.text}</dd>
