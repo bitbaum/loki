@@ -18,7 +18,7 @@ export default async function FeedbackPage() {
   return (
     <Suspense
       fallback={
-        <PageLayout title="Feedback" maxWidth="max-w-2xl">
+        <PageLayout title="Inbox" kind="split">
           <CardSkeleton />
         </PageLayout>
       }

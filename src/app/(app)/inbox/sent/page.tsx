@@ -38,7 +38,7 @@ export default async function MyFeedbackPage() {
   const canEdit = new Map(access);
 
   return (
-    <PageLayout title="Inbox">
+    <PageLayout title="Inbox" kind="split">
       <AutoRefresh active={rows.some((r) => !isFinalStage(r.stage))} />
       <MyFeedbackList
         rows={rows}

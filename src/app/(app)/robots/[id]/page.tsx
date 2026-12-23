@@ -22,6 +22,20 @@ export default async function RobotPage({ params }: { params: Promise<{ id: stri
       back={{ href: "/robots", label: "Robots" }}
       pushed
     >
+      <dl className="ui-pane-facts mb-6">
+        <div>
+          <dt>Connection</dt>
+          <dd>Not connected yet. Status only: Loki lists the robot and does not drive it.</dd>
+        </div>
+        <div>
+          <dt>Last job</dt>
+          <dd>Not reported</dd>
+        </div>
+        <div>
+          <dt>Battery</dt>
+          <dd>Not reported</dd>
+        </div>
+      </dl>
       <RobotProfile robot={robot} />
     </PageLayout>
   );

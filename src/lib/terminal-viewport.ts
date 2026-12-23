@@ -134,6 +134,7 @@ export function resolveTabAttachment({
   loading,
   launchTab,
 }: {
+  requestedTab?: string | null;
   selected: string | null;
   tabs: string[];
   loading: boolean;
@@ -148,7 +149,10 @@ export function resolveTabAttachment({
   // attached. A session that ended under somebody's hands used to hand the
   // keyboard to whichever tab was first (R32).
   if (selected) return { activeTab: null, deepLinkMiss: !loading };
-  return { activeTab: tabs[0] ?? null, deepLinkMiss: false };
+  // Opening /terminal with no session named shows the list. Falling through
+  // to the first open tab attached a person to a session they did not pick
+  // (R134-13.17) and rewrote the address as if they had.
+  return { activeTab: null, deepLinkMiss: false };
 }
 
 // ── Fitting a phone to an 80-column screen ───────────────────────────────────

@@ -125,8 +125,8 @@ export function RobotsList({
 }
 
 /**
- * "Vacuum · iRobot Roomba j7+ · rentable · not connected" — what it is, what it
- * is for, and that Loki has no link to it yet (no robot has a connector).
+ * "Vacuum · iRobot Roomba j7+ · rentable · Not connected · status only" — what
+ * it is, what it is for, and that Loki has no link to it yet.
  */
 function robotLine(robot: RobotWithAttributes): string {
   const kind = robot.robotClass ? ROBOT_CLASS_LABEL[robot.robotClass] : "Robot";
@@ -134,7 +134,8 @@ function robotLine(robot: RobotWithAttributes): string {
   const offers = MARKET_OFFERS.filter((offer) => robot.market[offer])
     .map((offer) => MARKET_OFFER_LABEL[offer].toLowerCase())
     .join(", ");
-  return [kind, spec, offers, "not connected"].filter(Boolean).join(" · ");
+  // No connector reports a live job yet: the mockup's honest line.
+  return [kind, spec, offers, "Not connected · status only"].filter(Boolean).join(" · ");
 }
 
 function AddTwoVacuumsButton({ onCreated }: { onCreated: () => void }) {

@@ -19,6 +19,7 @@ import { Section } from "@/components/ui/section-heading";
 
 const RUNNING_SHOWN = 4;
 const DECISIONS_SHOWN = 4;
+const PROJECTS_SHOWN = 5;
 const GROUP_LABEL = Object.fromEntries(INBOX_GROUPS.map((g) => [g.id, g.label]));
 const STATUS = {
   working: "positive",
@@ -152,7 +153,7 @@ export function StartToday({ dayLabel }: { dayLabel: string }) {
             </p>
           ) : (
             <List aria-label="Your projects">
-              {projects.map((p) => (
+              {projects.slice(0, PROJECTS_SHOWN).map((p) => (
                 <ListRow
                   key={p.id}
                   href={`${NAV.projects.href}/${p.id}${p.prd === "unread" ? "" : "#prd"}`}
@@ -170,6 +171,9 @@ export function StartToday({ dayLabel }: { dayLabel: string }) {
                 />
               ))}
             </List>
+          )}
+          {projects && projects.length > PROJECTS_SHOWN && (
+            <p className="ui-home-none">{projects.length - PROJECTS_SHOWN} more in Projects.</p>
           )}
         </Section>
       </div>

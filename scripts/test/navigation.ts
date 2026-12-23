@@ -43,6 +43,7 @@ for (const group of PAGE_GROUPS.filter((g) => g.title))
     `${group.title}'s first tab is the place itself`,
   );
 assert.equal(pageGroupOf("/inbox/approvals")?.title, "Inbox");
+assert.equal(pageGroupOf("/inbox/studio")?.title, "Inbox");
 assert.equal(pageGroupOf("/people/someone"), null, "a page below a tab is not one");
 
 // The sidebar navigates; the account menu acts on the account. An item in both

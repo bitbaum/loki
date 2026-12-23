@@ -134,11 +134,39 @@ export function TerminalSessionBody({
       />
     );
   }
+  // Opening /terminal names no session (R134-13.17). Tabs may already be
+  // listed; attaching none of them is the list, not a session still opening.
+  if (!activeTab) {
+    const pick =
+      stripTabs.length > 0
+        ? stripTabs.map((t) => ({ id: t.id, label: t.label }))
+        : tabs.map((tab) => ({ id: tab, label: tab }));
+    return (
+      <div className="ui-empty-page">
+        <p className="text-sm text-text-secondary">Pick a session from the list.</p>
+        {pick.length > 0 && (
+          <ul className="mt-4 flex w-full max-w-md flex-col gap-1">
+            {pick.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  className="ui-btn-ghost min-h-11 w-full justify-start"
+                  onClick={() => setUserSelection(row.id)}
+                >
+                  {row.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
   // A source switch can briefly leave the previous source's selected tab in
   // state while the new source already has a different tab list. Rendering
   // TerminalView in that gap used to pass a null transport and crash on
   // `transport.key`. Keep the page usable and explain what is settling.
-  if (!activeTab || !transport) {
+  if (!transport) {
     return (
       <div className="ui-empty-page">
         <Loader2 className="ui-spinner h-5 w-5" aria-hidden="true" />
