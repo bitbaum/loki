@@ -25,6 +25,7 @@ import { useAiNextSteps } from "@/hooks/use-ai-next-steps";
 import { useStableSteps } from "@/hooks/use-stable-steps";
 import { runAction, screenActions } from "@/lib/terminal-commands";
 import { LOKI_SENT_COPY, TERMINAL_CHAT_COPY } from "@/config/terminal-copy";
+import { aiToolName } from "@/lib/prd-build/tool-name";
 import { humanToolLine } from "@/lib/tool-line";
 import { SessionComposer } from "./SessionComposer";
 import { ReplySteps } from "./SuggestionChips";
@@ -76,7 +77,7 @@ export function ClaudeChatView({
   permission?: LaunchPermission | null;
   /** The project's name in Loki — whose records the box can attach. */
   project?: string | null;
-  /** Active CLI agent id ("claude" | "codex" | "gemini"). */
+  /** Active CLI agent id ("claude", "codex", "cursor"…). */
   agentId?: string | null;
   /** Human-readable name for the active CLI agent. */
   agentLabel?: string;
@@ -97,9 +98,7 @@ export function ClaudeChatView({
   onUnavailable?: () => void;
 }) {
   const effectiveAgent = agentId || "claude";
-  const effectiveLabel =
-    agentLabel ||
-    (effectiveAgent === "codex" ? "Codex" : effectiveAgent === "gemini" ? "Gemini" : "Claude");
+  const effectiveLabel = agentLabel || aiToolName(effectiveAgent);
   const claudeTranscript = useClaudeTranscript(effectiveAgent === "claude" ? tab : null, channel);
   const otherTranscript = useSessionTranscript(
     effectiveAgent === "claude" ? null : tab,

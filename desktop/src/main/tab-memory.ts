@@ -24,6 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { AgentOption } from "@/lib/agent-registry";
 import { isShellTab } from "@/lib/shell-session";
+import { isTranscriptProvider } from "@/lib/transcript-providers";
 
 /** `shell` is a plain shell (lib/shell-session.ts): it comes back as a fresh
  *  login shell in the same folder, never as a conversation. */
@@ -157,9 +158,9 @@ export async function restoreTabs(opts: {
     if (opts.isLive(t.tab)) continue;
     try {
       if (!fs.existsSync(t.dir)) throw new Error(`folder ${t.dir} is gone`);
-      // Claude and Gemini are resumed by id; Gemini used to come back as a
-      // fresh session with the conversation gone.
-      const byId = t.agent === "claude" || t.agent === "gemini";
+      // Every tool but Codex (which resumes its folder's last) is resumed by
+      // id, else it comes back as a fresh session with the conversation gone.
+      const byId = isTranscriptProvider(t.agent) && t.agent !== "codex";
       const sessionId = byId ? ((await opts.sessionFor(t.dir, t.agent)) ?? undefined) : undefined;
       await opts.launch(t.tab, t.dir, t.agent, sessionId, {
         model: t.model,

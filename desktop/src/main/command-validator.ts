@@ -26,7 +26,7 @@ import { homeCommandRefusal } from '@/lib/home-terminal'
 import { isFleetRunnerCommandType } from '@/lib/pending-command-contract'
 import { parseAgentImages, type AgentImage } from '@/lib/agent-attachments'
 import { resolveBrowserTask, type BrowserTask } from '@/config/browser-tasks'
-import { isTranscriptProvider, type TranscriptProvider } from '@/lib/session-transcript'
+import { isTranscriptProvider, type TranscriptProvider } from '@/lib/transcript-providers'
 import { parseScreenInput, type ScreenInput } from '@/lib/computer-screen'
 
 export interface InjectCommand {

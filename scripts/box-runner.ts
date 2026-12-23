@@ -49,7 +49,10 @@ import { startSessionHeal } from "../desktop/src/main/session-heal";
 import { isPersonTab } from "@/lib/home-terminal";
 import { openHomePty } from "../desktop/src/main/home-terminal";
 import { newestLog } from "../desktop/src/main/transcript-streamer";
-import { newestGeminiSessionId } from "../desktop/src/main/session-transcript-read";
+import {
+  newestFolderSessionId,
+  newestGeminiSessionId,
+} from "../desktop/src/main/session-transcript-read";
 import { isServerRunner } from "@/lib/machines/server-role";
 import { installConsoleRedaction } from "@/lib/console-redact";
 import { redactedErrorText } from "@/lib/secret-redact";
@@ -188,6 +191,7 @@ function main(): void {
             }),
     sessionFor: async (dir, agent) => {
       if (agent === "gemini") return newestGeminiSessionId(dir);
+      if (agent === "cursor" || agent === "grok") return newestFolderSessionId(agent, dir);
       const log = await newestLog(dir);
       return log
         ? (log.file

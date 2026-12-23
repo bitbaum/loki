@@ -1,7 +1,8 @@
 /**
  * A session's conversation as it can be read after the fact: role, text, a
  * tool summary, a time. One shape for every CLI, built from the CLI's OWN log
- * file (Claude Code's project log, Codex's rollout, Gemini's chat file), so it
+ * file (Claude Code's project log, Codex's rollout, Gemini's chat file,
+ * Cursor's and Grok's own session files), so it
  * still answers when no viewer is attached and after the screen is gone.
  *
  * Pure: text in, items out. The runner finds and reads the file
@@ -11,9 +12,10 @@
  * Nothing here is logged, and every text passes `filterSecrets` first.
  */
 import { newTranscriptState, reduceTranscriptLine } from "@/lib/claude-transcript";
+import type { TranscriptProvider } from "@/lib/transcript-providers";
 import { claudeProjectSlug } from "@/lib/usage/claude-transcript-usage";
 
-export type TranscriptProvider = "claude" | "codex" | "gemini";
+export type { TranscriptProvider };
 
 export type SessionTranscriptItem = {
   role: "user" | "assistant" | "tool";
@@ -32,10 +34,6 @@ export function clampTranscriptLast(value: unknown): number {
   const n = typeof value === "number" ? value : Number.parseInt(String(value ?? ""), 10);
   if (!Number.isFinite(n) || n <= 0) return TRANSCRIPT_DEFAULT_ITEMS;
   return Math.min(Math.floor(n), TRANSCRIPT_MAX_ITEMS);
-}
-
-export function isTranscriptProvider(value: unknown): value is TranscriptProvider {
-  return value === "claude" || value === "codex" || value === "gemini";
 }
 
 // ── secrets ─────────────────────────────────────────────────────────────────
@@ -213,6 +211,95 @@ export function geminiTranscriptItems(text: string, last: number): SessionTransc
   return lastOf((messages ?? jsonLines(text)).flatMap(geminiMessage), last);
 }
 
+// ── Cursor and Grok: one message a line, the person's words in a tag ────────
+
+const HARNESS_NOTE =
+  /^<(?:user_info|system-reminder|available_subagent_types|environment_context)\b/;
+
+/** What the person wrote, out of what the tool wrapped around it. */
+function personWords(text: string): string | null {
+  const query = text.match(/<user_query>([\s\S]*?)(?:<\/user_query>|$)/)?.[1];
+  if (query !== undefined) return query.trim();
+  const bare = text.replace(/<timestamp>[^<]*<\/timestamp>/, "").trim();
+  return bare && !HARNESS_NOTE.test(bare) ? bare : null;
+}
+
+/** "<timestamp>Monday, Dec 21, 2026, 7:49 PM (UTC)</timestamp>", or null. */
+function writtenAt(text: string): string | null {
+  const said = text.match(/<timestamp>\w+, ([^<(]+) \(UTC\)<\/timestamp>/)?.[1];
+  const at = said ? Date.parse(`${said} UTC`) : NaN;
+  return Number.isFinite(at) ? new Date(at).toISOString() : null;
+}
+
+/** What a step did, in the words the tool gave it, else its main argument. */
+function stepWords(input: unknown): string {
+  const args = asRecord(input) ?? {};
+  for (const key of [
+    "description",
+    "command",
+    "path",
+    "file_path",
+    "target_file",
+    "pattern",
+    "query",
+  ]) {
+    const v = asString(args[key]);
+    if (v) return v.slice(0, 300);
+  }
+  return JSON.stringify(args).slice(0, 300);
+}
+
+/** ~/.cursor/projects/<cwd-dashed>/agent-transcripts/<id>/<id>.jsonl */
+export function cursorTranscriptItems(jsonl: string, last: number): SessionTranscriptItem[] {
+  const out: (SessionTranscriptItem | null)[] = [];
+  for (const parsed of jsonLines(jsonl)) {
+    const line = asRecord(parsed);
+    const content = asRecord(line?.message)?.content;
+    if (line?.role === "user") {
+      const text = partsText(content);
+      out.push(item("user", personWords(text) ?? "", writtenAt(text)));
+    } else if (line?.role === "assistant" && Array.isArray(content)) {
+      for (const part of content) {
+        const p = asRecord(part);
+        if (p?.type === "text") out.push(item("assistant", asString(p.text) ?? "", null));
+        if (p?.type === "tool_use")
+          out.push(item("tool", stepWords(p.input), null, asString(p.name) ?? "tool"));
+      }
+    }
+  }
+  return lastOf(
+    out.filter((i) => i !== null),
+    last,
+  );
+}
+
+/** ~/.grok/sessions/<cwd-encoded>/<id>/chat_history.jsonl */
+export function grokTranscriptItems(jsonl: string, last: number): SessionTranscriptItem[] {
+  const out: (SessionTranscriptItem | null)[] = [];
+  for (const parsed of jsonLines(jsonl)) {
+    const line = asRecord(parsed);
+    if (line?.type === "user" && !line.synthetic_reason) {
+      out.push(item("user", personWords(partsText(line.content)) ?? "", null));
+    } else if (line?.type === "assistant") {
+      out.push(item("assistant", partsText(line.content), null));
+      for (const call of Array.isArray(line.tool_calls) ? line.tool_calls : []) {
+        const c = asRecord(call);
+        let args: unknown = c?.arguments;
+        try {
+          if (typeof args === "string") args = JSON.parse(args);
+        } catch {
+          args = { description: args };
+        }
+        out.push(item("tool", stepWords(args), null, asString(c?.name) ?? "tool"));
+      }
+    }
+  }
+  return lastOf(
+    out.filter((i) => i !== null),
+    last,
+  );
+}
+
 export function transcriptItemsFor(
   provider: TranscriptProvider,
   text: string,
@@ -220,10 +307,16 @@ export function transcriptItemsFor(
 ): SessionTranscriptItem[] {
   if (provider === "codex") return codexTranscriptItems(text, last);
   if (provider === "gemini") return geminiTranscriptItems(text, last);
+  if (provider === "cursor") return cursorTranscriptItems(text, last);
+  if (provider === "grok") return grokTranscriptItems(text, last);
   return claudeTranscriptItems(text, last);
 }
 
 // ── where each CLI keeps its log (relative to the home folder) ──────────────
+
+/** "/home/u/.loki/x" → "home-u-loki-x", as Cursor names a project's folder. */
+export const cursorProjectSlug = (cwd: string): string =>
+  cwd.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** Where a session's log is, for the runner to read and for a person to be told. */
 export function transcriptLocation(
@@ -234,6 +327,12 @@ export function transcriptLocation(
     return `.codex/sessions/*/*/*/rollout-*${input.sessionId ? `-${input.sessionId}` : ""}.jsonl`;
   }
   if (provider === "gemini") return `.gemini/tmp/${input.projectHash ?? "<project_hash>"}/chats`;
+  if (provider === "cursor") {
+    const id = input.sessionId ?? "*";
+    return `.cursor/projects/${cursorProjectSlug(input.cwd)}/agent-transcripts/${id}/${id}.jsonl`;
+  }
+  if (provider === "grok")
+    return `.grok/sessions/${encodeURIComponent(input.cwd)}/${input.sessionId ?? "*"}/chat_history.jsonl`;
   return `.claude/projects/${claudeProjectSlug(input.cwd)}/${input.sessionId ?? "*"}.jsonl`;
 }
 

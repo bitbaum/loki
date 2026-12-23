@@ -18,11 +18,8 @@ import {
   getCommandById,
   getLatestTranscriptRead,
 } from "@/db/queries/pending-commands";
-import {
-  clampTranscriptLast,
-  isTranscriptProvider,
-  parseTranscriptRead,
-} from "@/lib/session-transcript";
+import { clampTranscriptLast, parseTranscriptRead } from "@/lib/session-transcript";
+import { isTranscriptProvider } from "@/lib/transcript-providers";
 import type { RunnerChannel } from "@/db/schema/pending-commands";
 
 export const dynamic = "force-dynamic";
